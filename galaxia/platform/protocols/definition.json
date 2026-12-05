@@ -1483,11 +1483,11 @@
     },
     "apps.start": {
       "where": "both",
-      "params": {"app": "string", "group": "string", "cwd?": "string", "harness?": "string", "model?": "string"},
+      "params": {"app": "string", "group": "string", "cwd?": "string", "harness?": "string", "model?": "string", "machine?": "string"},
       "returns": "object",
       "capability": "organize",
       "stream": false,
-      "doc": "a new instance of an app that opens with an agent of its own ([agent] offered), and a new actor in `cwd` attached to it -> {instance, session}"
+      "doc": "a new instance of an app that opens with an agent of its own ([agent] offered), and a new actor in `cwd` attached to it -> {instance, session}; (step 27.3) `machine`: the machine the instance runs on (none: this one), as apps.open's -- its agent runs here"
     },
     "apps.close": {
       "where": "both",

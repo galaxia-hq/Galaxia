@@ -7,7 +7,8 @@
 // (`placedThere`), saying it must be placed first: started, it would end before saying hello.
 import { randomBytes } from "node:crypto";
 import path from "node:path";
-import { appFolderOn, SDK_THERE } from "../../interfaces/machines.ts";
+import { AppError } from "../../interfaces/dispatch.ts";
+import { appFolderOn, SDK_THERE, type MachinesOffered } from "../../interfaces/machines.ts";
 import type { SupervisorCalls } from "../../interfaces/services.ts";
 import type { Serve } from "./connection.ts";
 import { Log, PYTHONS } from "./process.ts";
@@ -41,6 +42,55 @@ export function machineBackend(
 
 /** seconds the look for an app's folder on a machine may take */
 export const PLACED_WAIT = 30;
+
+/** (step 27.3) App `name`'s data folder on the machine whose Galaxia folder there is `there`: <its folder there>/data,
+ * the machine's own (placeOn never copies one there). */
+export const dataFolderOn = (there: string, name: string): string => `${appFolderOn(there, name)}/data`;
+
+/** (step 27.3) The data folders of an app's backends on other machines, for each there: <its folder there>/data, made
+ * there the first time it is asked. AppError "gone": the machine not reachable now. */
+export class DataThere {
+  private readonly machines: () => MachinesOffered | null;
+  private readonly made = new Set<string>();
+
+  constructor(machines: () => MachinesOffered | null) {
+    this.machines = machines;
+  }
+
+  async of(name: string, machine: string): Promise<string> {
+    const machines = this.machines();
+    const seen = machines?.list().find((m) => m.name === machine);
+    const sup = machines?.supervisor(machine) ?? null;
+    if (!seen?.there || !sup) throw new AppError(`${name}: machine ${machine} can't be reached now`, 503, "gone");
+    const folder = dataFolderOn(seen.there, name);
+    if (!this.made.has(`${machine}\n${folder}`)) {
+      await madeThere(sup, folder);
+      this.made.add(`${machine}\n${folder}`);
+    }
+    return folder;
+  }
+}
+
+/** (step 27.3) Folder `folder` made on the machine of `sup` where it is not there yet (`mkdir -p`), by a job of its own
+ * there. Not made, or not in time: an error, as the machine's. */
+export async function madeThere(sup: SupervisorCalls, folder: string): Promise<void> {
+  const job = `made-${randomBytes(6).toString("hex")}`;
+  await sup.start({
+    name: job,
+    argv: ["/bin/sh", "-c", 'mkdir -p "$1"', "galaxia-made", folder],
+    env: { PATH: "/usr/local/bin:/usr/bin:/bin" },
+    cwd: "/",
+    output: "ring",
+    restart: "never",
+  });
+  try {
+    const code = await sup.wait(job, PLACED_WAIT);
+    if (code !== 0) throw new Error(code === null ? `making ${folder} did not end in ${PLACED_WAIT} s` : `${folder} could not be made`);
+  } finally {
+    await sup.stop(job).catch(() => undefined);
+    await sup.collect(job).catch(() => null);
+  }
+}
 
 /** Whether app `name` is placed on the machine of `sup`, whose Galaxia folder there is `there`: its manifest in its
  * folder there (installer/on_machine.ts's `placeOn` puts it there), looked for by a job of its own there. Not in time,

@@ -307,10 +307,98 @@ describe("an app on another machine", () => {
     client.close();
   });
 
-  it("is placed there: its folder copied whole, the SDK beside it", { timeout: 60_000 }, async () => {
+  /** (step 27.3) An app's Starts for machine vm, its folder there `there`, and the host's `place` given. */
+  const placing = (there: string, client: Supervisor, place: Starts["place"]) =>
+    ({
+      serve: () => async () => null,
+      calls: () => [],
+      served: () => async () => null,
+      appsFolder: path.join(home, "apps-here"),
+      sdk: null,
+      supervisor: null,
+      machines: {
+        list: () => [{ name: "vm", there }],
+        unreachable: () => null,
+        supervisor: () => client,
+        onChange: () => undefined,
+      },
+      place,
+    }) as unknown as Starts;
+  const sleeper = () =>
+    new Hosted({
+      name: "notes",
+      label: "Notes",
+      backend: { command: ["/bin/sh", "-c", "sleep 30"] },
+      capabilities: {},
+    } as unknown as Manifest);
+  const placedBy =
+    (there: string, calls: string[], wait = 0) =>
+    async (name: string, machine: string) => {
+      calls.push(`${name}@${machine}`);
+      await new Promise((r) => setTimeout(r, wait));
+      fs.mkdirSync(appFolderOn(there, name), { recursive: true });
+      fs.writeFileSync(path.join(appFolderOn(there, name), "app.toml"), `name = "${name}"\n`);
+      return { app: name, machine };
+    };
+  const startedThere = async (h: Hosted) => {
+    for (let i = 0; i < 200 && !h.on.has("vm"); i++) await new Promise((r) => setTimeout(r, 25));
+    return h.on.has("vm");
+  };
+
+  it("(step 27.3) is placed there first where it is not, by the host's place, then started", async () => {
+    const there = path.join(home, "there-placing");
+    const client = new Supervisor(at);
+    const calls: string[] = [];
+    const h = sleeper();
+    const going = backendOf(h, placing(there, client, placedBy(there, calls)), { machine: "vm" }).catch((e) => e);
+    assert.ok(await startedThere(h)); // (past placing: its backend there started)
+    assert.deepEqual(calls, ["notes@vm"]);
+    assert.equal(await placedThere(client, there, "notes"), true);
+    await h.on.get("vm")?.stop();
+    await going;
+    client.close();
+  });
+
+  it("(step 27.3) is refused where placing it fails, saying so and why, nothing started", async () => {
+    const there = path.join(home, "there-unplaceable");
+    const client = new Supervisor(at);
+    const h = sleeper();
+    const place = async () => {
+      throw new Error("vm: the copy failed: No space left on device");
+    };
+    await assert.rejects(
+      backendOf(h, placing(there, client, place), { machine: "vm" }),
+      /Notes could not be placed on machine vm: vm: the copy failed: No space left on device/,
+    );
+    assert.equal(h.on.size, 0);
+    assert.equal(h.placing.size, 0); // (the next open tries again: no placing kept)
+    client.close();
+  });
+
+  it("(step 27.3) opened there twice at once, is placed once", async () => {
+    const there = path.join(home, "there-twice");
+    const client = new Supervisor(at);
+    const calls: string[] = [];
+    const h = sleeper();
+    const starts = placing(there, client, placedBy(there, calls, 300));
+    const both = [backendOf(h, starts, { machine: "vm" }), backendOf(h, starts, { machine: "vm" })].map((p) =>
+      p.catch((e) => e),
+    );
+    assert.ok(await startedThere(h));
+    assert.deepEqual(calls, ["notes@vm"]);
+    await h.on.get("vm")?.stop();
+    await Promise.all(both);
+    client.close();
+  });
+
+  it("is placed there: its folder copied whole but its data, the SDK beside it", { timeout: 60_000 }, async () => {
     const app = path.join(home, "src-app");
     fs.mkdirSync(path.join(app, "pkg"), { recursive: true });
     fs.mkdirSync(path.join(app, ".venv"), { recursive: true });
+    fs.mkdirSync(path.join(app, "data"), { recursive: true }); // (step 27.3: this machine's data, not copied)
+    fs.writeFileSync(path.join(app, "data", "profile.db"), "this machine's\n");
+    fs.mkdirSync(path.join(app, "pkg", "data"), { recursive: true }); // (a folder of its code named so: copied)
+    fs.writeFileSync(path.join(app, "pkg", "data", "table.json"), "[]");
     fs.writeFileSync(path.join(app, "app.toml"), 'name = "probe"\n');
     fs.writeFileSync(path.join(app, "pkg", "x.py"), "print(1)\n");
     const sdk = path.join(home, "src-sdk", "galaxia_app");
@@ -335,15 +423,20 @@ describe("an app on another machine", () => {
     assert.equal(got.folder, appFolderOn(there, "probe"));
     assert.equal(fs.readFileSync(path.join(got.folder, "pkg", "x.py"), "utf8"), "print(1)\n");
     assert.ok(!fs.existsSync(path.join(got.folder, ".venv"))); // (its environment stays here)
+    assert.ok(!fs.existsSync(path.join(got.folder, "data"))); // (its data too)
+    assert.equal(fs.readFileSync(path.join(got.folder, "pkg", "data", "table.json"), "utf8"), "[]");
     assert.ok(fs.existsSync(path.join(got.folder, ".galaxia", "sdk", "galaxia_app", "__init__.py")));
     const data = path.join(got.folder, ".galaxia", "sdk", "galaxia_interface", "data");
     assert.equal(fs.readFileSync(path.join(data, "definition.json"), "utf8"), "{}");
     assert.equal(fs.readFileSync(path.join(data, "vectors", "wire.json"), "utf8"), "[]");
     fs.writeFileSync(path.join(app, "pkg", "x.py"), "print(2)\n");
     fs.writeFileSync(path.join(got.folder, "log"), "its backend said\n"); // (its backend's log there)
+    fs.mkdirSync(path.join(got.folder, "data"), { recursive: true }); // (what it keeps there, as it runs)
+    fs.writeFileSync(path.join(got.folder, "data", "profile.db"), "that machine's\n");
     await placeOn({ app: "probe", folder: app, sdk: [sdk], machine: "vm", there, sup: client, jobs: sup.jobs }); // (again)
     assert.equal(fs.readFileSync(path.join(got.folder, "pkg", "x.py"), "utf8"), "print(2)\n");
     assert.equal(fs.readFileSync(path.join(got.folder, "log"), "utf8"), "its backend said\n"); // (kept)
+    assert.equal(fs.readFileSync(path.join(got.folder, "data", "profile.db"), "utf8"), "that machine's\n"); // (kept)
     client.close();
   });
 

@@ -473,3 +473,56 @@ describe("an instance on another machine", () => {
     }
   });
 });
+
+describe("(step 27.3) an app's data folder on another machine", () => {
+  it("is its folder there for its backend there, made there once; the home's own for the home's", async () => {
+    const home = fs.mkdtempSync(path.join(TMP, "gx-apps-home-"));
+    const there = fs.mkdtempSync(path.join(TMP, "gx-apps-there-"));
+    const { host } = hostOf(home);
+    const made: string[] = [];
+    const client = sup.client;
+    const asMachine = new Proxy(client, {
+      get: (t, k) => {
+        if (k === "start")
+          return (spec: Record<string, unknown>) => (
+            made.push(String((spec.argv as string[])[4])),
+            t.start(spec as never)
+          );
+        const v = (t as unknown as Record<string | symbol, unknown>)[k];
+        return typeof v === "function" ? (v as (...a: unknown[]) => unknown).bind(t) : v;
+      },
+    });
+    (host.o as { machines?: unknown }).machines = {
+      list: () => [{ name: "vm", there }],
+      unreachable: () => null,
+      supervisor: (n: string) => (n === "vm" ? asMachine : null),
+      onChange: () => undefined,
+    };
+    try {
+      const serve = (machine?: string) =>
+        (host as unknown as { starts: Starts }).starts.serve("fake", machine)(
+          "data.folder",
+          {},
+          { whenCancelled: new Promise(() => {}) } as never,
+          0,
+        );
+      const want = path.join(there, "apps", "fake", "data");
+      assert.equal(await serve("vm"), want);
+      assert.ok(fs.statSync(want).isDirectory()); // (made there)
+      assert.equal(await serve("vm"), want);
+      assert.deepEqual(made, [want]); // (once)
+      assert.equal(await serve(), null); // (the home's backend: the gate's answer, as before -- this test's `serve`)
+      (host.o as { machines?: unknown }).machines = {
+        list: () => [],
+        unreachable: () => "unreachable",
+        supervisor: () => null,
+        onChange: () => undefined,
+      };
+      await assert.rejects(serve("vm"), /fake: machine vm can't be reached now/);
+    } finally {
+      await host.close();
+      fs.rmSync(home, { recursive: true, force: true });
+      fs.rmSync(there, { recursive: true, force: true });
+    }
+  });
+});

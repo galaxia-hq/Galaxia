@@ -462,6 +462,8 @@ class Servers:
         record = {"code": dest, "home": home, "port": port, "address": address, "started": time.time(),
                   "commit": commit_of(source),
                   "backends": {n: a["code"] for n, a in (codes or {}).items() if a.get("code")}}
+        if before.get("lent") and before.get("home") == home:   # (27.3: this machine stays lent to it)
+            record["lent"] = before["lent"]
         self.kept.put(name, record)
         job.said(f"its platform answers at {address} there")
         job.result = {"machine": name, "address": address, "home": home, "code": dest}

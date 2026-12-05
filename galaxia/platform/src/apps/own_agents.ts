@@ -363,10 +363,17 @@ export function said(own: OwnAgents, session: Record<string, unknown>): Record<s
   return session;
 }
 
+/** How an app with an agent of its own is started (startWithAgent): (step 27.3) `machine`, the machine its instance
+ * runs on -- its backend there, as apps.open's -- none: this one. Its agent runs here either way, in `cwd`; an instance
+ * on another machine has no folder, since the home's folders are not there. */
+export interface AppStarting {
+  machine?: string | null;
+}
+
 /** A new instance of `app` and a new actor working with it (app_agents.py's `start`, as the page's "+ ⋯" menu and
- * apps.start ask it): the instance opened in `cwd` (relationships/'), a new agent there (AgentAPI's `start`), recorded
- * as the instance's own and attached to it before its harness starts, so the tool gateway gives it the app's tools at
- * launch
+ * apps.start ask it): the instance opened in `cwd` (relationships/'), on `opening.machine` if one is named, a new agent
+ * there (AgentAPI's `start`), recorded as the instance's own and attached to it before its harness starts, so the tool
+ * gateway gives it the app's tools at launch
  * -- named once its group has it (`name`, else the manifest's `[agent] name`) -> {instance, session}. */
 export async function startWithAgent(
   o: { agents: AgentCalls; own: OwnAgents; places: AppPlaces; manifest: (app: string) => Manifest },
@@ -376,6 +383,7 @@ export async function startWithAgent(
   harness: string,
   model: string | null = null,
   name: string | null = null,
+  opening: AppStarting = {},
 ): Promise<{ instance: Instance; session: Record<string, unknown> }> {
   const m = o.manifest(app);
   if (!m.agent.offered) throw new AppError(`${m.label} has no agent of its own. Open it and put an actor in its task.`);
@@ -394,7 +402,8 @@ export async function startWithAgent(
     isDir = false;
   }
   if (!isDir) throw new AppError(`no directory ${where}`);
-  const inst = await o.places.open(app, gatherer, where, {}, "user");
+  const there = opening.machine || null;
+  const inst = await o.places.open(app, gatherer, there ? null : where, {}, "user", null, there);
   let agent: string;
   let machinePart: boolean;
   try {

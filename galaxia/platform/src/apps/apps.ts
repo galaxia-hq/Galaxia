@@ -41,6 +41,7 @@ import {
   type ToolResult,
 } from "../interfaces/apps.ts";
 import { AppError } from "../interfaces/dispatch.ts";
+import { DataThere } from "./backends/on_machine.ts";
 import type { InstalledApps } from "../interfaces/installer.ts";
 import type { AgentCalls, LogCalls, SupervisorCalls } from "../interfaces/services.ts";
 import type { Clock } from "../shared/clock.ts";
@@ -54,7 +55,7 @@ import { DesktopLinks } from "./backends/native_pages.ts";
 import { made, settled } from "./notices.ts";
 import { Messenger, OwnAgentsTable } from "./own_agents.ts";
 import { backendOf, closedElsewhere, Hosted, type Starts } from "./hosted.ts";
-import type { MachinesOffered } from "../interfaces/machines.ts";
+import { LOCAL, type MachinesOffered } from "../interfaces/machines.ts";
 import { servedAs, servedFile } from "./backends/served_files.ts";
 import { Settings } from "./settings.ts";
 import { servedCall, type ServeAs } from "./backends/streamed.ts";
@@ -103,6 +104,8 @@ export interface AppsOptions {
   supervisor?: SupervisorCalls | null;
   /** (step 23) the machines: an instance's backend on the machine it runs on, through that machine's supervisor */
   machines?: MachinesOffered | null;
+  /** (step 27.3) app `name` placed on machine `machine` where an instance there needs it (the installer's `place`) */
+  place?: (name: string, machine: string) => Promise<unknown>;
   say?: (line: string) => void;
 }
 
@@ -259,7 +262,10 @@ export class Apps implements Host {
   /** What starting a backend needs of the host (hosted.ts). */
   private get starts(): Starts {
     return {
-      serve: (name) => (call, args, incoming, serial) => this.served(name, call, args, incoming.whenCancelled, serial),
+      serve: (name, machine) => (call, args, incoming, serial) =>
+        machine && machine !== LOCAL && call === "data.folder"
+          ? this.dataThere.of(name, machine) // (step 27.3: a backend on another machine keeps its data there)
+          : this.served(name, call, args, incoming.whenCancelled, serial),
       calls: (name) => this.o.callsServed(name),
       served: (name) => (instance, named) => this.servedFile(name, instance, named),
       appsFolder: this.o.home.appsFolder,
@@ -268,6 +274,7 @@ export class Apps implements Host {
       machines: this.o.machines ?? null,
       started: (name, b) => this.desktop.started(name, b),
       dialed: (name) => this.o.installed.connected?.dialed(name) ?? null, // (step 28: a connected app's connection)
+      ...(this.o.place ? { place: this.o.place } : {}),
     };
   }
 
@@ -281,6 +288,9 @@ export class Apps implements Host {
   ): Promise<unknown> {
     return servedCall(this.o.serve, name, call, args, cancelled, serial);
   }
+
+  /** (step 27.3) The data folders of its backends on other machines (on_machine.ts's DataThere). */
+  readonly dataThere = new DataThere(() => this.o.machines ?? null);
 
   /** App `name`'s data folder, <home>/apps/<name>/data: made (the installer's, where it says). */
   dataFolder(name: string): string {

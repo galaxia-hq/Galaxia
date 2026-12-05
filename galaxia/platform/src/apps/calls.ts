@@ -211,6 +211,8 @@ export function answers(host: Apps, panels: Panels, agents: AgentCalls, homeFold
         a.cwd ? str(a.cwd) : "",
         a.harness ? str(a.harness) : "",
         a.model ? str(a.model) : null,
+        null,
+        { machine: a.machine ? str(a.machine) : null },
       );
       return { instance: instanceDict(got.instance), session: got.session };
     },

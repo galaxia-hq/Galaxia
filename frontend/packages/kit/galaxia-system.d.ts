@@ -225,11 +225,11 @@ export interface GalaxiaSystem {
       group: string,
       options?: { folder?: string; args?: JSONObject; channel?: string; reuse?: boolean; machine?: string },
     ): Promise<JSONObject>;
-    /** a new instance of an app that opens with an agent of its own ([agent] offered), and a new actor in `cwd` attached to it -> {instance, session} (capability `organize`) */
+    /** a new instance of an app that opens with an agent of its own ([agent] offered), and a new actor in `cwd` attached to it -> {instance, session}; (step 27.3) `machine`: the machine the instance runs on (none: this one), as apps.open's -- its agent runs here (capability `organize`) */
     start(
       app: string,
       group: string,
-      options?: { cwd?: string; harness?: string; model?: string },
+      options?: { cwd?: string; harness?: string; model?: string; machine?: string },
     ): Promise<JSONObject>;
     /** any app's instance closed as the user closes one: its agents detached, its backend told, out of its task (`group` "": the home's own) (capability `organize`) */
     close(group: string, id: string): Promise<void>;

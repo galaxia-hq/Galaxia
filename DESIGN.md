@@ -10912,8 +10912,22 @@ Nothing of step 23 changes; only how that machine is reached is new.
   the Mac is one of its machines, so an agent there can have its executor placed on it (its commands run on the Mac),
   as an app can be. Not limited to apps: a limit in the page would not be one, since that home drives the supervisor
   here and can start any process through it.
-- **27.3b, choosing the machine:** the Sidebar's "+" offers each app on a machine the home lists, as Agent's line does
-  (apps.open's `machine`).
+- **27.3b, choosing the machine** (as built): each app's line of the Sidebar's "+" (frame/app-machines.ts) has the
+  machine it opens on picked beside it, as the Agent line has -- where the home lists one besides its own. An app
+  opened alone goes to apps.open with it; one with an agent of its own carries the pick into its start box ("New
+  Browser · on Mac") and on to apps.start, which takes `machine` now (startWithAgent's `opening`): the instance there,
+  its agent here, in its folder. An instance on another machine has no folder: the home's folders are not there (the
+  Browser's open refused one it could not find). An app not on that machine yet is placed there first, once
+  (hosted.ts's `place`: the installer's, an app the home installed, on a machine it lists; opens at once share one
+  placing; failing, refused saying why), as an agent's executor is. Its backend there asks data.folder and is told
+  its folder there, <there>/apps/<name>/data, made there once (apps.ts's `dataFolderOn`) -- the home's own path
+  before, which a Mac can't make. Placing copies no data/: an app's data stays with the machine it runs on
+  (installer/on_machine.ts's LEFT_AT_TOP, by the top level's own entries, since bsdtar excludes a `data` at any
+  depth), and placing again keeps the data/ there.
+- **Open gap: a file a backend on another machine answers with.** It names a path there (`Response.file_at`), which
+  the platform reads on its own disk (apps.ts's `servedFile`) -- so a Browser download, or any file a backend on the
+  Mac serves, does not come through. Beside 27.2's downloads note: the file is to be asked of that machine's
+  supervisor (as step 28's connected apps send theirs as bytes).
 - **Left:** a local app's own traffic kept local -- its panel's calls and the desktop link go through the server's
   platform and come back over the link (Mac -> server -> Mac); the window serving them itself is next. The Browser
   opening on the Mac by default in a window onto a server, too.
@@ -10946,7 +10960,8 @@ Nothing of step 23 changes; only how that machine is reached is new.
 - **Not yet:** a Mac that runs only a window still runs a home of its own (its supervisor and machines service hold the
   link, and its platform starts the window), though nothing of it need be used; a home that is only that -- a
   supervisor, the machines service and windows -- is the next step toward "no home on the Mac". A Browser's downloads
-  in a window onto a server land in that window's folder here, which the main's Browser cannot serve (27.3). The
+  in a window onto a server land in that window's folder here, which the main's Browser cannot serve (27.3; with a
+  backend on another machine's file answers, an open gap: 27.3's "Open gap"). The
   main's own run/address.json, and anything else it names by 127.0.0.1, is the main machine's, as an agent's dev server
   there: not rewritten, and not reachable from this machine through the window.
 

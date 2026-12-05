@@ -12,6 +12,9 @@ import { expect, test } from "./test";
 
 /** the folder the test's actors work in, as the home lists them */
 const CWD = "/w/demo";
+/** What the platform's home read calls this machine (a test's own home, not MACHINES): "This Mac" on a Mac, else its
+ * host name (the platform's machines/' ownLabel), so this passes on a Linux runner as on the user's Mac. */
+const THIS_MACHINE = process.platform === "darwin" ? "This Mac" : os.hostname();
 type Home = Record<string, unknown>;
 type Group = { name: string; agents: Record<string, unknown>[] };
 type Args = Record<string, unknown>;
@@ -124,7 +127,7 @@ test("a task's card shows each agent's executor under its row, and a click on it
     // the Notepad's row; no row of the executor's own
     const shown = cwd.length > 20 ? "…" + cwd.slice(-19) : cwd;
     const under = card.locator(".c-tree .c-exec.c-under");
-    await expect(under).toHaveText([`Executor · This Mac · ${shown}`]);
+    await expect(under).toHaveText([`Executor · ${THIS_MACHINE} · ${shown}`]);
     await expect(under).toHaveAttribute("title", new RegExp(`: ${cwd.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
     await expect(card.locator(".c-tree .c-task-row .nm")).toHaveText(["No message yet", /^Notepad/]);
     // a click on it: the picker of where that agent runs its commands, where the card was
@@ -132,7 +135,7 @@ test("a task's card shows each agent's executor under its row, and a click on it
     const box = sideBox(page);
     await expect(box).toBeVisible();
     await expect(card).toBeHidden();
-    await expect(box.locator(".head")).toContainText("now This Mac");
+    await expect(box.locator(".head")).toContainText(`now ${THIS_MACHINE}`);
     const folder = box.getByRole("textbox", { name: "Folder" });
     await expect(folder).toHaveValue(cwd);
     await folder.fill(path.join(cwd, "elsewhere"));

@@ -181,6 +181,7 @@ export async function build(o: {
     say: o.say,
     supervisor: homeSupervisor,
     machines,
+    place: (name: string, machine: string): Promise<unknown> => installer.place(name, machine), // (27.3: placed there)
   });
   const places = new Relationships({
     store,

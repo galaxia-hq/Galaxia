@@ -34,6 +34,9 @@ type Actor = Record<string, unknown> & { channel: string; harness?: string };
 type Group = { name: string; alone?: boolean; agents: Actor[] };
 
 const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
+/** What the home read calls this machine where the test's platform runs: "This Mac" on a Mac, else its host name
+ * (the platform's machines/' ownLabel), so this passes on a Linux runner as on the user's Mac. */
+const THIS_MACHINE = process.platform === "darwin" ? "This Mac" : os.hostname();
 
 /** A home with both harnesses running here (`hs`), every actor of the test's group working in `cwd` (null: none
  * known) -- as the Sidebar and the Launcher follow it. */
@@ -133,7 +136,7 @@ test("a folder's + in the Sidebar: its Agent starts one there on the default har
     await expect(pick(page, "Harness")).toHaveValue("claude");
     await expect(options(page, "Harness")).toHaveText(["Claude Code", "Codex"]);
     await expect(pick(page, "Machine")).toHaveValue("local");
-    await expect(options(page, "Machine")).toHaveText(["This Mac"]);
+    await expect(options(page, "Machine")).toHaveText([THIS_MACHINE]);
     await expect(menuItem(page, "on Codex")).toHaveCount(0);
     // its face: the avatar the group's next actor is given (the home's next_avatar), the harness picked at its corner
     const face = menuItem(page, "Agent").locator(".nx img");
@@ -307,7 +310,7 @@ test("on the home's one database, the Sidebar's head + is a group's: its menu's 
   await expect(sideMenu(page).locator(".hd")).toContainText("New outside every group"); // and in use: its menu
   await expect(sideMenu(page).locator("[role=menuitem] .nm")).toHaveText(["Agent", "Coordinator agent"]);
   await expect(options(page, "Harness")).toHaveText(["Claude Code", "Codex"]);
-  await expect(options(page, "Machine")).toHaveText(["This Mac"]);
+  await expect(options(page, "Machine")).toHaveText([THIS_MACHINE]);
   await menuItem(page, "Agent").click(); // the box asks the directory first, as with no directory known
   const box = sideBox(page);
   await expect(box.locator(".head")).toHaveText("New actor on its own");

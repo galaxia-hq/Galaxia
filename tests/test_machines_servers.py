@@ -612,6 +612,14 @@ class LendTest(Case):
         with self.assertRaises(rpc.NotFound):
             s.unlend("vm")
 
+    def test_serving_that_home_again_keeps_it_lent(self):
+        s = self.lending()
+        finished(self.jobs, s.lend("vm", "mac1"))
+        job = finished(self.jobs, s.serve("vm"))
+        self.assertEqual(job["state"], "done", job)
+        self.assertTrue(s.lent("vm"))
+        self.assertEqual(s.record("vm")["lent"]["as"], "mac1")
+
     def test_stopping_a_home_it_is_lent_to_takes_it_back_first(self):
         s = self.lending()
         finished(self.jobs, s.lend("vm", "mac1"))

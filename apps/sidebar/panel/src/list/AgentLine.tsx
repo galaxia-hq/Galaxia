@@ -2,7 +2,8 @@
 // same line, two drop-downs: the harness it runs on (the default first: Settings -> General's) and the machine it runs
 // its commands on (Settings -> Machines': This Mac first), each showing the one picked to begin with. Choosing "Agent"
 // starts it on what they say. Drawn alike in the menu's popup page (popup/menu.tsx) and in place in a card (Menus.tsx).
-// A line with no machine to pick (a coordinator agent's: it runs here) has the harness's drop-down alone.
+// A line with no machine to pick (a coordinator agent's: it runs here) has the harness's drop-down alone; one with no
+// harness to pick (step 27.3: an app's, opened on a machine) its own mark and the machine's drop-down alone.
 // A machine with something wrong in reaching it says so beside its name, as in the executor picker (@galaxia/ui's
 // ExecutorPicker); the platform says why, if it can't be used.
 import type { ButtonHTMLAttributes } from "react";
@@ -25,7 +26,10 @@ export function AgentLine({
 }) {
   const [harness, setHarness] = useState(picks.harness);
   const [machine, setMachine] = useState(picks.machine);
-  const mark = (picks.harnesses.find((h) => h.value === harness) || picks.harnesses[0])?.html || "";
+  const mark = picks.harnesses.length
+    ? (picks.harnesses.find((h) => h.value === harness) || picks.harnesses[0])?.html || ""
+    : picks.mark || "";
+  const one = !picks.harnesses.length || !picks.machines.length;
   // the avatar the new agent is given, the harness picked at its corner (as the list draws an actor); else its mark
   const face = picks.face ? (
     <span className="mk nx">
@@ -36,29 +40,31 @@ export function AgentLine({
     <span className="mk" style={{ display: "contents" }} dangerouslySetInnerHTML={{ __html: mark }} />
   );
   return (
-    <div className={"agent-line" + (picks.machines.length ? "" : " one-pick")} role="group" aria-label={text}>
+    <div className={"agent-line" + (one ? " one-pick" : "")} role="group" aria-label={text}>
       <button type="button" role="menuitem" {...button} onClick={() => go({ harness, machine })}>
         {face}
         <span className="nm">{text}</span>
       </button>
-      <select
-        className="pick harness-pick"
-        aria-label={picks.harnessLabel || "Harness"}
-        title="The harness it runs on"
-        value={harness}
-        onChange={(ev) => setHarness(ev.target.value)}
-      >
-        {picks.harnesses.map((h) => (
-          <option key={h.value} value={h.value}>
-            {h.label}
-          </option>
-        ))}
-      </select>
+      {picks.harnesses.length ? (
+        <select
+          className="pick harness-pick"
+          aria-label={picks.harnessLabel || "Harness"}
+          title="The harness it runs on"
+          value={harness}
+          onChange={(ev) => setHarness(ev.target.value)}
+        >
+          {picks.harnesses.map((h) => (
+            <option key={h.value} value={h.value}>
+              {h.label}
+            </option>
+          ))}
+        </select>
+      ) : null}
       {picks.machines.length ? (
         <select
           className="pick machine-pick"
-          aria-label="Machine"
-          title="The machine it runs its commands on"
+          aria-label={picks.machineLabel || "Machine"}
+          title={picks.machineTitle || "The machine it runs its commands on"}
           value={machine}
           onChange={(ev) => setMachine(ev.target.value)}
         >

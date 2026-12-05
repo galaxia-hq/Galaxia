@@ -27,6 +27,11 @@ export interface AgentPicks {
   harnessLabel?: string;
   /** the avatar it shows, the picked harness's badge at its corner (none: the harness's mark alone) */
   face?: string;
+  /** (step 27.3) a line with no harness to pick -- an app's, its machine alone -- its mark, as HTML */
+  mark?: string;
+  /** what its machine's drop-down is called and says it picks (none: "Machine", where an agent runs its commands) */
+  machineLabel?: string;
+  machineTitle?: string;
 }
 /** What was picked on that line as it was chosen. */
 export interface AgentPicked {

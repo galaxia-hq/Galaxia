@@ -2,7 +2,9 @@
 // one on each other machine an instance of it runs on -- each started the first time it is needed: a process of the
 // supervisor the platform runs under (backends/supervised.ts's `backendProcess`), refused where it runs under none
 // (DESIGN.md, "Step 15b", step 5: the platform starts no process itself; NO_SUPERVISOR); on another machine, that
-// machine's supervisor's (backends/on_machine.ts), refused while it is unreachable, saying so. (Step 28) An app that
+// machine's supervisor's (backends/on_machine.ts), refused while it is unreachable, saying so -- and (step 27.3) placed
+// there first where it is not yet, once (Starts' `place`: the installer's, an app the home installed, on a machine it
+// lists; two opens at once share one placing), as an agent's executor is (agents/starts.ts). (Step 28) An app that
 // connected is started by no one here: its backend is its connection (backends/dialed.ts), whichever it has now.
 import path from "node:path";
 import type { Manifest } from "@galaxia/protocol";
@@ -24,6 +26,8 @@ export class Hosted implements HostedApp {
   failed: string | null = null;
   /** (step 23) its backends on other machines, by machine */
   readonly on = new Map<string, Backend>();
+  /** (step 27.3) it being placed on a machine now, by machine: one placing that every open there waits on */
+  readonly placing = new Map<string, Promise<unknown>>();
 
   constructor(manifest: Manifest) {
     this.manifest = manifest;
@@ -37,8 +41,8 @@ export class Hosted implements HostedApp {
 
 /** What starting an app's backend needs of the host. */
 export interface Starts {
-  /** what the app's backend asks, served */
-  serve(name: string): Serve;
+  /** what the app's backend asks, served -- (step 27.3) one on machine `machine` (none: the home's) */
+  serve(name: string, machine?: string): Serve;
   /** the calls the platform serves the app's backend */
   calls(name: string): string[];
   /** a file its answer names, checked */
@@ -52,6 +56,9 @@ export interface Starts {
   /** (step 28) app `name`'s process if it is one that connected (connected.ts) -- whichever connection it has, none
    * while it is not running -- else null: its backend is that, never a process started */
   dialed?: (name: string) => BackendProcess | null;
+  /** (step 27.3) app `name` placed on machine `machine` (the installer's `place`: its folder copied there, the SDK
+   * beside it) -- an app the home installed, on a machine it lists; none: an app not there is refused, as before */
+  place?: (name: string, machine: string) => Promise<unknown>;
 }
 
 /** App `h`'s backend, started the first time it is needed -- for instance `on`, the one on the machine it runs on.
@@ -117,9 +124,26 @@ export function backendOf(h: Hosted, s: Starts, on: Pick<Instance, "machine"> | 
   return h.starting;
 }
 
+/** (step 27.3) App `h` placed on machine `machine` by `place`, where it is not yet: one placing at a time there, which
+ * opens at once wait on together. AppError 409: placing failed, saying why -- not tried again until the next open. */
+async function placeOnce(h: Hosted, place: NonNullable<Starts["place"]>, machine: string): Promise<void> {
+  let going = h.placing.get(machine);
+  if (!going) {
+    going = place(h.manifest.name, machine).finally(() => h.placing.delete(machine));
+    h.placing.set(machine, going);
+  }
+  try {
+    await going;
+  } catch (err) {
+    const why = err instanceof Error ? err.message : String(err);
+    throw new AppError(`${h.manifest.label} could not be placed on machine ${machine}: ${why}`, 409);
+  }
+}
+
 /** (step 23) App `h`'s backend on machine `machine`, started the first time it is needed there. AppError "gone": the
  * machine unreachable now -- saying so -- or not one this home reaches; started again on the next need once it is
- * back, its process there attached again. AppError 409: the app not placed there (on_machine.ts's `placedThere`). */
+ * back, its process there attached again. Not placed there (on_machine.ts's `placedThere`): placed first, where the
+ * host can place (placeOnce); else AppError 409. */
 async function backendOn(h: Hosted, s: Starts, machine: string): Promise<Backend> {
   const m = h.manifest;
   const name = m.name;
@@ -139,14 +163,15 @@ async function backendOn(h: Hosted, s: Starts, machine: string): Promise<Backend
   } catch (err) {
     throw new AppError(`${m.label}: machine ${machine}: ${(err as Error)?.message ?? String(err)}`, 503, "gone");
   }
-  if (!placed)
+  if (!placed && s.place) await placeOnce(h, s.place, machine);
+  else if (!placed)
     throw new AppError(`${m.label} is not on machine ${machine} yet: place it there first (apps.place)`, 409);
   if (h.on.get(machine)) return h.on.get(machine) as Backend; // (started there meanwhile)
   const proc = machineBackend(
     {
       name,
       command: m.backend.command,
-      serve: s.serve(name),
+      serve: s.serve(name, machine),
       calls: s.calls(name),
       log: path.join(s.appsFolder, name, "log"),
       client: !!m.capabilities.processes,

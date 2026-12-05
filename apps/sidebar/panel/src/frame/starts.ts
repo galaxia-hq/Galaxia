@@ -43,6 +43,7 @@ import { harnessBadge, harnessName } from "../page/harness";
 import { ICONS, strokeIcon } from "../page/icons";
 import { state } from "../page/state";
 import { agentItems, choices, crewItems, nextFace, pickedOr } from "./agent-line";
+import { folderOn, machinePicks, onMachine, onWords, type AppOpening } from "./app-machines";
 import { appMarkImg, appNamed, appsFound } from "./apps";
 import { galaxia } from "./features";
 import { appsOnlyKey } from "./shown";
@@ -195,12 +196,23 @@ export async function startSession(
   }
   return s;
 }
-/** One of an app with an agent of its own started (apps.start): its actor listed and shown, its panel above. */
-async function startWithApp(gatherer: string, cwd: string | null, name: string, harness: string): Promise<void> {
+/** One of an app with an agent of its own started (apps.start): its actor listed and shown, its panel above.
+ * `opening.machine`: the machine the app runs on (step 27.3; its agent runs here, in `cwd`). */
+async function startWithApp(
+  gatherer: string,
+  cwd: string | null,
+  name: string,
+  harness: string,
+  opening: AppOpening = {},
+): Promise<void> {
   state.starting = { gatherer, harness: `${APP_START}${name}:${harness}` };
   renderAgents();
   try {
-    const got = (await sys().apps.start(name, gatherer, { ...(cwd ? { cwd } : {}), harness })) as unknown as {
+    const got = (await sys().apps.start(name, gatherer, {
+      ...(cwd ? { cwd } : {}),
+      harness,
+      ...onMachine(opening),
+    })) as unknown as {
       instance: { id: string };
       session: { session_id: string; gatherer: string };
     };
@@ -221,12 +233,18 @@ async function startWithApp(gatherer: string, cwd: string | null, name: string, 
   }
 }
 /** An app opened in group `gname` at `folder`: shown as a click on its row shows it. */
-async function openAppTab(gname: string, name: string, folder: string | null): Promise<void> {
+async function openAppTab(gname: string, name: string, folder: string | null, opening: AppOpening = {}): Promise<void> {
   const app = appNamed(name);
   if (!app || snap()) return;
+  const at = folderOn(folder, opening);
   let inst: { id: string };
   try {
-    inst = (await sys().apps.open(name, gname, folder ? { folder } : {})) as unknown as { id: string };
+    inst = (await sys().apps.open(name, gname, {
+      ...(at ? { folder: at } : {}),
+      ...onMachine(opening),
+    })) as unknown as {
+      id: string;
+    };
   } catch (e) {
     say(`${app.label}: ${said(e)}`);
     return;
@@ -263,8 +281,18 @@ function moreStarts(g: Gatherer, hs: string[], key: string, at: HungFrom | null 
     icon: "app",
     mark: a.mark ? appMarkImg(a) : null,
     ...(opensWithAgent(a, tooled)
-      ? { text: `${a.label}…`, run: (button: HTMLElement) => openPop(key, at || button, appStartBox(g, tooled, a)) }
-      : { text: a.label, run: () => void openAppTab(g.name, a.name, startCwd(g)) }),
+      ? {
+          text: `${a.label}…`,
+          ...machinePicks(a),
+          run: (button: HTMLElement, picked?: AgentPicked) =>
+            openPop(key, at || button, appStartBox(g, tooled, a, { machine: picked?.machine })),
+        }
+      : {
+          text: a.label,
+          ...machinePicks(a),
+          run: (_b: HTMLElement, picked?: AgentPicked) =>
+            void openAppTab(g.name, a.name, startCwd(g), { machine: picked?.machine }),
+        }),
   }));
 }
 
@@ -452,13 +480,13 @@ export function railNewBox(
 /** The box for a new one of an app with an agent of its own (and its actor) in a folder of the reader's choice: its
  * group's current one to start with, the folders its actors work in a click away, a button for each harness its agent
  * can run on. */
-function appStartBox(g: Gatherer, hs: string[], app: AppManifest): { box: StartBox } {
+function appStartBox(g: Gatherer, hs: string[], app: AppManifest, opening: AppOpening = {}): { box: StartBox } {
   const cwd = startCwd(g),
     dir = cwd ? tildePath(cwd, homeDir()) : "";
   return {
     box: {
       wire: {
-        title: `New ${app.label}`,
+        title: `New ${app.label}${onWords(opening)}`,
         alone: false,
         label: "Folder",
         placeholder: "~/writing/my-paper",
@@ -471,7 +499,7 @@ function appStartBox(g: Gatherer, hs: string[], app: AppManifest): { box: StartB
         ask: "Which folder?",
         error: "",
       },
-      go: (h, at) => startWithApp(g.name, at, app.name, h),
+      go: (h, at) => startWithApp(g.name, at, app.name, h, opening),
     },
   };
 }

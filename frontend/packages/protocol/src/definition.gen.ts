@@ -297,7 +297,7 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
   },
   "apps.start": {
     where: "both",
-    params: ["app", "group", "cwd?", "harness?", "model?"],
+    params: ["app", "group", "cwd?", "harness?", "model?", "machine?"],
     capability: "organize",
     stream: false,
   },
@@ -1257,7 +1257,14 @@ export const TYPED: Readonly<{
     },
     "apps.start": {
       where: "both",
-      params: { app: "string", group: "string", "cwd?": "string", "harness?": "string", "model?": "string" },
+      params: {
+        app: "string",
+        group: "string",
+        "cwd?": "string",
+        "harness?": "string",
+        "model?": "string",
+        "machine?": "string",
+      },
       returns: "object",
       capability: "organize",
       stream: false,

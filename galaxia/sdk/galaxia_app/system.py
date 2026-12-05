@@ -451,10 +451,19 @@ class SystemApps(parts.Part):
         cwd: Optional[str] = None,
         harness: Optional[str] = None,
         model: Optional[str] = None,
+        machine: Optional[str] = None,
     ) -> Dict[str, Any]:
         """a new instance of an app that opens with an agent of its own ([agent] offered), and a new actor in `cwd`
-        attached to it -> {instance, session} (capability `organize`)"""
-        return self._call("apps.start", {"app": app, "group": group, "cwd": cwd, "harness": harness, "model": model})
+        attached to it -> {instance, session}; (step 27.3) `machine`: the machine the instance runs on (none: this
+        one), as apps.open's -- its agent runs here (capability `organize`)"""
+        return self._call("apps.start", {
+            "app": app,
+            "group": group,
+            "cwd": cwd,
+            "harness": harness,
+            "model": model,
+            "machine": machine,
+        })
 
     def close(self, group: str, id: str) -> None:
         """any app's instance closed as the user closes one: its agents detached, its backend told, out of its task

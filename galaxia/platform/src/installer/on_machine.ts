@@ -21,6 +21,10 @@ export const UNPACK_WAIT = 120;
 export const TAR_WAIT = 120;
 /** what of an app's folder stays here: its environment, its packages, its history */
 export const LEFT = ["./.venv", "./node_modules", "./.git", "./__pycache__"];
+/** (step 27.3) what of its top level stays here too: its data/, this machine's -- an app's data stays with the machine
+ * it runs on, never copied to another with its code; and kept there when it is placed again. Named by the top level's
+ * own entries, not by a tar pattern: bsdtar's excludes a `data` folder at any depth, GNU tar's at the top alone. */
+export const LEFT_AT_TOP = ["data"];
 
 /** Galaxia's own files, besides the SDK, that an app there may import, by their paths from the checkout's root: the
  * supervisor's Python client (the executor's commands are its machine's supervisor's processes). It stands alone; the
@@ -89,11 +93,16 @@ export async function placeOn(o: {
   jobs: Jobs;
 }): Promise<{ app: string; machine: string; folder: string }> {
   const dest = appFolderOn(o.there, o.app);
-  const own = await tarOf(o.jobs, ["-C", o.folder, ...LEFT.flatMap((x) => [`--exclude=${x}`]), "."]);
+  const top = fs
+    .readdirSync(o.folder)
+    .filter((n) => !LEFT_AT_TOP.includes(n))
+    .map((n) => `./${n}`);
+  const own = await tarOf(o.jobs, ["-C", o.folder, ...LEFT.flatMap((x) => [`--exclude=${x}`]), ...top]);
   await unpackThere(
     o.sup,
     'rm -rf "$1.new" && mkdir -p "$1.new" && head -c "$2" | tar -x -C "$1.new" && ' +
-      '{ [ -e "$1.new/log" ] || [ ! -e "$1/log" ] || mv "$1/log" "$1.new/log"; } && rm -rf "$1" && mv "$1.new" "$1"',
+      '{ [ -e "$1.new/log" ] || [ ! -e "$1/log" ] || mv "$1/log" "$1.new/log"; } && ' +
+      '{ [ -e "$1.new/data" ] || [ ! -e "$1/data" ] || mv "$1/data" "$1.new/data"; } && rm -rf "$1" && mv "$1.new" "$1"',
     dest,
     own,
   );
