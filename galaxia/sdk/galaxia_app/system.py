@@ -220,6 +220,20 @@ class SystemAgents(parts.Part):
         """the image a call's result holds, as stored in event `row`: {type, data (bytes)} (capability `chat`)"""
         return self._call("agents.image", {"row": row, "call": call, "group": group})
 
+    def paths(self, channel: str, paths: List[Any], group: Optional[str] = None) -> Dict[str, Any]:
+        """what is at each of `paths` (64 at most) on the agent's machine, as its executor sees it (its own, else its
+        task's, else its Local one; none: this machine's), asked for no agent: nothing recorded -> {machine,
+        paths: [{path (as there: a relative one from its executor's folder, `~` expanded), type: "file", "folder",
+        "other", or null -- nothing there, or not one the executor may reach}]} (capability `chat`)"""
+        return self._call("agents.paths", {"channel": channel, "paths": paths, "group": group})
+
+    def image_file(self, channel: str, path: str, group: Optional[str] = None) -> Dict[str, Any]:
+        """a picture file on the agent's machine, read as agents.paths looks (its executor's `read`, for no agent;
+        none: this machine's) -> {type (its media type, by its name), data (bytes), path (as there, as
+        agents.paths says it)}. Refused: not a picture a browser draws (invalid), bigger than 8 MB, not there or
+        not reached (not_found) (capability `chat`)"""
+        return self._call("agents.image_file", {"channel": channel, "path": path, "group": group})
+
     def history(
         self,
         channel: str,

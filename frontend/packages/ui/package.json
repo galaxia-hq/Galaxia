@@ -7,6 +7,7 @@
     "./Markdown": "./src/Markdown.tsx",
     "./md": "./src/md.ts",
     "./actor-links": "./src/actor-links.ts",
+    "./file-refs": "./src/file-refs.ts",
     "./tex": "./src/tex.ts",
     "./highlight": "./src/highlight/index.ts",
     "./Code": "./src/Code.tsx",

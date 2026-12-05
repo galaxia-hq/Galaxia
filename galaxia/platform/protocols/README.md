@@ -71,7 +71,9 @@ and `stream` the same. A system call whose `where` is `panel` is the page's (the
 that asks: `layout.show`, `layout.new_tab`, `notify.system`): no backend makes it.
 
 The system tier's calls, by capability: `chat` -- an agent's pane: `agents.*` (any agent of the home; its own executor
-moved to another machine or folder too, `agents.executor`: its pane's Details and its card in the list), `history.*`;
+moved to another machine or folder too, `agents.executor`: its pane's Details and its card in the list; what is at
+paths on its machine and a picture file there, read through its executor, `agents.paths`, `agents.image_file`: the
+pictures and paths of its messages), `history.*`;
 `home` -- the whole home read (`home.read`) and followed (`home.watch`: the home whole, then its changes, by its
 records), the apps found and open (`apps.list`), what the user looked at (`home.seen`) -- each actor's latest
 turn, the Monitor's cards, is the Monitor's backend's own, of `agents.events` (`home.monitor` until step 15); `organize` -- actors started (`agents.create`, `agents.coordinator`) and saved (`agents.save`),

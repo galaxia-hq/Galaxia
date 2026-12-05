@@ -15,6 +15,8 @@ import { webLink, plainClick } from "./link-rules";
 import { selectAppPane, selectedTask, taskKey } from "./open";
 import { instOf, showAppPanel } from "./app-panels";
 import { cwdOf } from "@galaxia/ui/start-rules";
+import { executorOf, LOCAL } from "@galaxia/ui/home/executors";
+import { isExecutor } from "./agent-own";
 import { SETTINGS, showSettings } from "./settings-page";
 import { openOverlayAt } from "./slots";
 import type { Actor, AppManifest, AppPanel, Gatherer, Instance, Pane } from "./types";
@@ -116,11 +118,14 @@ export function openLinkHere(href: string): void {
 // is shown. A click calls no tool and attaches no agent: the user only looks. What can't be opened: an error saying why.
 // AN APP OF THE OVERLAY (its manifest's [panel] slot: one instance, the home's own): the overlay opened on it, its panel
 // handed the link (slots.ts's openOverlayAt) -- whatever the group, as Settings' own tab is.
+// ON A MACHINE (`from.machine`: a file's link, openFileLink's -- the machine the agent's files are on): 2-4 only an
+// instance on that machine ("local": this one), 5 one opened there at `from.folder` (refused, saying so, where the app
+// isn't placed on it).
 export async function openAppLink(
   gname: string,
   c: string | null,
   href: string,
-  from: { folder?: string | null; item?: string } = {},
+  from: { folder?: string | null; item?: string; machine?: string | null } = {},
 ): Promise<void> {
   const h = appLinks.parseHref(href);
   if (!h) throw new Error(`Not a link to anything in an app: ${href}`);
@@ -145,30 +150,35 @@ export async function openAppLink(
   const here = a ? taskKey(gname, a.channel) : from.item ? taskKey(gname, from.item) : selectedTask();
   const shown = (id: string) => frames.apps.find((q) => !q.held && q.instance.id === id);
   const elsewhere = (id: string) => H.appTaskOf(gname, id) !== null && taskKey(gname, H.appItem(id)) !== here;
-  const folder = (a && cwdOf(a)) || from.folder || null;
+  const machine = from.machine || null;
+  const folder = (machine && from.folder) || (a && cwdOf(a)) || from.folder || null;
+  const onMachine = (i: unknown) =>
+    !machine || ((i as { machine?: string | null } | null)?.machine || LOCAL) === machine;
   let inst: Instance | null = null;
   if (h.instance) {
     inst = await appHost.instanceOf(app.name, gname, h.instance);
     if (!inst) throw new Error(`${app.label}: that one (${h.instance}) is closed`);
   }
   if (!inst && a) {
-    const had = (await appHost.attachedTo(gname, a.channel)).filter((i) => i.app === app.name);
+    const had = (await appHost.attachedTo(gname, a.channel)).filter((i) => i.app === app.name && onMachine(i));
     inst = had.find((i) => shown(i.id)) || had[0] || null;
   }
   if (!inst) {
-    const p = frames.apps.find((q) => !q.held && q.app.name === app.name && q.instance.gatherer === gname);
+    const p = frames.apps.find(
+      (q) => !q.held && q.app.name === app.name && q.instance.gatherer === gname && onMachine(q.instance),
+    );
     if (p) inst = p.instance;
   }
   if (!inst) {
     await H.readApps(gname);
-    const open = H.gathererApps(gname).filter((o) => o.app.name === app.name);
+    const open = H.gathererApps(gname).filter((o) => o.app.name === app.name && onMachine(o.inst));
     const onFolder = (list: typeof open) => (folder && list.find((o) => o.folder === folder)) || list[0];
     const o = onFolder(open.filter((x) => !elsewhere(x.id))) || onFolder(open.filter((x) => elsewhere(x.id)));
     if (o) inst = instOf(o);
   }
   let fresh = false;
   if (!inst) {
-    inst = await appHost.open(app.name, gname, folder);
+    inst = await appHost.open(app.name, gname, folder, null, false, machine);
     fresh = true;
   }
   const id = inst.id;
@@ -233,19 +243,22 @@ export function actorsNamed(id: string): [string, Actor][] {
   return exact.length ? exact : starts;
 }
 /** A FILE'S PATH an agent wrote (features/apps/links.ts's `file`: `[parser.py](src/parser.py#L12)`, file:///…, a path its
- * terminal marks as a link) opened as a link to it (openAppLink) in an app that shows files -- one whose [[links]] take
- * `file/<path...>` (FILE_FORM): the one whose FILE_FORM says `paths` (the app files open in, as its manifest says), else
- * of several, one the actor has open, else the first installed. A relative path is from the actor's folder (a panel's:
- * its instance's). None installed: an error saying so. */
+ * terminal marks as a link, a picture or a path Chat drew from its machine) opened as a link to it (openAppLink) in an
+ * app that shows files -- one whose [[links]] take `file/<path...>` (FILE_FORM): the one whose FILE_FORM says `paths`
+ * (the app files open in, as its manifest says), else of several, one the actor has open, else the first installed --
+ * ON THE MACHINE THE AGENT'S FILES ARE ON: its executor's (@galaxia/ui's executorOf: its own window, else its task's,
+ * else the Local one at its folder), a relative path from that executor's folder (a panel's: its instance's). None
+ * installed: an error saying so. */
 async function openFileLink(gname: string, c: string | null, href: string, from: { folder?: string | null } = {}) {
   const f = appLinks.filePath(href);
   if (!f) throw new Error(`Not a file's path: ${href}`);
   const g = gathererNamed(gname);
   if (!g || snap()) return;
   const a = c ? H.actorOf(g, c) : null;
+  const executor = a ? executorOf(H.CTX, g.name, a, isExecutor) : null;
   let path = f.path;
   if (!path.startsWith("/")) {
-    const base = (a && cwdOf(a)) || from.folder;
+    const base = executor?.folder || (a && cwdOf(a)) || from.folder;
     if (!base) throw new Error(`${path}: from which folder isn't known`);
     path = appLinks.joinPath(base, path);
   }
@@ -258,7 +271,8 @@ async function openFileLink(gname: string, c: string | null, href: string, from:
     const had = await appHost.attachedTo(gname, a.channel);
     app = takers.find((x) => had.some((i) => i.app === x.name)) || app;
   }
-  await openAppLink(gname, c, appLinks.fileHref(app.name, path, f.line), from);
+  const there = executor ? { folder: executor.folder, machine: executor.machine } : {};
+  await openAppLink(gname, c, appLinks.fileHref(app.name, path, f.line), { ...from, ...there });
 }
 
 /** Links clicked in the panes opened so from now on: once, as the page starts. */

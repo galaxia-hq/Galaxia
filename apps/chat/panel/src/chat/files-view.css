@@ -179,6 +179,14 @@
 .md a.ag-actor::before { width: 1.2em; height: 1.2em; margin-right: 0.2em; vertical-align: -0.25em; border-radius: 50%; }
 .md a.ag-actor.ag-no-mark::before { display: none; }
 .md a.ag-actor.ag-unknown { text-decoration-style: dotted; }
+/* a picture of a file an agent wrote, drawn from its machine (@galaxia/ui's file-refs.ts), a link to the file: one not
+   read, its words, dotted, why on hover; a path in inline code found there, a link to it (the page opens both in Files) */
+.md .md-picture { display: inline-block; max-width: 100%; text-decoration: none; }
+.md .md-picture > img { display: block; max-width: 100%; max-height: 480px; border: 1px solid var(--ring); border-radius: 4px; }
+.md .md-picture-unread { display: inline; text-decoration-style: dotted; }
+.md a.md-path { text-decoration: none; }
+.md a.md-path > code { color: var(--md-link); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--md-link) 40%, transparent); text-underline-offset: 2px; }
+.md a.md-path:hover > code { text-decoration-color: currentColor; }
 .files .md a:hover { text-decoration-color: currentColor; }
 .files .md ul, .files .md ol { padding-left: 22px; }
 .files .md li { margin: 3px 0; } .files .md li > ul, .files .md li > ol { margin: 3px 0 0; }

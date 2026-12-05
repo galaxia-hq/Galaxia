@@ -2,10 +2,12 @@
 // page (window.marked, window.DOMPurify); raw HTML in a message shown as the agent wrote it, not rendered; links
 // opening apart, a link to something in an app (`ag://<app>/...`, features/apps/links.ts) kept and marked with the app's
 // mark (.ag-link: the page opens it there, src/features/layout/pane-links.ts) -- a link to an actor
-// (`ag://actors/<id>`), and an actor's id named bare, with the actor's avatar instead (actor-links.ts); fenced code
+// (`ag://actors/<id>`), and an actor's id named bare, with the actor's avatar instead (actor-links.ts); a picture of a
+// file an agent wrote, and a path in inline code, drawn from the agent's machine (file-refs.ts); fenced code
 // coloured (codeFence); LaTeX math drawn by KaTeX (tex.ts). And a block a harness's model writes in a reply that its own
 // terminal draws apart (harness_kit's `reply_block`), drawn as a card. Without the vendored scripts, the text as it is.
 import { ACTOR_LINK, linkActors } from "./actor-links";
+import { drawFiles } from "./file-refs";
 import { escapeHtml } from "./html";
 import { codeFence, foldKept } from "./highlight/fence";
 import { hasTex, loadTex, mathBlock, onTexLoaded, TEX_PURIFY, texExtensions, texLoaded, typeset } from "./tex";
@@ -77,6 +79,16 @@ function setUp(): boolean {
         extensions: texExtensions,
       });
       DOMPurify.addHook("afterSanitizeAttributes", (n) => {
+        if (n.tagName === "IMG") {
+          // a picture of a file an agent wrote (`![..](/path/shot.png)`, `~/...`, file://): its path kept, never asked
+          // of the page's own origin -- drawn from the agent's machine (file-refs.ts's drawFiles)
+          const src = n.getAttribute("src") || "";
+          if (FILE_LIKE.test(src) || src.startsWith("~/")) {
+            n.setAttribute("data-file", src);
+            n.removeAttribute("src");
+          }
+          return;
+        }
         if (n.tagName !== "A") return;
         const app = APP_LINK.exec(n.getAttribute("href") || "");
         if (app && app[1] === "actors") {
@@ -245,6 +257,7 @@ export function markdown(text: string, breaks = false): HTMLDivElement {
   box.innerHTML = html; // sanitized by DOMPurify, raw HTML escaped before it
   foldKept(box);
   linkActors(box);
+  drawFiles(box);
   if (texWaiting(html)) {
     // its math typeset once KaTeX loads: the box drawn again
     const stop = onTexLoaded(() => {
@@ -252,6 +265,7 @@ export function markdown(text: string, breaks = false): HTMLDivElement {
       box.innerHTML = markdownHtml(text, breaks) ?? box.innerHTML;
       foldKept(box);
       linkActors(box);
+      drawFiles(box);
     });
   }
   return box;

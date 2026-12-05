@@ -100,6 +100,10 @@ export interface GalaxiaSystem {
     now(channel: string, each: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
     /** the image a call's result holds, as stored in event `row`: {type, data (bytes)} (capability `chat`) */
     image(row: number, call: string, options?: { group?: string }): Promise<JSONObject>;
+    /** what is at each of `paths` (64 at most) on the agent's machine, as its executor sees it (its own, else its task's, else its Local one; none: this machine's), asked for no agent: nothing recorded -> {machine, paths: [{path (as there: a relative one from its executor's folder, `~` expanded), type: "file", "folder", "other", or null -- nothing there, or not one the executor may reach}]} (capability `chat`) */
+    paths(channel: string, paths: unknown[], options?: { group?: string }): Promise<JSONObject>;
+    /** a picture file on the agent's machine, read as agents.paths looks (its executor's `read`, for no agent; none: this machine's) -> {type (its media type, by its name), data (bytes), path (as there, as agents.paths says it)}. Refused: not a picture a browser draws (invalid), bigger than 8 MB, not there or not reached (not_found) (capability `chat`) */
+    imageFile(channel: string, path: string, options?: { group?: string }): Promise<JSONObject>;
     /** the agent's own events from row `first` (to `last`), each clipped -- to its newest, what its model answered that no call has stored yet (the Messages view's) (capability `chat`) */
     history(channel: string, first: number, options?: { last?: number; group?: string }): Promise<JSONObject>;
     /** the context one model call (`read`) was given: each item, in order (Details) (capability `chat`) */

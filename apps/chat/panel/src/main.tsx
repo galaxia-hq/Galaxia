@@ -24,6 +24,7 @@ import { start as startOwnViews, loadOwnViews } from "./chat/own-views";
 import { chatView } from "./chat/views";
 import { provideShell, start as startFrame } from "./frame/frame";
 import { linkChat, linkViews } from "./frame/link";
+import { startFiles } from "./frame/links";
 import { forChat } from "./frame/pane";
 import { HOST } from "./frame/shim";
 import { startPopup } from "./chat/mini/popup";
@@ -77,6 +78,7 @@ async function boot(): Promise<void> {
   provideTranscript();
   provideTerminal();
   linkChat();
+  startFiles(); // (a message's pictures of files and its paths, read from its agent's machine)
   const p = startFrame();
   linkViews(() => chatView(forChat(p)).id === "history");
   startChatViews();

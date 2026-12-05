@@ -1064,6 +1064,22 @@
       "stream": false,
       "doc": "the image a call's result holds, as stored in event `row`: {type, data (bytes)}"
     },
+    "agents.paths": {
+      "where": "both",
+      "params": {"channel": "string", "paths": "array", "group?": "string"},
+      "returns": "object",
+      "capability": "chat",
+      "stream": false,
+      "doc": "what is at each of `paths` (64 at most) on the agent's machine, as its executor sees it (its own, else its task's, else its Local one; none: this machine's), asked for no agent: nothing recorded -> {machine, paths: [{path (as there: a relative one from its executor's folder, `~` expanded), type: \"file\", \"folder\", \"other\", or null -- nothing there, or not one the executor may reach}]}"
+    },
+    "agents.image_file": {
+      "where": "both",
+      "params": {"channel": "string", "path": "string", "group?": "string"},
+      "returns": "object",
+      "capability": "chat",
+      "stream": false,
+      "doc": "a picture file on the agent's machine, read as agents.paths looks (its executor's `read`, for no agent; none: this machine's) -> {type (its media type, by its name), data (bytes), path (as there, as agents.paths says it)}. Refused: not a picture a browser draws (invalid), bigger than 8 MB, not there or not reached (not_found)"
+    },
     "agents.history": {
       "where": "both",
       "params": {"channel": "string", "first": "integer", "last?": "integer", "group?": "string"},

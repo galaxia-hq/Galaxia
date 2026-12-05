@@ -337,6 +337,10 @@
      "invalid",
      "agents.image: row is required"
     ],
+    "agents.image_file": [
+     "invalid",
+     "agents.image_file: channel is required"
+    ],
     "agents.interrupt": [
      "invalid",
      "agents.interrupt: channel is required"
@@ -344,6 +348,10 @@
     "agents.now": [
      "invalid",
      "agents.now: channel is required"
+    ],
+    "agents.paths": [
+     "invalid",
+     "agents.paths: channel is required"
     ],
     "agents.picked_events": [
      "invalid",
@@ -552,6 +560,10 @@
      "invalid",
      "machines.answer: job is required"
     ],
+    "machines.connect": [
+     "invalid",
+     "machines.connect: name is required"
+    ],
     "machines.create": [
      "invalid",
      "machines.create: name is required"
@@ -564,9 +576,25 @@
      "gone",
      "nothing answers at <home>/run/machines.sock: connect ENOENT <home>/run/machines.sock"
     ],
+    "machines.disconnect": [
+     "invalid",
+     "machines.disconnect: name is required"
+    ],
     "machines.jobs": [
      "gone",
      "nothing answers at <home>/run/machines.sock: connect ENOENT <home>/run/machines.sock"
+    ],
+    "machines.serve": [
+     "invalid",
+     "machines.serve: name is required"
+    ],
+    "machines.servers": [
+     "gone",
+     "nothing answers at <home>/run/machines.sock: connect ENOENT <home>/run/machines.sock"
+    ],
+    "machines.unserve": [
+     "invalid",
+     "machines.unserve: name is required"
     ],
     "notify.leave": [
      "not_found",

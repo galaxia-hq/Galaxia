@@ -12,9 +12,12 @@
 //                  coordinator, api/sessions.py)
 //     config.ts    the system tier's `config` calls (apps/config.py)
 //     executors.ts agents.executor: an agent's own executor moved to another machine and folder (step 25.3)
+//     agent_files.ts agents.paths, agents.image_file: what is at paths on an agent's machine, a picture file there
+//                  (what its Chat shows of a message's paths and pictures)
 import type { AgentsParts } from "../interfaces/agents.ts";
 import type { Calls as Dispatch } from "../interfaces/dispatch.ts";
 import type { Routes } from "../interfaces/http.ts";
+import { AgentFiles } from "./agent_files.ts";
 import { Calls } from "./calls.ts";
 import { answers as configAnswers } from "./config.ts";
 import { answers as executorAnswers } from "./executors.ts";
@@ -51,6 +54,7 @@ export class Agents {
       ...startAnswers(this.parts),
       ...configAnswers(this.parts.agents),
       ...executorAnswers(this.parts),
+      ...new AgentFiles(this.parts).answers(),
     });
     addRoutes(this.parts, routes, PART);
   }

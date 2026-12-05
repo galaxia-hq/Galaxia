@@ -2,9 +2,11 @@
 // (.md; a harness's reply block as a .proposed-plan card), a code block folded by a click before drawn folded again.
 // Its code blocks' buttons work by the page's one listener (highlight/fence.ts's codeClick, on the document). Its math
 // typeset once KaTeX loads (tex.ts): each box drawn again then. Its links to actors drawn as the actors are now
-// (actor-links.ts): again each time they change.
+// (actor-links.ts): again each time they change. Its pictures of files and paths drawn from the agent's machine
+// (file-refs.ts).
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { actorsVersion, linkActors, onActors } from "./actor-links";
+import { drawFiles } from "./file-refs";
 import { foldKept } from "./highlight/fence";
 import { markdownHtml, splitReply } from "./md";
 import { onTexLoaded, texLoaded } from "./tex";
@@ -44,6 +46,9 @@ function MarkdownBox({ text, breaks }: Required<MarkdownProps>) {
   useLayoutEffect(() => {
     if (ref.current) linkActors(ref.current);
   }, [html, actors]);
+  useLayoutEffect(() => {
+    if (ref.current) drawFiles(ref.current);
+  }, [html]);
   if (html === null)
     return (
       <div className="md" style={{ whiteSpace: "pre-wrap" }}>

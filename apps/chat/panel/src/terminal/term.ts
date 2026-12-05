@@ -52,7 +52,7 @@ const host = {
   gatherer: (sid: string): string | null => shell.paneWith(sid)?.g || null,
   home: (): Home | null => state.home as Home | null,
   refresh: () => shell.render(true),
-  linkClicked: (uri: string, ev: MouseEvent, sid: string): boolean => linkOpened(uri, ev, false, shell.paneWith(sid)),
+  linkClicked: (uri: string, ev: MouseEvent): boolean => linkOpened(uri, ev, false),
   here: (): string | null => (state.selected ? state.selected[1] : null),
 };
 
@@ -194,7 +194,7 @@ export const term = {
 const linksOf = (t: () => Term | undefined) => ({
   activate(ev: MouseEvent, uri: string) {
     const sid = t()?.sid;
-    if (sid && host.linkClicked(uri, ev, sid)) return;
+    if (sid && host.linkClicked(uri, ev)) return;
     if (!confirm(`Do you want to navigate to ${uri}?\n\nWARNING: This link could potentially be dangerous`)) return;
     const w = window.open();
     if (w) {

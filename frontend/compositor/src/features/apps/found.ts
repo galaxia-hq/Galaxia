@@ -6,6 +6,7 @@
 import type { JSONObject } from "@galaxia/kit/galaxia";
 import type { AppListed, Apps, Instance } from "../../core/model/types";
 import { galaxia } from "../../core/features";
+import { LOCAL } from "@galaxia/ui/home/executors";
 
 type AppInfo = AppListed;
 type Listed = Apps;
@@ -49,18 +50,22 @@ export const loaded = (): Promise<unknown> => first ?? load();
 export const named = (name: string): AppInfo | undefined => listed.apps.find((a) => a.name === name);
 
 /** The app's instance for a gatherer and folder (the open one, where it has one per folder), `channel` attached (an
- * app that joins tasks). `reuse`: of an app with any number, one open at `folder` and in no task, if there is one. */
+ * app that joins tasks). `reuse`: of an app with any number, one open at `folder` and in no task, if there is one.
+ * `machine`: on that machine (step 23: the app placed there; refused, saying so, where it isn't) -- none, or "local":
+ * this one. */
 export const open = async (
   app: string,
   gatherer: string,
   folder: string | null,
   channel?: string | null,
   reuse = false,
+  machine: string | null = null,
 ): Promise<Instance> =>
   (await galaxia.system.apps.open(app, gatherer, {
     ...(folder ? { folder } : {}),
     ...(channel ? { channel } : {}),
     ...(reuse ? { reuse } : {}),
+    ...(machine && machine !== LOCAL ? { machine } : {}),
   } as JSONObject)) as unknown as Instance;
 
 /** A group's apps as the host lists them: its open instances, the agents attached to each, its tasks (the list's read of

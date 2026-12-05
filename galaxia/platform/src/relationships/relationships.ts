@@ -266,6 +266,16 @@ export class Relationships implements Offered {
     return window;
   }
 
+  /** The window that runs the machine tools of the agent of `row` (its session's row) now, by the executor rule
+   * (serving.ts's `heldExecutor`, its Local one at its folder too), its group's windows read first; null: none open --
+   * what agents/' agent_files.ts reads the agent's files through. */
+  async executorFor(row: Row): Promise<Instance | null> {
+    const group = textOf(row.gatherer);
+    if (!group) return null;
+    await this.instances.instancesOf(group, null);
+    return heldExecutor(this.instances, row, this.tasksKept.of(group));
+  }
+
   /** (step 25.3) Every agent's own executor on machine `machine` closed and out of its task -- the machine listed no
    * more (Settings -> Machines' Remove): each such agent's machine tools fall back to this machine, the executor rule's
    * Local one at its folder. Every group's records read first -> the instances closed. */

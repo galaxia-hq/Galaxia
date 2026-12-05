@@ -195,6 +195,8 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
   },
   "agents.now": { where: "both", params: ["channel", "group?"], capability: "chat", stream: true },
   "agents.image": { where: "both", params: ["row", "call", "group?"], capability: "chat", stream: false },
+  "agents.paths": { where: "both", params: ["channel", "paths", "group?"], capability: "chat", stream: false },
+  "agents.image_file": { where: "both", params: ["channel", "path", "group?"], capability: "chat", stream: false },
   "agents.history": {
     where: "both",
     params: ["channel", "first", "last?", "group?"],
@@ -923,6 +925,20 @@ export const TYPED: Readonly<{
     "agents.image": {
       where: "both",
       params: { row: "integer", call: "string", "group?": "string" },
+      returns: "object",
+      capability: "chat",
+      stream: false,
+    },
+    "agents.paths": {
+      where: "both",
+      params: { channel: "string", paths: "array", "group?": "string" },
+      returns: "object",
+      capability: "chat",
+      stream: false,
+    },
+    "agents.image_file": {
+      where: "both",
+      params: { channel: "string", path: "string", "group?": "string" },
       returns: "object",
       capability: "chat",
       stream: false,

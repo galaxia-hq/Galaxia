@@ -61,6 +61,13 @@ export interface AgentsParts {
   moveExecutor?(session: Row, where: { machine: string | null; folder: string }): Promise<Row>;
   /** installer/: app `app` placed on machine `machine` (apps.place's, the caller asked no `manage_apps`) */
   place?(app: string, machine: string): Promise<unknown>;
+  /** relationships/: the window that runs the machine tools of the agent of `session` now, by the executor rule
+   * (serving.ts's heldExecutor: its own, else its task's, else its Local one open at its folder); null: none open --
+   * agent_files.ts reads the agent's files there */
+  executorFor?(session: Row): Promise<Instance | null>;
+  /** apps/: tool `tool` of `instance` called by the platform itself, for no agent -- no access asked, nothing recorded
+   * (agent_files.ts's executor `stat` and `read`) */
+  callTool?(instance: Instance, tool: string, args: Row): Promise<ToolResult>;
   /** (step 26) the reader touched the agent `channel` (of `group`, where known): messaged it from Chat, answered it,
    * renamed it (relationships/' marks/touched.ts) */
   touched?(channel: string, group?: string | null): void;

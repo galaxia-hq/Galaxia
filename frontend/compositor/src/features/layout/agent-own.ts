@@ -14,7 +14,8 @@ import type { OwnSaid } from "../apps/host";
 import type { AppManifest } from "./types";
 
 const manifestOf = (name: string): AppManifest | null => (appHost.named(name) as AppManifest | null) || null;
-const isExecutor = (name: string): boolean => !!(manifestOf(name) as { executor?: unknown } | null)?.executor;
+/** Whether app `name` has the [executor] role (apps.list's `executor`): what @galaxia/ui's executorOf is told. */
+export const isExecutor = (name: string): boolean => !!(manifestOf(name) as { executor?: unknown } | null)?.executor;
 
 /** Agent `c` of group `g`'s own (module doc); null where there is none to tell: no agent, no home, a snapshot. */
 export function ownOf(g: string | null, c: string | null): OwnSaid | null {

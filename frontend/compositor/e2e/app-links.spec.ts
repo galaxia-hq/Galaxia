@@ -1,12 +1,14 @@
 // Links to things in apps (DESIGN.md, "Apps: the platform"): an agent's `[words](ag://<app>/<path>)`, drawn as Chat draws
 // a message (@galaxia/ui's md.ts) with its app's mark, and opened by a click in the app's panel above the actor (features/layout/panes.js's
 // openAppLink), which is handed the link (its galaxia.links.onOpen). The test app is Notepad (tests/apps/notepad/),
-// whose [[links]] take `note/<n>`. Its instance is left open, as apps.spec.ts leaves it; its panel closed.
+// whose [[links]] take `note/<n>`. Its instance is left open, as apps.spec.ts leaves it; its panel closed. And a
+// message's picture of a file and a path in its code, drawn from the agent's machine (@galaxia/ui's file-refs.ts), and
+// a file's path opened on the machine the agent's executor is on.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { appFrame, chat, closePanel, expect, test } from "./test";
+import { appFrame, chat, closePanel, expect, galaxiaAs, homeAs, PASS, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, openActor } from "./home";
 import { appPane, appPanel, project } from "./app-home";
 import { side } from "./sidebar";
@@ -181,6 +183,93 @@ test("a link to a folder, or a path to one, opens it in the app that takes folde
   );
   expect(await instances(page, "shelf")).toEqual([shelf]); // no other made
   await page.request.post("/api/apps/close", { data: { gatherer: GATHERER, instance: shelf } });
+});
+
+/** A picture of 2 x 1 pixels: a PNG's bytes. */
+const PNG = Buffer.from(
+  "89504e470d0a1a0a0000000d4948445200000002000000010806000000f4227f8a0000000e49444154789c63305e55fe1f840112c304a7b66602c10000000049454e44ae426082",
+  "hex",
+);
+
+test("a picture of a file and a path in code an agent writes: drawn from its machine, each opened as its file", async ({
+  page,
+}) => {
+  const { repo } = project();
+  const shot = path.join(repo, "shot.png"),
+    file = path.join(repo, "seen.txt");
+  fs.writeFileSync(shot, PNG);
+  fs.writeFileSync(file, "one\ntwo\n");
+  const opened = await page.request.post("/api/apps/open", {
+    data: { app: "shelf", gatherer: GATHERER, folder: repo },
+  });
+  const shelf = ((await opened.json()) as { id: string }).id;
+  await openActor(page, CLAUDE);
+  await says(
+    page,
+    "said-p1",
+    `![the shot](${shot})\n\nSee \`${file}:2\`, the route \`/no/such/route\` and \`ls ${repo}\`.`,
+  );
+  const box = chat(page).locator("#said-p1");
+  // the picture: its bytes read on the agent's machine (here: this one), never asked of Chat's own origin
+  const img = box.locator("a.md-picture > img");
+  await expect(img).toHaveAttribute("src", /^blob:/);
+  await expect.poll(() => img.evaluate((i: HTMLImageElement) => [i.naturalWidth, i.naturalHeight])).toEqual([2, 1]);
+  // the path that is there: a link; the one that isn't, and a command, as written
+  const paths = box.locator("a.md-path");
+  await expect(paths).toHaveCount(1);
+  await expect(paths).toHaveText(`${file}:2`);
+  await expect(box.locator("code", { hasText: "/no/such/route" })).toBeVisible();
+  await paths.click();
+  const handed = appPanel(page, "shelf").locator("#opened");
+  await expect(handed).toHaveText(`link file/<path...> ${JSON.stringify({ path: file.slice(1) })} L2`);
+  await box.locator("a.md-picture").click();
+  await expect(handed).toHaveText(`link file/<path...> ${JSON.stringify({ path: shot.slice(1) })}`);
+  expect(await instances(page, "shelf")).toEqual([shelf]);
+  await page.request.post("/api/apps/close", { data: { gatherer: GATHERER, instance: shelf } });
+});
+
+test("a file's path from an agent whose executor is on another machine opens in an app on that machine", async ({
+  page,
+}) => {
+  const { repo } = project();
+  // a Shelf open in the group, on this machine: not the one the agent's file is in
+  const opened = await page.request.post("/api/apps/open", {
+    data: { app: "shelf", gatherer: GATHERER, folder: repo },
+  });
+  const here = ((await opened.json()) as { id: string }).id;
+  // the agent's own executor, on machine vm1 at its folder there
+  await homeAs(page, (home) => ({
+    ...home,
+    instances: {
+      ...((home.instances as Record<string, unknown>) || {}),
+      "ex-vm1": {
+        id: "ex-vm1",
+        app: "executor",
+        gatherer: GATHERER,
+        folder: "/home/me/proj",
+        machine: "vm1",
+        agent: CLAUDE_CHANNEL,
+        title: "proj",
+        name: "",
+        data: {},
+      },
+    },
+  }));
+  const asked = await galaxiaAs(page, {
+    "apps.open": (args) => {
+      if (args.machine) throw Object.assign(new Error("Shelf: not placed on vm1"), { kind: "refused" });
+      return PASS;
+    },
+  });
+  await openActor(page, CLAUDE);
+  // a relative path: from the executor's folder there
+  await (await says(page, "said-m1", "[a](src/a.py#L3)")).click();
+  await expect(page.locator(".pane-note")).toHaveText(/Shelf: not placed on vm1/);
+  expect(asked.made("apps.open").filter((a) => a.app === "shelf")).toEqual([
+    expect.objectContaining({ app: "shelf", folder: "/home/me/proj", machine: "vm1" }),
+  ]);
+  await expect(appPane(page, "shelf").filter({ visible: true })).toHaveCount(0); // not this machine's
+  await page.request.post("/api/apps/close", { data: { gatherer: GATHERER, instance: here } });
 });
 
 test("a relative path from an actor with no folder opens nothing and says why", async ({ page }) => {
