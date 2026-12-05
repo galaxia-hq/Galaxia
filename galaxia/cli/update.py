@@ -53,7 +53,6 @@ import argparse
 import datetime
 import fcntl
 import hashlib
-import importlib.util
 import json
 import os
 import shutil
@@ -61,31 +60,18 @@ import subprocess
 import sys
 import tempfile
 import time
-from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 try:
     import tomllib
 except ModuleNotFoundError:                                          # (Python 3.10)
     tomllib = None  # type: ignore[assignment]
 
-#: The services an update may restart, in the order `galaxia restart` takes them: (its name, what it is, the parts
-#: whose code it runs -- a name ending in "*", every part named so -- and what restarting it closes, in plain words).
-SERVICES: Tuple[Tuple[str, str, Tuple[str, ...], str], ...] = (
-    ("log", "the log service", ("core.log",),
-     "Events wait while it restarts; a model call in that moment goes out without context management."),
-    ("machines", "the machines service", ("core.machines",),
-     "Links to your other machines reconnect; what runs on them keeps running."),
-    ("agents", "the agent service", ("agents.service",),
-     "Agents keep running; Chat and the Sidebar catch up as it starts again."),
-    ("context", "the context service", ("agents.context*",),
-     "A model call under way goes out without context management (logged as a gap)."),
-    ("hooks", "the hook servers", ("agents.model_calls", "agents.harness*"),
-     "A reply streaming at that moment is cut."),
+# what a change restarts (WHAT RESTARTS above): core's, the machines service's too (galaxia/core/restarts.py)
+from galaxia.core.restarts import (  # noqa: F401 - SERVICES, WEB, FULL, INSTALLED: this module's, as before
+    FULL, INSTALLED, SERVICES, SUPERVISOR_PARTS, SUPERVISOR_PATHS, WEB, Parts, restarts,
 )
-WEB = ("web", "the platform", "The page and every panel reload; the platform doesn't answer for a few seconds. "
-       "Agents keep running.")
-FULL = ("Every agent ends and every terminal closes; each agent comes back when you message it. App backends start "
-        "again.")
+
 #: what restarting a shipped app's backend closes, and why it restarts; what stopping one whose app is gone closes
 BACKEND_CLOSES = "Its open windows reconnect; a call to it at that moment fails."
 BACKEND_WHY = {"changes": "its code changes", "stale": "it still runs the code of before an earlier update"}
@@ -93,11 +79,6 @@ GONE_CLOSES = "Its app is no longer shipped or installed."
 #: a package's files that are not what its backend runs
 NOT_RUN_FOLDERS = ("test", "tests", "e2e", "__tests__", "examples")
 NOT_RUN_ENDS = (".md", ".test.ts", ".test.tsx", ".test.mjs", ".spec.ts")
-SUPERVISOR_PARTS = ("core.supervisor",)
-#: without a map of parts: the supervisor's own code
-SUPERVISOR_PATHS = ("galaxia/core/supervisor/", "galaxia/utils/terminal/")
-#: a change to one of these: Galaxia installed again (pip), and every Python service restarted
-INSTALLED = ("pyproject.toml", "setup.py", "requirements.txt")
 LOCKFILE = "pnpm-lock.yaml"
 NODE_LEAST = (22, 13)
 #: the go-live check's rough length, in minutes, with every test selected (Dec 2026, on the user's Mac)
@@ -153,87 +134,6 @@ def clean_env(home: str, environ: Optional[Dict[str, str]] = None) -> Dict[str, 
         env.pop(name, None)
     env["GALAXIA_HOME"] = home
     return env
-
-
-# ---------------------------------------------------------------------------------------------------- what restarts
-
-
-class Parts:
-    """The target's map of parts -- tests/selection's own model and parts.toml, read out of git at `rev` -- each
-    changed file's part, and what a part depends on at any depth (its declared deps: every import from one Python part
-    into another is declared, tests/test_selection.py holds that)."""
-
-    def __init__(self, repo: str, rev: str):
-        if tomllib is None:
-            raise UpdateError("no tomllib here")
-        model = git(repo, "show", f"{rev}:tests/selection/model.py")
-        data = tomllib.loads(git(repo, "show", f"{rev}:tests/selection/parts.toml"))
-        tmp = tempfile.mkdtemp(prefix="galaxia-update-map")
-        try:
-            path = os.path.join(tmp, "model.py")
-            with open(path, "w", encoding="utf-8") as fh:
-                fh.write(model)
-            spec = importlib.util.spec_from_file_location("galaxia_update_parts_model", path)
-            if spec is None or spec.loader is None:
-                raise UpdateError("the map of parts could not be read")
-            mod = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(mod)
-        finally:
-            shutil.rmtree(tmp, ignore_errors=True)
-        self.map = mod.Map(root=tmp, data=data, files=[])      # (`files` given: no git asked; the map alone is read)
-        self.names: Set[str] = set(self.map.parts)
-
-    def part_of(self, path: str) -> Optional[str]:
-        return self.map.part_of(path)
-
-    def named(self, patterns: Iterable[str]) -> Set[str]:
-        out: Set[str] = set()
-        for p in patterns:
-            out |= {n for n in self.names if n.startswith(p[:-1])} if p.endswith("*") else ({p} & self.names)
-        return out
-
-    def closure(self, roots: Iterable[str]) -> Set[str]:
-        seen: Set[str] = set()
-        todo = list(roots)
-        while todo:
-            p = todo.pop()
-            if p in seen or p not in self.names:
-                continue
-            seen.add(p)
-            todo.extend(self.map.declared(p))
-        return seen
-
-
-def restarts(files: List[str], parts: Optional[Parts]) -> Dict[str, Any]:
-    """What the changed `files` restart (module doc): {services: [name...] in SERVICES' order, why: {name: a file that
-    makes it}, full: a file that makes it a full restart or ""}."""
-    services: Dict[str, str] = {}
-    full = ""
-    installed = next((f for f in files if f in INSTALLED), None)
-    if installed:                                       # (a dependency's version: every Python process imports them)
-        for name, *_ in SERVICES:
-            services[name] = installed
-    if parts is not None:
-        touched: Dict[str, str] = {}
-        for f in files:
-            part = parts.part_of(f)
-            if part:
-                touched.setdefault(part, f)
-        for name, _, roots, _ in SERVICES:
-            hit = sorted(set(touched) & parts.closure(parts.named(roots)))
-            if hit and name not in services:
-                services[name] = touched[hit[0]]
-        sup = sorted(set(touched) & parts.closure(parts.named(SUPERVISOR_PARTS)))
-        if sup:
-            full = touched[sup[0]]
-    else:
-        python = next((f for f in files if f.startswith("galaxia/") and f.endswith(".py")), None)
-        if python:
-            for name, *_ in SERVICES:
-                services.setdefault(name, python)
-        full = next((f for f in files if f.startswith(SUPERVISOR_PATHS)), "")
-    order = [name for name, *_ in SERVICES if name in services]
-    return {"services": order, "why": {n: services[n] for n in order}, "full": full}
 
 
 # ---------------------------------------------------------------------------------------------------- app backends

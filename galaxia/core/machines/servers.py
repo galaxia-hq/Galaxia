@@ -13,6 +13,13 @@ Standard library, galaxia.core and galaxia.utils alone.
       servers()          each kept, with whether its home answers now (`state`: running | stopped | unreachable)
       record(name)       one kept, or None
 
+AN UPDATE (serve again, its home running there -- its supervisor runs): what restarts there is what `galaxia update`
+would restart for the same change (galaxia/core/restarts.py): the files of this checkout changed since the commit kept
+for it, against this checkout's map of parts -- the services whose code they are in, then the platform, by `galaxia
+restart --<service> ... --web`, the agents going on. The supervisor's own code changed: refused before anything is
+copied (that is a full restart, which ends every agent there: Stop, then start it again). No commit kept for that home
+(or one this checkout no longer has): every service restarted. A home not running there: started.
+
 KEPT in <home>/servers.json (0600): {"servers": {machine: {code, home, port, address, started, commit}}} -- `address`
 the platform's there (http://127.0.0.1:<port>, as its run/address.json says it), `commit` the checkout's here when it
 was copied. Only what it started it stops."""
@@ -25,6 +32,7 @@ import threading
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
+from galaxia.core import restarts as R
 from galaxia.utils import rpc
 
 from . import copying, kinds as K, runner as run
@@ -82,18 +90,36 @@ except (OSError, subprocess.SubprocessError):
     pass
 os.execve(sys.argv[1], sys.argv[1:], env)
 """
+#: Python run there: whether a home's supervisor runs -- the process its run/supervisor.pid names ($1) -> "running", or
+#: "stopped" (no such file, none such process)
+SUPERVISED = r"""import json, os, sys
+try:
+    os.kill(int(json.load(open(sys.argv[1]))["pid"]), 0)
+    print("running")
+except PermissionError:
+    print("running")
+except Exception:
+    print("stopped")
+"""
+#: whether the home there runs (its supervisor does): "running" or "stopped" -- an update's restart, or a start
+RUNNING = r"""h=$(eval echo "$1")
+python3 -c """ + shlex.quote(SUPERVISED) + r""" "$h/run/supervisor.pid"
+"""
 #: what starting runs there: the name the machine is listed by here ($4) kept as what the home calls its own machine
 #: (<home>/machine.json: the platform's machines/ ownLabel, so a window onto it names it so, not "This Mac"), then the
-#: home started -- or, running already (an update), its platform started again on the new code (`galaxia restart` does
-#: either) --, in the login shell's environment (LOGIN_ENV), its output to a log of its own (so nothing of it holds
-#: the connection this runs over), what it said shown, then the address it serves at
+#: home started -- or, its supervisor running already (an update), what the change restarts ($5: `galaxia restart`'s
+#: --<service> ... --web, the module doc's AN UPDATE) started again on the new code --, in the login shell's environment
+#: (LOGIN_ENV), its output to a log of its own (so nothing of it holds the connection this runs over), what it said
+#: shown, then the address it serves at
 START = r"""cd "$1" || exit 1
 h=$(eval echo "$2")
 mkdir -p "$h/logs"
 python3 -c 'import json, sys; open(sys.argv[1], "w").write(json.dumps({"name": sys.argv[2]}) + "\n")' \
   "$h/machine.json" "$4" || exit 1
+what=$5
+[ "$(python3 -c """ + shlex.quote(SUPERVISED) + r""" "$h/run/supervisor.pid")" = running ] || what=
 GALAXIA_HOME="$h" .venv/bin/python -c """ + shlex.quote(LOGIN_ENV) + r""" .venv/bin/galaxia --home "$h" restart \
-  --port "$3" --no-open </dev/null >"$h/logs/server-start.log" 2>&1
+  $what --port "$3" --no-open </dev/null >"$h/logs/server-start.log" 2>&1
 code=$?
 tail -n 20 "$h/logs/server-start.log"
 [ $code -eq 0 ] || exit $code
@@ -125,6 +151,13 @@ def _version(text: str) -> Tuple[int, ...]:
         return tuple(int(x) for x in text.strip().split(".")[:3])
     except ValueError:
         return ()
+
+
+def _words(names: List[str]) -> str:
+    """Services by `galaxia restart`'s names, in words: "the agent service and the platform"."""
+    said = {name: what for name, what, *_ in (*R.SERVICES, R.WEB)}
+    words = [said.get(n, n) for n in names]
+    return ", ".join(words[:-1]) + (" and " if len(words) > 1 else "") + words[-1] if words else "nothing"
 
 
 def _said(ran: Any, most: int = 600) -> str:
@@ -262,6 +295,17 @@ class Servers:
         job.said(f"Node {node}, Python {python}")
         if not home_dir.startswith("/"):
             raise rpc.Invalid(f"{name} said no home folder ({home_dir!r})")
+        job.step(f"Asking whether its home {home} runs there")
+        ran = self._there(transport, RUNNING, [home], run.PROBE_WAIT)
+        what: List[str] = []
+        if ran.ok and run.first_line(ran) == "running":
+            what, full = self._restarting(name, home, source)
+            if full:
+                raise rpc.Invalid(f"Galaxia's supervisor changed ({full}): updating the home there ends every agent "
+                                  "it runs. Stop Galaxia there, then start it again")
+            job.said("it runs: an update, which restarts " + _words(what))
+        else:
+            job.said("it doesn't run: it starts")
         dest = self.jobs._copy_to(job, name, transport, source, to or posixpath.join(home_dir, "galaxia"))
         if dest is None:
             raise rpc.Invalid("Galaxia was not copied there, so there is nothing to start")
@@ -276,8 +320,9 @@ class Servers:
         ran = self._there(transport, BUILD, [dest], BUILD_WAIT)
         if not ran.ok:
             raise rpc.Invalid(f"building Galaxia's page there failed: {_said(ran)}")
-        job.step(f"Starting its home {home}")
-        ran = self._there(transport, START, [dest, home, str(port), name], START_WAIT)
+        job.step(f"Restarting {_words(what)} of its home {home}" if what else f"Starting its home {home}")
+        flags = " ".join(f"--{n}" for n in what)
+        ran = self._there(transport, START, [dest, home, str(port), name, flags], START_WAIT)
         address = address_of((ran.out or b"").decode("utf-8", "replace"))
         if not ran.ok or address is None:
             raise rpc.Invalid(f"Galaxia did not start there: {_said(ran)}")
@@ -286,6 +331,18 @@ class Servers:
         self.kept.put(name, record)
         job.said(f"its platform answers at {address} there")
         job.result = {"machine": name, "address": address, "home": home, "code": dest}
+
+    def _restarting(self, name: str, home: str, source: str) -> Tuple[List[str], str]:
+        """What serving Galaxia again on `name` restarts, its home `home` running there (module doc's AN UPDATE): the
+        services by `galaxia restart`'s names, the platform last; and a file that makes it the supervisor's own change
+        ("": none)."""
+        kept = self.kept.read().get(name) or {}
+        since = kept.get("commit") if kept.get("home") == home else None
+        files = R.changed_since(source, str(since)) if since else None
+        if files is None:                                   # (what it runs unknown: every service)
+            return [n for n, *_ in R.SERVICES] + [R.WEB[0]], ""
+        plan = R.restarts(files, R.parts_at(source, "HEAD"))
+        return [*plan["services"], R.WEB[0]], plan["full"]
 
     # -- stopping
 

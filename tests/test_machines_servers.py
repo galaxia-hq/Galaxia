@@ -12,6 +12,7 @@ import sys
 import tempfile
 import time
 import unittest
+import unittest.mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -31,11 +32,15 @@ def has(argv, script):
     return shlex.quote(script) in argv or script in argv
 
 
-def machine(node="22.22.2", python="3.11.2", install=0, build=0, start=0, there=False, state="running"):
-    """The machine's side played (FakeRunner's answer): each script of servers.py answered as said."""
+def machine(node="22.22.2", python="3.11.2", install=0, build=0, start=0, there=False, state="running",
+            running=False):
+    """The machine's side played (FakeRunner's answer): each script of servers.py answered as said -- `running`, whether
+    the home's supervisor runs there (an update)."""
     def answer(argv, data):
         if has(argv, servers.CHECK):
             return (0, f"{node}\n{python}\n/home/me\n".encode(), b"")
+        if has(argv, servers.RUNNING):
+            return (0, b"running\n" if running else b"stopped\n", b"")
         if has(argv, servers.INSTALL):
             return (install, b"Successfully installed" if not install else b"", b"" if not install else b"No space")
         if has(argv, servers.BUILD):
@@ -93,7 +98,7 @@ class ServeTest(Case):
         self.assertIn("/home/me/galaxia", " ".join(copy[0]))
         start = self.ran(servers.START)[0]
         self.assertEqual(start[:2], ["ssh", "vm"], "run there, over the machine's own transport")
-        self.assertEqual(start[-4:], ["/home/me/galaxia", shlex.quote("~/.galaxia"), "4300", "vm"])
+        self.assertEqual(start[-5:], ["/home/me/galaxia", shlex.quote("~/.galaxia"), "4300", "vm", "''"])
         kept = s.record("vm")
         self.assertEqual(kept["address"], "http://127.0.0.1:4300")
         self.assertEqual((kept["code"], kept["home"], kept["port"]), ("/home/me/galaxia", "~/.galaxia", 4300))
@@ -172,6 +177,95 @@ class ServeTest(Case):
         s.serve("vm")
         with self.assertRaises(rpc.Refused):
             s.serve("vm")
+
+
+class UpdateTest(Case):
+    """Serving again where its home runs: what `galaxia update` would restart for the same change (core's restarts)."""
+
+    def kept(self, s, commit="c0ffee"):
+        s.kept.put("vm", {"code": "/home/me/galaxia", "home": "~/.galaxia", "port": 4300,
+                          "address": "http://127.0.0.1:4300", "started": 1.0, "commit": commit})
+
+    def planned(self, plan, files=("galaxia/agents/service/handlers.py",)):
+        """servers' restarts rule answering `plan` for the files changed since the commit kept, as it was asked."""
+        asked = {}
+        patches = [unittest.mock.patch.object(servers.R, "changed_since",
+                                              lambda repo, rev: asked.setdefault("since", (repo, rev)) and list(files)),
+                   unittest.mock.patch.object(servers.R, "parts_at", lambda repo, rev: "the map"),
+                   unittest.mock.patch.object(servers.R, "restarts",
+                                              lambda f, parts: asked.setdefault("plan", (f, parts)) and plan)]
+        for p in patches:
+            p.start()
+            self.addCleanup(p.stop)
+        return asked
+
+    def test_a_running_home_restarts_what_the_change_restarts_then_the_platform(self):
+        asked = self.planned({"services": ["agents"], "why": {}, "full": ""})
+        s = self.servers(machine(running=True))
+        self.kept(s)
+        job = finished(self.jobs, s.serve("vm", port=4300))
+        self.assertEqual(job["state"], "done", job)
+        self.assertEqual(asked["since"], (self.source, "c0ffee"))
+        self.assertEqual(asked["plan"], (["galaxia/agents/service/handlers.py"], "the map"))
+        self.assertEqual(self.ran(servers.START)[0][-1], shlex.quote("--agents --web"))
+        steps = " ".join(str(x) for x in job.get("steps", []))
+        self.assertIn("the agent service and the platform", steps)
+
+    def test_with_no_commit_kept_every_service_restarts(self):
+        s = self.servers(machine(running=True))
+        job = finished(self.jobs, s.serve("vm", port=4300))
+        self.assertEqual(job["state"], "done", job)
+        self.assertEqual(self.ran(servers.START)[0][-1],
+                         shlex.quote("--log --machines --agents --context --hooks --web"))
+
+    def test_a_change_to_the_supervisor_is_refused_before_anything_is_copied(self):
+        self.planned({"services": ["log", "agents"], "why": {}, "full": "galaxia/core/supervisor/supervisor.py"})
+        s = self.servers(machine(running=True))
+        self.kept(s)
+        job = finished(self.jobs, s.serve("vm", port=4300))
+        self.assertEqual(job["state"], "failed")
+        self.assertIn("supervisor changed (galaxia/core/supervisor/supervisor.py)", job["error"])
+        self.assertIn("Stop Galaxia there, then start it again", job["error"])
+        self.assertFalse([a for a in self.runner.ran if "tar -x" in " ".join(a)], "nothing copied")
+        self.assertFalse(self.ran(servers.START))
+
+    def test_a_home_not_running_is_started_whatever_changed(self):
+        self.planned({"services": [], "why": {}, "full": "galaxia/core/supervisor/supervisor.py"})
+        s = self.servers(machine())
+        self.kept(s)
+        job = finished(self.jobs, s.serve("vm", port=4300))
+        self.assertEqual(job["state"], "done", job)
+        self.assertEqual(self.ran(servers.START)[0][-1], "''")
+
+
+class ChangedSinceTest(unittest.TestCase):
+    """core's changed_since, on a real checkout: what a copy carries that differs from a commit."""
+
+    def test_committed_changed_and_untracked_files_since_a_commit(self):
+        import subprocess
+        repo = tempfile.mkdtemp(prefix="gx-changed-")
+        self.addCleanup(shutil.rmtree, repo, True)
+        g = lambda *a: subprocess.run(["git", "-C", repo, *a], check=True, capture_output=True)  # noqa: E731
+        g("init", "-q")
+        for name in ("a.py", "b.py", ".gitignore"):
+            with open(os.path.join(repo, name), "w") as fh:
+                fh.write("built/\n" if name == ".gitignore" else name)
+        g("add", "-A")
+        g("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "one")
+        first = subprocess.run(["git", "-C", repo, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        with open(os.path.join(repo, "c.py"), "w") as fh:
+            fh.write("c")
+        g("add", "c.py")
+        g("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "two")
+        with open(os.path.join(repo, "a.py"), "w") as fh:     # changed, not committed
+            fh.write("a2")
+        os.makedirs(os.path.join(repo, "built"))
+        for name in ("new.py", "built/out.js"):                # untracked: one carried, one ignored
+            with open(os.path.join(repo, name), "w") as fh:
+                fh.write(name)
+        self.assertEqual(servers.R.changed_since(repo, first), ["a.py", "c.py", "new.py"])
+        self.assertIsNone(servers.R.changed_since(repo, "0" * 40))
+        self.assertIsNone(servers.R.changed_since(tempfile.gettempdir(), first))
 
 
 class StopTest(Case):
@@ -262,9 +356,10 @@ class LoginEnvTest(unittest.TestCase):
 
 
 class StartScriptTest(unittest.TestCase):
-    """START run here, for real, on a stand-in copy: its python the venv's, its `galaxia` a script saying an address."""
+    """START run here, for real, on a stand-in copy: its python the venv's, its `galaxia` a script saying an address and
+    keeping what it was asked (<home>/asked)."""
 
-    def test_the_home_is_told_its_machines_name_then_started_and_its_address_said(self):
+    def start(self, what: str, supervisor_pid=None):
         import subprocess
         root = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, root, True)
@@ -273,16 +368,33 @@ class StartScriptTest(unittest.TestCase):
         os.symlink(sys.executable, os.path.join(code, ".venv", "bin", "python"))
         galaxia = os.path.join(code, ".venv", "bin", "galaxia")
         with open(galaxia, "w") as fh:  # what `galaxia restart` leaves: the address it serves at
-            fh.write('#!/bin/sh\nmkdir -p "$GALAXIA_HOME/run"\necho started\n'
+            fh.write('#!/bin/sh\nmkdir -p "$GALAXIA_HOME/run"\necho started\necho "$@" > "$GALAXIA_HOME/asked"\n'
                      'echo \'{"url": "http://127.0.0.1:4300"}\' > "$GALAXIA_HOME/run/address.json"\n')
         os.chmod(galaxia, 0o755)
+        if supervisor_pid is not None:
+            os.makedirs(os.path.join(home, "run"))
+            with open(os.path.join(home, "run", "supervisor.pid"), "w") as fh:
+                json.dump({"pid": supervisor_pid}, fh)
         env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "SHELL": os.path.join(root, "no-shell"), "HOME": root}
-        ran = subprocess.run(["sh", "-c", servers.START, "sh", code, home, "4300", "gcpvm"], env=env,
+        ran = subprocess.run(["sh", "-c", servers.START, "sh", code, home, "4300", "gcpvm", what], env=env,
                              capture_output=True, text=True, timeout=60)
         self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+        with open(os.path.join(home, "asked")) as fh:
+            asked = fh.read().split()
+        return ran, home, asked
+
+    def test_the_home_is_told_its_machines_name_then_started_and_its_address_said(self):
+        ran, home, asked = self.start("--agents --web")             # (no supervisor runs: the flags dropped)
         with open(os.path.join(home, "machine.json")) as fh:
             self.assertEqual(json.load(fh), {"name": "gcpvm"})
         self.assertEqual(servers.address_of(ran.stdout), "http://127.0.0.1:4300")
+        self.assertEqual(asked, ["--home", home, "restart", "--port", "4300", "--no-open"])
+
+    def test_its_supervisor_running_what_the_change_restarts_is_restarted(self):
+        _, home, asked = self.start("--agents --web", supervisor_pid=os.getpid())
+        self.assertEqual(asked, ["--home", home, "restart", "--agents", "--web", "--port", "4300", "--no-open"])
+        _, home, asked = self.start("--agents --web", supervisor_pid=2 ** 22 + 12345)   # (gone: none such)
+        self.assertEqual(asked, ["--home", home, "restart", "--port", "4300", "--no-open"])
 
 
 class InterfaceTest(unittest.TestCase):
