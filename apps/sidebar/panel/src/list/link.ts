@@ -136,7 +136,10 @@ export interface PanesPart {
   agentItems(
     hs: string[],
     note?: string | null,
+    face?: string | null,
   ): { h: string; mark: Node; text: string; note?: string; picks: AgentPicks }[];
+  /** the avatar the next actor started in `g` is given, in its frame (frame/agent-line.ts's `nextFace`) */
+  nextFace(g: Gatherer | null | undefined, crew?: boolean): string | null;
   readonly taskAppsOpening: Promise<unknown> | null;
   taskKey(gname: string, c: string): string | null;
   taskLayout(k: string): TaskLeft | null;

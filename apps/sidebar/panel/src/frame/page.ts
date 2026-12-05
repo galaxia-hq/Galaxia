@@ -159,6 +159,7 @@ const panes: PanesPart = {
     ST.startSession(gname, cwd, harness, join, false, machine || undefined),
   startable: ST.startable,
   agentItems: ST.agentItems,
+  nextFace: ST.nextFace,
   taskAppsOpening: null,
   taskKey: (gname, c) => taskKeyOf(gname, c),
   taskLayout: () => null,

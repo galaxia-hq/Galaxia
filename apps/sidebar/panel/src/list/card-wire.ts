@@ -25,6 +25,8 @@ export interface AgentPicks {
   machine: string;
   /** what its harness's drop-down is called (none: "Harness"): a line other than a new agent's says whose it is */
   harnessLabel?: string;
+  /** the avatar it shows, the picked harness's badge at its corner (none: the harness's mark alone) */
+  face?: string;
 }
 /** What was picked on that line as it was chosen. */
 export interface AgentPicked {

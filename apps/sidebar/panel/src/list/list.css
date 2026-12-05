@@ -51,7 +51,12 @@
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .br-menu .sep { height: 1px; background: var(--grid); margin: 3px 2px; }
 .row-menu button { grid-template-columns: 16px minmax(0, 1fr); align-items: center; }
-.row-menu button > :is(svg, .badge) { width: 16px; height: 16px; display: block; color: var(--muted); }
+.row-menu button > :is(svg, .badge, img) { width: 16px; height: 16px; display: block; color: var(--muted); }
+/* a new agent's line: the avatar it is given, the picked harness's badge at its corner */
+.row-menu button > .nx { position: relative; width: 16px; height: 16px; display: block; }
+.row-menu button > .nx img { width: 16px; height: 16px; display: block; }
+.row-menu button > .nx .nx-badge { position: absolute; right: -4px; bottom: -3px; width: 10px; height: 10px; display: block; }
+.row-menu button > .nx .nx-badge svg { width: 10px; height: 10px; display: block; }
 .row-menu button .at { grid-column: 2; font-family: inherit; font-size: var(--fs-meta); line-height: 1.35; white-space: normal; }
 /* a small line under an item: the same another way ("on Codex" under "Agent", step 25) -- set in, its mark and words
    smaller, close under the item it belongs to */
@@ -61,6 +66,7 @@
 /* a new agent's line (AgentLine.tsx): "Agent", then its harness and its machine drop-downs on the same line, a note under
    them all */
 .row-menu .agent-line { display: grid; grid-template-columns: max-content minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 1px 4px; }
+.row-menu .agent-line.one-pick { grid-template-columns: max-content minmax(0, 1fr); } /* no machine to pick: the harness's takes its room */
 .row-menu .agent-line .at { grid-column: 1 / -1; padding: 0 8px 3px 34px; color: var(--muted); font-size: var(--fs-meta); line-height: 1.35; }
 .row-menu .agent-line .pick { width: 100%; min-width: 0; padding: 2px 4px; border: 1px solid var(--ring); border-radius: 5px;
   background: var(--surface); color: var(--ink); font: inherit; font-size: var(--fs-meta); cursor: pointer; }

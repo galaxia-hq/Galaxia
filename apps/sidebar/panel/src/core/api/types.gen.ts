@@ -1619,6 +1619,8 @@ export interface components {
       changed?: number;
       /** @description its database could not be read */
       error?: string;
+      /** @description the avatar the next actor started in it is given (avatars.ts's `next_avatar`); none: no pictures */
+      next_avatar?: string | null;
     };
     /**
      * Handles

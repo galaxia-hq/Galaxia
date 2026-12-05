@@ -135,6 +135,10 @@ test("a folder's + in the Sidebar: its Agent starts one there on the default har
     await expect(pick(page, "Machine")).toHaveValue("local");
     await expect(options(page, "Machine")).toHaveText(["This Mac"]);
     await expect(menuItem(page, "on Codex")).toHaveCount(0);
+    // its face: the avatar the group's next actor is given (the home's next_avatar), the harness picked at its corner
+    const face = menuItem(page, "Agent").locator(".nx img");
+    await expect(face).toHaveAttribute("src", /\/avatars\/[a-z0-9_-]+\/[a-z0-9_-]+\.svg$/);
+    await expect(menuItem(page, "Agent").locator(".nx .nx-badge svg")).toHaveCount(1);
     await menuItem(page, "Agent").click();
     await expect.poll(() => asked).toEqual([{ group: GATHERER, cwd: "/work/demo", harness: "claude" }]);
     await expect.poll(async () => (await treeOf(page)).filed[CLAUDE_CHANNEL]).toBe(ideas); // filed there once started

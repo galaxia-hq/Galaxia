@@ -17,7 +17,9 @@
 // given -- never given first, in a fixed shuffled order (`order`), so kinds and hues mix. An actor whose picture is no
 // longer in the folder is given another in the same way; with no pictures at all, none is given, and the page draws
 // the actor's harness's mark. Each actor carries its picture's hue and motion too (`avatar_hue`, `avatar_motion`), for
-// the page to draw it at work, and the line it says before its first message (`avatar_hello`).
+// the page to draw it at work, and the line it says before its first message (`avatar_hello`). And each group carries
+// the picture the next actor started in it would be given now (`next_avatar`: the same pick, nothing kept), for the
+// list's "+" to show on its new agent's line -- another started first, the next home read says the one after.
 //
 // A coordinator agent -- one the user started, or a lead (relationships/leads.ts) -- is given a picture and keeps it
 // like any actor (step 26: the fixed manager picture gone): the page draws it in a hexagon in its circle's place
@@ -61,7 +63,7 @@ function folder(p: string): boolean {
     return false;
   }
 }
-type Home = { gatherers: { name: string; agents: Agent[] }[] };
+type Home = { gatherers: { name: string; agents: Agent[]; next_avatar?: string | null }[] };
 type Key = string; // `${group}\u0000${channel}`
 
 const key = (g: string, c: string): Key => `${g}\u0000${c}`;
@@ -212,6 +214,61 @@ export class Avatars implements AvatarsOffered {
     return this.kept()[0];
   }
 
+  /** {picture: when it was last given (ISO)}, read-only: {} when none is kept yet. */
+  private lastGiven(): Map<string, string> {
+    return this.store.reading((db) => {
+      if (!db || !hasTable(db, "avatars")) return new Map<string, string>();
+      const got = db.prepare("SELECT avatar, max(at) AS at FROM avatars GROUP BY avatar").all() as {
+        avatar: string;
+        at: string;
+      }[];
+      return new Map(got.map((r) => [r.avatar, r.at]));
+    });
+  }
+
+  /** The picture of `pool` an actor newly started is given (`assign`): one in a hue none of `taken` (its group's other
+   * open actors' hues) is, then one none of `held` (the home's actors' pictures) is, then the least recently given
+   * (`last`), then in the fixed shuffled order. */
+  private static pick(
+    pool: Map<string, string>,
+    taken: Set<string | undefined>,
+    held: Set<string>,
+    last: Map<string, string>,
+  ): string {
+    let pick = "";
+    let best: unknown[] | null = null;
+    for (const n of pool.keys()) {
+      const k = [taken.has(pool.get(n)), held.has(n), last.get(n) ?? "", Avatars.order(n)];
+      if (best === null || compareKeys(k, best) < 0) {
+        best = k;
+        pick = n;
+      }
+    }
+    return pick;
+  }
+
+  /** Each group of `home` with its `next_avatar` (module doc): `pick` for an actor started in it now, from `kept` (each
+   * actor's picture) -- nothing kept; null with no pictures. */
+  private withNext<H extends Home>(home: H, kept: Map<Key, string>, pool: Map<string, string>): H {
+    const last = pool.size ? this.lastGiven() : new Map<string, string>();
+    const own = (g: { name: string }, a: Agent): string | null => {
+      const got = kept.get(key(g.name, String(a.channel)));
+      return got !== undefined && pool.has(got) ? got : null;
+    };
+    const held = new Set(home.gatherers.flatMap((g) => g.agents.map((a) => own(g, a))).filter((x): x is string => !!x));
+    for (const g of home.gatherers) {
+      if (!pool.size) {
+        g.next_avatar = null;
+        continue;
+      }
+      const taken = new Set(
+        g.agents.filter((b) => b.status !== CLOSED && own(g, b)).map((b) => pool.get(own(g, b) as string)),
+      );
+      g.next_avatar = Avatars.pick(pool, taken, held, last);
+    }
+    return home;
+  }
+
   /** Which line an actor newly given a picture says, `said` what the actors given one before say (oldest first): at
    * random, of the STYLES its round has not said yet -- rounds of STYLES actors, one after another -- so the next actor
    * says another and every style comes round in turn; a round's first not the line just said. */
@@ -251,7 +308,7 @@ export class Avatars implements AvatarsOffered {
   }
 
   /** Each actor of `home` with no picture given one, kept, and the line it says (`nextSaid`); every actor's `avatar`
-   * set. */
+   * set, and each group's `next_avatar` (`withNext`). */
   assign<H extends Home>(home: H): H {
     const pool = this.pictures();
     let [has, said] = this.kept();
@@ -259,7 +316,7 @@ export class Avatars implements AvatarsOffered {
       !pool.size ||
       home.gatherers.every((g) => g.agents.every((a) => pool.has(has.get(key(g.name, String(a.channel))) ?? "\u0000")))
     )
-      return this.attach(home, has, pool, said); // each has its own: nothing to write
+      return this.withNext(this.attach(home, has, pool, said), has, pool); // each has its own: nothing to write
     const created = (a: Agent) => (a.created || a.last || 0) as number;
     const actors = home.gatherers
       .flatMap((g) => g.agents.map((a) => [g, a] as const))
@@ -293,15 +350,7 @@ export class Avatars implements AvatarsOffered {
         const taken = new Set(
           g.agents.filter((b) => b !== a && b.status !== CLOSED && own(g, b)).map((b) => pool.get(own(g, b) as string)),
         );
-        let pick = "";
-        let best: unknown[] | null = null;
-        for (const n of pool.keys()) {
-          const k = [taken.has(pool.get(n)), held.has(n), last.get(n) ?? "", Avatars.order(n)];
-          if (best === null || compareKeys(k, best) < 0) {
-            best = k;
-            pick = n;
-          }
-        }
+        const pick = Avatars.pick(pool, taken, held, last);
         const line = this.nextSaid(told);
         has.set(key(g.name, String(a.channel)), pick);
         last.set(pick, at);
@@ -317,7 +366,7 @@ export class Avatars implements AvatarsOffered {
       );
       for (const r of given) put.run(...r);
     });
-    return this.attach(home, has, pool, said);
+    return this.withNext(this.attach(home, has, pool, said), has, pool);
   }
 
   avatars<H extends { gatherers: { name: string; agents: Record<string, unknown>[] }[] }>(home: H): H {

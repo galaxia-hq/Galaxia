@@ -44,12 +44,12 @@ import { el } from "../page/dom";
 import { harnessBadge, harnessName } from "../page/harness";
 import { ICONS, strokeIcon } from "../page/icons";
 import { state } from "../page/state";
-import { agentItems, choices, crewItems, pickedOr } from "./agent-line";
+import { agentItems, choices, crewItems, nextFace, pickedOr } from "./agent-line";
 import { appMarkImg, appNamed, appsFound } from "./apps";
 import { galaxia } from "./features";
 import { appsOnlyKey } from "./shown";
 
-export { agentItems, rowPop };
+export { agentItems, nextFace, rowPop };
 
 /** The form for a new actor under a group's row (state.adding): its group, the directory, the harness, the machine it
  * runs its commands on (none: This Mac), why not. */
@@ -294,7 +294,7 @@ export function startMenu(g: Gatherer, folder: Folder | null = null): StartMenu 
   const starting = ours && startIn.g === g.name && startIn.folder === fid ? String(state.starting!.harness) : "";
   const key = `start:${g.name}${at}`;
   const items: MenuItem[] = [
-    ...agentItems(hs).map(({ h, ...it }) => ({
+    ...agentItems(hs, null, nextFace(g)).map(({ h, ...it }) => ({
       ...it,
       run: (_b: HTMLElement, picked?: AgentPicked) => {
         const p = pickedOr(h, picked);
@@ -392,7 +392,7 @@ export function cardStartPress(which: "new" | "more", g: Gatherer, f: Folder | n
     openPop(key, at, {
       menu: {
         head: `New actor in ${f ? place : titleOf(g)}`,
-        items: agentItems(hs).map(({ h, ...it }) => ({
+        items: agentItems(hs, null, nextFace(g)).map(({ h, ...it }) => ({
           ...it,
           run: (_b: HTMLElement, picked?: AgentPicked) => {
             const p = pickedOr(h, picked);

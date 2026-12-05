@@ -26,10 +26,19 @@ export function AgentLine({
   const [harness, setHarness] = useState(picks.harness);
   const [machine, setMachine] = useState(picks.machine);
   const mark = (picks.harnesses.find((h) => h.value === harness) || picks.harnesses[0])?.html || "";
+  // the avatar the new agent is given, the harness picked at its corner (as the list draws an actor); else its mark
+  const face = picks.face ? (
+    <span className="mk nx">
+      <img src={picks.face} alt="" draggable="false" />
+      <span className="nx-badge" dangerouslySetInnerHTML={{ __html: mark }} />
+    </span>
+  ) : (
+    <span className="mk" style={{ display: "contents" }} dangerouslySetInnerHTML={{ __html: mark }} />
+  );
   return (
-    <div className="agent-line" role="group" aria-label={text}>
+    <div className={"agent-line" + (picks.machines.length ? "" : " one-pick")} role="group" aria-label={text}>
       <button type="button" role="menuitem" {...button} onClick={() => go({ harness, machine })}>
-        <span className="mk" style={{ display: "contents" }} dangerouslySetInnerHTML={{ __html: mark }} />
+        {face}
         <span className="nm">{text}</span>
       </button>
       <select

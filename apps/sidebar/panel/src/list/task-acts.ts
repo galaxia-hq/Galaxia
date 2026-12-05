@@ -165,7 +165,7 @@ export function addItems(g: Gatherer, k: string): { where: string; items: AddIte
   return {
     where,
     items: [
-      ...L.panes.agentItems(hs, "a new agent in the same directory").map(({ h: hn, ...it }) => ({
+      ...L.panes.agentItems(hs, "a new agent in the same directory", L.panes.nextFace(g)).map(({ h: hn, ...it }) => ({
         ...it,
         run: (picked?: AgentPicked) => void addToTask(g.name, k, picked?.harness || hn, picked?.machine),
       })),

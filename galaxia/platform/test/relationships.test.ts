@@ -431,6 +431,36 @@ describe("the marks (relationships/marks/) and the avatars (agents/avatars.ts)",
     assert.ok(["meow", "purr", "hiss", "mrrp"].includes(cat.avatar_hello as string));
   });
 
+  it("says, for each group, the picture the next actor started in it is given -- and that actor is given it", () => {
+    const { home, store } = platform();
+    const dir = path.join(home, "pics");
+    for (const [kind, name, hue] of [
+      ["animal", "cat-red", "red"],
+      ["animal", "dog-blue", "blue"],
+      ["food", "pepper-green", "green"],
+    ]) {
+      fs.mkdirSync(path.join(dir, kind), { recursive: true });
+      fs.writeFileSync(path.join(dir, kind, `${name}.svg`), `<svg data-hue="${hue}"></svg>`);
+    }
+    const pictures = new Avatars(store, dir);
+    type G = { name: string; agents: Row[]; next_avatar?: string | null };
+    const read = (gs: G[]) => pictures.avatars({ gatherers: gs }).gatherers;
+    const [g1, h1] = read([
+      { name: "g", agents: [{ channel: "a", last: 1 }] },
+      { name: "h", agents: [] },
+    ]);
+    const a = g1.agents[0].avatar as string;
+    assert.ok(g1.next_avatar && g1.next_avatar !== a, "a hue its open actor doesn't have");
+    assert.ok(h1.next_avatar && h1.next_avatar !== a, "one no actor in the home has");
+    const next = g1.next_avatar;
+    const [g2] = read([{ name: "g", agents: [{ channel: "a" }, { channel: "b", last: 2 }] }]);
+    assert.equal(g2.agents[1].avatar, next, "the next actor given the one said");
+    assert.ok(![a, next].includes(g2.next_avatar as string), "and the one after said in its place");
+    const none = new Avatars(store, path.join(home, "no-pictures"));
+    const bare = none.avatars({ gatherers: [{ name: "g", agents: [] as Row[] } as G] });
+    assert.equal(bare.gatherers[0].next_avatar, null, "no pictures: none");
+  });
+
   it("gives a coordinator agent a picture of the pool and keeps it; an actor made a lead keeps the one it had", () => {
     const { home, store } = platform();
     const dir = path.join(home, "pics");

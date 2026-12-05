@@ -2,9 +2,12 @@
 // draws them): the harness it runs on, the default picked to begin with (Settings -> General's), and the machine it runs
 // its commands on, This Mac picked to begin with (Settings -> Machines', as the executor picker lists them: @galaxia/ui's
 // machinesOffered) -- and what was picked on it as it was chosen. The list's "+", the hover card's "+ actor" and a task's
-// "+" each offer it (frame/starts.ts, list/task-acts.ts). And the coordinator agent's line of a group's or a folder's "+"
-// (crewItems): the harness's drop-down alone.
+// "+" each offer it (frame/starts.ts, list/task-acts.ts). Its face: the avatar the next actor of its group is given (the
+// home's `next_avatar`), the picked harness's badge at its corner -- as the list draws an actor -- else the harness's
+// mark. And the coordinator agent's line of a group's or a folder's "+" (crewItems): the harness's drop-down alone, the
+// next avatar in a coordinator agent's hexagon.
 import { ago } from "@galaxia/ui/format";
+import { avatarSrc as pictureOf } from "@galaxia/ui/stage/model";
 import { LOCAL, machinesOf, machinesOffered, THIS_MAC } from "@galaxia/ui/home/executors";
 import type { AgentPicked, AgentPicks } from "../list/card-wire";
 import type { MenuItem } from "../list/host";
@@ -16,11 +19,17 @@ import { htmlOf } from "../list/menu-popup";
 import { harnessBadge, harnessName } from "../page/harness";
 import { state } from "../page/state";
 
+/** Where the avatar the next actor started in `g` is given is (the home's `next_avatar`), in its frame -- a coordinator
+ * agent's (`crew`) in a hexagon; null: none to show (no pictures, no group). */
+export const nextFace = (g: Gatherer | null | undefined, crew = false): string | null =>
+  g && g.next_avatar ? pictureOf({ avatar: g.next_avatar, role: crew ? "coordinator" : null }) : null;
+
 /** The line, of the harnesses `hs` (startable's: the default first) -- `note` under it; `h`: the harness picked to
- * begin with. None: no harness runs here. */
+ * begin with; `face`, the avatar it shows (nextFace). None: no harness runs here. */
 export function agentItems(
   hs: string[],
   note: string | null = null,
+  face: string | null = null,
 ): { h: string; mark: SVGSVGElement; text: string; note?: string; picks: AgentPicks }[] {
   const [first] = hs;
   if (!first) return [];
@@ -30,6 +39,7 @@ export function agentItems(
     machines: machines.map((m) => ({ value: m.name, label: m.label, trouble: m.trouble })),
     harness: first,
     machine: LOCAL,
+    ...(face ? { face } : {}),
   };
   return [{ h: first, mark: harnessBadge(first), text: "Agent", ...(note ? { note } : {}), picks }];
 }
@@ -61,7 +71,7 @@ export function crewItems(g: Gatherer, node: string, hs: string[]): MenuItem[] {
           },
         ]
       : [];
-  return agentItems(hs).map(({ h, picks, ...it }) => ({
+  return agentItems(hs, null, nextFace(g, true)).map(({ h, picks, ...it }) => ({
     ...it,
     text: "Coordinator agent",
     picks: { ...picks, machines: [], harnessLabel: "Coordinator agent's harness" },
