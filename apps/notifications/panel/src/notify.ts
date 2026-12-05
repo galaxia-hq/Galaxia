@@ -7,7 +7,8 @@
 // once. An app's only where the app asked: "ag" in its `show` for the pop-up, "system" for the computer's -- neither,
 // it is only listed (a quiet one); an actor's only while the reader keeps actors' pop-ups (the choice `actors`). Nothing
 // for what the reader has in front of them -- its pane or panel shown, the page in front -- nor for what was there as
-// the first home came.
+// the first home came; nor anything from a page that is QUIET (29.3: one of the desktop app's windows, another of them
+// in front -- or none, and this not the main window: what wants the reader is said once, by the one whose part it is).
 //
 // It reads the home (home.watch: home.ts), the apps found (apps.list: their names and marks) and what the apps offer
 // (contributions.watch), through `galaxia` alone, and asks the rest of whoever hosts it (NotifyHost): what the page
@@ -121,6 +122,7 @@ export function startNotify(host: NotifyHost): () => void {
     const before = was;
     if (before === null) host.ready?.();
     was = new Set(now.keys());
+    if (shown.quiet) return; // (another window's to say: what came here meanwhile is not new there either)
     const heed = host.heed();
     const fresh = freshOf(now, before, heed.actors, inFront);
     if (!fresh.length) return;

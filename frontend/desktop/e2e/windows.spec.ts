@@ -1,12 +1,14 @@
-// An item in a window of its own, in the app (DESIGN.md, "Step 29"; main.ts's openWindow, browsers.ts's addWindow and
-// dropWindow): an actor's pane taken out of the app's window from its menu is a second window of the app's, holding it
-// alone, closed with it; a Browser's panel taken out so takes its native page along -- drawn over the panel in the new
-// window -- and hands it back to the app's window, still open, as that window closes. Its code built again (relaunch.ts),
-// the app relaunches once the user lets go of the mouse, its item's window kept and opened again as it starts. Dragged
-// out (29.2: drag-out.ts), a snapshot of it follows the pointer out of the window -- the pointer the app reads played
-// here -- the window it would open loaded out of sight, then shown where the snapshot was; however the drag ends,
-// nothing is left. A screen tab, its Browser's page with it, in a window of its own. A real platform from this checkout
-// (its harnesses stubbed), the Browser app (e2e/apps.ts), a local test site.
+// A window of its own, in the app (DESIGN.md, "Step 29"; main.ts's openWindow, browsers.ts's addWindow and dropWindow):
+// an actor's pane taken out of the app's window from its menu is a second window of the app's -- a whole Galaxia since
+// 29.3, its list, top bar and tabs, starting with that pane -- closed once its last tab is; a Browser's panel taken out
+// so takes its native page along -- drawn over the panel in the new window -- and hands it back to the app's window,
+// still open, as that window closes. Its code built again (relaunch.ts), the app relaunches once the user lets go of the
+// mouse, its window kept with its tabs and opened again as it starts. Dragged out (29.2: drag-out.ts), a snapshot of it
+// follows the pointer out of the window -- the pointer the app reads played here -- the window it would open loaded out
+// of sight, then shown with what was dragged where the snapshot was; however the drag ends, nothing is left. A screen
+// tab, its Browser's page with it, in a window of its own. (29.3) The windows together: a click on what another holds
+// goes there; a tab over another window's bar, its snapshot out of sight; put there, closed where it came from. A real
+// platform from this checkout (its harnesses stubbed), the Browser app (e2e/apps.ts), a local test site.
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -239,7 +241,23 @@ test.afterAll(async () => {
   rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 });
 
-test("an actor's pane in a window of its own: a second window of the app's holding it alone, closed with it", async () => {
+/** The preload's bridge, as a page of the app's has it (29.3's calls of it the tests make). */
+type Desktop = {
+  agApp: {
+    goTo: (task: string, group: string, item: string) => Promise<boolean>;
+    tabOver: (on: boolean) => void;
+    tabIn: (tab: string) => void;
+  };
+};
+/** The app menu's key `k` (newTab, closeTab) pressed in its window of its own, as the menu hands it the page. */
+const keyInOwn = (app: ElectronApplication, k: string) =>
+  app.evaluate(({ BrowserWindow }, key) => {
+    BrowserWindow.getAllWindows()
+      .find((w) => w.webContents.getURL().includes("?window="))
+      ?.webContents.send("ag:key", key);
+  }, k);
+
+test("an actor's pane in a window of its own: a whole Galaxia holding it, closed once its last tab is", async () => {
   const { app, page } = await launch();
   try {
     await alone(page, agent);
@@ -248,13 +266,27 @@ test("an actor's pane in a window of its own: a second window of the app's holdi
     await page.locator(".row-menu[role=menu]").getByRole("menuitem", { name: "Open in new window" }).click();
     const other = await ownPage(app);
     await expect(chat(other).locator("#pane-here > .pane-top")).toBeVisible({ timeout: 30_000 }); // its actor's Chat
-    await expect(other.locator(".topbar")).toBeHidden(); // no top bar, list or tabs
-    await expect(other.locator(".side")).toBeHidden();
+    await expect(other.locator(".topbar")).toBeVisible(); // its top bar, list and tabs
+    await expect(other.locator(".side")).toBeVisible();
+    await expect(other.locator(".lay-tabs:visible .lay-tab")).toHaveCount(1);
     await expect(other.locator("#top-row .app-pane[data-app=browser]")).toHaveCount(0); // its task's Browser not with it
     await expect(page.locator("#pane-here")).toBeHidden(); // closed in the app's window: its Browser alone there
     expect((await windowsOf(app)).length).toBe(2);
-    // its × closes it, and its window
+    // (29.3) what each window holds told the app: the app's window asking for its actor is sent to this one
+    const task = `g\u0000t${await taskOf(agent)}`;
+    await expect
+      .poll(() => page.evaluate(([k, c]) => (window as unknown as Desktop).agApp.goTo(k, "g", c), [task, agent] as const))
+      .toBe(true);
+    await expect(page.locator("#pane-here")).toBeHidden(); // (nothing opened in the app's window)
+    // a tab of its own, closed again; its pane closed: the window stays; its last tab closed: it closes
+    await keyInOwn(app, "newTab");
+    await expect(other.locator(".lay-tabs:visible .lay-tab")).toHaveCount(2);
+    await keyInOwn(app, "closeTab");
+    await expect(other.locator(".lay-tabs:visible .lay-tab")).toHaveCount(1);
     await chat(other).locator("#pane-close").click();
+    await new Promise((r) => setTimeout(r, 500));
+    expect((await windowsOf(app)).length).toBe(2);
+    await keyInOwn(app, "closeTab");
     await until(async () => (await windowsOf(app)).length === 1, 15_000);
     expect(main(await windowsOf(app))).toBeTruthy();
   } finally {
@@ -371,6 +403,7 @@ test("dragged out: its snapshot follows the pointer out of the window, its windo
   try {
     await smallAlone(app, page);
     const { from, out } = await carriedOut(app, page);
+    console.log("DEBUG page", JSON.stringify(await page.evaluate(() => ({ w: innerWidth, h: innerHeight, work: document.querySelector(".work")?.getBoundingClientRect() }))));
     const one = snapshotOf(await allWindows(app))!.content;
     expect(one.x).toBeLessThanOrEqual(out.x); // the point held under the pointer: its top left above and left of it
     expect(one.y).toBeLessThanOrEqual(out.y);
@@ -386,11 +419,21 @@ test("dragged out: its snapshot follows the pointer out of the window, its windo
     await until(async () => {
       const ws = await allWindows(app);
       return ws.length === 2 && !!loadedOf(ws)?.visible;
-    }, 15_000);
+    }, 15_000).catch(async (e) => {
+      console.log("DEBUG windows:", JSON.stringify(await allWindows(app)), JSON.stringify(two));
+      throw e;
+    });
+    // (29.3) the window around where the snapshot was: its list and bars around the pane, as wide as a window opens --
+    // kept whole on its display
     const shown = loadedOf(await allWindows(app))!.content;
-    expect([shown.x, shown.y, shown.width, shown.height]).toEqual([two.x, two.y, two.width, two.height]);
+    console.log("DEBUG", JSON.stringify({ shown, two, one, area: await app.evaluate(({ screen }) => screen.getPrimaryDisplay().workArea) }));
+    expect(shown.y).toBeLessThan(two.y);
+    expect(shown.x).toBeLessThan(two.x);
+    expect(shown.width).toBeGreaterThan(two.width);
+    expect(shown.height).toBeGreaterThan(two.height);
     const other = await ownPage(app);
     await expect(chat(other).locator("#pane-here > .pane-top")).toBeVisible({ timeout: 30_000 });
+    await expect(other.locator(".side")).toBeVisible();
     await expect(page.locator("#pane-here")).toBeHidden(); // closed in the app's window
   } finally {
     await pointerAt(app, null).catch(() => {});
@@ -471,7 +514,7 @@ test("a screen tab in a window of its own: its task there as it was, its Browser
     await expect(other.locator("#top-row .app-pane[data-app=browser]")).toHaveCount(1, { timeout: 30_000 });
     await expect(chat(other).locator("#pane-here > .pane-top, .fl-grip").first()).toBeVisible({ timeout: 30_000 });
     await until(async () => shownIn(own(await windowsOf(app))), 30_000);
-    await expect(other.locator(".lay-tabs:visible")).toHaveCount(0);
+    await expect(other.locator(".lay-tabs:visible .lay-tab")).toHaveCount(1); // (29.3: its one tab, in a whole Galaxia)
     await expect(panel).toHaveCount(0); // its tab closed in the app's window
     await until(async () => (await allWindows(app)).length === 2, 10_000); // (the snapshot gone)
   } finally {
@@ -480,7 +523,59 @@ test("a screen tab in a window of its own: its task there as it was, its Browser
   }
 });
 
-test("its code built again: the app relaunches once the user lets go, its item's window kept, and opened again at its start", async () => {
+test("a tab over another window's bar: its snapshot out of sight there; put there, closed where it came from", async () => {
+  const { app, page } = await launch();
+  try {
+    await smallAlone(app, page);
+    // another window of the app's: the actor's pane in it
+    await chat(page).locator("#pane-here > .pane-top").click({ button: "right" });
+    await page.locator(".row-menu[role=menu]").getByRole("menuitem", { name: "Open in new window" }).click();
+    const other = await ownPage(app);
+    await expect(other.locator(".lay-tabs:visible .lay-tab")).toHaveCount(1, { timeout: 30_000 });
+    // the app's window's tab dragged off its bar, out of the window: its snapshot in sight (a drag cut off meanwhile --
+    // its window no longer in front, the other's just opened taking it -- picked up again, three times at most)
+    const chip = page.locator(".lay-tabs:visible .lay-tab").first();
+    const id = (await chip.getAttribute("data-id"))!;
+    let b = (await chip.boundingBox())!;
+    for (let tries = 1; ; tries++) {
+      await onMain(app, "front");
+      const c = await mainContent(app);
+      await pointerAt(app, { x: c.x + 100, y: c.y + 100 });
+      b = (await chip.boundingBox())!;
+      await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(b.x + b.width / 2 + 10, b.y + b.height / 2 + 10, { steps: 3 });
+      await page.mouse.move(b.x + b.width / 2 + 40, b.y + 120, { steps: 4 });
+      await pointerAt(app, { x: c.x + c.width + 150, y: c.y + 200 });
+      try {
+        await until(async () => !!snapshotOf(await allWindows(app))?.visible, 8_000);
+        break;
+      } catch (e) {
+        if (tries >= 3) throw e;
+        await pointerAt(app, { x: c.x + 100, y: c.y + 100 });
+        await page.keyboard.press("Escape");
+        await page.mouse.up();
+        await until(async () => (await allWindows(app)).length === 2, 10_000);
+      }
+    }
+    // over the other window's bar, which would take it: out of sight; off it, in sight again
+    await other.evaluate(() => (window as unknown as Desktop).agApp.tabOver(true));
+    await until(async () => snapshotOf(await allWindows(app))?.visible === false, 5_000);
+    await other.evaluate(() => (window as unknown as Desktop).agApp.tabOver(false));
+    await until(async () => !!snapshotOf(await allWindows(app))?.visible, 5_000);
+    // put there: closed in the app's window (its only tab: emptied, a new tab again), no window opened for it
+    await other.evaluate((tab) => (window as unknown as Desktop).agApp.tabIn(tab), id);
+    await expect(page.locator("#top-row .app-pane[data-app=browser]")).toHaveCount(0, { timeout: 10_000 });
+    await page.mouse.move((await page.evaluate(() => window.innerWidth)) + 150, b.y + 200, { steps: 4 });
+    await page.mouse.up();
+    await until(async () => (await allWindows(app)).length === 2, 10_000); // the app's and the other: nothing else
+  } finally {
+    await pointerAt(app, null).catch(() => {});
+    await app.close();
+  }
+});
+
+test("its code built again: the app relaunches once the user lets go, its window kept with its tabs, opened again at its start", async () => {
   const { app, page } = await launch();
   const extra = path.join(DESKTOP, "dist", "zz-e2e-rebuilt.js"); // (a build's change, as `pnpm build` would make one)
   let userData = "";
@@ -498,7 +593,9 @@ test("its code built again: the app relaunches once the user lets go, its item's
     await alone(page, agent);
     await chat(page).locator("#pane-here > .pane-top").click({ button: "right" });
     await page.locator(".row-menu[role=menu]").getByRole("menuitem", { name: "Open in new window" }).click();
-    await ownPage(app);
+    const other = await ownPage(app);
+    await keyInOwn(app, "newTab"); // (29.3: a second tab in it, kept with it)
+    await expect(other.locator(".lay-tabs:visible .lay-tab")).toHaveCount(2);
     // the user holding the mouse's button in the page (a drag): built meanwhile, no relaunch yet
     const bar = (await page.locator("#tab-slot").boundingBox())!;
     await page.mouse.move(bar.x + bar.width - 20, bar.y + bar.height / 2);
@@ -509,9 +606,10 @@ test("its code built again: the app relaunches once the user lets go, its item's
     await page.mouse.up(); // let go: relaunched
     await until(async () => (await relaunched()) === 1, 10_000);
     const kept = JSON.parse(readFileSync(path.join(userData, "reopen.json"), "utf8")) as {
-      items: { of: string; spec: { item: string } }[];
+      items: { of: string; spec: { kind: string; layout: string } }[];
     };
-    expect(kept.items.map((i) => [i.of, i.spec.item])).toEqual([["", agent]]);
+    expect(kept.items.map((i) => [i.of, i.spec.kind])).toEqual([["", "kept"]]); // its layout as it is
+    expect(kept.items[0].spec.layout).toContain(agent);
   } finally {
     rmSync(extra, { force: true });
     // (the app's own quit back, for the test's close)
@@ -527,7 +625,7 @@ test("its code built again: the app relaunches once the user lets go, its item's
   const again = await launch();
   try {
     const other = await ownPage(again.app);
-    await expect(chat(other).locator("#pane-here > .pane-top")).toBeVisible({ timeout: 30_000 });
+    await expect(other.locator(".lay-tabs:visible .lay-tab")).toHaveCount(2, { timeout: 30_000 }); // both its tabs
     expect(existsSync(path.join(userData, "reopen.json"))).toBe(false);
   } finally {
     await again.app.close();

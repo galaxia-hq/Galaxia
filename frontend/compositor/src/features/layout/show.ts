@@ -31,6 +31,7 @@ import { paneGiven, renderPanes, savePanes } from "./render";
 import * as store from "../../core/store/layout";
 import type { OtherPane, Pane } from "./types";
 import { workPlacer } from "./work-area";
+import { viaWindows } from "./windows";
 import * as I from "./items";
 import * as dom from "../../core/page/dom";
 
@@ -50,7 +51,9 @@ export interface Click {
  * beside. */
 export async function pick(g: string, c: string, ev?: Click): Promise<void> {
   const beside = !!(ev && (ev.ctrlKey || ev.metaKey) && !snap());
-  if ((await viaTabs(taskKey(g, c), ev, c)) || !beside) return show(g, c);
+  const via = await viaTabs(taskKey(g, c), ev, c);
+  if (via === "window") return;
+  if (via || !beside) return show(g, c);
   await outOfAppsOnly(g, c);
   const k = taskKey(g, c);
   return k && taskNumber(parseKey(k).id) === null ? openTaskBeside(g, k, c) : openBeside(g, c);
@@ -166,12 +169,16 @@ export function openBeside(g: string, c: string, view: string | null = null): Pr
 // - ⌘/Ctrl: open in another tab, that tab shown; else opened beside, as before. Shift: selected, nothing here.
 // The actor the page opened on by itself, nothing kept to show, counts as nothing shown: the first click on another task
 // shows it in its place, not in a new tab.
-/** True: the task now shown where the click goes on as a plain one (⌘ having brought its tab forward). */
+// (29.3) Held by another window of the desktop app's -- a task in its tabs and none of this one's, an item it shows and this
+// one doesn't -- the click goes there (features/layout/windows.ts's viaWindows): "window", nothing more to do here.
+/** True: the task now shown where the click goes on as a plain one (⌘ having brought its tab forward); "window": shown
+ * in another window of the app's. */
 export async function viaTabs(
   k: string | null,
   ev: Click | null | undefined,
   item: string | null = null,
-): Promise<boolean> {
+): Promise<boolean | "window"> {
+  if (await viaWindows(k, ev, item)) return "window";
   if (!workPlacer || !k || !ev || ev.inTabs || snap() || ev.shiftKey) return false;
   const tabs = workPlacer.tabs;
   if (tabs.busy()) await tabs.settled(); // a tab still being shown (its panes opened one by one): once it is

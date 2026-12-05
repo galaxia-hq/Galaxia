@@ -9,10 +9,12 @@
 // (`prepare`: main.ts's), so that let go there, it is shown at once where the snapshot is. Whatever way the drag ends
 // -- let go (the page's agApp.dragOutEnd, after any window it opened), given up (Esc, back inside), the window it came
 // from closed, hidden or no longer in front, or followed too long -- `end` stops the following and closes the snapshot:
-// at once, or once the window shown in its place is up.
+// at once, or once the window shown in its place is up. Since 29.3 the window is a whole Galaxia: it goes around the
+// snapshot's place, as much of it around what was dragged as the window it came from has (`place`); and while a tab is
+// over another window's tabs' bar, which would take it, the snapshot is out of sight (`covered`).
 import { app, BrowserWindow, nativeTheme, screen, type NativeImage } from "electron";
 import { Follower, keptOn, type DragAsk, type Point } from "./drags.ts";
-import type { Bounds } from "./windows.ts";
+import { grownBy, opening, type Bounds } from "./windows.ts";
 
 /** A native page of the window's, pictured: where it is in the window's content (its points), as a data URL. */
 export type Picture = Bounds & { url: string };
@@ -69,6 +71,7 @@ export class DragOut {
   private readonly follower: Follower;
   private prepared = false;
   private shown = false; // (wanted in sight: the pointer out)
+  private hid = false; // (29.3: another window's tabs' bar under the pointer, to take it)
   private over = false;
   private readonly blurred = () => this.hooks.gone();
   readonly ask: DragAsk;
@@ -99,13 +102,27 @@ export class DragOut {
     this.follower.start();
   }
 
-  /** Where the window the drag would open goes, let go now: the snapshot's place, kept whole on its display -- none
-   * while the pointer is over the window it came from. */
+  /** Where the window the drag would open goes, let go now: around the snapshot's place (what is dragged there, the
+   * window's list and bars around it), as a window of its own opens on the snapshot's display -- none while the pointer
+   * is over the window it came from. */
   place(): Bounds | null {
     const at = this.follower.outside ? this.follower.place : null;
     if (!at) return null;
     const middle = { x: Math.round(at.x + at.width / 2), y: Math.round(at.y + at.height / 2) };
-    return keptOn(at, screen.getDisplayNearestPoint(middle).workArea);
+    const area = screen.getDisplayNearestPoint(middle).workArea;
+    return keptOn(opening(grownBy(at, this.ask.around, zoomOf(this.source)), area), area);
+  }
+
+  /** (29.3) Another window's tabs' bar, which would take what is dragged, under the pointer (`on`), or no longer: the
+   * snapshot out of sight meanwhile. */
+  covered(on: boolean): void {
+    if (this.over || this.hid === on) return;
+    this.hid = on;
+    const snap = this.snap;
+    if (!snap || snap.isDestroyed()) return;
+    if (on) {
+      if (snap.isVisible()) snap.hide();
+    } else if (this.shown) void this.drawn.then(() => this.shown && !this.hid && !snap.isDestroyed() && snap.showInactive());
   }
 
   /** The drag over (module doc): no longer followed, its snapshot closed -- at once, or once `shown` (the window shown
@@ -160,9 +177,9 @@ export class DragOut {
     snap.setBounds(place);
     if (this.shown) return;
     this.shown = true;
-    // (in sight once drawn: never an empty frame first)
+    // (in sight once drawn: never an empty frame first -- nor over another window's bar taking it)
     void this.drawn.then(() => {
-      if (this.shown && this.snap === snap && !snap.isDestroyed() && !snap.isVisible()) snap.showInactive();
+      if (this.shown && !this.hid && this.snap === snap && !snap.isDestroyed() && !snap.isVisible()) snap.showInactive();
     });
   }
   // the pointer back over the window it came from: the snapshot put away

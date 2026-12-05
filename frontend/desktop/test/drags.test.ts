@@ -6,12 +6,15 @@ import { dragAskOf, Follower, heldAt, keptOn, MAX_FOLLOW, within, type Point } f
 import type { Bounds } from "../src/windows.ts";
 
 const spec = { kind: "item", group: "demo", item: "ch1", task: "demo\u0000ch1" };
-const ask = { spec, shot: { x: 10, y: 20, w: 300, h: 200 }, hold: { x: 40, y: 12 }, size: { w: 300, h: 200 } };
+const around = { l: 260, t: 80, r: 0, b: 0 };
+const ask = { spec, shot: { x: 10, y: 20, w: 300, h: 200 }, hold: { x: 40, y: 12 }, size: { w: 300, h: 200 }, around };
 
 describe("what the page says of a drag", () => {
-  test("kept: its spec, the part to picture, where the pointer holds it, its size", () => {
+  test("kept: its spec, the part to picture, where the pointer holds it, its size, how much window is around it", () => {
     assert.deepEqual(dragAskOf(ask), ask);
     assert.deepEqual(dragAskOf({ ...ask, shot: null }), { ...ask, shot: null });
+    // (29.2's page said nothing of what is around: nothing)
+    assert.deepEqual(dragAskOf({ ...ask, around: undefined }), { ...ask, around: { l: 0, t: 0, r: 0, b: 0 } });
   });
   test("anything else: none", () => {
     for (const bad of [

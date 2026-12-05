@@ -1,12 +1,14 @@
-// A WINDOW OF ITS OWN (DESIGN.md, step 29): what a window of the desktop app opened for one thing shows -- its `spec`,
-// read from the page's address (`?window=<the spec as JSON>`) -- and the layout the page there starts from. Two kinds:
-// an ITEM, an actor's pane or an app's panel, taken out of the window that showed it; and a screen TAB (29.2), a whole
-// screen of tasks taken out of the tabs' bar, as it was laid out. The spec is the one shape every opener hands the
-// desktop app (a panel or a tab dragged out of the window, "Open in new window" in its menu) and the desktop app hands
-// the window's page back, so another kind -- a link opened in a window of its own (a file in Files) -- is one more case
-// here, its layout one more case of `windowLayout`.
+// A WINDOW OF ITS OWN (DESIGN.md, step 29): what a window of the desktop app opened for something of the page's starts
+// with -- its `spec`, read from the page's address (`?window=<the spec as JSON>`) -- and the layout the page there starts
+// from. Since 29.3 every such window is a whole Galaxia (its list, top bar and tabs' bar), the spec its first layout:
+// an ITEM, an actor's pane or an app's panel, taken out of the window that showed it -- one tab, that item alone in it;
+// a screen TAB (29.2), a whole screen of tasks taken off the tabs' bar, as it was laid out; or a window's whole layout
+// as it was KEPT (29.3: the app relaunched on new code opens its windows again so). The spec is the one shape every
+// opener hands the desktop app (a panel or a tab dragged out of the window, "Open in new window" in its menu) and the
+// desktop app hands the window's page back, so another kind -- a link opened in a window of its own (a file in Files)
+// -- is one more case here, its layout one more case of `windowLayout`.
 // Pure: no DOM, no storage, no clock but `now` given.
-import type { Layout, Left, Tab, TaskLayout } from "./layout";
+import { KEY, load, type Layout, type Left, type Tab, type TaskLayout } from "./layout";
 
 /** An item of a group's, in a window of its own: an actor's pane (`item` its channel; `view`, the view its pane showed)
  * or an app's panel (`item` "app:<its instance's id>", `app` the app's name) -- `task` the key of the task it is in, as
@@ -32,8 +34,15 @@ export interface WindowTab {
   layout: string;
   name?: string;
 }
-/** What a window of its own shows. */
-export type WindowSpec = WindowItem | WindowTab;
+/** (29.3) A window's whole layout, as its page kept it (`layout`: as the layout's store keeps it, JSON), to open it again
+ * as it was; `name`, as for an item. */
+export interface WindowKept {
+  kind: "kept";
+  layout: string;
+  name?: string;
+}
+/** What a window of its own starts with. */
+export type WindowSpec = WindowItem | WindowTab | WindowKept;
 /** A tab's window's layout, read: the tab, and its tasks' records. */
 export interface TabTaken {
   tab: Tab;
@@ -80,6 +89,18 @@ export function tabTaken(layout: string): TabTaken | null {
   }
   return { tab, tasks };
 }
+/** A kept window's `layout` read, if it is one: the layout's store's own reading of it (core/model/layout.ts's load),
+ * only if it holds tabs of its own. */
+export function keptLayout(layout: string): Layout | null {
+  if (layout.length > MAX_LAYOUT) return null;
+  try {
+    const raw = JSON.parse(layout) as { tabs?: unknown };
+    if (!obj(raw) || !Array.isArray(raw.tabs) || !raw.tabs.length) return null;
+  } catch {
+    return null;
+  }
+  return load((k) => (k === KEY ? layout : null));
+}
 /** Tab `tab` -- with its tasks' records of `l` -- as a window's spec. */
 export function tabSpec(l: Layout, tab: Tab, name = ""): WindowTab {
   const tasks: Record<string, TaskLayout> = {};
@@ -95,6 +116,14 @@ export function tabSpec(l: Layout, tab: Tab, name = ""): WindowTab {
 export function specOf(raw: unknown): WindowSpec | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
+  if (r.kind === "kept") {
+    const layout = typeof r.layout === "string" ? r.layout : null;
+    if (!layout || !keptLayout(layout)) return null;
+    const spec: WindowKept = { kind: "kept", layout };
+    const name = str(r.name);
+    if (name) spec.name = name;
+    return spec;
+  }
   if (r.kind === "tab") {
     const tab = str(r.tab),
       layout = typeof r.layout === "string" ? r.layout : null;
@@ -137,14 +166,23 @@ export function specIn(search: string): WindowSpec | null {
 export const queryOf = (spec: WindowSpec): string =>
   new URLSearchParams({ [WINDOW_PARAM]: JSON.stringify(spec) }).toString();
 
-/** Whether `spec` is of an app's panel (else an actor's pane, or a tab). */
+/** Whether `spec` is of an app's panel (else an actor's pane, a tab or a window kept). */
 export const isAppItem = (spec: WindowSpec): boolean => spec.kind === "item" && spec.item.startsWith(APP);
 
 /** The layout a window of its own starts from: one screen tab showing the item's task -- with that item alone open
  * in it, as a task left so is opened again (remember.ts, facts.ts): an actor's pane, the page's own (in the view it
  * showed); or an app's panel, its task's actor out of sight (`shut`: its pane closed by the reader, its apps alone).
- * A tab's: that tab, its tasks as they were left -- shown again as a tab shown again is (tabs.ts's start). */
+ * A tab's: that tab, its tasks as they were left -- shown again as a tab shown again is (tabs.ts's start). A window
+ * kept: its layout as it was kept. */
 export function windowLayout(spec: WindowSpec, now: number, id = "w"): Layout {
+  if (spec.kind === "kept")
+    return (
+      keptLayout(spec.layout) ?? {
+        tabs: [{ id, name: "", tasks: [], screen: null, focus: null }],
+        current: id,
+        tasks: {},
+      }
+    );
   if (spec.kind === "tab") {
     const taken = tabTaken(spec.layout);
     if (!taken) return { tabs: [{ id, name: "", tasks: [], screen: null, focus: null }], current: id, tasks: {} };

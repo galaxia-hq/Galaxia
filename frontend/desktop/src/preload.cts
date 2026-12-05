@@ -10,10 +10,12 @@
 // text box) about a word: whether it is misspelled, and its fixes (the panel kit's ui.spellingCheck, for apps' panels: a word
 // clicked in a Notes line), and add one to the user's dictionary.
 //
-// It opens an item of the page -- an actor's pane, an app's panel, a screen tab (29.2) -- in a window of the app's own
-// (step 29: main.ts's openWindow; the page's features/layout/windows.ts says what, and where its content goes), and
-// closes the window it is in once its item is closed there; and, while one is dragged, has a snapshot of it follow the
-// pointer out of the window (29.2: drag-out.ts).
+// It opens something of the page -- an actor's pane, an app's panel, a screen tab (29.2) -- in a window of the app's own
+// (step 29: main.ts's openWindow; the page's features/layout/windows.ts says what, and where it goes), a whole Galaxia
+// since 29.3, and closes the window it is in once its last tab is closed there; while one is dragged, has a snapshot of
+// it follow the pointer out of the window (29.2: drag-out.ts). And (29.3) it tells what the page holds and hears what the
+// app's other windows of its platform hold, sends a click on one of theirs there and hears theirs sent here, hears which
+// window is in front, and hands a tab dragged in from another window over to it.
 //
 // And it hands the page the app menu's tab keys (New Tab, Close Tab: keys.ts's appMenu), for its screen tabs; the
 // user's presses on a native page, for it to close what floats over it (a menu, Settings), as a press on it would; and
@@ -72,6 +74,43 @@ ipcRenderer.on("ag:released", () => {
   }
 });
 
+// (29.3) What the app's windows say to the page: one callback list each, by the channel it comes on. What the state
+// channels say (which window is in front, what the others hold) is kept as it comes -- from the page's load on, before
+// the page has asked for it -- and said again to a callback added later.
+const told = new Map<string, Set<(v: unknown) => void>>();
+const STATES = ["ag:front", "ag:elsewhere"];
+const last = new Map<string, unknown>();
+function heard(channel: string): Set<(v: unknown) => void> {
+  let set = told.get(channel);
+  if (set) return set;
+  const fresh = new Set<(v: unknown) => void>();
+  told.set(channel, (set = fresh));
+  ipcRenderer.on(channel, (_event, v: unknown) => {
+    if (STATES.includes(channel)) last.set(channel, v);
+    for (const f of fresh) {
+      try {
+        f(v);
+      } catch {
+        // (the page's own trouble)
+      }
+    }
+  });
+  return set;
+}
+for (const channel of STATES) heard(channel);
+function hear(channel: string, cb: unknown): void {
+  if (typeof cb !== "function") return;
+  heard(channel).add(cb as (v: unknown) => void);
+  if (last.has(channel)) {
+    try {
+      (cb as (v: unknown) => void)(last.get(channel));
+    } catch {
+      // (the page's own trouble)
+    }
+  }
+}
+const str = (v: unknown) => (typeof v === "string" ? v : "");
+
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 const WORD_MAX = 100; // characters: longer is no word
 const FIXES = 8; // the spellchecker's guesses given, at most
@@ -105,9 +144,26 @@ contextBridge.exposeInMainWorld("agApp", {
   closeWindow: () => ipcRenderer.send("ag:close-window"),
   // (29.2) something dragged that may end in a window of its own: its snapshot under the pointer out of the window, the
   // window loaded meanwhile (drag-out.ts) -> whether it is followed; and its drag over, after any window it opened
-  dragOut: (spec: unknown, shot: unknown, hold: unknown, size: unknown): Promise<boolean> =>
-    ipcRenderer.invoke("ag:drag-out", { spec, shot, hold, size }).then((ok) => ok === true, () => false),
+  dragOut: (spec: unknown, shot: unknown, hold: unknown, size: unknown, around: unknown): Promise<boolean> =>
+    ipcRenderer.invoke("ag:drag-out", { spec, shot, hold, size, around }).then((ok) => ok === true, () => false),
   dragOutEnd: () => ipcRenderer.send("ag:drag-out-end"),
+  // (29.3) its windows together: what the page holds, what the others hold, a click on another's, which is in front, a
+  // tab dragged in from another
+  tellHolds: (holds: unknown) => ipcRenderer.send("ag:holds", holds),
+  onElsewhere: (cb: unknown) => hear("ag:elsewhere", cb),
+  goTo: (task: unknown, group: unknown, item: unknown): Promise<boolean> =>
+    ipcRenderer.invoke("ag:go", { task: str(task), group: str(group), item: str(item) }).then((ok) => ok === true, () => false),
+  onGo: (cb: unknown) => {
+    if (typeof cb !== "function") return;
+    hear("ag:go", (v: unknown) => {
+      const a = (v && typeof v === "object" ? v : {}) as { group?: unknown; item?: unknown };
+      (cb as (group: string, item: string) => void)(str(a.group), str(a.item));
+    });
+  },
+  onFront: (cb: unknown) => hear("ag:front", cb),
+  tabOver: (on: unknown) => ipcRenderer.send("ag:tab-over", on === true),
+  tabIn: (tab: unknown) => ipcRenderer.send("ag:tab-in", str(tab)),
+  onTabTaken: (cb: unknown) => hear("ag:tab-taken", (v: unknown) => (cb as (tab: string) => void)(str(v))),
   onKey: (cb: (key: string) => void) => {
     if (typeof cb === "function") tabKeys.add(cb);
   },

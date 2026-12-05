@@ -14,11 +14,10 @@ import { Html } from "../../core/ui/PageNode";
 import * as harness from "../../core/page/harness";
 import * as paneView from "./pane-view";
 import * as appOwnActors from "../apps/app-actors";
-import { windowSpecHere } from "../../core/page/window";
 
-/** A phone's width: nothing placed, the panes one under another -- never in a window of its own (step 29), which shows its
- * one item at any width: its page is no phone's ("not all": a query that never holds, changes never told). */
-export const NARROW = matchMedia(windowSpecHere ? "not all" : "(max-width: 760px)");
+/** A phone's width: nothing placed, the panes one under another -- in a window of its own too (a whole Galaxia since
+ * 29.3, as the main window is). */
+export const NARROW = matchMedia("(max-width: 760px)");
 const tops = new Map<unknown, number>();
 /** Pane `who`'s head as tall as `height` (null: gone): the top row as tall as the tallest. */
 export function topRow(who: unknown, height: number | null): void {

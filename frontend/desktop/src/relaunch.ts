@@ -1,12 +1,12 @@
 // THE APP RELAUNCHED WHEN ITS CODE CHANGES (DESIGN.md, Step 29's "An update relaunches the desktop app"): the code the
 // app runs is its build, dist/ (`pnpm build`: what `galaxia update` runs where the commits change it). The app keeps a
 // hash of it as it starts (`codeOf`), watches the folder (`watchCode`), and once a build there has settled with code
-// other than what it runs, relaunches itself -- its windows onto servers and its items' own windows kept for the
+// other than what it runs, relaunches itself -- its windows onto servers and its pages' own windows kept for the
 // next start (`keepReopen`), and opened again once its platform's page is up (`takeReopen`). No Electron here.
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, rmSync, statSync, watch, writeFileSync, type FSWatcher } from "node:fs";
 import path from "node:path";
-import type { Bounds, ItemSpec } from "./windows.ts";
+import type { Bounds, WindowSpec } from "./windows.ts";
 
 /** ms a change to the build waits for the next before the build is taken as done (tsc writes its files one by one). */
 export const SETTLE = 1500;
@@ -77,12 +77,14 @@ export function watchCode(dir: string, running: string, changed: () => void, set
   return stop;
 }
 
-/** The windows opened again after a relaunch: each onto a server (by its origin), each an item's own (`of`: "" for
- * this home's page, else the machine of the server window whose page it is an item of), where each was. */
+/** The windows opened again after a relaunch: each onto a server (by its origin), each of a page's own (`of`: "" for
+ * this home's page, else the machine of the server window whose page it is of; `spec`, what it opens with -- since
+ * 29.3 its whole layout as it was, a "kept" spec; 29.2's kept an item's or a tab's, read the same way), where each was.
+ * (`items`: the name 29.2 wrote, kept so a relaunch from it is read.) */
 export type Reopen = {
   at: number;
   servers: { origin: string; bounds: Bounds }[];
-  items: { of: string; spec: ItemSpec; bounds: Bounds }[];
+  items: { of: string; spec: WindowSpec; bounds: Bounds }[];
 };
 
 /** `r` kept in `file` for the next start. */

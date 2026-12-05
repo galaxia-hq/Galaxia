@@ -27,7 +27,6 @@ import {
   rowDragOut,
   rowPlace,
   takenOf,
-  windowHere,
 } from "./windows";
 import * as dom from "../../core/page/dom";
 
@@ -226,9 +225,7 @@ interface More {
  * the head of its only panel shown: the task moved among the tasks shown -- or, others shown with it, to another screen
  * tab, or a new one.) */
 export function moveMenu(node: HTMLElement, x: number, y: number, more: More | null = null): boolean {
-  const all = workPlacer && node ? workPlacer.moves(node) : null;
-  // (a window of its own: its one screen tab alone, no bar to see another on -- no moves to other screen tabs)
-  const m = all && windowHere ? { ...all, screens: null } : all;
+  const m = workPlacer && node ? workPlacer.moves(node) : null;
   const own = !!node && !node.matches(".lay-strip") && canOpenWindows(); // a pane's, a panel's: a window of its own
   if (!m && !more && !own) return false;
   let at = document.getElementById("lay-anchor"); // what the menu hangs from: the point pressed

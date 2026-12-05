@@ -224,6 +224,22 @@ export function pick(l: Layout, task: string): Layout {
  * -- one left with tasks, something typed, or a page is shown as it was left (tabs.ts's start). */
 export const opened = (l: Layout, task: string): Layout => (holds(shownTab(l)) ? l : open(l, task));
 
+/** (29.3) A tab from another window -- `tasks`, its tasks' records there -- put at place `at` (from 0) among the tabs, and
+ * shown: its tasks out of every other tab here (one left holding nothing, gone), their records its own; its id, one held
+ * here already, `id`. */
+export function tabIn(was: Layout, tab: Tab, tasks: Record<string, TaskLayout>, at: number, id = newTabId()): Layout {
+  const theirs = new Set(tab.tasks);
+  const l = leaving(was);
+  const tabs = l.tabs
+    .map((t) => ({ ...t, tasks: t.tasks.filter((k) => !theirs.has(k)) }))
+    .filter((t) => t.id === l.current || holds(t));
+  const now: Tab = { ...tab, id: tabs.some((t) => t.id === tab.id) ? id : tab.id };
+  tabs.splice(Math.max(0, Math.min(at, tabs.length)), 0, now);
+  const records = { ...l.tasks };
+  for (const k of now.tasks) if (tasks[k]) records[k] = tasks[k];
+  return dropping({ ...l, tabs, current: now.id, tasks: records }, l.current);
+}
+
 /** ⌥+click: the task out of every other tab (one left holding nothing, gone) -- to be the tab shown's alone once the
  * page enters it (open). */
 export function take(l: Layout, task: string): Layout {

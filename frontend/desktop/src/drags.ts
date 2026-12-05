@@ -5,7 +5,7 @@
 // point held kept under the pointer (`out`) -- till the drag ends, or what it came from is gone (`gone`: that window
 // closed, hidden or no longer in front), or MAX_FOLLOW has gone by. No Electron here: the pointer, the window and the
 // snapshot are told by what makes it (drag-out.ts).
-import { itemSpecOf, type Bounds, type ItemSpec } from "./windows.ts";
+import { aroundOf, windowSpecOf, type Around, type Bounds, type WindowSpec } from "./windows.ts";
 
 export type Point = { x: number; y: number };
 export type Size = { width: number; height: number };
@@ -14,12 +14,14 @@ export type PageRect = { x: number; y: number; w: number; h: number };
 
 /** What a page says of a drag that may end in a window of its own (its preload's agApp.dragOut): the window's `spec`;
  * `shot`, the part of the page to picture under the pointer (none: a plain box, named); `hold`, where the pointer holds
- * the window's content, from its top left; `size`, that content's -- all in the page's pixels. */
+ * what is dragged, from its top left; `size`, its size; `around`, how much of the window would be around it (29.3: its
+ * list, its bars -- as much as the window it comes from has) -- all in the page's pixels. */
 export interface DragAsk {
-  spec: ItemSpec;
+  spec: WindowSpec;
   shot: PageRect | null;
   hold: Point;
   size: { w: number; h: number };
+  around: Around;
 }
 
 /** ms between two looks at the pointer: a frame's */
@@ -35,7 +37,7 @@ const num = (v: unknown, lo = -MAX_PX): number | null =>
 export function dragAskOf(raw: unknown): DragAsk | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
-  const spec = itemSpecOf(r.spec);
+  const spec = windowSpecOf(r.spec);
   const hold = r.hold as Record<string, unknown> | null | undefined,
     size = r.size as Record<string, unknown> | null | undefined,
     shot = r.shot as Record<string, unknown> | null | undefined;
@@ -53,7 +55,7 @@ export function dragAskOf(raw: unknown): DragAsk | null {
     if (sx === null || sy === null || sw === null || sh === null) return null;
     rect = { x: sx, y: sy, w: sw, h: sh };
   }
-  return { spec, shot: rect, hold: { x: hx, y: hy }, size: { w, h } };
+  return { spec, shot: rect, hold: { x: hx, y: hy }, size: { w, h }, around: aroundOf(r.around) };
 }
 
 /** Whether point `p` is in `b`. */

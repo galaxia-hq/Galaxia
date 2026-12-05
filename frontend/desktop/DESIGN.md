@@ -111,25 +111,34 @@ the ag app (Electron)                                     the platform server (P
 Every window of the app is opened in one place, `src/main.ts`'s `openWindow`, by what it shows:
 - **this home's Galaxia** (`home`): the main window, its place kept between runs; closed on a Mac, hidden;
 - **another machine's Galaxia** (`server`, DESIGN.md's Step 27.2): a window per server, each its own Pages and Link;
-- **an item of either's page** (`item`, DESIGN.md's Step 29): an actor's pane or an app's panel the page took out of
-  its window (dragged out, or "Open in new window": the preload's `agApp.openWindow`), alone in a window of its own --
-  the platform's page at the item's address (`src/windows.ts`), sharing the Pages and Link of the window it came from.
-  A Browser's native page is drawn in whichever window shows its panel (`Pages.addWindow`, `dropWindow`). Closing it
-  closes the item; its pages go back to the main window, kept open. Quitting, or closing the main window elsewhere than
-  on a Mac, closes them first. A screen tab (Step 29.2) is opened the same way, its spec a tab's: that screen's tasks,
-  as they were laid out.
+- **a window of either's page's own** (`window`, DESIGN.md's Steps 29 and 29.3): something the page took out of its
+  window (dragged out, or "Open in new window": the preload's `agApp.openWindow`) -- an actor's pane, an app's panel, a
+  screen tab -- in a window that is a whole Galaxia again, its list, top bar and tabs, starting with that as its one
+  tab: the platform's page at the address its spec makes (`src/windows.ts`), sharing the Pages and Link of the
+  platform's main window. A Browser's native page is drawn in whichever window shows its panel (`Pages.addWindow`,
+  `dropWindow`). Closing it closes its tabs (its last tab closed, it closes); its pages go back to the main window, kept
+  open. Quitting, or closing the main window elsewhere than on a Mac, closes them first; started again, only the main
+  window comes back.
+
+The windows of a platform together (Step 29.3): each page tells what it holds (`agApp.tellHolds`) and is told what the
+others hold (`ag:elsewhere`); a click on something another holds goes there (`agApp.goTo`: that window in front, told
+`ag:go`); each is told which is in front (`ag:front`: only that one pops up what wants the reader); a tab dropped on
+another window's bar is closed where it came from (`agApp.tabIn` -> `ag:tab-taken`).
 
 While a pane, a row or a tab is dragged (the preload's `agApp.dragOut`, DESIGN.md's Step 29.2), a snapshot of it --
 a frameless window that takes neither keys nor the mouse (`src/drag-out.ts`), made the first time the pointer is out of
 the window -- follows the system's pointer, looked at every 16 ms (`src/drags.ts`), and the window it would open loads
-out of sight, kept from the Browsers' pages till shown; let go out there, that window is shown where the snapshot is.
+out of sight, kept from the Browsers' pages till shown; let go out there, that window is shown with what was dragged
+where the snapshot is, its list and bars around it (as much as the window it came from has: the drag's `around`). Over
+another window's tabs' bar, which would take a tab, the snapshot is out of sight (`agApp.tabOver`).
 The end-to-end tests play the pointer (`app.agPointer`: `e2e/page.ts` sets it over the window). Every way the drag ends
 (`agApp.dragOutEnd`, the window it came from closed, hidden or no longer in front) stops the following and closes the
 snapshot and any window loaded for nothing.
 
 Its code changed -- its build, `dist/`, made again: by `galaxia update` where the commits change it, or by hand -- the app
 relaunches itself once the build has settled and the user isn't dragging or answering a site's permission ask; its
-server windows and items' windows are kept and opened again (`src/relaunch.ts`; DESIGN.md's Step 29.1).
+server windows and its pages' own windows -- each with its tabs, read from its page -- are kept and opened again
+(`src/relaunch.ts`; DESIGN.md's Steps 29.1 and 29.3).
 
 ### Which Browsers live in the app
 

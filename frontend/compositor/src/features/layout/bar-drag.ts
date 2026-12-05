@@ -61,6 +61,19 @@ export class BarDrag {
       if (e.style.transform !== t) e.style.transform = t;
     }
   }
+  /** (29.3) A tab of another window's dragged over the bar: room made for it at place `slot` -- the tabs from there on
+   * slid along by a tab's width -- none: back where they lie. */
+  gap(slot: number | null): void {
+    const chips = this.chips(),
+      list = this.list();
+    const gap = list ? parseFloat(getComputedStyle(list).columnGap) || 0 : 0;
+    const by =
+      slot === null || !chips.length ? 0 : Math.round(chips[Math.min(slot, chips.length - 1)].offsetWidth + gap);
+    chips.forEach((e, i) => {
+      const t = slot !== null && i >= slot && by ? `translateX(${by}px)` : "";
+      if (e.style.transform !== t) e.style.transform = t;
+    });
+  }
   /** The tab dragged let go (dropped, or the drag given up): the others back where they lie. False if none was. */
   drop(): boolean {
     if (!this.lifted) return false;

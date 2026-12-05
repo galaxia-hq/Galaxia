@@ -53,4 +53,7 @@ export interface Shown {
   shown: { group: string; item: string; focus?: boolean }[];
   /** the page in sight and in focus */
   front: boolean;
+  /** (29.3) the page one of the desktop app's windows that leaves what wants the reader to another (one in front, or
+   * the main window): nothing popped up or put on the computer from here. None: false. */
+  quiet?: boolean;
 }

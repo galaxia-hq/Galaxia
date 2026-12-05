@@ -48,7 +48,7 @@
 .pane-close[hidden] { display: none; }
 /* a phone's width, the pane alone: nothing else placed to show in its place -- its × (the head's, its Chat bar's, its
    minimized box's) not offered */
-@media (max-width: 760px) { :root:not([data-window]) .panes:not(.split) :is(.pane-close, .fl-act.close, .mini-x) { display: none; } }
+@media (max-width: 760px) { .panes:not(.split) :is(.pane-close, .fl-act.close, .mini-x) { display: none; } }
 /* a pane beside the page's own: its Details over its view, from its right */
 .panes > .pane:not(#pane-here) .drawer { position: absolute; inset: 0 0 0 auto; width: min(100%, 600px); box-shadow: -8px 0 24px rgba(0,0,0,.10); z-index: 3; }
 .empty { color: var(--muted); padding: 40px; text-align: center; }
@@ -76,13 +76,12 @@
 .tooltip .row { display: flex; align-items: center; gap: 8px; }
 .tooltip .row b { font-weight: 600; min-width: 64px; }
 .tooltip .row span { color: var(--ink-2); }
-/* (a phone's page: never a window of its own's, step 29, which shows its one item at any width) */
-@media (max-width: 760px) { :root:not([data-window]) body { height: auto; display: block; } :root:not([data-window]) .layout { display: block; }
-  :root:not([data-window]) .side { border-right: 0; } :root:not([data-window]) .side-grip { display: none; }
-  :root:not([data-window]) #agents { max-height: 40vh; border-bottom: 1px solid var(--ring); }
-  :root:not([data-window]) main { overflow: visible; }
-  :root:not([data-window]) :is(.panes, .work) { display: block; } :root:not([data-window]) .panes.split .pane:not(.focused) { display: none; }
-  :root:not([data-window]) .top-row { height: 70vh; } }
+@media (max-width: 760px) { body { height: auto; display: block; } .layout { display: block; }
+  .side { border-right: 0; } .side-grip { display: none; }
+  #agents { max-height: 40vh; border-bottom: 1px solid var(--ring); }
+  main { overflow: visible; }
+  :is(.panes, .work) { display: block; } .panes.split .pane:not(.focused) { display: none; }
+  .top-row { height: 70vh; } }
 table { width: 100%; border-collapse: collapse; font-size: var(--fs-meta); }
 th { text-align: left; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
 td { padding: 6px 8px; border-bottom: 1px solid var(--grid); vertical-align: top; }

@@ -45,6 +45,7 @@ export async function select(g: string, c: string): Promise<void> {
 export async function selectApp(gname: string, o: AppItem, ev: Ev = null): Promise<void> {
   if (!named(gname)) return;
   const there = await P.viaTabs(P.taskKey(gname, appItem(o.id)), ev || {}, appItem(o.id)); // where its task is open
+  if (there === "window") return; // (shown in another window of the app's)
   const g = named(gname);
   if (!g) return;
   if (there || !(besideKey(ev) && !snap())) {
@@ -84,6 +85,7 @@ export async function selectApp(gname: string, o: AppItem, ev: Ev = null): Promi
 export async function openTask(gname: string, id: number, focus: string | null = null, ev: Ev = null): Promise<void> {
   if (!named(gname)) return;
   const there = await P.viaTabs(taskKeyOf(gname, id), ev || {}); // where it is open
+  if (there === "window") return; // (shown in another window of the app's)
   const g = named(gname);
   if (!g) return;
   const k = taskKeyOf(gname, id),

@@ -3,6 +3,7 @@ import { load } from "./layout";
 import type { Layout } from "./layout";
 import {
   isAppItem,
+  keptLayout,
   MAX_LAYOUT,
   queryOf,
   specIn,
@@ -144,5 +145,40 @@ describe("a screen tab's window (29.2)", () => {
     expect(specOf({ ...ok, layout: JSON.stringify({ tab: { id: "t2", tasks: [3] }, tasks: {} }) })).toBeNull();
     expect(specOf({ ...ok, layout: JSON.stringify({ tab: { tasks: [] }, tasks: {} }) })).toBeNull();
     expect(tabTaken("x".repeat(MAX_LAYOUT + 1))).toBeNull();
+  });
+});
+
+describe("a window's layout kept (29.3: the app relaunched opens its windows again so)", () => {
+  const l = {
+    tabs: [
+      { id: "t1", name: "Fixes", tasks: ["demo\u0000t3"], screen: null, focus: "demo\u0000t3" },
+      { id: "t2", name: "", tasks: ["demo\u0000ch9"], screen: null, focus: null },
+    ],
+    current: "t2",
+    tasks: { "demo\u0000t3": { at: 5 } },
+  };
+  const spec: WindowSpec = { kind: "kept", layout: JSON.stringify(l), name: "Fixes" };
+
+  it("is its tabs, the one shown and its tasks' records, as the layout's store reads them", () => {
+    const got = windowLayout(spec, 9);
+    expect(got.tabs.map((t) => t.id)).toEqual(["t1", "t2"]);
+    expect(got.current).toBe("t2");
+    expect(got.tasks).toEqual(l.tasks);
+    expect(got).toEqual(load((k) => (k === "ag-platform-layout" ? spec.layout : null)));
+    expect(specIn(`?${queryOf(spec)}`)).toEqual(spec);
+  });
+
+  it("is checked: a layout holding tabs, not too long; none else, and a layout with none read as one new tab", () => {
+    for (const bad of [
+      { kind: "kept" },
+      { kind: "kept", layout: "nonsense" },
+      { kind: "kept", layout: JSON.stringify({ tabs: [] }) },
+      { kind: "kept", layout: JSON.stringify({ ...l, filler: "x".repeat(MAX_LAYOUT) }) },
+    ])
+      expect(specOf(bad)).toBeNull();
+    expect(keptLayout(JSON.stringify({ tabs: "no" }))).toBeNull();
+    const none = windowLayout({ kind: "kept", layout: "{}" }, 9);
+    expect(none.tabs).toHaveLength(1);
+    expect(none.tabs[0].tasks).toEqual([]);
   });
 });

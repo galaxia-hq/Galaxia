@@ -27,6 +27,7 @@ import {
   shown,
   shownTab,
   take,
+  tabIn,
   unfocus,
   unwantApps,
   unwantPanes,
@@ -312,5 +313,43 @@ describe("the migration from the six keys", () => {
     // a task in no tab: let go of
     l = noteOpen({ ...l, tabs: [{ ...l.tabs[0], tasks: [] }] }, {}, []);
     expect(l.items).toEqual({});
+  });
+});
+
+describe("a tab from another window put in (29.3: tabIn)", () => {
+  const tab = (id: string, tasks: string[], name = ""): Layout["tabs"][number] => ({
+    id,
+    name,
+    tasks,
+    screen: null,
+    focus: tasks[0] ?? null,
+  });
+  const here: Layout = {
+    tabs: [tab("a", ["g\u0000c1", "g\u0000c2"]), tab("b", ["g\u0000c3"]), tab("c", ["g\u0000c4"])],
+    current: "a",
+    tasks: { "g\u0000c1": { at: 1 }, "g\u0000c3": { at: 3 } },
+  };
+
+  it("goes where it was let go, shown, its tasks' records its own", () => {
+    const got = tabIn(here, tab("x", ["g\u0000c9"], "Fixes"), { "g\u0000c9": { at: 9 } }, 1);
+    expect(got.tabs.map((t) => t.id)).toEqual(["a", "x", "b", "c"]);
+    expect(got.current).toBe("x");
+    expect(got.tabs[1].name).toBe("Fixes");
+    expect(got.tasks["g\u0000c9"]).toEqual({ at: 9 });
+    expect(got.tasks["g\u0000c1"]).toEqual({ at: 1 });
+  });
+
+  it("takes its tasks out of every other tab here, one left holding nothing gone", () => {
+    const got = tabIn(here, tab("x", ["g\u0000c3", "g\u0000c2"]), { "g\u0000c3": { at: 30 } }, 9);
+    expect(got.tabs.map((t) => t.id)).toEqual(["a", "c", "x"]); // (b held c3 alone; at the end, past the last)
+    expect(got.tabs[0].tasks).toEqual(["g\u0000c1"]);
+    expect(got.tasks["g\u0000c3"]).toEqual({ at: 30 });
+  });
+
+  it("an id held here already: a new one; the tab left, holding nothing, dropped", () => {
+    const blank: Layout = { tabs: [tab("a", [])], current: "a", tasks: {} };
+    const got = tabIn(blank, tab("a", ["g\u0000c9"]), {}, 0, "fresh");
+    expect(got.tabs.map((t) => t.id)).toEqual(["fresh"]);
+    expect(got.current).toBe("fresh");
   });
 });

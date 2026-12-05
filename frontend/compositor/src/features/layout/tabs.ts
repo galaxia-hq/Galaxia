@@ -35,7 +35,7 @@ import type { Node, Rect } from "../../core/model/tree";
 import { MARKS, PAGES, pressing, tabLook, type State, type TabLook } from "./tab-look";
 import * as M from "../../core/model/layout";
 import * as store from "../../core/store/layout";
-import { windowSpecHere } from "../../core/page/window";
+import { closeThisWindow, TAB_TYPE, windowSpecHere } from "../../core/page/window";
 
 /** A screen tab: the layout model's (core/model/layout.ts). */
 export type Tab = M.Tab;
@@ -106,13 +106,18 @@ export class Tabs {
   /** (1.4) A tab right-clicked: its menu (what apps offer there: the contribution point "tab") opened for its tasks,
    * hung from it -> whether one opened (none: the browser's own menu). Set by the work area. */
   menu: ((tab: string, tasks: string[], el: HTMLElement) => boolean) | null = null;
-  /** (29.2) A tab dragged off the bar: told as its drag starts (the pointer at x, y of the page's) and ends (let go
-   * there; `none`, nothing in the page took it) -- in the desktop app, it may end in a window of its own
-   * (features/layout/windows.ts). Set by the work area. */
+  /** (29.2) A tab dragged off the bar: told as its drag starts (the pointer at x, y of the page's) -- what it carries
+   * for another window of the app's back -- and ends (let go there; `none`, nothing took it): in the desktop app, it may
+   * end in a window of its own, or (29.3) on another window's bar. And another window's tab dragged over this bar:
+   * whether it can come here, over it or off it, let go here (features/layout/windows.ts). Set by the work area. */
   windows: {
-    start: (tab: string, x: number, y: number) => void;
+    start: (tab: string, x: number, y: number) => string | null;
     end: (tab: string, x: number, y: number, none: boolean) => void;
+    accepts: (types: readonly string[]) => boolean;
+    over: (on: boolean) => void;
+    taken: (carried: string) => { tab: M.Tab; tasks: Record<string, M.TaskLayout> } | null;
   } | null = null;
+  private foreign = false; // another window's tab over the bar now
 
   constructor(
     work: HTMLElement,
@@ -159,7 +164,8 @@ export class Tabs {
         document.documentElement.setAttribute(ITEM_DRAG, "side");
         this.drag.lift(id);
         this.hooks.dragged?.(id); // (onto the work area: its tasks there)
-        this.windows?.start(id, ev.clientX, ev.clientY);
+        const carried = this.windows?.start(id, ev.clientX, ev.clientY);
+        if (carried) ev.dataTransfer?.setData(TAB_TYPE, carried); // (29.3: for another window's bar)
       },
       // (let go on the bar: put there already, by its drop -- nothing more; anywhere else, perhaps out of the window)
       dragEnd: (ev) => {
@@ -178,6 +184,15 @@ export class Tabs {
           this.drag.slide(this.drag.slotAt(ev.clientX));
           return;
         }
+        if (this.windows?.accepts(ev.dataTransfer?.types ?? [])) {
+          // (29.3) another window's tab: room made where it would go
+          ev.preventDefault();
+          if (ev.dataTransfer) ev.dataTransfer.dropEffect = "move";
+          this.drag.gap(this.drag.slotAt(ev.clientX));
+          if (!this.foreign) this.windows.over(true);
+          this.foreign = true;
+          return;
+        }
         if (!this.hooks.carried?.()) return;
         const to = this.drag.into(ev, this.current);
         this.drag.mark(to);
@@ -188,6 +203,7 @@ export class Tabs {
         if (ev.currentTarget.contains(ev.relatedTarget as globalThis.Node | null)) return;
         this.drag.mark(null);
         this.drag.slide(null); // (off the bar: onto the work area, or nowhere)
+        this.offForeign();
       },
       drop: (ev: ReactDragEvent) => {
         if (this.drag.lifted) {
@@ -196,6 +212,15 @@ export class Tabs {
             at = this.drag.slotAt(ev.clientX);
           this.letGo();
           this.move(id, at);
+          return;
+        }
+        const carried = ev.dataTransfer?.getData(TAB_TYPE);
+        if (carried && this.windows?.accepts(ev.dataTransfer?.types ?? [])) {
+          ev.preventDefault();
+          const at = this.drag.slotAt(ev.clientX);
+          this.offForeign();
+          const t = this.windows.taken(carried);
+          if (t) void this.takeIn(t.tab, t.tasks, at);
           return;
         }
         const task = this.hooks.carried?.(),
@@ -210,6 +235,13 @@ export class Tabs {
         return !!t && !!this.menu?.(id, this.tasksOf(t), chip);
       },
     };
+  }
+  // another window's tab off the bar (or let go): the room made for it gone, the snapshot of it in sight again
+  private offForeign(): void {
+    this.drag.gap(null);
+    if (!this.foreign) return;
+    this.foreign = false;
+    this.windows?.over(false);
   }
   // what the bar shows changed, drawn at once (what reads it next reads it drawn)
   private show_(change: Partial<BarState>): void {
@@ -247,7 +279,7 @@ export class Tabs {
     // (a screen tab's own window, 29.2: its tasks opened as they were left, whatever the page showed by itself first --
     // an actor of one of them, its task's apps not with it)
     const same = kept.length === shown.length && kept.every((k) => shown.includes(k));
-    if (!kept.length || (same && windowSpecHere?.kind !== "tab")) return false;
+    if (!kept.length || (same && (!windowSpecHere || windowSpecHere.kind === "item"))) return false;
     const focus = tab.focus && this.hooks.canon ? this.hooks.canon(tab.focus) : tab.focus;
     this.hooks.setScreen(tab.screen);
     await this.switch(() => this.hooks.enter(kept, focus));
@@ -377,10 +409,12 @@ export class Tabs {
     this.hooks.changed();
   }
   /** The close key: the tab shown closed, the next shown -- the only one, emptied (its tasks kept as they were, its name
-   * and draft gone): a new tab again. Its actors go on. */
+   * and draft gone): a new tab again; the only one of a window of its own (29.3), that window closed, as a browser's last
+   * tab closes its window. Its actors go on. */
   async closeShown(): Promise<void> {
     if (this.switching) await this.settling;
     if (this.tabs.length > 1) return this.close(this.current);
+    if (windowSpecHere) return closeThisWindow();
     const tab = this.tab();
     if (!this.hooks.shown().length && !tab.tasks.length && !tab.name && !tab.draft && !tab.page) return;
     this.leave();
@@ -401,6 +435,17 @@ export class Tabs {
     if (!rest.length) return this.close(tab.id);
     store.update(M.closed, task);
     this.save();
+    this.hooks.changed();
+  }
+
+  /** (29.3) A tab of another window of the app's (`tasks`, its tasks' records there) put here at place `at` among the
+   * tabs, and shown -- its tasks out of any other tab here -- the tab shown kept as it is first. */
+  async takeIn(tab: M.Tab, tasks: Record<string, M.TaskLayout>, at: number): Promise<void> {
+    if (this.switching) await this.settling;
+    this.leave();
+    store.update(M.tabIn, tab, tasks, at, newId());
+    this.sig = "";
+    await this.enter();
     this.hooks.changed();
   }
 

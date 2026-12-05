@@ -222,7 +222,7 @@ describe("Notifications on a galaxia", () => {
     document.body.append(node);
     const root = rootIn(node);
     const told: string[] = [];
-    type Told = { shown: { group: string; item: string }[]; front: boolean };
+    type Told = { shown: { group: string; item: string }[]; front: boolean; quiet?: boolean };
     let shown: (s: Told) => void = () => {};
     const host: NotifyHost = {
       galaxia: fake.galaxia as unknown as NotifyGalaxia,
@@ -275,6 +275,34 @@ describe("Notifications on a galaxia", () => {
     expect(told).toContain("open g i1 n3"); // (its click there, the test's)
     act(() => (p.querySelector(".pop-open") as HTMLElement).click());
     expect(told.filter((t) => t === "open g i1 n3")).toHaveLength(2);
+    stop();
+  });
+
+  it("nothing popped up nor put on the computer from a quiet page (another window's to say), the next said once in front", async () => {
+    const { fake, node, told, shown, stop } = started();
+    await new Promise((r) => setTimeout(r, 0)); // (the apps found read)
+    shown({ shown: [], front: false, quiet: true });
+    act(() => fake.push("home.watch", { home: home(), v: 1 }));
+    const notice = (v: number, id: string, title: string) =>
+      act(() =>
+        fake.push("home.watch", {
+          v,
+          base: v - 1,
+          changes: [
+            { kind: "notice", id: ["g", "i1", id], put: { id, title, at: v * 10, show: ["ag", "system"] } },
+            { kind: "app", id: ["g", "i1"], set: { notices: ["n1", "n2", id], last: v * 10 } },
+          ],
+        }),
+      );
+    notice(2, "n3", "Build passed");
+    expect(node.querySelectorAll(".pop")).toHaveLength(0);
+    expect(told.filter((t) => t.startsWith("computer"))).toEqual([]);
+    shown({ shown: [], front: true, quiet: false }); // this window in front now
+    notice(3, "n4", "Tests failed");
+    const pops = [...node.querySelectorAll(".pop")].map((p) => p.textContent || "");
+    expect(pops).toHaveLength(1); // the new one alone: n3 came while another window had it to say
+    expect(pops[0]).toContain("Tests failed");
+    expect(told.filter((t) => t.startsWith("computer"))).toEqual([]); // (in front: none on the computer)
     stop();
   });
 

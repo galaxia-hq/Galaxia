@@ -1,7 +1,8 @@
 // WHAT THE PAGE SHOWS, as the system tier's layout.watch tells an app of Galaxia's own (the Sidebar's marks of what is
 // open, Notifications' "in front of the reader"): the screen's tabs, each with the tasks laid out in it and the one
 // shown `here`; the actors' panes and the apps' panels in sight, the one in focus; and whether the page is in sight and
-// in focus. And what the Sidebar's rows say besides: this page's own pane's actor (`own`) and whether it is out of
+// in focus, and (29.3) whether it leaves what wants the reader to another window of the desktop app's (`quiet`: another
+// in front, or none and this not the main window). And what the Sidebar's rows say besides: this page's own pane's actor (`own`) and whether it is out of
 // sight (`away`), the task of what is selected (`task`), a task of apps only shown (`apps_only`), the actors whose
 // turn a pane's Chat saw opened before ag stored it (`opened`), and the folders a change of groups made elsewhere said
 // to show open (`open_folders`: layout.follow's `open`). Read from the layout's store (core/store/layout.ts) and the panes as
@@ -9,6 +10,7 @@
 // and sight, told once a go, and only where what it says changed.
 import { key, parse as parseKey } from "../../core/model/keys";
 import { state } from "../../core/page/state";
+import { quietHere } from "../../core/page/window";
 import { frames } from "../../core/page/frames";
 import { openedKeys } from "./chat-frames";
 import * as M from "../../core/model/layout";
@@ -25,6 +27,7 @@ export interface Shown {
   tabs: { id: string; title: string; here: boolean; items: Item[] }[];
   shown: (Item & { focus: boolean })[];
   front: boolean;
+  quiet: boolean;
   own: Item | null;
   away: boolean;
   task: Item | null;
@@ -75,6 +78,7 @@ export function shown(): Shown {
     })),
     shown: inSight,
     front: document.visibilityState === "visible" && document.hasFocus(),
+    quiet: quietHere(),
     own: state.selected ? { group: state.selected[0], item: state.selected[1] } : null,
     away: isAway(),
     task: maybe(selectedTask()),

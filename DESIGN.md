@@ -11254,12 +11254,59 @@ moved with the pointer, blank while it loads); and a screen tab in a window of i
 - **Not done**: Esc during a tab's drag outside the window is the system's to end (a browser's own drag and drop):
   the page cannot tell it from letting go there, so a tab let go so opens. A tab not shown has no picture: a plain box.
 
+##### Every window a whole Galaxia (29.3)
+
+**The user's, 2026-12-05**: "can the windows that are outside actually be like another galaxia? ... a new galaxia window
+with all the functionalities that are the same as the original one but with a specific tab open" -- as Chrome makes a
+new window of a tab dragged out. Recommendations taken: dragging tabs between windows in the same round; after Cmd+Q,
+only the main window comes back (an update's relaunch opens the others again, with their tabs).
+- **A window of its own is a whole Galaxia** (features/layout/windows.ts): its page has the list, the top bar and its
+  own tabs' bar, its screen's places (Sidebar, Notifications, the new tab's Launcher), New Tab and Close Tab, the phone's
+  page under 760 px -- all as the main window's. What it opened with (an item, a tab) is its first tab; it keeps its
+  layout in its own sessionStorage as before. Its last tab closed (Close Tab, the tab's x, the tab taken elsewhere) it
+  closes (tabs.ts's `closeShown`: `closeThisWindow`), as a browser's window does; its pane closed, it stays. Closed, its
+  tabs close with it: its actors, its apps go on, its Browser pages handed back to the main window. Every window can
+  open another (`canOpenWindows`): the new one is its platform's main window's (`of`), as before.
+- **Where it goes**: what was taken out where it was let go (a menu's: over it, 24 px down and right), with as much
+  window around it as the one it came from has -- its list and bars (`around()`: the work area's insets) -- told to the
+  desktop app with the drag too (`DragAsk.around`; DragOut's `place` grows the snapshot's place by it). It opens at least
+  900 x 560 (windows.ts's START: never a phone's page as it opens), kept whole on its display; it may be made as small
+  as LEAST.
+- **One window for each thing** (`viaWindows`, show.ts's `viaTabs`): each page tells the desktop app what it holds --
+  the tasks in its tabs and the items it shows (`agApp.tellHolds`, as it changes) -- and the app tells each window what
+  the others of its platform hold ("ag:elsewhere"). A click on a row, a notification or a link for something another
+  window shows and this one doesn't (an item), or holds and this one doesn't (a task), goes there: the app brings that
+  window in front and has its page show it as the click would ("ag:go": items.ts's `showItem`), and nothing happens
+  here. ⌥ and Shift keep a click here. So a Browser's native page is never wanted in two windows by a click.
+- **What wants the reader pops up once**: the app tells each window which of its platform's is in front ("ag:front");
+  layout.watch gains `quiet` -- another window in front, or none and this one not the main window -- and Notifications
+  says nothing from a quiet page (no pop-up, nothing on the computer): the window in front pops up; with none in front,
+  the main window puts it on the computer. What came while quiet is not new later.
+- **A tab dragged into another window**: a tab's drag carries its spec (TAB_TYPE, `{origin, spec}`) besides its own
+  types. Over another window's tabs' bar of the same platform (the system's drag and drop reaches it), room is made where
+  it would go (BarDrag's `gap`) and the app hides the drag's snapshot (`agApp.tabOver` -> DragOut's `covered`); let go
+  there, it is put there (layout.ts's `tabIn`: its tasks out of the other tabs there, their records its own; tabs.ts's
+  `takeIn`) and shown, and the app tells the window it came from, which closes it ("ag:tab-in" -> "ag:tab-taken"). A
+  page of another platform's tab is refused.
+- **A relaunch keeps each window's tabs**: the app reads each window's layout from its page (its sessionStorage, 1 s at
+  most) and keeps it as the spec's third kind, `{kind: "kept", layout}` (layout-window.ts's `keptLayout`: the layout's
+  store's own reading), opened again as it was. A reopen.json 29.2 wrote (an item's, a tab's spec) is read the same way.
+  Quit and opened again, only the main window comes back, as a browser's does.
+- **The desktop app** (main.ts): `Showing`'s third kind is `{kind: "window", of, spec, place, hidden?}`, opened by
+  `openOwn` -- no "one window per item" any more, a window's contents being its own to change. Each window's focus and
+  blur tell every window which is in front, once a go. The menu's New Tab goes to the window in front, whichever. A
+  window loaded out of sight for a drag never takes the keys or comes in front (its page's `ag:focus`, `ag:raise`): a
+  whole Galaxia's page asks for the keys as it loads, which would end the drag in the window it goes on in.
+- **Not done**: a pane or an app's panel dragged into another window (a tab only, as Chrome); a window brought in front
+  by a click goes there even when the user is mid-way through something in it; the list of a window shows what is open
+  in it alone.
+
 ##### Not done
 
 - A task dragged out into a window by its card head (a screen tab of its own there).
 - A link or a file opened in a window of its own (Files there): a `link` kind, its page routing the link as a click in
   it would.
-- Dragging a panel or a tab from one window into another, or back into the main window.
+- Dragging a panel (not a tab: 29.3) from one window into another.
 
 ##### As built
 
@@ -11282,6 +11329,19 @@ moved with the pointer, blank while it loads); and a screen tab in a window of i
   played pointer, the window loaded then shown where it was; every way a drag ends leaving nothing; a tab with its
   Browser's page, kept in the main window till its window shows). The end-to-end tests play the pointer
   (`app.agPointer`, e2e/page.ts: over the window unless a test says) -- the system's is the user's, wherever it is.
+- 29.3, compositor: core/page/window.ts (`closeThisWindow`, `setFront`/`quietHere`, TAB_TYPE), layout-window.ts (the
+  kept kind), layout.ts (`tabIn`), windows.ts (`around`, `viaWindows`, `startWindows`, `tabWindows`' foreign tab),
+  tabs.ts and bar-drag.ts (a tab from another window; the last tab closing its window), show.ts and items.ts (`viaTabs`'
+  "window"), shown.ts (`quiet`), app/start.ts, page-start.ts, new-tab.ts, moves.ts, heads.ts, page.css and panes.css (no
+  bare window). Notifications: notify.ts and types.ts (`quiet`). definition.json: layout.watch's doc (`quiet`; no
+  protocol change). Tests: layout.test.ts, layout-window.test.ts, notify.test.ts, Chromium e2e/own-window.spec.ts (a
+  whole Galaxia, its last tab closing it, the window around what was taken out; e2e/desktop-windows.ts plays the app)
+  and e2e/windows-together.spec.ts (a click going to another window and one coming here, quiet pop-ups, a tab dropped
+  in from another window and one taken). Desktop: main.ts (`openOwn`, ag:holds, ag:go, ag:tab-over, ag:tab-in, the
+  front told, the relaunch's kept layouts), windows.ts (`windowSpecOf`, START, `grownBy`, `aroundOf`), drags.ts and
+  drag-out.ts (`around`, `covered`), relaunch.ts, preload.cts; tests windows.test.ts, drags.test.ts, e2e/windows.spec.ts
+  (a whole window closed once its last tab is; what it holds asked for there; the window around a drag's snapshot; a
+  tab over another window's bar and put there; a relaunch keeping a window's two tabs).
 
 #### Step 30: who a message is from, apart from how it reaches the agent
 
