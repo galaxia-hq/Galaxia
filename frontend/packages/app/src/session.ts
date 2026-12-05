@@ -7,11 +7,14 @@
 // cancelled -- and what it was still to send dropped (its Peer's `open` false from then on: a late answer goes
 // nowhere). A new Peer serves the new attachment, its ids counted afresh, and the app's hello again is the first thing
 // sent on it. Its handlers, followers and state are the Session's: kept, the process the same.
+import fs from "node:fs";
+import path from "node:path";
 import { definitionName, Peer, Streamed, type GalaxiaStream, type Incoming, type Message } from "@galaxia/protocol";
 import { callerOf, frameOf, instanceOf, Link, Request, Response, ToolResult, type Instance } from "./answers.ts";
 import { asGalaxiaError, GalaxiaError, Invalid, NotFound, Refused } from "./errors.ts";
 import { Each, Follower, Route } from "./parts.ts";
-import type { Pipe } from "./pipe.ts";
+import type { PipeLike } from "./pipe.ts";
+import type { Clock } from "./clock.ts";
 import { platformSaid } from "./platform.ts";
 import type { Galaxia, Here } from "./types.ts";
 
@@ -33,7 +36,18 @@ export interface Handlers {
 export class Session {
   readonly name: string;
   label: string;
-  readonly pipe: Pipe;
+  /** its connection now: a connected app's (step 28) another each time it connects again (`rejoin`) */
+  pipe: PipeLike;
+  /** (step 28) an app Galaxia did not start: its connection made again once lost -- its followers wait for it */
+  redials = false;
+  /** (step 28) the instance it last heard of, named as it connects again */
+  lastInstance = "";
+  /** (step 28) a connected app's own clock (clock.ts) */
+  clock: Clock | null = null;
+  /** (step 28) settled once a connected app is closed (`stop`): its run() then returns */
+  readonly stopped: Promise<void>;
+  #stop: () => void = () => {};
+  #refusal: (theirs: Record<string, unknown>) => string | null;
   calls: ReadonlySet<string>;
   protocol: string;
   /** How many times it was attached: 1, and one more each reattach. */
@@ -56,7 +70,7 @@ export class Session {
    * null. */
   constructor(
     name: string,
-    pipe: Pipe,
+    pipe: PipeLike,
     hello: Record<string, unknown>,
     mine: Message = {},
     refusal: (theirs: Record<string, unknown>) => string | null = () => null,
@@ -68,15 +82,48 @@ export class Session {
     this.calls = new Set((Array.isArray(hello.calls) ? hello.calls : []).map(String));
     platformSaid(hello); // (the platform's process: platform.ts)
     this.#hello = mine;
+    this.#refusal = refusal;
+    this.stopped = new Promise((resolve) => {
+      this.#stop = resolve;
+    });
     this.#peer = this.#attached(1);
+    this.#wire(pipe);
+  }
+
+  /** Its connection's messages served, its end told: each call waiting fails, and its followers stop -- but a connected
+   * app's, which wait for its connection made again. */
+  #wire(pipe: PipeLike): void {
     pipe.each((m: Message) => {
-      if (m.hello !== undefined) this.#reattached(m.hello, refusal);
+      if (m.hello !== undefined) this.#reattached(m.hello, this.#refusal);
       else this.#peer.take(m);
     });
     void pipe.closed.then((why) => {
-      this.#peer.gone(`${name}: ${why}`);
-      for (const f of [...this.each, ...this.followers]) f.close();
+      if (this.pipe !== pipe) return; // (one before: the session's is another now)
+      this.#peer.gone(`${this.name}: ${why}`);
+      if (!this.redials) for (const f of [...this.each, ...this.followers]) f.close();
     });
+  }
+
+  /** (step 28) A connected app's connection made again: `pipe`, its hellos said (Galaxia's `hello`), its own from now
+   * on -- a new attachment, as a reattach is, its handlers, followers and state kept. */
+  rejoin(pipe: PipeLike, hello: Record<string, unknown>): void {
+    const before = this.#peer;
+    this.pipe = pipe;
+    this.attachments += 1;
+    this.#peer = this.#attached(this.attachments);
+    before.gone(`${this.name}: connected again`);
+    this.label = String(hello.label || "") || this.label;
+    this.protocol = String(hello.protocol || "");
+    this.calls = new Set((Array.isArray(hello.calls) ? hello.calls : []).map(String));
+    platformSaid(hello);
+    this.#wire(pipe);
+  }
+
+  /** (step 28) A connected app closed: its connection let go of and not made again; its run() returns. */
+  stop(): void {
+    this.clock?.close();
+    this.#stop();
+    this.pipe.close("closed by the app");
   }
 
   /** The Peer of the attachment now: the platform's calls answered, the app's made. */
@@ -168,6 +215,7 @@ export class Session {
   /** The object bound to `d` (the instance a handler's call names), which each galaxia.events.on then follows. */
   at(d: unknown): Here {
     const here = this.makeHere(instanceOf(d));
+    this.lastInstance = here.instance.id;
     for (const e of this.each) e.seen(here.instance);
     return here;
   }
@@ -286,6 +334,7 @@ export class Session {
       const fn = this.handlers.request as ((...a: unknown[]) => unknown) | undefined;
       r = fn ? Response.of(await fn(here, req)) : new Response(404, "not found");
     }
+    if (r.file && this.redials) r = fileBytes(r); // (step 28: a connected app may share no disk with the platform)
     if (r.file) return { status: r.status, headers: r.headers, file: { ...r.file } };
     if (!r.items) return { status: r.status, headers: r.headers, body: r.body };
     const items = r.items,
@@ -371,3 +420,37 @@ export class Session {
     return new Streamed(link.items(), () => link.close());
   }
 }
+
+/** (step 28) A file answer (Response.fileAt) as a connected app sends it: its bytes, piece by piece, as its type and
+ * name say -- the platform, which may be on another machine, reads no file of the app's. Whole: no ranges. */
+export function fileBytes(r: Response): Response {
+  const f = r.file as NonNullable<Response["file"]>;
+  let size: number;
+  try {
+    const st = fs.statSync(f.path);
+    if (!st.isFile()) return new Response(404, "not found");
+    size = st.size;
+  } catch {
+    return new Response(404, "not found");
+  }
+  const media = f.type || MEDIA[path.extname(f.path).toLowerCase()] || "application/octet-stream";
+  const headers: Record<string, string> = { ...r.headers, "Content-Type": media, "Content-Length": String(size) };
+  if (f.download) headers["Content-Disposition"] = `attachment; filename="${f.name || path.basename(f.path)}"`;
+  async function* pieces(): AsyncGenerator<Uint8Array> {
+    for await (const chunk of fs.createReadStream(f.path, { highWaterMark: 256 * 1024 })) yield chunk as Uint8Array;
+  }
+  return Response.chunks(pieces(), media, r.status, headers);
+}
+
+/** The media types a file answer is sent as, by its name's extension, where it says none. */
+const MEDIA: Readonly<Record<string, string>> = {
+  ".txt": "text/plain",
+  ".html": "text/html",
+  ".json": "application/json",
+  ".pdf": "application/pdf",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".svg": "image/svg+xml",
+  ".mp4": "video/mp4",
+};

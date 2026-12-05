@@ -807,13 +807,29 @@ def _session(setup: Optional[Callable[["Galaxia"], Any]], reader: Any, writer: A
 _PROCESS: Optional[Galaxia] = None
 _PROCESS_LOCK = threading.Lock()
 #: (step 28) what a process an app runs inherits: the app's name -- a child of an app's is no app of its own, so its
-#: connect() refuses (else it would connect as its parent, and take its connection over)
+#: connect() refuses where it would connect as its parent (its manifest the parent's, or none of its own: a helper the
+#: app runs). Another app's program, run from one -- typed in the Terminal's shell, run by an agent through the
+#: Executor -- is its own app, and connects.
 CHILD_ENV = "GALAXIA_APP_PARENT"
 #: (step 28) the group an app Galaxia did not start puts its instance in, where connect() names none
 GROUP_ENV = "GALAXIA_GROUP"
 #: (step 28) the folder of the list its instance is filed in as it first opens (a path, as `galaxia actors move` names
 #: folders), where connect() names none
 PLACE_ENV = "GALAXIA_PLACE"
+
+
+def _own_manifest(parent: str, given: Any) -> Dict[str, Any]:
+    """(step 28) A child of app `parent`'s process: its manifest's data, where it is an app of its own -- else
+    GalaxiaError "not_started" (CHILD_ENV's comment)."""
+    from . import dial
+    try:
+        data = dial.manifest_data(given)
+    except GalaxiaError:
+        data = {}
+    if not data.get("name") or str(data.get("name")) == parent:
+        raise GalaxiaError(f"not started by Galaxia: a process {parent} started is no app of its own (test an app with "
+                           "galaxia_app.testing's FakeGalaxia)", "not_started")
+    return data
 
 
 def _dialed(url: Optional[str], manifest: Any, group: Optional[str], folder: Optional[str],
@@ -906,7 +922,8 @@ def connect(setup: Optional[Callable[["Galaxia"], Any]] = None, reader: Any = No
       `window` (True, or {bundle, url}): it has a window of its own -- a click on its row brings it forward and calls
       its `show` handler (instances.on_show), its pid said; `launch` (True: as this process was started; or
       {command, cwd}): how Galaxia starts it, the user asking to see it while it isn't running.
-    - A child of an app's process (CHILD_ENV): GalaxiaError (kind "not_started") -- it is no app of its own.
+    - A child of an app's process (CHILD_ENV) with no manifest of its own, or its parent's: GalaxiaError (kind
+      "not_started") -- it is no app of its own. Another app's, run from one (the Terminal's shell), connects.
 
     `connect(setup, reader, writer, name)` (a function given the object): the Session over those -- what FakeGalaxia
     connects an app with."""
@@ -918,8 +935,7 @@ def connect(setup: Optional[Callable[["Galaxia"], Any]] = None, reader: Any = No
             return _PROCESS
         label = _STARTED_AS or os.environ.get(NAME_ENV) or ""
         if not label and os.environ.get(CHILD_ENV):
-            raise GalaxiaError(f"not started by Galaxia: a process {os.environ[CHILD_ENV]} started is no app of its own "
-                               "(test an app with galaxia_app.testing's FakeGalaxia)", "not_started")
+            manifest = _own_manifest(os.environ[CHILD_ENV], manifest)
         if not label:
             _PROCESS = _dialed(url, manifest, group, folder, place, window, launch)
             return _PROCESS

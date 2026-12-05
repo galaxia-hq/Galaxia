@@ -269,10 +269,15 @@ describe("an app's backend on the fake Galaxia", () => {
   });
 });
 
-describe("connect() outside the platform", () => {
-  it("refuses, saying how to test it", async () => {
+describe("connect() in a process an app started", () => {
+  it("refuses, saying how to test it: a child of an app's is no app of its own (step 28)", async () => {
     const { connect } = await import("./index.ts");
-    await assert.rejects(connect(), (e: { kind?: string }) => e.kind === "not_started");
+    process.env.GALAXIA_APP_PARENT = "plain";
+    try {
+      await assert.rejects(connect(), (e: { kind?: string }) => e.kind === "not_started");
+    } finally {
+      delete process.env.GALAXIA_APP_PARENT;
+    }
   });
 });
 

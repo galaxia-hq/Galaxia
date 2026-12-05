@@ -68,6 +68,7 @@ export function takeStdio(): { input: Readable; output: Writable } {
   if (taken) return taken;
   startedAs = process.env[NAME_ENV] || startedAs;
   delete process.env[NAME_ENV];
+  if (startedAs) process.env.GALAXIA_APP_PARENT = startedAs; // (its children: no app of their own, step 28)
   const { O_RDONLY, O_WRONLY } = fs.constants;
   let inFd = 0,
     outFd = 1,

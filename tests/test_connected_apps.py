@@ -2,9 +2,11 @@
 connects to a platform on a test home -- the address it is given -- saying who it is in its hello; its instance opened
 in the group it names, its `open` handler asked; its tool called as an agent's call is, through the platform; gone, its
 instance stays open and its tool answers that it isn't running; started again, it finds the same instance. And one
-whose hello carries an installed app's name is refused, saying so."""
+whose hello carries an installed app's name is refused, saying so. The same of an app in TypeScript (@galaxia/app),
+which finds Galaxia by its home's address and, the platform started again on another port, finds it again."""
 
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -18,6 +20,8 @@ sys.path.insert(0, ROOT)
 from galaxia.testing import HomeBase, Platform  # noqa: E402
 
 LIBRARY = os.path.join(ROOT, "galaxia", "sdk")
+TS_LIBRARY = os.path.join(ROOT, "frontend", "packages", "app", "src", "index.ts")
+NODE = shutil.which("node")
 
 TOML = """
 name = "memo"
@@ -74,6 +78,20 @@ def echo(here, args, caller):
 galaxia.run()
 '''
 
+TS_APP = '''
+import { connect } from "%s";
+
+// (no url: the home's run/address.json, read again each time it connects)
+const galaxia = await connect({ group: "g" });
+
+galaxia.instances.onOpen((here) => ({ title: "ts memo of " + here.instance.gatherer }));
+
+galaxia.tools.handle("echo", (here, args) => "ts echo " + String(args.text) + " (pid " + process.pid + ")");
+
+console.log("ready", galaxia.connected);
+await galaxia.run();
+''' % TS_LIBRARY
+
 
 class ConnectedAppTest(HomeBase):
     def setUp(self):
@@ -85,6 +103,8 @@ class ConnectedAppTest(HomeBase):
             fh.write(textwrap.dedent(APP))
         with open(os.path.join(self.folder, "memo_win.py"), "w") as fh:
             fh.write(textwrap.dedent(WINDOWED))
+        with open(os.path.join(self.folder, "memo_app.mts"), "w") as fh:
+            fh.write(TS_APP)
         self.d = Platform().within(self)
         self.procs = []
         self.addCleanup(self._end)
@@ -104,7 +124,9 @@ class ConnectedAppTest(HomeBase):
         env = {k: v for k, v in os.environ.items()
                if k not in ("GALAXIA_APP", "GALAXIA_APP_PARENT", "GALAXIA_URL", "GALAXIA_PLACE")}
         env.update({"PYTHONPATH": LIBRARY, "MEMO_URL": self.d.url, **more})
-        p = subprocess.Popen([sys.executable, script], cwd=folder or self.folder, env=env,
+        argv = ([NODE, "--experimental-strip-types", "--no-warnings", script] if script.endswith(".mts")
+                else [sys.executable, script])
+        p = subprocess.Popen(argv, cwd=folder or self.folder, env=env,
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         self.procs.append(p)
         return p
@@ -151,6 +173,36 @@ class ConnectedAppTest(HomeBase):
             time.sleep(0.2)
         self.assertEqual(said, f"echo again (pid {q.pid})")
         self.assertEqual([i.id for i in self.d.instances("g", "memo")], [inst.id])
+
+    @unittest.skipUnless(NODE, "no node on PATH")
+    def test_an_app_in_typescript_finds_galaxia_again(self):
+        self.d.close()                                                     # (a platform keeping run/address.json,
+        self.d = Platform(live_updates=True).within(self)                  # as the user's does)
+        p = self.app(script="memo_app.mts")
+        inst = self.instance()
+        self.assertEqual(inst.title, "ts memo of g")                       # its onOpen asked
+        said, error = self.echo(inst, "hi")
+        self.assertFalse(error, said)
+        self.assertEqual(said, f"ts echo hi (pid {p.pid})")
+        before = self.d.port
+
+        self.d.close()                                                     # the platform gone, the app not
+        self.d = Platform(live_updates=True).within(self)
+        self.assertNotEqual(self.d.port, before)                           # (another port: found by the address)
+        end = time.time() + 40                                             # (its library tries again, backing off)
+        while True:
+            said, error = self.echo(inst, "again")
+            if not error or time.time() > end:
+                break
+            time.sleep(0.3)
+        self.assertEqual(said, f"ts echo again (pid {p.pid})", self._said(p))
+        self.assertEqual([i.id for i in self.d.instances("g", "memo")], [inst.id])
+        self.assertIsNone(p.poll())
+
+    def _said(self, p):
+        if p.poll() is None:
+            return "(still running)"
+        return p.stderr.read()[-2000:]
 
     def test_listed_with_the_apps_and_forgotten(self):
         """The Apps page's catalog lists it as connected, running or not; uninstalling it while it runs is refused (it

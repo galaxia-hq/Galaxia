@@ -130,7 +130,7 @@ class ProgramTest(unittest.TestCase):
     def test_connect_where_galaxia_did_not_start_it(self):
         """(step 28) A process Galaxia did not start connects to the Galaxia it finds -- none here (a home with no
         platform): it runs without one, its calls failing Gone ("not connected"), until it closes; a child of an app's
-        process is still refused, being no app of its own."""
+        process is still refused, being no app of its own -- unless its manifest is another app's."""
         self.assertNotIn(NAME_ENV, os.environ)
         home = tempfile.mkdtemp()
         env = {**os.environ, "PYTHONPATH": LIBRARY, "GALAXIA_HOME": home}
@@ -150,7 +150,17 @@ class ProgramTest(unittest.TestCase):
                                 "except galaxia_app.GalaxiaError as e:\n print(e.kind)"],
                                cwd=self.folder, capture_output=True, text=True, timeout=60,
                                env={**env, "GALAXIA_APP_PARENT": "plain"})
-        self.assertEqual(child.stdout.strip(), "not_started")
+        self.assertEqual(child.stdout.strip(), "not_started")         # (its manifest its parent's)
+        nowhere = tempfile.mkdtemp()
+        child = subprocess.run([sys.executable, "-c", "import galaxia_app\ntry:\n galaxia_app.connect()\n"
+                                "except galaxia_app.GalaxiaError as e:\n print(e.kind)"],
+                               cwd=nowhere, capture_output=True, text=True, timeout=60,
+                               env={**env, "GALAXIA_APP_PARENT": "terminal"})
+        self.assertEqual(child.stdout.strip(), "not_started")         # (no manifest of its own: a helper)
+        other = subprocess.run([sys.executable, "-c", script], cwd=self.folder, capture_output=True, text=True,
+                               timeout=60, env={**env, "GALAXIA_APP_PARENT": "terminal"})
+        self.assertEqual(other.returncode, 0, other.stderr)                # another app's, run from the Terminal's
+        self.assertEqual(other.stdout.splitlines()[0], "plain False")      # shell: connects as itself
 
 
 def setup(galaxia):

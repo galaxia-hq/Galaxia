@@ -65,7 +65,29 @@ describe("an app's process", () => {
     assert.match(log, /cleaned up\n/);
   });
 
-  it("not started by the platform: connect() refuses", () => {
+  it("another app's program run from an app (the Terminal's shell): connects as itself (step 28)", () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "galaxia-no-platform-"));
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      GALAXIA_APP: "",
+      GALAXIA_HOME: home,
+      GALAXIA_APP_PARENT: "terminal",
+    };
+    for (const k of ["GALAXIA_URL", "GALAXIA_MANIFEST"]) delete env[k];
+    const script = `import { connect } from ${JSON.stringify(INDEX)};
+      const g = await connect({ manifest: { name: "plain", label: "Plain" } });
+      g.close();
+      await g.run();
+      console.log(g.label, process.env.GALAXIA_APP_PARENT);`;
+    const out = execFileSync(
+      process.execPath,
+      ["--experimental-strip-types", "--no-warnings", "--input-type=module", "-e", script],
+      { env, encoding: "utf8", timeout: 20_000, stdio: ["ignore", "pipe", "pipe"] },
+    );
+    assert.equal(out.trim(), "Plain plain"); // (and its own children: its)
+  });
+
+  it("a child of an app's: connect() refuses (step 28)", () => {
     const out = execFileSync(
       process.execPath,
       [
@@ -75,9 +97,28 @@ describe("an app's process", () => {
         "-e",
         `import { connect } from ${JSON.stringify(INDEX)}; connect().catch((e) => console.log(e.kind));`,
       ],
-      { env: { ...process.env, GALAXIA_APP: "" }, encoding: "utf8" },
+      { env: { ...process.env, GALAXIA_APP: "", GALAXIA_APP_PARENT: "plain" }, encoding: "utf8" },
     );
     assert.equal(out.trim(), "not_started");
+  });
+
+  it("not started by Galaxia, none found: it runs without one, its calls Gone, until it closes (step 28)", () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "galaxia-no-platform-"));
+    const env: NodeJS.ProcessEnv = { ...process.env, GALAXIA_APP: "", GALAXIA_HOME: home };
+    for (const k of ["GALAXIA_URL", "GALAXIA_APP_PARENT", "GALAXIA_MANIFEST"]) delete env[k];
+    const script = `import { connect } from ${JSON.stringify(INDEX)};
+      const g = await connect({ manifest: { name: "plain", label: "Plain" } });
+      let kind = null;
+      try { await g.instances.list(); } catch (e) { kind = e.kind; }
+      setTimeout(() => g.close(), 100);
+      await g.run();
+      console.log(JSON.stringify({ connected: g.connected, kind, label: g.label }));`;
+    const out = execFileSync(
+      process.execPath,
+      ["--experimental-strip-types", "--no-warnings", "--input-type=module", "-e", script],
+      { env, encoding: "utf8", timeout: 20_000, stdio: ["ignore", "pipe", "pipe"] },
+    );
+    assert.deepEqual(JSON.parse(out.trim()), { connected: false, kind: "gone", label: "Plain" });
   });
 });
 

@@ -5,7 +5,20 @@ import { failure, type Message } from "@galaxia/protocol";
 import type { Readable, Writable } from "node:stream";
 import { encode, LineReader } from "./wire.ts";
 
-export class Pipe {
+/** What a Session runs over: a Pipe (a process's stdin and stdout), or (step 28) a connected app's socket (dial.ts). */
+export interface PipeLike {
+  readonly what: string;
+  readonly closed: Promise<string>;
+  readonly isOpen: boolean;
+  readonly why: string;
+  send(m: Message): void;
+  ready(): Promise<void> | null;
+  first(): Promise<Message | null>;
+  each(fn: (m: Message) => void): void;
+  close(why?: string): void;
+}
+
+export class Pipe implements PipeLike {
   readonly what: string;
   /** Settled once the connection is lost, with why. */
   readonly closed: Promise<string>;

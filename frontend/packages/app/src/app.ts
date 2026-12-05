@@ -7,8 +7,11 @@
 //   await galaxia.run();                  served until the platform closes the connection; then its cleanup
 //
 // A process the platform starts is marked (GALAXIA_APP): importing @galaxia/app there takes the protocol's stdin and
-// stdout at once (stdio.ts), so what is printed lands in its log; its children inherit neither the pipes nor the mark.
-// connect() in a process the platform did not start rejects (kind "not_started"): test it with FakeGalaxia instead.
+// stdout at once (stdio.ts), so what is printed lands in its log; its children inherit neither the pipes nor the mark,
+// and their connect() rejects (kind "not_started": no app of their own) -- unless one is another app, its own manifest
+// another's (a program run from the Terminal's shell). (Step 28) Any other process connects to the
+// Galaxia it finds (dial.ts), saying who it is, and runs: connected again each time it is lost, its handlers kept;
+// meanwhile its calls fail "gone" and `galaxia.connected` says so. Its [[schedules]] run on its own clock (clock.ts).
 import { compatible, type Message } from "@galaxia/protocol";
 import type { Readable, Writable } from "node:stream";
 import { PROTOCOL } from "./calls.gen.ts";
@@ -18,6 +21,8 @@ import { Pipe } from "./pipe.ts";
 import { Session } from "./session.ts";
 import { heldClock, NAME_ENV, startedName, takeStdio } from "./stdio.ts";
 import type { Galaxia } from "./types.ts";
+import { Clock, clockFile, schedulesOf } from "./clock.ts";
+import { address, AGAIN, CHILD_ENV, closedPipe, GROUP_ENV, manifestData, openSocket, PLACE_ENV } from "./dial.ts";
 
 export const VERSION = "0.1.0";
 /** What its hello says it is. */
@@ -59,18 +64,34 @@ export async function connectOver(input: Readable, output: Writable, name: strin
 
 let connected: Promise<Galaxia> | null = null;
 
-/** This process's `galaxia` object: the first call says hello to the platform over the process's stdin and stdout;
- * every later one gives the same object. Its handlers are served once the program says `galaxia.run()`. Rejected (kind
- * "not_started"): a process the platform did not start. The platform refusing it (another major): said on stderr, and
- * the process ends (exit status 3); its input ending before its hello: exit status 1. */
-export function connect(): Promise<Galaxia> {
+/** (step 28) Where an app Galaxia did not start connects, and what it says of itself: as galaxia_app's connect(). */
+export interface ConnectOptions {
+  /** Galaxia's address (none: GALAXIA_URL, else the home's run/address.json) */
+  url?: string;
+  /** its manifest: the data, an app.toml or its folder (none: GALAXIA_MANIFEST, else ./app.toml) */
+  manifest?: string | Record<string, unknown>;
+  /** its instance's group (none: GALAXIA_GROUP, else [start] group, else "default") */
+  group?: string;
+  /** its instance's folder, an app opened per folder */
+  folder?: string;
+  /** the folder of the list its window is filed in as it first opens (none: GALAXIA_PLACE) */
+  place?: string;
+  /** (1.8) it has a window of its own: true, or {bundle, url} */
+  window?: boolean | { bundle?: string; url?: string };
+  /** (1.8) how Galaxia starts it while it isn't running: true, as this process was started; or {command, cwd, env} */
+  launch?: boolean | { command: string[]; cwd?: string; env?: Record<string, string> };
+}
+
+/** This process's `galaxia` object: the first call says hello to the platform; every later one gives the same object.
+ * Its handlers are served once the program says `galaxia.run()`. A process the platform started says hello over its
+ * stdin and stdout -- the platform refusing it (another major): said on stderr, and the process ends (exit status 3);
+ * its input ending before its hello: exit status 1. (Step 28) Any other connects to the Galaxia it finds (the module's
+ * doc; `options`). Rejected (kind "not_started"): a process an app started (GALAXIA_APP_PARENT). */
+export function connect(options: ConnectOptions = {}): Promise<Galaxia> {
   connected ||= (async () => {
     const name = startedName();
-    if (!name)
-      throw new GalaxiaError(
-        "not started by Galaxia: run it from the platform, or test it with @galaxia/app/testing (FakeGalaxia)",
-        "not_started",
-      );
+    if (!name && process.env[CHILD_ENV]) return dialed({ ...options, manifest: ownManifest(options.manifest) });
+    if (!name) return dialed(options);
     const { input, output } = takeStdio();
     heldClock();
     try {
@@ -81,6 +102,137 @@ export function connect(): Promise<Galaxia> {
     }
   })();
   return connected;
+}
+
+/** (step 28) A child of an app's process: its manifest's data, where it is an app of its own -- not its parent's, nor
+ * none (a helper the app runs, which would connect as the app); else GalaxiaError "not_started". Another app's program
+ * run from one (typed in the Terminal's shell, an agent's command through the Executor) is its own, and connects. */
+function ownManifest(given: ConnectOptions["manifest"]): Record<string, unknown> {
+  const parent = String(process.env[CHILD_ENV]);
+  let data: Record<string, unknown> = {};
+  try {
+    data = manifestData(given);
+  } catch {
+    // (none: refused below)
+  }
+  if (!data.name || String(data.name) === parent)
+    throw new GalaxiaError(
+      `not started by Galaxia: a process ${parent} started is no app of its own (test an app with ` +
+        "@galaxia/app/testing's FakeGalaxia)",
+      "not_started",
+    );
+  return data;
+}
+
+/** (step 28) The `galaxia` object of an app Galaxia did not start (connect's): its manifest read, connected to the
+ * Galaxia it finds -- or not yet: it runs without one -- and connected again each time it is lost. */
+async function dialed(o: ConnectOptions): Promise<Galaxia> {
+  const data = manifestData(o.manifest);
+  const name = String(data.name || "");
+  if (!name) throw new Invalid("its manifest names no app (`name`)");
+  process.env[CHILD_ENV] = name; // (its children: no app of their own)
+  const say = (text: string) => console.error(`${name}: ${text}`);
+  const what = `${name}'s connection to Galaxia`;
+  const group = o.group || process.env[GROUP_ENV] || "";
+  const place = o.place || process.env[PLACE_ENV] || "";
+  const window = o.window ? { pid: process.pid, ...(typeof o.window === "object" ? o.window : {}) } : null;
+  const launch =
+    o.launch === true
+      ? {
+          command: [process.execPath, ...process.execArgv, ...process.argv.slice(1)],
+          cwd: process.cwd(),
+          env: Object.fromEntries(
+            ["NODE_PATH", "PATH"].filter((k) => process.env[k]).map((k) => [k, String(process.env[k])]),
+          ),
+        }
+      : o.launch || null;
+  const check = (theirs: Record<string, unknown>) => refusal(PROTOCOL, theirs.protocol, "Galaxia", name);
+  const session = new Session(name, closedPipe("not connected", what), { label: data.label }, {}, check);
+  session.redials = true;
+  session.makeHere = (i) => makeHere(session, i);
+  session.galaxia = makeGalaxia(session);
+  try {
+    session.clock = new Clock(
+      schedulesOf(data),
+      (schedule, due) => {
+        const fn = session.handlers.scheduled.get(schedule);
+        if (!fn) throw new Error(`no handler for its schedule ${JSON.stringify(schedule)} (galaxia.schedules.on)`);
+        return (fn as (due: number) => unknown)(due);
+      },
+      clockFile(name),
+    );
+  } catch (e) {
+    say(`its schedules not run: ${(e as Error).message}`);
+  }
+  let stopped = false;
+  void session.stopped.then(() => (stopped = true));
+  const once = async (): Promise<boolean> => {
+    const where = address(o.url);
+    if (!where) {
+      say("no Galaxia found (no run/address.json in $GALAXIA_HOME or ~/.galaxia, no GALAXIA_URL): running without it");
+      return false;
+    }
+    let pipe;
+    try {
+      pipe = await openSocket(where, what);
+    } catch (e) {
+      say(`Galaxia at ${where} not reached (${(e as Error).message}): running without it, trying again`);
+      return false;
+    }
+    const mine: Record<string, unknown> = {
+      protocol: PROTOCOL,
+      app: name,
+      library: LIBRARY,
+      manifest: data,
+      pid: process.pid,
+    };
+    for (const [k, v] of Object.entries({
+      group,
+      folder: o.folder,
+      place,
+      instance: session.lastInstance,
+      window,
+      launch,
+    }))
+      if (v) mine[k] = v;
+    pipe.send({ hello: mine });
+    const first = await pipe.first();
+    const hello = first?.hello as Record<string, unknown> | undefined;
+    if (!hello || typeof hello !== "object") {
+      pipe.close("no hello");
+      return false;
+    }
+    const said = (hello.refused as string) || check(hello);
+    if (said) {
+      pipe.close(said);
+      say(`Galaxia at ${where}: ${said}`);
+      if (hello.refused) session.stop(); // (it refuses this app: trying again changes nothing)
+      return false;
+    }
+    session.rejoin(pipe, hello);
+    say(`connected to Galaxia (${where})`);
+    for (const e of session.each) void e.start((d) => session.at(d).instance); // (each instance open now followed)
+    return true;
+  };
+  await once();
+  void (async () => {
+    let wait = AGAIN[0];
+    while (!stopped) {
+      if (session.up()) {
+        await Promise.race([session.pipe.closed, session.stopped]);
+        if (stopped) return;
+        wait = AGAIN[0];
+        say("connection to Galaxia lost: connecting again");
+      }
+      // (held: the process runs on between its connections, as it does while one is open -- until close())
+      let timer: NodeJS.Timeout | undefined;
+      await Promise.race([new Promise((ok) => (timer = setTimeout(ok, wait))), session.stopped]);
+      clearTimeout(timer);
+      if (stopped) return;
+      if (!(await once())) wait = Math.min(wait * 2, AGAIN[1]);
+    }
+  })();
+  return session.galaxia;
 }
 
 // In a process the platform started, the protocol's pipes are taken as the SDK is first imported (the module's doc).

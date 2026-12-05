@@ -1,5 +1,5 @@
 // @galaxia/app: what an app's backend in TypeScript is written with (README.md), as galaxia_app is a Python one's.
-export { connect, connectOver, LIBRARY, VERSION } from "./app.ts";
+export { connect, connectOver, LIBRARY, VERSION, type ConnectOptions } from "./app.ts";
 export {
   Link,
   Request,

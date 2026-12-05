@@ -11004,6 +11004,14 @@ connection is trusted for now.
   `galaxia.connected` says so, and its followers wait. `galaxia.close()` ends it. A process an app runs is no app of its
   own (GALAXIA_APP_PARENT, set by the library in both kinds): its connect() refuses, as a hosted app's child's always
   did. Hosted apps keep their pipes (C2).
+- **@galaxia/app, the same** (after C3b): `connect(options)` in a process Galaxia did not start dials in as galaxia_app
+  does (dial.ts: discovery, the hello, Node's own WebSocket -- which sends no Origin -- carrying the protocol's messages
+  as a PipeLike, pipe.ts; reconnecting with backoff, the Session taking each new connection as an attachment,
+  `rejoin`, its handlers and followers kept), `galaxia.connected`, `galaxia.close()`; its own clock (clock.ts) and a
+  file answer sent as bytes, as C4a's. Its process is held while it waits to connect again, as an open connection holds
+  it. Tested: tests/test_connected_apps.py (an app in TypeScript, given no address, finds the platform by the home's
+  run/address.json, and again after the platform restarts on another port: the same instance, the same process),
+  src/process.test.ts (none found: runs without one, its calls Gone, until close()), src/clock.test.ts.
 - **The protocol, 1.7:** the hello's `manifest`, `group`, `folder`, `instance`; the wire's README section says the
   WebSocket; tests/galaxia_schema/1.7.json (the public calls unchanged).
 - **Forgetting one** (after C1 landed, ff354e20): an app that connected once stayed known for good, its tools listed to
@@ -11047,6 +11055,7 @@ window passes every route of its page's port to the main.
 | C2 | Redefined, nothing to build (below): hosted apps keep the supervisor's stream | -- |
 | C3 | A place in the tree (built: C3a); the window, `show` and `launch` (built: C3b); the page's click and the desktop app's activation (C3c) | a standalone Notes window comes forward from its row and from an `ag://notes/...` link |
 | C4 | Schedules in the SDK and files as bytes (built: C4a); the UI from the app's own address; the panel kit a package | Paper news's listing runs on its own clock; Notes' panel served by Notes |
+| C5 | Context sources over the connection | File activity started outside Galaxia still feeds `files_changed` |
 
 **C2, redefined (2026-12-05).** Its plan was that hosted apps dial in too and the pipes go. Built C1 showed that not to
 pay: a hosted backend's connection is already a transport, not a coupling -- the supervisor's `stream` (step 23, 6),
@@ -11057,7 +11066,6 @@ after the hello the two ways in already meet: a SupervisedProcess and a DialedPr
 holds as a Backend (hosted.ts), and a backend's calls are served by one function (backends/streamed.ts's `servedCall`).
 What stays of C2: a connected app may not take an installed app's name (to lift only if wanted: its connection taking
 the installed backend's place while it runs).
-| C5 | Context sources over the connection | File activity started outside Galaxia still feeds `files_changed` |
 
 ##### 5. Choices
 

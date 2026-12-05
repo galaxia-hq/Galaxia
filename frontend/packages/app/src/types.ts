@@ -173,6 +173,10 @@ export interface Galaxia extends Omit<GalaxiaCalls, keyof GalaxiaOwn>, GalaxiaOw
   /** Its handlers served -- a call that came before now waiting for it, answered first -- until the platform closes the
    * connection: then it resolves, and what follows it is the program's cleanup. */
   run(): Promise<void>;
+  /** (step 28) Whether it is connected to Galaxia now: an app Galaxia did not start may not be, and connects again. */
+  readonly connected: boolean;
+  /** (step 28) An app Galaxia did not start: its connection closed and not made again, so run() returns. */
+  close(): void;
 }
 
 export type { GalaxiaStream, JSONObject, Response };

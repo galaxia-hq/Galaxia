@@ -93,7 +93,7 @@ export function makeHere(session: Session, instance: Instance): Here {
 /** What a follower needs of the session. */
 export function follows(session: Session) {
   return {
-    up: () => session.up(),
+    up: () => session.up() || session.redials, // (a connected app's: waiting for its connection made again)
     here: (i: Instance) => session.makeHere(i),
     subscribe: (args: Record<string, unknown>) => session.stream("events.subscribe", args),
     list: async () => (await session.call("instances.list", {})) as unknown[],
@@ -179,13 +179,18 @@ export function makeGalaxia(session: Session): Galaxia {
     takesOver: one("takes_over"),
     async run(): Promise<void> {
       session.start();
-      await session.pipe.closed;
+      if (session.redials) {
+        session.clock?.start(); // (its handlers registered: its schedules run from now)
+        await session.stopped; // (step 28: through lost connections, until close())
+      } else await session.pipe.closed;
       for (const f of [...session.each, ...session.followers]) f.close();
     },
+    close: () => session.stop(),
   });
   // its label and protocol as the platform's hello says them now (a reattach's hello may say others)
   Object.defineProperties(galaxia, {
     label: { get: () => session.label, enumerable: true },
+    connected: { get: () => session.up(), enumerable: true },
     protocol: { get: () => session.protocol, enumerable: true },
   });
   for (const p of Object.values(parts)) Object.freeze(p);
