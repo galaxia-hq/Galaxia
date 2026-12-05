@@ -21,7 +21,6 @@ import {
 import { sizesForTests } from "@galaxia/ui/lists";
 import { loadVendored } from "@galaxia/ui/testing";
 import { chatOf } from "./actors";
-import { useSide } from "./side/store";
 import { clearFlips, foldsOf } from "./store";
 import { ACTOR, AT, chatView, now, testPage, turn, withTurns } from "./testing";
 
@@ -56,20 +55,21 @@ describe("Turns", () => {
       "fl-turn",
       "fl-turn on",
     ]);
-    // an earlier turn's message a button, folding or showing it; the latest's not
+    // each message a button showing its turn's files (a folded turn opened with them); before the latest, a chevron
+    // beside it folding or showing the turn's replies
     const folded = node.querySelector("#fl-turn-4 .fl-head > .fl-user")!;
     expect(folded.tagName).toBe("BUTTON");
     expect(folded.getAttribute("aria-expanded")).toBe("false");
-    expect(folded.getAttribute("title")).toBe("Show this turn's replies. ⌘+click: show this turn's files and commands");
+    expect(folded.getAttribute("title")).toBe("Show this turn's replies and files");
+    expect(node.querySelector("#fl-turn-4 .fl-fold-btn")!.getAttribute("title")).toBe("Show this turn's replies");
     expect(node.querySelector("#fl-turn-4 .fl-reply")).toBeNull();
     const shown = node.querySelector("#fl-turn-6 .fl-head > .fl-user")!;
-    expect(shown.getAttribute("title")).toBe(
-      "Fold this turn to your message. ⌘+click: show this turn's files and commands",
-    );
+    expect(shown.getAttribute("title")).toBe("Show this turn's files");
+    expect(node.querySelector("#fl-turn-6 .fl-fold-btn")!.getAttribute("title")).toBe("Fold this turn to your message");
     const latest = node.querySelector("#fl-turn-7 .fl-head > .fl-user")!;
-    expect(latest.tagName).toBe("DIV");
-    expect(latest.getAttribute("title")).toBe("⌘+click: show this turn's files and commands");
-    expect(latest.querySelector(".fold-mark")).toBeNull();
+    expect(latest.tagName).toBe("BUTTON");
+    expect(latest.getAttribute("title")).toBe("Show this turn's files");
+    expect(node.querySelector("#fl-turn-7 .fl-fold-btn")).toBeNull();
     expect(latest.querySelector(".fl-count")!.textContent).toBe("1 message");
     const main = node.querySelector<HTMLDetailsElement>("#fl-m-7-0")!;
     expect(main.open).toBe(true);
@@ -96,14 +96,15 @@ describe("Turns", () => {
     expect(node.querySelectorAll(".fl-done").length).toBe(1);
   });
 
-  it("shows an earlier turn's replies on a click on its message, kept as turns come; the setting picked again starts over", () => {
+  it("shows an earlier turn's replies by its chevron, kept as turns come; the setting picked again starts over", () => {
     const { page } = testPage(turns(5));
     const node = page.draw();
-    const message = () => node.querySelector<HTMLElement>("#fl-turn-1 .fl-head > .fl-user")!;
+    const message = () => node.querySelector<HTMLElement>("#fl-turn-1 .fl-fold-btn")!;
     act(() => message().click());
     expect(node.querySelector("#fl-turn-1")!.className).toBe("fl-turn shown");
     expect(message().getAttribute("aria-expanded")).toBe("true");
     expect(node.querySelector("#fl-m-1-0")).not.toBeNull();
+    expect(node.querySelector("#fl-files-1")).toBeNull(); // the replies alone: not its files
     page.draw(withTurns(turns(6)));
     expect(node.querySelector("#fl-turn-1")!.className).toBe("fl-turn shown");
     clearFlips();
@@ -396,30 +397,8 @@ describe("Turns", () => {
     const node = page.draw();
     const joined = node.querySelector("#fl-turn-0 > .fl-user.joined")!;
     expect(joined.tagName).toBe("BUTTON");
-    expect(joined.getAttribute("title")).toBe(
-      "Sent while the agent was working. Fold this turn to your message. ⌘+click: show this turn's files and commands",
-    );
+    expect(joined.getAttribute("title")).toBe("Sent while the agent was working. Show this turn's files");
     expect(node.querySelector("#fl-turn-1 > .fl-user.joined")!.textContent).toBe("And that.");
-  });
-
-  it("shows a turn's files and commands by its button: the side unfolded, the turn picked", async () => {
-    const { page, host } = testPage(turns(3));
-    const node = page.draw();
-    await act(async () => node.querySelector<HTMLElement>("#fl-turn-0 .fl-side-btn")!.click());
-    expect(host.calls).toContainEqual(["foldSide", page.feed.key, false]);
-    expect(host.calls).toContainEqual(["setFilesTurn", page.feed.key, 0]);
-    // the latest, its files shown: folded again
-    act(() =>
-      useSide.setState((s) => ({
-        panels: { ...s.panels, [page.feed.key]: { folded: false, narrow: false, narrowOpen: false } },
-      })),
-    );
-    page.draw();
-    const btn = node.querySelector<HTMLElement>("#fl-turn-2 .fl-side-btn")!;
-    expect(btn.getAttribute("aria-pressed")).toBe("true");
-    expect(btn.getAttribute("title")).toBe("Fold this turn's files and commands");
-    await act(async () => btn.click());
-    expect(host.calls).toContainEqual(["foldSide", page.feed.key, true]);
   });
 
   it("says how a turn stopped short, unless the actor's error note says it", () => {

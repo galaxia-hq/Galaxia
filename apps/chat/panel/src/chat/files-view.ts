@@ -1,6 +1,7 @@
-// THE CHAT VIEW: the conversation, and beside it a turn's files and commands -- each file the agent read, searched or
-// changed in it, the lines it saw at their numbers and its changes in place among them (files.py); every call it made.
-// One turn at a time: the latest, followed, unless one is picked. Drawn by React (ChatMain.tsx, side/), into a frame of
+// THE CHAT VIEW: the conversation, and in it each turn's files and commands -- each file the agent read, searched or
+// changed in it, under the turn's message, a file opened beside the conversation with the lines it saw at their numbers
+// and its changes in place among them (files.py); every call it made, among its messages. The latest turn followed,
+// unless one is picked. Drawn by React (ChatMain.tsx, TurnFiles.tsx, side/), into a frame of
 // each actor's own (mount.tsx), from what is handed to it here (talkFeed, host.ts's CHAT_HOST); loaded here, for the
 // pane it is shown in (link.ts's Pane: its actor, by its key -- everything below is that actor's).
 import { key, parse as parseKey } from "../core/model/keys";
@@ -13,8 +14,8 @@ import { harnessFacts } from "./harnesses";
 import { CHAT_HOST } from "./host";
 import { P, paneActor, type Pane, type PaneFiles } from "./link";
 import { drawChat } from "./mount";
+import { foldsOf } from "./store";
 import { FILE_KINDS } from "./side/marks";
-import { useSide } from "./side/store";
 import { follow } from "./watch";
 import type { Actor, ChatView, MySend, PageFeed } from "./types";
 import { CHAT_FEEDS, CHAT_VIEWS, addChatView, type ViewCtx } from "./views";
@@ -102,13 +103,12 @@ export async function setFilesTurn(p: Pane, n: number | null): Promise<void> {
   if ((await loadFiles(p, turn)) && mine === p.picking && p.files === f) showTurn(f.key, turn);
 }
 
-/** Pane `p`'s files and commands at the left, folded to their bar or opened (side/store.ts); folded, the latest turn's,
- * which the bar counts. Drawn again by themselves. */
-export function foldSide(p: Pane, fold: boolean): Promise<void> | undefined {
+/** Pane `p`'s turn `n` (null: the latest) with its files shown under its message (store.ts). Drawn again by itself. */
+export function showTurnFiles(p: Pane, n: number | null): void {
   const k = P().paneKey(p);
-  if (!k) return;
-  useSide.getState().fold(k, fold);
-  if (fold && p.files && chatOf(p.files.key).picked !== null) return setFilesTurn(p, null);
+  if (!k || !p.files) return;
+  const at = n ?? turnsOf(k, p.files.data).length - 1;
+  if (at >= 0) foldsOf(k).getState().showFiles(at, true);
 }
 
 /** What Chat shows of an actor, as its stream sends it (watch.ts: the server's view, data.ts): kept by the actor; the

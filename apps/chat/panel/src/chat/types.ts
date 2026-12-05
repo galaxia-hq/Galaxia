@@ -76,7 +76,7 @@ export interface ChatFeed {
   streaming: boolean;
   /** the actor runs, as the list has it (its commands under way drawn running) */
   running: boolean;
-  /** the Details panel open beside the conversation: the files' panel has less room */
+  /** the Details panel open beside the conversation: a file picked has less room beside it */
   details: boolean;
   /** the actor's directory, its files' paths read from there */
   cwd: string;
@@ -109,11 +109,10 @@ export interface TurnsHost extends CardsHost {
   sameWords(a: string, b: string): boolean;
   /** the key that opens beside: ⌘ or Ctrl */
   beside: string;
-  /** the files and commands folded to their bar, or shown (folded: the latest turn's, which the bar counts) */
-  foldSide(actor: string, fold: boolean): unknown;
-  /** the head of the pane showing `actor`, put in the files' folded bar with a panel open above the panes; null: none */
+  /** the head of the pane showing `actor`, put in the bar on top of the conversation with a panel open above the panes;
+   * null: none */
   paneActs(actor: string): PaneActsProps | null;
-  /** a turn's files and commands shown: null, the latest's */
+  /** a turn picked, brought into view: null, the latest */
   setFilesTurn(actor: string, n: number | null): Promise<unknown>;
 }
 

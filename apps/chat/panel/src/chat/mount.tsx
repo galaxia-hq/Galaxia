@@ -11,8 +11,6 @@ import { ChatMain } from "./ChatMain";
 import { ChatContext } from "./context";
 import { placeOf } from "./follow";
 import { drawn, listenForPulls } from "./pull";
-import { commandsAfresh } from "./side/Side";
-import { sideFolded } from "./side/store";
 import { TURNS_SHOWN, foldsOf, shownOf, useOnPage } from "./store";
 import { feedOf } from "./feed";
 import type { TurnsHost, PageFeed } from "./types";
@@ -57,7 +55,6 @@ export function drawChat(page: PageFeed, host: TurnsHost, name = "Chat"): HTMLDi
   const pulled = folds.first;
   const back = folds.forFiles(feed.files) ? placeOf(feed.key) : null;
   const turns = turnsOf(feed);
-  if (feed.afresh) commandsAfresh(); // its view opened again: each turn's commands at their end again as it shows
   if (turns.length) {
     if (back) folds.setShown(shownOf(feed.key, feed.picked));
     else if (feed.afresh) folds.setShown(null); // and the turn shown brought into view again
@@ -74,7 +71,7 @@ export function drawChat(page: PageFeed, host: TurnsHost, name = "Chat"): HTMLDi
   node.setAttribute("role", "log");
   node.setAttribute("aria-label", `Chat history, ${name}`);
   drawn.set(feed.key, feed);
-  const chat = { feed, host, folds: foldsOf(feed.key).getState(), sideFolded: sideFolded(feed.key) };
+  const chat = { feed, host, folds: foldsOf(feed.key).getState() };
   flushSync(() =>
     frame.root.render(
       <ChatContext value={chat}>

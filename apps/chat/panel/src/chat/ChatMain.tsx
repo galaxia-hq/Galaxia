@@ -1,13 +1,15 @@
-// The Chat view's frame, for the actor given (its key, the feed's): the conversation at the right, each turn's files and
-// commands at the left (side/), the file picked between them; before the first turn is stored, the actor waving hello;
+// The Chat view's frame, for the actor given (its key, the feed's): the conversation, on top of it the bar of what it
+// shows (Tools.tsx), under it what runs in the background (Below.tsx); a file picked among a turn's files at its left
+// (side/FileView.tsx), over it in a narrow pane; before the first turn is stored, the actor waving hello;
 // before the files and the stream's view of the conversation have come, "Loading…". What the agent waits on the user
 // for, or the call it stopped on, under the conversation (asking/). It draws again by itself when what it shows
-// changes -- the stream's view of the conversation (data.ts), the turn's files (files.ts), a fold, the panel -- and as
+// changes -- the stream's view of the conversation (data.ts), the turn's files (files.ts), a fold, a file picked -- and as
 // the page draws, with what the page hands it (its feed). A frame kept drawn while another actor's is on the page stays
 // as it was: the turn list's state (store.ts) is that one's now.
 import { useQuery } from "@tanstack/react-query";
 import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Cards } from "./asking/Cards";
+import { Below } from "./Below";
 import { ChatContext, useChat, type Chat } from "./context";
 import { useActorChat } from "./actors";
 import { useChatData } from "./data";
@@ -18,15 +20,18 @@ import { drawn as pulled } from "./pull";
 import { Paths } from "./side/CallView";
 import { FileView } from "./side/FileView";
 import { PaneActs } from "./side/PaneActs";
-import { cmdCounts, gitOnly, shownFiles, Side, SideBar, type Task } from "./side/Side";
-import { NARROW_SIDE, sideFolded, useSideOf, useSide, type SideOf } from "./side/store";
+import { gitOnly, type Task } from "./side/Side";
+import { NARROW_SIDE, useSideOf, useSide, type SideOf } from "./side/store";
 import { foldsOf, useFoldsOf, useOnPage } from "./store";
 import { Talk } from "./Talk";
+import { Tools } from "./Tools";
+import { useTurnFiles } from "./TurnFiles";
 import type { ChatFeed, FilesData } from "./types";
 import { AT_WORK, currentOf, turnsOf } from "./view";
 
 /** The pane this frame is in, as wide as the panel's room: less the Details panel when it is open beside the
- * conversation (chat.css's .drawer: 55%, at most 760px, in a pane over 930px; narrower, it lies over it). */
+ * conversation (chat.css's .drawer: 55%, at most 760px, in a pane over 930px; narrower, it lies over it). Too narrow
+ * for a file beside the conversation, a file picked opens over it. */
 function useNarrow(key: string, frame: Element, details: boolean, onPage: boolean) {
   useLayoutEffect(() => {
     if (!onPage) return;
@@ -103,14 +108,7 @@ export function ChatMain({ frame }: { frame: HTMLElement }) {
     if (onPage && feed.interrupting && !interrupting) interruptOver(feed.key);
   }, [onPage, feed.interrupting, interrupting, feed.key]);
   return (
-    <Frame
-      onPage={onPage}
-      frame={frame}
-      chat={{ feed, host, folds, sideFolded: sideFolded(side) }}
-      side={side}
-      d={d}
-      interrupting={interrupting}
-    />
+    <Frame onPage={onPage} frame={frame} chat={{ feed, host, folds }} side={side} d={d} interrupting={interrupting} />
   );
 }
 
@@ -167,20 +165,30 @@ function FrameView({ chat, side, d, interrupting }: FrameProps) {
         {cards}
       </>
     );
-  return (
-    <Grid chat={chat} side={side} d={d!}>
-      {conversation}
-      {cards}
-    </Grid>
-  );
+  return <Grid chat={chat} side={side} d={d!} conversation={conversation} cards={cards} />;
 }
 
-function Grid({ chat, side, d, children }: { chat: Chat; side: SideOf; d: FilesData; children: ReactNode }) {
+function Grid({
+  chat,
+  side,
+  d,
+  conversation,
+  cards,
+}: {
+  chat: Chat;
+  side: SideOf;
+  d: FilesData;
+  conversation: ReactNode;
+  cards: ReactNode;
+}) {
   const { feed, host, folds } = chat;
-  const { hiddenKinds, showTmp, showGit } = side;
+  const { showGit } = side;
+  // the file picked, among its turn's files (fetched for it if they are not kept: picked from a command, say)
+  const picked = folds.sel;
+  const of = useTurnFiles(feed, picked ? picked.n : null, !!picked).d;
+  const sel = picked && of ? of.files.find((f) => f.path === picked.path && (showGit || !gitOnly(f))) || null : null;
   const cwd = (feed.info.cwd || "").replace(/\/$/, ""),
-    home = (d.home || "").replace(/\/$/, "");
-  const sel = d.files.find((f) => f.path === folds.sel && (showGit || !gitOnly(f))) || null;
+    home = ((of || d).home || "").replace(/\/$/, "");
   const rel = (p: string) =>
     cwd && p.startsWith(cwd + "/")
       ? p.slice(cwd.length + 1)
@@ -188,60 +196,30 @@ function Grid({ chat, side, d, children }: { chat: Chat; side: SideOf; d: FilesD
         ? "~" + p.slice(home.length)
         : p;
   const background = (feed.info.background || []) as Task[];
-  const pick = (p: string | null) => foldsOf(feed.key).getState().pick(p);
-  const acts = chat.sideFolded ? host.paneActs(feed.key) : null;
-  const panel = chat.sideFolded ? (
-    <SideBar
-      files={shownFiles(d.files, hiddenKinds, showTmp, showGit).files}
-      counts={cmdCounts(d.commands, feed.running)}
-      background={background.length}
-      hiddenKinds={hiddenKinds}
-      icons={host.icons}
-      foldSide={(f) => host.foldSide(feed.key, f)}
-      acts={acts ? <PaneActs icons={host.icons} {...acts} /> : null}
-    />
-  ) : (
-    <Side
-      actor={feed.key}
-      d={d}
-      cwd={cwd}
-      home={home}
-      running={feed.running}
-      opening={!turnsOf(feed).length}
-      sel={sel}
-      folded={folds.dirs}
-      side={side}
-      background={background}
-      harnesses={feed.home?.harness_info || {}}
-      icons={host.icons}
-      pick={pick}
-      fold={(p) => foldsOf(feed.key).getState().foldDir(p)}
-      foldSide={(f) => host.foldSide(feed.key, f)}
-    />
-  );
+  const acts = host.paneActs(feed.key);
   return (
-    <Paths value={{ cwd: feed.info.cwd || "", home: d.home || "" }}>
-      <div
-        className={
-          "fl-grid" + (sel ? " open" : "") + (chat.sideFolded ? " folded" : "") + (side.narrow ? " narrow" : "")
-        }
-      >
-        {panel}
-        {/* the file view only while a file is picked: the files and the conversation have the page until then */}
-        {sel ? (
+    <Paths value={{ cwd: feed.info.cwd || "", home: (of || d).home || "" }}>
+      <div className={"fl-grid" + (sel ? " open" : "") + (side.narrow ? " narrow" : "")}>
+        {/* the file view only while a file is picked: the conversation has the page until then */}
+        {sel && picked && of ? (
           <div className="fl-pane" data-keep="files-pane">
             <FileView
               f={sel}
               path={rel(sel.path)}
-              id={`fl-${d.turn}-${d.files.indexOf(sel)}`}
+              id={`fl-${picked.n}-${of.files.indexOf(sel)}`}
               gatherer={feed.gatherer}
               showGit={showGit}
-              close={() => pick(null)}
+              close={() => foldsOf(feed.key).getState().pick(null)}
               icons={host.icons}
             />
           </div>
         ) : null}
-        <div className="fl-right">{children}</div>
+        <div className="fl-right">
+          <Tools actor={feed.key} acts={acts ? <PaneActs icons={host.icons} {...acts} /> : null} />
+          {conversation}
+          <Below tasks={background} />
+          {cards}
+        </div>
       </div>
     </Paths>
   );

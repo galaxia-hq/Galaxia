@@ -1,0 +1,207 @@
+// A turn's files and commands, as the conversation shows them: the files under its message as a tree of their folders,
+// the kinds switched in its legend, git's and the temporary folders' files left out until asked for; a command among
+// its messages with how it went and the files it touched; what runs in the background under the conversation; a file
+// opened call by call.
+import { act, fireEvent, render } from "@testing-library/react";
+import { beforeEach, describe, expect, it } from "vitest";
+import { commandOf, sourceOf, turnFileOf } from "../core/api/testing";
+import { Below } from "./Below";
+import { ChatContext, type Chat } from "./context";
+import { Paths } from "./side/CallView";
+import { FileView } from "./side/FileView";
+import { cmdCounts } from "./side/Side";
+import { useSide } from "./side/store";
+import { foldsOf } from "./store";
+import { testHost } from "./testing";
+import { CommandStep, stepsOf, TurnFiles } from "./TurnFiles";
+import type { ChatFeed, Command, FilesData, Reply, TurnFile } from "./types";
+
+const ICONS = { x: "M5 5" };
+const KEY = "g\0a";
+const file = (path: string, kinds: string[], over: Partial<TurnFile> = {}): TurnFile =>
+  turnFileOf(path, { kinds, ...over });
+const cmd = (text: string, over: Partial<Command> = {}): Command => commandOf(text, over);
+
+const data = (files: TurnFile[], commands: Command[] = []): FilesData => ({
+  turns: [],
+  turn: 0,
+  files,
+  commands,
+  home: "/home/u",
+});
+
+/** What the turn list's parts read: a feed of an actor working in /home/u/app, the test page's host, its folds. */
+function chat(): Chat {
+  const feed = {
+    key: KEY,
+    gatherer: "g",
+    info: { cwd: "/home/u/app" },
+    home: { harness_info: {} },
+    cwd: "/home/u/app",
+    picked: null,
+    data: null,
+  } as unknown as ChatFeed;
+  return { feed, host: testHost(), folds: foldsOf(KEY).getState() };
+}
+
+const inChat = (node: React.ReactNode) => render(<ChatContext value={chat()}>{node}</ChatContext>);
+
+function files(d: FilesData | null, over: { failed?: boolean; live?: boolean } = {}) {
+  return inChat(<TurnFiles n={0} d={d} failed={!!over.failed} live={!!over.live} />);
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  useSide.setState({ hiddenKinds: new Set(["hit"]), showTmp: false, showGit: false, bgOpen: false, artOpen: false });
+  foldsOf(KEY).setState({ sel: null, dirs: new Set(), filesShown: new Set([0]) });
+});
+
+describe("a turn's files, under its message", () => {
+  it("lists them as a tree, a chain of single folders as one row, the session's directory marked", () => {
+    const { container } = files(
+      data([file("/home/u/app/src/a.ts", ["edit"]), file("/home/u/app/src/b.ts", ["read"]), file("/etc/x", ["read"])]),
+    );
+    const rows = [...container.querySelectorAll(".fl-dir, .fl-file")].map((n) => n.querySelector(".name")!.textContent);
+    expect(rows).toEqual(["/", "etc/", "x", "~/app/", "src/", "a.ts", "b.ts"]);
+    expect(container.querySelector(".fl-dir .wd")!.textContent).toBe("cwd");
+    expect(container.querySelector(".fl-files-h > .n")!.textContent).toBe("3 files");
+  });
+
+  it("says they are loading, or could not be", () => {
+    expect(files(null).container.querySelector(".fv-note")!.textContent).toBe("Loading files…");
+    expect(files(null, { failed: true }).container.querySelector(".fv-note")!.textContent).toBe(
+      "Couldn't load this turn's files.",
+    );
+  });
+
+  it("leaves out the kinds switched off, and says why none is left", () => {
+    const { container } = files(data([file("/a/hit.ts", ["hit"])]));
+    expect(container.querySelector(".fl-file")).toBeNull();
+    expect(container.querySelector(".fl-files > .fv-note")!.textContent).toBe(
+      "Only 1 file of the kinds turned off above.",
+    );
+    const hits = [...container.querySelectorAll(".fl-kinds .kind")].find((b) => b.textContent === "search hit")!;
+    expect(hits.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(hits);
+    expect(useSide.getState().hiddenKinds.has("hit")).toBe(false);
+    expect(JSON.parse(localStorage.getItem("ag-platform-files-hidden-kinds")!)).toEqual([]);
+  });
+
+  it("leaves out the temporary folders' and git's files until asked for", () => {
+    const both = data([file("/tmp/t.txt", ["write"], { temporary: true }), file("/a/g.ts", [], { git: ["edit"] })]);
+    const { container, unmount } = files(both);
+    expect(container.querySelector(".fl-files > .fv-note")!.textContent).toBe("Only 1 file git changed.");
+    expect(container.querySelector("label.tmp")!.textContent).toBe("tmp (1)");
+    expect(container.querySelector(".fl-kinds .kind:last-of-type")!.textContent).toBe("by git (1)");
+    act(() => useSide.getState().setGit(true));
+    unmount();
+    const again = files(both);
+    expect([...again.container.querySelectorAll(".fl-file .name")].map((n) => n.textContent)).toEqual(["g.ts"]);
+  });
+
+  it("picks a file by a click, by its turn; folds a folder; and folds away by its button", () => {
+    const f = file("/home/u/app/a.ts", ["edit"], { changed: [3, 1] });
+    const { container } = files(data([f]));
+    expect(container.querySelector(".fl-file .chg")!.textContent).toBe("+3−1");
+    fireEvent.click(container.querySelector(".fl-file")!);
+    expect(foldsOf(KEY).getState().sel).toEqual({ n: 0, path: "/home/u/app/a.ts" });
+    fireEvent.click(container.querySelector(".fl-dir")!);
+    expect(foldsOf(KEY).getState().dirs.has("/home/u/app")).toBe(true);
+    fireEvent.click(container.querySelector(".fl-files-x")!);
+    expect(foldsOf(KEY).getState().filesShown.has(0)).toBe(false);
+    expect(foldsOf(KEY).getState().sel).toBeNull(); // the file picked among them closed with them
+  });
+});
+
+describe("a command among a turn's messages", () => {
+  it("says how it went and what it was; opened, the files it touched, one picked by a click", () => {
+    const touched = cmd("edit a", {
+      files: ["/home/u/app/a.ts"],
+      did: { "/home/u/app/a.ts": ["edit"] },
+      changed: [2, 0],
+    });
+    const { container } = inChat(
+      <>
+        <CommandStep c={cmd("ls", { error: true })} ci={0} n={3} running />
+        <CommandStep c={cmd("sleep 9", { running: true })} ci={1} n={3} running />
+        <CommandStep c={cmd("sleep 9", { running: true })} ci={2} n={3} running={false} />
+        <CommandStep c={touched} ci={3} n={3} running={false} />
+      </>,
+    );
+    expect([...container.querySelectorAll(".fl-step .lbl")].map((n) => n.textContent)).toEqual([
+      "Failed:",
+      "Running:",
+      "Ran:",
+      "Ran:",
+    ]);
+    expect(container.querySelector("#fl-cmd-3-3 .chg")!.textContent).toBe("+2");
+    fireEvent.click(container.querySelector("#fl-cmd-3-3 .fl-cmd-files button")!);
+    expect(foldsOf(KEY).getState().sel).toEqual({ n: 3, path: "/home/u/app/a.ts" });
+    expect(cmdCounts([cmd("a", { error: true }), cmd("b")], false)).toEqual({ ok: 1, err: 1, run: 0 });
+  });
+
+  it("comes among the messages after as many commands as each message's `after` says", () => {
+    const r = (text: string, after: number) => ({ kind: "text", text, after }) as Reply;
+    const steps = stepsOf(
+      [
+        [r("one", 0), 0],
+        [r("two", 2), 1],
+      ],
+      [cmd("a"), cmd("b"), cmd("c")],
+    );
+    expect(steps.map((x) => ("c" in x ? x.c.text : x.r.text))).toEqual(["one", "a", "b", "two", "c"]);
+    expect(stepsOf([[r("one", 1), 0]], null).length).toBe(1); // no commands: the messages alone
+  });
+});
+
+describe("what runs in the background, under the conversation", () => {
+  it("is nothing while nothing runs; else a heading, opened by a click to the tasks", () => {
+    expect(render(<Below tasks={[]} />).container.innerHTML).toBe("");
+    const bg = [{ id: "b1", kind: "monitor", label: "watch the logs", started: 100, output: "/tmp/out" }];
+    const { container } = render(<Below tasks={bg} />);
+    const head = container.querySelector<HTMLElement>(".fl-below .bg-sec > .fl-h")!;
+    expect(head.textContent).toBe("▶1 background task running");
+    expect(container.querySelector(".fl-cmd")).toBeNull();
+    fireEvent.click(head);
+    expect(useSide.getState().bgOpen).toBe(true);
+    expect(container.querySelector("#fl-bg-b1 summary")!.textContent).toBe("Monitorwatch the logs");
+  });
+
+  it("puts the artifacts under them, folded to their count, their list shown once opened", () => {
+    const { container } = render(<Below tasks={[]} count={2} artifacts={<ul className="list" />} />);
+    const head = container.querySelector<HTMLElement>(".fl-below .art-sec > .fl-h")!;
+    expect(head.textContent).toBe("▶2 artifacts");
+    expect(container.querySelector(".list")).toBeNull();
+    fireEvent.click(head);
+    expect(useSide.getState().artOpen).toBe(true);
+    expect(container.querySelector(".art-sec .list")).not.toBeNull();
+    expect(localStorage.getItem("ag-platform-chat-artifacts-open")).not.toBeNull();
+  });
+});
+
+describe("a file opened", () => {
+  it("lists the calls that touched it, the last opened, each with what it did", () => {
+    const f = file("/home/u/app/a.ts", ["read", "edit"], {
+      sources: [
+        sourceOf({ via: "Read a.ts", kinds: ["read"], blocks: [{ t: "lines", start: 1, lines: ["one", "two"] }] }),
+        sourceOf({
+          via: "Edit a.ts",
+          kind: "edit",
+          kinds: ["edit"],
+          blocks: [{ t: "diff", at: 2, old: ["two"], new: ["2"] }],
+          checked: true,
+        }),
+      ],
+    });
+    const { container } = render(
+      <Paths value={{ cwd: "/home/u/app", home: "/home/u" }}>
+        <FileView f={f} path="a.ts" id="fl-0-0" gatherer="g" showGit={false} close={() => {}} icons={ICONS} />
+      </Paths>,
+    );
+    const calls = container.querySelectorAll<HTMLDetailsElement>("details.fv-call");
+    expect([...calls].map((c) => c.open)).toEqual([false, true]);
+    expect(calls[1].querySelector(".what")!.textContent).toBe("edited · checked");
+    expect([...calls[0].querySelectorAll(".ln .no")].map((n) => n.textContent)).toEqual(["1", "2"]);
+    expect([...calls[1].querySelectorAll(".ln .mk")].map((n) => n.textContent)).toEqual(["−", "+"]);
+  });
+});

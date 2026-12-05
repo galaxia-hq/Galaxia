@@ -1,5 +1,5 @@
 // What every part of the turn list draws from: the feed of this draw and the old page's host (types.ts), and the folds
-// (store.ts) and the side panel's state as the frame read them (ChatMain.tsx).
+// (store.ts) as the frame read them (ChatMain.tsx).
 import { createContext, useContext } from "react";
 import type { Folds } from "./store";
 import { inkOf } from "@galaxia/ui/stage/model";
@@ -9,8 +9,6 @@ export interface Chat {
   feed: ChatFeed;
   host: TurnsHost;
   folds: Folds;
-  /** the files and commands folded to their bar (side/store.ts) */
-  sideFolded: boolean;
 }
 
 export const ChatContext = createContext<Chat | null>(null);

@@ -11,7 +11,7 @@ import type { Page } from "@playwright/test";
 import { appFrame, chat, closePanel, expect, galaxiaAs, homeAs, PASS, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, openActor } from "./home";
 import { appPane, appPanel, project } from "./app-home";
-import { side } from "./sidebar";
+import { pointerOffList, side } from "./sidebar";
 
 const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
 const CODEX_CHANNEL = "019a1f2b-3c4d-7e5f-8a9b-0c1d2e3f4a5b";
@@ -219,6 +219,8 @@ test("a picture of a file and a path in code an agent writes: drawn from its mac
   await expect(paths).toHaveCount(1);
   await expect(paths).toHaveText(`${file}:2`);
   await expect(box.locator("code", { hasText: "/no/such/route" })).toBeVisible();
+  // the pointer off the actor clicked: its hover card, come as the pointer rested there, not over the path
+  await pointerOffList(page);
   await paths.click();
   const handed = appPanel(page, "shelf").locator("#opened");
   await expect(handed).toHaveText(`link file/<path...> ${JSON.stringify({ path: file.slice(1) })} L2`);

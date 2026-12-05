@@ -3,7 +3,7 @@
 // the pane showing an actor -- its turn picked, its files and commands folded or shown, its view switched, its head in
 // the files' bar; a permission's call and words as the cards show them, and what follows an answer (asking/Cards.tsx).
 import { MIN_TIP } from "./Controls";
-import { setFilesTurn, foldSide } from "./files-view";
+import { setFilesTurn } from "./files-view";
 import { P, type Pane } from "./link";
 import { readOnce } from "./watch";
 import type { Ask } from "./asking/ask";
@@ -37,8 +37,8 @@ export const paneKeyed = (actor: string): Pane | null =>
     .panes()
     .find((p) => P().paneKey(p) === actor) || null;
 
-/** The pane's head, for the files' folded bar (side/PaneActs.tsx): with a panel open above the panes, not in a
- * snapshot. */
+/** The pane's head, for the bar on top of the conversation (Tools.tsx, side/PaneActs.tsx): with a panel open above the
+ * panes, not in a snapshot. */
 function paneActs(actor: string): ReturnType<TurnsHost["paneActs"]> {
   const page = P(),
     p = paneKeyed(actor);
@@ -74,11 +74,7 @@ const host: TurnsHost = {
   crewFace: (a) => P().crewFace(a),
   appWords: (text) => P().appWords(text),
   appNotice: (sender) => P().appNotice(sender),
-  // a turn picked, the files and commands folded or shown, the view switched, the head: the pane's showing the actor
-  foldSide: (actor, fold) => {
-    const p = paneKeyed(actor);
-    return p ? foldSide(p, fold) : undefined;
-  },
+  // a turn picked, the view switched, the head: the pane's showing the actor
   setFilesTurn: (actor, n) => {
     const p = paneKeyed(actor);
     return p ? setFilesTurn(p, n) : Promise.resolve();

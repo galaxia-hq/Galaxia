@@ -93,18 +93,26 @@ test("pulls earlier turns in by a key too, the focus in the conversation", async
   await expect(chat(page).locator("#main .fl-earlier")).toHaveText("5 earlier turns · scroll up for more");
 });
 
-test("shows an earlier turn's replies on a click on its message, and folds them again", async ({ page }) => {
+test("shows an earlier turn's replies and files on a click on its message; its chevron folds the replies", async ({
+  page,
+}) => {
   await openActor(page, CLAUDE);
   const t = turn(page, 12),
-    message = t.locator(".fl-head .fl-user");
+    message = t.locator(".fl-head .fl-user"),
+    chevron = t.locator(".fl-head .fl-fold-btn");
   await expect(t).toHaveClass("fl-turn folded");
   await expect(message).toHaveAttribute("aria-expanded", "false");
+  await expect(chevron).toHaveAttribute("aria-expanded", "false");
   await expect(t.locator(".fl-reply")).toHaveCount(0);
   await message.click();
   await expect(t).toHaveClass("fl-turn shown");
-  await expect(message).toHaveAttribute("aria-expanded", "true");
+  await expect(message).toHaveAttribute("aria-expanded", "true"); // its files shown
+  await expect(t.locator(".fl-files")).toBeVisible();
   await expect(t.locator("details.fl-reply.main > .md")).toHaveText("ok");
-  await message.click();
+  await message.click(); // the files alone folded
+  await expect(t.locator(".fl-files")).toHaveCount(0);
+  await expect(t).toHaveClass("fl-turn shown");
+  await chevron.click();
   await expect(t).toHaveClass("fl-turn folded");
   await expect(t.locator(".fl-reply")).toHaveCount(0);
 });
@@ -114,7 +122,7 @@ test("shows a turn's earlier messages behind its +, and folds them again by its 
   await pull(page);
   await expect(chat(page).locator("#main .fl-earlier")).toHaveText("5 earlier turns · scroll up for more");
   const t = turn(page, 7);
-  await t.locator(".fl-head .fl-user").click();
+  await t.locator(".fl-head .fl-fold-btn").click(); // its replies alone: not its files
   const more = t.locator("button.fl-more");
   await expect(more).toHaveText("+2 earlier messages");
   await expect(more).toHaveAttribute("aria-expanded", "false");

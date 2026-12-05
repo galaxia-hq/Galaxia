@@ -4,7 +4,7 @@ import { ago, lasting } from "@galaxia/ui/format";
 import { StrokeIcon } from "@galaxia/ui/Icon";
 import { DoneIcon } from "@galaxia/ui/stage/Stage";
 import { bareAvatar } from "@galaxia/ui/stage/model";
-import { chatViewOf, foldSide, mySends, setFilesTurn, viewAtWork } from "../files-view";
+import { chatViewOf, mySends, setFilesTurn, showTurnFiles, viewAtWork } from "../files-view";
 import { P, type Pane } from "../link";
 import { CallLabel, CallView, Paths, shellCommand } from "../side/CallView";
 import { firstLine } from "@galaxia/ui/format";
@@ -35,11 +35,11 @@ export function miniOf(p: Pane, info: KeyedActor, running: boolean): MiniOf {
   };
 }
 
-/** Pane `p`'s chat shown again -- at turn `n` (null: at its end); `side`, its files and commands too. */
+/** Pane `p`'s chat shown again -- at turn `n` (null: at its end); `side`, that turn's files under its message too. */
 export function openAt(p: Pane, n: number | null, side: boolean): void {
   P().setChatMin(p, false);
   setTimeout(() => {
-    if (side) foldSide(p, false);
+    if (side) showTurnFiles(p, n);
     if (n !== null) setFilesTurn(p, n);
     else if (side) P().drawPane(p);
   }, 60);
