@@ -1,7 +1,9 @@
 // A PANEL MOVED: its head dragged -- an actor's pane's, its Chat bar's grip (the head put there), a task's strip -- picks
 // it up (none from a press on a button in it, nor one with nowhere to go); let go, it is put down (work.ts). Right-clicked:
 // what it can be moved to, as a menu (move-choices.ts). An app's panel has no head: its row in the list, right-clicked,
-// opens that menu for it (appPanelMenu).
+// opens that menu for it (appPanelMenu). In the desktop app (step 29: windows.ts), a pane or a panel is also taken into a
+// window of its own: "Open in new window" in that menu, or dragged out of the window and let go there -- a pane by its
+// head, an item's row of the Sidebar's (an app's panel's way out, having no head).
 import { firstLine } from "@galaxia/ui/format";
 import { APP, appItem } from "@galaxia/ui/home/keys";
 import { appShown } from "@galaxia/ui/home/tasks";
@@ -14,6 +16,7 @@ import { allPanes } from "./open";
 import { openPop, popMenu, type PopItem } from "./popups";
 import type { AppItem } from "./types";
 import { workClosed, workPlacer } from "./work-area";
+import { canOpenWindows, openInWindow, openItemInWindow, outsideWindow, takenOf, type WindowPlace } from "./windows";
 import * as dom from "../../core/page/dom";
 
 const MOVE_FROM = "#panes > .pane > .pane-top, .pane .fl-grip, .lay-strip";
@@ -30,7 +33,16 @@ export function moveEnd(): void {
  * played over the page as the browser's own drag over it is: its events sent to what is under the pointer, so the
  * page's drops (the work area's cover, the tabs' bar) take it as they take a head's. Where it is now, and what it
  * carries. */
-let carrying: { node: HTMLElement; at: Element | null; data: DataTransfer | null } | null = null;
+let carrying: {
+  node: HTMLElement;
+  at: Element | null;
+  data: DataTransfer | null;
+  /** where the pointer first was over the page: the point of the panel it holds, kept under it in a window of its own */
+  grab?: { x: number; y: number };
+  /** the work area took it up (moveStart), its drops placing it; else -- a panel with nowhere to go in the window --
+   * carried for a window of its own alone: let go out of the window, nothing in it offered it */
+  placed: boolean;
+} | null = null;
 function dragged(type: string, on: Element, x: number, y: number, alt: boolean, related: Element | null): boolean {
   const init = {
     bubbles: true,
@@ -61,7 +73,12 @@ function carriedTo(x: number, y: number, alt: boolean): void {
 export function carried(node: HTMLElement, what: string, x: number, y: number, alt: boolean): boolean {
   if (what === "start") {
     carrying = null;
-    if (!moveStart(node)) return false;
+    const placed = moveStart(node);
+    if (!placed) {
+      if (!canOpenWindows() || !takenOf(node)) return false;
+      carrying = { node, at: null, data: null, placed };
+      return true;
+    }
     let data: DataTransfer | null = null;
     try {
       data = new DataTransfer();
@@ -77,22 +94,34 @@ export function carried(node: HTMLElement, what: string, x: number, y: number, a
     } catch {
       /* none made here: the drops read what is held, not what is carried */
     }
-    carrying = { node, at: null, data };
+    carrying = { node, at: null, data, placed };
     return true;
   }
   if (!carrying || carrying.node !== node) return false;
+  const { grab, placed } = carrying;
   if (what === "over") {
-    carriedTo(x, y, alt);
+    carrying.grab ??= { x, y };
+    if (placed) carriedTo(x, y, alt);
     return true;
   }
   let took = false;
-  if (what === "drop") {
-    carriedTo(x, y, alt);
-    if (carrying?.at) took = dragged("drop", carrying.at, x, y, alt, null);
-  } else if (carrying.at) dragged("dragleave", carrying.at, x, y, alt, null);
-  carrying = null;
-  document.documentElement.removeAttribute(ITEM_DRAG);
-  moveEnd();
+  if (!placed) carrying = null;
+  else {
+    if (what === "drop") {
+      carriedTo(x, y, alt);
+      if (carrying?.at) took = dragged("drop", carrying.at, x, y, alt, null);
+    } else if (carrying.at) dragged("dragleave", carrying.at, x, y, alt, null);
+    carrying = null;
+    document.documentElement.removeAttribute(ITEM_DRAG);
+    moveEnd();
+  }
+  // let go out of the window, nothing having taken it: in a window of its own, the point held kept under the pointer
+  if (what === "drop" && !took && outsideWindow(x, y) && canOpenWindows()) {
+    const r = node.getBoundingClientRect(),
+      from = grab ?? { x: r.left + 40, y: r.top + 12 };
+    void openInWindow(node, { x: x - (from.x - r.left), y: y - (from.y - r.top), w: r.width, h: r.height });
+    return true;
+  }
   return took;
 }
 
@@ -128,7 +157,7 @@ export function carriedRowDrag(what: string, item: Record<string, unknown>, x: n
     } catch {
       /* none made here: the work area reads what is carried, not what it carries */
     }
-    carrying = { node: document.body, at: null, data };
+    carrying = { node: document.body, at: null, data, placed: true };
     pageEvent("dragstart"); // (the work area's frames shielded, as for a drag of its own)
     return true;
   }
@@ -148,7 +177,20 @@ export function carriedRowDrag(what: string, item: Record<string, unknown>, x: n
   carrying = null;
   document.documentElement.removeAttribute(ITEM_DRAG);
   if (was.offered) moveEnd(); // (offered the work area: its cover put away)
+  // one item's row let go out of the window, nothing having taken it: that item in a window of its own, under the pointer
+  if (what === "drop" && !took && was.cs.length === 1 && outsideWindow(x, y) && canOpenWindows()) {
+    void openItemInWindow(was.g, was.cs[0], ownPlace(x, y));
+    return true;
+  }
   return took;
+}
+/** Where a window of its own's content goes, let go at (x, y) of the page's with nothing of a panel's held: under the
+ * pointer, as big as the work area's half. */
+function ownPlace(x: number, y: number): WindowPlace {
+  const work = document.querySelector(".work")?.getBoundingClientRect();
+  const w = Math.max(480, (work?.width ?? window.innerWidth) / 2),
+    h = Math.max(360, work?.height ?? window.innerHeight);
+  return { x: x - 40, y: y - 12, w, h };
 }
 
 /** What a menu of a panel of its own adds to its moves: its heading, its items. */
@@ -162,7 +204,8 @@ interface More {
  * tab, or a new one.) */
 export function moveMenu(node: HTMLElement, x: number, y: number, more: More | null = null): boolean {
   const m = workPlacer && node ? workPlacer.moves(node) : null;
-  if (!m && !more) return false;
+  const own = !!node && !node.matches(".lay-strip") && canOpenWindows(); // a pane's, a panel's: a window of its own
+  if (!m && !more && !own) return false;
   let at = document.getElementById("lay-anchor"); // what the menu hangs from: the point pressed
   if (!at) {
     at = dom.el("span", { id: "lay-anchor", class: "lay-anchor", "data-pop": "lay-move", "aria-hidden": "true" });
@@ -182,7 +225,11 @@ export function moveMenu(node: HTMLElement, x: number, y: number, more: More | n
       })
     : [];
   const moves: PopItem[] = choices.map((c) => ({ mark: mark(c.mark), text: c.text, run: c.run }));
-  openPop("lay-move", at, popMenu(more ? more.head(m) : moveHead(m), [...moves, ...(more ? more.items(mark) : [])]));
+  const ownWindow: PopItem[] = own
+    ? [{ mark: mark("⧉"), text: "Open in new window", run: () => void openInWindow(node) }]
+    : [];
+  const head = more ? more.head(m) : m ? moveHead(m) : panelName(node);
+  openPop("lay-move", at, popMenu(head, [...moves, ...ownWindow, ...(more ? more.items(mark) : [])]));
   return true;
 }
 /** An app's row in the list, or its row in its task's card, right-clicked: its panel's menu, as a head's -- where the

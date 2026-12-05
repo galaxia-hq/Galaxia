@@ -8,6 +8,7 @@ import { refresh, render } from "./page-data";
 import { connect } from "./page-stream";
 import { home as homeCalls, layout } from "./provide";
 import { apps } from "../apps/provide";
+import { windowHere } from "./windows";
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
 
@@ -36,7 +37,8 @@ export function start(): void {
     apps
       .load()
       .then(() => layout.restoreAppPanes())
-      .then(() => void layout.placeSlots()) // (1.4: the screen's own places' apps, not waited for)
+      // (1.4: the screen's own places' apps, not waited for -- none in a window of its own: the main window's)
+      .then(() => void (windowHere ? undefined : layout.placeSlots()))
       .then(() => {
         if (state.selected) layout.showActorsApp(...state.selected); // an app's actor selected before the apps were known
         if (state.home) homeCalls.renderAgents();

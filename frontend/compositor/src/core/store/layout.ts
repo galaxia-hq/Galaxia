@@ -3,7 +3,8 @@
 //
 // - `layout`: the one layout value (core/model/layout.ts) -- the screen tabs, the tab shown, what each task was left
 //   with, the panes beside the page's own (their actors, views and widths) and the apps' panels wanted, the focus --
-//   changed only by the model's rules (`update`), kept in this browser under one key (`persist`), and read by its tasks'
+//   changed only by the model's rules (`update`), kept in this browser under one key (`persist`) -- a window of its own's
+//   page (step 29: core/model/layout-window.ts) in that window's own storage instead (`storage`) -- and read by its tasks'
 //   keys as they are now (`now`): an item that joined a task since is read as the task, a task that lost items as
 //   itself and theirs (the layout's `keysWith`);
 // - `selected`: the actor of the page's own pane, `hereView` the view it shows (the page's choice, kept so), `hereSize`
@@ -18,6 +19,7 @@
 // (core/page/frames.ts).
 import { create } from "zustand";
 import * as M from "../model/layout";
+import { specIn, windowLayout } from "../model/layout-window";
 import type { Instance } from "../model/types";
 import type { At } from "../page/types";
 
@@ -84,16 +86,33 @@ let telling = false;
 let canon: (k: string) => string | null = (k) => k;
 let keys: ((k: string) => string[]) | null = null;
 
+type Kept = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+/** Where the layout is kept: this browser's storage, under the one key every page of the platform here shares -- or,
+ * the page of a window of its own (step 29: its address says what it shows), that window's own storage (sessionStorage:
+ * kept through a reload of it, gone with it), first holding the layout its spec makes (`seed`). So a window of its own
+ * never writes the layout the platform's main window keeps, nor reads it. */
+let storage: () => Kept = () => localStorage;
+let seed: string | null = null;
+try {
+  const spec = typeof location === "undefined" ? null : specIn(location.search);
+  if (spec) {
+    storage = () => sessionStorage;
+    seed = JSON.stringify(windowLayout(spec, Date.now()));
+  }
+} catch {
+  /* no address to read: kept in this browser */
+}
+/** The layout's storage read: its key's, else -- the window's own, never written yet -- the layout its spec makes. */
+function keptItem(k: string): string | null {
+  try {
+    return storage().getItem(k) ?? (k === M.KEY ? seed : null);
+  } catch {
+    return null;
+  }
+}
+
 /** The layout read once, as the page starts (the one key, else the keys of before; nothing written). */
-export function startLayout(
-  get: (k: string) => string | null = (k) => {
-    try {
-      return localStorage.getItem(k);
-    } catch {
-      return null;
-    }
-  },
-): void {
+export function startLayout(get: (k: string) => string | null = keptItem): void {
   if (started) return;
   started = true;
   useLayout.setState({ layout: M.paneIds(M.load(get)) });
@@ -152,8 +171,8 @@ export function persist(): void {
   if (now === persisted) return;
   persisted = now;
   try {
-    localStorage.setItem(M.KEY, now);
-    for (const k of M.OLD_KEYS) localStorage.removeItem(k);
+    storage().setItem(M.KEY, now);
+    for (const k of M.OLD_KEYS) storage().removeItem(k);
   } catch {
     /* this page only */
   }

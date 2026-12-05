@@ -22,6 +22,7 @@ import { snap, state } from "./common";
 import { drawSettingsPage, keepIn, SETTINGS } from "./settings-page";
 import { newTabNow, newTabSlot } from "./slots";
 import { workPlacer } from "./work-area";
+import { windowHere } from "./windows";
 
 const START_PLACE_KEY = "ag-platform-start-place";
 const START_HARNESS_KEY = "ag-platform-start-harness";
@@ -192,7 +193,7 @@ function tabKey(what: string): void {
     void workPlacer.tabs.closeShown();
     return;
   }
-  if (what !== "newTab") return;
+  if (what !== "newTab" || windowHere) return; // (a window of its own shows its item alone: no new tab in it)
   if (ntShown())
     ntFocus(); // a new tab's page shown: its box
   else void workPlacer.tabs.blank();

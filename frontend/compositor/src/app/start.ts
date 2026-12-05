@@ -24,6 +24,7 @@ import { start as startNotifyNotify } from "../features/notify/page";
 import { start as startPageStart } from "../features/layout/page-start";
 import { connectionGone } from "../features/layout/page-stream";
 import { start as startContributions } from "../features/contributions/contributions";
+import { startWindow, windowHere } from "../features/layout/windows";
 
 /** What the page's tests, and a reader at the console, reach: its `galaxia` and its markdown (app-links, notes-links,
  * latex). */
@@ -53,6 +54,7 @@ export function startPage(): void {
   if (started) return;
   started = true;
   window.agPage = agPage;
+  startWindow(); // (first: a window of its own's page drawn as one -- no top bar, list or tabs -- from the start)
   provideParts();
   startLostPress(); // (first: its pointerdown, made for a press Safari lost after a drag, before anything hears the press)
   startPageData();
@@ -62,7 +64,7 @@ export function startPage(): void {
   startLayoutPanes();
   startLayoutNewTab();
   startAppsSettings();
-  startNotifyNotify();
+  if (!windowHere) startNotifyNotify(); // (a window of its own: the main window's to notify, not each window's too)
   startPageStart();
   startContributions(); // (1.4: the apps' contributions followed; the top bar's status, the command palette)
 }
