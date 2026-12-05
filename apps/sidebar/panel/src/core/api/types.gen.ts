@@ -2046,6 +2046,8 @@ export interface components {
      */
     MachineSeen: {
       name: string;
+      /** @description (step 27) what the page calls it: the home's own, what its home names it (the name it was started as on another machine, "This Mac", or its host's name); another, its name */
+      label?: string;
       reach: string[];
       home: string;
       state: string;

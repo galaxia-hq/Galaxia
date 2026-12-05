@@ -152,7 +152,8 @@ export class Overview implements HomeView {
       got.app_groups = Object.fromEntries(this.parts.instances.groups()); // (before the home's own are read)
       got.instances = await this.parts.instances.open(); // (each its `machine`, one not the home's: step 23)
       const machines = this.parts.machines?.() ?? [];
-      if (machines.length > 1) got.machines = machines; // (step 23: the home, and each other machine; none listed, none)
+      // (step 23: the home, and each other machine -- the home's alone too, which says what it is called: step 27)
+      if (machines.length) got.machines = machines;
       if (places.changesTold() === told[0] && places.changes() === told[1]) break;
     }
     const cwd = process.cwd();

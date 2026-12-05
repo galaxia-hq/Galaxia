@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { fakeGalaxia } from "../testing";
 import { MachinesPage } from "./MachinesPage";
-import { createArgs, kindOf, machinesOf, missing, stateOf } from "./model";
+import { createArgs, homeMachine, kindOf, machinesOf, missing, nameOf, stateOf } from "./model";
 import { showing, useMachines } from "./store";
 import type { Details, Job, Listed } from "./types";
 
@@ -138,6 +138,15 @@ describe("the rules", () => {
     expect(createArgs("container", { name: "c", image: "" })).toEqual(["c", "container", { fields: { on: "local" } }]);
     expect(missing("gcloud", { name: "vm", zone: "z" })).toEqual(["VM", "Project"]);
   });
+
+  it("names the home's own machine as the home calls it (step 27: a home started on a machine), else This Mac", () => {
+    const all = machinesOf(LISTED, DETAILS);
+    expect([nameOf(all[0]), homeMachine(all)]).toEqual(["This Mac", "this Mac"]);
+    const there = machinesOf([{ ...LISTED[0], label: "gcpvm" }, ...LISTED.slice(1)], DETAILS);
+    expect([nameOf(there[0]), homeMachine(there), nameOf(there[1])]).toEqual(["gcpvm", "gcpvm", "vm"]);
+    const container = { ...there[3], container: { host: "local" } } as (typeof there)[number];
+    expect(kindOf(container, there)).toBe("a container on gcpvm");
+  });
 });
 
 describe("the page", () => {
@@ -184,7 +193,7 @@ describe("the page", () => {
     const vm = document.querySelector<HTMLElement>('.mc-row[data-machine="vm"]')!;
     fireEvent.click(within(vm).getByRole("button", { name: "Remove" }));
     expect(within(vm).getByRole("group", { name: "Remove vm" }).textContent).toContain(
-      "Remove vm? Its agents run their commands on This Mac again;",
+      "Remove vm? Its agents run their commands on this Mac again;",
     );
   });
 

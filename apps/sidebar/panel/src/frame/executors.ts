@@ -30,7 +30,7 @@ export function openExecutorBox(g: Gatherer, a: Actor, at: HungFrom): void {
     if (!("move" in s)) return;
     const { machine, folder } = s.move;
     await galaxia.system.agents.executor(g.name, a.channel, machine, folder.trim());
-    say(`${actorTitle(a)} runs its commands on ${machineLabel(machine)} now, in ${folder.trim()}`);
+    say(`${actorTitle(a)} runs its commands on ${machineLabel(state.home, machine)} now, in ${folder.trim()}`);
   };
   openBox(`executor:${g.name}\u0000${a.channel}`, at, executorWire(g, a), go, (why) => say(`Not moved: ${why}`));
 }

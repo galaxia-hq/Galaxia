@@ -5,9 +5,11 @@
 /** The home's own machine: never listed by the machines service. */
 export const LOCAL = "local";
 
-/** A machine as machines.list says it: the home first. */
+/** A machine as machines.list says it: the home first -- its `label` what the home calls it (the name it was started as
+ * on another machine, "This Mac", or its host's name: step 27); another's, its name. */
 export interface Listed {
   name: string;
+  label?: string;
   reach: string[];
   home: string;
   state: string;

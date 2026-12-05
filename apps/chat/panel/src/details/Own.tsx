@@ -37,7 +37,9 @@ function ExecutorRow({ feed, host, own }: { feed: DetailsFeed; host: DetailsHost
   }, [opened]);
   const trouble = machineTrouble({ machines: own.machines }, x.machine, ago);
   const folder = x.folder ? (x.machine === LOCAL ? tildePath(x.folder, homeDir) : x.folder) : "";
-  const where = ["Executor", machineLabel(x.machine), folder ? tail(folder, 40) : ""].filter(Boolean).join(" · ");
+  const where = ["Executor", machineLabel({ machines: own.machines }, x.machine), folder ? tail(folder, 40) : ""]
+    .filter(Boolean)
+    .join(" · ");
   // (25.5) where it is not its own: whose it is, and so what Change... does
   const notOwn =
     x.via === "task"

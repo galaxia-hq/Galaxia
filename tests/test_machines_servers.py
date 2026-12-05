@@ -93,7 +93,7 @@ class ServeTest(Case):
         self.assertIn("/home/me/galaxia", " ".join(copy[0]))
         start = self.ran(servers.START)[0]
         self.assertEqual(start[:2], ["ssh", "vm"], "run there, over the machine's own transport")
-        self.assertEqual(start[-3:], ["/home/me/galaxia", shlex.quote("~/.galaxia"), "4300"])
+        self.assertEqual(start[-4:], ["/home/me/galaxia", shlex.quote("~/.galaxia"), "4300", "vm"])
         kept = s.record("vm")
         self.assertEqual(kept["address"], "http://127.0.0.1:4300")
         self.assertEqual((kept["code"], kept["home"], kept["port"]), ("/home/me/galaxia", "~/.galaxia", 4300))
@@ -259,6 +259,30 @@ class LoginEnvTest(unittest.TestCase):
 
     def test_start_runs_galaxia_through_it(self):
         self.assertIn("-c " + shlex.quote(servers.LOGIN_ENV) + " .venv/bin/galaxia", servers.START)
+
+
+class StartScriptTest(unittest.TestCase):
+    """START run here, for real, on a stand-in copy: its python the venv's, its `galaxia` a script saying an address."""
+
+    def test_the_home_is_told_its_machines_name_then_started_and_its_address_said(self):
+        import subprocess
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root, True)
+        code, home = os.path.join(root, "galaxia"), os.path.join(root, "home")
+        os.makedirs(os.path.join(code, ".venv", "bin"))
+        os.symlink(sys.executable, os.path.join(code, ".venv", "bin", "python"))
+        galaxia = os.path.join(code, ".venv", "bin", "galaxia")
+        with open(galaxia, "w") as fh:  # what `galaxia restart` leaves: the address it serves at
+            fh.write('#!/bin/sh\nmkdir -p "$GALAXIA_HOME/run"\necho started\n'
+                     'echo \'{"url": "http://127.0.0.1:4300"}\' > "$GALAXIA_HOME/run/address.json"\n')
+        os.chmod(galaxia, 0o755)
+        env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "SHELL": os.path.join(root, "no-shell"), "HOME": root}
+        ran = subprocess.run(["sh", "-c", servers.START, "sh", code, home, "4300", "gcpvm"], env=env,
+                             capture_output=True, text=True, timeout=60)
+        self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+        with open(os.path.join(home, "machine.json")) as fh:
+            self.assertEqual(json.load(fh), {"name": "gcpvm"})
+        self.assertEqual(servers.address_of(ran.stdout), "http://127.0.0.1:4300")
 
 
 class InterfaceTest(unittest.TestCase):

@@ -14,11 +14,13 @@ export function appFolderOn(there: string, app: string): string {
   return `${there.replace(/\/+$/, "")}/apps/${app}`;
 }
 
-/** A machine as machines.list says it: its name, the command that reaches it and its Galaxia folder there (the home's:
- * none, and the home's folder), and how it is reached now -- "reachable", "connecting" or "unreachable" (`since`
- * when, `why`). */
+/** A machine as machines.list says it: its name, what the page calls it (`label`: the home's own, what its home names
+ * it -- machines/'s ownLabel: the name it was started as on another machine, "This Mac", or its host's name --, any
+ * other, its name), the command that reaches it and its Galaxia folder there (the home's: none, and the home's folder),
+ * and how it is reached now -- "reachable", "connecting" or "unreachable" (`since` when, `why`). */
 export interface MachineSeen {
   name: string;
+  label: string;
   reach: string[];
   home: string;
   state: string;

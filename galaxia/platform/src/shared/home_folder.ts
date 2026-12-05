@@ -14,6 +14,9 @@
 //                           `restart` and `status` find it by, and `galaxia actors`, ... outside an agent (written as
 //                           it starts, removed as it stops)
 //     run/desktop-token     the desktop app's link's secret (connections/http/desktop.ts)
+//     machine.json          what the home's own machine is called: {name} -- written by `galaxia machines serve` for a
+//                           home it starts on another machine, the name that machine is listed by there (step 27);
+//                           none: "This Mac" on a Mac, else its host's name (machines/machines.ts's ownLabel)
 //
 // What the platform needs of the agent layer's side of the home comes through AgentAPI (connections/services/), never
 // from its files.
@@ -32,6 +35,7 @@ export const ADDRESS = "address.json";
 export const LOGS = "logs";
 export const TEST_SCHEDULES = "test_schedules.json";
 export const APPS = "apps";
+export const MACHINE = "machine.json";
 
 /** The home's folder: `given` (--home), else GALAXIA_HOME, else ~/.galaxia -- absolute, as the agent layer's `where`
  * has it. */
@@ -74,6 +78,9 @@ export class Home {
   }
   get appsFolder(): string {
     return path.join(this.folder, APPS);
+  }
+  get machineFile(): string {
+    return path.join(this.folder, MACHINE);
   }
   /** The agent service's socket (galaxia/core/home.py's `agents_socket`). */
   get agentSocket(): string {

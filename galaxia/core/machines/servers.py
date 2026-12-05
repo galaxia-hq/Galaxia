@@ -82,12 +82,16 @@ except (OSError, subprocess.SubprocessError):
     pass
 os.execve(sys.argv[1], sys.argv[1:], env)
 """
-#: what starting runs there: the home started -- or, running already (an update), its platform started again on the
-#: new code (`galaxia restart` does either) --, in the login shell's environment (LOGIN_ENV), its output to a log of
-#: its own (so nothing of it holds the connection this runs over), what it said shown, then the address it serves at
+#: what starting runs there: the name the machine is listed by here ($4) kept as what the home calls its own machine
+#: (<home>/machine.json: the platform's machines/ ownLabel, so a window onto it names it so, not "This Mac"), then the
+#: home started -- or, running already (an update), its platform started again on the new code (`galaxia restart` does
+#: either) --, in the login shell's environment (LOGIN_ENV), its output to a log of its own (so nothing of it holds
+#: the connection this runs over), what it said shown, then the address it serves at
 START = r"""cd "$1" || exit 1
 h=$(eval echo "$2")
 mkdir -p "$h/logs"
+python3 -c 'import json, sys; open(sys.argv[1], "w").write(json.dumps({"name": sys.argv[2]}) + "\n")' \
+  "$h/machine.json" "$4" || exit 1
 GALAXIA_HOME="$h" .venv/bin/python -c """ + shlex.quote(LOGIN_ENV) + r""" .venv/bin/galaxia --home "$h" restart \
   --port "$3" --no-open </dev/null >"$h/logs/server-start.log" 2>&1
 code=$?
@@ -273,7 +277,7 @@ class Servers:
         if not ran.ok:
             raise rpc.Invalid(f"building Galaxia's page there failed: {_said(ran)}")
         job.step(f"Starting its home {home}")
-        ran = self._there(transport, START, [dest, home, str(port)], START_WAIT)
+        ran = self._there(transport, START, [dest, home, str(port), name], START_WAIT)
         address = address_of((ran.out or b"").decode("utf-8", "replace"))
         if not ran.ok or address is None:
             raise rpc.Invalid(f"Galaxia did not start there: {_said(ran)}")

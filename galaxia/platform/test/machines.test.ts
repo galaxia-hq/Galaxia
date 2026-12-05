@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
+import os from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import type { Manifest } from "@galaxia/protocol";
@@ -17,7 +18,7 @@ import { PortForwards } from "../src/connections/forwards/forwards.ts";
 import { Supervisor, type SupervisorAt } from "../src/connections/services/supervisor.ts";
 import { startSupervisor, type TestSupervisor } from "./supervisor.ts";
 import { placeOn, sdkFiles, sdkFolders, sdkProtocols, tarOf } from "../src/installer/on_machine.ts";
-import { Machines } from "../src/machines/machines.ts";
+import { Machines, ownLabel, THIS_MAC } from "../src/machines/machines.ts";
 import type { CallContext } from "../src/interfaces/dispatch.ts";
 import { appFolderOn, LOCAL } from "../src/interfaces/machines.ts";
 import type { Feed, MachinesCalls } from "../src/interfaces/services.ts";
@@ -135,6 +136,44 @@ describe("machines/: the machines as the platform sees them", () => {
     assert.ok(calls.includes('remove {"name":"box"}'));
     assert.deepEqual(await m.port(LOCAL, 8000), { machine: LOCAL, port: 8000, address: "127.0.0.1:8000" });
     m.close();
+  });
+
+  it("labels the home's own machine as its home names it, else This Mac on a Mac, else its host; another its name", async () => {
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "gx-label-"));
+    try {
+      const file = path.join(folder, "machine.json");
+      assert.equal(ownLabel(file, "darwin", "mac.local"), THIS_MAC);
+      assert.equal(ownLabel(file, "linux", "instance-1"), "instance-1");
+      fs.writeFileSync(file, "{not json");
+      assert.equal(ownLabel(file, "linux", "instance-1"), "instance-1");
+      fs.writeFileSync(file, JSON.stringify({ name: "  " }));
+      assert.equal(ownLabel(file, "darwin", "mac.local"), THIS_MAC);
+      fs.writeFileSync(file, JSON.stringify({ name: "gcpvm" }));
+      assert.equal(ownLabel(file, "darwin", "mac.local"), "gcpvm");
+      const { s, calls } = service();
+      const m = new Machines({
+        service: s,
+        home: null,
+        supervisorAt: () => new Supervisor(at),
+        forwards: new PortForwards(),
+        folder,
+        machineOf: () => LOCAL,
+        changed: () => undefined,
+        say: () => undefined,
+      });
+      m.start();
+      await until(() => calls.includes("list {}"));
+      assert.deepEqual(
+        m.list().map((x) => [x.name, x.label]),
+        [
+          [LOCAL, "gcpvm"],
+          ["vm", "vm"],
+        ],
+      );
+      m.close();
+    } finally {
+      fs.rmSync(folder, { recursive: true, force: true });
+    }
   });
 
   it("passes the system tier's machines by kind through to the service, and drops one a job removed", async () => {

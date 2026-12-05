@@ -12,7 +12,9 @@ import { appItem } from "./keys";
 import { listViews } from "./list";
 import type { Actor, Ctx, Schemas } from "./types";
 
-/** The home's own machine: This Mac. */
+/** The home's own machine (`local`), and what it is called where the home says nothing of it (a home from before step
+ * 27): This Mac. Its `label` in the home's machines says what it is called: the name it was started as on another
+ * machine (a window onto a server's home names that machine so), "This Mac", or its host's name. */
 export const LOCAL = "local";
 export const THIS_MAC = "This Mac";
 
@@ -27,7 +29,7 @@ export interface ExecutorAt {
   via: "own" | "task" | "local";
 }
 
-/** The machines, This Mac first, then each listed (the home's `machines`; none listed: This Mac alone). */
+/** The machines, the home's own first, then each listed (the home's `machines`; none: the home's own alone). */
 export function machinesOf(home: { machines?: readonly MachineSeen[] | null }): MachineSeen[] {
   const listed = (home.machines || []).filter((m) => m.name !== LOCAL);
   const local = (home.machines || []).find((m) => m.name === LOCAL);
@@ -36,8 +38,17 @@ export function machinesOf(home: { machines?: readonly MachineSeen[] | null }): 
     ...listed,
   ];
 }
-/** A machine as said: This Mac, or its name. */
-export const machineLabel = (name: string | null | undefined): string => (!name || name === LOCAL ? THIS_MAC : name);
+/** A machine as said: its `label` in the home's machines (the home's own: what the home calls it, module doc), else
+ * its name -- the home's own, This Mac. */
+export function machineLabel(
+  home: { machines?: readonly MachineSeen[] | null } | null | undefined,
+  name: string | null | undefined,
+): string {
+  const at = name || LOCAL;
+  return home?.machines?.find((m) => m.name === at)?.label || (at === LOCAL ? THIS_MAC : at);
+}
+/** A machine's label inside a sentence: "this Mac" for This Mac, any other as it is. */
+export const inSentence = (label: string): string => (label === THIS_MAC ? "this Mac" : label);
 
 /** The channels an agent is known by: its own, and the one it was started under. */
 const channelsOf = (a: Actor): string[] =>
@@ -97,7 +108,7 @@ export function machinesOffered(
 ): { name: string; label: string; trouble: string }[] {
   return machinesOf(home).map((m) => ({
     name: m.name,
-    label: machineLabel(m.name),
+    label: machineLabel(home, m.name),
     trouble: machineTrouble(home, m.name, ago),
   }));
 }
@@ -127,7 +138,7 @@ export function executorChoices(
   }));
   const at = x.machine === LOCAL && x.folder ? tildePath(x.folder, home.home_dir) : x.folder || "";
   return {
-    title: `Where ${a.name?.text || "this agent"} runs its commands · now ${machineLabel(x.machine)}${at ? ` · ${at}` : ""}`,
+    title: `Where ${a.name?.text || "this agent"} runs its commands · now ${machineLabel(home, x.machine)}${at ? ` · ${at}` : ""}`,
     machines,
     machine: x.machine,
     folder: x.folder || "",

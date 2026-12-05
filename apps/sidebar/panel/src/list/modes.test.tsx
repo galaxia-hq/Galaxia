@@ -161,6 +161,14 @@ describe("the hover card", () => {
     );
     expect(box.querySelector(".c-exec")?.textContent).toBe("Executor · vm · ~/csvunreachable since 1m ago");
     expect(box.querySelector(".c-exec .trouble")?.textContent).toBe("unreachable since 1m ago");
+    // (step 27) a home started on a machine names its own machine so, not This Mac
+    const named = [{ ...machines[0], label: "gcpvm" }, machines[1]];
+    drawCard(
+      boxOf(),
+      { what: { kind: "actor", g, a: a1, shown: false }, edit: null },
+      hostOf<CardHost>({ ctx: ctxOf({ ...home, machines: named }), ...parts, tilde: (p: string) => `~${p}` }),
+    );
+    expect(box.querySelector(".c-exec .nm")?.textContent).toBe("Executor · gcpvm · ~/w/csv");
     // a long folder: cut at its start, whole in its title
     const deep = "/srv/projects/2026/the-parser/checkouts/main";
     const long = { ...parts, executor: () => ({ id: "x3", machine: "local", folder: deep, via: "own" }) };

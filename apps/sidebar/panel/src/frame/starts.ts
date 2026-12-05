@@ -444,7 +444,7 @@ export function railNewBox(
       wire: {
         title:
           (alone || !g ? "New actor on its own" : `New actor in ${titleOf(g)}`) +
-          (machine !== LOCAL ? ` · on ${machineLabel(machine)}` : ""),
+          (machine !== LOCAL ? ` · on ${machineLabel(state.home, machine)}` : ""),
         alone,
         label: "Working directory",
         placeholder: "~/projects/my-project",
@@ -540,7 +540,7 @@ export function newForm(): HTMLFormElement {
       class: "desc",
       text:
         (appAt ? `New ${appAt.label} in ${fixed}` : `New actor in ${fixed}`) +
-        (adding.machine && adding.machine !== LOCAL ? ` · on ${machineLabel(adding.machine)}` : ""),
+        (adding.machine && adding.machine !== LOCAL ? ` · on ${machineLabel(state.home, adding.machine)}` : ""),
     }),
     el("label", {}, "Working directory", cwd),
     err,

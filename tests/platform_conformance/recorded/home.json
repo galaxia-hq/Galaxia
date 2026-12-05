@@ -289,6 +289,18 @@
      "harness_default": "claude",
      "app_groups": {},
      "instances": {},
+     "machines": [
+      {
+       "name": "local",
+       "label": "<this machine>",
+       "reach": [],
+       "home": "<home>",
+       "state": "reachable",
+       "since": null,
+       "why": null,
+       "there": "<home>"
+      }
+     ],
      "cwd": "<repo>/tests",
      "permission_modes": [
       "auto",
@@ -597,6 +609,18 @@
      "harness_default": "claude",
      "app_groups": {},
      "instances": {},
+     "machines": [
+      {
+       "name": "local",
+       "label": "<this machine>",
+       "reach": [],
+       "home": "<home>",
+       "state": "reachable",
+       "since": null,
+       "why": null,
+       "there": "<home>"
+      }
+     ],
      "cwd": "<repo>/tests",
      "permission_modes": [
       "auto",
@@ -5187,11 +5211,11 @@
      "now": "<time>",
      "task": 2,
      "attached": {
-      "<uuid:1>": [
-       "<id:3>"
-      ],
       "<uuid:2>": [
        "<id:2>"
+      ],
+      "<uuid:1>": [
+       "<id:3>"
       ]
      },
      "nodes": [
@@ -5272,6 +5296,7 @@
       "c1": "task:1",
       "c2": "task:1",
       "<uuid:1>": "task:2",
+      "app:<id:2>": "task:2",
       "<uuid:3>": "task:4",
       "app:<id:4>": "task:4",
       "<uuid:4>": "task:5",
@@ -5280,7 +5305,6 @@
       "app:<id:6>": "task:6",
       "<uuid:6>": "task:7",
       "app:<id:7>": "task:7",
-      "app:<id:2>": "task:2",
       "<uuid:2>": "task:2",
       "app:<id:3>": "task:2"
      }
@@ -5369,6 +5393,7 @@
       "c1": "task:1",
       "c2": "task:1",
       "<uuid:1>": "task:2",
+      "app:<id:2>": "task:2",
       "<uuid:3>": "task:4",
       "app:<id:4>": "task:4",
       "<uuid:4>": "task:5",
@@ -5377,7 +5402,6 @@
       "app:<id:6>": "task:6",
       "<uuid:6>": "task:7",
       "app:<id:7>": "task:7",
-      "app:<id:2>": "task:2",
       "<uuid:2>": "task:2",
       "app:<id:3>": "task:2"
      },
@@ -5406,8 +5430,8 @@
     "type": "application/json",
     "body": {
      "g": {
-      "<uuid:1>": 100,
-      "c1": "<time>"
+      "c1": "<time>",
+      "<uuid:1>": 100
      }
     }
    }
@@ -5533,6 +5557,7 @@
       "c1": "task:1",
       "c2": "task:1",
       "<uuid:1>": "task:2",
+      "app:<id:2>": "task:2",
       "<uuid:3>": "task:4",
       "app:<id:4>": "task:4",
       "<uuid:4>": "task:5",
@@ -5541,7 +5566,6 @@
       "app:<id:6>": "task:6",
       "<uuid:6>": "task:7",
       "app:<id:7>": "task:7",
-      "app:<id:2>": "task:2",
       "<uuid:2>": "task:2",
       "app:<id:3>": "task:2"
      },
@@ -5695,15 +5719,15 @@
       "c1": "task:1",
       "c2": "task:1",
       "<uuid:1>": "task:2",
+      "app:<id:2>": "task:2",
       "<uuid:3>": "task:4",
+      "app:<id:4>": "task:4",
       "<uuid:5>": "task:6",
       "app:<id:6>": "task:6",
       "<uuid:6>": "task:7",
       "app:<id:7>": "task:7",
-      "app:<id:2>": "task:2",
       "<uuid:2>": "task:2",
       "app:<id:3>": "task:2",
-      "app:<id:4>": "task:4",
       "<uuid:4>": "task:4",
       "app:<id:5>": "task:4"
      }
@@ -5800,15 +5824,15 @@
       "c1": "task:1",
       "c2": "task:1",
       "<uuid:1>": "task:2",
+      "app:<id:2>": "task:2",
       "<uuid:3>": "task:4",
+      "app:<id:4>": "task:4",
       "<uuid:5>": "task:6",
       "app:<id:6>": "task:6",
       "<uuid:6>": "task:7",
       "app:<id:7>": "task:7",
-      "app:<id:2>": "task:2",
       "<uuid:2>": "task:2",
       "app:<id:3>": "task:2",
-      "app:<id:4>": "task:4",
       "<uuid:4>": "task:4",
       "app:<id:5>": "task:4"
      },
@@ -5843,8 +5867,8 @@
       "<uuid:3>": 100
      },
      "g": {
-      "<uuid:1>": 100,
-      "c1": "<time>"
+      "c1": "<time>",
+      "<uuid:1>": 100
      }
     }
    }
@@ -5989,15 +6013,15 @@
       "c1": "task:1",
       "c2": "task:1",
       "<uuid:1>": "task:2",
+      "app:<id:2>": "task:2",
       "<uuid:3>": "task:4",
+      "app:<id:4>": "task:4",
       "<uuid:5>": "task:6",
       "app:<id:6>": "task:6",
       "<uuid:6>": "task:7",
       "app:<id:7>": "task:7",
-      "app:<id:2>": "task:2",
       "<uuid:2>": "task:2",
       "app:<id:3>": "task:2",
-      "app:<id:4>": "task:4",
       "<uuid:4>": "task:4",
       "app:<id:5>": "task:4"
      },
@@ -6155,15 +6179,15 @@
       "c1": "task:1",
       "c2": "task:1",
       "<uuid:1>": "task:2",
-      "<uuid:3>": "task:4",
-      "<uuid:5>": "task:6",
       "app:<id:2>": "task:2",
+      "<uuid:3>": "task:4",
+      "app:<id:4>": "task:4",
+      "<uuid:5>": "task:6",
+      "app:<id:6>": "task:6",
       "<uuid:2>": "task:2",
       "app:<id:3>": "task:2",
-      "app:<id:4>": "task:4",
       "<uuid:4>": "task:4",
       "app:<id:5>": "task:4",
-      "app:<id:6>": "task:6",
       "<uuid:6>": "task:6",
       "app:<id:7>": "task:6"
      }
@@ -6268,15 +6292,15 @@
       "c1": "task:1",
       "c2": "task:1",
       "<uuid:1>": "task:2",
-      "<uuid:3>": "task:4",
-      "<uuid:5>": "task:6",
       "app:<id:2>": "task:2",
+      "<uuid:3>": "task:4",
+      "app:<id:4>": "task:4",
+      "<uuid:5>": "task:6",
+      "app:<id:6>": "task:6",
       "<uuid:2>": "task:2",
       "app:<id:3>": "task:2",
-      "app:<id:4>": "task:4",
       "<uuid:4>": "task:4",
       "app:<id:5>": "task:4",
-      "app:<id:6>": "task:6",
       "<uuid:6>": "task:6",
       "app:<id:7>": "task:6"
      },
@@ -6317,8 +6341,8 @@
       "<uuid:3>": 100
      },
      "g": {
-      "<uuid:1>": 100,
-      "c1": "<time>"
+      "c1": "<time>",
+      "<uuid:1>": 100
      }
     }
    }
@@ -6447,15 +6471,15 @@
       "c1": "task:1",
       "c2": "task:1",
       "<uuid:1>": "task:2",
-      "<uuid:3>": "task:4",
-      "<uuid:5>": "task:6",
       "app:<id:2>": "task:2",
+      "<uuid:3>": "task:4",
+      "app:<id:4>": "task:4",
+      "<uuid:5>": "task:6",
+      "app:<id:6>": "task:6",
       "<uuid:2>": "task:2",
       "app:<id:3>": "task:2",
-      "app:<id:4>": "task:4",
       "<uuid:4>": "task:4",
       "app:<id:5>": "task:4",
-      "app:<id:6>": "task:6",
       "<uuid:6>": "task:6",
       "app:<id:7>": "task:6"
      },
@@ -6561,15 +6585,15 @@
       "c1": "task:1",
       "c2": "task:1",
       "<uuid:1>": "task:2",
-      "<uuid:3>": "task:4",
-      "<uuid:5>": "task:6",
       "app:<id:2>": "task:2",
+      "<uuid:3>": "task:4",
+      "app:<id:4>": "task:4",
+      "<uuid:5>": "task:6",
+      "app:<id:6>": "task:6",
       "<uuid:2>": "task:2",
       "app:<id:3>": "task:2",
-      "app:<id:4>": "task:4",
       "<uuid:4>": "task:4",
       "app:<id:5>": "task:4",
-      "app:<id:6>": "task:6",
       "<uuid:6>": "task:6",
       "app:<id:7>": "task:6"
      },
@@ -6750,15 +6774,15 @@
       "c1": "task:1",
       "c2": "task:1",
       "<uuid:1>": "task:2",
-      "<uuid:3>": "task:4",
-      "<uuid:5>": "task:6",
       "app:<id:2>": "task:2",
+      "<uuid:3>": "task:4",
+      "app:<id:4>": "task:4",
+      "<uuid:5>": "task:6",
+      "app:<id:6>": "task:6",
       "<uuid:2>": "task:2",
       "app:<id:3>": "task:2",
-      "app:<id:4>": "task:4",
       "<uuid:4>": "task:4",
       "app:<id:5>": "task:4",
-      "app:<id:6>": "task:6",
       "<uuid:6>": "task:6",
       "app:<id:7>": "task:6"
      },
@@ -6899,15 +6923,15 @@
       "c1": "task:1",
       "c2": "task:1",
       "<uuid:1>": "task:2",
-      "<uuid:3>": "task:4",
-      "<uuid:5>": "task:6",
       "app:<id:2>": "task:2",
+      "<uuid:3>": "task:4",
+      "app:<id:4>": "task:4",
+      "<uuid:5>": "task:6",
+      "app:<id:6>": "task:6",
       "<uuid:2>": "task:2",
       "app:<id:3>": "task:2",
-      "app:<id:4>": "task:4",
       "<uuid:4>": "task:4",
       "app:<id:5>": "task:4",
-      "app:<id:6>": "task:6",
       "<uuid:6>": "task:6",
       "app:<id:7>": "task:6"
      },
@@ -7038,15 +7062,15 @@
      "c1": "task:1",
      "c2": "task:1",
      "<uuid:1>": "task:2",
-     "<uuid:3>": "task:4",
-     "<uuid:5>": "task:6",
      "app:<id:2>": "task:2",
+     "<uuid:3>": "task:4",
+     "app:<id:4>": "task:4",
+     "<uuid:5>": "task:6",
+     "app:<id:6>": "task:6",
      "<uuid:2>": "task:2",
      "app:<id:3>": "task:2",
-     "app:<id:4>": "task:4",
      "<uuid:4>": "task:4",
      "app:<id:5>": "task:4",
-     "app:<id:6>": "task:6",
      "<uuid:6>": "task:6",
      "app:<id:7>": "task:6"
     },
@@ -7058,8 +7082,8 @@
       "<uuid:3>": 100
      },
      "g": {
-      "<uuid:1>": 100,
-      "c1": "<time>"
+      "c1": "<time>",
+      "<uuid:1>": 100
      },
      "(keys in order)": [
       "9",
@@ -7217,15 +7241,15 @@
      "c1": "task:1",
      "c2": "task:1",
      "<uuid:1>": "task:2",
-     "<uuid:3>": "task:4",
-     "<uuid:5>": "task:6",
      "app:<id:2>": "task:2",
+     "<uuid:3>": "task:4",
+     "app:<id:4>": "task:4",
+     "<uuid:5>": "task:6",
+     "app:<id:6>": "task:6",
      "<uuid:2>": "task:2",
      "app:<id:3>": "task:2",
-     "app:<id:4>": "task:4",
      "<uuid:4>": "task:4",
      "app:<id:5>": "task:4",
-     "app:<id:6>": "task:6",
      "<uuid:6>": "task:6",
      "app:<id:7>": "task:6"
     },
@@ -7237,8 +7261,8 @@
       "<uuid:3>": 100
      },
      "g": {
-      "<uuid:1>": 100,
-      "c1": "<time>"
+      "c1": "<time>",
+      "<uuid:1>": 100
      },
      "(keys in order)": [
       "9",
@@ -7396,15 +7420,15 @@
      "c1": "task:1",
      "c2": "task:1",
      "<uuid:1>": "task:2",
-     "<uuid:3>": "task:4",
-     "<uuid:5>": "task:6",
      "app:<id:2>": "task:2",
+     "<uuid:3>": "task:4",
+     "app:<id:4>": "task:4",
+     "<uuid:5>": "task:6",
+     "app:<id:6>": "task:6",
      "<uuid:2>": "task:2",
      "app:<id:3>": "task:2",
-     "app:<id:4>": "task:4",
      "<uuid:4>": "task:4",
      "app:<id:5>": "task:4",
-     "app:<id:6>": "task:6",
      "<uuid:6>": "task:6",
      "app:<id:7>": "task:6"
     },
@@ -7416,8 +7440,8 @@
       "<uuid:3>": 100
      },
      "g": {
-      "<uuid:1>": 100,
-      "c1": "<time>"
+      "c1": "<time>",
+      "<uuid:1>": 100
      },
      "(keys in order)": [
       "9",
@@ -7467,9 +7491,9 @@
       "<uuid:4>": 200
      },
      "g": {
-      "<uuid:1>": 100,
       "<uuid:2>": 200,
-      "c1": "<time>"
+      "c1": "<time>",
+      "<uuid:1>": 100
      }
     }
    }
@@ -7664,15 +7688,15 @@
      "c1": "task:1",
      "c2": "task:1",
      "<uuid:1>": "task:2",
-     "<uuid:3>": "task:4",
-     "<uuid:5>": "task:6",
      "app:<id:2>": "task:2",
+     "<uuid:3>": "task:4",
+     "app:<id:4>": "task:4",
+     "<uuid:5>": "task:6",
+     "app:<id:6>": "task:6",
      "<uuid:2>": "task:2",
      "app:<id:3>": "task:2",
-     "app:<id:4>": "task:4",
      "<uuid:4>": "task:4",
      "app:<id:5>": "task:4",
-     "app:<id:6>": "task:6",
      "<uuid:6>": "task:6",
      "app:<id:7>": "task:6"
     },

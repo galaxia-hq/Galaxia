@@ -1,6 +1,6 @@
 // THE HOVER CARD's parts (Card.tsx, CardTask.tsx, CardFolder.tsx): what it is drawn from and what it calls of the page
 // (CardHost), and what each kind of card has -- a row's status, a card's own button, the tab it is open in, its name box.
-import { LOCAL, machineLabel, machineTrouble, type ExecutorAt } from "@galaxia/ui/home/executors";
+import { inSentence, LOCAL, machineLabel, machineTrouble, type ExecutorAt } from "@galaxia/ui/home/executors";
 import { useCallback, type MouseEvent, type ReactNode } from "react";
 import { Html } from "../page/PageNode";
 import type { AddItem, ListHost, PageParts } from "./host";
@@ -148,10 +148,15 @@ export function ExecutorRow({ host, g, a, under = false }: { host: CardHost; g: 
   const trouble = machineTrouble(host.ctx.home, x.machine, host.ago);
   const folder = x.folder ? (x.machine === LOCAL ? host.tilde(x.folder) : x.folder) : "";
   // (a long folder cut at its start, where one folder is told from another: shorter on a line under an agent's row)
-  const where = ["Executor", machineLabel(x.machine), folder ? tail(folder, under ? 20 : 30) : ""]
+  const where = ["Executor", machineLabel(host.ctx.home, x.machine), folder ? tail(folder, under ? 20 : 30) : ""]
     .filter(Boolean)
     .join(" · ");
-  const via = x.via === "task" ? " (its task's executor)" : x.via === "local" ? " (this Mac, at its folder)" : "";
+  const via =
+    x.via === "task"
+      ? " (its task's executor)"
+      : x.via === "local"
+        ? ` (${inSentence(machineLabel(host.ctx.home, LOCAL))}, at its folder)`
+        : "";
   return (
     <button
       className={"c-row c-exec" + (under ? " c-under" : "")}

@@ -1,7 +1,7 @@
 // SETTINGS' MACHINES, as plain rules (MachinesPage.tsx draws them; store.ts reads what they work on): the machines --
 // This Mac first, each in words: its kind, whether it is connected and since when, its Python, the folder copied in --
 // and the form that adds one, by its kind.
-import { agentsOn } from "@galaxia/ui/home/executors";
+import { agentsOn, inSentence, THIS_MAC } from "@galaxia/ui/home/executors";
 import { actorTitle } from "@galaxia/ui/home/tasks";
 import type { Actor } from "@galaxia/ui/home/types";
 import { LOCAL, type Details, type Job, type Listed, type Machine, type Server } from "./types";
@@ -32,8 +32,12 @@ export function machinesOf(listed: Listed[], details: Details[], running: Record
   return out;
 }
 
-/** A machine's name as shown: This Mac's in words. */
-export const nameOf = (m: Pick<Machine, "name">): string => (m.name === LOCAL ? "This Mac" : m.name);
+/** A machine's name as shown: the home's own as the home calls it (its `label`: else This Mac), another its name. */
+export const nameOf = (m: Pick<Machine, "name" | "label">): string =>
+  m.label || (m.name === LOCAL ? THIS_MAC : m.name);
+/** The home's own machine's name inside a sentence ("this Mac", or what the home calls it): `all` the machines shown. */
+export const homeMachine = (all: readonly Pick<Machine, "name" | "label">[]): string =>
+  inSentence(nameOf(all.find((x) => x.name === LOCAL) ?? { name: LOCAL }));
 
 /** What kind of machine it is, in a few words. */
 export function kindOf(m: Machine, all: Machine[] = []): string {
@@ -41,7 +45,7 @@ export function kindOf(m: Machine, all: Machine[] = []): string {
   if (m.kind === "container") {
     const host = m.container?.host || LOCAL;
     const on = all.find((x) => x.name === host);
-    return `a container on ${host === LOCAL ? "this Mac" : on ? nameOf(on) : host}`;
+    return `a container on ${host === LOCAL ? homeMachine(all) : on ? nameOf(on) : host}`;
   }
   if (m.kind === "ssh") return "a server over SSH";
   if (m.kind === "gcloud") return "a gcloud VM";
@@ -120,7 +124,7 @@ export function runningOn(
 /** What removing it does, in words (asked before it is done). */
 export function removing(m: Machine, all: Machine[]): string {
   const goes: string[] = [];
-  if (m.agents.length) goes.push(`its agents run their commands on This Mac again`);
+  if (m.agents.length) goes.push(`its agents run their commands on ${homeMachine(all)} again`);
   if (m.container) goes.push("its container is deleted");
   else if (m.copied) goes.push(`${m.copied.to} stays there`);
   const on = all.filter((x) => x.container?.host === m.name);
@@ -145,7 +149,7 @@ export interface Field {
 export const KINDS: { kind: Kind; label: string; about: string }[] = [
   { kind: "ssh", label: "A server", about: "over SSH, with your own keys" },
   { kind: "gcloud", label: "A gcloud VM", about: "with gcloud compute ssh, as you're logged in" },
-  { kind: "container", label: "A container", about: "started for it, on this Mac or a machine here" },
+  { kind: "container", label: "A container", about: "started for it, where Galaxia runs or on a machine here" },
   { kind: "command", label: "Any command", about: "one that runs Python there, like ssh box python3" },
 ];
 export const FIELDS: Record<Kind, Field[]> = {

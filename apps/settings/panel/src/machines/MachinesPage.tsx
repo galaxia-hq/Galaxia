@@ -12,6 +12,7 @@ import {
   factsOf,
   FIELDS,
   homeSaid,
+  homeMachine,
   hostsOf,
   KINDS,
   kindOf,
@@ -273,7 +274,7 @@ function AddForm({ machines }: { machines: Machine[] }) {
             </select>
           </label>
         ) : null}
-        {field("folder", "Copy a folder from this Mac", {
+        {field("folder", `Copy a folder from ${homeMachine(machines)}`, {
           optional: true,
           placeholder: "~/code/project",
           hint: COPIED,

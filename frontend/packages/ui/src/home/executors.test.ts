@@ -6,6 +6,7 @@ import {
   executorOf,
   folderNamedOn,
   folderOn,
+  inSentence,
   LOCAL,
   machineLabel,
   machinesOf,
@@ -68,7 +69,12 @@ describe("an agent's executor, as the home says it (step 25)", () => {
       },
     ];
     expect(machinesOf({ machines }).map((m) => m.name)).toEqual([LOCAL, "box", "vm"]);
-    expect([machineLabel(LOCAL), machineLabel("vm")]).toEqual(["This Mac", "vm"]);
+    expect([machineLabel({ machines }, LOCAL), machineLabel({ machines }, "vm")]).toEqual(["This Mac", "vm"]);
+    // (step 27) the home's own as the home calls it -- a home started on a machine, by the name it was listed by
+    const named = [{ ...machines[0], label: "gcpvm" }, ...machines.slice(1)];
+    expect([machineLabel({ machines: named }, LOCAL), machineLabel({ machines: named }, null)]).toEqual(["gcpvm", "gcpvm"]);
+    expect([machineLabel(null, LOCAL), machineLabel({}, "box")]).toEqual(["This Mac", "box"]);
+    expect([inSentence("This Mac"), inSentence("gcpvm")]).toEqual(["this Mac", "gcpvm"]);
     const ago = (t: number | null | undefined) => `${t} s`;
     expect(["local", "box", "vm", "gone"].map((n) => machineTrouble({ machines }, n, ago))).toEqual([
       "",

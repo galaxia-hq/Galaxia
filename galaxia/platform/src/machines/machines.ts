@@ -32,13 +32,18 @@
 // service can't be reached: no machine but the home is reachable then), and the list, read again as a machine comes
 // or goes (a job's add or remove is told as any). A machine removed has its forwards closed; the rest are closed with
 // it.
+import fs from "node:fs";
+import os from "node:os";
 import type { Answer, Bound } from "../interfaces/dispatch.ts";
 import { AppError } from "../interfaces/dispatch.ts";
 import { LOCAL, type MachineSeen, type MachinesOffered } from "../interfaces/machines.ts";
 import type { MachinesCalls, PortForwarding, SupervisorCalls } from "../interfaces/services.ts";
+import { Home } from "../shared/home_folder.ts";
 import { connect, disconnect, type WindowsParts } from "./windows.ts";
 
 export const PART = "machines";
+/** the home's own machine's label on a Mac, where its home names it nothing (ownLabel) */
+export const THIS_MAC = "This Mac";
 /** seconds before the service's `watch` is followed again, after the first; doubling to the second */
 export const AGAIN = [1, 30];
 /** the `why` of a machine's last state, the service's `watch` says, once it is no longer listed */
@@ -47,6 +52,20 @@ export const REMOVED = "removed";
 const STATUS: Readonly<Record<string, number>> = { refused: 403, invalid: 400, not_found: 404 };
 
 type Row = Record<string, unknown>;
+
+/** What the home's own machine is called, as the page names it (its `label`): the name its home's machine.json gives it
+ * -- `galaxia machines serve` writes there the name the machine is listed by where the home was started from (step
+ * 27), so a window onto it names it so --, else "This Mac" on a Mac, else its host's name. */
+export function ownLabel(file: string, platform: string = process.platform, host: string = os.hostname()): string {
+  try {
+    const got = JSON.parse(fs.readFileSync(file, "utf8")) as unknown;
+    const name = got && typeof got === "object" ? (got as Row).name : null;
+    if (typeof name === "string" && name.trim()) return name.trim();
+  } catch {
+    // (none, or not its JSON: as if none)
+  }
+  return platform === "darwin" ? THIS_MAC : host;
+}
 
 export interface MachinesParts {
   /** the machines service */
@@ -74,9 +93,12 @@ export class Machines implements MachinesOffered {
   private told: ((name: string) => void)[] = [];
   private closed = false;
   private following: { cancel(): void } | null = null;
+  /** the home's own machine's label (ownLabel's), read as the platform starts */
+  private label: string;
 
   constructor(parts: MachinesParts) {
     this.p = parts;
+    this.label = ownLabel(new Home(parts.folder).machineFile);
   }
 
   /** The service's machines and their states followed from now on (again, with backoff, while it can't be). */
@@ -154,6 +176,7 @@ export class Machines implements MachinesOffered {
   list(): MachineSeen[] {
     const home: MachineSeen = {
       name: LOCAL,
+      label: this.label,
       reach: [],
       home: this.p.folder,
       state: "reachable",
@@ -167,6 +190,7 @@ export class Machines implements MachinesOffered {
         const s = this.states.get(String(m.name));
         return {
           name: String(m.name),
+          label: String(m.name),
           reach: Array.isArray(m.reach) ? m.reach.map(String) : [],
           home: String(m.home ?? ""),
           state: s ? String(s.state) : "connecting",
