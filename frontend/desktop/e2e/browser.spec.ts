@@ -11,7 +11,7 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { closePanel as closePanelOf } from "../../../galaxia/testing/e2e/test.ts";
-import { appsEnv, BROWSER_APP, NO_BROWSER_APP } from "./apps.ts";
+import { appsEnv, BROWSER_APP, FRONT, NO_BROWSER_APP, NOT_FRONT } from "./apps.ts";
 import { actorRow, appWindow, chat, ONE_PROCESS, platformShown, sidebarPopupPage } from "./page.ts";
 import { portsOf } from "./ports.ts";
 import { systemCall } from "./system.ts";
@@ -700,6 +700,7 @@ const keysAt = (app: ElectronApplication) =>
 // Browser's every page is (keys.ts's keepsKeys), so an agent at work in a Browser out of sight took the keys from the
 // user typing in the platform.
 test("a page its agent works takes no keys from the platform, shown or out of sight; the user's press on it gives them", async () => {
+  test.skip(!FRONT, NOT_FRONT);
   const { app, page } = await launch();
   try {
     expect((await browserAsk("nav", { url: site })).done).toBe(site);

@@ -58,6 +58,7 @@ import {
 import { codeOf, keepReopen, takeReopen, watchCode, type Reopen } from "./relaunch.ts";
 import { DragOut } from "./drag-out.ts";
 import { dragAskOf } from "./drags.ts";
+import { unseen, UNSEEN } from "./unseen.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /** the code this app runs: its build's, as it started (relaunch.ts) */
@@ -126,6 +127,8 @@ let quitting = false;
 /** The window whose platform page `sender` is. */
 const shownBy = (sender: WebContents): Shown | null => [...shown].find((s) => s.w.webContents === sender) ?? null;
 
+unseen(); // (GALAXIA_DESKTOP_UNSEEN=1, its end-to-end tests': out of the user's way, unseen.ts)
+
 if (!app.requestSingleInstanceLock()) app.quit(); // one app per home: a second start shows the first one's window
 app.on("second-instance", () => {
   if (!win) return void openWindow({ kind: "home" });
@@ -184,11 +187,15 @@ function wire(w: BrowserWindow, own: () => string | null): void {
     }
     // A platform page a link opens in a new tab: a window of its own, as in a browser -- with no preload, so a Browser
     // shown there streams as in a browser (only a platform's own window holds native pages).
-    if (sameOrigin(url, own())) return { action: "allow", overrideBrowserWindowOptions: { webPreferences: { preload: "" } } };
+    if (sameOrigin(url, own()))
+      return { action: "allow", overrideBrowserWindowOptions: { show: !UNSEEN, webPreferences: { preload: "" } } };
     outside(url);
     return { action: "deny" };
   });
-  w.webContents.on("did-create-window", (child) => wire(child, own));
+  w.webContents.on("did-create-window", (child) => {
+    if (UNSEEN) child.show(); // (made hidden: unseen.ts shows it its way)
+    wire(child, own);
+  });
   // Right-click: a browser's menu (Electron shows none of its own), with the spellchecker's fixes for a misspelled word
   // -- in any text box of the page, its apps' panels' too. Where the page has a menu of its own, it shows that instead.
   w.webContents.on("context-menu", (_e, p) => {
@@ -259,11 +266,13 @@ function openWindow(what: Showing): Shown | null {
 function made(title: string, folder: string, server: ServerWindow | null, place: Partial<Bounds>): Shown {
   const w = new BrowserWindow({
     ...place,
+    show: !UNSEEN, // (unseen.ts: made hidden, then shown its way)
     title,
     icon: ICON,
     backgroundColor: nativeTheme.shouldUseDarkColors ? "#1b1b1d" : "#fafafa",
     webPreferences: { contextIsolation: true, sandbox: true, preload: path.join(HERE, "preload.cjs") },
   });
+  if (UNSEEN) w.show();
   const pages = new Pages(w, log, (target, url) => !w.isDestroyed() && w.webContents.send("ag:still", { target, url }), {
     pagePreload: path.join(HERE, "page-preload.cjs"),
     downloads: (name: string) => path.join(folder, "apps", name, "data", "downloads"), // its data folder's: it may serve them
@@ -340,7 +349,7 @@ function openOwn(of: Shown, spec: WindowSpec, place: Bounds, hidden = false): Sh
   if (!origin || of.w.isDestroyed()) return null;
   const w = new BrowserWindow({
     ...place,
-    show: !hidden,
+    show: !hidden && !UNSEEN, // (unseen.ts: made hidden, then shown its way)
     useContentSize: true,
     minWidth: LEAST.width, // (no smaller: Chat's narrow form whole in it, at the least)
     minHeight: LEAST.height,
@@ -349,6 +358,7 @@ function openOwn(of: Shown, spec: WindowSpec, place: Bounds, hidden = false): Sh
     backgroundColor: nativeTheme.shouldUseDarkColors ? "#1b1b1d" : "#fafafa",
     webPreferences: { contextIsolation: true, sandbox: true, preload: path.join(HERE, "preload.cjs") },
   });
+  if (UNSEEN && !hidden) w.show();
   const s: Shown = { w, kind: "window", pages: of.pages, link: of.link, server: of.server, of, spec };
   shown.add(s);
   followPresses(w);

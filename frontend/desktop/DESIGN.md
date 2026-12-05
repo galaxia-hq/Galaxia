@@ -298,6 +298,32 @@ The end-to-end tests take the Browser and Notes apps from clones, `GALAXIA_BROWS
 They reach the platform's page as its own browser tests do: the list is the Sidebar's, in its frame
 (`galaxia/testing/e2e/sidebar.ts`, through `e2e/page.ts`), an actor's pane Chat's.
 
+### Its end-to-end tests, out of sight
+
+The apps the tests start never come in front of the app the user is in, so the tests run while the user works on the
+same Mac, and several runs side by side don't take the front from one another. `e2e/apps.ts` starts each with
+`GALAXIA_DESKTOP_UNSEEN=1`, and `src/unseen.ts` then keeps the app out of the way:
+
+- it has no Dock icon and is never the active app (macOS's "accessory" policy);
+- its windows are shown without activating it, transparent, letting the pointer through, and above other apps'
+  windows. A window that another covers gets no new sizes, because Chromium's occlusion holds them back;
+- it keeps which of its windows is in front itself, since the OS gives the keys to no window of an app that isn't
+  active. That is the one last shown or focused (or that a test emits `focus` on), until it is blurred, hidden,
+  minimized or closed. `isFocused()` and `BrowserWindow.getFocusedWindow()` read it, and `focus` and `blur` are emitted
+  as it changes;
+- `app.focus()` and `app.show()` do nothing;
+- the user's own pointer reaches none of its pages. macOS still gives a window's pages the moves, leaves and wheel turns
+  of a pointer over it, even a window that is transparent and lets clicks through. So the user, at work under it, would
+  hover, scroll, or let go of a button a test holds. A mouse event at the system's pointer is the user's, and is dropped
+  before the page or the app sees it. A test's own events (`page.mouse`, `sendInputEvent`) are elsewhere.
+
+`unseen.ts` puts its own functions in place of Electron's (`BaseWindow`'s `show`, `showInactive`, `focus`, `blur` and
+`isFocused`, `BrowserWindow.getFocusedWindow`, the app's `focus` and `show`, and each page's `emit` of its mouse
+events). The app and the tests call Electron as they always do, and `main.ts` only makes its windows hidden in this
+mode, then shows them. Without the variable nothing changes. To watch a run, its windows shown and brought in front as
+before, set `GALAXIA_E2E_FRONT=1`. A test of what only the OS's own focus shows runs only then, and is skipped
+otherwise (`FRONT` in `e2e/apps.ts`: `browser.spec.ts`'s test of where the keys go).
+
 The app's own files (its window's place, the sites' permissions, the Browsers' profiles) are in Galaxia's home,
 `<home>/desktop/` (`src/profile.ts`). A platform it starts writes to `<home>/logs/desktop.log`.
 
