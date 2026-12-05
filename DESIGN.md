@@ -11077,6 +11077,25 @@ The desktop app only: a browser's page offers none of it.
   paused with the rest as the link stops, and opened again with the app. Item windows are not opened again at the next
   start: closing them closed their items.
 
+##### An update relaunches the desktop app (29.1)
+
+**The user's, 2026-12-05**: an update had left the app on its code of before (`galaxia update` never built
+frontend/desktop), so the item windows above never showed; "Can the update itself not relaunch?" -- yes, built.
+- **The update builds it** (galaxia/cli/update.py's DESKTOP, `_desktop`): where the commits change what the app runs
+  (frontend/desktop/src, its package.json, its tsconfigs) and it is used on this machine (its build, dist/, there: a
+  home on a server has none), `pnpm --dir frontend/desktop build` once Galaxia runs on the target -- its own step, after
+  the restart, outside galaxia/core/restarts.py's plan of services. The plan says so (`desktop` {label, closes, why}),
+  and Settings' Update card lists it after the platform: "The desktop app. It relaunches on its own...". A failed build
+  leaves the app on its code of before; the update goes on, its step saying so.
+- **The app relaunches itself** (frontend/desktop/src/relaunch.ts): it hashes its build as it starts and watches the
+  folder it runs from; a change settled for 1.5 s with code other than what it runs relaunches it (Electron's
+  `app.relaunch`) -- not while the user holds the mouse's button in one of its pages (a drag) or a site's permission ask
+  waits on them: then once they are done. So any build of that checkout relaunches it, a hand's too; an actor's build in
+  a worktree of its own never does. Before it goes, its windows onto servers and its items' own windows are kept
+  (`<profile>/reopen.json`, good for two minutes) and opened again once this home's page is up, where they were.
+- **Not done**: a new Electron (the bundle, out/Galaxia.app, is made again by `pnpm start` alone) -- the app relaunches
+  on its new code in the Electron it had. And the app running before this change has no watch: relaunched by hand once.
+
 ##### Not done
 
 - A screen tab, or a task, dragged out into a window (its own work area there): the spec's next kind.

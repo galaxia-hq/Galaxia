@@ -149,6 +149,28 @@ describe("Settings' Update, in the logo's menu", () => {
     expect(q("#update-go")!.className).toBe("primary danger");
   });
 
+  it("says the desktop app is built again and relaunches, where it is: after the platform, a full restart's too", async () => {
+    const desktop = { label: "the desktop app", closes: "It relaunches.", why: "frontend/desktop/src/main.ts" };
+    let full = false;
+    fakeGalaxia({
+      answers: {
+        "update.progress": () => null,
+        "update.plan": () =>
+          planOf({ desktop, ...(full ? { full: { why: "s", closes: "Every agent ends." }, agents: [] } : {}) }),
+      },
+    });
+    draw();
+    act(() => q<HTMLButtonElement>("#update-btn")!.click());
+    await flush();
+    const said = [...q("#update")!.querySelectorAll(".upd-closes li")].map((li) => li.textContent);
+    expect(said.slice(2, 4)).toEqual(["The platform. The page reloads.", "The desktop app. It relaunches."]);
+    act(() => q<HTMLButtonElement>("#update-btn")!.click()); // (closed)
+    full = true;
+    act(() => q<HTMLButtonElement>("#update-btn")!.click());
+    await flush();
+    expect(q('.upd-full [data-restart="desktop"]')!.textContent).toBe("The desktop app. It relaunches.");
+  });
+
   it("starts the update with the apps ticked, follows it, and loads the page again once it is done", async () => {
     vi.useFakeTimers();
     let progress: Progress | null = null;

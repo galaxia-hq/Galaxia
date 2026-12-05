@@ -42,8 +42,10 @@ the target in the worktree <checkout>-worktrees/golive, never in the checkout; -
 everything stopped (`galaxia stop --all`, on the code of before); the checkout fast-forwarded, Galaxia installed again
 where its dependencies changed, pnpm's packages where the lockfile did, the page and the platform built (`node
 build.mjs`); the services restarted (`galaxia restart --log --machines --agents --context --hooks --web`, those that
-need it, in that order) -- in a full restart, `galaxia start`, where the platform listened before -- then the apps'
-backends restarted and stopped, then the apps asked for updated (`galaxia apps update`). Galaxia up to date: the
+need it, in that order) -- in a full restart, `galaxia start`, where the platform listened before -- then the desktop
+app built again where the commits change what it runs and it is used on this machine (DESKTOP: it relaunches itself
+once its build has changed), then the apps' backends restarted and stopped, then the apps asked for updated (`galaxia
+apps update`). Galaxia up to date: the
 backends and the apps alone. A failure before anything restarted puts the checkout back as it was, and
 builds it again (and, in a full restart, starts Galaxia again on it). Each step is kept in <home>/run/update.json as it
 goes, what each command says in <home>/logs/update-<time>.log; one update at a time (<home>/run/update.lock).
@@ -60,7 +62,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from typing import Any, Callable, Dict, List, Optional, Set, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple
 
 try:
     import tomllib
@@ -91,8 +93,31 @@ CLEAN_ENV = ("AG_ACTOR", "AG_PLATFORM", "AG_HOME", "AG_COMMAND", "GALAXIA_AGENT"
              "CLAUDE_CODE_SHELL_PREFIX", "VIRTUAL_ENV")
 
 
+#: THE DESKTOP APP (frontend/desktop, DESIGN.md's Step 29): not a service the update restarts -- it is the app on this
+#: machine, run from this checkout's build (its dist/) -- but its build, made again after the restart where the commits
+#: change what it runs (DESKTOP_RUNS) and the app is used on this machine (its build there: a home on a server has
+#: none). The app watches its build, and once it has changed relaunches itself, its windows opened again
+#: (frontend/desktop/src/relaunch.ts). A build of it that fails leaves it on its code of before, and the update goes on.
+DESKTOP = "frontend/desktop"
+DESKTOP_RUNS = ("frontend/desktop/src/", "frontend/desktop/package.json", "frontend/desktop/tsconfig.json",
+                "frontend/desktop/tsconfig.build.json")
+DESKTOP_LABEL = "the desktop app"
+DESKTOP_CLOSES = ("It relaunches on its own once it is built: its windows close and open again in a few seconds, and "
+                  "its Browsers' pages load again. Agents keep running.")
+
+
 class UpdateError(Exception):
     pass
+
+
+def desktop_change(files: Iterable[str]) -> str:
+    """The first of the changed `files` the desktop app runs ("": none)."""
+    return next((f for f in sorted(files) if f.startswith(DESKTOP_RUNS)), "")
+
+
+def desktop_used(repo: str) -> bool:
+    """Whether the desktop app is used on this machine, from checkout `repo`: its build is there."""
+    return os.path.isdir(os.path.join(repo, DESKTOP, "dist"))
 
 
 # ---------------------------------------------------------------------------------------------------- where
@@ -402,14 +427,15 @@ def plan(home: str, repo: Optional[str] = None, to: Optional[str] = None, fetch:
     """What an update would do (module doc), as Settings' card shows it -- {checkout, home, can, why_not, up_to_date,
     live and target ({commit, short, subject, date}), upstream, changes [{commit, short, subject}] (CHANGES_SHOWN at
     most, `more` not shown), files (how many change), restarts [{name, label, closes, why}] (the platform's last),
-    full {why, closes} or null, backends [{name, label, closes, why, process, pid}] (a running shipped app's backend
+    full {why, closes} or null, desktop {label, closes, why} or null (the desktop app built again: it relaunches),
+    backends [{name, label, closes, why, process, pid}] (a running shipped app's backend
     whose code changes, or that runs the code of before an earlier update: restarted), stops [{name, label, closes,
     process, pid}] (a running backend whose app is no more: stopped), install {python, packages}, node, check
     (--tests: check_plan's) and running (an update under way: its progress)."""
     repo = repo or checkout()
     out: Dict[str, Any] = {"checkout": repo, "home": home, "can": False, "why_not": None, "up_to_date": False,
                            "live": None, "target": None, "upstream": None, "changes": [], "more": 0, "files": 0,
-                           "restarts": [], "full": None, "backends": [], "stops": [],
+                           "restarts": [], "full": None, "desktop": None, "backends": [], "stops": [],
                            "install": {"python": False, "packages": False},
                            "node": None, "check": None, "running": running(home)}
     try:
@@ -454,6 +480,9 @@ def plan(home: str, repo: Optional[str] = None, to: Optional[str] = None, fetch:
                            + [{"name": WEB[0], "label": WEB[1], "closes": WEB[2], "why": ""}])
         if r["full"]:
             out["full"] = {"why": r["full"], "closes": FULL}
+        desktop = desktop_change(files)
+        if desktop and desktop_used(repo):
+            out["desktop"] = {"label": DESKTOP_LABEL, "closes": DESKTOP_CLOSES, "why": desktop}
         if not r["full"]:                                # (a full restart: every backend starts again)
             _backends_into(out, home, repo, out["live"]["commit"], sha, parts)
         out["install"] = {"python": any(f in INSTALLED for f in files),
@@ -606,6 +635,8 @@ def steps_of(p: Dict[str, Any], force: bool, apps: List[str]) -> List[Dict[str, 
             out.append(("start", "Starting Galaxia again"))
         else:
             out.append(("restart", "Restarting " + ", ".join(r["label"] for r in p["restarts"])))
+        if p.get("desktop"):
+            out.append(("desktop", "Building the desktop app (it relaunches)"))
     if p.get("backends") or p.get("stops"):
         out.append(("backends", backends_said(p)))
     if apps:
@@ -893,7 +924,19 @@ def _galaxia(run: Run, p: Dict[str, Any], labels: Dict[str, Any], force: bool) -
             prog.end("failed", f"Galaxia's code is at {sha[:8]}, but a restart failed (its log says which)")
             return 1
         prog.step("restart", "done")
+    if p.get("desktop"):
+        _desktop(run)
     return 0
+
+
+def _desktop(run: "Run") -> None:
+    """The desktop app built again (DESKTOP), once Galaxia runs on the target: it relaunches itself as it sees its build
+    changed. A failed build leaves it on its code of before; the update goes on, its step saying so."""
+    run.prog.step("desktop", "running")
+    if run.cmd(["corepack", "pnpm", "--dir", os.path.join(run.repo, DESKTOP), "build"]) != 0:
+        run.prog.step("desktop", "failed", "its build failed: it keeps running its code of before (the log says why)")
+    else:
+        run.prog.step("desktop", "done", "built: it relaunches")
 
 
 def _failed_before_restart(run: Run, frm: str, full: bool, labels: Dict[str, Any], step: str, why: str) -> int:
@@ -933,6 +976,8 @@ def said(p: Dict[str, Any]) -> str:
     else:
         out.append("Restarts:")
         out += [f"  {r['label']}: {r['closes']}" for r in p["restarts"]]
+    if p.get("desktop"):
+        out.append(f"  {p['desktop']['label']} is built again ({p['desktop']['why']}): {p['desktop']['closes']}")
     out += _backends_lines(p)
     if p["install"]["python"]:
         out.append("Galaxia is installed again (pip): its dependencies changed")

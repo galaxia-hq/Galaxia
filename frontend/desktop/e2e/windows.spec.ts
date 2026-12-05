@@ -1,11 +1,12 @@
 // An item in a window of its own, in the app (DESIGN.md, "Step 29"; main.ts's openWindow, browsers.ts's addWindow and
 // dropWindow): an actor's pane taken out of the app's window from its menu is a second window of the app's, holding it
 // alone, closed with it; a Browser's panel taken out so takes its native page along -- drawn over the panel in the new
-// window -- and hands it back to the app's window, still open, as that window closes. A real platform from this
-// checkout (its harnesses stubbed), the Browser app (e2e/apps.ts), a local test site.
+// window -- and hands it back to the app's window, still open, as that window closes. Its code built again (relaunch.ts),
+// the app relaunches once the user lets go of the mouse, its item's window kept and opened again as it starts. A real
+// platform from this checkout (its harnesses stubbed), the Browser app (e2e/apps.ts), a local test site.
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
@@ -270,5 +271,59 @@ test("a Browser's panel in a window of its own takes its page along, and gives i
     await until(async () => shownIn(main(await windowsOf(app))), 30_000);
   } finally {
     await app.close();
+  }
+});
+
+test("its code built again: the app relaunches once the user lets go, its item's window kept, and opened again at its start", async () => {
+  const { app, page } = await launch();
+  const extra = path.join(DESKTOP, "dist", "zz-e2e-rebuilt.js"); // (a build's change, as `pnpm build` would make one)
+  let userData = "";
+  try {
+    // its relaunch played: told, not done (the test's Playwright holds this process)
+    userData = await app.evaluate(({ app: a }) => {
+      const g = globalThis as { relaunched?: number; played?: { relaunch: typeof a.relaunch; quit: typeof a.quit } };
+      g.relaunched = 0;
+      g.played = { relaunch: a.relaunch, quit: a.quit };
+      a.relaunch = () => void (g.relaunched = (g.relaunched || 0) + 1);
+      a.quit = () => {};
+      return a.getPath("userData");
+    });
+    const relaunched = () => app.evaluate(() => (globalThis as { relaunched?: number }).relaunched || 0);
+    await alone(page, agent);
+    await chat(page).locator("#pane-here > .pane-top").click({ button: "right" });
+    await page.locator(".row-menu[role=menu]").getByRole("menuitem", { name: "Open in new window" }).click();
+    await ownPage(app);
+    // the user holding the mouse's button in the page (a drag): built meanwhile, no relaunch yet
+    const bar = (await page.locator("#tab-slot").boundingBox())!;
+    await page.mouse.move(bar.x + bar.width - 20, bar.y + bar.height / 2);
+    await page.mouse.down();
+    writeFileSync(extra, "// rebuilt\n");
+    await new Promise((r) => setTimeout(r, 3500)); // (past the build's settling)
+    expect(await relaunched()).toBe(0);
+    await page.mouse.up(); // let go: relaunched
+    await until(async () => (await relaunched()) === 1, 10_000);
+    const kept = JSON.parse(readFileSync(path.join(userData, "reopen.json"), "utf8")) as {
+      items: { of: string; spec: { item: string } }[];
+    };
+    expect(kept.items.map((i) => [i.of, i.spec.item])).toEqual([["", agent]]);
+  } finally {
+    rmSync(extra, { force: true });
+    // (the app's own quit back, for the test's close)
+    await app
+      .evaluate(({ app: a }) => {
+        const g = globalThis as { played?: { relaunch: typeof a.relaunch; quit: typeof a.quit } };
+        if (g.played) Object.assign(a, g.played);
+      })
+      .catch(() => {});
+    await app.close();
+  }
+  // started again (as the relaunch would): its item's window opened again, the list taken
+  const again = await launch();
+  try {
+    const other = await ownPage(again.app);
+    await expect(chat(other).locator("#pane-here > .pane-top")).toBeVisible({ timeout: 30_000 });
+    expect(existsSync(path.join(userData, "reopen.json"))).toBe(false);
+  } finally {
+    await again.app.close();
   }
 });

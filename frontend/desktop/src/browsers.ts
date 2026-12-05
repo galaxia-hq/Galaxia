@@ -168,6 +168,8 @@ export class Pages {
   private keys: WebContents | null = null; // where the user's keys are: a platform's page, or a page they pressed on
   private stray: WebContents | null = null; // a page that took the keys unasked while its window was not in front
   private lastSize: Size | null = null; // the last pane's a page was shown in: a new page's, if ag gives none
+  /** The sites' permission asks open now, over any window (`ask`): no relaunch of the app while one waits on the user. */
+  static prompting = 0;
   private static current: Pages | null = null; // the last made: the profiles' downloads and asks of a page of none
   private static all = new Set<Pages>(); // every window's (a window onto a server has its own: step 27.2)
   private static served = new Set<string>(); // the apps whose profile is set up (`serve`)
@@ -287,9 +289,15 @@ export class Pages {
         // (as asked)
       }
     }
-    const { response } = await dialog.showMessageBox(this.screenOf(wc).win, {
-      type: "question", message: `${new URL(origin).host} wants to ${what}`, buttons: ["Allow", "Block"], defaultId: 1, cancelId: 1,
-    });
+    Pages.prompting++;
+    let response = 1;
+    try {
+      ({ response } = await dialog.showMessageBox(this.screenOf(wc).win, {
+        type: "question", message: `${new URL(origin).host} wants to ${what}`, buttons: ["Allow", "Block"], defaultId: 1, cancelId: 1,
+      }));
+    } finally {
+      Pages.prompting--;
+    }
     const all = this.remembered();
     all[`${origin} ${permission}`] = response === 0;
     try {

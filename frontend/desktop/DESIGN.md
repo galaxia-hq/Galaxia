@@ -118,6 +118,10 @@ Every window of the app is opened in one place, `src/main.ts`'s `openWindow`, by
   closes the item; its pages go back to the main window, kept open. Quitting, or closing the main window elsewhere than
   on a Mac, closes them first.
 
+Its code changed -- its build, `dist/`, made again: by `galaxia update` where the commits change it, or by hand -- the app
+relaunches itself once the build has settled and the user isn't dragging or answering a site's permission ask; its
+server windows and items' windows are kept and opened again (`src/relaunch.ts`; DESIGN.md's Step 29.1).
+
 ### Which Browsers live in the app
 
 - **A home's Browsers live in the app once the app has run on that home.** The app's link marks the home when it first

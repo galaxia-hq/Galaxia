@@ -76,6 +76,9 @@ export interface Plan {
   files: number;
   restarts: Restart[];
   full: { why: string; closes: string } | null;
+  /** the desktop app built again, where it is used here and the commits change what it runs: it relaunches (none: an
+   * older platform's plan, which says nothing of it) */
+  desktop?: { label: string; closes: string; why: string } | null;
   /** each running shipped app's backend restarted (its code changes, or is of before an earlier update) */
   backends: Backend[];
   /** each running backend stopped: its app is no longer shipped or installed */

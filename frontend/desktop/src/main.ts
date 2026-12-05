@@ -15,6 +15,11 @@
 //
 // Every window of the app is opened in one place, `openWindow`, by what it shows: this home's Galaxia, another
 // machine's, or an item of either's page.
+//
+// ITS CODE CHANGED (relaunch.ts): once its build (dist/, where this runs from: `galaxia update` builds it again where
+// its commits change it) has settled with code other than what it runs, the app relaunches itself -- not while the
+// user holds the mouse's button in one of its pages (a drag) or a site's permission ask waits on them -- its windows
+// onto servers and its items' own kept, and opened again once this home's page is up.
 import { app, BrowserWindow, ipcMain, Menu, nativeTheme, screen, shell, type WebContents } from "electron";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -27,8 +32,11 @@ import { profileOf } from "./profile.ts";
 import { serverWindowAt, type ServerWindow } from "./servers.ts";
 import { notePage, show as showPlatform } from "./shown.ts";
 import { itemAddress, itemSpecOf, placeOf, sameItem, type Bounds, type ItemSpec } from "./windows.ts";
+import { codeOf, keepReopen, takeReopen, watchCode, type Reopen } from "./relaunch.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+/** the code this app runs: its build's, as it started (relaunch.ts) */
+const RUNNING = codeOf(HERE);
 const log = (...parts: unknown[]) => console.log(new Date().toISOString(), ...parts);
 
 /** --home DIR and --port N, wherever they are among the arguments (Electron's own come first). */
@@ -71,7 +79,7 @@ interface Shown {
  * item of the page `of` shows, at `place` on the screen (29). */
 type Showing =
   | { kind: "home" }
-  | { kind: "server"; server: ServerWindow }
+  | { kind: "server"; server: ServerWindow; place?: Bounds }
   | { kind: "item"; of: Shown; spec: ItemSpec; place: Bounds };
 
 let win: BrowserWindow | null = null; // this home's window
@@ -187,7 +195,10 @@ function show(w: BrowserWindow): Promise<void> {
       }
       return url;
     },
-    load: (url) => w.loadURL(url),
+    load: (url) =>
+      w.loadURL(url).then(() => {
+        if (w === win) reopen(); // (this home's page up: the windows a relaunch kept opened again)
+      }),
   }, home);
 }
 
@@ -204,7 +215,7 @@ const originOf = (s: Shown): string | null => (s.of ? originOf(s.of) : s.server 
 /** THE ONE PLACE a window of the app is opened, by what it shows (module doc) -> its window, or none. */
 function openWindow(what: Showing): Shown | null {
   if (what.kind === "home") return openHome();
-  if (what.kind === "server") return openServer(what.server);
+  if (what.kind === "server") return openServer(what.server, what.place);
   return openItem(what.of, what.spec, what.place);
 }
 
@@ -228,6 +239,7 @@ function made(title: string, folder: string, server: ServerWindow | null, place:
   pages.keysHome(w.webContents); // the keys given back to it from a page that took them unasked (an agent's at work)
   const s: Shown = { w, kind: server ? "server" : "home", pages, link: null, server, of: null, item: null };
   shown.add(s);
+  followPresses(w);
   // its items' windows closed before it -- their pages handed back to it as each closes (Pages.dropWindow) -- on a Mac
   // only as the app quits (closing it hides it, they stay: openHome)
   w.on("close", () => {
@@ -265,14 +277,14 @@ function openHome(): Shown {
 
 /** A window onto a server's Galaxia (module doc): the one open shown, else one made -- its page loaded, its link to that
  * window's platform started with its token. Closing it closes it (its Browsers' pages pause until it is opened again). */
-function openServer(server: ServerWindow): Shown {
+function openServer(server: ServerWindow, place: Bounds | Partial<Bounds> = { width: 1440, height: 900 }): Shown {
   const had = [...shown].find((s) => s.kind === "server" && s.server?.machine === server.machine);
   if (had && had.server?.origin === server.origin) {
     raise(had.w);
     return had;
   }
   had?.w.close(); // (one onto that machine's window from before: its address has changed)
-  const s = made(`Galaxia · ${server.machine}`, server.folder, server, { width: 1440, height: 900 });
+  const s = made(`Galaxia · ${server.machine}`, server.folder, server, place);
   s.w.on("page-title-updated", (event) => event.preventDefault()); // (its title names the server)
   wire(s.w, () => server.origin);
   s.link = new Link(s.pages as Pages, `ws://${new URL(server.origin).host}/api/desktop`, () => appToken(server.folder), log);
@@ -302,6 +314,7 @@ function openItem(of: Shown, spec: ItemSpec, place: Bounds): Shown | null {
   });
   const s: Shown = { w, kind: "item", pages: of.pages, link: of.link, server: of.server, of, item: spec };
   shown.add(s);
+  followPresses(w);
   const tell = (channel: string, ...args: unknown[]) => !w.isDestroyed() && w.webContents.send(channel, ...args);
   of.pages?.addWindow(w, w.webContents, {
     zoom: () => (w.isDestroyed() ? 1 : w.webContents.getZoomFactor()),
@@ -324,6 +337,74 @@ function itemPlace(from: Shown, at: unknown): Bounds {
   const anywhere = { x: -1e6, y: -1e6, width: 2e6, height: 2e6 };
   const point = placeOf(at, content, zoom, anywhere);
   return placeOf(at, content, zoom, screen.getDisplayNearestPoint({ x: point.x, y: point.y }).workArea);
+}
+
+// ---- relaunched as its code changes (module doc) -----------------------------------------------------------------
+
+/** The windows whose platform page the user holds the mouse's button in now (a drag of the page's own, in any of its
+ * frames): no relaunch till they let go. */
+const pressing = new Set<number>();
+function followPresses(w: BrowserWindow): void {
+  const id = w.webContents.id;
+  w.webContents.on("before-mouse-event", (_e, m) => {
+    const held = m.type === "mouseDown" || (m.type !== "mouseUp" && (m.modifiers || []).includes("leftbuttondown"));
+    if (held) pressing.add(id);
+    else pressing.delete(id);
+  });
+  w.on("closed", () => pressing.delete(id));
+}
+/** Whether the user is in the middle of something a relaunch would cut: a drag, a site's permission ask. */
+const busy = (): boolean => pressing.size > 0 || Pages.prompting > 0;
+const reopenFile = () => path.join(app.getPath("userData"), "reopen.json");
+/** ms between looks at whether the user is still busy, before a relaunch */
+const BUSY_AGAIN = 1000;
+
+/** The windows a relaunch opens again: each onto a server, each an item's own, where each is. */
+function keptWindows(): Reopen {
+  const at = (w: BrowserWindow): Bounds => {
+    const [x, y] = w.getPosition(),
+      [width, height] = w.getContentSize();
+    return { x, y, width, height };
+  };
+  const live = [...shown].filter((s) => !s.w.isDestroyed());
+  return {
+    at: Date.now(),
+    servers: live.filter((s) => s.kind === "server" && s.server).map((s) => ({ origin: s.server!.origin, bounds: s.w.getBounds() })),
+    items: live
+      .filter((s) => s.kind === "item" && s.item && s.of)
+      .map((s) => ({ of: s.of!.server?.machine ?? "", spec: s.item!, bounds: at(s.w) })),
+  };
+}
+let relaunching = false;
+/** The app relaunched on its new code: once the user isn't busy, its windows kept, then quit and started again. */
+function relaunch(): void {
+  if (relaunching) return;
+  if (busy()) return void setTimeout(relaunch, BUSY_AGAIN);
+  relaunching = true;
+  log("its code changed: relaunching");
+  keepReopen(reopenFile(), keptWindows());
+  quitting = true;
+  app.relaunch();
+  app.quit();
+}
+let reopened = false;
+/** The windows the last relaunch kept, opened again (once): each server's (its window still serving), then each item's
+ * own, of this home's page or of a server's opened again. */
+function reopen(): void {
+  if (reopened) return;
+  reopened = true;
+  const r = takeReopen(reopenFile());
+  if (!r) return;
+  for (const s of r.servers) {
+    const server = serverWindowAt(home, `${s.origin}/`);
+    if (server) openWindow({ kind: "server", server, place: s.bounds });
+  }
+  const mine = [...shown].find((s) => s.kind === "home");
+  for (const i of r.items) {
+    const of = i.of ? [...shown].find((s) => s.kind === "server" && s.server?.machine === i.of) : mine;
+    const spec = itemSpecOf(i.spec);
+    if (of && spec) openWindow({ kind: "item", of, spec, place: i.bounds });
+  }
 }
 
 // Where a window's Browser panes are, from its preload: each pane's page placed over it (scaled by the page's zoom: the
@@ -400,6 +481,7 @@ app.whenReady().then(() => {
   app.dock?.setIcon(ICON); // (Electron's own, unpackaged, else)
   menu();
   openWindow({ kind: "home" });
+  watchCode(HERE, RUNNING, relaunch);
 });
 app.on("before-quit", () => (quitting = true)); // Cmd+Q: the window closes, its pages with it (the Browsers pause)
 app.on("activate", () => {

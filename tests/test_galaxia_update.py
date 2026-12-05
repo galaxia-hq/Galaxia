@@ -89,6 +89,29 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(p["files"], 1)
         self.assertEqual(p["install"], {"python": False, "packages": False})
 
+    def test_the_desktop_app_built_again_where_it_is_used_here(self):
+        self.r.write("frontend/desktop/src/main.ts", "// 2\n")
+        self.r.write("frontend/desktop/test/main.test.ts", "// 2\n")
+        self.r.commit("desktop: a change")
+        p = self.plan()
+        self.assertTrue(p["can"], p["why_not"])
+        self.assertIsNone(p["desktop"])  # (no build of it in this checkout: a server's home, say)
+        self.assertNotIn("desktop", [r["name"] for r in p["restarts"]])
+        os.makedirs(os.path.join(self.r.checkout, "frontend", "desktop", "dist"))
+        p = self.plan()
+        self.assertEqual(p["desktop"]["why"], "frontend/desktop/src/main.ts")
+        self.assertEqual(p["desktop"]["label"], "the desktop app")
+        self.assertIn("relaunches", p["desktop"]["closes"])
+        self.assertNotIn("desktop", [r["name"] for r in p["restarts"]])  # (no service: no `galaxia restart` of it)
+        self.assertIn("the desktop app is built again (frontend/desktop/src/main.ts)", update.said(p))
+
+    def test_the_desktop_apps_tests_alone_build_nothing(self):
+        os.makedirs(os.path.join(self.r.checkout, "frontend", "desktop", "dist"))
+        self.r.write("frontend/desktop/test/main.test.ts", "// 2\n")
+        self.r.write("frontend/desktop/e2e/app.spec.ts", "// 2\n")
+        self.r.commit("desktop: its tests")
+        self.assertIsNone(self.plan()["desktop"])
+
     def test_the_supervisors_code_is_a_full_restart(self):
         self.r.write("galaxia/core/supervisor/supervisor.py", "# 2\n")
         self.r.commit("supervisor")
@@ -352,6 +375,34 @@ class ProgressTest(unittest.TestCase):
             got = update.progress(home)
             self.assertEqual([s["state"] for s in got["steps"]], ["done", "failed", "skipped", "skipped", "skipped"])
             self.assertEqual((got["state"], got["said"], got["step"]), ("failed", "no", None))
+
+    def test_the_desktop_apps_step_after_the_restart(self):
+        p = {"target": {"short": "x"}, "full": None, "restarts": [{"label": "the platform"}],
+             "desktop": {"label": "the desktop app"}}
+        self.assertEqual([s["name"] for s in update.steps_of(p, True, [])], ["code", "build", "restart", "desktop"])
+        full = {**p, "full": {"why": "s"}}
+        self.assertEqual([s["name"] for s in update.steps_of(full, True, [])],
+                         ["stop", "code", "build", "start", "desktop"])
+
+    def test_the_desktop_apps_build_run_and_a_failed_one_said_not_fatal(self):
+        class FakeRun:
+            def __init__(self, home, rc):
+                self.repo, self.rc, self.argv = "/repo", rc, []
+                self.prog = update.Progress(home, {"state": "running", "steps": update.steps_of(
+                    {"target": {"short": "x"}, "full": None, "restarts": [], "desktop": {"label": "d"}}, True, [])})
+
+            def cmd(self, argv, cwd=None):
+                self.argv.append(argv)
+                return self.rc
+
+        for rc, state in ((0, "done"), (1, "failed")):
+            with tempfile.TemporaryDirectory() as home:
+                run = FakeRun(home, rc)
+                update._desktop(run)
+                self.assertEqual(run.argv, [["corepack", "pnpm", "--dir", "/repo/frontend/desktop", "build"]])
+                step = next(s for s in update.progress(home)["steps"] if s["name"] == "desktop")
+                self.assertEqual(step["state"], state)
+                self.assertEqual(update.progress(home)["state"], "running")  # (the update goes on)
 
     def test_a_full_restarts_steps(self):
         p = {"target": {"short": "x"}, "full": {"why": "s"}, "restarts": []}

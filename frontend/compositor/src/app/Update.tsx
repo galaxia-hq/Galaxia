@@ -170,8 +170,18 @@ function GalaxiaSaid({ plan }: { plan: Plan }) {
   );
 }
 
+/** The desktop app built again (galaxia/cli/update.py's DESKTOP): it relaunches. */
+function DesktopSaid({ desktop }: { desktop: NonNullable<Plan["desktop"]> }) {
+  return (
+    <>
+      <b>{upper(desktop.label)}.</b> {desktop.closes}
+    </>
+  );
+}
+
 /** What updating Galaxia restarts and closes: a full restart's warning, with every agent it ends; else each service
- * restarted and what that closes, then the apps' backends. Then the tests run first. */
+ * restarted and what that closes, then the apps' backends -- and, either way, the desktop app built again where it is
+ * (it relaunches). Then the tests run first. */
 function Closes({ plan }: { plan: Plan }) {
   const running = plan.agents.filter((a) => RUNNING.has(a.status));
   return (
@@ -182,6 +192,11 @@ function Closes({ plan }: { plan: Plan }) {
           {plan.agents.length ? (
             <div className="upd-ends">
               {plural(plan.agents.length, "agent")} end: {named(plan.agents)}.
+            </div>
+          ) : null}
+          {plan.desktop ? (
+            <div className="upd-ends" data-restart="desktop">
+              <DesktopSaid desktop={plan.desktop} />
             </div>
           ) : null}
         </div>
@@ -195,6 +210,11 @@ function Closes({ plan }: { plan: Plan }) {
                 {r.name === "hooks" && running.length ? <> Running now: {named(running)}.</> : null}
               </li>
             ))}
+            {plan.desktop ? (
+              <li data-restart="desktop">
+                <DesktopSaid desktop={plan.desktop} />
+              </li>
+            ) : null}
             <BackendsSaid plan={plan} />
           </ul>
         </div>
