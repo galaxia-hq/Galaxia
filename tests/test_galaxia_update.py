@@ -116,12 +116,16 @@ class PlanTest(unittest.TestCase):
         self.assertEqual([r["name"] for r in self.plan()["restarts"]],
                          ["log", "machines", "agents", "context", "hooks", "web"])
 
-    def test_a_backend_changed_is_said_left_running(self):
-        self.r.write("apps/chat/app.toml", 'name = "chat"\nlabel = "Chat"\n[backend]\ncommand = ["node", "b.mjs"]\n')
-        self.r.write("apps/chat/backend/b.ts", "1\n")
-        self.r.write("apps/chat/panel/p.ts", "1\n")
+    def test_a_full_restart_lists_no_backend(self):
+        with_chat(self.r)
         self.r.commit("chat")
-        self.assertEqual(self.plan()["backends"], [{"name": "chat", "label": "Chat"}])
+        self.r.write("galaxia/core/supervisor/supervisor.py", "# 2\n")
+        self.r.commit("supervisor")
+        with unittest.mock.patch.object(update, "running_backends", lambda home: {
+                "chat": {"process": "app-chat", "pid": 9, "started": 0}}):
+            p = self.plan()
+        self.assertTrue(p["full"])
+        self.assertEqual((p["backends"], p["stops"]), ([], []))
 
     def test_refused_with_changes_of_its_own(self):
         self.r.write("galaxia/core/machines/service.py", "# 2\n")
@@ -151,6 +155,175 @@ class PlanTest(unittest.TestCase):
         self.r.commit("machines")
         with unittest.mock.patch.object(update, "node_version", lambda: ("v20.1.0", False)):
             self.assertIn("Node 22.13", self.plan()["why_not"])
+
+
+CHAT = 'name = "chat"\nlabel = "Chat"\n[backend]\ncommand = ["node", "backend/dist/backend.mjs"]\n'
+EXECUTOR = 'name = "executor"\nlabel = "Executor"\n[backend]\ncommand = ["python", "-m", "executor.backend"]\n'
+
+
+def with_chat(r: Repos) -> None:
+    """Chat as Galaxia ships it: a Node backend bundling a workspace package; a panel of its own."""
+    r.write("apps/chat/app.toml", CHAT)
+    r.write("apps/chat/backend/package.json", json.dumps(
+        {"name": "@galaxia/app-chat-backend", "dependencies": {"@galaxia/turns": "workspace:*", "left": "^1"}}))
+    r.write("apps/chat/backend/src/main.ts", "1\n")
+    r.write("apps/chat/panel/src/p.ts", "1\n")
+    r.write("frontend/packages/turns/package.json", json.dumps({"name": "@galaxia/turns"}))
+    r.write("frontend/packages/turns/src/turns.ts", "1\n")
+    r.write("frontend/packages/turns/src/turns.test.ts", "1\n")
+    r.write("frontend/packages/ui/package.json", json.dumps({"name": "@galaxia/ui"}))
+    r.write("frontend/packages/ui/src/ui.ts", "1\n")
+
+
+class CodeTest(unittest.TestCase):
+    """What a shipped app's backend runs, as one hash at a commit: a Node backend's package and the workspace packages
+    bundled in it, not its panel nor a test; a Python one's parts and those they depend on, by the map."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.r = Repos(os.path.realpath(self.tmp.name))
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def code(self, rev: str, name: str) -> str:
+        tree = update.Tree(self.r.upstream, rev)
+        return update.code_of(tree, update.shipped(tree)[name], update.Parts(self.r.upstream, rev))
+
+    def test_a_node_backend_by_its_packages(self):
+        with_chat(self.r)
+        first = self.r.commit("chat")
+        tree = update.Tree(self.r.upstream, first)
+        self.assertEqual(update.shipped(tree)["chat"], {"name": "chat", "label": "Chat", "folder": "apps/chat",
+                                                       "command": ["node", "backend/dist/backend.mjs"]})
+        self.assertEqual(update.code_files(tree, update.shipped(tree)["chat"], None), [
+            "apps/chat/backend/package.json", "apps/chat/backend/src/main.ts",
+            "frontend/packages/turns/package.json", "frontend/packages/turns/src/turns.ts"])
+        was = self.code(first, "chat")
+        for path in ("apps/chat/panel/src/p.ts", "frontend/packages/turns/src/turns.test.ts",
+                     "frontend/packages/ui/src/ui.ts"):
+            self.r.write(path, "2\n")
+            self.assertEqual(self.code(self.r.commit(path), "chat"), was, path)
+        self.r.write("frontend/packages/turns/src/turns.ts", "2\n")
+        self.assertNotEqual(self.code(self.r.commit("turns"), "chat"), was)
+
+    def test_a_python_backend_by_its_parts(self):
+        self.r.write("apps/executor/app.toml", EXECUTOR)
+        self.r.write("apps/executor/executor/backend.py", "# 1\n")
+        self.r.write("galaxia/sdk/galaxia_app/__init__.py", "# 1\n")
+        self.r.write("galaxia/agents/context/policies/a.py", "# 1\n")
+        was = self.code(self.r.commit("executor"), "executor")
+        self.r.write("galaxia/agents/context/policies/a.py", "# 2\n")
+        self.assertEqual(self.code(self.r.commit("a policy"), "executor"), was)
+        self.r.write("galaxia/sdk/galaxia_app/__init__.py", "# 2\n")
+        self.assertNotEqual(self.code(self.r.commit("the SDK"), "executor"), was)
+
+
+@unittest.mock.patch.object(update, "node_version", lambda: ("v22.20.0", True))
+class BackendsTest(unittest.TestCase):
+    """The running backends an update restarts -- its code changes, or it runs the code of before an earlier update --
+    and stops -- its app gone; and the run doing it through the supervisor."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        base = os.path.realpath(self.tmp.name)
+        self.home = os.path.join(base, "home")
+        os.makedirs(self.home)
+        self.r = Repos(base)
+        with_chat(self.r)
+        self.r.commit("chat")
+        self.r.clone()
+        self.built = os.path.join(self.r.checkout, "apps/chat/backend/dist/backend.mjs")
+        os.makedirs(os.path.dirname(self.built))
+        with open(self.built, "w") as fh:
+            fh.write("built\n")
+        os.utime(self.built, (1000, 1000))
+        self.running = {"chat": {"process": "app-chat", "pid": 10, "started": 2000}}
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def plan(self):
+        with unittest.mock.patch.object(update, "running_backends", lambda home: self.running):
+            return update.plan(self.home, self.r.checkout)
+
+    def test_a_backend_whose_code_changes_restarts(self):
+        p = self.plan()
+        self.assertEqual((p["up_to_date"], p["backends"], p["stops"]), (True, [], []))
+        self.r.write("frontend/packages/turns/src/turns.ts", "2\n")
+        self.r.commit("turns")
+        p = self.plan()
+        self.assertEqual([(b["name"], b["label"], b["why"], b["process"], b["pid"]) for b in p["backends"]],
+                         [("chat", "Chat", "its code changes", "app-chat", 10)])
+        self.assertEqual(p["_known"]["chat"]["pid"], 10)
+        self.assertNotIn("_known", update.public(p))
+
+    def test_one_started_before_its_build_restarts_though_up_to_date(self):
+        self.running["chat"]["started"] = 500                    # (before its build, at 1000)
+        p = self.plan()
+        self.assertTrue(p["up_to_date"])
+        self.assertEqual([(b["name"], b["why"]) for b in p["backends"]],
+                         [("chat", "it still runs the code of before an earlier update")])
+        self.assertIn("Chat's backend restarts", update.said(p))
+
+    def test_what_the_last_update_left_it_running_is_kept_by_pid(self):
+        self.running["chat"]["started"] = 500
+        code = self.plan()["_known"]["chat"]["code"]
+        update._keep_known(self.home, {"chat": {"pid": 10, "code": code}})
+        self.assertEqual(self.plan()["backends"], [])                # (its pid's code known: the build's no matter)
+        update._keep_known(self.home, {"chat": {"pid": 10, "code": "other"}})
+        self.assertEqual(len(self.plan()["backends"]), 1)
+
+    def test_a_backend_whose_app_is_gone_stops_an_installed_ones_not(self):
+        self.running["sandboxes"] = {"process": "app-sandboxes", "pid": 11, "started": 2000}
+        self.running["notes"] = {"process": "app-notes", "pid": 12, "started": 2000}
+        self.r.write("apps/notes/app.toml", 'name = "notes"\n', where=self.home)
+        p = self.plan()
+        self.assertEqual([(b["name"], b["label"], b["process"]) for b in p["stops"]],
+                         [("sandboxes", "Sandboxes", "app-sandboxes")])
+        self.assertEqual([s["name"] for s in update.steps_of(p, False, [])], ["backends"])
+        self.assertEqual(update.backends_said(p), "Stopping Sandboxes' backend")
+
+    def test_the_run_restarts_and_stops_through_the_supervisor(self):
+        class Fake:
+            def __init__(self):
+                self.procs = {"app-chat": {"name": "app-chat", "pid": 10, "state": "running"},
+                              "app-gone": {"name": "app-gone", "pid": 11, "state": "running"}}
+                self.did = []
+
+            def list(self):
+                return list(self.procs.values())
+
+            def restart(self, name):
+                self.did.append(("restart", name))
+                self.procs[name] = {**self.procs[name], "pid": 20}
+
+            def stop(self, name):
+                self.did.append(("stop", name))
+
+            def wait(self, name, timeout):
+                return 0
+
+            def collect(self, name):
+                self.did.append(("collect", name))
+
+            def close(self):
+                pass
+
+        fake = Fake()
+        p = {"up_to_date": True, "backends": [{"name": "chat", "label": "Chat", "process": "app-chat", "pid": 10}],
+             "stops": [{"name": "gone", "label": "Gone", "process": "app-gone", "pid": 11}],
+             "_known": {"chat": {"pid": 10, "code": "c2"}}}
+        prog = update.Progress(self.home, {"state": "running", "steps": update.steps_of(p, False, [])})
+        run = unittest.mock.Mock(home=self.home, prog=prog)
+        from galaxia.core.clients import supervisor as sv
+        with unittest.mock.patch.object(sv, "connect", lambda home: fake):
+            self.assertEqual(update._backends(run, p), 0)
+        self.assertEqual(fake.did, [("restart", "app-chat"), ("stop", "app-gone"), ("collect", "app-gone")])
+        self.assertEqual(update._known(self.home), {"chat": {"pid": 20, "code": "c2"}})
+        self.assertEqual(update.progress(self.home)["steps"][0]["label"],
+                         "Restarting Chat's backend; stopping Gone's backend")
+        self.assertEqual(update.backends_said(p, done=True), "Restarted Chat's backend; stopped Gone's backend")
 
 
 class CheckSaidTest(unittest.TestCase):

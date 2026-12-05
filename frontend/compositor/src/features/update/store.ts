@@ -46,6 +46,12 @@ export interface Progress {
   step: string | null;
   started: number;
 }
+export interface Backend {
+  name: string;
+  label: string;
+  closes: string;
+  why?: string;
+}
 export interface PlanAgent {
   agent: string;
   name: string | null;
@@ -70,7 +76,10 @@ export interface Plan {
   files: number;
   restarts: Restart[];
   full: { why: string; closes: string } | null;
-  backends: { name: string; label: string }[];
+  /** each running shipped app's backend restarted (its code changes, or is of before an earlier update) */
+  backends: Backend[];
+  /** each running backend stopped: its app is no longer shipped or installed */
+  stops: Backend[];
   install: { python: boolean; packages: boolean };
   running: Progress | null;
   agents: PlanAgent[];
@@ -180,14 +189,15 @@ export function tick(name: string, on: boolean): void {
 }
 
 /** The update started as the plan said it -- Galaxia (with the tests first, or not: `force`) where it has a newer
- * commit, and the apps ticked -- then followed. */
+ * commit, the apps' backends restarted or stopped, and the apps ticked -- then followed. */
 export async function start(force: boolean): Promise<void> {
   const { plan, ticked } = useUpdate.getState();
   if (!plan) return;
   const galaxiaToo = plan.can && !plan.up_to_date;
   const to = (galaxiaToo ? plan.target : plan.live)?.commit;
   const apps = plan.apps.filter((a) => ticked[a.name]).map((a) => a.name);
-  if (!to || (!galaxiaToo && !apps.length)) return;
+  const backends = plan.backends.length + plan.stops.length;
+  if (!to || (!galaxiaToo && !apps.length && !backends)) return;
   useUpdate.setState({ starting: true, error: "" });
   try {
     const got = (await galaxia.system.update.start(to, { force, apps })) as unknown as {

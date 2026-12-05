@@ -24,7 +24,8 @@ const planOf = (more: Partial<Plan> = {}): Plan => ({
     { name: "web", label: "the platform", closes: "The page reloads.", why: "" },
   ],
   full: null,
-  backends: [{ name: "chat", label: "Chat" }],
+  backends: [{ name: "chat", label: "Chat", closes: "Its open windows reconnect.", why: "its code changes" }],
+  stops: [{ name: "sandboxes", label: "Sandboxes", closes: "Its app is no longer shipped or installed." }],
   install: { python: false, packages: false },
   running: null,
   agents: [
@@ -108,12 +109,14 @@ describe("Settings' Update, in the logo's menu", () => {
       "bbbb2222 Machines: a change",
       "cccc3333 Chat: another",
     ]);
-    expect([...card.querySelectorAll("[data-restart]")].map((li) => li.textContent)).toEqual([
+    expect([...card.querySelectorAll(".upd-closes li")].map((li) => li.textContent)).toEqual([
       "The machines service. Links reconnect.",
       "The hook servers. A reply streaming at that moment is cut. Running now: Writer.",
       "The platform. The page reloads.",
+      "Chat's backend. Its open windows reconnect.",
+      "Sandboxes' backend stops. Its app is no longer shipped or installed.",
     ]);
-    expect(card.textContent).toContain("Chat's backend changes; it keeps running its earlier code");
+    expect(card.querySelector('[data-backend="chat"]')!.getAttribute("title")).toBe("its code changes");
     expect(card.querySelector(".upd-check")!.textContent).toBe(
       "First, 40 of 300 tests these changes can affect run, about 4 minutes. If one fails, nothing changes.",
     );
@@ -215,7 +218,7 @@ describe("Settings' Update, in the logo's menu", () => {
     expect(q("#update")!.querySelector(".err")!.textContent).toBe("Not started: an update is running already");
   });
 
-  it("with Galaxia up to date, offers the apps alone; with none newer, nothing", async () => {
+  it("with Galaxia up to date, offers the backends and the apps alone; with neither, nothing", async () => {
     const fake = fakeGalaxia({
       answers: {
         "update.progress": () => null,
@@ -228,7 +231,13 @@ describe("Settings' Update, in the logo's menu", () => {
     await flush();
     expect(q(".upd-line")!.textContent).toBe("Galaxia is up to date aaaa1111");
     expect(q("#update-force")).toBeNull();
-    expect(q("#update-go")!.textContent).toBe("Update 2 apps");
+    expect(
+      [...q("#update")!.querySelectorAll(".upd-closes li")].map(
+        (li) => li.getAttribute("data-backend") ?? li.getAttribute("data-stop"),
+      ),
+    ).toEqual(["chat", "sandboxes"]);
+    expect(q("[data-restart]")).toBeNull(); // (no service: Galaxia's code the same)
+    expect(q("#update-go")!.textContent).toBe("Restart 1 backend and update 2 apps");
     act(() => q<HTMLButtonElement>("#update-go")!.click());
     await flush();
     expect(fake.made("update.start")[0]).toEqual({
@@ -241,12 +250,23 @@ describe("Settings' Update, in the logo's menu", () => {
     fakeGalaxia({
       answers: {
         "update.progress": () => null,
-        "update.plan": () => planOf({ up_to_date: true, apps: [] }),
+        "update.plan": () => planOf({ up_to_date: true, apps: [], backends: [] }),
+      },
+    });
+    act(() => q<HTMLButtonElement>("#update-btn")!.click());
+    await flush();
+    expect(q("#update-go")!.textContent).toBe("Stop 1 backend");
+    resetUpdate();
+    fakeGalaxia({
+      answers: {
+        "update.progress": () => null,
+        "update.plan": () => planOf({ up_to_date: true, apps: [], backends: [], stops: [] }),
       },
     });
     act(() => q<HTMLButtonElement>("#update-btn")!.click());
     await flush();
     expect(q("#update")!.textContent).toContain("Every app is up to date.");
+    expect(q(".upd-closes")).toBeNull();
     expect(q<HTMLButtonElement>("#update-go")!.disabled).toBe(true);
   });
 

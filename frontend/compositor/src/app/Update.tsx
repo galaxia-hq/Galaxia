@@ -71,18 +71,21 @@ function Planned() {
   const starting = useUpdate((s) => s.starting);
   if (!plan) return <p className="cfg-note">{asking || !error ? "Checking for updates…" : error}</p>;
   const galaxiaToo = plan.can && !plan.up_to_date;
+  const backends = plan.backends.length + plan.stops.length;
   const apps = plan.apps.filter((a) => ticked[a.name]).length;
-  const label = galaxiaToo
-    ? apps
-      ? `Update Galaxia and ${plural(apps, "app")}`
-      : "Update Galaxia"
-    : apps
-      ? `Update ${plural(apps, "app")}`
-      : "Nothing to update";
   return (
     <>
       <GalaxiaSaid plan={plan} />
-      {galaxiaToo ? <Closes plan={plan} /> : null}
+      {galaxiaToo ? (
+        <Closes plan={plan} />
+      ) : backends ? (
+        <div className="upd-closes">
+          <h4>What restarts</h4>
+          <ul>
+            <BackendsSaid plan={plan} />
+          </ul>
+        </div>
+      ) : null}
       <Apps plan={plan} ticked={ticked} />
       {error ? <p className="cfg-note err">{error}</p> : null}
       <div className="upd-go">
@@ -95,12 +98,43 @@ function Planned() {
           type="button"
           id="update-go"
           className={plan.full && galaxiaToo ? "primary danger" : "primary"}
-          disabled={starting || (!galaxiaToo && !apps)}
+          disabled={starting || (!galaxiaToo && !apps && !backends)}
           onClick={() => void start(false)}
         >
-          {starting ? "Starting…" : label}
+          {starting ? "Starting…" : goSaid(plan, galaxiaToo, apps)}
         </button>
       </div>
+    </>
+  );
+}
+
+/** The Update button's words: what it does. */
+export function goSaid(plan: Plan, galaxiaToo: boolean, apps: number): string {
+  const did: string[] = [];
+  if (galaxiaToo) did.push("update Galaxia");
+  else if (plan.backends.length) did.push(`restart ${plural(plan.backends.length, "backend")}`);
+  else if (plan.stops.length) did.push(`stop ${plural(plan.stops.length, "backend")}`);
+  if (apps) did.push(galaxiaToo ? plural(apps, "app") : `update ${plural(apps, "app")}`);
+  return did.length ? upper(did.join(" and ")) : "Nothing to update";
+}
+
+/** "Chat's backend", "Sandboxes' backend". */
+export const backendOf = (label: string): string => `${label}${label.endsWith("s") ? "'" : "'s"} backend`;
+
+/** The apps' backends restarted, and those stopped (their apps gone), each with what that closes. */
+function BackendsSaid({ plan }: { plan: Plan }) {
+  return (
+    <>
+      {plan.backends.map((b) => (
+        <li key={b.name} data-backend={b.name} title={b.why}>
+          <b>{backendOf(b.label)}.</b> {b.closes}
+        </li>
+      ))}
+      {plan.stops.map((b) => (
+        <li key={b.name} data-stop={b.name}>
+          <b>{backendOf(b.label)} stops.</b> {b.closes}
+        </li>
+      ))}
     </>
   );
 }
@@ -137,7 +171,7 @@ function GalaxiaSaid({ plan }: { plan: Plan }) {
 }
 
 /** What updating Galaxia restarts and closes: a full restart's warning, with every agent it ends; else each service
- * restarted and what that closes. Then the tests run first. */
+ * restarted and what that closes, then the apps' backends. Then the tests run first. */
 function Closes({ plan }: { plan: Plan }) {
   const running = plan.agents.filter((a) => RUNNING.has(a.status));
   return (
@@ -161,14 +195,10 @@ function Closes({ plan }: { plan: Plan }) {
                 {r.name === "hooks" && running.length ? <> Running now: {named(running)}.</> : null}
               </li>
             ))}
+            <BackendsSaid plan={plan} />
           </ul>
         </div>
       )}
-      {plan.backends.map((b) => (
-        <p className="cfg-note" key={b.name}>
-          {b.label}'s backend changes; it keeps running its earlier code until it next starts.
-        </p>
-      ))}
       <CheckSaid />
     </>
   );
@@ -249,7 +279,9 @@ function Following({ p }: { p: Progress }) {
     p.state === "running"
       ? galaxia
         ? `Updating Galaxia to ${p.to?.short ?? ""}`
-        : "Updating apps"
+        : p.apps.length
+          ? "Updating apps"
+          : "Restarting backends"
       : p.state === "done"
         ? "Updated"
         : "The update stopped";

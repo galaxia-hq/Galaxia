@@ -22,10 +22,19 @@ of parts says (tests/selection/parts.toml and its model, read out of git at the 
 home's services runs and every part those depend on (SERVICES): the log service, the machines service, the agent
 service, the context service, the hook servers. A change of a contract (AgentAPI's, the machines service's) is a part
 those depend on, so both of its sides restart. The platform restarts whenever anything changes. A change to the
-supervisor's own code is a full restart: every agent ends, and comes back when it is next messaged. A running app's
-backend is not restarted -- it runs its earlier code until it next starts -- and the plan says where one's code
-changed. A change to Galaxia's dependencies (INSTALLED) restarts every Python service. Where the target has no map of
-parts, every Python service restarts on any change of a Python file of galaxia/.
+supervisor's own code is a full restart: every agent ends, and comes back when it is next messaged. A change to
+Galaxia's dependencies (INSTALLED) restarts every Python service. Where the target has no map of parts, every Python
+service restarts on any change of a Python file of galaxia/.
+
+THE APPS' BACKENDS (`backends_plan`): a shipped app's backend the supervisor runs is restarted where the code it runs
+differs from the target's -- its code, as a hash of the files it runs at a commit (`code_of`): a Node backend's
+package and the workspace packages it depends on (bundled into what it runs), a Python one's parts and those they
+depend on, by the map. What a running backend runs: as the last update left it (<home>/run/app_backends.json, by its
+pid), else the live commit's if it started after its files last changed (the file a Node backend runs, its build's),
+else none -- it runs the code of before an earlier update, and restarts. The supervisor restarts it; the platform's
+stream to it ends, and it attaches to the new process. A backend running for an app no longer shipped or installed
+(<home>/apps, GALAXIA_APPS_PATH) is stopped. An installed app's backend is `galaxia apps update`'s. A full restart
+starts every backend again.
 
 HOW IT RUNS (`work`, in a session of its own, so that it outlives every restart it makes -- the supervisor's, in a full
 restart, too): the go-live check first (the target's tests/selection `golive`: the tests the range can affect, run on
@@ -33,8 +42,9 @@ the target in the worktree <checkout>-worktrees/golive, never in the checkout; -
 everything stopped (`galaxia stop --all`, on the code of before); the checkout fast-forwarded, Galaxia installed again
 where its dependencies changed, pnpm's packages where the lockfile did, the page and the platform built (`node
 build.mjs`); the services restarted (`galaxia restart --log --machines --agents --context --hooks --web`, those that
-need it, in that order) -- in a full restart, `galaxia start`, where the platform listened before -- then the apps
-asked for updated (`galaxia apps update`). A failure before anything restarted puts the checkout back as it was, and
+need it, in that order) -- in a full restart, `galaxia start`, where the platform listened before -- then the apps'
+backends restarted and stopped, then the apps asked for updated (`galaxia apps update`). Galaxia up to date: the
+backends and the apps alone. A failure before anything restarted puts the checkout back as it was, and
 builds it again (and, in a full restart, starts Galaxia again on it). Each step is kept in <home>/run/update.json as it
 goes, what each command says in <home>/logs/update-<time>.log; one update at a time (<home>/run/update.lock).
 """
@@ -42,6 +52,7 @@ goes, what each command says in <home>/logs/update-<time>.log; one update at a t
 import argparse
 import datetime
 import fcntl
+import hashlib
 import importlib.util
 import json
 import os
@@ -75,6 +86,13 @@ WEB = ("web", "the platform", "The page and every panel reload; the platform doe
        "Agents keep running.")
 FULL = ("Every agent ends and every terminal closes; each agent comes back when you message it. App backends start "
         "again.")
+#: what restarting a shipped app's backend closes, and why it restarts; what stopping one whose app is gone closes
+BACKEND_CLOSES = "Its open windows reconnect; a call to it at that moment fails."
+BACKEND_WHY = {"changes": "its code changes", "stale": "it still runs the code of before an earlier update"}
+GONE_CLOSES = "Its app is no longer shipped or installed."
+#: a package's files that are not what its backend runs
+NOT_RUN_FOLDERS = ("test", "tests", "e2e", "__tests__", "examples")
+NOT_RUN_ENDS = (".md", ".test.ts", ".test.tsx", ".test.mjs", ".spec.ts")
 SUPERVISOR_PARTS = ("core.supervisor",)
 #: without a map of parts: the supervisor's own code
 SUPERVISOR_PATHS = ("galaxia/core/supervisor/", "galaxia/utils/terminal/")
@@ -188,8 +206,7 @@ class Parts:
 
 def restarts(files: List[str], parts: Optional[Parts]) -> Dict[str, Any]:
     """What the changed `files` restart (module doc): {services: [name...] in SERVICES' order, why: {name: a file that
-    makes it}, full: a file that makes it a full restart or "", backends: [shipped app...] whose backend's code
-    changes}."""
+    makes it}, full: a file that makes it a full restart or ""}."""
     services: Dict[str, str] = {}
     full = ""
     installed = next((f for f in files if f in INSTALLED), None)
@@ -215,24 +232,232 @@ def restarts(files: List[str], parts: Optional[Parts]) -> Dict[str, Any]:
             for name, *_ in SERVICES:
                 services.setdefault(name, python)
         full = next((f for f in files if f.startswith(SUPERVISOR_PATHS)), "")
-    backends = sorted({f.split("/")[1] for f in files
-                       if f.startswith("apps/") and f.count("/") >= 2 and f.split("/")[2] not in ("panel", "examples")
-                       and not f.endswith((".md", "/app.toml"))})
     order = [name for name, *_ in SERVICES if name in services]
-    return {"services": order, "why": {n: services[n] for n in order}, "full": full, "backends": backends}
+    return {"services": order, "why": {n: services[n] for n in order}, "full": full}
 
 
-def _with_backend(repo: str, rev: str, names: List[str]) -> List[Dict[str, str]]:
-    """The shipped apps among `names` whose manifest at `rev` runs a backend: {name, label}."""
-    out = []
-    for n in names:
+# ---------------------------------------------------------------------------------------------------- app backends
+
+
+class Tree:
+    """A commit's files, as git has them: {path: blob}, and their text."""
+
+    def __init__(self, repo: str, rev: str):
+        self.repo, self.rev = repo, rev
+        self.blobs: Dict[str, str] = {}
+        for line in git(repo, "ls-tree", "-r", "--full-tree", rev).splitlines():
+            meta, _, path = line.partition("\t")
+            kind = meta.split()
+            if len(kind) == 3 and kind[1] == "blob":
+                self.blobs[path] = kind[2]
+
+    def texts(self, paths: List[str]) -> Dict[str, str]:
+        """The text of each of `paths` at the commit (git cat-file, once)."""
+        paths = [p for p in paths if p in self.blobs]
+        if not paths:
+            return {}
+        done = subprocess.run(["git", "-C", self.repo, "cat-file", "--batch"], capture_output=True,
+                              input="".join(f"{self.blobs[p]}\n" for p in paths).encode())
+        out, data, at = {}, done.stdout, 0
+        for p in paths:
+            head_end = data.index(b"\n", at)
+            size = int(data[at:head_end].split()[2])
+            out[p] = data[head_end + 1:head_end + 1 + size].decode("utf-8", "replace")
+            at = head_end + 1 + size + 1
+        return out
+
+
+def shipped(tree: Tree) -> Dict[str, Dict[str, Any]]:
+    """The apps Galaxia ships at the tree's commit (apps/<folder>/app.toml): {name: {name, label, folder, command}} --
+    `command` its backend's, [] for one with none."""
+    manifests = [p for p in tree.blobs if p.startswith("apps/") and p.count("/") == 2 and p.endswith("/app.toml")]
+    out: Dict[str, Dict[str, Any]] = {}
+    for path, text in tree.texts(manifests).items():
         try:
-            manifest = tomllib.loads(git(repo, "show", f"{rev}:apps/{n}/app.toml")) if tomllib else {}
-        except (UpdateError, ValueError):
+            m = tomllib.loads(text) if tomllib else {}
+        except ValueError:
             continue
-        if manifest.get("backend"):
-            out.append({"name": n, "label": str(manifest.get("label") or n)})
+        folder = os.path.dirname(path)
+        name = str(m.get("name") or os.path.basename(folder))
+        command = [str(c) for c in ((m.get("backend") or {}).get("command") or [])]
+        out[name] = {"name": name, "label": str(m.get("label") or name), "folder": folder, "command": command}
     return out
+
+
+def _runs_node(app: Dict[str, Any]) -> bool:
+    return bool(app["command"]) and os.path.basename(app["command"][0]) == "node"
+
+
+def _not_run(path: str) -> bool:
+    """A file of a package that is not what its backend runs: a test, an example, a document."""
+    return any(f"/{d}/" in f"/{path}" for d in NOT_RUN_FOLDERS) or path.endswith(NOT_RUN_ENDS)
+
+
+def _node_folders(tree: Tree, app: Dict[str, Any]) -> List[str]:
+    """A Node backend's code: its package (the folder of the package.json nearest the file it runs) and the workspace
+    packages that one depends on, at any depth -- each bundled into what it runs."""
+    run = app["command"][1] if len(app["command"]) > 1 else ""
+    here = os.path.normpath(os.path.join(app["folder"], os.path.dirname(run)))
+    while here.startswith(app["folder"]) and f"{here}/package.json" not in tree.blobs:
+        here = os.path.dirname(here)
+    if not here.startswith(app["folder"]):
+        return [app["folder"] + "/"]
+    packages = {}
+    for path, text in tree.texts([p for p in tree.blobs if p.endswith("/package.json")]).items():
+        try:
+            packages[path[:-len("/package.json")]] = json.loads(text)
+        except ValueError:
+            continue
+    by_name = {str(d.get("name")): folder for folder, d in packages.items() if d.get("name")}
+    seen, todo = set(), [here]
+    while todo:
+        folder = todo.pop()
+        if folder in seen:
+            continue
+        seen.add(folder)
+        for dep, version in ((packages.get(folder) or {}).get("dependencies") or {}).items():
+            if str(version).startswith("workspace:") and dep in by_name:
+                todo.append(by_name[dep])
+    return sorted(f + "/" for f in seen)
+
+
+def code_files(tree: Tree, app: Dict[str, Any], parts: Optional["Parts"]) -> List[str]:
+    """What a shipped app's backend runs, as files of the tree: a Node backend's packages (`_node_folders`); a Python
+    one's parts and every part they depend on, as the map of parts declares (no map: its folder and galaxia/)."""
+    if _runs_node(app):
+        folders = tuple(_node_folders(tree, app))
+        return sorted(f for f in tree.blobs if f.startswith(folders) and not _not_run(f))
+    if parts is None:
+        return sorted(f for f in tree.blobs if f.endswith(".py") and f.startswith((app["folder"] + "/", "galaxia/"))
+                      and not _not_run(f))
+    own = {n for n in parts.names if n == f"app.{app['name']}" or n.startswith(f"app.{app['name']}.")}
+    closure = {n for n in parts.closure(own) if not n.endswith(".panel")}
+    return sorted(f for f in tree.blobs if f.endswith(".py") and not _not_run(f) and parts.part_of(f) in closure)
+
+
+def code_of(tree: Tree, app: Dict[str, Any], parts: Optional["Parts"]) -> str:
+    """What a shipped app's backend runs at the tree's commit, as one hash: its files' (`code_files`) paths and blobs."""
+    h = hashlib.sha256()
+    for f in code_files(tree, app, parts):
+        h.update(f"{tree.blobs[f]} {f}\n".encode())
+    return h.hexdigest()[:16]
+
+
+def backends_file(home: str) -> str:
+    from galaxia.core import home as homes
+    return os.path.join(homes.run(home, make=True), "app_backends.json")
+
+
+def _known(home: str) -> Dict[str, Dict[str, Any]]:
+    """What each shipped app's backend runs, as the last update left it: {app: {pid, code}}."""
+    try:
+        with open(backends_file(home), encoding="utf-8") as fh:
+            got = json.load(fh)
+        return got if isinstance(got, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _keep_known(home: str, known: Dict[str, Dict[str, Any]]) -> None:
+    path = backends_file(home)
+    with open(path + ".tmp", "w", encoding="utf-8") as fh:
+        json.dump(known, fh, indent=1)
+    os.replace(path + ".tmp", path)
+
+
+def running_backends(home: str) -> Dict[str, Dict[str, Any]]:
+    """The apps' backends the home's supervisor runs: {app: {process, pid, started}} ({} where none runs)."""
+    try:
+        from galaxia.core.clients import supervisor as sv
+        if sv.running(home) is None:
+            return {}
+        client = sv.connect(home)
+        try:
+            listed = client.list()
+        finally:
+            client.close()
+    except Exception:  # noqa: BLE001 - no supervisor to ask: none runs
+        return {}
+    out = {}
+    for p in listed:
+        labels = p.get("labels") or {}
+        if labels.get("kind") == "app" and labels.get("app") and p.get("state") in ("running", "waiting", "stopping"):
+            out[str(labels["app"])] = {"process": p["name"], "pid": p.get("pid"), "started": p.get("started") or 0}
+    return out
+
+
+def installed_names(home: str) -> Set[str]:
+    """The apps installed in the home, and in GALAXIA_APPS_PATH's folders: each a folder holding an app.toml (the
+    platform's finding)."""
+    names: Set[str] = set()
+    folders = [os.path.join(home, "apps")] + [f for f in os.environ.get("GALAXIA_APPS_PATH", "").split(os.pathsep) if f]
+    for folder in folders:
+        try:
+            entries = sorted(os.listdir(folder))
+        except OSError:
+            continue
+        for entry in entries:
+            manifest = os.path.join(folder, entry, "app.toml")
+            if not os.path.isfile(manifest):
+                continue
+            try:
+                with open(manifest, "rb") as fh:
+                    names.add(str((tomllib.load(fh) if tomllib else {}).get("name") or entry))
+            except (OSError, ValueError):
+                names.add(entry)
+    return names
+
+
+def _started_after(repo: str, tree: Tree, app: Dict[str, Any], parts: Optional["Parts"], started: float) -> bool:
+    """Whether a backend started at `started` runs the files on disk: started after each last changed -- the file a
+    Node backend runs (its build's), a Python one's own files."""
+    if _runs_node(app):
+        files = [os.path.join(app["folder"], app["command"][1])] if len(app["command"]) > 1 else []
+    else:
+        files = code_files(tree, app, parts)
+    newest = 0.0
+    for f in files:
+        try:
+            newest = max(newest, os.stat(os.path.join(repo, f)).st_mtime)
+        except OSError:
+            continue
+    return started >= newest
+
+
+def backends_plan(home: str, repo: str, live: str, target: str,
+                  parts: Optional["Parts"]) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], Dict[str, Any]]:
+    """The running apps' backends an update restarts, those it stops, and what each shipped one runs after it
+    (module doc) -> (restarts [{name, label, closes, why, process, pid}], stops [{name, label, closes, process,
+    pid}], known {app: {pid, code}})."""
+    running = running_backends(home)
+    if not running:
+        return [], [], {}
+    t_live = Tree(repo, live)
+    t_target = t_live if target == live else Tree(repo, target)
+    at_live, at_target = shipped(t_live), shipped(t_target)
+    known = _known(home)
+    restarts_, known_after = [], {}
+    for name, proc in sorted(running.items()):
+        app = at_target.get(name)
+        if app is None or not app["command"]:
+            continue                                     # (an installed app's: `galaxia apps update` updates it)
+        code = code_of(t_target, app, parts)
+        was = known.get(name) or {}
+        if was.get("pid") == proc["pid"]:
+            runs = was.get("code")
+        elif name in at_live and _started_after(repo, t_live, at_live[name], parts, proc["started"]):
+            runs = code_of(t_live, at_live[name], parts)
+        else:
+            runs = None                                  # (started before its files last changed)
+        known_after[name] = {"pid": proc["pid"], "code": code}
+        if runs != code:
+            restarts_.append({"name": name, "label": app["label"], "closes": BACKEND_CLOSES,
+                              "why": BACKEND_WHY["changes" if runs else "stale"],
+                              "process": proc["process"], "pid": proc["pid"]})
+    there = set(at_target) | installed_names(home)
+    stops = [{"name": n, "label": n[:1].upper() + n[1:], "closes": GONE_CLOSES, "process": p["process"],
+              "pid": p["pid"]} for n, p in sorted(running.items()) if n not in there]
+    return restarts_, stops, known_after
 
 
 # ---------------------------------------------------------------------------------------------------- the plan
@@ -277,13 +502,15 @@ def plan(home: str, repo: Optional[str] = None, to: Optional[str] = None, fetch:
     """What an update would do (module doc), as Settings' card shows it -- {checkout, home, can, why_not, up_to_date,
     live and target ({commit, short, subject, date}), upstream, changes [{commit, short, subject}] (CHANGES_SHOWN at
     most, `more` not shown), files (how many change), restarts [{name, label, closes, why}] (the platform's last),
-    full {why, closes} or null, backends [{name, label}] (a backend's code changed: left running), install {python,
-    packages}, node, check (--tests: check_plan's) and running (an update under way: its progress)."""
+    full {why, closes} or null, backends [{name, label, closes, why, process, pid}] (a running shipped app's backend
+    whose code changes, or that runs the code of before an earlier update: restarted), stops [{name, label, closes,
+    process, pid}] (a running backend whose app is no more: stopped), install {python, packages}, node, check
+    (--tests: check_plan's) and running (an update under way: its progress)."""
     repo = repo or checkout()
     out: Dict[str, Any] = {"checkout": repo, "home": home, "can": False, "why_not": None, "up_to_date": False,
                            "live": None, "target": None, "upstream": None, "changes": [], "more": 0, "files": 0,
-                           "restarts": [], "full": None, "backends": [], "install": {"python": False,
-                                                                                     "packages": False},
+                           "restarts": [], "full": None, "backends": [], "stops": [],
+                           "install": {"python": False, "packages": False},
                            "node": None, "check": None, "running": running(home)}
     try:
         if git(repo, "rev-parse", "--is-inside-work-tree", check=False) != "true":
@@ -309,6 +536,7 @@ def plan(home: str, repo: Optional[str] = None, to: Optional[str] = None, fetch:
             raise UpdateError(f"{sha[:8]} is not on {upstream}")
         if out["live"]["commit"] == sha:
             out["up_to_date"] = True
+            _backends_into(out, home, repo, sha, sha, _parts(repo, sha))
             return out
         if not _is_ancestor(repo, "HEAD", sha):
             raise UpdateError(f"{repo} has commits of its own that {upstream} hasn't: it can't fast-forward")
@@ -318,10 +546,7 @@ def plan(home: str, repo: Optional[str] = None, to: Optional[str] = None, fetch:
         out["more"] = max(0, len(listed) - CHANGES_SHOWN)
         files = sorted(set(git(repo, "diff", "--name-only", "--no-renames", "HEAD", sha).splitlines()))
         out["files"] = len(files)
-        try:
-            parts: Optional[Parts] = Parts(repo, sha)
-        except Exception:  # noqa: BLE001 - a target with no map of parts, or one this can't read: by folder
-            parts = None
+        parts = _parts(repo, sha)
         r = restarts(files, parts)
         labels = {name: (label, closes) for name, label, _, closes in SERVICES}
         out["restarts"] = ([{"name": n, "label": labels[n][0], "closes": labels[n][1], "why": r["why"][n]}
@@ -329,7 +554,8 @@ def plan(home: str, repo: Optional[str] = None, to: Optional[str] = None, fetch:
                            + [{"name": WEB[0], "label": WEB[1], "closes": WEB[2], "why": ""}])
         if r["full"]:
             out["full"] = {"why": r["full"], "closes": FULL}
-        out["backends"] = _with_backend(repo, sha, r["backends"])
+        if not r["full"]:                                # (a full restart: every backend starts again)
+            _backends_into(out, home, repo, out["live"]["commit"], sha, parts)
         out["install"] = {"python": any(f in INSTALLED for f in files),
                           "packages": LOCKFILE in files or not os.path.isdir(os.path.join(repo, "node_modules"))}
         node, new_enough = node_version()
@@ -346,6 +572,23 @@ def plan(home: str, repo: Optional[str] = None, to: Optional[str] = None, fetch:
     except UpdateError as exc:
         out["why_not"] = str(exc)
     return out
+
+
+def _parts(repo: str, rev: str) -> Optional[Parts]:
+    """The map of parts at `rev`; None where it has none, or one this can't read (then by folder)."""
+    try:
+        return Parts(repo, rev)
+    except Exception:  # noqa: BLE001 - a target with no map of parts, or one this can't read: by folder
+        return None
+
+
+def _backends_into(out: Dict[str, Any], home: str, repo: str, live: str, target: str,
+                   parts: Optional[Parts]) -> None:
+    """The plan's backends and stops (backends_plan), and -- not shown: `_known` -- what each runs after."""
+    try:
+        out["backends"], out["stops"], out["_known"] = backends_plan(home, repo, live, target, parts)
+    except UpdateError:
+        pass
 
 
 def _golive(repo: str, base: str, head: str, extra: List[str], out: Any, env: Optional[Dict[str, str]] = None) -> int:
@@ -449,7 +692,7 @@ class Progress:
 
 
 def steps_of(p: Dict[str, Any], force: bool, apps: List[str]) -> List[Dict[str, Any]]:
-    """An update's steps, as its progress lists them (Galaxia up to date: the apps' alone)."""
+    """An update's steps, as its progress lists them (Galaxia up to date: the backends' and the apps' alone)."""
     full = bool(p.get("full"))
     out = []
     if not p.get("up_to_date"):
@@ -463,9 +706,28 @@ def steps_of(p: Dict[str, Any], force: bool, apps: List[str]) -> List[Dict[str, 
             out.append(("start", "Starting Galaxia again"))
         else:
             out.append(("restart", "Restarting " + ", ".join(r["label"] for r in p["restarts"])))
+    if p.get("backends") or p.get("stops"):
+        out.append(("backends", backends_said(p)))
     if apps:
         out.append(("apps", "Updating " + ", ".join(apps)))
     return [{"name": n, "label": label, "state": "waiting", "said": "", "at": None} for n, label in out]
+
+
+def backend_of(label: str) -> str:
+    """"Chat's backend", "Sandboxes' backend"."""
+    return f"{label}' backend" if label.endswith("s") else f"{label}'s backend"
+
+
+def backends_said(p: Dict[str, Any], done: bool = False) -> str:
+    """The backends step, said: "Restarting Chat's backend, Monitor's backend; stopping Sandboxes' backend" (`done`:
+    "Restarted ...; stopped ...")."""
+    said_ = []
+    for key, doing in (("backends", ("Restarting", "Restarted")), ("stops", ("Stopping", "Stopped"))):
+        if p.get(key):
+            word = doing[1] if done else doing[0]
+            said_.append((word if not said_ else word.lower()) + " "
+                         + ", ".join(backend_of(b["label"]) for b in p[key]))
+    return "; ".join(said_)
 
 
 def start(home: str, to: str, force: bool = False, apps: Optional[List[str]] = None,
@@ -567,7 +829,7 @@ def work(home: str, repo: str, to: str, log: str, force: bool, apps: List[str]) 
                 "log": log, "from": p.get("live"), "to": p.get("target"), "full": bool(p.get("full")),
                 "force": force, "apps": apps, "steps": steps_of(p, force, apps) if ready else [], "step": None}
         prog = Progress(home, data)
-        if p.get("up_to_date") and not apps:
+        if p.get("up_to_date") and not apps and not p.get("backends") and not p.get("stops"):
             prog.end("done", "Galaxia is up to date")
             return 0
         if not ready:
@@ -593,6 +855,10 @@ def _work(run: Run, p: Dict[str, Any], labels: Dict[str, Any], force: bool, apps
         rc = _galaxia(run, p, labels, force)
         if rc != 0:
             return rc
+    if p.get("backends") or p.get("stops"):
+        rc = _backends(run, p)
+        if rc != 0:
+            return rc
     if apps:
         prog.step("apps", "running")
         failed = [a for a in apps if run.gx("apps", "update", a, "--yes") != 0]
@@ -603,9 +869,74 @@ def _work(run: Run, p: Dict[str, Any], labels: Dict[str, Any], force: bool, apps
             return 1
         prog.step("apps", "done")
     prog.end("done", f"Galaxia is updated to {sha[:8]}" if not p.get("up_to_date") else
-             f"Updated {', '.join(apps)}")
+             f"Updated {', '.join(apps)}" if apps else backends_said(p, done=True))
     run.say("Done")
     return 0
+
+
+#: seconds a backend restarted has to come back as a new process
+BACKEND_BACK = 30
+
+
+def _backends(run: Run, p: Dict[str, Any]) -> int:
+    """The plan's backends restarted -- each by the supervisor, so the platform attaches to the new process -- and its
+    stops stopped; what each shipped backend now runs kept (<home>/run/app_backends.json)."""
+    from galaxia.core.clients import supervisor as sv
+    prog = run.prog
+    prog.step("backends", "running")
+    known = dict(p.get("_known") or {})
+    failed: List[str] = []
+    try:
+        client = sv.connect(run.home)
+    except Exception as exc:  # noqa: BLE001 - said in the progress
+        prog.step("backends", "failed", f"the supervisor didn't answer: {exc}")
+        prog.end("failed", "Galaxia is updated, but its apps' backends weren't restarted")
+        return 1
+    try:
+        listed = {x["name"]: x for x in client.list()}
+        for b in p.get("backends") or []:
+            now = listed.get(b["process"])
+            if not now or now.get("pid") != b["pid"]:              # (started again meanwhile: on the new code)
+                if now and now.get("pid"):
+                    known[b["name"]] = {**known.get(b["name"], {}), "pid": now["pid"]}
+                continue
+            run.say(f"restarting {backend_of(b['label'])} ({b['process']}, pid {b['pid']})")
+            client.restart(b["process"])
+            pid = _new_pid(client, b["process"], b["pid"])
+            if pid is None:
+                failed.append(backend_of(b["label"]))
+                known.pop(b["name"], None)
+            else:
+                known[b["name"]] = {**known.get(b["name"], {}), "pid": pid}
+        for b in p.get("stops") or []:
+            run.say(f"stopping {backend_of(b['label'])} ({b['process']}, pid {b['pid']}): its app is gone")
+            try:
+                client.stop(b["process"])
+                client.wait(b["process"], BACKEND_BACK)
+                client.collect(b["process"])
+            except Exception as exc:  # noqa: BLE001 - said, and the rest done
+                run.say(f"  not stopped: {exc}")
+                failed.append(backend_of(b["label"]))
+    finally:
+        client.close()
+    _keep_known(run.home, known)
+    if failed:
+        prog.step("backends", "failed", "not done: " + ", ".join(failed))
+        prog.end("failed", "Galaxia is updated, but not every backend: " + ", ".join(failed))
+        return 1
+    prog.step("backends", "done")
+    return 0
+
+
+def _new_pid(client: Any, process: str, old: Any) -> Optional[int]:
+    """The pid of `process` once the supervisor runs it again, not as `old`; None if not in BACKEND_BACK s."""
+    end = time.monotonic() + BACKEND_BACK
+    while time.monotonic() < end:
+        now = next((x for x in client.list() if x["name"] == process), None)
+        if now and now.get("state") == "running" and now.get("pid") and now["pid"] != old:
+            return int(now["pid"])
+        time.sleep(0.2)
+    return None
 
 
 def _galaxia(run: Run, p: Dict[str, Any], labels: Dict[str, Any], force: bool) -> int:
@@ -688,7 +1019,7 @@ def _failed_before_restart(run: Run, frm: str, full: bool, labels: Dict[str, Any
 def said(p: Dict[str, Any]) -> str:
     """A plan, for a terminal."""
     if p.get("up_to_date"):
-        return f"Galaxia is up to date ({p['live']['short']})."
+        return "\n".join([f"Galaxia is up to date ({p['live']['short']})."] + _backends_lines(p))
     if p.get("why_not") and not p.get("target"):
         return f"Can't update: {p['why_not']}"
     n = len(p["changes"]) + p["more"]
@@ -702,8 +1033,7 @@ def said(p: Dict[str, Any]) -> str:
     else:
         out.append("Restarts:")
         out += [f"  {r['label']}: {r['closes']}" for r in p["restarts"]]
-    out += [f"  {b['label']}'s backend changes: it runs its earlier code until it next starts"
-            for b in p.get("backends") or []]
+    out += _backends_lines(p)
     if p["install"]["python"]:
         out.append("Galaxia is installed again (pip): its dependencies changed")
     if p["install"]["packages"]:
@@ -716,6 +1046,16 @@ def said(p: Dict[str, Any]) -> str:
     if p.get("why_not"):
         out.append(f"Can't update: {p['why_not']}")
     return "\n".join(out)
+
+
+def _backends_lines(p: Dict[str, Any]) -> List[str]:
+    return ([f"  {backend_of(b['label'])} restarts ({b['why']}): {b['closes']}" for b in p.get("backends") or []]
+            + [f"  {backend_of(b['label'])} stops: {b['closes']}" for b in p.get("stops") or []])
+
+
+def public(p: Dict[str, Any]) -> Dict[str, Any]:
+    """A plan as it is answered: what is the run's alone (`_known`) left out."""
+    return {k: v for k, v in p.items() if not k.startswith("_")}
 
 
 def progress_said(g: Optional[dict]) -> str:
@@ -767,7 +1107,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 0 if got.get("started") else 1
     p = plan(home, repo, to=a.to, fetch=not a.no_fetch, tests=a.tests or not a.plan and not a.force)
     if a.plan:
-        show(p, said)
+        show(public(p), said)
         return 0 if not p.get("why_not") else 1
     print(said(p))
     if p.get("up_to_date"):

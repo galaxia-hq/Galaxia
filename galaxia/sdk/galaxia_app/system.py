@@ -827,12 +827,15 @@ class SystemUpdate(parts.Part):
         """what updating Galaxia would do (`galaxia update --plan`, its repository fetched first): {can, why_not,
         up_to_date, live, target ({commit, short, subject, date}), changes [{commit, short, subject}], more,
         files, restarts [{name, label, closes, why}] (the platform's last), full {why, closes} or null (the
-        supervisor's code: every agent ends), backends [{name, label}] (code changed, left running), install
-        {python, packages}, check (`tests`: the go-live check's {tests, of, suites, minutes, everything}, null
-        where it can't tell), running (an update under way: its progress)} -- and, of the home, `agents` [{agent,
-        name, group, status}] (each open agent: those a full restart ends; those running, whose reply a hook
-        server's restart may cut) and `apps` [{name, label, commit, open}] (each app from git with a newer commit,
-        and how many of its windows are open) (capability `manage_apps`)"""
+        supervisor's code: every agent ends), backends [{name, label, closes, why, process, pid}] (a running
+        shipped app's backend whose code changes, or that runs the code of before an earlier update: restarted;
+        none in a full restart), stops [{name, label, closes, process, pid}] (a running backend whose app is no
+        longer shipped or installed: stopped), install {python, packages}, check (`tests`: the go-live check's
+        {tests, of, suites, minutes, everything}, null where it can't tell), running (an update under way: its
+        progress)} -- and, of the home, `agents` [{agent, name, group, status}] (each open agent: those a full
+        restart ends; those running, whose reply a hook server's restart may cut) and `apps` [{name, label,
+        commit, open}] (each app from git with a newer commit, and how many of its windows are open) (capability
+        `manage_apps`)"""
         return self._call("update.plan", {"tests": tests})
 
     def start(self, to: str, force: Optional[bool] = None, apps: Optional[List[Any]] = None) -> Dict[str, Any]:

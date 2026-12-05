@@ -617,7 +617,9 @@ it asks the platform's `update.plan` (the system tier's, `manage_apps`: the comm
 shows: the commits, folded; what restarts and what that closes -- decided from the target's own map of parts (a
 service restarts when a changed file is in a part it runs or depends on, so a contract's change restarts both sides
 and the machines service restarts when its code or protocol changes; the platform always), a full restart in red
-with every agent it ends where the supervisor's own code changes; a backend whose code changed and is left running;
+with every agent it ends where the supervisor's own code changes; each running shipped app's backend it restarts --
+its code (the files it runs: a Node backend's package and the workspace packages bundled in it, a Python one's parts
+by the map) not the target's, or older than an earlier update's build -- and each backend whose app is gone, stopped;
 the go-live check's size (`--plan --tests`); the apps from git with a newer commit, each ticked, with its open
 panels. **Update** runs the go-live check first; **Update without the tests** is `--force`. The update itself
 (`update.start`, `--start`) runs in a session of its own, outside the supervisor's process groups, so it outlives the
