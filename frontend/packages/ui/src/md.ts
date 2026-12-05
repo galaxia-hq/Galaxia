@@ -6,12 +6,14 @@
 // mark (.ag-link: the page opens it there, src/features/layout/pane-links.ts) -- a link to an actor
 // (`ag://actors/<id>`), and an actor's id named bare, with the actor's avatar instead (actor-links.ts); a picture of a
 // file an agent wrote, and a path in inline code, drawn from the agent's machine (file-refs.ts); fenced code
-// coloured (codeFence) -- a diagram drawn in text kept whole, and a Mermaid one drawn (diagrams.ts); LaTeX math drawn
+// coloured (codeFence) -- a diagram drawn in text kept whole, and a Mermaid one drawn (diagrams.ts); a ```html one
+// marked, to be drawn live where an agent's reply asks (html-blocks.ts); LaTeX math drawn
 // by KaTeX (tex.ts). And a block a harness's model writes in a reply that its own
 // terminal draws apart (harness_kit's `reply_block`), drawn as a card. Without the vendored scripts, the text as it is.
 import { ACTOR_LINK, linkActors } from "./actor-links";
 import { drawDiagrams, mermaidFence } from "./diagrams";
 import { drawFiles } from "./file-refs";
+import { htmlFence, isLiveHtml } from "./html-blocks";
 import { escapeHtml } from "./html";
 import { codeFence, foldKept } from "./highlight/fence";
 import { hasTex, loadTex, mathBlock, onTexLoaded, TEX_PURIFY, texExtensions, texLoaded, typeset } from "./tex";
@@ -146,7 +148,13 @@ function setUp(): boolean {
         renderer: {
           html: ({ text }) => rawHtml(text),
           code: ({ text, lang, raw }) =>
-            lang === "math" ? mathBlock(text) : lang === "mermaid" ? mermaidFence(text, raw) : codeFence(text, lang),
+            lang === "math"
+              ? mathBlock(text)
+              : lang === "mermaid"
+                ? mermaidFence(text, raw)
+                : isLiveHtml(lang)
+                  ? htmlFence(text, raw)
+                  : codeFence(text, lang),
         },
         tokenizer: { del },
         extensions: texExtensions,

@@ -24,6 +24,13 @@ const indentOf = (l: string) => {
   return Math.min(n, 24);
 };
 
+/** Whether a fenced block as marked read it (`raw`, its whole text) is closed: its last line its closing fence. One
+ * still streaming in is not -- drawn as text till it is. */
+export function fenceClosed(raw: string): boolean {
+  const lines = raw.trimEnd().split("\n");
+  return lines.length >= 2 && /^[ \t]*(?:`{3,}|~{3,})[ \t]*$/.test(lines[lines.length - 1]);
+}
+
 /** A code box's parts: its key (data-fold), a long block's, which can be folded; what is inside it, as HTML. */
 export interface Fence {
   fold: string | null;

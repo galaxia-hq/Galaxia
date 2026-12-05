@@ -26,7 +26,10 @@ export const ABOUT =
  * (@galaxia/ui's diagrams.ts) -- which a diagram drawn in text, wrapped in a narrow pane, is not. */
 export const CHAT =
   "The user reads your replies in Chat, which draws their markdown -- and a ```mermaid block as the diagram it " +
-  "says: for a flowchart, a sequence of calls or a state machine, write Mermaid rather than drawing it in text.";
+  "says: for a flowchart, a sequence of calls or a state machine, write Mermaid rather than drawing it in text. A " +
+  "```html block it draws as a live page of its own (its scripts run, it may load from the internet, and its <html> " +
+  'says data-theme="light" or "dark"): use one for a plot, a visualization or anything shown more easily in HTML ' +
+  "than in text. To show HTML as code instead, write ```html source.";
 export const CLI =
   "Run them in your shell, where they reach the platform on this machine: `galaxia apps list`, `galaxia apps help <app>`, " +
   "`galaxia apps mine`, `galaxia apps call <app>_<tool> '<JSON arguments>' [--instance ID]` and `galaxia tasks [path]`.";

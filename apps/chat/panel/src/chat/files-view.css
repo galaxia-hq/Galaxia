@@ -229,13 +229,19 @@
 .md .md-mermaid-drawn { padding: 14px 12px; text-align: center; overflow-x: auto; border: 1px solid var(--ring);
   border-radius: 4px; background: color-mix(in srgb, var(--ink) 3%, var(--surface)); }
 .md .md-mermaid-drawn svg { max-width: 100%; height: auto; }
-.md-mermaid-flip { position: absolute; top: 5px; right: 5px; z-index: 1; margin: 0; padding: 1px 7px; color: var(--muted);
-  font: var(--fs-label) system-ui, -apple-system, sans-serif; background: var(--surface); border: 1px solid var(--ring);
-  border-radius: 4px; cursor: pointer; opacity: 0; transition: opacity .12s; }
-.md-mermaid-flip:hover { color: var(--ink); border-color: var(--axis); }
-.md .md-mermaid:hover .md-mermaid-flip, .md-mermaid-flip:focus-visible { opacity: 1; }
-.md .md-mermaid.show-source .code-tools { right: 74px; }
-@media (hover: none) { .md-mermaid-flip { opacity: 1; } }
+/* a ```html block in an agent's reply drawn live (html-blocks.ts): its page in a frame, its code behind Source */
+.md .md-html { position: relative; margin: 0 0 10px; }
+.md .md-html.is-drawn > .code-box, .md .md-html.is-drawn.show-source > .md-html-frame { display: none; }
+.md .md-html.is-drawn.show-source > .code-box { display: block; margin: 0; }
+.md .md-html-frame { display: block; width: 100%; border: 1px solid var(--ring); border-radius: 4px; background: transparent; }
+.md-mermaid-flip, .md-html-flip { position: absolute; top: 5px; right: 5px; z-index: 1; margin: 0; padding: 1px 7px;
+  color: var(--muted); font: var(--fs-label) system-ui, -apple-system, sans-serif; background: var(--surface);
+  border: 1px solid var(--ring); border-radius: 4px; cursor: pointer; opacity: 0; transition: opacity .12s; }
+.md-mermaid-flip:hover, .md-html-flip:hover { color: var(--ink); border-color: var(--axis); }
+.md .md-mermaid:hover .md-mermaid-flip, .md-mermaid-flip:focus-visible,
+.md .md-html:hover .md-html-flip, .md-html-flip:focus-visible { opacity: 1; }
+.md .md-mermaid.show-source .code-tools, .md .md-html.show-source .code-tools { right: 74px; }
+@media (hover: none) { .md-mermaid-flip, .md-html-flip { opacity: 1; } }
 .files .md hr { border: 0; border-top: 1px solid var(--axis); margin: 16px 0; }
 .files .md table { display: block; width: max-content; max-width: 100%; overflow-x: auto; border-collapse: collapse; font-size: var(--fs-ui); line-height: 1.45; }
 .files .md th, .files .md td { border: 0; border-bottom: 1px solid var(--ring); padding: 5px 12px; text-align: left; vertical-align: top; white-space: normal; }

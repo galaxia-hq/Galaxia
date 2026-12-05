@@ -53,7 +53,8 @@ export function Reply({ r, i, n, main = false }: { r: ReplyData; i: number; n: n
         {/* its first line, less the markdown's marks */}
         <span className="first">{firstLine(unplanned(text).replace(/`|\*\*|^#{1,6}\s+/gm, ""), 200)}</span>
       </summary>
-      <Markdown text={text} />
+      {/* an agent's reply, not a thought: its ```html blocks drawn live */}
+      <Markdown text={text} live={!thought} />
     </details>
   );
 }
@@ -99,7 +100,7 @@ function Subagent({ r, id }: { r: ReplyData; id: string }) {
             <span className="lbl">Replied:</span>
             <span className="first">{firstLine(unplanned(r.text).replace(/`|\*\*|^#{1,6}\s+/gm, ""), 200)}</span>
           </summary>
-          <Markdown text={r.text} />
+          <Markdown text={r.text} live />
         </details>
       ) : null}
     </div>

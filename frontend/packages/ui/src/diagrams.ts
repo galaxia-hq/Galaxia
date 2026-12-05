@@ -13,7 +13,7 @@
 // other code is (a wrapped line breaks the drawing): its font made smaller until its widest line fits, down to
 // MIN_SCALE of it, then scrolled sideways; fitted again as its box's width changes.
 
-import { codeFence } from "./highlight/fence";
+import { codeFence, fenceClosed } from "./highlight/fence";
 export { isTextDiagram } from "./highlight/fence";
 
 /** The smallest a text diagram's font is made to fit its box: this much of its own. */
@@ -56,9 +56,7 @@ function refit(e: ResizeObserverEntry): void {
  * fence) -- marked to be drawn, its source in data-mermaid. */
 export function mermaidFence(text: string, raw = ""): string {
   const block = codeFence(text, "mermaid");
-  const lines = raw.trimEnd().split("\n");
-  const closed = lines.length >= 2 && /^[ \t]*(?:`{3,}|~{3,})[ \t]*$/.test(lines[lines.length - 1]);
-  if (!closed || !text.trim()) return block;
+  if (!fenceClosed(raw) || !text.trim()) return block;
   // (its source %-encoded: DOMPurify drops an attribute with "-->" in it, which nearly every diagram has)
   return `<div class="md-mermaid" data-mermaid="${encodeURIComponent(text)}">${block}</div>\n`;
 }

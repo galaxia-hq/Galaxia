@@ -47,6 +47,7 @@ describe("tools.ts: the apps' tools for an agent", () => {
     const said = g.instructions(true, true);
     assert.ok(said.includes(LEAD) && said.includes("## Book (book)\nUse book.") && said.includes("galaxia apps call"));
     assert.ok(said.includes("\n\n" + CHAT + "\n\n")); // how its replies are shown: Chat, and Mermaid drawn
+    assert.ok(CHAT.includes("```html block") && CHAT.includes("```html source")); // a live page, or HTML as code
     assert.ok(!g.instructions().includes("## Book (book)")); // a task's app: told to its task's agents alone
     assert.equal(new AgentTools(parts({ apps: [] }).p).instructions(), "");
   });
