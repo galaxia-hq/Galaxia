@@ -19,7 +19,8 @@
 // (core/page/frames.ts).
 import { create } from "zustand";
 import * as M from "../model/layout";
-import { specIn, windowLayout } from "../model/layout-window";
+import { windowLayout } from "../model/layout-window";
+import { windowSpecHere } from "../page/window";
 import type { Instance } from "../model/types";
 import type { At } from "../page/types";
 
@@ -94,7 +95,7 @@ type Kept = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 let storage: () => Kept = () => localStorage;
 let seed: string | null = null;
 try {
-  const spec = typeof location === "undefined" ? null : specIn(location.search);
+  const spec = windowSpecHere;
   if (spec) {
     storage = () => sessionStorage;
     seed = JSON.stringify(windowLayout(spec, Date.now()));

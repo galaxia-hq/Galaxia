@@ -101,6 +101,43 @@ test("an app's panel opened in a window of its own from its row's menu, and show
   await expect(own.locator("#pane-here")).toBeHidden(); // its task's actor not shown with it
 });
 
+test("a window of its own is never a phone's page: narrowed, its item alone fills it, its × there", async ({
+  page,
+}) => {
+  const app = await desktopWindows(page);
+  await open(page);
+  await actorRow(page).click();
+  await addNotepad(page, actorRow(page));
+  const notes = page.locator("#top-row > .app-pane[data-app=notepad]:not([hidden])");
+  await expect(notes).toHaveCount(1);
+  await (await panelMenu(page, notes)).getByRole("menuitem", { name: "Open in new window" }).click();
+  await chat(page).locator(".fl-grip, #pane-here > .pane-top").first().click({ button: "right" });
+  await windowMenuItem(page).click();
+  await expect.poll(async () => (await app.asked()).length).toBe(2);
+  const [panel, pane] = (await app.asked()).map((a) => a.spec);
+  // its app's panel: alone, its task's actor not brought back under it at a phone's width
+  const own = await windowPage(page, panel);
+  await expect(own.locator("#top-row > .app-pane[data-app=notepad]:not([hidden])")).toHaveCount(1);
+  await own.setViewportSize({ width: 480, height: 420 });
+  const fills = async (l: ReturnType<Page["locator"]>) => {
+    const b = (await l.boundingBox())!;
+    return b.width > 440 && b.height > 380; // (the whole window, but its frame's margin)
+  };
+  await expect.poll(() => fills(own.locator("#top-row > .app-pane[data-app=notepad]"))).toBe(true);
+  await expect(own.locator("#pane-here")).toBeHidden();
+  // its actor's pane: the whole window, its × shown
+  const other = await windowPage(page, pane);
+  await other.setViewportSize({ width: 420, height: 380 });
+  await expect(paneChat(other.locator("#pane-here")).locator("#panes .fl-grid")).toBeVisible();
+  await expect
+    .poll(async () => {
+      const b = (await other.locator("#pane-here").boundingBox())!;
+      return b.width > 390 && b.height > 340; // (the whole window, but its frame's margin)
+    })
+    .toBe(true);
+  await expect(paneChat(other.locator("#pane-here")).locator("#pane-close")).toBeVisible();
+});
+
 test("a pane dragged out of the window by its head and let go there: in a window of its own, under the pointer", async ({
   page,
 }) => {

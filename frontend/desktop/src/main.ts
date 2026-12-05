@@ -31,7 +31,7 @@ import { editItems, spellingItems, tidy } from "./menu.ts";
 import { profileOf } from "./profile.ts";
 import { serverWindowAt, type ServerWindow } from "./servers.ts";
 import { notePage, show as showPlatform } from "./shown.ts";
-import { itemAddress, itemSpecOf, placeOf, sameItem, type Bounds, type ItemSpec } from "./windows.ts";
+import { itemAddress, itemSpecOf, LEAST, placeOf, sameItem, type Bounds, type ItemSpec } from "./windows.ts";
 import { codeOf, keepReopen, takeReopen, watchCode, type Reopen } from "./relaunch.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -307,6 +307,8 @@ function openItem(of: Shown, spec: ItemSpec, place: Bounds): Shown | null {
   const w = new BrowserWindow({
     ...place,
     useContentSize: true,
+    minWidth: LEAST.width, // (no smaller: its item's panel whole in it, Chat's narrow form at the least)
+    minHeight: LEAST.height,
     title: spec.name || "Galaxia",
     icon: ICON,
     backgroundColor: nativeTheme.shouldUseDarkColors ? "#1b1b1d" : "#fafafa",

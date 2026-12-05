@@ -18,7 +18,8 @@
 // Another kind -- a link opened in a window of its own, a screen tab dragged out -- is a kind of spec more, opened here
 // the same way.
 import { appItem, isApp, parse as parseKey, taskNumber } from "@galaxia/ui/home/keys";
-import { isAppItem, specIn, type WindowSpec } from "../../core/model/layout-window";
+import { isAppItem, type WindowSpec } from "../../core/model/layout-window";
+import { windowSpecHere } from "../../core/page/window";
 import { followLayout } from "../../core/store/layout";
 import { state } from "../../core/page/state";
 import { closeAppPane, instCache } from "./app-panels";
@@ -52,13 +53,7 @@ const desktop = (): Desktop | null => {
 };
 
 /** What this page shows, if it is the page of a window of its own (its address says). */
-export const windowHere: WindowSpec | null = (() => {
-  try {
-    return specIn(location.search);
-  } catch {
-    return null;
-  }
-})();
+export const windowHere: WindowSpec | null = windowSpecHere;
 
 /** Whether a panel can be taken into a window of its own here: the desktop app's, and this page its main window's. */
 export const canOpenWindows = (): boolean => !snap() && !windowHere && typeof desktop()?.openWindow === "function";
