@@ -4,11 +4,10 @@
 // which card shows, where, and when (features/list/hover-card.ts's cardDraw); this draws it, each part by its key, so a box
 // in it -- a name being typed, the question a folder's × asks -- stays the same element as it is drawn again.
 import { compact, firstLine } from "@galaxia/ui/format";
-import { LOCAL, machineLabel, machineTrouble } from "@galaxia/ui/home/executors";
 import { appItem, key, taskId } from "@galaxia/ui/home/keys";
 import { Html } from "../page/PageNode";
 import { FolderCard, GathererCard } from "./CardFolder";
-import { TabLine, type CardHost, type CardModel } from "./CardParts";
+import { ExecutorRow, tail, TabLine, type CardHost, type CardModel } from "./CardParts";
 import { AppCard, TaskCard } from "./CardTask";
 import { askedOf } from "@galaxia/ui/envelope";
 import { titleOf } from "./groups";
@@ -41,11 +40,6 @@ export function Card({ m, host }: { m: CardModel; host: CardHost }) {
  * commands and edits run: its machine, its folder there, what is wrong with reaching it -- a click on it the picker of
  * another machine and folder. */
 function AgentParts({ host, g, a }: { host: CardHost; g: Gatherer; a: Actor }) {
-  const x = host.executor(g, a);
-  const trouble = machineTrouble(host.ctx.home, x.machine, host.ago);
-  const folder = x.folder ? (x.machine === LOCAL ? host.tilde(x.folder) : x.folder) : "";
-  // (a long folder cut at its start, where one folder is told from another: whole in its title)
-  const where = ["Executor", machineLabel(x.machine), folder ? tail(folder, 30) : ""].filter(Boolean).join(" · ");
   return (
     <div className="c-tree c-parts">
       <button
@@ -60,23 +54,10 @@ function AgentParts({ host, g, a }: { host: CardHost; g: Gatherer; a: Actor }) {
         <Html node={host.icon("bubble", 14)} />
         <span className="nm">Chat</span>
       </button>
-      <button
-        className="c-row c-exec"
-        type="button"
-        data-machine={x.machine}
-        title={`Where its commands and edits run${folder ? `: ${folder}` : ""}${x.via === "task" ? " (its task's executor)" : x.via === "local" ? " (this Mac, at its folder)" : ""} · click to move it to another machine or folder`}
-        onClick={() => host.executorPress(g, a)}
-      >
-        <Html node={host.icon("terminal", 14)} />
-        <span className="nm">{where}</span>
-        {trouble ? <span className="st trouble">{trouble}</span> : null}
-      </button>
+      <ExecutorRow host={host} g={g} a={a} />
     </div>
   );
 }
-
-/** A path's end, where it tells one actor's directory from another's. */
-const tail = (t: string, n: number) => (t.length > n ? "…" + t.slice(-(n - 1)) : t);
 
 /** An actor's card: its face and name, its gatherer and harness, its directory, its status, when it last did something
  * and its size, what it was last asked (under its name, if it has one), its recap, what runs in the background, the

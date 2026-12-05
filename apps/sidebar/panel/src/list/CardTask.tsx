@@ -1,12 +1,23 @@
 // A TASK'S AND AN APP'S HOVER CARD (Card.tsx), live in the list and the rail: a task's name, what it holds, "+" and its
-// pencil, its items -- its actors, the lead first, each shown by a click; its apps, each selected by one -- each with its
-// own bookmark or close and a mark taking it out of the task; an app's own, its pencil and ×; their notifications, each
-// opening its app where it says.
+// pencil, its items -- its actors, the lead first, each shown by a click, its executor on a small line under it (a click
+// the picker of where it runs, as its own card's: CardParts' ExecutorRow); its apps, each selected by one -- each with
+// its own bookmark or close and a mark taking it out of the task; an app's own, its pencil and ×; their notifications,
+// each opening its app where it says.
+import { Fragment } from "react";
 import { plural } from "@galaxia/ui/format";
 import { appItem, key, taskId } from "@galaxia/ui/home/keys";
 import { frameOf } from "@galaxia/ui/stage/model";
 import { Html } from "../page/PageNode";
-import { CardAct, EditBox, RowStatus, TabLine, type CardEdit, type CardHost, type Notice } from "./CardParts";
+import {
+  CardAct,
+  EditBox,
+  ExecutorRow,
+  RowStatus,
+  TabLine,
+  type CardEdit,
+  type CardHost,
+  type Notice,
+} from "./CardParts";
 import { titleOf } from "./groups";
 import { PageMenu } from "./Menus";
 import { Face } from "./Parts";
@@ -138,32 +149,36 @@ export function TaskCard({ host, g, t, edit }: { host: CardHost; g: Gatherer; t:
           const [cls, label] = statusOf(ctx, a),
             how = closeHow(ctx, a);
           return (
-            <div key={a.channel} className="c-task-row">
-              <button
-                className="c-row"
-                type="button"
-                title={`Show it · ${host.besideKey}+click to open side by side`}
-                onClick={(ev) => {
-                  host.cardHide();
-                  host.pick(g.name, a.channel, ev);
-                }}
-              >
-                <Face host={host} a={a} />
-                <span className="nm">{actorTitle(a)}</span>
-                <RowStatus cls={cls} label={label} />
-              </button>
-              {/* its own bookmark and close, as its row's; then out of the task (its own mark: not a close) */}
-              {actorSave(host, g, a, !!savedAs(ctx, g.name, a))}
-              {how
-                ? closeButton(
-                    host,
-                    how === "close" ? "Close this session, even mid-turn" : "Never started · remove it from the list",
-                    "Close session",
-                    () => host.closeActor(g, a, how),
-                  )
-                : null}
-              {takeOutButton(host, `Take ${actorTitle(a)} out of the task`, () => host.takeOut(g.name, a.channel))}
-            </div>
+            <Fragment key={a.channel}>
+              <div className="c-task-row">
+                <button
+                  className="c-row"
+                  type="button"
+                  title={`Show it · ${host.besideKey}+click to open side by side`}
+                  onClick={(ev) => {
+                    host.cardHide();
+                    host.pick(g.name, a.channel, ev);
+                  }}
+                >
+                  <Face host={host} a={a} />
+                  <span className="nm">{actorTitle(a)}</span>
+                  <RowStatus cls={cls} label={label} />
+                </button>
+                {/* its own bookmark and close, as its row's; then out of the task (its own mark: not a close) */}
+                {actorSave(host, g, a, !!savedAs(ctx, g.name, a))}
+                {how
+                  ? closeButton(
+                      host,
+                      how === "close" ? "Close this session, even mid-turn" : "Never started · remove it from the list",
+                      "Close session",
+                      () => host.closeActor(g, a, how),
+                    )
+                  : null}
+                {takeOutButton(host, `Take ${actorTitle(a)} out of the task`, () => host.takeOut(g.name, a.channel))}
+              </div>
+              {/* (step 25.3) where its commands run, under it: a click the picker, as its own card's executor */}
+              {host.snapshot ? null : <ExecutorRow host={host} g={g} a={a} under />}
+            </Fragment>
           );
         })}
         {apps.map((o) => (

@@ -235,6 +235,12 @@ button:disabled { opacity: .5; cursor: default; }
 .actor-card .c-acts .task-add { height: 24px; min-width: 24px; border-radius: 6px; }
 .actor-card .c-task-row { display: flex; align-items: center; gap: 2px; }
 .actor-card .c-task-row .c-row { flex: 1 1 auto; min-width: 0; }
+/* an agent's executor on a small line under its row (features/list/CardParts.tsx's ExecutorRow, `under`): set in to its
+   name, muted till hovered; its machine's trouble said as its own card says it */
+.actor-card .c-tree button.c-row.c-under { padding: 0 4px 2px 26px; line-height: 16px; font-size: var(--fs-label); }
+.actor-card .c-row.c-under > svg { flex: none; color: var(--muted); }
+.actor-card .c-row.c-under .nm { color: var(--muted); }
+.actor-card .c-row.c-under:is(:hover, :focus-visible) .nm { color: var(--ink); }
 .actor-card .take-out { flex: none; width: 22px; height: 22px; border: 0; border-radius: 6px; background: none; color: var(--muted);
   display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .actor-card .take-out:is(:hover, :focus-visible) { color: var(--ink); background: var(--wash); outline: none; }   /* out: not a close */

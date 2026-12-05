@@ -5,12 +5,14 @@ import { fireEvent } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { flushSync } from "react-dom";
 import { avatarSrc } from "@galaxia/ui/stage/model";
+import type { ExecutorAt } from "@galaxia/ui/home/executors";
+import { appListedOf } from "../core/api/testing";
 import { mountIn } from "../page/mounts";
 import { Card, type CardHost, type CardModel } from "./Card";
 import { drawRail, drawTotals, forget, loadRail } from "./modes-mount";
 import { buildRail } from "./rail-model";
 import type { RailHost } from "./Rail";
-import { actor, ctxOf, gatherer, viewOf } from "./testing";
+import { actor, app, ctxOf, gatherer, viewOf } from "./testing";
 
 const span = (cls: string) => Object.assign(document.createElement("span"), { className: cls });
 /** A host with every call recorded (`calls`), building plain nodes where the page builds its own. */
@@ -169,6 +171,55 @@ describe("the hover card", () => {
     );
     expect(box.querySelector(".c-exec .nm")?.textContent).toBe("Executor · This Mac · …026/the-parser/checkouts/main");
     expect(box.querySelector(".c-exec")?.getAttribute("title")).toContain(deep);
+  });
+
+  it("a task's: each agent's executor on a small line under its row, a click its picker; an app none (25.5)", () => {
+    const a2 = actor("g", "a2", { name: { text: "Writer", by: "user" } });
+    const gg = gatherer("g", [a1, a2]);
+    const executor = (id: string) => app("g", id, { app: appListedOf("executor", { label: "Executor", panel: null }) });
+    const pad = app("g", "p1", { app: appListedOf("notepad", { label: "Notepad", panel: "panel/index.html" }) });
+    const machines = [
+      { name: "local", reach: [], home: "/h", state: "reachable", since: null, why: null, there: "/h" },
+      { name: "vm", reach: ["ssh"], home: "~/.g", state: "unreachable", since: 1000, why: "gone", there: null },
+    ];
+    const tasked = { a1: 1, "app:x1": 1, a2: 1, "app:x2": 1, "app:p1": 1 };
+    const ctx = ctxOf(
+      { gatherers: [gg], machines, tasks: { g: { tasks: [{ id: 1, name: "Trip" }], tasked } } },
+      { apps: { g: [executor("x1"), executor("x2"), pad] } },
+    );
+    const where: Record<string, ExecutorAt> = {
+      a1: { id: "x1", machine: "local", folder: "/w/csv", via: "own" },
+      a2: { id: "x2", machine: "vm", folder: "~/csv", via: "own" },
+    };
+    const host = hostOf<CardHost>({
+      ctx,
+      ...parts,
+      tilde: (p: string) => `~${p}`,
+      executor: (_g: unknown, a: { channel: string }) => where[a.channel],
+    });
+    drawCard(boxOf(), { what: { kind: "task", g: gg, t: { id: 1, name: "Trip" } }, edit: null }, host);
+    // under each agent's row its executor -- This Mac's folder as ~/, another machine's trouble said -- and the app's
+    // row none; the executors themselves no rows (no panel)
+    const tree = [...box.querySelectorAll(".c-tree > *")].map((r) =>
+      r.classList.contains("c-under") ? `  ${r.textContent}` : (r.querySelector(".nm")?.textContent ?? ""),
+    );
+    expect(tree).toEqual([
+      "Parser",
+      "  Executor · This Mac · ~/w/csv",
+      "Writer",
+      "  Executor · vm · ~/csvunreachable since 1m ago",
+      "Notepad",
+    ]);
+    fireEvent.click(box.querySelectorAll(".c-tree .c-exec.c-under")[1]);
+    expect(calls(host).executorPress).toHaveBeenCalledWith(gg, a2);
+    expect(calls(host).pick?.mock.calls ?? []).toEqual([]); // (not its Chat: its executor's picker)
+    // a snapshot's card: nothing to press, no executor lines
+    drawCard(
+      boxOf(),
+      { what: { kind: "task", g: gg, t: { id: 1, name: "Trip" } }, edit: null },
+      hostOf<CardHost>({ ctx, ...parts, snapshot: true }),
+    );
+    expect(box.querySelectorAll(".c-under")).toHaveLength(0);
   });
 
   it("a folder's, live: its buttons and tree; its name box and its question stay the same elements, drawn again", () => {

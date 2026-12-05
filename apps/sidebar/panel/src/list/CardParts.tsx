@@ -1,7 +1,8 @@
 // THE HOVER CARD's parts (Card.tsx, CardTask.tsx, CardFolder.tsx): what it is drawn from and what it calls of the page
 // (CardHost), and what each kind of card has -- a row's status, a card's own button, the tab it is open in, its name box.
-import type { ExecutorAt } from "@galaxia/ui/home/executors";
+import { LOCAL, machineLabel, machineTrouble, type ExecutorAt } from "@galaxia/ui/home/executors";
 import { useCallback, type MouseEvent, type ReactNode } from "react";
+import { Html } from "../page/PageNode";
 import type { AddItem, ListHost, PageParts } from "./host";
 import type { HungFrom } from "./menu-popup";
 import type { TabAt } from "./rows";
@@ -135,6 +136,34 @@ export function CardAct({ cls, title, icon, run }: { cls: string; title: string;
     </button>
   );
 }
+/** A path's end, where it tells one actor's directory from another's. */
+export const tail = (t: string, n: number) => (t.length > n ? "…" + t.slice(-(n - 1)) : t);
+
+/** (step 25.3) An agent's executor, a row of its card and of its task's: where its commands and edits run -- "Executor ·
+ * <machine> · <folder>", This Mac's folder as ~/..., a long one cut at its start (whole in its title), what is wrong with
+ * reaching that machine -- a click on it the picker of another machine and folder (the host's executorPress). `under`:
+ * a second line under the agent's own row (a task's card), smaller. */
+export function ExecutorRow({ host, g, a, under = false }: { host: CardHost; g: Gatherer; a: Actor; under?: boolean }) {
+  const x = host.executor(g, a);
+  const trouble = machineTrouble(host.ctx.home, x.machine, host.ago);
+  const folder = x.folder ? (x.machine === LOCAL ? host.tilde(x.folder) : x.folder) : "";
+  const where = ["Executor", machineLabel(x.machine), folder ? tail(folder, 30) : ""].filter(Boolean).join(" · ");
+  const via = x.via === "task" ? " (its task's executor)" : x.via === "local" ? " (this Mac, at its folder)" : "";
+  return (
+    <button
+      className={"c-row c-exec" + (under ? " c-under" : "")}
+      type="button"
+      data-machine={x.machine}
+      title={`Where its commands and edits run${folder ? `: ${folder}` : ""}${via} · click to move it to another machine or folder`}
+      onClick={() => host.executorPress(g, a)}
+    >
+      <Html node={host.icon("terminal", under ? 12 : 14)} />
+      <span className="nm">{where}</span>
+      {trouble ? <span className="st trouble">{trouble}</span> : null}
+    </button>
+  );
+}
+
 /** Where an item's task is open in the screen tabs, said. */
 export function TabLine({ host, k }: { host: CardHost; k: string }) {
   const at = host.tabAt(k);
