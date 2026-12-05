@@ -29,18 +29,22 @@ const first = (t: string): string => (t ? t[0].toUpperCase() + t.slice(1) : t);
 
 /** Whether `a` comes with Galaxia (first party: apps/, never uninstalled). */
 export const shipped = (a: CatalogApp): boolean => a.origin === "galaxia";
+
+/** (step 28) Whether `a` connected to Galaxia rather than being installed: forgotten, not uninstalled. */
+export const connected = (a: CatalogApp): boolean => a.origin === "connected";
 /** How many windows show `a`, in every group. */
 export const windows = (a: CatalogApp): number => Object.values(a.open || {}).reduce((x, y) => x + y, 0);
 /** Which agents may use `a`'s instances, in words. */
 export const whoGets = (a: CatalogApp): string =>
   a.access === "group" ? "Every agent of a group" : "The agents in its task";
 
-/** Its version, where it came from and its commit, in one line. */
+/** Its version, where it came from and its commit -- a connected app's, whether it runs -- in one line. */
 export const fromLine = (a: CatalogApp): string =>
   [
     a.version ? `version ${a.version}` : "",
     a.source ? `from ${a.source}` : "",
     a.commit ? `at ${a.commit.slice(0, 7)}` : "",
+    a.origin === "connected" ? `connected to Galaxia · ${a.running ? "running" : "not running now"}` : "",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -54,6 +58,7 @@ export const said = {
   /** Where it came from, as its badge says it. */
   where(a: CatalogApp): string {
     if (shipped(a)) return "Comes with Galaxia";
+    if (connected(a)) return "Connected";
     if (a.origin === "path") return "GALAXIA_APPS_PATH";
     if (a.kind === "git" || a.origin === "index") return short(a.source || "");
     return "From a folder";
@@ -62,6 +67,7 @@ export const said = {
   from(a: CatalogApp): string {
     const v = a.version ? `version ${a.version} · ` : "";
     if (shipped(a)) return `${v}comes with Galaxia`;
+    if (connected(a)) return `${v}connected to Galaxia · ${a.running ? "running" : "not running now"}`;
     if (a.origin === "path") return `${v}in GALAXIA_APPS_PATH`;
     return `${v}from ${a.source || "a folder"}`;
   },
@@ -72,6 +78,7 @@ export const said = {
   },
   /** What it may do, each in words, and where its backend runs. */
   can(a: CatalogApp): string[] {
+    if (connected(a)) return ["Runs on its own, outside Galaxia", ...(a.can || []).map(first)];
     return [
       ...(a.own_process ? ["Run its own process on this computer"] : []),
       ...(a.can || []).map(first),
@@ -85,6 +92,7 @@ export const said = {
   /** How it is kept up to date. */
   upToDate(a: CatalogApp): string {
     if (shipped(a)) return "Updated with Galaxia.";
+    if (connected(a)) return "Updated by itself: it says what it is each time it connects.";
     if (a.origin === "path") return "Updated in GALAXIA_APPS_PATH.";
     if (a.kind === "git") return `Up to date${a.commit ? ` (${a.commit.slice(0, 7)})` : ""}.`;
     return "Install it again to update.";

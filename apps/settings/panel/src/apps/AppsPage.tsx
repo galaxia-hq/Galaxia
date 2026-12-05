@@ -10,7 +10,7 @@ import { useRef, type KeyboardEvent, type ReactNode } from "react";
 import { GlyphIcon } from "@galaxia/ui/Icon";
 import { Meta, Mark, Tokens } from "./Parts";
 import { Choice, Setting } from "./Choice";
-import { kb, said, shipped, whoGets, windows } from "./said";
+import { connected, kb, said, shipped, whoGets, windows } from "./said";
 import {
   busy,
   chooseOnTask,
@@ -287,10 +287,14 @@ function BrokenRow({ broken: b }: { broken: Broken }) {
 function More({ app: a }: { app: CatalogApp }) {
   const update = useCatalog((s) => !!s.updates[a.name]);
   const items: [string, () => void][] = [
-    ...(shipped(a) ? [] : ([["Open", () => openApp(a, !!a.opens_with_agent)]] as [string, () => void][])),
+    ...(shipped(a) || connected(a) // (a connected app's UI is its own: step 28)
+      ? []
+      : ([["Open", () => openApp(a, !!a.opens_with_agent)]] as [string, () => void][])),
     ["Details", () => select(a.name, true)],
     ...(update ? ([["Update…", () => void stageUpdate(a)]] as [string, () => void][]) : []),
-    ...(shipped(a) ? [] : ([["Uninstall…", () => confirmUninstall(a)]] as [string, () => void][])),
+    ...(shipped(a)
+      ? []
+      : ([[connected(a) ? "Forget…" : "Uninstall…", () => confirmUninstall(a)]] as [string, () => void][])),
   ];
   return (
     <Menu.Root modal={false}>
@@ -450,7 +454,7 @@ function Details({ app: a }: { app: CatalogApp }) {
         )}
         {shipped(a) ? null : (
           <button type="button" className="ap-btn" onClick={() => confirmUninstall(a)}>
-            Uninstall…
+            {connected(a) ? "Forget…" : "Uninstall…"}
           </button>
         )}
       </div>

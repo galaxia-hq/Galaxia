@@ -3,7 +3,7 @@
 // over the whole panel: an agent's request is asked whichever part of Settings shows.
 import * as D from "@radix-ui/react-dialog";
 import { useState, type ReactNode } from "react";
-import { fromLine, kb, said } from "./said";
+import { connected, fromLine, kb, said } from "./said";
 import { ItCan } from "./ItCan";
 import { Mark } from "./Parts";
 import { answer, closeDialog, install, stage, uninstall, update, useCatalog, type Dialog } from "./store";
@@ -151,13 +151,20 @@ function FromSource({ dialog }: { dialog: Dialog & { kind: "source" } }) {
 function Uninstall({ dialog }: { dialog: Dialog & { kind: "uninstall" } }) {
   const [data, setData] = useState(false);
   const a = dialog.app,
-    broken = dialog.broken;
+    broken = dialog.broken,
+    gone = connected(a); // (step 28: an app that connected is forgotten, not uninstalled)
   const per = Object.entries(a.open || {}).filter(([, n]) => n),
     n = per.reduce((x, [, k]) => x + k, 0);
   return (
     <>
-      <Lead app={a} title={`Uninstall ${a.label}?`} sub={broken ? "it couldn't load" : fromLine(a)} />
+      <Lead
+        app={a}
+        title={`${gone ? "Forget" : "Uninstall"} ${a.label}?`}
+        sub={broken ? "it couldn't load" : fromLine(a)}
+      />
       <ul>
+        {gone && a.running ? <li>It is running now: stop it first, or it connects again at once.</li> : null}
+        {gone ? <li>Galaxia forgets it. If it runs again later, it connects again.</li> : null}
         {broken ? (
           <li>It never loaded, so nothing is open and no agent has its tools.</li>
         ) : (
@@ -177,7 +184,7 @@ function Uninstall({ dialog }: { dialog: Dialog & { kind: "uninstall" } }) {
           {a.data ? `${a.data.path}${a.data.there ? ` · ${kb(a.data.bytes)}` : ""}` : ""}
         </span>
       </label>
-      <Buttons go="Uninstall" kind="danger" run={() => void uninstall(dialog, data)} />
+      <Buttons go={gone ? "Forget" : "Uninstall"} kind="danger" run={() => void uninstall(dialog, data)} />
     </>
   );
 }

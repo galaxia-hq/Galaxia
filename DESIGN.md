@@ -10989,6 +10989,15 @@ connection is trusted for now.
   did. Hosted apps keep their pipes (C2).
 - **The protocol, 1.7:** the hello's `manifest`, `group`, `folder`, `instance`; the wire's README section says the
   WebSocket; tests/galaxia_schema/1.7.json (the public calls unchanged).
+- **Forgetting one** (after C1 landed, ff354e20): an app that connected once stayed known for good, its tools listed to
+  every agent. Now the Apps page lists the apps that connected among the installed ones (`apps.catalog`'s `installed`,
+  `origin` "connected", `running`: the installer's CatalogParts' `connected`), and uninstalling one forgets it
+  (`apps.uninstall`, CatalogParts' `forget`: connected.ts's `forget`, every group's records read first) -- its windows
+  closed, its row dropped and its tools with it, its log deleted, its data kept unless asked -- refused while it runs
+  (it would connect again at once), and never touching an installed app of its name (that one is uninstalled as ever).
+  No call added: Settings' Apps page says "Connected" and "Forget…" (no "Open": its UI is its own), and `galaxia apps
+  uninstall` forgets one. main.ts's catalog parts' settingsOf moved to apps/settings.ts (`shownSettings`), so main.ts is
+  9 lines under its limit again.
 - **Tests:** galaxia/platform/test/connected.test.ts (the hello read and refused, kept and listed, a connection over a
   socket both ways, taken over, gone), http.test.ts (the route), tests/test_connected_apps.py (an app started as a user
   would, against a platform on a test home: its instance opened by its handler, its tool called, killed -- "Memo isn't

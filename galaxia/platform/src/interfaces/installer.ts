@@ -80,4 +80,9 @@ export interface CatalogParts {
   /** (step 23) machines/: machine `name`'s supervisor and its Galaxia folder there, reachable now (null: not one, or
    * unreachable -- `why`) */
   machine?(name: string): { sup: SupervisorCalls; there: string } | { why: string };
+  /** (step 28) apps/: the apps that connected and no installed app's name is, each its manifest and whether it runs */
+  connected?(): { manifest: Manifest; running: boolean }[];
+  /** (step 28) apps/: one of those forgotten (`uninstall`'s) -- its windows closed, its manifest dropped, its log (and
+   * `data`, its data) deleted -> how ("connected"). Error: it runs now, or is none of them */
+  forget?(name: string, data: boolean): Promise<string>;
 }

@@ -21,8 +21,11 @@ export interface CatalogApp {
   name: string;
   label: string;
   description?: string;
-  /** where it is: "home" (installed), "path" (GALAXIA_APPS_PATH), "galaxia" (comes with it), "index", "staged" */
+  /** where it is: "home" (installed), "path" (GALAXIA_APPS_PATH), "galaxia" (comes with it), "index", "staged",
+   * "connected" (step 28: a program Galaxia did not start, which connected to it) */
   origin?: string;
+  /** (step 28) a connected app's: whether it is connected now */
+  running?: boolean;
   kind?: string;
   source?: string;
   version?: string;

@@ -252,11 +252,11 @@ export async function retry(a: CatalogApp): Promise<void> {
 /** Uninstall asked: what follows said first; its data kept unless ticked. `broken`: a folder that couldn't load. */
 export const confirmUninstall = (app: CatalogApp, broken = false): void => show({ kind: "uninstall", app, broken });
 export const uninstall = (d: Dialog & { kind: "uninstall" }, data: boolean): Promise<void> =>
-  step(d, "Uninstalling…", async () => {
+  step(d, d.app.origin === "connected" ? "Forgetting…" : "Uninstalling…", async () => {
     await apps().uninstall(d.app.name, { data });
     closeDialog();
     const kept = data ? "Its data was deleted." : `Its data is kept in ${d.app.data?.path || "its folder"}.`;
-    await done(`Uninstalled ${d.app.label}. ${kept}`, null);
+    await done(`${d.app.origin === "connected" ? "Forgot" : "Uninstalled"} ${d.app.label}. ${kept}`, null);
   });
 
 /** Update (an app from git with a newer commit): fetched and checked first, then what changes said. */

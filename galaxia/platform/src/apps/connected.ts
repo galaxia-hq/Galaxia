@@ -17,10 +17,15 @@
 //   .manifests()                 every app kept, by name: as its manifest says, with no panel of Galaxia's (its UI
 //                                is its own) and no folder (it is installed nowhere)
 //   .holds(name), .dialed(name)  whether `name` is one of these (no installed app of its name); its process, else null
+//   .listing()                   these, each its manifest and whether it runs: the Apps page's (the installer's catalog)
+//   .forget(name, data)          one of these forgotten (the catalog's uninstall): refused while it runs, else its
+//                                windows closed, its manifest dropped and its tools with it, its log deleted (`data`:
+//                                its data folder too)
 //   .process(name)               its DialedProcess, made once: connected or not
 //
 // Kept so an app not running now is still known: its instances stay open, its tools are still listed to agents, a
 // call to one answers that it isn't running.
+import fs from "node:fs";
 import path from "node:path";
 import { checkedOf, installRefusal, parseManifest, tooNew, type Manifest } from "@galaxia/protocol";
 import type { AppPlaces } from "../interfaces/apps.ts";
@@ -328,6 +333,47 @@ export class Connected {
       this.processes.set(name, p);
     }
     return p;
+  }
+
+  /** These, each its manifest and whether it runs now (`listing`, module doc). */
+  listing(): { manifest: Manifest; running: boolean }[] {
+    return [...this.manifests()]
+      .filter(([name]) => this.holds(name))
+      .map(([name, manifest]) => ({ manifest, running: this.connected(name) }));
+  }
+
+  /** App `name` forgotten (module doc), every group's records read first (the caller's) -> "connected". Error: it is
+   * none of these (an installed app's name is the installed app's: never touched here), or it runs now -- forgotten,
+   * it would connect again as it is. */
+  async forget(name: string, data: boolean): Promise<string> {
+    if (!this.holds(name)) throw new Error(`${name} isn't an app that connected here`);
+    const label = this.manifests().get(name)?.label ?? name;
+    if (this.connected(name))
+      throw new Error(`${label} is running: stop it first, or it connects again as soon as it is forgotten`);
+    const host = this.host;
+    if (!host) throw new Error(`${label}: nothing serves the apps yet`);
+    const places = host.places();
+    for (const i of places.all().filter((x) => x.app === name)) await places.close(i.gatherer, i.id, "user");
+    const db = this.store.write(OWNER, TABLE);
+    try {
+      db.prepare(`DELETE FROM ${TABLE} WHERE name = ?`).run(name);
+    } finally {
+      db.close();
+    }
+    this.rows().delete(name);
+    this.parsed.delete(name);
+    this.processes.delete(name);
+    const folder = path.join(this.appsFolder, name);
+    for (const f of fs.existsSync(folder) ? fs.readdirSync(folder) : [])
+      if (f === LOG || f.startsWith(`${LOG}.`) || (data && f === "data"))
+        fs.rmSync(path.join(folder, f), { recursive: true, force: true });
+    try {
+      fs.rmdirSync(folder); // (empty now: nothing of it left)
+    } catch {
+      // (not there, or its data kept)
+    }
+    host.found(); // (its tools gone from what agents are given)
+    return "connected";
   }
 
   /** Whether app `name` is connected now. */

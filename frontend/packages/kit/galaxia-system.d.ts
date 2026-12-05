@@ -239,7 +239,7 @@ export interface GalaxiaSystem {
       handler: string,
       options?: { args?: JSONObject },
     ): Promise<JSONObject>;
-    /** every app installed -- what it gives agents and costs them, what it may do, where it came from, its windows open, its data, its settings -- those it can install from Galaxia's index, the folders that couldn't load, and the agents' requests waiting for the user's answer (each `who`: the agent as the home names it): {installed, available, found, broken, requests}, the app folders read again first (`found`: what changed since) (capability `manage_apps`) */
+    /** every app installed -- what it gives agents and costs them, what it may do, where it came from, its windows open, its data, its settings -- those it can install from Galaxia's index, the folders that couldn't load, and the agents' requests waiting for the user's answer (each `who`: the agent as the home names it): {installed, available, found, broken, requests}, the app folders read again first (`found`: what changed since); (step 28) the apps that connected listed among `installed`, each its `origin` "connected" and whether it is `running` (capability `manage_apps`) */
     catalog(): Promise<JSONObject>;
     /** the apps installed from git that have a newer commit: {name: commit} (asks each source) (capability `manage_apps`) */
     updates(): Promise<JSONObject>;
@@ -251,7 +251,7 @@ export interface GalaxiaSystem {
     retry(name: string): Promise<JSONObject>;
     /** a staged app removed, not installed (capability `manage_apps`) */
     discard(id: string): Promise<void>;
-    /** the app uninstalled: its windows close, its backend stops, agents lose its tools at their next start; its data kept unless `data` -> {name, how} (capability `manage_apps`) */
+    /** the app uninstalled: its windows close, its backend stops, agents lose its tools at their next start; its data kept unless `data` -> {name, how}; (step 28) an app that connected (no installed app of its name) forgotten -- its windows close, its manifest and its tools go, its log is deleted, its data kept unless `data`; refused while it is running, since it would connect again -> {name, how: "connected"} (capability `manage_apps`) */
     uninstall(name: string, options?: { data?: boolean }): Promise<JSONObject>;
     /** (step 23) app `app` placed on machine `machine` (one machines.list names): its folder copied to <its Galaxia folder there>/apps/<app>, Galaxia's SDK beside it (.galaxia/sdk), what was there before replaced -- so an instance opened there (apps.open's `machine`) runs its backend there, on that machine's Python 3 -> {app, machine, folder} (capability `manage_apps`) */
     place(app: string, machine: string): Promise<JSONObject>;

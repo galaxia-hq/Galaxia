@@ -125,6 +125,38 @@ describe("the Apps page", () => {
     expect(fake.made("apps.catalog").length).toBeGreaterThan(1); // (read again: what the page shows follows the home)
   });
 
+  it("a connected app (step 28): said Connected, not opened from here, forgotten from its menu -- not uninstalled", async () => {
+    const memo = {
+      ...CATALOG.installed[0],
+      name: "memo",
+      label: "Memo",
+      origin: "connected",
+      kind: "",
+      source: "",
+      commit: "",
+      running: false,
+      open: { demo: 1 },
+      data: { path: "/home/u/.galaxia/apps/memo/data", bytes: 0, there: false },
+    };
+    const fake = answering({
+      "apps.catalog": { ...CATALOG, installed: [...CATALOG.installed, memo] },
+      "apps.uninstall": { name: "memo", how: "connected" },
+    });
+    await shown();
+    const more = screen.getByRole("button", { name: "More for Memo" });
+    await act(async () => fireEvent.keyDown(more, { key: "Enter" }));
+    expect(screen.queryByRole("menuitem", { name: "Open" })).toBeNull();
+    await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: "Forget…" })));
+    const dialog = screen.getByRole("dialog", { name: "Forget Memo?" });
+    expect(dialog.textContent).toContain("Galaxia forgets it. If it runs again later, it connects again.");
+    expect(dialog.textContent).toContain("connected to Galaxia · not running now");
+    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Forget" })));
+    expect(fake.made("apps.uninstall")).toEqual([{ name: "memo", data: false }]);
+    expect(screen.getByRole("status").textContent).toBe(
+      "Forgot Memo. Its data is kept in /home/u/.galaxia/apps/memo/data.",
+    );
+  });
+
   it("sets an app's own settings in its details: on or off, a choice, a path -- each kept by the server", async () => {
     const settings = [
       {

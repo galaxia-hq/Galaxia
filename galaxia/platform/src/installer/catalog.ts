@@ -14,7 +14,8 @@
 //   install(id, update)   the staged app installed (or, `update`, in place of the one there) -> {name}
 //   staged(id)            a staged app, as `stage` described it: what an agent's request to install it shows the user
 //   retry(name)           an app of the index installed again as the first run installs it -> its state
-//   uninstall(name, data) -> {name, how} ("home": its folder removed)
+//   uninstall(name, data) -> {name, how} ("home": its folder removed; "connected", step 28: an app that connected,
+//                         forgotten -- refused while it runs; an installed app of its name is that one)
 //   updates()             {name: newest commit} of the apps installed from git that have a newer one
 //
 // What the catalog shows that other parts keep -- an app's backend failed, how it opens and its settings (apps/), what
@@ -199,7 +200,19 @@ export class Catalog {
         settings: await this.parts.settingsOf(m),
       });
     }
-    const names = new Set(apps.map(([n]) => n));
+    const connected = this.parts.connected?.() ?? [];
+    for (const { manifest: m, running } of connected) {
+      // (step 28) an app that connected: listed as installed apps are, `origin` "connected"; its uninstall forgets it
+      installed.push({
+        ...this.described(m, "connected"),
+        running,
+        open: windows[m.name] ?? {},
+        data: this.dataOf(m.name),
+        failed: null,
+        settings: await this.parts.settingsOf(m),
+      });
+    }
+    const names = new Set([...apps.map(([n]) => n), ...connected.map((c) => c.manifest.name)]);
     const states = this.firstRun ? this.firstRun.states() : {};
     const available = [];
     for (const e of this.installing.index()) {
@@ -272,6 +285,13 @@ export class Catalog {
     const folder = m
       ? (m.folder as string)
       : ([...found.broken.keys()].find((f) => path.basename(f) === name && this.finding.origin(f) === "home") ?? null);
+    if (folder === null && this.parts.forget && this.parts.connected?.().some((c) => c.manifest.name === name)) {
+      try {
+        return { name, how: await this.parts.forget(name, data) }; // (step 28: an app that connected, forgotten)
+      } catch (err) {
+        throw new InstallError((err as Error).message);
+      }
+    }
     if (folder === null) throw new InstallError(`${name} isn't installed`); // (one that couldn't load: <home>/apps)
     const how = this.installing.uninstall(name, folder, this.finding.origin(folder), data);
     this.finding.refind();

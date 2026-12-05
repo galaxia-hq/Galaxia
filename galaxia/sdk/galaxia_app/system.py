@@ -489,7 +489,8 @@ class SystemApps(parts.Part):
         windows open, its data, its settings -- those it can install from Galaxia's index, the folders that
         couldn't load, and the agents' requests waiting for the user's answer (each `who`: the agent as the home
         names it): {installed, available, found, broken, requests}, the app folders read again first (`found`:
-        what changed since) (capability `manage_apps`)"""
+        what changed since); (step 28) the apps that connected listed among `installed`, each its `origin`
+        "connected" and whether it is `running` (capability `manage_apps`)"""
         return self._call("apps.catalog", {})
 
     def updates(self) -> Dict[str, Any]:
@@ -518,7 +519,10 @@ class SystemApps(parts.Part):
 
     def uninstall(self, name: str, data: Optional[bool] = None) -> Dict[str, Any]:
         """the app uninstalled: its windows close, its backend stops, agents lose its tools at their next start; its
-        data kept unless `data` -> {name, how} (capability `manage_apps`)"""
+        data kept unless `data` -> {name, how}; (step 28) an app that connected (no installed app of its name)
+        forgotten -- its windows close, its manifest and its tools go, its log is deleted, its data kept unless
+        `data`; refused while it is running, since it would connect again -> {name, how: "connected"} (capability
+        `manage_apps`)"""
         return self._call("apps.uninstall", {"name": name, "data": data})
 
     def place(self, app: str, machine: str) -> Dict[str, Any]:

@@ -185,7 +185,9 @@ per group, one per folder: the manifest's `instances`), else a new one, its `ope
 `instance` names, still open. Galaxia keeps the app's last manifest: while it is not connected its instances stay open,
 its tools are still listed to agents, and a call to one answers that it isn't running. A newer connection of the same
 app takes over, the older closed. The connection lost, the app's library connects again, saying its hello again, its
-handlers kept; meanwhile its calls fail `gone` ("not connected"). A process an app runs is no app of its own: the app's
+handlers kept; meanwhile its calls fail `gone` ("not connected"). The Apps page lists it (`apps.catalog`: `origin`
+"connected", `running`), and uninstalling it forgets it (`apps.uninstall`: its windows close, its manifest and tools
+go), refused while it runs -- it would connect again at once. A process an app runs is no app of its own: the app's
 name in its environment (`GALAXIA_APP_PARENT`, which the libraries set), its `connect()` refuses (`not_started`) --
 else it would connect as its parent, and take its connection over.
 

@@ -126,6 +126,34 @@ class ConnectedAppTest(HomeBase):
         self.assertEqual(said, f"echo again (pid {q.pid})")
         self.assertEqual([i.id for i in self.d.instances("g", "memo")], [inst.id])
 
+    def test_listed_with_the_apps_and_forgotten(self):
+        """The Apps page's catalog lists it as connected, running or not; uninstalling it while it runs is refused (it
+        would connect again at once); once it isn't, uninstalling forgets it: its window closed, its tools gone."""
+        p = self.app()
+        inst = self.instance()
+        memo = next(a for a in self.d.get("/api/apps/catalog")["installed"] if a["name"] == "memo")
+        self.assertEqual((memo["origin"], memo["running"], memo["tools"]), ("connected", True, ["memo_echo"]))
+        status, got, _ = self.d.ask("POST", "/api/apps/uninstall", {"name": "memo"})
+        self.assertEqual(status, 400)
+        self.assertIn("Memo is running: stop it first", str(got))
+
+        p.kill()
+        p.wait()
+        end = time.time() + 10
+        while time.time() < end:
+            memo = next(a for a in self.d.get("/api/apps/catalog")["installed"] if a["name"] == "memo")
+            if not memo["running"]:
+                break
+            time.sleep(0.1)
+        self.assertFalse(memo["running"])
+        status, got, _ = self.d.ask("POST", "/api/apps/uninstall", {"name": "memo"})
+        self.assertEqual((status, got), (200, {"name": "memo", "how": "connected"}))
+        self.assertEqual([a["name"] for a in self.d.get("/api/apps/catalog")["installed"] if a["name"] == "memo"], [])
+        self.assertEqual(self.d.instances("g", "memo"), [])
+        status, got, _ = self.d.ask("POST", "/api/apps/uninstall", {"name": "memo"})
+        self.assertEqual(status, 400)                                       # (forgotten: none of that name now)
+        self.assertNotEqual(inst.id, "")
+
     def test_an_installed_app_s_name_refused(self):
         other = tempfile.mkdtemp()
         with open(os.path.join(other, "app.toml"), "w") as fh:

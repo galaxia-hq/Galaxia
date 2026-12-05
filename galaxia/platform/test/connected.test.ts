@@ -122,6 +122,62 @@ describe("the apps that connected", () => {
   });
 });
 
+describe("forgetting a connected app", () => {
+  it("lists them with whether each runs; forgets one not running -- its windows closed, its row, log and (asked) data gone, its tools with it -- and refuses one running or an installed app's", async () => {
+    const { store, apps } = made("forget");
+    const c = new Connected(store, apps, async () => ({}));
+    c.keep("memo", MEMO, 1);
+    c.keep("notes", { ...MEMO, name: "notes" }, 1);
+    c.over(installedOf(["notes"])); // (an installed app named notes: its name the installed one's)
+    const closed: unknown[][] = [];
+    let finds = 0;
+    const open = [
+      { id: "i1", app: "memo", gatherer: "g", folder: null, title: "", data: {}, name: "" },
+      { id: "i2", app: "other", gatherer: "g", folder: null, title: "", data: {}, name: "" },
+    ] as Instance[];
+    c.attach({
+      o: { serve: () => Promise.resolve(null), callsServed: () => [], clock: { now: () => 1 } as never },
+      places: {
+        all: () => open,
+        close: (g: string, id: string, by: string) => {
+          closed.push([g, id, by]);
+          return Promise.resolve();
+        },
+      } as unknown as AppPlaces,
+      find: () => void finds++,
+      say: () => {},
+    });
+    fs.mkdirSync(path.join(apps, "memo", "data"), { recursive: true });
+    fs.writeFileSync(path.join(apps, "memo", "log"), "connected\n");
+    fs.writeFileSync(path.join(apps, "memo", "data", "kept"), "x");
+
+    assert.deepEqual(
+      c.listing().map((x) => [x.manifest.name, x.running]),
+      [["memo", false]],
+    );
+    await assert.rejects(c.forget("notes", false), /isn't an app that connected here/);
+
+    const t = new Fake(); // running: refused, else it would connect again at once
+    c.socket(t).receive(hello());
+    await t.next((m) => "hello" in m);
+    await assert.rejects(c.forget("memo", false), /Memo is running: stop it first/);
+    (c.dialed("memo") as { stop(): Promise<void> }).stop();
+
+    assert.equal(await c.forget("memo", false), "connected");
+    assert.deepEqual(closed, [["g", "i1", "user"]]);
+    assert.ok(finds >= 1);
+    assert.equal(c.holds("memo"), false);
+    assert.deepEqual(c.listing(), []);
+    assert.equal(fs.existsSync(path.join(apps, "memo", "log")), false);
+    assert.equal(fs.readFileSync(path.join(apps, "memo", "data", "kept"), "utf8"), "x"); // (its data kept)
+    assert.equal(new Connected(store, apps, async () => ({})).has("memo"), false); // (and the next platform's)
+
+    c.keep("memo", MEMO, 2); // connected again, then forgotten with its data
+    assert.equal(await c.forget("memo", true), "connected");
+    assert.equal(fs.existsSync(path.join(apps, "memo")), false);
+  });
+});
+
 describe("a connected app's connection", () => {
   it("says the hellos, opens its instance, carries calls both ways; gone, its calls say it isn't running; a newer one takes over", async () => {
     const { store, apps } = made("connection");

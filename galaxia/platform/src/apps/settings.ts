@@ -157,6 +157,20 @@ async function fromConfig(key: string, config: Config): Promise<unknown> {
 // "join", "folder" or "no" -- as the app's manifest says (`on_task`), unless the user chose otherwise for it on the
 // Apps page, app by app. A choice an app can't take (a group app's "join", a value not one of ON_TASK) is not used: the
 // manifest's then. Kept as the app's "on_task" beside its other choices.
+/** Manifest `m`'s [[settings]] as the Apps page shows them: each as declared, with its value now (`values`: its
+ * valuesOf, every one the reader set; else its default). */
+export function shownSettings(m: Manifest, values: Record<string, unknown>): Record<string, unknown>[] {
+  return m.settings.map((x) => ({
+    name: x.name,
+    label: x.label,
+    type: x.type,
+    default: x.default,
+    description: x.description,
+    choices: [...x.choices],
+    value: x.name in values ? values[x.name] : x.default,
+  }));
+}
+
 export const ON_TASK_KEY = "on_task";
 
 const allowedFor = (access: unknown, value: unknown): boolean =>

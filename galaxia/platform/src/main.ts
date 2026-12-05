@@ -50,7 +50,7 @@ import { Panels } from "./apps/panels.ts";
 import { Kept, logsRead } from "./apps/notices.ts";
 import { addRoutes as addAppRoutes, appApi, listedApps } from "./apps/routes.ts";
 import { scheduleHostOf, Schedules } from "./apps/schedules.ts";
-import { listedWithOnTask } from "./apps/settings.ts";
+import { listedWithOnTask, shownSettings } from "./apps/settings.ts";
 import { Files } from "./files/files.ts";
 import { writeOut } from "./connections/http/page_files.ts";
 import { Http } from "./connections/http/http.ts";
@@ -123,18 +123,9 @@ export async function build(o: {
       open: (): Promise<Record<string, Record<string, number>>> => places.windows(),
       failed: (name) => apps?.hosted(name)?.failed ?? null, // apps/': its backend's failure, the reader's choices
       opensWithAgent: (m) => (apps ? apps.settings.opensWithAgent(m) : false),
-      settingsOf: async (m) => {
-        const values = apps ? await apps.settings.valuesOf(m, config) : {};
-        return m.settings.map((x) => ({
-          name: x.name,
-          label: x.label,
-          type: x.type,
-          default: x.default,
-          description: x.description,
-          choices: [...x.choices],
-          value: x.name in values ? values[x.name] : x.default,
-        }));
-      },
+      settingsOf: async (m) => shownSettings(m, apps ? await apps.settings.valuesOf(m, config) : {}),
+      connected: () => listed.connected.listing(), // (step 28) the apps that connected, and forgetting one
+      forget: async (name, data) => (await places.windows(), listed.connected.forget(name, data)),
       tellAgent: async (group, channel, text, record) => apps?.tellAgent(group, channel, text, record),
       machine: (name) => machineAt(name), // (step 23: an app placed on a machine)
     },
