@@ -41,9 +41,8 @@ context and can use every app through one interface.</em></p>
 
 ## Install
 
-You need macOS or Linux, Python 3.11+, [Node.js](https://nodejs.org) 22.13+ and git, and at least one coding agent
-installed and signed in: Claude Code, Codex, Antigravity, OpenCode or Pi. Galaxia runs the ones it finds on your
-machine. Antigravity also needs `GEMINI_API_KEY` set.
+<sub>Requires macOS or Linux, Python 3.11+, [Node.js](https://nodejs.org) 22.13+ (the platform runs on it), git, and a
+coding agent you are signed in to: Claude Code, Codex, Antigravity (with `GEMINI_API_KEY` set), OpenCode or Pi.</sub>
 
 ```bash
 git clone https://github.com/galaxia-hq/Galaxia && cd Galaxia
