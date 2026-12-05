@@ -11,6 +11,7 @@ import { CallLabel, CallView } from "./side/CallView";
 import { foldsOf } from "./store";
 import type { Reply as ReplyData, Turn } from "./types";
 import { currentOf } from "./view";
+import { livePages } from "./page-errors";
 
 /** The harness's own notes in a turn (files.py's `_note`), each a line among the messages, folded to it. */
 export const NOTED: Record<string, string> = {
@@ -53,8 +54,8 @@ export function Reply({ r, i, n, main = false }: { r: ReplyData; i: number; n: n
         {/* its first line, less the markdown's marks */}
         <span className="first">{firstLine(unplanned(text).replace(/`|\*\*|^#{1,6}\s+/gm, ""), 200)}</span>
       </summary>
-      {/* an agent's reply, not a thought: its ```html blocks drawn live */}
-      <Markdown text={text} live={!thought} />
+      {/* an agent's reply, not a thought: its ```html blocks drawn live, their errors offered to send back */}
+      <Markdown text={text} live={!thought && livePages(feed.key)} />
     </details>
   );
 }
@@ -80,7 +81,7 @@ function Noted({ r, id }: { r: ReplyData; id: string }) {
  * opens it as a click on its row does); under it, its final reply once a wait (actors_wait) said it, folded to its first
  * line. One no longer in the home: its name as it was started, no avatar. */
 function Subagent({ r, id }: { r: ReplyData; id: string }) {
-  const { host } = useChat();
+  const { host, feed } = useChat();
   const a = host.actors(null).find((x) => x.channel === r.id) ?? null;
   const name =
     a?.name?.text || firstLine(a?.last_user_message || "", 120) || r.name || `Actor ${String(r.id).slice(0, 8)}`;
@@ -100,7 +101,7 @@ function Subagent({ r, id }: { r: ReplyData; id: string }) {
             <span className="lbl">Replied:</span>
             <span className="first">{firstLine(unplanned(r.text).replace(/`|\*\*|^#{1,6}\s+/gm, ""), 200)}</span>
           </summary>
-          <Markdown text={r.text} live />
+          <Markdown text={r.text} live={livePages(feed.key, "subagent")} />
         </details>
       ) : null}
     </div>

@@ -9,7 +9,7 @@ import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { actorsVersion, linkActors, onActors } from "./actor-links";
 import { drawDiagrams } from "./diagrams";
 import { drawFiles } from "./file-refs";
-import { drawHtmlBlocks, setKeeping } from "./html-blocks";
+import { drawHtmlBlocks, setKeeping, type LiveOptions } from "./html-blocks";
 import { foldKept } from "./highlight/fence";
 import { markdownHtml, splitReply } from "./md";
 import { onTexLoaded, texLoaded } from "./tex";
@@ -18,8 +18,9 @@ export interface MarkdownProps {
   text: string;
   /** each line break kept, for text written as lines rather than as markdown (a subagent's report) */
   breaks?: boolean;
-  /** an agent's reply to the user: its ```html blocks drawn as live pages (html-blocks.ts) -- nowhere else */
-  live?: boolean;
+  /** an agent's reply to the user: its ```html blocks drawn as live pages (html-blocks.ts) -- nowhere else; with
+   * options, what is done with their errors (one object for as long as the box is drawn: a new one draws it again) */
+  live?: boolean | LiveOptions;
 }
 
 export function Markdown({ text, breaks = false, live = false }: MarkdownProps) {
@@ -38,7 +39,9 @@ export function Markdown({ text, breaks = false, live = false }: MarkdownProps) 
   );
 }
 
-function MarkdownBox({ text, breaks, live }: Required<MarkdownProps>) {
+function MarkdownBox({ text, breaks, live: asked }: Required<MarkdownProps>) {
+  const live = !!asked,
+    options = typeof asked === "object" ? asked : undefined;
   useSyncExternalStore(onTexLoaded, texLoaded); // drawn again once KaTeX loads, its math typeset
   const actors = useSyncExternalStore(onActors, actorsVersion); // its links to actors drawn again as they change
   const html = markdownHtml(text, breaks);
@@ -63,8 +66,8 @@ function MarkdownBox({ text, breaks, live }: Required<MarkdownProps>) {
     if (ref.current) drawDiagrams(ref.current);
   }, [html]);
   useLayoutEffect(() => {
-    if (live && ref.current) drawHtmlBlocks(ref.current);
-  }, [html, live]);
+    if (live && ref.current) drawHtmlBlocks(ref.current, options);
+  }, [html, live, options]);
   if (html === null)
     return (
       <div className="md" style={{ whiteSpace: "pre-wrap" }}>

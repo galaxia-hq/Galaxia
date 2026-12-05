@@ -13,6 +13,12 @@
 // from the internet, as such a page may (a chart library from a CDN). Its links open apart (base target _blank, popups
 // out of the sandbox); no forms sent, no dialogs, no top navigation.
 //
+// ERRORS: its own script tells Chat what went wrong in it -- a script's error (its line in the block), a file it
+// couldn't load, a promise it left failing (PageError), MAX_ERRORS a load at most, each cut to ERROR_CHARS -- on the
+// same channel as its height, taken only from that frame's window. Each shown once under the page ("Page error: ..."),
+// and handed to where the box was drawn (LiveOptions' onError: Chat's), which may offer an action beside it (Chat's
+// "Ask to fix"). A page loaded again (a new theme) starts its errors over.
+//
 // LOOK: its page told the theme (data-theme on its <html>, color-scheme), Chat's text colour and font, a transparent
 // background, no margin -- each its own CSS may change. As tall as its content says (its own script posts its height,
 // taken only from that frame's own window: START_PX till it does, MIN_PX to MAX_PX, past that it scrolls in itself).
@@ -30,8 +36,33 @@ export const SANDBOX = "allow-scripts allow-popups allow-popups-to-escape-sandbo
 export const START_PX = 400;
 export const MIN_PX = 24;
 export const MAX_PX = 1600;
-/** What a frame's page posts its height under. */
+/** What a frame's page posts its height under, and an error under. */
 const SAID = "galaxia-html-height";
+const ERRED = "galaxia-html-error";
+/** The most errors a page's load reports, and the most characters of each. */
+export const MAX_ERRORS = 5;
+export const ERROR_CHARS = 300;
+
+/** An error a page reported: a script's (`line`: its line in the block; 0, not known), a file it couldn't load, a
+ * promise it left failing. */
+export interface PageError {
+  kind: "error" | "load" | "rejection";
+  message: string;
+  line: number;
+}
+/** Something to do about a page's error, offered beside it: a button, `done` its words once it has run. */
+export interface PageAction {
+  label: string;
+  title?: string;
+  done?: string;
+  /** false: not done (the button offered again) */
+  run(): unknown;
+}
+/** Where a box's pages run, what is done with their errors (Markdown's `live`): `onError`, each error once as it comes
+ * -- with its block's HTML -- an action to offer beside it, or none. */
+export interface LiveOptions {
+  onError?(err: PageError, block: { html: string }): PageAction | null | undefined | void;
+}
 
 /** Whether a fenced block's info string asks for a live page: just "html". */
 export const isLiveHtml = (lang: string | null | undefined): boolean => /^html$/i.test((lang || "").trim());
@@ -59,7 +90,14 @@ const REPORTER =
   `if(h!==last){last=h;parent.postMessage({said:"${SAID}",height:h},"*");}}` +
   `addEventListener("DOMContentLoaded",function(){if(window.ResizeObserver){var r=new ResizeObserver(post);` +
   `r.observe(document.documentElement);if(document.body)r.observe(document.body);}post();});` +
-  `addEventListener("load",post);})();`;
+  `addEventListener("load",post);` +
+  // its errors: a script's, a file not loaded (caught on the way down), a promise left failing
+  `var n=0;function bad(k,m,l){if(n++>=${MAX_ERRORS})return;` +
+  `parent.postMessage({said:"${ERRED}",kind:k,message:String(m).slice(0,${ERROR_CHARS}),line:+l||0},"*");}` +
+  `addEventListener("error",function(e){var t=e.target;if(t&&t!==window&&t.nodeType===1)` +
+  `bad("load","couldn't load "+(t.src||t.href||t.tagName.toLowerCase()));else bad("error",e.message||e.error,e.lineno);},true);` +
+  `addEventListener("unhandledrejection",function(e){var r=e.reason;bad("rejection",r&&r.message?r.message:r);});` +
+  `})();`;
 
 /** The page a block's `html` is drawn as: told how Chat looks (module doc), its height reported, then the block -- a
  * fragment or a whole document, which the parser merges into this one (its <html>'s attributes, its head's parts). */
@@ -78,8 +116,10 @@ const themeNow = (): Look["theme"] => (document.documentElement.dataset.theme ==
 const html = new WeakMap<HTMLIFrameElement, string>(); // each frame's block's HTML
 const clamp = (h: number) => Math.min(MAX_PX, Math.max(MIN_PX, Math.round(h)));
 
-/** The frame's page (re)loaded, in Chat's look now. */
+/** The frame's page (re)loaded, in Chat's look now: its errors started over. */
 function load(frame: HTMLIFrameElement): void {
+  shown.delete(frame);
+  frame.parentElement?.querySelector(":scope > .md-html-errors")?.remove();
   const box = frame.parentElement || document.body;
   const cs = getComputedStyle(box);
   const theme = themeNow();
@@ -88,21 +128,119 @@ function load(frame: HTMLIFrameElement): void {
   frame.dataset.loaded = theme;
 }
 
-// One listener for every frame's height: a message counts only from a frame's own window, and sets only its height.
+/** The page's frame whose window `source` is, if one is. */
+function frameOf(source: MessageEventSource | null): HTMLIFrameElement | null {
+  if (!source) return null;
+  for (const f of document.querySelectorAll<HTMLIFrameElement>("iframe.md-html-frame"))
+    if (f.contentWindow && f.contentWindow === source) return f;
+  return null;
+}
+
+// One listener for every frame's height and errors: a message counts only from a frame's own window, and changes only
+// that frame's height, or shows an error under it.
 let listening = false;
 function listen(): void {
   if (listening) return;
   listening = true;
   window.addEventListener("message", (ev: MessageEvent) => {
     const m = ev.data as { said?: unknown; height?: unknown } | null;
-    if (!m || m.said !== SAID || typeof m.height !== "number" || !Number.isFinite(m.height)) return;
-    for (const f of document.querySelectorAll<HTMLIFrameElement>("iframe.md-html-frame"))
-      if (f.contentWindow && f.contentWindow === ev.source) {
-        const edges = f.offsetHeight - f.clientHeight; // (its border, where its box's height counts it: Chat's)
-        f.style.height = `${clamp(m.height) + Math.max(0, edges)}px`;
-        return;
-      }
+    if (!m || (m.said !== SAID && m.said !== ERRED)) return;
+    const f = frameOf(ev.source);
+    if (!f) return;
+    if (m.said === ERRED) {
+      const err = errorOf(m);
+      if (err) reported(f, err);
+      return;
+    }
+    if (typeof m.height !== "number" || !Number.isFinite(m.height)) return;
+    const edges = f.offsetHeight - f.clientHeight; // (its border, where its box's height counts it: Chat's)
+    f.style.height = `${clamp(m.height) + Math.max(0, edges)}px`;
   });
+}
+
+/** What a page posted as an error, checked: its kind, its words (cut, "Uncaught " left off), its line. */
+export function errorOf(m: unknown): PageError | null {
+  const o = m as { kind?: unknown; message?: unknown; line?: unknown } | null;
+  if (!o || typeof o !== "object") return null;
+  const message = String(o.message ?? "")
+    .replace(/^Uncaught\s+/, "")
+    .trim()
+    .slice(0, ERROR_CHARS);
+  if (!message) return null;
+  const kind = o.kind === "load" || o.kind === "rejection" ? o.kind : "error";
+  const line = typeof o.line === "number" && Number.isInteger(o.line) && o.line > 0 ? o.line : 0;
+  return { kind, message, line };
+}
+
+/** An error as it is shown under its page. */
+export const errorLine = (err: PageError): string =>
+  `Page error: ${err.message}${err.kind === "error" && err.line ? ` · line ${err.line}` : ""}`;
+
+const shown = new WeakMap<HTMLIFrameElement, Set<string>>(); // each frame's errors shown, since its page loaded
+const optionsBy = new WeakMap<HTMLElement, LiveOptions>(); // each live box's options (drawHtmlBlocks)
+
+/** The options of the live box block `el` is in. */
+function optionsOf(el: HTMLElement): LiveOptions | null {
+  for (let n: HTMLElement | null = el; n; n = n.parentElement) {
+    const o = optionsBy.get(n);
+    if (o) return o;
+  }
+  return null;
+}
+
+/** An error frame `frame`'s page reported: shown once under it, and handed to its box's options (module doc). */
+function reported(frame: HTMLIFrameElement, err: PageError): void {
+  const el = frame.parentElement;
+  if (!el) return;
+  let seen = shown.get(frame);
+  if (!seen) shown.set(frame, (seen = new Set()));
+  const k = `${err.kind}\u0000${err.message}`;
+  if (seen.has(k) || seen.size >= MAX_ERRORS) return;
+  seen.add(k);
+  let list = el.querySelector<HTMLElement>(":scope > .md-html-errors");
+  if (!list) {
+    list = document.createElement("div");
+    list.className = "md-html-errors";
+    list.setAttribute("role", "status");
+    el.append(list);
+  }
+  const row = document.createElement("div");
+  row.className = "md-html-error";
+  const words = document.createElement("span");
+  words.className = "md-html-error-text";
+  words.textContent = errorLine(err);
+  row.append(words);
+  let action: PageAction | null | undefined | void;
+  try {
+    action = optionsOf(el)?.onError?.(err, { html: html.get(frame) || "" });
+  } catch {
+    action = null; // (what Chat does with it, failed: the error still shown)
+  }
+  if (action) row.append(actionButton(action));
+  list.append(row);
+}
+
+/** The button of an action beside an error: run once, its `done` words then; one not done offered again. */
+function actionButton(a: PageAction): HTMLButtonElement {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "md-html-act";
+  b.textContent = a.label;
+  if (a.title) b.title = a.title;
+  b.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    b.disabled = true;
+    void Promise.resolve()
+      .then(() => a.run())
+      .then(
+        (got) => {
+          if (got === false) b.disabled = false;
+          else b.textContent = a.done || a.label;
+        },
+        () => (b.disabled = false),
+      );
+  });
+  return b;
 }
 
 let seeing: IntersectionObserver | null = null;
@@ -198,12 +336,15 @@ export function setKeeping(box: HTMLElement, next: string): void {
   hold.remove();
 }
 
-/** The ```html blocks in `box` -- an agent's reply drawn -- drawn live (module doc). */
-export function drawHtmlBlocks(box: HTMLElement): void {
+/** The ```html blocks in `box` -- an agent's reply drawn -- drawn live (module doc), what is done with their errors
+ * `options`. */
+export function drawHtmlBlocks(box: HTMLElement, options?: LiveOptions): void {
+  if (options) optionsBy.set(box, options);
+  else optionsBy.delete(box);
   if (!box.isConnected) {
     // (a box made before it is put in its pane: drawn once it is there)
     requestAnimationFrame(() => {
-      if (box.isConnected) drawHtmlBlocks(box);
+      if (box.isConnected) drawHtmlBlocks(box, options);
     });
     return;
   }

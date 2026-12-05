@@ -6,6 +6,7 @@
   "exports": {
     "./Markdown": "./src/Markdown.tsx",
     "./md": "./src/md.ts",
+    "./html-blocks": "./src/html-blocks.ts",
     "./actor-links": "./src/actor-links.ts",
     "./file-refs": "./src/file-refs.ts",
     "./tex": "./src/tex.ts",

@@ -234,6 +234,15 @@
 .md .md-html.is-drawn > .code-box, .md .md-html.is-drawn.show-source > .md-html-frame { display: none; }
 .md .md-html.is-drawn.show-source > .code-box { display: block; margin: 0; }
 .md .md-html-frame { display: block; width: 100%; border: 1px solid var(--ring); border-radius: 4px; background: transparent; }
+/* a live page's errors under it (html-blocks.ts), each with what may be done about it (Chat's Ask to fix: page-errors.ts) */
+.md .md-html-errors { display: flex; flex-direction: column; gap: 3px; margin-top: 5px; }
+.md .md-html-error { display: flex; align-items: baseline; gap: 8px; color: var(--critical);
+  font: var(--fs-label)/1.4 system-ui, -apple-system, sans-serif; }
+.md .md-html-error-text { overflow-wrap: anywhere; }
+.md-html-act { flex: none; margin: 0; padding: 1px 8px; font: inherit; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--ring); border-radius: 4px; cursor: pointer; }
+.md-html-act:hover:not(:disabled) { border-color: var(--axis); }
+.md-html-act:disabled { color: var(--muted); cursor: default; }
 .md-mermaid-flip, .md-html-flip { position: absolute; top: 5px; right: 5px; z-index: 1; margin: 0; padding: 1px 7px;
   color: var(--muted); font: var(--fs-label) system-ui, -apple-system, sans-serif; background: var(--surface);
   border: 1px solid var(--ring); border-radius: 4px; cursor: pointer; opacity: 0; transition: opacity .12s; }
