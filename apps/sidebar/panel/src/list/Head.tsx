@@ -5,9 +5,11 @@
 import { StrokeIcon } from "@galaxia/ui/Icon";
 import type { ListHost } from "./host";
 import { ListButtons } from "./ListButtons";
+import { PlusMenu } from "./Menus";
 import { CrewButton, OutsideDrop } from "./Parts";
 
-/** What the head's "+" for an actor on its own opens: its box (features/layout/StartBoxes.tsx's railNewBox), by this key (its data-pop). */
+/** The key (its data-pop) of the head's "+" for an actor on its own, and of the box its menu's "Agent" opens
+ * (frame/starts.ts's railNewBox). */
 export const ALONE_NEW = "self:new";
 
 export function HeadParts({ host, merged }: { host: ListHost; merged: boolean }) {
@@ -21,7 +23,7 @@ export function HeadParts({ host, merged }: { host: ListHost; merged: boolean })
           <StrokeIcon d={host.iconPath("folderNew")} size={15} />
         </button>
       )}
-      <AloneNew host={host} />
+      <AlonePlus host={host} />
       {snap || !merged ? null : <CrewButton host={host} g={null} node="all" />}
       <span className="list-btns">
         <ListButtons info={host.listButtons()} host={host} />
@@ -30,27 +32,9 @@ export function HeadParts({ host, merged }: { host: ListHost; merged: boolean })
   );
 }
 
-/** An actor on its own from its start (group-moves.ts's aloneNew): "+" and an actor's mark, opening its box -- the
- * directory it works in, the harness -- under the head; or, none can start, its title says why. */
-function AloneNew({ host }: { host: ListHost }) {
-  const n = host.aloneNew();
-  if (!n) return null;
-  return (
-    <button
-      className={"alone-new" + (n.busy ? " busy" : "")}
-      type="button"
-      data-pop={ALONE_NEW}
-      disabled={!!n.why || n.off || undefined}
-      title={n.why || "New actor on its own · shares context with no group"}
-      aria-label="New actor on its own"
-      aria-haspopup="dialog"
-      aria-expanded={n.open ? "true" : "false"}
-      onClick={(ev) => host.aloneNewPress(ev.currentTarget)}
-    >
-      <span className="plus" aria-hidden="true">
-        +
-      </span>
-      <StrokeIcon d={host.iconPath("agent")} size={15} />
-    </button>
-  );
+/** An actor on its own from its start: a "+" as a group's or a folder's (Menus.tsx's PlusMenu) -- its menu's "Agent"
+ * line, a harness and a machine picked on it, opening the box for the directory it works in (group-moves.ts's
+ * aloneMenu); none can start: its title says why. */
+function AlonePlus({ host }: { host: ListHost }) {
+  return <PlusMenu host={host} menu={host.aloneMenu} opening={host.aloneOpening} cls="alone-new" />;
 }

@@ -14,7 +14,6 @@
 .gatherer-row .act.start.busy { opacity: 1; }
 .gatherer-row .act.start.busy .badge { animation: term-blink 1s ease-in-out infinite; }
 .gatherer-row .act.start:is(.new-actor, .new-more) svg { display: block; pointer-events: none; }
-.gatherer-row .act.start.new-more svg { stroke-width: 2.4; }
 .gatherer-row .act.start:is(.new-actor, .new-more).busy svg { animation: term-blink 1s ease-in-out infinite; }
 /* the button starting a coordinator agent over the list's head or a folder of groups while it has none, or opening its closed one: the coordinator agents' icon (a group's and a folder's are in their "+" menus; one open is its row, at its node's top) */
 :is(.gatherer-row, .folder-line, .aside-head) .act.start.crew { position: relative; }
@@ -177,14 +176,14 @@ button:disabled { opacity: .5; cursor: default; }
 /* a new folder outside every group is a group (features/list/gatherer-folders.ts's nameGroup): its line while ag makes it */
 .gf-line.making { padding: 0 8px 0 20px; color: var(--ink-2); }
 .gf-line.making .fill { margin-left: 8px; font-size: var(--fs-meta); color: var(--muted); }
-/* the head's "+" for an actor on its own (features/list/group-moves.ts's aloneNew): "+" and an actor, as a group's "+ actor" */
-/* as the folder button beside it: the page's icon button (core/page/base.css's --ib), bare, a wash under the pointer -- two marks
-   wide, "+" and an agent */
-.aside-head .alone-new { display: inline-flex; align-items: center; justify-content: center; gap: 1px; height: var(--ib); padding: 0 6px;
-  margin-left: -4px; border: 0; border-radius: 7px; background: none; color: var(--muted); }
-.aside-head .alone-new:hover:not(:disabled) { color: var(--ink); background: var(--wash); }
+/* the head's "+" for an actor on its own (list/group-moves.ts's aloneMenu): a group's and a folder's "+" (page/layout.css's
+   .g-acts .act, .f-acts .act above) -- the page's icon button (core/page/base.css's --ib), bare, a wash under the pointer
+   and while its menu is open -- as the folder button beside it */
+.aside-head .alone-new { display: inline-grid; place-items: center; width: var(--ib); height: var(--ib); padding: 0; margin-left: -4px;
+  border: 0; border-radius: 7px; background: none; color: var(--muted); cursor: pointer; }
+.aside-head .alone-new:is(:hover, :focus-visible, [aria-expanded="true"]):not(:disabled) { color: var(--ink); background: var(--wash); outline: none; }
 .aside-head .alone-new:disabled { opacity: .45; cursor: default; }
-.aside-head .alone-new svg { display: block; }
+.aside-head .alone-new svg { display: block; pointer-events: none; }
 .aside-head .alone-new.busy svg { animation: term-blink 1s ease-in-out infinite; }
 .start-box.alone-box .note { color: var(--ink-2); font-size: var(--fs-meta); }
 .aside-head.drop-on { background: color-mix(in srgb, var(--s1) 14%, var(--side));

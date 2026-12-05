@@ -11,14 +11,25 @@ const span = (cls: string) => Object.assign(document.createElement("span"), { cl
 afterEach(() => document.body.replaceChildren());
 
 describe("the list's head", () => {
+  /** Its "+" for an actor on its own: its menu (group-moves.ts's aloneMenu), none starting there (`why`) or one. */
+  const alone = (why = "") => ({
+    key: "self:new",
+    busy: false,
+    off: false,
+    title: why || "New actor on its own · shares context with no group",
+    label: "New actor on its own",
+    head: "New on its own",
+    items: why ? [] : [{ text: "Agent", run: () => {} }],
+  });
   const host = (more: Partial<ListHost> = {}) =>
     ({
       snapshot: false,
       outsideCan: () => false,
       outsideDrop: vi.fn(),
       newGroup: vi.fn(),
-      aloneNew: () => ({ why: "", off: false, busy: false, open: false }),
-      aloneNewPress: vi.fn(),
+      aloneMenu: () => alone(),
+      aloneOpening: vi.fn(),
+      icon: () => span("icon"),
       listButtons: () => ({ mode: "list", hidden: false, pane: false }),
       setListMode: vi.fn(),
       setListHidden: vi.fn(),
@@ -34,30 +45,32 @@ describe("the list's head", () => {
       "h2.",
       "div.outside-drop",
       "button.gf-new",
-      "button.alone-new",
+      "button.act start new-actor new-more alone-new", // a group's "+" (Menus.tsx's PlusMenu), its own class besides
       "span.list-btns",
     ]);
     fireEvent.click(container.querySelector(".gf-new")!);
     expect(h.newGroup).toHaveBeenCalled();
-    const alone = container.querySelector<HTMLButtonElement>(".alone-new")!;
-    expect(alone.getAttribute("data-pop")).toBe("self:new");
-    fireEvent.click(alone);
-    expect(h.aloneNewPress).toHaveBeenCalledWith(alone);
+    const plus = container.querySelector<HTMLButtonElement>(".alone-new")!;
+    expect(plus.getAttribute("data-pop")).toBe("self:new");
+    expect(plus.getAttribute("aria-haspopup")).toBe("menu"); // its menu, as a group's "+"
+    expect(plus.getAttribute("aria-label")).toBe("New actor on its own");
+    expect(plus.querySelector(".icon")).not.toBeNull(); // the "+" icon, not "+" written and an actor's mark
+    expect(plus.textContent).toBe("");
     fireEvent.click(container.querySelector(".lb-fold")!);
     expect(h.setListMode).toHaveBeenCalledWith("folded");
     fireEvent.click(container.querySelector(".lb-hide")!);
     expect(h.setListHidden).toHaveBeenCalledWith(true);
   });
   it("in a group of its own's home and in a snapshot, neither the drop nor the new buttons", () => {
-    const { container } = render(<HeadParts host={host({ snapshot: true, aloneNew: () => null })} merged={false} />);
+    const { container } = render(<HeadParts host={host({ snapshot: true, aloneMenu: () => null })} merged={false} />);
     expect([...container.children].map((n) => n.tagName.toLowerCase())).toEqual(["h2", "span"]);
   });
   it("an actor on its own that can't start says why, pressed or not", () => {
-    const h = host({ aloneNew: () => ({ why: "Make a group first", off: false, busy: false, open: false }) });
+    const h = host({ aloneMenu: () => alone("Make a group first") });
     const { container } = render(<HeadParts host={h} merged={true} />);
-    const alone = container.querySelector<HTMLButtonElement>(".alone-new")!;
-    expect(alone.disabled).toBe(true);
-    expect(alone.title).toBe("Make a group first");
+    const plus = container.querySelector<HTMLButtonElement>(".alone-new")!;
+    expect(plus.disabled).toBe(true);
+    expect(plus.title).toBe("Make a group first");
   });
   it("its buttons say the list's shape: folded, hidden; in a pane's page, no hiding; the top bar's, full or not", () => {
     const h = host();

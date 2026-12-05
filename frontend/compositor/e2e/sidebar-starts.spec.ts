@@ -268,7 +268,7 @@ test("the rail's card starts a new actor: its harness picked from a drop-down wh
   await expect(sidePopup(page)).toHaveCount(0);
 });
 
-test("on the home's one database, the Sidebar's head + starts an actor on its own from a box of its own", async ({
+test("on the home's one database, the Sidebar's head + is a group's: its menu's Agent opens a box for an actor on its own", async ({
   page,
 }) => {
   const started = "a1012e00-0000-4000-8000-0000000000f3";
@@ -296,7 +296,18 @@ test("on the home's one database, the Sidebar's head + starts an actor on its ow
   await expect(side(page).locator("#agents .gatherer.alone")).toHaveCount(0);
   const plus = side(page).locator(".aside-head button.alone-new");
   await expect(plus).toHaveAttribute("title", "New actor on its own · shares context with no group");
+  await expect(plus).toHaveClass(/\bnew-more\b/); // a group's "+", in look: the "+" icon alone
+  await expect(plus).toHaveText("");
+  const groupPlus = side(page).locator("#agents .gatherer-row button.new-actor").first();
+  await side(page).locator("#agents .gatherer-row").first().hover();
+  const [head, row] = [(await plus.boundingBox())!, (await groupPlus.boundingBox())!];
+  expect([head.width, head.height]).toEqual([row.width, row.height]); // the same size
   await plus.click();
+  await expect(sideMenu(page).locator(".hd")).toContainText("New on its own"); // and in use: its menu
+  await expect(sideMenu(page).locator("[role=menuitem] .nm")).toHaveText(["Agent"]);
+  await expect(options(page, "Harness")).toHaveText(["Claude Code", "Codex"]);
+  await expect(options(page, "Machine")).toHaveText(["This Mac"]);
+  await menuItem(page, "Agent").click(); // the box asks the directory first, as with no directory known
   const box = sideBox(page);
   await expect(box.locator(".head")).toHaveText("New actor on its own");
   await expect(box).toHaveClass(/alone-box/);

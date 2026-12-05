@@ -36,7 +36,7 @@ import {
   toggleFolder,
 } from "./folders";
 import { GF, GFS, gPicks, pickGatherer } from "./gatherer-folders";
-import { aloneNewInfo, aloneNewPress } from "./group-moves";
+import { aloneMenu, aloneOpening } from "./group-moves";
 import type { ListHost } from "./host";
 import { L, S, snap } from "./link";
 import { collapsed, CTX, renderAgents, setHidden, setSaved, toggleFold, toggleGatherer, togglePick } from "./list";
@@ -89,8 +89,8 @@ export const LIST_HOST: ListHost = {
   outsideCan: () => drag.canOutside(),
   outsideDrop: drag.outsideDropped,
   newGroup: () => startFolderEdit(GF, null, null), // a group (gatherer-folders.ts)
-  aloneNew: aloneNewInfo, // an actor on its own (group-moves.ts)
-  aloneNewPress,
+  aloneMenu, // an actor on its own (group-moves.ts)
+  aloneOpening,
   listButtons: () => listButtonsInfo(),
   setListMode,
   setListHidden,

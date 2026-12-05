@@ -114,7 +114,15 @@ export interface PanesPart {
   pickBeside(gname: string, c: string, ev: AnyEvent): void;
   placeIfShown(): void;
   popButton(): HTMLElement | null;
-  railNewBox(g: Gatherer | null, hs: string[], harness: string, cwd: string, error: string, alone: boolean): object;
+  railNewBox(
+    g: Gatherer | null,
+    hs: string[],
+    harness: string,
+    cwd: string,
+    error: string,
+    alone: boolean,
+    machine?: string,
+  ): object;
   rememberTask(k: string): void;
   /** what is open: its button's key, and what it is (nothing: none) */
   readonly rowPop: { key: string; el: unknown };

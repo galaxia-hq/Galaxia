@@ -16,8 +16,9 @@ import { as, sys } from "./calls";
 import { withOwn } from "./drag-rules";
 import { RULES } from "./drag";
 import { folderById, showFolder } from "./folders";
+import type { AgentPicked } from "./card-wire";
 import { ALONE_NEW } from "./Head";
-import type { AloneNewInfo } from "./host";
+import type { MenuItem, StartMenu } from "./host";
 import { L, S, inPane, snap } from "./link";
 import { collapsed, COLLAPSED_KEY, renderAgents, titleOf } from "./list";
 import { actorTitle } from "./tasks";
@@ -146,11 +147,12 @@ async function followMoved(
     .catch((e: unknown) => L.data.setLive(`Not followed: ${String((e as Error).message || e)}`));
 }
 
-// ---- an actor on its own from its start (groups.py's `start_alone`): the list head's "+" beside its folder button. Its
-// box (features/layout/StartBoxes.tsx's railNewBox, `alone`) asks the directory it works in -- the latest active actor's to
-// start with -- and the harness, any that runs here. It runs under a group of the home's (ag runs every session in
-// one): the shown actor's, else the latest active -- and shares with no one. Only on the home's one database, as every
-// group of one: none with a database per gatherer, as no drop outside every group.
+// ---- an actor on its own from its start (groups.py's `start_alone`): the list head's "+" beside its folder button, a
+// group's "+" in look and use (Menus.tsx's StartPlus): its menu's "Agent" line, the harness and the machine picked on it,
+// opens the box (frame/starts.ts's railNewBox, `alone`) asking the directory it works in -- the latest active actor's to
+// start with -- as a group's with no directory known opens the list's form. It runs under a group of the home's (ag runs
+// every session in one): the shown actor's, else the latest active -- and shares with no one. Only on the home's one
+// database, as every group of one: none with a database per gatherer, as no drop outside every group.
 // its pop-up's key (Head.tsx's ALONE_NEW), and what `state.starting` names while it starts: no group's (a name holds no
 // ":", a group of one's ends in an id)
 export { ALONE_NEW };
@@ -163,24 +165,39 @@ export function aloneUnder(): Gatherer | null {
   const shown = state.selected && real.find((g) => g.name === state.selected![0]);
   return shown || [...real].sort((x, y) => (y.last || 0) - (x.last || 0))[0] || null;
 }
-export function aloneNewInfo(): AloneNewInfo | null {
+/** The head's "+" for an actor on its own, as a group's "+" is (startMenu): its menu -- "Agent", its harness's and its
+ * machine's drop-downs, opening the box with what they picked -- headed "New on its own"; its button's key (the box's
+ * too), it starting (busy), something starting anywhere (off). No items: none can start (`title` says why). None: no
+ * such "+" here. No face on its line: a group of one's avatar is picked as it starts, not the group it runs under's. */
+export function aloneMenu(): StartMenu | null {
   const state = S();
   if (snap() || inPane() || !state.home!.merged) return null;
-  const hs = L.panes.startable(),
-    g = aloneUnder();
+  const P = L.panes,
+    hs = P.startable();
+  const why = !aloneUnder() ? "Make a group first" : !hs.length ? P.noHarness() : "";
+  const items: MenuItem[] = why
+    ? []
+    : P.agentItems(hs).map(({ h, ...it }) => ({
+        ...it,
+        run: (button: HTMLElement, picked?: AgentPicked) =>
+          P.openPop(
+            ALONE_NEW,
+            button,
+            P.railNewBox(aloneUnder(), hs, picked?.harness || h, P.startCwd(everyActor()), "", true, picked?.machine),
+          ),
+      }));
   return {
-    why: !g ? "Make a group first" : !hs.length ? L.panes.noHarness() : "",
+    key: ALONE_NEW,
     busy: !!state.starting && state.starting.gatherer === ALONE_NEW,
     off: !!state.starting,
-    open: L.panes.rowPop.key === ALONE_NEW,
+    title: why || "New actor on its own · shares context with no group",
+    label: "New actor on its own",
+    head: "New on its own",
+    items,
   };
 }
-export function aloneNewPress(button: HTMLElement): void {
-  const P = L.panes;
-  if (P.rowPop.key === ALONE_NEW) return P.closePop();
-  const hs = P.startable();
-  P.openPop(ALONE_NEW, button, P.railNewBox(aloneUnder(), hs, hs[0], P.startCwd(everyActor()), "", true));
-}
+/** Its "+" pressed: any drop-down or box of the page's open, closed (a group's "+": startOpening). */
+export const aloneOpening = (): void => L.panes.closePops();
 
 // ---- an actor on its own: a group of one (groups.py's `alone`, `self:<channel>`), listed as its row alone (no head:
 // its title says what it is); it has no coordinator agent. Dragged into a group, it is asked first, as any move between

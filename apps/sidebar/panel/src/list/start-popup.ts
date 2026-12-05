@@ -27,12 +27,23 @@ export const boxShown = (): boolean => !!shown;
 export function closeBox(): void {
   shown?.close();
 }
+const watchers = new Set<() => void>();
+/** `told` each time what is open of the start pieces changes (popOpen) -- a menu's button (Menus.tsx's), to say it has
+ * something open while a box one of its items opened hangs from it. -> what stops it. */
+export function watchPop(told: () => void): () => void {
+  watchers.add(told);
+  return () => {
+    watchers.delete(told);
+  };
+}
+
 /** Something of the start pieces open from `key`'s button (`button`), or none (key ""): told its button. */
 export function popOpen(key: string, button: HTMLElement | null): void {
   if (rowPop.el && rowPop.el !== button) rowPop.el.setAttribute("aria-expanded", "false");
   rowPop.key = key;
   rowPop.el = button;
   button?.setAttribute("aria-expanded", key ? "true" : "false");
+  for (const told of watchers) told();
 }
 
 /** Box `wire` opened from `at`, its key `key`: `go(said)` what the reader's choice starts -- a start box's harness and

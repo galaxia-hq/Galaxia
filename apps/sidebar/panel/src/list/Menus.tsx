@@ -7,8 +7,9 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Html } from "../page/PageNode";
 import { AgentLine } from "./AgentLine";
-import type { ListHost, MenuInfo } from "./host";
+import type { ListHost, MenuInfo, StartMenu } from "./host";
 import { focusBack, menuWire, openMenu } from "./menu-popup";
+import { rowPop, watchPop } from "./start-popup";
 import { CrewButton } from "./Parts";
 import type { FolderNode } from "./rows";
 import { GF } from "./tree";
@@ -42,6 +43,10 @@ function MenuPopup({ host, trigger, children, menu, opening, closed }: MenuProps
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const shut = useRef<(() => void) | null>(null);
+  // a box one of its items opened (an app's, the directory's) hanging from it: its menu closed as the box opened, its
+  // button still says it has something open (start-popup.ts's popOpen)
+  const [boxed, setBoxed] = useState(false);
+  useEffect(() => watchPop(() => setBoxed(!!button.current && rowPop.el === button.current)), []);
   useEffect(() => () => shut.current?.(), []); // (its button gone: its menu too)
   useEffect(() => {
     if (!open) return;
@@ -88,7 +93,7 @@ function MenuPopup({ host, trigger, children, menu, opening, closed }: MenuProps
       {...trigger}
       disabled={trigger.disabled || undefined}
       aria-haspopup="menu"
-      aria-expanded={open ? "true" : "false"}
+      aria-expanded={open || boxed ? "true" : "false"}
       onClick={(ev) => {
         stop(ev);
         if (shut.current) shut.current();
@@ -209,10 +214,29 @@ function MenuHere({ host, trigger, children, menu, opening, closed }: MenuProps)
 /** "+": everything that can start there (a new actor on each harness, the apps, a terminal), headed by
  * where -- the folder, else the group -- and its directory; none can start here: a button that says why. */
 function StartPlus({ host, g, f }: { host: ListHost; g: Gatherer; f: Folder | null }) {
-  const s = host.startMenu(g, f);
+  return <PlusMenu host={host} menu={() => host.startMenu(g, f)} opening={() => host.startOpening(g, f)} />;
+}
+
+/** A "+" and its menu (`menu`, made as it opens: a group's or a folder's startMenu, the list head's aloneMenu) -- one
+ * look and one use for every "+" of the list; none can start: a button that says why; `menu` none: no button. `cls`:
+ * a class of its own besides. */
+export function PlusMenu({
+  host,
+  menu,
+  opening,
+  cls = "",
+}: {
+  host: Pick<ListHost, "icon">;
+  menu: () => StartMenu | null;
+  opening: () => void;
+  cls?: string;
+}) {
+  const s = menu();
+  if (!s) return null;
+  const own = cls ? ` ${cls}` : "";
   if (!s.items.length)
     return (
-      <button className="act add" type="button" disabled title={s.title || ""} aria-label={s.title || ""}>
+      <button className={`act add${own}`} type="button" disabled title={s.title || ""} aria-label={s.title || ""}>
         <Html node={host.icon("plus", 16)} />
       </button>
     );
@@ -220,14 +244,14 @@ function StartPlus({ host, g, f }: { host: ListHost; g: Gatherer; f: Folder | nu
     <PageMenu
       host={host}
       trigger={{
-        className: "act start new-actor new-more" + (s.busy ? " busy" : ""),
+        className: "act start new-actor new-more" + own + (s.busy ? " busy" : ""),
         "data-pop": s.key,
         title: s.title || "",
         "aria-label": s.label,
         disabled: s.off,
       }}
-      menu={() => host.startMenu(g, f)}
-      opening={() => host.startOpening(g, f)}
+      menu={menu}
+      opening={opening}
     >
       <Html node={host.icon("plus", 16)} />
     </PageMenu>

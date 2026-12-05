@@ -63,15 +63,6 @@ export interface ListButtonsInfo {
   hidden: boolean;
   pane: boolean;
 }
-/** The head's "+" for an actor on its own: why it can't start one (""), something starting (`off`), it starting
- * (`busy`), its box open (`open`). */
-export interface AloneNewInfo {
-  why: string;
-  off: boolean;
-  busy: boolean;
-  open: boolean;
-}
-
 /** An item of its menu: a new agent (`picks`: its harness and machine drop-downs; `run` given what they said), or an
  * app. */
 export interface AddItem {
@@ -121,8 +112,10 @@ export interface ListHost extends PageParts {
   outsideCan(): boolean;
   outsideDrop(): void;
   newGroup(): void;
-  aloneNew(): AloneNewInfo | null;
-  aloneNewPress(button: HTMLElement): void;
+  /** its "+" for an actor on its own, as a group's "+" (startMenu): its menu (none: no such "+" here) */
+  aloneMenu(): StartMenu | null;
+  /** that "+" pressed: any drop-down or box of the page's open, closed */
+  aloneOpening(): void;
   listButtons(): ListButtonsInfo;
   setListMode(mode: ListButtonsInfo["mode"]): void;
   setListHidden(on: boolean): void;
