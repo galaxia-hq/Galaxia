@@ -184,6 +184,9 @@ You can build apps of your own, in two ways:
   galaxia = connect(group="research")                    # its app.toml from the folder it runs in
   ```
 
+  For a whole example, see [Messenger](examples/messenger/): a messaging app with its own page, where you write to
+  your agents and they answer.
+
 See [Writing an app](https://galaxia-hq.github.io/docs/developers/writing-an-app/) in the docs for both.
 
 ## Desktop app
