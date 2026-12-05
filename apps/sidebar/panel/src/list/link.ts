@@ -4,6 +4,7 @@
 // app/start.ts), each a module's namespace, so a value one of them changes later (the work area, the actor being
 // dragged's task) is read as it is now; what the list reads of each is typed here, and nothing else (checked there).
 import type { AppPane as CoreAppPane, Pane } from "../page/types";
+import type { AgentPicks } from "./card-wire";
 import type { AnyEvent, StartMenu } from "./host";
 import type { HungFrom } from "./menu-popup";
 import type { Actor, AppItem, AppManifest, Folder, Gatherer, ListHome } from "./types";
@@ -128,13 +129,14 @@ export interface PanesPart {
     cwd: string,
     harness: string,
     join: (s: { session_id: string }) => Promise<void>,
+    machine?: string,
   ): Promise<unknown>;
   startable(): string[];
-  /** "Agent" and the small "on <harness>" lines of a "+" (frame/starts.ts's `agentItems`) */
+  /** "Agent" of a "+", its harness and machine drop-downs beside it (frame/starts.ts's `agentItems`) */
   agentItems(
     hs: string[],
     note?: string | null,
-  ): { h: string; mark: Node; text: string; note?: string; depth?: number; small?: boolean }[];
+  ): { h: string; mark: Node; text: string; note?: string; picks: AgentPicks }[];
   readonly taskAppsOpening: Promise<unknown> | null;
   taskKey(gname: string, c: string): string | null;
   taskLayout(k: string): TaskLeft | null;

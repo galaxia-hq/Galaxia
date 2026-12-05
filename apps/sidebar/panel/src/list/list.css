@@ -58,6 +58,13 @@
 .row-menu button.small { padding-top: 1px; padding-bottom: 3px; }
 .row-menu button.small > :is(svg, .badge) { width: 12px; height: 12px; justify-self: center; }
 .row-menu button.small .nm { font-weight: 400; font-size: var(--fs-meta); color: var(--ink-2); }
+/* a new agent's line (AgentLine.tsx): "Agent", then its harness and its machine drop-downs on the same line, a note under
+   them all */
+.row-menu .agent-line { display: grid; grid-template-columns: max-content minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 1px 4px; }
+.row-menu .agent-line .at { grid-column: 1 / -1; padding: 0 8px 3px 34px; color: var(--muted); font-size: var(--fs-meta); line-height: 1.35; }
+.row-menu .agent-line .pick { width: 100%; min-width: 0; padding: 2px 4px; border: 1px solid var(--ring); border-radius: 5px;
+  background: var(--surface); color: var(--ink); font: inherit; font-size: var(--fs-meta); cursor: pointer; }
+.row-menu .agent-line .pick:focus-visible { outline: 2px solid var(--s1); outline-offset: 0; }
 button.primary { background: var(--s1); border-color: var(--s1); color: #fff; }
 button.primary:hover { filter: brightness(1.06); background: var(--s1); }
 button:disabled { opacity: .5; cursor: default; }

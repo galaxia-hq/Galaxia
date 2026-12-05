@@ -73,7 +73,7 @@ function AddAct({ host, g, k, label }: { host: CardHost; g: Gatherer; k: string;
       trigger={{ className: "task-add", "data-pop": add.key, title: add.title, "aria-label": "Add to this task" }}
       menu={() => {
         const m = host.addMenu(g, k);
-        return m && { head: `Add to ${m.where}`, items: m.items };
+        return m && { head: `Add to ${m.where}`, items: m.items.map((it) => ({ ...it, run: (_b, p) => it.run(p) })) };
       }}
       closed={() => host.addClosed()}
     >

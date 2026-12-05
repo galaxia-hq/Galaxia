@@ -3,6 +3,7 @@
 // buttons' menus, a harness's mark, the form for a new actor -- which the list puts in its own elements as they are.
 import type { MouseEvent, KeyboardEvent, DragEvent } from "react";
 import type { BadgeShown, Offered } from "../frame/contributions";
+import type { AgentPicked, AgentPicks } from "./card-wire";
 import type { TaskRow } from "./rows";
 import type { Actor, AppItem, Folder, Gatherer } from "./types";
 
@@ -21,7 +22,8 @@ export interface CrewInfo {
 
 /** An item of a menu of the page's: its mark (else an icon of ICONS), what it is, a note under it; a separator; set in
  * by `depth`. `run`, given the button the menu hangs from: what choosing it does -- a box or a drop-down of its own
- * opened from that button, for some. */
+ * opened from that button, for some; a new agent's line (`picks`: its harness and machine drop-downs), given what they
+ * said. */
 export interface MenuItem {
   sep?: boolean;
   mark?: Node | null;
@@ -29,9 +31,10 @@ export interface MenuItem {
   text: string;
   note?: string | null;
   depth?: number;
-  /** a small line under the item before it: the same, another way ("on Codex" under "Agent") */
+  /** a small line under the item before it: the same, another way */
   small?: boolean;
-  run: (button: HTMLElement) => void;
+  picks?: AgentPicks;
+  run: (button: HTMLElement, picked?: AgentPicked) => void;
 }
 /** A menu of the page's: its heading (a second line under it, muted: `sub`) and its items. */
 export interface MenuInfo {
@@ -69,7 +72,8 @@ export interface AloneNewInfo {
   open: boolean;
 }
 
-/** An item of its menu: a new agent on a harness, or an app. */
+/** An item of its menu: a new agent (`picks`: its harness and machine drop-downs; `run` given what they said), or an
+ * app. */
 export interface AddItem {
   mark: Node | null;
   icon?: string;
@@ -77,7 +81,8 @@ export interface AddItem {
   note?: string;
   depth?: number;
   small?: boolean;
-  run: () => void;
+  picks?: AgentPicks;
+  run: (picked?: AgentPicked) => void;
 }
 
 /** What every view of the list -- the list, the rail, the monitor, a card -- draws as the page draws it. */

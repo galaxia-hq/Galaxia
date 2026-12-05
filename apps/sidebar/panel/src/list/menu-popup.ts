@@ -7,7 +7,7 @@
 // the Sidebar's (a menu, the hover card) opened closes it.
 import type { GalaxiaPopup } from "@galaxia/kit/galaxia";
 import { galaxia } from "../frame/features";
-import type { ItemWire, MenuSaid, MenuWire } from "./card-wire";
+import type { AgentPicked, ItemWire, MenuSaid, MenuWire } from "./card-wire";
 import type { MenuInfo } from "./host";
 
 /** The menu's width (the list's drop-downs': 250 to 380 wide by what they say -- a popup's is set as it opens). */
@@ -36,6 +36,7 @@ export function menuWire(m: MenuInfo, icon: (name: string, size: number) => Node
             note: it.note ?? null,
             depth: it.depth || 0,
             ...(it.small ? { small: true } : {}),
+            ...(it.picks ? { picks: it.picks } : {}),
           },
     ),
   };
@@ -64,12 +65,13 @@ export const menuOpenFrom = (button: HTMLElement | null): boolean => !!shown && 
 /** Whether a menu of the Sidebar's is open now. */
 export const menuShown = (): boolean => !!shown;
 
-/** Menu `wire` opened below `at` (a button, or a place), `run(i)` running the item chosen; `done(why)` once it closes
- * -- "chose", or the page's word: "esc", "away", "closed" (another popup opened), "gone" -> what closes it from here. */
+/** Menu `wire` opened below `at` (a button, or a place), `run(i, picked)` running the item chosen (a new agent's line:
+ * what its drop-downs said); `done(why)` once it closes -- "chose", or the page's word: "esc", "away", "closed"
+ * (another popup opened), "gone" -> what closes it from here. */
 export function openMenu(
   at: HungFrom,
   wire: MenuWire,
-  run: (i: number) => void,
+  run: (i: number, picked?: AgentPicked) => void,
   done: (why: string) => void,
 ): () => void {
   shown?.close();
@@ -97,7 +99,7 @@ export function openMenu(
           const said = m as MenuSaid;
           if (typeof said.chose !== "number") return;
           finish("chose");
-          run(said.chose);
+          run(said.chose, said.picked);
         });
         got.post(wire);
       },

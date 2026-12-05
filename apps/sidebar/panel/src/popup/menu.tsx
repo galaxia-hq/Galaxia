@@ -1,13 +1,15 @@
 // A menu's own page (list/menu-popup.ts): the Sidebar's popup "menu", this app's page again in a frame the page places
 // below the button it hangs from. No connection of its own: its heading and items come from the panel that opened it
-// (MenuWire), the one chosen goes back (its index) -- the panel runs it. Its keys its own as it opens (the page asked
-// for them): the first item in focus, arrows, Home and End between them, a letter to the next item it starts, Enter or
-// Space choosing; Esc is the page's, which closes it.
+// (MenuWire), the one chosen goes back (its index; a new agent's line, with what its harness and machine drop-downs say:
+// list/AgentLine.tsx) -- the panel runs it. Its keys its own as it opens (the page asked for them): the first item in
+// focus, arrows, Home and End between them (a drop-down in focus keeps them, to pick in it), a letter to the next item it
+// starts, Enter or Space choosing; Esc is the page's, which closes it.
 import type { GalaxiaPopupSelf } from "@galaxia/kit/galaxia";
 import { createElement, Fragment } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { MenuSaid, MenuWire } from "../list/card-wire";
+import { AgentLine } from "../list/AgentLine";
 import { takeKeys } from "./keys";
 
 const h = createElement;
@@ -22,6 +24,7 @@ export function startMenu(popup: GalaxiaPopupSelf): void {
   const chose = (i: number) => popup.post({ chose: i } satisfies MenuSaid);
   const items = () => [...node.querySelectorAll<HTMLElement>("[role=menuitem]")];
   node.addEventListener("keydown", (ev) => {
+    if (ev.target instanceof HTMLSelectElement) return; // (a drop-down's keys its own: arrows pick in it)
     const all = items(),
       at = all.indexOf(document.activeElement as HTMLElement);
     const go = (i: number) => all[(i + all.length) % all.length]?.focus();
@@ -52,28 +55,37 @@ export function startMenu(popup: GalaxiaPopupSelf): void {
       ...w.items.map((it, i) =>
         it.sep
           ? h("div", { key: `sep${i}`, className: "sep", role: "separator" })
-          : h(
-              "button",
-              {
+          : it.picks
+            ? h(AgentLine, {
                 key: `${i}:${it.text}`,
-                type: "button",
-                role: "menuitem",
-                tabIndex: -1,
-                className: it.small ? "small" : undefined,
-                style: it.depth ? { paddingLeft: `${10 + it.depth * 14}px` } : undefined,
-                onClick: () => chose(i),
-                onPointerMove: (ev: { currentTarget: HTMLElement }) => ev.currentTarget.focus(), // (as a menu's: the pointer's item in focus)
-                ...(it.data || {}),
-              },
-              // (its mark as the panel drew it: in the button's grid as it is)
-              h("span", {
-                className: "mk",
-                style: { display: "contents" },
-                dangerouslySetInnerHTML: { __html: it.html || "" },
-              }),
-              h("span", { className: "nm" }, it.text),
-              it.note ? h("span", { className: "at" }, it.note) : null,
-            ),
+                picks: it.picks,
+                text: it.text || "",
+                note: it.note,
+                button: { tabIndex: -1, onPointerMove: (ev) => ev.currentTarget.focus() },
+                go: (picked) => popup.post({ chose: i, picked } satisfies MenuSaid),
+              })
+            : h(
+                "button",
+                {
+                  key: `${i}:${it.text}`,
+                  type: "button",
+                  role: "menuitem",
+                  tabIndex: -1,
+                  className: it.small ? "small" : undefined,
+                  style: it.depth ? { paddingLeft: `${10 + it.depth * 14}px` } : undefined,
+                  onClick: () => chose(i),
+                  onPointerMove: (ev: { currentTarget: HTMLElement }) => ev.currentTarget.focus(), // (as a menu's: the pointer's item in focus)
+                  ...(it.data || {}),
+                },
+                // (its mark as the panel drew it: in the button's grid as it is)
+                h("span", {
+                  className: "mk",
+                  style: { display: "contents" },
+                  dangerouslySetInnerHTML: { __html: it.html || "" },
+                }),
+                h("span", { className: "nm" }, it.text),
+                it.note ? h("span", { className: "at" }, it.note) : null,
+              ),
       ),
     ];
     flushSync(() => root.render(h(Fragment, null, ...kids)));

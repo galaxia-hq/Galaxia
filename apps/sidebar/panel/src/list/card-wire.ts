@@ -15,9 +15,24 @@ export type WhatWire =
   | { kind: "folder"; f: number; live: boolean; opened: number[]; asking: boolean; here: boolean }
   | { kind: "gatherer"; here: boolean; folded: boolean };
 
+/** The two drop-downs on a new agent's line of a "+" (list/AgentLine.tsx): the harness it runs on -- each its value,
+ * its name and its mark as the panel drew it -- and the machine it runs its commands on -- each its name, as said ("This
+ * Mac" first), and what is wrong with reaching it ("" none) -- with the one of each picked to begin with. */
+export interface AgentPicks {
+  harnesses: { value: string; label: string; html: string }[];
+  machines: { value: string; label: string; trouble: string }[];
+  harness: string;
+  machine: string;
+}
+/** What was picked on that line as it was chosen. */
+export interface AgentPicked {
+  harness: string;
+  machine: string;
+}
+
 /** An item of a menu, drawn: its mark (else its icon) as the panel built it, what it says, a note under it, set in by
  * `depth`, a small line (`small`: the item before it another way); a separator; `data`, attributes of its button (an
- * app's command: its app and name). */
+ * app's command: its app and name); `picks`, a new agent's line, its drop-downs beside it. */
 export interface ItemWire {
   sep?: boolean;
   html?: string;
@@ -26,6 +41,7 @@ export interface ItemWire {
   depth?: number;
   small?: boolean;
   data?: Record<string, string>;
+  picks?: AgentPicks;
 }
 /** A menu, drawn: its heading (`title`, said over it; `sub`, a second line under it) and its items. */
 export interface MenuWire {
@@ -64,8 +80,8 @@ export interface CardWire {
 /** What the reader did in the card: something pressed (`act`, the card's host call of that name, its arguments by id);
  * the pointer on it or off it, the focus in it or out, a menu of it open or shut. */
 export type CardSaid = { act: string; args: unknown[] } | { hover: boolean } | { focus: boolean } | { menu: boolean };
-/** What the reader did in a menu: an item chosen (its index). */
-export type MenuSaid = { chose: number };
+/** What the reader did in a menu: an item chosen (its index) -- a new agent's line, with what its drop-downs say. */
+export type MenuSaid = { chose: number; picked?: AgentPicked };
 
 /** A start box, drawn (popup/start.tsx): what it is (`title`; `alone`, the list head's box for an actor on its own, its
  * note under its title), its directory box (what it is called and holds to start with, `dir`), the folders a click away

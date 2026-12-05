@@ -12,7 +12,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { appNamed, takeApps } from "../frame/apps";
 import { Card } from "../list/Card";
-import type { CardSaid, CardWire, Keys } from "../list/card-wire";
+import type { AgentPicked, CardSaid, CardWire, Keys } from "../list/card-wire";
 import type { CardHost, CardWhat } from "../list/CardParts";
 import { L } from "../list/link";
 import { LIST_HOST } from "../list/list-host";
@@ -136,7 +136,8 @@ export function startCard(popup: GalaxiaPopupSelf): void {
             note: it.note || undefined,
             depth: it.depth || 0,
             small: !!it.small,
-            run: () => act("addRun", i),
+            ...(it.picks ? { picks: it.picks } : {}),
+            run: (picked?: AgentPicked) => act("addRun", i, picked),
           })),
         },
       addClosed: () => act("addClosed"),

@@ -154,7 +154,8 @@ const panes: PanesPart = {
   shownPanels: () => [],
   startCwd: (g) => startCwd(g as { agents: Actor[] }),
   startMenu: ST.startMenu,
-  startSession: (gname, cwd, harness, join) => ST.startSession(gname, cwd, harness, join),
+  startSession: (gname, cwd, harness, join, machine) =>
+    ST.startSession(gname, cwd, harness, join, false, machine || undefined),
   startable: ST.startable,
   agentItems: ST.agentItems,
   taskAppsOpening: null,

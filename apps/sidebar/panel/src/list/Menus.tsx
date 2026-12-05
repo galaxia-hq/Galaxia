@@ -6,6 +6,7 @@
 // of its own (an app's box) opens it from the same button, the menu closed: its second step.
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Html } from "../page/PageNode";
+import { AgentLine } from "./AgentLine";
 import type { ListHost, MenuInfo } from "./host";
 import { focusBack, menuWire, openMenu } from "./menu-popup";
 import { CrewButton } from "./Parts";
@@ -68,9 +69,9 @@ function MenuPopup({ host, trigger, children, menu, opening, closed }: MenuProps
     shut.current = openMenu(
       b,
       menuWire(m, host.icon),
-      (i) => {
+      (i, picked) => {
         const it = m.items[i];
-        if (it && !it.sep) it.run(b);
+        if (it && !it.sep) it.run(b, picked);
       },
       (why) => {
         shut.current = null;
@@ -123,6 +124,7 @@ function MenuHere({ host, trigger, children, menu, opening, closed }: MenuProps)
     if (back) button.current?.focus();
   };
   const keys = (ev: KeyboardEvent<HTMLDivElement>) => {
+    if (ev.target instanceof HTMLSelectElement) return; // (a drop-down's keys its own: arrows pick in it)
     const items = [...(list.current?.querySelectorAll<HTMLElement>("[role=menuitem]") || [])];
     const at = items.indexOf(document.activeElement as HTMLElement);
     const go = (i: number) => items[(i + items.length) % items.length]?.focus();
@@ -169,6 +171,17 @@ function MenuHere({ host, trigger, children, menu, opening, closed }: MenuProps)
           {m.items.map((it, i) =>
             it.sep ? (
               <div key={`sep${i}`} className="sep" role="separator" />
+            ) : it.picks ? (
+              <AgentLine
+                key={`${i}:${it.text}`}
+                picks={it.picks}
+                text={it.text}
+                note={it.note}
+                go={(picked) => {
+                  shut(false);
+                  if (button.current) it.run(button.current, picked);
+                }}
+              />
             ) : (
               <button
                 key={`${i}:${it.text}`}

@@ -78,13 +78,28 @@ export function machineTrouble(
   return m.state || "connecting";
 }
 
-/** The folder offered for an agent's executor on `machine`: on This Mac its own folder; on another machine its
- * folder's name under that machine's home (`~/<name>`). */
-export function folderOn(a: Actor, machine: string): string {
-  const cwd = a.cwd || a.session?.cwd || "";
+/** The folder offered on `machine` for work in `cwd` here: on This Mac `cwd` itself; on another machine its last part
+ * under that machine's home (`~/<name>`). */
+export function folderNamedOn(cwd: string, machine: string): string {
   if (!machine || machine === LOCAL) return cwd;
   const name = cwd.replace(/\/+$/, "").split("/").pop() || "";
   return name ? `~/${name}` : "~";
+}
+/** The folder offered for an agent's executor on `machine` (folderNamedOn's, for its own folder). */
+export const folderOn = (a: Actor, machine: string): string => folderNamedOn(a.cwd || a.session?.cwd || "", machine);
+
+/** The machines one can be put on, This Mac first (machinesOf's): each its name, its name as said, and what is wrong
+ * with reaching it ("" none; machineTrouble's) -- the executor picker's, and a new agent's machine drop-down in a "+"
+ * (the Sidebar's). `ago` says a time. */
+export function machinesOffered(
+  home: { machines?: readonly MachineSeen[] | null },
+  ago: (t: number | null | undefined) => string = () => "",
+): { name: string; label: string; trouble: string }[] {
+  return machinesOf(home).map((m) => ({
+    name: m.name,
+    label: machineLabel(m.name),
+    trouble: machineTrouble(home, m.name, ago),
+  }));
 }
 
 /** What the executor picker offers for an agent's executor (../ExecutorPicker.tsx): its head; the machines, This Mac
@@ -105,10 +120,8 @@ export function executorChoices(
   x: ExecutorAt,
   ago: (t: number | null | undefined) => string = () => "",
 ): ExecutorChoices {
-  const machines = machinesOf(home).map((m) => ({
-    name: m.name,
-    label: machineLabel(m.name),
-    trouble: machineTrouble(home, m.name, ago),
+  const machines = machinesOffered(home, ago).map((m) => ({
+    ...m,
     folder: m.name === x.machine && x.folder ? x.folder : folderOn(a, m.name),
     now: m.name === x.machine,
   }));

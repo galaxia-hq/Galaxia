@@ -12,7 +12,7 @@ import { appItem, key, taskId } from "@galaxia/ui/home/keys";
 import { galaxia } from "../frame/features";
 import { appsFound } from "../frame/apps";
 import { appInfo } from "./apps";
-import type { CardSaid, CardWire, Keys, WhatWire } from "./card-wire";
+import type { AgentPicked, CardSaid, CardWire, Keys, WhatWire } from "./card-wire";
 import type { CardEdit, CardHost, CardModel, CardWhat } from "./CardParts";
 import { folderById } from "./folders";
 import type { AddItem } from "./host";
@@ -125,6 +125,7 @@ function wireOf(m: CardModel, live: boolean, label: string | null, h: CardHost):
         note: it.note,
         ...(it.depth ? { depth: it.depth } : {}),
         ...(it.small ? { small: true } : {}),
+        ...(it.picks ? { picks: it.picks } : {}),
       })),
     },
     start: starts ? { new: h.startInfo("new", g, f), more: h.startInfo("more", g, f) } : { new: null, more: null },
@@ -257,7 +258,7 @@ const ACTS: Record<string, (h: CardHost, ...a: never[]) => void> = {
   takeOut: (h, g: string, k: string) => h.takeOut(g, k),
   openNotice: (h, g: string, id: string, n: object) => h.openNotice(g, id, n),
   dismissNotice: (h, g: string, id: string, n: object) => h.dismissNotice(g, id, n),
-  addRun: (_h, i: number) => adding[i]?.run(),
+  addRun: (_h, i: number, picked?: AgentPicked) => adding[i]?.run(picked),
   addClosed: (h) => h.addClosed(),
   editIn: (h, e: Omit<CardEdit, "n" | "value">) => h.editIn(e),
   editTyped: (h, v: string) => h.editTyped(v),

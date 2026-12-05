@@ -1,10 +1,10 @@
 // The Sidebar's start pieces (step 11: the list the Sidebar's where the page asks, `?sidebar`): a group's and a folder's
-// "+" -- its menu a popup of the Sidebar's, "Agent" starting one there on the home's default harness and a small line
-// under it for each other harness ("on Codex", step 25), an app's "…" opening its box in the menu's place -- the hover
-// card's "+ actor" (its drop-down and its box hung where the card was), the list head's "+" for an actor on its own,
-// and the list's form for a new actor where no directory is known. What starts is shown as a click on its row shows it,
-// its message box given the keys, and where it started kept as the page's start pick, which the next new tab starts
-// from (on the home's default harness).
+// "+" -- its menu a popup of the Sidebar's, "Agent" starting one there, two drop-downs on its line picking its harness
+// (the home's default first) and its machine (This Mac first; step 25), an app's "…" opening its box in the menu's place
+// -- the hover card's "+ actor" (its drop-down and its box hung where the card was), the list head's "+" for an actor on
+// its own, and the list's form for a new actor where no directory is known. What starts is shown as a click on its row
+// shows it, its message box given the keys, and where it started kept as the page's start pick, which the next new tab
+// starts from (on the home's default harness).
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -66,6 +66,20 @@ const menuItem = (page: Page, text: string) =>
   sideMenu(page)
     .getByRole("menuitem")
     .filter({ has: popupPage(page).locator(".nm", { hasText: new RegExp(`^${text}$`) }) });
+/** The drop-down on a new agent's line of a "+" menu: "Harness" or "Machine". */
+const pick = (page: Page, name: "Harness" | "Machine") => sideMenu(page).getByRole("combobox", { name });
+/** A drop-down's options, as said. */
+const options = (page: Page, name: "Harness" | "Machine") => pick(page, name).locator("option");
+/** A machine of Settings -> Machines, as the home lists it (machines.list's). */
+const machine = (name: string, state = "reachable") => ({
+  name,
+  reach: name === "local" ? [] : ["ssh"],
+  home: name === "local" ? "/h" : "~/.galaxia",
+  state,
+  since: null,
+  why: null,
+  there: null,
+});
 
 test("a folder's + in the Sidebar: its Agent starts one there on the default harness -- filed in it, shown, its box given the keys, where it started the next new tab's", async ({
   page,
@@ -115,8 +129,12 @@ test("a folder's + in the Sidebar: its Agent starts one there on the default har
     const menu = (await sidePopup(page).boundingBox())!;
     expect(menu.x + menu.width).toBeGreaterThan(frame.x + frame.width); // past the column's edge: a popup, not cut off
     await expect(sideMenu(page).locator("[role=menuitem] .nm").first()).toHaveText("Agent"); // first, then the apps
-    await expect(menuItem(page, "on Codex")).toHaveClass(/small/); // the other harness: a small line under it
-    await expect(menuItem(page, "Claude Code")).toHaveCount(0);
+    // on its line, its harness (the default picked) and its machine (This Mac picked) -- no line of its own for either
+    await expect(pick(page, "Harness")).toHaveValue("claude");
+    await expect(options(page, "Harness")).toHaveText(["Claude Code", "Codex"]);
+    await expect(pick(page, "Machine")).toHaveValue("local");
+    await expect(options(page, "Machine")).toHaveText(["This Mac"]);
+    await expect(menuItem(page, "on Codex")).toHaveCount(0);
     await menuItem(page, "Agent").click();
     await expect.poll(() => asked).toEqual([{ group: GATHERER, cwd: "/work/demo", harness: "claude" }]);
     await expect.poll(async () => (await treeOf(page)).filed[CLAUDE_CHANNEL]).toBe(ideas); // filed there once started
@@ -149,12 +167,15 @@ test("a folder's + in the Sidebar: its Agent starts one there on the default har
   }
 });
 
-test("the + menu's Agent starts on the home's default harness -- Settings' [start] harness -- a small line for each other", async ({
+test("the + menu's Agent line: its harness drop-down on the home's default -- Settings' [start] harness -- its machine on This Mac, or one of Settings' Machines", async ({
   page,
 }) => {
   const asked: Record<string, unknown>[] = [];
   await sidebarAs(page, {
-    home: startable("/work/demo", ["claude", "codex"], (home) => void (home.start_harness = "codex")),
+    home: startable("/work/demo", ["claude", "codex"], (home) => {
+      home.start_harness = "codex";
+      home.machines = [machine("local"), machine("vm"), machine("box", "unreachable")];
+    }),
     answers: {
       "agents.create": (a) => {
         asked.push(a);
@@ -167,14 +188,24 @@ test("the + menu's Agent starts on the home's default harness -- Settings' [star
   await row.hover();
   await row.locator("button.new-actor").click();
   await expect(menuItem(page, "Agent")).toHaveCount(1);
-  await expect(menuItem(page, "on Claude Code")).toHaveClass(/small/);
-  await expect(menuItem(page, "on Codex")).toHaveCount(0); // (Codex is the Agent's)
-  await menuItem(page, "on Claude Code").click();
-  await expect.poll(() => asked).toEqual([{ group: GATHERER, cwd: "/work/demo", harness: "claude" }]);
+  await expect(pick(page, "Harness")).toHaveValue("codex"); // (the default first)
+  await expect(options(page, "Harness")).toHaveText(["Codex", "Claude Code"]);
+  await expect(pick(page, "Machine")).toHaveValue("local");
+  await expect(options(page, "Machine")).toHaveText(["This Mac", "vm", "box · unreachable"]);
+  // the default: Codex, on This Mac -- no machine named
+  await menuItem(page, "Agent").click();
+  await expect.poll(() => asked).toEqual([{ group: GATHERER, cwd: "/work/demo", harness: "codex" }]);
+  // both picked: Claude Code, its commands on vm, at its folder's last part under the home there
   await row.hover();
   await row.locator("button.new-actor").click();
+  await pick(page, "Harness").selectOption("claude");
+  await pick(page, "Machine").selectOption("vm");
+  await expect(sidePopup(page)).toHaveCount(1); // (picking starts nothing: "Agent" does)
+  expect(asked).toHaveLength(1);
   await menuItem(page, "Agent").click();
-  await expect.poll(() => asked.at(-1)).toEqual({ group: GATHERER, cwd: "/work/demo", harness: "codex" });
+  await expect
+    .poll(() => asked.at(-1))
+    .toEqual({ group: GATHERER, cwd: "/work/demo", harness: "claude", machine: "vm", folder: "~/demo" });
 });
 
 test("the rail's card starts a new actor: its harness picked from a drop-down where the card was, its directory asked in a box there if it fails", async ({
@@ -205,13 +236,14 @@ test("the rail's card starts a new actor: its harness picked from a drop-down wh
   await plus.click();
   // its drop-down where the card was (the card gone), beside the rail
   await expect(sideCard(page)).toHaveCount(0);
-  await expect(sideMenu(page).locator("[role=menuitem] .nm")).toHaveText(["Agent", "on Codex"]);
+  await expect(sideMenu(page).locator("[role=menuitem] .nm")).toHaveText(["Agent"]);
   await expect(sideMenu(page).locator(".hd")).toContainText(`New actor in ${GATHERER}`);
   const menu = await settled(page),
     frame = (await page.locator(SIDE).boundingBox())!;
   expect(menu.x).toBeGreaterThanOrEqual(frame.x + frame.width); // beside the rail, not over it
   expect(hungAlike(menu, at)).toBe(true);
-  await menuItem(page, "on Codex").click();
+  await pick(page, "Harness").selectOption("codex");
+  await menuItem(page, "Agent").click();
   // started in the directory its newest actor works in; that failing, a box asks for one there, saying why
   await expect.poll(() => asked).toEqual([{ group: GATHERER, cwd: "/work/demo", harness: "codex" }]);
   const box = sideBox(page);
@@ -398,7 +430,8 @@ test("an actor's + in the Sidebar starts a new agent in its directory, put in a 
   await row.hover();
   await row.locator(".task-add").click();
   await expect(menuItem(page, "Agent")).toHaveCount(1); // (its note: a new agent in the same directory)
-  await menuItem(page, "on Codex").click();
+  await pick(page, "Harness").selectOption("codex");
+  await menuItem(page, "Agent").click();
   await expect.poll(() => asked.map((x) => x.call)).toEqual(["agents.create", "tree.task"]);
   expect(asked[0].args).toEqual({ group: GATHERER, cwd: "/work/demo", harness: "codex" });
   expect(asked[1].args).toEqual({ group: GATHERER, items: [CLAUDE_CHANNEL, "new-1"] });

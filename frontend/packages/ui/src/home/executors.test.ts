@@ -4,10 +4,12 @@ import {
   appsGiven,
   executorChoices,
   executorOf,
+  folderNamedOn,
   folderOn,
   LOCAL,
   machineLabel,
   machinesOf,
+  machinesOffered,
   machineTrouble,
 } from "./executors";
 import { listFrom } from "./list";
@@ -75,6 +77,13 @@ describe("an agent's executor, as the home says it (step 25)", () => {
       "not listed any more",
     ]);
     expect([folderOn(a1, LOCAL), folderOn(a1, "vm"), folderOn(actorOf("z"), "vm")]).toEqual(["/w/one", "~/one", "~"]);
+    // (a new agent's, by the folder it starts in: a "+"'s machine drop-down)
+    expect([folderNamedOn("/w/one/", "vm"), folderNamedOn("/w/one", LOCAL)]).toEqual(["~/one", "/w/one"]);
+    expect(machinesOffered({ machines }, ago)).toEqual([
+      { name: LOCAL, label: "This Mac", trouble: "" },
+      { name: "box", label: "box", trouble: "" },
+      { name: "vm", label: "vm", trouble: "unreachable since 1000 s" },
+    ]);
   });
 
   it("finds the agents whose own executor runs on a machine", () => {

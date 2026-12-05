@@ -82,7 +82,7 @@ function AddMenu({ host, g, k, title }: { host: ListHost; g: Gatherer; k: string
       trigger={{ className: "task-add", "data-pop": `add:${g.name}:${k}`, title, "aria-label": "Add to this task" }}
       menu={() => {
         const m = host.addMenu(g, k);
-        return m && { head: `Add to ${m.where}`, items: m.items.map((it) => ({ ...it, run: () => it.run() })) };
+        return m && { head: `Add to ${m.where}`, items: m.items.map((it) => ({ ...it, run: (_b, p) => it.run(p) })) };
       }}
     >
       <span className="task-add-in" aria-hidden="true">

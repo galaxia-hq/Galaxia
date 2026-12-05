@@ -11,6 +11,7 @@ import { sys } from "./calls";
 import { keysOf } from "../frame/page";
 import { pressed as pressedItem } from "../frame/shown";
 import { cardDraw, hover } from "./hover-card";
+import type { AgentPicked } from "./card-wire";
 import { fileItems, folderOf, folderPost } from "./folders";
 import type { AddItem, AnyEvent } from "./host";
 import { L, S, inPane, snap } from "./link";
@@ -163,7 +164,7 @@ export function addItems(g: Gatherer, k: string): { where: string; items: AddIte
     items: [
       ...L.panes.agentItems(hs, "a new agent in the same directory").map(({ h: hn, ...it }) => ({
         ...it,
-        run: () => void addToTask(g.name, k, hn),
+        run: (picked?: AgentPicked) => void addToTask(g.name, k, picked?.harness || hn, picked?.machine),
       })),
       ...apps.map((app) =>
         LK.onTask(app) === "folder"
@@ -202,7 +203,7 @@ const itemOf = (gname: string, k: string) => {
     o = g && !a ? appInfo(gname, k.slice(APP_ITEM.length)) : null;
   return { g, a, o };
 };
-async function addToTask(gname: string, k: string, harness: string): Promise<void> {
+async function addToTask(gname: string, k: string, harness: string, machine?: string): Promise<void> {
   const { g, a, o } = itemOf(gname, k);
   if (!g || (!a && !o)) return;
   const cwd = (a ? L.panes.cwdOf(a) : o!.folder) || L.panes.startCwd(g);
@@ -212,15 +213,21 @@ async function addToTask(gname: string, k: string, harness: string): Promise<voi
   await showItemsTask(g, k);
   try {
     // started as any actor is (startSession): listed, shown in Chat -- beside the one it is added to -- its task joined
-    // and its folder taken first
-    await L.panes.startSession(gname, cwd, harness, async (s) => {
-      takeTasks(await sys().tree.task(gname, [to, s.session_id]));
-      if (fid !== null)
-        await folderPost(gname, { do: "file", channels: [s.session_id], folder: fid }, (tree) => {
-          tree.filed[s.session_id] = fid;
-        });
-      void readApps(gname, true);
-    });
+    // and its folder taken first; its commands run on the machine picked on its line
+    await L.panes.startSession(
+      gname,
+      cwd,
+      harness,
+      async (s) => {
+        takeTasks(await sys().tree.task(gname, [to, s.session_id]));
+        if (fid !== null)
+          await folderPost(gname, { do: "file", channels: [s.session_id], folder: fid }, (tree) => {
+            tree.filed[s.session_id] = fid;
+          });
+        void readApps(gname, true);
+      },
+      machine,
+    );
   } catch (e) {
     L.panes.paneNote(`Add an agent: ${(e as Error).message}`);
   }
