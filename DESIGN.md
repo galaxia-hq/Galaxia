@@ -10568,7 +10568,8 @@ the group's to make, messaged, kept or closed -- on any harness.
 ##### 4. The harnesses
 
 `[agents] subagents = "actors" | "harness"` (settings, read at launch): "actors" launches Claude Code with
-`--disallowedTools Agent` and Codex with `-c features.multi_agent=false`. agy keeps its own (no way found to turn it
+`--disallowedTools Agent` and Codex with `-c features.multi_agent=false` (as built, and
+`-c features.multi_agent_v2.disable_native_tools=true`: section 10). agy keeps its own (no way found to turn it
 off). "harness" until the live checks (26.4) pass, then "actors".
 
 ##### 5. What agents are told
@@ -10613,6 +10614,50 @@ setting is "actors".
 4. A subagent closes itself once it has answered, unless told to stay.
 5. Coordinator agents sit in their group and are not private.
 6. Placement: the coordinator agent's folder; else a new folder with P its lead (not P's task).
+
+##### 10. As built (26.4): the setting, the loose ends, the live checks
+
+**The setting** is AgentSettings' `subagents` ("harness" where unset or anything else), read at each launch
+(runtime/launch.py's `own_subagents`, from the registry's `extra_args`: headless and terminal alike) through the harness
+contract's new launcher method `own_subagents_off` (contract 4): Claude Code `--disallowedTools=Agent` (the `=` form --
+the option takes any number of values and would take what follows it); Codex `-c features.multi_agent=false -c
+features.multi_agent_v2.disable_native_tools=true` -- in 0.169 the first only drops the deferred namespace
+multi_agent_v1 (reached through tool_search), and a model whose catalog entry says `multi_agent_version = "v2"`
+(gpt-6-luna, the default here) gets the namespace `collaboration` (spawn_agent, followup_task, send_message,
+wait_agent, ...) whatever the features say, unless its native tools are off (checked against a stub of the API that
+keeps each request: `features.multi_agent_v2=false`, `--disable multi_agent_v2`, `agents.max_depth=0` leave it).
+**Unasked**: each MCP server a launch gives comes with the agent layer's calls an agent makes allowed by name
+(protocols/declared.py's AGENT_CALLS; the launcher's `unasked_args`): `--allowedTools=mcp__<server>__actors_list,...`,
+Codex's `mcp_servers.<server>.tools.<call>.approval_mode="approve"`; the apps' tools as before. **Esc during a wait**:
+utils/rpc's TypeScript client takes a call's `signal` (aborted: its cancel frame, rejected "cancelled"); the MCP route
+keeps the calls under way by endpoint and request id (mcp.ts's `Calls`) and aborts one on `notifications/cancelled`
+or on its POST hung up on (Req's `gone`); agents/tools.ts and the agent service's client pass the signal on, and the
+wait (waits.py, `stopped()`) ends at its next look. **coordinator.md** names the tools first, the shell for a harness
+with none; folders, saves, moves and groups stay the shell's.
+
+Found live and fixed: actors_wait answered a subagent done with no reply when its last answer came after its last tool
+call (its `actors_close`) -- a reply part no next call carries back; the latest turn's reader (service/listing.py's
+`latest`) now reads the answer not yet carried back. `galaxia actors` from a Codex actor the platform started was
+refused as no actor: its thread id (CODEX_THREAD_ID, which the command asks as) is the agent's `harness_id`, now matched
+whole by model/agent.py's `named`. The subagent's note says to call actors_close just before the final reply, and that
+the final reply is the answer (Codex subagents also sent it as a message, as the envelope invites).
+
+The checks (a scratch home, Claude Code on sonnet, Codex on its default gpt-6-luna at low effort, 2026-12-04): (1) a
+Claude parent, two subagents in parallel, one wait: a folder "Subagents of <id>" made where it is filed, the parent its
+lead (role coordinator, `lead`, its avatar served `?frame=hexagon`), both started there with the note, each with an
+executor of its own at the parent's folder on This Mac, both replies whole (after the fix), the folder gone and the
+parent ordinary 2 s after the last closed; Agent in none of its requests; 17 s, 3 parent requests. (2) Codex, the same:
+spawn_agent in every request until the second flag; then none, both closed (through the shell), 18 s. (3) A subagent
+`sleep 90`: one actors_wait of 93 s (Claude), 83 s (Codex), the reply whole. (4) Esc on the parent during its wait: the
+agent service's wait ended within a second, both harnesses. (5) The parent closed: its untouched subagents closed, the
+folder gone, within 2 s, both. (6) A subagent the user messaged kept after its parent closed, the folder with it, both.
+(7) "How many .py files under a folder?", Claude Code on sonnet: as its own Agent 10.8 s, 4 model requests (188k
+characters of requests); as an actor subagent 10.8 s, 5 requests (287k: the subagent's context is a whole actor's).
+**Open**: a subagent closing itself is the model's to do -- 7 of the 11 untouched ones did (Claude 4 of 6, Codex 3 of 5,
+one Codex miss the shell refusal since fixed), a subagent told "answer with just the number" the likeliest to answer
+and stop; one left open keeps its folder and its lead's role until someone closes it.
+So the default stays "harness" for now. Claude Code's Workflow tool (scripts that start its own subagents) and
+ListAgents are left on.
 
 ### Apps: the contract (protocol 1.3)
 
