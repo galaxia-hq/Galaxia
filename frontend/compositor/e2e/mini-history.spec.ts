@@ -45,7 +45,7 @@ test("a minimized pane shows its last message and reply; hovered, the whole conv
   await lines.nth(1).hover();
   const card = chatCard(page); // (a popup of Chat's: its page over the page)
   await expect(card).toBeVisible();
-  await expect(card.locator(".mh-sep")).toHaveCount(7); // every turn
+  await expect(card.locator(".mh-sep")).toHaveCount(9); // every turn (its two answers to its questions each one)
   await expect(card.locator(".mh-head")).toContainText("Done");
   // the latest turn as it went: what it said first, its three calls, the subagent's report, its reply
   expect(await afterLast(card)).toEqual([
@@ -203,7 +203,7 @@ test("a pane beside the page's own, minimized: its card over the page; an earlie
   const card = chatCard(page); // (a popup of Chat's: its page over the page)
   await expect(card).toBeVisible();
   await expect(paneChat(frame).locator(".mh-card")).toHaveCount(0); // not in its pane, no taller than its strip
-  await expect(card.locator(".mh-sep")).toHaveCount(15);
+  await expect(card.locator(".mh-sep")).toHaveCount(16); // (the message sent mid-turn a turn of its own)
   expect(await afterLast(card)).toEqual(["mh-cmd Load skill pro", "mh-reply Ahoy, Bob!", "mh-now "]);
   await expect(lines.nth(1).locator(".ic.at-rest > .mk.ok")).toHaveCount(1);
   const c = await box(card),

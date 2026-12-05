@@ -76,7 +76,7 @@ async function atItsEnd(page: Page): Promise<Place> {
 }
 /** Claude's conversation (in pane `at`), its box shorter than it, read to its end. */
 async function toItsEnd(page: Page, at: At = chat): Promise<Place> {
-  await expect(at(page).locator("#main .fl-earlier")).toHaveText("10 earlier turns · scroll up for more");
+  await expect(at(page).locator("#main .fl-earlier")).toHaveText("11 earlier turns · scroll up for more");
   await talk(page, at).hover();
   await page.mouse.wheel(0, 2000);
   const p = await settled(page, at);
@@ -87,7 +87,7 @@ async function toItsEnd(page: Page, at: At = chat): Promise<Place> {
 /** Claude's conversation (in pane `at`) with its earlier turns pulled in, read halfway down: a turn at the top, not its
  * end. */
 async function halfway(page: Page, at: At = chat): Promise<Place> {
-  for (const left of ["5 earlier turns · scroll up for more", null]) {
+  for (const left of ["6 earlier turns · scroll up for more", "1 earlier turn · scroll up for more", null]) {
     await talk(page, at).evaluate((n) => (n.scrollTop = 0));
     await talk(page, at).hover();
     await page.mouse.wheel(0, -200);
@@ -104,7 +104,7 @@ async function halfway(page: Page, at: At = chat): Promise<Place> {
   await page.mouse.wheel(0, Math.round(span / 2)); // the reader's own scroll down, halfway
   const p = await settled(page, at);
   expect(p.fromEnd).toBeGreaterThan(100);
-  expect(p.drawn).toBe(Array.from({ length: 15 }, (_, n) => n).join(" "));
+  expect(p.drawn).toBe(Array.from({ length: 16 }, (_, n) => n).join(" "));
   return p;
 }
 const upIt = async (page: Page): Promise<Place> => (await atItsEnd(page), halfway(page));
@@ -113,9 +113,9 @@ const upIt = async (page: Page): Promise<Place> => (await atItsEnd(page), halfwa
 async function otherTabAndBack(page: Page) {
   await row(page, CODEX).click();
   await expect(tabs(page)).toHaveCount(2);
-  await expect(chat(page).locator("#main #fl-turn-6")).toContainText("Spawn one subagent");
+  await expect(chat(page).locator("#main #fl-turn-8")).toContainText("Spawn one subagent");
   await tabs(page).nth(0).click();
-  await expect(chat(page).locator("#main #fl-turn-14")).toContainText("probe-greet");
+  await expect(chat(page).locator("#main #fl-turn-15")).toContainText("probe-greet");
 }
 
 for (const [where, readTo] of [
@@ -137,10 +137,10 @@ for (const [where, readTo] of [
   }) => {
     const was = await readTo(page);
     await row(page, CODEX).click({ modifiers: ["Alt"] });
-    await expect(chat(page).locator("#main #fl-turn-6")).toContainText("Spawn one subagent");
+    await expect(chat(page).locator("#main #fl-turn-8")).toContainText("Spawn one subagent");
     await expect(tabs(page)).toHaveCount(1);
     await row(page, CLAUDE).click({ modifiers: ["Alt"] });
-    await expect(chat(page).locator("#main #fl-turn-14")).toContainText("probe-greet");
+    await expect(chat(page).locator("#main #fl-turn-15")).toContainText("probe-greet");
     await backAt(page, was);
   });
 
@@ -173,9 +173,9 @@ for (const [where, readTo] of [
     more = 2;
     sent.again();
     await tabs(page).nth(0).click();
-    await expect(chat(page).locator("#main #fl-turn-16")).toContainText("And then 16?");
+    await expect(chat(page).locator("#main #fl-turn-17")).toContainText("And then 17?");
     if (was.fromEnd <= 1) await backAt(page, was);
-    else await backAt(page, { ...was, drawn: `${was.drawn} 15 16` });
+    else await backAt(page, { ...was, drawn: `${was.drawn} 16 17` });
   });
 }
 
@@ -221,7 +221,7 @@ test("further up: its pane minimized and shown whole again, the conversation is 
   await openActor(page, CLAUDE);
   await addNotepad(page, row(page, CLAUDE)); // above it: the pane can be minimized
   await expect(page.locator("#top-row > .app-pane[data-app=notepad]")).toHaveCount(1);
-  await expect(chat(page).locator("#main .fl-earlier")).toHaveText("10 earlier turns · scroll up for more");
+  await expect(chat(page).locator("#main .fl-earlier")).toHaveText("11 earlier turns · scroll up for more");
   const was = await halfway(page);
   await chat(page).locator("button[aria-label='Minimize the chat']:visible").first().click();
   await expect(chat(page).locator("#main > .chat.mini")).toHaveCount(1);

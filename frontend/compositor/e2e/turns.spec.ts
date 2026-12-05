@@ -49,20 +49,23 @@ test("says how many earlier turns are not drawn, and draws them as the reader sc
 }) => {
   await openActor(page, CLAUDE);
   const earlier = chat(page).locator("#main .fl-earlier");
-  await expect(earlier).toHaveText("10 earlier turns · scroll up for more");
-  expect(await drawn(page)).toEqual(range(10, 14));
+  await expect(earlier).toHaveText("11 earlier turns · scroll up for more");
+  expect(await drawn(page)).toEqual(range(11, 15));
   await pull(page);
-  await expect(earlier).toHaveText("5 earlier turns · scroll up for more");
-  expect(await drawn(page)).toEqual(range(5, 14));
+  await expect(earlier).toHaveText("6 earlier turns · scroll up for more");
+  expect(await drawn(page)).toEqual(range(6, 15));
+  await pull(page);
+  await expect(earlier).toHaveText("1 earlier turn · scroll up for more");
+  expect(await drawn(page)).toEqual(range(1, 15));
   await pull(page);
   await expect(earlier).toHaveCount(0);
-  expect(await drawn(page)).toEqual(range(0, 14));
+  expect(await drawn(page)).toEqual(range(0, 15));
 });
 
 test("keeps what the reader looks at in place as earlier turns come in above it", async ({ page }) => {
   await openActor(page, CLAUDE);
   // its turns drawn: the actor shown before it, made smaller too, is kept at its end as well
-  await expect(chat(page).locator("#main .fl-earlier")).toHaveText("10 earlier turns · scroll up for more");
+  await expect(chat(page).locator("#main .fl-earlier")).toHaveText("11 earlier turns · scroll up for more");
   await page.setViewportSize({ width: 1300, height: 440 }); // the conversation longer than its box
   await expect.poll(() => talk(page).evaluate((n) => n.scrollTop)).toBeGreaterThan(0); // kept at its end, smaller
   // at the top now, its scroll heard -- and it kept there: its frame resized just now, the end it follows may be put
@@ -74,30 +77,30 @@ test("keeps what the reader looks at in place as earlier turns come in above it"
       return talk(page).evaluate((n) => n.scrollTop);
     })
     .toBe(0);
-  const before = (await turn(page, 10).boundingBox())!.y;
+  const before = (await turn(page, 11).boundingBox())!.y;
   // wheels the page makes: they pull, without scrolling as a real one goes on to
-  await turn(page, 10).dispatchEvent("wheel", { deltaY: -200 });
+  await turn(page, 11).dispatchEvent("wheel", { deltaY: -200 });
   await later(page);
-  await turn(page, 10).dispatchEvent("wheel", { deltaY: -200 });
-  await expect(chat(page).locator("#main .fl-earlier")).toHaveText("5 earlier turns · scroll up for more");
-  expect((await turn(page, 10).boundingBox())!.y).toBe(before);
+  await turn(page, 11).dispatchEvent("wheel", { deltaY: -200 });
+  await expect(chat(page).locator("#main .fl-earlier")).toHaveText("6 earlier turns · scroll up for more");
+  expect((await turn(page, 11).boundingBox())!.y).toBe(before);
   expect(await talk(page).evaluate((n) => n.scrollTop)).toBeGreaterThan(0);
 });
 
 test("pulls earlier turns in by a key too, the focus in the conversation", async ({ page }) => {
   await openActor(page, CLAUDE);
-  await turn(page, 10).locator(".fl-user").focus();
+  await turn(page, 11).locator(".fl-user").focus();
   await page.keyboard.press("Home");
   await later(page);
   await page.keyboard.press("Home");
-  await expect(chat(page).locator("#main .fl-earlier")).toHaveText("5 earlier turns · scroll up for more");
+  await expect(chat(page).locator("#main .fl-earlier")).toHaveText("6 earlier turns · scroll up for more");
 });
 
 test("shows an earlier turn's replies and files on a click on its message; its chevron folds the replies", async ({
   page,
 }) => {
   await openActor(page, CLAUDE);
-  const t = turn(page, 12),
+  const t = turn(page, 13),
     message = t.locator(".fl-head .fl-user"),
     chevron = t.locator(".fl-head .fl-fold-btn");
   await expect(t).toHaveClass("fl-turn folded");
@@ -120,7 +123,7 @@ test("shows an earlier turn's replies and files on a click on its message; its c
 test("shows a turn's earlier messages behind its +, and folds them again by its −", async ({ page }) => {
   await openActor(page, CLAUDE);
   await pull(page);
-  await expect(chat(page).locator("#main .fl-earlier")).toHaveText("5 earlier turns · scroll up for more");
+  await expect(chat(page).locator("#main .fl-earlier")).toHaveText("6 earlier turns · scroll up for more");
   const t = turn(page, 7);
   await t.locator(".fl-head .fl-fold-btn").click(); // its replies alone: not its files
   const more = t.locator("button.fl-more");
@@ -141,9 +144,9 @@ test("folds the latest reply to its first line, and keeps it so across views; an
   page,
 }) => {
   await openActor(page, CLAUDE);
-  const reply = turn(page, 14).locator("details.fl-reply.main");
+  const reply = turn(page, 15).locator("details.fl-reply.main");
   await expect(reply).toHaveAttribute("open", "");
-  await mainDot(page, 14);
+  await mainDot(page, 15);
   await expect(reply).not.toHaveAttribute("open");
   await expect(reply.locator("summary .first")).toHaveText("Ahoy, Bob!");
   await expect(reply.locator("summary .first")).toBeVisible();
@@ -153,14 +156,14 @@ test("folds the latest reply to its first line, and keeps it so across views; an
   await chat(page).locator("#controls").getByRole("button", { name: "Chat" }).click();
   await expect(reply).not.toHaveAttribute("open");
   // opened again by a click
-  await mainDot(page, 14);
+  await mainDot(page, 15);
   await expect(reply).toHaveAttribute("open", "");
-  await mainDot(page, 14);
+  await mainDot(page, 15);
   // another actor, then this one again: as at first
   await side(page).locator("#agents .agent", { hasText: CODEX }).click();
-  await expect(turn(page, 6)).toContainText("Spawn one subagent");
+  await expect(turn(page, 8)).toContainText("Spawn one subagent");
   await side(page).locator("#agents .agent", { hasText: CLAUDE }).click();
-  await expect(turn(page, 14)).toContainText("probe-greet");
+  await expect(turn(page, 15)).toContainText("probe-greet");
   await expect(reply).toHaveAttribute("open", "");
 });
 
@@ -168,7 +171,7 @@ test("shows a subagent's report among a turn's messages, folded to its line; thi
   page,
 }) => {
   await openActor(page, CODEX);
-  const report = turn(page, 6).locator("details.fl-reply.noted.report");
+  const report = turn(page, 8).locator("details.fl-reply.noted.report");
   await expect(report.locator("summary .lbl")).toHaveText("Subagent's report:");
   await expect(report.locator("summary .first")).toHaveText("echo_hi");
   await expect(report).not.toHaveAttribute("open");
@@ -192,7 +195,7 @@ test("shows an interrupted turn's latest call and how it stopped; the call opens
   page,
 }) => {
   await openActor(page, CODEX);
-  const t = turn(page, 5),
+  const t = turn(page, 7),
     call = t.locator("details.fl-reply.call");
   await expect(call.locator("summary")).toHaveText("●Ran:sleep 40");
   await expect(t.locator(".fl-stopped")).toHaveText("■Conversation interrupted");
@@ -203,6 +206,7 @@ test("shows an interrupted turn's latest call and how it stopped; the call opens
   await openActor(page, CLAUDE);
   await pull(page);
   await pull(page);
+  await pull(page);
   await expect(chat(page).locator("#main .fl-earlier")).toHaveCount(0);
   const asked = turn(page, 2);
   await asked.locator(".fl-head .fl-user").click();
@@ -210,12 +214,14 @@ test("shows an interrupted turn's latest call and how it stopped; the call opens
   await expect(asked.locator(".fl-stopped")).toHaveText("⎿Interrupted · What should Claude do instead?");
 });
 
-test("joins what was written mid-turn under the turn's message", async ({ page }) => {
+test("draws what was written mid-turn as a message of its own, where it came, stacked on none", async ({ page }) => {
   await openActor(page, CODEX);
-  await expect(turn(page, 4).locator("button.fl-user.joined")).toHaveText("Number you like → Two");
+  await expect(turn(page, 6).locator(".fl-head .fl-user > .tx")).toHaveText("Number you like → Two"); // (an answer to its question)
+  await expect(talk(page).locator(".fl-user.joined")).toHaveCount(0);
   await openActor(page, CLAUDE);
   await pull(page);
-  await expect(turn(page, 8).locator(".fl-user.joined")).toHaveText("Also tell me what 6 times 7 is.");
+  await expect(turn(page, 9).locator(".fl-head .fl-user > .tx")).toHaveText("Also tell me what 6 times 7 is.");
+  await expect(talk(page).locator(".fl-user.joined")).toHaveCount(0);
 });
 
 test("shows the latest turn over: the actor done under it", async ({ page }) => {
@@ -290,13 +296,13 @@ test("draws the actor's first turn once stored, where the actor waved hello", as
   sent.again();
   await chat(page).locator("#controls").getByRole("button", { name: "Chat" }).click();
   await expect(chat(page).locator("#main .fl-grid .fl-talk .fl-turn.on")).toContainText("probe-greet");
-  expect(await drawn(page)).toEqual(range(10, 14));
+  expect(await drawn(page)).toEqual(range(11, 15));
   expect(said.filter((t) => t.startsWith("Not updated"))).toEqual([]);
 });
 
 test("starts every turn over as the setting has them, once it is picked", async ({ page }) => {
   await openActor(page, CLAUDE);
-  const t = turn(page, 12);
+  const t = turn(page, 13);
   await t.locator(".fl-head .fl-user").click();
   await expect(t).toHaveClass("fl-turn shown");
   const pick = async (which: string) => {
@@ -306,7 +312,7 @@ test("starts every turn over as the setting has them, once it is picked", async 
   };
   await pick("whole");
   await expect(t).toHaveClass("fl-turn");
-  await expect(turn(page, 10)).toHaveClass("fl-turn");
+  await expect(turn(page, 11)).toHaveClass("fl-turn");
   await pick("messages");
   await expect(t).toHaveClass("fl-turn folded");
 });
