@@ -259,7 +259,7 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
   "home.seen": { where: "both", params: ["seen"], capability: "home", stream: false },
   "agents.create": {
     where: "both",
-    params: ["group", "cwd?", "harness?", "model?", "permission_mode?", "alone?"],
+    params: ["group", "cwd?", "harness?", "model?", "permission_mode?", "alone?", "machine?", "folder?"],
     capability: "organize",
     stream: false,
   },
@@ -1104,6 +1104,8 @@ export const TYPED: Readonly<{
         "model?": "string",
         "permission_mode?": "string",
         "alone?": "boolean",
+        "machine?": "string",
+        "folder?": "string",
       },
       returns: "object",
       capability: "organize",

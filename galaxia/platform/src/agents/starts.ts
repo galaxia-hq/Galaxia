@@ -2,10 +2,13 @@
 // reads it: a session's row as the agent layer's table has it (the Python server's application_layer/server/apps/
 // organize.py's `start` and `coordinator`, api/sessions.py's routes, rule by rule):
 //
-//     agents.create, POST /api/sessions   {group | gatherer, cwd?, permission_mode?, harness?, model?, alone?}: a new
-//                                         actor (AgentAPI's start; no harness named, the home's default) -> its
-//                                         session; one whose harness has a machine part (Started's `machine`) with its
-//                                         own executor (step 25), opened at its folder, in its task, before it answers
+//     agents.create, POST /api/sessions   {group | gatherer, cwd?, permission_mode?, harness?, model?, alone?, machine?,
+//                                         folder?}: a new actor (AgentAPI's start; no harness named, the home's
+//                                         default) -> its session; one whose harness has a machine part (Started's
+//                                         `machine`) with its own executor (step 25), opened -- on `machine` (none:
+//                                         this one) at `folder` (none: its folder here; on another machine `~/<its
+//                                         last part>`) -- in its task, before it answers; not opened on the machine
+//                                         named, the new actor forgotten and the start refused
 //     agents.coordinator                  {over | gatherer, cwd?, harness?}: the coordinator agent over a node of the
 //                                         list, started (with no message yet) if it has none (relationships/' coordinators)
 //                                         -> its session
@@ -20,16 +23,26 @@ import type { AgentsParts } from "../interfaces/agents.ts";
 import type { Req, Routes } from "../interfaces/http.ts";
 import { answer, HttpError, jsonBody } from "../shared/http_answers.ts";
 import { AGENT_STATUS, agentError } from "./errors.ts";
+import { EXECUTOR, fullPath } from "./executors.ts";
+import { LOCAL } from "../interfaces/machines.ts";
 import { asText } from "../shared/text.ts";
-import { textOrNone, truthy } from "../shared/arguments.ts";
+import { ArgumentError, textOrNone, truthy } from "../shared/arguments.ts";
 
 type Row = Record<string, unknown>;
 
-/** {gatherer, cwd?, permission_mode?, harness?, model?, alone?}: a new session (on the harness named; none, the home's
- * default: [start] harness, else Claude Code) -> the session. `alone`: an actor on its own from its start, run under
- * `gatherer`. Its own executor opened first, where its harness has a machine part (step 25): its first message, which
- * launches it, finds it there. */
+/** {gatherer, cwd?, permission_mode?, harness?, model?, alone?, machine?, folder?}: a new session (on the harness
+ * named; none, the home's default: [start] harness, else Claude Code) -> the session. `alone`: an actor on its own from
+ * its start, run under `gatherer`. Its own executor opened first, where its harness has a machine part (step 25): its
+ * first message, which launches it, finds it there -- on `machine` (none, or `local`: this one) at `folder` (a full
+ * path there; none: its folder here, `~/<its last part>` on another machine). One that can't be on the machine named (a
+ * harness with no machine part, the machine unreachable or not listed): the new actor forgotten -- it never started --
+ * and the start refused, why said. */
 export async function start(parts: AgentsParts, body: Row): Promise<unknown> {
+  const named = truthy(body.machine) ? asText(body.machine).trim() : "";
+  const machine = named && named !== LOCAL ? named : null;
+  const folder = truthy(body.folder) ? asText(body.folder).trim() : null;
+  if (folder !== null && !fullPath(folder))
+    throw new ArgumentError(`${folder}: a full path there, please (/... or ~/...)`);
   const spec = {
     group: truthy(body.gatherer) ? asText(body.gatherer) : "",
     cwd: truthy(body.cwd) ? asText(body.cwd) : "",
@@ -45,8 +58,45 @@ export async function start(parts: AgentsParts, body: Row): Promise<unknown> {
   };
   const started = (await parts.agents.call("start", { spec })) as Row;
   const session = await parts.agents.call("session", { agent: started.agent });
-  if (started.machine === true && session && typeof session === "object") await openExecutor(parts, session as Row);
+  if (!session || typeof session !== "object") return session;
+  const row = session as Row;
+  if (machine === null) {
+    if (started.machine === true) await openExecutor(parts, row, null, folder);
+    return session;
+  }
+  try {
+    if (started.machine !== true)
+      throw new ArgumentError(`${asText(row.harness) || "its harness"} runs its commands on this machine only`);
+    await openThere(parts, row, machine, folder ?? lastPartOn(asText(row.cwd)));
+  } catch (err) {
+    await parts.agents.call("discard", { agent: started.agent }).catch(() => {}); // (never started: nothing kept)
+    throw err;
+  }
   return session;
+}
+
+/** On another machine, a folder here by its last part under the home there: `~/<name>`. */
+const lastPartOn = (cwd: string): string => {
+  const name = cwd.replace(/\/+$/, "").split("/").pop() || "";
+  return name ? `~/${name}` : "~";
+};
+
+/** The new agent of `session` given its own executor on `machine` (another than this one) at `folder` there: the
+ * executor placed on that machine first where it is not yet (hosted.ts's 409), as agents.executor does
+ * (executors.ts's moveExecutor). Thrown: why it could not be. */
+async function openThere(parts: AgentsParts, session: Row, machine: string, folder: string): Promise<void> {
+  if (!parts.ownExecutor) throw new AppError("this platform opens no executor for an agent", 404);
+  const where = { machine, folder };
+  let window: unknown;
+  try {
+    window = await parts.ownExecutor(session, where);
+  } catch (err) {
+    if (!(err instanceof AppError && err.status === 409 && parts.place)) throw err;
+    await parts.place(EXECUTOR, machine);
+    window = await parts.ownExecutor(session, where);
+  }
+  if (window === null || window === undefined)
+    throw new AppError(`${asText(session.session_id) || "the agent"}: no executor to open for it here`, 404);
 }
 
 /** (step 25) The new agent of `session` ({gatherer, session_id, cwd}: its row) given its own executor -- for one whose

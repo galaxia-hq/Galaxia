@@ -19,7 +19,7 @@ import { textOf } from "../shared/text.ts";
 import { AGENT_STATUS, agentError } from "./errors.ts";
 
 /** The executor that comes with Galaxia: the app an agent's own executor is a window of (serving.ts's LOCAL_EXECUTOR). */
-const EXECUTOR = "executor";
+export const EXECUTOR = "executor";
 
 /** Whether `folder` is a full path: `/...`, or `~`/`~/...` (its user's home on the machine it is on). */
 export const fullPath = (folder: string): boolean =>

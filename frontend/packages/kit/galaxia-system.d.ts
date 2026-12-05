@@ -140,10 +140,18 @@ export interface GalaxiaSystem {
     storedEvents(rows: unknown[], options?: { group?: string }): Promise<JSONObject>;
     /** one event, as the transcript shows it, in parts: {row_id, type, parts} (capability `chat`) */
     eventParts(row: number, options?: { group?: string }): Promise<JSONObject>;
-    /** a new actor of `group`, with no message yet -- on `harness` (none: the default), in `cwd`; `alone`: on its own from its start, run under `group` -> its session ({session_id, gatherer, harness, cwd, status, ...}), which agents.send messages (capability `organize`) */
+    /** a new actor of `group`, with no message yet -- on `harness` (none: the default), in `cwd`; `alone`: on its own from its start, run under `group`; its own executor (where its harness has a machine part) on `machine` (none or `local`: the home's own, This Mac; else one machines.list names) at `folder` there (a full path, `~/...` from its user's home there; none: `cwd` on This Mac, else `~/<cwd's last part>`), placed on that machine first where it is not yet -> its session ({session_id, gatherer, harness, cwd, status, ...}), which agents.send messages. Refused, the new actor forgotten: a machine named for a harness with no machine part, or its executor not opened there (the machine unreachable or not listed: gone), a folder that is not a full path (invalid) (capability `organize`) */
     create(
       group: string,
-      options?: { cwd?: string; harness?: string; model?: string; permission_mode?: string; alone?: boolean },
+      options?: {
+        cwd?: string;
+        harness?: string;
+        model?: string;
+        permission_mode?: string;
+        alone?: boolean;
+        machine?: string;
+        folder?: string;
+      },
     ): Promise<JSONObject>;
     /** the coordinator agent over `over` -- "all", "groups:<folder id>" (a folder of groups), "group:<name>", "folder:<id>" -- started, with no message yet, if it has none -> its session (capability `organize`) */
     coordinator(over: string, options?: { cwd?: string; harness?: string }): Promise<JSONObject>;

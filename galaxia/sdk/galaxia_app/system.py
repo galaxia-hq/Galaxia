@@ -344,10 +344,17 @@ class SystemAgents(parts.Part):
         model: Optional[str] = None,
         permission_mode: Optional[str] = None,
         alone: Optional[bool] = None,
+        machine: Optional[str] = None,
+        folder: Optional[str] = None,
     ) -> Dict[str, Any]:
         """a new actor of `group`, with no message yet -- on `harness` (none: the default), in `cwd`; `alone`: on its
-        own from its start, run under `group` -> its session ({session_id, gatherer, harness, cwd, status, ...}),
-        which agents.send messages (capability `organize`)"""
+        own from its start, run under `group`; its own executor (where its harness has a machine part) on
+        `machine` (none or `local`: the home's own, This Mac; else one machines.list names) at `folder` there (a
+        full path, `~/...` from its user's home there; none: `cwd` on This Mac, else `~/<cwd's last part>`),
+        placed on that machine first where it is not yet -> its session ({session_id, gatherer, harness, cwd,
+        status, ...}), which agents.send messages. Refused, the new actor forgotten: a machine named for a harness
+        with no machine part, or its executor not opened there (the machine unreachable or not listed: gone), a
+        folder that is not a full path (invalid) (capability `organize`)"""
         return self._call("agents.create", {
             "group": group,
             "cwd": cwd,
@@ -355,6 +362,8 @@ class SystemAgents(parts.Part):
             "model": model,
             "permission_mode": permission_mode,
             "alone": alone,
+            "machine": machine,
+            "folder": folder,
         })
 
     def coordinator(self, over: str, cwd: Optional[str] = None, harness: Optional[str] = None) -> Dict[str, Any]:
