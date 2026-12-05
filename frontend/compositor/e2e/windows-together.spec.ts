@@ -38,14 +38,16 @@ test("what a window holds told; a click on what another holds goes there, nothin
   const { page: other, app: otherApp } = await windowPage(page, codexSpec);
   await expect.poll(async () => (await otherApp.holds())?.items ?? []).toEqual([codexTask]);
   await app.elsewhere((await otherApp.holds())!);
-  // Codex's row clicked here: that window asked to show it; nothing opened here
+  // Claude's row clicked, held here only: shown here as ever, no window asked; then Codex's: that window asked to show
+  // it, nothing opened here. (A row's click reaches the page a moment after it is made, over the Sidebar's frame's
+  // connection -- the clicks in order: Claude's handled by the time Codex's has asked, not left to land after the
+  // other window's click below and show Claude again.)
+  await row(page, CLAUDE).click();
   await row(page, CODEX).click();
   await expect.poll(() => app.said()).toContain(`go ${codexTask} ${GATHERER} ${CODEX_CHANNEL}`);
   await page.waitForTimeout(300);
   await expect(selected(page)).toContainText(CLAUDE);
   await expect(tabs(page)).toHaveCount(1);
-  // Claude's, held here only: shown here as ever
-  await row(page, CLAUDE).click();
   expect((await app.said()).filter((s) => s.startsWith("go "))).toHaveLength(1);
   // the other window asked to show Codex here (its click): shown here, whatever the others hold
   await app.go(GATHERER, CODEX_CHANNEL);
