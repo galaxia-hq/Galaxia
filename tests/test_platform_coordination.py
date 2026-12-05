@@ -449,7 +449,7 @@ class SubagentStartTest(CoordinationBase):
         told = crew_senders.opened(self.until(lambda: self.messages(new))[0])["text"]
         self.assertEqual(told, crew_messages.as_subagent("Port the parser."))      # its task, then that it is a subagent
         self.assertTrue(told.startswith("Port the parser.") and "close yourself" in told)
-        self.assertIn("actors_close (in a shell, `galaxia actors close`)", told)    # the tool first, as the guide says
+        self.assertIn("call actors_close (in a shell, `galaxia actors close`) just before your final reply", told)
         self.assertIn("Your final reply is your answer: it reaches the agent that started you, so don't also send it "
                       "as a message.", told)                                 # (not answered twice: the wait has it)
         self.side.lead = None                                     # a coordinator agent's own folder: no lead made

@@ -42,8 +42,9 @@ UNFILED = "It was not put where it was to go ({why}): it was started all the sam
 # What a subagent is told under its task, in its first message (`as_subagent`): that it is one, and what it does once
 # it has answered -- the actor guide's "if you are a subagent yourself" (model/actor_guide.py) then knows it
 SUBAGENT = ("(You are its subagent: it started you for this task. Your final reply is your answer: it reaches the "
-            "agent that started you, so don't also send it as a message. Once you have answered, close yourself -- "
-            "actors_close (in a shell, `galaxia actors close`), as you give your answer -- unless it asks you to stay.)")
+            "agent that started you, so don't also send it as a message. Unless it asks you to stay, close yourself: "
+            "call actors_close (in a shell, `galaxia actors close`) just before your final reply -- you are closed once "
+            "your turn is over, your answer given.)")
 
 __all__ = ["ALIASES", "FROM_ACTOR", "FROM_COORDINATOR", "LEAD", "SUBAGENT", "UPDATE_HEAD", "as_subagent", "envelope",
            "lead", "news", "sender_of", "unwrapped", "update"]
