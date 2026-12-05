@@ -452,6 +452,15 @@ deps = ["app.sidebar.panel"]
 [parts."app.sidebar.panel"]
 paths = ["apps/sidebar/panel/"]
 
+# ---------------------------------------------------------------------------------------------------- examples
+# Programs the docs point to, run by their readers, not by Galaxia: each a part of its own, with a test of its own
+# (tagged below), so a change to what it is built on (the SDK) selects that test.
+
+[parts."example.messenger"]
+# a messaging app with its own page, connected to Galaxia as an app it did not start (DESIGN.md, "Step 28")
+paths = ["examples/messenger/"]
+deps = ["py.sdk"]
+
 # ---------------------------------------------------------------------------------------------------- test helpers
 # Files under tests/ that are no test module: a change to one selects the tests that import it (Python modules, the
 # browser tests' helpers), or the tests named here, or else those whose files name its folder.
@@ -520,6 +529,11 @@ parts = ["fe.kit", "app.chat", "app.groups", "app.launcher", "app.monitor", "app
 why = "the apps' panels and the kit's plain scripts, as served"
 
 # ---------------------------------------------------------------------------------------------------- tags of black-box tests
+
+[[tag]]
+tests = ["py:test_examples"]
+parts = ["example.messenger", "py.sdk", "platform.apps"]
+why = "the examples run against a platform: Messenger connected, its tools called as an agent's, its page asked"
 
 [[tag]]
 tests = ["pw:frontend/compositor/e2e/*.spec.ts"]

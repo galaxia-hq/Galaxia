@@ -119,7 +119,8 @@ STILL_OPENS: set = set()
 # holds one script: the edit guard's old path, which agents launched before step 19b run by it.
 TOP_LEVEL = {"galaxia", "application_layer", "tests", "tests/context",   # (application_layer: forwarders, to 15.13)
              "apps",            # the shipped apps: File activity's context source is Python (step 20)
-             "frontend"}        # @galaxia/ui's drawing scripts (art/: the avatars, the mark), a developer's, run by hand
+             "frontend",        # @galaxia/ui's drawing scripts (art/: the avatars, the mark), a developer's, run by hand
+             "examples"}        # programs the docs point to, run by their readers (step 28: Messenger, a connected app)
 # Folders that hold no Python of the repository's: made by a tool (an install, a build), never committed.
 MADE = ("node_modules", "__pycache__", "build", "dist")
 
