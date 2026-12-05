@@ -213,7 +213,8 @@ class PastedHeldTest(unittest.TestCase):
             for w in got["waiting"]:
                 self.assertNotIn("pasted_content", w["text"])
         self.assertEqual((got["current"]["state"], got["waiting"]), ("done", []))
-        self.assertEqual([x["text"] for x in got["turns"][-1]["more"]], [self.WORDS])
+        # (step 30) written while the turn ran, a turn of its own as any message, not stacked on the turn's
+        self.assertEqual((got["turns"][-1]["text"].strip(), got["turns"][-1]["more"]), (self.WORDS, []))
 
 
 class OnEscTest(unittest.TestCase):
@@ -292,7 +293,7 @@ class EscWithQueuedTest(unittest.TestCase):
         views = self.views(run)
         _, conn, v = views[-1]
         self.assertEqual([(t["text"].strip(), [m["text"] for m in t["more"]]) for t in v["turns"]],
-                         [("Write a haiku about autumn leaves.", ["Make it rhyme."])])
+                         [("Write a haiku about autumn leaves.", []), ("Make it rhyme.", [])])   # (each its own turn)
         self.assertEqual((v["current"]["state"], v["opening"], v["waiting"], v["taken_back"]), ("done", None, [], None))
         failed = next(e["_at"] for e in run["events"]
                       if {t["event_type_id"]: t["name"] for t in run["event_types"]}[e["event_type_id"]] == "call_failed")

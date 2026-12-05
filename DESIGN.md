@@ -11414,6 +11414,15 @@ harness's task tools, not its background tasks -- is part of its state, worked o
 - Left: the list's progress beside the actor in the list and its hover card; a coordinator reading another agent's
   list; the history's tasks seeded by it.
 
+**Messages between actors, and messages sent mid-turn (the user's, 2026-12-05):**
+- A message another actor or a coordinator agent sent, and one the actor sent (Bubble.tsx `ActorMessage`), is drawn as
+  an agent's message or thought is: a dot in its own colour, "Actor message:" as "Thought:" is, its first line;
+  opened, "From X to Y", then its words in markdown (no page of html run). No band, no avatar. A watch's news and an
+  app's notice keep their quiet lines.
+- A message written while a turn ran -- typed mid-turn, an answer typed to a question, one its harness held -- is a turn
+  of its own, drawn as any message where it came (@galaxia/turns heads.ts `turnStarts`: `more` always empty); the
+  view kept on disk is read again (FORMAT 4).
+
 #### Step 31: an app on its own (provisional)
 
 **The user's, 2026-12-05.** The list head's "+" -- what starts outside every group -- offers the apps too, as a group's

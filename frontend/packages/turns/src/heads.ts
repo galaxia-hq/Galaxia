@@ -10,7 +10,7 @@
 // A long session's earlier turns are kept as one pass left them (`Carry`, as files.py's `_Carry`): a pass reads the
 // events from the carry's row on, on top of it -- the same as a pass from the start, but where what came later changed
 // what was kept (a held message matched with an earlier turn's, an earlier event withdrawn: `Stale`).
-import { clip, pySlice, rstrip, strip } from "./text.ts";
+import { clip, pySlice, strip } from "./text.ts";
 import { Kind, Shape, type Obj, type Part, type Sender } from "./types.ts";
 import { ok, summary, type Act } from "./work.ts";
 import { ARTIFACT, keep } from "./artifacts.ts";
@@ -117,8 +117,10 @@ export interface Start {
   sender?: Sender;
 }
 
-/** Where the turns start, of the events `evs` (files.py's `_turn_starts`): ([start], more) -- `more`, what the user
- * wrote while a turn ran, by the turn's index. `held` is taken from as matched. */
+/** Where the turns start, of the events `evs` (files.py's `_turn_starts`): ([start], more). Every message of the user's
+ * starts a turn of its own, drawn as any other where it came -- one written while a turn ran too (Kind.MID_TURN, an
+ * answer typed to a question, one the harness held for the turn's end): no longer stacked on the turn's own message,
+ * so `more` is always empty (kept for the view's shape). `held` is taken from as matched, as before. */
 export function turnStarts(evs: Ev[], held: Held[]): { starts: Start[]; more: Map<number, Obj[]> } {
   const starts: Start[] = [];
   const more = new Map<number, Obj[]>();
@@ -128,8 +130,7 @@ export function turnStarts(evs: Ev[], held: Held[]): { starts: Start[]; more: Ma
     const said = userTexts(e.parts);
     if (!said.length) continue;
     const [kind, text] = e.stored || ["user", said[0]]; // (the events carry what its harness's rules read, if not stored)
-    let meanwhile = kind === Kind.MID_TURN || kind === Kind.ASK_REPLY;
-    if (!meanwhile && e.at !== null) {
+    if (kind !== Kind.MID_TURN && kind !== Kind.ASK_REPLY && e.at !== null) {
       const first = strip(said[0]);
       const k = held.findIndex(
         (q) =>
@@ -138,16 +139,9 @@ export function turnStarts(evs: Ev[], held: Held[]): { starts: Start[]; more: Ma
             ? Math.abs(e.at! - q.sent) <= HELD_SECONDS
             : e.at! >= (q.joins_after as number)),
       );
-      if (k >= 0) {
-        held.splice(k, 1);
-        meanwhile = true;
-      }
+      if (k >= 0) held.splice(k, 1); // (the message its harness held: stored now, no longer held)
     }
-    if (meanwhile && starts.length) {
-      const n = starts.length - 1;
-      if (!more.has(n)) more.set(n, []);
-      more.get(n)!.push({ row_id: e.row, at: e.at, text: rstrip(text), kind, ...senderOf(e.parts) });
-    } else starts.push({ i, row: e.row, at: e.at, text, kind, ...senderOf(e.parts) });
+    starts.push({ i, row: e.row, at: e.at, text, kind, ...senderOf(e.parts) });
   }
   return { starts, more };
 }

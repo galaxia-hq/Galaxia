@@ -47,29 +47,23 @@ describe("Bubble", () => {
     expect(plain.textContent).toBe("<b>hi</b>");
   });
 
-  it("draws a message from the gatherer agent in its band, with its face and name, folded to its lines", () => {
-    const text = "Message from the gatherer agent:\n\nRun the tests.";
-    const t = page(text, { sender: { from: "coordinator", id: null, name: null, text: "Run the tests." } }, [
-      ACTOR,
-      COORDINATOR,
-    ]);
+  it("draws a message from the gatherer agent as an agent's message: 'Actor message', its first line; opened, from whom to whom", () => {
+    const text = "Message from the gatherer agent:\n\nRun the tests.\nThen report.";
+    const t = page(
+      text,
+      { sender: { from: "coordinator", id: null, name: null, text: "Run the tests.\nThen report." } },
+      [ACTOR, COORDINATOR],
+    );
     const node = t.page.draw();
-    const band = node.querySelector(".fl-head > .fl-crew")!;
-    expect(band.className).toBe("fl-crew crew-fold");
-    const bubble = band.querySelector(":scope > .fl-user")!;
-    expect(bubble.className).toBe("fl-user crew");
-    expect(bubble.querySelector(".crew-face")!.getAttribute("src")).toBe("/avatars/animal/koala.svg?frame=hexagon");
-    expect(bubble.querySelector(".crew-from")!.textContent).toBe("Coordinator agent");
-    expect(bubble.querySelector(".crew-text")!.textContent!.trim()).toBe("Run the tests."); // (in markdown)
-    const more = band.querySelector<HTMLButtonElement>(":scope > .crew-more")!;
-    expect(more.textContent).toBe("Show all");
-    act(() => more.click());
-    expect(band.className).toBe("fl-crew crew-fold long open");
-    expect(more.textContent).toBe("Show less");
-    expect(more.getAttribute("aria-expanded")).toBe("true");
-    // kept so across draws
-    t.page.draw();
-    expect(node.querySelector(".fl-crew")!.className).toBe("fl-crew crew-fold long open");
+    expect(node.querySelector(".fl-crew")).toBeNull(); // (no band)
+    const bubble = node.querySelector(".fl-head > .fl-user")!;
+    expect(bubble.className).toBe("fl-user crew msg");
+    const msg = bubble.querySelector<HTMLDetailsElement>("details.fl-reply.actor-msg")!;
+    expect(msg.open).toBe(false);
+    expect(msg.querySelector("summary .lbl")!.textContent).toBe("Actor message:");
+    expect(msg.querySelector("summary .first")!.textContent).toBe("Run the tests.");
+    expect(msg.querySelector(".msg-route")!.textContent).toBe("From Coordinator agent to this actor");
+    expect(msg.querySelector(".md")!.textContent).toContain("Then report.");
   });
 
   it("names a message from another actor by the actor, and a watch's news quietly", () => {
@@ -84,9 +78,8 @@ describe("Bubble", () => {
     t.page.feed.data!.turns.push(turn(1, { text: news, sender: told }));
     t.page.feed.data!.turn = 1;
     const node = t.page.draw();
-    const from = node.querySelector("#fl-turn-0 .fl-crew .fl-user")!;
-    expect(from.querySelector(".crew-from")!.textContent).toBe("Fixer");
-    expect(from.querySelector(".crew-face")!.getAttribute("src")).toBe("/avatars/animal/owl.svg");
+    const from = node.querySelector("#fl-turn-0 .fl-user.crew.msg")!;
+    expect(from.querySelector(".msg-route")!.textContent).toBe("From Fixer to this actor");
     // news with no words after: no band, a quiet bubble
     const quiet = node.querySelector("#fl-turn-1 .fl-head > .fl-user")!;
     expect(quiet.className).toBe("fl-user crew update");
@@ -138,7 +131,7 @@ describe("Bubble", () => {
     expect(node.querySelector(".notice-line")!.textContent).toBe("Executor · Background command ended.");
   });
 
-  it("draws another agent's words in markdown, as an agent's reply is, and an earlier turn's in a box clicks fold", () => {
+  it("draws another agent's words in markdown, and an earlier turn's message a box whose summary only opens it", () => {
     const text = "Message from the gatherer agent:\n\nRun **the** tests.";
     const sender = { from: "coordinator", id: null, name: null, text: "Run **the** tests." };
     const t = page(text, { sender }, [ACTOR, COORDINATOR]);
@@ -148,7 +141,8 @@ describe("Bubble", () => {
     const head = node.querySelector("#fl-turn-0 .fl-head .fl-user.crew")!;
     expect(head.tagName).toBe("DIV"); // (a button holds no link)
     expect(head.getAttribute("role")).toBe("button");
-    expect(head.querySelector(".crew-md strong")!.textContent).toBe("the");
+    expect(head.querySelector(".actor-msg .md strong")!.textContent).toBe("the");
+    expect(head.querySelector("summary .first")!.textContent).toBe("Run the tests."); // (its marks taken off)
   });
 
   it("draws a message an app wrote with its block as the app draws it", () => {
@@ -167,43 +161,48 @@ describe("Bubble", () => {
     });
     const sender = { from: "coordinator", id: "ff-1", name: null, over: "paper/Figures", text: "Wait." };
     const said = (agents: Actor[]) =>
-      page(text, { sender }, agents).page.draw().querySelector(".fl-user .crew-from")!.textContent;
+      page(text, { sender }, agents).page.draw().querySelector(".fl-user .msg-route b")!.textContent;
     expect(said([ACTOR, named])).toBe("Figures coordinator");
     expect(said([ACTOR])).toBe("Figures coordinator"); // not listed here: by its folder
     const sent = [sentMessageOf("Please settle it.", { kind: "send", to: "ff-1", to_name: "Figures coordinator" })];
     const node = drawn("Ask", { sent }, [ACTOR, named]).node;
-    expect(node.querySelector("#fl-turn-0 > .fl-sent .crew-from")!.textContent).toBe("To Figures coordinator");
+    expect(node.querySelector("#fl-turn-0 > .actor-msg .msg-route")!.textContent).toBe(
+      "From this actor to Figures coordinator",
+    );
   });
 
-  it("draws what the actor sent another, with its receiver's face and name", () => {
+  it("draws what the actor sent another as an actor message, from it to its receiver", () => {
     const sent = [
       sentMessageOf("Please review.", { kind: "send", to: "abc12345-6789" }),
       sentMessageOf("Coordinate.", { kind: "send", to: "x", to_name: "Coordinator agent" }),
       sentMessageOf("Start here.", { kind: "new", to: "ffff0000-1" }),
     ];
     const node = drawn("Ask", { sent }, [ACTOR, HELPER, COORDINATOR]).node;
-    const bubbles = [...node.querySelectorAll("#fl-turn-0 > .fl-sent")];
-    expect(bubbles.map((b) => b.querySelector(".crew-from")!.textContent)).toEqual([
-      "To Fixer",
-      "To the coordinator agent",
-      "Started actor ffff0000",
+    const msgs = [...node.querySelectorAll("#fl-turn-0 > details.actor-msg")];
+    expect(msgs.map((b) => b.querySelector(".msg-route")!.textContent)).toEqual([
+      "From this actor to Fixer",
+      "From this actor to the coordinator agent",
+      "From this actor to actor ffff0000 (a new actor, started with it)",
     ]);
-    expect(bubbles.map((b) => b.getAttribute("title"))).toEqual([
+    expect(msgs.map((b) => b.querySelector("summary")!.getAttribute("title"))).toEqual([
       "Sent with `galaxia actors send`",
       "Sent with `galaxia actors send`",
       "A new actor, started with this message",
     ]);
-    expect(bubbles[0].className).toBe("fl-sent crew crew-fold");
-    expect(bubbles[1].querySelector(".crew-face")!.getAttribute("src")).toBe("/avatars/animal/koala.svg?frame=hexagon");
-    expect(bubbles[0].querySelector(".crew-body > .crew-more")!.textContent).toBe("Show all");
+    expect(msgs[0].querySelector("summary .first")!.textContent).toBe("Please review.");
   });
 
-  it("puts a message written mid-turn between actors in a band stacked on the turn's message", () => {
+  it("draws a message written mid-turn as any message, stacked on none (a view of before that still has one)", () => {
     const text = "Message from the gatherer agent:\n\nAlso this.";
     const sender = { from: "coordinator", id: null, name: null, text: "Also this." };
-    const t = page("Ask", { more: [userMessageOf(text, { kind: "mid_turn", sender })] }, [ACTOR]);
-    const band = t.page.draw().querySelector("#fl-turn-0 > .fl-crew")!;
-    expect(band.className).toBe("fl-crew joined crew-fold");
-    expect(band.firstElementChild!.className).toBe("fl-user crew");
+    const t = page("Ask", { more: [userMessageOf(text, { kind: "mid_turn", sender }), userMessageOf("And this")] }, [
+      ACTOR,
+    ]);
+    const node = t.page.draw();
+    expect(node.querySelector(".joined")).toBeNull();
+    expect([...node.querySelectorAll("#fl-turn-0 > .fl-user")].map((b) => b.className)).toEqual([
+      "fl-user crew msg",
+      "fl-user",
+    ]);
   });
 });

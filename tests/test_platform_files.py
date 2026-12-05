@@ -695,8 +695,8 @@ class FilesTest(unittest.TestCase):
                    "rather than as a separate conversation turn. Address the message above as you continue this turn.")
         self.add(asked(long("Read this")), thought(long("Thinking")), call("b8", "Bash", {"command": "ls"}),
                  result("b8", "a.py"), asked(midturn), said(long("Here")))
-        turn = chat_backend.files("g", "c1", cwd="/w")["turns"][-1]
-        got = [turn["text"], *(m["text"] for m in turn["more"]), *turn["replies"][0]["texts"], turn["replies"][1]["text"]]
+        turn, mid = chat_backend.files("g", "c1", cwd="/w")["turns"][-2:]   # (step 30) the mid-turn message a turn of its own
+        got = [turn["text"], mid["text"], *turn["replies"][0]["texts"], mid["replies"][0]["text"]]
         self.assertEqual([len(t) for t in got], [len(long(w)) for w in ("Read this", "Also", "Thinking", "Here")])
         self.assertEqual(got, [long(w) for w in ("Read this", "Also", "Thinking", "Here")])
 

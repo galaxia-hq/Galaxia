@@ -299,8 +299,8 @@ class UnstoredTest(unittest.TestCase):
 
 
 class TurnTest(RecordBase):
-    """In the Chat view, a message written while a turn ran is part of it, under its first message: sent mid-turn, or
-    held by Claude Code until the turn ended."""
+    """In the Chat view, a message written while a turn ran -- sent mid-turn, or held by Claude Code until the turn ended
+    -- is a turn of its own, drawn as any message where it came (step 30): never stacked on the turn's first message."""
 
     def setUp(self):
         super().setUp()
@@ -332,18 +332,20 @@ class TurnTest(RecordBase):
         return [(t["text"], [m["text"] for m in t["more"]]) for t in chat_backend.files("g", SESSION, 0, cwd="/w")["turns"]]
 
     def test_one_turn_with_both_messages_and_both_calls(self):
-        got = chat_backend.files("g", SESSION, 0, cwd="/w")
-        self.assertEqual(self.turns()[:2], [("look at a.py", ["and b.py"]), ("now c.py", [])])
-        self.assertEqual(got["turns"][0]["replies"], [{"kind": "text", "text": "Both read.", "after": 2}])   # after both calls
-        self.assertEqual([f["path"] for f in got["files"]], ["/w/a.py", "/w/b.py"])
+        first, second = (chat_backend.files("g", SESSION, n, cwd="/w") for n in (0, 1))
+        self.assertEqual(self.turns()[:3], [("look at a.py", []), ("and b.py", []), ("now c.py", [])])
+        self.assertEqual(first["turns"][0]["replies"], [])                        # the mid-turn message: a turn of its own
+        self.assertEqual(second["turns"][1]["replies"], [{"kind": "text", "text": "Both read.", "after": 1}])
+        self.assertEqual(([f["path"] for f in first["files"]], [f["path"] for f in second["files"]]), (["/w/a.py"], ["/w/b.py"]))
 
     def test_held_until_the_turn_ended_part_of_it(self):
-        self.assertEqual(self.turns()[2:], [("and d.py?\n", []), ("and e.py?", [])])   # its record not read: turns
+        before = [("look at a.py", []), ("and b.py", []), ("now c.py", []), ("and d.py?\n", []), ("and e.py?", [])]
+        self.assertEqual(self.turns(), before)                     # its record not read
         self.op("enqueue", "and d.py?", ago=20)
         self.op("enqueue", "and e.py?", ago=10)
         self.op("dequeue", ago=0.5)
         self.op("dequeue", ago=0.5)
-        self.assertEqual(self.turns(), [("look at a.py", ["and b.py"]), ("now c.py", ["and d.py?", "and e.py?"])])
+        self.assertEqual(self.turns(), before)                     # held, then sent: each a turn of its own all the same
 
 
 class StoppedTest(RecordBase):
@@ -404,9 +406,9 @@ class StoppedTest(RecordBase):
 
 
 class StoppedWithOneQueuedTest(RecordBase):
-    """In the Chat view, a turn stopped by Esc with a message queued, which Claude Code then sends at once: the message is
-    part of the turn, as one held until the turn ended is, and the turn, which went on with it, is not said to have
-    stopped short -- Claude Code says nothing of the interrupt then. A stop after that, at its end, is said."""
+    """In the Chat view, a turn stopped by Esc with a message queued, which Claude Code then sends at once: the turn says
+    it was interrupted, and the message is a turn of its own, drawn as any message where it came (step 30), what the
+    agent did with it under it. A stop after that, at its end, is said of it."""
 
     def setUp(self):
         super().setUp()
@@ -454,16 +456,17 @@ class StoppedWithOneQueuedTest(RecordBase):
             conn.close()
         return chat_backend.files("g", SESSION, cwd="/w")["turns"]
 
-    def test_one_turn_the_message_in_it_not_stopped(self):
-        [turn] = self.turns()
-        self.assertEqual((turn["text"], [m["text"] for m in turn["more"]], turn["stopped"], turn["calls"]),
-                         ("Did you find background agents?", ["The open-source project?"], None, 3))
-        self.assertEqual([r["text"] for r in turn["replies"]],
-                         ["Checking Warp's code first.", "Looking it up.", "It is Open-Inspect."])
+    def test_the_turn_interrupted_the_message_a_turn_of_its_own(self):
+        first, then = self.turns()
+        self.assertEqual((first["text"], first["more"], first["stopped"]["kind"], first["calls"]),
+                         ("Did you find background agents?", [], "interrupted", 2))
+        self.assertEqual([r["text"] for r in first["replies"]], ["Checking Warp's code first."])
+        self.assertEqual((then["text"], then["more"], then["stopped"], then["calls"]), ("The open-source project?", [], None, 1))
+        self.assertEqual([r["text"] for r in then["replies"]], ["Looking it up.", "It is Open-Inspect."])
 
     def test_stopped_again_at_its_end_it_says_so(self):
         self.interrupted(ago=0.1)                          # Esc as the answer came: no turn after it yet
-        [turn] = self.turns()
+        _, turn = self.turns()
         self.assertEqual(turn["stopped"]["kind"], "interrupted")
         self.assertAlmostEqual(turn["stopped"]["at"], self.now - 0.1, delta=0.01)
 

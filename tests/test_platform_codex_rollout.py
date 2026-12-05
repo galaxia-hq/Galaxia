@@ -423,10 +423,12 @@ class TurnsTest(StatusBase):
         put(self.conn, THREAD, "agent_message", said("assistant", "Mango and coffee."))
         put(self.conn, THREAD, "user_message", said("user", "thanks"))
         got = chat_backend.files("g", THREAD)
-        self.assertEqual([t["text"] for t in got["turns"]], ["ask me", "thanks"])
-        self.assertEqual([m["text"] for m in got["turns"][0]["more"]],                # as the answers they are
-                         ["Which fruit? → mango please", "Which drink? → Coffee"])
-        self.assertEqual({m["kind"] for m in got["turns"][0]["more"]}, {"ask_reply"})
+        # (step 30) each answer a message of its own where it came, as any message written while a turn ran: no longer
+        # stacked on the turn that asked -- read as the answers they are
+        self.assertEqual([t["text"] for t in got["turns"]],
+                         ["ask me", "Which fruit? → mango please", "Which drink? → Coffee", "thanks"])
+        self.assertEqual([t["kind"] for t in got["turns"][1:3]], ["ask_reply", "ask_reply"])
+        self.assertEqual([t["more"] for t in got["turns"]], [[], [], [], []])
         self.assertFalse(codex_rules_transcript.replies("ask me"))
 
     def test_each_subagent_s_report_under_the_turn_that_started_it(self):

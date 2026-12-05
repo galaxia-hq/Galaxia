@@ -178,7 +178,6 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
           text={m.text}
           kind={m.kind}
           sender={m.sender}
-          joined
           title={titled("Sent while the agent was working")}
           button
           expanded={filesOn}

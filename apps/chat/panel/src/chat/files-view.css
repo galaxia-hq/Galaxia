@@ -115,9 +115,18 @@
    no box, its sender's avatar beside it (the receiver's, for one sent) and its name over its words in markdown */
 .files .fl-user.crew, .files .fl-sent.crew { background: none; border: 1px solid transparent; }
 .files :is(button.fl-user, .fl-user[role="button"]).crew:hover { background: var(--wash); }
-/* (its words in markdown: the plain words' pre-wrap and line clamp not theirs -- folded by height instead) */
-.files .crew-text.crew-md { display: block; white-space: normal; color: var(--ink); }
-.files .crew-fold:not(.open) .crew-text.crew-md { display: block; -webkit-line-clamp: none; max-height: calc(var(--lh) * 4); overflow: hidden; }
+/* a message between actors (Bubble.tsx's ActorMessage): drawn as a thought is -- folded, a thought's row (.fl-minor's
+   size and colour: a turn's head is not in one), its dot marked in its own colour, "Actor message:" as "Thought:" is;
+   opened, who it was from and to, then its words at the conversation's size, as an agent's reply -- no band, no box */
+.files .fl-user.crew.msg { padding: 0 40px 0 0; background: none; border: 0; }
+.files :is(button.fl-user, .fl-user[role="button"]).crew.msg:hover { background: none; }
+.files .fl-user.crew.msg > .fl-reply { flex: 1 1 auto; min-width: 0; margin: 4px 0 0 2px; }
+.files .fl-reply.actor-msg > summary { font-size: var(--fs-ui); color: var(--muted); }
+.files .fl-reply.actor-msg > summary .dot, .files .fl-reply.actor-msg[open] > summary .dot { color: var(--s5); }
+.files .fl-reply.actor-msg > summary .lbl { flex: none; color: var(--muted); font-style: italic; }
+.files .fl-reply.actor-msg > .msg-route { margin: 1px 0 3px 15px; font-size: var(--fs-meta); color: var(--muted); }
+.files .fl-reply.actor-msg > .msg-route b { font-weight: 600; color: var(--ink-2); }
+.files .fl-reply.actor-msg > .md { margin: 0 0 6px 15px; color: var(--ink); }
 .files .fl-user.crew .tx { -webkit-line-clamp: unset; display: flex; gap: 10px; align-items: flex-start; }
 .files .crew-face { width: 26px; height: 26px; flex: none; }
 .files .crew-face.none { display: grid; place-items: center; color: var(--muted); background: var(--wash); border-radius: 50%; }

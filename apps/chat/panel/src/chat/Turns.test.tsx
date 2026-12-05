@@ -391,14 +391,15 @@ describe("Turns", () => {
     expect(host.calls).toContainEqual(["setChatView", "terminal", page.feed.info.channel]);
   });
 
-  it("stacks what was written mid-turn on the turn's message", () => {
+  it("draws what was written mid-turn as any message, stacked on none (a view of before that still has it)", () => {
     const t = turn(0, { more: [userMessageOf("Also this.", { kind: "mid_turn" })] });
     const { page } = testPage([t, turn(1, { more: [userMessageOf("And that.", { cid: "p2" })] })]);
     const node = page.draw();
-    const joined = node.querySelector("#fl-turn-0 > .fl-user.joined")!;
-    expect(joined.tagName).toBe("BUTTON");
-    expect(joined.getAttribute("title")).toBe("Sent while the agent was working. Show this turn's files");
-    expect(node.querySelector("#fl-turn-1 > .fl-user.joined")!.textContent).toBe("And that.");
+    expect(node.querySelector(".fl-user.joined")).toBeNull();
+    const later = node.querySelector("#fl-turn-0 > .fl-user")!; // (after the turn's own, which is in its head)
+    expect(later.textContent).toBe("Also this.");
+    expect(later.getAttribute("title")).toBe("Sent while the agent was working. Show this turn's files");
+    expect(node.querySelector("#fl-turn-1 > .fl-user")!.textContent).toBe("And that.");
   });
 
   it("says how a turn stopped short, unless the actor's error note says it", () => {

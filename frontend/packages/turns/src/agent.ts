@@ -40,8 +40,9 @@ export const MORE_TURNS = 4;
 export const LIMIT = 5000;
 export const MOST = 20000;
 /** What is kept on disk changes in a way nothing else would tell (3: a message's sender, step 22.4b -- what was kept
- * before is read again, so that every message another agent sent says who it is from). */
-export const FORMAT = 3;
+ * before is read again, so that every message another agent sent says who it is from; 4: a message written while a turn
+ * ran a turn of its own, step 30 -- the turns kept before had it stacked on the turn's message). */
+export const FORMAT = 4;
 
 /** What is kept no longer holds: the session's events are to be read again from its start (`refill`). */
 export class NeedsRefill extends Error {}
