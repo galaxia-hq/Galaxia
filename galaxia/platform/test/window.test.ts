@@ -52,14 +52,16 @@ describe("a window's origins", () => {
     assert.deepEqual(
       appsIn({
         apps: [
-          { name: "notes", origin: "http://127.0.0.1:4211" },
+          { name: "notes", origin: "http://127.0.0.1:4211", folder: "/h/apps/notes" },
           { name: "x", origin: "https://e.com" },
+          { name: "memo", origin: "http://127.0.0.1:4213", folder: null }, // (step 28: a connected app's)
         ],
         n: { name: "files", origin: "http://localhost:4212/" },
       }),
       [
-        { name: "notes", port: 4211 },
-        { name: "files", port: 4212 },
+        { name: "notes", port: 4211, connected: false },
+        { name: "memo", port: 4213, connected: true },
+        { name: "files", port: 4212, connected: false },
       ],
     );
     const lines = new Lines();
@@ -76,6 +78,8 @@ interface Main {
   seen: { host?: string; origin?: string; body?: string }[];
   desktop: string[];
   installs(name: string): Promise<number>;
+  /** (step 28) an app connected to it: listed with no folder, as a connected app is */
+  connects(name: string): Promise<number>;
   /** every connection to it closed (a window's kept-alive ones too) */
   drop(): void;
   close(): Promise<void>;
@@ -86,6 +90,7 @@ const MAIN_TOKEN = "the-main-token";
 async function main(): Promise<Main> {
   const servers: http.Server[] = [];
   const apps: Record<string, number> = {};
+  const connected = new Set<string>();
   const seen: Main["seen"] = [];
   const desktop: string[] = [];
   let page = 0;
@@ -110,7 +115,11 @@ async function main(): Promise<Main> {
       req.on("end", () => {
         seen.push({ host: req.headers.host, origin: req.headers.origin, body: Buffer.concat(chunks).toString() });
         if (req.url === "/api/apps") {
-          const body = JSON.stringify({ apps: Object.entries(apps).map(([name, p]) => ({ name, origin: origin(p) })) });
+          const body = JSON.stringify({
+            apps: Object.entries(apps).map(([name, p]) =>
+              connected.has(name) ? { name, origin: origin(p), folder: null } : { name, origin: origin(p) },
+            ),
+          });
           return void res.writeHead(200, { "content-type": "application/json" }).end(body);
         }
         if (req.url === "/api/home")
@@ -171,6 +180,10 @@ async function main(): Promise<Main> {
     seen,
     desktop,
     installs: async (name) => (apps[name] = await listen((_q, r) => r.end(name))),
+    connects: async (name) => {
+      connected.add(name);
+      return (apps[name] = await listen((_q, r) => r.end(`${name}, connected`)));
+    },
     drop: () => servers.forEach((s) => s.closeAllConnections()),
     close: () =>
       Promise.all(servers.map((s) => new Promise<void>((ok) => (s.closeAllConnections(), s.close(() => ok()))))).then(
@@ -318,6 +331,23 @@ describe("a window onto a main", () => {
     assert.ok(mine && mine !== late);
     assert.equal(got.body, `an app since: http://127.0.0.1:${mine}`);
     assert.equal((await get(mine, "/")).body, "late");
+  });
+
+  it("keeps a connected app's port under the main's key for it, never an uninstalled app's of its name", async () => {
+    const ports = path.join(folder, "app_ports.json");
+    const kept = JSON.parse(fs.readFileSync(ports, "utf8")) as Record<string, number>;
+    fs.writeFileSync(ports, JSON.stringify({ ...kept, gone: 1 })); // (an app uninstalled: its line kept)
+    const theirs = await m.connects("gone");
+    await w.readApps();
+    const mine = w.ports.ports.get("connected:gone");
+    assert.ok(mine && mine !== 1 && mine !== theirs);
+    assert.equal(w.ports.ports.get("gone"), undefined);
+    const now = JSON.parse(fs.readFileSync(ports, "utf8")) as Record<string, number>;
+    assert.equal(now.gone, 1); // (the uninstalled app's line, and so its origin's browser storage, untouched)
+    assert.equal(now["connected:gone"], mine);
+    assert.equal((await get(mine, "/")).body, "gone, connected");
+    const apps = JSON.parse((await get(page, "/api/apps")).body) as { apps: { name: string; origin: string }[] };
+    assert.equal(apps.apps.find((a) => a.name === "gone")?.origin, `http://127.0.0.1:${mine}`);
   });
 
   it("joins the page's WebSockets to the main's, each text frame rewritten both ways", async () => {

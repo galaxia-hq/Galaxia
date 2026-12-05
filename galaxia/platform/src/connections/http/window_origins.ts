@@ -10,7 +10,7 @@
 //       out(text) / in(text) a text with each of the main's ports named made the window's / back
 //       unknownIn(text)      the ports of 127.0.0.1 a main's text names that are not known: an app installed since
 //     rewritable(type)       whether a body of that media type is text to rewrite
-//     appsIn(json)           the apps a main's answer names, each {name, port} (its origin's)
+//     appsIn(json)           the apps a main's answer names, each {name, port (its origin's), connected}
 //     Lines                  a stream's whole lines as they come (server-sent events, a chunked text)
 
 /** the names the main's origins are written with: the platform's HOST, and localhost */
@@ -89,16 +89,24 @@ export function rewritable(type: string | undefined): boolean {
   );
 }
 
+/** An app a main's answer names: its name, its port there, and whether it is a connected app (step 28: one Galaxia
+ * did not install -- listed with a `folder` that is none). */
+export interface AppNamed {
+  name: string;
+  port: number;
+  connected: boolean;
+}
+
 /** The apps a main's answer names (GET /api/apps, the home's `apps`): each object with a `name` and an `origin` of
- * 127.0.0.1 or localhost, at any depth -> {name, port}. */
-export function appsIn(value: unknown, out: { name: string; port: number }[] = []): { name: string; port: number }[] {
+ * 127.0.0.1 or localhost, at any depth -> {name, port, connected}. */
+export function appsIn(value: unknown, out: AppNamed[] = []): AppNamed[] {
   if (Array.isArray(value)) {
     for (const v of value) appsIn(v, out);
   } else if (value && typeof value === "object") {
     const o = value as Record<string, unknown>;
     if (typeof o.name === "string" && typeof o.origin === "string") {
       const m = /^http:\/\/(?:127\.0\.0\.1|localhost):(\d{1,5})\/?$/.exec(o.origin);
-      if (m) out.push({ name: o.name, port: Number(m[1]) });
+      if (m) out.push({ name: o.name, port: Number(m[1]), connected: "folder" in o && !o.folder });
     }
     for (const v of Object.values(o)) appsIn(v, out);
   }

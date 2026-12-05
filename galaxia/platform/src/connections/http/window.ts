@@ -1,7 +1,9 @@
 // THE WINDOW (DESIGN.md, "Step 27", 2): the platform run onto a main on another machine -- `platform.mjs --window
 // <folder>`, a process of this home's supervisor (machines/' machines.connect starts it). It holds none of Galaxia's
 // data: it serves the page and each app's origin on ports of its own (their ports kept in <folder>/app_ports.json, the
-// page's as the app "", so each origin -- and what the browser keeps for it -- is the same next time), and passes every
+// page's as the app "", so each origin -- and what the browser keeps for it -- is the same next time; each kept under the
+// main's own key for it, a connected app's `connected:<name>` (http.ts's CONNECTED_PORT), so it never gets the port, and
+// the browser's storage, an app of its name installed and uninstalled had), and passes every
 // request and socket to the main's port of the same app on its machine and back: each connection a supervisor
 // `connect` there, through the machine's link (its supervisor's socket on this home, run/machines/<name>/, said in
 // <folder>/window.json; the window's own supervisor token, which may connect). The main's origins are made the
@@ -27,6 +29,7 @@ import type { SupervisorCalls } from "../../interfaces/services.ts";
 import { writeJson } from "../../shared/home_folder.ts";
 import { Ports } from "./app_ports.ts";
 import { appToken, desktopLink, type NativeLink } from "./desktop_link.ts";
+import { CONNECTED_PORT } from "./http.ts";
 import { namedHere } from "./own_page.ts";
 import { appsIn, Lines, rewritable, WindowOrigins } from "./window_origins.ts";
 
@@ -172,11 +175,12 @@ export class Window {
   }
 
   private async learnApps(got: unknown): Promise<void> {
-    for (const { name, port } of appsIn(got)) {
+    for (const { name, port, connected } of appsIn(got)) {
       if (!name) continue;
-      await this.ports.listen([name], () => this.server());
-      const mine = this.ports.ports.get(name);
-      if (mine && this.origins.windowOf(port) !== mine) this.origins.set(name, port, mine);
+      const key = connected ? CONNECTED_PORT + name : name; // (the main's key for its port: http.ts's)
+      await this.ports.listen([key], () => this.server());
+      const mine = this.ports.ports.get(key);
+      if (mine && this.origins.windowOf(port) !== mine) this.origins.set(key, port, mine);
     }
   }
 
