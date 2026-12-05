@@ -243,11 +243,6 @@ const ACTS: Record<string, (h: CardHost, ...a: never[]) => void> = {
     const a = G(g)?.agents.find((x) => x.channel === c);
     if (a) h.setSaved(g, a, on);
   },
-  hideCrew: (h, g: string, c: string) => {
-    const gg = G(g),
-      a = gg?.agents.find((x) => x.channel === c);
-    if (gg && a) h.hideCrew(gg, a);
-  },
   closeActor: (h, g: string, c: string, how: "close" | "discard") => {
     const gg = G(g),
       a = gg?.agents.find((x) => x.channel === c);

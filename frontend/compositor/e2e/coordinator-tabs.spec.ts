@@ -1,6 +1,6 @@
 // THE COORDINATOR AGENT IN THE SCREEN TABS (features/layout/tabs.ts): an actor on its own, as any other (features/layout/panes.js's
-// taskKey). Its button on its group's row, or its row, opens it where it is open, else in a tab of its own, named for
-// what it is; a tab showing it is kept when left, a new tab opened or another shown, and shows it again when shown.
+// taskKey). Its row -- always listed at its group's top -- opens it where it is open, else in a tab of its own, named
+// for what it is; a tab showing it is kept when left, a new tab opened or another shown, and shows it again when shown.
 import type { Page } from "@playwright/test";
 import { expect, homeAs, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
@@ -10,7 +10,7 @@ type Agent = { channel: string; harness?: string; [k: string]: unknown };
 type Group = { name: string; agents: Agent[]; [k: string]: unknown };
 const beside = process.platform === "darwin" ? "Meta" : "Control";
 const row = (page: Page, text: string) => side(page).locator("#agents .agent", { hasText: text });
-const crew = (page: Page) => side(page).locator("#agents .gatherer-row .act.crew");
+const crew = (page: Page) => row(page, CODEX).locator(".a-main");
 const tabs = (page: Page) => page.locator(".lay-tabs:visible .lay-tab");
 const panes = (page: Page) => page.locator("#panes > .pane:not(.lay-away)");
 

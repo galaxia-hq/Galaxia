@@ -26,8 +26,6 @@ export interface ListView {
   collapsed: ReadonlySet<string>;
   /** each fold opened, by its box's key */
   foldOpen: Readonly<Record<FoldName, ReadonlySet<string>>>;
-  /** the coordinator agents hidden from the list, by crewHideKey */
-  crewHidden: ReadonlySet<string>;
   /** the folders opened, by folderKey */
   foldersOpen: ReadonlySet<string>;
   /** the folders of gatherers folded, by id */
@@ -163,13 +161,13 @@ export interface FolderNode {
   editing: boolean;
   /** its × asking first, under its line */
   asking: boolean;
-  /** a coordinator agent over it */
+  /** a coordinator agent over it (none: its menu offers to start one) */
   crew: boolean;
   /** open: what is in it; folded, null */
   kids: Node[] | null;
   /** open, holding nothing: what it says */
   empty: string | null;
-  /** folded: those of its actors open in a pane */
+  /** folded: its coordinator agent's row, then those of its actors open in a pane */
   peek: ActorRow[];
 }
 export interface FoldNode {
@@ -227,6 +225,8 @@ export interface GfFolderNode {
   crew: boolean;
   kids: Node[] | null;
   empty: string | null;
+  /** folded: its coordinator agent's row, if it has one */
+  peek: ActorRow[];
 }
 /** A new folder's name typed: a gatherer's (`g`), or one of gatherers (GF). */
 export interface FolderNewNode {

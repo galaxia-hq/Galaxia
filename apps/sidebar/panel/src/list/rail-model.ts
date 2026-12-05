@@ -13,7 +13,6 @@ import {
   aloneFolds,
   aloneShut,
   crewAt,
-  crewHideKey,
   gathererCounts,
   gfOf,
   groupCrew,
@@ -93,7 +92,7 @@ class RailBuilder {
   ) {}
 
   rail(): RailModel {
-    const { ctx, view, rv } = this;
+    const { ctx, rv } = this;
     const all = ctx.home.gatherers;
     const shown = all.filter((g) => !isHidden(ctx, g) && !isCrewHome(g)); // one above groups: at its node
     for (const g of shown) this.busy.set(g.name, this.busyFolders(g));
@@ -108,7 +107,7 @@ class RailBuilder {
     if (here) nodes.push(this.here(here.g, here.f));
     else {
       const [allG, overAll] = crewAt(ctx, "all"); // the coordinator agent over everything
-      if (allG && overAll && !view.crewHidden.has("all")) nodes.push(this.actor(allG, overAll));
+      if (allG && overAll) nodes.push(this.actor(allG, overAll));
       nodes.push(
         ...this.gfLevel(
           atTop.filter((g) => !aloneShut(ctx, g)),
@@ -192,18 +191,17 @@ class RailBuilder {
     return out;
   }
 
-  /** A gatherer: its name; folded, its counts and its actors open in a pane; open, what is in it. */
+  /** A gatherer: its name, its coordinator agent; folded, its counts and its actors open in a pane; open, what is in
+   * it. */
   private gatherer(g: Gatherer): RNode {
     const { ctx, view } = this;
     if (g.alone) return this.alone(g);
     const open = !view.collapsed.has(g.name),
       crew = groupCrew(g);
     const kids: RNode[] = [];
-    if (!open) for (const a of g.agents) if (this.inPane(g, a)) kids.push(this.actor(g, a));
-    if (open) {
-      if (crew && !view.crewHidden.has(g.name)) kids.push(this.actor(g, crew));
-      kids.push(...this.box(g, null, this.viewOf(g)));
-    }
+    if (crew) kids.push(this.actor(g, crew)); // its coordinator agent: always, open or folded
+    if (!open) for (const a of g.agents) if (a !== crew && this.inPane(g, a)) kids.push(this.actor(g, a));
+    if (open) kids.push(...this.box(g, null, this.viewOf(g)));
     const c = gathererCounts(ctx, g);
     return {
       kind: "gatherer",
@@ -354,9 +352,10 @@ class RailBuilder {
     }
     const kids: RNode[] = [];
     let counts: RCounts | null = null;
+    // its coordinator agent first, open or folded -- but a lead (step 26), drawn where it is filed
+    const top = crew && !crew.lead ? crew : null;
+    if (top) kids.push(this.actor(g, top));
     if (open) {
-      // its coordinator agent first -- but a lead (step 26), drawn where it is filed
-      if (crew && !crew.lead && !view.crewHidden.has(crewHideKey(node))) kids.push(this.actor(g, crew));
       const box = this.box(g, f ? f.id : null, v);
       kids.push(...(box.length ? box : [{ kind: "none" as const, key: "none", text: "Nothing open here" }]));
     } else {
@@ -368,7 +367,7 @@ class RailBuilder {
         counts = countsAny(c) ? { kind: "counts", c } : null;
       }
       const shown = f ? this.openIn(g, f.id) : g.agents.filter((a) => this.inPane(g, a));
-      kids.push(...shown.map((a) => this.actor(g, a)));
+      kids.push(...shown.filter((a) => a !== top).map((a) => this.actor(g, a)));
     }
     return {
       kind: "here",

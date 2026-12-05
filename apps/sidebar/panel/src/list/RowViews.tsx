@@ -20,10 +20,8 @@ export type RowHost = Pick<
   ListHost,
   | "snapshot"
   | "saveIcon"
-  | "hideIcon"
   | "closeIcon"
   | "icon"
-  | "hideCrew"
   | "setSaved"
   | "togglePick"
   | "dragEnd"
@@ -120,21 +118,9 @@ export function saveButton(
     </RowButton>
   );
 }
-/** An actor's bookmark; a coordinator agent's, in its place: hidden from the list (its face on its node's row shows it
- * again). */
+/** An actor's bookmark; a coordinator agent has none: it is always listed, at its node's top. */
 export function actorSave(host: RowHost, g: Gatherer, a: Actor, saved: boolean): ReactNode {
-  if (a.role === "coordinator")
-    return host.snapshot ? null : (
-      <RowButton
-        key="save"
-        className="save-btn"
-        title="Hide the coordinator agent · click its face on the folder's row to show it again"
-        aria-label="Hide the coordinator agent"
-        run={() => host.hideCrew(g, a)}
-      >
-        <Html node={host.hideIcon()} />
-      </RowButton>
-    );
+  if (a.role === "coordinator") return null;
   return saveButton(host, saved, ["", "Save for later"], ["Unsave", "Save for later"], () =>
     host.setSaved(g.name, a, !saved),
   );

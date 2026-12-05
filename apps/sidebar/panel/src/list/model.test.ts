@@ -70,7 +70,7 @@ describe("the list", () => {
     expect((m.top[0] as GathererNode).counts).toMatchObject({ asking: 1, running: 1 });
   });
 
-  it("keeps a lead where it is filed, its folder's line showing it as the folder's coordinator agent (step 26)", () => {
+  it("keeps a lead where it is filed, its folder known to have a coordinator agent (step 26)", () => {
     const lead = actor("g", "p", { role: "coordinator", over: "folder:1", lead: true, created: 2 });
     const sub = actor("g", "s1", { created: 3 });
     const crewOf2 = actor("g", "c2", { role: "coordinator", over: "folder:2" });
@@ -93,8 +93,22 @@ describe("the list", () => {
       ["g/folder:2", ["g/c2"]], // (a coordinator agent the user started: at its folder's top)
       "g/p", // the lead, where it is filed: an actor among the others
     ]);
-    expect(kids[0]).toMatchObject({ kind: "folder", crew: true }); // its face on the folder's line
+    expect(kids[0]).toMatchObject({ kind: "folder", crew: true }); // (its menu offers none to start)
     expect(kids[2]).toMatchObject({ kind: "actor", group: "Open" });
+    // folded, a folder still lists the coordinator agent at its top -- never a face on its line -- but a lead's
+    const folded = (buildList(ctxOf(led), viewOf()).top[0] as GathererNode).kids as FolderNode[];
+    expect(folded.slice(0, 2).map((f) => [f.kids, f.peek.map((r) => r.key)])).toEqual([
+      [null, []],
+      [null, ["g/c2"]],
+    ]);
+  });
+
+  it("lists a group's coordinator agent always: at its box's top, open or folded", () => {
+    const view = viewOf({ collapsed: new Set(["g"]) });
+    const box = buildList(ctxOf(home, { apps }), view).top[0] as GathererNode;
+    expect(box).toMatchObject({ open: false });
+    expect(box.kids.map(outline)).toEqual(["g/crew"]);
+    expect(box.kids[0]).toMatchObject({ group: "Coordinator agent", coordinator: true });
   });
 
   it("opens folds and folders as the reader left them; folded, keeps those open in a pane in view", () => {
@@ -102,10 +116,10 @@ describe("the list", () => {
       foldersOpen: new Set(["g\u00001"]),
       foldOpen: { Closed: new Set(["g"]), Saved: new Set() },
       open: [["g", "kept"]],
-      crewHidden: new Set(["g"]),
     });
     const kids = (buildList(ctxOf(home, { apps }), view).top[0] as GathererNode).kids;
     expect(kids.map(outline)).toEqual([
+      "g/crew",
       ["g/folder:1", ["g/inf"]],
       "g/new",
       "g/task:9",
@@ -114,7 +128,7 @@ describe("the list", () => {
       ["1 saved", ["g/kept"]], // folded, but open in a pane
       ["1 closed", ["g/shut"]],
     ]);
-    const peek = (kids[5] as FoldNode).kids[0] as ActorRow;
+    const peek = (kids[6] as FoldNode).kids[0] as ActorRow;
     expect(peek).toMatchObject({ group: "Saved", open: true, saved: true });
   });
 

@@ -157,15 +157,14 @@ export function FolderBox({ host, max }: { host: ListHost; max: number }) {
   );
 }
 
-/** A node's coordinator agent, its face on the node's row: a click shows it (started if it has none), and, hidden from
- * the list, its status at the face's corner. */
+/** A button starting a coordinator agent over a node that has none: the coordinator agents' icon. None once it has one
+ * -- its row, at the node's top, is always listed. */
 export function CrewButton({ host, g, node }: { host: ListHost; g: Gatherer | null; node: string }) {
   const c = host.crew(g, node);
   if (!c) return null;
-  const src = host.avatarSrc(c.crew); // none yet: the coordinator agents' icon
   return (
     <button
-      className={"act start crew" + (c.busy ? " busy" : "") + (c.crew ? " on" : "")}
+      className={"act start crew" + (c.busy ? " busy" : "")}
       type="button"
       disabled={c.disabled || undefined}
       title={c.title}
@@ -175,14 +174,9 @@ export function CrewButton({ host, g, node }: { host: ListHost; g: Gatherer | nu
         host.openCoordinator(g, node);
       }}
     >
-      {src ? (
-        <img className="crew-face" src={src} alt="" draggable="false" />
-      ) : (
-        <span className="crew-face none" aria-hidden="true">
-          <Html node={host.icon("crew", 12)} />
-        </span>
-      )}
-      {c.hidden ? <i className={`crew-dot ${c.hidden[0]}`} aria-hidden="true" /> : null}
+      <span className="crew-face none" aria-hidden="true">
+        <Html node={host.icon("crew", 12)} />
+      </span>
     </button>
   );
 }

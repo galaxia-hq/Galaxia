@@ -112,7 +112,6 @@ export function startCard(popup: GalaxiaPopupSelf): void {
       },
       closeApp: (g, o) => act("closeApp", g, o.id),
       setSaved: (g, a, on) => act("setSaved", g, a.channel, on),
-      hideCrew: (g, a) => act("hideCrew", g.name, a.channel),
       closeActor: (g, a, how) => act("closeActor", g.name, a.channel, how),
       togglePick: (g, a) => act("togglePick", g.name, a.channel),
       dragEnd: () => {},

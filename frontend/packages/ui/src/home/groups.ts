@@ -73,8 +73,6 @@ export function crewAt<G extends Group>(ctx: Ctx<G>, node: string, g: G | null =
   }
   return [null, null];
 }
-/** What the reader's hiding of a coordinator agent is kept by: a group's, the group's name; any other's, its node. */
-export const crewHideKey = (node: string): string => (node.startsWith("group:") ? node.slice("group:".length) : node);
 /** A node as the list names it: "everything", a folder of groups' or a folder's name, a group's title. */
 export function crewPlace(ctx: Ctx, node: string, g: Group | null = null): string {
   if (node === "all") return "everything";

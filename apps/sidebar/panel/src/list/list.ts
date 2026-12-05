@@ -65,16 +65,6 @@ export function toggleFold(group: string, name: string): void {
   prefs.keep(FOLD_KEYS[group as Fold], [...open]);
   renderAgents();
 }
-// The coordinator agents the reader hid from the list, kept in this browser: a group's by the group's name, any other's
-// by its node (crewHideKey) -- its face on its group's or folder's row (CrewButton) shows it again, and opens it.
-const CREW_HIDDEN_KEY = "ag-platform-crew-hidden";
-export const crewHidden = setOf<string>(CREW_HIDDEN_KEY);
-export function setCrewHidden(name: string, hide: boolean): void {
-  if (hide) crewHidden.add(name);
-  else crewHidden.delete(name);
-  prefs.keep(CREW_HIDDEN_KEY, [...crewHidden]);
-  renderAgents();
-}
 // The actor shown when none is chosen: the newest not closed, else the newest.
 export const firstAgent = (g: Gatherer): Actor | undefined =>
   g.agents.find((a) => a.status !== "closed") || g.agents[0];
@@ -207,7 +197,6 @@ export function listView(): ListView {
   return {
     collapsed,
     foldOpen,
-    crewHidden,
     foldersOpen,
     gfFolded,
     picks,
@@ -301,7 +290,7 @@ export { endRename } from "./naming";
 export { APP_ITEM, appItem, isAppItem, openTask, selectApp, showItemsTask } from "./task-acts";
 export { actorTitle, actorOf, appShown, appTitle } from "./tasks";
 export { appKey, isCoordinator } from "./status";
-export { groupCrew, crewHideKey } from "./groups";
+export { groupCrew } from "./groups";
 export const crewAt = (node: string, g: Gatherer | null = null) => LG.crewAt(CTX, node, g);
 export const crewPlace = (node: string, g: Gatherer | null = null): string => LG.crewPlace(CTX, node, g);
 export {

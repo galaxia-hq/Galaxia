@@ -4,18 +4,15 @@
 import type { MouseEvent, KeyboardEvent, DragEvent } from "react";
 import type { BadgeShown, Offered } from "../frame/contributions";
 import type { TaskRow } from "./rows";
-import type { Actor, AppItem, Folder, Gatherer, Status } from "./types";
+import type { Actor, AppItem, Folder, Gatherer } from "./types";
 
 /** An event of the list's (React's) or the page's own: what the page's handlers read of it. */
 export type AnyEvent = MouseEvent | KeyboardEvent | Event;
 export type AnyDrag = DragEvent | globalThis.DragEvent;
 
-/** A coordinator agent's button, on its node's row (crewButton): its face, and, hidden from the list, its status. */
+/** The button starting a coordinator agent over a node that has none, on its row or in its menu (crewButton). One the
+ * node has is no button: its row, at the node's top, is always listed. */
 export interface CrewInfo {
-  /** the coordinator agent, or none yet (a press starts one) */
-  crew: Actor | null;
-  /** hidden from the list: its status at the face's corner */
-  hidden: Status | null;
   busy: boolean;
   disabled: boolean;
   title: string;
@@ -144,7 +141,7 @@ export interface ListHost extends PageParts {
   /** a folder's ×: closed, or asked first */
   pressClose(g: Gatherer, f: Folder): void;
 
-  // -- a coordinator agent's button, a "+" adding to a task
+  // -- a button starting a coordinator agent, a "+" adding to a task
   crew(g: Gatherer | null, node: string): CrewInfo | null;
   openCoordinator(g: Gatherer | null, node: string): void;
   adds(g: Gatherer, k: string): AddInfo | null;
@@ -173,7 +170,6 @@ export interface ListHost extends PageParts {
   selectApp(gname: string, o: AppItem, ev: AnyEvent): void;
   appPanelMenu(gname: string, o: AppItem, ev: AnyEvent): void;
   setSaved(gname: string, a: Actor, save: boolean): void;
-  hideCrew(g: Gatherer, a: Actor): void;
   closeActor(g: Gatherer, a: Actor, how: "close" | "discard"): void;
   saveTask(gname: string, id: number, save: boolean): void;
   closeTask(gname: string, id: number): void;

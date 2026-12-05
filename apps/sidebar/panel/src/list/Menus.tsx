@@ -316,9 +316,9 @@ export function FolderActs({ host, n }: { host: ListHost; n: FolderNode }) {
   );
 }
 
-/** A folder of gatherers' buttons, over its line's right while it is hovered or in focus: its coordinator agent's face
- * (in the home's one database, none yet), a folder made in it, it renamed (F2), it deleted (what is in it moves up a
- * level). */
+/** A folder of gatherers' buttons, over its line's right while it is hovered or in focus: a coordinator agent started
+ * over it (in the home's one database, while it has none), a folder made in it, it renamed (F2), it deleted (what is in
+ * it moves up a level). */
 export function GfActs({ host, f, crew, merged }: { host: ListHost; f: Folder; crew: boolean; merged: boolean }) {
   return (
     <>

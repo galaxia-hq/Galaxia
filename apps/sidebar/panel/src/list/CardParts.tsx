@@ -65,7 +65,7 @@ export interface CardHost
   extends
     PageParts,
     Pick<ListHost, "nameNote" | "pick" | "selectApp" | "appPanelMenu" | "closeApp" | "setSaved">,
-    Pick<ListHost, "hideCrew" | "closeActor" | "togglePick" | "dragEnd" | "joinEnter" | "joinOver" | "dropLeave">,
+    Pick<ListHost, "closeActor" | "togglePick" | "dragEnd" | "joinEnter" | "joinOver" | "dropLeave">,
     Pick<ListHost, "joinDrop"> {
   ctx: ListCtx;
   tabAt(k: string): TabAt | null;

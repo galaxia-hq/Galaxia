@@ -65,7 +65,6 @@ export const app = (g: string, id: string, more: Partial<AppItem> = {}): AppItem
 export const viewOf = (more: Partial<ListView> = {}): ListView => ({
   collapsed: new Set(),
   foldOpen: { Closed: new Set(), Saved: new Set() },
-  crewHidden: new Set(),
   foldersOpen: new Set(),
   gfFolded: new Set(),
   picks: { g: null, cs: new Set() },

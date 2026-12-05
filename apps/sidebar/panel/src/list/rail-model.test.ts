@@ -118,10 +118,10 @@ describe("the rail", () => {
     });
   });
 
-  it("folded, a gatherer shows its counts and its actors open in a pane", () => {
+  it("folded, a gatherer shows its counts, its coordinator agent and its actors open in a pane", () => {
     const view = viewOf({ collapsed: new Set(["g"]), open: [["g", "idle"]] });
     const m = buildRail(ctxOf(home, { apps }), view, railOf());
-    expect(m.nodes.map(outline)).toEqual([["g:g", ["a:g/idle"]]]);
+    expect(m.nodes.map(outline)).toEqual([["g:g", ["a:g/crew", "a:g/idle"]]]);
     expect(m.nodes[0]).toMatchObject({ open: false, counts: { kind: "counts", c: { asking: 1, running: 1 } } });
   });
 

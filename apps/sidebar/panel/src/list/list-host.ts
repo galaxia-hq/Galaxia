@@ -39,30 +39,16 @@ import { GF, GFS, gPicks, pickGatherer } from "./gatherer-folders";
 import { aloneNewInfo, aloneNewPress } from "./group-moves";
 import type { ListHost } from "./host";
 import { L, S, snap } from "./link";
-import {
-  collapsed,
-  crewHidden,
-  CTX,
-  renderAgents,
-  setCrewHidden,
-  setHidden,
-  setSaved,
-  toggleFold,
-  toggleGatherer,
-  togglePick,
-} from "./list";
+import { collapsed, CTX, renderAgents, setHidden, setSaved, toggleFold, toggleGatherer, togglePick } from "./list";
 import { listButtonsInfo, setListHidden, setListMode } from "./modes";
 import { listDrawing } from "./mount";
 import { endRename, nameBox, nameNote, retitle, startItemRename, startRename } from "./naming";
 import * as LG from "./groups";
-import { statusOf } from "./seen";
 
-// A coordinator agent's button on a node's row (Parts.tsx's CrewButton), as the list draws it: none while none can be
-// started and the node has none
+// The button starting a coordinator agent over a node (Parts.tsx's CrewButton), as the list draws it: none once the node
+// has one (its row is listed at the node's top), nor while none can be started
 function crewInfo(g: Parameters<ListHost["crew"]>[0], node: string): ReturnType<ListHost["crew"]> {
-  const [, crew] = LG.crewAt(CTX, node, g),
-    hidden = !!crew && crewHidden.has(LG.crewHideKey(node));
-  if (!L.panes.startable().length && !crew) return null;
+  if (LG.crewAt(CTX, node, g)[1] || !L.panes.startable().length) return null;
   const place = LG.crewPlace(CTX, node, g),
     what =
       node === "all"
@@ -72,19 +58,12 @@ function crewInfo(g: Parameters<ListHost["crew"]>[0], node: string): ReturnType<
           : node.startsWith("group:")
             ? "this group's actors"
             : `the actors in ${place}`;
-  const st = hidden ? statusOf(crew!) : null,
-    starting = S().starting;
+  const starting = S().starting;
   return {
-    crew: crew || null,
-    hidden: st,
     disabled: !!starting,
     busy: !!starting && starting.harness === "crew" && starting.node === node,
-    title: hidden
-      ? `Coordinator agent over ${place} · ${st![1]} · hidden from the list`
-      : crew
-        ? `Coordinator agent over ${place}`
-        : `Start a coordinator agent for ${what}`,
-    label: crew ? `The coordinator agent over ${place}` : `Start a coordinator agent over ${place}`,
+    title: `Start a coordinator agent for ${what}`,
+    label: `Start a coordinator agent over ${place}`,
   };
 }
 const H = () => L.helpers;
@@ -203,7 +182,6 @@ export const LIST_HOST: ListHost = {
   closeApp: (gname, o) => void closeApp(gname, o),
   setHidden: (g, hide) => void setHidden(g, hide),
   startFolderEdit,
-  hideCrew: (g, a) => setCrewHidden(LG.crewHideKey(LG.crewNode(g, a)), true),
   closeActor: (g, a, how) => void closeActor(g, a, how === "close" ? closeSession : () => discardSession(g, a)),
   startRename,
   startItemRename,

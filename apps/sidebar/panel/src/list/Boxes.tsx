@@ -108,8 +108,9 @@ function NewForm({ host, at }: { host: ListHost; at: string }) {
   return <div style={{ display: "contents" }} ref={ref} />;
 }
 
-/** A gatherer's box: its row -- its name, its coordinator agent, its counts, its buttons over them on hover -- and,
- * open, what is in it set in under it. Its row dragged: put in a folder of gatherers, or another group. */
+/** A gatherer's box: its row -- its name, a button starting a coordinator agent while it has none, its counts, its
+ * buttons over them on hover -- and under it, set in, its coordinator agent's row and, open, what is in it. Its row
+ * dragged: put in a folder of gatherers, or another group. */
 function GathererBox({ host, n }: { host: ListHost; n: GathererNode }) {
   const g = n.g;
   const toggle = () => host.toggleGatherer(g.name);
@@ -151,7 +152,7 @@ function GathererBox({ host, n }: { host: ListHost; n: GathererNode }) {
       {n.adding ? <NewForm host={host} at={host.formAt()} /> : null}
       {n.error ? <div className="servers">{`Database unreadable: ${n.error}`}</div> : null}
       {n.kids.length ? (
-        <div className="g-kids">
+        <div className={"g-kids" + (n.open ? "" : " peek")}>
           <Kids host={host} kids={n.kids} />
         </div>
       ) : null}
@@ -160,7 +161,7 @@ function GathererBox({ host, n }: { host: ListHost; n: GathererNode }) {
 }
 
 /** A folder's line, and under it, while its × asks first, the question; open, its box, set in -- a closed one's all it
- * holds -- or, folded, its actors open in a pane. */
+ * holds -- or, folded, its coordinator agent and its actors open in a pane. */
 function FolderRows({ host, n }: { host: ListHost; n: FolderNode }) {
   return (
     <>
@@ -216,7 +217,6 @@ function FolderLine({ host, n }: { host: ListHost; n: FolderNode }) {
         </span>
         <span className="fname">{f.name}</span>
       </button>
-      {host.snapshot || closed || !n.crew ? null : <CrewButton host={host} g={g} node={`folder:${f.id}`} />}
       <span className="fill" onClick={toggle}>
         {closed ? (
           held ? (
@@ -273,8 +273,8 @@ function Fold({ host, n }: { host: ListHost; n: FoldNode }) {
   );
 }
 
-/** A folder of gatherers: its line -- its caret and name, a button opening or folding it, its coordinator agent's face
- * if it has one; hovered or in focus, its buttons (the page's) -- and, open, what is in it under it. Dragged: into
+/** A folder of gatherers: its line -- its caret and name, a button opening or folding it; hovered or in focus, its
+ * buttons (the page's) -- and, open, what is in it under it (folded, its coordinator agent's row). Dragged: into
  * another, or onto the list's head; a gatherer or a folder of them dropped on it, put in it. */
 function GfLines({ host, n }: { host: ListHost; n: GfFolderNode }) {
   const f = n.f;
@@ -306,7 +306,6 @@ function GfLines({ host, n }: { host: ListHost; n: GfFolderNode }) {
             </span>
             <span className="fname">{f.name}</span>
           </button>
-          {host.snapshot || !n.crew ? null : <CrewButton host={host} g={null} node={`groups:${f.id}`} />}
           <span className="fill" onClick={toggle}>
             {host.snapshot ? null : (
               <span className="f-acts" onClick={stop}>
@@ -319,6 +318,10 @@ function GfLines({ host, n }: { host: ListHost; n: GfFolderNode }) {
       {n.kids ? (
         <div className="gf-kids">
           {n.kids.length ? <Kids host={host} kids={n.kids} /> : <div className="f-empty">{n.empty}</div>}
+        </div>
+      ) : n.peek.length ? (
+        <div className="gf-kids peek">
+          <Kids host={host} kids={n.peek} />
         </div>
       ) : null}
     </>

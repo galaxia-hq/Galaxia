@@ -33,7 +33,7 @@ import { state } from "../page/state";
 import { appMarkImg, appNamed, appsFound, appsLoaded, readApps } from "./apps";
 import { galaxia } from "./features";
 import * as LG from "../list/groups";
-import { CTX, crewHidden, setCrewHidden } from "../list/list";
+import { CTX } from "../list/list";
 import * as S from "./shown";
 import * as ST from "./starts";
 
@@ -54,12 +54,10 @@ const closeIn = async (k: string | null, item?: string | null): Promise<void> =>
   await galaxia.system.layout.close(group, item || id).catch(() => {});
 };
 const apps = (): AskingApp[] => appsFound() as unknown as AskingApp[];
-/** A coordinator agent's button on its node's row pressed: the one the list has over that node shown (its face shown
- * again, where the reader hid it), as a click on its row shows it -- else one started over the node (agents.coordinator:
- * the first harness that runs here, in the directory of the actor latest at work under it), then shown. */
+/** A coordinator agent's button on its node's row pressed: the one the list has over that node shown, as a click on its
+ * row shows it -- else one started over the node (agents.coordinator: the first harness that runs here, in the
+ * directory of the actor latest at work under it), then shown. */
 function openCoordinator(g: Gatherer | null, node: string): void {
-  const hk = LG.crewHideKey(node);
-  if (crewHidden.has(hk)) setCrewHidden(hk, false);
   const [cg, there] = LG.crewAt(CTX, node, g);
   if (cg && there) {
     const answered = S.pressed(cg.name, there.channel);

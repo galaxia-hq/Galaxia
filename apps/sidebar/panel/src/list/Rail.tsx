@@ -29,7 +29,6 @@ export interface RailHost
       | "openTask"
       | "selectApp"
       | "setSaved"
-      | "hideCrew"
       | "closeActor"
       | "saveTask"
       | "closeTask"
