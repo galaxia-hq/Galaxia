@@ -58,10 +58,16 @@ export interface PageAction {
   /** false: not done (the button offered again) */
   run(): unknown;
 }
+/** An error's page, as it is handed to what is done with it: its block's HTML, and `mark`: words said beside the error
+ * (what was done with it: "the agent was told"). */
+export interface ErrorBlock {
+  html: string;
+  mark(words: string): void;
+}
 /** Where a box's pages run, what is done with their errors (Markdown's `live`): `onError`, each error once as it comes
- * -- with its block's HTML -- an action to offer beside it, or none. */
+ * -- with its block -- an action to offer beside it, or none. */
 export interface LiveOptions {
-  onError?(err: PageError, block: { html: string }): PageAction | null | undefined | void;
+  onError?(err: PageError, block: ErrorBlock): PageAction | null | undefined | void;
 }
 
 /** Whether a fenced block's info string asks for a live page: just "html". */
@@ -210,9 +216,18 @@ function reported(frame: HTMLIFrameElement, err: PageError): void {
   words.className = "md-html-error-text";
   words.textContent = errorLine(err);
   row.append(words);
+  const mark = (said: string) => {
+    let m = row.querySelector<HTMLElement>(".md-html-error-mark");
+    if (!m) {
+      m = document.createElement("span");
+      m.className = "md-html-error-mark";
+      words.after(m);
+    }
+    m.textContent = "· " + said;
+  };
   let action: PageAction | null | undefined | void;
   try {
-    action = optionsOf(el)?.onError?.(err, { html: html.get(frame) || "" });
+    action = optionsOf(el)?.onError?.(err, { html: html.get(frame) || "", mark });
   } catch {
     action = null; // (what Chat does with it, failed: the error still shown)
   }

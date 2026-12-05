@@ -12,6 +12,7 @@ import { foldsOf } from "./store";
 import type { Reply as ReplyData, Turn } from "./types";
 import { currentOf } from "./view";
 import { livePages } from "./page-errors";
+import { turnsOf } from "./view";
 
 /** The harness's own notes in a turn (files.py's `_note`), each a line among the messages, folded to it. */
 export const NOTED: Record<string, string> = {
@@ -36,9 +37,10 @@ export const drawn = (r: ReplyData): boolean =>
  * (store.ts's `closed`). Its id keeps its place in the turn: the last, once a message follows it, starts folded. */
 export function Reply({ r, i, n, main = false }: { r: ReplyData; i: number; n: number; main?: boolean }) {
   const { feed, folds } = useChat();
+  const latest = n === turnsOf(feed).length - 1; // (its turn the latest: its pages' errors told to the agent)
   const id = `fl-${main ? "m" : "r"}-${n}-${i}`;
   if (noted(r.kind)) return <Noted r={r} id={id} />;
-  if (r.kind === SUBAGENT) return <Subagent r={r} id={id} />;
+  if (r.kind === SUBAGENT) return <Subagent r={r} id={id} latest={latest} />;
   const thought = r.kind !== "text",
     text = thought ? (r.texts || []).join("\n\n") : r.text || "";
   return (
@@ -55,7 +57,7 @@ export function Reply({ r, i, n, main = false }: { r: ReplyData; i: number; n: n
         <span className="first">{firstLine(unplanned(text).replace(/`|\*\*|^#{1,6}\s+/gm, ""), 200)}</span>
       </summary>
       {/* an agent's reply, not a thought: its ```html blocks drawn live, their errors offered to send back */}
-      <Markdown text={text} live={!thought && livePages(feed.key)} />
+      <Markdown text={text} live={!thought && livePages(feed.key, "reply", latest)} />
     </details>
   );
 }
@@ -80,7 +82,7 @@ function Noted({ r, id }: { r: ReplyData; id: string }) {
  * asked first, else its name as it was started) -- whose click opens its Chat (its link, ag://actors/<id>: the page
  * opens it as a click on its row does); under it, its final reply once a wait (actors_wait) said it, folded to its first
  * line. One no longer in the home: its name as it was started, no avatar. */
-function Subagent({ r, id }: { r: ReplyData; id: string }) {
+function Subagent({ r, id, latest }: { r: ReplyData; id: string; latest: boolean }) {
   const { host, feed } = useChat();
   const a = host.actors(null).find((x) => x.channel === r.id) ?? null;
   const name =
@@ -101,7 +103,7 @@ function Subagent({ r, id }: { r: ReplyData; id: string }) {
             <span className="lbl">Replied:</span>
             <span className="first">{firstLine(unplanned(r.text).replace(/`|\*\*|^#{1,6}\s+/gm, ""), 200)}</span>
           </summary>
-          <Markdown text={r.text} live={livePages(feed.key, "subagent")} />
+          <Markdown text={r.text} live={livePages(feed.key, "subagent", latest)} />
         </details>
       ) : null}
     </div>

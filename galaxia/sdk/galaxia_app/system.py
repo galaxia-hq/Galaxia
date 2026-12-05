@@ -26,6 +26,8 @@ class SystemAgents(parts.Part):
         channel: str,
         text: str,
         cid: Optional[str] = None,
+        said: Optional[Dict[str, Any]] = None,
+        note: Optional[bool] = None,
         cols: Optional[int] = None,
         rows: Optional[int] = None,
         fullscreen: Optional[bool] = None,
@@ -33,12 +35,16 @@ class SystemAgents(parts.Part):
     ) -> Dict[str, Any]:
         """the user's own message to any agent of the home, as Chat sends it -> {channel, queued, terminal}: `cid`
         the send's id, which agents.view's turns tell the message it became by; a terminal it opens cols x rows,
-        `fullscreen`; `group`, an agent's not started here. Refused while its message box can't take it (busy)
-        (capability `chat`)"""
+        `fullscreen`; `group`, an agent's not started here. Refused while its message box can't take it (busy);
+        `said` ({kind, fields, by_user}): the calling app's own message, kept as from it (its sender the app, set
+        here), `note`: not typed, never waking it, kept as a note its next model call carries, once per `cid`
+        (needs `said`) (capability `chat`)"""
         return self._call("agents.send", {
             "channel": channel,
             "text": text,
             "cid": cid,
+            "said": said,
+            "note": note,
             "cols": cols,
             "rows": rows,
             "fullscreen": fullscreen,

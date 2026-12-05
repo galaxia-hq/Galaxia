@@ -144,12 +144,14 @@ export class Pane {
   async send(c: CallContext, a: Row): Promise<Row> {
     const channel = channelOf(a);
     const text = asText(a.text);
+    const own = saidOf(c, a); // (the calling app's own message: from it, as the platform says, never as its args do)
     const group = (await this.session(channel)) !== null ? null : await this.groupOf(c, a);
     let sent: Row;
     try {
       sent = (await this.agents.call("send", {
         agent: channel,
         text,
+        ...own,
         cid: textOrNone(a, "cid"),
         group,
         cols: wholeOr(a, "cols", 120),
@@ -449,4 +451,26 @@ export class Pane {
     };
     return Object.fromEntries(Object.entries(table).map(([k, fn]) => [k, refusals(fn)]));
   }
+}
+
+/** `send`'s app's own message (AgentAPI's `said`, `note`): with `said`, the message is the calling app's -- its sender
+ * the app's name, set here from the call, never from its args -- and, with `note`, not typed and never waking the agent
+ * but kept as a note in the stream named for the app (its label); a note without `said` refused: it is never the
+ * user's. None of these: the user's own message, as before. */
+export function saidOf(c: CallContext, a: Row): Row {
+  const said = a.said,
+    note = truthy(a.note);
+  if (said === undefined || said === null) {
+    if (note) throw new AppError("agents.send: a note is the app's own message -- `said`, please", 400);
+    return {};
+  }
+  if (typeof said !== "object" || Array.isArray(said)) throw new AppError("agents.send: `said` is an object", 400);
+  const s = said as Row;
+  const kept: Row = { kind: typeof s.kind === "string" ? s.kind : null, by_user: s.by_user === true };
+  if (s.fields && typeof s.fields === "object" && !Array.isArray(s.fields)) kept.fields = s.fields;
+  return {
+    sender: c.who.name,
+    said: kept,
+    ...(note ? { note: c.who.manifest.label || c.who.name } : {}),
+  };
 }

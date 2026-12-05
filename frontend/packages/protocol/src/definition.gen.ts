@@ -121,7 +121,7 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
   "commands.run": { where: "both", params: ["app", "command", "target"], capability: "contributions", stream: false },
   "agents.send": {
     where: "both",
-    params: ["channel", "text", "cid?", "cols?", "rows?", "fullscreen?", "group?"],
+    params: ["channel", "text", "cid?", "said?", "note?", "cols?", "rows?", "fullscreen?", "group?"],
     capability: "chat",
     stream: false,
   },
@@ -786,6 +786,8 @@ export const TYPED: Readonly<{
         channel: "string",
         text: "string",
         "cid?": "string",
+        "said?": "object",
+        "note?": "boolean",
         "cols?": "integer",
         "rows?": "integer",
         "fullscreen?": "boolean",

@@ -12,11 +12,14 @@ What an agent's `galaxia actors <op>` asks is actors.py's, each its own call (st
 """
 
 import contextlib
+import time
+import uuid
 from typing import Any, Callable, Dict, List, Optional, Sequence, cast
 
 from galaxia.agents.execution import harnesses
 
-from galaxia.agents.model.errors import Refused
+from galaxia.agents.model.errors import Invalid, Refused
+from galaxia.agents.model.event_types import CONTEXT_STREAM
 from galaxia.agents.protocols.agent_api import AgentId, Harness, Renamed, Said, Sent, StartSpec, Started, Version
 from galaxia.agents.model.agent import COORDINATOR, GroupId
 from galaxia.agents.model import sender as senders
@@ -41,6 +44,11 @@ def _said_kind(said: Optional[Said]) -> Optional[str]:
     """`send`'s `said`'s kind: a string, else None (none it names)."""
     kind = said.get("kind") if said else None
     return kind if isinstance(kind, str) and kind else None
+
+
+#: The most of a note's words kept, and of its stream's name (`send`'s `note`).
+NOTE_CHARS = 2000
+NOTE_LABEL = 60
 
 
 def _said_fields(said: Optional[Said]) -> Dict[str, Any]:
@@ -102,8 +110,8 @@ class AgentsCalls:
         return Started(agent=made.id, v=self._version(), machine=rules is not None and bool(rules.machine_route))
 
     def send(self, agent: AgentId, text: str, *, sender: Optional[str] = None, said: Optional[Said] = None,
-             cid: Optional[str] = None, group: Optional[GroupId] = None, cols: int = 120, rows: int = 32,
-             fullscreen: Optional[bool] = False) -> Sent:
+             note: Optional[str] = None, cid: Optional[str] = None, group: Optional[GroupId] = None, cols: int = 120,
+             rows: int = 32, fullscreen: Optional[bool] = False) -> Sent:
         """The message typed into its terminal, or one opened for it (`cols` x `rows`, `fullscreen`; None: its
         harness's own way, harness_kit's `fullscreen`), or given to its agent (sessions.py's `send`); one of `group` not
         started here taken into the platform's table first (`adopt`). While the terminal the platform runs for it asks
@@ -116,7 +124,11 @@ class AgentsCalls:
         With `said` too, it is kept as the app's message, beside it, as who it is from (model/sender.py's `app`: the
         runtime's `delivered` record), which Chat draws it by and the policies leave out of what the user asked;
         `said`'s `by_user` true says its words are the user's own the app carries (a Notes line), else they are the
-        app's own (the executor's note of a background command's end)."""
+        app's own (the executor's note of a background command's end).
+        With `note` (10.12), an app's message (`sender` and `said`) is never typed and never wakes the agent: it is kept
+        as a note in its channel (`_note`), which its next model call carries."""
+        if note is not None:
+            return self._note(agent, text, note, sender, said, cid, group)
         started = self.parts.execution
         with _refused():
             if group and agent:                          # one not started here: in the table, to be messaged
@@ -138,6 +150,36 @@ class AgentsCalls:
                 if sender and said is not None else None
             got = started.send(agent, text, cols, rows, fullscreen, cid, sender=given)
         return Sent(v=self._version(), queued=bool(got.now is not None and got.now.queued))
+
+    def _note(self, agent: AgentId, text: str, stream: str, sender: Optional[str], said: Optional[Said],
+              cid: Optional[str], group: Optional[GroupId]) -> Sent:
+        """`send`'s `note`: the app's message kept as a note in the agent's channel -- a context_stream in the stream
+        named `stream` (the app's label), its author the same, its words cut to NOTE_CHARS, and who it is from (`said`,
+        and the app Sender made of it) -- which the policies give its next model call as a message from that stream,
+        never as the user's; not typed, and never waking it. Stored once per `cid` (its id `note:<agent>:<cid>`: the
+        log keeps an id once, from any number of callers). In its group, or `group` for one not started here."""
+        if not sender or said is None:
+            raise Invalid("a note is an app's own message: `sender` and `said`, please")
+        words = text.strip()[:NOTE_CHARS]
+        if not words:
+            raise Invalid("a note says something")
+        label = " ".join(str(stream).split())[:NOTE_LABEL] or sender
+        known = self.parts.runtime.row(agent)
+        under = known.group if known is not None else group
+        if not under:
+            raise Refused(f"{agent}: no group to keep its note in")
+        given = senders.app(sender, _said_kind(said), _said_fields(said), words,
+                            by_user=bool(said.get("by_user") is True))
+        event: Dict[str, Any] = {
+            "type": CONTEXT_STREAM, "id": f"note:{agent}:{cid or uuid.uuid4().hex}", "properties": {"channel": agent},
+            "payload": {"stream": label, "author": label, "text": words, "timestamp": time.time(),
+                        "said": {"kind": given["kind"], "fields": given["fields"], "by_user": given["by_user"]},
+                        "sender": given}}
+        try:
+            self.parts.organization.insert(under, [event])
+        except RuntimeError as exc:
+            raise Refused(f"the note was not kept: {exc}") from None
+        return Sent(v=self._version(), queued=False)
 
     def stop(self, agent: AgentId) -> Version:
         """Its turn cut off, its idle agent ended, or its terminal closed (sessions.py's `stop`)."""

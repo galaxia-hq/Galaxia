@@ -1,11 +1,11 @@
-// agent_api 10.11's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
+// agent_api 10.12's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "agent_api";
-export const VERSION = "10.11";
+export const VERSION = "10.12";
 
 /** an agent's id: the session id its harness keeps it under (ag's channel) */
 export type AgentId = string;
@@ -1770,6 +1770,7 @@ export interface SendArgs {
 	text: string;
 	sender?: string | null;
 	said?: Said | null;
+	note?: string | null;
 	cid?: string | null;
 	group?: string | null;
 	cols?: number;
@@ -2361,9 +2362,11 @@ export class AgentApiClient {
 	/** A message to the agent: now if its turn is over, else queued for when it is. `sender`: another agent's id or an
 	 * app's name, which the agent is told. `said`: an app's own message, what it is (not the user's words it carries):
 	 * kept with it as who it is from (a Sender of `from` "app"), which Chat draws it by; None: the message is the user's,
-	 * typed as theirs. `cid`: the message's id, as the caller knows it. `group`: the group of an agent not started here,
-	 * taken in to be messaged. A terminal the message opens: `cols` x `rows`, `fullscreen` as `open_terminal` takes it
-	 * (None: as its harness runs best).
+	 * typed as theirs. `note` (10.12): the app's message not typed and never waking the agent, but kept in its channel as
+	 * a note its next model call carries -- a context_stream in the stream so named (the app's label) -- once per `cid`;
+	 * needs `sender` and `said`. `cid`: the message's id, as the caller knows it. `group`: the group of an agent not
+	 * started here, taken in to be messaged. A terminal the message opens: `cols` x `rows`, `fullscreen` as
+	 * `open_terminal` takes it (None: as its harness runs best).
 	 */
 	send(args: SendArgs, options: CallOptions = {}): Promise<Sent> {
 		return this.rpc.call("send", args, options) as Promise<Sent>;

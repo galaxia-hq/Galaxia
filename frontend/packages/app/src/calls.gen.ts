@@ -263,11 +263,19 @@ export interface GalaxiaCalls {
 
 /** The system tier's calls (`system.at(here)`), Galaxia's own apps' alone: `agents.*`. */
 export interface SystemAgents {
-  /** the user's own message to any agent of the home, as Chat sends it -> {channel, queued, terminal}: `cid` the send's id, which agents.view's turns tell the message it became by; a terminal it opens cols x rows, `fullscreen`; `group`, an agent's not started here. Refused while its message box can't take it (busy) (capability `chat`) */
+  /** the user's own message to any agent of the home, as Chat sends it -> {channel, queued, terminal}: `cid` the send's id, which agents.view's turns tell the message it became by; a terminal it opens cols x rows, `fullscreen`; `group`, an agent's not started here. Refused while its message box can't take it (busy); `said` ({kind, fields, by_user}): the calling app's own message, kept as from it (its sender the app, set here), `note`: not typed, never waking it, kept as a note its next model call carries, once per `cid` (needs `said`) (capability `chat`) */
   send(
     channel: string,
     text: string,
-    options?: { cid?: string; cols?: number; rows?: number; fullscreen?: boolean; group?: string },
+    options?: {
+      cid?: string;
+      said?: JSONObject;
+      note?: boolean;
+      cols?: number;
+      rows?: number;
+      fullscreen?: boolean;
+      group?: string;
+    },
   ): Promise<JSONObject>;
   /** what any agent of the home asks answered, as the user (capability `chat`) */
   answer(channel: string, call: string, choice: JSONObject): Promise<void>;

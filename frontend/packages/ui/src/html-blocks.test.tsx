@@ -240,6 +240,23 @@ describe("a page's errors", () => {
     expect(b.disabled).toBe(true);
   });
 
+  it("say beside an error what was done with it, once, its words as given", () => {
+    let marks: ((w: string) => void)[] = [];
+    const { container } = render(
+      <Markdown text={REPLY} live={{ onError: (_e, block) => void marks.push(block.mark) }} />,
+    );
+    const f = frameIn(container)!;
+    say({ kind: "error", message: "boom" }, f.contentWindow);
+    marks[0]("the agent was told");
+    marks[0]("the agent was told");
+    const row = container.querySelector(".md-html-error")!;
+    expect([...row.querySelectorAll(".md-html-error-mark")].map((m) => m.textContent)).toEqual([
+      "· the agent was told",
+    ]);
+    expect(row.textContent).toBe("Page error: boom· the agent was told");
+    marks = [];
+  });
+
   it("an action not done is offered again; a box with no options shows the error alone", async () => {
     const { container } = render(
       <>

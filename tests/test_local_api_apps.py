@@ -234,5 +234,50 @@ class SendTest(AgentsBase):
                           "by_user": False, "text": "x"})
         self.assertTrue(sent.call_args_list[2].kwargs["sender"]["by_user"])     # (the user's words, a Notes line)
 
+    def test_an_app_s_note_is_kept_never_typed_nor_waking_and_once_per_id(self):
+        """10.12: with `note`, an app's message is kept in the agent's channel as a note its next model call carries --
+        a context_stream from the stream so named, who it is from beside it -- never typed into its terminal, so never
+        waking it; stored once per `cid`, as two windows sending it alike would; none that is not an app's own."""
+        sid = self.made()
+        said = {"kind": "page_error", "fields": {"error": "SyntaxError: x", "line": 2}}
+        with unittest.mock.patch.object(self.s, "send") as typed:
+            got = self.api.send(sid, " The page in your reply failed. ", sender="chat", said=said, note="Chat", cid="pe1")
+            self.api.send(sid, "The page in your reply failed.", sender="chat", said=said, note="Chat", cid="pe1")
+            self.api.send(sid, "Another page failed.", sender="chat", said=said, note="Chat", cid="pe2")
+            with self.assertRaises(Invalid):
+                self.api.send(sid, "no said", sender="chat", note="Chat")      # (the user's words: never a note)
+            with self.assertRaises(Invalid):
+                self.api.send(sid, "no sender", said=said, note="Chat")
+        typed.assert_not_called()                                               # (never typed: never a turn)
+        self.assertFalse(got.queued)
+        conn = joined(db_path("g"))
+        rows = conn.execute(
+            "SELECT e.payload_json, e.p_channel FROM events e JOIN event_types t USING (event_type_id) "
+            "WHERE t.name = 'context_stream' ORDER BY e.row_id").fetchall()
+        self.assertEqual([json.loads(r[0])["text"] for r in rows],
+                         ["The page in your reply failed.", "Another page failed."])   # (pe1 once)
+        self.assertEqual({r[1] for r in rows}, {sid})
+        first = json.loads(rows[0][0])
+        self.assertEqual((first["stream"], first["author"]), ("Chat", "Chat"))
+        self.assertEqual(first["said"], {"kind": "page_error", "fields": said["fields"], "by_user": False})
+        self.assertEqual(first["sender"], {"from": "app", "id": "chat", "name": None, "kind": "page_error",
+                                           "fields": said["fields"], "by_user": False,
+                                           "text": "The page in your reply failed."})
+
+    def test_a_note_s_words_are_cut(self):
+        """A note's words are kept to NOTE_CHARS, its stream's name to NOTE_LABEL, on one line."""
+        from galaxia.agents.service.handlers.agents import NOTE_CHARS, NOTE_LABEL
+        sid = self.made()
+        self.api.send(sid, "y" * (NOTE_CHARS + 500), sender="chat", said={"kind": "page_error"},
+                      note="Chat\n" + "z" * 200, cid="long")
+        conn = joined(db_path("g"))
+        got = json.loads(conn.execute(
+            "SELECT e.payload_json FROM events e JOIN event_types t USING (event_type_id) "
+            "WHERE t.name = 'context_stream' ORDER BY e.row_id DESC LIMIT 1").fetchone()[0])
+        self.assertEqual(len(got["text"]), NOTE_CHARS)
+        self.assertEqual(len(got["stream"]), NOTE_LABEL)
+        self.assertNotIn("\n", got["stream"])
+
+
 if __name__ == "__main__":
     unittest.main()

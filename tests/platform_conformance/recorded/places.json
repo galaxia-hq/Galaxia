@@ -3591,7 +3591,14 @@
         "pattern": "",
         "otherwise": ""
        },
-       "messages": [],
+       "messages": [
+        {
+         "kind": "page_error",
+         "shape": "notice",
+         "line": "Page error: {error}",
+         "open": ""
+        }
+       ],
        "mark": false,
        "backend": {
         "python": null,
