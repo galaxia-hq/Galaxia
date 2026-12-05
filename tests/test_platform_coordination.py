@@ -137,6 +137,17 @@ class InstructionsTest(unittest.TestCase):
         for command in ("galaxia actors send", "galaxia actors new", "galaxia actors when", "galaxia actors who", "galaxia actors show",
                         "galaxia actors coordinators"):
             self.assertIn(command, text)
+        # the tools first (the gateway's, step 26.3), the shell's commands for a harness given none; folders, saves,
+        # moves and groups the shell's alone
+        for tool in ("actors_list", "actors_coordinators", "actors_show", "actors_who", "actors_send", "actors_new",
+                     "actors_apps", "actors_when", "actors_watches", "actors_unwatch", "mcp__ag-apps__actors_list"):
+            self.assertIn(tool, text)
+        self.assertLess(text.index("actors_show ref"), text.index("`galaxia actors show <id>`"))
+        self.assertIn("Without those tools (a harness given no MCP server), run the same in your shell", text)
+        self.assertIn("Saving, folders, moves and groups have no tool: run these in your shell.", text)
+        for command in ("galaxia actors save", "galaxia actors move", "galaxia actors folder new", "galaxia groups"):
+            self.assertIn(command, text)
+        self.assertIn('Update (you asked with `galaxia actors when`, watch <n>)', text)     # the envelopes' words kept
 
     def test_its_instructions_are_a_file_the_homes_own_copy_first(self):
         import tempfile
