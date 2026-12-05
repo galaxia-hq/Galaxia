@@ -4,7 +4,8 @@
 // agent, another browser); else (none kept, or that place gone) the latest start the home has (anywhere), else the
 // group of the actor the list has selected, else the latest active group. The harness: the one a new agent starts on,
 // the home's default (step 25: Settings -> General's, as the Sidebar's "+ Agent" starts) -- none kept from before. The
-// directory: the place's latest active actor's. Each changed on the tab's page, from its chip.
+// directory: the place's latest active actor's, as it was when the tab's page first had that place (takeDir). Each
+// changed on the tab's page, from its chip.
 //
 // The pick is the page's, kept in its storage for every start box of it, the Launcher's among them: given in
 // layout.new_tab's `start`, set with layout.set_start (the Launcher's frame has its own origin's storage, no other box's).
@@ -82,6 +83,22 @@ export function harnessOf(s: LauncherState): string | null {
   if (s.harness && hs.includes(s.harness)) return s.harness;
   return hs[0] || null;
 }
-/** The directory: the one typed on this tab's page, else the place's. */
-export const cwdOf = (s: LauncherState, p: Place | null): string =>
-  s.cwd !== null ? s.cwd : s.home ? placeCwd(s.home, p, under(s)) : "";
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** The directory: the one typed on this tab's page, else the place's -- as it was taken for that place (takeDir), else
+ * as it is now. */
+export function cwdOf(s: LauncherState, p: Place | null): string {
+  if (s.cwd !== null) return s.cwd;
+  if (!s.home) return "";
+  return s.suggested && same(s.suggested.place, p) ? s.suggested.dir : placeCwd(s.home, p, under(s));
+}
+/** The place's directory taken, once, as the one the line suggests: not again while the place stays (its group's latest
+ * active actor changing, as its actors work, moves nothing while the reader types) -- anew for another place (one picked
+ * under In, or the place where things start moving on), and for each new tab (store.ts's tabTold). Called on each change
+ * of the store (start.ts). */
+export function takeDir(): void {
+  const s = useLauncher.getState();
+  if (!s.home || s.cwd !== null) return;
+  const p = placeOf(s);
+  if (!p || (s.suggested && same(s.suggested.place, p))) return;
+  useLauncher.setState({ suggested: { place: p, dir: placeCwd(s.home, p, under(s)) } });
+}

@@ -5,10 +5,11 @@ import { setGalaxia, type PanelGalaxia } from "./galaxia";
 import { followHome, readApps } from "./home";
 import { focusBox } from "./Launcher";
 import { tabTold, useLauncher, type NewTab } from "./store";
-import { movedOnce } from "./where";
+import { movedOnce, takeDir } from "./where";
 
 export function start(g: PanelGalaxia): () => void {
   setGalaxia(g);
+  const stopDir = useLauncher.subscribe(takeDir); // (the directory suggested: taken once for each place)
   const stopHome = followHome();
   void readApps();
   let first = true;
@@ -34,5 +35,6 @@ export function start(g: PanelGalaxia): () => void {
   return () => {
     stopHome();
     tab.close();
+    stopDir();
   };
 }

@@ -40,6 +40,9 @@ export interface LauncherState {
   place: Place | null;
   cwd: string | null;
   harness: string | null;
+  /** the directory the line suggests for a place (none typed): taken once for it, then left alone while the place stays
+   * -- its group's actors working on move nothing under the reader's typing (where.ts's takeDir); null: none yet */
+  suggested: { place: Place; dir: string } | null;
   /** why nothing started; what it is doing ("Starting…", "Opening Notepad…") */
   error: string;
   busy: string;
@@ -63,6 +66,7 @@ export const useLauncher = create<LauncherState>(() => ({
   place: null,
   cwd: null,
   harness: null,
+  suggested: null,
   error: "",
   busy: "",
 }));
@@ -84,6 +88,7 @@ export function tabTold(t: NewTab): boolean {
     place: null,
     cwd: null,
     harness: null,
+    suggested: null,
     error: "",
   });
   return early;

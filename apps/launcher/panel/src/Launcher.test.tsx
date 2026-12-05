@@ -97,6 +97,7 @@ beforeEach(() => {
     place: null,
     cwd: null,
     harness: null,
+    suggested: null,
   });
   useLauncher.setState({ error: "", busy: "" });
   vi.stubGlobal("requestAnimationFrame", (fn: () => void) => setTimeout(fn, 0));
@@ -280,6 +281,32 @@ describe("a new tab's page", () => {
     fireEvent.change(box(), { target: { value: "here" } });
     await enter();
     expect(fake.made("agents.create")).toEqual([{ group: "demo", cwd: "~/demo/sub", harness: "claude" }]);
+  });
+
+  it("keeps the directory it suggests while its place stays -- its group's actors working on move it not -- anew for another place, a new tab", async () => {
+    const demo = (latest: string) => ({
+      name: "demo",
+      last: 5,
+      agents: [actor("a", "/h/demo", latest === "a" ? 9 : 5), actor("b", "/h/demo/sub", latest === "b" ? 9 : 5)],
+    });
+    const homeWith = (latest: string) => home({ gatherers: [demo(latest), home().gatherers[1]] });
+    homeIs(homeWith("a"));
+    tab();
+    expect(chip("dir")).toBe("~/demo");
+    fireEvent.change(box(), { target: { value: "typing" } });
+    homeIs(homeWith("b")); // b at work: the group's latest active actor now
+    fireEvent.change(box(), { target: { value: "typing on" } });
+    expect(chip("dir")).toBe("~/demo"); // as it was suggested
+    await enter();
+    expect(fake.made("agents.create")).toEqual([{ group: "demo", cwd: "~/demo", harness: "claude" }]);
+    tab({ tab: "t2" }); // a new tab: the place's directory as it is now
+    expect(chip("dir")).toBe("~/demo/sub");
+    homeIs(homeWith("a"));
+    expect(chip("dir")).toBe("~/demo/sub");
+    act(() => useLauncher.setState({ place: { g: "side", folder: null }, cwd: null })); // (picked under In)
+    expect(chip("dir")).toBe("~/side");
+    act(() => useLauncher.setState({ place: { g: "demo", folder: null }, cwd: null }));
+    expect(chip("dir")).toBe("~/demo"); // another place, then this one again: taken anew
   });
 
   it("starts one on its own, on the home's one database: filed in no folder", async () => {
