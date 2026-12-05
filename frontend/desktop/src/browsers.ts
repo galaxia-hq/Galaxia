@@ -154,7 +154,8 @@ export class Pages {
   private stray: WebContents | null = null; // a page that took the keys unasked while the window was not in front
   private shield: WebContentsView | null = null; // over a page whose input is held: takes the user's clicks, not ag's
   private lastSize: Size | null = null; // the last pane's a page was shown in: a new page's, if ag gives none
-  private static current: Pages | null = null; // the pages the profiles' downloads and permission asks are for
+  private static current: Pages | null = null; // the last made: the profiles' downloads and asks of a page of none
+  private static all = new Set<Pages>(); // every window's (a window onto a server has its own: step 27.2)
   private static served = new Set<string>(); // the apps whose profile is set up (`serve`)
   private static downloading = new Map<string, { app: string; item: DownloadItem }>(); // under way, by guid (`cancelDownload`)
   private drawing = new Map<string, () => void>(); // a pane's still picture sent, until the platform has drawn it
@@ -167,18 +168,31 @@ export class Pages {
     private zoom: () => number = () => 1, // the platform page's zoom (⌘+ / ⌘−): its pixels to the window's
   ) {
     Pages.current = this;
+    Pages.all.add(this);
+  }
+
+  /** The pages page `wc` is one of -- each window's downloads and asks are its own -- else the last made. */
+  private static owning(wc: WebContents | null): Pages | null {
+    if (wc) for (const p of Pages.all) if (p.idOf(wc) !== undefined) return p;
+    return Pages.current;
+  }
+
+  /** Its window gone: no longer one a page's downloads and asks go to. */
+  forget(): void {
+    Pages.all.delete(this);
+    if (Pages.current === this) Pages.current = [...Pages.all].pop() ?? null;
   }
 
   /** An app's pages' profile's downloads, into the home's downloads folder, told to the app as Chrome tells them (so
    * the platform lists them, as for its own Chrome): begun, how far each has got (at most every DOWNLOAD_SAID ms), and
    * its end -- one cut off ("interrupted") told as canceled with `interrupted`, Chrome having no word for it; and sites'
-   * permission asks, put to the user. Once per app. */
+   * permission asks, put to the user. Once per app. Each told to the window whose page it is. */
   private static serve(app: string): void {
     if (Pages.served.has(app)) return;
     Pages.served.add(app);
     const profile = session.fromPartition(Pages.current ? Pages.current.partition(app) : partitionOf(app));
     profile.on("will-download", (_event, item, wc) => {
-      const pages = Pages.current;
+      const pages = Pages.owning(wc);
       if (!pages) return item.cancel();
       const folder = pages.places.downloads(app);
       mkdirSync(folder, { recursive: true });
@@ -191,19 +205,19 @@ export class Pages {
         const now = Date.now();
         if (state !== "progressing" || now - said < DOWNLOAD_SAID) return;
         said = now;
-        Pages.current?.hooks.downloaded?.(app, { guid, state: "inProgress", receivedBytes: item.getReceivedBytes(), totalBytes: item.getTotalBytes() });
+        pages.hooks.downloaded?.(app, { guid, state: "inProgress", receivedBytes: item.getReceivedBytes(), totalBytes: item.getTotalBytes() });
       });
       item.once("done", (_e, state) => {
         Pages.downloading.delete(guid);
-        Pages.current?.hooks.downloaded?.(app, {
+        pages.hooks.downloaded?.(app, {
           guid, state: state === "completed" ? "completed" : "canceled", filePath: file, receivedBytes: item.getReceivedBytes(),
           totalBytes: item.getTotalBytes(), ...(state === "interrupted" ? { interrupted: true } : {}),
         });
       });
     });
-    profile.setPermissionCheckHandler((_wc, permission, origin) => GRANTED.has(permission) || Pages.current?.kept(origin, permission) === true);
+    profile.setPermissionCheckHandler((wc, permission, origin) => GRANTED.has(permission) || Pages.owning(wc)?.kept(origin, permission) === true);
     profile.setPermissionRequestHandler((wc, permission, callback, details) => {
-      const pages = Pages.current;
+      const pages = Pages.owning(wc);
       if (!pages || GRANTED.has(permission)) return callback(!!pages);
       if (!ASKED[permission]) return callback(false);
       void pages.ask(wc, permission, details).then(callback);

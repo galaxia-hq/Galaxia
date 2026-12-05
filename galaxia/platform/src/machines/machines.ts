@@ -23,8 +23,10 @@
 //     machines.details                what is known of each machine: its kind, Python, the folder copied in, whether
 //                                     Galaxia made it
 //     machines.serve {name, home?, port?, to?}   a Galaxia home started on a machine (step 27: servers.py) -> its job
-//     machines.unserve {name}         that home stopped -> its job
+//     machines.unserve {name}         that home stopped -> its job (its window here closed first)
 //     machines.servers                each home started so, and whether it answers now
+//     machines.connect {name}         a window onto that home opened (windows.ts) -> {machine, url, folder}
+//     machines.disconnect {name}      that window closed
 //
 // What it keeps: the last state the service told of each machine (`watch`, followed again with backoff while the
 // service can't be reached: no machine but the home is reachable then), and the list, read again as a machine comes
@@ -34,6 +36,7 @@ import type { Answer, Bound } from "../interfaces/dispatch.ts";
 import { AppError } from "../interfaces/dispatch.ts";
 import { LOCAL, type MachineSeen, type MachinesOffered } from "../interfaces/machines.ts";
 import type { MachinesCalls, PortForwarding, SupervisorCalls } from "../interfaces/services.ts";
+import { connect, disconnect, type WindowsParts } from "./windows.ts";
 
 export const PART = "machines";
 /** seconds before the service's `watch` is followed again, after the first; doubling to the second */
@@ -252,8 +255,23 @@ export class Machines implements MachinesOffered {
       "machines.answer": (_c, a) => service("answer", { job: a.job, choice: a.choice, ...given(a, "folder") }),
       "machines.details": () => service("details", {}),
       "machines.serve": (_c, a) => service("serve", { name: a.name, ...given(a, "home", "port", "to") }),
-      "machines.unserve": (_c, a) => service("unserve", { name: a.name }),
+      "machines.unserve": async (_c, a) => {
+        await disconnect(this.windows(service), String(a.name)); // (its window closes with it)
+        return service("unserve", { name: a.name });
+      },
       "machines.servers": () => service("servers", {}),
+      "machines.connect": (_c, a) => connect(this.windows(service), String(a.name)),
+      "machines.disconnect": async (_c, a) => ({ closed: await disconnect(this.windows(service), String(a.name)) }),
+    };
+  }
+
+  /** What a window onto a main needs of it (windows.ts). */
+  private windows(service: (op: string, args: Row) => Promise<unknown>): WindowsParts {
+    return {
+      home: this.p.home,
+      folder: this.p.folder,
+      unreachable: (name) => this.unreachable(name),
+      servers: async () => (await service("servers", {})) as Row[],
     };
   }
 

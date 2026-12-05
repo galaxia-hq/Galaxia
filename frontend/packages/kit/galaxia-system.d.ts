@@ -344,6 +344,10 @@ export interface GalaxiaSystem {
     unserve(name: string): Promise<JSONObject>;
     /** (step 27) each Galaxia home started on a machine: {machine, state: running | stopped | unreachable, code, home, port, address, started, commit} (capability `manage_apps`) */
     servers(): Promise<unknown[]>;
+    /** (step 27) a window onto the Galaxia home started on machine `name` (running): this home's platform run as a window there, which serves that home's page and apps on ports of its own here and passes everything to it -> {machine, url, folder}: the window's address, and its folder (its desktop token there, for the desktop app); the one open already, if there is one (capability `manage_apps`) */
+    connect(name: string): Promise<JSONObject>;
+    /** (step 27) the window onto machine `name`'s Galaxia closed -> {closed: whether one was open} (capability `manage_apps`) */
+    disconnect(name: string): Promise<JSONObject>;
   };
   readonly update: {
     /** what updating Galaxia would do (`galaxia update --plan`, its repository fetched first): {can, why_not, up_to_date, live, target ({commit, short, subject, date}), changes [{commit, short, subject}], more, files, restarts [{name, label, closes, why}] (the platform's last), full {why, closes} or null (the supervisor's code: every agent ends), backends [{name, label, closes, why, process, pid}] (a running shipped app's backend whose code changes, or that runs the code of before an earlier update: restarted; none in a full restart), stops [{name, label, closes, process, pid}] (a running backend whose app is no longer shipped or installed: stopped), install {python, packages}, check (`tests`: the go-live check's {tests, of, suites, minutes, everything}, null where it can't tell), running (an update under way: its progress)} -- and, of the home, `agents` [{agent, name, group, status}] (each open agent: those a full restart ends; those running, whose reply a hook server's restart may cut) and `apps` [{name, label, commit, open}] (each app from git with a newer commit, and how many of its windows are open) (capability `manage_apps`) */

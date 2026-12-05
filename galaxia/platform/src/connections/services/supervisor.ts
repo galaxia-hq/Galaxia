@@ -234,6 +234,12 @@ export class Supervisor {
     return typeof got.code === "number" ? got.code : null;
   }
 
+  /** What a process of output "ring" printed after byte `after` (at most `max`) -> its bytes. */
+  async output(name: string, after = 0, max = 65536): Promise<Buffer> {
+    const got = await this.call("output", { name, after, max });
+    return Buffer.from((got._bytes as Buffer | undefined) ?? Buffer.alloc(0));
+  }
+
   /** A connection of its own, said hello to, then `op` with `args`: once answered, a raw stream -> [it, the
    * answer], nothing of it read past the answer. */
   private async raw(

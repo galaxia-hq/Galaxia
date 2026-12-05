@@ -18,6 +18,8 @@ interface MachinesState {
   error: string;
   /** the add form shown */
   adding: boolean;
+  /** (step 27.2) a window opened that the browser would not show as a tab: its address, shown as a link */
+  opened: { machine: string; url: string } | null;
 }
 
 export const useMachines = create<MachinesState>()(() => ({
@@ -26,6 +28,7 @@ export const useMachines = create<MachinesState>()(() => ({
   servers: {},
   error: "",
   adding: false,
+  opened: null,
 }));
 const set = useMachines.setState;
 
@@ -102,6 +105,19 @@ async function loadServers(): Promise<void> {
     set({ servers: Object.fromEntries((got || []).map((s) => [s.machine, s])) });
   } catch {
     // (none shown)
+  }
+}
+
+/** A window onto the Galaxia home on machine `name` (step 27.2): opened (machines.connect), then shown -- in the
+ * desktop app a window of its own, in a browser a tab; the browser refusing a tab, its address kept to show as a
+ * link. Refused: said. */
+export async function connect(name: string): Promise<void> {
+  try {
+    const got = (await galaxia().system.machines.connect(name)) as unknown as { url: string };
+    const shown = window.open(`${got.url}/`, "_blank");
+    set({ error: "", opened: shown ? null : { machine: name, url: `${got.url}/` } });
+  } catch (e) {
+    set({ error: `Couldn't connect to Galaxia on ${name}: ${said(e)}` });
   }
 }
 

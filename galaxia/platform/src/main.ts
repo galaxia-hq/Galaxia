@@ -54,6 +54,7 @@ import { listedWithOnTask } from "./apps/settings.ts";
 import { Files } from "./files/files.ts";
 import { writeOut } from "./connections/http/page_files.ts";
 import { Http } from "./connections/http/http.ts";
+import { windowMain } from "./connections/http/window.ts";
 import { backendCalls, Dispatch, systemOf } from "./connections/dispatch/dispatch.ts";
 import { pageConnection, panelConnection } from "./connections/dispatch/protocol_connection.ts";
 import { AgentRoutes } from "./connections/mcp/agent_routes.ts";
@@ -439,6 +440,7 @@ function liveStart(parts: Awaited<ReturnType<typeof build>>, say: (line: string)
 }
 
 export async function main(argv = process.argv.slice(2)): Promise<number> {
+  if (argv[0] === "--window") return windowMain(argv.slice(1), (at) => new Supervisor(at)); // (a window: step 27.2)
   const { values: a } = parseArgs({
     args: argv,
     options: {

@@ -23,7 +23,7 @@ import {
   stateOf,
   type Kind,
 } from "./model";
-import { add, answer, openForm, remove, serve, showing, unserve, useMachines } from "./store";
+import { add, answer, connect, openForm, remove, serve, showing, unserve, useMachines } from "./store";
 import { LOCAL, type Job, type Machine, type Server } from "./types";
 
 export function MachinesPage() {
@@ -47,6 +47,16 @@ export function MachinesPage() {
       {s.error ? (
         <div className="mc-error" role="alert">
           {s.error}
+        </div>
+      ) : null}
+      {s.opened ? (
+        <div className="mc-ask" role="status">
+          <span>
+            The window onto {s.opened.machine}'s Galaxia is open:{" "}
+            <a href={s.opened.url} target="_blank" rel="noreferrer">
+              {s.opened.url}
+            </a>
+          </span>
         </div>
       ) : null}
       {s.adding ? <AddForm machines={machines} /> : null}
@@ -118,8 +128,8 @@ function Row({ m, all, busy: working, server }: { m: Machine; all: Machine[]; bu
 
 // ---- a Galaxia home there (step 27)
 
-/** The machine's own Galaxia home: started by Galaxia (its state, Stop), or a way to start one -- said first what it
- * does, as it takes minutes and installs Galaxia there. */
+/** The machine's own Galaxia home: started by Galaxia (its state; Connect, which opens a window onto it; Stop), or a
+ * way to start one -- said first what it does, as it takes minutes and installs Galaxia there. */
 function HomeThere({ m, server, busy: working }: { m: Machine; server: Server | null; busy: boolean }) {
   const [asking, setAsking] = useState<"start" | "stop" | null>(null);
   const can = reachable(m) && !working;
@@ -130,6 +140,11 @@ function HomeThere({ m, server, busy: working }: { m: Machine; server: Server | 
           <span className="mc-facts">{homeSaid(server)}</span>
           {asking === null ? (
             <span className="mc-btns">
+              {server.state === "running" ? (
+                <button type="button" className="mc-btn primary" disabled={!can} onClick={() => void connect(m.name)}>
+                  Connect
+                </button>
+              ) : null}
               {server.state !== "running" ? (
                 <button type="button" className="mc-btn" disabled={!can} onClick={() => void serve(m.name)}>
                   Start it again

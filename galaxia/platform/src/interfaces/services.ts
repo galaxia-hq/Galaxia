@@ -55,6 +55,8 @@ export interface SupervisorCalls {
   /** its exit code once it has exited, waited for up to `timeout` seconds (null: not in time) */
   wait(name: string, timeout: number): Promise<number | null>;
   collect(name: string): Promise<number | null>;
+  /** what a process of output "ring" printed after byte `after` (at most `max`) -- a window's reads (step 27.2) */
+  output?(name: string, after?: number, max?: number): Promise<Buffer>;
   /** the process's stdin and stdout, a connection of its own (its output "stream") -> [it, the process's pid] */
   stream(name: string): Promise<[Duplex, number]>;
   /** a raw stream to a port (127.0.0.1) or a Unix socket on its machine, a connection of its own */

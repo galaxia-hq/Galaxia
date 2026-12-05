@@ -102,7 +102,9 @@ function page(answers: Record<string, unknown> = {}) {
 const settle = () => act(async () => new Promise((r) => setTimeout(r, 0)));
 const made = (fake: ReturnType<typeof fakeGalaxia>, call: string) => fake.made(call);
 
-beforeEach(() => useMachines.setState({ machines: null, jobs: [], servers: {}, error: "", adding: false }));
+beforeEach(() =>
+  useMachines.setState({ machines: null, jobs: [], servers: {}, error: "", adding: false, opened: null }),
+);
 afterEach(() => {
   showing(false);
   cleanup();
@@ -303,6 +305,59 @@ describe("the page", () => {
     fireEvent.click(within(ask).getByRole("button", { name: "Stop" }));
     await settle();
     expect(made(fake, "machines.unserve")).toEqual([{ name: "vm" }]);
+  });
+
+  it("(step 27.2) connects to a home running there: a window opened, shown as a tab -- or its address, refused", async () => {
+    const server = {
+      machine: "vm",
+      state: "running",
+      code: "/home/u/galaxia",
+      home: "~/.galaxia",
+      port: 4200,
+      address: "http://127.0.0.1:4200",
+      started: 1_700_000_000,
+      commit: "abc",
+    };
+    const fake = page({
+      "machines.servers": [server],
+      "machines.connect": { machine: "vm", url: "http://127.0.0.1:53725", folder: "/h/windows/vm" },
+    });
+    const opened: string[] = [];
+    const had = window.open;
+    window.open = ((url: string) => (opened.push(url), null)) as typeof window.open; // (the browser refuses it)
+    try {
+      await settle();
+      const vm = document.querySelector<HTMLElement>('.mc-row[data-machine="vm"]')!;
+      fireEvent.click(within(vm).getByRole("button", { name: "Connect" }));
+      await settle();
+      expect(made(fake, "machines.connect")).toEqual([{ name: "vm" }]);
+      expect(opened).toEqual(["http://127.0.0.1:53725/"]);
+      expect(screen.getByRole("status").textContent).toContain("The window onto vm's Galaxia is open");
+      expect(screen.getByRole("link", { name: "http://127.0.0.1:53725/" })).toBeTruthy();
+    } finally {
+      window.open = had;
+    }
+  });
+
+  it("(step 27.2) offers no Connect while the home there is stopped", async () => {
+    page({
+      "machines.servers": [
+        {
+          machine: "vm",
+          state: "stopped",
+          code: null,
+          home: "~/.galaxia",
+          port: 4200,
+          address: null,
+          started: null,
+          commit: null,
+        },
+      ],
+    });
+    await settle();
+    const vm = document.querySelector<HTMLElement>('.mc-row[data-machine="vm"]')!;
+    expect(within(vm).queryByRole("button", { name: "Connect" })).toBeNull();
+    expect(within(vm).getByRole("button", { name: "Start it again" })).toBeTruthy();
   });
 
   it("(step 27) a platform without the homes' call shows the machines all the same", async () => {

@@ -10830,6 +10830,38 @@ The window runs the backends of the apps placed on its machine, and the main rea
 calls, the desktop link and their files stay on that machine; agents' calls and their events cross. Designed once 27.2
 is in use.
 
+##### As built (27.1, 27.2)
+
+- **27.1** (520e9678): galaxia/core/machines/servers.py, the machines interface 1.2 (serve, unserve, servers), the
+  platform's machines.serve/unserve/servers, `galaxia machines serve|unserve|servers`, Settings -> Machines' "Start
+  Galaxia there" and Stop. A start runs `galaxia restart` there, so serving again (the copy taken "into it") updates
+  the code and restarts its platform; its agents go on. Checked live: a scratch home here started one on the GCP VM
+  (`~/.galaxia-livetest`, port 4381): 2,237 files copied, installed, built and started in about two minutes, its first
+  run installing the apps from GitHub.
+- **27.2**: connections/http/window.ts and window_origins.ts (the window: `platform.mjs --window <folder>`, main.ts's
+  one line), machines/windows.ts (machines.connect, machines.disconnect -- no protocol bump: system tier), Settings'
+  Connect, and the desktop app's window per server (frontend/desktop/src/servers.ts; main.ts holds a set of windows,
+  each its own Pages and Link; browsers.ts sends a page's downloads and asks to the window whose page it is).
+  - Each connection to the main is a supervisor `connect` on its machine through the link, as the window's own client
+    (`client`, `connect` in its spec); HTTP keeps them alive (an agent over them), so a request costs one round trip
+    once the first is made. The supervisor hands a raw stream over paused: the window resumes it.
+  - The main's apps are read at start, every 15 s, and whenever a main's text names a port of 127.0.0.1 not known
+    (an app installed since: given its port before that text goes on; a port that is no app's not looked for again for
+    30 s), so the page never sees a main's origin.
+  - Checked live, a scratch home here onto the VM's: Settings' Connect opened the window in 1.8 s; the page (859 KB)
+    in 0.1-0.2 s a load, its 7 panels and 8 sockets up, nothing refused or failed.
+- **Which address a window gives, and /apps/connect** (shared with Step 28): a window's address is in its own folder,
+  `<home>/windows/<machine>/run/address.json`; the home's `run/address.json` stays the home's own platform's. The
+  window passes every route of its page's port to the main, so a program that dials a window's /apps/connect reaches
+  the main's: it is then the main's app, running on this machine, each of its messages crossing the link once -- what
+  27.3 makes first-class. Which of the two a program on this machine should find first is Step 28's to say.
+- **Not yet:** a Mac that runs only a window still runs a home of its own (its supervisor and machines service hold the
+  link, and its platform starts the window), though nothing of it need be used; a home that is only that -- a
+  supervisor, the machines service and windows -- is the next step toward "no home on the Mac". A Browser's downloads
+  in a window onto a server land in that window's folder here, which the main's Browser cannot serve (27.3). The
+  main's own run/address.json, and anything else it names by 127.0.0.1, is the main machine's, as an agent's dev server
+  there: not rewritten, and not reachable from this machine through the window.
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --

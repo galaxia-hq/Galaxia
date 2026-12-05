@@ -534,6 +534,10 @@ export interface SystemMachines {
   unserve(name: string): Promise<JSONObject>;
   /** (step 27) each Galaxia home started on a machine: {machine, state: running | stopped | unreachable, code, home, port, address, started, commit} (capability `manage_apps`) */
   servers(): Promise<unknown[]>;
+  /** (step 27) a window onto the Galaxia home started on machine `name` (running): this home's platform run as a window there, which serves that home's page and apps on ports of its own here and passes everything to it -> {machine, url, folder}: the window's address, and its folder (its desktop token there, for the desktop app); the one open already, if there is one (capability `manage_apps`) */
+  connect(name: string): Promise<JSONObject>;
+  /** (step 27) the window onto machine `name`'s Galaxia closed -> {closed: whether one was open} (capability `manage_apps`) */
+  disconnect(name: string): Promise<JSONObject>;
 }
 
 /** The system tier's calls (`system.at(here)`), Galaxia's own apps' alone: `notify.*`. */

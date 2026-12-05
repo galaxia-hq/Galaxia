@@ -759,6 +759,18 @@ class SystemMachines(parts.Part):
         home, port, address, started, commit} (capability `manage_apps`)"""
         return self._call("machines.servers", {})
 
+    def connect(self, name: str) -> Dict[str, Any]:
+        """(step 27) a window onto the Galaxia home started on machine `name` (running): this home's platform run as
+        a window there, which serves that home's page and apps on ports of its own here and passes everything to
+        it -> {machine, url, folder}: the window's address, and its folder (its desktop token there, for the
+        desktop app); the one open already, if there is one (capability `manage_apps`)"""
+        return self._call("machines.connect", {"name": name})
+
+    def disconnect(self, name: str) -> Dict[str, Any]:
+        """(step 27) the window onto machine `name`'s Galaxia closed -> {closed: whether one was open} (capability
+        `manage_apps`)"""
+        return self._call("machines.disconnect", {"name": name})
+
 
 class SystemNotify(parts.Part):
     _part = "notify"
