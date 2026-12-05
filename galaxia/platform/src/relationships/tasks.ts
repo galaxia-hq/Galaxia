@@ -198,6 +198,13 @@ export class Tasks {
     return this.of(gatherer).tasked[item] ?? null;
   }
 
+  /** Of `channels` (the names one actor is known by), the one the tree keeps an item of -- filed in a folder, or in a
+   * task -- else the first: as `add`'s `to`, a task made of it is made where it is filed. */
+  keptAs(channels: readonly string[]): string {
+    const items = this.nodes.read().items;
+    return channels.find((c) => items.has(c)) ?? channels[0];
+  }
+
   /** Whether the gatherer's items sharing an app were made one task already (`group`). */
   grouped(gatherer: string): boolean {
     return this.store.reading(
