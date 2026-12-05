@@ -3,9 +3,10 @@
 // Its code blocks' buttons work by the page's one listener (highlight/fence.ts's codeClick, on the document). Its math
 // typeset once KaTeX loads (tex.ts): each box drawn again then. Its links to actors drawn as the actors are now
 // (actor-links.ts): again each time they change. Its pictures of files and paths drawn from the agent's machine
-// (file-refs.ts).
+// (file-refs.ts); its diagrams -- drawn in text, kept whole; in Mermaid, drawn -- by diagrams.ts.
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { actorsVersion, linkActors, onActors } from "./actor-links";
+import { drawDiagrams } from "./diagrams";
 import { drawFiles } from "./file-refs";
 import { foldKept } from "./highlight/fence";
 import { markdownHtml, splitReply } from "./md";
@@ -48,6 +49,9 @@ function MarkdownBox({ text, breaks }: Required<MarkdownProps>) {
   }, [html, actors]);
   useLayoutEffect(() => {
     if (ref.current) drawFiles(ref.current);
+  }, [html]);
+  useLayoutEffect(() => {
+    if (ref.current) drawDiagrams(ref.current);
   }, [html]);
   if (html === null)
     return (

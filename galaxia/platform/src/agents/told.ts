@@ -22,6 +22,11 @@ export const ABOUT =
   "apps_call (a tool of an app you may use but were not given by name: one put in your task after you started) " +
   "and platform_ls (the platform's folders, tasks, actors and apps, walked like a directory). Your harness " +
   "may show these tools, and the apps', with a prefix for this server (mcp__ag-apps__apps_list).";
+/** What every agent is told of how its replies are shown: Chat draws their markdown, and a Mermaid diagram as one
+ * (@galaxia/ui's diagrams.ts) -- which a diagram drawn in text, wrapped in a narrow pane, is not. */
+export const CHAT =
+  "The user reads your replies in Chat, which draws their markdown -- and a ```mermaid block as the diagram it " +
+  "says: for a flowchart, a sequence of calls or a state machine, write Mermaid rather than drawing it in text.";
 export const CLI =
   "Run them in your shell, where they reach the platform on this machine: `galaxia apps list`, `galaxia apps help <app>`, " +
   "`galaxia apps mine`, `galaxia apps call <app>_<tool> '<JSON arguments>' [--instance ID]` and `galaxia tasks [path]`.";
@@ -123,6 +128,7 @@ export function instructions(apps: readonly Manifest[], cli = false, head = fals
   if (!apps.length) return "";
   const parts = [
     ABOUT + (cli ? " " + CLI : "") + " " + PYTHON + (head ? " " + LEAD : ""),
+    CHAT,
     "Installed:\n" +
       apps.map((m) => `- ${m.label} (${m.name}): ${m.description || m.label} -- used by ${WHO[m.access]}`).join("\n"),
   ];

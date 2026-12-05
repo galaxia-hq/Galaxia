@@ -52,10 +52,24 @@ export function fence(text: unknown, lang?: string | null): Fence {
   };
 }
 
-/** The block as HTML: what marked draws for a fenced block in markdown (md.ts). */
+// A DIAGRAM DRAWN IN TEXT: two lines or more drawn with box-drawing characters or arrows (┌─┐ │ ──▶ ▼ →), or, in a
+// block naming no language, three with ASCII ones (--> +-- | |). Its box marked .code-diagram: kept whole, never
+// wrapped as other code is, fitted to its box instead (../diagrams.ts).
+const BOX_DRAWN = /[\u2500-\u257f\u2190-\u21ff\u25b2-\u25c4\u2794-\u27bf]/;
+const ASCII_DRAWN = /-->|<--|==>|\+--|--\+|\|\s{2,}\|/;
+
+/** Whether a block's lines are a diagram drawn in text (above). */
+export function isTextDiagram(text: unknown, lang?: string | null): boolean {
+  const lines = String(text ?? "").split("\n");
+  if (lines.filter((l) => BOX_DRAWN.test(l)).length >= 2) return true;
+  return !lang && lines.filter((l) => ASCII_DRAWN.test(l)).length >= 3;
+}
+
+/** The block as HTML: what marked draws for a fenced block in markdown (md.ts) -- a diagram drawn in text marked so. */
 export function codeFence(text: unknown, lang?: string | null): string {
   const f = fence(text, lang);
-  return `<div class="code-box"${f.fold ? ` data-fold="${f.fold}"` : ""}>${f.inner}</div>\n`;
+  const cls = isTextDiagram(text, lang) ? "code-box code-diagram" : "code-box";
+  return `<div class="${cls}"${f.fold ? ` data-fold="${f.fold}"` : ""}>${f.inner}</div>\n`;
 }
 
 /** A block folded to its first rows, or shown whole (`on` false). */

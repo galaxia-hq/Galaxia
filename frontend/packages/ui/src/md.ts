@@ -1,32 +1,56 @@
 // Markdown, as the page draws a message: marked (GFM) and DOMPurify, the vendored scripts index.html loads before the
-// page (window.marked, window.DOMPurify); raw HTML in a message shown as the agent wrote it, not rendered; links
+// page (window.marked, window.DOMPurify); raw HTML in a message shown as the agent wrote it, not rendered -- but for a
+// few bare tags that only shape text (rawHtml: <br>, <details>, <summary>, <kbd>, <sub>, <sup>); strikethrough only
+// between double tildes (a single ~ is "about"); a GitHub alert (`> [!NOTE]`) drawn as a callout; links
 // opening apart, a link to something in an app (`ag://<app>/...`, features/apps/links.ts) kept and marked with the app's
 // mark (.ag-link: the page opens it there, src/features/layout/pane-links.ts) -- a link to an actor
 // (`ag://actors/<id>`), and an actor's id named bare, with the actor's avatar instead (actor-links.ts); a picture of a
 // file an agent wrote, and a path in inline code, drawn from the agent's machine (file-refs.ts); fenced code
-// coloured (codeFence); LaTeX math drawn by KaTeX (tex.ts). And a block a harness's model writes in a reply that its own
+// coloured (codeFence) -- a diagram drawn in text kept whole, and a Mermaid one drawn (diagrams.ts); LaTeX math drawn
+// by KaTeX (tex.ts). And a block a harness's model writes in a reply that its own
 // terminal draws apart (harness_kit's `reply_block`), drawn as a card. Without the vendored scripts, the text as it is.
 import { ACTOR_LINK, linkActors } from "./actor-links";
+import { drawDiagrams, mermaidFence } from "./diagrams";
 import { drawFiles } from "./file-refs";
 import { escapeHtml } from "./html";
 import { codeFence, foldKept } from "./highlight/fence";
 import { hasTex, loadTex, mathBlock, onTexLoaded, TEX_PURIFY, texExtensions, texLoaded, typeset } from "./tex";
 
 /** As much of marked and DOMPurify as the page uses. */
+/** A token as marked's tokenizers make one. */
+interface Token {
+  type: string;
+  raw: string;
+  text: string;
+  tokens: unknown[];
+}
+/** What a tokenizer of marked's is called on: its lexer. */
+interface Tokenizing {
+  lexer: { inlineTokens(src: string): unknown[] };
+}
 interface Marked {
   use(options: {
     gfm: boolean;
     breaks: boolean;
     renderer: {
       html: (token: { text: string }) => string;
-      code: (token: { text: string; lang?: string }) => string;
+      code: (token: { text: string; lang?: string; raw?: string }) => string;
     };
+    tokenizer: { del: (this: Tokenizing, src: string) => Token | undefined };
     extensions: typeof texExtensions;
   }): void;
   parse(text: string, options?: { breaks: boolean }): string;
 }
 interface Purify {
-  sanitize(html: string, config?: { ALLOWED_URI_REGEXP?: RegExp; ADD_TAGS?: string[]; ADD_ATTR?: string[] }): string;
+  sanitize(
+    html: string,
+    config?: {
+      ALLOWED_URI_REGEXP?: RegExp;
+      ADD_TAGS?: string[];
+      ADD_ATTR?: string[];
+      USE_PROFILES?: { svg?: boolean; svgFilters?: boolean; html?: boolean };
+    },
+  ): string;
   addHook(hook: "afterSanitizeAttributes", run: (node: Element) => void): void;
 }
 declare global {
@@ -55,6 +79,53 @@ const decoded = (s: string): string => {
   }
 };
 
+// RAW HTML in a message is shown as written, escaped -- but for these bare tags (no attribute; `open` on <details>),
+// which only shape text where markdown has no way: a line break in a table's cell (<br>), a part folded away
+// (<details>, <summary>), a key (<kbd>), a subscript or superscript (<sub>, <sup>). DOMPurify still sanitizes them.
+const SHAPING = /<(\/?)(br|details|summary|kbd|sub|sup)(\s+open)?\s*\/?>/gi;
+
+/** Raw HTML (an `html` token's text) as a message shows it: escaped, its shaping tags kept (SHAPING). */
+export function rawHtml(text: string): string {
+  let out = "",
+    at = 0;
+  for (const m of text.matchAll(SHAPING)) {
+    const [whole, close, name, open] = m,
+      tag = name.toLowerCase();
+    if ((close && (tag === "br" || open)) || (open && tag !== "details")) continue; // (not one: escaped)
+    out += escapeHtml(text.slice(at, m.index)) + `<${close}${tag}${open ? " open" : ""}>`;
+    at = m.index + whole.length;
+  }
+  return out + escapeHtml(text.slice(at));
+}
+
+// A GITHUB ALERT: a quote whose first line is `[!NOTE]` (TIP, IMPORTANT, WARNING, CAUTION), as GitHub draws one -- a
+// callout headed by its kind, `.md-alert.md-alert-<kind>`. Read off marked's HTML: the quote's first paragraph's start.
+const ALERT = /<blockquote>\n?<p>\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\][ \t]*(<\/p>|\n|$)/gi;
+const ALERT_TITLE: Readonly<Record<string, string>> = {
+  note: "Note",
+  tip: "Tip",
+  important: "Important",
+  warning: "Warning",
+  caution: "Caution",
+};
+
+/** marked's HTML with each GitHub alert drawn as a callout (ALERT). */
+export function alerts(html: string): string {
+  return html.replace(ALERT, (_m, kind: string, after: string) => {
+    const k = kind.toLowerCase();
+    const head = `<blockquote class="md-alert md-alert-${k}"><p class="md-alert-title">${ALERT_TITLE[k]}</p>`;
+    return after === "</p>" ? head : `${head}<p>`;
+  });
+}
+
+// STRIKETHROUGH only between double tildes (`~~gone~~`): GFM's single tilde (`~gone~`) left as written, since agents
+// write a single ~ for "about" ("~2x faster (~30% less)").
+const DEL = /^~~(?=[^\s~])([\s\S]*?[^\s~])~~(?!~)/;
+function del(this: Tokenizing, src: string): Token | undefined {
+  const m = DEL.exec(src);
+  return m ? { type: "del", raw: m[0], text: m[1], tokens: this.lexer.inlineTokens(m[1]) } : undefined;
+}
+
 let ready: boolean | undefined;
 /** Where the apps' marks are served: the platform's origin -- "" on its page; a panel of Galaxia's own, on its app's
  * origin, names the platform's (setMarkOrigin). */
@@ -73,9 +144,11 @@ function setUp(): boolean {
         gfm: true,
         breaks: false,
         renderer: {
-          html: ({ text }) => escapeHtml(text),
-          code: ({ text, lang }) => (lang === "math" ? mathBlock(text) : codeFence(text, lang)),
+          html: ({ text }) => rawHtml(text),
+          code: ({ text, lang, raw }) =>
+            lang === "math" ? mathBlock(text) : lang === "mermaid" ? mermaidFence(text, raw) : codeFence(text, lang),
         },
+        tokenizer: { del },
         extensions: texExtensions,
       });
       DOMPurify.addHook("afterSanitizeAttributes", (n) => {
@@ -201,7 +274,7 @@ export function markdownHtml(text: string, breaks = false): string | null {
   if (html === undefined) {
     let keep = true;
     try {
-      const parsed = window.marked!.parse(text, breaks ? { breaks: true } : undefined);
+      const parsed = alerts(window.marked!.parse(text, breaks ? { breaks: true } : undefined));
       const katex = hasTex(parsed) ? texLoaded() : null;
       if (katex === undefined) {
         keep = false;
@@ -258,6 +331,7 @@ export function markdown(text: string, breaks = false): HTMLDivElement {
   foldKept(box);
   linkActors(box);
   drawFiles(box);
+  drawDiagrams(box);
   if (texWaiting(html)) {
     // its math typeset once KaTeX loads: the box drawn again
     const stop = onTexLoaded(() => {
@@ -266,6 +340,7 @@ export function markdown(text: string, breaks = false): HTMLDivElement {
       foldKept(box);
       linkActors(box);
       drawFiles(box);
+      drawDiagrams(box);
     });
   }
   return box;

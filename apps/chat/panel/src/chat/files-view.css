@@ -202,6 +202,40 @@
 .files .md .cf-l { padding-left: calc((var(--in) + 2) * 1ch); text-indent: calc((var(--in) + 2) * -1ch); }
 .files .md blockquote { padding: 7px 12px; border-left: 4px solid var(--muted); border-radius: 4px;
   background: color-mix(in srgb, var(--ink) 5%, var(--surface)); color: var(--ink-2); }
+/* a GitHub alert (> [!NOTE]: @galaxia/ui's md.ts): a callout in its kind's colour, headed by its kind */
+.files .md blockquote.md-alert { --alert: var(--md-link); border-left-color: var(--alert); color: var(--ink);
+  background: color-mix(in srgb, var(--alert) 9%, var(--surface)); }
+.files .md blockquote.md-alert-tip { --alert: var(--good); }
+.files .md blockquote.md-alert-important { --alert: var(--hl-kw); }
+.files .md blockquote.md-alert-warning { --alert: var(--warning); }
+.files .md blockquote.md-alert-caution { --alert: var(--critical); }
+.files .md .md-alert-title { margin: 0 0 4px; font-weight: 600; color: var(--alert); }
+.files .md blockquote > :last-child { margin-bottom: 0; }
+/* the few raw tags a message may shape its text with (md.ts's rawHtml): a key; a part folded away */
+.files .md kbd { font: .85em var(--mono); padding: 0 5px; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--ring); border-bottom-width: 2px; border-radius: 4px; }
+.files .md details { margin: 0 0 10px; }
+.files .md summary { cursor: pointer; color: var(--ink-2); }
+.files .md details[open] > summary { margin-bottom: 6px; }
+/* a diagram drawn in text (@galaxia/ui's diagrams.ts): its lines kept whole, never wrapped -- its font made smaller
+   to fit, then scrolled sideways */
+.files .md .code-diagram > pre { white-space: pre; overflow-x: auto; }
+.files .md .code-diagram .cf-l { padding-left: 0; text-indent: 0; }
+.files .md .code-diagram pre code { overflow-wrap: normal; }
+/* a Mermaid diagram drawn (diagrams.ts): the picture, its source behind Source; one not drawn, its source as it is */
+.md .md-mermaid { position: relative; margin: 0 0 10px; }
+.md .md-mermaid.is-drawn > .code-box, .md .md-mermaid.is-drawn.show-source > .md-mermaid-drawn { display: none; }
+.md .md-mermaid.is-drawn.show-source > .code-box { display: block; margin: 0; }
+.md .md-mermaid-drawn { padding: 14px 12px; text-align: center; overflow-x: auto; border: 1px solid var(--ring);
+  border-radius: 4px; background: color-mix(in srgb, var(--ink) 3%, var(--surface)); }
+.md .md-mermaid-drawn svg { max-width: 100%; height: auto; }
+.md-mermaid-flip { position: absolute; top: 5px; right: 5px; z-index: 1; margin: 0; padding: 1px 7px; color: var(--muted);
+  font: var(--fs-label) system-ui, -apple-system, sans-serif; background: var(--surface); border: 1px solid var(--ring);
+  border-radius: 4px; cursor: pointer; opacity: 0; transition: opacity .12s; }
+.md-mermaid-flip:hover { color: var(--ink); border-color: var(--axis); }
+.md .md-mermaid:hover .md-mermaid-flip, .md-mermaid-flip:focus-visible { opacity: 1; }
+.md .md-mermaid.show-source .code-tools { right: 74px; }
+@media (hover: none) { .md-mermaid-flip { opacity: 1; } }
 .files .md hr { border: 0; border-top: 1px solid var(--axis); margin: 16px 0; }
 .files .md table { display: block; width: max-content; max-width: 100%; overflow-x: auto; border-collapse: collapse; font-size: var(--fs-ui); line-height: 1.45; }
 .files .md th, .files .md td { border: 0; border-bottom: 1px solid var(--ring); padding: 5px 12px; text-align: left; vertical-align: top; white-space: normal; }

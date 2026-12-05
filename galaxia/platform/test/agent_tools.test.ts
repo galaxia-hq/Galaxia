@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { endpoint, AgentRoutes } from "../src/connections/mcp/agent_routes.ts";
 import { AgentTools, urlencode } from "../src/agents/tools.ts";
-import { AG_TOOL_NAMES, LEAD } from "../src/agents/told.ts";
+import { AG_TOOL_NAMES, CHAT, LEAD } from "../src/agents/told.ts";
 import { AGENT_CALLS } from "../src/connections/services/agent_service.ts";
 import type { Instance } from "../src/interfaces/apps.ts";
 import { AppError } from "../src/interfaces/dispatch.ts";
@@ -46,6 +46,7 @@ describe("tools.ts: the apps' tools for an agent", () => {
     assert.equal((await g.tools("g")).find((t) => t.name === "notes_add")?.description, "Notes: Add.");
     const said = g.instructions(true, true);
     assert.ok(said.includes(LEAD) && said.includes("## Book (book)\nUse book.") && said.includes("galaxia apps call"));
+    assert.ok(said.includes("\n\n" + CHAT + "\n\n")); // how its replies are shown: Chat, and Mermaid drawn
     assert.ok(!g.instructions().includes("## Book (book)")); // a task's app: told to its task's agents alone
     assert.equal(new AgentTools(parts({ apps: [] }).p).instructions(), "");
   });
