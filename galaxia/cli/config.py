@@ -97,6 +97,9 @@ ENVIRONMENT = (
                                   "written."),
     ("GALAXIA_FIRST_PARTY_APPS", "", "", "A folder whose apps count as first party (tests)."),
     ("GALAXIA_LOG_SOCKET", "", "set by the supervisor", "The home's log service, which writes the log."),
+    ("GALAXIA_SUPERVISOR_TOKEN", "", "set by the supervisor", "The token a process the supervisor started as a client "
+                                                          "of its own (the platform, a window onto a home on another "
+                                                          "machine) asks it with."),
     ("GALAXIA_CONTEXT_SOCKET", "", "set by the agent service", "The home's context service."),
     ("GALAXIA_HOME_INDEX_CHECK", "", "", "1: every answer of the home's index compared with the database's (tests)."),
     ("GALAXIA_STUB_HARNESS", "", "", "Set: the stub stands in for every harness (tests, test homes); nothing real "
