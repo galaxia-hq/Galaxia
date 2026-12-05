@@ -1,0 +1,85 @@
+{
+  "doc": "Which ```html blocks of an agent's reply are drawn live (html-blocks.ts: html-artifacts.test.ts holds the page to these) and which of those count as artifacts, visualizations (galaxia/agents/knowledge/history/artifacts.py's `html_pages`: tests/test_agent_artifacts.py holds the finder to these). `live`: each live block's source, in order; `visualizations`: of those, the ones that draw (an <svg>, a <canvas>, a chart library's script), by their place among the live blocks, with their titles.",
+  "cases": [
+    {
+      "name": "a plot in svg, titled",
+      "text": "Here is the chart:\n\n```html\n<title>Sales by month</title>\n<svg viewBox=\"0 0 10 10\"><rect width=\"4\" height=\"9\"/></svg>\n```\n\nIt rises in May.",
+      "live": ["<title>Sales by month</title>\n<svg viewBox=\"0 0 10 10\"><rect width=\"4\" height=\"9\"/></svg>"],
+      "visualizations": [{ "index": 0, "title": "Sales by month" }]
+    },
+    {
+      "name": "```html source stays code",
+      "text": "The markup:\n\n```html source\n<svg><circle r=\"3\"/></svg>\n```",
+      "live": [],
+      "visualizations": []
+    },
+    {
+      "name": "a table alone is HTML shown, not a visualization",
+      "text": "```html\n<table><tr><th>a</th><th>b</th></tr><tr><td>1</td><td>2</td></tr></table>\n```",
+      "live": ["<table><tr><th>a</th><th>b</th></tr><tr><td>1</td><td>2</td></tr></table>"],
+      "visualizations": []
+    },
+    {
+      "name": "a canvas, named by its heading",
+      "text": "```html\n<h2>Load over a day</h2>\n<canvas id=\"c\"></canvas>\n<script>document.getElementById('c').getContext('2d').fillRect(0, 0, 4, 4);</script>\n```",
+      "live": [
+        "<h2>Load over a day</h2>\n<canvas id=\"c\"></canvas>\n<script>document.getElementById('c').getContext('2d').fillRect(0, 0, 4, 4);</script>"
+      ],
+      "visualizations": [{ "index": 0, "title": "Load over a day" }]
+    },
+    {
+      "name": "a block still streaming in is code",
+      "text": "Drawing it now:\n\n```html\n<svg><rect width=\"3\"",
+      "live": [],
+      "visualizations": []
+    },
+    {
+      "name": "HTML in capitals; a script alone, writing text, is not a visualization",
+      "text": "```HTML\n<div id=\"p\"></div>\n<script>document.getElementById('p').textContent = 'drawn';</script>\n```",
+      "live": ["<div id=\"p\"></div>\n<script>document.getElementById('p').textContent = 'drawn';</script>"],
+      "visualizations": []
+    },
+    {
+      "name": "a ```html block inside a longer fence is code",
+      "text": "To show a page, write:\n\n````markdown\n```html\n<svg><rect/></svg>\n```\n````",
+      "live": [],
+      "visualizations": []
+    },
+    {
+      "name": "two blocks: text first, then a plot",
+      "text": "```html\n<p>A note.</p>\n```\n\nAnd the plot:\n\n```html\n<svg><title>Error rate</title><path d=\"M0 0L5 5\"/></svg>\n```",
+      "live": ["<p>A note.</p>", "<svg><title>Error rate</title><path d=\"M0 0L5 5\"/></svg>"],
+      "visualizations": [{ "index": 1, "title": "Error rate" }]
+    },
+    {
+      "name": "a chart library's script, named by its bold line",
+      "text": "```html\n<div><b>Latency, p50 and p99</b></div>\n<div id=\"plot\"></div>\n<script src=\"https://cdn.plot.ly/plotly-2.35.2.min.js\"></script>\n<script>Plotly.newPlot('plot', [{y: [1, 3, 2]}]);</script>\n```",
+      "live": [
+        "<div><b>Latency, p50 and p99</b></div>\n<div id=\"plot\"></div>\n<script src=\"https://cdn.plot.ly/plotly-2.35.2.min.js\"></script>\n<script>Plotly.newPlot('plot', [{y: [1, 3, 2]}]);</script>"
+      ],
+      "visualizations": [{ "index": 0, "title": "Latency, p50 and p99" }]
+    },
+    {
+      "name": "a drawing named by its label",
+      "text": "```html\n<svg viewBox=\"0 0 4 4\" role=\"img\" aria-label=\"Commits per day\"><rect width=\"1\" height=\"3\"/></svg>\n```",
+      "live": [
+        "<svg viewBox=\"0 0 4 4\" role=\"img\" aria-label=\"Commits per day\"><rect width=\"1\" height=\"3\"/></svg>"
+      ],
+      "visualizations": [{ "index": 0, "title": "Commits per day" }]
+    },
+    {
+      "name": "a page of controls is not a visualization",
+      "text": "**toolbar.html**: the controls\n\n```html\n<body><button onclick=\"browser.back()\">←</button><input id=\"u\"><script>browser.onUrl(url => u.value = url)</script></body>\n```",
+      "live": [
+        "<body><button onclick=\"browser.back()\">←</button><input id=\"u\"><script>browser.onUrl(url => u.value = url)</script></body>"
+      ],
+      "visualizations": []
+    },
+    {
+      "name": "tildes",
+      "text": "~~~html\n<svg><rect/></svg>\n~~~",
+      "live": ["<svg><rect/></svg>"],
+      "visualizations": [{ "index": 0, "title": "" }]
+    }
+  ]
+}

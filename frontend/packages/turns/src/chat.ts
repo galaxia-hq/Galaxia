@@ -3,12 +3,14 @@
 // status is the one the home lists, not a reducer of Chat's own; Chat adds its own: a send shown before it is stored,
 // a turn Esc took back.
 //
-//   {turns, turns_from, turns_count, opening, current, waiting, taken_back, version}: as chat_view.py's module doc says.
+//   {turns, turns_from, turns_count, opening, current, waiting, taken_back, version}: as chat_view.py's module doc says;
+//   and `artifacts`, what the agent made for the user to look at in all its turns (artifacts.ts's sessionArtifacts).
 import { HarnessRecord, interrupts, onEsc, recordOf, sentAgain, stopOn, takenBack, HUNG_UP, ESC_FACTS } from "./esc.ts";
 import type { Head, Held } from "./heads.ts";
 import { FACTS_READ, type Store } from "./store.ts";
 import { linked, linksOf, RECORD_READ, sends, type Send } from "./sends.ts";
 import { said, strip } from "./text.ts";
+import { sessionArtifacts } from "./artifacts.ts";
 import { fromWhom, ownSender, whose } from "./senders.ts";
 import type { AgentNow, Obj } from "./types.ts";
 
@@ -447,6 +449,7 @@ export function view(s: Store, allTurns: Head[], ask: ViewAsk): Obj {
   return windowed(
     {
       turns,
+      artifacts: sessionArtifacts(turns),
       opening,
       current,
       waiting,

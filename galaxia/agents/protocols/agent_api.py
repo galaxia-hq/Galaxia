@@ -1,4 +1,4 @@
-"""agent_api 10.12's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
+"""agent_api 10.13's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -22,7 +22,7 @@ from galaxia.utils import rpc
 from galaxia.agents.model.plain import Base, new_dict, new_list, plain, typed
 
 INTERFACE = "agent_api"
-VERSION = "10.12"
+VERSION = "10.13"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -484,6 +484,26 @@ class Waited(TypedDict):
     text: str
 
 
+class Artifact(TypedDict):
+    """What an agent made for the user to look at, as a part says it (knowledge/history/artifacts.py: each source a
+    finder): its kind, its key, its title, what was done to it, its version, and what showing it needs."""
+    kind: str
+    """what it is, which picks how a reader shows it: "page" (a page published with claude.ai's artifacts), "doc" (a
+    Claude Doc), "html" (a ```html page drawn live in the agent's reply); a reader shows a kind it has no way for by its
+    title"""
+    key: str
+    """its identity: one found again with the same key is the same artifact -- a later version of it, or it deleted"""
+    title: str
+    """its name to show it by ("" where its source names none)"""
+    action: str
+    """"made", "changed" or "deleted\""""
+    version: Optional[str]
+    """its version, where its source names one"""
+    show: Dict[str, Any]
+    """what showing it needs: a page's or a doc's {url} (null: deleted, its link not named); an html block's {index},
+    its place among its text's live blocks"""
+
+
 class Part(TypedDict):
     """A part of an event, as its harness's rules read it, whatever harness wrote it (knowledge's parts.py `parts`), by
     `kind`: "text" (`role`: user, assistant, system), "thinking" ("" when encrypted), "call" (`id`, `name`, `input`;
@@ -491,8 +511,9 @@ class Part(TypedDict):
     (its call's `id`, `error`, `text`; its harness's lines about the run taken off, `shown`, and what they said: `exit`,
     `took`), "note" (`name`, `text`; what its harness's rules read of it: `said`) -- and what the agent layer's reading
     of it says beside, where asked (`events`): a call's `label`, a shell command's `writes`, a result's `spawned` and,
-    an `actors_wait` result's, the actors done with their replies (`waited`), a skill's call that loaded it, a message
-    another agent sent or a watch's news who it is from (`sender`, on its first part of the user's words)."""
+    an `actors_wait` result's, the actors done with their replies (`waited`), what an agent made for the user to look at
+    that a result or its reply's text says (`artifacts`), a skill's call that loaded it, a message another agent sent or
+    a watch's news who it is from (`sender`, on its first part of the user's words)."""
     kind: str
     role: NotRequired[str]
     text: NotRequired[str]
@@ -515,6 +536,9 @@ class Part(TypedDict):
     waited: NotRequired[List[Waited]]
     """an `actors_wait` result's: each actor it says is done with a final reply, the reply whole (never cut to a
     preview)"""
+    artifacts: NotRequired[List[Artifact]]
+    """what an agent made for the user to look at that a result (by its call) or an agent's reply text says
+    (knowledge/history/artifacts.py's `found`): none where none"""
     loaded_by: NotRequired[str]
     files: NotRequired[CallFiles]
     sender: NotRequired[Sender]

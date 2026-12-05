@@ -1,4 +1,4 @@
-// agent_api 10.12's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
+// agent_api 10.13's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
 // by `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 // Each record an interface of its fields: one that may be left out optional (`?`), one that may be null
 // `| null`; an enum its values; a union of records its members, each naming itself by its `tag`.
@@ -1125,14 +1125,38 @@ export interface Waited {
   text: string;
 }
 
+/** What an agent made for the user to look at, as a part says it (knowledge/history/artifacts.py: each source a finder):
+ * its kind, its key, its title, what was done to it, its version, and what showing it needs.
+ */
+export interface Artifact {
+  /** what it is, which picks how a reader shows it: "page" (a page published with claude.ai's artifacts), "doc" (a
+   * Claude Doc), "html" (a ```html page drawn live in the agent's reply); a reader shows a kind it has no way for by
+   * its title
+   */
+  kind: string;
+  /** its identity: one found again with the same key is the same artifact -- a later version of it, or it deleted */
+  key: string;
+  /** its name to show it by ("" where its source names none) */
+  title: string;
+  /** "made", "changed" or "deleted" */
+  action: string;
+  /** its version, where its source names one */
+  version: string | null;
+  /** what showing it needs: a page's or a doc's {url} (null: deleted, its link not named); an html block's {index}, its
+   * place among its text's live blocks
+   */
+  show: Record<string, unknown>;
+}
+
 /** A part of an event, as its harness's rules read it, whatever harness wrote it (knowledge's parts.py `parts`), by
  * `kind`: "text" (`role`: user, assistant, system), "thinking" ("" when encrypted), "call" (`id`, `name`, `input`; what
  * it does and how it is shown, as its harness's rules read it: `action`, `view`; a script's `calls`), "result" (its
  * call's `id`, `error`, `text`; its harness's lines about the run taken off, `shown`, and what they said: `exit`,
  * `took`), "note" (`name`, `text`; what its harness's rules read of it: `said`) -- and what the agent layer's reading
  * of it says beside, where asked (`events`): a call's `label`, a shell command's `writes`, a result's `spawned` and, an
- * `actors_wait` result's, the actors done with their replies (`waited`), a skill's call that loaded it, a message
- * another agent sent or a watch's news who it is from (`sender`, on its first part of the user's words).
+ * `actors_wait` result's, the actors done with their replies (`waited`), what an agent made for the user to look at
+ * that a result or its reply's text says (`artifacts`), a skill's call that loaded it, a message another agent sent or
+ * a watch's news who it is from (`sender`, on its first part of the user's words).
  */
 export interface Part {
   kind: string;
@@ -1158,6 +1182,10 @@ export interface Part {
   /** an `actors_wait` result's: each actor it says is done with a final reply, the reply whole (never cut to a preview)
    */
   waited?: Waited[];
+  /** what an agent made for the user to look at that a result (by its call) or an agent's reply text says
+   * (knowledge/history/artifacts.py's `found`): none where none
+   */
+  artifacts?: Artifact[];
   loaded_by?: string;
   files?: CallFiles;
   sender?: Sender;

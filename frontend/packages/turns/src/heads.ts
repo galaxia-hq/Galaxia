@@ -2,9 +2,10 @@
 // and `_pass` for no turn's files). A turn is what follows one of the user's messages, up to the next -- not counting
 // one written while the turn ran (sent mid-turn, held until it ended, an answer to what it asked), which is part of it.
 // Each turn's head: {n, row_id, at, text, kind, replies, now, more, last, end, stopped, calls, sent?, ran?, output?,
-// work} -- what the user asked, what the agent said back and thought (each reply with `after`, how many of the turn's
-// calls came before it), what it is doing (`now`), its newest call while nothing readable came after it (`last`), how
-// it stopped short, how many calls it made, what it messaged other actors, and what its calls are doing (work.ts).
+// artifacts?, work} -- what the user asked, what the agent said back and thought (each reply with `after`, how many of
+// the turn's calls came before it), what it is doing (`now`), its newest call while nothing readable came after it
+// (`last`), how it stopped short, how many calls it made, what it messaged other actors, what it made for the user to
+// look at (artifacts.ts: a card among its replies for a page it published), and what its calls are doing (work.ts).
 //
 // A long session's earlier turns are kept as one pass left them (`Carry`, as files.py's `_Carry`): a pass reads the
 // events from the carry's row on, on top of it -- the same as a pass from the start, but where what came later changed
@@ -12,6 +13,7 @@
 import { clip, pySlice, rstrip, strip } from "./text.ts";
 import { Kind, Shape, type Obj, type Part, type Sender } from "./types.ts";
 import { ok, summary, type Act } from "./work.ts";
+import { keep } from "./artifacts.ts";
 
 export const HELD_SECONDS = 30;
 export const COMMAND_OUTPUT = 4000;
@@ -353,9 +355,13 @@ export function pass(ctx: PassContext, evs: Ev[], carry: Carry | null, final: bo
           else if (!start.given) said.push({ kind: "report", name: agents[w.id] ?? "", text: w.text });
           start.given = true;
         }
+        // what it made for the user to look at (a page it published): the turn's, and a card where its call came back
+        if (p.artifacts?.length) keep(head, p.artifacts, order.length, e.at, e.row);
       } else if (p.kind === "text" && p.role === "assistant" && strip(p.text || "")) {
         (head.replies as Obj[]).push({ kind: "text", text: p.text, _o: order.length });
         head.now = head.last = null;
+        // a visualization it drew live in this reply: the turn's (shown where it is, no card of its own)
+        if (p.artifacts?.length) keep(head, p.artifacts, order.length, e.at, e.row);
       } else if (p.kind === "thinking") {
         const said = head.replies as Obj[];
         if (!said.length || said[said.length - 1].kind !== "thinking")
