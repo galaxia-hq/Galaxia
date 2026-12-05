@@ -125,6 +125,7 @@ export function makeGalaxia(session: Session): Galaxia {
     onClose: one("close"),
     onSleep: one("sleep"),
     onFolded: one("folded"),
+    onShow: one("show"), // (1.8: the user asked to see the app -- a connected one with a window of its own)
   });
   Object.assign(part("panels"), { onOpen: one("panel_opened"), onClose: one("panel_closed") });
   Object.assign(part("settings"), { onChange: one("settings_changed") });

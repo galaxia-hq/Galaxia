@@ -177,6 +177,8 @@ each, its bytes the next frame, binary. The app speaks first, its hello carrying
 | `group` | the group its instance is in (none: `[start] group`, where `galaxia claude` starts) |
 | `folder` | the folder its instance is on, for an app opened per folder |
 | `place` | the folder of the list its window is filed in as it first opens (a path, `Feeds/News`; made if new) -- after that it stays where the user puts it |
+| `window` | (1.8) it has a window of its own: `{pid, bundle?, url?}` -- its process, its macOS bundle id, a URL that opens it -- what the page brings forward when the user asks to see it (`show`) |
+| `launch` | (1.8) how Galaxia starts it while it isn't running: `{command, cwd?, env?}` -- kept, the last said |
 | `instance` | the id of the instance it was given before, while that is open (an app of many instances finds it again) |
 
 Galaxia refuses, in its hello's `refused`, an app with no manifest, one that does not parse, one asking what only
@@ -190,7 +192,9 @@ handlers kept; meanwhile its calls fail `gone` ("not connected"). The Apps page 
 "connected", `running`), and uninstalling it forgets it (`apps.uninstall`: its windows close, its manifest and tools
 go), refused while it runs -- it would connect again at once. It keeps its own time: its library runs its
 [[schedules]] (galaxia_app's clock.py, the platform's rules), connected or not, and the platform runs none of a connected
-app's. A file it answers a request with (`Response.file_at`) goes as its bytes, not a path the platform reads. A process an app runs is no app of its own: the app's
+app's. A file it answers a request with (`Response.file_at`) goes as its bytes, not a path the platform reads. (1.8) The
+user asking to see it (the system tier's `apps.show`) asks its `show` handler, at the link they followed; not running,
+it is first started by its `launch` through the supervisor (GALAXIA_HOME and GALAXIA_URL set) and waited for. A process an app runs is no app of its own: the app's
 name in its environment (`GALAXIA_APP_PARENT`, which the libraries set), its `connect()` refuses (`not_started`) --
 else it would connect as its parent, and take its connection over.
 

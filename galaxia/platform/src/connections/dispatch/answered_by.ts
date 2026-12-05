@@ -21,6 +21,7 @@ const CALLS: Readonly<Record<string, string>> = {
   "apps.sleep": "relationships",
   "apps.watch": "apps",
   "apps.handle": "apps",
+  "apps.show": "apps", // (step 28: a connected app shown, started first if it must be)
   "apps.choose": "apps", // (an app's choices and settings: app_settings.json, apps/' -- as POST /api/apps/settings)
 };
 

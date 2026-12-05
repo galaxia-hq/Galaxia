@@ -55,6 +55,25 @@ print("ready", flush=True)
 galaxia.run()
 '''
 
+WINDOWED = '''
+import os
+from galaxia_app import connect
+
+# (no MEMO_URL when Galaxia starts it again: its GALAXIA_URL, then)
+galaxia = connect(url=os.environ.get("MEMO_URL"), group="g", window={"url": "memo://show"}, launch=True)
+
+@galaxia.instances.on_show
+def show(here, link):
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "shown"), "a") as fh:
+        fh.write(str(os.getpid()) + " " + link + "\\n")
+
+@galaxia.tools.handle("echo")
+def echo(here, args, caller):
+    return "echo " + str(args.get("text"))
+
+galaxia.run()
+'''
+
 
 class ConnectedAppTest(HomeBase):
     def setUp(self):
@@ -64,6 +83,8 @@ class ConnectedAppTest(HomeBase):
             fh.write(TOML)
         with open(os.path.join(self.folder, "memo_app.py"), "w") as fh:
             fh.write(textwrap.dedent(APP))
+        with open(os.path.join(self.folder, "memo_win.py"), "w") as fh:
+            fh.write(textwrap.dedent(WINDOWED))
         self.d = Platform().within(self)
         self.procs = []
         self.addCleanup(self._end)
@@ -77,13 +98,13 @@ class ConnectedAppTest(HomeBase):
                 if f is not None:
                     f.close()
 
-    def app(self, folder=None, **more):
+    def app(self, folder=None, script="memo_app.py", **more):
         """The app started as a user would start it: a program of its own, in its folder, given the platform's
         address; no mark of Galaxia's. `more`: its environment's besides."""
         env = {k: v for k, v in os.environ.items()
                if k not in ("GALAXIA_APP", "GALAXIA_APP_PARENT", "GALAXIA_URL", "GALAXIA_PLACE")}
         env.update({"PYTHONPATH": LIBRARY, "MEMO_URL": self.d.url, **more})
-        p = subprocess.Popen([sys.executable, "memo_app.py"], cwd=folder or self.folder, env=env,
+        p = subprocess.Popen([sys.executable, script], cwd=folder or self.folder, env=env,
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         self.procs.append(p)
         return p
@@ -199,6 +220,39 @@ class ConnectedAppTest(HomeBase):
         sched.tick(sched.now() + 2 * 3600)
         self.assertEqual([k for k in sched.state if k.startswith("memo/")], [])
 
+    def shown(self):
+        try:
+            with open(os.path.join(self.folder, "shown")) as fh:
+                return fh.read().split("\n")[:-1]
+        except FileNotFoundError:
+            return []
+
+    def test_shown_and_started_by_its_launch(self):
+        """apps.show: a connected app with a window of its own has its `show` handler asked, at the link, and its window
+        ({pid, url}) said for the page to bring forward; not running, it is started by its launch (its hello's: as it
+        was started, its PYTHONPATH kept) through the supervisor, waited for, then shown."""
+        p = self.app(script="memo_win.py")
+        inst = self.instance()
+        with self.d.system() as page:
+            got = page.value("apps.show", {"group": "g", "id": inst.id, "link": "ag://memo/x"})
+        self.assertEqual((got["shown"], got["started"]), (True, False))
+        self.assertEqual(got["window"], {"pid": p.pid, "url": "memo://show"})
+        self.assertEqual(self.shown(), [f"{p.pid} ag://memo/x"])
+
+        p.kill()
+        p.wait()
+        end = time.time() + 10
+        while time.time() < end and not self.echo(inst, "anyone?")[1]:
+            time.sleep(0.1)
+        with self.d.system() as page:
+            got = page.value("apps.show", {"group": "g", "id": inst.id})
+        self.assertEqual((got["shown"], got["started"]), (True, True), got)
+        pid = got["window"]["pid"]
+        self.addCleanup(lambda: _kill(pid))
+        self.assertNotEqual(pid, p.pid)
+        self.assertEqual(self.shown()[-1], f"{pid} ")
+        self.assertEqual(self.echo(inst, "again"), ("echo again", False))
+
     def test_an_installed_app_s_name_refused(self):
         other = tempfile.mkdtemp()
         with open(os.path.join(other, "app.toml"), "w") as fh:
@@ -218,6 +272,13 @@ class ConnectedAppTest(HomeBase):
             _, err = p.communicate()
             self.fail(f"it went on after being refused: {err}")
         self.assertIn("an app named notes is installed here", err)
+
+
+def _kill(pid):
+    try:
+        os.kill(pid, 9)
+    except OSError:
+        pass
 
 
 if __name__ == "__main__":

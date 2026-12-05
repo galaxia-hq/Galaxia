@@ -19,6 +19,9 @@
 //   apps.start                                       (system tier) an app opened with an agent of its own: a new
 //                                                    instance in `cwd` and a new actor there attached to it
 //                                                    (own_agents.ts's `startWithAgent`) -> {instance, session}
+//   apps.show                                        (system tier, step 28) a connected app's instance shown: started by
+//                                                    its launch first if it isn't running, its `show` handler asked
+//                                                    (connected.ts's `show`) -> {shown, started, window, why?}
 //   apps.choose                                      (system tier) the user's choices of an app -- agent, on_task,
 //                                                    settings -- each checked before any is kept (routes.ts's
 //                                                    `choose`, as POST /api/apps/settings)
@@ -210,6 +213,17 @@ export function answers(host: Apps, panels: Panels, agents: AgentCalls, homeFold
         a.model ? str(a.model) : null,
       );
       return { instance: instanceDict(got.instance), session: got.session };
+    },
+    "apps.show": async (_c, a) => {
+      // (step 28) a connected app shown: started by its launch first if it must be (connected.ts's `show`)
+      const connected = host.o.installed.connected;
+      if (!connected) throw new AppError("no app connects to this platform", 404);
+      try {
+        return await connected.show(str(a.group), str(a.id), a.link ? str(a.link) : null);
+      } catch (err) {
+        if (err instanceof AppError) throw err;
+        throw new AppError((err as Error).message, 409);
+      }
     },
     "apps.choose": (_c, a) =>
       choose(host, panels, config, str(a.app), Object.fromEntries(Object.entries(a).filter(([k]) => k !== "app"))),

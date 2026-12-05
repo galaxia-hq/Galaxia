@@ -484,6 +484,12 @@ class SystemApps(parts.Part):
         `layout`)"""
         return self._call("apps.handle", {"group": group, "id": id, "panel": panel, "handler": handler, "args": args})
 
+    def show(self, group: str, id: str, link: Optional[str] = None) -> Dict[str, Any]:
+        """a connected app's instance shown (step 28): the app started by its `launch` command if it isn't running
+        (its hello's, as it connected before) and waited for, then its `show` handler called -> {shown, started,
+        window: its hello's {pid, bundle, url} or null, why?: what kept it from being shown} (capability `layout`)"""
+        return self._call("apps.show", {"group": group, "id": id, "link": link})
+
     def catalog(self) -> Dict[str, Any]:
         """every app installed -- what it gives agents and costs them, what it may do, where it came from, its
         windows open, its data, its settings -- those it can install from Galaxia's index, the folders that

@@ -169,7 +169,10 @@ It finds Galaxia at `url`, else `GALAXIA_URL`, else in the home's `run/address.j
 Its instance opens in `group` (else GALAXIA_GROUP, else the group `galaxia claude` starts in), on `folder` for an app
 opened per folder, its window filed in the folder of the list `place` names (else GALAXIA_PLACE) as it first opens. Its
 `[[schedules]]` run on its own clock (`galaxia_app.clock`), connected or not, its state in its data folder; a file it
-answers with (`Response.file_at`) is sent as its bytes.
+answers with (`Response.file_at`) is sent as its bytes. (1.8) An app with a window of its own says so
+(`connect(window=True)`, or `{bundle, url}`) and brings it forward when asked (`@galaxia.instances.on_show`, given the
+link the user followed); `connect(launch=True)` lets Galaxia start it again as it was started, the user asking to see it
+while it isn't running.
 With no Galaxia running, or its connection lost, it goes on: its calls raise `Gone` ("not connected"), `galaxia.connected`
 says so, and it connects again by itself, its handlers and its followers kept. `galaxia.run()` returns once you call
 `galaxia.close()` (or Galaxia refuses it). Galaxia keeps its manifest, so while it isn't running its tools still list

@@ -145,6 +145,11 @@ class GalaxiaInstancesOwn(Part):
         """fn(here): the instance closed, by the user or its group gone."""
         return self._on("close", fn)
 
+    def on_show(self, fn: Callable[["Here", str], None]) -> Callable:
+        """(1.8) fn(here, link): the user asked to see the app -- an app with a window of its own (connect's `window`)
+        brings it forward, showing `link` (an ag:// link to it, as the user followed it; "": none)."""
+        return self._on("show", fn)
+
     def on_sleep(self, fn: Callable[["Here"], None]) -> Callable:
         """fn(here): its task closed -- the instance kept, nothing to run for it until it is used again."""
         return self._on("sleep", fn)

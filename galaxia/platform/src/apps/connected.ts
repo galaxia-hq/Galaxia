@@ -23,20 +23,24 @@
 //                                windows closed, its manifest dropped and its tools with it, its log deleted (`data`:
 //                                its data folder too)
 //   .process(name)               its DialedProcess, made once: connected or not
+//   .show(group, id, link)       (C3b) its instance shown (apps.show): started by its hello's `launch` through the
+//                                supervisor if it isn't running, waited for, then its `show` handler asked -> its
+//                                hello's `window` ({pid, bundle, url}) for the page to bring it in front
 //
 // Kept so an app not running now is still known: its instances stay open, its tools are still listed to agents, a
 // call to one answers that it isn't running.
 import fs from "node:fs";
 import path from "node:path";
 import { checkedOf, installRefusal, parseManifest, tooNew, type Manifest } from "@galaxia/protocol";
-import type { AppPlaces } from "../interfaces/apps.ts";
+import { instanceDict, type AppPlaces } from "../interfaces/apps.ts";
 import type { Connection as SocketSide, Transport } from "../interfaces/dispatch.ts";
 import type { InstalledApps } from "../interfaces/installer.ts";
+import type { SupervisorCalls } from "../interfaces/services.ts";
 import type { Clock } from "../shared/clock.ts";
 import type { Store } from "../shared/store.ts";
 import { Connection, refusal, type MessageEnds, type Serve } from "./backends/connection.ts";
 import { DialedProcess, overSocket } from "./backends/dialed.ts";
-import { Log, VERSION } from "./backends/process.ts";
+import { CALL_WAIT, Log, START_WAIT, SUPERVISOR_OWN, VERSION } from "./backends/process.ts";
 import { servedCall, type ServeAs } from "./backends/streamed.ts";
 
 export const OWNER = "apps";
@@ -46,6 +50,15 @@ export const SCHEMA = `CREATE TABLE IF NOT EXISTS ${TABLE} (
     manifest TEXT NOT NULL,
     seen     REAL NOT NULL
 )`;
+/** (C3b) how Galaxia starts each one while it isn't running: its hello's `launch`, the last one said */
+export const LAUNCHES = "connected_launches";
+export const LAUNCH_SCHEMA = `CREATE TABLE IF NOT EXISTS ${LAUNCHES} (
+    name    TEXT PRIMARY KEY,
+    launch  TEXT NOT NULL
+)`;
+/** a connected app started by its `launch`: its process's name, the supervisor's */
+export const LAUNCHED = (name: string): string => `connected-${name}`;
+
 /** where a connected app's log is kept: <home>/apps/<name>/log, as a hosted app's (a folder with no app.toml, which
  * the installer passes over) */
 export const LOG = "log";
@@ -59,6 +72,13 @@ export const DEFAULT_GROUP = "default";
 /** A connected app's manifest's data, as Galaxia reads it: its [backend] the connection where it says none. */
 export function asConnected(data: object): object {
   return "backend" in data ? data : { ...data, backend: { command: [CONNECTED] } };
+}
+
+/** (C3b) How Galaxia starts a connected app (its hello's `launch`): its command, its folder, what its environment adds. */
+export interface Launch {
+  command: string[];
+  cwd?: string;
+  env?: Record<string, string>;
 }
 
 /** A connected app's hello, read: its name, its manifest as Galaxia holds it, and the data it was read from. */
@@ -80,6 +100,10 @@ export interface ConnectHost {
   found(): void;
   now(): number;
   places(): AppPlaces;
+  /** (C3b) the supervisor a connected app is started through, by its `launch` (none: started by none) */
+  supervisor(): SupervisorCalls | null;
+  /** Galaxia's home: where an app it starts finds it (GALAXIA_HOME) */
+  home: string;
   /** `[start] group`, else DEFAULT_GROUP: where `galaxia claude` starts */
   defaultGroup(): Promise<string>;
   say(line: string): void;
@@ -87,7 +111,13 @@ export interface ConnectHost {
 
 /** The host as `attach` takes it: apps.ts's Apps. */
 export interface AppsHost {
-  readonly o: { serve: ServeAs; callsServed(app: string): string[]; clock: Clock };
+  readonly o: {
+    serve: ServeAs;
+    callsServed(app: string): string[];
+    clock: Clock;
+    home: { folder: string };
+    supervisor?: SupervisorCalls | null;
+  };
   places: AppPlaces;
   find(): unknown;
   say(line: string): void;
@@ -107,12 +137,17 @@ export class Connected {
   private processes = new Map<string, DialedProcess>();
   private installed: Listed | null = null;
   private host: ConnectHost | null = null;
+  /** (C3b) the platform's address, once it listens (main.ts): what an app it starts connects to (GALAXIA_URL) */
+  url: string | null = null;
+  /** (C3b) each one's window, as its connection's hello said it: {pid, bundle, url} */
+  private windows = new Map<string, Record<string, unknown>>();
 
   constructor(store: Store, appsFolder: string, config: () => Promise<Record<string, unknown>>) {
     this.store = store;
     this.appsFolder = appsFolder;
     this.config = config;
     store.declare({ name: TABLE, owner: OWNER, statements: [SCHEMA] });
+    store.declare({ name: LAUNCHES, owner: OWNER, statements: [LAUNCH_SCHEMA] });
   }
 
   /** The installed apps with these beside them (module doc): an installed app's name its own; one of these never first
@@ -144,6 +179,8 @@ export class Connected {
       found: () => void apps.find(),
       now: () => apps.o.clock.now(),
       places: () => apps.places,
+      supervisor: () => apps.o.supervisor ?? null,
+      home: apps.o.home.folder,
       defaultGroup: async () => {
         const cli = (await this.config()).cli as Record<string, unknown> | undefined;
         return (typeof cli?.gatherer === "string" ? cli.gatherer.trim() : "") || DEFAULT_GROUP;
@@ -224,6 +261,7 @@ export class Connected {
       .then(
         async (theirs) => {
           this.process(name).take(conn, typeof theirs.pid === "number" ? theirs.pid : null);
+          this.heard(name, theirs, conn);
           try {
             await this.open(name, theirs, host);
           } catch (err) {
@@ -368,6 +406,13 @@ export class Connected {
     } finally {
       db.close();
     }
+    const dl = this.store.write(OWNER, LAUNCHES);
+    try {
+      dl.prepare(`DELETE FROM ${LAUNCHES} WHERE name = ?`).run(name);
+    } finally {
+      dl.close();
+    }
+    this.windows.delete(name);
     this.rows().delete(name);
     this.parsed.delete(name);
     this.processes.delete(name);
@@ -382,6 +427,116 @@ export class Connected {
     }
     host.found(); // (its tools gone from what agents are given)
     return "connected";
+  }
+
+  /** (C3b) What its hello says of its window and its launch: the window its connection's (gone with it), the launch
+   * kept (the last said; none said: none kept). */
+  private heard(name: string, hello: Record<string, unknown>, conn: { onEnd(fn: (why: string) => void): void }): void {
+    const w = hello.window;
+    if (w && typeof w === "object" && !Array.isArray(w)) {
+      const got: Record<string, unknown> = {};
+      const o = w as Record<string, unknown>;
+      if (typeof o.pid === "number" && Number.isInteger(o.pid) && o.pid > 0) got.pid = o.pid;
+      for (const k of ["bundle", "url"]) if (typeof o[k] === "string" && o[k]) got[k] = o[k];
+      this.windows.set(name, got);
+      conn.onEnd(() => {
+        if (!this.connected(name)) this.windows.delete(name);
+      });
+    }
+    const l = hello.launch as Record<string, unknown> | undefined;
+    const command = l && typeof l === "object" && Array.isArray(l.command) ? l.command : null;
+    if (command && command.length && command.every((x) => typeof x === "string" && x)) {
+      const env = l?.env && typeof l.env === "object" && !Array.isArray(l.env) ? (l.env as Record<string, unknown>) : {};
+      const launch = {
+        command,
+        ...(typeof l?.cwd === "string" && l.cwd ? { cwd: l.cwd } : {}),
+        env: Object.fromEntries(Object.entries(env).filter((kv): kv is [string, string] => typeof kv[1] === "string")),
+      };
+      const db = this.store.write(OWNER, LAUNCHES);
+      try {
+        db.prepare(
+          `INSERT INTO ${LAUNCHES} (name, launch) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET launch = excluded.launch`,
+        ).run(name, JSON.stringify(launch));
+      } finally {
+        db.close();
+      }
+    }
+  }
+
+  /** (C3b) How Galaxia starts app `name`: {command, cwd?}; null: it said none. */
+  launchOf(name: string): Launch | null {
+    const db = this.store.read();
+    if (!db) return null;
+    try {
+      const has = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(LAUNCHES);
+      const row = has
+        ? (db.prepare(`SELECT launch FROM ${LAUNCHES} WHERE name = ?`).get(name) as { launch: string } | undefined)
+        : undefined;
+      return row ? (JSON.parse(row.launch) as Launch) : null;
+    } catch {
+      return null;
+    } finally {
+      db.close();
+    }
+  }
+
+  /** (C3b) Instance `id` of `group` shown (apps.show): its app started by its `launch` if it isn't running, and waited
+   * for, then its `show` handler asked -> {shown, started, window, why?}. Error: no such instance, or not a connected
+   * app's (a hosted app's opens in its panel). */
+  async show(group: string, id: string, link: string | null): Promise<Record<string, unknown>> {
+    const host = this.host;
+    if (!host) throw new Error("nothing serves the apps yet");
+    const i = await host.places().find(group, id);
+    if (!this.holds(i.app)) throw new Error(`${i.app} is no app that connected here: it opens in its panel`);
+    const label = this.manifests().get(i.app)?.label ?? i.app;
+    let started = false;
+    if (!this.connected(i.app)) {
+      const launch = this.launchOf(i.app);
+      const sup = host.supervisor();
+      if (!launch || !sup)
+        return { shown: false, started, window: null, why: `${label} isn't running, and Galaxia has no way to start it` };
+      await this.launch(i.app, launch, sup, host.home);
+      started = true;
+      const end = Date.now() + START_WAIT * 1000;
+      while (!this.connected(i.app) && Date.now() < end) await new Promise((ok) => setTimeout(ok, 100));
+      if (!this.connected(i.app))
+        return { shown: false, started, window: null, why: `${label} was started but didn't connect within ${START_WAIT} s` };
+    }
+    let why: string | undefined;
+    try {
+      await this.process(i.app).request("show", { instance: instanceDict(i), ...(link ? { link } : {}) }, CALL_WAIT);
+    } catch (err) {
+      why = (err as Error).message; // (one that takes no `show`: its window may still be brought forward)
+    }
+    return { shown: true, started, window: this.windows.get(i.app) ?? null, ...(why ? { why } : {}) };
+  }
+
+  /** App `name` started through the supervisor as its `launch` says: in its folder, finding this home, its output in
+   * its log, never restarted -- a process of its own once it runs, as the user would have started it. */
+  private async launch(name: string, launch: Launch, sup: SupervisorCalls, home: string) {
+    const proc = LAUNCHED(name);
+    const was = (await sup.list()).find((x) => x.name === proc);
+    if (was && was.state !== "exited") return; // (started already, connecting)
+    if (was) await sup.collect(proc).catch(() => null);
+    const env: Record<string, string> = {};
+    for (const [k, v] of Object.entries(process.env))
+      if (v !== undefined && !SUPERVISOR_OWN.includes(k) && !k.startsWith("GALAXIA_APP")) env[k] = v;
+    Object.assign(env, launch.env ?? {}); // (as it was started: its PYTHONPATH, its PATH)
+    env.GALAXIA_HOME = home;
+    if (this.url) env.GALAXIA_URL = this.url;
+    fs.mkdirSync(path.join(this.appsFolder, name), { recursive: true });
+    this.process(name).log.say(`started by its launch: ${launch.command.join(" ")}`);
+    await sup.start({
+      name: proc,
+      argv: launch.command,
+      env,
+      cwd: launch.cwd || home,
+      stdin: "null",
+      output: "log",
+      log: path.join(this.appsFolder, name, LOG),
+      restart: "never",
+      labels: { kind: "connected", app: name },
+    });
   }
 
   /** Whether app `name` is connected now. */

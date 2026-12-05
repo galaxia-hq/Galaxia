@@ -1,6 +1,6 @@
 {
   "$schema": "./definition.schema.json",
-  "protocol": "1.7",
+  "protocol": "1.8",
   "added": {
     "1.1": "ui.request_focus; a request's answer may be a file the platform serves (`file`: Response.file_at)",
     "1.2": "ui.native_stills, ui.native_drawn: a native page's still picture, drawn by its panel while it is covered; agents.harnesses; agents.list's agents with their hue, said, last and harness; ui.actors; agents.send to \"gatherer\": the group's coordinator agent, started if it has none; events.subscribe's channel; data.home; settings.get and the settings_changed handler (the app's own [[settings]]); the panel_opened and panel_closed handlers, and the panel a request (`panel`) or a tool call (its caller's `panel`) came from; the error kind \"busy\" (a refusal that may pass later: an agent's terminal busy); a request answered with frames (Response.stream: each {head, data}); the capability `context`, which events.insert of a context type (context_stream, environment_update) needs",
@@ -8,7 +8,8 @@
     "1.4": "contributions, what an app adds to the shared screen without a panel: its manifest's [[commands]] (run by its backend's `command` handler: commands.handle), [[menus]] (a command offered at one of Galaxia's contribution points, with a `when`), [[badges]] (badges.set: a mark on an actor) and [[status]] (status.set: an item of the top bar); ui.drag and the `drop` handler: dragging between apps' panels and the page; the manifest's [panel] slot (side, overlay, corner, new_tab: a first party app's alone); and the panel kit's requests.stream (a panel's streams over its own WebSocket, over HTTP where it has none) and galaxia.origin (the platform's origin, in a panel's hello)",
     "1.5": "context sources: the manifest's [context_source], an app's part the agent layer runs and asks before each model call of a group it is on (galaxia_app.context_source: ContextSource, run), its events of the types it outputs stored before the call's context is built; its own wire to its host (README.md, \"Context sources\")",
     "1.6": "agents' tools run by apps, on any machine (DESIGN.md, step 23): the reattach hello (an app's first hello says `reattach`; attached to its process again by a new stream, Galaxia says hello again with `reattach`, and the app's library fails what waited and says its hello again); the manifest's [executor], the role of an app serving agents' machine tools -- its tools offered to no agent by name, the harnesses' translations calling them, each to the executor of the agent's task, else the agent's own -- which may insert `file_touched` into its caller's channel (with `context`); edits.check, the edit guard asked before an app changes a file for an agent; machines.list, add, remove and port (capability `machines`); the capabilities `processes` (processes of its own under its machine's supervisor) and `agent_files` (an agent's files reached through its executor)",
-    "1.7": "connected apps (DESIGN.md, step 28): an app's process Galaxia did not start connects to it over a WebSocket on the platform's address (`/apps/connect`; the address `run/address.json` says, or GALAXIA_URL), speaking the protocol as a panel's socket does; its hello then says who it is and where its instance goes -- `manifest` (its app.toml's data), `group`, `folder`, `place` (the folder of the list its window is filed in as it first opens) and `instance` (the id it was given before) -- and Galaxia opens its instance as apps.open would, its `open` handler asked; while it is not connected its tools answer that it isn't running; it runs its own [[schedules]], and the platform runs none of a connected app's"
+    "1.7": "connected apps (DESIGN.md, step 28): an app's process Galaxia did not start connects to it over a WebSocket on the platform's address (`/apps/connect`; the address `run/address.json` says, or GALAXIA_URL), speaking the protocol as a panel's socket does; its hello then says who it is and where its instance goes -- `manifest` (its app.toml's data), `group`, `folder`, `place` (the folder of the list its window is filed in as it first opens) and `instance` (the id it was given before) -- and Galaxia opens its instance as apps.open would, its `open` handler asked; while it is not connected its tools answer that it isn't running; it runs its own [[schedules]], and the platform runs none of a connected app's",
+    "1.8": "connected apps shown (DESIGN.md, step 28, C3b): a connected app's hello may say `window` (it has a window of its own: {pid, bundle, url}) and `launch` (how Galaxia starts it while it isn't running: {command, cwd, env}); the `show` handler (the user asked to see it, at the link they followed); the system tier's apps.show"
   },
   "frames": "application/vnd.galaxia.frames",
   "system_capabilities": ["chat", "home", "organize", "layout", "config", "manage_apps", "notifications", "contributions"],
@@ -903,6 +904,14 @@
       "stream": false,
       "since": "1.4",
       "doc": "something dragged onto the panel and let go there, at (x, y) in its own coordinates: `item` as ui.drag says it -- another app's panel's, or the page's own (an actor dragged from the list) -> whether it took it. A panel that registers none is no place to drop. 1.4"
+    },
+    "show": {
+      "where": "backend",
+      "params": {"instance": "object", "link?": "string"},
+      "returns": "null",
+      "stream": false,
+      "since": "1.8",
+      "doc": "the user asked to see the app (a connected app with a window of its own: its hello's `window`): its window brought forward, at `link` (an ag:// link to it, as the user followed it) if given -- the page brings the app itself in front where it can. 1.8"
     }
   },
   "system": {
@@ -1578,6 +1587,14 @@
       "capability": "layout",
       "stream": false,
       "doc": "a handler of the instance's panel on connection `panel` called -- intent {kind, data}, link {form, values, part}, notice_opened {where, id}, drop {item, x, y} -- as the page hands a panel what the user did (the page's frame host's) -> {value}: for `drop`, whether the panel took it (waited for), else none"
+    },
+    "apps.show": {
+      "where": "both",
+      "params": {"group": "string", "id": "string", "link?": "string"},
+      "returns": "object",
+      "capability": "layout",
+      "stream": false,
+      "doc": "a connected app's instance shown (step 28): the app started by its `launch` command if it isn't running (its hello's, as it connected before) and waited for, then its `show` handler called -> {shown, started, window: its hello's {pid, bundle, url} or null, why?: what kept it from being shown}"
     },
     "config.read": {
       "where": "both",

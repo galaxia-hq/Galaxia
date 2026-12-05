@@ -4434,7 +4434,7 @@
   [
    "the page's hello",
    {
-    "protocol": "1.7",
+    "protocol": "1.8",
     "calls": [
      "agents.answer",
      "agents.close",
@@ -4483,6 +4483,7 @@
      "apps.place",
      "apps.rename",
      "apps.retry",
+     "apps.show",
      "apps.sleep",
      "apps.stage",
      "apps.start",

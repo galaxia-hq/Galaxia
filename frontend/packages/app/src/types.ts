@@ -94,6 +94,8 @@ export interface GalaxiaOwn {
     onSleep<F extends (here: Here) => Maybe<unknown>>(fn: F): F;
     /** fn(here, was, title): the group `was` merged into the instance's. */
     onFolded<F extends (here: Here, was: string, title: string) => Maybe<unknown>>(fn: F): F;
+    /** (1.8) the user asked to see the app -- a connected one with a window of its own: brought forward, at `link` */
+    onShow<F extends (here: Here, link: string) => Maybe<unknown>>(fn: F): F;
   };
   readonly requests: {
     /** Its panel's GET of `path` ("notes/<n>": a segment; "files/<path...>": the rest): fn(here, query, values, request). */

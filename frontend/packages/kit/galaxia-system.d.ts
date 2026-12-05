@@ -239,6 +239,8 @@ export interface GalaxiaSystem {
       handler: string,
       options?: { args?: JSONObject },
     ): Promise<JSONObject>;
+    /** a connected app's instance shown (step 28): the app started by its `launch` command if it isn't running (its hello's, as it connected before) and waited for, then its `show` handler called -> {shown, started, window: its hello's {pid, bundle, url} or null, why?: what kept it from being shown} (capability `layout`) */
+    show(group: string, id: string, options?: { link?: string }): Promise<JSONObject>;
     /** every app installed -- what it gives agents and costs them, what it may do, where it came from, its windows open, its data, its settings -- those it can install from Galaxia's index, the folders that couldn't load, and the agents' requests waiting for the user's answer (each `who`: the agent as the home names it): {installed, available, found, broken, requests}, the app folders read again first (`found`: what changed since); (step 28) the apps that connected listed among `installed`, each its `origin` "connected" and whether it is `running` (capability `manage_apps`) */
     catalog(): Promise<JSONObject>;
     /** the apps installed from git that have a newer commit: {name: commit} (asks each source) (capability `manage_apps`) */

@@ -136,7 +136,12 @@ describe("forgetting a connected app", () => {
       { id: "i2", app: "other", gatherer: "g", folder: null, title: "", data: {}, name: "" },
     ] as Instance[];
     c.attach({
-      o: { serve: () => Promise.resolve(null), callsServed: () => [], clock: { now: () => 1 } as never },
+      o: {
+        serve: () => Promise.resolve(null),
+        callsServed: () => [],
+        clock: { now: () => 1 } as never,
+        home: { folder: apps },
+      },
       places: {
         all: () => open,
         close: (g: string, id: string, by: string) => {
@@ -178,6 +183,37 @@ describe("forgetting a connected app", () => {
   });
 });
 
+describe("showing a connected app (C3b)", () => {
+  it("refuses an instance of an app that didn't connect; one not running with no launch is said so, not shown", async () => {
+    const { store, apps } = made("show");
+    const c = new Connected(store, apps, async () => ({}));
+    c.keep("memo", MEMO, 1);
+    c.over(installedOf([]));
+    const memo = { id: "i1", app: "memo", gatherer: "g", folder: null, title: "", data: {}, name: "" } as Instance;
+    const other = { ...memo, id: "i2", app: "notes" } as Instance;
+    c.attach({
+      o: {
+        serve: () => Promise.resolve(null),
+        callsServed: () => [],
+        clock: { now: () => 1 } as never,
+        home: { folder: apps },
+      },
+      places: { find: (_g: string, id: string) => Promise.resolve(id === "i1" ? memo : other) } as unknown as AppPlaces,
+      find: () => {},
+      say: () => {},
+    });
+    await assert.rejects(c.show("g", "i2", null), /notes is no app that connected here/);
+    assert.equal(c.launchOf("memo"), null);
+    const got = await c.show("g", "i1", null);
+    assert.deepEqual(got, {
+      shown: false,
+      started: false,
+      window: null,
+      why: "Memo isn't running, and Galaxia has no way to start it",
+    });
+  });
+});
+
 describe("a connected app's connection", () => {
   it("says the hellos, opens its instance, carries calls both ways; gone, its calls say it isn't running; a newer one takes over", async () => {
     const { store, apps } = made("connection");
@@ -203,6 +239,7 @@ describe("a connected app's connection", () => {
         },
         callsServed: (app) => (app === "memo" ? ["agents.send", "data.folder"] : []),
         clock: { now: () => 100 } as never,
+        home: { folder: apps },
       },
       places,
       find: () => void finds++,
@@ -215,7 +252,7 @@ describe("a connected app's connection", () => {
     const side = c.socket(t);
     side.receive(hello());
     const ours = (await t.next((m) => "hello" in m)).hello as Record<string, unknown>;
-    assert.equal(ours.protocol, "1.7");
+    assert.equal(ours.protocol, "1.8");
     assert.deepEqual(ours.calls, ["agents.send", "data.folder"]);
     assert.equal(ours.refused, undefined);
     assert.equal(finds, 1);
@@ -255,7 +292,12 @@ describe("a connected app's connection", () => {
     const c = new Connected(store, apps, async () => ({}));
     c.over(installedOf([]));
     c.attach({
-      o: { serve: () => Promise.resolve(null), callsServed: () => [], clock: { now: () => 1 } as never },
+      o: {
+        serve: () => Promise.resolve(null),
+        callsServed: () => [],
+        clock: { now: () => 1 } as never,
+        home: { folder: apps },
+      },
       places: {} as AppPlaces,
       find: () => {},
       say: () => {},

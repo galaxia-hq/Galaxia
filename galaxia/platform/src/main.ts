@@ -514,6 +514,8 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     return 1;
   }
   parts.mcp.origin = `http://127.0.0.1:${parts.front.port}`; // (the url each agent is given its tools at)
+  const connected = parts.apps.o.installed.connected; // (step 28: what an app it starts connects to)
+  if (connected) connected.url = url;
   const stopLive = liveStart(parts, say, live);
   parts.machines.start(); // (the machines service followed: each machine's state as it changes)
   let addressFile: string | null = null;

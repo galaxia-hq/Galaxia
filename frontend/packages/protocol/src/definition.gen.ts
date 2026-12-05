@@ -5,8 +5,8 @@
 // stale. Not edited by hand.
 import type { CallDef, HandlerDef, TypedCall } from "./definition.ts";
 
-/** Protocol 1.7: within a major version only additions. */
-export const PROTOCOL = "1.7";
+/** Protocol 1.8: within a major version only additions. */
+export const PROTOCOL = "1.8";
 /** Each call a panel makes. */
 export const CALLS: Readonly<Record<string, CallDef>> = {
   "agents.attached": { where: "both", params: [], capability: null, stream: false },
@@ -329,6 +329,7 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
     capability: "layout",
     stream: false,
   },
+  "apps.show": { where: "both", params: ["group", "id", "link?"], capability: "layout", stream: false },
   "config.read": { where: "both", params: [], capability: "config", stream: false },
   "config.model": { where: "both", params: ["model", "api_base?", "key_env?"], capability: "config", stream: false },
   "config.defaults": {
@@ -1339,6 +1340,13 @@ export const TYPED: Readonly<{
     "apps.handle": {
       where: "both",
       params: { group: "string", id: "string", panel: "string", handler: "string", "args?": "object" },
+      returns: "object",
+      capability: "layout",
+      stream: false,
+    },
+    "apps.show": {
+      where: "both",
+      params: { group: "string", id: "string", "link?": "string" },
       returns: "object",
       capability: "layout",
       stream: false,

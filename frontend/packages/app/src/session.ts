@@ -227,6 +227,9 @@ export class Session {
       case "folded":
         if (fn) await run(this.at(args.instance), String(args.was || ""), String(args.title || ""));
         return null;
+      case "show":
+        if (fn) await run(this.at(args.instance), String(args.link || ""));
+        return null;
       case "attached":
       case "detached":
         if (fn) await run(this.at(args.instance), String(args.channel || ""));

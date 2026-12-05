@@ -57,6 +57,8 @@ registration also a decorator, giving back the function (`@galaxia.tools.handle(
     galaxia.instances.on_open(fn)           fn(here, args) -> {title?, data?} or None                 ("open")
     galaxia.instances.on_close(fn)          fn(here)                                                  ("close")
     galaxia.instances.on_sleep(fn)          fn(here)                                                  ("sleep")
+    galaxia.instances.on_show(fn)           fn(here, link): the user asked to see it (1.8: a connected
+                                            app with a window of its own)                             ("show")
     galaxia.instances.on_folded(fn)         fn(here, was, title)                                      ("folded")
     galaxia.requests.get(path, fn)          fn(here, query, **values) -> JSON, or a Response; .post(path, fn):
                                             fn(here, body, **values) (raw=True: the body's bytes); .route(method,
@@ -109,6 +111,7 @@ REGISTERED = {
     "instances.on_sleep": "sleep", "instances.on_folded": "folded", "requests.handle": "request",
     "native.on_link": "native", "takes_over": "takes_over", "panels.on_open": "panel_opened",
     "panels.on_close": "panel_closed", "settings.on_change": "settings_changed", "commands.handle": "command",
+    "instances.on_show": "show",
 }
 #: A route's failure, by its kind, as the status the panel's request is answered with ({"error": kind, "message"}).
 STATUS = {"invalid": 400, "refused": 403, "not_found": 404, "busy": 409}
@@ -581,6 +584,11 @@ class Session:
                 if call == "close":
                     self._gone(str((args.get("instance") or {}).get("id") or ""))
             return None
+        if call == "show":
+            fn = h.get("show")
+            if fn:
+                fn(self.at(args.get("instance")), str(args.get("link") or ""))
+            return None
         if call == "folded":
             fn = h.get("folded")
             if fn:
@@ -745,6 +753,31 @@ def _file_bytes(r: "Response") -> "Response":
     return Response.chunks(pieces(), media, int(r.status), headers)
 
 
+def _window(window: Any) -> Optional[dict]:
+    """(step 28, C3b) connect()'s `window` as its hello says it: {pid, bundle?, url?}; None: it has none."""
+    if not window:
+        return None
+    got: dict = {"pid": os.getpid()}
+    if isinstance(window, dict):
+        got.update({k: str(window[k]) for k in ("bundle", "url") if window.get(k)})
+    return got
+
+
+def _launch(launch: Any) -> Optional[dict]:
+    """(step 28, C3b) connect()'s `launch` as its hello says it: {command, cwd, env}; True, as this process was started
+    (its interpreter and its arguments as given -- `-m` kept -- in the folder it runs in, with its PYTHONPATH,
+    VIRTUAL_ENV and PATH); None: none."""
+    if not launch:
+        return None
+    if isinstance(launch, dict):
+        command = [str(x) for x in launch.get("command") or []]
+        env = {str(k): str(v) for k, v in (launch.get("env") or {}).items()}
+        return {"command": command, "cwd": str(launch.get("cwd") or os.getcwd()), "env": env} if command else None
+    argv = list(getattr(sys, "orig_argv", None) or [sys.executable, *sys.argv])
+    env = {k: os.environ[k] for k in ("PYTHONPATH", "VIRTUAL_ENV", "PATH") if os.environ.get(k)}
+    return {"command": [sys.executable, *argv[1:]], "cwd": os.getcwd(), "env": env}
+
+
 def _session(setup: Optional[Callable[["Galaxia"], Any]], reader: Any, writer: Any, name: str) -> Session:
     """A Session over `reader` and `writer`: the hellos, the object made; then, given a setup function, `setup(galaxia)`
     -- its handlers registered, its calls served from then on; None (`connect()`'s), its calls served once its program
@@ -784,7 +817,7 @@ PLACE_ENV = "GALAXIA_PLACE"
 
 
 def _dialed(url: Optional[str], manifest: Any, group: Optional[str], folder: Optional[str],
-            place: Optional[str] = None) -> Galaxia:
+            place: Optional[str] = None, window: Any = None, launch: Any = None) -> Galaxia:
     """(step 28) The `galaxia` object of an app Galaxia did not start: its manifest read (dial.py's `manifest_data`),
     connected to the Galaxia it finds (`dial.address`) -- or not yet: then it runs without one, its calls failing
     Gone ("not connected") -- and connected again, its handlers kept, each time its connection is lost."""
@@ -796,6 +829,8 @@ def _dialed(url: Optional[str], manifest: Any, group: Optional[str], folder: Opt
     group = group or os.environ.get(GROUP_ENV) or None
     place = place or os.environ.get(PLACE_ENV) or None
     os.environ[CHILD_ENV] = name                     # (its children: no app of their own)
+    shown = _window(window)
+    started = _launch(launch)
     s = Session(name)
     s.redials = True
     s.label = str(data.get("label") or name)
@@ -808,7 +843,8 @@ def _dialed(url: Optional[str], manifest: Any, group: Optional[str], folder: Opt
         conn = Connection(reader, writer, APP, serve=s.serve, name=name)
         mine: Dict[str, Any] = {"protocol": VERSION, "app": name, "library": LIBRARY, "manifest": data,
                                 "pid": os.getpid()}
-        for key, value in (("group", group), ("folder", folder), ("place", place), ("instance", s.last_instance)):
+        for key, value in (("group", group), ("folder", folder), ("place", place), ("instance", s.last_instance),
+                           ("window", shown), ("launch", started)):
             if value:
                 mine[key] = value
         peer = conn.exchange(mine, first=True,
@@ -843,7 +879,8 @@ def _dialed(url: Optional[str], manifest: Any, group: Optional[str], folder: Opt
 
 @overload
 def connect(*, url: Optional[str] = None, manifest: Any = None, group: Optional[str] = None,
-            folder: Optional[str] = None, place: Optional[str] = None) -> Galaxia: ...
+            folder: Optional[str] = None, place: Optional[str] = None, window: Any = None,
+            launch: Any = None) -> Galaxia: ...
 
 
 @overload
@@ -852,7 +889,8 @@ def connect(setup: Callable[["Galaxia"], Any], reader: Any, writer: Any, name: s
 
 def connect(setup: Optional[Callable[["Galaxia"], Any]] = None, reader: Any = None, writer: Any = None,
             name: Optional[str] = None, *, url: Optional[str] = None, manifest: Any = None,
-            group: Optional[str] = None, folder: Optional[str] = None, place: Optional[str] = None) -> Any:
+            group: Optional[str] = None, folder: Optional[str] = None, place: Optional[str] = None,
+            window: Any = None, launch: Any = None) -> Any:
     """`connect()`: this process's `galaxia` object -- the first call says hello to the platform; every later one, from
     any module or thread, gives the same object. Its handlers are served once the program says `galaxia.run()`.
 
@@ -865,6 +903,9 @@ def connect(setup: Optional[Callable[["Galaxia"], Any]] = None, reader: Any = No
       GALAXIA_PLACE: the folder of the list it is filed in as it first opens, made if new). None found, or its
       connection lost: it runs on, its calls failing Gone ("not connected"), and connects again by itself
       (`galaxia.connected`, `galaxia.close()`). Its [[schedules]] run on its own clock (clock.py), connected or not.
+      `window` (True, or {bundle, url}): it has a window of its own -- a click on its row brings it forward and calls
+      its `show` handler (instances.on_show), its pid said; `launch` (True: as this process was started; or
+      {command, cwd}): how Galaxia starts it, the user asking to see it while it isn't running.
     - A child of an app's process (CHILD_ENV): GalaxiaError (kind "not_started") -- it is no app of its own.
 
     `connect(setup, reader, writer, name)` (a function given the object): the Session over those -- what FakeGalaxia
@@ -880,7 +921,7 @@ def connect(setup: Optional[Callable[["Galaxia"], Any]] = None, reader: Any = No
             raise GalaxiaError(f"not started by Galaxia: a process {os.environ[CHILD_ENV]} started is no app of its own "
                                "(test an app with galaxia_app.testing's FakeGalaxia)", "not_started")
         if not label:
-            _PROCESS = _dialed(url, manifest, group, folder, place)
+            _PROCESS = _dialed(url, manifest, group, folder, place, window, launch)
             return _PROCESS
         reader, writer = take_stdio()
         held_clock()

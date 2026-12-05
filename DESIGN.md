@@ -10955,6 +10955,17 @@ connection is trusted for now.
    which app is in front after (macOS answers yes either way); in a browser the page opens the app's URL scheme (asked
    once by the browser); neither: its UI in the page if it gave one, else said. Offline: started by its `launch`
    command (the hello's, the user's choice), then shown.
+   *Built (C3b), the platform's and the SDK's half:* the hello's `window` ({pid, bundle?, url?}, its connection's) and
+   `launch` ({command, cwd, env}, kept: galaxia.db's `connected_launches`) -- protocol 1.8, since 1.7 was already
+   live; the public `show` handler (1.8; galaxia_app's
+   `instances.on_show(fn(here, link))`, @galaxia/app's `instances.onShow`); the system tier's `apps.show {group, id,
+   link?}` (`layout`; connected.ts's `show`) -- not running, the app started by its launch through the supervisor
+   (process `connected-<app>`, output its log, never restarted, GALAXIA_HOME and GALAXIA_URL set), waited for
+   (START_WAIT), then its `show` asked -> {shown, started, window, why?}. galaxia_app's connect(window=True, launch=True):
+   its pid; and its command as this process was started (`sys.orig_argv`: `-m` kept), its folder, its PYTHONPATH,
+   VIRTUAL_ENV and PATH. *Left (C3c):* the page's click (a connected app's row, a link to it, its notification)
+   calling apps.show in place of opening a panel, the desktop app bringing `window` forward, a browser opening its URL
+   scheme -- the page's and the desktop app's, where 29's item windows are being built.
 9. **Whoever runs the process runs its clock** (C4; built, C4a): a connected app's [[schedules]] run by its library
    (galaxia_app's clock.py: apps/schedules.ts's rules -- first seen from its next time, catch-up or GRACE, one run at a
    time, retries -- its state in its data folder's `.galaxia_schedules.json`), connected or not; the platform's
@@ -11034,7 +11045,7 @@ window passes every route of its page's port to the main.
 |---|---|---|
 | C1 | `/apps/connect`; the SDK's connect anywhere, discovery, reconnect, offline; the hello's manifest and instance; offline instances. Hosted apps keep their pipes | Paper news from a terminal: agents get its tools, its agent picks papers |
 | C2 | Redefined, nothing to build (below): hosted apps keep the supervisor's stream | -- |
-| C3 | A place in the tree (built: C3a); the window, `show` and `launch`; the page's click; the desktop app's activation | a standalone Notes window comes forward from its row and from an `ag://notes/...` link |
+| C3 | A place in the tree (built: C3a); the window, `show` and `launch` (built: C3b); the page's click and the desktop app's activation (C3c) | a standalone Notes window comes forward from its row and from an `ag://notes/...` link |
 | C4 | Schedules in the SDK and files as bytes (built: C4a); the UI from the app's own address; the panel kit a package | Paper news's listing runs on its own clock; Notes' panel served by Notes |
 
 **C2, redefined (2026-12-05).** Its plan was that hosted apps dial in too and the pipes go. Built C1 showed that not to
