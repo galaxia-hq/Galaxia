@@ -279,22 +279,29 @@ export class Backend {
 
   /** The desktop app's link (App.native): null if the app declines it (or isn't up). Its messages to the desktop app
    * go to `send`; what it returns takes each message from the desktop app (null: the link gone). Opened again once a
-   * restarted process is up. */
-  async native(send: (text: string) => void): Promise<((text: string | null) => void) | null> {
+   * restarted process is up; `before`, waited on each time its process is up, before it is handed the link (the pages
+   * the process before left closed: native_pages.ts). */
+  async native(
+    send: (text: string) => void,
+    before: (() => Promise<void>) | null = null,
+  ): Promise<((text: string | null) => void) | null> {
     const link: {
       on: boolean;
       stream: (AsyncIterable<unknown> & { close(): void }) | null;
       id: number;
       conn: Connection | null;
       ended: boolean;
-    } = { on: true, stream: null, id: 0, conn: null, ended: true };
-    const openIt = async (): Promise<boolean> => {
+      opening: boolean;
+    } = { on: true, stream: null, id: 0, conn: null, ended: true, opening: false };
+    const opened = async (): Promise<boolean> => {
       let conn: Connection;
       try {
         conn = await this.process.connection();
       } catch {
         return false;
       }
+      if (before) await before().catch(() => {});
+      if (!link.on || conn.closed) return false;
       let got;
       try {
         got = await conn.request("native", {}, START_WAIT);
@@ -302,6 +309,10 @@ export class Backend {
         return false;
       }
       if (!("stream" in got)) return false;
+      if (!link.on) {
+        got.stream.close(); // (let go of meanwhile)
+        return false;
+      }
       link.stream = got.stream;
       link.id = got.id;
       link.conn = conn;
@@ -316,8 +327,16 @@ export class Backend {
       })();
       return true;
     };
+    const openIt = async (): Promise<boolean> => {
+      link.opening = true; // (one opening at a time)
+      try {
+        return await opened();
+      } finally {
+        link.opening = false;
+      }
+    };
     const again = () => {
-      if (link.on && (link.stream === null || link.ended)) void openIt();
+      if (link.on && !link.opening && (link.stream === null || link.ended)) void openIt();
     };
     if (!(await openIt())) return null;
     this.process.up.push(again);

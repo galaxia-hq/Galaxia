@@ -46,6 +46,8 @@ export interface Starts {
   sdk: string | null;
   supervisor: SupervisorCalls | null;
   machines: MachinesOffered | null;
+  /** told each time a backend of the home's comes up for the app (the desktop app's link handed it: native_pages.ts) */
+  started?: (name: string, b: Backend) => void;
 }
 
 /** App `h`'s backend, started the first time it is needed -- for instance `on`, the one on the machine it runs on.
@@ -93,6 +95,11 @@ export function backendOf(h: Hosted, s: Starts, on: Pick<Instance, "machine"> | 
     () => {
       h.starting = null;
       h.app = b;
+      try {
+        s.started?.(name, b);
+      } catch {
+        // (told or not, it is up)
+      }
       return b;
     },
     (err) => {

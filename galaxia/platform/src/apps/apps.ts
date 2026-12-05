@@ -1,7 +1,7 @@
 // The platform as the apps' host (application_layer/server/app_host.py's AppHost, its jobs that are apps/'; DESIGN.md,
 // step 15, section 2): the apps found, their backends run, their events checked, stamped, written, read and followed
 // (events.ts, writes.ts, live.ts), their tools called (tools.ts), their notifications, their messages to their agents
-// and agents of their own (own_agents.ts), what they ask of the desktop app (native.ts). It names no app: what it
+// and agents of their own (own_agents.ts), what they ask of the desktop app (native_pages.ts). It names no app: what it
 // knows of one is its manifest.
 //
 // Where an instance is, who is attached and who may use it are relationships/' (AppPlaces, handed it by main.ts); a
@@ -50,7 +50,7 @@ import { Backend, type BackendResponse } from "./backends/backend.ts";
 import { Contributions } from "./contributions.ts";
 import { checkedInsert, hostType, readEvents } from "./events.ts";
 import { Live, type Sub } from "./live.ts";
-import { nativeLink } from "./backends/native_pages.ts";
+import { DesktopLinks } from "./backends/native_pages.ts";
 import { made, settled } from "./notices.ts";
 import { Messenger, OwnAgentsTable } from "./own_agents.ts";
 import { backendOf, closedElsewhere, Hosted, type Starts } from "./hosted.ts";
@@ -129,6 +129,12 @@ export class Apps implements Host {
   appsChanged: (() => void) | null = null;
   private backendsTold = new Map<string, Promise<void>>();
   private over = false;
+  /** the desktop app's link, while it is open: handed to each backend that comes up (native_pages.ts) */
+  private readonly desktop = new DesktopLinks({
+    manifests: () => [...this.hostedApps].map(([n, h]) => [n, h.manifest]),
+    hasBackend: (n) => this.hasBackend(n),
+    backend: (n) => this.backend(n),
+  });
 
   constructor(o: AppsOptions) {
     this.o = o;
@@ -184,7 +190,8 @@ export class Apps implements Host {
     for (const [n, m] of manifests) this.hostedApps.set(n, same.has(n) ? was.get(n)! : new Hosted(m));
     this.broken = new Map(broken);
     if (moved) this.version += 1;
-    for (const h of stopped) for (const b of h.backends()) void b.stop().catch(() => {});
+    const stops = stopped.flatMap((h) => h.backends()).map((b) => b.stop().catch(() => {}));
+    this.desktop.changed([...gone, ...changed], stops); // (the desktop app's link handed to their new backends)
     if (moved) {
       this.contributions.wake(); // (what they add read again by its watchers)
       try {
@@ -259,6 +266,7 @@ export class Apps implements Host {
       sdk: this.o.sdk ?? null,
       supervisor: this.o.supervisor ?? null,
       machines: this.o.machines ?? null,
+      started: (name, b) => this.desktop.started(name, b),
     };
   }
 
@@ -653,16 +661,11 @@ export class Apps implements Host {
     this.hostedApps.get(name)?.app?.settingsChanged({ ...settings });
   }
 
-  /** The desktop app connected: its link handed to the apps that ask `native_view` (native.ts). */
+  /** The desktop app connected: its link handed to the apps that ask `native_view`, and to each backend of theirs that
+   * comes up while it is open (native_pages.ts) -> what takes each message from the desktop app (null: the link gone).
+   * */
   nativeLink(send: (text: string) => void): Promise<(text: string | null) => void> {
-    return nativeLink(
-      {
-        manifests: () => [...this.hostedApps].map(([n, h]) => [n, h.manifest]),
-        hasBackend: (n) => this.hasBackend(n),
-        backend: (n) => this.backend(n),
-      },
-      send,
-    );
+    return Promise.resolve(this.desktop.open(send));
   }
 }
 
