@@ -144,7 +144,9 @@ class OwnSubagentsTest(unittest.TestCase):
 
     def test_each_harness_s_launch_args_for_each_value(self):
         from galaxia.agents.settings import agents as settings_of
-        expected = {"claude": ["--disallowedTools=Agent"], "codex": ["-c", "features.multi_agent=false"],
+        expected = {"claude": ["--disallowedTools=Agent"],
+                    "codex": ["-c", "features.multi_agent=false",
+                              "-c", "features.multi_agent_v2.disable_native_tools=true"],
                     "antigravity": []}
         self.assertEqual(settings_of.agents(self.tmp.name).subagents, "harness")      # no config.toml
         for name in expected:

@@ -104,9 +104,11 @@ NO_DAEMON = "--no-daemon"                               # codex without its shar
 #: driver passes over); without it a headless codex asks no clarifying question. Its terminal is left as it is.
 HEADLESS_FEATURES = ("--enable", "default_mode_request_user_input")
 WINDOW_SHARE = 0.9                                      # codex compacts past this share of the window, whatever the limit
-#: Its spawn_agent family off (`own_subagents_off`, DESIGN.md "Step 26", 4): its feature `multi_agent` (0.169:
-#: deprecated, on by default; multi_agent_v2, off by default, is not turned on).
-SUBAGENTS_OFF = "features.multi_agent=false"
+#: Its spawn_agent family off (`own_subagents_off`, DESIGN.md "Step 26", 4), as 0.169 has two: the feature `multi_agent`
+#: (deprecated, on by default: the deferred namespace multi_agent_v1, found through tool_search), and a model whose
+#: catalog entry says `multi_agent_version = "v2"` (gpt-6-luna) gets the namespace `collaboration` -- spawn_agent,
+#: followup_task, send_message, wait_agent, ... -- whatever the features say, unless its native tools are off.
+SUBAGENTS_OFF = ("features.multi_agent=false", "features.multi_agent_v2.disable_native_tools=true")
 
 
 def _chatgpt_login(codex_home: str) -> bool:
@@ -507,10 +509,9 @@ class CodexLauncher(LauncherBase):
         return [x for t in tools for x in ("-c", f'mcp_servers.{server}.tools.{t}.approval_mode="approve"')]
 
     def own_subagents_off(self) -> List[str]:
-        """Its feature `multi_agent` off for the run (`-c`, SUBAGENTS_OFF): its spawn_agent family -- in 0.169 a
-        deferred namespace, multi_agent_v1, found through tool_search -- is then not among its model's tools (checked
-        in its requests)."""
-        return ["-c", SUBAGENTS_OFF]
+        """Both of its spawn_agent families off for the run (`-c` each of SUBAGENTS_OFF): neither is then among its
+        model's tools, a v1 model's or a v2 one's (checked in 0.169's requests, gpt-5.5's and gpt-6-luna's)."""
+        return [x for setting in SUBAGENTS_OFF for x in ("-c", setting)]
 
     hooked_env = ("CODEX_OSS_BASE_URL",)      # (an OSS provider's: the others' base_url is a `-c` of its command line)
     defaults = {"command": ["codex"], "provider": "", "port": 4013, "log_dir": "", "env": {}}
