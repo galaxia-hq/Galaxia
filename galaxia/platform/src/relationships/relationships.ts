@@ -463,9 +463,9 @@ export class Relationships implements Offered {
       const named = (items as unknown[]).map(asText);
       const to = textOf(body.to);
       const joining = tasksKept.taskOf(g, to);
-      const agentsIn = [...new Set([...(joining === null ? [to] : tasksKept.members(g, joining)), to, ...named])].filter(
-        (x) => !!x && appOf(x) === null,
-      );
+      const agentsIn = [
+        ...new Set([...(joining === null ? [to] : tasksKept.members(g, joining)), to, ...named]),
+      ].filter((x) => !!x && appOf(x) === null);
       if (agentsIn.length > 1)
         for (const c of agentsIn)
           if (await links.coordinator(c))

@@ -1,0 +1,131 @@
+// The marks (relationships/marks/) and the avatars (agents/avatars.ts), their own rules, on relationships_home.ts's
+// platform: an actor's avatar given once, in a hue no other open actor of its group has, and kept; the one the next
+// actor of each group is given, said beforehand; a coordinator agent's, a lead's; a look's newest `last` kept.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { describe, it } from "node:test";
+import { Avatars } from "../src/agents/avatars.ts";
+import { platform, type Row } from "./relationships_home.ts";
+
+describe("the marks (relationships/marks/) and the avatars (agents/avatars.ts)", () => {
+  it("gives each actor a picture once, a hue no other open actor of its group has, and keeps it", () => {
+    const { home, store } = platform();
+    const dir = path.join(home, "pics");
+    for (const [kind, name, hue] of [
+      ["animal", "cat-red", "red"],
+      ["animal", "dog-blue", "blue"],
+    ]) {
+      fs.mkdirSync(path.join(dir, kind), { recursive: true });
+      fs.writeFileSync(path.join(dir, kind, `${name}.svg`), `<svg data-hue="${hue}"></svg>`);
+    }
+    fs.writeFileSync(path.join(dir, "hello.toml"), 'cat = ["meow", "purr", "hiss", "mrrp"]\n');
+    const pictures = new Avatars(store, dir);
+    const home1 = {
+      gatherers: [
+        {
+          name: "g",
+          agents: [
+            { channel: "a", last: 1 },
+            { channel: "b", last: 2 },
+          ],
+        },
+      ],
+    };
+    pictures.avatars(home1);
+    const [a, b] = home1.gatherers[0].agents as Row[];
+    assert.notEqual(a.avatar_hue, b.avatar_hue);
+    const again = { gatherers: [{ name: "g", agents: [{ channel: "a" }, { channel: "b" }] }] };
+    pictures.avatars(again);
+    assert.deepEqual(
+      again.gatherers[0].agents.map((x: Row) => x.avatar),
+      [a.avatar, b.avatar],
+    );
+    const cat = [a, b].find((x) => x.avatar === "animal/cat-red") as Row;
+    assert.ok(["meow", "purr", "hiss", "mrrp"].includes(cat.avatar_hello as string));
+  });
+
+  it("says, for each group, the picture the next actor started in it is given -- and that actor is given it", () => {
+    const { home, store } = platform();
+    const dir = path.join(home, "pics");
+    for (const [kind, name, hue] of [
+      ["animal", "cat-red", "red"],
+      ["animal", "dog-blue", "blue"],
+      ["food", "pepper-green", "green"],
+    ]) {
+      fs.mkdirSync(path.join(dir, kind), { recursive: true });
+      fs.writeFileSync(path.join(dir, kind, `${name}.svg`), `<svg data-hue="${hue}"></svg>`);
+    }
+    const pictures = new Avatars(store, dir);
+    type G = { name: string; agents: Row[]; next_avatar?: string | null };
+    const read = (gs: G[]) => pictures.avatars({ gatherers: gs }).gatherers;
+    const [g1, h1] = read([
+      { name: "g", agents: [{ channel: "a", last: 1 }] },
+      { name: "h", agents: [] },
+    ]);
+    const a = g1.agents[0].avatar as string;
+    assert.ok(g1.next_avatar && g1.next_avatar !== a, "a hue its open actor doesn't have");
+    assert.ok(h1.next_avatar && h1.next_avatar !== a, "one no actor in the home has");
+    const next = g1.next_avatar;
+    const [g2] = read([{ name: "g", agents: [{ channel: "a" }, { channel: "b", last: 2 }] }]);
+    assert.equal(g2.agents[1].avatar, next, "the next actor given the one said");
+    assert.ok(![a, next].includes(g2.next_avatar as string), "and the one after said in its place");
+    const none = new Avatars(store, path.join(home, "no-pictures"));
+    const bare = none.avatars({ gatherers: [{ name: "g", agents: [] as Row[] } as G] });
+    assert.equal(bare.gatherers[0].next_avatar, null, "no pictures: none");
+  });
+
+  it("gives a coordinator agent a picture of the pool and keeps it; an actor made a lead keeps the one it had", () => {
+    const { home, store } = platform();
+    const dir = path.join(home, "pics");
+    for (const [kind, name, hue] of [
+      ["animal", "cat-red", "red"],
+      ["animal", "dog-blue", "blue"],
+    ]) {
+      fs.mkdirSync(path.join(dir, kind), { recursive: true });
+      fs.writeFileSync(path.join(dir, kind, `${name}.svg`), `<svg data-hue="${hue}"></svg>`);
+    }
+    const pictures = new Avatars(store, dir);
+    const first = {
+      gatherers: [
+        {
+          name: "g",
+          agents: [
+            { channel: "crew", role: "coordinator", last: 1 },
+            { channel: "p", last: 2 },
+          ],
+        },
+      ],
+    };
+    pictures.avatars(first);
+    const [crew, p] = first.gatherers[0].agents as Row[];
+    assert.ok(["animal/cat-red", "animal/dog-blue"].includes(crew.avatar as string));
+    assert.notEqual(crew.avatar, p.avatar);
+    const later = {
+      gatherers: [
+        {
+          name: "g",
+          agents: [
+            { channel: "crew", role: "coordinator" },
+            { channel: "p", role: "coordinator", lead: true },
+          ],
+        },
+      ],
+    };
+    pictures.avatars(later);
+    assert.deepEqual(
+      later.gatherers[0].agents.map((x: Row) => x.avatar),
+      [crew.avatar, p.avatar],
+    );
+  });
+
+  it("keeps a look's newest `last`, refuses a malformed one", () => {
+    const { reader } = platform();
+    assert.equal(reader.seen(), null);
+    reader.seenMarks.look([["g", "c", 5]]);
+    reader.seenMarks.look([["g", "c", 3]]);
+    assert.deepEqual(reader.seen(), { g: { c: 5 } });
+    assert.throws(() => reader.seenMarks.look([["g", "c", true]]), /each actor looked at/);
+    assert.throws(() => reader.seenMarks.look("x"), /which actors/);
+  });
+});
