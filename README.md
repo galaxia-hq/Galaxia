@@ -91,7 +91,7 @@ that says **Message a new actor**. Type what you want done and press Enter. Each
 - **On:** the coding agent that runs it, such as Claude Code or Codex.
 
 <p align="center">
-  <img src="assets/new-actor.png" alt="A new tab: the box Message a new actor, holding a request to plan a release on a Notes page and do its first to-do, with In catalogue, Directory /tmp/catalogue and On Claude Code under it; below, buttons to open Browser, DocWriter, Files, LaTeX Editor, Notes, Paper news, Slack and Terminal." width="600">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="assets/new-actor-dark.png"><img src="assets/new-actor.png" alt="A new tab: the box Message a new actor, holding a request to plan a release on a Notes page and do its first to-do, with In catalogue, Directory /tmp/catalogue and On Claude Code under it; below, buttons to open Browser, DocWriter, Files, LaTeX Editor, Notes, Paper news, Slack and Terminal." width="600"></picture>
 </p>
 
 The actor appears in the list on the left, where you can follow it and keep talking to it in its Chat.
@@ -105,7 +105,7 @@ there at line 33, where its new function starts, and Files marks the lines it ch
 link to the page and the file, and each link opens the app at what it names.
 
 <p align="center">
-  <img src="assets/work-across-apps.png" alt="Galaxia with one task open: on the left, the list with the group catalogue, its actor and the apps Notes and Files; top middle, Notes showing the page Release 0.2 with three to-dos, the first ticked; top right, Files showing catalogue.py at line 33, where the actor's new function by_author starts, its changes marked with its avatar; below, the actor's Chat: the request and its reply linking to the Notes page and catalogue.py, then a request to show by_author in Files and its answer." width="900">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="assets/work-across-apps-dark.png"><img src="assets/work-across-apps.png" alt="Galaxia with one task open: on the left, the list with the group catalogue, its actor and the apps Notes and Files; top middle, Notes showing the page Release 0.2 with three to-dos, the first ticked; top right, Files showing catalogue.py at line 33, where the actor's new function by_author starts, its changes marked with its avatar; below, the actor's Chat: the request and its reply linking to the Notes page and catalogue.py, then a request to show by_author in Files and its answer." width="900"></picture>
 </p>
 
 It works the other way too: you can point an actor at something in an app without copying it into a message, such
