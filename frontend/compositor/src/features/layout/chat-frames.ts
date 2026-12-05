@@ -20,6 +20,7 @@ import { pressedAway } from "./popups";
 import { carried, moveMenu } from "./moves";
 import { canMinimize, chatMin, setChatMin, topShown } from "./top";
 import { ownOf } from "./agent-own";
+import { IN_SIGHT } from "./place";
 import { closeHerePane, closePane, savePanes } from "./render";
 import type { AppFrame, AppManifest, Instance, Pane } from "./types";
 import * as H from "./home";
@@ -35,6 +36,51 @@ export const agentApp = (): AppManifest | null => {
 const framed = (): boolean => !snap() && !!agentApp();
 
 const chatFrames = new Map<Pane, AppFrame>();
+
+// A pane SHOWN AGAIN with another actor: its frame, out of sight (display: none) while the tab showed something else --
+// a new tab's page -- keeps the last picture it drew; shown again, it would show it, the actor it drew before, until its
+// panel has had the page's word of the new one (ui.pane, told as it is shown) and drawn it: a frame of another
+// conversation in the pane. So a pane in sight again whose actor is not the one its panel last drew in sight has its
+// frame drawn unseen (opacity 0: it still draws, still takes the keyboard), its box the frame's own background meanwhile
+// (an empty Chat, not the work area's darker one), for HOLD_FRAMES of the page's frames, HOLD_MS at most. Shown again
+// with the same actor, its picture is that actor's: shown at once.
+/** How many of the page's frames a frame shown again with another actor is held unseen. */
+const HOLD_FRAMES = 3;
+/** The longest it is held, the page's frames slow or none (its tab out of sight). */
+const HOLD_MS = 150;
+/** The actor each pane's panel was last told while its pane was in sight (paneKey's; "" none). */
+const drewInSight = new WeakMap<Pane, string>();
+/** Each pane's hold, while one is on: what ends it. */
+const holds = new WeakMap<Pane, () => void>();
+/** Pane `p` in sight again (place.ts's IN_SIGHT): its frame held unseen a moment if it last drew another actor. */
+function inSightAgain(p: Pane): void {
+  const panel = chatFrames.get(p),
+    was = drewInSight.get(p),
+    now = paneKey(p) || "";
+  if (!panel || was === undefined || was === now) return;
+  drewInSight.set(p, now);
+  holds.get(p)?.();
+  const f = panel.frame.style,
+    box = panel.frame.parentElement?.style;
+  let frames = HOLD_FRAMES,
+    raf = 0;
+  const end = () => {
+    cancelAnimationFrame(raf);
+    clearTimeout(cap);
+    if (holds.get(p) === end) holds.delete(p);
+    f.removeProperty("opacity");
+    box?.removeProperty("background-color");
+  };
+  const cap = setTimeout(end, HOLD_MS);
+  const tick = () => {
+    if (--frames > 0) raf = requestAnimationFrame(tick);
+    else end();
+  };
+  holds.set(p, end);
+  box?.setProperty("background-color", getComputedStyle(panel.frame).backgroundColor);
+  f.setProperty("opacity", "0");
+  raf = requestAnimationFrame(tick);
+}
 
 /** The apps of the task pane `p`'s actor is in (what contributes to its pane's menu says of them: `attached`, as the
  * list's actor.row). */
@@ -143,6 +189,7 @@ function frameOf(p: Pane): AppFrame | null {
     p.node,
   );
   panel.frame.addEventListener("focus", frameFocused);
+  p.node.addEventListener(IN_SIGHT, () => inSightAgain(p));
   chatFrames.set(p, panel);
   // the layout's word as it is now: a pane placed minimized before its panel was made -- the page loaded again, the
   // apps found after the layout's first placing -- was told to no panel then, and the layout tells only of changes
@@ -166,6 +213,7 @@ export function framedPane(p: Pane): boolean {
   const panel = frameOf(p);
   if (!panel) return false;
   panel.paneChanged();
+  if (!p.node.classList.contains("lay-away")) drewInSight.set(p, paneKey(p) || ""); // (in sight: what it draws now)
   return true;
 }
 /** Pane `p` minimized or whole again, as the layout says: its panel told (its mode; whether it can be). */
@@ -191,6 +239,7 @@ export function frameGone(p: Pane): void {
     renderAgents();
   }
   if (!panel) return;
+  holds.get(p)?.();
   chatFrames.delete(p);
   panel.destroy(); // (its element out of the pane)
 }

@@ -54,11 +54,16 @@ function spot(e: HTMLElement, s: Spot): void {
     if (e.style[k] !== v) e.style[k] = v;
   }
 }
+/** What a panel out of sight till it was placed is sent as it is shown (`shown`): an agent pane's frame, told while
+ * out of sight to draw another actor, held out of sight a moment more (chat-frames.ts). */
+export const IN_SIGHT = "lay-in-sight";
 /** A panel out of sight till it is placed ("lay-away": the page's own pane away, a panel shown again) shown, now that
  * it is at its place: never shown, a moment, at none -- where its frame, in a process of its own, would be given an
  * <iframe>'s own size by the next layout (no width, 150 high) before its place's. */
 const shown = (e: HTMLElement): void => {
-  if (e.classList.contains("lay-away")) e.classList.remove("lay-away");
+  if (!e.classList.contains("lay-away")) return;
+  e.classList.remove("lay-away");
+  e.dispatchEvent(new Event(IN_SIGHT));
 };
 const attr = (e: HTMLElement, name: string, v: string): void => {
   if (e.getAttribute(name) !== v) e.setAttribute(name, v);
