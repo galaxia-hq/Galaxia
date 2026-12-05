@@ -3,7 +3,7 @@
 // runs in the background. Folded to a thin bar of what they hold until opened -- by a click on the bar, or on a message's
 // button for them -- and folded again by the button in their heading or that button of the turn they show.
 import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { ago, firstLine, full, plural } from "@galaxia/ui/format";
+import { ago, brief, firstLine, full, plural } from "@galaxia/ui/format";
 import type { HarnessInfo } from "../../core/api/types";
 import { CallLabel, CallView } from "./CallView";
 import { addChanged, Changed, FILE_KINDS, GitMark, KindMark, Stroke, TASK_KINDS } from "./marks";
@@ -305,8 +305,9 @@ function Background({ tasks, open, openIt }: { tasks: Task[]; open: boolean; ope
 
 /** The bar the panel folds to: the files, by kind, in the colours of the tree's (a file of two kinds counted in both; the
  * kinds switched off left out); the commands, by how they went, in the colours of the commands' dots; the tasks in the
- * background. A click on it opens the panel; on the background's, their section too. `acts`: the pane's head, put in
- * the bar with a panel open above the panes (PaneActs.tsx). */
+ * background. Its numbers short ("21k": brief) to fit its width, in full in its title. A click on it opens the panel; on
+ * the background's, their section too. `acts`: the pane's head, put in the bar with a panel open above the panes
+ * (PaneActs.tsx). */
 export function SideBar({
   files,
   counts,
@@ -367,14 +368,14 @@ export function SideBar({
             kinds.map(([c, k]) => (
               <span key={k} className="sub kd">
                 <KindMark kind={k} size={10} title="" />
-                {full(c)}
+                {brief(c)}
               </span>
             ))
           ) : (
-            <span>{full(files.length)}</span>
+            <span>{brief(files.length)}</span>
           )}
-          {changed && changed[0] ? <span className="sub chg-a">{`+${full(changed[0])}`}</span> : null}
-          {changed && changed[1] ? <span className="sub chg-r">{`−${full(changed[1])}`}</span> : null}
+          {changed && changed[0] ? <span className="sub chg-a">{`+${brief(changed[0])}`}</span> : null}
+          {changed && changed[1] ? <span className="sub chg-r">{`−${brief(changed[1])}`}</span> : null}
         </span>
         <span className="it">
           <Stroke d={icons.terminal} size={13} />
@@ -382,7 +383,7 @@ export function SideBar({
             how.map(([k, cls]) => (
               <span key={cls} className={"sub " + cls}>
                 {dot(cls)}
-                {full(k)}
+                {brief(k)}
               </span>
             ))
           ) : (
@@ -394,7 +395,7 @@ export function SideBar({
             <Stroke d={icons.pulse} size={13} />
             <span className="sub bg">
               {dot("bg")}
-              {full(background)}
+              {brief(background)}
             </span>
           </span>
         ) : null}

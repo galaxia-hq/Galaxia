@@ -1,6 +1,6 @@
 // Times, counts and words as the page says them.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ago, compact, firstLine, full, lasting, plural, span, spell, usd } from "./format";
+import { ago, brief, compact, firstLine, full, lasting, plural, span, spell, usd } from "./format";
 
 afterEach(() => vi.useRealTimers());
 
@@ -53,6 +53,17 @@ describe("format", () => {
       "34K",
       "150K",
       "1.5M",
+      "12M",
+    ]);
+    expect([null, 7, 999, 1204, 1500, 21_231, 999_400, 999_600, 12_345_678].map(brief)).toEqual([
+      "–",
+      "7",
+      "999",
+      "1k",
+      "2k",
+      "21k",
+      "999k",
+      "1M",
       "12M",
     ]);
     expect([undefined, 0.004, 1.2, 0].map(usd)).toEqual(["–", "<$0.01", "$1.20", "$0.00"]);

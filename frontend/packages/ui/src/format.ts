@@ -51,6 +51,16 @@ export const compact = (v: number | null | undefined): string =>
         ? (v / 1e3).toFixed(v >= 1e5 ? 0 : 1).replace(/\.0$/, "") + "K"
         : String(Math.round(v));
 
+/** A count in at most four characters, for a place as narrow as Chat's folded bar: "950", "21k", "999k", "1M", "12M"
+ * (no decimals, so a sign before it still fits); a dash for none. */
+export const brief = (v: number | null | undefined): string => {
+  if (v === null || v === undefined) return "–";
+  const n = Math.round(v);
+  if (n < 1e3) return String(n);
+  const k = Math.round(n / 1e3);
+  return k < 1e3 ? `${k}k` : `${Math.round(n / 1e6)}M`;
+};
+
 /** Dollars: "$1.20", "<$0.01" for less than a cent; a dash for none. */
 export const usd = (v: number | null | undefined): string =>
   v === null || v === undefined ? "–" : v > 0 && v < 0.01 ? "<$0.01" : "$" + v.toFixed(2);

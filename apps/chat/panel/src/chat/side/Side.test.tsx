@@ -158,6 +158,26 @@ describe("the bar the panel folds to", () => {
     fireEvent.click(bar);
     expect(opened).toBe(1);
   });
+
+  it("says big numbers short, to fit its width, and in full on hover", () => {
+    const files = [file("/a", ["edit"], { changed: [21_231, 1204] })];
+    const { container } = render(
+      <SideBar
+        files={files}
+        counts={{ ok: 1312, err: 27, run: 0 }}
+        background={0}
+        hiddenKinds={new Set()}
+        icons={ICONS}
+        foldSide={() => {}}
+        acts={null}
+      />,
+    );
+    const subs = [...container.querySelectorAll(".fl-bar .sub")].map((s) => s.textContent);
+    expect(subs).toEqual(["1", "+21k", "−1k", "1k", "27"]);
+    expect(container.querySelector("button.fl-bar")!.getAttribute("title")).toBe(
+      "1 file: 1 edited; 21,231 lines added, 1,204 removed · 1,339 commands: 1,312 passed, 27 failed. Show the files and commands",
+    );
+  });
 });
 
 describe("a file opened", () => {
