@@ -1,11 +1,12 @@
 // A WINDOW OF ITS OWN (DESIGN.md, step 29): what a window of the desktop app opened for one thing shows -- its `spec`,
-// read from the page's address (`?window=<the spec as JSON>`) -- and the layout the page there starts from. One kind
-// for now, an ITEM: an actor's pane or an app's panel, taken out of the window that showed it. The spec is the one
-// shape every opener hands the desktop app (a panel dragged out of the window, "Open in new window" in its menu) and
-// the desktop app hands the window's page back, so another kind -- a link opened in a window of its own (a file in
-// Files), a screen tab dragged out -- is one more case here, its layout one more case of `windowLayout`.
+// read from the page's address (`?window=<the spec as JSON>`) -- and the layout the page there starts from. Two kinds:
+// an ITEM, an actor's pane or an app's panel, taken out of the window that showed it; and a screen TAB (29.2), a whole
+// screen of tasks taken out of the tabs' bar, as it was laid out. The spec is the one shape every opener hands the
+// desktop app (a panel or a tab dragged out of the window, "Open in new window" in its menu) and the desktop app hands
+// the window's page back, so another kind -- a link opened in a window of its own (a file in Files) -- is one more case
+// here, its layout one more case of `windowLayout`.
 // Pure: no DOM, no storage, no clock but `now` given.
-import type { Layout, Left } from "./layout";
+import type { Layout, Left, Tab, TaskLayout } from "./layout";
 
 /** An item of a group's, in a window of its own: an actor's pane (`item` its channel; `view`, the view its pane showed)
  * or an app's panel (`item` "app:<its instance's id>", `app` the app's name) -- `task` the key of the task it is in, as
@@ -23,20 +24,86 @@ export interface WindowItem {
   shut?: string;
   name?: string;
 }
+/** A screen tab in a window of its own (29.2): `tab` its id in the window it was taken from, `layout` what the window
+ * shows -- that tab and its tasks' records ({tab, tasks}: core/model/layout.ts's), as JSON -- `name`, as for an item. */
+export interface WindowTab {
+  kind: "tab";
+  tab: string;
+  layout: string;
+  name?: string;
+}
 /** What a window of its own shows. */
-export type WindowSpec = WindowItem;
+export type WindowSpec = WindowItem | WindowTab;
+/** A tab's window's layout, read: the tab, and its tasks' records. */
+export interface TabTaken {
+  tab: Tab;
+  tasks: Record<string, TaskLayout>;
+}
 
 /** The query's name the spec goes under in a window's address. */
 export const WINDOW_PARAM = "window";
 const APP = "app:";
 const MAX = 2000; // characters a spec's string may have, at most: a key, a name
+/** characters a tab's layout may have, at most (its tasks' records, as JSON): the desktop app's own limit too */
+export const MAX_LAYOUT = 200_000;
 
 const str = (v: unknown): string | null => (typeof v === "string" && v.length <= MAX ? v : null);
+const strs = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
+const obj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+
+/** A tab's window's `layout` read, if it is one: a tab (an id, its tasks' keys) and a record for each of its tasks
+ * there is one of -- nothing else of the layout's. */
+export function tabTaken(layout: string): TabTaken | null {
+  if (layout.length > MAX_LAYOUT) return null;
+  let raw: unknown;
+  try {
+    raw = JSON.parse(layout);
+  } catch {
+    return null;
+  }
+  if (!obj(raw) || !obj(raw.tab) || !obj(raw.tasks)) return null;
+  const t = raw.tab;
+  if (typeof t.id !== "string" || !t.id || !strs(t.tasks)) return null;
+  const tab: Tab = {
+    id: t.id,
+    name: typeof t.name === "string" ? t.name : "",
+    tasks: t.tasks,
+    screen: obj(t.screen) ? (t.screen as unknown as Tab["screen"]) : null,
+    focus: typeof t.focus === "string" ? t.focus : null,
+  };
+  if (typeof t.page === "string" && t.page) tab.page = t.page;
+  if (Array.isArray(t.map)) tab.map = t.map as Tab["map"];
+  const tasks: Record<string, TaskLayout> = {};
+  for (const k of tab.tasks) {
+    const r = raw.tasks[k];
+    if (obj(r) && typeof r.at === "number") tasks[k] = r as unknown as TaskLayout;
+  }
+  return { tab, tasks };
+}
+/** Tab `tab` -- with its tasks' records of `l` -- as a window's spec. */
+export function tabSpec(l: Layout, tab: Tab, name = ""): WindowTab {
+  const tasks: Record<string, TaskLayout> = {};
+  for (const k of tab.tasks) if (l.tasks[k]) tasks[k] = l.tasks[k];
+  const kept: Tab = { ...tab };
+  delete kept.draft; // (a new-tab page's typing stays with the window it was typed in)
+  const spec: WindowTab = { kind: "tab", tab: tab.id, layout: JSON.stringify({ tab: kept, tasks }) };
+  if (name) spec.name = name;
+  return spec;
+}
 
 /** `raw` as a spec, if it is one (each field checked: what came over a window's address, or the desktop app). */
 export function specOf(raw: unknown): WindowSpec | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
+  if (r.kind === "tab") {
+    const tab = str(r.tab),
+      layout = typeof r.layout === "string" ? r.layout : null;
+    if (!tab || !layout || !tabTaken(layout)) return null;
+    const spec: WindowTab = { kind: "tab", tab, layout };
+    const name = str(r.name);
+    if (name) spec.name = name;
+    return spec;
+  }
   if (r.kind !== "item") return null;
   const group = str(r.group),
     item = str(r.item),
@@ -70,13 +137,19 @@ export function specIn(search: string): WindowSpec | null {
 export const queryOf = (spec: WindowSpec): string =>
   new URLSearchParams({ [WINDOW_PARAM]: JSON.stringify(spec) }).toString();
 
-/** Whether `spec` is of an app's panel (else an actor's pane). */
-export const isAppItem = (spec: WindowSpec): boolean => spec.item.startsWith(APP);
+/** Whether `spec` is of an app's panel (else an actor's pane, or a tab). */
+export const isAppItem = (spec: WindowSpec): boolean => spec.kind === "item" && spec.item.startsWith(APP);
 
 /** The layout a window of its own starts from: one screen tab showing the item's task -- with that item alone open
  * in it, as a task left so is opened again (remember.ts, facts.ts): an actor's pane, the page's own (in the view it
- * showed); or an app's panel, its task's actor out of sight (`shut`: its pane closed by the reader, its apps alone). */
+ * showed); or an app's panel, its task's actor out of sight (`shut`: its pane closed by the reader, its apps alone).
+ * A tab's: that tab, its tasks as they were left -- shown again as a tab shown again is (tabs.ts's start). */
 export function windowLayout(spec: WindowSpec, now: number, id = "w"): Layout {
+  if (spec.kind === "tab") {
+    const taken = tabTaken(spec.layout);
+    if (!taken) return { tabs: [{ id, name: "", tasks: [], screen: null, focus: null }], current: id, tasks: {} };
+    return { tabs: [taken.tab], current: taken.tab.id, tasks: taken.tasks };
+  }
   const app = isAppItem(spec);
   const instance = spec.item.slice(APP.length);
   const left: Left = {

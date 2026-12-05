@@ -164,6 +164,10 @@
   outline: 1px dashed var(--muted);
   outline-offset: -1px;
 }
+/* (step 29.2) the page pictured as a panel is dragged out of the window (windows.ts's dragOutStart): its mark not in it */
+:root[data-shooting] .lay-from {
+  visibility: hidden;
+}
 .lay-to {
   position: absolute;
   pointer-events: none;

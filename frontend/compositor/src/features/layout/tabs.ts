@@ -35,6 +35,7 @@ import type { Node, Rect } from "../../core/model/tree";
 import { MARKS, PAGES, pressing, tabLook, type State, type TabLook } from "./tab-look";
 import * as M from "../../core/model/layout";
 import * as store from "../../core/store/layout";
+import { windowSpecHere } from "../../core/page/window";
 
 /** A screen tab: the layout model's (core/model/layout.ts). */
 export type Tab = M.Tab;
@@ -105,6 +106,13 @@ export class Tabs {
   /** (1.4) A tab right-clicked: its menu (what apps offer there: the contribution point "tab") opened for its tasks,
    * hung from it -> whether one opened (none: the browser's own menu). Set by the work area. */
   menu: ((tab: string, tasks: string[], el: HTMLElement) => boolean) | null = null;
+  /** (29.2) A tab dragged off the bar: told as its drag starts (the pointer at x, y of the page's) and ends (let go
+   * there; `none`, nothing in the page took it) -- in the desktop app, it may end in a window of its own
+   * (features/layout/windows.ts). Set by the work area. */
+  windows: {
+    start: (tab: string, x: number, y: number) => void;
+    end: (tab: string, x: number, y: number, none: boolean) => void;
+  } | null = null;
 
   constructor(
     work: HTMLElement,
@@ -151,8 +159,14 @@ export class Tabs {
         document.documentElement.setAttribute(ITEM_DRAG, "side");
         this.drag.lift(id);
         this.hooks.dragged?.(id); // (onto the work area: its tasks there)
+        this.windows?.start(id, ev.clientX, ev.clientY);
       },
-      dragEnd: () => this.letGo(),
+      // (let go on the bar: put there already, by its drop -- nothing more; anywhere else, perhaps out of the window)
+      dragEnd: (ev) => {
+        const id = this.drag.lifted;
+        this.letGo();
+        if (id) this.windows?.end(id, ev.clientX, ev.clientY, ev.dataTransfer?.dropEffect === "none");
+      },
       // a tab dragged along the bar: the others slid aside where it would go; let go, it goes there. A task dragged
       // over it: where it would go marked; let go, it goes there. Taken on entering each part of the bar too: the
       // browser lets go there by what the drag's last event over it said, and it is that one when the pointer has just
@@ -230,7 +244,10 @@ export class Tabs {
       await this.switch(() => this.hooks.clear?.() ?? Promise.resolve()); // a new tab left with something typed: its page
       return true;
     }
-    if (!kept.length || (kept.length === shown.length && kept.every((k) => shown.includes(k)))) return false;
+    // (a screen tab's own window, 29.2: its tasks opened as they were left, whatever the page showed by itself first --
+    // an actor of one of them, its task's apps not with it)
+    const same = kept.length === shown.length && kept.every((k) => shown.includes(k));
+    if (!kept.length || (same && windowSpecHere?.kind !== "tab")) return false;
     const focus = tab.focus && this.hooks.canon ? this.hooks.canon(tab.focus) : tab.focus;
     this.hooks.setScreen(tab.screen);
     await this.switch(() => this.hooks.enter(kept, focus));
@@ -385,6 +402,25 @@ export class Tabs {
     store.update(M.closed, task);
     this.save();
     this.hooks.changed();
+  }
+
+  /** (29.2) Tab `id` as a window of its own shows it -- the tab shown kept as it is first -- with what it is called,
+   * and its closing here, as its × closes it (the only one: emptied, a new tab again). None for a tab of no task. */
+  takenOut(id: string): { tab: Tab; layout: M.Layout; name: string; close: () => Promise<void> } | null {
+    const t = this.tabs.find((x) => x.id === id);
+    if (!t) return null;
+    if (id === this.current && this.started && !this.switching) this.leave();
+    const layout = store.layout(),
+      tab = layout.tabs.find((x) => x.id === id);
+    if (!tab) return null;
+    const tasks = this.tasksOf(tab);
+    if (!tasks.length) return null;
+    return {
+      tab: { ...tab, tasks },
+      layout,
+      name: this.look(tab).name,
+      close: () => (this.tabs.length > 1 ? this.close(id) : this.closeShown()),
+    };
   }
 
   /** The tab shown: its id, its new-tab page's draft, and the page it shows in its place ("": none). */

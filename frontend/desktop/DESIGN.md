@@ -116,7 +116,16 @@ Every window of the app is opened in one place, `src/main.ts`'s `openWindow`, by
   the platform's page at the item's address (`src/windows.ts`), sharing the Pages and Link of the window it came from.
   A Browser's native page is drawn in whichever window shows its panel (`Pages.addWindow`, `dropWindow`). Closing it
   closes the item; its pages go back to the main window, kept open. Quitting, or closing the main window elsewhere than
-  on a Mac, closes them first.
+  on a Mac, closes them first. A screen tab (Step 29.2) is opened the same way, its spec a tab's: that screen's tasks,
+  as they were laid out.
+
+While a pane, a row or a tab is dragged (the preload's `agApp.dragOut`, DESIGN.md's Step 29.2), a snapshot of it --
+a frameless window that takes neither keys nor the mouse (`src/drag-out.ts`), made the first time the pointer is out of
+the window -- follows the system's pointer, looked at every 16 ms (`src/drags.ts`), and the window it would open loads
+out of sight, kept from the Browsers' pages till shown; let go out there, that window is shown where the snapshot is.
+The end-to-end tests play the pointer (`app.agPointer`: `e2e/page.ts` sets it over the window). Every way the drag ends
+(`agApp.dragOutEnd`, the window it came from closed, hidden or no longer in front) stops the following and closes the
+snapshot and any window loaded for nothing.
 
 Its code changed -- its build, `dist/`, made again: by `galaxia update` where the commits change it, or by hand -- the app
 relaunches itself once the build has settled and the user isn't dragging or answering a site's permission ask; its

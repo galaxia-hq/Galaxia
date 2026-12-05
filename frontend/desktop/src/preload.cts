@@ -10,9 +10,10 @@
 // text box) about a word: whether it is misspelled, and its fixes (the panel kit's ui.spellingCheck, for apps' panels: a word
 // clicked in a Notes line), and add one to the user's dictionary.
 //
-// It opens an item of the page -- an actor's pane, an app's panel -- in a window of the app's own (step 29: main.ts's
-// openWindow; the page's features/layout/windows.ts says what, and where its content goes), and closes the window it is
-// in once its item is closed there.
+// It opens an item of the page -- an actor's pane, an app's panel, a screen tab (29.2) -- in a window of the app's own
+// (step 29: main.ts's openWindow; the page's features/layout/windows.ts says what, and where its content goes), and
+// closes the window it is in once its item is closed there; and, while one is dragged, has a snapshot of it follow the
+// pointer out of the window (29.2: drag-out.ts).
 //
 // And it hands the page the app menu's tab keys (New Tab, Close Tab: keys.ts's appMenu), for its screen tabs; the
 // user's presses on a native page, for it to close what floats over it (a menu, Settings), as a press on it would; and
@@ -102,6 +103,11 @@ contextBridge.exposeInMainWorld("agApp", {
   openWindow: (spec: unknown, at: unknown): Promise<boolean> =>
     ipcRenderer.invoke("ag:open-window", { spec, at }).then((ok) => ok === true, () => false),
   closeWindow: () => ipcRenderer.send("ag:close-window"),
+  // (29.2) something dragged that may end in a window of its own: its snapshot under the pointer out of the window, the
+  // window loaded meanwhile (drag-out.ts) -> whether it is followed; and its drag over, after any window it opened
+  dragOut: (spec: unknown, shot: unknown, hold: unknown, size: unknown): Promise<boolean> =>
+    ipcRenderer.invoke("ag:drag-out", { spec, shot, hold, size }).then((ok) => ok === true, () => false),
+  dragOutEnd: () => ipcRenderer.send("ag:drag-out-end"),
   onKey: (cb: (key: string) => void) => {
     if (typeof cb === "function") tabKeys.add(cb);
   },

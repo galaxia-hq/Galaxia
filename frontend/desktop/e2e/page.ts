@@ -31,6 +31,12 @@ export const chat = (page: Page, pane?: Locator): FrameLocator =>
  * starts: `firstWindow()` then one of them). */
 export async function appWindow(app: ElectronApplication, port: number): Promise<Page> {
   await app.firstWindow();
+  // (a drag out of a window is followed by the system's pointer -- the user's, wherever it is while these tests run:
+  // played instead, over the window, unless a test plays it elsewhere: drag-out.ts's `app.agPointer`)
+  await app.evaluate(({ app: a }) => {
+    const played = a as { agPointer?: () => Electron.Point | null };
+    played.agPointer ??= () => null;
+  });
   const ours = (p: Page) => p.url().startsWith("data:") || p.url().startsWith(`http://127.0.0.1:${port}/`);
   const end = Date.now() + 60_000;
   for (;;) {

@@ -3,7 +3,8 @@
 // what it can be moved to, as a menu (move-choices.ts). An app's panel has no head: its row in the list, right-clicked,
 // opens that menu for it (appPanelMenu). In the desktop app (step 29: windows.ts), a pane or a panel is also taken into a
 // window of its own: "Open in new window" in that menu, or dragged out of the window and let go there -- a pane by its
-// head, an item's row of the Sidebar's (an app's panel's way out, having no head).
+// head, an item's row of the Sidebar's (an app's panel's way out, having no head) -- a snapshot of it following the
+// pointer out there meanwhile (29.2: windows.ts's dragOutStart, told as each drag starts and ends).
 import { firstLine } from "@galaxia/ui/format";
 import { APP, appItem } from "@galaxia/ui/home/keys";
 import { appShown } from "@galaxia/ui/home/tasks";
@@ -16,7 +17,18 @@ import { allPanes } from "./open";
 import { openPop, popMenu, type PopItem } from "./popups";
 import type { AppItem } from "./types";
 import { workClosed, workPlacer } from "./work-area";
-import { canOpenWindows, openInWindow, openItemInWindow, outsideWindow, takenOf, type WindowPlace } from "./windows";
+import {
+  canOpenWindows,
+  dragOutEnd,
+  openInWindow,
+  openItemInWindow,
+  outsideWindow,
+  panelDragOut,
+  rowDragOut,
+  rowPlace,
+  takenOf,
+  windowHere,
+} from "./windows";
 import * as dom from "../../core/page/dom";
 
 const MOVE_FROM = "#panes > .pane > .pane-top, .pane .fl-grip, .lay-strip";
@@ -42,6 +54,8 @@ let carrying: {
   /** the work area took it up (moveStart), its drops placing it; else -- a panel with nowhere to go in the window --
    * carried for a window of its own alone: let go out of the window, nothing in it offered it */
   placed: boolean;
+  /** the desktop app told of it (windows.ts's panelDragOut), as the pointer first moved */
+  out?: boolean;
 } | null = null;
 function dragged(type: string, on: Element, x: number, y: number, alt: boolean, related: Element | null): boolean {
   const init = {
@@ -101,6 +115,10 @@ export function carried(node: HTMLElement, what: string, x: number, y: number, a
   const { grab, placed } = carrying;
   if (what === "over") {
     carrying.grab ??= { x, y };
+    if (!carrying.out) {
+      carrying.out = true;
+      panelDragOut(node, x, y); // (the panel pictured before the move's mark is drawn over it: its cover comes later)
+    }
     if (placed) carriedTo(x, y, alt);
     return true;
   }
@@ -119,9 +137,12 @@ export function carried(node: HTMLElement, what: string, x: number, y: number, a
   if (what === "drop" && !took && outsideWindow(x, y) && canOpenWindows()) {
     const r = node.getBoundingClientRect(),
       from = grab ?? { x: r.left + 40, y: r.top + 12 };
-    void openInWindow(node, { x: x - (from.x - r.left), y: y - (from.y - r.top), w: r.width, h: r.height });
+    void openInWindow(node, { x: x - (from.x - r.left), y: y - (from.y - r.top), w: r.width, h: r.height }).finally(
+      dragOutEnd,
+    );
     return true;
   }
+  dragOutEnd();
   return took;
 }
 
@@ -158,6 +179,7 @@ export function carriedRowDrag(what: string, item: Record<string, unknown>, x: n
       /* none made here: the work area reads what is carried, not what it carries */
     }
     carrying = { node: document.body, at: null, data, placed: true };
+    if (cs.length === 1) rowDragOut(row.g, cs[0], ownSize());
     pageEvent("dragstart"); // (the work area's frames shielded, as for a drag of its own)
     return true;
   }
@@ -179,18 +201,19 @@ export function carriedRowDrag(what: string, item: Record<string, unknown>, x: n
   if (was.offered) moveEnd(); // (offered the work area: its cover put away)
   // one item's row let go out of the window, nothing having taken it: that item in a window of its own, under the pointer
   if (what === "drop" && !took && was.cs.length === 1 && outsideWindow(x, y) && canOpenWindows()) {
-    void openItemInWindow(was.g, was.cs[0], ownPlace(x, y));
+    void openItemInWindow(was.g, was.cs[0], rowPlace(was.g, was.cs[0], x, y, ownSize())).finally(dragOutEnd);
     return true;
   }
+  dragOutEnd();
   return took;
 }
-/** Where a window of its own's content goes, let go at (x, y) of the page's with nothing of a panel's held: under the
- * pointer, as big as the work area's half. */
-function ownPlace(x: number, y: number): WindowPlace {
+/** How big a window of its own's content is, opened from a row with no panel of it shown here: the work area's half. */
+function ownSize(): { w: number; h: number } {
   const work = document.querySelector(".work")?.getBoundingClientRect();
-  const w = Math.max(480, (work?.width ?? window.innerWidth) / 2),
-    h = Math.max(360, work?.height ?? window.innerHeight);
-  return { x: x - 40, y: y - 12, w, h };
+  return {
+    w: Math.max(480, (work?.width ?? window.innerWidth) / 2),
+    h: Math.max(360, work?.height ?? window.innerHeight),
+  };
 }
 
 /** What a menu of a panel of its own adds to its moves: its heading, its items. */
@@ -203,7 +226,9 @@ interface More {
  * the head of its only panel shown: the task moved among the tasks shown -- or, others shown with it, to another screen
  * tab, or a new one.) */
 export function moveMenu(node: HTMLElement, x: number, y: number, more: More | null = null): boolean {
-  const m = workPlacer && node ? workPlacer.moves(node) : null;
+  const all = workPlacer && node ? workPlacer.moves(node) : null;
+  // (a window of its own: its one screen tab alone, no bar to see another on -- no moves to other screen tabs)
+  const m = all && windowHere ? { ...all, screens: null } : all;
   const own = !!node && !node.matches(".lay-strip") && canOpenWindows(); // a pane's, a panel's: a window of its own
   if (!m && !more && !own) return false;
   let at = document.getElementById("lay-anchor"); // what the menu hangs from: the point pressed

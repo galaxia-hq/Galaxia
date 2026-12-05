@@ -36,6 +36,26 @@ describe("an item's spec, as the page gives it", () => {
   });
 });
 
+describe("a screen tab's spec (29.2)", () => {
+  const tab = { kind: "tab", tab: "t1", layout: JSON.stringify({ tab: { id: "t1", tasks: [] }, tasks: {} }), name: "Fixes" };
+  test("kept whole: a tab's id and its layout, the layout longer than any other field may be", () => {
+    assert.deepEqual(itemSpecOf(tab), tab);
+    const long = { ...tab, layout: "x".repeat(50_000) };
+    assert.deepEqual(itemSpecOf(long), long);
+  });
+  test("none without its id or its layout, nor with a layout past the page's own limit", () => {
+    for (const bad of [{ ...tab, tab: "" }, { ...tab, layout: undefined }, { ...tab, layout: "x".repeat(200_001) }])
+      assert.equal(itemSpecOf(bad), null);
+  });
+  test("one window per tab: the same tab whatever its layout says now, never an item's", () => {
+    const t = itemSpecOf(tab)!;
+    assert.ok(sameItem(t, itemSpecOf({ ...tab, layout: "{}", name: "" })!));
+    assert.ok(!sameItem(t, itemSpecOf({ ...tab, tab: "t2" })!));
+    assert.ok(!sameItem(t, itemSpecOf(spec)!));
+    assert.ok(!sameItem(itemSpecOf(spec)!, t));
+  });
+});
+
 describe("its place on the screen", () => {
   const content = { x: 100, y: 50, width: 1400, height: 900 };
   const area = { x: 0, y: 25, width: 2560, height: 1415 };

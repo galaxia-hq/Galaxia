@@ -54,20 +54,26 @@ export function popMenu(
 }
 /** (1.4) What apps offer at a contribution point the page draws (a tab's menu, a panel's frame's), hung from `button`
  * (its data-pop `key`): each its command's icon and title, its app under it -- picked, run by its app. */
-export function offeredMenu(key: string, button: HTMLElement, head: string, items: Offered[]): void {
+export function offeredMenu(
+  key: string,
+  button: HTMLElement,
+  head: string,
+  items: Offered[],
+  more: PopItem[] = [],
+): void {
   button.dataset.pop = key;
   openPop(
     key,
     button,
-    popMenu(
-      head,
-      items.map((o) => ({
+    popMenu(head, [
+      ...items.map((o): PopItem => ({
         mark: contributions.icon(o.icon, 16) || document.createElement("span"),
         text: o.title,
         note: o.label,
         run: () => void o.run(),
       })),
-    ),
+      ...more,
+    ]),
   );
 }
 /** Every drop-down of the page's open closed: the one hung from a button by openPop. */

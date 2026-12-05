@@ -2,8 +2,11 @@
 // dropWindow): an actor's pane taken out of the app's window from its menu is a second window of the app's, holding it
 // alone, closed with it; a Browser's panel taken out so takes its native page along -- drawn over the panel in the new
 // window -- and hands it back to the app's window, still open, as that window closes. Its code built again (relaunch.ts),
-// the app relaunches once the user lets go of the mouse, its item's window kept and opened again as it starts. A real
-// platform from this checkout (its harnesses stubbed), the Browser app (e2e/apps.ts), a local test site.
+// the app relaunches once the user lets go of the mouse, its item's window kept and opened again as it starts. Dragged
+// out (29.2: drag-out.ts), a snapshot of it follows the pointer out of the window -- the pointer the app reads played
+// here -- the window it would open loaded out of sight, then shown where the snapshot was; however the drag ends,
+// nothing is left. A screen tab, its Browser's page with it, in a window of its own. A real platform from this checkout
+// (its harnesses stubbed), the Browser app (e2e/apps.ts), a local test site.
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -126,6 +129,49 @@ async function ownPage(app: ElectronApplication): Promise<Page> {
   await until(async () => !!(got = app.windows().find((p) => p.url().includes("?window="))), 30_000);
   return got!;
 }
+
+/** Every window of the app's: its page's address (the start), whether it shows, where its content is. */
+const allWindows = (app: ElectronApplication) =>
+  app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows().map((w) => ({
+      url: w.webContents.getURL().slice(0, 80),
+      visible: w.isVisible(),
+      content: w.getContentBounds(),
+    })),
+  );
+type AnyWindow = Awaited<ReturnType<typeof allWindows>>[number];
+const snapshotOf = (ws: AnyWindow[]) => ws.find((w) => w.url.startsWith("data:text/html"));
+const loadedOf = (ws: AnyWindow[]) => ws.find((w) => w.url.includes("?window="));
+/** Where the app reads the system's pointer to be, played from now on (drag-out.ts's `app.agPointer`): `at` (none: the
+ * system's own again). */
+async function pointerAt(app: ElectronApplication, at: { x: number; y: number } | null): Promise<void> {
+  await app.evaluate(({ app: a }, p) => {
+    (a as { agPointer?: () => Electron.Point | null }).agPointer = () => p;
+  }, at);
+}
+/** The app's window's content's bounds on the screen (its platform's page's: not a window of its own, nor a snapshot). */
+const mainContent = async (app: ElectronApplication) =>
+  app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()
+      .find((w) => /^http.*\/$/.test(w.webContents.getURL()))!
+      .getContentBounds(),
+  );
+/** The app's window, as `act` has it (in the app's process). */
+const onMain = (app: ElectronApplication, act: "blur" | "hide" | "front" | "small") =>
+  app.evaluate(({ app: a, BrowserWindow, screen }, what) => {
+    const w = BrowserWindow.getAllWindows().find((x) => /^http.*\/$/.test(x.webContents.getURL()))!;
+    if (what === "blur") w.emit("blur");
+    else if (what === "hide") w.hide();
+    else if (what === "small") {
+      // (room on its display to its right: a snapshot let go there stays where it is put, whole)
+      const area = screen.getDisplayMatching(w.getBounds()).workArea;
+      w.setBounds({ x: area.x, y: area.y, width: Math.round(area.width * 0.45), height: Math.round(area.height * 0.7) });
+    } else {
+      w.show();
+      a.focus({ steal: true });
+      w.focus();
+    }
+  }, act);
 
 async function launch(): Promise<{ app: ElectronApplication; page: Page }> {
   const app = await electron.launch({ args: [DESKTOP, ONE_PROCESS, "--home", home, "--port", String(port)], env: env() });
@@ -270,6 +316,166 @@ test("a Browser's panel in a window of its own takes its page along, and gives i
     }).toPass({ timeout: 30_000 });
     await until(async () => shownIn(main(await windowsOf(app))), 30_000);
   } finally {
+    await app.close();
+  }
+});
+
+/** Actor `agent`'s task shown alone in the app's window, made small (room to its right for a snapshot). */
+async function smallAlone(app: ElectronApplication, page: Page): Promise<void> {
+  await onMain(app, "small");
+  await alone(page, agent);
+  await expect(chat(page).locator("#pane-here > .pane-top")).toBeVisible({ timeout: 30_000 });
+}
+/** Actor `agent`'s pane picked up by its head in `page` and carried a little, the app's pointer inside its window. */
+async function pickUpPane(app: ElectronApplication, page: Page): Promise<{ x: number; y: number }> {
+  await onMain(app, "front"); // (a drag's window in front, as the user's is: one no longer in front ends it)
+  const c = await mainContent(app);
+  await pointerAt(app, { x: c.x + 100, y: c.y + 100 });
+  const head = (await chat(page).locator("#pane-here > .pane-top").boundingBox())!;
+  const from = { x: head.x + 60, y: head.y + head.height / 2 };
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 10, from.y + 10, { steps: 3 });
+  return from;
+}
+
+/** Actor `agent`'s pane picked up and the app's pointer played out past its window's right edge (`by` px), till the
+ * snapshot shows and the window is loaded out of sight -> where the pane was picked up, and where the pointer is. A
+ * drag cut off meanwhile (its window no longer in front: another app's taken it, on a machine in use) picked up again,
+ * three times at most. */
+async function carriedOut(app: ElectronApplication, page: Page, by = 150) {
+  for (let tries = 1; ; tries++) {
+    const from = await pickUpPane(app, page);
+    expect(snapshotOf(await allWindows(app))?.visible ?? false).toBe(false); // (over its window: none in sight)
+    const c = await mainContent(app);
+    const out = { x: c.x + c.width + by, y: c.y + 100 };
+    await pointerAt(app, out);
+    try {
+      await until(async () => {
+        const ws = await allWindows(app);
+        return !!snapshotOf(ws)?.visible && !!loadedOf(ws);
+      }, 8_000);
+      return { from, out, c };
+    } catch (e) {
+      if (tries >= 3) throw e;
+      await pointerAt(app, { x: c.x + 100, y: c.y + 100 });
+      await page.keyboard.press("Escape");
+      await page.mouse.up();
+      await until(async () => (await allWindows(app)).length === 1, 10_000);
+    }
+  }
+}
+
+test("dragged out: its snapshot follows the pointer out of the window, its window loaded meanwhile, shown where it was", async () => {
+  const { app, page } = await launch();
+  try {
+    await smallAlone(app, page);
+    const { from, out } = await carriedOut(app, page);
+    const one = snapshotOf(await allWindows(app))!.content;
+    expect(one.x).toBeLessThanOrEqual(out.x); // the point held under the pointer: its top left above and left of it
+    expect(one.y).toBeLessThanOrEqual(out.y);
+    expect(out.x - one.x).toBeLessThan(one.width);
+    await pointerAt(app, { x: out.x + 40, y: out.y + 30 });
+    await until(async () => snapshotOf(await allWindows(app))!.content.x === one.x + 40, 5_000); // following it
+    const two = snapshotOf(await allWindows(app))!.content;
+    expect(two.y).toBe(one.y + 30);
+    await until(async () => loadedOf(await allWindows(app))?.visible === false, 15_000); // loaded, out of sight
+    // let go out there: that window shown, its content where the snapshot was; the snapshot gone
+    await page.mouse.move((await page.evaluate(() => window.innerWidth)) + 150, from.y + 40, { steps: 5 });
+    await page.mouse.up();
+    await until(async () => {
+      const ws = await allWindows(app);
+      return ws.length === 2 && !!loadedOf(ws)?.visible;
+    }, 15_000);
+    const shown = loadedOf(await allWindows(app))!.content;
+    expect([shown.x, shown.y, shown.width, shown.height]).toEqual([two.x, two.y, two.width, two.height]);
+    const other = await ownPage(app);
+    await expect(chat(other).locator("#pane-here > .pane-top")).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator("#pane-here")).toBeHidden(); // closed in the app's window
+  } finally {
+    await pointerAt(app, null).catch(() => {});
+    await app.close();
+  }
+});
+
+test("however a drag out ends, nothing is left: back in and let go, Esc, its window no longer in front, or hidden", async () => {
+  const { app, page } = await launch();
+  try {
+    await smallAlone(app, page);
+    const ends: [string, (from: { x: number; y: number }) => Promise<void>][] = [
+      [
+        "back in and let go",
+        async (from) => {
+          const c = await mainContent(app);
+          await pointerAt(app, { x: c.x + 100, y: c.y + 100 });
+          await until(async () => snapshotOf(await allWindows(app))?.visible === false, 5_000); // put away, inside
+          await page.mouse.move(from.x + 30, from.y + 60, { steps: 4 });
+          await page.mouse.up();
+        },
+      ],
+      ["Esc", async () => page.keyboard.press("Escape")],
+      ["no longer in front", async () => onMain(app, "blur")],
+      ["hidden", async () => onMain(app, "hide")],
+    ];
+    for (const [how, end] of ends) {
+      const { from, c } = await carriedOut(app, page);
+      await end(from);
+      await until(async () => (await allWindows(app)).length === 1, 10_000).catch(async () => {
+        throw new Error(`${how}: left ${JSON.stringify(await allWindows(app))}`);
+      });
+      // its following over: the pointer out again, nothing made
+      await pointerAt(app, { x: c.x + c.width + 300, y: c.y + 250 });
+      await new Promise((r) => setTimeout(r, 300));
+      expect((await allWindows(app)).length, how).toBe(1);
+      // (put back as it was: the button let go, the window shown and in front)
+      await page.mouse.up().catch(() => {});
+      await onMain(app, "front");
+      await expect(page.locator("#pane-here")).toBeVisible();
+    }
+    expect((await allWindows(app)).length).toBe(1);
+  } finally {
+    await pointerAt(app, null).catch(() => {});
+    await app.close();
+  }
+});
+
+test("a screen tab in a window of its own: its task there as it was, its Browser's page with it, not before it shows", async () => {
+  const { app, page } = await launch();
+  try {
+    await alone(page, agent);
+    const panel = page.locator("#top-row .app-pane[data-app=browser]");
+    await expect(panel).toHaveCount(1, { timeout: 30_000 });
+    expect((await ask(`/api/w/g/${key}/nav`, { url: `${site}one` }, "browser")).done).toBe(`${site}one`);
+    const shownIn = (w: Shown | undefined) => !!w && w.pages.some((p) => p.url === `${site}one` && p.visible && p.bounds.width > 50);
+    await until(async () => shownIn(main(await windowsOf(app))), 30_000);
+    // the tab dragged off the bar: out of the window, its window loaded out of sight -- the Browser's page still here
+    const c = await mainContent(app);
+    await pointerAt(app, { x: c.x + 100, y: c.y + 100 });
+    const chip = (await page.locator(".lay-tabs:visible .lay-tab").first().boundingBox())!;
+    await page.mouse.move(chip.x + chip.width / 2, chip.y + chip.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(chip.x + chip.width / 2 + 10, chip.y + chip.height / 2 + 10, { steps: 3 });
+    await page.mouse.move(chip.x + chip.width / 2 + 40, chip.y + 120, { steps: 4 });
+    await pointerAt(app, { x: c.x + c.width + 150, y: c.y + 200 });
+    await until(async () => loadedOf(await allWindows(app))?.visible === false, 15_000);
+    // (its page loaded, its panes told: the Browser's page not taken -- still the app's window's, under its still
+    // picture while the drag goes on)
+    await new Promise((r) => setTimeout(r, 1500));
+    const held = (w: Shown | undefined) => !!w && w.pages.some((p) => p.url === `${site}one` && !p.gone);
+    expect(held(main(await windowsOf(app)))).toBe(true);
+    expect(held(own(await windowsOf(app)))).toBe(false);
+    await page.mouse.move((await page.evaluate(() => window.innerWidth)) + 150, chip.y + 200, { steps: 6 });
+    await page.mouse.up();
+    // let go out there: the tab's window shown, its Browser's page in it over its panel
+    const other = await ownPage(app);
+    await expect(other.locator("#top-row .app-pane[data-app=browser]")).toHaveCount(1, { timeout: 30_000 });
+    await expect(chat(other).locator("#pane-here > .pane-top, .fl-grip").first()).toBeVisible({ timeout: 30_000 });
+    await until(async () => shownIn(own(await windowsOf(app))), 30_000);
+    await expect(other.locator(".lay-tabs:visible")).toHaveCount(0);
+    await expect(panel).toHaveCount(0); // its tab closed in the app's window
+    await until(async () => (await allWindows(app)).length === 2, 10_000); // (the snapshot gone)
+  } finally {
+    await pointerAt(app, null).catch(() => {});
     await app.close();
   }
 });

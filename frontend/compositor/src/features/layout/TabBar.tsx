@@ -36,7 +36,8 @@ export interface BarActs {
   named(id: string, name: string | null): void;
   naming(id: string): void;
   dragStart(id: string, ev: DragEvent, chip: HTMLElement): void;
-  dragEnd(): void;
+  /** a tab's drag over: let go (where: `ev`'s), or given up */
+  dragEnd(ev: DragEvent): void;
   /** what is dragged over the bar, on its way and let go */
   over(ev: DragEvent): void;
   leave(ev: DragEvent): void;
@@ -88,7 +89,7 @@ function TabChip({ look, bar, acts }: { look: TabLook; bar: BarStore; acts: BarA
       title={[`${look.name}${look.given ? "" : " · double-click to name it"}`, ...look.says].join("\n")}
       onClick={() => acts.show(look.id)}
       onDragStart={(ev) => acts.dragStart(look.id, ev, ev.currentTarget)}
-      onDragEnd={() => acts.dragEnd()}
+      onDragEnd={(ev) => acts.dragEnd(ev)}
       onContextMenu={(ev) => {
         if (acts.menu(look.id, ev.currentTarget)) ev.preventDefault();
       }}

@@ -223,8 +223,8 @@ main {
 :root.list-still .side {
   transition: none !important;
 } /* (the page opened with it hidden: no slide away) */
-/* A WINDOW OF ITS OWN (step 29: windows.ts): the page shows its one item -- an actor's pane, an app's panel -- with no top
-   bar, list or tab bar: the work area the window's whole */
+/* A WINDOW OF ITS OWN (step 29: windows.ts): the page shows its one item -- an actor's pane, an app's panel -- or its one
+   screen tab (29.2), with no top bar, list or tab bar: the work area the window's whole */
 :root[data-window] {
   --bar-h: 0px;
 }

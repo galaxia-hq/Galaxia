@@ -794,6 +794,20 @@ export class Pages {
       );
   }
 
+  /** The pages shown in window `win` within `rect` (its content's points), each pictured where it is: a panel's
+   * snapshot as it is dragged out of the window (step 29.2: drag-out.ts). */
+  async picturesIn(win: BaseWindow, rect: Electron.Rectangle): Promise<(Electron.Rectangle & { url: string })[]> {
+    const out: (Electron.Rectangle & { url: string })[] = [];
+    for (const p of this.pages.values()) {
+      if (p.in.win !== win || !p.view.getVisible()) continue;
+      const b = p.view.getBounds();
+      if (b.x >= rect.x + rect.width || b.x + b.width <= rect.x || b.y >= rect.y + rect.height || b.y + b.height <= rect.y) continue;
+      const img = await p.view.webContents.capturePage().catch(() => null);
+      if (img && !img.isEmpty()) out.push({ ...b, url: `data:image/jpeg;base64,${img.toJPEG(88).toString("base64")}` });
+    }
+    return out;
+  }
+
   /** Page `id`'s size sent again, after a screenshot of it (Page.captureScreenshot): the app's picture of a hidden
    * page, or the agent's. Chrome puts back the emulation a page had when its screenshot began once the screenshot is
    * made -- and a hidden page's is made only once it is shown, perhaps at another size by then: put back, it would

@@ -13,8 +13,16 @@
 // link of the window it came from, each Browser page drawn in whichever window shows its panel. Closing it closes the
 // item (its pages handed back to that window, kept open).
 //
+// A SCREEN TAB IN A WINDOW OF ITS OWN (29.2): the same, a whole screen of the page's -- its tasks, as they were laid out
+// -- its spec a tab's (windows.ts).
+//
+// DRAGGED OUT AS CHROME'S TABS ARE (29.2; drag-out.ts): while a pane, an item's row or a tab is dragged (the page's
+// agApp.dragOut), a snapshot of it follows the pointer once it is out of the window, the window it would open loaded
+// out of sight meanwhile (kept from the Browsers' pages till it is shown: `join`); let go out there, that window is shown
+// at once where the snapshot is. Every way the drag ends puts the snapshot away and closes a window loaded for nothing.
+//
 // Every window of the app is opened in one place, `openWindow`, by what it shows: this home's Galaxia, another
-// machine's, or an item of either's page.
+// machine's, or an item or a tab of either's page.
 //
 // ITS CODE CHANGED (relaunch.ts): once its build (dist/, where this runs from: `galaxia update` builds it again where
 // its commits change it) has settled with code other than what it runs, the app relaunches itself -- not while the
@@ -33,6 +41,8 @@ import { serverWindowAt, type ServerWindow } from "./servers.ts";
 import { notePage, show as showPlatform } from "./shown.ts";
 import { itemAddress, itemSpecOf, LEAST, placeOf, sameItem, type Bounds, type ItemSpec } from "./windows.ts";
 import { codeOf, keepReopen, takeReopen, watchCode, type Reopen } from "./relaunch.ts";
+import { DragOut } from "./drag-out.ts";
+import { dragAskOf } from "./drags.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /** the code this app runs: its build's, as it started (relaunch.ts) */
@@ -74,13 +84,18 @@ interface Shown {
   /** an item's: the window whose platform's page it is an item of -- its Pages and Link -- and its spec */
   of: Shown | null;
   item: ItemSpec | null;
+  /** an item's loaded out of sight (a drag out: 29.2): its joining its Pages, once shown -- the stages its page told
+   * meanwhile, placed then -- and whether it has been drawn */
+  join?: (() => void) | null;
+  staged?: Stage[] | null;
+  ready?: boolean;
 }
 /** What a window is opened for (`openWindow`): this home's Galaxia, the app's main window; another machine's (27.2); an
  * item of the page `of` shows, at `place` on the screen (29). */
 type Showing =
   | { kind: "home" }
   | { kind: "server"; server: ServerWindow; place?: Bounds }
-  | { kind: "item"; of: Shown; spec: ItemSpec; place: Bounds };
+  | { kind: "item"; of: Shown; spec: ItemSpec; place: Bounds; hidden?: boolean };
 
 let win: BrowserWindow | null = null; // this home's window
 let platform: URL | null = null;
@@ -216,7 +231,7 @@ const originOf = (s: Shown): string | null => (s.of ? originOf(s.of) : s.server 
 function openWindow(what: Showing): Shown | null {
   if (what.kind === "home") return openHome();
   if (what.kind === "server") return openServer(what.server, what.place);
-  return openItem(what.of, what.spec, what.place);
+  return openItem(what.of, what.spec, what.place, what.hidden);
 }
 
 /** A platform's window: `title`'s, its Browsers' pages in it, their downloads in `folder`'s apps' data folders. */
@@ -295,17 +310,21 @@ function openServer(server: ServerWindow, place: Bounds | Partial<Bounds> = { wi
 
 /** An item of the page window `of` shows, in a window of its own at `place` (module doc): the one showing it already
  * brought in front, else one made -- its page at the item's address, the Browsers' pages `of`'s, each drawn in this
- * window while its panel is here. Closed, its pages go back to `of`'s window, kept open; its item closed with it. */
-function openItem(of: Shown, spec: ItemSpec, place: Bounds): Shown | null {
+ * window while its panel is here. Closed, its pages go back to `of`'s window, kept open; its item closed with it.
+ * `hidden`: made out of sight (none if one shows it already), joining the Browsers' pages once shown (`reveal`). */
+function openItem(of: Shown, spec: ItemSpec, place: Bounds, hidden = false): Shown | null {
   const origin = originOf(of);
   if (!origin || of.w.isDestroyed()) return null;
-  const had = [...shown].find((s) => s.of === of && s.item && sameItem(s.item, spec));
+  const had = [...shown].find((s) => s.of === of && s.item && !s.w.isDestroyed() && sameItem(s.item, spec));
   if (had) {
-    raise(had.w);
+    if (hidden) return null;
+    if (had.join) void reveal(had, had.w.getContentBounds()); // (loaded out of sight for a drag: shown where it is)
+    else raise(had.w);
     return had;
   }
   const w = new BrowserWindow({
     ...place,
+    show: !hidden,
     useContentSize: true,
     minWidth: LEAST.width, // (no smaller: its item's panel whole in it, Chat's narrow form at the least)
     minHeight: LEAST.height,
@@ -317,18 +336,50 @@ function openItem(of: Shown, spec: ItemSpec, place: Bounds): Shown | null {
   const s: Shown = { w, kind: "item", pages: of.pages, link: of.link, server: of.server, of, item: spec };
   shown.add(s);
   followPresses(w);
+  w.once("ready-to-show", () => (s.ready = true));
   const tell = (channel: string, ...args: unknown[]) => !w.isDestroyed() && w.webContents.send(channel, ...args);
-  of.pages?.addWindow(w, w.webContents, {
-    zoom: () => (w.isDestroyed() ? 1 : w.webContents.getZoomFactor()),
-    still: (target, url) => tell("ag:still", { target, url }),
-    pressed: () => tell("ag:pressed"),
-    released: () => tell("ag:released"),
-  });
+  const join = () =>
+    of.pages?.addWindow(w, w.webContents, {
+      zoom: () => (w.isDestroyed() ? 1 : w.webContents.getZoomFactor()),
+      still: (target, url) => tell("ag:still", { target, url }),
+      pressed: () => tell("ag:pressed"),
+      released: () => tell("ag:released"),
+    });
+  if (hidden) s.join = join;
+  else join();
   wire(w, () => originOf(of));
   w.on("close", () => of.pages?.dropWindow(w)); // (its views still to be had: before it is gone)
   w.on("closed", () => shown.delete(s));
   void w.loadURL(itemAddress(origin, spec)).catch((err: Error) => note(w, `${spec.name || "This item"}: ${err.message}`));
   return s;
+}
+
+/** ms an item's window loaded out of sight has, once let go, to be drawn before it is shown anyway */
+const READY_WAIT = 3000;
+/** Item window `s`, loaded out of sight (a drag out), shown with its content at `place` -- its Browsers' pages its
+ * own from now on -- once it is drawn (READY_WAIT at most) -> once it is. */
+function reveal(s: Shown, place: Bounds): Promise<void> {
+  s.w.setContentBounds(place);
+  const join = s.join;
+  s.join = null;
+  if (join) {
+    join();
+    if (s.staged) s.pages?.place(s.staged, s.w);
+    s.staged = null;
+  }
+  return new Promise((resolve) => {
+    let done = false;
+    const go = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      if (!s.w.isDestroyed()) raise(s.w);
+      resolve();
+    };
+    const timer = setTimeout(go, READY_WAIT);
+    if (s.ready) go();
+    else s.w.once("ready-to-show", go);
+  });
 }
 
 /** Where an item's window goes, asked by window `from`'s page (`at`: its content's place in that page's pixels): on the
@@ -356,7 +407,7 @@ function followPresses(w: BrowserWindow): void {
   w.on("closed", () => pressing.delete(id));
 }
 /** Whether the user is in the middle of something a relaunch would cut: a drag, a site's permission ask. */
-const busy = (): boolean => pressing.size > 0 || Pages.prompting > 0;
+const busy = (): boolean => pressing.size > 0 || Pages.prompting > 0 || dragging !== null;
 const reopenFile = () => path.join(app.getPath("userData"), "reopen.json");
 /** ms between looks at whether the user is still busy, before a relaunch */
 const BUSY_AGAIN = 1000;
@@ -373,7 +424,7 @@ function keptWindows(): Reopen {
     at: Date.now(),
     servers: live.filter((s) => s.kind === "server" && s.server).map((s) => ({ origin: s.server!.origin, bounds: s.w.getBounds() })),
     items: live
-      .filter((s) => s.kind === "item" && s.item && s.of)
+      .filter((s) => s.kind === "item" && s.item && s.of && !s.join)
       .map((s) => ({ of: s.of!.server?.machine ?? "", spec: s.item!, bounds: at(s.w) })),
   };
 }
@@ -409,19 +460,66 @@ function reopen(): void {
   }
 }
 
+// ---- dragged out (module doc; drag-out.ts) -------------------------------------------------------------------------
+
+/** The drag out of a window going on, if one is: the window it came from, its following, the window it would open --
+ * loaded out of sight once the pointer was out -- whether that was shown (`taken`), and once it is up. */
+let dragging: { from: Shown; out: DragOut; prepared: Shown | null; taken: boolean; up?: Promise<void> } | null = null;
+/** The drag out over, however it ended: its snapshot put away (once the window shown in its place is up), a window
+ * loaded for it and never shown closed. */
+function endDrag(): void {
+  const d = dragging;
+  dragging = null;
+  if (!d) return;
+  d.out.end(d.up);
+  if (d.prepared && !d.taken && !d.prepared.w.isDestroyed()) d.prepared.w.destroy();
+}
+// A platform's page dragging something that may end in a window of its own (its preload's agApp.dragOut: drags.ts's
+// ask) -> whether it is followed, once what it drags is pictured.
+ipcMain.handle("ag:drag-out", async (event, asked: unknown) => {
+  const from = shownBy(event.sender),
+    ask = dragAskOf(asked);
+  if (!from || !ask || from.kind === "item") return false;
+  endDrag();
+  const out: DragOut = new DragOut(ask, from.w, {
+    pictures: (rect) => from.pages?.picturesIn(from.w, rect) ?? Promise.resolve([]),
+    prepare: (place) => {
+      const d = dragging;
+      if (d?.out !== out || d.prepared) return;
+      d.prepared = openWindow({ kind: "item", of: from, spec: ask.spec, place, hidden: true });
+    },
+    gone: () => dragging?.out === out && endDrag(),
+  });
+  dragging = { from, out, prepared: null, taken: false };
+  await out.pictured; // (the page's marks of the drag kept off it till then: windows.ts's dragOutStart)
+  return true;
+});
+// Its drag over (let go, given up), from the page that asked: after any window it opened.
+ipcMain.on("ag:drag-out-end", (event) => {
+  if (dragging && dragging.from.w.webContents === event.sender) endDrag();
+});
+
 // Where a window's Browser panes are, from its preload: each pane's page placed over it (scaled by the page's zoom: the
-// page tells them in its own pixels).
+// page tells them in its own pixels) -- a window loaded out of sight's, kept till it is shown.
 ipcMain.on("ag:stages", (event, stages: Stage[]) => {
   const s = shownBy(event.sender);
-  s?.pages?.place(stages, s.w);
+  if (s?.join) s.staged = stages;
+  else s?.pages?.place(stages, s.w);
 });
 // A platform's page asking for an item of its own in a window of its own (its preload's agApp.openWindow: windows.ts's
-// spec, where its content goes) -> whether one shows it now. An item window's page asks for its platform's window.
+// spec, where its content goes) -> whether one shows it now. An item window's page asks for its platform's window. One
+// it was dragging out, loaded out of sight: shown where the drag's snapshot is.
 ipcMain.handle("ag:open-window", (event, asked: unknown) => {
   const from = shownBy(event.sender);
   const a = (asked && typeof asked === "object" ? asked : {}) as { spec?: unknown; at?: unknown };
   const spec = itemSpecOf(a.spec);
   if (!from || !spec) return false;
+  const d = dragging;
+  if (d && d.from === from && d.prepared?.item && !d.prepared.w.isDestroyed() && sameItem(d.prepared.item, spec)) {
+    d.taken = true;
+    d.up = reveal(d.prepared, d.out.place() ?? itemPlace(from, a.at));
+    return true;
+  }
   return openWindow({ kind: "item", of: from.of ?? from, spec, place: itemPlace(from, a.at) }) !== null;
 });
 // An item window's page asking to be closed: its item closed in it (its ×, Close Tab).

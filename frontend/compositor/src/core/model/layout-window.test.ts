@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { load } from "./layout";
-import { isAppItem, queryOf, specIn, specOf, windowLayout, type WindowSpec } from "./layout-window";
+import type { Layout } from "./layout";
+import {
+  isAppItem,
+  MAX_LAYOUT,
+  queryOf,
+  specIn,
+  specOf,
+  tabSpec,
+  tabTaken,
+  windowLayout,
+  type WindowSpec,
+} from "./layout-window";
 
 const actor: WindowSpec = {
   kind: "item",
@@ -81,5 +92,57 @@ describe("a window's layout", () => {
     expect(read.tabs).toEqual(l.tabs);
     expect(read.tasks).toEqual(l.tasks);
     expect(read.panes).toEqual(l.panes);
+  });
+});
+
+describe("a screen tab's window (29.2)", () => {
+  const screen = { kind: "split", dir: "row", kids: [] } as unknown as Layout["tabs"][number]["screen"];
+  const l: Layout = {
+    tabs: [
+      {
+        id: "t1",
+        name: "",
+        tasks: ["demo\u0000t3", "demo\u0000ch2"],
+        screen,
+        focus: "demo\u0000t3",
+        draft: "half typed",
+      },
+      { id: "t2", name: "", tasks: ["demo\u0000ch9"], screen: null, focus: null },
+    ],
+    current: "t1",
+    tasks: {
+      "demo\u0000t3": {
+        left: { actors: ["ch1"], apps: [], focus: "ch1", focusApp: null, views: {}, shut: null },
+        at: 5,
+      },
+      "demo\u0000ch9": { at: 6 },
+    },
+  };
+
+  it("carries the tab and its own tasks' records, nothing else of the layout's nor what was typed on its page", () => {
+    const spec = tabSpec(l, l.tabs[0], "Fixes");
+    expect(spec).toMatchObject({ kind: "tab", tab: "t1", name: "Fixes" });
+    const taken = tabTaken(spec.layout)!;
+    expect(taken.tab).toEqual({ id: "t1", name: "", tasks: l.tabs[0].tasks, screen, focus: "demo\u0000t3" });
+    expect(Object.keys(taken.tasks)).toEqual(["demo\u0000t3"]); // (ch2 had none; ch9 is another tab's)
+    expect(specIn(`?${queryOf(spec)}`)).toEqual(spec);
+  });
+
+  it("is that tab alone, shown, its tasks as they were left: the page shows them as a tab shown again", () => {
+    const got = windowLayout(tabSpec(l, l.tabs[0]), 9);
+    expect(got.tabs.map((t) => t.id)).toEqual(["t1"]);
+    expect(got.current).toBe("t1");
+    expect(got.tasks).toEqual({ "demo\u0000t3": l.tasks["demo\u0000t3"] });
+    expect(isAppItem(tabSpec(l, l.tabs[0]))).toBe(false);
+  });
+
+  it("is checked: a tab's id and a layout holding a tab with an id and its tasks' keys, not too long", () => {
+    const ok = tabSpec(l, l.tabs[1]);
+    expect(specOf(ok)).toEqual(ok);
+    expect(specOf({ ...ok, tab: "" })).toBeNull();
+    expect(specOf({ ...ok, layout: "not json" })).toBeNull();
+    expect(specOf({ ...ok, layout: JSON.stringify({ tab: { id: "t2", tasks: [3] }, tasks: {} }) })).toBeNull();
+    expect(specOf({ ...ok, layout: JSON.stringify({ tab: { tasks: [] }, tasks: {} }) })).toBeNull();
+    expect(tabTaken("x".repeat(MAX_LAYOUT + 1))).toBeNull();
   });
 });

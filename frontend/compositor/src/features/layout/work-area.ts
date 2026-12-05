@@ -18,6 +18,7 @@ import { carriedRow } from "./moves";
 import { drawNewTab } from "./new-tab";
 import { isAway, keyNow, selectedTask, shownPanels, taskKey, tasksLaidOut } from "./open";
 import { offeredMenu } from "./popups";
+import { canOpenWindows, openTabInWindow, tabWindows } from "./windows";
 import { rememberTask, taskLayout } from "./remember";
 import { sweepHeldPanes } from "./render";
 import * as store from "../../core/store/layout";
@@ -101,6 +102,7 @@ export function startPlacing(): void {
     blank: drawNewTab, // a tab showing nothing: its new-tab page (new-tab.ts)
   });
   workPlacer.tabs.menu = tabMenu; // (1.4: a tab's menu, what apps offer there)
+  workPlacer.tabs.windows = tabWindows; // (29.2: a tab dragged out of the window, into a window of its own)
   NARROW.addEventListener("change", placeWork);
   // a task's row dragged from the list over the work area (the Sidebar's, carried over the page: moves.ts's carriedRow):
   // one open in no tab, opened beside the tasks shown, on the side of the one it is dropped on
@@ -153,8 +155,17 @@ function tabMenu(tab: string, tasks: string[], el: HTMLElement): boolean {
     () => ({ actors: target.actors.length, panels: target.panels.length }),
     target as unknown as Record<string, unknown>,
   );
-  if (!items.length) return false;
-  offeredMenu(`tab:${tab}`, el, "This tab", items);
+  // (29.2) in the desktop app, a tab of tasks in a window of its own
+  const own = tasks.length > 0 && canOpenWindows();
+  if (!items.length && !own) return false;
+  const mark = dom.el("span", { class: "lay-mark", "aria-hidden": "true", text: "⧉" });
+  offeredMenu(
+    `tab:${tab}`,
+    el,
+    "This tab",
+    items,
+    own ? [{ mark, text: "Open in new window", run: () => void openTabInWindow(tab) }] : [],
+  );
   return true;
 }
 /** A panel minimized now, or shown whole again (or able to be, or no longer): an app's panel, or an actor's pane, drawn

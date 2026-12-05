@@ -11145,13 +11145,50 @@ frontend/desktop), so the item windows above never showed; "Can the update itsel
 - **Not done**: a new Electron (the bundle, out/Galaxia.app, is made again by `pnpm start` alone) -- the app relaunches
   on its new code in the Electron it had. And the app running before this change has no watch: relaunched by hand once.
 
+##### Dragged out as Chrome's tabs are, and screen tabs in windows of their own (29.2)
+
+**The user's, 2026-12-05**: a panel window made small took the page's phone layout ("weird" sizes: fixed first, c19bb6f1:
+a window's page is never a phone's, and no smaller than 360 x 280); the drag out did not feel like Chrome's; and a
+screen tab could not be dragged out. The user picked: a snapshot of what is dragged follows the pointer out of the
+window while its real window loads out of sight, shown where the snapshot is on letting go (rather than the real window
+moved with the pointer, blank while it loads); and a screen tab in a window of its own, one screen per window.
+- **A screen tab is the spec's second kind** (layout-window.ts): `{kind: "tab", tab, layout, name?}` -- `layout` the
+  tab and its tasks' records as JSON ({tab, tasks}: `tabSpec`, `tabTaken`; at most 200,000 characters, the desktop
+  app's limit too), the tab's new-tab typing left behind. Its window's layout is that tab alone, shown, its tasks as they
+  were left -- the page opens them as a tab shown again is (tabs.ts's `start`). Opened from the tab's menu ("Open in new
+  window", a tab of tasks) or dragged off the bar and let go out of the window with nothing in the page taking it
+  (tabs.ts's `windows`, told as the tab's drag starts and ends); the tab shown kept as it is first (`takenOut`), then
+  closed here once the window is made, as its x closes it (the only one: emptied, a new tab again). Its window is as
+  big as the work area. Its page: no tab bar, so no moves to other screen tabs in its menus; it closes once its tab has no
+  task shown.
+- **The drag followed by the desktop app** (frontend/desktop/src/drags.ts, drag-out.ts): as a pane (its head, or its
+  Chat bar's grip), an item's row of the Sidebar's, or a tab starts being dragged, the page tells the desktop app
+  (`agApp.dragOut(spec, shot, hold, size)`, windows.ts's `dragOutStart`): what it would open, the part of the page to
+  picture (a pane's or an app's panel; a row's item's panel if one shows it here; the tab shown's work area; else none,
+  a plain box named after it), where the pointer holds the window's content, and its size -- the move's mark of the
+  panel kept out of the picture (`:root[data-shooting]`, till the desktop app answers: once it has pictured it, 1 s at
+  most). The desktop app pictures it at once (the page's part, with a Browser's native page there pictured over it:
+  Pages' `picturesIn`) and looks at the system's pointer every 16 ms (Electron gives no drag outside the window): the
+  first time it is out of the window the drag came from, the snapshot is made -- a window with no frame, never taking
+  the keys or the mouse, 92% opaque, shown once drawn (a drag that stays in its window makes none) -- under the
+  pointer, the point held kept there; back over that window, out of sight. The first time it is out, the window the drag would open is made out of sight (`openWindow` with
+  `hidden`: its page loading, kept from the Browsers' pages till it is shown -- its stages held, then placed, so a
+  Browser's page stays where its panel shows until then). Let go out there, the page asks for the window as before
+  (`openWindow`) and that one is shown with its content where the snapshot is, kept whole on its display, once drawn
+  (`ready-to-show`, 3 s at most); the snapshot stays 150 ms more over it, then goes.
+- **However the drag ends, nothing is left**: let go anywhere (the page's `agApp.dragOutEnd`, after any window it
+  opened), Esc (a pane's drag given up: its frame's "end"), the window it came from closed, hidden or no longer in
+  front (blur), or followed for five minutes: the following stops, the snapshot goes, and a window loaded for nothing is
+  closed. No relaunch (29.1) while one is going on.
+- **Not done**: Esc during a tab's drag outside the window is the system's to end (a browser's own drag and drop):
+  the page cannot tell it from letting go there, so a tab let go so opens. A tab not shown has no picture: a plain box.
+
 ##### Not done
 
-- A screen tab, or a task, dragged out into a window (its own work area there): the spec's next kind.
+- A task dragged out into a window by its card head (a screen tab of its own there).
 - A link or a file opened in a window of its own (Files there): a `link` kind, its page routing the link as a click in
   it would.
-- The window following the pointer while it is dragged, as Chrome's does: it appears where the drag is let go.
-- Dragging a panel from one window into another.
+- Dragging a panel or a tab from one window into another, or back into the main window.
 
 ##### As built
 
@@ -11164,6 +11201,16 @@ frontend/desktop), so the item windows above never showed; "Can the update itsel
   preload.cts (`openWindow`, `closeWindow`), windows.ts (the spec checked, the address, the place) and its tests,
   e2e/windows.spec.ts (a pane in a window of the app's own, closed with it; a Browser's panel taken there with its
   native page drawn over it, the page handed back still open as the window closes, shown again with its panel).
+- 29.2, compositor: layout-window.ts (the tab kind), windows.ts (`openTabInWindow`, `dragOutStart`/`dragOutEnd`, the
+  tab window's page), moves.ts (the drags told), tabs.ts and TabBar.tsx (`takenOut`, the tab's drag's end), work-area.ts
+  (the tab menu's item), popups.ts, place.css. Tests: layout-window.test.ts, e2e/own-window.spec.ts (11: also the drag
+  told and its end on a drop out, a drop in and Esc; a tab from its menu, its window's page, closed with its last panel;
+  a tab dragged out). Desktop: drags.ts (the ask checked, the Follower) and drag-out.ts (the snapshot), main.ts
+  (ag:drag-out, ag:drag-out-end, a window loaded out of sight and `reveal`), windows.ts (the tab kind), browsers.ts
+  (`picturesIn`), preload.cts; tests drags.test.ts, windows.test.ts, e2e/windows.spec.ts (the snapshot following a
+  played pointer, the window loaded then shown where it was; every way a drag ends leaving nothing; a tab with its
+  Browser's page, kept in the main window till its window shows). The end-to-end tests play the pointer
+  (`app.agPointer`, e2e/page.ts: over the window unless a test says) -- the system's is the user's, wherever it is.
 
 ### Apps: the contract (protocol 1.3)
 

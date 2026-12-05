@@ -1,21 +1,30 @@
 // A WINDOW OF THE APP'S OWN FOR ONE THING (DESIGN.md, step 29): what main.ts's openWindow needs settled before it opens
-// one for an item of a platform's page -- an actor's pane or an app's panel the page took out of its window (the
-// compositor's features/layout/windows.ts, through the preload's agApp.openWindow): the item's spec, checked as it
-// came from the page (the page reads it whole again, from the window's address: core/model/layout-window.ts); the
-// window's address; and its place on the screen, from where the page said its content goes. No Electron here.
+// one for something of a platform's page -- an actor's pane or an app's panel the page took out of its window, or a
+// screen tab taken off its bar (29.2) (the compositor's features/layout/windows.ts, through the preload's
+// agApp.openWindow): its spec, checked as it came from the page (the page reads it whole again, from the window's
+// address: core/model/layout-window.ts); the window's address; and its place on the screen, from where the page said
+// its content goes. No Electron here.
 
-/** An item of a group's, in a window of its own, as the page describes it: its kind, its group, the item (an actor's
- * channel, an app's "app:<id>"), its task's key, and what else the page says of it (its view, its app, its name...). */
-export type ItemSpec = { kind: "item"; group: string; item: string; task: string } & Record<string, string>;
+/** What a window of its own shows, as the page describes it -- an ITEM of a group's: its group, the item (an actor's
+ * channel, an app's "app:<id>"), its task's key, and what else the page says of it (its view, its app, its name...); or
+ * a screen TAB: its id in the window it came from, and its layout (the tab and its tasks' records, as JSON). Another kind
+ * is one more case here and in `itemSpecOf`. */
+export type ItemSpec = (
+  | { kind: "item"; group: string; item: string; task: string }
+  | { kind: "tab"; tab: string; layout: string }
+) &
+  Record<string, string>;
 export type Bounds = { x: number; y: number; width: number; height: number };
 
 const MAX_FIELD = 2000; // characters a field may have, at most
+const MAX_LAYOUT = 200_000; // a tab's layout's (the page's own limit: layout-window.ts's MAX_LAYOUT)
 const MAX_FIELDS = 16;
 /** The least a window of its own is, in the screen's points: Chat's narrow form still whole in it. */
 export const LEAST = { width: 360, height: 280 } as const;
 
-/** `raw` as an item's spec, if it is one: an object of strings alone, none too long, of kind "item", naming a group,
- * an item and its task. Anything else: null (no window). */
+/** `raw` as a window's spec, if it is one: an object of strings alone, none too long (a tab's layout, longer), of kind
+ * "item", naming a group, an item and its task, or of kind "tab", naming a tab and holding its layout. Anything else:
+ * null (no window). */
 export function itemSpecOf(raw: unknown): ItemSpec | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const entries = Object.entries(raw as Record<string, unknown>);
@@ -23,9 +32,10 @@ export function itemSpecOf(raw: unknown): ItemSpec | null {
   const out: Record<string, string> = {};
   for (const [k, v] of entries) {
     if (v === undefined) continue;
-    if (typeof v !== "string" || v.length > MAX_FIELD) return null;
+    if (typeof v !== "string" || v.length > (k === "layout" ? MAX_LAYOUT : MAX_FIELD)) return null;
     out[k] = v;
   }
+  if (out.kind === "tab") return out.tab && out.layout ? (out as ItemSpec) : null;
   if (out.kind !== "item" || !out.group || !out.item || !out.task) return null;
   return out as ItemSpec;
 }
@@ -34,8 +44,11 @@ export function itemSpecOf(raw: unknown): ItemSpec | null {
 export const itemAddress = (origin: string, spec: ItemSpec): string =>
   `${origin}/?${new URLSearchParams({ window: JSON.stringify(spec) })}`;
 
-/** Whether two specs are of the same item: one window for it at a time. */
-export const sameItem = (a: ItemSpec, b: ItemSpec): boolean => a.group === b.group && a.item === b.item;
+/** Whether two specs are of the same item, or the same tab: one window for it at a time. */
+export const sameItem = (a: ItemSpec, b: ItemSpec): boolean =>
+  a.kind === "tab" || b.kind === "tab"
+    ? a.kind === b.kind && a.tab === b.tab
+    : a.group === b.group && a.item === b.item;
 
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
