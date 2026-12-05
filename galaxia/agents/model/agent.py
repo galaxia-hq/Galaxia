@@ -202,11 +202,13 @@ def aliases(agents: Iterable[Agent]) -> Dict[str, str]:
 def named(agents: Sequence[Agent], ref: str, known: Iterable[str] = (),
           start: bool = True) -> Tuple[Optional[Agent], bool]:
     """The agent of `agents` (those the store keeps, as the registry lists them) the id `ref` names -- the one rule for
-    every match of an agent by its id (DESIGN.md, "Step 20c"): a whole id, or the id one was started under; else, `ref`
-    a whole id among `known` (agents seen in the log, not run here), none of the sessions; only then, `start`, the
-    start of one agent's id (or of the id it was started under), where it names that one alone (`galaxia actors --as
-    <start>`). -> (the agent, or None; whether `ref` was found whole -- among `agents` or `known`)."""
-    whole = next((a for a in agents if ref in (a.id, a.started_as)), None)
+    every match of an agent by its id (DESIGN.md, "Step 20c"): a whole id, the id one was started under, or its
+    harness's own id for it (`harness_id`: a codex thread the platform started under a channel of its own, as
+    CODEX_THREAD_ID names it in that thread's shell); else, `ref` a whole id among `known` (agents seen in the log,
+    not run here), none of the sessions; only then, `start`, the start of one agent's id (or of the id it was started
+    under), where it names that one alone (`galaxia actors --as <start>`). -> (the agent, or None; whether `ref` was
+    found whole -- among `agents` or `known`)."""
+    whole = next((a for a in agents if ref and ref in (a.id, a.started_as, a.harness_id)), None)
     if whole is not None:
         return whole, True
     if ref in set(known):

@@ -54,6 +54,16 @@ class AgentIdTest(unittest.TestCase):
         self.assertEqual(kept_agents.named(self.ROWS, "thread-9"), (self.ROWS[1], True))
         self.assertEqual(kept_agents.aliases(self.ROWS), {"thread-9": "1111-bbbb"})
 
+    def test_its_harness_s_own_id_names_it_whole(self):
+        """A codex thread the platform started under a channel of its own: its shell's CODEX_THREAD_ID, which `galaxia
+        actors` asks as, is its `harness_id` (step 26: a codex subagent closing itself from its shell)."""
+        import dataclasses
+        rows = [*self.ROWS, dataclasses.replace(self.ROWS[0], id="e63dd352-0000", harness="codex",
+                                                harness_id="01a2438a-1010-7ad1")]
+        self.assertEqual(kept_agents.named(rows, "01a2438a-1010-7ad1"), (rows[3], True))
+        self.assertEqual(kept_agents.named(rows, ""), (None, False))                 # (no harness id: never matched)
+        self.assertEqual(kept_agents.aliases(rows), {"thread-9": "1111-bbbb"})        # the ids it was started under
+
     def test_then_a_whole_id_seen_in_the_log_then_a_start_naming_one_alone(self):
         self.assertEqual(kept_agents.named(self.ROWS, "c5", known={"c5"}), (None, True))     # the log's agent c5
         self.assertEqual(kept_agents.named(self.ROWS, "c5"), (None, False))                  # two start with it
