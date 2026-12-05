@@ -14,6 +14,8 @@
 //     groups.hide {group, choice}             "hidden" / "shown" / "" kept for the group -> every choice; rung
 //     application.saved, save, unsave         the agent layer's asking (`galaxia actors save`): a group's saved
 //                                             marks; one saved, one no longer
+//     application.touched {group}             (step 26) the group's actors the reader touched (touched.ts): the agent
+//                                             service never closes a subagent among them once it has answered
 //
 // A caller's mistake (MarkError: a ValueError's) is a route's 400 {error}, a call's "invalid".
 import type { Calls, CallContext } from "../../interfaces/dispatch.ts";
@@ -128,6 +130,7 @@ export class Marks implements Offered {
         this.savedMarks.choose(String(a.group), String(a.agent), false);
         return null;
       },
+      touched: (a) => this.touchedMarks.actors(String(a.group ?? "")),
     });
   }
 }

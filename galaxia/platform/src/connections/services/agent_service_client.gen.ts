@@ -1,11 +1,11 @@
-// agent_api 10.7's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
+// agent_api 10.8's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "agent_api";
-export const VERSION = "10.7";
+export const VERSION = "10.8";
 
 /** an agent's id: the session id its harness keeps it under (ag's channel) */
 export type AgentId = string;

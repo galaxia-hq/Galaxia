@@ -4,7 +4,8 @@ contributions' provider, `ContributionsProvider`, at the end).
 
 The application's side, as coordination asks it (DESIGN.md, "Two layers", rule 3: the agent layer reaches the
 application only through what it is given). The application keeps its own records of agents and groups -- the user's
-titles for groups, the agents saved for later, the tasks and what each holds, which apps run and their instances -- and
+titles for groups, the agents saved for later, those the user touched, the tasks and what each holds, which apps run
+and their instances -- and
 coordination reads them through this interface, never the application's modules. When groups change (agents moved,
 groups merged or made), coordination makes its own change -- ag's records, its own tables -- and then tells the
 application what happened (`groups_changed`): the application brings its own records along. An agent that never
@@ -150,6 +151,12 @@ class Application(Protocol):
         as: its own, or the one it was started under."""
         ...
 
+    def touched(self, group: GroupId) -> List[str]:
+        """The actors of `group` the user touched -- messaged, answered, renamed, saved, moved (DESIGN.md, "Step 26":
+        the user's choice 1) -- each by the channel it keeps the agent as: its own, or the one it was started under. A
+        subagent among them is never closed by the agent service once it has answered."""
+        ...
+
     def place(self, asker: str, place: Optional[str], group: Optional[GroupId], *,
               subagent: bool = False) -> Optional[Dict[str, Any]]:
         """Where a new actor the agent `asker` starts goes: {group, then} -- the group it is started in, and what the
@@ -231,6 +238,9 @@ class NoApplication:
 
     def marks(self, group: GroupId) -> Dict[str, Dict[str, Any]]:
         return {}
+
+    def touched(self, group: GroupId) -> List[str]:
+        return []
 
     def place(self, asker: str, place: Optional[str], group: Optional[GroupId], *,
               subagent: bool = False) -> Optional[Dict[str, Any]]:

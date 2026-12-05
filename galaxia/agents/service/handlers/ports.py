@@ -50,6 +50,9 @@ class ApplicationPort:
     def marks(self, group: GroupId) -> Dict[str, Dict[str, Any]]:
         return self.application.marks(group)
 
+    def touched(self, group: GroupId) -> List[str]:
+        return [str(c) for c in self.application.touched(group) or ()]
+
     def place(self, asker: str, place: Optional[str], group: Optional[GroupId], *,
               subagent: bool = False) -> Optional[Dict[str, Any]]:
         if subagent:                                  # (named only where it is one: an application of before takes none)

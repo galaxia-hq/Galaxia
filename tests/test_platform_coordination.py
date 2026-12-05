@@ -758,6 +758,20 @@ class CloseTest(CoordinationBase):
         self.assertEqual(self.stopped, [self.b])
 
 
+class TouchingSide(NoApplication):
+    """An application's side that says which actors the user touched (`touched`), or fails to: what it was asked,
+    kept."""
+
+    def __init__(self):
+        self.marked, self.fails, self.asked = set(), False, []
+
+    def touched(self, group):
+        self.asked.append(group)
+        if self.fails:
+            raise RuntimeError("the application did not answer")
+        return sorted(self.marked)
+
+
 class SubagentCloseTest(CoordinationBase):
     """Step 26.4: a subagent is closed by the agent service once it has answered a turn its starter opened (the look's
     `subagents_due`, after the watches), unless started to stay -- decided from its records: its `started_by` record,
@@ -765,6 +779,11 @@ class SubagentCloseTest(CoordinationBase):
 
     def setUp(self):
         super().setUp()
+        self.side = TouchingSide()                                      # nothing touched, unless a test says so
+        self.coordination = coordination.Coordination(self.s, watch=False, application=self.side,
+                                                      records=view_actors.Records())
+        self.api = LocalAgentAPI(AgentParts(sessions=self.s, hub=None, coordination=self.coordination,
+                                            application=self.side))
         self.turns, self.lasts = {}, {}                                 # each agent's latest turn, latest activity
         p = unittest.mock.patch.object(view_actors, "starts", self._starts)
         p.start()
@@ -863,6 +882,32 @@ class SubagentCloseTest(CoordinationBase):
         self.coordination.delivered[sub] = time.time() - 1               # taken in: at work since
         self.answered(sub, self.a, said="The lexer too.", turns=2)
         self.assertEqual(self.coordination.subagents_due(), [sub])        # answered: closed again
+
+    def test_never_one_the_user_touched_as_the_application_says_nor_while_it_does_not_answer(self):
+        """Renamed, saved, moved (or messaged, answered) by the user -- the application's marks (its `touched`), by the
+        actor's own channel or the one it was started under -- it stays open (the user's choice 1)."""
+        sub, other = self.started(), self.started("Port the lexer.")
+        for ch in (sub, other):
+            self.answered(ch, self.a)
+        self.side.marked = {sub}                                         # renamed, say: the platform's mark
+        self.side.fails = True
+        self.assertEqual(self.coordination.subagents_due(), [])          # not answered: none closed now
+        self.side.fails = False
+        self.assertEqual(self.coordination.subagents_due(), [other])      # the untouched one alone
+        self.assertEqual(self.side.asked, ["g", "g"])                    # asked only with one ready to close
+        self.until(lambda: self.row(other).status == RunPhase.STOPPED)
+        self.assertEqual(self.coordination.subagents_due(), [])
+        self.assertNotEqual(self.row(sub).status, RunPhase.STOPPED)
+        import dataclasses
+        listed = self.s.list
+        renamed = lambda: [Listed(dataclasses.replace(r.agent, started_as="first-name"), r.now)  # noqa: E731
+                           if r.agent.id == sub else r for r in listed()]
+        with unittest.mock.patch.object(self.s, "list", side_effect=renamed):
+            self.side.marked = {"first-name"}                            # kept by the id it was started under
+            self.assertEqual(self.coordination.subagents_due(), [])
+        self.side.marked = set()
+        self.assertEqual(self.coordination.subagents_due(), [sub])
+        self.assertEqual(NoApplication().touched("g"), [])              # no application: none touched
 
     def test_decided_from_the_records_alone_after_a_restart(self):
         sub = self.started()

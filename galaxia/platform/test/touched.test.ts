@@ -88,6 +88,33 @@ describe("what the reader touched (step 26)", () => {
     assert.deepEqual(p.reader.touched(), new Set());
   });
 
+  it("answers the agent service which of a group's actors were touched (application.touched): not folders", async () => {
+    const p = home([
+      { session_id: "a1", gatherer: "g", cwd: "" },
+      { session_id: "a2", gatherer: "g", cwd: "" },
+      { session_id: "b1", gatherer: "h", cwd: "" },
+    ]);
+    const answered: Record<string, (a: Row) => unknown> = {};
+    p.reader.register(
+      { answer: () => undefined } as never,
+      { add: () => undefined } as never,
+      {
+        answer: (service: string, calls: Record<string, (a: Row) => unknown>) => {
+          if (service === "application") Object.assign(answered, calls);
+        },
+      } as never,
+    );
+    const touched = answered.touched as (a: Row) => string[];
+    assert.deepEqual(touched({ group: "g" }), [], "none yet");
+    const f = p.places.inGroups.make("g", "F");
+    await p.places.treeCalls.move({ to: `folder:${f}`, items: ["a1"], group: "g" }); // moved: it and its folder
+    p.reader.save({ gatherer: "h", channel: "b1", saved: true }); // saved, in its group
+    p.reader.touch(null, ["a2"]); // Chat's answer, its group not known
+    assert.deepEqual(touched({ group: "g" }), ["a1", "a2"]);
+    assert.deepEqual(touched({ group: "h" }), ["a2", "b1"]);
+    assert.deepEqual(touched({ group: "elsewhere" }), ["a2"]);
+  });
+
   it("marks what the page's /api/folders route does", async () => {
     const p = home([{ session_id: "a1", gatherer: "g", cwd: "" }]);
     const f = p.places.inGroups.make("g", "F");

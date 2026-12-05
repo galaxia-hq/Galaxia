@@ -66,6 +66,9 @@ class FakeApplication:
     def marks(self, group):
         return {}
 
+    def touched(self, group):
+        return []
+
     def place(self, asker, place, group, *, subagent=False):
         return None
 
@@ -109,7 +112,7 @@ class InterfaceTest(unittest.TestCase):
                  if not n.startswith("_")}
         self.assertEqual(set(calls), {"group_titles", "give_title", "saved", "save", "unsave", "tasks", "runs_apps",
                                       "apps", "app_instances", "start_app_agent", "groups_changed",
-                                      "agent_discarded", "marks", "place", "placed", "app_agents"})
+                                      "agent_discarded", "marks", "touched", "place", "placed", "app_agents"})
         for side in (NoApplication, FakeApplication):
             for name, signature in calls.items():
                 with self.subTest(side=side.__name__, call=name):

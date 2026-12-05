@@ -47,6 +47,20 @@ export class Touched {
     });
   }
 
+  /** The actors of `group` touched (by their channels; one touched where its group was not known, "", among them): the
+   * agent service's question before it closes a subagent that has answered (AgentAPI's application.touched). */
+  actors(group: string): string[] {
+    return this.store.reading((db) => {
+      if (!db || !hasTable(db, "touched")) return [];
+      const rows = db
+        .prepare(
+          "SELECT item FROM touched WHERE (group_name = ? OR group_name = '') AND item NOT LIKE 'folder:%' ORDER BY item",
+        )
+        .all(group) as { item: string }[];
+      return [...new Set(rows.map((r) => r.item))];
+    });
+  }
+
   /** The items (actors' channels, folders' "folder:<n>") of `group` touched now: kept from when each was first. */
   touch(group: string | null | undefined, items: Iterable<string>): void {
     const named = [...new Set([...items].map((i) => String(i || "").trim()))].filter((i) => i);

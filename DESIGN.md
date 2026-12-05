@@ -10662,7 +10662,9 @@ record ({by, subagent, stay}); at each look of the coordination, after the watch
 done as a watch has it (not running, asking or with background work; nothing queued for it; no message delivered to it
 not taken in yet), its latest turn was opened by its starter's message (that turn's sender its `started_by`: not a
 turn the user opened from Chat, nor another's) and that turn has an answer -- stored first, so actors_wait and a watch
-read it whole, closed or not. From the records alone: each group's `started_by` records read once a process (Records'
+read it whole, closed or not -- and never one the user touched (renamed, saved, moved, messaged, answered: choice 1),
+as the platform's marks say (AgentAPI 10.8's application callback `touched`, from relationships/marks/touched.ts;
+asked only with one ready to close; no platform: none touched; its answer failing: none closed that look). From the records alone: each group's `started_by` records read once a process (Records'
 `starts`), a restart deciding the same; one closed so and opened again by the user (its process ended after its latest
 activity) is not closed again. A follow-up from its starter opens it again, as any message to a closed actor does (the
 runtime resumes its session), and once that is answered it is closed again; one started to stay stays open for

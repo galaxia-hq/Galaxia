@@ -1,4 +1,4 @@
-"""agent_api 10.7's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
+"""agent_api 10.8's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -22,7 +22,7 @@ from galaxia.utils import rpc
 from galaxia.agents.model.plain import Base, new_dict, new_list, plain, typed
 
 INTERFACE = "agent_api"
-VERSION = "10.7"
+VERSION = "10.8"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -2331,6 +2331,13 @@ class ApplicationCallbacks(Protocol):
         """What the application shows of each of `group`'s agents in the fields the agent layer leaves it -- an agent's
         view in `galaxia actors list` and `show`, where its folder in the platform's list goes -- {agent: {field: its
         value}}, each by the channel the application keeps the agent as: its own, or the one it was started under."""
+        ...
+
+    def touched(self, group: str) -> List[str]:
+        """The actors of `group` the user touched -- messaged, answered, renamed, saved (or unsaved), moved, as the
+        application marks them (DESIGN.md, "Step 26", the user's choice 1; not opening an actor's Chat or Terminal) --
+        each by the channel the application keeps it as: its own, or the one it was started under. A subagent among them
+        is never closed by the agent service once it has answered (coordination's `subagents_due`)."""
         ...
 
     def place(self, asker: str, place: Optional[str], group: Optional[str], *, subagent: bool = False

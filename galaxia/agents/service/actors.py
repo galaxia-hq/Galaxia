@@ -27,7 +27,9 @@ each look, after the watches (`subagents_due`), a subagent whose `started_by` re
 closed, as `close` closes one, once it is done as a watch has it (not at work: not running, asking or with background
 work going on; no message on its way to it), its latest turn was opened by its starter's message (its task, or a
 follow-up: that turn's sender is its starter -- not a turn the user opened from Chat, nor a watch's news), and that turn
-has an answer (stored, so a wait and a watch read it whole). Decided from the records alone at each look (what it was
+has an answer (stored, so a wait and a watch read it whole) -- and never one the user touched (renamed, saved, moved,
+messaged, answered: the user's choice 1), as the application says (its `touched`; no application: none; its answer
+failing, none closed that look). Decided from the records alone at each look (what it was
 started as is read once a process, of its group's records, and kept), so a restart of the agent service changes
 nothing. One closed so and opened again by the user (its terminal: its process ended since its latest activity) is not
 closed again; a follow-up from its starter opens it again, as any message to a closed actor does, and once that is
@@ -489,8 +491,15 @@ class Coordination:
                 found = self.reacher.records.of(g, set(channels), started)
             except Exception:  # noqa: BLE001 - looked at again next time
                 continue
-            for a in found:
-                if a.id not in due or not self._answered(g, a, listed[a.id], due[a.id], t):
+            ready = [a for a in found if a.id in due and self._answered(g, a, listed[a.id], due[a.id], t)]
+            if not ready:
+                continue
+            try:                                 # what the user touched stays (the application's marks)
+                touched = set(self.application.touched(g) or ())
+            except Exception:  # noqa: BLE001 - not answered: none closed now, asked again next time
+                continue
+            for a in ready:
+                if a.id in touched or (listed[a.id].agent.started_as or a.id) in touched:
                     continue
                 try:
                     self.started.stop(a.id)
