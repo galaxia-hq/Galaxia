@@ -81,9 +81,10 @@ from .record import permission_hook_settings
 DRIVER_ARGS = ["--replay-user-messages", "--permission-prompt-tool", "stdio"]
 
 
-#: Its own subagent tool (2.1.337; "Task" in older versions): left out of a run whose agent starts subagents as actors
-#: (`own_subagents_off`, DESIGN.md "Step 26", 4).
-SUBAGENT_TOOL = "Agent"
+#: Its own tools that start subagents of its own (2.1.337): Agent ("Task" in older versions), and Workflow, which runs a
+#: script that starts them -- left out of a run whose agent starts subagents as actors (`own_subagents_off`, DESIGN.md
+#: "Step 26", 4). ListAgents, which lists background agents, stays.
+SUBAGENT_TOOLS = ("Agent", "Workflow")
 
 
 #: Its own tools that edit a file: what a guard run before its edits (`edit_guard_args`) is run for.
@@ -583,9 +584,9 @@ class ClaudeLauncher(LauncherBase):
         return [f"--allowedTools={','.join(f'mcp__{server}__{t}' for t in tools)}"] if tools else []
 
     def own_subagents_off(self) -> List[str]:
-        """`--disallowedTools` naming its own subagent tool (SUBAGENT_TOOL): left out of the tools its model is given
-        (checked in 2.1.337's requests). The `=` form, as `unasked_args`'."""
-        return [f"--disallowedTools={SUBAGENT_TOOL}"]
+        """`--disallowedTools` naming its own tools that start subagents (SUBAGENT_TOOLS): left out of the tools its
+        model is given (checked in 2.1.337's requests). The `=` form, as `unasked_args`'."""
+        return [f"--disallowedTools={','.join(SUBAGENT_TOOLS)}"]
 
     def edit_guard_args(self, command: str) -> List[str]:
         """`--settings` with a PreToolUse hook on its edit tools (EDIT_TOOLS) running `command`."""

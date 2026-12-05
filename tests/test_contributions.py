@@ -144,7 +144,7 @@ class OwnSubagentsTest(unittest.TestCase):
 
     def test_each_harness_s_launch_args_for_each_value(self):
         from galaxia.agents.settings import agents as settings_of
-        expected = {"claude": ["--disallowedTools=Agent"],
+        expected = {"claude": ["--disallowedTools=Agent,Workflow"],                # its subagents, its scripts of them
                     "codex": ["-c", "features.multi_agent=false",
                               "-c", "features.multi_agent_v2.disable_native_tools=true"],
                     "antigravity": []}
@@ -185,7 +185,7 @@ class LaunchTest(SessionsBase):
         self.assertEqual((row["gatherer"], row["harness"], row["cwd"]), ("g", "claude", self.work))
 
     def test_its_own_subagent_tool_left_out_as_the_settings_say_at_each_launch(self):
-        """The setting read at each launch: a headless Claude Code started with `--disallowedTools=Agent` once it says
+        """The setting read at each launch: a headless Claude Code started with `--disallowedTools=Agent,Workflow` once it says
         "actors", and without it again once it says "harness"."""
         self.s.close()
         self.s = sessions.Sessions(contributions=FakeContributions(GIVEN))
@@ -196,14 +196,14 @@ class LaunchTest(SessionsBase):
         self.s.send(sid, "hi")
         self.until(lambda: os.path.exists(self.log) and self.argvs())
         [argv] = self.argvs()
-        self.assertIn("--disallowedTools=Agent", argv)
+        self.assertIn("--disallowedTools=Agent,Workflow", argv)
         self.assertIn("--allowedTools=" + ",".join(f"mcp__tools__{t}" for t in AGENT_CALLS), argv)
         self.s.stop(sid)
         with open(path, "w") as fh:
             fh.write('[agents]\nchat = "headless"\nsubagents = "harness"\n')
         self.s.send(sid, "again")
         self.until(lambda: len(self.argvs()) == 2)
-        self.assertNotIn("--disallowedTools=Agent", self.argvs()[1])
+        self.assertFalse(any(a.startswith("--disallowedTools") for a in self.argvs()[1]))
 
     def test_with_no_provider_nothing_is_added(self):
         self.assertIs(self.s.contributions, NO_CONTRIBUTIONS)
