@@ -1,0 +1,274 @@
+// An item in a window of its own, in the app (DESIGN.md, "Step 29"; main.ts's openWindow, browsers.ts's addWindow and
+// dropWindow): an actor's pane taken out of the app's window from its menu is a second window of the app's, holding it
+// alone, closed with it; a Browser's panel taken out so takes its native page along -- drawn over the panel in the new
+// window -- and hands it back to the app's window, still open, as that window closes. A real platform from this
+// checkout (its harnesses stubbed), the Browser app (e2e/apps.ts), a local test site.
+import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { panelMenu } from "../../../galaxia/testing/e2e/test.ts";
+import { appsEnv, BROWSER_APP, NO_BROWSER_APP } from "./apps.ts";
+import { appWindow, chat, ONE_PROCESS, platformShown, sidebar, sidebarPopupPage } from "./page.ts";
+import { portsOf } from "./ports.ts";
+import { systemCall } from "./system.ts";
+
+const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const REPO = path.resolve(DESKTOP, "..", ".."); // the repository: this folder is its frontend/desktop/
+const PYTHON = process.env.GALAXIA_PYTHON || "";
+test.skip(!PYTHON, "GALAXIA_PYTHON (a Python with ag's platform packages) is needed to run real platforms");
+test.skip(!BROWSER_APP, NO_BROWSER_APP);
+
+let scratch = "";
+let home = "";
+let port = 0;
+let site = "";
+let key = ""; // the Browser's instance
+let agent = ""; // its actor
+let platform: ChildProcess | null = null;
+let siteServer: http.Server | null = null;
+const ports = portsOf("windows");
+
+function env(): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(process.env)) if (v !== undefined) out[k] = v;
+  for (const k of ["GALAXIA_AGENT", "GALAXIA_PLATFORM", "GALAXIA_STUB_HARNESS", "ANTHROPIC_BASE_URL"]) delete out[k];
+  out.GALAXIA_DAEMON_STOPS_WITH_PLATFORM = "1"; // its agent daemon stopped with the test's platform
+  Object.assign(out, appsEnv(true)); // no index of apps; the Browser app (e2e/apps.ts)
+  return out;
+}
+
+const origins: Record<string, string> = {};
+async function originOf(app: string): Promise<URL> {
+  if (!origins[app]) {
+    const got = (await ask("/api/apps")) as { apps?: { name: string; origin: string }[] };
+    for (const a of got.apps || []) origins[a.name] = a.origin;
+  }
+  if (!origins[app]) throw new Error(`${app}: no such app listed`);
+  return new URL(origins[app]);
+}
+/** A request to the platform (`app`: to that app's own origin, as its panel makes one): its JSON answer. */
+async function ask(route: string, body?: unknown, app?: string): Promise<Record<string, unknown>> {
+  const at = app ? Number((await originOf(app)).port) : port;
+  return new Promise((resolve, reject) => {
+    const data = body === undefined ? undefined : JSON.stringify(body);
+    const host = `127.0.0.1:${at}`;
+    const req = http.request(
+      {
+        host: "127.0.0.1",
+        port: at,
+        path: route,
+        method: data === undefined ? "GET" : "POST",
+        headers: { "content-type": "application/json", origin: `http://${host}`, host },
+      },
+      (res) => {
+        let text = "";
+        res.on("data", (c) => (text += c));
+        res.on("end", () => {
+          try {
+            resolve(JSON.parse(text) as Record<string, unknown>);
+          } catch {
+            reject(new Error(`${route}: ${res.statusCode} ${text.slice(0, 200)}`));
+          }
+        });
+      },
+    );
+    req.on("error", reject);
+    req.end(data);
+  });
+}
+async function until(check: () => Promise<boolean>, ms = 60_000): Promise<void> {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (await check()) return;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  throw new Error("timed out");
+}
+/** The task item `c` is in, as the home's tree has it; none, undefined. */
+async function taskOf(c: string): Promise<number | undefined> {
+  const node = (((await ask("/api/home")).items || {}) as Record<string, string>)[c];
+  return node && node.startsWith("task:") ? Number(node.slice("task:".length)) : undefined;
+}
+/** Actor `c`'s task shown alone in the tab shown: its row ⌥-clicked. */
+async function alone(page: Page, c: string): Promise<void> {
+  const t = await taskOf(c);
+  const row = sidebar(page).locator(
+    t === undefined ? `#agents .agent[data-key$="${c}"]` : `#agents .agent.task[data-key$="/task:${t}"]`,
+  );
+  await row.click({ modifiers: ["Alt"] });
+}
+
+/** The app's windows: each its page's address, and its native pages -- each one's address, whether it shows, where. */
+const windowsOf = (app: ElectronApplication) =>
+  app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows().map((w) => ({
+      url: w.webContents.getURL(),
+      content: w.getContentBounds(),
+      pages: w.contentView.children
+        .map((v) => {
+          const wc = (v as Electron.WebContentsView).webContents;
+          return wc ? { url: wc.getURL(), visible: v.getVisible(), bounds: v.getBounds(), gone: wc.isDestroyed() } : null;
+        })
+        .filter((p): p is NonNullable<typeof p> => p !== null && p.url.startsWith("http")),
+    })),
+  );
+type Shown = Awaited<ReturnType<typeof windowsOf>>[number];
+const own = (ws: Shown[]) => ws.find((w) => w.url.includes("?window="));
+const main = (ws: Shown[]) => ws.find((w) => w.url.startsWith(`http://127.0.0.1:${port}/`) && !w.url.includes("?window="));
+/** The page of the app's window of its own, as Playwright has it. */
+async function ownPage(app: ElectronApplication): Promise<Page> {
+  let got: Page | undefined;
+  await until(async () => !!(got = app.windows().find((p) => p.url().includes("?window="))), 30_000);
+  return got!;
+}
+
+async function launch(): Promise<{ app: ElectronApplication; page: Page }> {
+  const app = await electron.launch({ args: [DESKTOP, ONE_PROCESS, "--home", home, "--port", String(port)], env: env() });
+  if (process.env.AG_E2E_DEBUG) app.process().stdout?.on("data", (d) => process.stdout.write(`[app] ${d}`));
+  const page = await appWindow(app, port);
+  await platformShown(page, port);
+  await app.evaluate(({ app: a, BrowserWindow }) => {
+    const w = BrowserWindow.getAllWindows()[0];
+    w.show();
+    a.focus({ steal: true });
+    w.focus();
+  });
+  return { app, page };
+}
+
+test.beforeAll(async () => {
+  scratch = mkdtempSync("/tmp/agw-");
+  home = path.join(scratch, "home");
+  const root = path.join(scratch, "site");
+  mkdirSync(home);
+  mkdirSync(root);
+  execFileSync(
+    PYTHON,
+    [
+      "-c",
+      [
+        "import os",
+        "from galaxia.agents.context.building import home",
+        "h = home(); h.ensure()",
+        "p = os.path.join(h.root, 'config.toml'); s = open(p).read()",
+        "open(p, 'w').write(s.replace('model = \"\"', 'model = \"claude-code/haiku\"', 1) + '\\n[platform]\\nchat = \"headless\"\\n')",
+        "home().manager('g').init('g')",
+      ].join("\n"),
+    ],
+    { cwd: REPO, env: { ...env(), GALAXIA_HOME: home } },
+  );
+  siteServer = http.createServer((_req, res) => {
+    res.setHeader("content-type", "text/html");
+    res.end("<!doctype html><title>One</title><h1>One</h1>");
+  });
+  await new Promise<void>((r) => siteServer!.listen(ports.site, "127.0.0.1", r));
+  site = `http://127.0.0.1:${(siteServer.address() as AddressInfo).port}/`;
+  port = await ports.platform();
+  ports.keepApps(home);
+  const stubbed = { ...env(), GALAXIA_STUB_HARNESS: "1" }; // the stub in every harness's place: nothing real run
+  platform = spawn(PYTHON, ["-m", "galaxia.testing.serve", "--home", home, "--as-is", "--port", String(port)], {
+    cwd: REPO,
+    env: stubbed,
+    stdio: process.env.AG_E2E_DEBUG ? ["ignore", "inherit", "inherit"] : "ignore",
+  });
+  await until(async () => (await ask("/api/home").catch((): Record<string, unknown> => ({}))).home === home);
+  // a Browser with an agent of its own: one task, its panel above the agent's pane
+  const made = systemCall(PYTHON, REPO, stubbed, port, "apps.start", { app: "browser", group: "g", cwd: root, harness: "claude" });
+  key = String((made.instance as { id: string }).id);
+  agent = String((made.session as { session_id: string }).session_id);
+});
+
+test.afterAll(async () => {
+  if (platform && platform.exitCode === null) {
+    const gone = new Promise((r) => platform!.once("exit", r));
+    platform.kill();
+    await gone;
+  }
+  siteServer?.close();
+  rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+});
+
+test("an actor's pane in a window of its own: a second window of the app's holding it alone, closed with it", async () => {
+  const { app, page } = await launch();
+  try {
+    await alone(page, agent);
+    await expect(chat(page).locator("#pane-here > .pane-top")).toBeVisible({ timeout: 30_000 });
+    await chat(page).locator("#pane-here > .pane-top").click({ button: "right" });
+    await page.locator(".row-menu[role=menu]").getByRole("menuitem", { name: "Open in new window" }).click();
+    const other = await ownPage(app);
+    await expect(chat(other).locator("#pane-here > .pane-top")).toBeVisible({ timeout: 30_000 }); // its actor's Chat
+    await expect(other.locator(".topbar")).toBeHidden(); // no top bar, list or tabs
+    await expect(other.locator(".side")).toBeHidden();
+    await expect(other.locator("#top-row .app-pane[data-app=browser]")).toHaveCount(0); // its task's Browser not with it
+    await expect(page.locator("#pane-here")).toBeHidden(); // closed in the app's window: its Browser alone there
+    expect((await windowsOf(app)).length).toBe(2);
+    // its × closes it, and its window
+    await chat(other).locator("#pane-close").click();
+    await until(async () => (await windowsOf(app)).length === 1, 15_000);
+    expect(main(await windowsOf(app))).toBeTruthy();
+  } finally {
+    await app.close();
+  }
+});
+
+test("a Browser's panel in a window of its own takes its page along, and gives it back still open as it closes", async () => {
+  const { app, page } = await launch();
+  try {
+    await alone(page, agent);
+    const panel = page.locator("#top-row .app-pane[data-app=browser]");
+    await expect(panel).toHaveCount(1, { timeout: 30_000 });
+    await expect(panel.frameLocator("iframe").locator(".bw-stage")).toBeVisible();
+    expect((await ask(`/api/w/g/${key}/nav`, { url: `${site}one` }, "browser")).done).toBe(`${site}one`);
+    const shownIn = (w: Shown | undefined) => !!w && w.pages.some((p) => p.url === `${site}one` && p.visible && p.bounds.width > 50);
+    await until(async () => shownIn(main(await windowsOf(app))), 30_000);
+
+    await (await panelMenu(page, panel)).getByRole("menuitem", { name: "Open in new window" }).click();
+    const other = await ownPage(app);
+    await expect(other.locator("#top-row .app-pane[data-app=browser]")).toHaveCount(1, { timeout: 30_000 });
+    await expect(panel).toHaveCount(0); // closed in the app's window
+    // its page in the new window, over its panel there -- and out of the app's window
+    await until(async () => shownIn(own(await windowsOf(app))), 30_000).catch(async (e) => {
+      console.log("windows:", JSON.stringify(await windowsOf(app)));
+      throw e;
+    });
+    const ws = await windowsOf(app);
+    expect(main(ws)!.pages.some((p) => p.url === `${site}one`)).toBe(false);
+    const view = own(ws)!.pages.find((p) => p.url === `${site}one`)!.bounds;
+    const stage = (await other.locator("#top-row .app-pane[data-app=browser]").boundingBox())!;
+    expect(view.x).toBeGreaterThanOrEqual(Math.floor(stage.x)); // within its panel
+    expect(view.y).toBeGreaterThanOrEqual(Math.floor(stage.y));
+
+    // the window closed: its page back in the app's window, hidden, still open -- shown again with its panel
+    await app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()
+        .find((w) => w.webContents.getURL().includes("?window="))
+        ?.close(),
+    );
+    await until(async () => (await windowsOf(app)).length === 1, 15_000);
+    const back = main(await windowsOf(app))!.pages.find((p) => p.url === `${site}one`);
+    expect(back).toMatchObject({ visible: false, gone: false });
+    // its panel opened again in the app's window -- its row in its task's card clicked, as a panel closed is opened
+    const t = await taskOf(agent);
+    await app.evaluate(({ app: a, BrowserWindow }) => {
+      const w = BrowserWindow.getAllWindows()[0]; // (in front again: its hover cards shown)
+      w.show();
+      a.focus({ steal: true });
+      w.focus();
+    });
+    await expect(async () => {
+      await page.mouse.move(0, 0); // the pointer come from off the list: the card shown afresh
+      await sidebar(page).locator(`#agents .agent.task[data-key$="/task:${t}"]`).hover({ timeout: 2000 });
+      await sidebarPopupPage(page)
+        .locator(`.actor-card.live .c-app-row[data-instance="${key}"] .c-row`)
+        .click({ timeout: 2000 });
+      await expect(panel).toHaveCount(1, { timeout: 2000 });
+    }).toPass({ timeout: 30_000 });
+    await until(async () => shownIn(main(await windowsOf(app))), 30_000);
+  } finally {
+    await app.close();
+  }
+});

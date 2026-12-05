@@ -106,6 +106,18 @@ the ag app (Electron)                                     the platform server (P
   only until the browser closes) does not. Closing the window is not quitting: like other Mac apps, it stays open in
   the Dock until Cmd+Q.
 
+### Its windows
+
+Every window of the app is opened in one place, `src/main.ts`'s `openWindow`, by what it shows:
+- **this home's Galaxia** (`home`): the main window, its place kept between runs; closed on a Mac, hidden;
+- **another machine's Galaxia** (`server`, DESIGN.md's Step 27.2): a window per server, each its own Pages and Link;
+- **an item of either's page** (`item`, DESIGN.md's Step 29): an actor's pane or an app's panel the page took out of
+  its window (dragged out, or "Open in new window": the preload's `agApp.openWindow`), alone in a window of its own --
+  the platform's page at the item's address (`src/windows.ts`), sharing the Pages and Link of the window it came from.
+  A Browser's native page is drawn in whichever window shows its panel (`Pages.addWindow`, `dropWindow`). Closing it
+  closes the item; its pages go back to the main window, kept open. Quitting, or closing the main window elsewhere than
+  on a Mac, closes them first.
+
 ### Which Browsers live in the app
 
 - **A home's Browsers live in the app once the app has run on that home.** The app's link marks the home when it first

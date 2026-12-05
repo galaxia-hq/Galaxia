@@ -43,6 +43,19 @@ const DOWNLOAD_SAID = 250;
 export type Stage = { x: number; y: number; w: number; h: number; key?: string; target: string; covered?: boolean; app?: string };
 export type Size = { width: number; height: number };
 type Log = (...parts: unknown[]) => void;
+/** What a window the pages are shown in tells them (`Pages.addWindow`): its platform page's zoom (its pixels to the
+ * window's), a page's still picture handed to that page, and the user's press, or release, on a page in it -- which
+ * that page never hears. */
+export type Shows = {
+  zoom: () => number;
+  still: (target: string, url: string | null) => void;
+  pressed: () => void;
+  released: () => void;
+};
+/** A window the pages are shown in (step 29): the platform's own window, and each window of its own an item of that
+ * platform's page is in -- what it tells (Shows), where its panes are (`stages`, its page's pixels), its platform page
+ * (`page`: where the keys go back to from a page in it), and the shield over a held page in it. */
+type Screen = Shows & { win: BaseWindow; page: WebContents | null; stages: Stage[]; shield: WebContentsView | null };
 /** A page, and what ag said of it: its user's input `held` off it while the agent acts (App.hold); their Esc ag's
  * (`esc`, App.esc: to stop the agent, or end a Pick); a still picture shown in its place while something of the
  * platform's covers its pane (`still`), or none to be had (`bare`: the page shown as it is); the dialog it waits on
@@ -53,6 +66,7 @@ type Log = (...parts: unknown[]) => void;
 type Page = {
   view: WebContentsView;
   app: string; // the platform's app it is of
+  in: Screen; // the window its view is in: the one whose panes last showed it, else the one it was made in
   opener?: string;
   pressed?: number;
   held?: boolean;
@@ -112,7 +126,7 @@ async function targetIdOf(wc: WebContents): Promise<string> {
     .targetId;
 }
 
-function contextMenu(win: BaseWindow, wc: WebContents, find: () => void): void {
+function contextMenu(win: () => BaseWindow, wc: WebContents, find: () => void): void {
   wc.on("context-menu", (_e, p) => {
     const items = [...spellingItems(wc, p), ...editItems(p)];
     const nav = wc.navigationHistory;
@@ -124,14 +138,16 @@ function contextMenu(win: BaseWindow, wc: WebContents, find: () => void): void {
       { type: "separator" },
       { label: "Find in Page…", click: find },
     );
-    Menu.buildFromTemplate(tidy(items)).popup({ window: win });
+    Menu.buildFromTemplate(tidy(items)).popup({ window: win() });
   });
 }
 
-/** The pages, in `win`, each over the pane that shows it. */
+/** The pages, in `win` -- and the windows added to it (`addWindow`: an item of the platform's page in a window of its own,
+ * step 29) -- each over the pane that shows it, in that pane's window. */
 export class Pages {
   private pages = new Map<string, Page>();
-  private stages: Stage[] = [];
+  /** the windows its pages are shown in: `win` first (`home`), then each added */
+  private screens: Screen[] = [];
   /** The link's, while connected: what ag is told of a page made, changed, gone; the user's Esc on one, ag's. */
   hooks: {
     created?: (id: string, app: string) => void;
@@ -149,10 +165,8 @@ export class Pages {
   /** The mouse's button let go over a page (or the shield), told to the platform: its page never hears it, so a drag of
    * its own let go there (a bar between its panels) would never end (its core/page/press-drag.ts). */
   onRelease: (() => void) | null = null;
-  private platform: WebContents | null = null; // the platform's page (`keysHome`): the keys' place unless a page has them
-  private keys: WebContents | null = null; // where the user's keys are: the platform's page, or a page they pressed on
-  private stray: WebContents | null = null; // a page that took the keys unasked while the window was not in front
-  private shield: WebContentsView | null = null; // over a page whose input is held: takes the user's clicks, not ag's
+  private keys: WebContents | null = null; // where the user's keys are: a platform's page, or a page they pressed on
+  private stray: WebContents | null = null; // a page that took the keys unasked while its window was not in front
   private lastSize: Size | null = null; // the last pane's a page was shown in: a new page's, if ag gives none
   private static current: Pages | null = null; // the last made: the profiles' downloads and asks of a page of none
   private static all = new Set<Pages>(); // every window's (a window onto a server has its own: step 27.2)
@@ -163,10 +177,20 @@ export class Pages {
   constructor(
     private win: BaseWindow,
     private log: Log,
-    private still: (target: string, url: string | null) => void, // a page's still picture to the platform, or none
+    still: (target: string, url: string | null) => void, // a page's still picture to the platform, or none
     private places: Places,
-    private zoom: () => number = () => 1, // the platform page's zoom (⌘+ / ⌘−): its pixels to the window's
+    zoom: () => number = () => 1, // the platform page's zoom (⌘+ / ⌘−): its pixels to the window's
   ) {
+    this.screens.push({
+      win,
+      page: null,
+      stages: [],
+      shield: null,
+      zoom,
+      still,
+      pressed: () => this.onPress?.(),
+      released: () => this.onRelease?.(),
+    });
     Pages.current = this;
     Pages.all.add(this);
   }
@@ -263,7 +287,7 @@ export class Pages {
         // (as asked)
       }
     }
-    const { response } = await dialog.showMessageBox(this.win, {
+    const { response } = await dialog.showMessageBox(this.screenOf(wc).win, {
       type: "question", message: `${new URL(origin).host} wants to ${what}`, buttons: ["Allow", "Block"], defaultId: 1, cancelId: 1,
     });
     const all = this.remembered();
@@ -426,8 +450,9 @@ export class Pages {
   private async setUp(view: WebContentsView, opener?: string, size?: Size, app?: string): Promise<string> {
     const at: Size = size ?? (opener ? this.pages.get(opener)?.size : undefined) ?? this.lastSize ?? this.windowSize();
     const of = app ?? (opener ? this.pages.get(opener)?.app : undefined) ?? ""; // a popup: its opener's app's
+    const into = (opener ? this.pages.get(opener)?.in : undefined) ?? this.home; // a popup: its opener's window
     view.setVisible(false);
-    this.win.contentView.addChildView(view);
+    into.win.contentView.addChildView(view);
     const wc = view.webContents;
     let id = "";
     wc.setWindowOpenHandler(() => ({
@@ -440,7 +465,7 @@ export class Pages {
         return popup.webContents;
       },
     }));
-    contextMenu(this.win, wc, () => this.hooks.findBar?.(id, of));
+    contextMenu(() => (this.pages.get(id)?.in ?? into).win, wc, () => this.hooks.findBar?.(id, of));
     // Leaving a page that asks to be stayed on ("Leave site?"): left -- the agent's navigations among them, which no
     // one would be there to answer. (Electron would stay, asking no one.)
     wc.on("will-prevent-unload", (event) => event.preventDefault());
@@ -466,17 +491,18 @@ export class Pages {
     // and the keys it takes now are the user's to give it (`tookKeys`). A release on it: told the platform, which may
     // have a drag of its own going on, pressed on its page and let go here.
     wc.on("before-mouse-event", (_e, mouse) => {
-      if (mouse.type === "mouseUp") this.onRelease?.();
+      const p = this.pages.get(id),
+        at = p?.in ?? into;
+      if (mouse.type === "mouseUp") at.released();
       if (mouse.type !== "mouseDown") return;
-      const p = this.pages.get(id);
       if (p) p.pressed = Date.now();
-      this.onPress?.();
+      at.pressed();
     });
     wc.on("focus", () => this.tookKeys(id, wc));
     // Cmd+scroll or a pinch asking for zoom: Chrome's steps, as its keys
     wc.on("zoom-changed", (_e, direction) => this.zoomBy(id, direction === "in" ? 1 : -1));
     id = await targetIdOf(wc);
-    const page: Page = { view, app: of, opener, size: at };
+    const page: Page = { view, app: of, in: into, opener, size: at };
     this.pages.set(id, page);
     this.emulate(page);
     wc.on("destroyed", () => this.gone(id)); // closed by ag, or by its own page (a popup done: window.close)
@@ -492,7 +518,7 @@ export class Pages {
     if (!p) return;
     this.pages.delete(id);
     try {
-      this.win.contentView.removeChildView(p.view);
+      p.in.win.contentView.removeChildView(p.view);
     } catch {
       // the window is gone
     }
@@ -516,81 +542,168 @@ export class Pages {
   }
 
   /** Each pane's page over it, the others hidden -- or, while something of the platform's covers the pane, a still
-   * picture of the page in its place (the page hidden once the picture is there). `stages`: where the panes are now, in
-   * the platform page's pixels -- the window's are those times the page's zoom, as it is when they are placed. */
-  place(stages?: Stage[]): void {
-    if (stages) this.stages = stages;
-    const z = this.zoom();
-    const zoom = Number.isFinite(z) && z > 0 ? z : 1;
+   * picture of the page in its place (the page hidden once the picture is there). `stages`: where the panes of window
+   * `win` (none: the platform's own, `home`) are now, in its platform page's pixels -- the window's are those times the
+   * page's zoom, as it is when they are placed. A page a pane of another window shows than the one its view is in is
+   * moved into that window (step 29: its panel taken into a window of its own, or back); a page no pane shows stays
+   * where it is, hidden. */
+  place(stages?: Stage[], win?: BaseWindow): void {
+    if (stages) {
+      const at = (win && this.screens.find((sc) => sc.win === win)) || this.home;
+      at.stages = stages;
+    }
     const shown = new Set<string>();
-    let shielded: Electron.Rectangle | null = null;
-    for (const s of this.stages) {
-      const p = this.pages.get(s.target);
-      if (!p || shown.has(s.target) || (s.app !== undefined && s.app !== p.app)) continue;   // (only an app's own panel)
-      shown.add(s.target);
-      const x = Math.round(s.x * zoom), y = Math.round(s.y * zoom); // (edges rounded, so a pane's are its page's)
-      const bounds = { x, y, width: Math.max(1, Math.round((s.x + s.w) * zoom) - x), height: Math.max(1, Math.round((s.y + s.h) * zoom) - y) };
-      p.size = this.lastSize = { width: bounds.width, height: bounds.height };
-      p.view.setBounds(bounds);
-      this.emulate(p); // (laid out at its pane's size: its picture too, if covered)
-      if (s.covered && !p.bare) {
-        if (p.still) {
-          if (p.stillAt !== sizeKey(p.size)) this.restill(p, s.target); // (its pane resized since: pictured again)
-        } else {
-          p.still = true;
-          p.stillAt = sizeKey(p.size);
-          this.picture(p)
-            .then((url) => {
-              if (!p.still) return;
-              if (!url) {
-                // no picture to be had: the page itself, over what covers its pane, rather than a blank
-                p.still = false;
-                p.bare = true;
-                this.place();
-                return;
-              }
-              // hidden only once its picture is drawn in its place: hidden before, the pane is blank meanwhile
-              const target = s.target;
-              return this.stillDrawn(target, url).then(() => {
-                if (p.still && this.pages.get(target) === p) this.hide(p);
-              });
-            })
-            .catch(() => {});
+    for (const sc of this.screens) {
+      const z = sc.zoom();
+      const zoom = Number.isFinite(z) && z > 0 ? z : 1;
+      let shielded: Electron.Rectangle | null = null;
+      for (const s of sc.stages) {
+        const p = this.pages.get(s.target);
+        if (!p || shown.has(s.target) || (s.app !== undefined && s.app !== p.app)) continue; // (only an app's own panel)
+        shown.add(s.target);
+        if (p.in !== sc) this.moveTo(p, sc);
+        const x = Math.round(s.x * zoom),
+          y = Math.round(s.y * zoom); // (edges rounded, so a pane's are its page's)
+        const bounds = {
+          x,
+          y,
+          width: Math.max(1, Math.round((s.x + s.w) * zoom) - x),
+          height: Math.max(1, Math.round((s.y + s.h) * zoom) - y),
+        };
+        p.size = this.lastSize = { width: bounds.width, height: bounds.height };
+        p.view.setBounds(bounds);
+        this.emulate(p); // (laid out at its pane's size: its picture too, if covered)
+        if (s.covered && !p.bare) {
+          if (p.still) {
+            if (p.stillAt !== sizeKey(p.size)) this.restill(p, s.target); // (its pane resized since: pictured again)
+          } else {
+            p.still = true;
+            p.stillAt = sizeKey(p.size);
+            this.picture(p)
+              .then((url) => {
+                if (!p.still) return;
+                if (!url) {
+                  // no picture to be had: the page itself, over what covers its pane, rather than a blank
+                  p.still = false;
+                  p.bare = true;
+                  this.place();
+                  return;
+                }
+                // hidden only once its picture is drawn in its place: hidden before, the pane is blank meanwhile
+                const target = s.target;
+                return this.stillDrawn(target, url).then(() => {
+                  if (p.still && this.pages.get(target) === p) this.hide(p);
+                });
+              })
+              .catch(() => {});
+          }
+          continue;
         }
-        continue;
+        if (!s.covered) p.bare = false;
+        const pictured = p.still;
+        p.still = false;
+        p.view.setVisible(true);
+        if (pictured) {
+          // the page over its pane first, then its picture gone from under it (unless covered again meanwhile)
+          this.drawing.get(s.target)?.();
+          const target = s.target;
+          setTimeout(() => {
+            if (!p.still && this.pages.get(target) === p) p.in.still(target, null);
+          }, STILL_KEPT);
+        }
+        if (p.held) shielded = bounds;
       }
-      if (!s.covered) p.bare = false;
-      const pictured = p.still;
-      p.still = false;
-      p.view.setVisible(true);
-      if (pictured) {
-        // the page over its pane first, then its picture gone from under it (unless covered again meanwhile)
-        this.drawing.get(s.target)?.();
-        const target = s.target;
-        setTimeout(() => {
-          if (!p.still && this.pages.get(target) === p) this.still(target, null);
-        }, STILL_KEPT);
-      }
-      if (p.held) shielded = bounds;
+      this.shieldIn(sc, shielded);
     }
     for (const [id, p] of this.pages)
       if (!shown.has(id)) {
         p.still = p.bare = false; // (its picture, if any, no more its pane's: taken again if it is shown covered)
         this.hide(p);
       }
-    if (shielded) {
-      if (!this.shield) {
-        this.shield = new WebContentsView();
-        this.shield.setBackgroundColor("#00000000");
-        this.shield.webContents.on("before-mouse-event", (_e, mouse) => {
-          if (mouse.type === "mouseDown") this.onPress?.();
-          else if (mouse.type === "mouseUp") this.onRelease?.();
-        });
+  }
+
+  /** Window `sc`'s shield over its held page's bounds (`at`), or put away (none held there). */
+  private shieldIn(sc: Screen, at: Electron.Rectangle | null): void {
+    if (!at) return void sc.shield?.setVisible(false);
+    if (!sc.shield) {
+      const shield = (sc.shield = new WebContentsView());
+      shield.setBackgroundColor("#00000000");
+      shield.webContents.on("before-mouse-event", (_e, mouse) => {
+        if (mouse.type === "mouseDown") sc.pressed();
+        else if (mouse.type === "mouseUp") sc.released();
+      });
+    }
+    sc.win.contentView.addChildView(sc.shield); // (again: on top)
+    sc.shield.setBounds(at);
+    sc.shield.setVisible(true);
+  }
+
+  /** Page `p`'s view moved into window `to` (hidden till placed there): its still picture, if any, its old pane's. */
+  private moveTo(p: Page, to: Screen): void {
+    const from = p.in;
+    p.view.setVisible(false);
+    try {
+      from.win.contentView.removeChildView(p.view);
+    } catch {
+      // that window is gone
+    }
+    try {
+      to.win.contentView.addChildView(p.view);
+    } catch {
+      // that window is gone too (the app quitting): the page goes with its webContents' own end
+    }
+    p.in = to;
+    if (p.still) from.still(this.idOfView(p) ?? "", null); // (its old pane's picture taken away)
+    p.still = p.bare = false;
+  }
+  private idOfView(p: Page): string | undefined {
+    for (const [id, q] of this.pages) if (q === p) return id;
+    return undefined;
+  }
+
+  /** The platform's own window, the one the pages were made for: a new page's, and where a window's pages go as it goes. */
+  private get home(): Screen {
+    return this.screens[0];
+  }
+  /** The window page `wc`'s view is in -- or, a platform's page, the window it is the page of -- else the home one. */
+  private screenOf(wc: WebContents | null): Screen {
+    if (wc) {
+      const id = this.idOf(wc);
+      const p = id ? this.pages.get(id) : undefined;
+      if (p) return p.in;
+      const own = this.screens.find((sc) => sc.page === wc);
+      if (own) return own;
+    }
+    return this.home;
+  }
+
+  /** Window `win` added (step 29: an item of this platform's page in a window of its own, `page` its platform page):
+   * the pages its panes show placed in it from now on, as their panes say (`place` with it), its keys followed as the
+   * home window's are (`keysHome`). */
+  addWindow(win: BaseWindow, page: WebContents, shows: Shows): void {
+    if (this.screens.some((sc) => sc.win === win)) return;
+    const sc: Screen = { ...shows, win, page: null, stages: [], shield: null };
+    this.screens.push(sc);
+    this.followKeys(sc, page);
+  }
+  /** Window `win` going (an item's own window closed): its pages back into the home window, hidden -- the app's pages,
+   * and its agent's, kept open as they were -- and placed again as the panes say. Called as it closes, while its
+   * views can still be taken out of it. */
+  dropWindow(win: BaseWindow): void {
+    const sc = this.screens.find((x) => x.win === win);
+    if (!sc || sc === this.home) return;
+    this.screens.splice(this.screens.indexOf(sc), 1);
+    for (const p of this.pages.values()) if (p.in === sc) this.moveTo(p, this.home);
+    if (sc.shield) {
+      try {
+        sc.win.contentView.removeChildView(sc.shield);
+      } catch {
+        // gone with it
       }
-      this.win.contentView.addChildView(this.shield); // (again: on top)
-      this.shield.setBounds(shielded);
-      this.shield.setVisible(true);
-    } else this.shield?.setVisible(false);
+      sc.shield.webContents.close();
+    }
+    if (this.keys && sc.page === this.keys) this.keys = this.home.page;
+    this.place();
   }
 
   /** Covered page `p` pictured again at its pane's size now, after RESTILL_WAIT (one picture on the way at a time; one
@@ -610,7 +723,7 @@ export class Pages {
       p.stillAt = at; // (tried at this size: none to be had, not tried again till it changes)
       this.picture(p)
         .then((url) => {
-          if (url && p.still && this.pages.get(target) === p) this.still(target, url);
+          if (url && p.still && this.pages.get(target) === p) p.in.still(target, url);
         })
         .catch(() => {})
         .finally(again);
@@ -629,7 +742,7 @@ export class Pages {
       };
       const timer = setTimeout(done, STILL_WAIT);
       this.drawing.set(target, done);
-      this.still(target, url);
+      (this.pages.get(target)?.in ?? this.home).still(target, url);
     });
   }
 
@@ -723,16 +836,22 @@ export class Pages {
    * as a page shown does; or, a page out of sight -- which the Mac lets hold no keys once the window is in front -- none
    * holding them, the window's keys going nowhere. */
   keysHome(wc: WebContents): void {
-    this.platform = this.keys = wc;
+    this.keys = wc;
+    this.followKeys(this.home, wc);
+  }
+  /** Window `sc`'s platform page `wc`: where the keys go back to from a page of that window (`giveBack`), and a page
+   * that took them while that window was not in front decided on once it is (`keysHome`). */
+  private followKeys(sc: Screen, wc: WebContents): void {
+    sc.page = wc;
     wc.on("focus", () => (this.keys = wc));
-    this.win.on("focus", () => {
+    sc.win.on("focus", () => {
       const s = this.stray;
+      if (!s || (!s.isDestroyed() && this.screenOf(s) !== sc)) return; // (another window's: decided as that one comes)
       this.stray = null;
-      if (!s) return;
       setTimeout(() => {
-        if (s.isDestroyed() || !this.win.isFocused()) return;
+        if (s.isDestroyed() || !sc.win.isFocused()) return;
         if (s.isFocused()) this.decideKeys(this.idOf(s) ?? "", s);
-        else if (!this.platform?.isFocused() && ![...this.pages.values()].some((p) => p.view.webContents.isFocused()))
+        else if (!sc.page?.isFocused() && ![...this.pages.values()].some((p) => p.view.webContents.isFocused()))
           this.giveBack(s);
       }, STRAY_WAIT);
     });
@@ -760,19 +879,23 @@ export class Pages {
       this.keys = wc;
       return;
     }
-    if (!this.win.isFocused()) {
+    if (!this.screenOf(wc).win.isFocused()) {
       this.stray = wc;
       return;
     }
     this.giveBack(wc);
   }
 
-  /** The keys back from `from` to where the user had them: a page they pressed on, still shown, or the platform's. */
+  /** The keys back from `from` to where the user had them: a page they pressed on, still shown, or a platform's page --
+   * else the platform page of `from`'s window. */
   private giveBack(from: WebContents): void {
     const there = this.keys;
-    const theirs = there && there !== from && !there.isDestroyed() &&
-      (there === this.platform || !!this.pages.get(this.idOf(there) ?? "")?.view.getVisible());
-    const to = theirs ? there : this.platform;
+    const theirs =
+      there &&
+      there !== from &&
+      !there.isDestroyed() &&
+      (this.screens.some((sc) => sc.page === there) || !!this.pages.get(this.idOf(there) ?? "")?.view.getVisible());
+    const to = theirs ? there : this.screenOf(from).page;
     if (to && !to.isDestroyed()) to.focus();
   }
 }

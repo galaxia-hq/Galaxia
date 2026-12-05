@@ -10,6 +10,10 @@
 // text box) about a word: whether it is misspelled, and its fixes (the panel kit's ui.spellingCheck, for apps' panels: a word
 // clicked in a Notes line), and add one to the user's dictionary.
 //
+// It opens an item of the page -- an actor's pane, an app's panel -- in a window of the app's own (step 29: main.ts's
+// openWindow; the page's features/layout/windows.ts says what, and where its content goes), and closes the window it is
+// in once its item is closed there.
+//
 // And it hands the page the app menu's tab keys (New Tab, Close Tab: keys.ts's appMenu), for its screen tabs; the
 // user's presses on a native page, for it to close what floats over it (a menu, Settings), as a press on it would; and
 // the releases of the mouse's button over one, for a drag of the page's own let go there to end.
@@ -94,6 +98,10 @@ contextBridge.exposeInMainWorld("agApp", {
     return { misspelled, suggestions: misspelled ? webFrame.getWordSuggestions(w).slice(0, FIXES) : [] };
   },
   learn: (word: unknown) => ipcRenderer.send("ag:learn", aWord(word)),
+  // (step 29) an item in a window of its own -> whether one shows it now; this window closed (an item's own)
+  openWindow: (spec: unknown, at: unknown): Promise<boolean> =>
+    ipcRenderer.invoke("ag:open-window", { spec, at }).then((ok) => ok === true, () => false),
+  closeWindow: () => ipcRenderer.send("ag:close-window"),
   onKey: (cb: (key: string) => void) => {
     if (typeof cb === "function") tabKeys.add(cb);
   },

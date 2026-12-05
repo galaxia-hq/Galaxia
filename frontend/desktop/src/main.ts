@@ -6,7 +6,16 @@
 // another machine's Galaxia (Settings' Connect: servers.ts) gets a window of the app's own onto it -- its title the
 // machine's, its own Browser pages driven over its own link (that window's /api/desktop, its token), so a Browser of
 // that Galaxia draws its pages here.
-import { app, BrowserWindow, ipcMain, Menu, nativeTheme, shell, type WebContents } from "electron";
+//
+// AN ITEM IN A WINDOW OF ITS OWN (DESIGN.md, "Step 29"): a platform's page asking (its preload's agApp.openWindow: an
+// actor's pane or an app's panel dragged out of its window, or "Open in new window") gets a window of the app's own
+// holding that item alone -- its platform's page at the item's address (windows.ts), sharing the Browsers' pages and
+// link of the window it came from, each Browser page drawn in whichever window shows its panel. Closing it closes the
+// item (its pages handed back to that window, kept open).
+//
+// Every window of the app is opened in one place, `openWindow`, by what it shows: this home's Galaxia, another
+// machine's, or an item of either's page.
+import { app, BrowserWindow, ipcMain, Menu, nativeTheme, screen, shell, type WebContents } from "electron";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,6 +26,7 @@ import { editItems, spellingItems, tidy } from "./menu.ts";
 import { profileOf } from "./profile.ts";
 import { serverWindowAt, type ServerWindow } from "./servers.ts";
 import { notePage, show as showPlatform } from "./shown.ts";
+import { itemAddress, itemSpecOf, placeOf, sameItem, type Bounds, type ItemSpec } from "./windows.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const log = (...parts: unknown[]) => console.log(new Date().toISOString(), ...parts);
@@ -47,11 +57,22 @@ app.setPath("userData", profileOf(home));
  * it closes. */
 interface Shown {
   w: BrowserWindow;
+  /** what it shows: this home's Galaxia, a server's, or an item of either's page (`of`'s) */
+  kind: Showing["kind"];
   pages: Pages | null;
   link: Link | null;
   /** the server whose Galaxia it shows (null: this home's own) */
   server: ServerWindow | null;
+  /** an item's: the window whose platform's page it is an item of -- its Pages and Link -- and its spec */
+  of: Shown | null;
+  item: ItemSpec | null;
 }
+/** What a window is opened for (`openWindow`): this home's Galaxia, the app's main window; another machine's (27.2); an
+ * item of the page `of` shows, at `place` on the screen (29). */
+type Showing =
+  | { kind: "home" }
+  | { kind: "server"; server: ServerWindow }
+  | { kind: "item"; of: Shown; spec: ItemSpec; place: Bounds };
 
 let win: BrowserWindow | null = null; // this home's window
 let platform: URL | null = null;
@@ -63,14 +84,13 @@ const shownBy = (sender: WebContents): Shown | null => [...shown].find((s) => s.
 
 if (!app.requestSingleInstanceLock()) app.quit(); // one app per home: a second start shows the first one's window
 app.on("second-instance", () => {
-  if (!win) return void open();
+  if (!win) return void openWindow({ kind: "home" });
   if (win.isMinimized()) win.restore();
   win.focus();
 });
 
 // ---- the window's place, kept between runs ------------------------------------------------------------------------
 
-type Bounds = { x: number; y: number; width: number; height: number };
 const placeFile = () => path.join(app.getPath("userData"), "window.json");
 
 function savedPlace(): Partial<Bounds> {
@@ -115,7 +135,7 @@ function wire(w: BrowserWindow, own: () => string | null): void {
   w.webContents.setWindowOpenHandler(({ url }) => {
     const server = serverWindowAt(home, url);
     if (server) {
-      openServer(server);
+      openWindow({ kind: "server", server });
       return { action: "deny" };
     }
     // A platform page a link opens in a new tab: a window of its own, as in a browser -- with no preload, so a Browser
@@ -171,6 +191,23 @@ function show(w: BrowserWindow): Promise<void> {
   }, home);
 }
 
+/** A window brought in front of the user's. */
+function raise(w: BrowserWindow): void {
+  if (w.isMinimized()) w.restore();
+  w.show();
+  w.focus();
+}
+
+/** The origin of the platform whose page window `s` shows (an item's: its window's), if known yet. */
+const originOf = (s: Shown): string | null => (s.of ? originOf(s.of) : s.server ? s.server.origin : (platform?.origin ?? null));
+
+/** THE ONE PLACE a window of the app is opened, by what it shows (module doc) -> its window, or none. */
+function openWindow(what: Showing): Shown | null {
+  if (what.kind === "home") return openHome();
+  if (what.kind === "server") return openServer(what.server);
+  return openItem(what.of, what.spec, what.place);
+}
+
 /** A platform's window: `title`'s, its Browsers' pages in it, their downloads in `folder`'s apps' data folders. */
 function made(title: string, folder: string, server: ServerWindow | null, place: Partial<Bounds>): Shown {
   const w = new BrowserWindow({
@@ -189,8 +226,14 @@ function made(title: string, folder: string, server: ServerWindow | null, place:
   pages.onPress = () => !w.isDestroyed() && w.webContents.send("ag:pressed");
   pages.onRelease = () => !w.isDestroyed() && w.webContents.send("ag:released");
   pages.keysHome(w.webContents); // the keys given back to it from a page that took them unasked (an agent's at work)
-  const s: Shown = { w, pages, link: null, server };
+  const s: Shown = { w, kind: server ? "server" : "home", pages, link: null, server, of: null, item: null };
   shown.add(s);
+  // its items' windows closed before it -- their pages handed back to it as each closes (Pages.dropWindow) -- on a Mac
+  // only as the app quits (closing it hides it, they stay: openHome)
+  w.on("close", () => {
+    if (process.platform === "darwin" && s.kind === "home" && !quitting) return;
+    for (const x of [...shown]) if (x.of === s && !x.w.isDestroyed()) x.w.close();
+  });
   w.on("closed", () => {
     s.link?.stop();
     s.pages?.forget();
@@ -201,7 +244,8 @@ function made(title: string, folder: string, server: ServerWindow | null, place:
   return s;
 }
 
-function open(): void {
+/** This home's window: the app's main one, its place kept between runs. */
+function openHome(): Shown {
   const s = made("Galaxia", home, null, savedPlace());
   const w = (win = s.w);
   keepPlace(w);
@@ -216,17 +260,16 @@ function open(): void {
   });
   w.on("closed", () => (win = null));
   void show(w);
+  return s;
 }
 
 /** A window onto a server's Galaxia (module doc): the one open shown, else one made -- its page loaded, its link to that
  * window's platform started with its token. Closing it closes it (its Browsers' pages pause until it is opened again). */
-function openServer(server: ServerWindow): void {
-  const had = [...shown].find((s) => s.server?.machine === server.machine);
+function openServer(server: ServerWindow): Shown {
+  const had = [...shown].find((s) => s.kind === "server" && s.server?.machine === server.machine);
   if (had && had.server?.origin === server.origin) {
-    if (had.w.isMinimized()) had.w.restore();
-    had.w.show();
-    had.w.focus();
-    return;
+    raise(had.w);
+    return had;
   }
   had?.w.close(); // (one onto that machine's window from before: its address has changed)
   const s = made(`Galaxia · ${server.machine}`, server.folder, server, { width: 1440, height: 900 });
@@ -235,12 +278,73 @@ function openServer(server: ServerWindow): void {
   s.link = new Link(s.pages as Pages, `ws://${new URL(server.origin).host}/api/desktop`, () => appToken(server.folder), log);
   s.link.start();
   void s.w.loadURL(`${server.origin}/`).catch((err: Error) => note(s.w, `${server.machine}'s Galaxia: ${err.message}`));
+  return s;
+}
+
+/** An item of the page window `of` shows, in a window of its own at `place` (module doc): the one showing it already
+ * brought in front, else one made -- its page at the item's address, the Browsers' pages `of`'s, each drawn in this
+ * window while its panel is here. Closed, its pages go back to `of`'s window, kept open; its item closed with it. */
+function openItem(of: Shown, spec: ItemSpec, place: Bounds): Shown | null {
+  const origin = originOf(of);
+  if (!origin || of.w.isDestroyed()) return null;
+  const had = [...shown].find((s) => s.of === of && s.item && sameItem(s.item, spec));
+  if (had) {
+    raise(had.w);
+    return had;
+  }
+  const w = new BrowserWindow({
+    ...place,
+    useContentSize: true,
+    title: spec.name || "Galaxia",
+    icon: ICON,
+    backgroundColor: nativeTheme.shouldUseDarkColors ? "#1b1b1d" : "#fafafa",
+    webPreferences: { contextIsolation: true, sandbox: true, preload: path.join(HERE, "preload.cjs") },
+  });
+  const s: Shown = { w, kind: "item", pages: of.pages, link: of.link, server: of.server, of, item: spec };
+  shown.add(s);
+  const tell = (channel: string, ...args: unknown[]) => !w.isDestroyed() && w.webContents.send(channel, ...args);
+  of.pages?.addWindow(w, w.webContents, {
+    zoom: () => (w.isDestroyed() ? 1 : w.webContents.getZoomFactor()),
+    still: (target, url) => tell("ag:still", { target, url }),
+    pressed: () => tell("ag:pressed"),
+    released: () => tell("ag:released"),
+  });
+  wire(w, () => originOf(of));
+  w.on("close", () => of.pages?.dropWindow(w)); // (its views still to be had: before it is gone)
+  w.on("closed", () => shown.delete(s));
+  void w.loadURL(itemAddress(origin, spec)).catch((err: Error) => note(w, `${spec.name || "This item"}: ${err.message}`));
+  return s;
+}
+
+/** Where an item's window goes, asked by window `from`'s page (`at`: its content's place in that page's pixels): on the
+ * display under that point, kept whole there (windows.ts's placeOf). */
+function itemPlace(from: Shown, at: unknown): Bounds {
+  const content = from.w.getContentBounds(),
+    zoom = from.w.webContents.getZoomFactor();
+  const anywhere = { x: -1e6, y: -1e6, width: 2e6, height: 2e6 };
+  const point = placeOf(at, content, zoom, anywhere);
+  return placeOf(at, content, zoom, screen.getDisplayNearestPoint({ x: point.x, y: point.y }).workArea);
 }
 
 // Where a window's Browser panes are, from its preload: each pane's page placed over it (scaled by the page's zoom: the
 // page tells them in its own pixels).
 ipcMain.on("ag:stages", (event, stages: Stage[]) => {
-  shownBy(event.sender)?.pages?.place(stages);
+  const s = shownBy(event.sender);
+  s?.pages?.place(stages, s.w);
+});
+// A platform's page asking for an item of its own in a window of its own (its preload's agApp.openWindow: windows.ts's
+// spec, where its content goes) -> whether one shows it now. An item window's page asks for its platform's window.
+ipcMain.handle("ag:open-window", (event, asked: unknown) => {
+  const from = shownBy(event.sender);
+  const a = (asked && typeof asked === "object" ? asked : {}) as { spec?: unknown; at?: unknown };
+  const spec = itemSpecOf(a.spec);
+  if (!from || !spec) return false;
+  return openWindow({ kind: "item", of: from.of ?? from, spec, place: itemPlace(from, a.at) }) !== null;
+});
+// An item window's page asking to be closed: its item closed in it (its ×, Close Tab).
+ipcMain.on("ag:close-window", (event) => {
+  const s = shownBy(event.sender);
+  if (s?.kind === "item") s.w.close();
 });
 // A pane's still picture drawn by the platform (preload.cts): its page may now be hidden under it.
 ipcMain.on("ag:still-drawn", (event, target: unknown) => {
@@ -282,19 +386,24 @@ function menu(): void {
   Menu.setApplicationMenu(Menu.buildFromTemplate(appMenu(process.platform === "darwin", (key, w) => {
     const bw = w instanceof BrowserWindow ? w : BrowserWindow.getFocusedWindow();
     if (!bw || bw.isDestroyed()) return;
-    if (shownBy(bw.webContents)) bw.webContents.send("ag:key", key);
-    else if (key === "closeTab") bw.close();
+    const s = shownBy(bw.webContents);
+    // (an item's window: its item alone, so a new tab is its platform's window's)
+    const to = s?.kind === "item" && key === "newTab" && s.of && !s.of.w.isDestroyed() ? s.of : s;
+    if (to) {
+      if (to !== s) raise(to.w);
+      to.w.webContents.send("ag:key", key);
+    } else if (key === "closeTab") bw.close();
   })));
 }
 
 app.whenReady().then(() => {
   app.dock?.setIcon(ICON); // (Electron's own, unpackaged, else)
   menu();
-  open();
+  openWindow({ kind: "home" });
 });
 app.on("before-quit", () => (quitting = true)); // Cmd+Q: the window closes, its pages with it (the Browsers pause)
 app.on("activate", () => {
-  if (!win) open();
+  if (!win) openWindow({ kind: "home" });
   else win.show();
 });
 app.on("window-all-closed", () => {

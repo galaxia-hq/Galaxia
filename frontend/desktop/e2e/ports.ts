@@ -14,7 +14,7 @@ const PLATFORMS = 4;
 /** The apps a home of these tests can have: Galaxia's own, and the ones e2e/apps.ts installs. */
 const APPS = ["browser", "chat", "groups", "launcher", "monitor", "notes", "notifications", "settings", "sidebar"];
 /** Each spec's block, by its name. */
-const SPECS = ["app", "browser", "drag", "links", "spelling", "tasks"];
+const SPECS = ["app", "browser", "drag", "links", "spelling", "tasks", "windows"];
 
 /** A port nothing listens on now, as the system gives one. */
 export const freePort = () =>

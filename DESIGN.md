@@ -10881,6 +10881,74 @@ is in use.
   main's own run/address.json, and anything else it names by 127.0.0.1, is the main machine's, as an agent's dev server
   there: not rewritten, and not reachable from this machine through the window.
 
+#### Step 29: an item in a window of its own
+
+**The user's, 2026-12-05.** In the desktop app, an app's panel or an actor's pane dragged out of the window becomes a
+window of its own holding just that panel, as a tab dragged out of Chrome does; closing that window closes the panel.
+Built so that other things open in a window of their own the same way later (a file clicked: Files in a new window).
+The desktop app only: a browser's page offers none of it.
+
+##### Summary
+
+- **What a window shows is a spec** (compositor core/model/layout-window.ts): `{kind: "item", group, item, task,
+  view?, app?, shut?, name?}` -- the item (an actor's channel, an app's `app:<id>`), the key of its task as the opener
+  read it, its pane's view, its app, an actor of its task to keep out of sight with an app's panel, its name. Every
+  opener hands the desktop app a spec; the desktop app hands it back to the window's page in its address
+  (`?window=<the spec as JSON>`). A link opened in a window of its own, or a screen tab dragged out, is another kind.
+- **The openers** (features/layout/windows.ts, moves.ts), offered only where the desktop app's preload gives
+  `agApp.openWindow` and the page is a main window's: "Open in new window" in a pane's menu (its head right-clicked) and
+  an app row's (the Sidebar's, as panels have no head); a pane dragged out of the window by its head and let go there
+  (one alone in the window too: carried for that alone, as it has nowhere to go in it); an item's row of the Sidebar's
+  dragged out (an app's panel's way out by drag). Where its content goes is said in the page's pixels: under the pointer
+  as it was let go, the point held kept under it, as big as the panel was; from a menu, over the panel, 24 px down and
+  right. Once the desktop app has made the window, the panel is closed in the main window as its x closes it (its actor,
+  its app, go on; the list opens them there again).
+- **The window's page** is the platform's own page: its layout (core/store/layout.ts) one screen tab of the item's task
+  with that item alone open, made from the spec and kept in the window's own sessionStorage -- through a reload of it,
+  gone with it -- never the localStorage layout the main window keeps; no top bar, list or tab bar
+  (`:root[data-window]`); none of the screen's own places (Sidebar, Notifications) nor notifications of its own: the
+  main window's; titled after its item. Its item closed (its x, Close Tab, ⌘W) -- shown once, then gone -- it asks the
+  desktop app to close the window (`agApp.closeWindow`). New Tab there goes to its main window.
+- **The desktop app opens every window in one place**, main.ts's `openWindow(showing)`: `{kind: "home"}` (this home's
+  Galaxia, the main window), `{kind: "server", server}` (27.2's window onto another machine's Galaxia), `{kind:
+  "item", of, spec, place}` (an item of the page window `of` shows). A window is a `Shown` {w, kind, pages, link,
+  server, of, item}. An item's window is a Shown of its opener's platform: its page at the item's address there, and
+  the Pages and Link of the window it came from -- one platform has one desktop link -- not stopped or forgotten as it
+  closes. One window per item: asked again, the one showing it comes in front. Placed on the display under its point,
+  at least 360 x 280, kept whole on that display (windows.ts's placeOf).
+- **A Browser's native pages go with their panel** (browsers.ts): Pages keeps each window its pages are shown in
+  (`addWindow`, `dropWindow`) -- where its panes are, its page's zoom, the still pictures and presses it is told of, its
+  shield over a held page, where its keys go back to -- and each page is in one window: the one whose panes last showed
+  it (moved into it as a pane there shows it), else the one it was made in (a popup: its opener's). A page no pane shows
+  stays hidden where it is. A download goes to the platform as before (the link's); a site's permission ask, and the
+  key-handling's "back to the platform's page", are of the window the page is in.
+- **Closing**: an item's window closed hands its pages back to its main window (hidden, kept open: the Browser and its
+  agent go on, and the panel opened again there shows them at once) and closes its item, as the user asked. The main
+  window closed on a Mac is hidden, as before: its item windows stay, working (its Pages and Link stay). Quitting, or
+  closing the main window elsewhere, closes its item windows first -- their pages handed back before it goes, then
+  paused with the rest as the link stops, and opened again with the app. Item windows are not opened again at the next
+  start: closing them closed their items.
+
+##### Not done
+
+- A screen tab, or a task, dragged out into a window (its own work area there): the spec's next kind.
+- A link or a file opened in a window of its own (Files there): a `link` kind, its page routing the link as a click in
+  it would.
+- The window following the pointer while it is dragged, as Chrome's does: it appears where the drag is let go.
+- Dragging a panel from one window into another.
+
+##### As built
+
+- Compositor: core/model/layout-window.ts (the spec, its layout), core/store/layout.ts (where the layout is kept),
+  features/layout/windows.ts (the openers, the window's page), moves.ts (the menus' item, the drags out), page-start.ts
+  and app/start.ts (no slots or notifications in a window), new-tab.ts, page.css. Tests: layout-window.test.ts, Chromium
+  e2e/own-window.spec.ts (6: the menus, a pane's drag out and an item row's, the window's page alone and its own layout,
+  none in a browser).
+- Desktop: main.ts (`openWindow`, ag:open-window, ag:close-window, the menu's keys), browsers.ts (Pages' windows),
+  preload.cts (`openWindow`, `closeWindow`), windows.ts (the spec checked, the address, the place) and its tests,
+  e2e/windows.spec.ts (a pane in a window of the app's own, closed with it; a Browser's panel taken there with its
+  native page drawn over it, the page handed back still open as the window closes, shown again with its panel).
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
