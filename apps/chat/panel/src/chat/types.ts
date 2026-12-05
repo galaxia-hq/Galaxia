@@ -12,6 +12,7 @@ import type { PaneActsProps } from "./side/PaneActs";
 // its files and commands (/api/files), the actor (the home's), Chat's view (the stream's `chat`).
 export type {
   Actor,
+  Artifact,
   CallRun,
   ChatView,
   Command,

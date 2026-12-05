@@ -1,7 +1,8 @@
 // What the agent said in a turn, under the user's message: a message, folded to its first line (the last whole until a
 // click folds it); a run of its thinking, drawn as one with "Thought:" before its first line; its harness's own notes
-// among them; a subagent it started as an actor, a card (Subagent); and the turn's latest call, while it has said and
-// thought nothing readable since.
+// among them; a subagent it started as an actor, a card (Subagent); what it made for the user to look at that its reply
+// doesn't show already (a page it published), a card (artifacts/ArtifactCard.tsx); and the turn's latest call, while it
+// has said and thought nothing readable since.
 import { firstLine } from "@galaxia/ui/format";
 import { Markdown } from "@galaxia/ui/Markdown";
 import { unplanned } from "@galaxia/ui/md";
@@ -13,6 +14,7 @@ import type { Reply as ReplyData, Turn } from "./types";
 import { currentOf } from "./view";
 import { livePages } from "./page-errors";
 import { turnsOf } from "./view";
+import { ArtifactCard } from "./artifacts/ArtifactCard";
 
 /** The harness's own notes in a turn (files.py's `_note`), each a line among the messages, folded to it. */
 export const NOTED: Record<string, string> = {
@@ -24,13 +26,17 @@ const noted = (kind: string) => Object.hasOwn(NOTED, kind);
 
 /** a subagent it started as an actor (the agent layer's `spawned` with `actor`: actors_new) */
 export const SUBAGENT = "subagent";
+/** something it made for the user to look at, shown by a card of its own (@galaxia/turns' artifacts.ts: a page it
+ * published, where its call came back) */
+export const ARTIFACT = "artifact";
 
-/** Whether a reply is drawn: a message, a note, a subagent, or thinking with something to read (encrypted thinking has
- * nothing). */
+/** Whether a reply is drawn: a message, a note, a subagent, an artifact, or thinking with something to read (encrypted
+ * thinking has nothing). */
 export const drawn = (r: ReplyData): boolean =>
   r.kind === "text" ||
   noted(r.kind) ||
   (r.kind === SUBAGENT && !!r.id) ||
+  (r.kind === ARTIFACT && !!r.artifact) ||
   (r.kind === "thinking" && (r.texts || []).length > 0);
 
 /** A message, or a run of thinking; `main`, the turn's last message: shown whole until a click folds it, which is kept
@@ -41,6 +47,7 @@ export function Reply({ r, i, n, main = false }: { r: ReplyData; i: number; n: n
   const id = `fl-${main ? "m" : "r"}-${n}-${i}`;
   if (noted(r.kind)) return <Noted r={r} id={id} />;
   if (r.kind === SUBAGENT) return <Subagent r={r} id={id} latest={latest} />;
+  if (r.kind === ARTIFACT) return <ArtifactCard a={r.artifact!} id={id} />;
   const thought = r.kind !== "text",
     text = thought ? (r.texts || []).join("\n\n") : r.text || "";
   return (

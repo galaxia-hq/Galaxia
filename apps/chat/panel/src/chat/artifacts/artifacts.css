@@ -1,0 +1,97 @@
+/* What an agent made for the user to look at (chat/artifacts/): a card among a turn's replies, as a subagent's is
+   (files-view.css's .fl-sub-card), and a list of them one line each (below the conversation, in Details). */
+.art-card {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+  margin: 6px 0 4px;
+  padding: 6px 12px;
+  background: var(--surface);
+  border: 1px solid var(--ring);
+  border-radius: 8px;
+  color: var(--ink);
+  text-decoration: none;
+  font: inherit;
+  text-align: left;
+}
+a.art-card,
+button.art-card {
+  cursor: pointer;
+}
+a.art-card:hover,
+button.art-card:hover {
+  background: var(--wash);
+}
+a.art-card:focus-visible,
+button.art-card:focus-visible {
+  outline: 2px solid var(--muted);
+  outline-offset: 1px;
+}
+.art-card .art-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+.art-card .art-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.art-card .art-kind {
+  font-size: 0.82em;
+  color: var(--muted);
+}
+.art-card .art-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.art-card.gone .art-title {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
+/* a list: one line each, no box of its own */
+.art-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.art-card.line {
+  margin: 0;
+  padding: 3px 8px;
+  border-color: transparent;
+  background: none;
+  width: 100%;
+  box-sizing: border-box;
+}
+.art-card.line .art-body {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 8px;
+}
+.art-card.line .art-kind {
+  flex: none;
+}
+
+/* where a live page opened from a list is, flashed once */
+.art-flash {
+  animation: art-flash 1.2s ease-out 1;
+  border-radius: 6px;
+}
+@keyframes art-flash {
+  0%,
+  40% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--muted) 55%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .art-flash {
+    animation: none;
+  }
+}

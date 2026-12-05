@@ -87,6 +87,8 @@ export type Files = Schemas["Files"];
 /** A turn: the user's message, what the agent said and did, how it ended. */
 export type Turn = Schemas["Turn"];
 export type Reply = Schemas["Reply"];
+/** What an agent made for the user to look at (@galaxia/turns' artifacts.ts): a turn's, and the view's whole. */
+export type Artifact = Schemas["Artifact"];
 /** What the agent does now: a call, or thinking. */
 export type Doing = Schemas["Doing"];
 /** What an actor's turn is doing, from its calls (Chat's backend's work.ts `summary`). */

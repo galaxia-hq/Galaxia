@@ -62,6 +62,8 @@ export interface DetailsFeed {
   current: string;
   /** when the page draws it (seconds): a build still running lasts until then */
   now: number;
+  /** what the agent made for the user to look at in all its turns, the latest said first (Chat's view's `artifacts`) */
+  artifacts?: api.Artifact[];
 }
 
 /** What the panel calls of the page. */

@@ -10,6 +10,7 @@ import type { PageActor, Pane } from "../core/page/types";
 import { chatCard, chatAtEnd, chatToEnd } from "../chat/chat";
 import { linesDue, interrupt } from "../chat/files-view";
 import { CHAT_VIEWS, chatView, setChatView } from "../chat/views";
+import { viewOf } from "../chat/data";
 import { drawDetails } from "../details/mount";
 import { useNotes } from "../transcript/TranscriptView";
 import { chatMin } from "./mini";
@@ -138,6 +139,7 @@ function detailsPanel(p: Pane, info: PageActor | Record<string, never>): HTMLEle
       views,
       current: chatView(forChat(p)).id,
       now: Date.now() / 1000,
+      artifacts: (paneKey(p) && viewOf(paneKey(p)!)?.artifacts) || [],
     } as Parameters<typeof drawDetails>[0],
     detailsHost(p),
   );

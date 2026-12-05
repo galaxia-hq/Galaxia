@@ -13,7 +13,7 @@
 import { clip, pySlice, rstrip, strip } from "./text.ts";
 import { Kind, Shape, type Obj, type Part, type Sender } from "./types.ts";
 import { ok, summary, type Act } from "./work.ts";
-import { keep } from "./artifacts.ts";
+import { ARTIFACT, keep } from "./artifacts.ts";
 
 export const HELD_SECONDS = 30;
 export const COMMAND_OUTPUT = 4000;
@@ -438,6 +438,12 @@ export function pass(ctx: PassContext, evs: Ev[], carry: Carry | null, final: bo
       const k = o !== undefined ? bisectLeft(places, o) : places.length;
       r.after = k ? h.marks[k - 1][1] : 0;
     }
+    // what it made for the user to look at: after its messages, under the last (never folded away with the earlier)
+    if (h.head.replies.some((r) => r.kind === ARTIFACT))
+      h.head.replies = [
+        ...h.head.replies.filter((r) => r.kind !== ARTIFACT),
+        ...h.head.replies.filter((r) => r.kind === ARTIFACT),
+      ];
   }
   if (final)
     for (const s of ctx.stops) {

@@ -1152,6 +1152,29 @@ export interface components {
       now?: number;
     };
     /**
+     * Artifact
+     * @description (AgentAPI 10.13) What an agent made for the user to look at, as Chat's view keeps it (@galaxia/turns'
+     *     artifacts.ts; found in its messages by the agent layer's finders, knowledge/history/artifacts.py): its kind, which
+     *     picks how Chat shows it (chat/artifacts/registry.ts), its key, title, what was done to it (its first action kept),
+     *     its version, what showing it needs; when it was last said, the event that said it, and its turn.
+     */
+    Artifact: {
+      /** @description "page" (a published claude.ai page), "doc" (a Claude Doc), "html" (a page drawn live in a reply), ... */
+      kind: string;
+      key: string;
+      title: string;
+      /** @description "made", "changed" or "deleted" */
+      action: string;
+      version: string | null;
+      /** @description a page's or a doc's {url}; an html page's {index}, its place among its reply's live blocks */
+      show: {
+        [key: string]: unknown;
+      };
+      at: number | null;
+      row: number | null;
+      n?: number | null;
+    };
+    /**
      * AskOption
      * @description An option of a question, as its harness recorded it.
      */
@@ -1415,6 +1438,8 @@ export interface components {
       /** @description the message Esc took back, before any of its answer came */
       taken_back: components["schemas"]["TakenBack"] | null;
       version: unknown[];
+      /** @description what the agent made for the user to look at in all its turns, the latest said first */
+      artifacts?: components["schemas"]["Artifact"][];
     };
     /**
      * Command
@@ -2171,6 +2196,8 @@ export interface components {
       name?: string | null;
       /** @description a subagent's (kind "subagent": an actor its turn started): the actor's id */
       id?: string;
+      /** @description an artifact's (kind "artifact": a page it published, its card where its call came back) */
+      artifact?: components["schemas"]["Artifact"];
       /** @description how many of the turn's calls came before it */
       after: number;
     };
@@ -2593,6 +2620,8 @@ export interface components {
       began?: number | null;
       /** @description its message another agent's, or a watch's news: who it is from */
       sender?: components["schemas"]["Sender"];
+      /** @description what it made for the user to look at, once each */
+      artifacts?: components["schemas"]["Artifact"][];
     };
     /**
      * TurnFile

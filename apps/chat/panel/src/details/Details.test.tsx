@@ -108,6 +108,32 @@ describe("the Details panel", () => {
     expect(node.querySelector("#details-gatherer .desc-cell")!.textContent).toBe("no model");
   });
 
+  it("lists what the agent made for the user to look at, after its facts; none, no part", () => {
+    const page = {
+      kind: "page",
+      key: "b680b2ae",
+      title: "Platform file map",
+      action: "changed",
+      version: "v2",
+      show: { url: "https://claude.ai/artifact/PY6pvhQbA3y95JFVp1rkod" },
+      at: 900,
+      row: 12,
+      n: 3,
+    };
+    const { node } = drawn(feed({ artifacts: [page] }));
+    expect([...node.querySelectorAll(".drawer-part > h4")].map((h) => h.firstChild!.textContent)).toEqual([
+      "Artifacts",
+      "Actor",
+      "Context",
+      "Gatherer",
+    ]);
+    const card = node.querySelector<HTMLAnchorElement>("#details-artifacts .art-list a.art-card")!;
+    expect(card.getAttribute("href")).toBe(page.show.url);
+    expect(card.textContent).toBe("Page · UpdatedPlatform file map");
+    document.body.replaceChildren();
+    expect(drawn(feed({ artifacts: [] })).node.querySelector("#details-artifacts")).toBeNull();
+  });
+
   it("says why there is nothing to show for an actor with no calls", () => {
     const { node } = drawn(feed({ agent: { error: "no database for gatherer 'demo'" } }));
     expect(node.querySelector(".empty")!.textContent).toBe("no database for gatherer 'demo'");

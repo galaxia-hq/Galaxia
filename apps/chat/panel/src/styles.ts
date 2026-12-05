@@ -8,6 +8,7 @@ import "./frame/panes.css";
 import "./transcript/transcript.css";
 import "./frame/list.css";
 import "./chat/chat.css";
+import "./chat/artifacts/artifacts.css";
 import "./terminal/terminal.css";
 import "./frame/top.css";
 import "./chat/files-view.css";

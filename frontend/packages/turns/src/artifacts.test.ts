@@ -116,10 +116,11 @@ describe("a pass over the agent layer's events", () => {
         ["html", 4],
       ],
     );
+    // its card after the turn's messages, under the last (never folded away with the earlier); `after` its own
     assert.deepEqual(
       t.replies.map((r) => r.kind),
-      [ARTIFACT, "text"],
+      ["text", ARTIFACT],
     );
-    assert.equal(t.replies[0].after, 1); // (after the turn's one call)
+    assert.equal(t.replies[1].after, 1); // (after the turn's one call)
   });
 });

@@ -1,5 +1,6 @@
 // The Details panel, beside an actor's Chat: the agent's own section (Own.tsx: its harness, its executor, the apps
-// given to it), the history's other views and the actor's facts, then its calls (Actor), what the model was sent
+// given to it), the history's other views and the actor's facts, what it made for the user to look at (Artifacts: the
+// Chat view's, chat/artifacts/), then its calls (Actor), what the model was sent
 // (Context: what `/context` in the message box opens), and what ag did for it (Gatherer) -- one part under another. No ×
 // of its own: the pane head's Details button (pressed while it is open) closes it, as Esc does.
 import type { ReactNode } from "react";
@@ -9,6 +10,7 @@ import { canChat, runnableNames } from "../core/model/harness";
 import { INLINE, NOT_COUNTED, uncounted } from "../core/model/items";
 import { parse } from "../core/model/keys";
 import { StrokeIcon } from "@galaxia/ui/Icon";
+import { ArtifactList } from "../chat/artifacts/ArtifactList";
 import { AgentSection } from "./Own";
 import { ContextCard, SizeCard, type CallsOf } from "./Context";
 import { Decomposition } from "./Decomposition";
@@ -323,6 +325,11 @@ export function DetailsPanel({ feed, host }: { feed: DetailsFeed; host: DetailsH
         <AgentSection feed={feed} host={host} />
         <MoreViews feed={feed} host={host} />
         <Facts feed={feed} />
+        {feed.artifacts?.length ? (
+          <Part id="artifacts" name="Artifacts" what="what it made for you to look at">
+            <ArtifactList artifacts={feed.artifacts} />
+          </Part>
+        ) : null}
         {!a || !a.reads ? (
           <div className="empty">
             {(got && failed(got) && got.error) ||
