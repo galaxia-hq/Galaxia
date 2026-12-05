@@ -33,8 +33,7 @@ export function machinesOf(listed: Listed[], details: Details[], running: Record
 }
 
 /** A machine's name as shown: the home's own as the home calls it (its `label`: else This Mac), another its name. */
-export const nameOf = (m: Pick<Machine, "name" | "label">): string =>
-  m.label || (m.name === LOCAL ? THIS_MAC : m.name);
+export const nameOf = (m: Pick<Machine, "name" | "label">): string => m.label || (m.name === LOCAL ? THIS_MAC : m.name);
 /** The home's own machine's name inside a sentence ("this Mac", or what the home calls it): `all` the machines shown. */
 export const homeMachine = (all: readonly Pick<Machine, "name" | "label">[]): string =>
   inSentence(nameOf(all.find((x) => x.name === LOCAL) ?? { name: LOCAL }));
