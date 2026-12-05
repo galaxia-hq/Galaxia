@@ -2,7 +2,8 @@
 (a socketpair here), each to what it names at the far end -- a Unix socket, a port -- with its window, so a channel
 whose connection does not read stalls no other; a close carried once what was sent has gone; a channel the far end
 cannot connect refused in the words its opener gave; an end that hears nothing, or whose pipe closes, ends with its
-channels; and `galaxia attach --link`, the far end, starting a machine's supervisor and carrying a channel to it."""
+channels; and `galaxia attach --link`, the far end, starting a machine's supervisor and carrying a channel to it;
+and (27.3) the way back: a command the far end's side asks for, run at the near end while it is lent."""
 
 import json
 import os
@@ -306,6 +307,91 @@ class AttachTest(unittest.TestCase):
                 sv.connect(there).shutdown()
                 until(lambda: sv.running(there) is None, 15)
             shutil.rmtree(tmp, ignore_errors=True)
+
+
+class WayBackTest(unittest.TestCase):
+    """(step 27.3) The way back: the far end's run/back.sock (attach.py), each connection a channel the far end opens,
+    run by the near end's opener (back.py's Runner) while it is lent -- the client run as the server's home runs it."""
+
+    def setUp(self):
+        from galaxia.core.link import attach, back
+        self.back = back
+        self.tmp = tempfile.mkdtemp(prefix="gx-back-")
+        self.lent = True
+        self.runners = []
+        pipe_near, pipe_far = socket.socketpair()
+        self.pipes = (pipe_near, pipe_far)
+        self.far = channels.Mux(pipe_far.fileno(), pipe_far.fileno(), first=2, name="far").start()
+        self.listener = attach._back(self.tmp, self.far)
+        self.sock = os.path.join(self.tmp, "run", "back.sock")
+        self.mine = near.Link(pipe_near.fileno(), pipe_near.fileno(), opener=self.opener).start()
+
+    def opener(self, to):
+        if to != "back" or not self.lent:
+            raise OSError(1, "not lent to it")
+        here, there = socket.socketpair()
+        self.runners.append(self.back.Runner(there).start())
+        return here, False
+
+    def tearDown(self):
+        for r in self.runners:
+            r.stop()
+        self.listener.close()
+        for end in (self.mine, self.far):
+            end.stop("the test's end")
+            end.ended.wait(5)
+        for p in self.pipes:
+            p.close()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def client(self, *words, stdin=subprocess.PIPE):
+        return subprocess.Popen([sys.executable, "-m", "galaxia.core.link.back", self.sock, *words], stdin=stdin,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=ROOT,
+                                env=dict(os.environ, PYTHONPATH=ROOT))
+
+    def test_its_socket_is_its_user_s_alone(self):
+        self.assertEqual(os.stat(self.sock).st_mode & 0o777, 0o600)
+
+    def test_a_command_runs_at_the_near_end_its_input_output_and_code_carried(self):
+        p = self.client("cat;", "echo", "done", ">&2;", "exit", "3")
+        out, err = p.communicate(b"hello\n" * 1000, timeout=30)
+        self.assertEqual((out, err, p.returncode), (b"hello\n" * 1000, b"done\n", 3))
+
+    def test_its_words_are_one_line_for_the_shell_there_as_ssh_s_are(self):
+        p = self.client("printf", "'%s|'", "'a b'", "c", stdin=subprocess.DEVNULL)
+        out, _ = p.communicate(timeout=30)
+        self.assertEqual((out, p.returncode), (b"a b|c|", 0))
+
+    def test_much_crosses_whole_both_ways(self):
+        data = os.urandom(3 * 1024 * 1024)
+        p = self.client("cat")
+        out, _ = p.communicate(data, timeout=60)
+        self.assertEqual((len(out), out == data, p.returncode), (len(data), True, 0))
+
+    def test_not_lent_it_is_refused_in_the_near_end_s_words(self):
+        self.lent = False
+        p = self.client("echo", "never", stdin=subprocess.DEVNULL)
+        out, err = p.communicate(timeout=30)
+        self.assertEqual((out, p.returncode), (b"", 255))
+        self.assertIn(b"refused: not lent to it", err)
+
+    def test_taken_back_its_command_ends_at_once(self):
+        p = self.client("sleep", "30;", "echo", "late", stdin=subprocess.DEVNULL)
+        self.assertTrue(until(lambda: self.runners and self.runners[0].proc is not None))
+        began = time.time()
+        self.runners[0].stop()
+        out, _ = p.communicate(timeout=20)
+        self.assertLess(time.time() - began, 10)
+        self.assertEqual((out, p.returncode), (b"", 255))
+        self.assertIsNotNone(self.runners[0].proc.poll())
+
+    def test_its_client_gone_its_command_ends(self):
+        p = self.client("sleep", "30", stdin=subprocess.DEVNULL)
+        self.assertTrue(until(lambda: self.runners and self.runners[0].proc is not None))
+        p.kill()
+        p.wait()
+        self.assertTrue(self.runners[0].ended.wait(15))
+        self.assertIsNotNone(self.runners[0].proc.poll())
 
 
 if __name__ == "__main__":

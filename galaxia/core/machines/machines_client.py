@@ -1,4 +1,4 @@
-"""machines 1.2's clients and types: GENERATED from galaxia/core/machines/machines.json by `python -m
+"""machines 1.3's clients and types: GENERATED from galaxia/core/machines/machines.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -18,7 +18,7 @@ from galaxia.utils import rpc
 from galaxia.utils.rpc import aio
 
 INTERFACE = "machines"
-VERSION = "1.2"
+VERSION = "1.3"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -156,6 +156,8 @@ class Server(TypedDict):
     """when it was started"""
     commit: Optional[str]
     """the commit of the checkout copied there"""
+    lent: Optional[str]
+    """(1.3) the name this machine is listed by in that home while it is lent to it; null: not lent"""
 
 
 ERRORS: Dict[str, Type[rpc.Error]] = {}
@@ -235,6 +237,21 @@ class Handlers(Protocol):
     def servers(self) -> List[Server]:
         """Each Galaxia home started on a machine, with whether its platform answers now (asked there, the answer kept
         20 s)."""
+        ...
+
+    def lend(self, name: str, named: Optional[str] = None) -> Job:
+        """(1.3) This machine lent to the Galaxia home started on machine `name`, as a job: from now on the way back
+        over that machine's link is answered (each a command run here, as this machine's user), and that home lists this
+        machine as `named` (default: what this home calls its machine, else its host name), its Galaxia folder here
+        <home>/windows/<name>/node; done once that home reaches it. Invalid: the machine not reachable now, or `named`
+        not a name, or that home lists another machine by it. not_found: no home was started there."""
+        ...
+
+    def unlend(self, name: str) -> Job:
+        """(1.3) This machine taken back from the Galaxia home on machine `name`: at once, each command the way back
+        runs here for it ended and new ones refused; then, as a job, the machine it lists removed there (where lending
+        listed it) and the supervisor of its folder here stopped, with what it ran. not_found: this machine is not lent
+        to it."""
         ...
 
 
@@ -319,6 +336,21 @@ class Client:
         """Each Galaxia home started on a machine, with whether its platform answers now (asked there, the answer kept
         20 s)."""
         return cast(List[Server], self.rpc.call("servers", {}, timeout=timeout))
+
+    def lend(self, name: str, named: Optional[str] = None, *, timeout: Optional[float] = None) -> Job:
+        """(1.3) This machine lent to the Galaxia home started on machine `name`, as a job: from now on the way back
+        over that machine's link is answered (each a command run here, as this machine's user), and that home lists this
+        machine as `named` (default: what this home calls its machine, else its host name), its Galaxia folder here
+        <home>/windows/<name>/node; done once that home reaches it. Invalid: the machine not reachable now, or `named`
+        not a name, or that home lists another machine by it. not_found: no home was started there."""
+        return cast(Job, self.rpc.call("lend", {"name": name, "named": named}, timeout=timeout))
+
+    def unlend(self, name: str, *, timeout: Optional[float] = None) -> Job:
+        """(1.3) This machine taken back from the Galaxia home on machine `name`: at once, each command the way back
+        runs here for it ended and new ones refused; then, as a job, the machine it lists removed there (where lending
+        listed it) and the supervisor of its folder here stopped, with what it ran. not_found: this machine is not lent
+        to it."""
+        return cast(Job, self.rpc.call("unlend", {"name": name}, timeout=timeout))
 
 
 class AsyncClient:
@@ -406,6 +438,21 @@ class AsyncClient:
         """Each Galaxia home started on a machine, with whether its platform answers now (asked there, the answer kept
         20 s)."""
         return cast(List[Server], await self.rpc.call("servers", {}, timeout=timeout))
+
+    async def lend(self, name: str, named: Optional[str] = None, *, timeout: Optional[float] = None) -> Job:
+        """(1.3) This machine lent to the Galaxia home started on machine `name`, as a job: from now on the way back
+        over that machine's link is answered (each a command run here, as this machine's user), and that home lists this
+        machine as `named` (default: what this home calls its machine, else its host name), its Galaxia folder here
+        <home>/windows/<name>/node; done once that home reaches it. Invalid: the machine not reachable now, or `named`
+        not a name, or that home lists another machine by it. not_found: no home was started there."""
+        return cast(Job, await self.rpc.call("lend", {"name": name, "named": named}, timeout=timeout))
+
+    async def unlend(self, name: str, *, timeout: Optional[float] = None) -> Job:
+        """(1.3) This machine taken back from the Galaxia home on machine `name`: at once, each command the way back
+        runs here for it ended and new ones refused; then, as a job, the machine it lists removed there (where lending
+        listed it) and the supervisor of its folder here stopped, with what it ran. not_found: this machine is not lent
+        to it."""
+        return cast(Job, await self.rpc.call("unlend", {"name": name}, timeout=timeout))
 
 
 def connect(path: str, **options: Any) -> Client:

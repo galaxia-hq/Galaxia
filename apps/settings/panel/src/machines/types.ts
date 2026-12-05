@@ -88,4 +88,6 @@ export interface Server {
   address: string | null;
   started: number | null;
   commit: string | null;
+  /** (step 27.3) the name this machine is listed by in that home while it is lent to it; absent or null: not lent */
+  lent?: string | null;
 }

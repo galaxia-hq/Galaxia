@@ -33,12 +33,14 @@ if not __package__:              # run as a script: <root>/galaxia/core/link/thi
     if _ROOT not in sys.path:
         sys.path.insert(0, _ROOT)
 from galaxia.core.link import channels  # noqa: E402 - the frames and the loop (standard library only)
+from galaxia.core.link import link as near  # noqa: E402 - its Listener, for the way back (standard library only)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 SUPERVISOR = os.path.join(ROOT, "galaxia", "core", "supervisor", "supervisor.py")
 DEFAULT_HOME = "~/.galaxia-node"
 START_WAIT = 20.0               # how long a supervisor started here has to listen
 RUN, LOGS = "run", "logs"
+BACK = "back.sock"              # (step 27.3) the way back's socket, in RUN
 
 
 def say(text):
@@ -156,9 +158,33 @@ def serve(home, token=None, rfd=0, wfd=1, leftover=b"", version=None, ping=chann
         data = data[os.write(wfd, data):]
     say(f"serving the link for {home}: its supervisor pid {info.get('pid')}" + (" (started now)" if started else ""))
     mux = channels.Mux(rfd, wfd, opener=far.opener, leftover=leftover, ping=ping, dead=dead, first=2, name="attach")
-    mux.run()
+    back = _back(home, mux)
+    try:
+        mux.run()
+    finally:
+        if back is not None:
+            back.close()
     say(f"the link ended: {mux.why}")
     return mux.why
+
+
+def _refused(error):
+    """What a connection of the way back is told where the near end did not take its channel: back.py's stream."""
+    return (channels.frame({"err": True}, f"the machine at the link's other end refused: {error}\n".encode())
+            + channels.frame({"exit": 255}))
+
+
+def _back(home, mux):
+    """(step 27.3) The way back: run/back.sock (0600), each connection a channel this end opens ("back"), which the
+    near end runs a command for on its own machine only while it is lent to this machine's home (back.py) -> its
+    listener; None where it could not listen (said)."""
+    path = os.path.join(home, RUN, BACK)
+    try:
+        os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+        return near.Listener(path, lambda sock: mux.channel(sock, "back", refusal=_refused), name="back")
+    except OSError as exc:
+        say(f"no way back ({path}): {exc}")
+        return None
 
 
 def main(argv=None):

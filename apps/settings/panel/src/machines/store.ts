@@ -143,6 +143,30 @@ export async function unserve(name: string): Promise<void> {
   await load();
 }
 
+/** (step 27.3) This machine lent to the Galaxia home on machine `name` (machines.lend): its job started, followed
+ * from then on. Refused: said. */
+export async function lend(name: string): Promise<void> {
+  try {
+    await galaxia().system.machines.lend(name);
+    set({ error: "" });
+  } catch (e) {
+    set({ error: `Couldn't let Galaxia on ${name} run apps here: ${said(e)}` });
+  }
+  await load();
+}
+
+/** (step 27.3) This machine taken back from the Galaxia home on machine `name` (machines.unlend): what it ran here
+ * ended at once, the rest a job. Refused: said. */
+export async function unlend(name: string): Promise<void> {
+  try {
+    await galaxia().system.machines.unlend(name);
+    set({ error: "" });
+  } catch (e) {
+    set({ error: `Couldn't take this machine back from Galaxia on ${name}: ${said(e)}` });
+  }
+  await load();
+}
+
 /** A machine added, as the form says: its job started (followed from then on), the form closed. Refused: said. */
 export async function add(kind: Kind, values: Record<string, string>): Promise<boolean> {
   const [name, k, options] = createArgs(kind, values);

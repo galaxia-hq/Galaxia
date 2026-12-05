@@ -174,6 +174,27 @@
 .mc-home .mc-ask {
   margin-left: 0;
 }
+/* (step 27.3) whether the home there may run its apps here: a switch under its row */
+.mc-lend {
+  margin-top: 6px;
+}
+.mc-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.mc-switch input {
+  margin: 0;
+}
+.mc-switch input:disabled + span {
+  opacity: 0.6;
+}
+.mc-switch em {
+  font-style: normal;
+  color: var(--muted);
+}
 
 /* adding one */
 .mc-form {

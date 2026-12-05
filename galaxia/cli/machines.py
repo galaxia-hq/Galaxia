@@ -230,7 +230,8 @@ def servers(home: str) -> int:
         return 0
     for s in got:
         print(f"{s['machine']}: {s['state']} -- its home {s.get('home')} at {s.get('address')} there, "
-              f"Galaxia in {s.get('code')}, started {_when(s.get('started'))}")
+              f"Galaxia in {s.get('code')}, started {_when(s.get('started'))}"
+              + (f"; this machine lent to it, listed there as {s['lent']}" if s.get("lent") else ""))
     return 0
 
 
@@ -280,6 +281,12 @@ def main(argv: List[str]) -> int:
         unserved = sub.add_parser("unserve", help="the Galaxia home started on a machine stopped")
         unserved.add_argument("name")
         sub.add_parser("servers", help="each Galaxia home started on a machine, and whether it answers")
+        lent = sub.add_parser("lend", help="this machine lent to the Galaxia home started on a machine (step 27.3): "
+                              "anything of that home, its agents too, can then run programs here as you")
+        lent.add_argument("name")
+        lent.add_argument("--as", dest="named", default=None, help="the name it lists this machine by there")
+        unlent = sub.add_parser("unlend", help="this machine taken back from it: what it runs here ended at once")
+        unlent.add_argument("name")
         args = ap.parse_args(words)
         if args.command == "remove":
             return remove(home, args.name)
@@ -291,6 +298,10 @@ def main(argv: List[str]) -> int:
             return job(home, "unserve", name=args.name)
         if args.command == "servers":
             return servers(home)
+        if args.command == "lend":
+            return job(home, "lend", name=args.name, named=args.named)
+        if args.command == "unlend":
+            return job(home, "unlend", name=args.name)
         return listed(home, getattr(args, "json", False))
     except (RuntimeError, OSError, ValueError) as exc:
         say(str(exc))

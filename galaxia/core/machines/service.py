@@ -10,7 +10,12 @@ ITS INTERFACE: utils/rpc's, machines.json (its client generated beside it, machi
 state, watch (a feed: each machine's State, then each change); and (1.1) machines added and removed by kind, as jobs
 (jobs.py): create, delete, jobs, answer, details -- what it made for each kept in <home>/machines_made.json (made.py);
 and (1.2, step 27) a Galaxia home started on a machine listed, as a job too (servers.py): serve, unserve, servers --
-each kept in <home>/servers.json.
+each kept in <home>/servers.json; and (1.3, step 27.3) this machine lent to such a home, and taken back: lend, unlend.
+
+THE WAY BACK (27.3). A channel a machine's far end opens (its run/back.sock: galaxia/core/link/back.py) is a command
+the home on that machine runs here -- answered (Machine's `back`) only while this machine is lent to it (servers.py's
+LENDING), its environment this service's less GALAXIA_* and AG_*; refused otherwise. Taking it back ends each such
+command at once.
 
 A MACHINE'S LINK. For each machine listed it keeps a link up (Machine): runs its `reach` -- the command that runs a
 Python 3 there, given -I -S -q -i so that it runs each line as it comes --, sends the loader and, where the machine has
@@ -33,11 +38,13 @@ client reaches there what it started there, and no more, as on the home; the hom
 home's supervisor does not know is refused, as one that is not a token, before anything reaches the machine.
 """
 
+import errno
 import json
 import os
 import queue
 import shutil
 import signal
+import socket
 import subprocess
 import threading
 import time
@@ -45,6 +52,7 @@ from typing import Any, Dict, Iterator, List, Optional, Sequence
 
 from galaxia.core import home as homes
 from galaxia.core.clients import supervisor as sv
+from galaxia.core.link import back as way_back
 from galaxia.core.link import link as near
 from galaxia.core.services import Service as Declared
 from galaxia.core.services import process
@@ -76,6 +84,16 @@ def _line(obj: Dict[str, Any]) -> bytes:
     return json.dumps(obj, separators=(",", ":")).encode() + b"\n"
 
 
+#: (27.3) what a command the way back runs here does not inherit: what ties this service to its own home
+NOT_LENT = ("GALAXIA_", "AG_")
+
+
+def _lent_env() -> Dict[str, str]:
+    """The environment a command the way back runs here gets: this service's, less what names its own home -- what it
+    runs is another home's."""
+    return {k: v for k, v in os.environ.items() if not k.startswith(NOT_LENT)}
+
+
 class Machine:
     """One machine listed: its socket on the home, its link kept up, its state (module doc)."""
 
@@ -86,6 +104,7 @@ class Machine:
         self.link: Optional[near.Link] = None
         self.proc: Optional[subprocess.Popen] = None
         self.token: Optional[str] = None             # its supervisor's owner's token, as its far end said
+        self.backs: set = set()                      # (27.3) the way back's commands running here for it
         self.state: Dict[str, Any] = {"name": self.name, "state": "connecting", "since": time.time(), "why": None,
                                       "tries": 0, "pid": None, "started": None, "version": None, "sent": None,
                                       "python": None, "there": None, "machine": None}
@@ -159,7 +178,8 @@ class Machine:
             self._end(proc)
             code = proc.poll()
             return f"its far end did not start: {exc}" + (f" (its reach ended: {code})" if code else "")
-        link = near.Link(proc.stdout.fileno(), proc.stdin.fileno(), leftover, name=f"machine-{self.name}")
+        link = near.Link(proc.stdout.fileno(), proc.stdin.fileno(), leftover, name=f"machine-{self.name}",
+                         opener=self.back)
         with self.lock:
             self.link, self.token = link, str(hello["token"])
         link.start()
@@ -204,6 +224,36 @@ class Machine:
             except subprocess.TimeoutExpired:
                 continue
 
+    # -- the way back (27.3)
+
+    def back(self, to: Any) -> Any:
+        """A channel its far end opened: the way back (galaxia/core/link/back.py) -- a command run here for the home
+        on that machine, only while this machine is lent to it (servers.py's LENDING) -> (its socket, connecting).
+        OSError: refused."""
+        if to != "back":
+            raise OSError(errno.EINVAL, f"this end connects nothing to {to!r}")
+        if self.stopped.is_set() or not self.owner.lends(self.name):
+            raise OSError(errno.EPERM, f"this machine is not lent to the Galaxia home on {self.name} (Settings -> "
+                                       "Machines lends it)")
+        here, there = socket.socketpair()
+        runner = way_back.Runner(there, env=_lent_env(), on_end=self._back_ended)
+        with self.lock:
+            self.backs.add(runner)
+        runner.start()
+        return here, False
+
+    def _back_ended(self, runner: Any) -> None:
+        with self.lock:
+            self.backs.discard(runner)
+
+    def end_backs(self) -> int:
+        """What the way back runs here for it ended now -> how many."""
+        with self.lock:
+            backs, self.backs = list(self.backs), set()
+        for r in backs:
+            r.stop()
+        return len(backs)
+
     def close(self) -> None:
         """Its link closed and its socket on the home removed (removed, or the service's end) -- a link still starting
         (its far end not said hello yet: an ssh that hangs) its reach's process group told to end first, its pipes
@@ -220,6 +270,7 @@ class Machine:
             except OSError:
                 pass
         self.listener.close()
+        self.end_backs()
         self.thread.join(15.0)
         if proc is not None and proc.poll() is None:
             self._end(proc)
@@ -308,7 +359,7 @@ class Machines:
             say(f"{self.made.carried} machine{'s' if self.made.carried != 1 else ''} the Sandboxes app added carried "
                 f"over into {self.made.path}")
         self.work = Jobs(self, runner or Runner(), self.made)
-        self.served = Servers(self.work, home)
+        self.served = Servers(self.work, home, on_unlent=self._unlent)
 
     def _keep(self, entry: store.Entry) -> Machine:
         m = Machine(self, entry)
@@ -402,6 +453,24 @@ class Machines:
 
     def servers(self) -> List[Dict[str, Any]]:
         return self.served.servers()
+
+    # -- this machine lent to a home on a machine (servers.py's LENDING, 27.3)
+
+    def lend(self, name: str, named: Optional[str] = None) -> Dict[str, Any]:
+        return self.served.lend(name, named)
+
+    def unlend(self, name: str) -> Dict[str, Any]:
+        return self.served.unlend(name)
+
+    def lends(self, name: str) -> bool:
+        return self.served.lent(name)
+
+    def _unlent(self, name: str) -> None:
+        with self.lock:
+            m = self.machines.get(name)
+        ended = m.end_backs() if m is not None else 0
+        if ended:
+            say(f"{name}: no longer lent -- {ended} command{'s' if ended != 1 else ''} it ran here ended")
 
     def state(self, name: Optional[str] = None) -> List[Dict[str, Any]]:
         with self.lock:

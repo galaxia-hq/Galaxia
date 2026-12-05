@@ -1,6 +1,7 @@
 // Settings' Machines (MachinesPage.tsx, store.ts, model.ts): the machines, This Mac first, each in words; adding one by
 // its kind (the form's fields as machines.create takes them, a folder copied in); a job's steps as it goes, and what it
-// asks answered; removing one Galaxia added, asked first -- one added otherwise says how instead.
+// asks answered; removing one Galaxia added, asked first -- one added otherwise says how instead; (27.3) this Mac lent
+// to a home started there only once asked, and taken back.
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { fakeGalaxia } from "../testing";
@@ -346,6 +347,52 @@ describe("the page", () => {
     } finally {
       window.open = had;
     }
+  });
+
+  it("(step 27.3) lends this Mac to a home running there only once asked, saying what it grants; takes it back at once", async () => {
+    const server = {
+      machine: "vm",
+      state: "running",
+      code: "/home/u/galaxia",
+      home: "~/.galaxia",
+      port: 4200,
+      address: "http://127.0.0.1:4200",
+      started: 1_700_000_000,
+      commit: "abc",
+    };
+    const fake = page({
+      "machines.servers": [server],
+      "machines.lend": { ...RUNNING, what: "lend", machine: "vm", asking: null },
+    });
+    await settle();
+    const vm = document.querySelector<HTMLElement>('.mc-row[data-machine="vm"]')!;
+    const off = within(vm).getByRole("switch") as HTMLInputElement;
+    expect(off.checked).toBe(false);
+    expect(vm.querySelector(".mc-lend")!.textContent).toContain("Let its agents and apps run programs on this Mac");
+    fireEvent.click(off);
+    const ask = within(vm).getByRole("group", { name: "Lend this Mac to Galaxia on vm" });
+    expect(ask.textContent).toContain("its agents included, can then run programs on this Mac as you");
+    expect(made(fake, "machines.lend")).toEqual([]);
+    fireEvent.click(within(ask).getByRole("button", { name: "Cancel" }));
+    expect(within(vm).queryByRole("group", { name: "Lend this Mac to Galaxia on vm" })).toBeNull();
+    fireEvent.click(within(vm).getByRole("switch"));
+    fireEvent.click(within(vm).getByRole("button", { name: "Allow" }));
+    await settle();
+    expect(made(fake, "machines.lend")).toEqual([{ name: "vm" }]);
+
+    cleanup();
+    const lent = page({
+      "machines.servers": [{ ...server, lent: "seps-mac" }],
+      "machines.unlend": { ...RUNNING, what: "unlend", machine: "vm", asking: null },
+    });
+    await settle();
+    const row = document.querySelector<HTMLElement>('.mc-row[data-machine="vm"]')!;
+    const on = within(row).getByRole("switch") as HTMLInputElement;
+    expect(on.checked).toBe(true);
+    expect(row.querySelector(".mc-lend")!.textContent).toContain("listed there as seps-mac");
+    fireEvent.click(on);
+    await settle();
+    expect(made(lent, "machines.unlend")).toEqual([{ name: "vm" }]);
   });
 
   it("(step 27.2) offers no Connect while the home there is stopped", async () => {

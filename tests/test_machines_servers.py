@@ -2,7 +2,8 @@
 Node and Python checked there (too old: refused, nothing copied), the checkout copied in and installed, built and
 started there in that order, its address read and kept; a folder there already asked about first (into it: an update);
 a failed install said and nothing kept; stopping it runs `stop --all` there and drops the record, its folders left;
-whether a home answers, asked there and kept a while; and the calls through the service's interface (1.2)."""
+whether a home answers, asked there and kept a while; this machine lent to it and taken back (27.3); and the calls
+through the service's interface (1.3)."""
 
 import json
 import os
@@ -33,12 +34,18 @@ def has(argv, script):
 
 
 def machine(node="22.22.2", python="3.11.2", install=0, build=0, start=0, there=False, state="running",
-            running=False, backends=None):
+            running=False, backends=None, lend=0, lent="reachable", listed="ours"):
     """The machine's side played (FakeRunner's answer): each script of servers.py answered as said -- `running`, whether
     the home's supervisor runs there (an update); `backends`, what the new copy's after_copy answers."""
     said = {"restarted": [], "stopped": [], "failed": [], "said": []} if backends is None else backends
 
     def answer(argv, data):
+        if has(argv, servers.LEND):
+            return (lend, b"" if not lend else b"the home there lists another machine named mac1\n", b"")
+        if has(argv, servers.LENT):
+            return (0, f"{lent} \n".encode(), b"")
+        if has(argv, servers.UNLEND):
+            return (0, f"{listed}\n".encode(), b"")
         if has(argv, servers.CHECK):
             return (0, f"{node}\n{python}\n/home/me\n".encode(), b"")
         if has(argv, servers.RUNNING):
@@ -532,11 +539,135 @@ class StartScriptTest(unittest.TestCase):
         self.assertEqual(asked, ["--home", home, "restart", "--port", "4300", "--no-open"])
 
 
+class LendTest(Case):
+    """(27.3) This machine lent to the home started there: lent from the job's start (the way back answered), listed
+    there through the machine's own transport, done once the home there reaches it; taken back: the way back ended at
+    once, the machine removed there, its folder's supervisor here stopped."""
+
+    def lending(self, **answers):
+        s = self.servers(machine(**answers))
+        self.ended = []
+        s.on_unlent = self.ended.append
+        self.stopped = []
+        had = servers.stop_node
+        servers.stop_node = lambda node: self.stopped.append(node) or "stopped"
+        self.addCleanup(setattr, servers, "stop_node", had)
+        finished(self.jobs, s.serve("vm"))
+        return s
+
+    def test_lending_lists_this_machine_there_and_is_done_once_it_is_reached(self):
+        s = self.lending()
+        self.assertFalse(s.lent("vm"))
+        job = s.lend("vm", "mac1")
+        self.assertTrue(s.lent("vm"), "lent from the start: the home there reaches it through the way back")
+        job = finished(self.jobs, job)
+        self.assertEqual(job["state"], "done", job)
+        lend = self.ran(servers.LEND)[0]
+        node = os.path.join(self.home, "windows", "vm", "node")
+        self.assertEqual(lend[:2], ["ssh", "vm"])
+        self.assertEqual(lend[-5:], ["/home/me/galaxia", shlex.quote("~/.galaxia"), "mac1", node,
+                                     "/root/.galaxia-node/run/back.sock"])
+        self.assertEqual(job["result"], {"machine": "vm", "as": "mac1", "node": node})
+        self.assertEqual([x["lent"] for x in s.servers()], ["mac1"])
+
+    def test_one_never_started_or_not_reachable_or_misnamed_is_refused_and_not_lent(self):
+        s = self.lending()
+        with self.assertRaises(rpc.NotFound):
+            s.lend("nowhere")
+        with self.assertRaises(rpc.Invalid):
+            s.lend("vm", "local")
+        self.machines.machines["vm"]["there"] = None
+        with self.assertRaises(rpc.Invalid):
+            s.lend("vm", "mac1")
+        self.assertFalse(s.lent("vm"))
+
+    def test_a_home_listing_another_machine_by_that_name_refuses_and_it_is_not_lent(self):
+        s = self.lending(lend=3)
+        job = finished(self.jobs, s.lend("vm", "mac1"))
+        self.assertEqual(job["state"], "failed")
+        self.assertIn("lists another machine named mac1", job["error"])
+        self.assertFalse(s.lent("vm"))
+        self.assertEqual(self.ended, ["vm"], "what the way back ran for it ended")
+
+    def test_one_not_reached_in_time_says_so(self):
+        s = self.lending(lent="unreachable its far end did not start")
+        with unittest.mock.patch.object(servers, "LEND_WAIT", 0.3), unittest.mock.patch.object(servers, "LENT_TICK",
+                                                                                                0.05):
+            job = finished(self.jobs, s.lend("vm", "mac1"))
+        self.assertEqual(job["state"], "failed")
+        self.assertIn("has not reached it", job["error"])
+        self.assertIn("its far end did not start", job["error"])
+
+    def test_taking_it_back_ends_the_way_back_at_once_removes_it_there_and_stops_its_folder(self):
+        s = self.lending()
+        finished(self.jobs, s.lend("vm", "mac1"))
+        job = s.unlend("vm")
+        self.assertEqual(self.ended, ["vm"], "ended before the job runs")
+        self.assertFalse(s.lent("vm"))
+        job = finished(self.jobs, job)
+        self.assertEqual(job["state"], "done", job)
+        self.assertEqual(self.ran(servers.UNLEND)[0][-3:], ["/home/me/galaxia", shlex.quote("~/.galaxia"), "mac1"])
+        self.assertEqual(self.stopped, [os.path.join(self.home, "windows", "vm", "node")])
+        self.assertEqual(s.record("vm")["address"], "http://127.0.0.1:4300", "the home there kept")
+        with self.assertRaises(rpc.NotFound):
+            s.unlend("vm")
+
+    def test_stopping_a_home_it_is_lent_to_takes_it_back_first(self):
+        s = self.lending()
+        finished(self.jobs, s.lend("vm", "mac1"))
+        job = finished(self.jobs, s.unserve("vm"))
+        self.assertEqual(job["state"], "done", job)
+        order = [i for i, a in enumerate(self.runner.ran) for script in (servers.UNLEND, servers.STOP)
+                 if has(a, script)]
+        self.assertEqual(len(order), 2)
+        self.assertEqual(order, sorted(order))
+        self.assertEqual(self.ended, ["vm"])
+
+
+class LentNamesTest(unittest.TestCase):
+    def test_its_name_is_its_home_s_for_its_machine_else_its_host_s(self):
+        home = tempfile.mkdtemp(prefix="gx-own-")
+        self.addCleanup(shutil.rmtree, home, True)
+        with unittest.mock.patch("socket.gethostname", lambda: "Sep's MacBook.local"):
+            self.assertEqual(servers.own_name(home), "Sep-s-MacBook")
+            with open(os.path.join(home, "machine.json"), "w") as fh:
+                json.dump({"name": "studio"}, fh)
+            self.assertEqual(servers.own_name(home), "studio")
+            with open(os.path.join(home, "machine.json"), "w") as fh:
+                json.dump({"name": "local"}, fh)
+            self.assertEqual(servers.own_name(home), "Sep-s-MacBook")
+
+    def test_what_the_home_there_lists_is_read_as_ours_taken_free_or_its_state(self):
+        import subprocess
+        listed = json.dumps([{"name": "mac1", "reach": ["/g/.venv/bin/python", "-m", "galaxia.core.link.back", "/s",
+                                                        "python3"], "link": {"state": "reachable"}},
+                             {"name": "vm2", "reach": ["ssh", "vm2", "python3"],
+                              "link": {"state": "unreachable", "why": "gone"}}])
+
+        def ask(*words):
+            return subprocess.run([sys.executable, "-c", servers.LISTED, *words], input=listed.encode(),
+                                  capture_output=True, check=True).stdout.decode().strip()
+        self.assertEqual([ask("mac1"), ask("vm2"), ask("mac9")], ["ours", "taken", "free"])
+        self.assertEqual([ask("mac1", "--state"), ask("vm2", "--state")], ["reachable", "unreachable gone"])
+
+    def test_stopping_a_folder_stops_its_supervisor_and_what_it_runs(self):
+        from galaxia.core.clients import supervisor as sv
+        from galaxia.core.link import attach
+        node = tempfile.mkdtemp(prefix="gx-nd-")
+        self.addCleanup(shutil.rmtree, node, True)
+        info, started = attach.supervisor(node)
+        self.assertTrue(started)
+        self.assertEqual(sv.running(node), info["pid"])
+        self.assertIn("stopped", servers.stop_node(node))
+        self.assertIsNone(sv.running(node))
+        self.assertIn("nothing of it runs here", servers.stop_node(node))
+
+
 class InterfaceTest(unittest.TestCase):
     def test_the_interface_has_the_calls_and_its_clients_are_current(self):
         ops = {op for op in dir(machines_client.Client) if not op.startswith("_")}
-        self.assertTrue({"serve", "unserve", "servers"} <= ops)
-        self.assertEqual(machines_client.VERSION, "1.2")
+        self.assertTrue({"serve", "unserve", "servers", "lend", "unlend"} <= ops)
+        self.assertEqual(machines_client.VERSION, "1.3")
 
 
 if __name__ == "__main__":

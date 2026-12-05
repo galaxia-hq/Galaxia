@@ -10,8 +10,11 @@ Standard library, galaxia.core and galaxia.utils alone.
                          `home` started (`galaxia --home <home> start --port <port>`); its address read, and kept
       unserve(name)      -> its job: Galaxia stopped there (`galaxia --home <home> stop --all`), its record dropped;
                          its folders stay
-      servers()          each kept, with whether its home answers now (`state`: running | stopped | unreachable)
+      servers()          each kept, with whether its home answers now (`state`: running | stopped | unreachable), and
+                         the name this machine is lent to it by (`lent`), if it is
       record(name)       one kept, or None
+      lend(name, named)  (27.3) -> its job: this machine lent to the home on `name` (LENDING)
+      unlend(name)       (27.3) -> its job: taken back -- what the way back runs here for it ended at once
 
 AN UPDATE (serve again, its home running there -- its supervisor runs): what restarts there is what `galaxia update`
 would restart for the same change (galaxia/core/restarts.py): the files of this checkout changed since the commit kept
@@ -24,13 +27,26 @@ copied and kept in the record (`backends`); there, the new copy's after_copy res
 it doesn't run (what one runs: as app_backends.json keeps it, else the code kept for the copy before if it started after
 that copy, else unknown -- it restarts), and stops one whose app is gone.
 
-KEPT in <home>/servers.json (0600): {"servers": {machine: {code, home, port, address, started, commit, backends}}} --
-`address` the platform's there (http://127.0.0.1:<port>, as its run/address.json says it), `commit` the checkout's here
-when it was copied, `backends` {app: its backend's code} as copied. Only what it started it stops."""
+LENDING (27.3: the user's choice, per home, off until asked). The home there cannot reach this machine (a Mac behind a
+router); this machine's link to it can carry connections the other way (galaxia/core/link/back.py: its far end's
+run/back.sock, answered by the machines service here only while lent -- service.py). Lending lists this machine there
+(`galaxia machines add <as> --home <its folder here> -- <python> -m galaxia.core.link.back <that socket> python3`), so
+the home there reaches it as any machine (step 23): its supervisor started here in <home>/windows/<machine>/node, the
+apps placed on it copied there and run. What that grants: anything of that home -- its agents too -- may run commands
+here as this machine's user. Taking it back ends at once what the way back runs here, refuses it again, removes the
+machine there (if lending listed it), and stops that folder's supervisor here, with what it ran.
+
+KEPT in <home>/servers.json (0600): {"servers": {machine: {code, home, port, address, started, commit, backends,
+lent?}}} -- `address` the platform's there (http://127.0.0.1:<port>, as its run/address.json says it), `commit` the
+checkout's here when it was copied, `backends` {app: its backend's code} as copied, `lent` {as, node, since} while this
+machine is lent to it. Only what it started it stops."""
 import json
 import os
 import posixpath
+import re
 import shlex
+import signal
+import socket
 import subprocess
 import threading
 import time
@@ -57,6 +73,11 @@ START_WAIT = 300
 #: seconds the look whether a home answers may take, and how long its answer is kept
 STATE_WAIT = 60
 STATE_KEPT = 20
+#: (27.3) seconds a lending waits for the home there to reach this machine, and between its looks; and those stopping
+#: what it ran here waits for its supervisor to end before killing it
+LEND_WAIT = 120
+LENT_TICK = 3.0
+NODE_STOP_WAIT = 15.0
 
 #: what the check runs there: Node's and Python's versions, and the user's home folder
 CHECK = r"""v=$(node --version 2>/dev/null || true)
@@ -152,6 +173,45 @@ fetch(u + "/api/home", {signal: AbortSignal.timeout(10000)}).then(
   (r) => console.log(r.ok ? "running " + u : "stopped"), () => console.log("stopped"));
 ' "$h/run/address.json"
 """
+#: (27.3) what the home there lists by a name (`galaxia machines list --json` on stdin): "ours" (a machine reached the
+#: way back, back.py), "taken" (another), or "free"; with --state, that machine's link's state ("reachable", or what
+#: it is and why)
+LISTED = r"""import json, sys
+name, state = sys.argv[1], sys.argv[2:] == ["--state"]
+for e in json.load(sys.stdin):
+    if e.get("name") == name:
+        if state:
+            s = e.get("link") or {}
+            print(s.get("state") or "connecting", s.get("why") or "")
+        else:
+            print("ours" if "galaxia.core.link.back" in " ".join(e.get("reach") or []) else "taken")
+        break
+else:
+    print("free")
+"""
+#: (27.3) lending this machine to the home there: listed there as $3, its Galaxia folder here $4, reached the way back
+#: through its link's far end's socket $5 -- one listed so before replaced, another machine of that name refused (3)
+LEND = r"""cd "$1" || exit 1
+h=$(eval echo "$2")
+was=$(.venv/bin/galaxia --home "$h" machines list --json | python3 -c """ + shlex.quote(LISTED) + r""" "$3") || exit 1
+[ "$was" = taken ] && { echo "the home there lists another machine named $3"; exit 3; }
+[ "$was" = ours ] && .venv/bin/galaxia --home "$h" machines remove "$3" >/dev/null 2>&1
+.venv/bin/galaxia --home "$h" machines add "$3" --home "$4" -- "$1/.venv/bin/python" -m galaxia.core.link.back "$5" \
+  python3 2>&1 | tail -n 5
+"""
+#: (27.3) the state there of the machine listed as $3 (LISTED --state)
+LENT = r"""cd "$1" || exit 1
+h=$(eval echo "$2")
+.venv/bin/galaxia --home "$h" machines list --json | python3 -c """ + shlex.quote(LISTED) + r""" "$3" --state
+"""
+#: (27.3) this machine no longer lent: the machine listed there as $3 removed, if it is the one lending made -> on
+#: stdout, what it was there (LISTED's word); what removing it said, on stderr
+UNLEND = r"""cd "$1" || exit 1
+h=$(eval echo "$2")
+was=$(.venv/bin/galaxia --home "$h" machines list --json | python3 -c """ + shlex.quote(LISTED) + r""" "$3") || exit 1
+[ "$was" = ours ] && .venv/bin/galaxia --home "$h" machines remove "$3" >&2
+echo "$was"
+"""
 
 
 def path_of(home: str) -> str:
@@ -221,6 +281,52 @@ def commit_of(folder: str) -> Optional[str]:
     return got.stdout.decode().strip() or None if got.returncode == 0 else None
 
 
+def own_name(home: str) -> str:
+    """(27.3) The name this machine is lent by, where none is said: what its home calls it (<home>/machine.json's
+    `name`, as a home on a server is told), else its host name's first part -- each as the machines list takes names."""
+    try:
+        with open(os.path.join(home, "machine.json"), encoding="utf-8") as fh:
+            named = str(json.load(fh).get("name") or "")
+    except (OSError, ValueError, AttributeError):
+        named = ""
+    for n in (named, socket.gethostname().split(".")[0]):
+        n = re.sub(r"[^A-Za-z0-9._-]+", "-", n).strip("-._")[:63]
+        if n and n != "local":
+            return n
+    return "mac"
+
+
+def stop_node(node: str) -> str:
+    """(27.3) What a home lent this machine ran here stopped: the supervisor of its Galaxia folder here `node`, which
+    ends what it runs -> what was done, in words."""
+    from galaxia.core.link import attach
+    if not node:
+        return "nothing known to stop"
+    try:
+        pid = attach.running(node)
+    except OSError:
+        pid = None
+    if not pid:
+        return f"nothing of it runs here ({node})"
+    try:
+        os.kill(pid, signal.SIGTERM)
+    except OSError as exc:
+        return f"its supervisor here (pid {pid}) could not be stopped: {exc}"
+    deadline = time.monotonic() + NODE_STOP_WAIT
+    while time.monotonic() < deadline:
+        try:
+            if attach.running(node) != pid:             # (its lock let go of: ended, a zombie or not)
+                return f"its supervisor here stopped (pid {pid}), and what it ran with it; its folder stays: {node}"
+        except OSError:
+            pass
+        time.sleep(0.2)
+    try:
+        os.kill(pid, signal.SIGKILL)
+    except OSError:
+        pass
+    return f"its supervisor here (pid {pid}) was killed after {NODE_STOP_WAIT:g} s; its folder stays: {node}"
+
+
 class Kept:
     """<home>/servers.json, read and written whole under a lock, written atomically."""
 
@@ -261,10 +367,12 @@ class Kept:
 
 
 class Servers:
-    def __init__(self, jobs: Any, home: str):
+    def __init__(self, jobs: Any, home: str, on_unlent: Optional[Any] = None):
         self.jobs = jobs
+        self.home = home
         self.kept = Kept(home)
         self._states: Dict[Tuple[str, str, Any], Tuple[float, str]] = {}
+        self.on_unlent = on_unlent          # (27.3) on_unlent(name): what the way back runs here for it, ended now
 
     @property
     def runner(self) -> Any:
@@ -413,12 +521,93 @@ class Servers:
                               lambda job: self._unserve(job, name, transport, record))
 
     def _unserve(self, job: Any, name: str, transport: K.Transport, record: Dict[str, Any]) -> None:
+        if record.get("lent"):
+            self._unlend(job, name, transport, record)
         job.step(f"Stopping Galaxia there ({record.get('home')})")
         ran = self._there(transport, STOP, [str(record.get("code")), str(record.get("home"))], START_WAIT)
         if not ran.ok:
             raise rpc.Invalid(f"Galaxia could not be stopped there: {_said(ran)}")
         self.kept.drop(name)
         job.step(f"Its folders stay on {name}: {record.get('code')} and {record.get('home')}")
+
+    # -- this machine lent to the home there (27.3)
+
+    def lent(self, name: str) -> bool:
+        """Whether this machine is lent to the home on `name` now: the way back answered for it (service.py)."""
+        return bool((self.kept.read().get(name) or {}).get("lent"))
+
+    def lend(self, name: str, named: Optional[str] = None) -> Dict[str, Any]:
+        """This machine lent to the home started on `name` (module doc's LENDING) -> its job; what is said checked
+        now (rpc.Invalid, rpc.NotFound)."""
+        record = self.kept.read().get(name)
+        if record is None:
+            raise rpc.NotFound(f"Galaxia started no home on {name}")
+        transport = self._transport(name)
+        there = (self.jobs.listed().get(name) or {}).get("there")
+        if not there:
+            raise rpc.Invalid(f"{name} is not reachable now: its link's far end is where this machine is lent from")
+        as_name = K.check_name(named or own_name(self.home))
+        node = os.path.join(self.home, "windows", name, "node")
+        record = dict(record, lent={"as": as_name, "node": node, "since": time.time()})
+        self.kept.put(name, record)                         # (from now on the way back is answered for it)
+        return self.jobs._job("lend", name, f"Letting the Galaxia home on {name} run apps on this machine",
+                              lambda job: self._lend(job, name, transport, record, posixpath.join(there, "run",
+                                                                                                    "back.sock")))
+
+    def _lend(self, job: Any, name: str, transport: K.Transport, record: Dict[str, Any], sock: str) -> None:
+        lent = record["lent"]
+        job.step(f"Listing this machine there as {lent['as']}")
+        ran = self._there(transport, LEND, [str(record["code"]), str(record["home"]), lent["as"], lent["node"], sock],
+                          run.PROBE_WAIT)
+        if not ran.ok:
+            self._drop_lent(name)
+            raise rpc.Invalid(f"the home there did not list this machine: {_said(ran)}")
+        job.step(f"Waiting for the home on {name} to reach this machine")
+        deadline, said = time.monotonic() + LEND_WAIT, ""
+        while time.monotonic() < deadline:
+            ran = self._there(transport, LENT, [str(record["code"]), str(record["home"]), lent["as"]], run.PROBE_WAIT)
+            said = run.first_line(ran) if ran.ok else _said(ran)
+            if said.startswith("reachable"):
+                job.said(f"it reaches it; its apps can be placed on {lent['as']}, their folder here {lent['node']}")
+                job.result = {"machine": name, "as": lent["as"], "node": lent["node"]}
+                return
+            time.sleep(LENT_TICK)
+        raise rpc.Invalid(f"the home on {name} lists this machine but has not reached it in {LEND_WAIT} s: {said}")
+
+    def unlend(self, name: str) -> Dict[str, Any]:
+        """This machine no longer lent to the home on `name`: at once, what the way back runs here for it ended and
+        new ways back refused; then, a job, the machine it lists removed there and what it ran here stopped."""
+        record = self.kept.read().get(name)
+        if record is None or not record.get("lent"):
+            raise rpc.NotFound(f"this machine is not lent to a home on {name}")
+        lent = self._drop_lent(name)
+        transport = self._transport(name)
+        return self.jobs._job("unlend", name, f"Taking this machine back from the Galaxia home on {name}",
+                              lambda job: self._unlend(job, name, transport, dict(record, lent=lent)))
+
+    def _drop_lent(self, name: str) -> Dict[str, Any]:
+        """Its lending forgotten, and what the way back runs here for it ended -> what the lending was."""
+        with self.kept.lock:
+            record = self.kept.read().get(name) or {}
+            lent = record.pop("lent", None) or {}
+            if record:
+                self.kept.put(name, record)
+        if self.on_unlent is not None:
+            self.on_unlent(name)
+        return lent
+
+    def _unlend(self, job: Any, name: str, transport: K.Transport, record: Dict[str, Any]) -> None:
+        lent = record.get("lent") or {}
+        if self.kept.read().get(name, {}).get("lent"):
+            self._drop_lent(name)
+        job.step(f"Removing {lent.get('as')} from the home on {name}")
+        ran = self._there(transport, UNLEND, [str(record["code"]), str(record["home"]), str(lent.get("as"))],
+                          run.PROBE_WAIT)
+        word = run.first_line(ran) if ran.ok else ""
+        job.said("removed" if word == "ours" else "it was not listed there" if word == "free" else
+                 f"not removed there ({_said(ran)}): it can no longer reach this machine")
+        job.step("Stopping what it ran on this machine")
+        job.said(stop_node(str(lent.get("node") or "")))
 
     # -- what is there
 
@@ -433,7 +622,8 @@ class Servers:
             state = self._state(name, record, listed) if m is not None and m.get("state") == "reachable" \
                 else "unreachable"
             out.append({"machine": name, "state": state, **{k: record.get(k) for k in
-                                                            ("code", "home", "port", "address", "started", "commit")}})
+                                                            ("code", "home", "port", "address", "started", "commit")},
+                        "lent": (record.get("lent") or {}).get("as")})
         return out
 
     def _state(self, name: str, record: Dict[str, Any], listed: Dict[str, Dict[str, Any]]) -> str:

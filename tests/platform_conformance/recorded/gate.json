@@ -588,6 +588,10 @@
      "gone",
      "nothing answers at <home>/run/machines.sock: connect ENOENT <home>/run/machines.sock"
     ],
+    "machines.lend": [
+     "invalid",
+     "machines.lend: name is required"
+    ],
     "machines.serve": [
      "invalid",
      "machines.serve: name is required"
@@ -595,6 +599,10 @@
     "machines.servers": [
      "gone",
      "nothing answers at <home>/run/machines.sock: connect ENOENT <home>/run/machines.sock"
+    ],
+    "machines.unlend": [
+     "invalid",
+     "machines.unlend: name is required"
     ],
     "machines.unserve": [
      "invalid",

@@ -795,6 +795,19 @@ class SystemMachines(parts.Part):
         `manage_apps`)"""
         return self._call("machines.disconnect", {"name": name})
 
+    def lend(self, name: str, named: Optional[str] = None) -> Dict[str, Any]:
+        """(step 27.3) this machine lent to the Galaxia home started on machine `name`: from now on that home reaches
+        it back over the link to `name`, listing it as `named` (default: what this home calls its machine, else
+        its host name), and anything of that home -- its agents included -- can run programs here as this
+        machine's user; -> its job, done once that home reaches it. Off until asked (capability `manage_apps`)"""
+        return self._call("machines.lend", {"name": name, "named": named})
+
+    def unlend(self, name: str) -> Dict[str, Any]:
+        """(step 27.3) this machine taken back from the Galaxia home on machine `name`: at once, what that home runs
+        here through the link ended and refused from now on; then, as a job, the machine it lists removed there
+        and what it ran here stopped -> its job (capability `manage_apps`)"""
+        return self._call("machines.unlend", {"name": name})
+
 
 class SystemNotify(parts.Part):
     _part = "notify"

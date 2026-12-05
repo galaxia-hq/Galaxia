@@ -184,6 +184,34 @@ class StandInTest(Home):
         self.assertEqual(oct(os.stat(homes.machine_run(self.home, "vm")).st_mode & 0o777), "0o700")
         self.assertEqual(store.load(self.home), [{"name": "vm", "reach": [PY, "-"], "home": self.there}])
 
+    def way_back(self, *words, wait=False):
+        """(27.3) back.py's client, as the home on that machine runs it, through its far end's run/back.sock."""
+        argv = [PY, "-m", "galaxia.core.link.back", os.path.join(self.there, "run", "back.sock"), *words]
+        env = dict(ENV, PYTHONPATH=ROOT)
+        if wait:
+            return subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                    cwd=ROOT, env=env)
+        return subprocess.run(argv, input=b"", capture_output=True, cwd=ROOT, env=env, timeout=30)
+
+    def test_the_way_back_runs_here_only_while_this_machine_is_lent_and_ends_when_taken_back(self):
+        refused = self.way_back("echo", "here")
+        self.assertEqual((refused.stdout, refused.returncode), (b"", 255))
+        self.assertIn(b"not lent to the Galaxia home on vm", refused.stderr)
+        self.machines.served.kept.put("vm", {"code": "/g", "home": "~/.g", "lent": {"as": "mac1", "node": "/n"}})
+        os.environ["GALAXIA_TEST_WHOSE"] = "this home's"
+        try:
+            ran = self.way_back("echo", "${GALAXIA_TEST_WHOSE:-none}", "${PATH:+path}")
+        finally:
+            del os.environ["GALAXIA_TEST_WHOSE"]
+        self.assertEqual((ran.stdout, ran.returncode), (b"none path\n", 0), ran.stderr)
+        long = self.way_back("sleep", "30", wait=True)
+        vm = self.machines.machines["vm"]
+        self.assertTrue(until(lambda: vm.backs, 10))
+        self.machines.served._drop_lent("vm")
+        self.assertEqual(long.wait(10), 255)
+        self.assertEqual(vm.backs, set())
+        self.assertIn(b"not lent", self.way_back("echo", "again").stderr)
+
     def test_a_process_started_through_its_socket_runs_there_under_its_home(self):
         code = "import os\nprint(os.getcwd()); print(os.environ.get('GALAXIA_SUPERVISOR'))"
         self.vm.start({"name": "where", "argv": [PY, "-c", code], "env": ENV, "output": "ring", "client": True})

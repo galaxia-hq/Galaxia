@@ -4,7 +4,7 @@ carries there, each a channel. Standard library alone (with channels.py).
 
     Link(rfd, wfd, leftover, ...)   the near end over a pipe whose far end has said hello (machines' start reads that):
                                     `start` it, `channel(sock, to, first, refusal)` a connection carried, `stop(why)`;
-                                    `ended`, `why`
+                                    `ended`, `why`; `opener`: how a channel the far end opens is answered (step 27.3)
     Listener(path, admit)           a Unix socket (0600, in a folder its caller made 0700) taking connections, each handed to
                                     `admit(sock)` on a thread of its own -- which opens a channel for it on the link up,
                                     or answers it and closes it -- until `close`
@@ -24,8 +24,11 @@ ACCEPT_TICK = 0.5               # how often a listener looks whether it is to cl
 class Link:
     """The near end of one link (module doc)."""
 
-    def __init__(self, rfd, wfd, leftover=b"", ping=channels.PING, dead=channels.DEAD, on_end=None, name="link"):
-        self.mux = channels.Mux(rfd, wfd, opener=None, leftover=leftover, ping=ping, dead=dead, first=1,
+    def __init__(self, rfd, wfd, leftover=b"", ping=channels.PING, dead=channels.DEAD, on_end=None, name="link",
+                 opener=None):
+        # `opener(to)` -> (socket, connecting): how a channel the far end opens is answered (step 27.3's way back:
+        # galaxia/core/machines/service.py); None: refused, as before
+        self.mux = channels.Mux(rfd, wfd, opener=opener, leftover=leftover, ping=ping, dead=dead, first=1,
                                 on_end=on_end, name=name)
 
     def start(self):

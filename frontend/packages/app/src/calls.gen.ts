@@ -544,6 +544,10 @@ export interface SystemMachines {
   connect(name: string): Promise<JSONObject>;
   /** (step 27) the window onto machine `name`'s Galaxia closed -> {closed: whether one was open} (capability `manage_apps`) */
   disconnect(name: string): Promise<JSONObject>;
+  /** (step 27.3) this machine lent to the Galaxia home started on machine `name`: from now on that home reaches it back over the link to `name`, listing it as `named` (default: what this home calls its machine, else its host name), and anything of that home -- its agents included -- can run programs here as this machine's user; -> its job, done once that home reaches it. Off until asked (capability `manage_apps`) */
+  lend(name: string, options?: { named?: string }): Promise<JSONObject>;
+  /** (step 27.3) this machine taken back from the Galaxia home on machine `name`: at once, what that home runs here through the link ended and refused from now on; then, as a job, the machine it lists removed there and what it ran here stopped -> its job (capability `manage_apps`) */
+  unlend(name: string): Promise<JSONObject>;
 }
 
 /** The system tier's calls (`system.at(here)`), Galaxia's own apps' alone: `notify.*`. */

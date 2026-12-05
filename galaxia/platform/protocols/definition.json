@@ -1805,6 +1805,22 @@
       "stream": false,
       "doc": "(step 27) the window onto machine `name`'s Galaxia closed -> {closed: whether one was open}"
     },
+    "machines.lend": {
+      "where": "both",
+      "params": {"name": "string", "named?": "string"},
+      "returns": "object",
+      "capability": "manage_apps",
+      "stream": false,
+      "doc": "(step 27.3) this machine lent to the Galaxia home started on machine `name`: from now on that home reaches it back over the link to `name`, listing it as `named` (default: what this home calls its machine, else its host name), and anything of that home -- its agents included -- can run programs here as this machine's user; -> its job, done once that home reaches it. Off until asked"
+    },
+    "machines.unlend": {
+      "where": "both",
+      "params": {"name": "string"},
+      "returns": "object",
+      "capability": "manage_apps",
+      "stream": false,
+      "doc": "(step 27.3) this machine taken back from the Galaxia home on machine `name`: at once, what that home runs here through the link ended and refused from now on; then, as a job, the machine it lists removed there and what it ran here stopped -> its job"
+    },
     "update.plan": {
       "where": "both",
       "params": {"tests?": "boolean"},

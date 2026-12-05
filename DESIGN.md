@@ -10816,8 +10816,8 @@ while the Mac sleeps, and what runs on the Mac (the Browser) stays there.
   settings), the agent layer, and the platform's parts that decide. Starting Galaxia starts a main, as now.
 - **A window** is the platform run in a second mode on another machine, onto one main. It holds none of Galaxia's data:
   it serves the page and each app's origin on ports of its own and passes everything to the main and back, and it holds
-  the desktop app's link there. 27.3 has it run the backends of the apps placed on its machine, their traffic staying
-  there.
+  the desktop app's link there. 27.3 lets the main reach the window's machine back over its link, as one of its
+  machines, so that apps placed on it run there.
 - **Settings -> Machines**: on a machine, "Start a Galaxia home there" (27.1); on one whose home runs, "Connect", which
   opens a new window of the desktop app onto it (27.2). The Mac's own home stays in its own window.
 - **An app's own working files stay with its backend** (the user's choice): the Browser's profile in the desktop app of
@@ -10866,11 +10866,40 @@ supervisor that machines.connect starts. Its folder: `<home>/windows/<machine>/`
 - **The main out of reach:** requests answer 502 "<machine> is not reachable now"; the page says so, and catches up when
   the link is back.
 
-##### 3. 27.3: apps placed on the window's machine (next)
+##### 3. 27.3: apps placed on the window's machine
 
-The window runs the backends of the apps placed on its machine, and the main reaches them through it: their panels'
-calls, the desktop link and their files stay on that machine; agents' calls and their events cross. Designed once 27.2
-is in use.
+The user's (2026-12-05): the Browser on the Mac, everything else on the server. A home on a server can't reach the
+Mac (asleep, behind a router), but the Mac's link to that server is up while it is connected -- so the server's home
+reaches the Mac back over it, and the Mac becomes one of its machines as any other (step 23): its supervisor started
+there, an app placed on it copied there and its backend run by that supervisor, through `stream`, as on any machine.
+Nothing of step 23 changes; only how that machine is reached is new.
+
+- **27.3a, the way back** (galaxia/core/link/back.py): the link's frames already let either end open a channel (the far
+  end's even). The far end (attach.py) listens on its folder's `run/back.sock` (0600, its folder 0700); each
+  connection is a channel it opens, "back". The near end's machines service answers one -- a command run here by
+  `/bin/sh -c`, as ssh runs one, over a stream of its own (`run`, then `in`/`eof` one way, `out`/`err`/`exit` the
+  other) -- only while this machine is **lent** to the home on that machine; otherwise it refuses, and the client says
+  so. So the server's home lists the Mac as a "command" machine whose reach is the client,
+  `<its python> -m galaxia.core.link.back <that socket> python3`, and its transport the same less `python3`: every
+  command step 23 runs there (the bundle's loader, `tar` for a copy, `mkdir`) comes back that way.
+- **Lending** (servers.py, interface 1.3: `lend`, `unlend`; the platform's machines.lend/unlend, system tier; Settings
+  -> Machines' switch under a running home's row): **off until the user turns it on, per home**, said first in plain
+  words. Lending marks it lent (servers.json's `lent`: {as, node, since}) -- from then on the way back is answered --
+  then lists this machine there (`galaxia machines add <as> --home <this home>/windows/<machine>/node -- <the client>`,
+  run there over the machine's own transport; one listed so before replaced, another machine of that name refused) and
+  waits until that home reaches it. Taking it back ends at once every command the way back runs here for it (and
+  refuses new ones), then removes the machine there (where lending listed it) and stops its folder's supervisor here,
+  with what it ran. Stopping that home takes it back first. A command the way back runs gets the machines service's
+  environment less GALAXIA_* and AG_* (it is another home's).
+- **What lending grants:** anything of that home can run programs here as this machine's user -- its agents included:
+  the Mac is one of its machines, so an agent there can have its executor placed on it (its commands run on the Mac),
+  as an app can be. Not limited to apps: a limit in the page would not be one, since that home drives the supervisor
+  here and can start any process through it.
+- **27.3b, choosing the machine:** the Sidebar's "+" offers each app on a machine the home lists, as Agent's line does
+  (apps.open's `machine`).
+- **Left:** a local app's own traffic kept local -- its panel's calls and the desktop link go through the server's
+  platform and come back over the link (Mac -> server -> Mac); the window serving them itself is next. The Browser
+  opening on the Mac by default in a window onto a server, too.
 
 ##### As built (27.1, 27.2)
 

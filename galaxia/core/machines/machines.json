@@ -1,7 +1,7 @@
 {
  "interface": "machines",
- "version": "1.2",
- "doc": "The machines service (galaxia/core/machines/service.py): the machines other than the home, as <home>/machines.json lists them, and a link kept up to each (DESIGN.md, \"Step 23\", 5). A machine's supervisor is reached at run/machines/<name>/supervisor.sock (core's home.py's `machine_socket`), through its link, as the client one is of the home's supervisor. The home itself is `local`, never listed. Machines added and removed by kind (1.1; DESIGN.md, \"Step 25\", 1): a server over SSH, a gcloud VM, a container, any command that runs Python there -- each add and remove a job of steps a caller follows (`jobs`) and answers where it asks (`answer`); what it made kept in <home>/machines_made.json (jobs.py, made.py). A Galaxia home started on a machine listed (1.2; DESIGN.md, \"Step 27\", 1): serve, unserve, servers -- each kept in <home>/servers.json (servers.py).",
+ "version": "1.3",
+ "doc": "The machines service (galaxia/core/machines/service.py): the machines other than the home, as <home>/machines.json lists them, and a link kept up to each (DESIGN.md, \"Step 23\", 5). A machine's supervisor is reached at run/machines/<name>/supervisor.sock (core's home.py's `machine_socket`), through its link, as the client one is of the home's supervisor. The home itself is `local`, never listed. Machines added and removed by kind (1.1; DESIGN.md, \"Step 25\", 1): a server over SSH, a gcloud VM, a container, any command that runs Python there -- each add and remove a job of steps a caller follows (`jobs`) and answers where it asks (`answer`); what it made kept in <home>/machines_made.json (jobs.py, made.py). A Galaxia home started on a machine listed (1.2; DESIGN.md, \"Step 27\", 1): serve, unserve, servers -- each kept in <home>/servers.json (servers.py). This machine lent to such a home, and taken back (1.3; \"Step 27\", 27.3): lend, unlend -- the home there reaching it the way back, over its link (galaxia/core/link/back.py), and running commands here as this machine's user.",
  "types": {
   "Machine": {
    "doc": "a machine, as machines.json lists it",
@@ -96,7 +96,8 @@
     {"name": "port", "type": {"optional": "integer"}, "doc": "its platform's port there"},
     {"name": "address", "type": {"optional": "string"}, "doc": "its platform's address there, as its run/address.json said it: http://127.0.0.1:<port>"},
     {"name": "started", "type": {"optional": "number"}, "doc": "when it was started"},
-    {"name": "commit", "type": {"optional": "string"}, "doc": "the commit of the checkout copied there"}
+    {"name": "commit", "type": {"optional": "string"}, "doc": "the commit of the checkout copied there"},
+    {"name": "lent", "type": {"optional": "string"}, "doc": "(1.3) the name this machine is listed by in that home while it is lent to it; null: not lent"}
    ]
   }
  },
@@ -203,6 +204,20 @@
    "doc": "Each Galaxia home started on a machine, with whether its platform answers now (asked there, the answer kept 20 s).",
    "params": [],
    "returns": {"list": "Server"},
+   "ordered": false
+  },
+  "lend": {
+   "doc": "(1.3) This machine lent to the Galaxia home started on machine `name`, as a job: from now on the way back over that machine's link is answered (each a command run here, as this machine's user), and that home lists this machine as `named` (default: what this home calls its machine, else its host name), its Galaxia folder here <home>/windows/<name>/node; done once that home reaches it. Invalid: the machine not reachable now, or `named` not a name, or that home lists another machine by it. not_found: no home was started there.",
+   "params": [{"name": "name", "type": "string"}, {"name": "named", "type": {"optional": "string"}, "default": null}],
+   "returns": "Job",
+   "errors": ["invalid", "not_found", "refused"],
+   "ordered": false
+  },
+  "unlend": {
+   "doc": "(1.3) This machine taken back from the Galaxia home on machine `name`: at once, each command the way back runs here for it ended and new ones refused; then, as a job, the machine it lists removed there (where lending listed it) and the supervisor of its folder here stopped, with what it ran. not_found: this machine is not lent to it.",
+   "params": [{"name": "name", "type": "string"}],
+   "returns": "Job",
+   "errors": ["invalid", "not_found", "refused"],
    "ordered": false
   }
  },

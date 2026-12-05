@@ -27,6 +27,9 @@
 //     machines.servers                each home started so, and whether it answers now
 //     machines.connect {name}         a window onto that home opened (windows.ts) -> {machine, url, folder}
 //     machines.disconnect {name}      that window closed
+//     machines.lend {name, named?}    (27.3) this machine lent to that home: it reaches this machine back over the
+//                                     link, and runs apps (and commands) here -> its job
+//     machines.unlend {name}          taken back: what it runs here ended at once -> its job
 //
 // What it keeps: the last state the service told of each machine (`watch`, followed again with backoff while the
 // service can't be reached: no machine but the home is reachable then), and the list, read again as a machine comes
@@ -286,6 +289,8 @@ export class Machines implements MachinesOffered {
       "machines.servers": () => service("servers", {}),
       "machines.connect": (_c, a) => connect(this.windows(service), String(a.name)),
       "machines.disconnect": async (_c, a) => ({ closed: await disconnect(this.windows(service), String(a.name)) }),
+      "machines.lend": (_c, a) => service("lend", { name: a.name, ...given(a, "named") }),
+      "machines.unlend": (_c, a) => service("unlend", { name: a.name }),
     };
   }
 

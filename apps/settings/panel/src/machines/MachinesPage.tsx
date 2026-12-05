@@ -24,7 +24,7 @@ import {
   stateOf,
   type Kind,
 } from "./model";
-import { add, answer, connect, openForm, remove, serve, showing, unserve, useMachines } from "./store";
+import { add, answer, connect, lend, openForm, remove, serve, showing, unlend, unserve, useMachines } from "./store";
 import { LOCAL, type Job, type Machine, type Server } from "./types";
 
 export function MachinesPage() {
@@ -104,7 +104,7 @@ function Row({ m, all, busy: working, server }: { m: Machine; all: Machine[]; bu
           To remove it: <code>galaxia machines remove {m.name}</code>
         </div>
       ) : null}
-      {!m.local && m.listed ? <HomeThere m={m} server={server} busy={working} /> : null}
+      {!m.local && m.listed ? <HomeThere m={m} server={server} busy={working} here={homeMachine(all)} /> : null}
       {asking ? (
         <div className="mc-ask" role="group" aria-label={`Remove ${m.name}`}>
           <span>{removing(m, all)}</span>
@@ -131,7 +131,17 @@ function Row({ m, all, busy: working, server }: { m: Machine; all: Machine[]; bu
 
 /** The machine's own Galaxia home: started by Galaxia (its state; Connect, which opens a window onto it; Stop), or a
  * way to start one -- said first what it does, as it takes minutes and installs Galaxia there. */
-function HomeThere({ m, server, busy: working }: { m: Machine; server: Server | null; busy: boolean }) {
+function HomeThere({
+  m,
+  server,
+  busy: working,
+  here,
+}: {
+  m: Machine;
+  server: Server | null;
+  busy: boolean;
+  here: string;
+}) {
   const [asking, setAsking] = useState<"start" | "stop" | null>(null);
   const can = reachable(m) && !working;
   if (server) {
@@ -157,6 +167,9 @@ function HomeThere({ m, server, busy: working }: { m: Machine; server: Server | 
             </span>
           ) : null}
         </div>
+        {server.state === "running" || server.lent ? (
+          <Lending m={m} server={server} can={can || !!server.lent} here={here} />
+        ) : null}
         {asking === "stop" ? (
           <div className="mc-ask" role="group" aria-label={`Stop Galaxia on ${m.name}`}>
             <span>Stops everything of that home, its agents too. Its folders stay on {m.name}.</span>
@@ -206,6 +219,57 @@ function HomeThere({ m, server, busy: working }: { m: Machine; server: Server | 
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+/** (step 27.3) Whether the home there may run its apps on this machine: a switch, off until the user turns it on --
+ * said plainly first what it grants, and asked; turned off, taken back at once. */
+function Lending({ m, server, can, here }: { m: Machine; server: Server; can: boolean; here: string }) {
+  const [asking, setAsking] = useState(false);
+  const lent = !!server.lent;
+  return (
+    <div className="mc-lend">
+      <label className="mc-switch">
+        <input
+          type="checkbox"
+          role="switch"
+          checked={lent || asking}
+          disabled={!can}
+          onChange={() => (lent ? void unlend(m.name) : setAsking(!asking))}
+        />
+        <span>
+          Let its agents and apps run programs on {here}
+          {lent ? (
+            <em>
+              {" "}
+              · on, listed there as <code>{server.lent}</code>
+            </em>
+          ) : null}
+        </span>
+      </label>
+      {asking && !lent ? (
+        <div className="mc-ask" role="group" aria-label={`Lend ${here} to Galaxia on ${m.name}`}>
+          <span>
+            Anything of the Galaxia home on {m.name}, its agents included, can then run programs on {here} as you.
+            That's what running its apps here takes (a Browser, a Terminal). Turn it off at any time: what it runs here
+            stops at once.
+          </span>
+          <button
+            type="button"
+            className="mc-btn danger"
+            onClick={() => {
+              setAsking(false);
+              void lend(m.name);
+            }}
+          >
+            Allow
+          </button>
+          <button type="button" className="mc-btn" onClick={() => setAsking(false)}>
+            Cancel
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

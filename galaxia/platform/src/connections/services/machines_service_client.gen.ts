@@ -1,11 +1,11 @@
-// machines 1.2's client and types: GENERATED from galaxia/core/machines/machines.json by
+// machines 1.3's client and types: GENERATED from galaxia/core/machines/machines.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "machines";
-export const VERSION = "1.2";
+export const VERSION = "1.3";
 
 /** a machine, as machines.json lists it */
 export interface Machine {
@@ -140,6 +140,8 @@ export interface Server {
 	started: number | null;
 	/** the commit of the checkout copied there */
 	commit: string | null;
+	/** (1.3) the name this machine is listed by in that home while it is lent to it; null: not lent */
+	lent: string | null;
 }
 
 /** add's arguments. */
@@ -212,6 +214,17 @@ export interface UnserveArgs {
 
 /** servers's arguments. */
 export interface ServersArgs {
+}
+
+/** lend's arguments. */
+export interface LendArgs {
+	name: string;
+	named?: string | null;
+}
+
+/** unlend's arguments. */
+export interface UnlendArgs {
+	name: string;
 }
 
 /** machines's ops, typed, over client.ts's RpcClient: `MachinesClient.connect(path)`, connected on its first call. A
@@ -316,6 +329,24 @@ export class MachinesClient {
 	 */
 	servers(args: ServersArgs = {}, options: CallOptions = {}): Promise<Server[]> {
 		return this.rpc.call("servers", args, options) as Promise<Server[]>;
+	}
+
+	/** (1.3) This machine lent to the Galaxia home started on machine `name`, as a job: from now on the way back over that
+	 * machine's link is answered (each a command run here, as this machine's user), and that home lists this machine as
+	 * `named` (default: what this home calls its machine, else its host name), its Galaxia folder here
+	 * <home>/windows/<name>/node; done once that home reaches it. Invalid: the machine not reachable now, or `named` not a
+	 * name, or that home lists another machine by it. not_found: no home was started there.
+	 */
+	lend(args: LendArgs, options: CallOptions = {}): Promise<Job> {
+		return this.rpc.call("lend", args, options) as Promise<Job>;
+	}
+
+	/** (1.3) This machine taken back from the Galaxia home on machine `name`: at once, each command the way back runs here
+	 * for it ended and new ones refused; then, as a job, the machine it lists removed there (where lending listed it) and
+	 * the supervisor of its folder here stopped, with what it ran. not_found: this machine is not lent to it.
+	 */
+	unlend(args: UnlendArgs, options: CallOptions = {}): Promise<Job> {
+		return this.rpc.call("unlend", args, options) as Promise<Job>;
 	}
 }
 
