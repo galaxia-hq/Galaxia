@@ -188,6 +188,27 @@ describe("the desktop app's link", () => {
     }
   });
 
+  it("is handed to the apps as it opens without waiting on the desktop app: none of their pages there to close", async () => {
+    // (galaxia-browser's CI, Dec 5: the link was handed only once the platform's call listing the app's pages, which a
+    // desktop app not reading yet never answered, had waited out ASK_WAIT: the Browser linked 5 s late)
+    const home = fs.mkdtempSync(path.join(TMP, "gx-native-"));
+    const host = nativeHostOf(home, new Map([["pages", pagesApp(home)]]));
+    const said: { method: string; app: string }[] = []; // what came over the link, never answered
+    let take: ((text: string | null) => void) | null = null;
+    try {
+      take = await host.nativeLink((text) => {
+        const m = JSON.parse(text) as { method: string; app: string };
+        said.push({ method: m.method, app: m.app });
+      });
+      await until(() => said.length > 0, "the app's first message over the link");
+      assert.deepEqual(said, [{ method: "Target.createTarget", app: "pages" }]);
+    } finally {
+      take?.(null);
+      await stopAll(host);
+      fs.rmSync(home, { recursive: true, force: true });
+    }
+  });
+
   it("is handed to an app installed while it is open, once its backend starts", async () => {
     const home = fs.mkdtempSync(path.join(TMP, "gx-native-"));
     const found = new Map<string, Manifest>();

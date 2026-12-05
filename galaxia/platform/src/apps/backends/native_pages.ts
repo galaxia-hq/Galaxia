@@ -12,7 +12,9 @@
 // again. Each time, the pages the app had in the desktop app are closed first (`closePages`), as the desktop app closes
 // every page when the link drops: a page the backend before made is one the new one doesn't know (its tabs opened again
 // from what it kept), left open and unseen otherwise. The platform asks the desktop app that itself, over the link, as
-// the app: its own ids strings ("galaxia:<n>"), never an app's (numbers), its answers taken here, never passed on.
+// the app: its own ids strings ("galaxia:<n>"), never an app's (numbers), its answers taken here, never passed on. The
+// first time an app is handed a link it has no pages there (the desktop app closed them all as the link before dropped):
+// handed it at once, nothing of the desktop app's waited on (`beforeHanding`).
 import type { Manifest } from "@galaxia/protocol";
 import type { Backend } from "./backend.ts";
 
@@ -40,6 +42,8 @@ interface Hold {
  * link gone); `start` hands it to the apps; `hand` to a backend come up since. */
 export class DesktopLink {
   private holds = new Map<string, Hold>();
+  /** the apps a backend of theirs was asked to take this link: those that may have pages in the desktop app */
+  private handed = new Set<string>();
   private asked = new Map<string, (answer: Record<string, unknown> | null) => void>();
   private serial = 0;
   private gone = false;
@@ -76,7 +80,7 @@ export class DesktopLink {
     hold.ready = b
       .native(
         (text) => this.send(tagged(text, name)),
-        () => this.closePages(name),
+        () => this.beforeHanding(name),
       )
       .then(
         (took) => {
@@ -130,6 +134,15 @@ export class DesktopLink {
     this.holds.delete(name);
     had.take?.(null);
     void this.closePages(name);
+    this.handed.delete(name); // (its pages closed: none left to close if it is handed the link again)
+  }
+
+  /** Just before a backend of app `name` is asked to take the link (backend.ts's `native`, each time its process is
+   * up): the pages the app had in the desktop app closed -- none the first time (module doc), so nothing waited on. */
+  private beforeHanding(name: string): Promise<void> {
+    if (this.handed.has(name)) return this.closePages(name);
+    this.handed.add(name);
+    return Promise.resolve();
   }
 
   /** Whether app `name` was handed the link (its backend may be gone since). */
