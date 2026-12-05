@@ -244,6 +244,7 @@ export async function build(o: {
     instances: gate.instances,
     testControl: o.testControl,
     appApi: appApi(apps, panels),
+    connected: listed.connected, // (step 28, C4b) their panels' origins, their files asked of them
     native: (send) => {
       // the desktop app's link handed to the apps that ask `native_view`, once their backends are up
       let take: ((text: string | null) => void) | null = null;
@@ -359,6 +360,7 @@ export async function build(o: {
   docs.register(gate, front);
   agentsPart.register(gate, front);
   installer.routes(front);
+  listed.connected.listen = (name) => void front.listenConnected(name); // (C4b: a connected app's panel's port)
   installer.follow(() => {
     void front.listenApps(installer.found().apps.keys()); // (an app installed: its port)
     apps.find(); // (its backend stopped where it is gone or changed)

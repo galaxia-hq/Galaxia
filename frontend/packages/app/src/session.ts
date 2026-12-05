@@ -13,6 +13,7 @@ import { definitionName, Peer, Streamed, type GalaxiaStream, type Incoming, type
 import { callerOf, frameOf, instanceOf, Link, Request, Response, ToolResult, type Instance } from "./answers.ts";
 import { asGalaxiaError, GalaxiaError, Invalid, NotFound, Refused } from "./errors.ts";
 import { Each, Follower, Route } from "./parts.ts";
+import { panelFile } from "./dial.ts";
 import type { PipeLike } from "./pipe.ts";
 import type { Clock } from "./clock.ts";
 import { platformSaid } from "./platform.ts";
@@ -44,6 +45,8 @@ export class Session {
   lastInstance = "";
   /** (step 28) a connected app's own clock (clock.ts) */
   clock: Clock | null = null;
+  /** (step 28, C4b) a connected app's app.toml's folder and data: its panel's files, asked of it (`panel_file`) */
+  panel: [string, Record<string, unknown>] | null = null;
   /** (step 28) settled once a connected app is closed (`stop`): its run() then returns */
   readonly stopped: Promise<void>;
   #stop: () => void = () => {};
@@ -312,6 +315,9 @@ export class Session {
         return fn ? Math.trunc(Number(await run(instanceOf(args.instance))) || 0) : 1;
       case "request":
         return this.#request(args);
+      case "panel_file": // (step 28, C4b) a connected app's panel's file
+        if (this.panel) return panelFile(this.panel[0], this.panel[1], String(args.path || ""));
+        break;
       case "native":
         return this.#native(inc);
     }

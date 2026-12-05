@@ -92,7 +92,7 @@ import sys
 import threading
 import traceback
 from dataclasses import asdict, dataclass, field
-from typing import Any, Callable, Dict, Iterable, List, Optional, Union, overload
+from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple, Union, overload
 
 from galaxia_interface import definition, frames
 from galaxia_interface.errors import GalaxiaError, Gone, Invalid, NotFound, Refused
@@ -113,6 +113,9 @@ REGISTERED = {
     "panels.on_close": "panel_closed", "settings.on_change": "settings_changed", "commands.handle": "command",
     "instances.on_show": "show",
 }
+#: The handlers of definition.HANDLERS the library answers itself, no registration of the app's: (step 28, C4b) a
+#: connected app's panel's files, from the folder beside its app.toml (dial.py's `panel_file`).
+ANSWERED = ("panel_file",)
 #: A route's failure, by its kind, as the status the panel's request is answered with ({"error": kind, "message"}).
 STATUS = {"invalid": 400, "refused": 403, "not_found": 404, "busy": 409}
 #: What the platform puts in a request's query itself, left out of what a GET route is given.
@@ -498,6 +501,8 @@ class Session:
         self.redials = False                             # ... made again once lost: its followers wait for them
         self.last_instance = ""                          # the instance it last heard of, named on connecting again
         self.clock: Any = None                           # (step 28, C4) its own schedules' clock (clock.py)
+        self.panel: Optional[Tuple[str, Dict[str, Any]]] = None  # (C4b) its app.toml's folder and data: its
+                                                         # panel's files, asked of it (`panel_file`)
 
     def register(self, handler: str, fn: Callable, key: Optional[str] = None) -> None:
         if key is None:
@@ -632,6 +637,9 @@ class Session:
             return int(fn(Instance.from_dict(args.get("instance"))) or 0) if fn else 1
         if call == "request":
             return self._request(args)
+        if call == "panel_file" and self.panel:          # (step 28, C4b) a connected app's panel's file
+            from . import dial
+            return dial.panel_file(self.panel[0], self.panel[1], str(args.get("path") or ""))
         if call == "native":
             return self._native(incoming)
         raise NotFound(f"{call}: not a handler of {self.name}'s")
@@ -849,6 +857,7 @@ def _dialed(url: Optional[str], manifest: Any, group: Optional[str], folder: Opt
     started = _launch(launch)
     s = Session(name)
     s.redials = True
+    s.panel = (dial.manifest_folder(manifest), data)
     s.label = str(data.get("label") or name)
     s.galaxia = Galaxia(s)
 
@@ -1005,4 +1014,4 @@ def take_stdio() -> tuple:
 
 __all__ = ["Galaxia", "Here", "Instance", "Caller", "ToolResult", "Request", "Response", "Link", "Session", "Stream",
            "connect", "take_stdio", "held_clock", "app_label", "CLOCK_ENV", "UNBOUND", "REGISTERED",
-           "STATUS", "LIBRARY", "__version__"]
+           "ANSWERED", "STATUS", "LIBRARY", "__version__"]

@@ -3,11 +3,17 @@
 // files, marks, avatars), the sockets' transport (sockets.ts: each socket handed to the gate as a connection), the
 // desktop link (desktop.ts). The routes a part registers on the platform's own origin (`routes.add`), each its own;
 // what no part answers yet that the Python server answered, "not here yet" (routes.ts). One handler for every port: a
-// request is the page's origin's, or the app's whose port it came in on (origins.ts).
+// request is the page's origin's, or the app's whose port it came in on (origins.ts). (Step 28, C4b) An app that
+// connected has an origin as an installed app has, its port opened as it connects: its kit and blank page the
+// platform's, its panel's own files asked of its process (`connected`'s panelFile) -- an installed app's name always the
+// installed app's. Its port is kept under a key of its own (CONNECTED_PORT and its name), so it never gets a port an
+// installed app had, nor that origin's browser storage; and each origin answers only its own kind of app.
 //
-//   new Http(o); await front.start() -> its address; front.listenApps(names); front.close()
+//   new Http(o); await front.start() -> its address; front.listenApps(names); front.listenConnected(name);
+//   front.close()
 import http from "node:http";
 import type { Duplex } from "node:stream";
+import type { Manifest } from "@galaxia/protocol";
 import { WebSocketServer, type WebSocket } from "ws";
 import type { Bound, Instances, Sockets } from "../../interfaces/dispatch.ts";
 import type { AppApiRequest, Req, Res, Routes } from "../../interfaces/http.ts";
@@ -17,7 +23,7 @@ import type { Home } from "../../shared/home_folder.ts";
 import { dumps, failure, HttpError, send } from "../../shared/http_answers.ts";
 import { desktopLink, NO_NATIVE_LINK, type NativeLink } from "./desktop_link.ts";
 import { addPageFiles } from "./page_files.ts";
-import { APP_MAX_BODY, panelFiles, plain } from "./app_origins.ts";
+import { APP_MAX_BODY, framed, panelFiles, plain, typeOf } from "./app_origins.ts";
 import { MAX_BODY, namedHere, ownPageSocket, refusal } from "./own_page.ts";
 import { HOST, listenOn, Ports } from "./app_ports.ts";
 import { firstValues, Router } from "./router.ts";
@@ -25,6 +31,10 @@ import { serveFile } from "./file_ranges.ts";
 import { follow, SocketTransport } from "./socket_frames.ts";
 
 export const PATH = "/_galaxia/ws";
+/** (step 28, C4b) a connected app's port's key in app_ports.json, before its name: no installed app's name (an app's
+ * name has no colon), so a connected app never gets a port an installed app ever had -- an uninstalled app's line is
+ * kept, its origin's browser storage with it -- and keeps its own as it connects again */
+export const CONNECTED_PORT = "connected:";
 /** (step 28) where an app Galaxia did not start connects, on the page's port */
 export const APPS_CONNECT = "/apps/connect";
 /** a page on the host's own machine (the addresses a loopback request comes from) */
@@ -48,6 +58,12 @@ export interface HttpOptions {
   native?: NativeLink;
   /** an app's backend's routes, on its own origin (apps/'s): none, "not here yet" */
   appApi?: (r: AppApiRequest) => Promise<Res>;
+  /** (step 28, C4b) the apps that connected (apps/connected.ts): each one's manifest, and a file of its panel asked of
+   * its process */
+  connected?: {
+    manifests(): Map<string, Manifest>;
+    panelFile(name: string, path: string): Promise<{ status: number; headers: Record<string, string>; body: Buffer }>;
+  };
 }
 
 export class Http implements Routes {
@@ -89,7 +105,9 @@ export class Http implements Routes {
     this.listening = host;
     const shown = ["", "0.0.0.0", "::"].includes(host) ? "127.0.0.1" : host;
     this.url = shown.includes(":") ? `http://[${shown}]:${this.port}` : `http://${shown}:${this.port}`;
-    await this.listenApps([...this.o.installed.found().apps.keys()]);
+    const installed = this.o.installed.found().apps;
+    const panelled = [...(this.o.connected?.manifests() ?? [])].filter(([n, m]) => m.panel && !installed.has(n));
+    await this.listenApps([...installed.keys(), ...panelled.map(([n]) => CONNECTED_PORT + n)]);
     return this.url;
   }
 
@@ -98,9 +116,24 @@ export class Http implements Routes {
     return this.ports.listen(names, () => this.server());
   }
 
-  /** The app's panel's origin (null: none yet). */
+  /** (C4b) The port of connected app `name`, under its own key (CONNECTED_PORT), listened on if it has none yet. */
+  listenConnected(name: string): Promise<string[]> {
+    return this.listenApps([CONNECTED_PORT + name]);
+  }
+
+  /** The app's panel's origin (null: none yet): an installed app's, else a connected app's (its own key's). */
   origin(app: string): string | null {
-    return this.ports.origin(app);
+    const connected = !this.o.installed.found().apps.has(app) && !!this.o.connected?.manifests().has(app);
+    return this.ports.origin(connected ? CONNECTED_PORT + app : app);
+  }
+
+  /** The app a port's key names, as found now: an installed app's (its name), or a connected app's (CONNECTED_PORT and
+   * its name, while no app of that name is installed) -- m null: none, so that origin answers nothing. */
+  private appAt(key: string): { app: string; m: Manifest | null; connected: boolean } {
+    const installed = this.o.installed.found().apps;
+    if (!key.startsWith(CONNECTED_PORT)) return { app: key, m: installed.get(key) ?? null, connected: false };
+    const app = key.slice(CONNECTED_PORT.length);
+    return { app, m: installed.has(app) ? null : (this.o.connected?.manifests().get(app) ?? null), connected: true };
   }
 
   close(): Promise<void> {
@@ -134,8 +167,8 @@ export class Http implements Routes {
   private async request(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
     let answered: Res & { close?: boolean };
     try {
-      const app = this.ports.nameAt(req.socket.localPort ?? 0);
-      answered = app ? await this.appRequest(app, req) : await this.pageRequest(req);
+      const key = this.ports.nameAt(req.socket.localPort ?? 0); // (an app's port: its key, C4b)
+      answered = key ? await this.appRequest(key, req) : await this.pageRequest(req);
     } catch (err) {
       answered = failure(500, `${(err as Error)?.name || "Error"}: ${(err as Error)?.message ?? err}`);
     }
@@ -253,13 +286,13 @@ export class Http implements Routes {
     }
   }
 
-  private async appRequest(app: string, req: http.IncomingMessage): Promise<Res> {
+  private async appRequest(key: string, req: http.IncomingMessage): Promise<Res> {
     const { path, headers } = this.parts(req);
     const method = req.method || "GET";
     if (!namedHere(headers.host, this.listening)) return plain(403, "only the platform's own page may do that");
-    const m = this.o.installed.found().apps.get(app);
+    const { app, m, connected } = this.appAt(key); // (an installed app's name: always the installed app's)
     if (!m) return plain(404, "no such app");
-    const origin = this.ports.origin(app);
+    const origin = this.ports.origin(key);
     if (path === "/api" || path.startsWith("/api/")) {
       if (method !== "GET" && headers.origin !== origin) return plain(403, "only the app's own panel may do that");
       let body: Buffer;
@@ -282,7 +315,15 @@ export class Http implements Routes {
       });
     }
     req.resume();
+    if (connected && method === "GET" && !path.startsWith("/_galaxia/")) return this.connectedPanel(app, path);
     return panelFiles(m, method, path, this.o.built.kit, this.port);
+  }
+
+  /** (C4b) A file of a connected app's panel: its process's answer, framed as an installed app's panel's files are. */
+  private async connectedPanel(app: string, path: string): Promise<Res> {
+    const got = await (this.o.connected as NonNullable<HttpOptions["connected"]>).panelFile(app, path);
+    const kind = Object.entries(got.headers).find(([k]) => k.toLowerCase() === "content-type")?.[1] ?? typeOf(path);
+    return send(got.status, got.body, kind, "no-store", framed(this.port));
   }
 
   // -- WebSockets
@@ -291,15 +332,16 @@ export class Http implements Routes {
     const { path, headers } = this.parts(req);
     const raw = req.url || "/";
     const query = new URLSearchParams(raw.includes("?") ? raw.slice(raw.indexOf("?") + 1) : "");
-    const app = this.ports.nameAt(req.socket.localPort ?? 0);
+    const key = this.ports.nameAt(req.socket.localPort ?? 0); // (an app's port: its key, C4b)
     const refuse = () => {
       socket.write("HTTP/1.1 403 Forbidden\r\nconnection: close\r\ncontent-length: 0\r\n\r\n");
       socket.destroy();
     };
-    if (app) {
+    if (key) {
       // an app's panel's own connection: on its port, to this host as named, from its own origin, naming an instance
       // of that app open in its group -- or none, an agent pane's (an app whose panels are agent panes)
-      if (path !== PATH || !namedHere(headers.host, this.listening) || headers.origin !== this.ports.origin(app))
+      const { app, m } = this.appAt(key);
+      if (!m || path !== PATH || !namedHere(headers.host, this.listening) || headers.origin !== this.ports.origin(key))
         return refuse();
       const name = hostOf(headers.host) || "127.0.0.1";
       const accept = (instance: Bound | null) =>

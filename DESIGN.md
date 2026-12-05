@@ -10923,9 +10923,11 @@ connection is trusted for now.
   one context source, is started by the agent service and asked over a socket of its own (agents/context/sources/).
 - **The protocol is not tied to pipes:** the SDK's Session runs over any reader and writer, the platform's Connection
   over any two ends, and a panel already speaks it over a WebSocket. What couples them is who opens the connection.
-- **After:** every app dials in; "hosted" means only that Galaxia started the process. The contract's calls and
-  handlers, the gate, the agent layer (but its context sources, C5) and hosting -- installing, starting, restarting on
-  update, the panel in the page -- stay.
+- **After (as built):** any program may dial in, and one that does is held as an installed app is: one protocol, and
+  after the hello one backend kind (hosted.ts's Backend), with two ways for its bytes -- the supervisor's stream for an
+  app Galaxia starts, the WebSocket for one it did not (C2 dropped, 4 below). The contract's calls and handlers, the
+  gate, the agent layer and hosting -- installing, starting, restarting on update, the panel in the page -- stay; an
+  installed app runs as it did.
 
 ##### 1. The design
 
@@ -10980,10 +10982,24 @@ connection is trusted for now.
     bytes, piece by piece (app.py's `_file_bytes`), never a path -- whole: the ranges a page asks for are not served
     this way yet (a video seeks from its start); a connected app keeps its data where it chooses; paths in calls
     (`caller.folder`) are the agents' machine's (step 23's machine and path).
-11. **The UI is the app's** (C4): it serves its own; the hello gives its address for the page's frame; the panel's
-    calls go through the app's connection; the panel kit becomes a package apps include.
-12. **Context sources over the same connection** (C5): the context service's ask a handler, through the router, with
-    its deadline (asking.py's DEADLINE, 0.2 s); after it the agent layer talks to no app directly.
+11. **Its panel in the page, as an installed app's** (C4; built, C4b -- in place of the plan's "the UI from the app's
+    own address, the panel kit a package", which would have changed every installed app's panel): a connected app's
+    manifest's `[panel]` opens in the page as an installed app's does -- an origin of its own (connected.ts's `listen`,
+    the front's `listenConnected` as it connects; kept in app_ports.json under a key of its own, `connected:<name>`, so
+    it never gets a port an installed app ever had -- an uninstalled app's line is kept, and that origin's browser
+    storage with it -- and keeps its own as it connects again), the kit, the blank page,
+    the panel's socket and its `/api` its backend's -- and its panel's own files asked of it: the `panel_file` handler
+    (protocol 1.9; `{path}` -> `{status, headers, body}`, connected.ts's `panelFile`, http.ts's `connectedPanel`), each
+    framed as an installed app's. The libraries answer it from the folder beside its app.toml (galaxia_app's
+    dial.panel_file, @galaxia/app's dial.ts `panelFile`): under its panel's folder alone -- each path resolved, links
+    included, then held to that folder -- 404 else; a file up to 32 MiB (one message). Not running: its origin answers
+    503, saying so. An installed app's name is the installed app's (the name rule), and each origin answers only its own
+    kind of app (http.ts's `appAt`: a `connected:` port none while an app of its name is installed, an installed app's
+    port none for a connected app). Settings' Apps page offers Open for one with a panel.
+    The panel kit stays the platform's files. It widens what a connected app does: until now its UI was its own; now
+    any program with its own app.toml shows a panel inside Galaxia, with the kit and the panel's socket an installed
+    app's has (access control still out of scope).
+12. **Context sources** (C5): dropped (4 below).
 
 ##### 2. C1, what is built now
 
@@ -11049,20 +11065,20 @@ window passes every route of its page's port to the main.
 - **Left for 27.3:** the window rewrites every text frame of a socket it passes (window.ts's `joined`: origins in and
   out), a connected app's too, so an app's message naming a window's or the main's origin is changed on the way. An
   app's messages are its data: passing `/apps/connect` as it comes is one condition there, its owner's to make.
-- **27.3 after C2:** a backend on the window's machine is a process its supervisor starts with `GALAXIA_URL` the
-  window's, dialing in through it -- no attaching of its own.
+- **27.3 (its owner's), C2 dropped:** an app Galaxia starts keeps the supervisor's stream; a program on the window's
+  machine may still connect through the window, as above.
 
 ##### 4. Phases
 
 | Phase | What | Shows it works |
 |---|---|---|
 | C1 | `/apps/connect`; the SDK's connect anywhere, discovery, reconnect, offline; the hello's manifest and instance; offline instances. Hosted apps keep their pipes | Paper news from a terminal: agents get its tools, its agent picks papers |
-| C2 | Redefined, nothing to build (below): hosted apps keep the supervisor's stream | -- |
+| C2 | Dropped (below): hosted apps keep the supervisor's stream | -- |
 | C3 | A place in the tree (built: C3a); the window, `show` and `launch` (built: C3b); the page's click and the desktop app's activation (C3c) | a standalone Notes window comes forward from its row and from an `ag://notes/...` link |
-| C4 | Schedules in the SDK and files as bytes (built: C4a); the UI from the app's own address; the panel kit a package | Paper news's listing runs on its own clock; Notes' panel served by Notes |
-| C5 | Context sources over the connection | File activity started outside Galaxia still feeds `files_changed` |
+| C4 | Schedules in the SDK and files as bytes (built: C4a); its `[panel]` in the page, its files asked of it (built: C4b) | Paper news's listing runs on its own clock; Notes' panel served by Notes |
+| C5 | Dropped (below) | -- |
 
-**C2, redefined (2026-12-05).** Its plan was that hosted apps dial in too and the pipes go. Built C1 showed that not to
+**C2, dropped (2026-12-05; the user agreed).** Its plan was that hosted apps dial in too and the pipes go. Built C1 showed that not to
 pay: a hosted backend's connection is already a transport, not a coupling -- the supervisor's `stream` (step 23, 6),
 which reaches a backend on any machine through its link, and whose reattach already keeps a backend running across a
 platform restart (what reconnecting would give). Local backends dialing in would make two ways for hosted apps (local:
@@ -11072,10 +11088,19 @@ holds as a Backend (hosted.ts), and a backend's calls are served by one function
 What stays of C2: a connected app may not take an installed app's name (to lift only if wanted: its connection taking
 the installed backend's place while it runs).
 
+**C5, dropped (2026-12-05; the user agreed).** Its plan was that the context service ask a source through the router,
+over its app's connection. Only first party apps are context sources (agents/context/sources/found.py's `runnable`):
+the agent layer starts each through the supervisor and asks it over a socket of its own before a model call, within
+DEADLINE (0.2 s), no platform between. An installed third party app's source is not run either (it waits for step 21's
+Apps page), so a connected app is no worse off than one; asking through the platform would put it in every model call,
+agents' context depending on it running; and moving File activity would change how an internal app runs. To lift only
+if a program outside Galaxia must feed agents' context.
+
 ##### 5. Choices
 
 Settled by the user (2026-12-05): access control out of scope for now; a `launch` command in the hello; an offline
-app's tools listed. Open, before C3: how reliably the desktop app's yield-then-activate brings an app forward on macOS
+app's tools listed; the goal an outside app connecting as an internal one does, not internal apps changed -- so C2 and C5
+dropped, and C4's UI an outside app's panel in the page (C4b), the kit kept the platform's. Open, before C3: how reliably the desktop app's yield-then-activate brings an app forward on macOS
 15, and whether a browser asks only once for a URL scheme -- a small test with the native helper.
 
 #### Step 29: an item in a window of its own

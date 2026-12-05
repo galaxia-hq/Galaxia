@@ -283,11 +283,12 @@ function BrokenRow({ broken: b }: { broken: Broken }) {
 }
 
 // its ⋯: Open (the way chosen in its details: with an agent of its own, or on its own), Details, Update (one from git
-// with a newer commit), Uninstall -- of one that comes with Galaxia, Details alone
+// with a newer commit), Uninstall -- of one that comes with Galaxia, Details alone; of one that connected (step 28),
+// Open only where it has a panel (C4b), and Forget
 function More({ app: a }: { app: CatalogApp }) {
   const update = useCatalog((s) => !!s.updates[a.name]);
   const items: [string, () => void][] = [
-    ...(shipped(a) || connected(a) // (a connected app's UI is its own: step 28)
+    ...(shipped(a) || (connected(a) && !a.panel) // (a connected app's UI is its own, but a panel it has: step 28, C4b)
       ? []
       : ([["Open", () => openApp(a, !!a.opens_with_agent)]] as [string, () => void][])),
     ["Details", () => select(a.name, true)],
@@ -353,7 +354,7 @@ function Details({ app: a }: { app: CatalogApp }) {
       </div>
       <p>{said.sentence(a.description ?? "")}</p>
       {a.failed ? <p className="err">{`Backend failed to start: ${a.failed}`}</p> : null}
-      {shipped(a) ? null : ( // (Galaxia's own: opened by the page's own controls)
+      {shipped(a) || (connected(a) && !a.panel) ? null : ( // (Galaxia's own: the page's own controls; C4b, above)
         <div className="ap-acts">
           <button type="button" className="ap-btn primary" onClick={() => openApp(a, !!a.opens_with_agent)}>
             {a.instances === "one" ? `Open ${a.label}` : `Open ${art} ${a.label}`}

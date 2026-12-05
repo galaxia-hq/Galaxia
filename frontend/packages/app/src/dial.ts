@@ -6,6 +6,9 @@
 //                         home's alone), else in ~/.galaxia/run/address.json; null: none found
 //   manifestData(given)   its app.toml's data: `given` (the data, an app.toml or its folder), else GALAXIA_MANIFEST's,
 //                         else ./app.toml
+//   manifestFolder(given) the folder that app.toml is in (`given` the data: the current one)
+//   panelFile(folder, data, path)  (C4b) the answer to `panel_file`: the file of its panel `path` names (`/` its
+//                         entry), under its panel's folder alone -- {status, headers, body}
 //   openSocket(address)   the socket, open -> a SocketPipe; rejected: Galaxia not reached, or it refused
 //   closedPipe(why)       a pipe of no connection: the session's before it first connects
 import { failure, pack, unpack, type Message } from "@galaxia/protocol";
@@ -65,6 +68,75 @@ export function manifestData(given?: string | Record<string, unknown> | null): R
     return parse(text) as Record<string, unknown>;
   } catch (e) {
     throw new GalaxiaError(`${file}: ${(e as Error).message}`, "invalid");
+  }
+}
+
+/** The folder the app.toml manifestData reads is in: the current one where `given` is the data itself. */
+export function manifestFolder(given?: string | Record<string, unknown> | null): string {
+  if (given && typeof given === "object") return process.cwd();
+  const where = String(given || process.env[MANIFEST_ENV] || process.cwd());
+  try {
+    if (fs.statSync(where).isDirectory()) return path.resolve(where);
+  } catch {
+    // (a file's path that isn't there: its folder)
+  }
+  return path.resolve(path.dirname(where));
+}
+
+/** (step 28, C4b) the largest file of its panel sent: one message, and the platform's socket takes no larger */
+export const PANEL_FILE_MAX = 32 * 1024 * 1024;
+/** a panel's files' media types, by extension (one not here: application/octet-stream) */
+const PANEL_MEDIA: Readonly<Record<string, string>> = {
+  ".html": "text/html",
+  ".htm": "text/html",
+  ".js": "text/javascript",
+  ".mjs": "text/javascript",
+  ".css": "text/css",
+  ".json": "application/json",
+  ".map": "application/json",
+  ".txt": "text/plain",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".webp": "image/webp",
+  ".ico": "image/vnd.microsoft.icon",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+  ".ttf": "font/ttf",
+  ".wasm": "application/wasm",
+};
+
+/** (step 28, C4b) The answer to the platform's `panel_file` (galaxia_app's dial.panel_file): the file `urlPath` names
+ * (`/`: its [panel] entry) under its panel's folder -- the entry's, in `folder` -- {status, headers, body}. Nothing
+ * outside that folder: no `..`, no absolute path, no link out (each resolved first, then held to the folder); else, or
+ * none, 404. */
+export function panelFile(
+  folder: string,
+  data: Record<string, unknown>,
+  urlPath: string,
+): { status: number; headers: Record<string, string>; body: Uint8Array } {
+  const answer = (status: number, body: Uint8Array | string, kind = "text/plain; charset=utf-8") => ({
+    status,
+    headers: { "Content-Type": kind },
+    body: typeof body === "string" ? new TextEncoder().encode(body) : body,
+  });
+  const panel = data.panel;
+  const entry = panel && typeof panel === "object" ? (panel as Record<string, unknown>).entry : null;
+  if (typeof entry !== "string" || !entry) return answer(404, "no panel");
+  try {
+    const root = fs.realpathSync(path.join(folder, path.dirname(entry)));
+    const rel = String(urlPath || "").replace(/^[/\\]+/, "") || path.basename(entry);
+    const full = fs.realpathSync(path.join(root, rel));
+    const inside = full === root || full.startsWith(root.replace(/[/\\]+$/, "") + path.sep);
+    const st = inside ? fs.statSync(full) : null;
+    if (!st || !st.isFile()) return answer(404, "not found");
+    if (st.size > PANEL_FILE_MAX) return answer(413, "too large a file for a panel");
+    const kind = PANEL_MEDIA[path.extname(full).toLowerCase()] ?? "application/octet-stream";
+    return answer(200, fs.readFileSync(full), kind.startsWith("text/") ? `${kind}; charset=utf-8` : kind);
+  } catch {
+    return answer(404, "not found");
   }
 }
 

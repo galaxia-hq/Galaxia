@@ -6,6 +6,9 @@ connects again with its handlers kept.
                             (GALAXIA_HOME set: that home's alone), else in ~/.galaxia/run/address.json; None: none
     manifest_data(given)    the app's app.toml's data, as its hello carries it: `given` (a dict, an app.toml's path or
                             its folder), else GALAXIA_MANIFEST's, else ./app.toml
+    manifest_folder(given)  the folder that app.toml is in (`given` a dict: the current one)
+    panel_file(folder, data, path)  (C4b) the answer to `panel_file`: the file of its panel `path` names (`/` its
+                            entry), under its panel's folder alone -- {status, headers, body}
     WebSocket(url)          a client of the standard library's (RFC 6455): `/apps/connect` on Galaxia's address, no
                             Origin; `send(opcode, data)`, `message()` -> (opcode, data) or None at its end
     pipes(ws)               the socket as the protocol's reader and writer: a text message its line, a binary one the
@@ -21,6 +24,7 @@ subscribe again. Standard library only."""
 import base64
 import hashlib
 import json
+import mimetypes
 import os
 import socket
 import struct
@@ -80,6 +84,45 @@ def manifest_data(given: Any = None) -> Dict[str, Any]:
                            f"connect() its manifest (or {MANIFEST_ENV})", "invalid") from None
     except tomllib.TOMLDecodeError as exc:
         raise GalaxiaError(f"{path}: {exc}", "invalid") from None
+
+
+def manifest_folder(given: Any = None) -> str:
+    """The folder the app.toml manifest_data reads is in: the current one where `given` is the data itself."""
+    if isinstance(given, dict):
+        return os.getcwd()
+    where = str(given or os.environ.get(MANIFEST_ENV) or os.getcwd())
+    return os.path.abspath(where if os.path.isdir(where) else (os.path.dirname(where) or "."))
+
+
+#: the largest file of its panel sent (one message: the platform's socket takes no larger)
+PANEL_FILE_MAX = 32 * 1024 * 1024
+
+
+def panel_file(folder: str, data: Dict[str, Any], path: str) -> Dict[str, Any]:
+    """(step 28, C4b) The answer to the platform's `panel_file`: the file `path` names (`/`: its [panel] entry) under
+    its panel's folder -- the entry's, in `folder` -- {status, headers, body}. Nothing outside that folder: no `..`, no
+    absolute path, no link out (each resolved first, then held to the folder); else, or none, 404."""
+    def answer(status: int, body: bytes, kind: str = "text/plain; charset=utf-8") -> Dict[str, Any]:
+        return {"status": status, "headers": {"Content-Type": kind}, "body": body}
+    panel = data.get("panel")
+    entry = panel.get("entry") if isinstance(panel, dict) else None
+    if not isinstance(entry, str) or not entry:
+        return answer(404, b"no panel")
+    try:
+        root = os.path.realpath(os.path.join(folder, os.path.dirname(entry)))
+        rel = str(path or "").lstrip("/\\") or os.path.basename(entry)
+        full = os.path.realpath(os.path.join(root, rel))
+        inside = full == root or full.startswith(root.rstrip(os.sep) + os.sep)
+        if not inside or not os.path.isfile(full):
+            return answer(404, b"not found")
+        if os.path.getsize(full) > PANEL_FILE_MAX:
+            return answer(413, b"too large a file for a panel")
+        with open(full, "rb") as fh:
+            body = fh.read()
+    except (OSError, ValueError):
+        return answer(404, b"not found")
+    kind = mimetypes.guess_type(full)[0] or "application/octet-stream"
+    return answer(200, body, f"{kind}; charset=utf-8" if kind.startswith("text/") else kind)
 
 
 class WebSocket:

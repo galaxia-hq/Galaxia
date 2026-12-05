@@ -90,16 +90,30 @@ describe("an app's hello", () => {
     assert.match(c.check({ ...hello().hello, protocol: "2.0" }, installed) as string, /different major/);
   });
 
-  it("is read: its name, its manifest held with no panel of Galaxia's and no folder", () => {
+  it("is read: its name, its manifest held with its panel (C4b: its files its own) and no folder", () => {
     const { store, apps } = made("read");
     const c = new Connected(store, apps, async () => ({}));
     const said = c.check(hello().hello, () => false);
     assert.equal(typeof said, "object");
     if (typeof said === "string") return;
     assert.equal(said.name, "memo");
-    assert.equal(said.manifest.panel, null);
+    assert.equal(said.manifest.panel, "panel/index.html");
     assert.equal(said.manifest.folder, null);
     assert.equal(said.manifest.tools[0].name, "add");
+  });
+
+  it("(C4b) kept with a panel: its port opened; a file of its panel asked while it isn't running: 503, saying so", async () => {
+    const { store, apps } = made("panel");
+    const c = new Connected(store, apps, async () => ({}));
+    const opened: string[] = [];
+    c.listen = (name) => void opened.push(name);
+    const said = c.check(hello().hello, () => false);
+    if (typeof said === "string") return assert.fail(said);
+    c.keep(said.name, said.data, 1);
+    assert.deepEqual(opened, ["memo"]);
+    const got = await c.panelFile("memo", "/");
+    assert.equal(got.status, 503);
+    assert.match(got.body.toString(), /isn't running: its panel shows here once it connects/);
   });
 });
 
@@ -252,7 +266,7 @@ describe("a connected app's connection", () => {
     const side = c.socket(t);
     side.receive(hello());
     const ours = (await t.next((m) => "hello" in m)).hello as Record<string, unknown>;
-    assert.equal(ours.protocol, "1.8");
+    assert.equal(ours.protocol, "1.9");
     assert.deepEqual(ours.calls, ["agents.send", "data.folder"]);
     assert.equal(ours.refused, undefined);
     assert.equal(finds, 1);

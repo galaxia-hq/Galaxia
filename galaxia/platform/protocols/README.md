@@ -194,9 +194,15 @@ go), refused while it runs -- it would connect again at once. It keeps its own t
 [[schedules]] (galaxia_app's clock.py, the platform's rules), connected or not, and the platform runs none of a connected
 app's. A file it answers a request with (`Response.file_at`) goes as its bytes, not a path the platform reads. (1.8) The
 user asking to see it (the system tier's `apps.show`) asks its `show` handler, at the link they followed; not running,
-it is first started by its `launch` through the supervisor (GALAXIA_HOME and GALAXIA_URL set) and waited for. A process an app runs is no app of its own: the app's
-name in its environment (`GALAXIA_APP_PARENT`, which the libraries set), its `connect()` refuses (`not_started`) --
-else it would connect as its parent, and take its connection over.
+it is first started by its `launch` through the supervisor (GALAXIA_HOME and GALAXIA_URL set) and waited for. (1.9) Its
+manifest's `[panel]` opens in the page as an installed app's does: an origin of its own (its port opened as it
+connects), the kit, the blank page and the panel's socket the platform's, its `/api` its backend's -- and its panel's
+own files asked of it (the `panel_file` handler, `{path}` -> `{status, headers, body}`), since the platform reads no
+disk of a connected app's: each under its panel's folder alone (no `..`, no absolute path, no link out), the libraries
+answering it from the folder beside its app.toml. Not running, its origin answers 503, saying so. A process an app runs
+(the app's name in its environment, `GALAXIA_APP_PARENT`, which the libraries set) connects only as an app of its own --
+an app.toml of its own, naming another app; with none, or its parent's, its `connect()` refuses (`not_started`) -- else
+it would connect as its parent, and take its connection over; an installed app's name stays refused as any app's is.
 
 ## Errors
 

@@ -3,8 +3,12 @@ connects to a platform on a test home -- the address it is given -- saying who i
 in the group it names, its `open` handler asked; its tool called as an agent's call is, through the platform; gone, its
 instance stays open and its tool answers that it isn't running; started again, it finds the same instance. And one
 whose hello carries an installed app's name is refused, saying so. The same of an app in TypeScript (@galaxia/app),
-which finds Galaxia by its home's address and, the platform started again on another port, finds it again."""
+which finds Galaxia by its home's address and, the platform started again on another port, finds it again. (C4b) One
+with a [panel]: shown at an origin of its own as an installed app's panel is, its files asked of it -- none outside its
+panel's folder, in either library -- and, gone, its origin saying it isn't running."""
 
+import http.client
+import json
 import os
 import shutil
 import subprocess
@@ -13,6 +17,7 @@ import tempfile
 import textwrap
 import time
 import unittest
+from urllib.parse import urlsplit
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -305,6 +310,60 @@ class ConnectedAppTest(HomeBase):
         self.assertEqual(self.shown()[-1], f"{pid} ")
         self.assertEqual(self.echo(inst, "again"), ("echo again", False))
 
+    def test_its_panel_shown_as_an_installed_app_s(self):
+        """(C4b) A connected app with a [panel] has an origin as an installed app has: its panel's files asked of its
+        process -- none outside its panel's folder, a link out included -- the kit the platform's; gone, its origin
+        says it isn't running."""
+        panel = os.path.join(self.folder, "panel")
+        os.makedirs(panel)
+        with open(os.path.join(panel, "index.html"), "w") as fh:
+            fh.write("<p>memo's panel</p>")
+        os.symlink(os.path.join(self.folder, "app.toml"), os.path.join(panel, "out.toml"))
+        with open(os.path.join(self.folder, "app.toml"), "a") as fh:
+            fh.write('\n[panel]\nentry = "panel/index.html"\n')
+        ports_file = os.path.join(self.d.home, "app_ports.json")             # an app named memo uninstalled earlier:
+        with open(ports_file) as fh:                                         # its port's line kept, as the platform
+            kept = json.load(fh)                                             # keeps it (app_ports.ts)
+        with open(ports_file, "w") as fh:
+            json.dump({**kept, "memo": 1}, fh)
+        p = self.app()
+        inst = self.instance()
+        memo = next(a for a in self.d.get("/api/apps?gatherer=g")["apps"] if a["name"] == "memo")
+        self.assertTrue(memo["origin"], memo)
+        port = urlsplit(memo["origin"]).port
+        with open(ports_file) as fh:                                         # its own port, under its own key: never
+            kept = json.load(fh)                                             # the uninstalled app's (its storage)
+        self.assertEqual((kept["memo"], kept["connected:memo"]), (1, port))
+        self.assertNotEqual(port, 1)
+
+        def get(path):
+            c = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+            try:
+                c.request("GET", path, headers={"Host": f"127.0.0.1:{port}"})
+                r = c.getresponse()
+                return r.status, r.getheader("Content-Type"), r.read()
+            finally:
+                c.close()
+
+        self.assertEqual(get("/"), (200, "text/html; charset=utf-8", b"<p>memo's panel</p>"))
+        self.assertEqual(get("/index.html")[2], b"<p>memo's panel</p>")
+        for outside in ("/out.toml", "/../app.toml", "/%2e%2e/app.toml", "/../memo_app.py"):
+            self.assertEqual(get(outside)[0], 404, outside)
+        self.assertEqual(get("/_galaxia/galaxia.js")[0], 200)              # the kit: the platform's
+        from galaxia.testing.panel import Panel
+        with Panel(self.d, "memo", inst) as panel:                         # its panel's own socket, as an installed
+            self.assertTrue(panel.id, panel.hello)                         # app's panel's
+            self.assertNotIn("refused", panel.hello["hello"])
+
+        p.kill()                                                           # gone: its origin says so
+        p.wait()
+        end = time.time() + 10
+        while get("/")[0] != 503 and time.time() < end:
+            time.sleep(0.1)
+        status, _, body = get("/")
+        self.assertEqual(status, 503)
+        self.assertIn(b"Memo isn't running", body)
+
     def test_an_installed_app_s_name_refused(self):
         other = tempfile.mkdtemp()
         with open(os.path.join(other, "app.toml"), "w") as fh:
@@ -324,6 +383,32 @@ class ConnectedAppTest(HomeBase):
             _, err = p.communicate()
             self.fail(f"it went on after being refused: {err}")
         self.assertIn("an app named notes is installed here", err)
+
+
+class PanelFileTest(unittest.TestCase):
+    """(C4b) galaxia_app's answer to `panel_file` (dial.panel_file): its entry at `/`, a file of its panel's folder --
+    and nothing outside that folder: no `..`, no absolute path, no link out."""
+
+    def test_held_to_its_panel_s_folder(self):
+        sys.path.insert(0, LIBRARY)
+        from galaxia_app import dial
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        os.makedirs(os.path.join(folder, "panel", "dist", "assets"))
+        with open(os.path.join(folder, "panel", "dist", "index.html"), "w") as fh:
+            fh.write("<p>memo</p>")
+        with open(os.path.join(folder, "secret"), "w") as fh:
+            fh.write("not the panel's")
+        os.symlink(os.path.join(folder, "secret"), os.path.join(folder, "panel", "dist", "out"))
+        data = {"name": "memo", "panel": {"entry": "panel/dist/index.html"}}
+        got = dial.panel_file(folder, data, "/")
+        self.assertEqual((got["status"], got["headers"]["Content-Type"], got["body"]),
+                         (200, "text/html; charset=utf-8", b"<p>memo</p>"))
+        self.assertEqual(dial.panel_file(folder, data, "/assets/../index.html")["status"], 200)
+        for outside in ("/../../secret", "/../../app.toml", folder + "/secret", "//etc/passwd", "\\..\\..\\secret",
+                        "/out", "/assets"):
+            self.assertEqual(dial.panel_file(folder, data, outside)["status"], 404, outside)
+        self.assertEqual(dial.panel_file(folder, {"name": "memo"}, "/")["status"], 404)       # (no panel)
 
 
 def _kill(pid):

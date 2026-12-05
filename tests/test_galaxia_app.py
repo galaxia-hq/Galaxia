@@ -18,7 +18,7 @@ sys.path.insert(0, ROOT)
 import galaxia  # noqa: E402,F401 - this checkout's galaxia_app first (galaxia/sdk)
 from galaxia_app import (Caller, GalaxiaError, Gone, Instance, Invalid, NotFound, Refused, Response, Stream,  # noqa: E402
                          ToolResult, definition)
-from galaxia_app.app import REGISTERED, UNBOUND  # noqa: E402
+from galaxia_app.app import ANSWERED, REGISTERED, UNBOUND  # noqa: E402
 from galaxia_interface.protocol import VERSION, encode, read_message  # noqa: E402
 from galaxia_app.testing import FakeGalaxia  # noqa: E402
 
@@ -128,7 +128,8 @@ class ObjectTest(unittest.TestCase):
 
     def test_every_handler_of_the_backend_s_is_one_an_app_registers(self):
         backend = {h.name for h in definition.HANDLERS.values() if h.where in (definition.BACKEND, definition.BOTH)}
-        self.assertEqual(set(REGISTERED.values()), backend)
+        self.assertEqual(set(REGISTERED.values()) | set(ANSWERED), backend)  # (ANSWERED: the library's own)
+        self.assertFalse(set(REGISTERED.values()) & set(ANSWERED))
 
     def test_the_object_follows_the_definition_one_call_per_name(self):
         here = self.fake.galaxia.at(self.inst)

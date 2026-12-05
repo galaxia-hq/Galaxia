@@ -3,7 +3,9 @@
 // body too large: its connection closed), the routes a part registers, each app's origin (its
 // panel's files framed, the kit, a write from elsewhere refused, no backend said so), and the sockets' handshakes
 // -- the page's from its own origin alone, an agent pane's panel's from its app's origin, the desktop link with the
-// home's token alone.
+// home's token alone. (Step 28, C4b) A connected app's origin: its panel's files asked of its process, the kit the
+// platform's, an installed app's name always the installed app's, its port under a key of its own -- never one an
+// installed app had.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
@@ -51,6 +53,37 @@ const installed: InstalledApps = {
   firstParty: () => true,
   origin: () => "galaxia",
 };
+// (step 28, C4b) the apps that connected: memo, with a panel; and one taking the installed pane's name, never served
+const memo = {
+  name: "memo",
+  label: "Memo",
+  folder: null,
+  slot: "panel",
+  panel: "panel/index.html",
+} as unknown as Manifest;
+const askedOf: [string, string][] = [];
+const connected = {
+  manifests: () =>
+    new Map([
+      ["memo", memo],
+      ["pane", { ...pane, folder: null }],
+      ["gone", { ...memo, name: "gone", label: "Gone" }], // (an app uninstalled earlier had its name: below)
+    ]),
+  panelFile: async (name: string, p: string) => {
+    askedOf.push([name, p]);
+    return p === "/gone"
+      ? {
+          status: 503,
+          headers: { "Content-Type": "text/plain; charset=utf-8" },
+          body: Buffer.from("Memo isn't running"),
+        }
+      : {
+          status: 200,
+          headers: { "Content-Type": "text/html; charset=utf-8" },
+          body: Buffer.from(`<p>${name}${p}</p>`),
+        };
+  },
+};
 
 let front: Http;
 let base = "";
@@ -58,6 +91,8 @@ before(async () => {
   const gate = new Dispatch();
   gate.answer("agents", { "agents.harnesses": () => [] });
   const home = new Home(path.join(tmp, "home"));
+  fs.mkdirSync(path.dirname(home.portsFile), { recursive: true });
+  fs.writeFileSync(home.portsFile, JSON.stringify({ gone: 1 })); // (an app uninstalled: its line kept, as ports.ts keeps it)
   front = new Http({
     host: "127.0.0.1",
     port: 0,
@@ -89,6 +124,7 @@ before(async () => {
       app: (t) => ({ receive: (m) => void t.send({ echoed: m }), closed: () => {} }), // (step 28: a connected app's)
     },
     instances: gate.instances,
+    connected,
   });
   front.add("POST", "/api/echo", (req) => answer({ got: JSON.parse(req.body.toString()) }), "test");
   base = await front.start();
@@ -199,7 +235,7 @@ describe("the sockets", () => {
     const got = await socket(ws, base);
     assert.ok(typeof got !== "string");
     const hello = got.first.hello as { calls: string[]; protocol: string };
-    assert.equal(hello.protocol, "1.8");
+    assert.equal(hello.protocol, "1.9");
     assert.ok(hello.calls.includes("home.read"));
     got.ws.send(JSON.stringify({ id: 1, call: "agents.harnesses", args: {} }));
     assert.deepEqual(await new Promise((ok) => got.ws.once("message", (d) => ok(JSON.parse(String(d))))), {
@@ -249,6 +285,48 @@ describe("the sockets", () => {
     assert.ok(typeof got !== "string");
     assert.deepEqual(got.first, { echoed: { hello: { protocol: "1.5", library: "test" } } });
     got.ws.close();
+  });
+});
+
+describe("a connected app's origin (step 28, C4b)", () => {
+  it("its panel's files asked of its process, framed; the kit and blank page the platform's; an installed name not its", async () => {
+    const origin = front.origin("memo") as string;
+    assert.ok(origin && origin !== front.origin("pane"));
+    const port = Number(new URL(origin).port);
+    const entry = await ask("GET", "/", undefined, {}, port);
+    assert.equal(entry.status, 200);
+    assert.equal(entry.body, "<p>memo/</p>");
+    assert.equal(entry.headers["content-type"], "text/html; charset=utf-8");
+    assert.equal(
+      entry.headers["content-security-policy"],
+      `frame-ancestors 'self' http://127.0.0.1:${front.port} http://localhost:${front.port}`,
+    );
+    assert.equal(entry.headers["x-content-type-options"], "nosniff");
+    const gone = await ask("GET", "/gone", undefined, {}, port);
+    assert.equal(gone.status, 503);
+    assert.equal(gone.body, "Memo isn't running");
+    assert.equal((await ask("GET", "/_galaxia/galaxia.js", undefined, {}, port)).body, "/* The panel kit */");
+    assert.equal((await ask("GET", "/_galaxia/blank.html", undefined, {}, port)).status, 200);
+    assert.equal((await ask("POST", "/x", "", {}, port)).body, "its panel's files are read only");
+    assert.deepEqual(askedOf, [
+      ["memo", "/"],
+      ["memo", "/gone"],
+    ]);
+    const paneSays = await ask("GET", "/", undefined, {}, Number(new URL(front.origin("pane") as string).port));
+    assert.equal(paneSays.body, "<!doctype html><p>pane</p>"); // (the installed pane's, from its folder)
+    assert.equal(askedOf.length, 2);
+  });
+
+  it("its port kept under a key of its own: never the port of an app uninstalled under its name; its own again", async () => {
+    const kept = JSON.parse(fs.readFileSync(front.o.home.portsFile, "utf8")) as Record<string, number>;
+    assert.equal(kept.gone, 1); // (the uninstalled app's line, and so its origin's browser storage, untouched)
+    const port = Number(new URL(front.origin("gone") as string).port);
+    assert.notEqual(port, 1);
+    assert.equal(kept["connected:gone"], port);
+    assert.equal(kept["connected:memo"], Number(new URL(front.origin("memo") as string).port));
+    assert.equal(kept.memo, undefined);
+    assert.deepEqual(await front.listenConnected("gone"), []); // (connecting again: the same port, listened already)
+    assert.equal(Number(new URL(front.origin("gone") as string).port), port);
   });
 });
 

@@ -152,7 +152,7 @@ describe("a connection speaking the protocol", () => {
     const c = pageConnection(gate, t);
     c.receive({ hello: { protocol: "1.2", library: "test" } });
     const hello = (await t.next((m) => "hello" in m)).hello as Record<string, unknown>;
-    assert.equal(hello.protocol, "1.8");
+    assert.equal(hello.protocol, "1.9");
     assert.deepEqual(hello.calls, SERVED);
     assert.match(String(hello.conn), /^[0-9a-f]{16}$/);
     c.receive({ id: 1, call: "home.read", args: {} });
@@ -207,7 +207,7 @@ describe("a connection speaking the protocol", () => {
     const c = pageConnection(new Dispatch(), t);
     c.receive({ hello: { protocol: "2.0" } });
     const hello = (await t.next((m) => "hello" in m)).hello as Record<string, unknown>;
-    assert.equal(hello.refused, "the platform speaks protocol 1.8, the page 2.0: reload the page");
+    assert.equal(hello.refused, "the platform speaks protocol 1.9, the page 2.0: reload the page");
     await new Promise((ok) => setImmediate(ok)); // (closed once its refusal is sent)
     assert.equal(t.closedWith, 1002);
     const none = new Fake();

@@ -172,7 +172,9 @@ opened per folder, its window filed in the folder of the list `place` names (els
 answers with (`Response.file_at`) is sent as its bytes. (1.8) An app with a window of its own says so
 (`connect(window=True)`, or `{bundle, url}`) and brings it forward when asked (`@galaxia.instances.on_show`, given the
 link the user followed); `connect(launch=True)` lets Galaxia start it again as it was started, the user asking to see it
-while it isn't running.
+while it isn't running. (1.9) Its manifest's `[panel]` opens in Galaxia's page as an installed app's does: the library
+answers the platform's `panel_file` with the files of its panel's folder (the `[panel] entry`'s, beside its app.toml;
+none outside it), and its panel uses the kit, `galaxia.request` and its routes as any panel does.
 With no Galaxia running, or its connection lost, it goes on: its calls raise `Gone` ("not connected"), `galaxia.connected`
 says so, and it connects again by itself, its handlers and its followers kept. `galaxia.run()` returns once you call
 `galaxia.close()` (or Galaxia refuses it). Galaxia keeps its manifest, so while it isn't running its tools still list

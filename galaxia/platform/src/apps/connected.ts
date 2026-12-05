@@ -15,14 +15,17 @@
 //                                hello's `place` names, made if new -- or the one its hello names
 //   .check(hello, installed)     the app's hello read -> {name, manifest, data}, or why it is refused (a string)
 //   .keep(name, data)            its manifest kept, as its hello said it (the last one wins)
-//   .manifests()                 every app kept, by name: as its manifest says, with no panel of Galaxia's (its UI
-//                                is its own) and no folder (it is installed nowhere)
+//   .manifests()                 every app kept, by name: as its manifest says -- its [panel] too (C4b: its files
+//                                asked of it, `panelFile`) -- and no folder (it is installed nowhere)
 //   .holds(name), .dialed(name)  whether `name` is one of these (no installed app of its name); its process, else null
 //   .listing()                   these, each its manifest and whether it runs: the Apps page's (the installer's catalog)
 //   .forget(name, data)          one of these forgotten (the catalog's uninstall): refused while it runs, else its
 //                                windows closed, its manifest dropped and its tools with it, its log deleted (`data`:
 //                                its data folder too)
 //   .process(name)               its DialedProcess, made once: connected or not
+//   .panelFile(name, path)       (C4b) a file of its panel (`/` its entry), asked of its process (`panel_file`):
+//                                {status, headers, body}; 503 while it isn't running
+//   .listen                      (C4b) what opens the port of one with a panel as it connects (main.ts: the front's)
 //   .show(group, id, link)       (C3b) its instance shown (apps.show): started by its hello's `launch` through the
 //                                supervisor if it isn't running, waited for, then its `show` handler asked -> its
 //                                hello's `window` ({pid, bundle, url}) for the page to bring it in front
@@ -141,6 +144,8 @@ export class Connected {
   url: string | null = null;
   /** (C3b) each one's window, as its connection's hello said it: {pid, bundle, url} */
   private windows = new Map<string, Record<string, unknown>>();
+  /** (C4b) its panel's origin opened, as one with a panel connects (main.ts: the front's listenApps) */
+  listen: ((name: string) => void) | null = null;
 
   constructor(store: Store, appsFolder: string, config: () => Promise<Record<string, unknown>>) {
     this.store = store;
@@ -350,6 +355,7 @@ export class Connected {
     this.parsed.delete(name);
     const p = this.processes.get(name);
     if (p) p.label = this.manifests().get(name)?.label ?? name;
+    if (this.manifests().get(name)?.panel) this.listen?.(name); // (C4b: its panel's origin)
   }
 
   /** Every app kept, by name, as Galaxia holds it (module doc). One whose kept manifest no longer parses (an older
@@ -480,6 +486,36 @@ export class Connected {
     }
   }
 
+  /** (C4b) A file of app `name`'s panel, `urlPath` as its origin was asked it (`/` its entry): its process's answer to
+   * `panel_file` -- {status, headers, body}. Not running: 503, saying so; an answer that isn't one: 502. */
+  async panelFile(name: string, urlPath: string): Promise<{ status: number; headers: Record<string, string>; body: Buffer }> {
+    const label = this.manifests().get(name)?.label ?? name;
+    const said = (status: number, text: string) => ({
+      status,
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
+      body: Buffer.from(text, "utf8"),
+    });
+    let got;
+    try {
+      got = await this.process(name).request("panel_file", { path: urlPath }, CALL_WAIT);
+    } catch (err) {
+      if ((err as { kind?: unknown }).kind === "gone")
+        return said(503, `${label} isn't running: its panel shows here once it connects`);
+      return said(502, `${label}: ${(err as Error).message}`);
+    }
+    if ("stream" in got) {
+      got.stream.close();
+      return said(502, `${label}: its panel's file came as a stream`);
+    }
+    const d = got.value as Record<string, unknown> | null;
+    if (!d || typeof d !== "object" || !(d.body instanceof Uint8Array))
+      return said(502, `${label}: its panel's file came as no {status, headers, body}`);
+    const headers: Record<string, string> = {};
+    if (d.headers && typeof d.headers === "object")
+      for (const [k, v] of Object.entries(d.headers)) if (typeof v === "string") headers[k] = v;
+    return { status: Number(d.status) || 200, headers, body: Buffer.from(d.body.buffer, d.body.byteOffset, d.body.length) };
+  }
+
   /** (C3b) Instance `id` of `group` shown (apps.show): its app started by its `launch` if it isn't running, and waited
    * for, then its `show` handler asked -> {shown, started, window, why?}. Error: no such instance, or not a connected
    * app's (a hosted app's opens in its panel). */
@@ -549,9 +585,9 @@ export class Connected {
     await Promise.all([...this.processes.values()].map((p) => p.stop()));
   }
 
-  /** A connected app's manifest as Galaxia holds it: no panel of Galaxia's to serve (C4: its UI is its own), installed
-   * in no folder. */
+  /** A connected app's manifest as Galaxia holds it: installed in no folder -- its [panel]'s files its own, asked of it
+   * (`panelFile`), never read from a disk here. */
   private held(m: Manifest): Manifest {
-    return { ...m, panel: null, folder: null };
+    return { ...m, folder: null };
   }
 }

@@ -135,6 +135,7 @@ describe("the Apps page", () => {
       source: "",
       commit: "",
       running: false,
+      panel: false,
       open: { demo: 1 },
       data: { path: "/home/u/.galaxia/apps/memo/data", bytes: 0, there: false },
     };
@@ -155,6 +156,22 @@ describe("the Apps page", () => {
     expect(screen.getByRole("status").textContent).toBe(
       "Forgot Memo. Its data is kept in /home/u/.galaxia/apps/memo/data.",
     );
+  });
+
+  it("a connected app with a panel (step 28, C4b): opened from its menu, as an installed app is", async () => {
+    const memo = {
+      ...CATALOG.installed[0],
+      name: "memo",
+      label: "Memo",
+      origin: "connected",
+      running: true,
+      panel: true,
+    };
+    answering({ "apps.catalog": { ...CATALOG, installed: [...CATALOG.installed, memo] } });
+    await shown();
+    await act(async () => fireEvent.keyDown(screen.getByRole("button", { name: "More for Memo" }), { key: "Enter" }));
+    expect(screen.getByRole("menuitem", { name: "Open" })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "Forget…" })).toBeTruthy();
   });
 
   it("sets an app's own settings in its details: on or off, a choice, a path -- each kept by the server", async () => {

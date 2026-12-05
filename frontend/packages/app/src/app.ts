@@ -22,7 +22,17 @@ import { Session } from "./session.ts";
 import { heldClock, NAME_ENV, startedName, takeStdio } from "./stdio.ts";
 import type { Galaxia } from "./types.ts";
 import { Clock, clockFile, schedulesOf } from "./clock.ts";
-import { address, AGAIN, CHILD_ENV, closedPipe, GROUP_ENV, manifestData, openSocket, PLACE_ENV } from "./dial.ts";
+import {
+  address,
+  AGAIN,
+  CHILD_ENV,
+  closedPipe,
+  GROUP_ENV,
+  manifestData,
+  manifestFolder,
+  openSocket,
+  PLACE_ENV,
+} from "./dial.ts";
 
 export const VERSION = "0.1.0";
 /** What its hello says it is. */
@@ -149,6 +159,7 @@ async function dialed(o: ConnectOptions): Promise<Galaxia> {
   const check = (theirs: Record<string, unknown>) => refusal(PROTOCOL, theirs.protocol, "Galaxia", name);
   const session = new Session(name, closedPipe("not connected", what), { label: data.label }, {}, check);
   session.redials = true;
+  session.panel = [manifestFolder(o.manifest), data];
   session.makeHere = (i) => makeHere(session, i);
   session.galaxia = makeGalaxia(session);
   try {
