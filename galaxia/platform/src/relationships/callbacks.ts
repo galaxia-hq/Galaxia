@@ -164,9 +164,12 @@ export class Application {
     return out;
   }
 
-  /** An instance of the host's, as the agent layer reads it. */
+  /** An instance of the host's, as the agent layer reads it. (step 25) One agent's own window -- its executor, opened
+   * for it alone -- is that agent's, not its group's only one: its agent is among its own agents, so a move takes them
+   * together (groups.py's `_own`), wherever its agent goes, never folded into the other group's. */
   private instance(i: Instance): AppInstance {
     const m = this.d.host()?.app(i.app) ?? null;
+    const own = this.d.own.ofInstance(i.id);
     return {
       id: i.id,
       app: i.app,
@@ -174,8 +177,8 @@ export class Application {
       directory: i.folder,
       shown: this.d.access.shown(i),
       used_by: m !== null ? (WHO[m.access] ?? m.access) : "?",
-      one_per_group: m !== null && m.instances !== "many",
-      own_agents: this.d.own.ofInstance(i.id),
+      one_per_group: m !== null && m.instances !== "many" && !i.agent,
+      own_agents: i.agent && !own.includes(i.agent) ? [...own, i.agent] : own,
     };
   }
 

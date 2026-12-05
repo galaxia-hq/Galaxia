@@ -223,6 +223,26 @@ class FakeSideGroupsTest(unittest.TestCase):
         [row] = [r.agent.session() for r in sessions.stored() if r.agent.id == "c1"]
         self.assertEqual((row["gatherer"], row["role"]), ("b", None))      # the agent layer: no app's record of it
 
+    def test_an_agent_s_own_executor_goes_with_it_and_is_never_folded(self):
+        """(step 25) An executor opened for one agent: its window, as the platform says it -- not its group's only one,
+        its agent among its own agents -- goes where its agent goes, whether or not they share a task, never closed
+        for the other group's executor of the same folder (another agent's own)."""
+        self.started_here("c1")
+        self.fake.running_apps = True
+        self.fake.instances = {"a": [instance("x1", "executor", "work", own_agents=["c1"])],
+                               "b": [instance("y1", "executor", "work", own_agents=["c2"])]}
+        plan = self.changes.plan("a", "b", ["c1"])
+        self.assertEqual((plan["actors"], plan["apps"]), (["c1"], [{"id": "x1", "app": "executor", "title": "work"}]))
+        got = self.changes.move("a", "b", ["c1"])
+        self.assertEqual((got["actors"], got["apps"], got["joined"]), (["c1"], ["x1"], {}))
+        self.assertEqual(self.fake.told, [AgentsMoved(source="a", group="b", items=("app:x1", "c1"), agents=("c1",),
+                                                      apps=("x1",), replaced={})])
+
+    def test_an_actor_alone_takes_its_own_executor(self):
+        self.fake.running_apps = True
+        self.fake.instances = {"a": [instance("x3", "executor", "work", own_agents=["c3"])]}
+        got = self.changes.alone("a", "c3")
+        self.assertEqual((got["group"], got["apps"]), ("self:c3", ["x3"]))
 
     def test_the_agent_layer_alone_moves_only_its_own_rows(self):
         self.saved_mark("a", "c1")

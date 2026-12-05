@@ -115,6 +115,32 @@ describe("an app's instances, kept by apps/ for relationships/", () => {
     assert.deepEqual(ins.agentsOf(a.id), ["c1"]);
   });
 
+  it("tells the agent layer an agent's own window is its agent's -- to go where it goes -- not its group's one", async () => {
+    const { places, home } = platform();
+    const ins = places.instances;
+    const work = path.join(home, "work");
+    fs.mkdirSync(work);
+    const shared = await ins.open("pad", "g", work);
+    const own = await ins.open("pad", "g", work, {}, "user", null, "c1"); // (step 25: an executor opened for c1)
+    assert.notEqual(own.id, shared.id);
+    const told = async (g: string) =>
+      Object.fromEntries(
+        (await places.application.appInstances(g)).map((i) => [i.id, [i.one_per_group, i.own_agents]]),
+      );
+    assert.deepEqual(await told("g"), { [shared.id]: [true, []], [own.id]: [false, ["c1"]] });
+    await places.application.groupsChanged({
+      tag: "agents_moved",
+      source: "g",
+      group: "h",
+      items: [`app:${own.id}`, "c1"],
+      agents: ["c1"],
+      apps: [own.id],
+      replaced: {},
+    });
+    assert.deepEqual(await told("h"), { [own.id]: [false, ["c1"]] }, "moved with its agent, still its own");
+    assert.equal((await ins.instance("h", own.id)).agent, "c1");
+  });
+
   it("keeps the home's own in galaxia.db, a first party app's alone", async () => {
     const { places, store } = platform();
     await assert.rejects(places.instances.open("pad", ""), /only an app that comes with Galaxia/);
