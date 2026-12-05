@@ -10518,6 +10518,78 @@ agent's own, on This Mac at its folder.
 removed (closed by `followMachines`) has none in Details until it has one again (its card still moves it); the rule
 "no own executor, no row" stands in for "its harness has no machine part", which the home does not say.
 
+##### As built (25.5, 2026-12-05)
+
+The user's, after 25.4: where every agent runs its commands, seen and moved wherever the agent is shown, and its own
+executor never left behind. Three pieces.
+
+**A task's card: each agent's executor** (056abcbb, 01f53fc9). A task that holds an app with a panel (a Browser, a
+Notepad) is a task row, and its card listed its agents with no word of their executors -- an agent in one has no row
+of its own, so no card of its own to move its executor from. Each agent of a task's card now has a small second line
+under its row, "Executor · <machine> · <folder>" (set in to its name, muted till hovered; its folder cut to its last
+20 characters, whole in the title; the machine's trouble where it is unreachable), a click on which opens the same
+picker as the agent's own card, for that agent (agents.executor). One component draws the row in both cards
+(CardParts' `ExecutorRow`, factored out of Card.tsx's AgentParts); a snapshot's card has none.
+
+**Chat's Details: every agent's executor row** (25.4 showed it only for `via` "own"). An agent with no executor of its
+own has the row too, saying where its commands run now and whose that executor is: `via` "task" -- its task's
+executor, one put in its task -- "its task's"; `via` "local" -- a Local one at its folder on This Mac, opened at its
+first command (an agent started before step 25, or whose machine was removed) -- "not its own yet"; each with
+Change..., whose title says it gives it its own. agents.executor does so for either: `moveOwn` opens a window for the
+agent alone on the machine and folder picked (`openOwn`, put in its task), then closes the other windows that are the
+agent's own -- none here -- so a task's shared executor stays its task's (the other agents of the task still use it)
+and a Local one stays open for whoever else runs there; the executor rule then routes the agent's commands to its
+own. **The harness**: the home does not say which harnesses have a machine part (AgentAPI's Started `machine` is told
+at a start, harness_info has no such fact), so an Antigravity, OpenCode or Pi agent shows the row as well, as its card
+has since 25.3; its own executor, given, is not used until its harness gives its tools to one. A `machine` in
+harness_info (the agent layer's knowledge/agents/agents.py, from the harness's `machine_route`) would let both leave it
+out: not done.
+
+**An agent's own executor follows its agent between tasks** (relationships/access/task_links.ts). Reproduced on a
+scratch home (the stub harness), each way an agent moves:
+
+| How the agent moved | Before | After |
+|---|---|---|
+| "Add an agent" on a task's card (agents.create, then tree.task) | its executor came with it (25.2's taskChange) | the same, by `follow` |
+| dragged onto a task's row (tree.task), taken out from the card (tree.move) | came with it; taken out, the two a task again | the same |
+| attached to an app of another task from the app's panel (POST /api/apps/attach, an app's agents.attach: `link`, moving it) | **left behind**: in its old task, or in none once that task was left with it alone; detached from its agent | goes with it, attached |
+| detached from an app (agents.detach, /api/apps/detach: `unlink`) | **the agent alone out of the task**: its executor left in it, or in none, detached | the two a task of their own again |
+
+The orphaned window still ran the agent's commands (the executor rule finds an agent's own window anywhere, and access
+lets an agent use it as "your executor", so the edit guard -- which asks the apps the agent is attached to -- and what
+the agent is told were unchanged: an executor is never told), but it sat detached in a task the list does not show (an
+app with no panel is no row: a task of two stranded executors drew nothing), and the other agents of a task it was
+left in were attached to it. Now, after every change of the tasks (`change`, which tree.task, tree.move, /api/tasks,
+`link` and `unlink` go through), each own executor whose agent or itself changed task is put where its agent is
+(`follow`): in its agent's task; its agent in none, the two a task of their own, made where the agent is filed
+(tasks.ts's `keptAs`); a coordinator agent's (in no task, ever), in none. relationships.ts's taskChange no longer adds
+or takes out own executors itself (25.2's `ownOf` stays for the "a task of an agent and its executor is as none" name
+rule). `link` takes a task of an agent and its own executors alone as none, as 25.2 does for a task's name: an app of
+another task opened for such an agent takes it there, its executor with it -- as an agent in no task was taken before
+step 25. **As a group's records are read** (`onLoad`), every own executor apart from its agent is put back so, then
+the attachments made to follow. **The live home** (read-only, its databases opened mode=ro, 2026-12-05): 10 agents'
+own executors open, every one in its agent's task; none apart, no task holding only own executors, no coordinator's in
+a task -- so the repair changes nothing there today. **Across groups** an own executor goes with its agent since
+3a0ca33f (callbacks.ts: reported as its agent's, not its group's only one); that path is unchanged.
+
+**Tests**: the Sidebar's modes.test (a task's card: each agent's line, a click the picker for that agent, none in a
+snapshot); executor-card.spec in Chromium (a real agent and a Notepad in its task: the line under the agent's row, its
+folder whole in the title, a click the picker, Move with that agent's channel); Chat's Details.test (the row for `via`
+local and task, whose it is, Change... asking for its own); details-agent.spec (the test home's agent, none of its own:
+"not its own yet", Change..., agents.executor's arguments); the platform's own_executor.test (attached to an app of
+another task, detached, `link` as none, not as none with more in its task; on load: an executor left in none, one
+left behind, an agent and its executor each in none, a coordinator's in a task -- each put back, and read again
+nothing moved).
+
+**Live check** (a scratch home, the stub harness, `galaxia start`, Chromium): an agent with a Notepad in its task -- the
+task's card "Executor · This Mac · …501/g25f/work/proj" under the agent's row; the picker from it moved the executor
+to another folder (the new window in the task, the old closed); "Add an agent" on that card: the new agent and its
+executor both in the task, its line under its row; taken out from the card: the two a task of their own; dragged
+back onto the task's row: both in it. Before the fix, two agents attached to a second Notepad through
+/api/apps/attach left their executors in the first task, which, its Notepad closed, held only the two executors and
+showed nothing in the list. The fix for those two paths is checked by own_executor.test (an app attaching and
+detaching an agent, `link` as none, the load-time repair), not live.
+
 #### Step 26: subagents are actors, the plan
 
 **The user's, 2026-12-03/04**, with their choices (section 9). An agent that wants a subagent starts a Galaxia actor,
