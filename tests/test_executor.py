@@ -287,10 +287,10 @@ class FilesTest(Case):
 
 
 class FoundTest(Case):
-    def test_it_is_found_as_an_executor_of_protocol_1_6(self):
+    def test_it_is_found_as_an_executor_of_protocol_1_10(self):
         m = manifest()
         self.assertTrue(m.executor)
-        self.assertEqual(m.galaxia, "1.6")
+        self.assertEqual(m.galaxia, "1.10")                         # (1.6's [executor]; 1.10's [[messages]])
         self.assertTrue(m.capabilities.processes and m.capabilities.context)
         self.assertTrue(m.may_insert("file_touched"))
         self.assertFalse(os.path.exists(os.path.join(FOLDER, "app.pending.toml")))
@@ -509,6 +509,12 @@ class CommandsTest(Case):
         shown = re.match(asked.pattern, said)
         self.assertEqual(shown.group(2), "background command")
         self.assertTrue(shown.group(1).startswith('Background command "sleep 0.3; exit 2" failed'))
+        what = note[0]["payload"]["said"]                          # (1.10) what it is, as data: one of its [[messages]]
+        self.assertEqual(what["kind"], "command_ended")
+        self.assertIn(what["kind"], [m.kind for m in manifest().messages])
+        self.assertEqual({k: what["fields"][k] for k in ("command", "how", "code", "id")},
+                         {"command": "sleep 0.3; exit 2", "how": "Failed", "code": 2, "id": got["id"]})
+        self.assertTrue(what["fields"]["result"].startswith("exit 2 after "))
         self.assertEqual([r["code"] for r in self.ran() if r["id"] == got["id"]], [2])     # recorded once
         self.call("run", {"command": "true"})                    # (a command waited for: told nothing)
         self.assertEqual(len([r for r in self.fake.rows if r["type"] == "context_stream"]), 1)

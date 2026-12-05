@@ -1,4 +1,4 @@
-// agent_api 10.9's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
+// agent_api 10.10's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
 // by `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 // Each record an interface of its fields: one that may be left out optional (`?`), one that may be null
 // `| null`; an enum its values; a union of records its members, each naming itself by its `tag`.
@@ -1604,11 +1604,13 @@ export interface Attached {
   pid: number;
 }
 
-/** Who a message an agent was given is from, where another agent sent it or a watch's news told it
- * (galaxia/agents/model/sender.py): `from` "actor", "coordinator" or "update" (a watch's news); the sender's `id` (a
- * coordinator agent's None where it named none; news: the actor watched), an actor's `name`, a coordinator agent's
- * `over` (its scope's label), news' `how` and `watch`, the message's own words (`text`). As the runtime recorded it as
- * it delivered the message; one delivered before step 22.4b, as its envelope says.
+/** Who a message an agent was given is from, where another agent sent it, a watch's news told it or an app sent its own
+ * message (galaxia/agents/model/sender.py): `from` "actor", "coordinator", "update" (a watch's news) or "app"; the
+ * sender's `id` (a coordinator agent's None where it named none; news: the actor watched; an app's: its name), an
+ * actor's `name`, a coordinator agent's `over` (its scope's label), news' `how` and `watch`, an app's `kind` (which of
+ * the messages its manifest declares it is), `fields` (that message's data) and `by_user` (whether its words are the
+ * user's own, which the app carries: else the app's own), the message's own words (`text`). As the runtime recorded it
+ * as it delivered the message; one delivered before step 22.4b, as its envelope says.
  */
 export interface Sender {
   from: string;
@@ -1617,7 +1619,21 @@ export interface Sender {
   over?: string | null;
   how?: string;
   watch?: number;
+  kind?: string | null;
+  fields?: Record<string, Json>;
+  by_user?: boolean;
   text: string;
+}
+
+/** What an app's own message is (`send`'s `said`): which of the messages its manifest declares (`[[messages]]`'s `kind`;
+ * None: none it names) and that message's data (`fields`), which Chat fills the kind's line with as plain text.
+ * `by_user`: its words are the user's own, which the app carries (a Notes line the user sends); else (none) the app's
+ * own.
+ */
+export interface Said {
+  kind?: string | null;
+  fields?: Record<string, Json>;
+  by_user?: boolean;
 }
 
 /** `galaxia actors list`: the asker's group (`gatherer`), its id (`you`), the node a coordinator agent is over (`node`),

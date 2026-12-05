@@ -73,6 +73,13 @@ export const MANIFEST_SCHEMA = {
         otherwise: { type: "string", default: "" },
       },
     },
+    messages: {
+      description:
+        "(1.10) The messages of its own it sends its agents (not the user's words it carries): each a `kind` it names in what it sends (a context_stream note's `said`), drawn in Chat by its `shape` -- a notice, one quiet line: `line`, each {field} filled from the message's fields as plain text -- and opened, clicked, at `open` (an ag:// link, its {field}s filled too)",
+      type: "array",
+      items: { $ref: "#/$defs/message" },
+      default: [],
+    },
     mark: {
       type: "string",
       description: "An SVG in its folder: its mark on its menu entry, and on the agent it started",
@@ -453,6 +460,34 @@ export const MANIFEST_SCHEMA = {
         '(1.4) One of Galaxia\'s icons, by name (README.md, "Contributions", lists them); one the page has not got is drawn as none',
       type: "string",
       pattern: "^[a-z][a-z0-9-]{0,31}$",
+    },
+    message: {
+      description: "(1.10) A message of its own it sends its agents, as Chat draws it",
+      type: "object",
+      required: ["kind", "shape"],
+      additionalProperties: false,
+      properties: {
+        kind: { $ref: "#/$defs/part", description: "What it names the message by, in what it sends (`said`'s kind)" },
+        shape: {
+          type: "string",
+          enum: ["notice"],
+          description:
+            "How Chat draws it: notice, one quiet line with the app's mark, opened to the words the agent was given",
+        },
+        line: {
+          type: "string",
+          maxLength: 200,
+          default: "",
+          description:
+            "The notice's line: each {field} filled from the message's fields as plain text, never markup (\"\": the words' first line)",
+        },
+        open: {
+          type: "string",
+          pattern: "^(ag://.*)?$",
+          default: "",
+          description: 'Where a click on it goes: an ag:// link, each {field} filled ("": nowhere)',
+        },
+      },
     },
     command: {
       description:

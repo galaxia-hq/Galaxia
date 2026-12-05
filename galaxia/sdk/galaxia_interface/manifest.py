@@ -406,6 +406,22 @@ class Asked:
 
 
 @dataclass(frozen=True)
+class Message:
+    """(1.10) One of its [[messages]]: a message of its own it sends its agents (not the user's words it carries) --
+    the executor's note of a background command's end, say -- which it names by `kind` in what it sends (a
+    context_stream note's `said`), and which Chat draws by its `shape`: "notice", one quiet line, `line` with each
+    {field} filled from the message's fields as plain text ("": the words' first line), opened, clicked, at `open` (an
+    ag:// link, its {field}s filled too; "": nowhere)."""
+    kind: str
+    shape: str = "notice"
+    line: str = ""
+    open: str = ""
+
+    def to_dict(self) -> dict:
+        return {"kind": self.kind, "shape": self.shape, "line": self.line, "open": self.open}
+
+
+@dataclass(frozen=True)
 class Agent:
     """`[agent]`: whether the app can be opened with an agent of its own -- a new agent attached to the new instance
     (not the agent in focus attached); the gatherer's menus list it once, opened that way or alone as the user chose on
@@ -428,6 +444,8 @@ class Manifest:
     instructions: str = ""
     agent: "Agent" = field(default_factory=lambda: Agent())
     asked: "Asked" = field(default_factory=lambda: Asked())
+    #: (1.10) The messages of its own it sends its agents, as Chat draws them: its [[messages]], in order.
+    messages: Tuple["Message", ...] = ()
     mark: Optional[str] = None                   # an SVG in its folder: on its menu entry, and on the agent it started
     backend: Backend = field(default_factory=Backend)
     panel: Optional[str] = None
@@ -545,6 +563,7 @@ class Manifest:
             "instructions": self.instructions,
             "agent": {"offered": self.agent.offered, "name": self.agent.name},
             "asked": {"when": self.asked.when, "pattern": self.asked.pattern, "otherwise": self.asked.otherwise},
+            "messages": [x.to_dict() for x in self.messages],
             "mark": bool(self.mark),
             "backend": {"python": self.backend.python, "command": list(self.backend.command)},
             "panel": self.panel,
@@ -764,9 +783,12 @@ def parse(data: Dict[str, Any], folder: Optional[str] = None, where: str = FILE)
     if len({x.name for x in settings}) != len(settings):
         r.fail("settings", "a setting named twice")
     commands, menus, badges, status = _contributed(r, data, backend)
+    messages = tuple(_message(r, i, x) for i, x in enumerate(r.tables(data, "messages")))
+    if len({x.kind for x in messages}) != len(messages):
+        r.fail("messages", "a message's kind named twice")
     return Manifest(name=name, label=r.string(data, "label", name), version=r.string(data, "version", "0"),
                     description=r.string(data, "description", ""), instances=instances, access=access, on_task=on_task,
-                    instructions=instructions, agent=agent, asked=asked, mark=mark,
+                    instructions=instructions, agent=agent, asked=asked, messages=messages, mark=mark,
                     backend=backend, panel=panel, compact=compact, popups=popups, tools=tools, events=events, pollers=pollers, context_source=source, executor=executor, handles=handles,
                     links=links, schedules=schedules, capabilities=_capabilities(r, data.get("capabilities", {})),
                     folder=folder, replaces=replaces, galaxia=galaxia, folded=r.string(data, "folded", "").strip(),
@@ -1060,6 +1082,26 @@ def _named(r: _Reader, d: dict, at: str) -> str:
     return name
 
 
+def _message(r: "_Reader", i: int, d: dict) -> Message:
+    """(1.10) One of its [[messages]]: its kind a name, its shape one Chat draws, its line short, its link an ag:// one."""
+    at = f"messages[{i}]."
+    _known(r, d, at, _keys(_DEFS["message"]))
+    kind = r.string(d, "kind", at=at)
+    if not PART.match(kind):
+        r.fail(at + "kind", f"{kind!r}: lowercase letters, digits and _, starting with a letter")
+    shapes = tuple(_DEFS["message"]["properties"]["shape"]["enum"])
+    shape = r.string(d, "shape", at=at)
+    if shape not in shapes:
+        r.fail(at + "shape", f"{shape!r}: one of {', '.join(shapes)}")
+    line = r.string(d, "line", "", at)
+    if len(line) > _DEFS["message"]["properties"]["line"]["maxLength"]:
+        r.fail(at + "line", "at most 200 characters")
+    link = r.string(d, "open", "", at)
+    if link and not link.startswith("ag://"):
+        r.fail(at + "open", f"{link!r}: an ag:// link")
+    return Message(kind=kind, shape=shape, line=line, open=link)
+
+
 def _contributed(r: _Reader, data: dict, backend: Backend) -> Tuple[Tuple[Command, ...], Tuple[Menu, ...],
                                                                      Tuple[Badge, ...], Tuple[StatusItem, ...]]:
     """(1.4) Its [[commands]], [[menus]], [[badges]] and [[status]]: each named once; a menu's command, and a status
@@ -1145,7 +1187,7 @@ __all__ = ["FILE", "NAME", "PART", "PROPERTY_NAME", "GALAXIA_VERSION", "TOOL_NAM
            "ACCESS", "OFFERS", "ON_TASK", "RESERVED", "HANDLED_BY", "HOST_PROPERTIES", "HOST_PROPERTY_NAMES",
            "CONTEXT_TYPES", "EXECUTOR_TYPES", "NEWER_FLAGS", "HOST_RECORDS", "NOTICE_TYPES", "SHOWS", "NOTICE_TITLE_CHARS", "NOTICE_TEXT_CHARS",
            "NOTICE_KEY_CHARS", "NOTICE_WHERE_BYTES", "INTENTS", "CAPABILITIES", "ManifestError", "PropertyDef",
-           "EventDef", "Tool", "Handles", "PollerDef", "Backend", "Capabilities", "Asked", "Agent", "Manifest",
+           "EventDef", "Tool", "Handles", "PollerDef", "Backend", "Capabilities", "Asked", "Message", "Agent", "Manifest",
            "Setting", "SETTING_TYPES", "setting_value", "on_task_default", "too_new", "tool_name", "split_tool_name",
            "load", "parse", "SCHEMA", "SLOTS", "SYSTEM_SLOTS", "ICON", "BADGE_CHARS", "STATUS_CHARS", "TIP_CHARS",
            "Command", "Menu", "Badge", "StatusItem"]

@@ -1046,6 +1046,30 @@ class PrivateTest(Base):
         self.put([user("mine again", 98)])
         self.assertIn("Please stop editing x.py.", "\n".join(self.texts(self.read())))
 
+    def test_an_app_s_own_message_is_no_request_of_the_user_s(self):
+        """Step 30: an app's own message that woke its agent (the executor's note of a background command's end) is
+        delivered with a record naming the app -- so another channel is not shown it as its user's request."""
+        from replies import insert
+        self.put(PREAMBLE + conversation(3))
+        note = '(From the executor: background command) Background command "make" completed (exit code 0).'
+        insert(self.m, "s", ch("c2"), [{"type": "delivered", "id": "delivered:3", "payload": {
+            "text": note, "cid": "chat:3",
+            "sender": {"from": "app", "id": "executor", "name": None, "kind": "command_ended",
+                       "fields": {"command": "make", "code": 0}, "text": note}}}])
+        self.put([user(note, "e1"), user("an ordinary request", "u3")], "c2")
+        self.put([user("mine", 99)])
+        mine = "\n".join(self.texts(self.read()))
+        self.assertIn("an ordinary request", mine)
+        self.assertNotIn("Background command", mine)
+        # an app carrying the user's own words (a Notes line: `by_user`) is their request still
+        line = "(From my Notes, page \"Todo\", block ab12) water the plants"
+        insert(self.m, "s", ch("c2"), [{"type": "delivered", "id": "delivered:4", "payload": {
+            "text": line, "cid": "chat:4",
+            "sender": {"from": "app", "id": "notes", "name": None, "kind": "line", "fields": {},
+                       "by_user": True, "text": line}}}])
+        self.put([user(line, "n1")], "c2")
+        self.put([user("mine again", 98)])
+        self.assertIn("water the plants", "\n".join(self.texts(self.read())))
 
     def test_a_delivered_message_is_known_by_the_row_it_was_stored_as_whatever_its_words_became(self):
         """Step 26: the context service's `chat_stored` record links a delivery's `cid` to the row its message was

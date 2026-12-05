@@ -15,6 +15,7 @@
 import type { ComponentType } from "react";
 import type { Ask } from "./asking/ask";
 import type { Actor, FilesData, Harnesses } from "./types";
+import type { AppSender, Notice } from "./notice";
 import { infoOf } from "./data";
 import type { ChatView, ChatViewDef, FeedDef } from "./views";
 
@@ -118,6 +119,8 @@ export interface ChatHost {
   /** a message an app wrote with its own block (a Browser's), as the app draws it; null for any other
    *                                                -> the app's contribution (step 5: what an app adds to the screen) */
   appWords(text: string): Node | null;
+  /** (1.10) an app's own message (a Sender of `from` "app") as its notice: by the kinds its manifest declares */
+  appNotice(sender: AppSender): Notice;
 
   // -- THE AGENT PANE'S OTHER VIEWS: in a frame, code of the same app (apps/chat), Chat's own -- no call
 

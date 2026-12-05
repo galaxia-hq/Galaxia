@@ -2193,7 +2193,7 @@ export interface components {
     };
     /**
      * Sender
-     * @description Who a message an agent was given is from, where another agent sent it or a watch's news told it (galaxia/agents/model/sender.py): `from` "actor", "coordinator" or "update" (a watch's news); the sender's `id` (a coordinator agent's None where it named none; news: the actor watched), an actor's `name`, a coordinator agent's `over` (its scope's label), news' `how` and `watch`, the message's own words (`text`). As the runtime recorded it as it delivered the message; one delivered before step 22.4b, as its envelope says.
+     * @description Who a message an agent was given is from, where another agent sent it, a watch's news told it or an app sent its own message (galaxia/agents/model/sender.py): `from` "actor", "coordinator", "update" (a watch's news) or "app"; the sender's `id` (a coordinator agent's None where it named none; news: the actor watched; an app's: its name), an actor's `name`, a coordinator agent's `over` (its scope's label), news' `how` and `watch`, an app's `kind` (which of the messages its manifest declares it is), `fields` (that message's data) and `by_user` (whether its words are the user's own, which the app carries: else the app's own), the message's own words (`text`). As the runtime recorded it as it delivered the message; one delivered before step 22.4b, as its envelope says.
      */
     Sender: {
       from: string;
@@ -2202,6 +2202,9 @@ export interface components {
       over?: string | null;
       how?: string;
       watch?: number;
+      kind?: string | null;
+      fields?: { [key: string]: unknown };
+      by_user?: boolean;
       text: string;
     };
     /**

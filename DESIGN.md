@@ -11266,6 +11266,46 @@ moved with the pointer, blank while it loads); and a screen tab in a window of i
   Browser's page, kept in the main window till its window shows). The end-to-end tests play the pointer
   (`app.agPointer`, e2e/page.ts: over the window unless a test says) -- the system's is the user's, wherever it is.
 
+#### Step 30: who a message is from, apart from how it reaches the agent
+
+**The user's, 2026-12-05.** An executor's note of a background command's end woke the idle agent as a message typed
+into its terminal, and Chat drew it as the user's own (its words read by the executor's [asked] pattern, in the user's
+band). How a message reaches an agent -- typed as a turn, added by the context policy to its next call, a harness's own
+wake -- and how Chat draws it are to be independent: who sent a message is recorded as data when it is sent, and every
+reader (Chat, the list, the policies' requests) reads that record, never the text. Apps declare how their own messages
+are drawn; messages between agents are drawn as an agent's reply is, not as the user's band.
+
+**Part 1, as built** (app protocol 1.10; AgentAPI 10.10):
+
+- **An app's own message is the app's.** model/sender.py's Sender gains `from` "app" (`app(name, kind, fields,
+  text)`): its `id` the app's name, `kind` which of its declared messages, `fields` that message's data. AgentAPI's
+  `send` takes `said` ({kind, fields}) beside `sender`: with it, the message is the app's own (not the user's words it
+  carries, as Notes' lines are), kept as the runtime's `delivered` record with that Sender (handlers/agents.py) -- so
+  the policies' requests leave it out as they do any delivered message, and the gatherer's history no longer calls it
+  the user's. Its `by_user` (`said`'s, false where none) says whether its words are the user's own the app carries (a
+  Notes line: their request still, to the policies; a turn the user started, to the Finished mark) or the app's own.
+- **The executor says what its note is.** Its note of a command's end (apps/executor records.py `told`) carries `said`
+  in its context_stream payload: `command_ended`, its fields the command's first line, how it ended, its code, how
+  long, its id (`said`). The platform's wake (apps.ts `woken`, own_agents.ts `Messenger.wake`) passes the one note's
+  `said` to `send`; several notes together, or one saying none, the executor's message of no kind.
+- **Apps declare their messages** (1.10): the manifest's `[[messages]]` -- `kind`, `shape` ("notice" alone so far),
+  `line` (a template, `{field}`s), `open` (an ag:// link) -- read by manifest.py and @galaxia/protocol's parser alike
+  (vectors in protocols/vectors/manifest.json), listed with the app (apps.list), passed by the page to Chat with the
+  apps' [asked] ("apps_said").
+- **Chat draws by the record.** An app's message: a notice, one quiet line -- the app's mark and label, its kind's line
+  with each field filled as plain text (chat/notice.ts; React writes it as text, so a field cannot inject markup), a
+  link only an ag:// one -- the words the agent was given under "Show the message". A kind not declared: the words'
+  first line, past who it is from where the app's [asked] says. Another agent's or a coordinator agent's message: no
+  band, its sender's avatar and name over its words in markdown (Markdown's html blocks stay off: only an agent's own
+  reply runs them), folded by height; a turn's message before the latest is a box taking clicks and keys as a button,
+  not a button, so its links and code blocks' buttons work.
+
+**Left for part 2:** Notes, Paper news and the Browser moved to declared kinds (a "yours" shape: the user's words from an
+app, with where they came from; a "card"), then [asked] removed for all but messages from before; the list's line of
+what an actor was asked read from the record; notes added mid-turn (a context_stream an agent at work gets at its next
+call) shown in Chat where they arrived, with the same author; Claude Code agents woken by a hook (`asyncRewake`: its
+own "NOT USER INPUT" notice) rather than a typed message.
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --

@@ -5,8 +5,8 @@
 // stale. Not edited by hand.
 import type { CallDef, HandlerDef, TypedCall } from "./definition.ts";
 
-/** Protocol 1.9: within a major version only additions. */
-export const PROTOCOL = "1.9";
+/** Protocol 1.10: within a major version only additions. */
+export const PROTOCOL = "1.10";
 /** Each call a panel makes. */
 export const CALLS: Readonly<Record<string, CallDef>> = {
   "agents.attached": { where: "both", params: [], capability: null, stream: false },

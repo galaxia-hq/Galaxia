@@ -212,7 +212,27 @@ class SendTest(AgentsBase):
             got = self.api.send(sid, "summarize", sender="pager", fullscreen=None)
         answered.assert_not_called()
         self.assertEqual(sent.call_args.args, (sid, "summarize", 120, 32, harnesses.get("claude").fullscreen, None))
+        self.assertIsNone(sent.call_args.kwargs["sender"])          # (the user's words it carries: typed as theirs)
         self.assertFalse(got.queued)
+
+    def test_an_app_s_own_message_is_kept_as_the_app_s(self):
+        """Step 30: with `said`, the message is the app's own (the executor's note of a command's end) -- kept beside it
+        as who it is from, a Sender of `from` "app": its kind and fields as given, plain; a kind or fields of the wrong
+        shape left out."""
+        sid = self.made()
+        fields = {"command": "make test", "code": 0, "seconds": 12.5}
+        with unittest.mock.patch.object(self.s, "send", return_value=listed({})) as sent:
+            self.api.send(sid, " Background command ended. ", sender="executor",
+                          said={"kind": "command_ended", "fields": fields})
+            self.api.send(sid, "x", sender="executor", said={"kind": 3, "fields": ["no"]})   # (not as declared)
+            self.api.send(sid, "water the plants", sender="notes", said={"kind": "line", "by_user": True})
+        self.assertEqual(sent.call_args_list[0].kwargs["sender"],
+                         {"from": "app", "id": "executor", "name": None, "kind": "command_ended", "fields": fields,
+                          "by_user": False, "text": "Background command ended."})
+        self.assertEqual(sent.call_args_list[1].kwargs["sender"],
+                         {"from": "app", "id": "executor", "name": None, "kind": None, "fields": {},
+                          "by_user": False, "text": "x"})
+        self.assertTrue(sent.call_args_list[2].kwargs["sender"]["by_user"])     # (the user's words, a Notes line)
 
 if __name__ == "__main__":
     unittest.main()

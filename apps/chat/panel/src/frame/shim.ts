@@ -5,12 +5,15 @@
 //   appWords(text)   a message an app wrote, drawn with its app's mark and where in the app it came from (a Notes
 //                    line's): the installed apps' [asked], their labels and marks, pushed by the page ("apps_said")
 //                                                                  -> what the app contributes (step 5)
+//   appNotice(sender)  an app's own message (a Sender of `from` "app", protocol 1.10): its notice, by the kinds its
+//                    manifest declares ([[messages]], pushed with the rest: chat/notice.ts)
 //
 // And `say`, a short note in the page (what went wrong: an image not attached, an Esc not taken): the system tier's
 // notify.say now, kept here for the code that says it.
 import { MARK } from "@galaxia/protocol";
 import { el } from "../core/page/dom";
 import { galaxia } from "../core/features";
+import { noticeOf, type AppSender, type MessageDef, type Notice } from "../chat/notice";
 
 const params = new URLSearchParams(location.search);
 /** The platform's origin: the page around the panel (the kit's HOST). */
@@ -22,6 +25,8 @@ interface SaidApp {
   /** its mark's URL (the platform's), if it has one */
   mark: string | null;
   asked: { when?: string; pattern?: string; otherwise?: string } | null;
+  /** (1.10) its [[messages]]: the messages of its own it sends its agents, as Chat draws them */
+  messages?: MessageDef[] | null;
 }
 let apps: SaidApp[] = [];
 
@@ -66,6 +71,9 @@ export function appWords(text: unknown): HTMLSpanElement | null {
     el("span", { class: "app-words" }, m[1]),
   );
 }
+/** (1.10) An app's own message (who it is from, as the view says it) as its notice: its kind's line, from the app's
+ * [[messages]] as the page said them. */
+export const appNotice = (sender: AppSender): Notice => noticeOf(apps, sender);
 /** The app an actor's role names, as the page said it (its mark on the actor's avatar). */
 export const saidApp = (name: string): SaidApp | null => apps.find((a) => a.name === name) || null;
 

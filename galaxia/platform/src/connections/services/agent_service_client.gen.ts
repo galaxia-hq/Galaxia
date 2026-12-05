@@ -1,11 +1,11 @@
-// agent_api 10.9's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
+// agent_api 10.10's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "agent_api";
-export const VERSION = "10.9";
+export const VERSION = "10.10";
 
 /** an agent's id: the session id its harness keeps it under (ag's channel) */
 export type AgentId = string;
@@ -1608,11 +1608,13 @@ export interface Attached {
 	pid: number;
 }
 
-/** Who a message an agent was given is from, where another agent sent it or a watch's news told it
- * (galaxia/agents/model/sender.py): `from` "actor", "coordinator" or "update" (a watch's news); the sender's `id` (a
- * coordinator agent's None where it named none; news: the actor watched), an actor's `name`, a coordinator agent's
- * `over` (its scope's label), news' `how` and `watch`, the message's own words (`text`). As the runtime recorded it as
- * it delivered the message; one delivered before step 22.4b, as its envelope says.
+/** Who a message an agent was given is from, where another agent sent it, a watch's news told it or an app sent its own
+ * message (galaxia/agents/model/sender.py): `from` "actor", "coordinator", "update" (a watch's news) or "app"; the
+ * sender's `id` (a coordinator agent's None where it named none; news: the actor watched; an app's: its name), an
+ * actor's `name`, a coordinator agent's `over` (its scope's label), news' `how` and `watch`, an app's `kind` (which of
+ * the messages its manifest declares it is), `fields` (that message's data) and `by_user` (whether its words are the
+ * user's own, which the app carries: else the app's own), the message's own words (`text`). As the runtime recorded it
+ * as it delivered the message; one delivered before step 22.4b, as its envelope says.
  */
 export interface Sender {
 	from: string;
@@ -1621,7 +1623,21 @@ export interface Sender {
 	over?: string | null;
 	how?: string;
 	watch?: number;
+	kind?: string | null;
+	fields?: Record<string, Json>;
+	by_user?: boolean;
 	text: string;
+}
+
+/** What an app's own message is (`send`'s `said`): which of the messages its manifest declares (`[[messages]]`'s `kind`;
+ * None: none it names) and that message's data (`fields`), which Chat fills the kind's line with as plain text.
+ * `by_user`: its words are the user's own, which the app carries (a Notes line the user sends); else (none) the app's
+ * own.
+ */
+export interface Said {
+	kind?: string | null;
+	fields?: Record<string, Json>;
+	by_user?: boolean;
 }
 
 /** `galaxia actors list`: the asker's group (`gatherer`), its id (`you`), the node a coordinator agent is over (`node`),
@@ -1748,6 +1764,7 @@ export interface SendArgs {
 	agent: AgentId;
 	text: string;
 	sender?: string | null;
+	said?: Said | null;
 	cid?: string | null;
 	group?: string | null;
 	cols?: number;
@@ -2337,9 +2354,11 @@ export class AgentApiClient {
 	}
 
 	/** A message to the agent: now if its turn is over, else queued for when it is. `sender`: another agent's id or an
-	 * app's name, which the agent is told. `cid`: the message's id, as the caller knows it. `group`: the group of an agent
-	 * not started here, taken in to be messaged. A terminal the message opens: `cols` x `rows`, `fullscreen` as
-	 * `open_terminal` takes it (None: as its harness runs best).
+	 * app's name, which the agent is told. `said`: an app's own message, what it is (not the user's words it carries):
+	 * kept with it as who it is from (a Sender of `from` "app"), which Chat draws it by; None: the message is the user's,
+	 * typed as theirs. `cid`: the message's id, as the caller knows it. `group`: the group of an agent not started here,
+	 * taken in to be messaged. A terminal the message opens: `cols` x `rows`, `fullscreen` as `open_terminal` takes it
+	 * (None: as its harness runs best).
 	 */
 	send(args: SendArgs, options: CallOptions = {}): Promise<Sent> {
 		return this.rpc.call("send", args, options) as Promise<Sent>;

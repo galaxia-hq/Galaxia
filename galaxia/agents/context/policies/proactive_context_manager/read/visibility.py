@@ -147,7 +147,10 @@ class Visibility:
                         kept[3][cid] = payload["row"]
                     continue
                 row_channel = channel_of(row)
-                if row_channel is not None and isinstance(payload.get("text"), str) and isinstance(payload.get("sender"), dict):
+                sender = payload.get("sender")
+                if isinstance(sender, dict) and sender.get("by_user") is True:
+                    continue                    # (an app carrying the user's own words: their request still)
+                if row_channel is not None and isinstance(payload.get("text"), str) and isinstance(sender, dict):
                     kept[1].setdefault(row_channel, set()).add(said(payload["text"]))
                     if isinstance(cid, str) and cid:
                         kept[2][cid] = row_channel

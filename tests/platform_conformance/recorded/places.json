@@ -3448,6 +3448,7 @@
         "pattern": "",
         "otherwise": ""
        },
+       "messages": [],
        "mark": false,
        "backend": {
         "python": null,
@@ -3590,6 +3591,7 @@
         "pattern": "",
         "otherwise": ""
        },
+       "messages": [],
        "mark": false,
        "backend": {
         "python": null,
@@ -3676,6 +3678,14 @@
         "pattern": "^(?=\\(From the executor: [^)]*\\)\\s*([\\s\\S]*)$)\\(From the executor: ([^)]*)\\)",
         "otherwise": "A background command's end"
        },
+       "messages": [
+        {
+         "kind": "command_ended",
+         "shape": "notice",
+         "line": "{how}: {command} · {result}",
+         "open": ""
+        }
+       ],
        "mark": false,
        "backend": {
         "python": null,
@@ -4213,6 +4223,7 @@
         "pattern": "",
         "otherwise": ""
        },
+       "messages": [],
        "mark": false,
        "backend": {
         "python": null,
@@ -4306,6 +4317,7 @@
         "pattern": "",
         "otherwise": ""
        },
+       "messages": [],
        "mark": false,
        "backend": {
         "python": null,
@@ -4374,6 +4386,7 @@
         "pattern": "",
         "otherwise": ""
        },
+       "messages": [],
        "mark": false,
        "backend": {
         "python": null,
@@ -4442,6 +4455,7 @@
         "pattern": "",
         "otherwise": ""
        },
+       "messages": [],
        "mark": false,
        "backend": {
         "python": null,
@@ -4513,6 +4527,7 @@
         "pattern": "",
         "otherwise": ""
        },
+       "messages": [],
        "mark": false,
        "backend": {
         "python": null,
@@ -4660,6 +4675,7 @@
         "pattern": "",
         "otherwise": ""
        },
+       "messages": [],
        "mark": false,
        "backend": {
         "python": null,
@@ -4747,6 +4763,7 @@
         "pattern": "",
         "otherwise": ""
        },
+       "messages": [],
        "mark": true,
        "backend": {
         "python": null,
@@ -4866,6 +4883,7 @@
         "pattern": "",
         "otherwise": ""
        },
+       "messages": [],
        "mark": false,
        "backend": {
         "python": null,
@@ -4960,6 +4978,7 @@
         "pattern": "",
         "otherwise": ""
        },
+       "messages": [],
        "mark": false,
        "backend": {
         "python": null,
@@ -5069,6 +5088,7 @@
         "pattern": "",
         "otherwise": ""
        },
+       "messages": [],
        "mark": false,
        "backend": {
         "python": null,

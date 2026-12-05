@@ -96,6 +96,21 @@ class SendersTest(SessionsBase):
         finally:
             conn.close()
 
+    def test_an_app_s_own_message_is_the_app_s_by_its_record(self):
+        """Step 30: an app's own message (the executor's note of a command's end, typed to wake its agent) is known by
+        its `delivered` record as the app's -- in a page, in a list's line -- and is no request of the user's to the
+        context policy, which reads every delivered message so."""
+        note = "(From the executor: background command) Background command \"make\" completed (exit code 0)."
+        given = model_sender.app("executor", "command_ended", {"command": "make", "code": 0}, note)
+        writer.insert(platform_home.galaxia(), "g", [
+            {"type": "delivered", "id": "delivered:6", "payload": {"text": note, "sender": given}},
+            user(6, note)], {"channel": "b1"})
+        got = [next((p.get("sender") for p in e["parts"] if p.get("sender")), None) for e in self.page()]
+        self.assertEqual(got[-1], given)
+        self.assertTrue(model_sender.is_sender(given))
+        self.assertEqual(senders.senders_of("g", {"b1": note})["b1"], given)
+        self.assertEqual(messages.unwrapped(note, given), f"(from the executor app) {note}")
+
     def test_a_database_with_no_record_of_any_reads_envelopes_alone(self):
         conn = sqlite3.connect(":memory:")
         conn.execute("CREATE TABLE event_types (event_type_id INTEGER PRIMARY KEY, name TEXT)")

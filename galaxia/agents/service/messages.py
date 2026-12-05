@@ -112,6 +112,8 @@ def unwrapped(text: Optional[str], sender: Optional[Sender]) -> Optional[str]:
         return text
     if sender["from"] == senders.UPDATE:
         return f"(update) actor {sender['id']} is done: {sender['how']}"
+    if sender["from"] == senders.APP:
+        return f"(from the {sender['id']} app) {sender['text']}"
     who = ("the coordinator agent" + (f" over {sender['over']}" if sender.get("over") else "")) \
         if sender["from"] == senders.COORDINATOR else f"actor {sender['id']}"
     return f"(from {who}) {sender['text']}"

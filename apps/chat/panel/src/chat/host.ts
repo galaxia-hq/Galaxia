@@ -73,6 +73,7 @@ const host: TurnsHost = {
   beside: BESIDE_KEY,
   crewFace: (a) => P().crewFace(a),
   appWords: (text) => P().appWords(text),
+  appNotice: (sender) => P().appNotice(sender),
   // a turn picked, the files and commands folded or shown, the view switched, the head: the pane's showing the actor
   foldSide: (actor, fold) => {
     const p = paneKeyed(actor);

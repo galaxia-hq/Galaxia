@@ -378,6 +378,18 @@ export interface StatusItem {
   readonly command: string;
 }
 
+/** (1.10) One of its [[messages]]: a message of its own it sends its agents (not the user's words it carries) -- the
+ * executor's note of a background command's end, say -- which it names by `kind` in what it sends (a context_stream
+ * note's `said`), and which Chat draws by its `shape`: "notice", one quiet line, `line` with each {field} filled from the
+ * message's fields as plain text ("": the words' first line), opened, clicked, at `open` (an ag:// link, its {field}s
+ * filled too; "": nowhere). Its JSON is itself. */
+export interface Message {
+  readonly kind: string;
+  readonly shape: string;
+  readonly line: string;
+  readonly open: string;
+}
+
 /** `[asked]`: what an agent was asked, as a list of actors and Chat show it, when the app writes its messages
  * (DocWriter's prompt, its document's state around the user's words; a line Notes sends, with a note on where it is
  * from): in a message holding `when`, the first group of `pattern` (a regular expression), else `otherwise`. A second
@@ -415,6 +427,8 @@ export interface Manifest {
   readonly instructions: string;
   readonly agent: Agent;
   readonly asked: Asked;
+  /** (1.10) the messages of its own it sends its agents, as Chat draws them: its [[messages]], in order */
+  readonly messages: readonly Message[];
   /** an SVG in its folder: on its menu entry, and on the agent it started */
   readonly mark: string | null;
   readonly backend: Backend;
@@ -537,6 +551,7 @@ export function toDict(m: Manifest): Record<string, unknown> {
     instructions: m.instructions,
     agent: { offered: m.agent.offered, name: m.agent.name },
     asked: { when: m.asked.when, pattern: m.asked.pattern, otherwise: m.asked.otherwise },
+    messages: m.messages.map((x) => ({ ...x })),
     mark: !!m.mark,
     backend: { python: m.backend.python, command: [...m.backend.command] },
     panel: m.panel,

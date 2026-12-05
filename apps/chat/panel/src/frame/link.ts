@@ -5,7 +5,8 @@
 //
 //   the page around Chat     the minimized form (mini.ts: ui.mode, ui.set_mode, ui.compact_height), the look (ui.theme's
 //                            avatar), Chat's own setting (earlier turns: settings.get), every group's actors
-//                            (ui.all_actors), the words and faces (words.ts), the page shim (say, appWords: shim.ts)
+//                            (ui.all_actors), the words and faces (words.ts), the page shim (say, appWords, appNotice:
+//                            shim.ts)
 //   the pane's other views   Details, the Terminal, History, Messages, the Transcript: this app's own
 //   the page drawing Chat    the frame: one pane, drawing itself (main-view.ts, data.ts)
 import { createElement } from "react";
@@ -41,7 +42,7 @@ import { actorLogo } from "./head";
 import { callsNow, platformCommand, DETAILS_TIP, drawPane, renderPane, setDetails } from "./main-view";
 import { canMinimize, chatMin, ME_MARKS, MINI_VIEW, setChatMin } from "./mini";
 import { allPanes, drawingPane, paneAt, paneInfo, paneKey, paneOf, paneWith } from "./pane";
-import { appWords, say } from "./shim";
+import { appNotice, appWords, say } from "./shim";
 import { offeredIn } from "./offered";
 import { contributionIcon } from "@galaxia/ui/contribution-icons";
 import { frameState } from "./ui";
@@ -184,6 +185,7 @@ export function linkChat(): void {
         .filter((g) => group === null || g.name === group)
         .flatMap((g) => g.agents as unknown as Actor[]),
     appWords,
+    appNotice,
     historyOpened: (actor) => viewOpened(actor),
     terminalOpens: (info) => {
       const t = termOf(info.channel);

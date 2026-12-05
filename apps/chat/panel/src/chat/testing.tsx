@@ -9,6 +9,22 @@ import { sizesForTests } from "@galaxia/ui/lists";
 import { avatarSrc } from "@galaxia/ui/stage/model";
 import type { Home } from "../core/api/types";
 import type { Actor, ChatFeed, TurnsHost, ChatView, Current, PageFeed, Turn } from "./types";
+import { noticeOf, type NoticeApp } from "./notice";
+
+/** (1.10) The apps the tests' Chat knows: the executor, with its one message of its own, as its manifest declares it. */
+export const TEST_APPS: NoticeApp[] = [
+  {
+    name: "executor",
+    label: "Executor",
+    mark: null,
+    messages: [{ kind: "command_ended", shape: "notice", line: "{how}: {command} · {result}", open: "" }],
+    asked: {
+      when: "(From the executor: ",
+      pattern: "^(?=\\(From the executor: [^)]*\\)\\s*([\\s\\S]*)$)",
+      otherwise: "",
+    },
+  },
+];
 
 // jsdom lays nothing out: the turn list (react-virtuoso) takes its box as tall as a few hundred turns, each 40px, and
 // puts every turn of the tests on the page
@@ -55,6 +71,7 @@ export function testHost(): TestHost {
       return n;
     },
     appWords: (text) => (text.startsWith("[app] ") ? span("tx", null, text.slice(6)) : null),
+    appNotice: (sender) => noticeOf(TEST_APPS, sender),
     actors: () => [],
     typedAs,
     sameWords: (a, b) => typedAs(a).slice(0, 200) === typedAs(b).slice(0, 200),

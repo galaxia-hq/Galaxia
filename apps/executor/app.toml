@@ -15,7 +15,7 @@ version = "1"
 description = "runs agents' commands and file tools on its machine, in its folder"
 instances = "per-folder"
 access = "task"
-galaxia = "1.6"
+galaxia = "1.10"
 instructions = """The executor runs commands and reads, writes and searches files in its folder, on its machine. Paths
 outside its folder (and the temporary folder) are refused."""
 
@@ -25,8 +25,15 @@ command = ["python", "-m", "executor.backend"]
 [executor]
 
 # Its note of a command an agent left running, now ended (executor/records.py's `told`), is the message that starts the
-# agent's next turn where its turn was over (the platform's: protocol 1.6). As Chat and the list show that message: from
-# the executor ("background command"), its words after who it is from -- not the user's.
+# agent's next turn where its turn was over (the platform's: protocol 1.6) -- kept as the executor's own message (1.10:
+# the note's `said`, records.py's `said`), which Chat draws as a notice: one quiet line, its fields filled as plain text.
+[[messages]]
+kind = "command_ended"
+shape = "notice"
+line = "{how}: {command} · {result}"
+
+# As the list shows that message, and Chat one from before 1.10: from the executor ("background command"), its words
+# after who it is from -- not the user's.
 [asked]
 when = "(From the executor: "
 pattern = '^(?=\(From the executor: [^)]*\)\s*([\s\S]*)$)\(From the executor: ([^)]*)\)'

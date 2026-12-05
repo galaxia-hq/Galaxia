@@ -137,7 +137,8 @@ def ran(here, command: dict, code: Optional[int], seconds: Optional[float]) -> N
     if command.get("left") and command.get("channel"):
         try:
             here.events.insert([{"type": "context_stream", "payload": {"stream": "Executor", "author": "executor",
-                                                                        "text": told(command, code, seconds)}}],
+                                                                        "text": told(command, code, seconds),
+                                                                        "said": said(command, code, seconds)}}],
                                command["channel"])
         except GalaxiaError as exc:
             print(f"executor: a command's end not told: {exc}", file=sys.stderr, flush=True)
@@ -152,6 +153,31 @@ def told(command: dict, code: Optional[int], seconds: Optional[float]) -> str:
     took = f", after {seconds:.0f} s" if isinstance(seconds, (int, float)) else ""
     return (f'{FROM}Background command "{shown}" {how} (exit code {code}{took}; executor command '
             f'{command.get("id")}): read its output to see what it printed.')
+
+
+def said(command: dict, code: Optional[int], seconds: Optional[float]) -> dict:
+    """(1.10) What the note `told` says is, as data: the executor's message `command_ended` (app.toml's [[messages]]),
+    its fields the command (its first line, as `told` shows it), how it ended, its code, how long it ran, and its id --
+    which Chat fills the message's line with, as plain text."""
+    lines = str(command.get("command") or "").strip().split("\n")
+    shown = lines[0][:300] + (" ..." if len(lines) > 1 or len(lines[0]) > 300 else "")
+    how = "Finished" if code == 0 else "Failed" if code is not None else "Ended"
+    took = _took(seconds)
+    result = (f"exit {code}" if code is not None else "stopped") + (f" after {took}" if took else "")
+    return {"kind": "command_ended", "fields": {"command": shown, "how": how, "code": code, "result": result,
+                                                "seconds": None if seconds is None else round(seconds, 3),
+                                                "id": command.get("id")}}
+
+
+def _took(seconds: Optional[float]) -> str:
+    """How long a command ran, as a person reads it: "12 s", "16 min", "2 h 5 min"; "" for not known."""
+    if not isinstance(seconds, (int, float)):
+        return ""
+    s = round(seconds)
+    if s < 60:
+        return f"{s} s"
+    m = round(s / 60)
+    return f"{m} min" if m < 60 else f"{m // 60} h" + (f" {m % 60} min" if m % 60 else "")
 
 
 def guard(here, path: str, caller) -> Optional[str]:

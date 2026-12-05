@@ -40,7 +40,7 @@
 /* before the latest, the message a button: a click shows or folds the turn's replies (folded: the turn closer to the next),
    its chevron at the end of its first line saying which. At the right of each message, clear of its band, its button for
    the turn's files and commands at the left. */
-.files button.fl-user { cursor: pointer; }
+.files :is(button.fl-user, .fl-user[role="button"]) { cursor: pointer; }
 .files button.fl-user:hover { background: color-mix(in srgb, var(--s7) 17%, var(--surface)); border-color: color-mix(in srgb, var(--s7) 55%, transparent); }
 .files .fl-bash > button.fl-user.bash:hover { background: color-mix(in srgb, var(--term-bash) 7%, transparent); }
 .files .fl-user > .tx { flex: 1 1 auto; }   /* its words wide as the band: the count and the chevron at its end */
@@ -91,10 +91,13 @@
    the band edged in it -- and under a rule, in the same band, what it printed */
 .files .fl-user.bash { background: var(--term-code); border-color: color-mix(in srgb, var(--term-bash) 45%, transparent); }
 .files .fl-user .bash-mark { color: var(--term-bash); font-weight: 700; }
-/* a message between the gatherer's actors (envelope, sentBubble): in a plain band, not the user's colour, its sender's
-   avatar beside it (the receiver's, for one sent) and its name over its words */
-.files .fl-user.crew, .files .fl-sent.crew { background: var(--surface); border: 1px solid var(--ring); }
-.files button.fl-user.crew:hover { background: var(--wash); border-color: color-mix(in srgb, var(--ink) 16%, transparent); }
+/* a message between the gatherer's actors (envelope, sentBubble): drawn as an agent's reply is, not as the user's band --
+   no box, its sender's avatar beside it (the receiver's, for one sent) and its name over its words in markdown */
+.files .fl-user.crew, .files .fl-sent.crew { background: none; border: 1px solid transparent; }
+.files :is(button.fl-user, .fl-user[role="button"]).crew:hover { background: var(--wash); }
+/* (its words in markdown: the plain words' pre-wrap and line clamp not theirs -- folded by height instead) */
+.files .crew-text.crew-md { display: block; white-space: normal; color: var(--ink); }
+.files .crew-fold:not(.open) .crew-text.crew-md { display: block; -webkit-line-clamp: none; max-height: calc(var(--lh) * 4); overflow: hidden; }
 .files .fl-user.crew .tx { -webkit-line-clamp: unset; display: flex; gap: 10px; align-items: flex-start; }
 .files .crew-face { width: 26px; height: 26px; flex: none; }
 .files .crew-face.none { display: grid; place-items: center; color: var(--muted); background: var(--wash); border-radius: 50%; }
@@ -111,9 +114,9 @@
   line-height: 18px; color: var(--muted); cursor: pointer; }
 .files .crew-more:hover { color: var(--ink); text-decoration: underline; }
 .files .crew-fold:not(.long) .crew-more { display: none; }
-.files .fl-crew { display: flex; flex-direction: column; min-width: 0; background: var(--surface); border: 1px solid var(--ring); border-radius: 8px; }
-.files .fl-crew:has(> button.fl-user):hover { background: var(--wash); border-color: color-mix(in srgb, var(--ink) 16%, transparent); }
-.files .fl-crew > .fl-user.crew, .files .fl-crew > button.fl-user.crew:hover { background: none; border: 0; border-radius: 8px; }
+.files .fl-crew { display: flex; flex-direction: column; min-width: 0; background: none; border: 1px solid transparent; border-radius: 8px; }
+.files .fl-crew:has(> :is(button.fl-user, .fl-user[role="button"])):hover { background: var(--wash); }
+.files .fl-crew > .fl-user.crew, .files .fl-crew > :is(button.fl-user, .fl-user[role="button"]).crew:hover { background: none; border: 0; border-radius: 8px; }
 .files .fl-crew.long > .fl-user.crew { padding-bottom: 1px; }
 .files .fl-crew > .crew-more { margin: 0 12px 5px 48px; }   /* under the words: the bubble's padding, the avatar, its gap */
 .files .fl-sent .crew-more { margin-top: 1px; }
@@ -131,6 +134,18 @@
 .files .fl-crew.update { background: none; border-color: transparent; }
 .files .fl-crew.update:has(> button.fl-user):hover { background: var(--wash); }
 .files .fl-crew.update > .crew-more { margin: 0 12px 3px 40px; }   /* its avatar smaller */
+/* (1.10) an app's own message (the executor's note of a command's end, notice.ts): a quiet line -- the app's mark, its
+   name, its kind's line, all muted -- the words the agent was given under its toggle, folded away */
+.files .fl-user.crew.notice { background: none; border-color: transparent; padding-top: 3px; padding-bottom: 3px; }
+.files .fl-user.crew.notice .tx { gap: 8px; }
+.files .notice-mark { width: 16px; height: 16px; flex: none; margin-top: calc((var(--lh) - 16px) / 2); }
+.files .notice-mark.none { width: 6px; height: 6px; margin: calc((var(--lh) - 6px) / 2) 5px 0; border-radius: 50%; background: var(--muted); }
+.files .notice-line { color: var(--muted); font-size: var(--fs-ui); }
+.files .notice-line .crew-from { font-size: inherit; color: var(--ink-2); }
+.files .notice-line a { color: inherit; }
+.files .crew-fold.notice:not(.open) .crew-text { display: none; }
+.files .crew-fold.notice .crew-text { margin-top: 2px; font-size: var(--fs-ui); color: var(--muted); }
+.files .fl-crew.notice > .crew-more { margin: 0 12px 3px 36px; }   /* under the line: the padding, the mark, its gap */
 .files .fl-bash { display: flex; flex-direction: column; min-width: 0; margin: 0;
   background: var(--term-code); border: 1px solid color-mix(in srgb, var(--term-bash) 45%, transparent); border-radius: 8px; overflow: hidden; }
 .files .fl-bash > .fl-user.bash { border: 0; border-radius: 0; background: none; }

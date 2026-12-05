@@ -45,6 +45,7 @@ import {
   readEvent,
   readHandles,
   readLink,
+  readMessage,
   readPanel,
   readPoller,
   readSetting,
@@ -178,6 +179,8 @@ export function parseManifest(data: unknown, folder: string | null = null, optio
   const settings = r.tables(data, "settings").map((x, i) => readSetting(r, i, x));
   if (!unique(settings.map((x) => x.name))) r.fail("settings", "a setting named twice");
   const [commands, menus, badges, status] = readContributions(r, data, backend);
+  const messages = r.tables(data, "messages").map((x, i) => readMessage(r, i, x));
+  if (!unique(messages.map((x) => x.kind))) r.fail("messages", "a message's kind named twice");
   // (what the Python reads as it makes the Manifest, in its order)
   const label = r.string(data, "label", name),
     version = r.string(data, "version", "0"),
@@ -195,6 +198,7 @@ export function parseManifest(data: unknown, folder: string | null = null, optio
     instructions,
     agent,
     asked,
+    messages,
     mark,
     backend,
     panel,

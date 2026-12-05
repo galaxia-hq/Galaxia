@@ -184,6 +184,7 @@ function frameOf(p: Pane): AppFrame | null {
           label: a.label,
           mark: a.mark ? `${location.origin}/apps/mark/${encodeURIComponent(a.name)}.svg` : null,
           asked: (a as { asked?: unknown }).asked || null,
+          messages: (a as { messages?: unknown }).messages || null, // (1.10) its [[messages]]: Chat's notices of them
         })),
     },
     p.node,

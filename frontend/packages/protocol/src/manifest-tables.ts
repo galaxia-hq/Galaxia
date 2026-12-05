@@ -28,6 +28,7 @@ import {
   type EventDef,
   type Handles,
   type Menu,
+  type Message,
   type PollerDef,
   type PropertyDef,
   type Setting,
@@ -275,6 +276,23 @@ function readName(r: Reader, d: Dict, at: string): string {
   if (!PART.test(name))
     r.fail(at + "name", `${strRepr(name)}: lowercase letters, digits and _, starting with a letter`);
   return name;
+}
+
+/** (1.10) One of its [[messages]]: its kind a name, its shape one Chat draws, its line short, its link an ag:// one. */
+export function readMessage(r: Reader, i: number, d: Dict): Message {
+  const at = `messages[${i}].`;
+  known(r, d, at, keysOf(DEFS.message));
+  const kind = r.string(d, "kind", null, at);
+  if (!PART.test(kind))
+    r.fail(at + "kind", `${strRepr(kind)}: lowercase letters, digits and _, starting with a letter`);
+  const shapes: readonly string[] = DEFS.message.properties.shape.enum;
+  const shape = r.string(d, "shape", null, at);
+  if (!shapes.includes(shape)) r.fail(at + "shape", `${strRepr(shape)}: one of ${shapes.join(", ")}`);
+  const line = r.string(d, "line", "", at);
+  if (cpLength(line) > DEFS.message.properties.line.maxLength) r.fail(at + "line", "at most 200 characters");
+  const open = r.string(d, "open", "", at);
+  if (open && !open.startsWith("ag://")) r.fail(at + "open", `${strRepr(open)}: an ag:// link`);
+  return { kind, shape, line, open };
 }
 
 /** (1.4) Its [[commands]], [[menus]], [[badges]] and [[status]]: each named once; a menu's command, and a status

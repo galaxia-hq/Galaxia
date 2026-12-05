@@ -525,8 +525,10 @@ export class Apps implements Host {
   /** (1.6) An executor's notes to agent `channel` -- its `context_stream`s: a command the agent left running, now
    * ended (apps/executor's records.py `told`) -- as a harness tells its model of its own background command's end:
    * where the agent's turn is over, they are the message that starts its next turn (Messenger's `wake`, the executor
-   * its sender: Chat shows it as the executor's, by its [asked]), and are not kept as notes too; at work, or where the
-   * message could not be sent, notes its next call carries, as any app's -> the events left to write. */
+   * its sender), and are not kept as notes too; at work, or where the message could not be sent, notes its next call
+   * carries, as any app's -> the events left to write. (1.10) The message is the executor's own, kept as so (`said`):
+   * the one note's own `said` -- which of its [[messages]] it is, and its fields, that Chat draws it by -- several
+   * notes together, or one that says none, the executor's message of no kind (a notice of its words). */
   private async woken(
     name: string,
     gatherer: string,
@@ -538,7 +540,9 @@ export class Apps implements Host {
       .map((e) => String((e.payload as Record<string, unknown> | null)?.text ?? "").trim())
       .filter((t) => t)
       .join("\n\n");
-    if (!text || !(await this.messenger.wake(gatherer, channel, text, name))) return events;
+    const own = notes.length === 1 ? (notes[0].payload as Record<string, unknown> | null)?.said : null;
+    const said = own && typeof own === "object" && !Array.isArray(own) ? (own as Record<string, unknown>) : {};
+    if (!text || !(await this.messenger.wake(gatherer, channel, text, name, said))) return events;
     return events.filter((e) => !notes.includes(e));
   }
 

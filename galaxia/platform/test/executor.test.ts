@@ -395,7 +395,7 @@ describe("an executor's note of a command's end (apps/apps.ts, own_agents.ts)", 
       );
       assert.deepEqual(asked.at(-1), [
         "send",
-        { agent: "c1", text: "hi", sender: "executor", group: null, fullscreen: null },
+        { agent: "c1", text: "hi", sender: "executor", said: {}, group: null, fullscreen: null },
       ]);
       assert.deepEqual(asked[1], ["agent_now", { agent: "c1", group: "g" }]);
     }
@@ -422,7 +422,14 @@ describe("an executor's note of a command's end (apps/apps.ts, own_agents.ts)", 
 
   it("is the message that starts an idle agent's turn, not a note too; to one at work, a note as before", async () => {
     const i = { id: "e1e1e1e1e1e1e1e1", app: "executor", gatherer: "g", folder: "/w", title: "", data: {}, name: "" };
-    const note = { type: "context_stream", payload: { stream: "Executor", author: "executor", text: NOTE } };
+    const SAID = {
+      kind: "command_ended",
+      fields: { command: "sleep 3", how: "Finished", code: 0, result: "exit 0 after 3 s" },
+    };
+    const note = {
+      type: "context_stream",
+      payload: { stream: "Executor", author: "executor", text: NOTE, said: SAID },
+    };
     const ran = { type: "executor.ran", payload: { id: "executor-1", code: 0 }, properties: { call: "b1" } };
     for (const [code, woken] of [
       ["idle", true],
@@ -456,10 +463,18 @@ describe("an executor's note of a command's end (apps/apps.ts, own_agents.ts)", 
       );
       assert.deepEqual(
         sent,
-        woken ? [{ agent: "c1", text: NOTE, sender: "executor", group: null, fullscreen: null }] : [],
+        woken ? [{ agent: "c1", text: NOTE, sender: "executor", said: SAID, group: null, fullscreen: null }] : [],
       );
       await host.close();
     }
+  });
+
+  it("(1.10) is the executor's own message: its kind declared, drawn as a notice", () => {
+    assert.deepEqual(
+      MANIFEST.messages.map((x) => [x.kind, x.shape]),
+      [["command_ended", "notice"]],
+    );
+    assert.ok(MANIFEST.messages[0].line.includes("{command}"));
   });
 
   it("is shown as the executor's: its [asked] reads who it is from and its words", () => {

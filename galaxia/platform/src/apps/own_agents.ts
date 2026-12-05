@@ -212,13 +212,20 @@ export class Messenger {
   /** (1.6) The message to an agent started here whose turn is over (TURN_OVER: its state as the home lists it now,
    * AgentAPI's `agent_now`), the app `sender` its sender, as `send` types it -> whether it was sent: not to an agent at
    * work or asking (its next call carries what the caller would have said), closed or failed, not started here (never
-   * taken in for this), or whose terminal could not take a message now. */
-  async wake(gatherer: string, channel: string, text: string, sender: string): Promise<boolean> {
+   * taken in for this), or whose terminal could not take a message now. (1.10) `said`: what the message is, the app's
+   * own ({kind, fields}: which of its [[messages]]) -- kept with it as the app's, never the user's words. */
+  async wake(
+    gatherer: string,
+    channel: string,
+    text: string,
+    sender: string,
+    said: Record<string, unknown> = {},
+  ): Promise<boolean> {
     try {
       if (!(await this.startedHere(channel))) return false;
       const now = (await this.agents.call("agent_now", { agent: channel, group: gatherer })) as Record<string, unknown>;
       if (!TURN_OVER.includes(String(now?.code ?? ""))) return false;
-      await this.agents.call("send", { agent: channel, text, sender, group: null, fullscreen: null });
+      await this.agents.call("send", { agent: channel, text, sender, said, group: null, fullscreen: null });
       return true;
     } catch {
       return false;

@@ -4,12 +4,16 @@
 // `!` command's bubble is a bash bubble: its `!` in bash mode's colour, and under it, once run, what it printed.
 //
 // A message between the actors of a gatherer -- who it is from, as the view says it (`sender`: the agent layer's record
-// of its delivery; one of before, read from its envelope there) -- drawn with its sender's avatar and name -- a
-// coordinator agent's (in its hexagon), with the folder it is over -- or the news of a watch, as a quiet line with the avatar
-// of the actor it is about; long as they mostly are, folded to their first lines (.crew-fold; news, two) with a toggle to
-// show the rest. A message an app wrote with its own block (a Browser's), as the app draws it (the host's appWords).
+// of its delivery; one of before, read from its envelope there) -- drawn as an agent's reply is, not as the user's band:
+// its sender's avatar and name -- a coordinator agent's (in its hexagon), with the folder it is over -- over its words
+// in markdown (never running a page's html: Markdown's own reply alone does); or the news of a watch, as a quiet line
+// with the avatar of the actor it is about; long as they mostly are, folded to their first lines (.crew-fold; news,
+// two) with a toggle to show the rest. (1.10) An app's own message (the executor's note of a command's end): a notice, one
+// quiet line with the app's mark (notice.ts, by the kind its manifest declares), the words the agent was given under a
+// toggle. A message an app wrote with its own block (a Browser's), as the app draws it (the host's appWords).
 import { createContext, useContext, useLayoutEffect, useReducer, useRef, type MouseEvent, type ReactNode } from "react";
 import { hlLines, outputHtml } from "@galaxia/ui/highlight";
+import { Markdown } from "@galaxia/ui/Markdown";
 import { useChat } from "./context";
 import { Html } from "./Hosted";
 import type { Actor, ChatFeed, TurnsHost, Envelope, Sender, SentMessage, Turn } from "./types";
@@ -20,10 +24,10 @@ export const isBash = (text: string | null | undefined): boolean => !!text && /^
 export const envelopeOf = (sender: Sender | null | undefined): Envelope | null =>
   sender ? ({ ...sender, from: sender.from as Envelope["from"] } as Envelope) : null;
 
-/** A bubble's classes after "fl-user": a bash bubble's, or a message between actors' (news: quieter). */
+/** A bubble's classes after "fl-user": a bash bubble's, a message between actors' (news, an app's notice: quieter). */
 export function bubbleClass(text: string, env: Envelope | null): string {
   if (isBash(text)) return " bash";
-  return !env ? "" : env.from === "update" ? " crew update" : " crew";
+  return !env ? "" : env.from === "update" ? " crew update" : env.from === "app" ? " crew notice" : " crew";
 }
 
 /** A command, coloured as the shell reads it (the old page's shellSpan). */
@@ -43,7 +47,7 @@ export function UserWords({ text, kind, env }: { text: string; kind?: string; en
         <ShellSpan text={String(text).trim().replace(/^!\s*/, "")} />
       </span>
     );
-  if (env) return <CrewWords env={env} />;
+  if (env) return env.from === "app" ? <NoticeWords env={env} /> : <CrewWords env={env} />;
   const app = host.appWords(text);
   if (app) return <Html node={app} />;
   return <span className={"tx" + (kind === "user_command" ? " bang" : "")}>{text}</span>;
@@ -101,6 +105,31 @@ function CrewWords({ env }: { env: Envelope }) {
       <Html node={host.crewFace(a)} />
       <span className="crew-body">
         <span className="crew-from">{crewName(coordinator, a, env)}</span>
+        <CrewMd text={env.text} />
+      </span>
+    </span>
+  );
+}
+
+/** (1.10) An app's own message: one quiet line -- the app's mark and label, its kind's line (filled as text: React writes
+ * it so, never as markup), a link where its kind opens one -- and under it, while its band is open, the words the agent
+ * was given. */
+function NoticeWords({ env }: { env: Envelope }) {
+  const { host } = useChat();
+  const n = host.appNotice({ id: env.id, kind: env.kind ?? null, fields: env.fields ?? null, text: env.text });
+  return (
+    <span className="tx crew notice">
+      {n.mark ? (
+        <img className="notice-mark" src={n.mark} alt="" draggable={false} />
+      ) : (
+        <span className="notice-mark none" aria-hidden="true" />
+      )}
+      <span className="crew-body">
+        <span className="notice-line">
+          <span className="crew-from">{n.label}</span>
+          {" · "}
+          {n.open ? <a href={n.open}>{n.line}</a> : n.line}
+        </span>
         <CrewText text={env.text} />
       </span>
     </span>
@@ -173,16 +202,41 @@ function CrewText({ text }: { text: string }) {
   );
 }
 
-function CrewMore({ open, toggle }: { open: boolean; toggle: () => void }) {
+/** A message's words in markdown (another agent's, as an agent's reply is drawn), watched for their size as CrewText's
+ * are: folded, their first lines, by height. */
+function CrewMd({ text }: { text: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const measured = useContext(Measured),
+    latest = useRef(measured);
+  useLayoutEffect(() => {
+    latest.current = measured;
+  });
+  useLayoutEffect(() => (ref.current ? watchSize(ref.current, (long) => latest.current?.(long)) : undefined), []);
+  return (
+    <div ref={ref} className="crew-text crew-md">
+      <Markdown text={text} />
+    </div>
+  );
+}
+
+function CrewMore({ open, toggle, notice = false }: { open: boolean; toggle: () => void; notice?: boolean }) {
   return (
     <button
       type="button"
       className="crew-more"
       aria-expanded={open ? "true" : "false"}
-      title={open ? "Fold the message to its first lines" : "Show the whole message"}
+      title={
+        notice
+          ? open
+            ? "Hide the words the agent was given"
+            : "Show the words the agent was given"
+          : open
+            ? "Fold the message to its first lines"
+            : "Show the whole message"
+      }
       onClick={toggle}
     >
-      {open ? "Show less" : "Show all"}
+      {notice ? (open ? "Hide the message" : "Show the message") : open ? "Show less" : "Show all"}
     </button>
   );
 }
@@ -205,6 +259,15 @@ export interface BubbleProps {
   wrap?: (bubble: ReactNode) => ReactNode;
 }
 
+/** A click on a message drawn with words of its own to click (a link, a code block's buttons) -- another agent's, an
+ * app's notice -- unless it was on one of those: a turn's message before the latest is no button then (a button holds
+ * no link), but a box that takes clicks and keys as one. */
+const ownClick = (onClick?: (ev: MouseEvent) => void) =>
+  onClick &&
+  ((ev: MouseEvent) => {
+    if (!(ev.target instanceof Element && ev.target.closest("a, button, pre, summary, input, textarea"))) onClick(ev);
+  });
+
 /** A message in its bubble; a message between actors, or a watch's news, in a band with its toggle under the bubble,
  * which a button (a turn's message) cannot hold. */
 export function Bubble({
@@ -223,25 +286,45 @@ export function Bubble({
   const env = envelopeOf(sender);
   const banded = !!env && !!env.text;
   const cls = "fl-user" + (joined && !banded ? " joined" : "") + bubbleClass(text, env);
+  const own = !!env && env.from !== "update"; // its words hold what can be clicked: a box, not a button
+  const clicked = own ? ownClick(onClick) : onClick;
   const words = (
     <>
       <UserWords text={text} kind={kind} env={env} />
       {end}
     </>
   );
-  const bubble = button ? (
-    <button type="button" className={cls} aria-expanded={expanded ? "true" : "false"} title={title} onClick={onClick}>
-      {words}
-    </button>
-  ) : (
-    <div className={cls} title={title} onClick={onClick}>
-      {words}
-    </div>
-  );
+  const bubble =
+    button && !own ? (
+      <button type="button" className={cls} aria-expanded={expanded ? "true" : "false"} title={title} onClick={onClick}>
+        {words}
+      </button>
+    ) : button ? (
+      <div
+        className={cls}
+        role="button"
+        tabIndex={0}
+        aria-expanded={expanded ? "true" : "false"}
+        title={title}
+        onClick={clicked}
+        onKeyDown={(ev) => {
+          if ((ev.key === "Enter" || ev.key === " ") && ev.target === ev.currentTarget && onClick) {
+            ev.preventDefault();
+            onClick(ev as unknown as MouseEvent);
+          }
+        }}
+      >
+        {words}
+      </div>
+    ) : (
+      <div className={cls} title={title} onClick={clicked}>
+        {words}
+      </div>
+    );
   const inner = wrap ? wrap(bubble) : bubble;
   if (!banded) return inner;
   return (
-    <CrewBand k={crewKey(feed, env.text)} update={env.from === "update"} joined={joined}>
+    <CrewBand k={crewKey(feed, env.text)} update={env.from === "update"} notice={env.from === "app"} joined={joined}>
       {inner}
     </CrewBand>
   );
@@ -250,19 +333,26 @@ export function Bubble({
 function CrewBand({
   k,
   update,
+  notice = false,
   joined,
   children,
 }: {
   k: string;
   update: boolean;
+  /** an app's notice: its words the agent was given hidden till opened, its toggle always there */
+  notice?: boolean;
   joined: boolean;
   children: ReactNode;
 }) {
   const fold = useCrewFold(k);
   return (
-    <div className={"fl-crew" + (update ? " update" : "") + (joined ? " joined" : "") + fold.cls}>
-      <Measured value={fold.measured}>{children}</Measured>
-      <CrewMore open={fold.open} toggle={fold.toggle} />
+    <div
+      className={
+        "fl-crew" + (update ? " update" : "") + (notice ? " notice long" : "") + (joined ? " joined" : "") + fold.cls
+      }
+    >
+      <Measured value={notice ? null : fold.measured}>{children}</Measured>
+      <CrewMore open={fold.open} toggle={fold.toggle} notice={notice} />
     </div>
   );
 }
@@ -307,7 +397,7 @@ export function SentBubble({ m }: { m: SentMessage }) {
       <span className="crew-body">
         <span className="crew-from">{m.kind === "new" ? `Started ${who}` : `To ${who}`}</span>
         <Measured value={fold.measured}>
-          <CrewText text={m.text} />
+          <CrewMd text={m.text} />
         </Measured>
         <CrewMore open={fold.open} toggle={fold.toggle} />
       </span>

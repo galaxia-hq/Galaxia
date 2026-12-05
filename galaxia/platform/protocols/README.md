@@ -271,6 +271,15 @@ in its caller's channel -- an agent that may use it, attached or not -- in the s
 have (`{type, id: "file_touched:<call>:<how>:<path>", payload: {call, path, how, checked, named, detail}, properties:
 {call_id}}`: galaxia/utils/files/touches.py's `record`).
 
+(1.10) A `context_stream` note in an agent's channel may say what it is (`payload` `said`: `{kind, fields, by_user?}`):
+one of the messages of the app's own its manifest declares (`[[messages]]`, by `kind`) and that message's data, by name;
+`by_user` true where its words are the user's own, which the app carries (else the app's own). Where the
+note starts the next turn of an agent whose turn is over (an executor's note of a command's end), it is kept as the
+app's message, not the user's -- a Sender of `from` "app", its `kind` and `fields` -- and Chat draws it by its kind's
+`shape`: a notice, one quiet line with the app's mark, `line` with each `{field}` filled as plain text (never markdown
+or markup: a field cannot change how Chat draws), opened, clicked, at `open` (an ag:// link, its `{field}`s filled).
+A kind it does not declare, or none, is a notice of the words' first line.
+
 ## The manifest
 
 `app.toml`, its format `manifest.schema.json`: its tables and keys, their types, enums and defaults; a key not

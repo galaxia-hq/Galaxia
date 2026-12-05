@@ -12,13 +12,14 @@ What an agent's `galaxia actors <op>` asks is actors.py's, each its own call (st
 """
 
 import contextlib
-from typing import Any, Callable, Dict, List, Optional, Sequence
+from typing import Any, Callable, Dict, List, Optional, Sequence, cast
 
 from galaxia.agents.execution import harnesses
 
 from galaxia.agents.model.errors import Refused
-from galaxia.agents.protocols.agent_api import AgentId, Harness, Renamed, Sent, StartSpec, Started, Version
+from galaxia.agents.protocols.agent_api import AgentId, Harness, Renamed, Said, Sent, StartSpec, Started, Version
 from galaxia.agents.model.agent import COORDINATOR, GroupId
+from galaxia.agents.model import sender as senders
 from galaxia.agents.model.ask import PLAN, Asked, Choice
 from galaxia.agents.model.agent import HarnessName
 from galaxia.agents.service.handlers.parts import AgentParts
@@ -34,6 +35,20 @@ def _refused():
             yield
     except ValueError as exc:
         raise Refused(str(exc)) from exc
+
+
+def _said_kind(said: Optional[Said]) -> Optional[str]:
+    """`send`'s `said`'s kind: a string, else None (none it names)."""
+    kind = said.get("kind") if said else None
+    return kind if isinstance(kind, str) and kind else None
+
+
+def _said_fields(said: Optional[Said]) -> Dict[str, Any]:
+    """`send`'s `said`'s fields, by name: an object, else none."""
+    fields: Any = said.get("fields") if said else None
+    if not isinstance(fields, dict):
+        return {}
+    return {str(k): v for k, v in cast(Dict[Any, Any], fields).items()}
 
 
 class AgentsCalls:
@@ -86,8 +101,8 @@ class AgentsCalls:
         rules = harnesses.get(made.harness)
         return Started(agent=made.id, v=self._version(), machine=rules is not None and bool(rules.machine_route))
 
-    def send(self, agent: AgentId, text: str, *, sender: Optional[str] = None, cid: Optional[str] = None,
-             group: Optional[GroupId] = None, cols: int = 120, rows: int = 32,
+    def send(self, agent: AgentId, text: str, *, sender: Optional[str] = None, said: Optional[Said] = None,
+             cid: Optional[str] = None, group: Optional[GroupId] = None, cols: int = 120, rows: int = 32,
              fullscreen: Optional[bool] = False) -> Sent:
         """The message typed into its terminal, or one opened for it (`cols` x `rows`, `fullscreen`; None: its
         harness's own way, harness_kit's `fullscreen`), or given to its agent (sessions.py's `send`); one of `group` not
@@ -97,7 +112,11 @@ class AgentsCalls:
         cannot take it (its `box` in the details).
         Today's code tells no agent who a message is from but coordination's own (`galaxia actors send`): a message with
         a `sender` -- an app's, to an agent of its own (app_agents.py) -- is typed as the person's would be. It is never
-        what to change of a plan: refused while the terminal asks anything, as its message box cannot take it then."""
+        what to change of a plan: refused while the terminal asks anything, as its message box cannot take it then.
+        With `said` too, it is kept as the app's message, beside it, as who it is from (model/sender.py's `app`: the
+        runtime's `delivered` record), which Chat draws it by and the policies leave out of what the user asked;
+        `said`'s `by_user` true says its words are the user's own the app carries (a Notes line), else they are the
+        app's own (the executor's note of a background command's end)."""
         started = self.parts.execution
         with _refused():
             if group and agent:                          # one not started here: in the table, to be messaged
@@ -114,7 +133,10 @@ class AgentsCalls:
                 rules = harnesses.get(held.harness)
                 raise Refused(f"{rules.label if rules else 'It'} is asking a question in the terminal. Answer it there "
                               "or press Esc to stop the turn.")
-            got = started.send(agent, text, cols, rows, fullscreen, cid)
+            given = senders.app(sender, _said_kind(said), _said_fields(said), text,
+                                by_user=bool(said and said.get("by_user") is True)) \
+                if sender and said is not None else None
+            got = started.send(agent, text, cols, rows, fullscreen, cid, sender=given)
         return Sent(v=self._version(), queued=bool(got.now is not None and got.now.queued))
 
     def stop(self, agent: AgentId) -> Version:

@@ -18,7 +18,7 @@ const FAKE = `
 import readline from "node:readline";
 const rl = readline.createInterface({ input: process.stdin });
 const send = (m) => process.stdout.write(JSON.stringify(m) + "\\n");
-const hello = { hello: { protocol: "1.9", app: "fake", library: "fake 1", ...(process.env.FAKE_REATTACH ? { reattach: true } : {}) } };
+const hello = { hello: { protocol: "1.10", app: "fake", library: "fake 1", ...(process.env.FAKE_REATTACH ? { reattach: true } : {}) } };
 send(hello);
 const text = (t) => ({ content: [{ type: "text", text: t }], isError: false });
 let galaxia = 0;

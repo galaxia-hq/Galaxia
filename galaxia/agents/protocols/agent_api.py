@@ -1,4 +1,4 @@
-"""agent_api 10.9's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
+"""agent_api 10.10's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -22,7 +22,7 @@ from galaxia.utils import rpc
 from galaxia.agents.model.plain import Base, new_dict, new_list, plain, typed
 
 INTERFACE = "agent_api"
-VERSION = "10.9"
+VERSION = "10.10"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -228,13 +228,16 @@ class TakenBackNow(TypedDict):
 
 Sender = TypedDict("Sender", {"from": str, "id": Optional[str], "name": Optional[str],
                               "over": NotRequired[Optional[str]], "how": NotRequired[str], "watch": NotRequired[int],
-                              "text": str})
+                              "kind": NotRequired[Optional[str]], "fields": NotRequired[Dict[str, Json]],
+                              "by_user": NotRequired[bool], "text": str})
 Sender.__doc__ = (
-    "Who a message an agent was given is from, where another agent sent it or a watch's news told it "
-    "(galaxia/agents/model/sender.py): `from` \"actor\", \"coordinator\" or \"update\" (a watch's news); the sender's `id` (a"
-    " coordinator agent's None where it named none; news: the actor watched), an actor's `name`, a coordinator agent's "
-    "`over` (its scope's label), news' `how` and `watch`, the message's own words (`text`). As the runtime recorded it "
-    "as it delivered the message; one delivered before step 22.4b, as its envelope says."
+    "Who a message an agent was given is from, where another agent sent it, a watch's news told it or an app sent its "
+    "own message (galaxia/agents/model/sender.py): `from` \"actor\", \"coordinator\", \"update\" (a watch's news) or \"app\"; "
+    "the sender's `id` (a coordinator agent's None where it named none; news: the actor watched; an app's: its name), "
+    "an actor's `name`, a coordinator agent's `over` (its scope's label), news' `how` and `watch`, an app's `kind` "
+    "(which of the messages its manifest declares it is), `fields` (that message's data) and `by_user` (whether its "
+    "words are the user's own, which the app carries: else the app's own), the message's own words (`text`). As the "
+    "runtime recorded it as it delivered the message; one delivered before step 22.4b, as its envelope says."
 )
 
 
@@ -1590,6 +1593,16 @@ class Attached(TypedDict):
     pid: int
 
 
+class Said(TypedDict):
+    """What an app's own message is (`send`'s `said`): which of the messages its manifest declares (`[[messages]]`'s
+    `kind`; None: none it names) and that message's data (`fields`), which Chat fills the kind's line with as plain
+    text. `by_user`: its words are the user's own, which the app carries (a Notes line the user sends); else (none) the
+    app's own."""
+    kind: NotRequired[Optional[str]]
+    fields: NotRequired[Dict[str, Json]]
+    by_user: NotRequired[bool]
+
+
 class ActorsListed(TypedDict):
     """`galaxia actors list`: the asker's group (`gatherer`), its id (`you`), the node a coordinator agent is over
     (`node`), the actors (each with whether it is saved and its folder), the coordinator agents over it (`over`, the
@@ -1716,12 +1729,15 @@ class Handlers(Protocol):
         it; whom it coordinates its scope, `set_scope`)."""
         ...
 
-    def send(self, agent: AgentId, text: str, *, sender: Optional[str] = None, cid: Optional[str] = None,
-             group: Optional[str] = None, cols: int = 120, rows: int = 32, fullscreen: Optional[bool] = False) -> Sent:
+    def send(self, agent: AgentId, text: str, *, sender: Optional[str] = None, said: Optional[Said] = None,
+             cid: Optional[str] = None, group: Optional[str] = None, cols: int = 120, rows: int = 32,
+             fullscreen: Optional[bool] = False) -> Sent:
         """A message to the agent: now if its turn is over, else queued for when it is. `sender`: another agent's id or
-        an app's name, which the agent is told. `cid`: the message's id, as the caller knows it. `group`: the group of
-        an agent not started here, taken in to be messaged. A terminal the message opens: `cols` x `rows`, `fullscreen`
-        as `open_terminal` takes it (None: as its harness runs best)."""
+        an app's name, which the agent is told. `said`: an app's own message, what it is (not the user's words it
+        carries): kept with it as who it is from (a Sender of `from` "app"), which Chat draws it by; None: the message
+        is the user's, typed as theirs. `cid`: the message's id, as the caller knows it. `group`: the group of an agent
+        not started here, taken in to be messaged. A terminal the message opens: `cols` x `rows`, `fullscreen` as
+        `open_terminal` takes it (None: as its harness runs best)."""
         ...
 
     def stop(self, agent: AgentId) -> Version:
@@ -2387,14 +2403,16 @@ class Client:
         it; whom it coordinates its scope, `set_scope`)."""
         return typed(Started, self.rpc.call("start", plain({"spec": spec}), timeout=timeout))
 
-    def send(self, agent: AgentId, text: str, *, sender: Optional[str] = None, cid: Optional[str] = None,
-             group: Optional[str] = None, cols: int = 120, rows: int = 32, fullscreen: Optional[bool] = False,
-             timeout: Optional[float] = None) -> Sent:
+    def send(self, agent: AgentId, text: str, *, sender: Optional[str] = None, said: Optional[Said] = None,
+             cid: Optional[str] = None, group: Optional[str] = None, cols: int = 120, rows: int = 32,
+             fullscreen: Optional[bool] = False, timeout: Optional[float] = None) -> Sent:
         """A message to the agent: now if its turn is over, else queued for when it is. `sender`: another agent's id or
-        an app's name, which the agent is told. `cid`: the message's id, as the caller knows it. `group`: the group of
-        an agent not started here, taken in to be messaged. A terminal the message opens: `cols` x `rows`, `fullscreen`
-        as `open_terminal` takes it (None: as its harness runs best)."""
-        return typed(Sent, self.rpc.call("send", plain({"agent": agent, "text": text, "sender": sender, "cid": cid, "group": group, "cols": cols, "rows": rows, "fullscreen": fullscreen}),
+        an app's name, which the agent is told. `said`: an app's own message, what it is (not the user's words it
+        carries): kept with it as who it is from (a Sender of `from` "app"), which Chat draws it by; None: the message
+        is the user's, typed as theirs. `cid`: the message's id, as the caller knows it. `group`: the group of an agent
+        not started here, taken in to be messaged. A terminal the message opens: `cols` x `rows`, `fullscreen` as
+        `open_terminal` takes it (None: as its harness runs best)."""
+        return typed(Sent, self.rpc.call("send", plain({"agent": agent, "text": text, "sender": sender, "said": said, "cid": cid, "group": group, "cols": cols, "rows": rows, "fullscreen": fullscreen}),
                                                  timeout=timeout))
 
     def stop(self, agent: AgentId, *, timeout: Optional[float] = None) -> Version:

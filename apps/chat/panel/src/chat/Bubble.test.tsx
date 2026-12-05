@@ -60,7 +60,7 @@ describe("Bubble", () => {
     expect(bubble.className).toBe("fl-user crew");
     expect(bubble.querySelector(".crew-face")!.getAttribute("src")).toBe("/avatars/animal/koala.svg?frame=hexagon");
     expect(bubble.querySelector(".crew-from")!.textContent).toBe("Coordinator agent");
-    expect(bubble.querySelector(".crew-text")!.textContent).toBe("Run the tests.");
+    expect(bubble.querySelector(".crew-text")!.textContent!.trim()).toBe("Run the tests."); // (in markdown)
     const more = band.querySelector<HTMLButtonElement>(":scope > .crew-more")!;
     expect(more.textContent).toBe("Show all");
     act(() => more.click());
@@ -100,6 +100,55 @@ describe("Bubble", () => {
     expect(node.querySelector(".fl-crew")).toBeNull();
     expect(node.querySelector(".fl-user")!.className).toBe("fl-user");
     expect(node.querySelector(".fl-user > .tx")!.textContent).toBe(text);
+  });
+
+  it("(1.10) draws an app's own message as a notice: its kind's line, its fields as plain text, its words folded", () => {
+    const note =
+      '(From the executor: background command) Background command "make" completed (exit code 0, after 3 s; ' +
+      "executor command executor-1): read its output to see what it printed.";
+    const sender = {
+      from: "app",
+      id: "executor",
+      name: null,
+      kind: "command_ended",
+      fields: { how: "Finished", command: "<b>make</b> **all**", result: "exit 0 after 3 s" },
+      text: note,
+    };
+    const t = page(note, { sender }, [ACTOR]);
+    const node = t.page.draw();
+    const band = node.querySelector(".fl-head > .fl-crew")!;
+    expect(band.classList.contains("notice")).toBe(true);
+    const bubble = band.querySelector(":scope > .fl-user")!;
+    expect(bubble.className).toBe("fl-user crew notice");
+    const line = bubble.querySelector(".notice-line")!;
+    expect(line.textContent).toBe("Executor · Finished: <b>make</b> **all** · exit 0 after 3 s");
+    expect(line.querySelector("b, strong")).toBeNull(); // a field is text, never markup
+    const more = band.querySelector<HTMLButtonElement>(":scope > .crew-more")!;
+    expect(more.textContent).toBe("Show the message");
+    expect(band.classList.contains("open")).toBe(false);
+    act(() => more.click());
+    expect(more.textContent).toBe("Hide the message");
+    expect(bubble.querySelector(".crew-text")!.textContent).toBe(note);
+  });
+
+  it("(1.10) draws an app's message of no kind it declares by its words' first line, past who it is from", () => {
+    const note = "(From the executor: background command) Background command ended.\nMore.";
+    const sender = { from: "app", id: "executor", name: null, kind: "other", fields: {}, text: note };
+    const node = drawn(note, { sender }).node;
+    expect(node.querySelector(".notice-line")!.textContent).toBe("Executor · Background command ended.");
+  });
+
+  it("draws another agent's words in markdown, as an agent's reply is, and an earlier turn's in a box clicks fold", () => {
+    const text = "Message from the gatherer agent:\n\nRun **the** tests.";
+    const sender = { from: "coordinator", id: null, name: null, text: "Run **the** tests." };
+    const t = page(text, { sender }, [ACTOR, COORDINATOR]);
+    t.page.feed.data!.turns.push(turn(1, { text: "next" }));
+    t.page.feed.data!.turn = 1;
+    const node = t.page.draw();
+    const head = node.querySelector("#fl-turn-0 .fl-head .fl-user.crew")!;
+    expect(head.tagName).toBe("DIV"); // (a button holds no link)
+    expect(head.getAttribute("role")).toBe("button");
+    expect(head.querySelector(".crew-md strong")!.textContent).toBe("the");
   });
 
   it("draws a message an app wrote with its block as the app draws it", () => {

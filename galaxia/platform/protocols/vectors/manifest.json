@@ -15,6 +15,7 @@
         "instructions": "",
         "agent": {"offered": false, "name": "{app} · {folder}"},
         "asked": {"when": "", "pattern": "", "otherwise": ""},
+        "messages": [],
         "mark": false,
         "backend": {"python": null, "command": []},
         "panel": null,
@@ -170,6 +171,7 @@
         "instructions": "Use notes_add to keep a note.",
         "agent": {"offered": true, "name": "Notes · {folder}"},
         "asked": {"when": "In Notes", "pattern": "line: (.*)", "otherwise": "a line"},
+        "messages": [],
         "mark": false,
         "backend": {"python": null, "command": ["python", "-m", "notes.backend"]},
         "panel": "panel/index.html",
@@ -301,6 +303,7 @@
         "instructions": "",
         "agent": {"offered": false, "name": "{app} · {folder}"},
         "asked": {"when": "", "pattern": "", "otherwise": ""},
+        "messages": [],
         "mark": false,
         "backend": {"python": null, "command": []},
         "panel": null,
@@ -358,6 +361,7 @@
         "instructions": "",
         "agent": {"offered": false, "name": "{app} · {folder}"},
         "asked": {"when": "", "pattern": "", "otherwise": ""},
+        "messages": [],
         "mark": false,
         "backend": {"python": null, "command": []},
         "panel": null,
@@ -415,6 +419,7 @@
         "instructions": "",
         "agent": {"offered": false, "name": "{app} · {folder}"},
         "asked": {"when": "", "pattern": "", "otherwise": ""},
+        "messages": [],
         "mark": false,
         "backend": {"python": null, "command": []},
         "panel": null,
@@ -472,6 +477,7 @@
         "instructions": "",
         "agent": {"offered": true, "name": "{app} · {folder}"},
         "asked": {"when": "", "pattern": "", "otherwise": ""},
+        "messages": [],
         "mark": false,
         "backend": {"python": null, "command": []},
         "panel": null,
@@ -529,6 +535,7 @@
         "instructions": "",
         "agent": {"offered": false, "name": "{app} · {folder}"},
         "asked": {"when": "", "pattern": "", "otherwise": ""},
+        "messages": [],
         "mark": false,
         "backend": {"python": "probe.app:Probe", "command": []},
         "panel": null,
@@ -586,6 +593,7 @@
         "instructions": "",
         "agent": {"offered": false, "name": "{app} · {folder}"},
         "asked": {"when": "", "pattern": "", "otherwise": ""},
+        "messages": [],
         "mark": false,
         "backend": {"python": null, "command": []},
         "panel": null,
@@ -643,6 +651,7 @@
         "instructions": "",
         "agent": {"offered": false, "name": "{app} · {folder}"},
         "asked": {"when": "", "pattern": "", "otherwise": ""},
+        "messages": [],
         "mark": false,
         "backend": {"python": null, "command": ["x"]},
         "panel": null,
@@ -710,6 +719,7 @@
         "instructions": "",
         "agent": {"offered": false, "name": "{app} · {folder}"},
         "asked": {"when": "", "pattern": "", "otherwise": ""},
+        "messages": [],
         "mark": false,
         "backend": {"python": null, "command": ["x"]},
         "panel": null,
@@ -769,6 +779,7 @@
         "instructions": "",
         "agent": {"offered": false, "name": "{app} · {folder}"},
         "asked": {"when": "", "pattern": "", "otherwise": ""},
+        "messages": [],
         "mark": false,
         "backend": {"python": null, "command": []},
         "panel": null,
@@ -836,6 +847,7 @@
         "instructions": "",
         "agent": {"offered": false, "name": "{app} · {folder}"},
         "asked": {"when": "", "pattern": "", "otherwise": ""},
+        "messages": [],
         "mark": false,
         "backend": {"python": null, "command": []},
         "panel": null,
@@ -910,6 +922,7 @@
         "instructions": "",
         "agent": {"offered": false, "name": "{app} · {folder}"},
         "asked": {"when": "", "pattern": "", "otherwise": ""},
+        "messages": [],
         "mark": false,
         "backend": {"python": null, "command": []},
         "panel": null,
@@ -977,6 +990,7 @@
         "instructions": "",
         "agent": {"offered": false, "name": "{app} · {folder}"},
         "asked": {"when": "", "pattern": "", "otherwise": ""},
+        "messages": [],
         "mark": false,
         "backend": {"python": null, "command": []},
         "panel": null,
@@ -1034,6 +1048,7 @@
         "instructions": "",
         "agent": {"offered": false, "name": "{app} · {folder}"},
         "asked": {"when": "", "pattern": "", "otherwise": ""},
+        "messages": [],
         "mark": false,
         "backend": {"python": null, "command": []},
         "panel": null,
@@ -1091,6 +1106,7 @@
         "instructions": "",
         "agent": {"offered": false, "name": "{app} · {folder}"},
         "asked": {"when": "", "pattern": "", "otherwise": ""},
+        "messages": [],
         "mark": false,
         "backend": {"python": null, "command": []},
         "panel": "i.html",
@@ -1155,6 +1171,7 @@
         "instructions": "",
         "agent": {"offered": false, "name": "{app} · {folder}"},
         "asked": {"when": "", "pattern": "", "otherwise": ""},
+        "messages": [],
         "mark": false,
         "backend": {"python": null, "command": ["x"]},
         "panel": null,
@@ -1686,6 +1703,7 @@
         "instructions": "",
         "agent": {"offered": false, "name": "{app} · {folder}"},
         "asked": {"when": "", "pattern": "", "otherwise": ""},
+        "messages": [],
         "mark": false,
         "backend": {"python": null, "command": ["python", "-m", "probe"]},
         "panel": null,
@@ -1749,6 +1767,7 @@
         "instructions": "",
         "agent": {"offered": false, "name": "{app} · {folder}"},
         "asked": {"when": "", "pattern": "", "otherwise": ""},
+        "messages": [],
         "mark": false,
         "backend": {"python": null, "command": []},
         "panel": "index.html",
@@ -1806,6 +1825,7 @@
         "instructions": "",
         "agent": {"offered": false, "name": "{app} · {folder}"},
         "asked": {"when": "", "pattern": "", "otherwise": ""},
+        "messages": [],
         "mark": false,
         "backend": {"python": null, "command": []},
         "panel": "index.html",
@@ -2049,7 +2069,7 @@
         "watches = [\"tool_call\"]",
         "default = \"on\""
       ],
-      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "context_source": {"entry": "probe.source:Probe", "outputs": ["environment_update"], "before_call": true, "texts": true, "watches": ["tool_call"], "default": "on"}, "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": ["tool_call"], "files": false, "commands": false, "message_agents": false, "transcript": true, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": true, "chat": false, "home": false, "organize": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "contributions": false}}
+      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "messages": [], "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "context_source": {"entry": "probe.source:Probe", "outputs": ["environment_update"], "before_call": true, "texts": true, "watches": ["tool_call"], "default": "on"}, "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": ["tool_call"], "files": false, "commands": false, "message_agents": false, "transcript": true, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": true, "chat": false, "home": false, "organize": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "contributions": false}}
     },
     {
       "about": "(1.5) a context source's defaults: asked before calls, nothing else",
@@ -2059,7 +2079,7 @@
         "[context_source]",
         "entry = \"probe.source:Probe\""
       ],
-      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "context_source": {"entry": "probe.source:Probe", "outputs": [], "before_call": true, "texts": false, "watches": [], "default": "off"}, "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": false, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": false, "chat": false, "home": false, "organize": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "contributions": false}}
+      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "messages": [], "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "context_source": {"entry": "probe.source:Probe", "outputs": [], "before_call": true, "texts": false, "watches": [], "default": "off"}, "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": false, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": false, "chat": false, "home": false, "organize": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "contributions": false}}
     },
     {
       "about": "(1.5) a context source's entry not module:Class",
@@ -2143,7 +2163,7 @@
         "context = true",
         "processes = true"
       ],
-      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "executor": true, "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": false, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": true, "processes": true, "chat": false, "home": false, "organize": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "contributions": false}}
+      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "messages": [], "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "executor": true, "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": false, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": true, "processes": true, "chat": false, "home": false, "organize": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "contributions": false}}
     },
     {
       "about": "(1.6) machines and agent_files asked",
@@ -2154,7 +2174,7 @@
         "machines = true",
         "agent_files = true"
       ],
-      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": false, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": false, "machines": true, "agent_files": true, "chat": false, "home": false, "organize": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "contributions": false}}
+      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "messages": [], "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": false, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": false, "machines": true, "agent_files": true, "chat": false, "home": false, "organize": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "contributions": false}}
     },
     {
       "about": "(1.6) an executor's table with a key",
@@ -2176,6 +2196,82 @@
       ],
       "refused": "executor",
       "by": "schema"
+    },
+    {
+      "about": "(1.10) a message of its own, drawn as a notice",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.10\"",
+        "[[messages]]",
+        "kind = \"command_ended\"",
+        "shape = \"notice\"",
+        "line = \"{how}: {command}\"",
+        "open = \"ag://probe/command/{id}\""
+      ],
+      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "messages": [{"kind": "command_ended", "shape": "notice", "line": "{how}: {command}", "open": "ag://probe/command/{id}"}], "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": false, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": false, "chat": false, "home": false, "organize": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "contributions": false}}
+    },
+    {
+      "about": "(1.10) a notice with no line or link: the words' first line, opened nowhere",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.10\"",
+        "[[messages]]",
+        "kind = \"done\"",
+        "shape = \"notice\""
+      ],
+      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "messages": [{"kind": "done", "shape": "notice", "line": "", "open": ""}], "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": false, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": false, "chat": false, "home": false, "organize": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "contributions": false}}
+    },
+    {
+      "about": "(1.10) a message drawn in a shape Chat has none of",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.10\"",
+        "[[messages]]",
+        "kind = \"done\"",
+        "shape = \"card\""
+      ],
+      "refused": "messages[0].shape",
+      "by": "schema"
+    },
+    {
+      "about": "(1.10) a message's kind not a name",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.10\"",
+        "[[messages]]",
+        "kind = \"Done!\"",
+        "shape = \"notice\""
+      ],
+      "refused": "messages[0].kind",
+      "by": "schema"
+    },
+    {
+      "about": "(1.10) a message opened at a link that is not ag://",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.10\"",
+        "[[messages]]",
+        "kind = \"done\"",
+        "shape = \"notice\"",
+        "open = \"https://example.com\""
+      ],
+      "refused": "messages[0].open",
+      "by": "schema"
+    },
+    {
+      "about": "(1.10) a message's kind named twice",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.10\"",
+        "[[messages]]",
+        "kind = \"done\"",
+        "shape = \"notice\"",
+        "[[messages]]",
+        "kind = \"done\"",
+        "shape = \"notice\""
+      ],
+      "refused": "messages",
+      "by": "rule"
     }
   ]
 }
