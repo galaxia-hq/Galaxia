@@ -1,16 +1,20 @@
 // What the new-tab page does: ENTER starts a new actor where its line says (agents.create: in a group, or on its own,
-// in the directory, on the harness), files it in the folder chosen (tree.move), has the page show it in this tab
-// (layout.show: the new tab's page opening something, the page puts it in its tab), and sends it what was typed, its
-// first message (agents.send) -- the tab's draft gone once it has started. Nothing is started till then: typing alone
-// leaves no actor. An APP opens in this tab instead (apps.open, filed in the folder if it is a new one), or, one that
-// opens with an agent of its own, starts with it (apps.start). Each kept as where the next new tab starts (where.ts).
-// Why one could not be is said on the page, or, the tab showing it by then, over the page (notify.say).
+// in the directory, on the harness), files it in the folder chosen (tree.move), sends it what was typed, its first
+// message (agents.send), and has the page show it in this tab (layout.show: the new tab's page opening something, the
+// page puts it in its tab) -- sent first, so Chat's first look at it has its turn opening, never its hello to a new
+// actor -- the tab's draft gone once it has started. Nothing is started till then: typing alone leaves no actor. An APP
+// opens in this tab instead (apps.open, filed in the folder if it is a new one), or, one that opens with an agent of
+// its own, starts with it (apps.start). Each kept as where the next new tab starts (where.ts). Why one could not be is
+// said on the page, or, the tab showing it by then, over the page (notify.say).
 import { noHarness, opensWithAgent, tooledOf, type Place } from "@galaxia/ui/start-rules";
 import { galaxia } from "./galaxia";
 import { useLauncher, type AppFound } from "./store";
 import { cwdOf, groupOf, harnessOf, harnesses, keep, placeOf } from "./where";
 
 const said = (e: unknown): string => String((e as Error)?.message || e);
+/** How long Enter waits for a new actor's first message to be sent before it is shown anyway (a harness slow to take
+ * it): long enough for a send's usual round trip, short enough that the click is seen to do something. */
+export const SEND_WAIT_MS = 2000;
 const set = (part: Partial<ReturnType<typeof useLauncher.getState>>) => useLauncher.setState(part);
 
 /** What is typed kept with the tab, as its draft. */
@@ -59,19 +63,26 @@ export async function send(): Promise<void> {
   keep({ place: p });
   if (!p.alone && p.folder !== null)
     await G.tree.move(`folder:${p.folder}`, { items: [at], group: g.name }).catch(() => {}); // (left at its group's top)
-  set({ text: "" });
+  // (sent before it is shown: Chat draws it from its first look as the turn it opens -- else, for a moment, its hello to
+  // an actor with no message yet; shown whatever comes of it, once sent, refused, or SEND_WAIT_MS gone by, its message
+  // still on its way)
+  const sending: Promise<unknown> = G.agents.send(at, text, { group: started.gatherer }).then(
+    () => null,
+    (e: unknown) => e ?? new Error("not sent"),
+  );
+  const slow = Symbol("slow");
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const first = await Promise.race([sending, new Promise((r) => (timer = setTimeout(() => r(slow), SEND_WAIT_MS)))]);
+  clearTimeout(timer);
   await G.layout.setDraft("").catch(() => {});
   try {
     await G.layout.show(started.gatherer, at, { view: "files" });
   } catch (e) {
     void G.notify.say(`Started, but not shown: ${said(e)}`).catch(() => {});
   }
-  set({ busy: "" });
-  try {
-    await G.agents.send(at, text, { group: started.gatherer });
-  } catch (e) {
-    void G.notify.say(`Not sent: ${said(e)}`).catch(() => {});
-  }
+  set({ text: "", busy: "" }); // (the box emptied once the tab shows the actor: never seen empty on the way)
+  const unsent = first === slow ? await sending : first;
+  if (unsent) void G.notify.say(`Not sent: ${said(unsent)}`).catch(() => {});
 }
 
 /** One of the apps opened from the page -- in this tab, whatever is typed (what is typed stays with the tab) -- or why
