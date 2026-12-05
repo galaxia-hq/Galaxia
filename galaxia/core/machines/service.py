@@ -21,6 +21,11 @@ again with backoff (BACKOFF: 1 s, doubling to 60, from 1 s again after a link th
 machine is `unreachable` since then, and its supervisor there and what it runs run on. Its reach's standard error, and
 what its far end says, go to the home's logs/machines/<name>.log.
 
+ITS STOP is quick: a `watch` ends as the server stops (its client follows it again once the service is back), where it
+would hold the server's graceful stop -- each request read answered first -- for all its STOP_WAIT, and have the
+supervisor kill it (an update's restart waited 10 s on it each time); a link still starting has its reach ended first,
+so that the start's wait on its pipe ends with it (Machine's `close`).
+
 WHO MAY DO WHAT THERE. A connection to a machine's socket says hello as it would to the home's supervisor, with its
 token; the near end asks the home's supervisor whose that is (`whois`) and says hello to the machine's supervisor as its
 owner acting as that client (`hello {as, connect}`) -- with the owner's token there, which its far end read -- so a
@@ -200,12 +205,20 @@ class Machine:
                 continue
 
     def close(self) -> None:
-        """Its link closed and its socket on the home removed (removed, or the service's end)."""
+        """Its link closed and its socket on the home removed (removed, or the service's end) -- a link still starting
+        (its far end not said hello yet: an ssh that hangs) its reach's process group told to end first, its pipes
+        left open here: their end wakes the start's wait on them (bundle's `_ready`), where closing them here would
+        not -- a selector stops watching a file closed under it, and waits on to its START_WAIT."""
         self.stopped.set()
         with self.lock:
             link, proc = self.link, self.proc
         if link is not None:
             link.stop("its machine was removed")
+        elif proc is not None and proc.poll() is None:
+            try:
+                os.killpg(proc.pid, signal.SIGTERM)
+            except OSError:
+                pass
         self.listener.close()
         self.thread.join(15.0)
         if proc is not None and proc.poll() is None:
@@ -274,6 +287,7 @@ class Machines:
         self.watchers: List["queue.Queue[Dict[str, Any]]"] = []
         self.client_lock = threading.Lock()
         self._client: Optional[sv.Client] = None
+        self.server: Optional[rpc.Server] = None     # (what serves it, once it does: its `stopping` ends a watch)
         folder = os.path.dirname(homes.machine_run(home, "x"))
         os.makedirs(folder, mode=0o700, exist_ok=True)
         os.chmod(folder, 0o700)
@@ -407,7 +421,7 @@ class Machines:
         try:
             for m in kept:
                 yield m.current()
-            while request is None or not request.stopped():
+            while (request is None or not request.stopped()) and not self.stopping():
                 try:
                     yield q.get(timeout=1.0)
                 except queue.Empty:
@@ -416,6 +430,10 @@ class Machines:
             with self.lock:
                 if q in self.watchers:
                     self.watchers.remove(q)
+
+    def stopping(self) -> bool:
+        """Whether the server serving it is stopping (module doc, "its stop")."""
+        return self.server is not None and self.server.stopping
 
     def close(self) -> None:
         with self.lock:
@@ -450,7 +468,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         made.append(Machines(started.home))
         return made[-1]
     try:
-        return process.main(interface(), handlers, argv, name=NAME, stop_wait=STOP_WAIT)
+        return process.main(interface(), handlers, argv, name=NAME, stop_wait=STOP_WAIT,
+                            served=lambda started, server: setattr(made[-1], "server", server))
     finally:
         for m in made:
             m.close()

@@ -395,6 +395,58 @@ class ServiceTest(Home):
         self.assertTrue(sv.running(self.there))
 
 
+class StopTest(Home):
+    """The service stopped as the supervisor stops it (SIGTERM: an update's restart) ends within a few seconds -- not
+    after its STOP_WAIT, when the supervisor would kill it: with a watch open on it (the platform's, always), and with a
+    machine's link still starting (its reach not answering)."""
+
+    def serve(self):
+        sock = os.path.join(self.tmp, "m.sock")
+        proc = subprocess.Popen([PY, "-P", "-m", "galaxia.core.machines.service", "--home", self.home, "--socket",
+                                 sock], cwd=self.tmp, env=dict(os.environ, PYTHONPATH=ROOT), stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True)
+        self.closing.append(proc.kill)
+        self.assertTrue(until(lambda: os.path.exists(sock) or proc.poll() is not None, 30))
+        if proc.poll() is not None:
+            self.fail(proc.communicate()[0])
+        client = machines_client.connect(sock)
+        self.closing.append(client.rpc.close)
+        return proc, client
+
+    def stop(self, proc):
+        began = time.monotonic()
+        proc.send_signal(signal.SIGTERM)
+        out, _ = proc.communicate(timeout=60)
+        return time.monotonic() - began, out
+
+    def test_a_watch_open_on_it_ends_as_it_stops(self):
+        proc, client = self.serve()
+        feed = client.watch()
+        ended = threading.Event()
+
+        def read():
+            try:
+                for _ in feed:
+                    pass
+            except Exception:  # noqa: BLE001 - (its connection's end, before the fix)
+                pass
+            ended.set()
+        threading.Thread(target=read, daemon=True).start()
+        time.sleep(0.5)
+        took, out = self.stop(proc)
+        self.assertLess(took, 4.0, out)
+        self.assertIn("stopped", out)
+        self.assertTrue(ended.wait(5))
+
+    def test_a_link_still_starting_has_its_reach_ended_as_it_stops(self):
+        store.add(self.home, "vm", [PY, "-c", "import time; time.sleep(300)"], self.there)    # (never answers)
+        proc, client = self.serve()
+        self.assertTrue(until(lambda: client.state("vm")[0].get("tries", 0) >= 1, 30))
+        time.sleep(1.0)                                                 # (its start reading the reach's pipe)
+        took, out = self.stop(proc)
+        self.assertLess(took, 8.0, out)
+
+
 class FarPythonTest(unittest.TestCase):
     """What runs on another machine runs on its python3, 3.9 or later (DESIGN.md, step 23, section 5): the bundle, and
     what apps.place sends -- an app's folder (the executor's) and Galaxia's SDK beside it. Python 3.11's tomllib is
