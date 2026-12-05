@@ -176,6 +176,7 @@ each, its bytes the next frame, binary. The app speaks first, its hello carrying
 | `manifest` | its app.toml's data, read as the installer reads one (its rules, its version); its `name` the hello's `app`. Its `[backend]` may be left out: the app is its own backend, which nothing runs |
 | `group` | the group its instance is in (none: `[start] group`, where `galaxia claude` starts) |
 | `folder` | the folder its instance is on, for an app opened per folder |
+| `place` | the folder of the list its window is filed in as it first opens (a path, `Feeds/News`; made if new) -- after that it stays where the user puts it |
 | `instance` | the id of the instance it was given before, while that is open (an app of many instances finds it again) |
 
 Galaxia refuses, in its hello's `refused`, an app with no manifest, one that does not parse, one asking what only
@@ -187,7 +188,9 @@ its tools are still listed to agents, and a call to one answers that it isn't ru
 app takes over, the older closed. The connection lost, the app's library connects again, saying its hello again, its
 handlers kept; meanwhile its calls fail `gone` ("not connected"). The Apps page lists it (`apps.catalog`: `origin`
 "connected", `running`), and uninstalling it forgets it (`apps.uninstall`: its windows close, its manifest and tools
-go), refused while it runs -- it would connect again at once. A process an app runs is no app of its own: the app's
+go), refused while it runs -- it would connect again at once. It keeps its own time: its library runs its
+[[schedules]] (galaxia_app's clock.py, the platform's rules), connected or not, and the platform runs none of a connected
+app's. A file it answers a request with (`Response.file_at`) goes as its bytes, not a path the platform reads. A process an app runs is no app of its own: the app's
 name in its environment (`GALAXIA_APP_PARENT`, which the libraries set), its `connect()` refuses (`not_started`) --
 else it would connect as its parent, and take its connection over.
 

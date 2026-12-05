@@ -166,7 +166,10 @@ galaxia = connect(url="http://127.0.0.1:4200", manifest="path/to/app.toml", grou
 It finds Galaxia at `url`, else `GALAXIA_URL`, else in the home's `run/address.json` (`$GALAXIA_HOME`, else
 `~/.galaxia`), and says who it is with its manifest (`manifest`: a dict, an app.toml or its folder; else
 `GALAXIA_MANIFEST`, else `./app.toml`; reading TOML needs Python 3.11). Its `[backend]` may be left out: it is its own.
-Its instance opens in `group` (else the group `galaxia claude` starts in), on `folder` for an app opened per folder.
+Its instance opens in `group` (else GALAXIA_GROUP, else the group `galaxia claude` starts in), on `folder` for an app
+opened per folder, its window filed in the folder of the list `place` names (else GALAXIA_PLACE) as it first opens. Its
+`[[schedules]]` run on its own clock (`galaxia_app.clock`), connected or not, its state in its data folder; a file it
+answers with (`Response.file_at`) is sent as its bytes.
 With no Galaxia running, or its connection lost, it goes on: its calls raise `Gone` ("not connected"), `galaxia.connected`
 says so, and it connects again by itself, its handlers and its followers kept. `galaxia.run()` returns once you call
 `galaxia.close()` (or Galaxia refuses it). Galaxia keeps its manifest, so while it isn't running its tools still list

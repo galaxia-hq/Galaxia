@@ -192,6 +192,8 @@ describe("a connected app's connection", () => {
         return Promise.resolve({ id: "i1", app, gatherer: group, folder, title: "", data: {}, name: "" } as Instance);
       },
       find: () => Promise.reject(new Error("not open")),
+      load: () => Promise.resolve(),
+      all: () => [],
     } as unknown as AppPlaces;
     const host: AppsHost = {
       o: {

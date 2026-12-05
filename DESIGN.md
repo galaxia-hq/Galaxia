@@ -10943,10 +10943,11 @@ connection is trusted for now.
    connection of the same app takes over, the older closed.
 6. **Its tools** are listed to agents whether it runs or not (the user's choice), each call to an offline app's
    answering that it isn't running.
-7. **A place in the tree** (C3): the hello may name a folder; on the instance's first connection Galaxia makes it if
-   new (`tree.make`) and files the window there (`tree.move`), as the Sidebar does -- no task made: a window alone needs
-   none, and a group's app is in none (relationships/access/task_links.ts). After that the user's moves win;
-   `instances.place` moves it on the app's asking.
+7. **A place in the tree** (C3; built, C3a): the hello's `place`, a folder path (as `galaxia actors move` names
+   one); as the instance first opens, Galaxia files its window there, the folder made if new (relationships.ts's
+   `fileWindow`: InGroups' findOrMake and file, the list rung), as the Sidebar does -- no task made: a window alone needs
+   none, and a group's app is in none (relationships/access/task_links.ts). After that the user's moves win: a
+   reconnect asking another place leaves it where it is. `instances.place`, moving it on the app's asking, is left.
 8. **An app with a window of its own** (C3): its hello gives its pid, its bundle id on macOS and a URL scheme. A click
    on its row, a link to it, its notification or an intent for it brings that window forward instead of opening a
    panel, and calls its `show` handler (the link, if any). Since macOS 14 only the app in front may hand activation on
@@ -10954,10 +10955,15 @@ connection is trusted for now.
    which app is in front after (macOS answers yes either way); in a browser the page opens the app's URL scheme (asked
    once by the browser); neither: its UI in the page if it gave one, else said. Offline: started by its `launch`
    command (the hello's, the user's choice), then shown.
-9. **Schedules move into the SDK** (C4), the same rules (catch-up, retries); apps/schedules.ts and
-   `<home>/app_schedules.json` go, and a hosted app with schedules starts with the platform.
-10. **No shared disk assumed** (C4): a file answer is its bytes, not a path; a connected app keeps its data where it
-    chooses; paths in calls (`caller.folder`) are the agents' machine's (step 23's machine and path).
+9. **Whoever runs the process runs its clock** (C4; built, C4a): a connected app's [[schedules]] run by its library
+   (galaxia_app's clock.py: apps/schedules.ts's rules -- first seen from its next time, catch-up or GRACE, one run at a
+   time, retries -- its state in its data folder's `.galaxia_schedules.json`), connected or not; the platform's
+   schedules pass connected apps over (schedules.ts's `scheduleHostOf`). A hosted app's stay the platform's, as its
+   process does (C2 below), so apps/schedules.ts stays.
+10. **No shared disk assumed** (C4; files built, C4a): a connected app's file answer (`Response.file_at`) is sent as its
+    bytes, piece by piece (app.py's `_file_bytes`), never a path -- whole: the ranges a page asks for are not served
+    this way yet (a video seeks from its start); a connected app keeps its data where it chooses; paths in calls
+    (`caller.folder`) are the agents' machine's (step 23's machine and path).
 11. **The UI is the app's** (C4): it serves its own; the hello gives its address for the page's frame; the panel's
     calls go through the app's connection; the panel kit becomes a package apps include.
 12. **Context sources over the same connection** (C5): the context service's ask a handler, through the router, with
@@ -11027,9 +11033,19 @@ window passes every route of its page's port to the main.
 | Phase | What | Shows it works |
 |---|---|---|
 | C1 | `/apps/connect`; the SDK's connect anywhere, discovery, reconnect, offline; the hello's manifest and instance; offline instances. Hosted apps keep their pipes | Paper news from a terminal: agents get its tools, its agent picks papers |
-| C2 | Hosted apps dial in too; the pipes go | every first-party and default app passes its tests unchanged |
-| C3 | A place in the tree; the window, `show` and `launch`; the page's click; the desktop app's activation | a standalone Notes window comes forward from its row and from an `ag://notes/...` link |
-| C4 | Schedules in the SDK; files as bytes; the UI from the app's own address; the panel kit a package | Paper news's listing runs on its own clock; Notes' panel served by Notes |
+| C2 | Redefined, nothing to build (below): hosted apps keep the supervisor's stream | -- |
+| C3 | A place in the tree (built: C3a); the window, `show` and `launch`; the page's click; the desktop app's activation | a standalone Notes window comes forward from its row and from an `ag://notes/...` link |
+| C4 | Schedules in the SDK and files as bytes (built: C4a); the UI from the app's own address; the panel kit a package | Paper news's listing runs on its own clock; Notes' panel served by Notes |
+
+**C2, redefined (2026-12-05).** Its plan was that hosted apps dial in too and the pipes go. Built C1 showed that not to
+pay: a hosted backend's connection is already a transport, not a coupling -- the supervisor's `stream` (step 23, 6),
+which reaches a backend on any machine through its link, and whose reattach already keeps a backend running across a
+platform restart (what reconnecting would give). Local backends dialing in would make two ways for hosted apps (local:
+dialed; another machine's: the stream, since nothing there reaches the platform's port) where there is one now. And
+after the hello the two ways in already meet: a SupervisedProcess and a DialedProcess are each a BackendProcess the host
+holds as a Backend (hosted.ts), and a backend's calls are served by one function (backends/streamed.ts's `servedCall`).
+What stays of C2: a connected app may not take an installed app's name (to lift only if wanted: its connection taking
+the installed backend's place while it runs).
 | C5 | Context sources over the connection | File activity started outside Galaxia still feeds `files_changed` |
 
 ##### 5. Choices

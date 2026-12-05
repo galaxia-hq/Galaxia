@@ -155,6 +155,8 @@ export interface AppPlaces {
   ): Promise<Instance | null>;
   /** the instance closed (`by`): its backend told, its agents detached (app_host.py's `close_instance`) */
   close(gatherer: string, id: string, by: string): Promise<void>;
+  /** (step 28) the window `id` of `gatherer` filed in its folder at the path `where` (made if new) */
+  file?(gatherer: string, id: string, where: string): void;
 }
 
 /** An app as apps/ hosts it: its manifest, and why its backend failed to start (null: it did not). */

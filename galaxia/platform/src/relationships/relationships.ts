@@ -359,6 +359,13 @@ export class Relationships implements Offered {
     this.leads.atStart();
   }
 
+  /** (step 28) App window `id` of `group` filed in its folder at the path `where`, made if new: a connected app's
+   * instance where its hello asks (`place`), as it first opens. */
+  fileWindow(group: string, id: string, where: string): void {
+    this.inGroups.file(group, [appItem(id)], this.inGroups.findOrMake(group, where));
+    this.ring();
+  }
+
   /** Every open page's list told to read the home again (the Python server's lists_changed). */
   ring(): void {
     this.changesBus.ring(null, "list");

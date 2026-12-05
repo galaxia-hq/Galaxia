@@ -197,6 +197,7 @@ export async function build(o: {
   apps.places = {
     ...places.instanceAnswers.appPlaces(), // where instances are, who may use them: relationships/'
     ownExecutor: (row, where) => places.serving.openOwn(row, where), // (and a new agent's own executor)
+    file: (group, id, where) => places.fileWindow(group, id, where), // (step 28: a connected app's, where it asks)
   };
   const principal = (app: string, instanced: boolean): Principal | null => {
     const m = listed.found().apps.get(app);

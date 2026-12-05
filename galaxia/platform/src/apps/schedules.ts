@@ -15,6 +15,8 @@
 //     that doesn't `catch_up` skips a run more than GRACE late instead.
 //   - Only for an app with an open instance in some gatherer (every gatherer's records read once, first): an app nobody
 //     has open does nothing. Its run waits, and runs once one is opened.
+//   - Never for an app that connected (step 28): it runs its own schedules on its own clock (galaxia_app's clock.py),
+//     connected or not.
 //   - One run of a schedule at a time. Its backend's answer, a number of seconds, tries the same run again that much
 //     later (RETRY_MIN at least); an exception, RETRY_ON_ERROR later. A newer due time takes the place of a run still
 //     being tried, so one that never succeeds stops at the next.
@@ -229,7 +231,12 @@ export class Schedules {
  * every group's records read (`groups`, or every group of the home: AgentAPI's `group_names`). */
 export function scheduleHostOf(host: Apps): ScheduleHost {
   return {
-    apps: () => new Map([...host.hostedApps].map(([n, h]) => [n, h.manifest])),
+    apps: () =>
+      new Map(
+        [...host.hostedApps]
+          .filter(([n]) => !host.o.installed.connected?.holds(n)) // (step 28: a connected app keeps its own time)
+          .map(([n, h]) => [n, h.manifest]),
+      ),
     openApps: () => new Set(host.places.all().map((i) => i.app)),
     scheduled: async (app, schedule, due) => (await host.backend(app)).scheduled(schedule, due),
     load: async (groups) => {

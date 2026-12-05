@@ -27,6 +27,10 @@ description = "lines an agent keeps"
 instances = "one"
 galaxia = "1.7"
 
+[[schedules]]
+name = "tidy"
+every = "1h"
+
 [[tools]]
 name = "echo"
 description = "Its text, back, with who it was."
@@ -73,11 +77,12 @@ class ConnectedAppTest(HomeBase):
                 if f is not None:
                     f.close()
 
-    def app(self, folder=None):
+    def app(self, folder=None, **more):
         """The app started as a user would start it: a program of its own, in its folder, given the platform's
-        address; no mark of Galaxia's."""
-        env = {k: v for k, v in os.environ.items() if k not in ("GALAXIA_APP", "GALAXIA_APP_PARENT", "GALAXIA_URL")}
-        env.update({"PYTHONPATH": LIBRARY, "MEMO_URL": self.d.url})
+        address; no mark of Galaxia's. `more`: its environment's besides."""
+        env = {k: v for k, v in os.environ.items()
+               if k not in ("GALAXIA_APP", "GALAXIA_APP_PARENT", "GALAXIA_URL", "GALAXIA_PLACE")}
+        env.update({"PYTHONPATH": LIBRARY, "MEMO_URL": self.d.url, **more})
         p = subprocess.Popen([sys.executable, "memo_app.py"], cwd=folder or self.folder, env=env,
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         self.procs.append(p)
@@ -153,6 +158,46 @@ class ConnectedAppTest(HomeBase):
         status, got, _ = self.d.ask("POST", "/api/apps/uninstall", {"name": "memo"})
         self.assertEqual(status, 400)                                       # (forgotten: none of that name now)
         self.assertNotEqual(inst.id, "")
+
+    def filed(self, inst):
+        """The path of the folder its window is filed in, in group g ("": the group's top)."""
+        with self.d.system() as page:                                       # (the list's tree: apps.list's)
+            got = page.value("apps.list", {"group": "g"})
+        nodes = {n["id"]: n for n in got["nodes"]}
+        at, path = got["items"].get("app:" + inst.id), []
+        while at and nodes.get(at, {}).get("kind") == "folder":
+            path.insert(0, nodes[at]["name"])
+            at = nodes[at].get("parent")
+        return "/".join(path)
+
+    def test_filed_where_it_asks_as_it_first_opens(self):
+        """Its hello's `place` (GALAXIA_PLACE here): its window filed in that folder, made, as it first opens -- and
+        not again: started again asking another, it stays where it is (where the user may have put it)."""
+        p = self.app(GALAXIA_PLACE="Feeds/News")
+        inst = self.instance()
+        end = time.time() + 10
+        while self.filed(inst) != "Feeds/News" and time.time() < end:
+            time.sleep(0.1)
+        self.assertEqual(self.filed(inst), "Feeds/News")
+        p.kill()
+        p.wait()
+        self.app(GALAXIA_PLACE="Elsewhere")
+        end = time.time() + 10
+        while time.time() < end:                                            # (connected again: its tool answers)
+            said, error = self.echo(inst, "back")
+            if not error:
+                break
+            time.sleep(0.2)
+        self.assertFalse(error)
+        self.assertEqual(self.filed(inst), "Feeds/News")
+
+    def test_its_schedules_its_own(self):
+        """A connected app keeps its own time (galaxia_app's clock.py): the platform's schedules pass it over."""
+        self.app()
+        self.instance()
+        sched = self.d.schedules()
+        sched.tick(sched.now() + 2 * 3600)
+        self.assertEqual([k for k in sched.state if k.startswith("memo/")], [])
 
     def test_an_installed_app_s_name_refused(self):
         other = tempfile.mkdtemp()

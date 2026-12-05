@@ -11,7 +11,8 @@
 //   .connect(ends, host)         an app connecting on `ends`: its hellos said -- refused, saying why, as `check` says
 //                                -- its manifest kept and found; then the connection its backend's (one it had before
 //                                closed), and its instance opened as apps.open would: the group's open one where there
-//                                is one to be, else a new one (its `open` handler asked), or the one its hello names
+//                                is one to be, else a new one (its `open` handler asked) -- filed in the folder its
+//                                hello's `place` names, made if new -- or the one its hello names
 //   .check(hello, installed)     the app's hello read -> {name, manifest, data}, or why it is refused (a string)
 //   .keep(name, data)            its manifest kept, as its hello said it (the last one wins)
 //   .manifests()                 every app kept, by name: as its manifest says, with no panel of Galaxia's (its UI
@@ -252,8 +253,15 @@ export class Connected {
         // (closed since: the one apps.open gives)
       }
     }
-    const i = await host.places().open(name, group, text("folder") || null, {}, "user");
-    log.say(`its instance ${i.id} in ${group}`);
+    const places = host.places();
+    await places.load([group]); // (what is open there known: an instance opened before is no new one)
+    const had = new Set(places.all().filter((x) => x.app === name && x.gatherer === group).map((x) => x.id));
+    const i = await places.open(name, group, text("folder") || null, {}, "user");
+    const where = text("place");
+    if (where && !had.has(i.id) && places.file) {
+      places.file(group, i.id, where); // (filed where it asks as it first opens: after that, where the user puts it)
+      log.say(`its instance ${i.id} in ${group}, filed in ${where}`);
+    } else log.say(`its instance ${i.id} in ${group}`);
   }
 
   /** The app's hello read (module doc): {name, manifest, data}, or why Galaxia refuses it. `installed`: whether an
