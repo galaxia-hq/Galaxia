@@ -122,7 +122,7 @@ test("a task's card shows each agent's executor under its row, and a click on it
     await expect(card).toBeVisible();
     // the agent's row, its executor under it -- its machine and folder (cut at its start, whole in its title) -- then
     // the Notepad's row; no row of the executor's own
-    const shown = cwd.length > 30 ? "…" + cwd.slice(-29) : cwd;
+    const shown = cwd.length > 20 ? "…" + cwd.slice(-19) : cwd;
     const under = card.locator(".c-tree .c-exec.c-under");
     await expect(under).toHaveText([`Executor · This Mac · ${shown}`]);
     await expect(under).toHaveAttribute("title", new RegExp(`: ${cwd.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));

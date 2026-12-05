@@ -147,7 +147,10 @@ export function ExecutorRow({ host, g, a, under = false }: { host: CardHost; g: 
   const x = host.executor(g, a);
   const trouble = machineTrouble(host.ctx.home, x.machine, host.ago);
   const folder = x.folder ? (x.machine === LOCAL ? host.tilde(x.folder) : x.folder) : "";
-  const where = ["Executor", machineLabel(x.machine), folder ? tail(folder, 30) : ""].filter(Boolean).join(" · ");
+  // (a long folder cut at its start, where one folder is told from another: shorter on a line under an agent's row)
+  const where = ["Executor", machineLabel(x.machine), folder ? tail(folder, under ? 20 : 30) : ""]
+    .filter(Boolean)
+    .join(" · ");
   const via = x.via === "task" ? " (its task's executor)" : x.via === "local" ? " (this Mac, at its folder)" : "";
   return (
     <button
