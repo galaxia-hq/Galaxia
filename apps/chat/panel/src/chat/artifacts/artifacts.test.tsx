@@ -7,7 +7,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { replyOf } from "../../core/api/testing";
 import { loadVendored } from "@galaxia/ui/testing";
 import type { Artifact } from "../types";
-import { AT, testPage, turn } from "../testing";
+import { AT, testPage, turn, withTurns } from "../testing";
+import { useSide } from "../side/store";
 import { ArtifactCard } from "./ArtifactCard";
 import { ArtifactList } from "./ArtifactList";
 import { displayOf, liveBlockOf, titleOf } from "./registry";
@@ -49,6 +50,26 @@ describe("a turn's artifact", () => {
     // after the message it came with
     const message = node.querySelector("#fl-turn-0 .fl-reply")!;
     expect(message.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+describe("the session's artifacts, under the conversation", () => {
+  it("folded to their count; opened, one line each, the latest said first as the view gives them", () => {
+    useSide.getState().openArtifacts(false);
+    const t = turn(0, { replies: [replyOf({ kind: "text", text: "Done." })] });
+    const { page } = testPage([t]);
+    page.draw(withTurns([t], { artifacts: [art({ kind: "doc", key: "d1", title: "Design" }), art()] }));
+    const head = document.querySelector<HTMLButtonElement>(".fl-below .art-sec > .fl-h")!;
+    expect(head.textContent).toBe("▶2 artifacts");
+    act(() => head.click());
+    expect(
+      [...document.querySelectorAll(".fl-below .art-sec .art-list .art-card.line .art-title")].map(
+        (x) => x.textContent,
+      ),
+    ).toEqual(["Design", "Platform file map"]);
+    act(() => useSide.getState().openArtifacts(false));
+    page.draw(withTurns([t]));
+    expect(document.querySelector(".art-sec")).toBeNull(); // none: no section
   });
 });
 

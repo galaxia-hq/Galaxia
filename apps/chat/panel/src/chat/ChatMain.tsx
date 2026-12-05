@@ -1,5 +1,6 @@
 // The Chat view's frame, for the actor given (its key, the feed's): the conversation, on top of it the bar of what it
-// shows (Tools.tsx), under it what runs in the background (Below.tsx); a file picked among a turn's files at its left
+// shows (Tools.tsx), under it what runs in the background and what the agent made for the user to look at (Below.tsx,
+// the session's artifacts drawn by artifacts/ArtifactList.tsx); a file picked among a turn's files at its left
 // (side/FileView.tsx), over it in a narrow pane; before the first turn is stored, the actor waving hello;
 // before the files and the stream's view of the conversation have come, "Loading…". What the agent waits on the user
 // for, or the call it stopped on, under the conversation (asking/). It draws again by itself when what it shows
@@ -9,6 +10,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Cards } from "./asking/Cards";
+import { ArtifactList } from "./artifacts/ArtifactList";
 import { Below } from "./Below";
 import { ChatContext, useChat, type Chat } from "./context";
 import { useActorChat } from "./actors";
@@ -196,6 +198,7 @@ function Grid({
         ? "~" + p.slice(home.length)
         : p;
   const background = (feed.info.background || []) as Task[];
+  const arts = feed.view?.artifacts ?? []; // the session's, the latest said first (the view's)
   const acts = host.paneActs(feed.key);
   return (
     <Paths value={{ cwd: feed.info.cwd || "", home: (of || d).home || "" }}>
@@ -217,7 +220,7 @@ function Grid({
         <div className="fl-right">
           <Tools actor={feed.key} acts={acts ? <PaneActs icons={host.icons} {...acts} /> : null} />
           {conversation}
-          <Below tasks={background} />
+          <Below tasks={background} count={arts.length} artifacts={<ArtifactList artifacts={arts} />} />
           {cards}
         </div>
       </div>
