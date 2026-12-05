@@ -31,7 +31,7 @@ import {
 import type { Req, Res, Routes } from "../../interfaces/http.ts";
 import { AppError } from "../../interfaces/dispatch.ts";
 import { answer, failure, HttpError, jsonBody } from "../../shared/http_answers.ts";
-import { endpoint as mcpEndpoint, handle, Listings } from "./mcp.ts";
+import { Calls, endpoint as mcpEndpoint, handle, Listings } from "./mcp.ts";
 
 export const PART = "mcp";
 
@@ -68,6 +68,8 @@ function asRoute(err: unknown): never {
 export class AgentRoutes {
   readonly tools: AgentToolsOffered;
   readonly listings: Listings;
+  /** the tool calls under way on the actors' MCP servers: a harness's cancel aborts its call (mcp.ts) */
+  readonly calls = new Calls();
   private sessions: () => Promise<Row[]>;
 
   /** `tools`: agents/' (agents/tools.ts); `sessions`: the sessions the agent layer runs, each its row
@@ -128,14 +130,18 @@ export class AgentRoutes {
         req.body,
         {
           tools,
-          call: async (name, args) => ({ ...(await this.tools.call(await this.sessions(), actor, name, args)) }),
+          call: async (name, args, signal) => ({
+            ...(await this.tools.call(await this.sessions(), actor, name, args, signal)),
+          }),
           name: APPS_SERVER,
           at: endpoint(actor),
           instructions,
           unknown: (name) => this.tools.gone(name),
           unlisted: (name) => this.tools.isMachine(name),
+          ...(req.gone ? { gone: req.gone } : {}),
         },
         this.listings,
+        this.calls,
       );
       return got !== null ? answer(got, status) : { status, headers: {}, body: Buffer.alloc(0) };
     } catch (err) {

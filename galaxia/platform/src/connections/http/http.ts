@@ -227,6 +227,9 @@ export class Http implements Routes {
       return { ...res, close: refused.close };
     }
     const body = method === "GET" ? Buffer.alloc(0) : await readBody(req, MAX_BODY);
+    const hungUp = new AbortController(); // (its connection closed before it is answered: Req's `gone`)
+    const close = () => hungUp.abort("hung up");
+    req.socket.once("close", close);
     const r: Req = {
       method,
       path,
@@ -236,12 +239,15 @@ export class Http implements Routes {
       body,
       port: this.port,
       client: req.socket.remoteAddress || "",
+      gone: hungUp.signal,
     };
     try {
       return await this.router.handle(r);
     } catch (err) {
       if (err instanceof HttpError) return failure(err.status, err.message, err.more);
       return failure(500, `${(err as Error)?.name || "Error"}: ${(err as Error)?.message ?? err}`);
+    } finally {
+      req.socket.removeListener("close", close);
     }
   }
 

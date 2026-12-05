@@ -14,7 +14,12 @@ export interface Feed<T = unknown> extends AsyncIterable<T> {
 /** The agent service's calls (agent_api.json's ops), over the connection now: a read asked again on the next connection
  * where the one it was asked on ends first. */
 export interface AgentCalls {
-  call(op: string, args?: Record<string, unknown>, options?: { timeoutMs?: number }): Promise<unknown>;
+  /** `signal`: aborted, the call no longer wanted -- cancelled at the agent service (its request `stopped()`) */
+  call(
+    op: string,
+    args?: Record<string, unknown>,
+    options?: { timeoutMs?: number; signal?: AbortSignal },
+  ): Promise<unknown>;
   feed(op: string, args?: Record<string, unknown>): Promise<Feed>;
 }
 

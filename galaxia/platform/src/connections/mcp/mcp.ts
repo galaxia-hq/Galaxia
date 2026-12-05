@@ -7,10 +7,15 @@
 //
 //     initialize                  the protocol version the client asked for (or PROTOCOL), its tools offered, and its
 //                                 `instructions` where it has some (what Claude Code adds to its system prompt)
-//     notifications/*             taken, nothing answered (202)
+//     notifications/*             taken, nothing answered (202); notifications/cancelled aborts the call it names
 //     tools/list                  `tools`: each one's name, description and input schema
-//     tools/call                  `call(name, arguments)`: what it says, as MCP's result ({content, isError})
+//     tools/call                  `call(name, arguments, signal)`: what it says, as MCP's result ({content, isError})
 //     ping                        {}
+//
+// A call the client no longer waits for -- cancelled (`notifications/cancelled`, its request's id: what Claude Code
+// sends on Esc, its POST left open), or its POST hung up on (`Served.gone`) -- has its `signal` aborted (`Calls`, the
+// calls under way by endpoint and id), which a call that waits on something passes on: actors_wait's ask of the agent
+// service is cancelled there (agents/tools.ts), whose wait then ends.
 //
 // A harness asks for `tools/list` once it has connected, and a turn it starts before that has none of the server's
 // tools: Claude Code and codex both start one without waiting for their MCP servers. So each endpoint's last list is
@@ -50,8 +55,8 @@ export interface Served {
   /** the tools it lists: [{name, description, inputSchema}] */
   tools: readonly ListedTool[];
   /** a tool's result (`result`: a CallToolResult -- an app's content items as the app gave them, passed on); an error
-   * thrown, the model told it as the result's text */
-  call(name: string, args: Record<string, unknown>): Promise<Result> | Result;
+   * thrown, the model told it as the result's text; `signal` aborted once the client no longer waits for it */
+  call(name: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<Result> | Result;
   /** the server's name (NAME) */
   name?: string;
   /** the server's endpoint (`endpoint`): its `tools/list` answered kept (`listed`) */
@@ -63,6 +68,8 @@ export interface Served {
   unknown?: ((name: string) => string) | null;
   /** whether a tool not listed is called all the same: an executor's, which its translations call and no list shows */
   unlisted?: ((name: string) => boolean) | null;
+  /** aborted once the client hangs up on the POST before it is answered: each call it asks aborted too */
+  gone?: AbortSignal;
 }
 
 /** Python's AttributeError, as an object not a dict answers `.get` -- a route answers it 500, in Python's words. */
@@ -109,6 +116,46 @@ export class Listings {
   }
 }
 
+/** The tool calls under way, by their endpoint (`Served.at`) and request id: each its AbortController, aborted when the
+ * client cancels it (`notifications/cancelled`) or hangs up (`Served.gone`). */
+export class Calls {
+  private under = new Map<string, AbortController>();
+
+  private static key(at: string | null | undefined, id: unknown): string {
+    return `${at ?? ""}\u0000${JSON.stringify(id ?? null)}`;
+  }
+
+  /** A call of the endpoint `at`, by its request's id, begun: its controller -- aborted with `gone`, where given. */
+  begin(at: string | null | undefined, id: unknown, gone?: AbortSignal): AbortController {
+    const control = new AbortController();
+    this.under.set(Calls.key(at, id), control);
+    if (gone) {
+      if (gone.aborted) control.abort(gone.reason);
+      else gone.addEventListener("abort", () => control.abort(gone.reason), { once: true });
+    }
+    return control;
+  }
+
+  /** The call answered: forgotten (unless another of the same id has begun since). */
+  end(at: string | null | undefined, id: unknown, control: AbortController): void {
+    const key = Calls.key(at, id);
+    if (this.under.get(key) === control) this.under.delete(key);
+  }
+
+  /** The client cancelled its request `id` to the endpoint `at`: its call aborted, if under way. Whether one was. */
+  cancel(at: string | null | undefined, id: unknown, why: unknown = "cancelled"): boolean {
+    const control = this.under.get(Calls.key(at, id));
+    if (!control) return false;
+    control.abort(why);
+    return true;
+  }
+
+  /** How many are under way. */
+  get size(): number {
+    return this.under.size;
+  }
+}
+
 /** A JSON value's type as Python names it (an AttributeError's words). */
 function pyType(v: unknown): string {
   if (v === null || v === undefined) return "NoneType";
@@ -128,11 +175,13 @@ function get(d: unknown, key: string): unknown {
 }
 
 /** One POST to the server: [status, JSON to answer with, or null for none]. A batch -- a list of messages -- is
- * answered with the list of their answers. A message's own failure (its params not an object) thrown, as Python's. */
+ * answered with the list of their answers. A message's own failure (its params not an object) thrown, as Python's.
+ * `calls`: the calls under way, which a cancel names (by default a set of this POST's alone). */
 export async function handle(
   body: Buffer,
   served: Served,
   listings: Listings,
+  calls: Calls = new Calls(),
 ): Promise<[number, Answer | Answer[] | null]> {
   let message: unknown;
   try {
@@ -143,18 +192,23 @@ export async function handle(
   if (Array.isArray(message)) {
     const answers: Answer[] = [];
     for (const m of message) {
-      const a = await one(m, served, listings);
+      const a = await one(m, served, listings, calls);
       if (a !== null) answers.push(a);
     }
     return answers.length ? [200, answers] : [202, null];
   }
-  const answer = await one(message, served, listings);
+  const answer = await one(message, served, listings, calls);
   return answer !== null ? [200, answer] : [202, null];
 }
 
-async function one(message: unknown, served: Served, listings: Listings): Promise<Answer | null> {
+async function one(message: unknown, served: Served, listings: Listings, calls: Calls): Promise<Answer | null> {
   if (!isDict(message) || message.jsonrpc !== "2.0") return error(null, -32600, "not a JSON-RPC 2.0 message");
-  if (!("id" in message)) return null; // a notification, or a client's answer: nothing to say
+  if (!("id" in message)) {
+    // a notification, or a client's answer: nothing to say -- a cancel aborting the call it names
+    if (message.method === "notifications/cancelled" && isDict(message.params))
+      calls.cancel(served.at, message.params.requestId, message.params.reason ?? "cancelled");
+    return null;
+  }
   const mid = message.id as RequestId;
   const method = message.method;
   const params = truthy(message.params) ? message.params : {};
@@ -182,11 +236,14 @@ async function one(message: unknown, served: Served, listings: Listings): Promis
       return error(mid, -32602, `no tool ${quoted(name)}`);
     }
     if (!isDict(args)) return error(mid, -32602, "arguments: an object, please");
+    const control = calls.begin(served.at, mid, served.gone);
     try {
-      return ok(mid, await served.call(name as string, args));
+      return ok(mid, await served.call(name as string, args, control.signal));
     } catch (err) {
       // the model is told, and goes on
       return ok(mid, result(`${(err as Error)?.name || "Error"}: ${(err as Error)?.message ?? String(err)}`, true));
+    } finally {
+      calls.end(served.at, mid, control);
     }
   }
   return error(mid, -32601, `no method ${quoted(method)}`);

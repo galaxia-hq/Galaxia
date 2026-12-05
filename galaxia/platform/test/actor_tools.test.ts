@@ -207,6 +207,43 @@ describe("agent_routes.ts: what agents ask of one another, on an actor's MCP ser
     return { routes };
   }
 
+  it("cancels an agent call at the agent service once its harness cancels the tool call (an actors_wait ended)", async () => {
+    const seen: AbortSignal[] = [];
+    const { p, asked: called } = parts({
+      rows: ROWS,
+      answers: (_op, _args, signal) =>
+        new Promise((_ok, no) => {
+          seen.push(signal as AbortSignal);
+          signal?.addEventListener("abort", () => no(new RpcError("cancelled", "actors_wait: cancelled")));
+        }),
+    });
+    const gw = new AgentRoutes({ tools: new AgentTools(p), sessions: () => p.sessions(), now: () => 77 });
+    const routes = new Map<string, (r: Req) => unknown>();
+    gw.register(
+      { add: (_m, path, handler) => void routes.set(path, handler) },
+      { answer: () => undefined },
+      () => undefined,
+    );
+    const mcp = routes.get("/mcp/{actor}") as (r: Req) => Promise<{ status: number; body: Buffer }>;
+    const call = { name: "actors_wait", arguments: { refs: ["c2"] } };
+    const waiting = mcp(req("/mcp/c1", { jsonrpc: "2.0", id: 5, method: "tools/call", params: call }, "c1"));
+    for (let i = 0; i < 50 && !seen.length; i++) await new Promise((ok) => setImmediate(ok));
+    assert.deepEqual(called, [["actors_wait", { refs: ["c2"], actor: "c1" }]]);
+    // another actor's cancel of the same id: not this call
+    await mcp(req("/mcp/c2", { jsonrpc: "2.0", method: "notifications/cancelled", params: { requestId: 5 } }, "c2"));
+    assert.equal(seen[0].aborted, false);
+    const cancelled = await mcp(
+      req("/mcp/c1", { jsonrpc: "2.0", method: "notifications/cancelled", params: { requestId: 5 } }, "c1"),
+    );
+    assert.equal(cancelled.status, 202);
+    assert.equal(seen[0].aborted, true); // the agent service's call cancelled: its wait ends (utils/rpc's cancel)
+    assert.deepEqual(body(await waiting).result, {
+      content: [{ type: "text", text: "actors_wait: cancelled" }],
+      isError: true,
+    });
+    assert.equal(gw.calls.size, 0);
+  });
+
   it("lists them and calls one", async () => {
     const { routes } = made();
     const mcp = routes.get("/mcp/{actor}") as (r: Req) => Promise<{ status: number; body: Buffer }>;

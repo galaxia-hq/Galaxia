@@ -18,6 +18,8 @@ export interface Req {
   port: number;
   /** the address it came from */
   client: string;
+  /** aborted once its client hangs up before it is answered (the page's own origin's routes: connections/http/) */
+  gone?: AbortSignal;
 }
 
 /** An answer to a request: its status, its headers (lower case), its body -- or, `stream`, a body sent piece by piece

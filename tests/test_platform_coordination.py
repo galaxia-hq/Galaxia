@@ -646,6 +646,22 @@ class WaitTest(CoordinationBase):
         self.assertLess(took, 0.2)
         self.assertFalse(got["done"])
 
+    def test_it_ends_once_its_request_is_stopped(self):
+        """Its caller no longer there for its answer -- the platform cancelled the call (a harness's Esc on the tool
+        call), or hung up -- (utils/rpc's `current().stopped()`): it ends at its next look, saying where each one is."""
+        from galaxia.utils import rpc
+        self.status[self.b] = status_words.RUNNING
+        until = time.time() + 0.2
+
+        class Request:                                  # the call as utils/rpc's server answers it
+            def stopped(self):
+                return time.time() >= until
+        with unittest.mock.patch.object(rpc, "current", return_value=Request()):
+            (got,), took = self.wait(self.b, seconds=5)
+        self.assertGreaterEqual(took, 0.2)
+        self.assertLess(took, 1.0)
+        self.assertEqual((got["done"], got["status"]), (False, status_words.RUNNING))
+
     def test_a_message_on_its_way_is_given_time_to_start_it(self):
         self.coordination.send(self.a, self.b, "Now the changelog, please.")
         (got,), _ = self.wait(self.b, seconds=0.1)

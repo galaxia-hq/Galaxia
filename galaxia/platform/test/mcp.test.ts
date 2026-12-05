@@ -2,7 +2,7 @@
 // step 23, a tool no list shows called all the same (an executor's: its translations call it).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { handle, Listings, result } from "../src/connections/mcp/mcp.ts";
+import { Calls, handle, Listings, result } from "../src/connections/mcp/mcp.ts";
 
 const json = (v: unknown) => Buffer.from(JSON.stringify(v));
 
@@ -133,6 +133,53 @@ describe("mcp.ts: the protocol's answers", () => {
       listings,
     );
     assert.deepEqual((got as { error: unknown }).error, { code: -32602, message: "arguments: an object, please" });
+  });
+
+  it("aborts a call its client cancels by its id, or hangs up on; another endpoint's or id's cancel touches none", async () => {
+    const calls = new Calls();
+    const signals: AbortSignal[] = [];
+    const waiting = {
+      ...served,
+      call: (_name: string, _args: Record<string, unknown>, signal?: AbortSignal) =>
+        new Promise<ReturnType<typeof result>>((_ok, no) => {
+          signals.push(signal as AbortSignal);
+          signal?.addEventListener("abort", () => no(new Error(`stopped: ${String(signal.reason)}`)));
+        }),
+    };
+    const asked = handle(
+      json({ jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "t" } }),
+      waiting,
+      listings,
+      calls,
+    );
+    await new Promise((ok) => setImmediate(ok));
+    assert.equal(calls.size, 1);
+    const cancel = (requestId: unknown, at = served.at) =>
+      handle(
+        json({ jsonrpc: "2.0", method: "notifications/cancelled", params: { requestId, reason: "Esc" } }),
+        { ...waiting, at },
+        listings,
+        calls,
+      );
+    assert.deepEqual(await cancel(8), [202, null]); // another id
+    assert.deepEqual(await cancel(7, "apps/y"), [202, null]); // another endpoint's
+    assert.equal(signals[0].aborted, false);
+    assert.deepEqual(await cancel(7), [202, null]);
+    assert.equal(signals[0].aborted, true);
+    assert.deepEqual(await asked, [200, { jsonrpc: "2.0", id: 7, result: result("Error: stopped: Esc", true) }]);
+    assert.equal(calls.size, 0); // forgotten once answered
+    const hangUp = new AbortController();
+    const gone = handle(
+      json({ jsonrpc: "2.0", id: 9, method: "tools/call", params: { name: "t" } }),
+      { ...waiting, gone: hangUp.signal },
+      listings,
+      calls,
+    );
+    await new Promise((ok) => setImmediate(ok));
+    hangUp.abort("hung up");
+    assert.equal((await gone)[0], 200);
+    assert.equal(signals[1].aborted, true);
+    assert.equal(calls.size, 0);
   });
 
   it("throws, as Python's AttributeError, for params not an object where they are read", async () => {

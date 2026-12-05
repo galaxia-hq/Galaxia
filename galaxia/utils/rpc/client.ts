@@ -4,7 +4,7 @@
  * aio.py; the frames, the hello and the answers: galaxia/utils/rpc/__init__.py's doc).
  *
  *     const client = new RpcClient(path, { interface: "context", version: "1.0" });
- *     const value = await client.call("op", { ...args }, { key, lane, timeoutMs });
+ *     const value = await client.call("op", { ...args }, { key, lane, timeoutMs, signal });
  *     const feed = await client.feed("op", args);  for await (const item of feed) ...;  feed.cancel()
  *     await client.tell("op", args);  await client.ping();  client.close();
  *     new RpcClient(path, { handlers: { "app.titles": (args, asked) => ... } })   calls back answered
@@ -12,8 +12,9 @@
  * It connects on its first call (within `connectMs`), says hello, and connects again on the next call once its
  * connection has ended (`reconnect`, by default; else that call rejects "lost"). Calls go side by side, each answered
  * by id. A call resolves with its answer's value, or rejects with an RpcError of the kind it is answered with: "lost"
- * where the connection ended first, "timeout" after `timeoutMs` (the request cancelled on the way), "mismatch" where
- * the server refuses this client's interface or version. Each frame is a header line of JSON and then its body's
+ * where the connection ended first, "timeout" after `timeoutMs` (the request cancelled on the way), "cancelled" once
+ * its `signal` is aborted (the request cancelled on the way: the server's request `stopped()`), "mismatch" where the
+ * server refuses this client's interface or version. Each frame is a header line of JSON and then its body's
  * bytes, read into a buffer of their size.
  *
  * CALLS BACK (client.py's `handlers`): what the server asks of this client over its connection -- {id, op} and its
@@ -70,6 +71,9 @@ export interface CallOptions {
 	key?: string;
 	lane?: string;
 	timeoutMs?: number;
+	/** aborted: the call no longer wanted -- cancelled at the server, rejected "cancelled" (an answer that has come
+	 * already stands) */
+	signal?: AbortSignal;
 }
 
 /** A request refused or failed: its kind ("lost", "timeout", "mismatch", "invalid", "refused", ... or the
@@ -412,15 +416,28 @@ export class RpcClient {
 				resolve({ header: { id, error: "timeout", message: `${op}: no answer in ${wait} ms` }, body: EMPTY });
 			}, wait);
 		});
+		const signal = options.signal;
+		let abort: (() => void) | undefined;
+		const aborted = new Promise<Message>((resolve) => {
+			if (!signal) return;
+			abort = () => {
+				this.cancel(id);
+				resolve({ header: { id, error: "cancelled", message: `${op}: cancelled` }, body: EMPTY });
+			};
+			if (signal.aborted) abort();
+			else signal.addEventListener("abort", abort, { once: true });
+		});
 		try {
-			return await Promise.race([messages.next(), timeout]);
+			return await Promise.race([messages.next(), timeout, aborted]);
 		} finally {
 			clearTimeout(timer);
+			if (abort) signal?.removeEventListener("abort", abort);
 		}
 	}
 
 	/** `op` asked with `args`: its answer's value (an RpcFeed where it answers with one). */
 	async call(op: string, args: object = {}, options: CallOptions = {}): Promise<unknown> {
+		if (options.signal?.aborted) throw new RpcError("cancelled", `${op}: cancelled`); // (never asked)
 		const { id, messages } = await this.ask(op, args, options);
 		const { header, body } = await this.first(op, id, messages, options);
 		if (header.feed) return new RpcFeed<unknown>(this, id, messages);

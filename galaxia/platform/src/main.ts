@@ -347,7 +347,7 @@ export async function build(o: {
     call: (app, instance, tool, args, caller, reachesAll) =>
       apps.call(app, instance, tool, args, caller, false, reachesAll),
     agentCalls: () => AGENT_CALLS,
-    ask: (op, args) => agents.call(op, args),
+    ask: (op, args, signal) => agents.call(op, args, signal ? { signal } : {}),
   });
   const mcp = new AgentRoutes({
     tools: agentTools,

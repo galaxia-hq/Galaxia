@@ -9,7 +9,8 @@
 //                     told again where it was told. Mismatch: it speaks another version of agent_api.
 //   call(op, args)    over the connection now, waited for (CONNECT_WAIT) while it is made again; a read (READS) asked
 //                     again on the next connection where the one it was asked on ends first (ASKED_AGAIN at most) --
-//                     a call that changes something is never asked twice: it may have been done
+//                     a call that changes something is never asked twice: it may have been done; its `signal` aborted,
+//                     cancelled there (utils/rpc's cancel: its request `stopped()`, which ends an actors_wait)
 //   rings(since)      the agent service's changes, across connections: each after the version it said it was at as it
 //                     was attached -- after one change of everything at that version, on every connection but the
 //                     first, where only when `since` is not that version (null: from now on, whatever it is)
@@ -318,12 +319,17 @@ export class AgentService implements AgentCalls, Callbacks {
   // -- AgentAPI's calls
 
   /** `op` asked of the agent service: its answer, or a Feed (module doc). */
-  async call(op: string, args: Record<string, unknown> = {}, options: { timeoutMs?: number } = {}): Promise<unknown> {
+  async call(
+    op: string,
+    args: Record<string, unknown> = {},
+    options: { timeoutMs?: number; signal?: AbortSignal } = {},
+  ): Promise<unknown> {
     for (let again = ASKED_AGAIN; ; again--) {
       const client = await this.connected();
       try {
         return await client.call(op, args, {
           timeoutMs: options.timeoutMs ?? 24 * 3600_000,
+          ...(options.signal ? { signal: options.signal } : {}),
         });
       } catch (err) {
         if (err instanceof RpcError && err.kind === "lost" && again > 0 && READS.has(op) && !this.ended) continue;

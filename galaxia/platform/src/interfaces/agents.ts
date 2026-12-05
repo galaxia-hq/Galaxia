@@ -202,8 +202,9 @@ export interface AgentToolsParts {
    * a tool of its own (agents/actor_tools.ts) */
   agentCalls(): AgentCallsDefined;
   /** one of them asked of the agent service (connections/services/' AgentAPI client): its answer; a refusal thrown
-   * (an RpcError of the agent layer's kind and words) */
-  ask(op: string, args: Record<string, unknown>): Promise<unknown>;
+   * (an RpcError of the agent layer's kind and words); `signal` aborted (the agent's harness cancelled its tool call),
+   * the call cancelled there */
+  ask(op: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<unknown>;
   /** (step 26) a session row with what relationships/ keeps of its agent that app access turns on: `LEAD` for a lead
    * (relationships/' `marked`) -- every row the tools decide by goes through it first */
   marked(row: Row): Row;
@@ -220,8 +221,15 @@ export interface AgentToolsOffered {
   tools(gatherer: string, channels?: readonly string[], head?: boolean): Promise<ListedTool[]>;
   /** what every agent is told of the apps (`cli`: with how to reach them through `galaxia apps`) */
   instructions(cli?: boolean, head?: boolean): string;
-  /** a tool called by an actor: MCP's result, a refusal one too */
-  call(rows: readonly Row[], actor: string, name: string, args: Record<string, unknown>): Promise<ToolResult>;
+  /** a tool called by an actor: MCP's result, a refusal one too; `signal` aborted, its harness no longer waits for it
+   * (an agent call cancelled at the agent service) */
+  call(
+    rows: readonly Row[],
+    actor: string,
+    name: string,
+    args: Record<string, unknown>,
+    signal?: AbortSignal,
+  ): Promise<ToolResult>;
   /** what an agent is told of a call of a tool it isn't given now */
   gone(name: string): string;
   /** whether `name` is an executor's tool: called by an agent's translations, listed to none */

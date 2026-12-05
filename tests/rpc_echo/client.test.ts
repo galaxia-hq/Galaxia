@@ -1,6 +1,6 @@
 // galaxia/utils/rpc/client.ts, and the echo interface's generated client over it, against the Python server
 // tests/test_rpc_ts.py serves (RPC_ECHO_SOCKET): calls side by side, large bodies, feeds and their cancel, errors by
-// kind, a timeout, the hello's refusal, and a connection made again. Run by tests/test_rpc_ts.py: node --test.
+// kind, a timeout, a call's signal aborted, the hello's refusal, and a connection made again. Run by tests/test_rpc_ts.py: node --test.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -67,6 +67,35 @@ test("errors come back by their kinds; a timeout cancels the call", async () => 
 		assert.equal(await c.secret(), "the test's");
 		const shape = { tag: "circle" as const, r: 1.5, color: "green" as const };
 		assert.deepEqual(await c.shape({ shape }), ["it", shape]);
+	} finally {
+		c.rpc.close();
+	}
+});
+
+test("a call whose signal is aborted is cancelled at the server, which its request's stopped() tells", async () => {
+	const c = EchoClient.connect(path);
+	try {
+		const before = (await c.waits()).length; // (the waits of the tests before)
+		const control = new AbortController();
+		const begun = Date.now();
+		const waiting = c.wait({ seconds: 5, key: "aborted" }, { signal: control.signal });
+		setTimeout(() => control.abort(), 150);
+		await assert.rejects(waiting, (e: InstanceType<typeof RpcError>) => e.kind === "cancelled");
+		assert.ok(Date.now() - begun < 2000);
+		let seen: { stopped: boolean; why: string }[] = [];
+		for (let i = 0; i < 200 && !seen.length; i++) {
+			seen = (await c.waits()).slice(before);
+			if (!seen.length) await new Promise((ok) => setTimeout(ok, 10));
+		}
+		assert.ok(Date.now() - begun < 2000);
+		assert.deepEqual(
+			seen.map((w) => [w.stopped, w.why]),
+			[[true, "cancelled"]],
+		); // the server's wait ended by the cancel, not its 5 s
+		await assert.rejects(c.add({ a: 1 }, { signal: AbortSignal.abort() }), (e: InstanceType<typeof RpcError>) => e.kind === "cancelled");
+		const kept = new AbortController();
+		assert.equal(await c.add({ a: 3 }, { signal: kept.signal }), 3); // answered: its signal never aborted
+		kept.abort(); // (after its answer: nothing)
 	} finally {
 		c.rpc.close();
 	}

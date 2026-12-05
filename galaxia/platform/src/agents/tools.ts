@@ -232,15 +232,21 @@ export class AgentTools implements AgentToolsOffered {
   }
 
   /** A tool called by an actor (its id): MCP's result, {content, isError} -- a refusal one too, for the agent to
-   * read. */
-  async call(rows: readonly Row[], actor: string, name: string, args: Record<string, unknown>): Promise<ToolResult> {
+   * read. `signal` aborted (its harness cancelled the call): an agent call cancelled at the agent service. */
+  async call(
+    rows: readonly Row[],
+    actor: string,
+    name: string,
+    args: Record<string, unknown>,
+    signal?: AbortSignal,
+  ): Promise<ToolResult> {
     let row: Row;
     let resolved: [string, string, Instance, Record<string, unknown>];
     try {
       row = this.rowOf(rows, actor);
       if (AG_TOOL_NAMES.includes(name)) return await this.agTool(row, name, { ...args });
       const asked = this.agentCall(name);
-      if (asked !== undefined) return await this.askAs(row, asked, args);
+      if (asked !== undefined) return await this.askAs(row, asked, args, signal);
       resolved = this.isMachine(name)
         ? await this.p.machine(this.executors(), row, name, args) // (an executor's: its translation's call)
         : await this.resolve(row, name, args);
@@ -268,12 +274,18 @@ export class AgentTools implements AgentToolsOffered {
   }
 
   /** An agent call by the actor of `row` (actor_tools.ts): asked of the agent service as that actor, its answer the
-   * text the model reads; the agent layer's refusal the tool's error, in its words. */
-  private async askAs(row: Row, call: AgentCall, args: Record<string, unknown>): Promise<ToolResult> {
+   * text the model reads; the agent layer's refusal the tool's error, in its words; cancelled there once `signal` is
+   * aborted (an actors_wait then ends). */
+  private async askAs(
+    row: Row,
+    call: AgentCall,
+    args: Record<string, unknown>,
+    signal?: AbortSignal,
+  ): Promise<ToolResult> {
     const [asked, cut] = argumentsOf(call, args, String(row.session_id));
     let answer: unknown;
     try {
-      answer = await this.p.ask(call.name, asked);
+      answer = await this.p.ask(call.name, asked, signal);
     } catch (err) {
       const e = err as { kind?: unknown; message?: unknown };
       if (typeof e?.kind !== "string") throw err; // (not the agent layer's word: the gateway's own error)
