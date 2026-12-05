@@ -237,7 +237,7 @@ test("a file's path from an agent whose executor is on another machine opens in 
     data: { app: "shelf", gatherer: GATHERER, folder: repo },
   });
   const here = ((await opened.json()) as { id: string }).id;
-  // the agent's own executor, on machine vm1 at its folder there
+  // the agent's own executor, on machine vm1 at a folder from its user's home there
   await homeAs(page, (home) => ({
     ...home,
     instances: {
@@ -246,7 +246,7 @@ test("a file's path from an agent whose executor is on another machine opens in 
         id: "ex-vm1",
         app: "executor",
         gatherer: GATHERER,
-        folder: "/home/me/proj",
+        folder: "~/proj",
         machine: "vm1",
         agent: CLAUDE_CHANNEL,
         title: "proj",
@@ -256,15 +256,25 @@ test("a file's path from an agent whose executor is on another machine opens in 
     },
   }));
   const asked = await galaxiaAs(page, {
+    // what vm1 makes of the executor's folder and the path (its `~`, a relative path from that folder)
+    "agents.paths": (args) => ({
+      machine: "vm1",
+      paths: (args.paths as string[]).map((p) =>
+        p === "." ? { path: "/home/me/proj", type: "folder" } : { path: `/home/me/proj/${p}`, type: null },
+      ),
+    }),
     "apps.open": (args) => {
       if (args.machine) throw Object.assign(new Error("Shelf: not placed on vm1"), { kind: "refused" });
       return PASS;
     },
   });
   await openActor(page, CLAUDE);
-  // a relative path: from the executor's folder there
   await (await says(page, "said-m1", "[a](src/a.py#L3)")).click();
   await expect(page.locator(".pane-note")).toHaveText(/Shelf: not placed on vm1/);
+  expect(asked.made("agents.paths")).toEqual([
+    expect.objectContaining({ channel: CLAUDE_CHANNEL, paths: [".", "src/a.py"] }),
+  ]);
+  // opened there, at the folder made whole there -- never a `~` the app there would take literally
   expect(asked.made("apps.open").filter((a) => a.app === "shelf")).toEqual([
     expect.objectContaining({ app: "shelf", folder: "/home/me/proj", machine: "vm1" }),
   ]);

@@ -8,6 +8,7 @@
 // app installed takes open-url. A link to something in an app (ag://) or to a file opened in the app there
 // (openAppLink, openFileLink); a link to an actor (ag://actors/<id>) shows that actor (openActorLink).
 import { ACTORS, actorId } from "@galaxia/protocol";
+import { galaxia } from "../../core/features";
 import { key } from "../../core/model/keys";
 import { paneNote } from "./heads";
 import { frames, snap, state, gathererNamed } from "./common";
@@ -256,9 +257,15 @@ async function openFileLink(gname: string, c: string | null, href: string, from:
   if (!g || snap()) return;
   const a = c ? H.actorOf(g, c) : null;
   const executor = a ? executorOf(H.CTX, g.name, a, isExecutor) : null;
-  let path = f.path;
+  let path = f.path,
+    folder = executor?.folder ?? null;
+  if (a && executor && (executor.machine !== LOCAL || folder?.startsWith("~"))) {
+    // on another machine, or a folder from its user's home: its folder and the path made whole as its executor makes
+    // them, there (agents.paths) -- what the app opened there is given, never a `~` or a relative path
+    [folder, path] = await wholeThere(g.name, a.channel, executor.machine, folder, path);
+  }
   if (!path.startsWith("/")) {
-    const base = executor?.folder || (a && cwdOf(a)) || from.folder;
+    const base = folder || (a && cwdOf(a)) || from.folder;
     if (!base) throw new Error(`${path}: from which folder isn't known`);
     path = appLinks.joinPath(base, path);
   }
@@ -271,8 +278,27 @@ async function openFileLink(gname: string, c: string | null, href: string, from:
     const had = await appHost.attachedTo(gname, a.channel);
     app = takers.find((x) => had.some((i) => i.app === x.name)) || app;
   }
-  const there = executor ? { folder: executor.folder, machine: executor.machine } : {};
+  const there = executor ? { folder, machine: executor.machine } : {};
   await openAppLink(gname, c, appLinks.fileHref(app.name, path, f.line), { ...from, ...there });
+}
+
+/** The executor's folder and `path` as the agent's machine makes them whole (agents.paths of "." and the path: `~`
+ * its user's home there, a relative path from that folder) -> [folder, path]; each kept as it was where the answer is
+ * another machine's, or says nothing of it. */
+async function wholeThere(
+  group: string,
+  channel: string,
+  machine: string,
+  folder: string | null,
+  path: string,
+): Promise<[string | null, string]> {
+  const got = (await galaxia.system.agents.paths(channel, [".", path], { group })) as unknown as {
+    machine?: string;
+    paths?: { path?: string; type?: string | null }[];
+  };
+  if (got.machine !== machine) return [folder, path];
+  const [here, file] = got.paths || [];
+  return [here?.type === "folder" && here.path ? here.path : folder, file?.path?.startsWith("/") ? file.path : path];
 }
 
 /** Links clicked in the panes opened so from now on: once, as the page starts. */
