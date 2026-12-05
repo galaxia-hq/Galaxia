@@ -9,11 +9,11 @@ import re
 import subprocess
 import threading
 import time
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 from ..base import (Action, AnswerError, Box, Call, CallKind, Fact, Facts, Follower, Harness, Kind, Part, RenameError,
                    Shape, ToolCall, ToolResult, ask_arg, menu_of, one_line, other_view, output_of, picked, seconds,
                    typed_in)
-from ..base import RecordBase
+from ..base import RecordBase, todo_item
 from .transcript import ASK, ASK_ASYNC, REPLY, replied  # noqa: F401
 
 
@@ -116,7 +116,8 @@ TAIL = 1 << 20                  # how much of a subagent's rollout's end is read
 
 #: What a line must hold to be one `take` reads: anything else (most of it) is not parsed at all.
 WANTED = (b'"task_started"', b'"task_complete"', b'"turn_aborted"', b'"SubAgentActivity"', b'"type":"Plan"',
-          b'"name":"request_user_input', REPLY.encode(), b'"CommandExecution"', b'session_id', b'session ID')
+          b'"name":"request_user_input', REPLY.encode(), b'"CommandExecution"', b'session_id', b'session ID',
+          b'"name":"update_plan"')
 
 
 def codex_home(config: Optional[str] = None) -> str:
@@ -157,6 +158,20 @@ def last_said(path: Optional[str]) -> Optional[str]:
         if p.get("type") in ("task_complete", "turn_aborted", "task_started"):
             return None
     return None
+
+
+def todos_of_plan(arguments: Any) -> Optional[Dict[str, Any]]:
+    """(step 30) Its update_plan call's arguments ({plan: [{step, status}], explanation}, JSON as recorded) as the
+    agent's own list, set whole (Facts.TODOS); None: none to read."""
+    try:
+        args = json.loads(arguments) if isinstance(arguments, str) else arguments
+    except ValueError:
+        return None
+    plan = args.get("plan") if isinstance(args, dict) else None
+    if not isinstance(plan, list):
+        return None
+    return {"op": "set", "items": [todo_item(n + 1, s.get("step"), None, s.get("status"))
+                                   for n, s in enumerate(plan) if isinstance(s, dict)]}
 
 
 def _status(error: Optional[dict]) -> Optional[int]:
@@ -228,6 +243,10 @@ class Rollout(Follower):
                         self.commands[m.group(1)] = self.calls[p["call_id"]]
                         out.append(Fact(Facts.TASK_STARTED, f"{key}.{i}", when, {"task": m.group(1), "kind": "command",
                                                                                   "label": self.calls[p["call_id"]] or None}))
+        if kind == "function_call" and p.get("name") == "update_plan":     # (step 30) its own list, whole each time
+            plan = todos_of_plan(p.get("arguments"))
+            if plan is not None:
+                out.append(Fact(Facts.TODOS, f"{key}.todos", when, plan))
         if kind == "function_call" and p.get("name") in (ASK, ASK_ASYNC) and p.get("call_id"):
             try:
                 args = json.loads(p.get("arguments") or "{}")

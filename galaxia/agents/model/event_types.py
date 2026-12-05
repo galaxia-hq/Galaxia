@@ -75,12 +75,17 @@ TURN_STOPPED = "turn_stopped"
 TASK_STARTED = "task_started"        # a background task it went on without
 TASK_ENDED = "task_ended"
 TASK_ACTIVITY = "task_activity"
+#: (step 30) a change of the agent's own list of what it plans to do -- its harness's task tools' (Claude Code's
+#: TaskCreate, TaskUpdate, TodoWrite; Codex's update_plan): {op: "set" (items, the whole list), "add" (item), "update"
+#: (id, and what changed: status, text, active_form; status "deleted": gone)}, each item {id, text, active_form, status:
+#: "pending", "in_progress", "completed"} -- not its background tasks (TASK_STARTED's)
+TODOS = "todos"
 #: The executor app's record of a command run, in the channel of the agent that ran it (step 23): its `call`, the agent's
 #: tool call that started it -- a background command's end, where a stand-in started it, as Claude Code's notice of its
 #: own would be (knowledge/state/step.py).
 EXECUTOR_RAN = "executor.ran"
 HARNESS_FACTS: Tuple[str, ...] = (MESSAGE_QUEUED, MESSAGE_SENT, MESSAGE_WITHDRAWN, ASKED, ASK_SETTLED, TURN_STOPPED,
-                                  TASK_STARTED, TASK_ENDED, TASK_ACTIVITY, NAME)
+                                  TASK_STARTED, TASK_ENDED, TASK_ACTIVITY, NAME, TODOS)
 
 # ---------------------------------------------------------------- the runtime's
 
@@ -132,7 +137,7 @@ RECORDS: Tuple[str, ...] = (MODEL_CALL, REPLY_PART, REPLY_END, CALL_FAILED, RECA
                             ASK_SETTLED, TURN_STOPPED, TASK_STARTED, TASK_ENDED, TASK_ACTIVITY, MESSAGE_QUEUED,
                             MESSAGE_SENT, MESSAGE_WITHDRAWN, FILE_TOUCHED, CHAT_SENT, ANSWER_GIVEN, TERMINAL_INPUT,
                             ACTOR_MESSAGE, ROLE, GROUP, FOLDER, FILED, SESSION_MADE, SESSION_STATE, SESSION_DISCARDED,
-                            DELIVERED, CHAT_SENDING, CHAT_STORED, STARTED_BY)
+                            DELIVERED, CHAT_SENDING, CHAT_STORED, STARTED_BY, TODOS)
 
 # ---------------------------------------------------------------- properties
 

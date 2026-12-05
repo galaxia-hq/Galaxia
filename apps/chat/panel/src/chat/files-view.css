@@ -154,6 +154,21 @@
 .files .fl-crew.update { background: none; border-color: transparent; }
 .files .fl-crew.update:has(> button.fl-user):hover { background: var(--wash); }
 .files .fl-crew.update > .crew-more { margin: 0 12px 3px 40px; }   /* its avatar smaller */
+/* (step 30) the actor's own list of what it plans to do (Todos.tsx), under the latest turn as a terminal shows it: done
+   dimmed and ticked, the item at work in ink, to do muted; its turn over, one quiet line that opens it */
+.files .fl-todos { margin: 6px 0 2px 2px; font-size: var(--fs-ui); line-height: var(--lh); }
+.files .fl-todos ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.files .fl-todos .todo { display: flex; gap: 8px; min-width: 0; color: var(--muted); }
+.files .fl-todos .todo-mark { flex: none; width: 14px; text-align: center; }
+.files .fl-todos .todo-text { min-width: 0; overflow-wrap: anywhere; }
+.files .fl-todos .todo.completed .todo-text { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 55%, transparent); }
+.files .fl-todos .todo.in_progress { color: var(--ink); }
+.files .fl-todos .todo.in_progress .todo-mark { color: var(--s1); }
+.files .fl-todos :is(.todos-line, .todos-more) { margin: 0; padding: 0; border: 0; background: none; font: inherit;
+  color: var(--muted); cursor: pointer; }
+.files .fl-todos :is(.todos-line, .todos-more):hover { color: var(--ink); text-decoration: underline; }
+.files .fl-todos .todos-more { margin: 1px 0 0 22px; font-size: var(--fs-meta); }
+.files .fl-todos.over ul { margin-top: 2px; }
 /* (1.10) an app's own message (the executor's note of a command's end, notice.ts): a quiet line -- the app's mark, its
    name, its kind's line, all muted -- the words the agent was given under its toggle, folded away */
 .files .fl-user.crew.notice { background: none; border-color: transparent; padding-top: 3px; padding-bottom: 3px; }

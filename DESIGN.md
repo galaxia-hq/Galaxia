@@ -11396,7 +11396,23 @@ are drawn; messages between agents are drawn as an agent's reply is, not as the 
 app, with where they came from; a "card"), then [asked] removed for all but messages from before; the list's line of
 what an actor was asked read from the record; notes added mid-turn (a context_stream an agent at work gets at its next
 call) shown in Chat where they arrived, with the same author; Claude Code agents woken by a hook (`asyncRewake`: its
-own "NOT USER INPUT" notice) rather than a typed message.
+own "NOT USER INPUT" notice) rather than a typed message -- the user's, 2026-12-05: not for now.
+
+**The agent's own list, as built** (AgentAPI 10.14): what an agent plans to do -- its
+harness's task tools, not its background tasks -- is part of its state, worked out from its events like the rest:
+- **A harness fact, `todos`** (event_types.TODOS, harnesses/base.py Facts): {op "set" (items, whole), "add" (item),
+  "update" (id, status/text/active_form; "deleted": gone)}, each item {id, text, active_form, status} (`todo_item`). Claude
+  Code's rules (claude/transcript.py `todos_of`, in `derived`): TaskCreate adds, its id read from its result ("Task #N
+  created"); TaskUpdate changes one by its id; TodoWrite sets the whole list -- each once its result came back with no
+  error, a batch's changes in the order their calls were written (results come back as their calls end, side by side).
+  Codex's (codex/record.py `todos_of_plan`): each update_plan sets the whole list.
+- **The state keeps it** (knowledge/state/step.py `_todos`; Memory `todos`, `todos_at`, last; AgentState and SAYS
+  `todos`, `todos_at`): the list and when it last changed, on the actor's record and in AgentNow (TodoItem).
+- **Chat draws it** (chat/Todos.tsx) under the latest turn, only where that turn changed it (`todos_at` since the turn
+  began): at work each item -- done ticked and struck, the one at work by what it says as it does it, to do -- a long
+  list folded round the item at work; the turn over, one line, "Tasks · 2 of 3 done", opened by a click.
+- Left: the list's progress beside the actor in the list and its hover card; a coordinator reading another agent's
+  list; the history's tasks seeded by it.
 
 #### Step 31: an app on its own (provisional)
 

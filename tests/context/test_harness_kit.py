@@ -371,6 +371,33 @@ class DerivedTest(unittest.TestCase):
         self.assertEqual(self.facts(calls, results), got)                      # read again: the same facts, the same keys
         self.assertEqual(CODEX.derived(CODEX.read([item("assistant", "hi")]), 1.0), [])   # codex's are in its record
 
+    def test_its_task_tools_change_its_own_list_once_their_results_come_back(self):
+        """(step 30) TaskCreate adds an item, its id from the result; TaskUpdate changes one by its id; TodoWrite sets
+        the whole list -- each once its result came back with no error; a call with no result yet, or a refused one,
+        changes nothing."""
+        calls = {"role": "assistant", "content": [
+            {"type": "tool_use", "id": "c1", "name": "TaskCreate", "input": {"subject": "Write the  parser",
+                                                                              "activeForm": "Writing the parser"}},
+            {"type": "tool_use", "id": "c2", "name": "TaskUpdate", "input": {"taskId": "3", "status": "in_progress"}},
+            {"type": "tool_use", "id": "c3", "name": "TodoWrite", "input": {"todos": [
+                {"content": "A", "status": "completed", "activeForm": "Doing A"}, {"content": "B", "status": "odd"}]}},
+            {"type": "tool_use", "id": "c4", "name": "TaskUpdate", "input": {"taskId": "9", "status": "completed"}},
+            {"type": "tool_use", "id": "c5", "name": "TaskCreate", "input": {"subject": "Never answered"}}]}
+        results = {"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": "c1", "content": "Task #3 created successfully: Write the parser"},
+            {"type": "tool_result", "tool_use_id": "c2", "content": "Updated task #3 status"},
+            {"type": "tool_result", "tool_use_id": "c3", "content": "Todos have been modified successfully."},
+            {"type": "tool_result", "tool_use_id": "c4", "content": "Task not found", "is_error": True}]}
+        backwards = {"role": "user", "content": list(reversed(results["content"]))}   # (ended in another order)
+        self.assertEqual([k for t, k, _ in self.facts(calls, backwards) if t == "todos"], ["todos.c1", "todos.c2", "todos.c3"])
+        got = [(k, d) for t, k, d in self.facts(calls, results) if t == "todos"]
+        self.assertEqual(got, [
+            ("todos.c1", {"op": "add", "item": {"id": "3", "text": "Write the parser", "active_form": "Writing the parser",
+                                                "status": "pending"}}),
+            ("todos.c2", {"op": "update", "id": "3", "status": "in_progress"}),
+            ("todos.c3", {"op": "set", "items": [{"id": "1", "text": "A", "active_form": "Doing A", "status": "completed"},
+                                                 {"id": "2", "text": "B", "active_form": None, "status": "pending"}]})])
+
 
 class RunTest(unittest.TestCase):
     """Each harness started in a terminal (`command`), as the platform starts it."""

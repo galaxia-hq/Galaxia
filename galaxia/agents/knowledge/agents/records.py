@@ -40,6 +40,9 @@ class Entry:
     failing: Optional[Dict[str, Any]] = None
     asking: Optional[Dict[str, Any]] = None
     background: List[Dict[str, Any]] = field(default_factory=new_list)
+    #: (step 30) its own list of what it plans to do, and when it last changed (`with_state`'s, its state's)
+    todos: List[Dict[str, Any]] = field(default_factory=new_list)
+    todos_at: Optional[float] = None
     running: bool = False
     taken_back: Optional[Dict[str, Any]] = None
     user_turn_last: Optional[float] = None       # its latest activity in its newest turn with a message of the user's
@@ -106,6 +109,8 @@ def wire(e: Entry) -> Dict[str, Any]:
         out["failing"] = e.failing
         out["asking"] = e.asking
         out["background"] = e.background
+        out["todos"] = e.todos
+        out["todos_at"] = e.todos_at
         out["running"] = e.running
         out["taken_back"] = e.taken_back
         out["chattable"] = e.chattable
@@ -138,6 +143,7 @@ def now_of(group: GroupId, record: Dict[str, Any], said: Optional[AgentState] = 
                     stopped=record.get("stopped"), cut_off=state.get("cut_off"), cut=state.get("cut"),
                     stop=state.get("stop"), failing=record.get("failing"), asking=record.get("asking"),
                     background=list(record.get("background") or []), taken_back=record.get("taken_back"),
+                    todos=list(record.get("todos") or []), todos_at=record.get("todos_at"),
                     queued=[str(q) for q in queued], sent=list(s.get("sent") or []),
                     ended=float(s.get("ended") or 0.0),
                     terminal=AgentTerminal(open=bool(s.get("terminal")), shown=s.get("shown"), box=s.get("box"),

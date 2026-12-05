@@ -18,6 +18,7 @@ import { foldsOf } from "./store";
 import { CommandStep, stepsOf, TurnFiles, useTurnFiles, type Step } from "./TurnFiles";
 import type { Reply as ReplyData, Stopped, Turn as TurnData } from "./types";
 import { pickedOf, turnsOf } from "./view";
+import { Todos } from "./Todos";
 import { Finished, StoppedLine, Working } from "./Working";
 
 /** The earlier messages shown before the latest of a turn's; more fold behind its +. */
@@ -236,6 +237,7 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
               latest={latest}
             />
           )}
+          {latest ? <Todos since={t.at} live={live} /> : null}
           {done ? <Finished t={t} /> : null}
           {waits ? <Pending w={waits} /> : null}
         </>

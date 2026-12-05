@@ -340,6 +340,8 @@ def _record(m: Memory, kind: str, p: Dict[str, Any], e: Event, at: Optional[floa
                      "status": p.get("status") if isinstance(p.get("status"), int) else None}
     elif kind in ("task_started", "task_ended", "task_activity"):
         _task(m, kind, p)
+    elif kind == event_types.TODOS:
+        _todos(m, p, at)
     elif kind == event_types.EXECUTOR_RAN:
         _ran(m, p)
     elif kind == event_types.DELIVERED and not by_user(p):   # another agent's, a watch's, an app's own: not the user's
@@ -442,6 +444,35 @@ def _ran(m: Memory, p: Dict[str, Any]) -> None:
         m.ran = (m.ran + [call])[-RAN_KEPT:]
 
 
+#: The most items of an agent's own list kept: a list longer is cut, its newest kept.
+TODOS_KEPT = 100
+
+
+def _todos(m: Memory, p: Dict[str, Any], at: Optional[float]) -> None:
+    """(step 30) Its own list changed by its task tools (event_types.TODOS): set whole, an item added, or one changed
+    by its id (status "deleted": gone); when it changed remembered (`at`, the event's)."""
+    op = p.get("op")
+    items: List[Dict[str, Any]] = [dict(cast(Dict[str, Any], i)) for i in m.todos]
+    given: Any = p.get("items")
+    if op == "set" and isinstance(given, list):
+        items = [dict(cast(Dict[str, Any], i)) for i in cast(List[Any], given) if isinstance(i, dict)]
+    elif op == "add" and isinstance(p.get("item"), dict):
+        new: Dict[str, Any] = dict(cast(Dict[str, Any], p["item"]))
+        items = [i for i in items if i.get("id") != new.get("id")] + [new]
+    elif op == "update" and p.get("id") is not None:
+        key = str(p["id"])
+        if p.get("status") == "deleted":
+            items = [i for i in items if i.get("id") != key]
+        else:
+            for i in items:
+                if i.get("id") == key:
+                    i.update({k: p[k] for k in ("status", "text", "active_form") if p.get(k) is not None})
+    else:
+        return
+    m.todos = items[-TODOS_KEPT:]
+    m.todos_at = at
+
+
 def _task(m: Memory, kind: str, p: Dict[str, Any]) -> None:
     task = p.get("task")
     if not task:
@@ -507,7 +538,8 @@ def _made(state: AgentState, memory: Memory, said: Dict[str, Any]) -> AgentState
     m = memory
     return AgentState(agent=state.agent, v=state.v, status=said["status"], asking=said["asking"],
                    failing=said["failing"], stopped=said["stopped"], queued=[q["words"] for q in said["held"]],
-                   background=said["background"], recap=m.recap, memory=memory, due=said["due"])
+                   background=said["background"], recap=m.recap, todos=[dict(i) for i in m.todos],
+                   todos_at=m.todos_at, memory=memory, due=said["due"])
 
 
 def step_all(state: Optional[AgentState], events: List[Event], info: Optional[Lookup] = None) -> AgentState:

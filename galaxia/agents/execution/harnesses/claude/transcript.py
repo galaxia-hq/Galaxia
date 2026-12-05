@@ -7,11 +7,11 @@ import os
 import re
 import textwrap
 import zlib
-from typing import List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 from ..base import (Action, AnswerError, Box, Call, CallKind, Fact, Facts, Follower, Harness, Kind, Part, RenameError,
                    SaveError, Shape, ToolCall, ToolResult, TrustError, ask_arg, one_line, other_view, output_of, picked,
                    seconds, tool_title, typed_in)
-from ..base import AT_DENY, menu_of, permission_choice, rule
+from ..base import AT_DENY, menu_of, permission_choice, rule, todo_item
 from ..base import TranscriptBase
 from .files import TOOLS, own_tool  # noqa: F401
 
@@ -711,6 +711,35 @@ def view_of(name: str, inp, ask: Optional[dict] = None) -> dict:
     return {**other_view(name), **({"description": s("description")} if s("description") else {})}
 
 
+#: TaskCreate's result: "Task #<id> created successfully: <subject>"
+TASK_CREATED = re.compile(r"Task #(\w+) created")
+
+
+def todos_of(call: Optional[ToolCall], output: Optional[str]) -> Optional[Dict[str, Any]]:
+    """What a call of its task tools did to the agent's own list (Facts.TODOS), once its result came back with no error:
+    TaskCreate an item added (its id, from the result), TaskUpdate one changed by its id (status "deleted": gone),
+    TodoWrite the whole list set; None: no such call, or one that says nothing of the list."""
+    if call is None or not isinstance(call.input, dict):
+        return None
+    i = call.input
+    if call.name == "TaskCreate":
+        m = TASK_CREATED.search(output or "")
+        return {"op": "add", "item": todo_item(m.group(1), i.get("subject"), i.get("activeForm"))} if m else None
+    if call.name == "TaskUpdate" and i.get("taskId") not in (None, ""):
+        changed: Dict[str, Any] = {"op": "update", "id": str(i["taskId"])}
+        if i.get("status"):
+            changed["status"] = str(i["status"])
+        if i.get("subject"):
+            changed["text"] = " ".join(str(i["subject"]).split())[:300]
+        if i.get("activeForm"):
+            changed["active_form"] = " ".join(str(i["activeForm"]).split())[:300]
+        return changed if len(changed) > 2 else None
+    if call.name == "TodoWrite" and isinstance(i.get("todos"), list):
+        return {"op": "set", "items": [todo_item(n + 1, t.get("content"), t.get("activeForm"), t.get("status"))
+                                       for n, t in enumerate(i["todos"]) if isinstance(t, dict)]}
+    return None
+
+
 #: Its lines about a command's run, around what it printed: "Exit code N" before a failure's output, and its note that
 #: the shell's directory was put back, after it.
 EXIT_LINE = re.compile(r"^(?:Error: )?Exit code (-?\d+)\n?")
@@ -911,8 +940,10 @@ class ClaudeTranscript(TranscriptBase):
         agent waiting on its own work), an agent's report handed back (its end). Keyed by the call's or the task's id,
         and a notice by its words."""
         calls = {p.tool.id: p.tool for p in parts if p.tool is not None and p.tool.id}
+        written = {p.tool.id: n for n, p in enumerate(parts) if p.tool is not None and p.tool.id}   # the calls' order
         stopped = any(p.kind == Kind.INTERRUPT for p in parts)
         out: List[Fact] = []
+        todos: List[Tuple[int, Fact]] = []       # its list's changes, in the order of the calls that made them
         for p in parts:
             t, r = p.tool, p.result
             if t is not None and t.ask and t.id:
@@ -920,6 +951,10 @@ class ClaudeTranscript(TranscriptBase):
                 if ask.get("kind") == "plan" and not ask.get("plan"):
                     ask["plan"] = plan_text(parts, history)
                 out.append(Fact(Facts.ASKED, t.id, at, {"call": t.id, **ask, "async": False, "turn": None}))
+            if r is not None and r.call_id and not r.error:
+                changed = todos_of(calls.get(r.call_id), r.output)
+                if changed is not None:
+                    todos.append((written.get(r.call_id, len(parts)), Fact(Facts.TODOS, f"todos.{r.call_id}", at, changed)))
             if r is not None and r.call_id:
                 asking = calls.get(r.call_id)
                 if asking is not None and asking.ask:
@@ -946,7 +981,9 @@ class ClaudeTranscript(TranscriptBase):
             for agent in p.detail.get("handed_back") or []:
                 out.append(Fact(Facts.TASK_ENDED, f"{agent}.{zlib.crc32((p.text or '').encode()):08x}", at,
                                 {"task": agent, "kind": "agent", "status": "completed"}))
-        return out
+        # (results come back in the order their calls ended, which run side by side: the list changed in the order the
+        # calls were written, so two changes of one item in one answer leave it as the later call says)
+        return out + [f for _, f in sorted(todos, key=lambda nf: nf[0])]
 
     def read(self, items: list) -> List[Part]:
         """Each piece read (module doc). Its neighbours tell three things a piece alone does not: the prompt a command

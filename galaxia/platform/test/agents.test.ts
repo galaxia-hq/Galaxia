@@ -200,6 +200,8 @@ describe("an agent's own now", () => {
       "esc_takes_back",
       "queue_ends_with_process",
       "as_of",
+      "todos",
+      "todos_at",
     ]);
     assert.equal(now.turn_over, true);
     assert.deepEqual(now.queued, ["1", "x"]);
@@ -212,6 +214,16 @@ describe("an agent's own now", () => {
     assert.equal(bare.ended, 0);
     assert.equal(bare.harness, null);
     assert.equal(bare.as_of, 0); // (a record of before it said)
+    assert.deepEqual([bare.todos, bare.todos_at], [[], null]); // (step 30: none, a record of before it said)
+    const listed = recordNow("g", {
+      channel: "c",
+      todos: [{ id: "1", text: "Read", active_form: null, status: "pending" }],
+      todos_at: 7,
+    });
+    assert.deepEqual(
+      [listed.todos, listed.todos_at],
+      [[{ id: "1", text: "Read", active_form: null, status: "pending" }], 7],
+    );
   });
 });
 

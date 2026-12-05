@@ -11,7 +11,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.agents.model.event import Event  # noqa: E402
-from galaxia.agents.model.state import AskKind, StatusCode  # noqa: E402
+from galaxia.agents.model.state import AskKind, StatusCode, says  # noqa: E402
 from galaxia.agents.knowledge.agents import agent_records
 from galaxia.agents.execution.harnesses import registry  # noqa: E402 - each harness's info, handed to the reducer as the follower does
 from galaxia.agents.knowledge.state import step as reducer  # noqa: E402
@@ -469,6 +469,34 @@ class BackgroundTest(unittest.TestCase):
         self.idle_with_a_task(ch)
         ch.session("session_made")
         self.assertEqual(ch.session(status="terminal").status, StatusCode.IDLE)
+
+
+class TodosTest(unittest.TestCase):
+    """(step 30) Its own list of what it plans to do, as its task tools change it: set whole, an item added, one
+    changed by its id or deleted -- said by the state with when it last changed."""
+
+    def test_its_list_as_its_task_tools_leave_it(self):
+        ch = Channel()
+        ch.turn()
+        item = lambda i, text, status="pending": {"id": i, "text": text, "active_form": None, "status": status}
+        s = ch.fact("todos", op="set", items=[item("1", "Read"), item("2", "Write")])
+        self.assertEqual([(i["id"], i["status"]) for i in s.todos], [("1", "pending"), ("2", "pending")])
+        changed = s.todos_at
+        self.assertIsNotNone(changed)
+        s = ch.fact("todos", op="update", id="1", status="completed")
+        s = ch.fact("todos", op="add", item=item("3", "Test"))
+        s = ch.fact("todos", op="update", id="2", status="in_progress", active_form="Writing it")
+        self.assertEqual([(i["id"], i["status"], i["active_form"]) for i in s.todos],
+                         [("1", "completed", None), ("2", "in_progress", "Writing it"), ("3", "pending", None)])
+        s = ch.fact("todos", op="update", id="3", status="deleted")
+        self.assertEqual([i["id"] for i in s.todos], ["1", "2"])
+        self.assertGreater(s.todos_at, changed)
+        before = s.todos_at
+        s = ch.fact("todos", op="update", id="9", status="completed")      # (none of its: the list as it was)
+        self.assertEqual([i["id"] for i in s.todos], ["1", "2"])
+        self.assertEqual(reducer.step(None, reducer.tick(START)).todos, [])
+        self.assertEqual(says(s)["todos"], s.todos)                       # what the state says, as its versions tell it
+        self.assertGreaterEqual(s.todos_at, before)
 
 
 class FailingTest(unittest.TestCase):

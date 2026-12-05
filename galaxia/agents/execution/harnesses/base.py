@@ -919,6 +919,10 @@ class Facts:
                            grew): a sign that a background task lives
         name               text, by (the harness's name): the harness's own name for the session, as it made it --
                            the same event a proxy hook records of a title the harness asked for (records.py's `name`)
+        todos              (step 30) its own list of what it plans to do, changed by its task tools: op ("set": items,
+                           the whole list; "add": item; "update": id and what changed -- status, text, active_form;
+                           status "deleted": gone), each item {id, text, active_form (what it says as it does it), status
+                           ("pending", "in_progress", "completed")} -- not a background task
     """
     MESSAGE_QUEUED = event_types.MESSAGE_QUEUED          # each the agent layer's event type (its catalog)
     MESSAGE_SENT = event_types.MESSAGE_SENT
@@ -930,7 +934,21 @@ class Facts:
     TASK_ENDED = event_types.TASK_ENDED
     TASK_ACTIVITY = event_types.TASK_ACTIVITY
     NAMED = event_types.NAME
+    TODOS = event_types.TODOS
     ALL = event_types.HARNESS_FACTS
+
+
+#: (step 30) The states an item of an agent's own list is in (Facts.TODOS), as every harness's are said.
+TODO_STATUSES = ("pending", "in_progress", "completed")
+
+
+def todo_item(id: Any, text: Any, active_form: Any = None, status: Any = None) -> Dict[str, Any]:
+    """One item of an agent's own list (Facts.TODOS), whichever harness's tool said it: its id (as text), what it is,
+    what the agent says as it does it (None: nothing of its own), its status (TODO_STATUSES; "pending" for any other)."""
+    s = str(status or "pending")
+    return {"id": str(id), "text": " ".join(str(text or "").split())[:300],
+            "active_form": " ".join(str(active_form).split())[:300] if active_form else None,
+            "status": s if s in TODO_STATUSES else "pending"}
 
 
 @dataclass

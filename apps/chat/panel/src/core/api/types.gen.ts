@@ -944,6 +944,10 @@ export interface components {
       failing: components["schemas"]["FailingNow"] | null;
       asking: components["schemas"]["AskView"] | null;
       background: components["schemas"]["TaskRunning"][];
+      /** @description (step 30) its own list of what it plans to do, as its task tools left it */
+      todos?: components["schemas"]["TodoItem"][];
+      /** @description (step 30) when its list last changed */
+      todos_at?: number | null;
       running: boolean;
       taken_back: components["schemas"]["TakenBackNow"] | null;
       chattable: boolean;
@@ -2524,6 +2528,16 @@ export interface components {
      * TaskRunning
      * @description A task its harness runs in the background (the reducer's), with its last sign of life.
      */
+    /**
+     * TodoItem
+     * @description (step 30) One item of an agent's own list of what it plans to do: its id, what it is, what the agent says as it does it, its status ("pending", "in_progress", "completed").
+     */
+    TodoItem: {
+      id: string;
+      text: string;
+      active_form: string | null;
+      status: string;
+    };
     TaskRunning: {
       id: string;
       kind: string | null;

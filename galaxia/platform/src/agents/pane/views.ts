@@ -293,5 +293,7 @@ export function recordNow(group: string, record: Row): Row {
     esc_takes_back: truthy(state.takes_back),
     queue_ends_with_process: truthy(state.queue_ends),
     as_of: wholeOr(state, "as_of", 0),
+    todos: truthy(record.todos) ? listOf(record.todos) : [], // (step 30) its own list, as its task tools left it
+    todos_at: get(record, "todos_at"),
   };
 }

@@ -1,4 +1,4 @@
-"""agent_api 10.13's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
+"""agent_api 10.14's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -22,7 +22,7 @@ from galaxia.utils import rpc
 from galaxia.agents.model.plain import Base, new_dict, new_list, plain, typed
 
 INTERFACE = "agent_api"
-VERSION = "10.13"
+VERSION = "10.14"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -136,6 +136,16 @@ class AgentTerminal(Base):
     box: Optional[str] = None
     stopped_at: Optional[float] = None
     typed: Optional[float] = None
+
+
+class TodoItem(TypedDict):
+    """(step 30) One item of an agent's own list of what it plans to do, as its task tools left it (Claude Code's
+    TaskCreate, TaskUpdate, TodoWrite; Codex's update_plan): its `id`, what it is (`text`), what the agent says as it
+    does it (`active_form`), its `status` ("pending", "in_progress", "completed")."""
+    id: str
+    text: str
+    active_form: Optional[str]
+    status: str
 
 
 class StoppedNow(TypedDict):
@@ -260,7 +270,7 @@ class AgentNow(Base):
     it as the home lists the agent (knowledge's home.py `now_of`): its state read with the runtime's row and what is
     seen of its process and terminal (step.py's `as_read`), the one the Sidebar shows; `state` and the `changes` feed,
     of its state alone (knowledge's status.py `now_of_state`): of the log, at the state's version, the runtime's fields
-    empty."""
+    empty. (step 30) `todos`: its own list of what it plans to do, and `todos_at`, when it last changed."""
     agent: AgentId
     group: str
     status: str
@@ -305,6 +315,10 @@ class AgentNow(Base):
     """how much of its model's context its conversation takes"""
     recap: Optional[str] = None
     """what its harness last said it did while the user was away, cut to a line (its state's)"""
+    todos: List[TodoItem] = field(default_factory=new_list)
+    """(step 30) its own list of what it plans to do, as its task tools left it"""
+    todos_at: Optional[float] = None
+    """(step 30) when its list last changed (None: never)"""
 
 
 @dataclass
@@ -897,6 +911,10 @@ class AgentRecord(TypedDict):
     failing: Optional[FailingNow]
     asking: Optional[AskView]
     background: List[TaskRunning]
+    todos: NotRequired[List[TodoItem]]
+    """(step 30) its own list of what it plans to do, as its task tools left it"""
+    todos_at: NotRequired[Optional[Number]]
+    """(step 30) when its list last changed"""
     running: bool
     """at work, or a build running for it"""
     taken_back: Optional[TakenBackNow]

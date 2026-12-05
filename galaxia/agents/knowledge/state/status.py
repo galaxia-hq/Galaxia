@@ -202,6 +202,8 @@ def with_state(e: Entry, state: Optional[AgentState], now: float, database: Call
     e.background = [{"id": key, "kind": t.get("kind"), "label": t.get("label"), "started": t.get("started"),
                      "output": t.get("output"), "event": t.get("event"), "event_at": t.get("event_at"),
                      "written": t.get("written"), "active": t.get("active")} for key, t in why.tasks]
+    e.todos = [dict(i) for i in got.todos]            # (step 30) its own list, as its task tools left it
+    e.todos_at = got.todos_at
     e.running = bool(a.building) or e.status in (status_words.RUNNING, status_words.BACKGROUND)
     e.taken_back, wake = None, got.due
     mine = reducer.user_turn_last(state.memory) if state is not None else None

@@ -182,6 +182,19 @@ class RolloutBase(unittest.TestCase):
         return [(task, t["label"]) for task, t in self.state().memory.tasks.items() if t["kind"] == kind]
 
 
+class TodosRolloutTest(RolloutBase):
+    def test_its_update_plan_is_its_own_list_set_whole(self):
+        """(step 30) Codex's update_plan, as its record has it: the agent's own list, set whole each time."""
+        plan = lambda *steps: line("response_item", {"type": "function_call", "name": "update_plan", "call_id": "p1",
+                                                     "arguments": json.dumps({"plan": [{"step": s, "status": st}
+                                                                                       for s, st in steps]})})
+        self.write(started("t1"), plan(("Read the code", "in_progress"), ("Fix it", "pending")))
+        self.assertEqual([(i["text"], i["status"]) for i in self.state().todos],
+                         [("Read the code", "in_progress"), ("Fix it", "pending")])
+        self.write(plan(("Read the code", "completed"), ("Fix it", "in_progress")))
+        self.assertEqual([i["status"] for i in self.state().todos], ["completed", "in_progress"])
+
+
 class RecordTest(RolloutBase):
     def test_found_by_the_thread_alone_and_none_for_another(self):
         self.assertEqual(codex_rules_record.record_path(THREAD), self.path)

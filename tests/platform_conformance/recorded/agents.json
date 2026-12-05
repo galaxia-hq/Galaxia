@@ -2900,6 +2900,8 @@
        "failing": null,
        "asking": null,
        "background": [],
+       "todos": [],
+       "todos_at": null,
        "running": false,
        "taken_back": null,
        "chattable": false,
@@ -3476,7 +3478,9 @@
        "harness": "claude",
        "esc_takes_back": true,
        "queue_ends_with_process": true,
-       "as_of": 180
+       "as_of": 180,
+       "todos": [],
+       "todos_at": null
       }
      }
     ]

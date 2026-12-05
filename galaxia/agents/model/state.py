@@ -133,6 +133,10 @@ class Memory(Base):
     delivered: List[Any] = field(default_factory=new_list)
     user_last: Any = None          # the latest activity of the newest turn with a message of the user's own in it, as
     #                                a turn after it began (`user_turn_last`)
+    #: (step 30) its own list of what it plans to do, as its task tools left it (`todos` facts): [{id, text, active_form,
+    #: status}], in order; and when it last changed
+    todos: List[Any] = field(default_factory=new_list)
+    todos_at: Any = None
 
 
 @dataclass
@@ -151,6 +155,9 @@ class AgentState(Base):
     background: List[BackgroundTask] = field(default_factory=new_list)
     context: ContextSize = field(default_factory=ContextSize)
     recap: Optional[str] = None
+    #: (step 30) its own list of what it plans to do ({id, text, active_form, status} each), and when it last changed
+    todos: List[Dict[str, Any]] = field(default_factory=new_list)
+    todos_at: Optional[float] = None
     memory: Memory = field(default_factory=Memory)
     due: Optional[float] = None
 
@@ -160,7 +167,8 @@ MEMORY_FIELDS = tuple(f.name for f in fields(Memory))
 
 #: What a state says, beside what the reducer remembers and when it is due: what a change of it is told by (the
 #: follower's versions), and what the view makes AgentAPI's answer of.
-SAYS = ("agent", "v", "status", "asking", "failing", "stopped", "queued", "background", "context", "recap")
+SAYS = ("agent", "v", "status", "asking", "failing", "stopped", "queued", "background", "context", "recap", "todos",
+        "todos_at")
 
 
 def says(state: AgentState) -> Dict[str, Any]:

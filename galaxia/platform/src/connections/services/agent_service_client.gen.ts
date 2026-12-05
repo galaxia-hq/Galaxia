@@ -1,11 +1,11 @@
-// agent_api 10.13's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
+// agent_api 10.14's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "agent_api";
-export const VERSION = "10.13";
+export const VERSION = "10.14";
 
 /** an agent's id: the session id its harness keeps it under (ag's channel) */
 export type AgentId = string;
@@ -60,6 +60,17 @@ export interface AgentTerminal {
 	typed: number | null;
 }
 
+/** (step 30) One item of an agent's own list of what it plans to do, as its task tools left it (Claude Code's
+ * TaskCreate, TaskUpdate, TodoWrite; Codex's update_plan): its `id`, what it is (`text`), what the agent says as it
+ * does it (`active_form`), its `status` ("pending", "in_progress", "completed").
+ */
+export interface TodoItem {
+	id: string;
+	text: string;
+	active_form: string | null;
+	status: string;
+}
+
 /** What is an agent's now and not an event: its status in the page's words and its state's own code, how its turn
  * stopped or was cut off, what it waits on the person for, its tasks that run, what Esc took back -- the reducer's, at
  * the version it was at (`v`), with its context's size and its recap -- and the runtime's: its queue for the agent's
@@ -67,6 +78,7 @@ export interface AgentTerminal {
  * it as the home lists the agent (knowledge's home.py `now_of`): its state read with the runtime's row and what is seen
  * of its process and terminal (step.py's `as_read`), the one the Sidebar shows; `state` and the `changes` feed, of its
  * state alone (knowledge's status.py `now_of_state`): of the log, at the state's version, the runtime's fields empty.
+ * (step 30) `todos`: its own list of what it plans to do, and `todos_at`, when it last changed.
  */
 export interface AgentNow {
 	agent: AgentId;
@@ -114,6 +126,10 @@ export interface AgentNow {
 	context: ContextSize;
 	/** what its harness last said it did while the user was away, cut to a line (its state's) */
 	recap: string | null;
+	/** (step 30) its own list of what it plans to do, as its task tools left it */
+	todos: TodoItem[];
+	/** (step 30) when its list last changed (None: never) */
+	todos_at: number | null;
 }
 
 /** A harness an agent can run on here (`harnesses`): one the home can start -- ag's config.toml has an entry for it
@@ -759,6 +775,10 @@ export interface AgentRecord {
 	failing: FailingNow | null;
 	asking: AskView | null;
 	background: TaskRunning[];
+	/** (step 30) its own list of what it plans to do, as its task tools left it */
+	todos?: TodoItem[];
+	/** (step 30) when its list last changed */
+	todos_at?: number | null;
 	/** at work, or a build running for it */
 	running: boolean;
 	taken_back: TakenBackNow | null;

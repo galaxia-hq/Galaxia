@@ -21,7 +21,8 @@ from galaxia.agents.execution.runtime import agents as kept_agents  # noqa: E402
 KEPT_BEFORE = ("now", "row", "harness", "created", "events", "last_event", "event_row", "conversation", "answers", "turned",
                "reads", "last_read", "answered", "failed", "said_at", "said_row", "calls", "followed", "opened", "asks",
                "settled", "stop", "tasks", "outputs", "queue", "said_lately", "answer_end", "call_row", "said_row_any",
-               "session", "discarded", "chat_at", "answer_at", "typed", "recap", "turn", "ran", "delivered", "user_last")
+               "session", "discarded", "chat_at", "answer_at", "typed", "recap", "turn", "ran", "delivered", "user_last",
+               "todos", "todos_at")
 
 
 class DefaultsTest(unittest.TestCase):
@@ -130,7 +131,8 @@ class AgentStateTest(unittest.TestCase):
                       queue={"k": {"words": "and then", "at": 11.0}}, said_lately=[["hi", 10.0]])
         kept = {"agent": "a1", "v": 7, "status": "running", "asking": None, "failing": None, "stopped": None,
                 "queued": ["and then"], "background": [{"id": "t1", "text": "npm test"}],
-                "context": {"tokens": 10, "limit": None}, "recap": None, "memory": memory, "due": 99.0}
+                "context": {"tokens": 10, "limit": None}, "recap": None, "todos": [], "todos_at": None,
+                "memory": memory, "due": 99.0}
         s = AgentState.from_dict(json.loads(json.dumps(kept)))
         self.assertEqual((s.status, s.memory.harness, s.memory.turn["n"], s.memory.queue["k"]["words"], s.due),
                          (StatusCode.RUNNING, "codex", 1, "and then", 99.0))
