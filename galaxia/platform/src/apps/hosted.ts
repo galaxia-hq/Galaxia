@@ -2,7 +2,8 @@
 // one on each other machine an instance of it runs on -- each started the first time it is needed: a process of the
 // supervisor the platform runs under (backends/supervised.ts's `backendProcess`), refused where it runs under none
 // (DESIGN.md, "Step 15b", step 5: the platform starts no process itself; NO_SUPERVISOR); on another machine, that
-// machine's supervisor's (backends/on_machine.ts), refused while it is unreachable, saying so.
+// machine's supervisor's (backends/on_machine.ts), refused while it is unreachable, saying so. (Step 28) An app that
+// connected is started by no one here: its backend is its connection (backends/dialed.ts), whichever it has now.
 import path from "node:path";
 import type { Manifest } from "@galaxia/protocol";
 import type { HostedApp, Instance } from "../interfaces/apps.ts";
@@ -12,7 +13,7 @@ import { NO_SUPERVISOR, type SupervisorCalls } from "../interfaces/services.ts";
 import { Backend, type Served } from "./backends/backend.ts";
 import type { Serve } from "./backends/connection.ts";
 import { machineBackend, placedThere } from "./backends/on_machine.ts";
-import { environment } from "./backends/process.ts";
+import { environment, type BackendProcess } from "./backends/process.ts";
 import { backendProcess } from "./backends/supervised.ts";
 
 /** An app the host found: its manifest, and its backends once started. */
@@ -48,6 +49,9 @@ export interface Starts {
   machines: MachinesOffered | null;
   /** told each time a backend of the home's comes up for the app (the desktop app's link handed it: native_pages.ts) */
   started?: (name: string, b: Backend) => void;
+  /** (step 28) app `name`'s process if it is one that connected (connected.ts) -- whichever connection it has, none
+   * while it is not running -- else null: its backend is that, never a process started */
+  dialed?: (name: string) => BackendProcess | null;
 }
 
 /** App `h`'s backend, started the first time it is needed -- for instance `on`, the one on the machine it runs on.
@@ -61,6 +65,8 @@ export function closedElsewhere(instance: Instance, err: unknown, say: (line: st
 }
 
 export function backendOf(h: Hosted, s: Starts, on: Pick<Instance, "machine"> | null = null): Promise<Backend> {
+  const dialed = s.dialed?.(h.manifest.name) ?? null;
+  if (dialed) return Promise.resolve((h.app ??= new Backend(h.manifest.name, dialed, s.served(h.manifest.name))));
   if (on?.machine && on.machine !== LOCAL) return backendOn(h, s, on.machine);
   const m = h.manifest;
   const name = m.name;
@@ -134,10 +140,7 @@ async function backendOn(h: Hosted, s: Starts, machine: string): Promise<Backend
     throw new AppError(`${m.label}: machine ${machine}: ${(err as Error)?.message ?? String(err)}`, 503, "gone");
   }
   if (!placed)
-    throw new AppError(
-      `${m.label} is not on machine ${machine} yet: place it there first (apps.place)`,
-      409,
-    );
+    throw new AppError(`${m.label} is not on machine ${machine} yet: place it there first (apps.place)`, 409);
   if (h.on.get(machine)) return h.on.get(machine) as Backend; // (started there meanwhile)
   const proc = machineBackend(
     {

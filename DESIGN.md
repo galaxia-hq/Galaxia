@@ -10899,6 +10899,136 @@ is in use.
   main's own run/address.json, and anything else it names by 127.0.0.1, is the main machine's, as an agent's dev server
   there: not rewritten, and not reachable from this machine through the window.
 
+#### Step 28: connected apps -- an app connects to Galaxia, wherever it runs, the plan
+
+**The user's, 2026-12-05** (task "External apps calling Galaxia"): whether an app runs inside Galaxia must not decide how
+it works with the agent layer. An app finds a Galaxia, connects to it and runs -- agents get its tools, it records
+events, it messages agents -- whether Galaxia started it or the user did (a desktop app, a script, a program on another
+machine). Galaxia starting an app becomes a convenience: one way to start a program that then connects like any other.
+Access control (tokens, pairing, the user's consent to a connecting app) is out of scope, the user's choice: every
+connection is trusted for now.
+
+##### Summary
+
+- **Today starting an app and connecting it are one thing.** Galaxia talks only to backends it starts: the connection
+  is the process's stdin and stdout (backends/process.ts, supervised.ts), its name `GALAXIA_APP` in its environment, its
+  manifest the installer's folder; `galaxia_app.connect()` refuses in any other process ("not started by Galaxia").
+  Its instances are opened from the page, its schedules are the platform's clock (apps/schedules.ts), its panel is
+  served by Galaxia on a port of its own, a file it answers with is a path the platform serves, and File activity, the
+  one context source, is started by the agent service and asked over a socket of its own (agents/context/sources/).
+- **The protocol is not tied to pipes:** the SDK's Session runs over any reader and writer, the platform's Connection
+  over any two ends, and a panel already speaks it over a WebSocket. What couples them is who opens the connection.
+- **After:** every app dials in; "hosted" means only that Galaxia started the process. The contract's calls and
+  handlers, the gate, the agent layer (but its context sources, C5) and hosting -- installing, starting, restarting on
+  update, the panel in the page -- stay.
+
+##### 1. The design
+
+1. **Apps dial in:** a WebSocket on the page's port, `/apps/connect`, the protocol's messages as a panel's socket
+   carries them (a text frame each, its bytes the next frame). Refused, as `/api/desktop` is, with an Origin (no page
+   connects) or a Host not naming this host. connections/http/ takes the socket and hands it on (Sockets' `app`), as
+   it hands panels' -- only connections/ speaks the network.
+2. **Discovery:** `run/address.json` (the platform writes it already) becomes part of the contract. The SDK connects to
+   an address given, else `GALAXIA_URL`, else `$GALAXIA_HOME/run/address.json`, else `~/.galaxia/run/address.json`.
+3. **The app says who it is in its hello:** its manifest (app.toml's data, read by `parseManifest` as the installer's
+   is), and where it wants its instance: `group` (none: `[start] group`), `folder` (an app opened per folder), and
+   `instance` (the id it was given before, for an app of many instances). Galaxia keeps each connected app's last
+   manifest (galaxia.db), so one that is not running is still known: offline.
+4. **Its instance** is the one `apps.open` gives today -- the group's open one where there is one to be (one per group,
+   one per folder), else a new one, the app's `open` handler asked -- or, `instance` naming one still open, that one.
+   So a reconnect finds the same instance, its agents attached and its task kept. No key of its own: the manifest's
+   `instances` says what "the same" is.
+5. **The connection says whether it runs.** Connected: its tools reach it, its calls are served. Gone: its instances
+   stay open and say so; a call to one of its tools answers "<label> isn't running"; calls waiting fail `gone`. A newer
+   connection of the same app takes over, the older closed.
+6. **Its tools** are listed to agents whether it runs or not (the user's choice), each call to an offline app's
+   answering that it isn't running.
+7. **A place in the tree** (C3): the hello may name a folder; on the instance's first connection Galaxia makes it if
+   new (`tree.make`) and files the window there (`tree.move`), as the Sidebar does -- no task made: a window alone needs
+   none, and a group's app is in none (relationships/access/task_links.ts). After that the user's moves win;
+   `instances.place` moves it on the app's asking.
+8. **An app with a window of its own** (C3): its hello gives its pid, its bundle id on macOS and a URL scheme. A click
+   on its row, a link to it, its notification or an intent for it brings that window forward instead of opening a
+   panel, and calls its `show` handler (the link, if any). Since macOS 14 only the app in front may hand activation on
+   (`NSApp.yieldActivation(to:)`, then `activate`), so the desktop app does it, by a small native helper, checking
+   which app is in front after (macOS answers yes either way); in a browser the page opens the app's URL scheme (asked
+   once by the browser); neither: its UI in the page if it gave one, else said. Offline: started by its `launch`
+   command (the hello's, the user's choice), then shown.
+9. **Schedules move into the SDK** (C4), the same rules (catch-up, retries); apps/schedules.ts and
+   `<home>/app_schedules.json` go, and a hosted app with schedules starts with the platform.
+10. **No shared disk assumed** (C4): a file answer is its bytes, not a path; a connected app keeps its data where it
+    chooses; paths in calls (`caller.folder`) are the agents' machine's (step 23's machine and path).
+11. **The UI is the app's** (C4): it serves its own; the hello gives its address for the page's frame; the panel's
+    calls go through the app's connection; the panel kit becomes a package apps include.
+12. **Context sources over the same connection** (C5): the context service's ask a handler, through the router, with
+    its deadline (asking.py's DEADLINE, 0.2 s); after it the agent layer talks to no app directly.
+
+##### 2. C1, what is built now
+
+- **The platform.** connections/http/http.ts: `/apps/connect` (refused with an Origin, or a Host not naming this host),
+  handed to the gate's Sockets' `app`. apps/connected.ts (`Connected`, made in main.ts): the apps that connected, each
+  one's last manifest kept (galaxia.db's `connected_apps`) and read with no panel of Galaxia's and no folder -- and, its
+  `[backend]` left out, the connection for one, so its tools may be its backend's; `over(installer)` the installed apps
+  with these beside them (an installed app's name its own), which the host, relationships/ and the gate's principals
+  read, so the host's `find` needs no change and a connected app is never first party; `socket` and `connect` the
+  hellos -- refused, saying why: no manifest, one that does not parse or asks a system capability or slot, an
+  installed app's name (C2 joins them), another major -- then its instance as apps.open gives it. apps/backends/
+  dialed.ts: the BackendProcess over the connection it has now -- `connection()` it, or `gone` "<label> isn't
+  running"; a newer one takes over; `overSocket` a socket's transport as the connection's ends. backends/
+  connection.ts takes MessageEnds (whole messages) beside a pipe's, and Galaxia's hello made from the app's.
+  hosted.ts's `backendOf` gives a connected app's backend (Starts' `dialed`), never a process. apps.ts: `hasBackend`
+  true for one while it is connected (closing, sleeping, folding and attaching it told only then); a backend's call
+  served by backends/streamed.ts's `servedCall`, which both kinds share (apps.ts 8 lines shorter than before).
+- **The SDK** (galaxia_app): `connect()` in a process Galaxia did not start dials in (dial.py: discovery as above --
+  GALAXIA_HOME set, that home's alone, so a test's home never finds the user's -- a WebSocket client of the standard
+  library's, the protocol's framing over it); its manifest its folder's app.toml (or given); the connection lost, it
+  dials again, waiting longer each time, its hello the same and naming the instance it last heard of, its handlers kept
+  (Session's `reattached`), each `events.on` following again; meanwhile a call raises `Gone` "not connected",
+  `galaxia.connected` says so, and its followers wait. `galaxia.close()` ends it. A process an app runs is no app of its
+  own (GALAXIA_APP_PARENT, set by the library in both kinds): its connect() refuses, as a hosted app's child's always
+  did. Hosted apps keep their pipes (C2).
+- **The protocol, 1.7:** the hello's `manifest`, `group`, `folder`, `instance`; the wire's README section says the
+  WebSocket; tests/galaxia_schema/1.7.json (the public calls unchanged).
+- **Tests:** galaxia/platform/test/connected.test.ts (the hello read and refused, kept and listed, a connection over a
+  socket both ways, taken over, gone), http.test.ts (the route), tests/test_connected_apps.py (an app started as a user
+  would, against a platform on a test home: its instance opened by its handler, its tool called, killed -- "Memo isn't
+  running", the instance kept -- started again, the same instance; an installed app's name refused, the app stopping),
+  tests/test_galaxia_program.py (connect() outside Galaxia runs without one; a child refused).
+
+##### 3. On a window (27.2)
+
+As 27.2 built it ("As built (27.1, 27.2)" above): a window's address is in its own folder,
+`<home>/windows/<machine>/run/address.json`, and the home's `run/address.json` stays the home's own platform's; the
+window passes every route of its page's port to the main.
+
+- **Which a program finds first:** the home's own. With nothing set, the SDK reads `$GALAXIA_HOME/run/address.json`,
+  else `~/.galaxia/run/address.json`: the Galaxia of the machine it runs on, a window being something the user opened
+  onto another. A program reaches a window's main by `GALAXIA_HOME=<home>/windows/<machine>` (that folder's
+  `run/address.json`) or `GALAXIA_URL`, or the address given to `connect`.
+- **Through the window:** `/apps/connect` dialed at a window reaches the main's, so the app is the main's, running on
+  this machine, each message crossing the link once; its paths are not the main's agents' (10 above).
+- **Left for 27.3:** the window rewrites every text frame of a socket it passes (window.ts's `joined`: origins in and
+  out), a connected app's too, so an app's message naming a window's or the main's origin is changed on the way. An
+  app's messages are its data: passing `/apps/connect` as it comes is one condition there, its owner's to make.
+- **27.3 after C2:** a backend on the window's machine is a process its supervisor starts with `GALAXIA_URL` the
+  window's, dialing in through it -- no attaching of its own.
+
+##### 4. Phases
+
+| Phase | What | Shows it works |
+|---|---|---|
+| C1 | `/apps/connect`; the SDK's connect anywhere, discovery, reconnect, offline; the hello's manifest and instance; offline instances. Hosted apps keep their pipes | Paper news from a terminal: agents get its tools, its agent picks papers |
+| C2 | Hosted apps dial in too; the pipes go | every first-party and default app passes its tests unchanged |
+| C3 | A place in the tree; the window, `show` and `launch`; the page's click; the desktop app's activation | a standalone Notes window comes forward from its row and from an `ag://notes/...` link |
+| C4 | Schedules in the SDK; files as bytes; the UI from the app's own address; the panel kit a package | Paper news's listing runs on its own clock; Notes' panel served by Notes |
+| C5 | Context sources over the connection | File activity started outside Galaxia still feeds `files_changed` |
+
+##### 5. Choices
+
+Settled by the user (2026-12-05): access control out of scope for now; a `launch` command in the hello; an offline
+app's tools listed. Open, before C3: how reliably the desktop app's yield-then-activate brings an app forward on macOS
+15, and whether a browser asks only once for a URL scheme -- a small test with the native helper.
+
 #### Step 29: an item in a window of its own
 
 **The user's, 2026-12-05.** In the desktop app, an app's panel or an actor's pane dragged out of the window becomes a

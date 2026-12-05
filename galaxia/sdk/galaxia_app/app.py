@@ -423,6 +423,21 @@ class Galaxia(calls.GalaxiaParts):
         """Whether the platform serves `call` (its hello's list): a newer call, on an older platform, it may not."""
         return call in self._calls
 
+    @property
+    def connected(self) -> bool:
+        """Whether it is connected to Galaxia now: an app Galaxia did not start (step 28) may not be -- its calls then
+        fail Gone ("not connected"), and it connects again by itself."""
+        return self._session.up()
+
+    def close(self) -> None:
+        """An app Galaxia did not start: its connection closed and not made again, so `run()` returns. (One Galaxia
+        started ends when the platform closes its connection.)"""
+        s = self._session
+        if s.dialer is not None:
+            s.dialer.close()
+        if s.conn is not None:
+            s.conn.close()
+
     def takes_over(self, fn: Callable[[Instance], int]) -> Callable:
         """fn(instance): an instance of an app its manifest `replaces` (that app gone) -> how much it wants it (0: not
         at all; the default, 1). A decorator too."""
@@ -432,10 +447,16 @@ class Galaxia(calls.GalaxiaParts):
     def run(self) -> None:
         """Its handlers served -- those it registered; a call that came before now, waiting for it, answered first --
         until the platform closes the connection (or the platform goes): then it returns, and what follows it in the
-        program is its cleanup."""
+        program is its cleanup. An app Galaxia did not start (step 28) runs on through lost connections, connecting
+        again, until `close()` (or Galaxia refuses it)."""
         s = self._session
         s.started.set()
-        if s.conn is not None:
+        if s.dialer is not None:
+            while not s.dialer.stopped.wait(1.0):
+                pass
+            if s.conn is not None:
+                s.conn.close()
+        elif s.conn is not None:
             s.conn.wait()
         with s.lock:
             followers, each = list(s.followers), list(s.each)
@@ -464,6 +485,9 @@ class Session:
         self.failed: Optional[BaseException] = None
         self.timeout: Optional[float] = None             # how long a call waits for its answer (None: as long as it
                                                          # takes; the connection's end fails it)
+        self.dialer: Any = None                          # (step 28) an app Galaxia did not start: its connections
+        self.redials = False                             # ... made again once lost: its followers wait for them
+        self.last_instance = ""                          # the instance it last heard of, named on connecting again
 
     def register(self, handler: str, fn: Callable, key: Optional[str] = None) -> None:
         if key is None:
@@ -498,6 +522,7 @@ class Session:
 
     def _seen(self, instance: Instance) -> None:
         """An instance the app learnt of (a handler's call named it): followed by each `galaxia.events.on`."""
+        self.last_instance = instance.id
         with self.lock:
             each = list(self.each)
         for e in each:
@@ -710,10 +735,60 @@ def _session(setup: Optional[Callable[["Galaxia"], Any]], reader: Any, writer: A
 
 _PROCESS: Optional[Galaxia] = None
 _PROCESS_LOCK = threading.Lock()
+#: (step 28) what a process an app runs inherits: the app's name -- a child of an app's is no app of its own, so its
+#: connect() refuses (else it would connect as its parent, and take its connection over)
+CHILD_ENV = "GALAXIA_APP_PARENT"
+#: (step 28) the group an app Galaxia did not start puts its instance in, where connect() names none
+GROUP_ENV = "GALAXIA_GROUP"
+
+
+def _dialed(url: Optional[str], manifest: Any, group: Optional[str], folder: Optional[str]) -> Galaxia:
+    """(step 28) The `galaxia` object of an app Galaxia did not start: its manifest read (dial.py's `manifest_data`),
+    connected to the Galaxia it finds (`dial.address`) -- or not yet: then it runs without one, its calls failing
+    Gone ("not connected") -- and connected again, its handlers kept, each time its connection is lost."""
+    from . import dial
+    data = dial.manifest_data(manifest)
+    name = str(data.get("name") or "")
+    if not name:
+        raise GalaxiaError("its manifest names no app (`name`)", "invalid")
+    group = group or os.environ.get(GROUP_ENV) or None
+    os.environ[CHILD_ENV] = name                     # (its children: no app of their own)
+    s = Session(name)
+    s.redials = True
+    s.label = str(data.get("label") or name)
+    s.galaxia = Galaxia(s)
+
+    def say(text: str) -> None:
+        print(f"{name}: {text}", file=sys.stderr, flush=True)
+
+    def connected(reader: Any, writer: Any) -> bool:
+        conn = Connection(reader, writer, APP, serve=s.serve, name=name)
+        mine: Dict[str, Any] = {"protocol": VERSION, "app": name, "library": LIBRARY, "manifest": data,
+                                "pid": os.getpid()}
+        for key, value in (("group", group), ("folder", folder), ("instance", s.last_instance)):
+            if value:
+                mine[key] = value
+        peer = conn.exchange(mine, first=True,
+                             check=lambda theirs: refusal(VERSION, theirs.get("protocol"), "Galaxia", name))
+        conn.start()
+        s.conn = conn
+        s.reattached(peer)
+        say(f"connected to Galaxia ({dial.address(url)})")
+        with s.lock:
+            each = list(s.each)
+        for e in each:                               # (each instance open now followed: one it had, from its place)
+            threading.Thread(target=e.start, name=f"galaxia-{name}-follows", daemon=True).start()
+        return True
+
+    s.dialer = dial.Dialer(url, connected, say)
+    s.dialer.dial()
+    s.dialer.start(lambda: s.conn)
+    return s.galaxia
 
 
 @overload
-def connect() -> Galaxia: ...
+def connect(*, url: Optional[str] = None, manifest: Any = None, group: Optional[str] = None,
+            folder: Optional[str] = None) -> Galaxia: ...
 
 
 @overload
@@ -721,11 +796,20 @@ def connect(setup: Callable[["Galaxia"], Any], reader: Any, writer: Any, name: s
 
 
 def connect(setup: Optional[Callable[["Galaxia"], Any]] = None, reader: Any = None, writer: Any = None,
-            name: Optional[str] = None) -> Any:
-    """`connect()`: this process's `galaxia` object -- the first call says hello to the platform over the process's
-    stdin and stdout; every later one, from any module or thread, gives the same object. Its handlers are served once
-    the program says `galaxia.run()`. GalaxiaError (kind "not_started"): a process the platform did not start. The
-    platform refusing it (another major): said on stderr, and the process ends (exit status 3).
+            name: Optional[str] = None, *, url: Optional[str] = None, manifest: Any = None,
+            group: Optional[str] = None, folder: Optional[str] = None) -> Any:
+    """`connect()`: this process's `galaxia` object -- the first call says hello to the platform; every later one, from
+    any module or thread, gives the same object. Its handlers are served once the program says `galaxia.run()`.
+
+    - A process the platform started says hello over its stdin and stdout. The platform refusing it (another major):
+      said on stderr, and the process ends (exit status 3).
+    - (step 28) Any other process connects to the Galaxia it finds -- `url`, else GALAXIA_URL, else the home's
+      run/address.json ($GALAXIA_HOME, else ~/.galaxia) -- saying who it is: its manifest (`manifest`: a dict, an
+      app.toml or its folder; else GALAXIA_MANIFEST, else ./app.toml), and where its instance goes (`group`, else
+      GALAXIA_GROUP, else [start] group, else "default"; `folder`, for an app opened per folder). None found, or its
+      connection lost: it runs on, its calls failing Gone ("not connected"), and connects again by itself
+      (`galaxia.connected`, `galaxia.close()`).
+    - A child of an app's process (CHILD_ENV): GalaxiaError (kind "not_started") -- it is no app of its own.
 
     `connect(setup, reader, writer, name)` (a function given the object): the Session over those -- what FakeGalaxia
     connects an app with."""
@@ -736,9 +820,12 @@ def connect(setup: Optional[Callable[["Galaxia"], Any]] = None, reader: Any = No
         if _PROCESS is not None:
             return _PROCESS
         label = _STARTED_AS or os.environ.get(NAME_ENV) or ""
+        if not label and os.environ.get(CHILD_ENV):
+            raise GalaxiaError(f"not started by Galaxia: a process {os.environ[CHILD_ENV]} started is no app of its own "
+                               "(test an app with galaxia_app.testing's FakeGalaxia)", "not_started")
         if not label:
-            raise GalaxiaError("not started by Galaxia: run it from the platform, or test it with galaxia_app.testing "
-                               "(FakeGalaxia)", "not_started")
+            _PROCESS = _dialed(url, manifest, group, folder)
+            return _PROCESS
         reader, writer = take_stdio()
         held_clock()
         try:
@@ -790,6 +877,8 @@ def take_stdio() -> tuple:
     global _STDIO, _STARTED_AS
     if _STDIO is None:
         _STARTED_AS = os.environ.pop(NAME_ENV, None) or _STARTED_AS
+        if _STARTED_AS:
+            os.environ[CHILD_ENV] = _STARTED_AS          # (its children: no app of their own, step 28)
         sys.stdout.flush()
         out_fd, in_fd = os.dup(1), os.dup(0)
         os.dup2(2, 1)                                # fd 1 the log from now on: nothing printed reaches the protocol

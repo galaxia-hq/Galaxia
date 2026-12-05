@@ -25,6 +25,8 @@ import { serveFile } from "./file_ranges.ts";
 import { follow, SocketTransport } from "./socket_frames.ts";
 
 export const PATH = "/_galaxia/ws";
+/** (step 28) where an app Galaxia did not start connects, on the page's port */
+export const APPS_CONNECT = "/apps/connect";
 /** a page on the host's own machine (the addresses a loopback request comes from) */
 export const LOOPBACK = new Set(["127.0.0.1", "::1", "localhost", "::ffff:127.0.0.1"]);
 /** how long a connection is kept open with nothing asked: a terminal's keys reuse it */
@@ -329,6 +331,18 @@ export class Http implements Routes {
       this.wss.handleUpgrade(req, socket, head, (ws: WebSocket) =>
         follow(ws, this.o.sockets.page(new SocketTransport(ws))),
       );
+      return;
+    }
+    if (path === APPS_CONNECT) {
+      // (step 28) an app Galaxia did not start, connecting: no page's (a browser always says its Origin), to this
+      // host as named -- its messages as a panel's socket carries them
+      const sockets = this.o.sockets;
+      if (!sockets.app || headers.origin || !namedHere(headers.host, this.listening)) return refuse();
+      this.wss.handleUpgrade(req, socket, head, (ws) => {
+        const c = sockets.app ? sockets.app(new SocketTransport(ws)) : null;
+        if (!c) return ws.close(1008);
+        follow(ws, c);
+      });
       return;
     }
     if (path === "/api/desktop") {

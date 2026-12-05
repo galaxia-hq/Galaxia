@@ -1,8 +1,9 @@
 """An app's backend as a plain program (galaxia_app's `connect()`, `galaxia.run()`): started by the platform as its
 manifest's command says, its prints -- even as it is imported -- the log's, one object for every connect(), its
 handlers registered by decorators, served once it runs and until the platform closes the connection, what follows
-run() its cleanup; its children inheriting neither the connection nor the platform's mark; connect() elsewhere refused,
-saying so; FakeGalaxia given its setup function, as its program gives it connect()'s object."""
+run() its cleanup; its children inheriting neither the connection nor the platform's mark, and refused as no app of
+their own; connect() elsewhere connecting to the Galaxia it finds, or running without one (step 28); FakeGalaxia given
+its setup function, as its program gives it connect()'s object."""
 
 import json
 import os
@@ -127,15 +128,29 @@ class ProgramTest(unittest.TestCase):
         self.assertIn("said after the import", log)
 
     def test_connect_where_galaxia_did_not_start_it(self):
+        """(step 28) A process Galaxia did not start connects to the Galaxia it finds -- none here (a home with no
+        platform): it runs without one, its calls failing Gone ("not connected"), until it closes; a child of an app's
+        process is still refused, being no app of its own."""
         self.assertNotIn(NAME_ENV, os.environ)
-        with self.assertRaises(GalaxiaError) as ctx:
-            connect()
-        self.assertEqual(ctx.exception.kind, "not_started")
-        self.assertIn("not started by Galaxia", str(ctx.exception))
-        done = subprocess.run([sys.executable, "-m", "plain"], cwd=self.folder, capture_output=True, text=True,
-                              env={**os.environ, "PYTHONPATH": LIBRARY, "PLAIN_DONE": self.folder}, timeout=60)
-        self.assertNotEqual(done.returncode, 0)
-        self.assertIn("not started by Galaxia", done.stderr)
+        home = tempfile.mkdtemp()
+        env = {**os.environ, "PYTHONPATH": LIBRARY, "GALAXIA_HOME": home}
+        env.pop("GALAXIA_URL", None)
+        env.pop("GALAXIA_APP_PARENT", None)
+        script = ("from galaxia_app import Gone, connect\n"
+                  "g = connect()\n"
+                  "print(g.app, g.connected)\n"
+                  "try:\n g.instances.list()\nexcept Gone as e:\n print('gone:', e)\n"
+                  "g.close()\ng.run()\nprint('closed')\n")
+        done = subprocess.run([sys.executable, "-c", script], cwd=self.folder, capture_output=True, text=True,
+                              env=env, timeout=60)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.stdout.splitlines(), ["plain False", "gone: instances.list: not connected", "closed"])
+        self.assertIn("no Galaxia found", done.stderr)
+        child = subprocess.run([sys.executable, "-c", "import galaxia_app\ntry:\n galaxia_app.connect()\n"
+                                "except galaxia_app.GalaxiaError as e:\n print(e.kind)"],
+                               cwd=self.folder, capture_output=True, text=True, timeout=60,
+                               env={**env, "GALAXIA_APP_PARENT": "plain"})
+        self.assertEqual(child.stdout.strip(), "not_started")
 
 
 def setup(galaxia):

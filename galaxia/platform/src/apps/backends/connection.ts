@@ -1,5 +1,6 @@
 // The apps' protocol over a backend's two ends, Galaxia's side (galaxia_interface's protocol.py's Connection; process.ts's
-// module doc): a supervisor's process, its stdin and stdout over the supervisor's `stream` (supervised.ts).
+// module doc): a supervisor's process, its stdin and stdout over the supervisor's `stream` (supervised.ts); or (step
+// 28) an app that connected, its WebSocket's messages whole (MessageEnds: connections/http/'s socket, dialed.ts).
 // The app's hello read first, Galaxia's sent after -- `refused` in it where the app speaks another major -- then
 // requests both ways (@galaxia/protocol's Peer, Galaxia's ids even), each call the app makes served as it comes; the
 // other side gone fails every call waiting ("gone"), ends every stream, cancels every stream being answered.
@@ -22,6 +23,19 @@ export interface Ends {
   output: Writable;
   close?: () => void;
 }
+
+/** (step 28) Ends that carry whole messages, their bytes in place (a connected app's WebSocket): `send` one, as it is
+ * (Error: not something they carry); `hold`, what comes in handed to `take` from now on, and their end to `ended`;
+ * `close`, let go of. */
+export interface MessageEnds {
+  send(m: Message): void;
+  hold(take: (m: Message) => void, ended: (why: string) => void): void;
+  close(): void;
+}
+
+/** Galaxia's hello, or how to make it from the app's (a connected app's: its calls are known once its hello says who it
+ * is). */
+export type Mine = Record<string, unknown> | ((theirs: Record<string, unknown>) => Record<string, unknown>);
 
 /** Why a side speaking protocol `mine` can't work with one speaking `theirs` (protocol.py's `refusal`); null: it can.
  * */
@@ -52,13 +66,13 @@ export class Connection {
   why = "";
   /** the app's hello, once read */
   theirs: Record<string, unknown> | null = null;
-  private io: Ends;
+  private io: Ends | MessageEnds;
   private hello: { resolve: (m: Message) => void; reject: (e: Error) => void } | null = null;
   /** a reattach's: what the app sends before its hello again (its attachment before's) passed over */
   private skipping = false;
   private ends: ((why: string) => void)[] = [];
 
-  constructor(io: Ends, name: string, serve: Serve) {
+  constructor(io: Ends | MessageEnds, name: string, serve: Serve) {
     this.io = io;
     this.name = name;
     this.peer = new Peer({
@@ -69,6 +83,15 @@ export class Connection {
       serve: (call, args, incoming) => serve(call, args, incoming, this.serial),
       ready: () => this.drained(),
     });
+    if ("hold" in io) {
+      io.hold(
+        (m) => {
+          if (!this.closed) this.take(m);
+        },
+        (why) => this.lost(why),
+      );
+      return;
+    }
     const reader = new LineReader();
     io.input.on("data", (chunk: Buffer) => {
       if (this.closed) return;
@@ -114,6 +137,14 @@ export class Connection {
 
   private write(m: Message): void {
     if (this.closed) throw failed("gone", `${this.name} is closed (${this.why})`);
+    if ("hold" in this.io) {
+      try {
+        this.io.send(m);
+      } catch (err) {
+        throw failed("invalid", `not something the protocol carries: ${(err as Error).message}`);
+      }
+      return;
+    }
     let bytes: Uint8Array;
     try {
       bytes = encode(m);
@@ -129,6 +160,7 @@ export class Connection {
   }
 
   private drained(): Promise<void> | null {
+    if ("hold" in this.io) return null; // (a socket's: its frames queued in order, none held back)
     const s = this.io.output;
     if (!s.writableNeedDrain) return null;
     return new Promise((resolve) => {
@@ -143,12 +175,10 @@ export class Connection {
   }
 
   /** The hellos, Galaxia's side (protocol.py's `exchange(first=False)`): the app's read, `check` reading it -- what it
-   * says is why the app is refused, sent in Galaxia's hello as `refused` -> the app's hello. A GalaxiaError: refused,
-   * gone (it ended before saying hello), invalid. */
-  exchange(
-    mine: Record<string, unknown>,
-    check: (theirs: Record<string, unknown>) => string | null,
-  ): Promise<Record<string, unknown>> {
+   * says is why the app is refused, sent in Galaxia's hello as `refused` -> the app's hello. `mine` may be made from the
+   * app's hello, after `check` (a connected app's calls). A GalaxiaError: refused, gone (it ended before saying hello),
+   * invalid. */
+  exchange(mine: Mine, check: (theirs: Record<string, unknown>) => string | null): Promise<Record<string, unknown>> {
     return new Promise<Message>((resolve, reject) => {
       if (this.closed) return reject(failed("gone", `${this.name}: it ended before saying hello`));
       this.hello = { resolve, reject };
@@ -160,7 +190,8 @@ export class Connection {
     }).then((m) => {
       const theirs = m.hello as Record<string, unknown>;
       const said = check(theirs);
-      this.write({ hello: { ...mine, ...(said ? { refused: said } : {}) } });
+      const ours = typeof mine === "function" ? (said ? {} : mine(theirs)) : mine;
+      this.write({ hello: { ...ours, ...(said ? { refused: said } : {}) } });
       if (said) {
         this.lost(said);
         throw failed("refused", said);
@@ -239,7 +270,8 @@ export class Connection {
     this.why = why;
     this.peer.gone(`${this.name}: ${why}`);
     try {
-      if (this.io.close) this.io.close();
+      if ("hold" in this.io) this.io.close();
+      else if (this.io.close) this.io.close();
       else this.io.output.end();
     } catch {
       // (closed already)

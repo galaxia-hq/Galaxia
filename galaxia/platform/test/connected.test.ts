@@ -1,0 +1,212 @@
+// apps/ (step 28): the apps that connected -- an app's hello read and refused or kept (apps/connected.ts), the installed
+// apps with these beside them, a connected app's backend its connection (apps/backends/dialed.ts), and a connection
+// over a socket's whole messages (apps/backends/connection.ts's MessageEnds): the hellos, its instance opened, a call
+// both ways, the app gone and a newer connection taking over.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { after, before, describe, it } from "node:test";
+import type { Manifest } from "@galaxia/protocol";
+import { Connected, type AppsHost } from "../src/apps/connected.ts";
+import type { AppPlaces, Instance } from "../src/interfaces/apps.ts";
+import type { Transport } from "../src/interfaces/dispatch.ts";
+import type { Found, InstalledApps } from "../src/interfaces/installer.ts";
+import { Store } from "../src/shared/store.ts";
+
+const TMP = fs.realpathSync(process.env.TMPDIR || os.tmpdir());
+
+/** A connected app's app.toml, as its hello carries it. */
+const MEMO = {
+  name: "memo",
+  label: "Memo",
+  version: "1",
+  description: "notes an agent keeps",
+  instances: "one",
+  galaxia: "1.2",
+  backend: { command: ["python", "-m", "memo"] },
+  panel: { entry: "panel/index.html" },
+  tools: [{ name: "add", description: "a line added", input_schema: { type: "object" } }],
+};
+const hello = (manifest: unknown = MEMO, more: Record<string, unknown> = {}) => ({
+  hello: { protocol: "1.7", app: "memo", library: "test", manifest, ...more },
+});
+
+/** A socket as the gate's Sockets hand it: what is sent kept, waited for; closed with. */
+class Fake implements Transport {
+  sent: Record<string, unknown>[] = [];
+  closedWith: number | null = null;
+  private waiters: (() => void)[] = [];
+  send(m: Record<string, unknown>): Promise<void> {
+    this.sent.push(m);
+    for (const w of this.waiters.splice(0)) w();
+    return Promise.resolve();
+  }
+  close(code: number): void {
+    this.closedWith = code;
+  }
+  async next(test: (m: Record<string, unknown>) => boolean): Promise<Record<string, unknown>> {
+    for (;;) {
+      const got = this.sent.find(test);
+      if (got) return got;
+      await new Promise<void>((ok) => this.waiters.push(ok));
+    }
+  }
+}
+
+/** The installer's apps: `names` installed, none first party. */
+const installedOf = (names: string[]): InstalledApps => {
+  const apps = new Map<string, Manifest>();
+  for (const n of names) apps.set(n, { name: n, label: n, folder: `/apps/${n}` } as unknown as Manifest);
+  const found = { apps, broken: new Map() } as unknown as Found;
+  return { found: () => found, firstParty: () => true, origin: () => "home" };
+};
+
+let dir = "";
+before(() => {
+  dir = fs.mkdtempSync(path.join(TMP, "gx-connected-"));
+});
+after(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+const made = (name: string) => {
+  const folder = path.join(dir, name);
+  fs.mkdirSync(path.join(folder, "apps"), { recursive: true });
+  const store = new Store(path.join(folder, "galaxia.db"));
+  return { store, apps: path.join(folder, "apps") };
+};
+
+describe("an app's hello", () => {
+  it("is refused with no manifest, one that does not parse, a system capability, an installed app's name, another major", () => {
+    const { store, apps } = made("check");
+    const c = new Connected(store, apps, async () => ({}));
+    const installed = (n: string) => n === "notes";
+    assert.match(c.check({ protocol: "1.7", app: "x" }, installed) as string, /no manifest/);
+    assert.match(c.check(hello({ ...MEMO, instances: "sometimes" }).hello, installed) as string, /instances/);
+    assert.match(
+      c.check(hello({ ...MEMO, capabilities: { chat: true } }).hello, installed) as string,
+      /only an app that comes with Galaxia/,
+    );
+    assert.match(c.check(hello({ ...MEMO, name: "notes" }).hello, installed) as string, /is installed here/);
+    assert.match(c.check({ ...hello().hello, protocol: "2.0" }, installed) as string, /different major/);
+  });
+
+  it("is read: its name, its manifest held with no panel of Galaxia's and no folder", () => {
+    const { store, apps } = made("read");
+    const c = new Connected(store, apps, async () => ({}));
+    const said = c.check(hello().hello, () => false);
+    assert.equal(typeof said, "object");
+    if (typeof said === "string") return;
+    assert.equal(said.name, "memo");
+    assert.equal(said.manifest.panel, null);
+    assert.equal(said.manifest.folder, null);
+    assert.equal(said.manifest.tools[0].name, "add");
+  });
+});
+
+describe("the apps that connected", () => {
+  it("are kept, read again by the next platform, found beside the installed ones -- an installed app's name its own -- and never first party", () => {
+    const { store, apps } = made("kept");
+    const c = new Connected(store, apps, async () => ({}));
+    c.keep("memo", MEMO, 1);
+    c.keep("notes", { ...MEMO, name: "notes", label: "Notes, as it connected" }, 1);
+    const again = new Connected(store, apps, async () => ({}));
+    assert.deepEqual([...again.manifests().keys()].sort(), ["memo", "notes"]);
+    const listed = again.over(installedOf(["notes"]));
+    const found = listed.found().apps;
+    assert.deepEqual([...found.keys()].sort(), ["memo", "notes"]);
+    assert.equal(found.get("notes")?.folder, "/apps/notes"); // (the installed one)
+    assert.equal(listed.firstParty(found.get("memo") as Manifest), false);
+    assert.equal(again.holds("memo"), true);
+    assert.equal(again.holds("notes"), false);
+    assert.equal(again.dialed("notes"), null);
+  });
+});
+
+describe("a connected app's connection", () => {
+  it("says the hellos, opens its instance, carries calls both ways; gone, its calls say it isn't running; a newer one takes over", async () => {
+    const { store, apps } = made("connection");
+    const c = new Connected(store, apps, async () => ({ cli: { gatherer: "main" } }));
+    c.over(installedOf([]));
+    const opened: unknown[][] = [];
+    const served: unknown[][] = [];
+    let finds = 0;
+    const places = {
+      open: (app: string, group: string, folder: string | null, _args: unknown, by: string) => {
+        opened.push([app, group, folder, by]);
+        return Promise.resolve({ id: "i1", app, gatherer: group, folder, title: "", data: {}, name: "" } as Instance);
+      },
+      find: () => Promise.reject(new Error("not open")),
+    } as unknown as AppPlaces;
+    const host: AppsHost = {
+      o: {
+        serve: (app, call, args) => {
+          served.push([app, call, args]);
+          return Promise.resolve({ answered: call });
+        },
+        callsServed: (app) => (app === "memo" ? ["agents.send", "data.folder"] : []),
+        clock: { now: () => 100 } as never,
+      },
+      places,
+      find: () => void finds++,
+      say: () => {},
+    };
+    c.attach(host);
+
+    // the hellos: Galaxia's lists the calls it serves the app; its instance opened in [start] group
+    const t = new Fake();
+    const side = c.socket(t);
+    side.receive(hello());
+    const ours = (await t.next((m) => "hello" in m)).hello as Record<string, unknown>;
+    assert.equal(ours.protocol, "1.7");
+    assert.deepEqual(ours.calls, ["agents.send", "data.folder"]);
+    assert.equal(ours.refused, undefined);
+    assert.equal(finds, 1);
+    for (let n = 0; n < 50 && !opened.length; n++) await new Promise((ok) => setTimeout(ok, 5));
+    assert.deepEqual(opened, [["memo", "main", null, "user"]]);
+    const p = c.dialed("memo");
+    assert.ok(p && p.connected);
+
+    // a call of the app's, served as the app's; a handler asked of it, answered
+    side.receive({ id: 1, call: "data.folder", args: {} });
+    const reply = await t.next((m) => m.reply === 1);
+    assert.deepEqual(reply.value, { answered: "data.folder" });
+    assert.deepEqual(served[0].slice(0, 2), ["memo", "data.folder"]);
+    const asked = p.request("tool", { tool: "add", args: { text: "hi" } }, 5);
+    const request = await t.next((m) => m.call === "tool");
+    side.receive({ reply: request.id, value: { content: [{ type: "text", text: "added" }] } });
+    assert.deepEqual(((await asked) as { value: unknown }).value, { content: [{ type: "text", text: "added" }] });
+
+    // a newer connection takes over: the one before closed
+    const t2 = new Fake();
+    const side2 = c.socket(t2);
+    side2.receive(hello());
+    await t2.next((m) => "hello" in m);
+    for (let n = 0; n < 50 && t.closedWith === null; n++) await new Promise((ok) => setTimeout(ok, 5));
+    assert.equal(t.closedWith, 1000);
+    side.closed(); // (the older socket's end: the newer is still the app's)
+    assert.ok(p.connected);
+
+    // gone: its calls answer that it isn't running
+    side2.closed();
+    assert.equal(p.connected, false);
+    await assert.rejects(p.connection(), /Memo isn't running/);
+  });
+
+  it("is refused, its socket closed, when its hello carries no manifest", async () => {
+    const { store, apps } = made("refused");
+    const c = new Connected(store, apps, async () => ({}));
+    c.over(installedOf([]));
+    c.attach({
+      o: { serve: () => Promise.resolve(null), callsServed: () => [], clock: { now: () => 1 } as never },
+      places: {} as AppPlaces,
+      find: () => {},
+      say: () => {},
+    });
+    const t = new Fake();
+    c.socket(t).receive({ hello: { protocol: "1.7", app: "x", library: "test" } });
+    const ours = (await t.next((m) => "hello" in m)).hello as Record<string, unknown>;
+    assert.match(String(ours.refused), /no manifest/);
+    assert.equal(t.closedWith, 1000);
+    assert.equal(c.manifests().size, 0);
+  });
+});

@@ -103,8 +103,9 @@ record in `tests/galaxia_schema/`), then `pnpm gen:kit`, `pnpm gen:app` and `pyt
 
 ## The wire
 
-An app's backend speaks to Galaxia over its stdin and stdout; a panel over its own WebSocket (`/_galaxia/ws` on its
-app's origin). Both carry the same messages.
+An app's backend speaks to Galaxia over its stdin and stdout -- or, an app Galaxia did not start (1.7), over a
+WebSocket on the platform's address (below, "A connected app") -- and a panel over its own WebSocket (`/_galaxia/ws` on
+its app's origin). All carry the same messages.
 
 - **A message** is one JSON object: on a pipe, one line (`\n` after it); on a WebSocket, one text frame.
 - **Bytes** are never base64. A message holding bytes says `"bytes": n`, and exactly n raw bytes follow it -- on a pipe
@@ -116,7 +117,7 @@ app's origin). Both carry the same messages.
 
 | Message | What |
 |---|---|
-| `{"hello": {"protocol", "app", "library", "reattach"}}` | the app's first message (a panel's: `protocol`, `library`); `"reattach": true`, it takes a reattach (below) |
+| `{"hello": {"protocol", "app", "library", "reattach"}}` | the app's first message (a panel's: `protocol`, `library`); `"reattach": true`, it takes a reattach (below); (1.7) a connected app's also `manifest`, and `group`, `folder`, `instance` where it says them (below) |
 | `{"hello": {"protocol", "calls", "pid"}}` | Galaxia's answer: the calls it serves this app (its system calls only to a first party app), or with `"refused"`, why it refuses the app, and the end; (1.6) `pid`, the platform's process -- a backend run by a supervisor has the supervisor for its parent (GALAXIA_PLATFORM_PID in its environment says it until a hello does) |
 | `{"hello": {"protocol", "calls", "reattach": true}}` | Galaxia, mid-session: attached to the app's process again (below); the app answers with its hello again |
 | `{"id", "call", "args"}` | a request, either way: a call of the definition's, or a handler's |
@@ -158,9 +159,35 @@ app's origin). Both carry the same messages.
 environment's, `<folder>/.venv`, else Galaxia's own Python with the SDK's folder first on `PYTHONPATH`; a first `node`:
 the Node on PATH, running a TypeScript app's one built file, `@galaxia/app` in it), its stdin and
 stdout the protocol's, its stderr its log. Its environment marks it: `GALAXIA_APP`, the app's name (a process started
-otherwise is no app: the SDK's `connect()` refuses there); `GALAXIA_CLOCK_BEHIND`, seconds its clock is held behind the
+otherwise connects, below); `GALAXIA_CLOCK_BEHIND`, seconds its clock is held behind the
 computer's (a test harness's fixed clock), where set. Its children inherit neither the pipes nor the mark. The app
 speaks first (its hello); the server answers with its own, then either side asks.
+
+**A connected app** (1.7; DESIGN.md, step 28). A process Galaxia did not start connects to it: a WebSocket to
+`/apps/connect` on the platform's address -- the one given, else `GALAXIA_URL`, else `url` in
+`$GALAXIA_HOME/run/address.json` (GALAXIA_HOME set: that home's alone), else in `~/.galaxia/run/address.json` (the
+platform writes it as it starts, and takes it away as it stops) -- with no Origin (one with an Origin, a page's, is
+refused) and a Host naming the platform. The socket carries the protocol's messages as a panel's does: a text frame
+each, its bytes the next frame, binary. The app speaks first, its hello carrying, beside `protocol`, `app` and
+`library`:
+
+| Key | What |
+|---|---|
+| `manifest` | its app.toml's data, read as the installer reads one (its rules, its version); its `name` the hello's `app`. Its `[backend]` may be left out: the app is its own backend, which nothing runs |
+| `group` | the group its instance is in (none: `[start] group`, where `galaxia claude` starts) |
+| `folder` | the folder its instance is on, for an app opened per folder |
+| `instance` | the id of the instance it was given before, while that is open (an app of many instances finds it again) |
+
+Galaxia refuses, in its hello's `refused`, an app with no manifest, one that does not parse, one asking what only
+Galaxia's own apps may (a system capability, a `[panel] slot`), and one of an installed app's name. Else it answers as
+to any app, then opens the app's instance as `apps.open` would -- the group's open one where there is one to be (one
+per group, one per folder: the manifest's `instances`), else a new one, its `open` handler asked -- or the instance
+`instance` names, still open. Galaxia keeps the app's last manifest: while it is not connected its instances stay open,
+its tools are still listed to agents, and a call to one answers that it isn't running. A newer connection of the same
+app takes over, the older closed. The connection lost, the app's library connects again, saying its hello again, its
+handlers kept; meanwhile its calls fail `gone` ("not connected"). A process an app runs is no app of its own: the app's
+name in its environment (`GALAXIA_APP_PARENT`, which the libraries set), its `connect()` refuses (`not_started`) --
+else it would connect as its parent, and take its connection over.
 
 ## Errors
 

@@ -104,6 +104,8 @@ export interface Sockets {
   page(transport: Transport): Connection;
   /** null: no such app to hold a panel of */
   panel(app: string, instance: Bound | null, transport: Transport, origin: string, here?: boolean): Connection | null;
+  /** (step 28) an app Galaxia did not start, connecting (`/apps/connect`): none, refused */
+  app?(transport: Transport): Connection | null;
 }
 
 /** A panel's connection as the part that follows it besides the gate sees it (apps/: what the instance's backend tells

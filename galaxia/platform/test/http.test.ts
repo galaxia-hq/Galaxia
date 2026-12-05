@@ -86,6 +86,7 @@ before(async () => {
           origin,
           system: ["chat"],
         }),
+      app: (t) => ({ receive: (m) => void t.send({ echoed: m }), closed: () => {} }), // (step 28: a connected app's)
     },
     instances: gate.instances,
   });
@@ -198,7 +199,7 @@ describe("the sockets", () => {
     const got = await socket(ws, base);
     assert.ok(typeof got !== "string");
     const hello = got.first.hello as { calls: string[]; protocol: string };
-    assert.equal(hello.protocol, "1.6");
+    assert.equal(hello.protocol, "1.7");
     assert.ok(hello.calls.includes("home.read"));
     got.ws.send(JSON.stringify({ id: 1, call: "agents.harnesses", args: {} }));
     assert.deepEqual(await new Promise((ok) => got.ws.once("message", (d) => ok(JSON.parse(String(d))))), {
@@ -239,6 +240,15 @@ describe("the sockets", () => {
       });
     assert.equal(await closeOf("nope"), "closed 1008");
     assert.equal(await closeOf(token), "open");
+  });
+
+  it("a connected app's (step 28): no Origin, to this host as named -- its messages handed on whole", async () => {
+    const ws = base.replace("http", "ws") + "/apps/connect";
+    assert.equal(await socket(ws, base), "refused 403"); // (a page's: it says its Origin)
+    const got = await socket(ws);
+    assert.ok(typeof got !== "string");
+    assert.deepEqual(got.first, { echoed: { hello: { protocol: "1.5", library: "test" } } });
+    got.ws.close();
   });
 });
 

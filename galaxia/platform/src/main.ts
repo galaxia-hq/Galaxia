@@ -44,7 +44,7 @@ import { Agents, executorParts } from "./agents/agents.ts";
 import { Avatars } from "./agents/avatars.ts";
 import { answers as appAnswers, callbacks as appCallbacks, full } from "./apps/calls.ts";
 import { addControlRoutes } from "./apps/test_control.ts";
-import { Apps } from "./apps/apps.ts";
+import { Apps, Connected } from "./apps/apps.ts";
 import { adoptAll } from "./apps/own_agents.ts";
 import { Panels } from "./apps/panels.ts";
 import { Kept, logsRead } from "./apps/notices.ts";
@@ -166,10 +166,13 @@ export async function build(o: {
     const sup = machines.supervisor(name);
     return why === null && there && sup ? { sup, there } : { why: why ?? `machine ${name} has said no folder yet` };
   };
+  // (step 28) the installed apps, and those that connected beside them: what the host, relationships/ and the
+  // gate's principals read
+  const listed = new Connected(store, home.appsFolder, config).over(installer);
   apps = new Apps({
     home,
     clock,
-    installed: installer,
+    installed: listed,
     agents,
     log,
     store,
@@ -192,7 +195,7 @@ export async function build(o: {
     store,
     changes,
     agents,
-    installed: installer,
+    installed: listed,
     settingsFile: home.settingsFile,
     now: () => clock.now(),
     apps, // what runs for an instance, its records, its own agents: apps/'
@@ -205,9 +208,9 @@ export async function build(o: {
     ownExecutor: (row, where) => places.serving.openOwn(row, where), // (and a new agent's own executor)
   };
   const principal = (app: string, instanced: boolean): Principal | null => {
-    const m = installer.found().apps.get(app);
+    const m = listed.found().apps.get(app);
     if (!m) return null;
-    const firstParty = installer.firstParty(m);
+    const firstParty = listed.firstParty(m);
     return {
       name: app,
       manifest: checkedOf(m),
@@ -237,6 +240,7 @@ export async function build(o: {
         here,
       });
     },
+    app: (t) => listed.connected.socket(t), // (step 28) an app Galaxia did not start, connecting (/apps/connect)
   };
   front = new Http({
     host: o.host,

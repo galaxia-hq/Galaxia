@@ -4434,7 +4434,7 @@
   [
    "the page's hello",
    {
-    "protocol": "1.6",
+    "protocol": "1.7",
     "calls": [
      "agents.answer",
      "agents.close",

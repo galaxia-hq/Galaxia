@@ -57,11 +57,13 @@ import { backendOf, closedElsewhere, Hosted, type Starts } from "./hosted.ts";
 import type { MachinesOffered } from "../interfaces/machines.ts";
 import { servedAs, servedFile } from "./backends/served_files.ts";
 import { Settings } from "./settings.ts";
-import { peerAnswer } from "./backends/streamed.ts";
+import { servedCall, type ServeAs } from "./backends/streamed.ts";
 import { Tools } from "./tools.ts";
 import { executorsOf, forAgents, isExecutorTool } from "./for_agents.ts";
 import { Writer } from "./event_writes.ts";
-import { format, kindOfError } from "./words.ts";
+import { format } from "./words.ts";
+import type { ListedWith } from "./connected.ts";
+export { Connected } from "./connected.ts";
 
 export const READ_MAX = 2000;
 /** The access change's stream and author, as the agent reads it (access.py's STREAM, AUTHOR). */
@@ -83,18 +85,13 @@ export const NO_PLACES: AppPlaces = new Proxy({} as AppPlaces, {
 export interface AppsOptions {
   home: Home;
   clock: Clock;
-  installed: InstalledApps & { dataFolder?(name: string): string };
+  /** the installed apps -- and (step 28) those that connected, beside them: connected.ts's `over`, its `connected` */
+  installed: InstalledApps & { dataFolder?(name: string): string; connected?: ListedWith["connected"] };
   agents: AgentCalls;
   log: LogCalls;
   store: Store;
   /** a call an app's backend makes, served as the gate serves it (its seat named for the connection it came on) */
-  serve: (
-    app: string,
-    call: string,
-    args: Record<string, unknown>,
-    seat: string,
-    signal: AbortSignal,
-  ) => Promise<unknown>;
+  serve: ServeAs;
   /** the calls the platform serves app `app`'s backend: what its hello lists */
   callsServed: (app: string) => string[];
   /** the app's panel's origin */
@@ -161,6 +158,7 @@ export class Apps implements Host {
       },
       (group, events) => this.written(group, events),
     );
+    o.installed.connected?.attach(this); // (step 28: the apps that connected served through this host)
     this.find();
   }
 
@@ -240,6 +238,8 @@ export class Apps implements Host {
   }
 
   hasBackend(app: string): boolean {
+    const connected = this.o.installed.connected; // (step 28: one that connected has one while it is)
+    if (connected?.holds(app)) return connected.connected(app);
     const m = this.hostedApps.get(app)?.manifest;
     return !!m && !!(m.backend.command.length || m.backend.python);
   }
@@ -267,29 +267,19 @@ export class Apps implements Host {
       supervisor: this.o.supervisor ?? null,
       machines: this.o.machines ?? null,
       started: (name, b) => this.desktop.started(name, b),
+      dialed: (name) => this.o.installed.connected?.dialed(name) ?? null, // (step 28: a connected app's connection)
     };
   }
 
-  /** A call the app's backend made, served (calls.py's `serve` by way of ProcessApp's `_serve`): its seat, as the
-   * shared files know an editor, the backend's connection's -- each instance a seat of it. Its refusal a failure of
-   * its kind; a stream's answer the protocol's stream (@galaxia/protocol's Streamed, which its Peer sends item by
-   * item), an item's refusal its failure of its kind. */
-  private async served(
+  /** A call the app's backend made, served (backends/streamed.ts's `servedCall`). */
+  private served(
     name: string,
     call: string,
     args: Record<string, unknown>,
     cancelled: Promise<void>,
     serial: number,
   ): Promise<unknown> {
-    const control = new AbortController();
-    void cancelled.then(() => control.abort("cancelled"));
-    const failure = (err: unknown) =>
-      err instanceof AppError ? Object.assign(new Error(err.message), { kind: kindOfError(err) }) : err;
-    try {
-      return peerAnswer(await this.o.serve(name, call, args, `app:${name}:${serial}`, control.signal), failure);
-    } catch (err) {
-      throw failure(err);
-    }
+    return servedCall(this.o.serve, name, call, args, cancelled, serial);
   }
 
   /** App `name`'s data folder, <home>/apps/<name>/data: made (the installer's, where it says). */

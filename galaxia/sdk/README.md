@@ -151,8 +151,26 @@ takes one (`"reattach": true`).
 Its stdout belongs to the protocol. Import `galaxia_app` before anything that prints: in a process the platform
 started, the import takes stdin and stdout for the protocol, so any later `print` (yours, a library's, a child
 process's) goes to its log, `<home>/apps/notepad/log`. Its child processes inherit neither the connection nor the
-platform's mark: a child that imports `galaxia_app` is not an app. `connect()` in a process the platform did not
-start raises `GalaxiaError` (kind `not_started`): test it with `FakeGalaxia` instead.
+platform's mark: a child that imports `galaxia_app` is not an app, and its `connect()` raises `GalaxiaError` (kind
+`not_started`). Test an app with `FakeGalaxia`.
+
+**An app Galaxia did not start** (1.7). The same program, run by you -- a desktop app, a script, a program on another
+machine -- connects to the Galaxia it finds and runs as it would inside it: agents get its tools, its instance opens in
+the platform, it messages agents.
+
+```python
+galaxia = connect()                     # its app.toml from the folder it runs in; the Galaxia of ~/.galaxia
+galaxia = connect(url="http://127.0.0.1:4200", manifest="path/to/app.toml", group="research")
+```
+
+It finds Galaxia at `url`, else `GALAXIA_URL`, else in the home's `run/address.json` (`$GALAXIA_HOME`, else
+`~/.galaxia`), and says who it is with its manifest (`manifest`: a dict, an app.toml or its folder; else
+`GALAXIA_MANIFEST`, else `./app.toml`; reading TOML needs Python 3.11). Its `[backend]` may be left out: it is its own.
+Its instance opens in `group` (else the group `galaxia claude` starts in), on `folder` for an app opened per folder.
+With no Galaxia running, or its connection lost, it goes on: its calls raise `Gone` ("not connected"), `galaxia.connected`
+says so, and it connects again by itself, its handlers and its followers kept. `galaxia.run()` returns once you call
+`galaxia.close()` (or Galaxia refuses it). Galaxia keeps its manifest, so while it isn't running its tools still list
+for agents and answer that it isn't running. An installed app's name is refused: uninstall it, or name yours otherwise.
 
 **Calls.** `galaxia.at(instance)` (`here`) has every call of the definition for that instance, named
 `<part>.<what>`, with their parameters in order. Each part is a class in `galaxia_app/calls.py`, generated from the

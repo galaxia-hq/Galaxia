@@ -1,0 +1,151 @@
+"""Connected apps (DESIGN.md, "Step 28"; the interface's README, "A connected app"): a process Galaxia did not start
+connects to a platform on a test home -- the address it is given -- saying who it is in its hello; its instance opened
+in the group it names, its `open` handler asked; its tool called as an agent's call is, through the platform; gone, its
+instance stays open and its tool answers that it isn't running; started again, it finds the same instance. And one
+whose hello carries an installed app's name is refused, saying so."""
+
+import os
+import subprocess
+import sys
+import tempfile
+import textwrap
+import time
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from galaxia.testing import HomeBase, Platform  # noqa: E402
+
+LIBRARY = os.path.join(ROOT, "galaxia", "sdk")
+
+TOML = """
+name = "memo"
+label = "Memo"
+version = "1"
+description = "lines an agent keeps"
+instances = "one"
+galaxia = "1.7"
+
+[[tools]]
+name = "echo"
+description = "Its text, back, with who it was."
+input_schema = { type = "object", properties = { text = { type = "string" } } }
+"""
+
+APP = '''
+import os, sys
+from galaxia_app import connect
+
+galaxia = connect(url=os.environ["MEMO_URL"], group="g")
+
+@galaxia.instances.on_open
+def opened(here, args):
+    return {"title": "memo of " + here.instance.gatherer}
+
+@galaxia.tools.handle("echo")
+def echo(here, args, caller):
+    return "echo " + str(args.get("text")) + " (pid " + str(os.getpid()) + ")"
+
+print("ready", flush=True)
+galaxia.run()
+'''
+
+
+class ConnectedAppTest(HomeBase):
+    def setUp(self):
+        super().setUp()
+        self.folder = tempfile.mkdtemp()
+        with open(os.path.join(self.folder, "app.toml"), "w") as fh:
+            fh.write(TOML)
+        with open(os.path.join(self.folder, "memo_app.py"), "w") as fh:
+            fh.write(textwrap.dedent(APP))
+        self.d = Platform().within(self)
+        self.procs = []
+        self.addCleanup(self._end)
+
+    def _end(self):
+        for p in self.procs:
+            if p.poll() is None:
+                p.kill()
+                p.wait()
+            for f in (p.stdout, p.stderr):
+                if f is not None:
+                    f.close()
+
+    def app(self, folder=None):
+        """The app started as a user would start it: a program of its own, in its folder, given the platform's
+        address; no mark of Galaxia's."""
+        env = {k: v for k, v in os.environ.items() if k not in ("GALAXIA_APP", "GALAXIA_APP_PARENT", "GALAXIA_URL")}
+        env.update({"PYTHONPATH": LIBRARY, "MEMO_URL": self.d.url})
+        p = subprocess.Popen([sys.executable, "memo_app.py"], cwd=folder or self.folder, env=env,
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        self.procs.append(p)
+        return p
+
+    def instance(self, wait=20.0):
+        end = time.time() + wait
+        while time.time() < end:
+            got = self.d.instances("g", "memo")
+            if got:
+                return got[0]
+            time.sleep(0.1)
+        self.fail("the connected app's instance was not opened")
+
+    def echo(self, inst, text):
+        got = self.d.tool("memo", inst, "echo", {"text": text}, caller=None)
+        return got["content"][0]["text"], bool(got.get("isError"))
+
+    def test_connected_called_gone_and_back(self):
+        p = self.app()
+        inst = self.instance()
+        self.assertEqual(inst.title, "memo of g")                          # its open handler asked
+        said, error = self.echo(inst, "hi")
+        self.assertFalse(error, said)
+        self.assertEqual(said, f"echo hi (pid {p.pid})")
+
+        p.kill()                                                           # gone: its instance stays, its tool says so
+        p.wait()
+        end = time.time() + 10
+        while True:
+            said, error = self.echo(inst, "anyone?")
+            if error or time.time() > end:
+                break
+            time.sleep(0.1)
+        self.assertTrue(error)
+        self.assertIn("Memo isn't running", said)
+        self.assertEqual([i.id for i in self.d.instances("g", "memo")], [inst.id])
+
+        q = self.app()                                                     # back: the same instance
+        end = time.time() + 20
+        while True:
+            said, error = self.echo(inst, "again")
+            if not error or time.time() > end:
+                break
+            time.sleep(0.2)
+        self.assertEqual(said, f"echo again (pid {q.pid})")
+        self.assertEqual([i.id for i in self.d.instances("g", "memo")], [inst.id])
+
+    def test_an_installed_app_s_name_refused(self):
+        other = tempfile.mkdtemp()
+        with open(os.path.join(other, "app.toml"), "w") as fh:
+            fh.write(TOML.replace('name = "memo"', 'name = "notes"'))
+        with open(os.path.join(other, "memo_app.py"), "w") as fh:
+            fh.write(textwrap.dedent(APP))
+        self.d.close()
+        installed = tempfile.mkdtemp()
+        with open(os.path.join(installed, "app.toml"), "w") as fh:
+            fh.write('name = "notes"\nlabel = "Notes"\nversion = "1"\n')
+        self.d = Platform(apps=[installed]).within(self)
+        p = self.app(other)
+        try:
+            _, err = p.communicate(timeout=30)                             # refused: it stops trying
+        except subprocess.TimeoutExpired:
+            p.kill()
+            _, err = p.communicate()
+            self.fail(f"it went on after being refused: {err}")
+        self.assertIn("an app named notes is installed here", err)
+
+
+if __name__ == "__main__":
+    unittest.main()
