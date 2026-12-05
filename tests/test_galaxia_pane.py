@@ -109,7 +109,7 @@ class DefinitionTest(unittest.TestCase):
                 self.assertEqual((c.where, c.capability), (definition.BOTH, "chat"))
         self.assertTrue(definition.SYSTEM["agents.view"].stream and definition.SYSTEM["agents.terminal"].stream)
         self.assertEqual([p for p in definition.SYSTEM["agents.send"].params if p.endswith("?")],
-                         ["cid?", "cols?", "rows?", "fullscreen?", "group?"])
+                         ["cid?", "said?", "note?", "cols?", "rows?", "fullscreen?", "group?"])
         self.assertEqual(definition.SYSTEM_CAPABILITIES[0], "chat")             # the first (the shell's after it)
         self.assertEqual(definition.call("agents.send").params, {"channel": "string", "text": "string"})
         self.assertIs(definition.call("agents.send", system=True), definition.SYSTEM["agents.send"])
