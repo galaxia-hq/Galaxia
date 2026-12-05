@@ -10324,6 +10324,16 @@ written (layout.set_start keeps the place alone): a new tab starts on the defaul
 the default. **Settings -> General** (bd530db9): "New agents run on", the harnesses that run here, the default first
 (agents.harnesses), kept at once through config.defaults' new `harness`; shown where two or more run.
 
+**"+ Agent", picked on its line** (after 25.4): the small "on <harness>" lines gave way to two drop-downs on the
+Agent line itself (list/AgentLine.tsx, drawn alike in the menu's popup page and in a card's menu; frame/agent-line.ts's
+`agentItems`): its harness, the default picked first, and its machine, This Mac picked first, then Settings ->
+Machines' (@galaxia/ui's `machinesOffered`, which the executor picker reads too). "Agent" starts it with what they
+say. A machine other than This Mac goes to agents.create (`machine`, and `folder`: the agent's folder's last part
+under the home there, `folderNamedOn`, the picker's rule), which opens its own executor there before answering -- the
+executor placed on that machine first where it is not yet, as agents.executor does. A harness with no machine part,
+or a machine that refuses, refuses the start, and the new agent, never started, is forgotten. The hover card's
+"+ actor" opens the menu wherever there is a choice (two harnesses, or another machine).
+
 **The page** (9a82ff68): entering a task opened every app of it as a panel, and an agent's own executor -- no
 `[panel]` -- drew a pane saying "not found" above every new agent: a task's apps with no panel are not opened now
 (remember.ts's taskAppsFound). The rest of 25.3 -- the executor's face among a task's in the list, the rail and a tab's
