@@ -214,8 +214,9 @@ test("a link to an app another task holds shows that task, as the app's row woul
 });
 
 // LINKS TO ACTORS (`ag://actors/<id>`, @galaxia/protocol's links.ts; and an actor's id a message names bare: @galaxia/ui's
-// actor-links.ts): drawn with the actor's avatar and its name on hover, and shown by a click as a click on its row in the
-// list shows it (features/layout/pane-links.ts's openActorLink), whichever pane or panel it is in.
+// actor-links.ts): drawn with the actor's avatar, its name for words that are only its id, and its name on hover; and
+// shown by a click as a click on its row in the list shows it (features/layout/pane-links.ts's openActorLink),
+// whichever pane or panel it is in.
 const current = (page: Page, text: string) =>
   side(page).locator("#agents .agent:has(> .a-main[aria-current=true])", { hasText: text });
 
@@ -232,11 +233,11 @@ test("a link to an actor, or its id named bare, shows it as a click on its row d
   await expect(current(page, CLAUDE)).toHaveCount(0);
   expect(page.context().pages().length).toBe(pages);
   expect(page.url()).not.toContain("ag:");
-  // the Claude actor's id, named bare in the Codex actor's pane: a link to it, its words as written
+  // the Claude actor's id, named bare in the Codex actor's pane: a link to it, showing its name (its id on hover)
   const bare = await says(page, "said-a2", `Done by ${CLAUDE_CHANNEL}, not by 2b8bba82.`);
   await expect(bare).toHaveCount(1);
-  await expect(bare).toHaveText(CLAUDE_CHANNEL);
-  await expect(bare).toHaveAttribute("title", /^Parser fixes/);
+  await expect(bare).toHaveText("Parser fixes");
+  await expect(bare).toHaveAttribute("title", new RegExp(`^Parser fixes · ${CLAUDE_CHANNEL.slice(0, 8)}`));
   await bare.click();
   await expect(current(page, CLAUDE)).toHaveCount(1);
   // a link whose words are only the id: the actor's name

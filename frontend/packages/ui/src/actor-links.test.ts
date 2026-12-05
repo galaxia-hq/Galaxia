@@ -1,6 +1,6 @@
 // Links to actors in a message drawn (actor-links.ts): an agent's `[words](ag://actors/<id>)`, and an actor's id named
-// bare, each drawn with the actor's avatar and its name on hover -- a link whose words are its id named instead -- and
-// drawn again as the actors change.
+// bare, each drawn with the actor's avatar and its name on hover -- words that are only its id named instead, an id in
+// a longer span of code kept -- and drawn again as the actors change.
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { actorNamed, actorsVersion, linkActors, onActors, setActors, type KnownActor } from "./actor-links";
 import { markdown, replyBlocksFrom } from "./md";
@@ -49,7 +49,7 @@ describe("a link to an actor", () => {
     expect(a.dataset.actor).toBe(PARSER);
     expect(a.hasAttribute("target")).toBe(false);
     expect(a.style.getPropertyValue("--ag-mark")).toBe('url("/avatars/hamster.svg")');
-    expect(a.title).toBe("Parser fixes · in making_ag · Running");
+    expect(a.title).toBe("Parser fixes · 8a8c9673 · in making_ag · Running");
     expect(a.textContent).toBe("the parser's actor"); // its words, as written
   });
 
@@ -63,6 +63,24 @@ describe("a link to an actor", () => {
     expect(a.textContent).toBe("8a8c9673");
     expect(a.classList.contains("ag-unknown")).toBe(true);
     expect(a.title).toBe("No actor 8a8c9673 here");
+  });
+
+  it("whose words are only the id in code shows its name too, its words as written back once renamed", () => {
+    be([{ channel: PARSER, name: "Parser fixes" }]);
+    const box = markdown(`Done by [\`8a8c9673\`](ag://actors/${PARSER}).`);
+    const a = box.querySelector("a")!;
+    expect(a.textContent).toBe("Parser fixes");
+    be([{ channel: PARSER, name: "Parser, renamed" }]);
+    linkActors(box);
+    expect(a.textContent).toBe("Parser, renamed");
+    be([]);
+    linkActors(box);
+    expect(a.innerHTML).toBe("<code>8a8c9673</code>"); // its words as written, code and all
+  });
+
+  it("whose words say more than the id keeps them", () => {
+    be([{ channel: PARSER, name: "Parser fixes" }]);
+    expect(link(`[the actor 8a8c9673](ag://actors/${PARSER})`).textContent).toBe("the actor 8a8c9673");
   });
 
   it("to a coordinator agent draws its avatar in its hexagon, as every view does", () => {
@@ -87,19 +105,44 @@ describe("a link to an actor", () => {
 });
 
 describe("an actor's id named bare", () => {
-  it("is a link to it, its words as written, where it names one actor known", () => {
+  it("is a link to it showing its name, where it names one actor known", () => {
     be([{ channel: PARSER, name: "Parser fixes", avatar: "hamster" }]);
     const box = markdown(`Tell actor 8a8c9673 and \`${PARSER}\`; not 2b8bba82, nor x8a8c9673, nor 8a8c9673x.`);
     const links = [...box.querySelectorAll("a")];
     expect(links.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
-      ["8a8c9673", "ag://actors/8a8c9673"],
-      [PARSER, `ag://actors/${PARSER}`],
+      ["Parser fixes", "ag://actors/8a8c9673"],
+      ["Parser fixes", `ag://actors/${PARSER}`],
     ]);
-    expect(links[0].title).toBe("Parser fixes");
-    expect(links[1].parentElement?.tagName).toBe("CODE"); // in inline code too
+    expect(links[0].title).toBe("Parser fixes · 8a8c9673");
+    expect(links[1].parentElement?.tagName).toBe("P"); // inline code that was only the id: the link in its place
+    expect(box.querySelector("code")).toBeNull();
     expect(box.textContent?.trim()).toBe(
-      `Tell actor 8a8c9673 and ${PARSER}; not 2b8bba82, nor x8a8c9673, nor 8a8c9673x.`,
+      "Tell actor Parser fixes and Parser fixes; not 2b8bba82, nor x8a8c9673, nor 8a8c9673x.",
     );
+  });
+
+  it("keeps its id in a longer span of code, a command copied saying the id still", () => {
+    be([{ channel: PARSER, name: "Parser fixes" }]);
+    const box = markdown("Run `galaxia actors send 8a8c9673 hi` to ask it.");
+    const a = box.querySelector("code a.ag-actor") as HTMLAnchorElement;
+    expect(a.textContent).toBe("8a8c9673");
+    expect(a.title).toBe("Parser fixes · 8a8c9673");
+    expect(box.querySelector("code")?.textContent).toBe("galaxia actors send 8a8c9673 hi");
+  });
+
+  it("shows its words again once the actor is no longer known, and its id where it has no name", () => {
+    be([{ channel: PARSER, name: "Parser fixes" }]);
+    const box = markdown("Ask 8a8c9673.");
+    const a = box.querySelector("a")!;
+    expect(a.textContent).toBe("Parser fixes");
+    be([{ channel: PARSER, name: "" }]);
+    linkActors(box);
+    expect(a.textContent).toBe("8a8c9673");
+    expect(a.title).toBe(PARSER);
+    be([]);
+    linkActors(box);
+    expect(a.textContent).toBe("8a8c9673");
+    expect(a.classList.contains("ag-unknown")).toBe(true);
   });
 
   it("is left as words in a block of code, and in a link already", () => {

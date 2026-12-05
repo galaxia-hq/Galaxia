@@ -10937,9 +10937,10 @@ agent's task's, else one shown, else one of the group's -- and hands it the link
 whose form says `paths = true` (Files). A click is only the user looking: no tool called, no event.
 **A link to an actor**, `ag://actors/<id>` (`actors` is the platform's own, as `apps` and `platform` are: no app may
 take the name), names it by its id or its first characters (8 at least); Chat draws it with the actor's avatar, its
-name, group and status on hover -- the actor's name for a link whose words are only its id -- and makes an actor's id a
-message names bare (outside code blocks and links) such a link too, where it names one actor (`@galaxia/ui`'s
-`actor-links.ts`, from the panel's `ui.all_actors`). A click shows the actor as a plain click on its row in the list
+name, id, group and status on hover, and makes an actor's id a message names bare (outside code blocks and links) such
+a link too, where it names one actor (`@galaxia/ui`'s `actor-links.ts`, from the panel's `ui.all_actors`). Words that
+are only an actor's id -- a bare id, inline code that is only one, a link's words -- show its name instead; an id in a
+longer span of code (a command) or in a link's longer words is kept as written, so what is copied still says it. A click shows the actor as a plain click on its row in the list
 does (the page's `openActorLink` -> `showItem`), whichever group it is of; one no actor here has: a note saying so.
 Agents are told to link an actor they name to the user (the actor guide), and every actor an answer of the actors'
 calls names carries its link ready (ActorShown's `link`, AgentAPI 10.5: the agent layer's actor_guide.py's

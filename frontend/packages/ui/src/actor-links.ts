@@ -2,9 +2,10 @@
 // .ag-link.ag-actor, its id in data-actor -- and an actor's id its words name bare (a whole id, or its first 8 or more
 // characters, as `galaxia actors` and the actors_* tools name actors), made such a link where it names one actor the
 // panel knows, and not in a block of code. Each drawn with the actor's avatar before its words (the mark an app's link
-// has: --ag-mark) and its name, group and status on hover; a link whose words are only the actor's id shows its name
-// instead -- a bare id keeps its words, as written. The page opens one as a click on the actor's row in the list does
-// (the compositor's features/layout/pane-links.ts, openActorLink).
+// has: --ag-mark) and its name, id, group and status on hover; words that are only the actor's id -- a bare id, a span
+// of inline code that is only one, a link's words -- show its name instead (an id in a longer span of code, a command
+// say, or in a link's longer words, is kept as written: copied, it still says the id). The page opens one as a click
+// on the actor's row in the list does (the compositor's features/layout/pane-links.ts, openActorLink).
 //
 // What a panel knows of the actors it is told (setActors: the panel's ui.all_actors), and drawn again when they change
 // (actorsChanged; onActors and actorsVersion for a view to follow): linkActors, on a box drawn, after its HTML is set.
@@ -94,12 +95,13 @@ function linkBare(box: HTMLElement): void {
     for (const m of s.matchAll(BARE)) {
       const who = actorNamed(m[0]);
       if (!who) continue;
+      const a = bareLink(m[0]);
+      const code = t.parentElement;
+      if (code?.tagName === "CODE" && code.childNodes.length === 1 && s.trim() === m[0]) {
+        code.replaceWith(a); // inline code that is only the id: the link in its place, its name read as the words are
+        break;
+      }
       if (m.index > at) out.push(document.createTextNode(s.slice(at, m.index)));
-      const a = document.createElement("a");
-      a.href = `${ACTORS_SCHEME}${m[0]}`;
-      a.className = "ag-link ag-actor ag-bare";
-      a.dataset.actor = m[0];
-      a.textContent = m[0];
       out.push(a);
       at = m.index + m[0].length;
       any = true;
@@ -110,14 +112,27 @@ function linkBare(box: HTMLElement): void {
   }
 }
 
-/** One link to an actor drawn as the actor is now: its avatar, its name on hover, its name for words that are only
- * its id; an actor not known, its words as written. */
+function bareLink(id: string): HTMLAnchorElement {
+  const a = document.createElement("a");
+  a.href = `${ACTORS_SCHEME}${id}`;
+  a.className = "ag-link ag-actor ag-bare";
+  a.dataset.actor = id;
+  a.textContent = id;
+  return a;
+}
+
+// A link named: its words as written, put back before it is drawn again (the actor renamed, or no longer known).
+const written = new WeakMap<HTMLAnchorElement, Node[]>();
+
+/** One link to an actor drawn as the actor is now: its avatar, its name, id, group and status on hover, its name for
+ * words that are only its id (not in a longer span of code); an actor not known, its words as written. */
 function drawLink(a: HTMLAnchorElement): void {
   const id = a.dataset.actor || ACTOR_LINK.exec(a.getAttribute("href") || "")?.[1] || "";
   const who = id ? actorNamed(id) : null;
-  if (a.dataset.named !== undefined) {
-    a.textContent = a.dataset.named; // its words as written, before it is named again
-    delete a.dataset.named;
+  const words = written.get(a);
+  if (words) {
+    a.replaceChildren(...words);
+    written.delete(a);
   }
   a.classList.toggle("ag-unknown", !who);
   a.classList.toggle("ag-no-mark", !who || !avatarSrc(who));
@@ -130,12 +145,18 @@ function drawLink(a: HTMLAnchorElement): void {
   if (src) a.style.setProperty("--ag-mark", `url("${src}")`);
   else a.style.removeProperty("--ag-mark");
   const name = (who.name || "").trim();
-  a.title = [name || who.channel, who.group ? `in ${who.group}` : "", who.status || ""].filter(Boolean).join(" · ");
-  const words = (a.textContent || "").trim();
-  const onlyId =
-    a.children.length === 0 && words.length >= 8 && who.channel.toLowerCase().startsWith(words.toLowerCase());
-  if (name && onlyId && !a.classList.contains("ag-bare")) {
-    a.dataset.named = a.textContent || "";
+  a.title = [
+    name ? `${name} · ${who.channel.slice(0, 8)}` : who.channel,
+    who.group ? `in ${who.group}` : "",
+    who.status || "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const said = (a.textContent || "").trim();
+  const onlyId = said.length >= 8 && who.channel.toLowerCase().startsWith(said.toLowerCase());
+  const code = a.closest("code");
+  if (name && onlyId && !(code && (code.textContent || "").trim() !== said)) {
+    written.set(a, [...a.childNodes]);
     a.textContent = name;
   }
 }
