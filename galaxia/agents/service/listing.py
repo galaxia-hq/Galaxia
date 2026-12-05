@@ -38,7 +38,8 @@ from galaxia.agents.model.agent import GroupId, Listed
 from galaxia.agents.model.home_agent import HomeAgent, LatestTurn
 from galaxia.agents import db as store
 from galaxia.agents.knowledge.agents.home import Given
-from galaxia.agents.knowledge.history import calls as readings, events
+from galaxia.agents.knowledge.agents import agent_records
+from galaxia.agents.knowledge.history import calls as readings, events, parts as view_parts
 from galaxia.agents.knowledge.part import KNOWN
 from galaxia.agents.organization.part import ORGANIZED
 from galaxia.agents.model import event_types
@@ -78,7 +79,10 @@ def latest(group: GroupId, channel: str, cwd: Optional[str]) -> LatestTurn:
     that opens one, and what came after it): {turns (how many of its messages opened one), asked (that message's
     words), said (the last it said since), now (what it is doing: {kind: "call", id, text} for its latest call with no
     result yet, {kind: "thinking"}; None: neither), changed (the files its calls since changed, as ag's hook found them
-    or, a call it did not check, as the call says: not in a temporary folder)}; {turns: 0} before its first."""
+    or, a call it did not check, as the call says: not in a temporary folder)}; {turns: 0} before its first.
+    What it said and did since its last model call -- its answer that no call has carried back as conversation yet
+    (agent_records.py's `replies`) -- counts too: a turn's last answer, after its last call, is that alone until a
+    next call carries it (step 26: an actors_wait's reply, a watch's news, read once the turn is over)."""
     conn = store.group_db(group)
     if conn is None:
         return LatestTurn()
@@ -88,6 +92,8 @@ def latest(group: GroupId, channel: str, cwd: Optional[str]) -> LatestTurn:
             return LatestTurn()
         got = KNOWN.page(conn, channel, after=opens[-1] - 1, skip=LATEST_SKIP, limit=events.MOST, preview=None,
                           cwd=cwd or "")
+        pending = agent_records.replies(conn, channel)
+        harness = events.agent_harness(conn, channel) if pending else None
     finally:
         conn.close()
     asked: Any = None
@@ -115,6 +121,15 @@ def latest(group: GroupId, channel: str, cwd: Optional[str]) -> LatestTurn:
                 written.append((p.get("id"), (p.get("files") or NO_OBJECT).get("writes") or []))
             elif kind == "result" and (now or NO_OBJECT).get("id") == p.get("id"):
                 now = None
+            elif kind == "text" and p.get("role") == "assistant" and (p.get("text") or "").strip():
+                said, now = p["text"], None
+            elif kind == "thinking":
+                now = {"kind": "thinking"}
+    for r in pending:                                # its answer no call has carried back yet: its newest words
+        for p in view_parts.parts(r.type or "?", r.payload_json, r.text, None, harness):
+            kind = p.get("kind")
+            if kind == "call":
+                now = {"kind": "call", "id": p.get("id"), "text": p.get("label") or p.get("name")}
             elif kind == "text" and p.get("role") == "assistant" and (p.get("text") or "").strip():
                 said, now = p["text"], None
             elif kind == "thinking":

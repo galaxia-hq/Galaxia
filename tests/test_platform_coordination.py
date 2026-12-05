@@ -938,6 +938,34 @@ class RealGathererTest(unittest.TestCase):
         self.assertIsNone(got.now)
         self.assertEqual(REAL_LATEST("g", "nobody", "/w"), LatestTurn())
 
+    def test_its_last_answer_counts_before_a_call_carries_it_back(self):
+        """A turn's last answer, after its last model call -- here after closing itself, as a subagent does -- is
+        recorded as it came (`reply_part`) and becomes conversation only when a next call carries it back, which may
+        never come: what it said is read from it (an actors_wait's reply, step 26). One that broke off (a turn's call
+        since, no end) does not count."""
+        from replies import insert
+        from galaxia.agents.execution.harnesses import records
+        user = {"type": "user_message", "payload": {"role": "user", "content": [{"type": "text", "text": "count the lines"}]}}
+        close = {"type": "tool_use", "id": "t1", "name": "mcp__ag-apps__actors_close", "input": {}}
+        made = {"type": "model_call", "payload": {"kind": "turn", "harness": "claude"}}
+        insert(self.home.m, "g", {"channel": "c8"}, [made, user, *records.reply_parts("a1", [
+            {"type": "tool_call", "payload": {"role": "assistant", "content": [close]}}]), records.reply_end("a1", "tool_use"),
+            made, {"type": "tool_call", "payload": {"role": "assistant", "content": [close]}},
+            {"type": "tool_output", "payload": {"role": "user", "content": [
+                {"type": "tool_result", "tool_use_id": "t1", "content": "{\"pending\": true}"}]}}])
+        self.assertIsNone(REAL_LATEST("g", "c8", "/w").said)                      # nothing said yet
+        insert(self.home.m, "g", {"channel": "c8"}, [*records.reply_parts("a2", [
+            {"type": "agent_message", "payload": {"role": "assistant", "content": [{"type": "text", "text": "7"}]},
+             "text": "7"}])])
+        got = REAL_LATEST("g", "c8", "/w")                                        # streaming still: said already
+        self.assertEqual((got.said, got.now), ("7", None))
+        insert(self.home.m, "g", {"channel": "c8"}, [records.reply_end("a2", "end_turn")])
+        self.assertEqual(REAL_LATEST("g", "c8", "/w").said, "7")
+        insert(self.home.m, "g", {"channel": "c8"}, [*records.reply_parts("a3", [
+            {"type": "agent_message", "payload": {"role": "assistant", "content": [{"type": "text", "text": "Half"}]},
+             "text": "Half"}]), made])                                            # broke off: a turn's call since
+        self.assertEqual(REAL_LATEST("g", "c8", "/w").said, "7")
+
 
 if __name__ == "__main__":
     unittest.main()
