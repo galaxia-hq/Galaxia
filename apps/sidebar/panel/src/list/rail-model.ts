@@ -355,9 +355,8 @@ class RailBuilder {
     }
     const kids: RNode[] = [];
     let counts: RCounts | null = null;
-    // its coordinator agent first -- folded, only if it is open in a pane, as the rest -- but a lead (step 26), drawn
-    // where it is filed
-    const top = cg && crew && !crew.lead && !crewShut(ctx, cg, crew) && (open || this.inPane(cg, crew)) ? crew : null;
+    // its coordinator agent first (a lead too, step 26) -- folded, only if it is open in a pane, as the rest
+    const top = cg && crew && !crewShut(ctx, cg, crew) && (open || this.inPane(cg, crew)) ? crew : null;
     if (top) kids.push(...this.rowsOf(g, top));
     if (open) {
       const box = this.box(g, f ? f.id : null, v);

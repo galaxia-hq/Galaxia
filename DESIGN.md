@@ -10782,6 +10782,24 @@ stayed one open, then a follow-up to it answered and a follow-up to a closed one
 again 1-2 s after; the stayed one closed by the parent, the folder gone and the parent ordinary 0-3 s after (Claude
 Code: 14 s for the first message; Codex: 20 s). The default is then "actors" (section 4).
 
+##### 11. After it: the list (the user's, 2026-12-05)
+
+Two things the user saw in the list once subagents ran as actors:
+
+- **A subagent is never Finished unless the user touched it.** A closed subagent stayed in the list as Finished (its
+  activity newer than the user's last look), though its reply was its starter's to read. AgentAPI 10.9's AgentRecord
+  `subagent` says an agent was started as one (its `started_by` record's `subagent`: knowledge/agents/home_reads.py's
+  `started`, the home index keeping it, snapshot version 4); the platform's home says `touched` on a subagent the user
+  touched (relationships/tree/in_home.ts, from marks/touched.ts: choice 1's interactions; by its channel or the one it
+  was started under); the page's `unseen` (@galaxia/ui home/status.ts's `startersToRead`, and the Monitor's) never
+  takes an untouched subagent for finished -- once its turn is over it is idle, or closed, as it is. An actor an agent
+  started without `subagent` (a coordinator agent's, for the user) is finished as any.
+- **A lead sits at its folder's top as a coordinator agent.** 26.2 had kept a lead where it is filed, an actor among
+  the others (4c845a86). The user wants it in the folder it made, marked as a coordinator agent: the shared
+  `isCoordinator` takes a lead in (`coordinates` gone), so the list, the rail and the "+" menu draw, fold, close and
+  reopen it as any coordinator agent (48443f8c's rules). It stays filed where it was: once ordinary again (its folder
+  gone), it is drawn there. Closing its folder from the list still closes it only where it is filed in it (26.2).
+
 #### Step 27: a home on a server, windows onto it, the plan
 
 **The user's, 2026-12-05.** Galaxia's home on an always-on machine (a VM), the Mac a window onto it: agents keep working

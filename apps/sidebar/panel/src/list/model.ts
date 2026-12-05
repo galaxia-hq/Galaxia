@@ -383,11 +383,11 @@ class Builder {
     return out;
   }
   /** The coordinator agent's row at the top of `node` (never a face on the node's line; folded, it folds away with
-   * the rest): none while it has none, or it is closed (crewShut: listed as a closed actor is) -- nor for a lead (step
-   * 26), drawn where it is filed. */
+   * the rest): none while it has none, or it is closed (crewShut: listed as a closed actor is). A lead (step 26) as
+   * any. */
   crewRow(node: string, g: Gatherer | null = null): Row | null {
     const [cg, a] = crewAt(this.ctx, node, g);
-    return cg && a && !a.lead && !crewShut(this.ctx, cg, a) ? this.rowsOf(cg, a, CREW_GROUP)[0] || null : null;
+    return cg && a && !crewShut(this.ctx, cg, a) ? this.rowsOf(cg, a, CREW_GROUP)[0] || null : null;
   }
 
   private naming(gname: string, c: string): boolean {

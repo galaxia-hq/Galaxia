@@ -65,14 +65,10 @@ export const discardable = (ctx: Ctx, a: Actor): boolean =>
 export const closeHow = (ctx: Ctx, a: Actor): "close" | "discard" | null =>
   closable(a, !!ctx.snapshot) ? "close" : discardable(ctx, a) ? "discard" : null;
 
-/** A coordinator agent, as the list draws one: at the top of the node it is over, apart from the actors. Not a LEAD
- * (step 26: an actor made the coordinator agent of its subagents' folder while it ran, the home's `lead`), which stays
- * where it is filed, an actor among the others -- its folder's line showing it as the folder's coordinator agent
- * (`coordinates`). */
-export const isCoordinator = (a: Actor | null | undefined): boolean => !!a && a.role === "coordinator" && !a.lead;
-/** Whether it is a coordinator agent over a node of the list, a lead too: what a node's coordinator agent is looked for
- * by (groups.ts's `crewAt`). */
-export const coordinates = (a: Actor | null | undefined): boolean => !!a && a.role === "coordinator";
+/** A coordinator agent, as the list draws one: at the top of the node it is over, apart from the actors. A LEAD too
+ * (step 26: an actor made the coordinator agent of its subagents' folder while it ran, the home's `lead`): at its
+ * folder's top while the folder is there, back where it is filed once it is ordinary again. */
+export const isCoordinator = (a: Actor | null | undefined): boolean => !!a && a.role === "coordinator";
 /** A coordinator agent closed (saved too): listed where a closed actor is (tree.ts's `inBox`), no longer at its node's
  * top -- its node still has it: one started there opens it again, never a second. */
 export const crewShut = (ctx: Ctx, g: Group, a: Actor | null | undefined): boolean =>

@@ -7,7 +7,7 @@
 // made here into SVG markup and its signature (drawn again the same, the one on the page is kept), and drawn by
 // Stage.tsx: the one stage of the page, in Chat, a minimized pane and the list's monitor. On the page's clock
 // (performance.now), so a redraw does not start an animation over.
-import { coordinates } from "../home/status";
+import { isCoordinator } from "../home/status";
 import type { Actor } from "../home/types";
 import { escapeHtml } from "../html";
 import { OVER, hand, propsOf } from "./props";
@@ -114,7 +114,7 @@ export type AvatarFrame = "circle" | "hexagon" | "bare";
 /** The frame an actor's avatar is drawn in: a coordinator agent's (a lead's too: ../home/status.ts's `coordinates`) a
  * hexagon, any other actor's its circle. */
 export const frameOf = (a: { avatar?: string | null; role?: string | null } | null | undefined): AvatarFrame =>
-  coordinates(a as Actor | null | undefined) ? "hexagon" : "circle";
+  isCoordinator(a as Actor | null | undefined) ? "hexagon" : "circle";
 
 /** An avatar's picture, `name`'s, where the platform serves it (`origin`: the one set, else another the caller has),
  * in `frame` (the platform's page_files.ts: ?bare=1, its character alone; ?frame=hexagon, a coordinator agent's). What

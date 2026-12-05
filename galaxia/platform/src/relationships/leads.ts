@@ -8,9 +8,9 @@
 // else a new one, made where P is filed -- its group, in P's folder if it is in one -- named for P (its name; else
 // "Subagents of <its id's start>"). P is made that folder's coordinator agent: its node kept first (CoordinatorOver,
 // so no scope is worked out for it over its group meanwhile), then AgentAPI's `set_role`, then its scope set
-// (coordinators.ts's `follow`). The answer's `lead` says so, which the agent layer tells P. P keeps its own place in
-// the list: the home says `lead` of it (in_home.ts), and the page draws it where it is filed, its folder's line
-// showing it as the folder's coordinator agent.
+// (coordinators.ts's `follow`). The answer's `lead` says so, which the agent layer tells P. P stays filed where it was:
+// the home says `lead` of it (in_home.ts), and the page draws it at its folder's top as any coordinator agent (the
+// user's, 2026-12-05: DESIGN.md, step 26, section 11) -- where it is filed again once it is ordinary.
 //
 // THE RECORDS, the platform's own, in galaxia.db (so a restart keeps them):
 //

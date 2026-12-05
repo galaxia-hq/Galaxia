@@ -71,7 +71,7 @@ describe("the list", () => {
     expect((m.top[0] as GathererNode).counts).toMatchObject({ asking: 1, running: 1 });
   });
 
-  it("keeps a lead where it is filed, its folder known to have a coordinator agent (step 26)", () => {
+  it("draws a lead at its folder's top, as any coordinator agent, and folds it away as one (step 26)", () => {
     const lead = actor("g", "p", { role: "coordinator", over: "folder:1", lead: true, created: 2 });
     const sub = actor("g", "s1", { created: 3 });
     const crewOf2 = actor("g", "c2", { role: "coordinator", over: "folder:2" });
@@ -90,14 +90,13 @@ describe("the list", () => {
     const view = viewOf({ foldersOpen: new Set(["g\u00001", "g\u00002"]) });
     const kids = (buildList(ctxOf(led), view).top[0] as GathererNode).kids;
     expect(kids.map(outline)).toEqual([
-      ["g/folder:1", ["g/s1"]], // its subagents, and no row of its lead's at its top
-      ["g/folder:2", ["g/c2"]], // (a coordinator agent the user started: at its folder's top)
-      "g/p", // the lead, where it is filed: an actor among the others
+      ["g/folder:1", ["g/p", "g/s1"]], // the lead at its folder's top, then its subagents -- no longer where it is filed
+      ["g/folder:2", ["g/c2"]], // (a coordinator agent the user started: the same)
     ]);
-    expect(kids[0]).toMatchObject({ kind: "folder", crew: true }); // (its menu offers none to start)
-    expect(kids[2]).toMatchObject({ kind: "actor", group: "Open" });
+    const [top] = (kids[0] as FolderNode).kids!;
+    expect(top).toMatchObject({ kind: "actor", group: "Coordinator agent", coordinator: true });
     // folded, a folder's coordinator agent folds away with the rest -- never a face on its line -- unless it is open
-    // in a pane, as its actors are; a lead's is never at its top
+    // in a pane, as its actors are: a lead's as any
     const peeks = (view: ListView) =>
       ((buildList(ctxOf(led), view).top[0] as GathererNode).kids as FolderNode[])
         .slice(0, 2)
@@ -116,9 +115,15 @@ describe("the list", () => {
         }),
       ),
     ).toEqual([
-      [null, []],
+      [null, ["g/p"]],
       [null, ["g/c2"]],
     ]);
+    // ordinary again (its folder gone): back where it is filed, an actor among the others
+    const after = {
+      gatherers: [gatherer("g", [actor("g", "p", { created: 2 }), sub])],
+      folders: { g: { folders: [], filed: {} } },
+    };
+    expect((buildList(ctxOf(after), viewOf()).top[0] as GathererNode).kids.map(outline)).toEqual(["g/s1", "g/p"]);
   });
 
   it("folds a group's coordinator agent away with the group, open in a pane or not", () => {

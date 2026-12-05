@@ -61,7 +61,7 @@ export function crewItems(g: Gatherer, node: string, hs: string[]): MenuItem[] {
   if (snap()) return [];
   const [cg, there] = crewAt(node, g);
   if (cg && there)
-    return crewShut(CTX, cg, there) && !there.lead
+    return crewShut(CTX, cg, there)
       ? [
           {
             mark: crewFace(there),
