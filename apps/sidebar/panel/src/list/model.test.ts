@@ -1,6 +1,7 @@
 // The list's view-model: what aside#agents draws, in its order, from a home and what is shown.
 import { describe, expect, it } from "vitest";
 import { buildList, type ActorRow, type FolderNode, type FoldNode, type GathererNode, type Node } from "./model";
+import type { ListView } from "./rows";
 import { appListedOf } from "../core/api/testing";
 import { actor, app, ctxOf, gatherer, viewOf } from "./testing";
 
@@ -95,20 +96,36 @@ describe("the list", () => {
     ]);
     expect(kids[0]).toMatchObject({ kind: "folder", crew: true }); // (its menu offers none to start)
     expect(kids[2]).toMatchObject({ kind: "actor", group: "Open" });
-    // folded, a folder still lists the coordinator agent at its top -- never a face on its line -- but a lead's
-    const folded = (buildList(ctxOf(led), viewOf()).top[0] as GathererNode).kids as FolderNode[];
-    expect(folded.slice(0, 2).map((f) => [f.kids, f.peek.map((r) => r.key)])).toEqual([
+    // folded, a folder's coordinator agent folds away with the rest -- never a face on its line -- unless it is open
+    // in a pane, as its actors are; a lead's is never at its top
+    const peeks = (view: ListView) =>
+      ((buildList(ctxOf(led), view).top[0] as GathererNode).kids as FolderNode[])
+        .slice(0, 2)
+        .map((f) => [f.kids, f.peek.map((r) => r.key)]);
+    expect(peeks(viewOf())).toEqual([
+      [null, []],
+      [null, []],
+    ]);
+    expect(
+      peeks(
+        viewOf({
+          open: [
+            ["g", "c2"],
+            ["g", "p"],
+          ],
+        }),
+      ),
+    ).toEqual([
       [null, []],
       [null, ["g/c2"]],
     ]);
   });
 
-  it("lists a group's coordinator agent always: at its box's top, open or folded", () => {
-    const view = viewOf({ collapsed: new Set(["g"]) });
-    const box = buildList(ctxOf(home, { apps }), view).top[0] as GathererNode;
-    expect(box).toMatchObject({ open: false });
-    expect(box.kids.map(outline)).toEqual(["g/crew"]);
-    expect(box.kids[0]).toMatchObject({ group: "Coordinator agent", coordinator: true });
+  it("folds a group's coordinator agent away with the group, open in a pane or not", () => {
+    for (const open of [[], [["g", "crew"]]] as ListView["open"][]) {
+      const box = buildList(ctxOf(home, { apps }), viewOf({ collapsed: new Set(["g"]), open })).top[0] as GathererNode;
+      expect(box).toMatchObject({ open: false, kids: [] });
+    }
   });
 
   it("opens folds and folders as the reader left them; folded, keeps those open in a pane in view", () => {

@@ -12,7 +12,7 @@ export type AnyEvent = MouseEvent | KeyboardEvent | Event;
 export type AnyDrag = DragEvent | globalThis.DragEvent;
 
 /** The button starting a coordinator agent over a node that has none, on its row or in its menu (crewButton). One the
- * node has is no button: its row, at the node's top, is always listed. */
+ * node has is no button: its row is at the node's top, listed whenever the node is open. */
 export interface CrewInfo {
   busy: boolean;
   disabled: boolean;

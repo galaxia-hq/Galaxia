@@ -191,15 +191,15 @@ class RailBuilder {
     return out;
   }
 
-  /** A gatherer: its name, its coordinator agent; folded, its counts and its actors open in a pane; open, what is in
-   * it. */
+  /** A gatherer: its name; folded, its counts and its actors open in a pane (its coordinator agent first, if it is one
+   * of them); open, its coordinator agent then what is in it. */
   private gatherer(g: Gatherer): RNode {
     const { ctx, view } = this;
     if (g.alone) return this.alone(g);
     const open = !view.collapsed.has(g.name),
       crew = groupCrew(g);
     const kids: RNode[] = [];
-    if (crew) kids.push(this.actor(g, crew)); // its coordinator agent: always, open or folded
+    if (crew && (open || this.inPane(g, crew))) kids.push(this.actor(g, crew)); // folded, it folds away as the rest
     if (!open) for (const a of g.agents) if (a !== crew && this.inPane(g, a)) kids.push(this.actor(g, a));
     if (open) kids.push(...this.box(g, null, this.viewOf(g)));
     const c = gathererCounts(ctx, g);
@@ -334,7 +334,7 @@ class RailBuilder {
     const v = this.viewOf(g),
       up = f ? parentOf(ctx, g.name, f) : null,
       node = f ? `folder:${f.id}` : `group:${g.name}`;
-    const crew = crewAt(ctx, node, g)[1];
+    const [cg, crew] = crewAt(ctx, node, g);
     const open = f ? this.railOpen(g, f, v.busy) : !view.collapsed.has(g.name);
     // the places above it, the gatherer first: a step each, a click showing only it
     const steps: { name: string; at: RailAt }[] = [];
@@ -352,8 +352,9 @@ class RailBuilder {
     }
     const kids: RNode[] = [];
     let counts: RCounts | null = null;
-    // its coordinator agent first, open or folded -- but a lead (step 26), drawn where it is filed
-    const top = crew && !crew.lead ? crew : null;
+    // its coordinator agent first -- folded, only if it is open in a pane, as the rest -- but a lead (step 26), drawn
+    // where it is filed
+    const top = crew && !crew.lead && (open || this.inPane(cg, crew)) ? crew : null;
     if (top) kids.push(this.actor(g, top));
     if (open) {
       const box = this.box(g, f ? f.id : null, v);

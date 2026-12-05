@@ -118,7 +118,7 @@ export function saveButton(
     </RowButton>
   );
 }
-/** An actor's bookmark; a coordinator agent has none: it is always listed, at its node's top. */
+/** An actor's bookmark; a coordinator agent has none: it is listed at its node's top whenever the node is open. */
 export function actorSave(host: RowHost, g: Gatherer, a: Actor, saved: boolean): ReactNode {
   if (a.role === "coordinator") return null;
   return saveButton(host, saved, ["", "Save for later"], ["Unsave", "Save for later"], () =>

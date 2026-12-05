@@ -109,7 +109,7 @@ function NewForm({ host, at }: { host: ListHost; at: string }) {
 }
 
 /** A gatherer's box: its row -- its name, a button starting a coordinator agent while it has none, its counts, its
- * buttons over them on hover -- and under it, set in, its coordinator agent's row and, open, what is in it. Its row
+ * buttons over them on hover -- and, open, set in under it, its coordinator agent's row and what is in it. Its row
  * dragged: put in a folder of gatherers, or another group. */
 function GathererBox({ host, n }: { host: ListHost; n: GathererNode }) {
   const g = n.g;
@@ -152,7 +152,7 @@ function GathererBox({ host, n }: { host: ListHost; n: GathererNode }) {
       {n.adding ? <NewForm host={host} at={host.formAt()} /> : null}
       {n.error ? <div className="servers">{`Database unreadable: ${n.error}`}</div> : null}
       {n.kids.length ? (
-        <div className={"g-kids" + (n.open ? "" : " peek")}>
+        <div className="g-kids">
           <Kids host={host} kids={n.kids} />
         </div>
       ) : null}
@@ -161,7 +161,7 @@ function GathererBox({ host, n }: { host: ListHost; n: GathererNode }) {
 }
 
 /** A folder's line, and under it, while its × asks first, the question; open, its box, set in -- a closed one's all it
- * holds -- or, folded, its coordinator agent and its actors open in a pane. */
+ * holds -- or, folded, its actors open in a pane (its coordinator agent too, if it is open in one). */
 function FolderRows({ host, n }: { host: ListHost; n: FolderNode }) {
   return (
     <>
@@ -274,7 +274,7 @@ function Fold({ host, n }: { host: ListHost; n: FoldNode }) {
 }
 
 /** A folder of gatherers: its line -- its caret and name, a button opening or folding it; hovered or in focus, its
- * buttons (the page's) -- and, open, what is in it under it (folded, its coordinator agent's row). Dragged: into
+ * buttons (the page's) -- and, open, what is in it under it, its coordinator agent's row first. Dragged: into
  * another, or onto the list's head; a gatherer or a folder of them dropped on it, put in it. */
 function GfLines({ host, n }: { host: ListHost; n: GfFolderNode }) {
   const f = n.f;
@@ -318,10 +318,6 @@ function GfLines({ host, n }: { host: ListHost; n: GfFolderNode }) {
       {n.kids ? (
         <div className="gf-kids">
           {n.kids.length ? <Kids host={host} kids={n.kids} /> : <div className="f-empty">{n.empty}</div>}
-        </div>
-      ) : n.peek.length ? (
-        <div className="gf-kids peek">
-          <Kids host={host} kids={n.peek} />
         </div>
       ) : null}
     </>

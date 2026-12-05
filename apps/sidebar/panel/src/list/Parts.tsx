@@ -158,7 +158,7 @@ export function FolderBox({ host, max }: { host: ListHost; max: number }) {
 }
 
 /** A button starting a coordinator agent over a node that has none: the coordinator agents' icon. None once it has one
- * -- its row, at the node's top, is always listed. */
+ * -- its row is at the node's top, listed whenever the node is open. */
 export function CrewButton({ host, g, node }: { host: ListHost; g: Gatherer | null; node: string }) {
   const c = host.crew(g, node);
   if (!c) return null;

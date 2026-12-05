@@ -167,7 +167,7 @@ export interface FolderNode {
   kids: Node[] | null;
   /** open, holding nothing: what it says */
   empty: string | null;
-  /** folded: its coordinator agent's row, then those of its actors open in a pane */
+  /** folded: those of its actors open in a pane, its coordinator agent first if it is one of them */
   peek: ActorRow[];
 }
 export interface FoldNode {
@@ -225,8 +225,6 @@ export interface GfFolderNode {
   crew: boolean;
   kids: Node[] | null;
   empty: string | null;
-  /** folded: its coordinator agent's row, if it has one */
-  peek: ActorRow[];
 }
 /** A new folder's name typed: a gatherer's (`g`), or one of gatherers (GF). */
 export interface FolderNewNode {

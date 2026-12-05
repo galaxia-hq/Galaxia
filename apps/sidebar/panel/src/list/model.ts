@@ -175,13 +175,12 @@ class Builder {
         crew: !!crewAt(ctx, `groups:${f.id}`)[1],
         kids: null,
         empty: null,
-        peek: [],
       };
-      const crew = this.crewRow(`groups:${f.id}`); // listed open or folded
       if (open) {
+        const crew = this.crewRow(`groups:${f.id}`);
         node.kids = [...(crew ? [crew] : []), ...this.gfLevel(shown, f.id)];
         if (!node.kids.length) node.empty = this.gfEmpty(f);
-      } else if (crew) node.peek = [crew];
+      }
       out.push(node);
     }
     for (const g of shown) if (gfOf(ctx, g.name) === id) out.push(this.gathererBox(g));
@@ -196,8 +195,8 @@ class Builder {
     return hid ? "Its groups are hidden" : ctx.snapshot ? "Empty" : "Empty · drag groups here";
   }
 
-  /** A gatherer's box: its row, its coordinator agent's row (open or folded), and, open, its box's rows. An actor on
-   * its own: its rows alone. */
+  /** A gatherer's box: its row, and, open, its coordinator agent's row then its box's rows -- folded, nothing, its
+   * coordinator agent folded away with the rest. An actor on its own: its rows alone. */
   gathererBox(g: Gatherer): Node {
     const { ctx, view } = this;
     if (g.alone) return this.aloneBox(g);
@@ -205,8 +204,10 @@ class Builder {
       crew = groupCrew(g);
     const renaming = !!view.renaming && view.renaming.g === g.name && view.renaming.c === null;
     const kids: Node[] = [];
-    if (crew) kids.push(this.actorRow(g, crew, CREW_GROUP));
-    if (open) kids.push(...this.boxRows(g, null));
+    if (open) {
+      if (crew) kids.push(this.actorRow(g, crew, CREW_GROUP));
+      kids.push(...this.boxRows(g, null));
+    }
     return {
       kind: "gatherer",
       key: g.name,
@@ -305,7 +306,7 @@ class Builder {
     };
   }
   /** A folder's line, and under it, open, its box -- a closed one's, all it holds -- or, folded, its actors open in a
-   * pane. */
+   * pane, its coordinator agent first if it is one of them. */
   folderRows(g: Gatherer, f: Folder): Node[] {
     const { ctx, view } = this;
     const open = this.isOpenFolder(g.name, f.id),
@@ -329,14 +330,14 @@ class Builder {
       empty: null,
       peek: [],
     };
-    const crew = closed ? null : this.crewRow(`folder:${f.id}`, g); // listed open or folded
+    const crew = closed ? null : this.crewRow(`folder:${f.id}`, g);
     if (open) {
       node.kids = closed ? this.closedRows(g, f.id) : [...(crew ? [crew] : []), ...this.boxRows(g, f.id)];
       if (!node.kids.length)
         node.empty = ctx.snapshot || closed ? "Empty" : "Empty · drag actors here or start one with +";
     } else
       node.peek = [
-        ...(crew ? [crew] : []),
+        ...(crew && this.inPane(crew.g, crew.a.channel) ? [crew] : []),
         ...this.openIn(g, f.id).map((a) => this.actorRow(g, a, groupOf(ctx, g, a))),
       ];
     return [node];
@@ -379,8 +380,8 @@ class Builder {
     }
     return out;
   }
-  /** The coordinator agent's row at the top of `node`, always listed (never a face on the node's line): none while it
-   * has none -- nor for a lead (step 26), drawn where it is filed. */
+  /** The coordinator agent's row at the top of `node` (never a face on the node's line; folded, it folds away with
+   * the rest): none while it has none -- nor for a lead (step 26), drawn where it is filed. */
   crewRow(node: string, g: Gatherer | null = null): ActorRow | null {
     const [cg, a] = crewAt(this.ctx, node, g);
     return cg && a && !a.lead ? this.actorRow(cg, a, CREW_GROUP) : null;

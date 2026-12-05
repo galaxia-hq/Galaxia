@@ -156,7 +156,7 @@ button:disabled { opacity: .5; cursor: default; }
 :is(.f-kids, .g-kids) .agent { margin-left: 4px; width: calc(100% - 12px); }
 :is(.f-kids, .g-kids) .folder-line { margin-left: 4px; }
 :is(.f-kids, .g-kids) > .agent-group { padding-left: 14px; }
-:is(.f-kids, .g-kids, .gf-kids).peek { border-left-style: dashed; }
+.f-kids.peek { border-left-style: dashed; }
 .f-empty { color: var(--muted); font-size: var(--fs-meta); font-style: italic; padding: 3px 0 5px 14px; }
 :is(.folder-line, .gatherer-row).drop-on { background: color-mix(in srgb, var(--s1) 14%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--s1) 55%, transparent); }

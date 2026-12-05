@@ -118,11 +118,22 @@ describe("the rail", () => {
     });
   });
 
-  it("folded, a gatherer shows its counts, its coordinator agent and its actors open in a pane", () => {
+  it("folded, a gatherer shows its counts and its actors open in a pane, its coordinator agent folded away too", () => {
     const view = viewOf({ collapsed: new Set(["g"]), open: [["g", "idle"]] });
     const m = buildRail(ctxOf(home, { apps }), view, railOf());
-    expect(m.nodes.map(outline)).toEqual([["g:g", ["a:g/crew", "a:g/idle"]]]);
+    expect(m.nodes.map(outline)).toEqual([["g:g", ["a:g/idle"]]]);
     expect(m.nodes[0]).toMatchObject({ open: false, counts: { kind: "counts", c: { asking: 1, running: 1 } } });
+    // open in a pane, its coordinator agent stays in view as the others do, first
+    const inPane = viewOf({
+      collapsed: new Set(["g"]),
+      open: [
+        ["g", "idle"],
+        ["g", "crew"],
+      ],
+    });
+    expect(buildRail(ctxOf(home, { apps }), inPane, railOf()).nodes.map(outline)).toEqual([
+      ["g:g", ["a:g/crew", "a:g/idle"]],
+    ]);
   });
 
   it("drilled into a folder: the path over it, Up to the folder it is in, then what is in it", () => {
