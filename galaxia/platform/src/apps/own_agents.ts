@@ -29,7 +29,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { Manifest } from "@galaxia/protocol";
-import type { OwnAgents, Instance, AppPlaces } from "../interfaces/apps.ts";
+import { ALONE, type OwnAgents, type Instance, type AppPlaces } from "../interfaces/apps.ts";
 import type { AgentCalls } from "../interfaces/services.ts";
 import { AppError } from "../interfaces/dispatch.ts";
 import type { Store } from "../shared/store.ts";
@@ -270,6 +270,7 @@ export async function startAgent(
   harness: string | null,
   model: string | null,
   name: string | null = null,
+  alone = false,
 ): Promise<{ agent: string; machinePart: boolean }> {
   const spec = {
     group,
@@ -281,7 +282,7 @@ export async function startAgent(
     driver: "terminal",
     message: null,
     role: null,
-    alone: false,
+    alone, // (an actor on its own, run under `group`: startWithAgent's `alone`)
     contributions: null,
   };
   const got = (await agents.call("start", { spec })) as { agent: string; machine?: boolean };
@@ -368,13 +369,19 @@ export function said(own: OwnAgents, session: Record<string, unknown>): Record<s
  * on another machine has no folder, since the home's folders are not there. */
 export interface AppStarting {
   machine?: string | null;
+  /** (step 31, provisional) both on their own: the agent an actor on its own, the instance in its group of one */
+  alone?: boolean;
 }
 
 /** A new instance of `app` and a new actor working with it (app_agents.py's `start`, as the page's "+ ⋯" menu and
  * apps.start ask it): the instance opened in `cwd` (relationships/'), on `opening.machine` if one is named, a new agent
  * there (AgentAPI's `start`), recorded as the instance's own and attached to it before its harness starts, so the tool
  * gateway gives it the app's tools at launch
- * -- named once its group has it (`name`, else the manifest's `[agent] name`) -> {instance, session}. */
+ * -- named once its group has it (`name`, else the manifest's `[agent] name`) -> {instance, session}. `opening.alone`
+ * (step 31, provisional: DESIGN.md): both on their own, outside every group -- the agent an actor on its own run under
+ * `gatherer` (AgentAPI's `start`, `alone`), started first, then the instance opened in its group of one
+ * (`self:<agent>`), as dragging an app's agent out of its group leaves them; the instance not opening, the agent
+ * discarded (never started: nothing kept). */
 export async function startWithAgent(
   o: { agents: AgentCalls; own: OwnAgents; places: AppPlaces; manifest: (app: string) => Manifest },
   app: string,
@@ -403,20 +410,39 @@ export async function startWithAgent(
   }
   if (!isDir) throw new AppError(`no directory ${where}`);
   const there = opening.machine || null;
-  const inst = await o.places.open(app, gatherer, there ? null : where, {}, "user", null, there);
+  /** the instance opened in `group` (on its machine: no folder there) */
+  const openIn = (group: string) => o.places.open(app, group, there ? null : where, {}, "user", null, there);
+  let inst: Instance;
   let agent: string;
   let machinePart: boolean;
-  try {
-    ({ agent, machinePart } = await startAgent(o.agents, gatherer, where, harness || null, model));
-  } catch (err) {
-    await o.places.close(gatherer, inst.id, "user");
-    throw new AppError((err as Error).message);
+  let group = gatherer;
+  if (opening.alone) {
+    try {
+      ({ agent, machinePart } = await startAgent(o.agents, gatherer, where, harness || null, model, null, true));
+    } catch (err) {
+      throw new AppError((err as Error).message);
+    }
+    group = ALONE + agent; // (its group of one)
+    try {
+      inst = await openIn(group);
+    } catch (err) {
+      await o.agents.call("discard", { agent }).catch(() => {});
+      throw err;
+    }
+  } else {
+    inst = await openIn(gatherer);
+    try {
+      ({ agent, machinePart } = await startAgent(o.agents, gatherer, where, harness || null, model));
+    } catch (err) {
+      await o.places.close(gatherer, inst.id, "user");
+      throw new AppError((err as Error).message);
+    }
   }
   o.own.put(agent, app, inst.id); // the instance's own agent
-  if (await o.places.link(gatherer, inst.id, agent)) await o.places.attach(gatherer, inst.id, agent, "user"); // one task
-  if (machinePart) await withExecutor(o.places, gatherer, agent, where); // (its own executor, in that task)
+  if (await o.places.link(group, inst.id, agent)) await o.places.attach(group, inst.id, agent, "user"); // one task
+  if (machinePart) await withExecutor(o.places, group, agent, where); // (its own executor, in that task)
   const folder = path.basename(where.replace(/\/+$/, "")) || where;
-  void named(o.agents, gatherer, agent, name || format(m.agent.name, { app: m.label, folder }));
+  void named(o.agents, group, agent, name || format(m.agent.name, { app: m.label, folder }));
   const session = (await o.agents.call("session", { agent })) as Record<string, unknown>;
   return { instance: inst, session: said(o.own, session) };
 }

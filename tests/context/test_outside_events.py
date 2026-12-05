@@ -118,6 +118,21 @@ class StreamTest(OutsideBase):
         self.assertEqual(self.shown(self.read()), [])
         self.assertEqual(self.shown(self.read("c2")), ["@#analytics alice: for group b only"])
 
+    def test_a_message_with_no_channel_for_an_app_on_its_own_is_shown_to_no_agent(self):
+        """(DESIGN.md, step 31, provisional) An app on its own is in a group of one of its own, `self:app:<its id>`, its
+        records written under the home's first group (here "w"): a message it puts in with no channel names that group
+        of one (the platform's checkedInsert), so no agent of the group its records go under is shown it -- one with no
+        group record, nor one of another group: no agent's group is it."""
+        from test_core import grouped
+        grouped(self.m, "w", "c2", "b")
+        self.put(PREAMBLE + [user("what was Q2 revenue?", 1)])
+        self.put(PREAMBLE + [user("and Q3?", 2)], channel="c2")
+        e = context_stream(self.ids["context_stream"], "#notes", "Notes", "a line of a page on its own", 10)
+        e.payload["group"] = "self:app:00112233aabbccdd"
+        self.m.insert("w", on(e, None))
+        self.assertEqual(self.shown(self.read()), [])
+        self.assertEqual(self.shown(self.read("c2")), [])
+
     def test_a_message_is_shown_at_its_place(self):
         self.put(PREAMBLE + [user("what was Q2 revenue?", 1), agent("which region?", 1), user("just the number", 2)])
         self.post("APAC only this week", 10)                     # polled at the read, after the request

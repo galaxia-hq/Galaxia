@@ -20,9 +20,11 @@
 //     assembled(agentHome, parts)    the agent layer's home with the platform's own folded in
 //     noticesOf(agentHome, parts)    the apps' open notifications brought up to date: as last read where they could
 //                                    not be read now
+//     withAppsAlone(groups, where)   (step 31, provisional) each app on its own's group of one listed too
 //
 // (The Python's `open_notices`, a group's open notifications from its records read whole, is apps/' -- `Notices` keeps
 // them; its `snapshot`, for a page with no server, waits for `--out`.)
+import { isAppAlone } from "../interfaces/apps.ts";
 import type { HomeParts } from "../interfaces/overview.ts";
 
 type Row = Record<string, unknown>;
@@ -115,6 +117,32 @@ function withNotices(group: Row, parts: HomeParts, read: ReadonlySet<string>): R
   }
   if (!put) out.apps = apps;
   return out;
+}
+
+/** (step 31, provisional: DESIGN.md) The groups `gatherers` with each app on its own's group of one (`self:app:<id>`:
+ * interfaces/apps.ts's ALONE_APP) that holds an open instance (`where`: {instance id: its group}, the home's
+ * `app_groups`), in name order, with the groups of one -- after any of the actors on their own, before the first group
+ * of the home's, where the home lists those -- a group of one with no agents, as the agent layer lists an actor on its
+ * own's: the agent layer knows none of them, no agent's record naming one -- with its app's open notifications
+ * (`notices`, by group: the notices' `of`, which places each by its instance's own group), where given. */
+export function withAppsAlone(
+  gatherers: Row[],
+  where: Record<string, string>,
+  notices: ((group: string) => unknown) | null = null,
+): Row[] {
+  const listed = new Set(gatherers.map((g) => String(g.name)));
+  const more = [...new Set(Object.values(where))].filter((g) => isAppAlone(g) && !listed.has(g)).sort();
+  const at = gatherers.findIndex((g) => !g.alone);
+  const made = more.map((name) => ({
+    name,
+    policy: null,
+    agents: [],
+    ...(notices ? { apps: notices(name) } : {}),
+    last: null,
+    created: null,
+    alone: true,
+  }));
+  return at < 0 ? [...gatherers, ...made] : [...gatherers.slice(0, at), ...made, ...gatherers.slice(at)];
 }
 
 /** Every agent of the agent layer's home started here by an app: its record's `role` and its session's, as the page

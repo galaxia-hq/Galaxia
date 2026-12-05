@@ -21,7 +21,7 @@ import { answers } from "./calls.ts";
 import { AgentChanges, Hub } from "./hub.ts";
 import { streamRoute } from "./stream.ts";
 import { Version } from "./versions.ts";
-import { home, snapshot } from "./assemble.ts";
+import { home, snapshot, withAppsAlone } from "./assemble.ts";
 
 export const PART = "overview";
 
@@ -150,6 +150,11 @@ export class Overview implements HomeView {
       const told = [places.changesTold(), places.changes()];
       got = await home(this.parts);
       got.app_groups = Object.fromEntries(this.parts.instances.groups()); // (before the home's own are read)
+      got.gatherers = withAppsAlone(
+        (got.gatherers as Row[] | undefined) ?? [],
+        got.app_groups as Record<string, string>,
+        (g) => this.parts.notices.of(g), // (its app's notifications: the notices place each by its instance's group)
+      );
       got.instances = await this.parts.instances.open(); // (each its `machine`, one not the home's: step 23)
       const machines = this.parts.machines?.() ?? [];
       // (step 23: the home, and each other machine -- the home's alone too, which says what it is called: step 27)

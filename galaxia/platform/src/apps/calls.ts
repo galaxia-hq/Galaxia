@@ -18,7 +18,9 @@
 //                                                    is of its point's shape and its app offers it there
 //   apps.start                                       (system tier) an app opened with an agent of its own: a new
 //                                                    instance in `cwd` and a new actor there attached to it
-//                                                    (own_agents.ts's `startWithAgent`) -> {instance, session}
+//                                                    (own_agents.ts's `startWithAgent`) -> {instance, session};
+//                                                    `alone` (step 31, provisional): both on their own, the actor run
+//                                                    under `group`, the instance in its group of one
 //   apps.show                                        (system tier, step 28) a connected app's instance shown: started by
 //                                                    its launch first if it isn't running, its `show` handler asked
 //                                                    (connected.ts's `show`) -> {shown, started, window, why?}
@@ -51,6 +53,7 @@ import { AppError, Streamed, type Answer, type Bound, type CallContext } from ".
 import type { AgentCalls, CallbackAnswer } from "../interfaces/services.ts";
 import type { Apps } from "./apps.ts";
 import type { Panels } from "./panels.ts";
+import { truthy } from "../shared/arguments.ts";
 import { startWithAgent } from "./own_agents.ts";
 import { EMPTY } from "./backends/queue.ts";
 import { choose } from "./routes.ts";
@@ -212,7 +215,7 @@ export function answers(host: Apps, panels: Panels, agents: AgentCalls, homeFold
         a.harness ? str(a.harness) : "",
         a.model ? str(a.model) : null,
         null,
-        { machine: a.machine ? str(a.machine) : null },
+        { machine: a.machine ? str(a.machine) : null, alone: truthy(a.alone) },
       );
       return { instance: instanceDict(got.instance), session: got.session };
     },

@@ -21,6 +21,14 @@
 // waits for what was handed it before -- `flush`). An instance of an app no longer found waits for it, unless an app
 // whose manifest `replaces` it takes it over (`takenOver`).
 //
+// AN APP ON ITS OWN (step 31, provisional: DESIGN.md): an instance opened outside every group -- one of an app with no
+// agent of its own (the list head's "+") -- is in a group of one of its own, `self:app:<its id>` (ALONE_APP): a group
+// of one's name, as an actor on its own's `self:<channel>`, in no group of the home's, no agent in it. Its records are
+// a group's (the home's one database: a group of one is only there), written under the group the agent layer runs it
+// under (AgentAPI's `runs_under`: none recorded for it, the home's first), read back with every other group's; the home
+// read lists it as a group of one with no agents (overview.ts's `appsAlone`). One of an app with an agent of its own is
+// in that agent's group of one instead (own_agents.ts's startWithAgent, `alone`).
+//
 // The HOME's own instances (group ""): an instance of an app that comes with Galaxia (first party: Settings, the
 // slots' apps) in no group -- opened, kept and closed as a group's are, but kept in galaxia.db's `home_instances`, not
 // in a group's records: a group's merge, move or discard never reaches it, and a home with no group has it. Table
@@ -28,7 +36,7 @@
 // one, no event of its kept.
 import { AsyncLocalStorage } from "node:async_hooks";
 import crypto from "node:crypto";
-import type { AppInstances } from "../interfaces/apps.ts";
+import { ALONE_APP, type AppInstances } from "../interfaces/apps.ts";
 import type { AgentCalls } from "../interfaces/services.ts";
 import type { AppSeen, AppsHost, Instance, InstanceHooks } from "../interfaces/relationships.ts";
 import { AppError } from "../interfaces/dispatch.ts";
@@ -159,7 +167,7 @@ export class Instances implements AppInstances {
   /** The app's instance for `group` and `folder`, as its manifest's `instances` says: the open one where there is one
    * to be (one per group, folder or checkout), else a new one, opened by its backend (when it has one) and kept
    * (`app_opened`). `agent` (step 25): one agent's own -- an executor opened for it as it started -- the open one
-   * being that agent's own there, never another's or one of no one's. */
+   * being that agent's own there, never another's or one of no one's. `id`: the new one's (openAlone's), else one made. */
   async open(
     name: string,
     group: string,
@@ -168,6 +176,7 @@ export class Instances implements AppInstances {
     by = "user",
     machine: string | null = null,
     agent: string | null = null,
+    id: string | null = null,
   ) {
     const m = this.hosted(name).manifest;
     const on = machine && machine !== LOCAL ? machine : null; // (step 23: another machine's folder, as given)
@@ -186,7 +195,7 @@ export class Instances implements AppInstances {
           return i;
     }
     let made: Instance = {
-      id: crypto.randomBytes(8).toString("hex"),
+      id: id ?? crypto.randomBytes(8).toString("hex"),
       app: name,
       gatherer: group,
       folder: where,
@@ -206,6 +215,19 @@ export class Instances implements AppInstances {
     this.ring(made);
     await this.changed(group);
     return made;
+  }
+
+  /** (step 31, provisional) An app on its own (module doc): a new instance of `name` at `folder`, in a group of one of
+   * its own -- `self:app:<its id>`, never a group of the home's, nor another's open one. */
+  async openAlone(
+    name: string,
+    folder: string | null = null,
+    args: Record<string, unknown> = {},
+    by = "user",
+    machine: string | null = null,
+  ): Promise<Instance> {
+    const id = crypto.randomBytes(8).toString("hex");
+    return this.open(name, ALONE_APP + id, folder, args, by, machine, null, id);
   }
 
   /** An instance the app had before it was an app here -- its actor's stored role -- kept as one whose id is that key,

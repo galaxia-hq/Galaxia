@@ -9,7 +9,9 @@
 //                         task, if there is one (`reusable`: an agent's call of a group's app takes the same,
 //                         agents/tools.ts). With `channel`, that agent attached to it when they come to be in one task
 //                         (task_links.ts's `link`) -- unless adding the app to an actor doesn't put it in a task
-//                         (app_policy: "folder", "no"): then only opened -> the instance. `gatherer` "": the home's own
+//                         (app_policy: "folder", "no"): then only opened -> the instance. `gatherer` "": the home's own.
+//                         `alone` (step 31, provisional): a new one on its own, in a group of one of its own -- no
+//                         group's, `gatherer` unread (instances.ts's openAlone)
 //     apps.close {group, id}       POST /api/apps/close {gatherer, instance}: closed -- its agents detached, its backend
 //                         told -- and out of its task
 //     apps.rename {group, id, name}   POST /api/apps/rename: named by the user ("" takes the name back) -> it
@@ -29,6 +31,7 @@ import { AppError } from "../../interfaces/dispatch.ts";
 import type { Req, Routes } from "../../interfaces/http.ts";
 import type { Instance } from "../../interfaces/relationships.ts";
 import { answer, failure, HttpError, jsonBody } from "../../shared/http_answers.ts";
+import { truthy } from "../../shared/arguments.ts";
 import { textOf } from "../../shared/text.ts";
 import type { Access } from "./access.ts";
 import type { Row } from "../agent_calls.ts";
@@ -67,16 +70,11 @@ export class Answers {
     const [name] = need(body, "app");
     const group = textOf(body.gatherer);
     const folder = (body.folder as string) || null;
+    const args = (body.args as Row) && typeof body.args === "object" ? (body.args as Row) : {};
+    const machine = typeof body.machine === "string" && body.machine ? body.machine : null; // (step 23: another machine)
+    if (truthy(body.alone)) return instanceDict(await this.d.instances.openAlone(name, folder, args, "user", machine));
     let i: Instance | null = body.reuse && folder ? await this.reusable(group, name, folder) : null;
-    if (i === null)
-      i = await this.d.instances.open(
-        name,
-        group,
-        folder,
-        (body.args as Row) && typeof body.args === "object" ? (body.args as Row) : {},
-        "user",
-        typeof body.machine === "string" && body.machine ? body.machine : null, // (step 23: on another machine)
-      );
+    if (i === null) i = await this.d.instances.open(name, group, folder, args, "user", machine);
     const m = this.d.instances.app(name);
     if (body.channel && m && this.d.policy.of(m) === "join") await this.d.links.link(group, i.id, String(body.channel));
     return instanceDict(i); // in one task with it, attached; else (each in a task of its own already) only opened

@@ -11398,6 +11398,33 @@ what an actor was asked read from the record; notes added mid-turn (a context_st
 call) shown in Chat where they arrived, with the same author; Claude Code agents woken by a hook (`asyncRewake`: its
 own "NOT USER INPUT" notice) rather than a typed message.
 
+#### Step 31: an app on its own (provisional)
+
+**The user's, 2026-12-05.** The list head's "+" -- what starts outside every group -- offers the apps too, as a group's
+"+" does: "It's fine just build all for now, we'll figure out the grouping later." So the grouping below is
+**provisional**: the simplest that keeps an app on its own out of every group, to be settled with the user later.
+
+- **An app with an agent of its own** (Browser, DocWriter, LaTeX Editor, Slack): both on their own. apps.start's
+  `alone` starts the agent as an actor on its own (AgentAPI's `start`, `alone`: run under the group named, sharing
+  context with no one), then opens the instance in its group of one (`self:<channel>`) and attaches it -- where
+  dragging an app's agent out of its group leaves them. The instance not opening, the agent is discarded.
+- **An app with no agent** (Notes, Files, Terminal, Paper news): a group of one of its own, `self:app:<its instance's
+  id>` (interfaces/apps.ts's ALONE_APP; apps.open's `alone`, instances.ts's `openAlone`) -- a new instance each time,
+  never a group's open one, no agent in it; so no agent can use it until the grouping is settled. Not the home's own
+  (group ""): that stays first party only, with no events kept. Its records are a group's: in the home's one database
+  (every home's since step 21), written under the group the agent layer runs it under (`runs_under`: none recorded
+  for it, the home's first), read back with every group's. The agent layer knows no such group (no agent's record
+  names it), so the platform's home read lists each one holding an open instance as a group of one with no agents
+  (overview/assemble.ts's `withAppsAlone`), its app's notifications on it (placed by the instance's own group).
+- **Nothing of it reaches the group its records are written under.** Its records and its app's own events are no
+  context type, so no context reads them; a message it puts in with no channel (a context type) names its group of one
+  (events.ts's checkedInsert: the instance's group), which the policy shows to that group's agents alone -- none
+  (visibility.py's `get_visible_events`); requests made in parallel are user messages in a channel alone (parallel.py);
+  the group's app list, tasks and notifications are by the instance's own group.
+
+**Open, for the grouping:** who may use an app on its own (an actor added to its task, or dragged in); whether one
+moves into a group (a drag) or a group's moves out; the list's line for it.
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --

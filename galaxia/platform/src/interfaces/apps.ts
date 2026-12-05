@@ -13,6 +13,13 @@ import type { AppsHost, Host as InstancesSeen, InstanceHooks } from "./relations
 /** The group of an instance of the home's own: no group's (app_host.py's HOME) -- an app that comes with Galaxia alone
  * opens one; no agent is attached to it, no event of its kept. */
 export const HOME_GROUP = "";
+/** the start of a group of one's name (relationships/groups.ts's ALONE): an actor on its own's, `self:<channel>` */
+export const ALONE = "self:";
+/** (step 31, provisional: DESIGN.md) the start of the name of an app on its own's group of one -- `self:app:<its
+ * instance's id>` -- in no group of the home's, no agent in it (apps/instances.ts's openAlone) */
+export const ALONE_APP = `${ALONE}app:`;
+/** Whether `group` is an app on its own's (ALONE_APP). */
+export const isAppAlone = (group: string | null | undefined): boolean => String(group || "").startsWith(ALONE_APP);
 
 /** One opened copy of an app (app_backend.py's Instance): `id` the host's (16 hex digits), `gatherer` the group it is
  * in now, `folder` what it works on (per-folder and per-checkout apps; null: none); `title` and `data` the app's;
@@ -240,6 +247,14 @@ export interface AppInstances extends InstancesSeen {
     by?: string,
     machine?: string | null,
     agent?: string | null,
+  ): Promise<Instance>;
+  /** (step 31, provisional) an app on its own: a new instance in a group of one of its own, `self:app:<its id>` */
+  openAlone(
+    name: string,
+    folder?: string | null,
+    args?: Record<string, unknown>,
+    by?: string,
+    machine?: string | null,
   ): Promise<Instance>;
   /** (step 23) the instance run on machine `machine` from now on (`app_machine`) */
   toMachine(group: string, id: string, machine: string, by?: string): Promise<Instance>;

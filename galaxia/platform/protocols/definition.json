@@ -1474,20 +1474,20 @@
         "folder?": "string",
         "args?": "object",
         "channel?": "string",
-        "reuse?": "boolean", "machine?": "string"
+        "reuse?": "boolean", "machine?": "string", "alone?": "boolean"
       },
       "returns": "object",
       "capability": "organize",
       "stream": false,
-      "doc": "app `app`'s instance in `group` (at `folder`, for an app with one per folder or checkout): the open one, or a new one -- `reuse`, of an app with any number, one open at `folder` in no task; `channel`, that agent attached to it as they come to be in one task (unless adding the app to an actor doesn't put it in a task) -> the instance {id, app, gatherer, folder, title, data, name}; `group` \"\", the home's own -- no group's, kept as a group's are, no agent attached: an app that comes with Galaxia alone (Settings, a slot's app), which a home with no group has too; `machine` (step 23), the machine it runs on -- its backend there, the app placed there (apps.place) -- none: the home's"
+      "doc": "app `app`'s instance in `group` (at `folder`, for an app with one per folder or checkout): the open one, or a new one -- `reuse`, of an app with any number, one open at `folder` in no task; `channel`, that agent attached to it as they come to be in one task (unless adding the app to an actor doesn't put it in a task) -> the instance {id, app, gatherer, folder, title, data, name}; `group` \"\", the home's own -- no group's, kept as a group's are, no agent attached: an app that comes with Galaxia alone (Settings, a slot's app), which a home with no group has too; `machine` (step 23), the machine it runs on -- its backend there, the app placed there (apps.place) -- none: the home's; `alone` (step 31, provisional): a new one on its own, in a group of one of its own (`self:app:<its id>`), `group` unread"
     },
     "apps.start": {
       "where": "both",
-      "params": {"app": "string", "group": "string", "cwd?": "string", "harness?": "string", "model?": "string", "machine?": "string"},
+      "params": {"app": "string", "group": "string", "cwd?": "string", "harness?": "string", "model?": "string", "machine?": "string", "alone?": "boolean"},
       "returns": "object",
       "capability": "organize",
       "stream": false,
-      "doc": "a new instance of an app that opens with an agent of its own ([agent] offered), and a new actor in `cwd` attached to it -> {instance, session}; (step 27.3) `machine`: the machine the instance runs on (none: this one), as apps.open's -- its agent runs here"
+      "doc": "a new instance of an app that opens with an agent of its own ([agent] offered), and a new actor in `cwd` attached to it -> {instance, session}; (step 27.3) `machine`: the machine the instance runs on (none: this one), as apps.open's -- its agent runs here; `alone` (step 31, provisional): both on their own -- the actor on its own run under `group`, the instance in its group of one"
     },
     "apps.close": {
       "where": "both",

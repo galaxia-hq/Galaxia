@@ -426,6 +426,7 @@ class SystemApps(parts.Part):
         channel: Optional[str] = None,
         reuse: Optional[bool] = None,
         machine: Optional[str] = None,
+        alone: Optional[bool] = None,
     ) -> Dict[str, Any]:
         """app `app`'s instance in `group` (at `folder`, for an app with one per folder or checkout): the open one,
         or a new one -- `reuse`, of an app with any number, one open at `folder` in no task; `channel`, that agent
@@ -433,7 +434,8 @@ class SystemApps(parts.Part):
         -> the instance {id, app, gatherer, folder, title, data, name}; `group` "", the home's own -- no group's,
         kept as a group's are, no agent attached: an app that comes with Galaxia alone (Settings, a slot's app),
         which a home with no group has too; `machine` (step 23), the machine it runs on -- its backend there, the
-        app placed there (apps.place) -- none: the home's (capability `organize`)"""
+        app placed there (apps.place) -- none: the home's; `alone` (step 31, provisional): a new one on its own,
+        in a group of one of its own (`self:app:<its id>`), `group` unread (capability `organize`)"""
         return self._call("apps.open", {
             "app": app,
             "group": group,
@@ -442,6 +444,7 @@ class SystemApps(parts.Part):
             "channel": channel,
             "reuse": reuse,
             "machine": machine,
+            "alone": alone,
         })
 
     def start(
@@ -452,10 +455,12 @@ class SystemApps(parts.Part):
         harness: Optional[str] = None,
         model: Optional[str] = None,
         machine: Optional[str] = None,
+        alone: Optional[bool] = None,
     ) -> Dict[str, Any]:
         """a new instance of an app that opens with an agent of its own ([agent] offered), and a new actor in `cwd`
         attached to it -> {instance, session}; (step 27.3) `machine`: the machine the instance runs on (none: this
-        one), as apps.open's -- its agent runs here (capability `organize`)"""
+        one), as apps.open's -- its agent runs here; `alone` (step 31, provisional): both on their own -- the
+        actor on its own run under `group`, the instance in its group of one (capability `organize`)"""
         return self._call("apps.start", {
             "app": app,
             "group": group,
@@ -463,6 +468,7 @@ class SystemApps(parts.Part):
             "harness": harness,
             "model": model,
             "machine": machine,
+            "alone": alone,
         })
 
     def close(self, group: str, id: str) -> None:

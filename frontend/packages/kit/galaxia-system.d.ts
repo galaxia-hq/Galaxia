@@ -219,17 +219,24 @@ export interface GalaxiaSystem {
   readonly apps: {
     /** the apps found -- each its manifest as listed, its panel's origin, its on_task as the user chose it -- and those whose manifest can't be read (`broken`); `group` named, its open instances, the agents attached to each and its tasks, with when they were read (`now`): {apps, broken, instances, attached, tasks?, now?} (as /api/apps) (capability `home`) */
     list(options?: { group?: string }): Promise<JSONObject>;
-    /** app `app`'s instance in `group` (at `folder`, for an app with one per folder or checkout): the open one, or a new one -- `reuse`, of an app with any number, one open at `folder` in no task; `channel`, that agent attached to it as they come to be in one task (unless adding the app to an actor doesn't put it in a task) -> the instance {id, app, gatherer, folder, title, data, name}; `group` "", the home's own -- no group's, kept as a group's are, no agent attached: an app that comes with Galaxia alone (Settings, a slot's app), which a home with no group has too; `machine` (step 23), the machine it runs on -- its backend there, the app placed there (apps.place) -- none: the home's (capability `organize`) */
+    /** app `app`'s instance in `group` (at `folder`, for an app with one per folder or checkout): the open one, or a new one -- `reuse`, of an app with any number, one open at `folder` in no task; `channel`, that agent attached to it as they come to be in one task (unless adding the app to an actor doesn't put it in a task) -> the instance {id, app, gatherer, folder, title, data, name}; `group` "", the home's own -- no group's, kept as a group's are, no agent attached: an app that comes with Galaxia alone (Settings, a slot's app), which a home with no group has too; `machine` (step 23), the machine it runs on -- its backend there, the app placed there (apps.place) -- none: the home's; `alone` (step 31, provisional): a new one on its own, in a group of one of its own (`self:app:<its id>`), `group` unread (capability `organize`) */
     open(
       app: string,
       group: string,
-      options?: { folder?: string; args?: JSONObject; channel?: string; reuse?: boolean; machine?: string },
+      options?: {
+        folder?: string;
+        args?: JSONObject;
+        channel?: string;
+        reuse?: boolean;
+        machine?: string;
+        alone?: boolean;
+      },
     ): Promise<JSONObject>;
-    /** a new instance of an app that opens with an agent of its own ([agent] offered), and a new actor in `cwd` attached to it -> {instance, session}; (step 27.3) `machine`: the machine the instance runs on (none: this one), as apps.open's -- its agent runs here (capability `organize`) */
+    /** a new instance of an app that opens with an agent of its own ([agent] offered), and a new actor in `cwd` attached to it -> {instance, session}; (step 27.3) `machine`: the machine the instance runs on (none: this one), as apps.open's -- its agent runs here; `alone` (step 31, provisional): both on their own -- the actor on its own run under `group`, the instance in its group of one (capability `organize`) */
     start(
       app: string,
       group: string,
-      options?: { cwd?: string; harness?: string; model?: string; machine?: string },
+      options?: { cwd?: string; harness?: string; model?: string; machine?: string; alone?: boolean },
     ): Promise<JSONObject>;
     /** any app's instance closed as the user closes one: its agents detached, its backend told, out of its task (`group` "": the home's own) (capability `organize`) */
     close(group: string, id: string): Promise<void>;
