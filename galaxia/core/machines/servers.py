@@ -19,6 +19,7 @@ was copied. Only what it started it stops."""
 import json
 import os
 import posixpath
+import shlex
 import subprocess
 import threading
 import time
@@ -61,13 +62,34 @@ BUILD = r"""set -e
 cd "$1"
 node build.mjs 2>&1 | tail -n 20
 """
+#: what Galaxia is started through there: Python that execs its arguments in the user's login shell's environment, as
+#: a terminal there has it -- the command's over the machine's link is a bare one (no ~/.local/bin, no
+#: ~/.npm-global/bin), so its agent service found no harness to start an agent on, and none of the API keys the user's
+#: shell sets (the desktop app's loginEnv, frontend/desktop/src/platform.ts, does the same on this machine). What this
+#: start sets (GALAXIA_HOME) kept over the shell's; the shell failing, or saying nothing readable: the environment as is
+LOGIN_ENV = r"""import os, subprocess, sys
+mark = "__galaxia_env__"
+env = dict(os.environ)
+try:
+    got = subprocess.run([os.environ.get("SHELL") or "/bin/sh", "-ilc", "printf %s; env -0; printf %s" % (mark, mark)],
+                         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=30)
+    parts = got.stdout.decode("utf-8", "replace").split(mark)
+    if got.returncode == 0 and len(parts) >= 3:
+        env = dict(line.split("=", 1) for line in parts[1].split("\0") if line.find("=") > 0)
+        env.update({k: os.environ[k] for k in ("GALAXIA_HOME",) if k in os.environ})
+        env["PWD"] = os.getcwd()
+except (OSError, subprocess.SubprocessError):
+    pass
+os.execve(sys.argv[1], sys.argv[1:], env)
+"""
 #: what starting runs there: the home started -- or, running already (an update), its platform started again on the
-#: new code (`galaxia restart` does either) --, its output to a log of its own (so nothing of it holds the connection
-#: this runs over), what it said shown, then the address it serves at
+#: new code (`galaxia restart` does either) --, in the login shell's environment (LOGIN_ENV), its output to a log of
+#: its own (so nothing of it holds the connection this runs over), what it said shown, then the address it serves at
 START = r"""cd "$1" || exit 1
 h=$(eval echo "$2")
 mkdir -p "$h/logs"
-GALAXIA_HOME="$h" .venv/bin/galaxia --home "$h" restart --port "$3" --no-open </dev/null >"$h/logs/server-start.log" 2>&1
+GALAXIA_HOME="$h" .venv/bin/python -c """ + shlex.quote(LOGIN_ENV) + r""" .venv/bin/galaxia --home "$h" restart \
+  --port "$3" --no-open </dev/null >"$h/logs/server-start.log" 2>&1
 code=$?
 tail -n 20 "$h/logs/server-start.log"
 [ $code -eq 0 ] || exit $code

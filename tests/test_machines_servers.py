@@ -226,6 +226,41 @@ class AddressTest(unittest.TestCase):
         self.assertEqual(os.path.realpath(servers.checkout()), os.path.realpath(ROOT))
 
 
+class LoginEnvTest(unittest.TestCase):
+    """Galaxia started there in the login shell's environment (LOGIN_ENV): run here, for real, with a stand-in shell."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, True)
+
+    def started(self, shell: str) -> dict:
+        import subprocess
+        env = {"PATH": "/usr/bin:/bin", "SHELL": shell, "GALAXIA_HOME": "/h/started", "BARE": "1"}
+        out = subprocess.run([sys.executable, "-c", servers.LOGIN_ENV, "/usr/bin/env"], env=env, cwd=self.dir,
+                             capture_output=True, text=True, timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return dict(line.split("=", 1) for line in out.stdout.splitlines() if "=" in line)
+
+    def test_the_login_shells_path_and_keys_are_had_and_the_starts_home_kept(self):
+        shell = os.path.join(self.dir, "login-shell")
+        with open(shell, "w") as fh:  # a login shell: its profile sets PATH, a key, and a home of its own; then -c
+            fh.write('#!/bin/sh\nexport PATH="/home/me/.local/bin:$PATH" SOME_API_KEY=k GALAXIA_HOME=/h/profile\n'
+                     'echo "a profile says things" >&2; echo "and on stdout"\nshift\nexec /bin/sh -c "$1"\n')
+        os.chmod(shell, 0o755)
+        env = self.started(shell)
+        self.assertEqual(env["PATH"], "/home/me/.local/bin:/usr/bin:/bin")
+        self.assertEqual(env["SOME_API_KEY"], "k")
+        self.assertEqual(env["GALAXIA_HOME"], "/h/started", "what the start sets is kept over the profile's")
+        self.assertEqual(os.path.realpath(env["PWD"]), os.path.realpath(self.dir))
+
+    def test_a_shell_that_fails_leaves_the_environment_as_it_is(self):
+        env = self.started(os.path.join(self.dir, "no-such-shell"))
+        self.assertEqual((env["PATH"], env["BARE"], env["GALAXIA_HOME"]), ("/usr/bin:/bin", "1", "/h/started"))
+
+    def test_start_runs_galaxia_through_it(self):
+        self.assertIn("-c " + shlex.quote(servers.LOGIN_ENV) + " .venv/bin/galaxia", servers.START)
+
+
 class InterfaceTest(unittest.TestCase):
     def test_the_interface_has_the_calls_and_its_clients_are_current(self):
         ops = {op for op in dir(machines_client.Client) if not op.startswith("_")}
