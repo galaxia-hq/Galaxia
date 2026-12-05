@@ -2,7 +2,8 @@
 // <machine> · <folder>" -- and Change..., the picker the Sidebar's card opens (the machines, This Mac first, a folder
 // there, then Move: agents.executor, here answered by the test; a refusal said in the picker, which stays), the row
 // following the home once moved; and the other apps given to it -- one with no panel only listed, one with a panel
-// shown by a click (a link naming its instance: the page shows it, as it is).
+// shown by a click (a link naming its instance: the page shows it, as it is). And (25.5) an agent with no executor of
+// its own: the row says where its commands run now and that it is not its own, Change... giving it its own.
 import type { Page } from "@playwright/test";
 import { chat, closePanel, expect, galaxiaAs, homeAs, test, type Args } from "./test";
 import { CLAUDE, GATHERER, NOW, openActor } from "./home";
@@ -132,4 +133,35 @@ test("Details starts with the agent: its harness, its executor moved from there,
   await expect(panel.locator("body[data-ready='1']")).toHaveCount(1);
   await expect(panel.locator("#intent")).toHaveText(""); // (shown as it is: no place in it asked of it)
   await closePanel(page, notepad(page));
+});
+
+test("Details of an agent with no executor of its own says where its commands run now, and Change... gives it its own (25.5)", async ({
+  page,
+}) => {
+  // the test home's agent, started before step 25: no executor of its own -- its commands go to a Local one at its folder
+  await homeAs(page, (home: Home) => {
+    for (const g of home.gatherers as Group[]) for (const a of g.agents) if (a.channel === CLAUDE_CHANNEL) a.cwd = CWD;
+    return { ...home, machines: MACHINES };
+  });
+  const moved: Args[] = [];
+  await galaxiaAs(page, {
+    "agents.executor": (args) => {
+      moved.push(args);
+      return { id: "x-own", app: "executor", gatherer: GATHERER, folder: args.folder, agent: CLAUDE_CHANNEL };
+    },
+  });
+  await openActor(page, CLAUDE);
+  await chat(page).locator("#controls .details-btn").last().click();
+  const section = chat(page).locator(".drawer .agent-own");
+  const row = section.locator(".own-row.exec");
+  await expect(row.locator(".nm")).toHaveText(`Executor · This Mac · ${CWD}`);
+  await expect(row.locator(".via")).toHaveText("not its own yet");
+  await expect(row).toHaveAttribute("title", /Change\.\.\. gives it its own/);
+  // Change...: where it runs now offered, Move -- agents.executor, which opens its own there
+  await row.getByRole("button", { name: "Change…" }).click();
+  const box = section.locator(".executor-box");
+  await expect(box.getByRole("textbox", { name: "Folder" })).toHaveValue(CWD);
+  await box.getByRole("button", { name: "Move" }).click();
+  await expect(box).toHaveCount(0);
+  expect(moved).toEqual([{ group: GATHERER, channel: CLAUDE_CHANNEL, machine: "local", folder: CWD }]);
 });

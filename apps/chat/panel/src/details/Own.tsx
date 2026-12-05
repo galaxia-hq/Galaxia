@@ -4,9 +4,12 @@
 // the executor picker the Sidebar's card opens too (@galaxia/ui's ExecutorPicker), drawn under the row: a machine and
 // folder picked, agents.executor (the host's moveExecutor), a refusal said in the picker, which stays; moved, the picker
 // closed, and the row as the page tells it next (ui.pane's `own`: the home's); and the other apps given to it, each its
-// mark and name -- one with a panel shown by a click (the host's openApp), one with none only listed. An agent with no
-// executor of its own (its harness's own tools, or one started before step 25) has no executor row. The beginning of
-// an agent's settings.
+// mark and name -- one with a panel shown by a click (the host's openApp), one with none only listed. (25.5) An agent
+// with no executor of its own has the row too, saying where its commands run now and that it is not its own: its
+// task's executor (one put in its task: "its task's"), or a Local one at its folder on This Mac, opened at its first
+// command ("not its own yet": an agent started before step 25, or whose machine was removed); Change... gives it its
+// own there. (The home does not say which harnesses have a machine part, so one with none -- Antigravity, OpenCode,
+// Pi -- has the row as well.) The beginning of an agent's settings.
 import { useEffect, useRef, useState } from "react";
 import { ExecutorPicker, type ExecutorPicked, type PickerTold } from "@galaxia/ui/ExecutorPicker";
 import { ago } from "@galaxia/ui/format";
@@ -35,6 +38,13 @@ function ExecutorRow({ feed, host, own }: { feed: DetailsFeed; host: DetailsHost
   const trouble = machineTrouble({ machines: own.machines }, x.machine, ago);
   const folder = x.folder ? (x.machine === LOCAL ? tildePath(x.folder, homeDir) : x.folder) : "";
   const where = ["Executor", machineLabel(x.machine), folder ? tail(folder, 40) : ""].filter(Boolean).join(" · ");
+  // (25.5) where it is not its own: whose it is, and so what Change... does
+  const notOwn =
+    x.via === "task"
+      ? ["its task's", "its task's executor, one put in its task: it has none of its own"]
+      : x.via === "local"
+        ? ["not its own yet", "a Local executor at its folder, opened at its first command: it has none of its own yet"]
+        : null;
   const close = () => {
     setOpened(0);
     setTold(NOT_YET);
@@ -51,10 +61,12 @@ function ExecutorRow({ feed, host, own }: { feed: DetailsFeed; host: DetailsHost
       <div
         className="own-row exec"
         data-machine={x.machine}
-        title={`Where its commands and edits run: ${x.folder || ""}`}
+        data-via={x.via}
+        title={`Where its commands and edits run: ${x.folder || ""}${notOwn ? ` -- ${notOwn[1]}. Change... gives it its own` : ""}`}
       >
         <StrokeIcon d={ICONS.terminal} size={14} />
         <span className="nm">{where}</span>
+        {notOwn ? <span className="via">{notOwn[0]}</span> : null}
         {trouble ? <span className="trouble">{trouble}</span> : null}
         {host.moveExecutor ? (
           <button
@@ -122,7 +134,6 @@ export function AgentSection({ feed, host }: { feed: DetailsFeed; host: DetailsH
     own = feed.own || null;
   const got = feed.agent && !failed(feed.agent) ? feed.agent : null;
   const harness = harnessLabel(home, info.harness || got?.harness || null);
-  const exec = own && own.executor.via === "own" ? own : null;
   const apps = own ? own.apps : [];
   return (
     <section className="agent-own" aria-label="Agent">
@@ -136,7 +147,7 @@ export function AgentSection({ feed, host }: { feed: DetailsFeed; host: DetailsH
           <span className="nm">{harness}</span>
         </div>
       ) : null}
-      {exec ? <ExecutorRow feed={feed} host={host} own={exec} /> : null}
+      {own ? <ExecutorRow feed={feed} host={host} own={own} /> : null}
       {apps.length ? (
         <div className="own-apps" role="group" aria-label="Apps given to it">
           <div className="lbl">Apps given to it</div>

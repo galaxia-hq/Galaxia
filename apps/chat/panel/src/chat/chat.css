@@ -171,6 +171,8 @@
 .agent-own .own-apps > .lbl { margin: 6px 0 1px; }
 .agent-own .own-row.harness .lbl { flex: none; }
 .agent-own .own-row .trouble { flex: none; color: var(--warning); font-size: var(--fs-label); }
+/* (25.5) an executor that is not the agent's own: whose it is ("its task's", "not its own yet"), small */
+.agent-own .own-row .via { flex: none; color: var(--muted); font-size: var(--fs-label); }
 .agent-own .own-row .change { flex: none; border: 1px solid var(--grid); background: none; padding: 1px 8px; border-radius: 6px; color: var(--ink-2); font: inherit; cursor: pointer; }
 .agent-own .own-row .change:is(:hover, [aria-expanded="true"]) { background: var(--wash); color: var(--ink); }
 .agent-own .executor-box { display: grid; gap: 8px; margin: 4px 0 6px; padding: 10px 12px; border: 1px solid var(--ring); border-radius: 8px; background: var(--surface); }

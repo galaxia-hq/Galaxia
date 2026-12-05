@@ -222,13 +222,30 @@ describe("the agent's own section (step 25.4)", () => {
     expect(row.getAttribute("title")).toContain(long);
   });
 
-  it("has no executor row for an agent with no executor of its own", () => {
+  it("says where an agent with no executor of its own runs its commands, and whose that is; Change... (25.5)", async () => {
+    const said = { local: "not its own yet", task: "its task's" };
     for (const via of ["local", "task"] as const) {
-      const node = drawnOwn(own({ executor: { id: null, machine: "local", folder: "/w", via } }));
-      expect(section(node).querySelector(".own-row.exec")).toBeNull();
-      expect(section(node).querySelector(".own-row.harness")).not.toBeNull();
+      const moveExecutor = vi.fn(() => Promise.resolve());
+      const node = drawnOwn(own({ executor: { id: null, machine: "local", folder: "/Users/me/work/parser", via } }), {
+        moveExecutor,
+      });
+      const row = section(node).querySelector<HTMLElement>(".own-row.exec")!;
+      expect(row.querySelector(".nm")!.textContent).toBe("Executor · This Mac · ~/work/parser");
+      expect(row.querySelector(".via")!.textContent).toBe(said[via]);
+      expect(row.dataset.via).toBe(via);
+      expect(row.getAttribute("title")).toContain("Change... gives it its own");
+      // Change...: its own asked for, where it runs now offered first
+      fireEvent.click(row.querySelector("button.change")!);
+      const box = section(node).querySelector<HTMLElement>(".executor-box")!;
+      expect(box.querySelector("input")!.value).toBe("/Users/me/work/parser");
+      fireEvent.keyDown(box.querySelector("input")!, { key: "Enter" });
+      expect(moveExecutor).toHaveBeenCalledWith("local", "/Users/me/work/parser");
+      await act(async () => {}); // (the move made: the picker shut, before the next agent's)
+      expect(section(node).querySelector(".executor-box")).toBeNull();
       node.remove();
     }
+    // its own: no word of whose
+    expect(section(drawnOwn(own())).querySelector(".own-row.exec .via")).toBeNull();
     expect(section(drawnOwn(null)).querySelectorAll(".own-row")).toHaveLength(1); // (the page said none: the harness)
   });
 
