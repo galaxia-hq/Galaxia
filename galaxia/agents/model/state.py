@@ -120,10 +120,19 @@ class Memory(Base):
     answer_at: Any = None          # when the platform last answered what it asked
     typed: Any = None              # when keys were last typed into its terminal from the page
     recap: Any = None
-    turn: Any = None               # {n, began, ended, message, first, last, calls}
+    #: {n, began, ended, message, first, last, calls, users (the messages of the user's own in it, newest last: [its
+    #: row, its words' digest] -- one another agent, a watch or an app sent is none), active (its newest call or answer),
+    #: at (its newest event)}
+    turn: Any = None
     #: the tool calls an executor said its command of ended (`executor.ran`), newest last: a task one started is over,
     #: and one whose start is stored after its end does not start
     ran: List[Any] = field(default_factory=new_list)
+    #: the messages delivered to it lately -- from another agent, a coordinator agent, a watch's news, an app (the
+    #: runtime's `delivered` records) -- newest last, each [its words (as `said` compares them), its send's id]: what
+    #: tells a message stored as no message of the user's own
+    delivered: List[Any] = field(default_factory=new_list)
+    user_last: Any = None          # the latest activity of the newest turn with a message of the user's own in it, as
+    #                                a turn after it began (`user_turn_last`)
 
 
 @dataclass

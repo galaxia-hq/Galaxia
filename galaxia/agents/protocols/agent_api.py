@@ -1,4 +1,4 @@
-"""agent_api 10.10's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
+"""agent_api 10.11's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -22,7 +22,7 @@ from galaxia.utils import rpc
 from galaxia.agents.model.plain import Base, new_dict, new_list, plain, typed
 
 INTERFACE = "agent_api"
-VERSION = "10.10"
+VERSION = "10.11"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -878,6 +878,10 @@ class AgentRecord(TypedDict):
     taken_back: Optional[TakenBackNow]
     chattable: bool
     """the page may message it"""
+    user_turn_last: Optional[Number]
+    """its latest activity in its newest turn with a message of the user's own in it (the state's `user_turn_last`;
+    null: none ever was): what the list's Finished is measured by -- a turn another agent, a coordinator agent, a
+    watch's news or an app opened and the user said nothing in is not the user's to read"""
 
 
 class GroupRecord(TypedDict):

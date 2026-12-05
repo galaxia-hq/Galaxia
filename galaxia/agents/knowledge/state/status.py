@@ -164,7 +164,9 @@ def with_state(e: Entry, state: Optional[AgentState], now: float, database: Call
     stopped: {kind "interrupted" or "error", at, text, status}), `failing` (its calls failing: {at, first, attempts,
     status, error, retrying}), `asking` (what it waits on the user for, as `ask_view` or `shown_ask` has it),
     `background` (its tasks that still run, each with `active`, its last sign of life), `running` (at work, or a build
-    running for it), `taken_back` (the message Esc took back, `taken_back`'s), `wake` (when the clock alone changes it);
+    running for it), `taken_back` (the message Esc took back, `taken_back`'s), `user_turn_last` (its latest activity in
+    its newest turn with a message of the user's own in it: what the page's Finished is measured by), `wake` (when the
+    clock alone changes it);
     and `state`, the state's own words of what the status came of (AgentAPI's AgentNow: Chat's view takes them from
     here, not a reducer of its own) -- {code (its StatusCode), cut_off (how its turn was cut off: "esc", "closed"), cut
     (when its newest call was hung up on, as its turn ran), stop (how its record says the turn stopped, where that ended
@@ -202,6 +204,7 @@ def with_state(e: Entry, state: Optional[AgentState], now: float, database: Call
                      "written": t.get("written"), "active": t.get("active")} for key, t in why.tasks]
     e.running = bool(a.building) or e.status in (status_words.RUNNING, status_words.BACKGROUND)
     e.taken_back, wake = None, got.due
+    e.user_turn_last = reducer.user_turn_last(state.memory) if state is not None else None
     e.stated, e.said = True, got
     h = harnesses.get(kept_agents.harness_of(a.harness))
     conn = database() if why.cut is not None and h and h.esc_takes_back else None

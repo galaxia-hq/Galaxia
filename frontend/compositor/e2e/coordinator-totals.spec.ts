@@ -25,7 +25,7 @@ test("a coordinator agent counted in the top bar waiting, failed, at work and fi
   // idle: named in the counts' tooltip, a chip only while nothing else is counted
   const idleOf = async () => Number(((await totals.getAttribute("title")) ?? "").match(/(\d+) idle/)?.[1] ?? 0);
   const show = async (to: Record<string, unknown>) => {
-    codex = to;
+    codex = { ...to, user_turn_last: to.last }; // what it did, in a turn the reader opened
     homes.again();
     await expect(side(page).locator("#agents .agent", { hasText: CODEX })).toHaveClass(
       to.role ? /coordinator/ : /^(?!.*coordinator)/,

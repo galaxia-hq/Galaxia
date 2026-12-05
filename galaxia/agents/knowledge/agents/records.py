@@ -42,6 +42,8 @@ class Entry:
     background: List[Dict[str, Any]] = field(default_factory=new_list)
     running: bool = False
     taken_back: Optional[Dict[str, Any]] = None
+    user_turn_last: Optional[float] = None       # its latest activity in its newest turn with a message of the user's
+    #                                              own in it (step.py's `user_turn_last`): what Finished is measured by
     wake: Optional[float] = None
     chattable: bool = False
     stated: bool = False                         # its status fields set (`with_state`): on the wire from then on
@@ -107,6 +109,7 @@ def wire(e: Entry) -> Dict[str, Any]:
         out["running"] = e.running
         out["taken_back"] = e.taken_back
         out["chattable"] = e.chattable
+        out["user_turn_last"] = e.user_turn_last
     return out
 
 

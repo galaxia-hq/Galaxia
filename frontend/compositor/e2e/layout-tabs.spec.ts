@@ -400,7 +400,8 @@ test("each task's state marked on its lead's box in its tab's map: waiting, fail
     [{ status: "asking" }, "asking", "Waiting for you"],
     [{ status: "error" }, "error", "Error"],
     [{ status: "running" }, "working", "Running"],
-    [{ status: "idle", last: later() }, "finished", "Finished"], // done since the reader looked
+    [{ status: "idle", last: later(), user_turn_last: later() }, "finished", "Finished"], // done since the reader
+    // looked, in a turn of theirs
   ] as const) {
     claude = change;
     homes.again();
@@ -430,7 +431,7 @@ test("an actor left in another tab is not looked at there: done since, its box i
   await page.locator(".lay-tab-add").click(); // a new tab, empty: Claude out of sight, still selected
   await expect(tabs(page)).toHaveCount(2);
   await expect(page.locator("#pane-here")).toHaveClass(/lay-away/); // out of sight: not looked at from now on
-  claude = { status: "idle", last: later() };
+  claude = { status: "idle", last: later(), user_turn_last: later() }; // done since, in a turn the reader opened
   homes.again();
   await expect(tabs(page).nth(0).locator(".lay-mcell .lay-dot")).toHaveAttribute("data-status", "finished");
   await expect(row(page, CLAUDE).locator(".dot")).toHaveClass(/finished/);

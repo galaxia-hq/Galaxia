@@ -40,7 +40,13 @@ names -- is worked out from that memory at `now`, the latest time it was told (a
      is known to have it, with a sign of life in STALE_SECONDS -- is BACKGROUND.
 
 `due` (AgentState's) is the next time the clock alone changes what it says: when to tick it. Statuses that depend on the
-person (Finished, Saved) are the application's, not here.
+person (Finished, Saved) are the application's, not here -- but what Finished is measured by is: `user_turn_last`, the
+latest activity of its newest turn with a message of the user's own in it. A message stored is the user's own unless
+the runtime's `delivered` record says it came from another agent, a coordinator agent, a watch's news or an app -- an
+app's that sends the user's own words aside (its sender's `by_user`) -- by its words, or by the row the `chat_stored`
+record of its send names, the record stored before the message or after it; or unless it is a background agent's
+report (`hand_back`). A turn another agent opened and the user said nothing in is not theirs to read: a coordinator
+agent answering an actor, or a subagent its starter, is never Finished for it.
 
 A read of an agent (`as_read`) adds what the log does not hold, never kept: the runtime's row of its session (the
 model's Listed: the store's Agent and what the runtime holds of it now), given as the facts it is written as
@@ -50,6 +56,7 @@ holds it open, still runs; a dialog its terminal shows; the runtime's own queue 
 of, as the home lists it and Chat shows it.
 """
 
+import hashlib
 import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -84,6 +91,12 @@ NOT_CONVERSATION = frozenset(RECORDS + APP_RECORDS + RUNTIME)
 WITH_PROCESS = ("starting", "running", "idle", "terminal")
 CALLS_KEPT = 50                  # the most calls remembered (the platform's FAILED_READS before it)
 SAID_KEPT = 20                   # the user's newest messages remembered, to tell one held stored since
+DELIVERED_KEPT = 50              # the newest messages delivered from others remembered, to tell one stored since (one
+                                 # delivered to an agent at work is stored at its turn's end)
+USERS_KEPT = 8                   # the most messages of the user's own remembered of a turn
+#: What leaves a turn its answer ended over: what it is told (the call that brings the next message stores what it says
+#: first -- a reminder, tools gone -- after that call's record) and reasoning stored with the answer
+KEEPS_ENDED = frozenset(("context", "agent_reasoning"))
 SENT_BEFORE = 1.0                # a message stored this long before its harness's record says it was queued: it, sent
 SETTLED_KEPT = 500               # how many settled asks are remembered (an ask settled before its own fact is stored)
 OUTPUTS_KEPT = 200                # the most tasks' outputs remembered
@@ -211,7 +224,7 @@ def _conversation(m: Memory, kind: str, e: Event, at: Optional[float], row: Opti
         m.event_row = row
     if kind in TOLD:                                  # told it: no call carries an answer back with it
         return
-    turn = dict(m.turn) if m.turn else None
+    turn: Optional[Dict[str, Any]] = dict(m.turn) if m.turn else None
     if kind in ("user_message", "tool_output") and isinstance(row, int):
         m.said_row_any = row
     if kind == "user_message" and not e.properties.get("hand_back"):
@@ -222,9 +235,15 @@ def _conversation(m: Memory, kind: str, e: Event, at: Optional[float], row: Opti
                 m.queue = {k: q for k, q in m.queue.items() if not _held_by(q, words, at)}   # stored: sent
         if turn is None or turn.get("ended") is not None or over(m) or hung_up(m) is not None \
                 or (m.stop and (m.stop["at"] or 0) >= (turn.get("began") or 0)):
+            if turn is not None and users_turn(turn):   # the user's turn before this one: its latest activity, kept
+                m.user_last = turn_activity(m, turn) or m.user_last
             turn = {"n": (turn or {}).get("n", 0) + 1, "began": at, "ended": None,
                     "message": " ".join(str(e.text or "").split())[:TEXT_CHARS], "first": row, "last": row,
-                    "calls": 0}
+                    "calls": 0, "users": [], "active": None, "at": None}
+        known = said_key(words)
+        if not any(k == known for k, _ in m.delivered):   # no delivery's record has its words: the user's own (so far)
+            users: List[Any] = list(turn.get("users") or [])
+            turn["users"] = (users + [[row, known]])[-USERS_KEPT:]
         m.said_at, m.said_row = at, row if isinstance(row, int) else m.said_row
     m.conversation, m.answers, m.turned = kind, {}, 0
     calls = m.calls
@@ -235,7 +254,12 @@ def _conversation(m: Memory, kind: str, e: Event, at: Optional[float], row: Opti
             break
     if turn is not None:
         turn["last"] = row if isinstance(row, int) else turn.get("last")
-        turn["ended"] = at if kind == "agent_message" else None
+        newest: float = turn.get("at") or 0.0
+        turn["at"] = max(newest, at or 0.0) or None
+        if kind == "agent_message":
+            turn["ended"] = at
+        elif kind not in KEEPS_ENDED:                 # its work goes on (a tool's call or output)
+            turn["ended"] = None
         m.turn = turn
 
 
@@ -253,10 +277,13 @@ def _record(m: Memory, kind: str, p: Dict[str, Any], e: Event, at: Optional[floa
                 "done": False}])
             if m.turn:
                 m.turn = dict(m.turn, calls=m.turn.get("calls", 0) + 1)
+                if m.turn.get("ended") is None:       # its turn's: one after its answer ended is the next one's (the
+                    _active(m, at)                    # call that brings its message is recorded before it is stored)
     elif kind == "harness":
         m.harness = p.get("harness")
     elif kind in ("reply_part", "reply_end"):
         m.answered = at if m.answered is None or at is None else max(m.answered, at)
+        _active(m, at)
         answers = dict(m.answers)
         key = str(e.properties.get("answer_id") or "")
         got: Dict[str, Any] = dict(answers.get(key) or {"row": None, "type": None, "ended": False, "stop": None})
@@ -315,6 +342,14 @@ def _record(m: Memory, kind: str, p: Dict[str, Any], e: Event, at: Optional[floa
         _task(m, kind, p)
     elif kind == event_types.EXECUTOR_RAN:
         _ran(m, p)
+    elif kind == event_types.DELIVERED and not by_user(p):   # another agent's, a watch's, an app's own: not the user's
+        known = said_key(said(p.get("text")))
+        m.delivered = (m.delivered + [[known, p.get("cid")]])[-DELIVERED_KEPT:]
+        _not_users(m, lambda _row, k: k == known)     # (stored before its record)
+    elif kind == event_types.CHAT_STORED:             # a send stored as the row `row`: a delivery's, none of the user's
+        cid, stored = p.get("cid"), p.get("row")
+        if cid and any(c == cid for _, c in m.delivered):
+            _not_users(m, lambda r, _key: r == stored)
     elif kind == "chat_sent":
         text = str(p.get("text") or "").strip()
         if text and not text.startswith("/") and isinstance(p.get("at"), (int, float)):
@@ -563,6 +598,56 @@ def over(m: Memory) -> bool:
 def last(m: Memory) -> Optional[float]:
     """Its latest activity: its newest call or answer; its newest event where it has neither (the home's `last`)."""
     return max(m.last_read or 0, m.answered or 0) or (None if m.reads else m.last_event)
+
+
+def user_turn_last(m: Memory) -> Optional[float]:
+    """Its latest activity in its newest turn with a message of the user's own in it (the home's `user_turn_last`, what
+    the page's Finished is measured by): its newest turn's, where that is such a turn and did something, else what the
+    newest such turn before it did last; None: none ever was (module doc). Never more than `last`."""
+    if users_turn(m.turn):
+        got = turn_activity(m, m.turn)
+        if got:
+            return got
+    return m.user_last
+
+
+def turn_activity(m: Memory, turn: Dict[str, Any]) -> Optional[float]:
+    """A turn's latest activity, as `last` counts it: its newest call or answer (`active`) -- its newest event, where
+    the agent's calls are not recorded (`at`)."""
+    return turn.get("active") if m.reads else turn.get("at")
+
+
+def _active(m: Memory, at: Optional[float]) -> None:
+    """Its newest turn did something at `at` (a call of its, an answer)."""
+    if m.turn and at is not None and at > (m.turn.get("active") or 0.0):
+        m.turn = dict(m.turn, active=at)
+
+
+def by_user(delivered: Dict[str, Any]) -> bool:
+    """Whether a message delivered (a `delivered` record's payload, as tail.py reads it: its sender's `from` and
+    `by_user`) is the user's own words all the same: an app's that sends what the user wrote (a Notes line sent to the
+    agent) -- never another agent's, a coordinator agent's or a watch's, whatever they carry."""
+    return delivered.get("from") == "app" and delivered.get("by_user") in (True, 1)
+
+
+def users_turn(turn: Any) -> bool:
+    """Whether a turn (Memory's `turn`) has a message of the user's own in it."""
+    return bool(turn and turn.get("users"))
+
+
+def said_key(words: str) -> str:
+    """What a message's words (as `said` has them) are remembered by, to tell a message delivered from one of the
+    user's: a digest, so a memory of fifty is small."""
+    return hashlib.sha1(words.encode("utf-8", "replace")).hexdigest()[:16]
+
+
+def _not_users(m: Memory, which: Callable[[Any, Any], bool]) -> None:
+    """The messages of its newest turn `which` (of their row and key) names taken for no message of the user's own: a
+    delivery's record of one, stored after it."""
+    users = list(m.turn.get("users") or []) if m.turn else []
+    kept = [u for u in users if not which(u[0], u[1])]
+    if len(kept) != len(users):
+        m.turn = dict(m.turn, users=kept)
 
 
 def said(text: Any) -> str:

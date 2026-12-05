@@ -13,15 +13,19 @@ export function seenOf(ctx: Ctx, k: string): number {
   const at = k.indexOf("\u0000");
   return ((ctx.home.seen || {})[k.slice(0, at)] || {})[k.slice(at + 1)] || 0;
 }
-/** A subagent the reader never touched (step 26: messaged, answered, renamed, saved, moved -- not its Chat opened): its
- * replies are its starter's to read, so it is never finished -- once its turn is over, idle or closed as it is. */
-export const startersToRead = (a: Pick<Actor, "subagent" | "touched">): boolean => !!a.subagent && !a.touched;
+/** What an actor did last that is the reader's to read: its latest activity in its newest turn with a message of the
+ * reader's own in it (AgentRecord's `user_turn_last`) -- a turn another agent, a coordinator agent, a watch's news or an
+ * app opened and the reader said nothing in is not theirs (a coordinator agent answering an actor, a subagent its
+ * starter); its `last`, from an agent layer of before AgentAPI 10.11, which does not say it. */
+export const userTurnLast = (a: Pick<Actor, "last" | "user_turn_last">): number | null =>
+  (a.user_turn_last === undefined ? a.last : a.user_turn_last) ?? null;
 
-/** An actor that has stopped with activity since the reader last looked at it: finished, not yet seen -- by its key
- * (its own, else of group `gname`'s). Never a subagent the reader did not touch (`startersToRead`). */
+/** An actor that has stopped with activity of the reader's since the reader last looked at it (`userTurnLast`):
+ * finished, not yet seen -- by its key (its own, else of group `gname`'s). */
 export function unseen(ctx: Ctx, a: Actor, gname?: string): boolean {
   const k = a.key ?? (gname === undefined ? null : key(gname, a.channel));
-  return !!k && !!a.last && !startersToRead(a) && a.last > seenOf(ctx, k);
+  const at = userTurnLast(a);
+  return !!k && !!at && at > seenOf(ctx, k);
 }
 
 /** What the platform started says first (starting, a message waiting, failed); then a turn a pane saw its harness

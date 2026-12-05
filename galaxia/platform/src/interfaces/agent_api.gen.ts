@@ -1,4 +1,4 @@
-// agent_api 10.10's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
+// agent_api 10.11's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
 // by `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 // Each record an interface of its fields: one that may be left out optional (`?`), one that may be null
 // `| null`; an enum its values; a union of records its members, each naming itself by its `tag`.
@@ -760,6 +760,11 @@ export interface AgentRecord {
   taken_back: TakenBackNow | null;
   /** the page may message it */
   chattable: boolean;
+  /** its latest activity in its newest turn with a message of the user's own in it (the state's `user_turn_last`; null:
+   * none ever was): what the list's Finished is measured by -- a turn another agent, a coordinator agent, a watch's
+   * news or an app opened and the user said nothing in is not the user's to read
+   */
+  user_turn_last: number | null;
 }
 
 /** A group and its agents, as the home lists it: newest created first; when it was made (its first event, else its

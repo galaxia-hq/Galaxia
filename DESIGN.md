@@ -10804,6 +10804,23 @@ Two things the user saw in the list once subagents ran as actors:
   `isCoordinator` takes a lead in (`coordinates` gone), so the list, the rail and the "+" menu draw, fold, close and
   reopen it as any coordinator agent (48443f8c's rules). It stays filed where it was: once ordinary again (its folder
   gone), it is drawn there. Closing its folder from the list still closes it only where it is filed in it (26.2).
+- **Finished only for a turn the user opened** (the user, later the same day: "For any actor, do not create a finished
+  mark unless the message to it was started by a user ... even for a coordinator"). The first item's rule made
+  general, and `startersToRead` gone with it: the reducer (knowledge/state/step.py) keeps, of each turn, the messages
+  of the user's own in it -- each message stored but those a runtime `delivered` record names (another agent's, a
+  coordinator agent's, a watch's news, an app's own: by its words, or by the `chat_stored` row of its send, the
+  record stored before the message or after it) and background agents' reports; an app's message its sender marks
+  `by_user` (a Notes line the user sends, step 30) is the user's. AgentAPI 10.11's AgentRecord `user_turn_last` is
+  the latest activity of the newest such turn (step.py's `user_turn_last`: `last` while the newest turn is one, else
+  as the newest one left it), and the page's `unseen` (@galaxia/ui home/status.ts's `userTurnLast`, and the
+  Monitor's) compares it, not `last`, with the user's last look -- an agent layer of before 10.11 that does not say it,
+  `last` as before. So a coordinator agent answering an actor, a watch's news or the executor's note of a command's
+  end is never Finished; a subagent is Finished once the user has messaged it, not for being renamed or moved.
+  Messages delivered before step 22.4b have no record and count as the user's. Each turn keeps its own activity
+  (`active`: its answers, and its calls made before its answer ended), since Claude Code's call that brings the next
+  message is recorded before the message is stored; and what an agent is told (`context`: a reminder, tools gone,
+  stored by that call first) no longer opens a turn its answer ended, which had joined such a message to the turn
+  before.
 
 #### Step 27: a home on a server, windows onto it, the plan
 

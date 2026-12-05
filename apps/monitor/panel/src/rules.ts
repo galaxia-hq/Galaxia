@@ -3,7 +3,7 @@
 // an actor's status and the group of the list it is in; whether it is saved, its group hidden, its group's name; the
 // folder it is filed in. Read from the home the Monitor follows (MonCtx), not the page's.
 import { listViews } from "@galaxia/ui/home/list";
-import { startersToRead } from "@galaxia/ui/home/status";
+import { userTurnLast } from "@galaxia/ui/home/status";
 import type { Actor, Folder, Gatherer, Home, Session, Status, Tree } from "./types";
 
 /** What the rules read: the home, when the reader last looked at each actor (by its key), the time now (seconds). */
@@ -41,10 +41,12 @@ export const sessionStatus = (s: Session | null | undefined): Status | null =>
           ? ["failed", "Failed"]
           : null;
 
-/** An actor that has stopped with activity since the reader last looked at it: finished, not yet seen. Never a
- * subagent the reader did not touch (step 26: the page's `startersToRead`). */
-export const unseen = (ctx: MonCtx, a: Actor): boolean =>
-  !!a.key && !!a.last && !startersToRead(a) && a.last > (ctx.seenAt[a.key] || 0);
+/** An actor that has stopped with activity of the reader's since the reader last looked at it: finished, not yet seen
+ * -- never for a turn the reader did not open (the page's `userTurnLast`). */
+export const unseen = (ctx: MonCtx, a: Actor): boolean => {
+  const at = userTurnLast(a);
+  return !!a.key && !!at && at > (ctx.seenAt[a.key] || 0);
+};
 
 /** What the platform started says first (starting, a message waiting, failed); then what data.py decided: waiting for
  * the reader, an error, a build, running, something in the background, finished (not yet seen), closed, idle. */

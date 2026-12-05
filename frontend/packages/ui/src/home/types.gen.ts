@@ -49,6 +49,8 @@ export interface components {
       running: boolean;
       taken_back: components["schemas"]["TakenBackNow"] | null;
       chattable: boolean;
+      /** @description its latest activity in its newest turn with a message of the user's own in it (AgentRecord's `user_turn_last`, 10.11; null: none ever was): what Finished is measured by -- an agent answering another agent's message is never finished for the reader */
+      user_turn_last?: number | null;
       avatar: string | null;
       avatar_hue: string | null;
       /** @description how its picture moves (its SVG's own word for it) */
@@ -61,7 +63,7 @@ export interface components {
       lead?: boolean;
       /** @description (step 26) the agent that started it, where one did (AgentAPI's AgentRecord's `started_by`) */
       started_by?: string;
-      /** @description (step 26) started as a subagent of that agent's (AgentRecord's `subagent`): true -- never shown finished unless the reader touched it */
+      /** @description (step 26) started as a subagent of that agent's (AgentRecord's `subagent`): true -- its turns opened by its starter, never finished for the reader (`user_turn_last`) */
       subagent?: boolean;
       /** @description (step 26) on a subagent the reader touched -- messaged, answered, renamed, saved, moved (relationships/marks/touched.ts, in_home.ts): true */
       touched?: boolean;

@@ -21,9 +21,11 @@ describe("the rules", () => {
       "Starting",
     ]);
     expect(statusOf(ctxOf(home), { ...a, status: "asking" })).toEqual(["asking", "Waiting for you"]);
-    const sub = { ...a, subagent: true }; // (step 26) a subagent the reader did not touch: never finished
+    const sub = { ...a, subagent: true, user_turn_last: null }; // (step 26) a subagent the reader never messaged
     expect(statusOf(ctxOf(home, { [a.key!]: 200 }), sub)).toEqual(["idle", "Idle"]);
-    expect(statusOf(ctxOf(home, { [a.key!]: 200 }), { ...sub, touched: true })).toEqual(["finished", "Finished"]);
+    expect(statusOf(ctxOf(home, { [a.key!]: 200 }), { ...sub, user_turn_last: 300 })).toEqual(["finished", "Finished"]);
+    const crew = { ...a, role: "coordinator", user_turn_last: 150 }; // answered another agent since the reader looked
+    expect(statusOf(ctxOf(home, { [a.key!]: 200 }), crew)).toEqual(["idle", "Idle"]);
   });
 
   it("take what the reader saw from the home's `seen`; every actor seen, before any platform kept a look", () => {

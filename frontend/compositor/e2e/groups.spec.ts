@@ -301,8 +301,9 @@ test("an actor on its own, closed, goes from the top of the list into a closed l
     state.claude = claude.channel;
     const name = `self:${claude.channel}`;
     const lone = state.closed
-      ? { ...claude, status: "closed", running: false, session: null, last: 0 } // seen since: not "Finished"
-      : {
+      ? { ...claude, status: "closed", running: false, session: null, last: 0, user_turn_last: 0 } // seen since: not
+      : // "Finished"
+        {
           ...claude,
           status: "idle",
           running: false,

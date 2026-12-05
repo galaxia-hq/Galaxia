@@ -13,7 +13,9 @@ as the view reads ag's tables, each database opened read-only.
 
 Only what `step` reads of each is read: the payload of the types whose payload it reads (PAYLOADS), the kind and the
 harness of a model call, the type of an answer's part, a user message's words (clipped) and whether it is a background
-agent's report -- never a tool's output or what was read into a call.
+agent's report, a delivery's words (clipped, as a user message's), its send's id and its sender's `from` and `by_user`,
+and the send's id and row a message was stored as (`chat_stored`) -- never a tool's output or what was read into a
+call.
 """
 
 import sqlite3
@@ -83,6 +85,11 @@ def events_after(conn: sqlite3.Connection, after: int, limit: int,
         f"CASE WHEN t.name IN ({whole}) THEN e.payload_json "
         f"WHEN t.name = 'reply_part' THEN json_object('type', json_extract(e.payload_json, '$.type')) "
         f"WHEN t.name = '{event_types.EXECUTOR_RAN}' THEN json_object('call', {column('p_call')}) "
+        f"WHEN t.name = '{event_types.DELIVERED}' THEN json_object('text', substr(json_extract(e.payload_json, "
+        f"'$.text'), 1, {WORDS_CHARS}), 'cid', json_extract(e.payload_json, '$.cid'), 'from', "
+        f"json_extract(e.payload_json, '$.sender.from'), 'by_user', json_extract(e.payload_json, '$.sender.by_user')) "
+        f"WHEN t.name = '{event_types.CHAT_STORED}' THEN json_object('cid', json_extract(e.payload_json, '$.cid'), "
+        f"'row', json_extract(e.payload_json, '$.row')) "
         f"WHEN t.name IN ('model_call', 'harness') THEN json_object('kind', json_extract(e.payload_json, '$.kind'), "
         f"'harness', json_extract(e.payload_json, '$.harness')) END, "
         f"CASE WHEN t.name = 'user_message' THEN substr({said}, 1, {WORDS_CHARS}) END, "

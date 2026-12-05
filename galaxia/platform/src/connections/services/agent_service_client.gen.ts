@@ -1,11 +1,11 @@
-// agent_api 10.10's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
+// agent_api 10.11's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "agent_api";
-export const VERSION = "10.10";
+export const VERSION = "10.11";
 
 /** an agent's id: the session id its harness keeps it under (ag's channel) */
 export type AgentId = string;
@@ -764,6 +764,11 @@ export interface AgentRecord {
 	taken_back: TakenBackNow | null;
 	/** the page may message it */
 	chattable: boolean;
+	/** its latest activity in its newest turn with a message of the user's own in it (the state's `user_turn_last`; null:
+	 * none ever was): what the list's Finished is measured by -- a turn another agent, a coordinator agent, a watch's news
+	 * or an app opened and the user said nothing in is not the user's to read
+	 */
+	user_turn_last: number | null;
 }
 
 /** A group and its agents, as the home lists it: newest created first; when it was made (its first event, else its

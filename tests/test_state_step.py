@@ -151,6 +151,132 @@ class TurnTest(unittest.TestCase):
         self.assertEqual(ch.state.memory.said_at, said)
 
 
+class UserTurnTest(unittest.TestCase):
+    """What Finished is measured by (`user_turn_last`): the latest activity of the newest turn with a message of the
+    user's own in it -- none another agent, a coordinator agent, a watch's news or an app delivered (its `delivered`
+    record, before or after the message, or the `chat_stored` row of its send), but an app's sending the user's words."""
+
+    ACTOR = {"from": "actor", "id": "a2", "name": "Tests", "text": "done"}
+
+    def delivered(self, ch, text, cid="chat:1", sender=None):
+        """The runtime's record of a delivery, as tail.py reads it: its words and send's id, its sender's from/by_user."""
+        sender = sender or self.ACTOR
+        return ch.add("delivered", {"text": text, "cid": cid, "from": sender.get("from"),
+                                    "by_user": sender.get("by_user")})
+
+    def users_then(self, ch):
+        """A turn the user opened and its answer: its latest activity."""
+        ch.turn("count the rows")
+        ch.answered()
+        return reducer.last(ch.state.memory)
+
+    def test_the_users_turn_is_its_latest_activity(self):
+        ch = Channel()
+        m = ch.user("count the rows").memory
+        self.assertEqual(reducer.user_turn_last(m), reducer.last(m))  # (no call yet: its newest event, as `last`)
+        ch.call()
+        ch.answered()
+        self.assertEqual(reducer.user_turn_last(ch.state.memory), reducer.last(ch.state.memory))
+
+    def test_a_turn_another_agent_opened_is_not_the_users(self):
+        ch = Channel()
+        theirs = self.users_then(ch)
+        envelope = "Message from actor a2, \"Tests\" (answer it with: galaxia actors send a2 \"...\"): done"
+        self.delivered(ch, envelope)
+        ch.turn(envelope)
+        ch.answered()
+        m = ch.state.memory
+        self.assertGreater(reducer.last(m), theirs)
+        self.assertEqual(reducer.user_turn_last(m), theirs)          # the answer to the actor: not the user's to read
+        ch.turn("and the columns?")                                   # the user again
+        self.assertEqual(reducer.user_turn_last(ch.state.memory), reducer.last(ch.state.memory))
+
+    def test_a_record_stored_after_its_message_tells_it_the_same(self):
+        ch = Channel()
+        theirs = self.users_then(ch)
+        ch.user("From the coordinator agent: go ahead")
+        self.delivered(ch, "From the coordinator agent: go ahead", sender={"from": "coordinator", "id": "c"})
+        ch.call()
+        ch.answered()
+        self.assertEqual(reducer.user_turn_last(ch.state.memory), theirs)
+
+    def test_a_send_stored_in_other_words_is_known_by_its_row(self):
+        """A message stored wrapped -- its words not the delivery's -- known by the `chat_stored` row of its send."""
+        ch = Channel()
+        theirs = self.users_then(ch)
+        self.delivered(ch, "Update: actor a2 is done", cid="chat:9", sender={"from": "update", "id": "a2"})
+        ch.user("The user sent a new message while you were working: Update: actor a2 is done")
+        ch.add("chat_stored", {"cid": "chat:9", "row": ch.row})
+        ch.call()
+        ch.answered()
+        self.assertEqual(reducer.user_turn_last(ch.state.memory), theirs)
+        ch.add("chat_stored", {"cid": "chat:other", "row": ch.row})   # a send of the user's: no delivery's
+        self.assertEqual(reducer.user_turn_last(ch.state.memory), theirs)
+
+    def test_the_user_saying_something_in_another_agents_turn_makes_it_theirs(self):
+        ch = Channel()
+        self.users_then(ch)
+        self.delivered(ch, "Message from actor a2: done")
+        ch.turn("Message from actor a2: done")
+        ch.user("and tell me when it is merged")                      # joins the turn, at work
+        ch.call()
+        ch.answered()
+        self.assertEqual(reducer.user_turn_last(ch.state.memory), reducer.last(ch.state.memory))
+
+    def test_an_app_sending_the_users_words_is_theirs_and_no_other_is(self):
+        ch = Channel()
+        theirs = self.users_then(ch)
+        self.delivered(ch, "rename the column", cid="chat:n", sender={"from": "app", "id": "notes", "by_user": True})
+        ch.turn("rename the column")
+        ch.answered()
+        mine = reducer.last(ch.state.memory)
+        self.assertEqual(reducer.user_turn_last(ch.state.memory), mine)
+        self.assertGreater(mine, theirs)
+        self.delivered(ch, "(From the executor) npm test ended", cid="chat:e", sender={"from": "app", "id": "executor"})
+        ch.turn("(From the executor) npm test ended")                 # an app's own notice
+        ch.answered()
+        self.assertEqual(reducer.user_turn_last(ch.state.memory), mine)
+        said = "Message from actor a2: rename it"                    # by_user means nothing from an agent
+        self.delivered(ch, said, cid="chat:a", sender={"from": "actor", "id": "a2", "by_user": True})
+        ch.turn(said)
+        ch.answered()
+        self.assertEqual(reducer.user_turn_last(ch.state.memory), mine)
+
+    def test_the_call_bringing_the_next_message_is_none_of_the_turn_before(self):
+        """Claude Code's call is recorded before what it stores: the answer's last message, what the agent is told (a
+        reminder, tools gone) and the next message -- neither the call nor the reminder the user's turn's."""
+        ch = Channel()
+        theirs = self.users_then(ch)
+        envelope = "Message from the coordinator agent: go ahead"
+        self.delivered(ch, envelope, sender={"from": "coordinator", "id": "c"})
+        ch.call()                                                     # the next call, recorded first
+        ch.stored("agent_message")                                    # the answer before, stored by it
+        ch.add("context", text="<system-reminder>tools removed</system-reminder>")
+        ch.user(envelope)
+        ch.part("msg_n")
+        ch.end("msg_n", "end_turn")
+        m = ch.state.memory
+        self.assertEqual(m.turn["n"], 2)                              # a turn of its own
+        self.assertEqual(reducer.user_turn_last(m), theirs)
+
+    def test_a_subagent_its_starter_alone_messaged_never_had_a_turn_of_the_users(self):
+        ch = Channel()
+        self.delivered(ch, "Count to 100", sender={"from": "actor", "id": "p"})
+        ch.turn("Count to 100")
+        ch.answered()
+        self.assertIsNone(reducer.user_turn_last(ch.state.memory))
+
+    def test_a_background_agents_report_leaves_the_turn_as_it_was(self):
+        ch = Channel()
+        self.delivered(ch, "Message from actor a2: done")
+        ch.turn("Message from actor a2: done")
+        ch.answered()
+        ch.user("[Subagent hand-back] done", hand_back=True)
+        ch.call()
+        ch.answered()
+        self.assertIsNone(reducer.user_turn_last(ch.state.memory))
+
+
 class EscTest(unittest.TestCase):
     def test_esc_before_the_answer_began(self):
         ch = Channel()

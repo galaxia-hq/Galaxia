@@ -171,6 +171,44 @@ class FollowTest(HomeTest):
         follower.catch_up()
         self.assertEqual(follower.tracked("bg").status, StatusCode.IDLE)
 
+    def test_a_turn_answering_another_agent_is_none_of_the_users_in_the_home(self):
+        """The home's `user_turn_last`: a coordinator agent's answer to the user, then to an actor's message -- its
+        `delivered` record read from the log, and an actor's send stored in other words known by its `chat_stored`
+        row -- is still the user's turn's activity, while `last` moves on."""
+        talk = [user("merge it when the tests pass")]
+        read = self.turn("crew", talk)
+        self.reply("crew", "m1", [{"type": "text", "text": "Will do."}], "end_turn", read)
+        follower = follow.Follower(keep=False)
+        follower.catch_up()
+        theirs = self.agents()["crew"]["user_turn_last"]
+        self.assertEqual(theirs, self.agents()["crew"]["last"])
+        envelope = 'Message from actor a2, "Tests" (answer it with: galaxia actors send a2 "..."): they pass'
+        self.record("crew", {"type": "delivered", "id": "delivered:1", "payload": {
+            "text": envelope, "cid": "chat:1", "sender": {"from": "actor", "id": "a2", "name": "Tests",
+                                                          "text": "they pass"}}})
+        talk += [said({"type": "text", "text": "Will do."}), user(envelope)]
+        read = self.turn("crew", talk)
+        self.reply("crew", "m2", [{"type": "text", "text": "Merged."}], "end_turn", read)
+        self.record("crew", {"type": "delivered", "id": "delivered:2", "payload": {
+            "text": "Update: a2 is done", "cid": "chat:2", "sender": {"from": "update", "id": "a2", "text": ""}}})
+        talk += [said({"type": "text", "text": "Merged."}), user("[wrapped] Update: a2 is done")]
+        read = self.turn("crew", talk)
+        conn = store.group_db("g")
+        self.addCleanup(conn.close)
+        stored = conn.execute("SELECT max(e.row_id) FROM events e JOIN event_types t USING (event_type_id) "
+                              "WHERE t.name = 'user_message' AND e.text LIKE '[wrapped]%'").fetchone()[0]
+        self.assertIsNotNone(stored)                                  # the wrapped message's row
+        self.record("crew", {"type": "chat_stored", "id": "chat_stored:2", "payload": {"cid": "chat:2", "row": stored}})
+        self.reply("crew", "m3", [{"type": "text", "text": "Noted."}], "end_turn", read)
+        follower.catch_up()
+        crew = self.agents()["crew"]
+        self.assertGreater(crew["last"], theirs)
+        self.assertEqual(crew["user_turn_last"], theirs)
+        talk += [said({"type": "text", "text": "Noted."}), user("thanks, what next?")]
+        read = self.turn("crew", talk)
+        self.reply("crew", "m4", [{"type": "text", "text": "Nothing."}], "end_turn", read)
+        self.assertEqual(self.agents()["crew"]["user_turn_last"], self.agents()["crew"]["last"])
+
     def test_a_snapshot_resumed_reads_only_what_came_after_and_says_the_same(self):
         read = self.turn("a", [user("count the rows")])
         first = follow.Follower(keep=True)
