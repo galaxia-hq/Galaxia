@@ -14,22 +14,22 @@ An artifact, whatever found it:
     show      what showing it needs: a page's or a doc's {url} (None for one deleted that its answer names no link of);
               an html block's {index}, its place among the live blocks of its text
 
-Each source of artifacts is a finder -- FINDERS: one function a source, (part, its call) -> [artifact] -- given each part
-of a message: an agent's reply text (`role` "assistant"), a call's result with the call it answers ({name, input}, as
-events.py's _Calls keeps it; None where none is kept). A finder of a new source is one more function in FINDERS; a
-reader shows each kind its own way, one it has no way for by its title.
+Each source of artifacts is a finder -- FINDERS: one function a source, (part, its call, its harness's rules) ->
+[artifact] -- given each part of a message: an agent's reply text (`role` "assistant"), a call's result with the call it
+answers ({id, name, input}, as events.py's _Calls keeps it; None where none is kept). A finder of a new source is one
+more function in FINDERS; a reader shows each kind its own way, one it has no way for by its title. What a harness's
+own tool published is its harness's to say (its class's `published`): no harness is named here.
 
-    found(part, call)   every finder's artifacts in one part, in the finders' order
+    found(part, call, rules)   every finder's artifacts in one part, in the finders' order
 
 The sources read now:
 
-    published   claude.ai's artifacts, as their answers say them: the artifacts MCP server's tools (publish_files,
+    published   a page published, as its answer says it: an artifacts MCP server's tools (publish_files,
                 publish_version, edit_version, create_from_type, delete_artifact: its answer's JSON, {slug, url, title,
-                version}), the built-in tool before it ("Published <file> at <url> (Version 2, version id ...)",
-                "Updated the Artifact at <url> ... with <file>", one made from a type "Created a new Artifact at <url>
-                (version ...)", "Artifact deleted: <url>"), and a Claude Doc made (the docs server's answer with the
-                doc it `created` and its `frame` {slug, url}) -- read by the answer's form, whichever harness or MCP
-                prefix made the call
+                version}, after any MCP prefix), a doc made by a docs server (its answer with the doc it `created` and
+                its `frame` {slug, url}), each read by the answer's form whichever harness made the call; a harness's own
+                tool that publishes, as its harness's rules read its answer (`published`: its link, what was done, its
+                title, its version)
     html_pages  a ```html block in an agent's reply drawn live (@galaxia/ui html-blocks.ts's rule: its info string just
                 "html", closed by its fence; ```html source stays code), and only one that draws: it has an <svg> or a
                 <canvas>, or its script loads a chart library (DRAWS) -- a block of text, a table, styles or a script
@@ -45,25 +45,23 @@ import json
 import re
 from typing import Any, Callable, Dict, List, Optional, cast
 
+from galaxia.agents.execution.harnesses import Harness, ToolCall
+
 Artifact = Dict[str, Any]
-Finder = Callable[[Dict[str, Any], Optional[Dict[str, Any]]], List[Artifact]]
+Finder = Callable[[Dict[str, Any], Optional[Dict[str, Any]], Optional[Harness]], List[Artifact]]
 
 MADE, CHANGED, DELETED = "made", "changed", "deleted"
 PAGE, DOC, HTML = "page", "doc", "html"
 #: The most of a title kept (characters).
 TITLE_CHARS = 120
 
-# ------------------------------------------------------------------ published: claude.ai's artifacts
+# ------------------------------------------------------------------ published: a page made, changed or deleted
 
 #: The artifacts MCP server's tools that publish, change or delete one, by their names after any MCP prefix.
 PUBLISHES = frozenset({"publish_files", "publish_version", "create_from_type"})
 EDITS, DELETES = "edit_version", "delete_artifact"
-#: An artifact's link, and the built-in tool's words about one.
-URL = r"https://claude\.ai/artifact/[A-Za-z0-9_-]+"
-BUILT_IN = re.compile(rf"^(?:Published (?P<file>.+?) at (?P<made>{URL})|Updated the Artifact at (?P<changed>{URL}))"
-                      r" \(Version (?P<n>\d+), version id (?P<version>[^)\s]+)\)(?: with (?P<with>\S+))?")
-BUILT_IN_TYPED = re.compile(rf"^Created a new Artifact at (?P<url>{URL}) \(version (?P<version>[^)\s]+)\)")
-BUILT_IN_DELETED = re.compile(rf"^Artifact deleted: (?P<url>{URL})")
+#: A page's link, as an answer names it: a web link.
+URL = r"https?://[^\s\"'<>]+"
 
 
 def _tool(name: Any) -> str:
@@ -118,24 +116,19 @@ def _artifact(kind: str, key: str, title: Any, action: str, version: Any, show: 
             "version": str(version) if version not in (None, "") else None, "show": show}
 
 
-def published(part: Dict[str, Any], call: Optional[Dict[str, Any]]) -> List[Artifact]:
-    """The claude.ai artifact a call's result (`part`) says it published, changed or deleted (module doc): [] for any
-    other result, or a failed one."""
+def published(part: Dict[str, Any], call: Optional[Dict[str, Any]], rules: Optional[Harness] = None) -> List[Artifact]:
+    """The page a call's result (`part`) says it published, changed or deleted (module doc): [] for any other result,
+    or a failed one."""
     if part.get("kind") != "result" or part.get("error"):
         return []
     text = str(part.get("text") or "")
     inp, tool = _input(call), _tool((call or {}).get("name"))
-    m = BUILT_IN.match(text)
-    if m:
-        url = m.group("made") or m.group("changed")
-        name = inp.get("title") or (m.group("file") or m.group("with") or "").rstrip("/").rsplit("/", 1)[-1]
-        return [_artifact(PAGE, url, name, MADE if m.group("made") else CHANGED, m.group("version"), {"url": url})]
-    m = BUILT_IN_TYPED.match(text)
-    if m:
-        return [_artifact(PAGE, m.group("url"), inp.get("title") or "", MADE, m.group("version"), {"url": m.group("url")})]
-    m = BUILT_IN_DELETED.match(text)
-    if m:
-        return [_artifact(PAGE, m.group("url"), "", DELETED, None, {"url": m.group("url")})]
+    own = rules.published(ToolCall(str((call or {}).get("id") or part.get("id") or ""), str(call.get("name") or ""),
+                                   call.get("input")), text) if rules is not None and call else None
+    if own and own.get("url"):
+        url = str(own["url"])
+        return [_artifact(PAGE, url, own.get("title") or "", str(own.get("action") or MADE), own.get("version"),
+                          {"url": url})]
     got = _object(_answer(text))
     if got is None:
         return []
@@ -205,7 +198,7 @@ def _page_title(source: str) -> str:
     return ""
 
 
-def html_pages(part: Dict[str, Any], call: Optional[Dict[str, Any]]) -> List[Artifact]:
+def html_pages(part: Dict[str, Any], call: Optional[Dict[str, Any]], rules: Optional[Harness] = None) -> List[Artifact]:
     """The visualizations an agent's reply text (`part`) draws live (module doc): [] for any other part."""
     if part.get("kind") != "text" or part.get("role") != "assistant":
         return []
@@ -221,6 +214,8 @@ def html_pages(part: Dict[str, Any], call: Optional[Dict[str, Any]]) -> List[Art
 FINDERS: List[Finder] = [published, html_pages]
 
 
-def found(part: Dict[str, Any], call: Optional[Dict[str, Any]] = None) -> List[Artifact]:
-    """Every finder's artifacts in `part` (a result: with `call`, the call it answers), in FINDERS' order."""
-    return [a for finder in FINDERS for a in finder(part, call)]
+def found(part: Dict[str, Any], call: Optional[Dict[str, Any]] = None,
+          rules: Optional[Harness] = None) -> List[Artifact]:
+    """Every finder's artifacts in `part` (a result: with `call`, the call it answers), in FINDERS' order; `rules`, the
+    session's harness's (what its own tools published)."""
+    return [a for finder in FINDERS for a in finder(part, call, rules)]

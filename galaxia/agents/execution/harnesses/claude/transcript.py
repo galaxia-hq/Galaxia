@@ -226,6 +226,14 @@ RESUMED = re.compile(r'\{[^\n]*?"resumedAgentId":\s*"([\w-]+)"')    # SendMessag
 STOPPED = re.compile(r'^(?:\{"message":\s*")?Successfully stopped task: ([\w-]+)')
 
 
+#: Its Artifact tool's words (Action.PUBLISH): a page published, changed, made from a type, deleted -- each naming its
+#: link, and the version made.
+ARTIFACT_URL = r"https://claude\.ai/artifact/[A-Za-z0-9_-]+"
+PUBLISHED = re.compile(rf"^(?:Published (?P<file>.+?) at (?P<made>{ARTIFACT_URL})|Updated the Artifact at "
+                       rf"(?P<changed>{ARTIFACT_URL})) \(Version (?P<n>\d+), version id (?P<version>[^)\s]+)\)"
+                       r"(?: with (?P<with>\S+))?")
+PUBLISHED_TYPED = re.compile(rf"^Created a new Artifact at (?P<url>{ARTIFACT_URL}) \(version (?P<version>[^)\s]+)\)")
+PUBLISHED_DELETED = re.compile(rf"^Artifact deleted: (?P<url>{ARTIFACT_URL})")
 OUTPUT_FILE = re.compile(r"(?:Output is being written to: |output_file: )(\S+?\.output)\b|^Transcript dir: (\S+)$", re.M)
 
 
@@ -988,6 +996,24 @@ class ClaudeTranscript(TranscriptBase):
         m = AGENT_ID.search(output or "") if call.name in ("Agent", "Task") else None
         i = call.input if isinstance(call.input, dict) else {}
         return {"id": m.group(1), "name": str(i.get("description") or ""), "later": False} if m else None
+
+    def published(self, call: ToolCall, output: str) -> Optional[dict]:
+        """Its Artifact tool's page (PUBLISHED's words): made, changed (its file's name, where the input gives no
+        title), made from a type, deleted -- by its link."""
+        if TOOLS.get(own_tool(call.name), (None,))[0] != Action.PUBLISH:
+            return None
+        i = call.input if isinstance(call.input, dict) else {}
+        title, text = str(i.get("title") or ""), output or ""
+        m = PUBLISHED.match(text)
+        if m:
+            named = (m.group("file") or m.group("with") or "").rstrip("/").rsplit("/", 1)[-1]
+            return {"url": m.group("made") or m.group("changed"), "action": "made" if m.group("made") else "changed",
+                    "title": title or named, "version": m.group("version")}
+        m = PUBLISHED_TYPED.match(text)
+        if m:
+            return {"url": m.group("url"), "action": "made", "title": title, "version": m.group("version")}
+        m = PUBLISHED_DELETED.match(text)
+        return {"url": m.group("url"), "action": "deleted", "title": "", "version": None} if m else None
 
     def read_one(self, payload, kind: Optional[str] = None) -> List[Part]:
         """A stored piece read on its own: one stored as a skill's instructions (`kind` SKILL, read so after the Skill

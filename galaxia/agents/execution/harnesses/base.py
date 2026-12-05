@@ -540,6 +540,12 @@ class TranscriptBase:
         (what it was started for, to show it by), later (its report comes with a later call, not this one's
         result)}; None for a call that started none."""
         return None
+    def published(self, call: ToolCall, output: str) -> Optional[Dict[str, Any]]:
+        """What a call of its own tool that publishes (Action.PUBLISH) made, changed or deleted, as its result
+        (`output`) says: {url (the page's link, its identity), action ("made", "changed", "deleted"), title ("" where
+        it names none), version (None: none said)}; None for any other call, or one that published nothing. (An MCP
+        server's tools are no harness's: the agent layer reads their answers, knowledge/history/artifacts.py.)"""
+        return None
     def script_results(self, call: ToolCall, result: Optional[Tuple[str, bool]]) -> Tuple[List[Tuple[Any, ...]], str]:
         """A call that runs a script calling other tools (`call.calls`), as those calls, each a call of its own: ([(id,
         name, input, its own result (text, failed) or None)], what the script printed); ([], "") for any other."""

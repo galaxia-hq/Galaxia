@@ -4,7 +4,8 @@ alone) and seven parts, each a Protocol below. VERSION says the contract's; a ch
 here, as the policy interface's are (2: the `machine` part, step 23.3; 3: the terminal part's `headless_driver` and
 `answer_message`, a harness driven headless through its own protocol -- driver.py; 4: the launcher's
 `own_subagents_off`, its own subagent tool left out, and `unasked_args`, an MCP server's tools called unasked -- step
-26).
+26; 5: the transcript part's `published`, what a call of its own tool that publishes made -- knowledge/history/
+artifacts.py's).
 
     launcher    how it is started: its arguments, its environment, its models, its settings      (the runtime)
     terminal    its screen and keys: its box, menus, permission prompts, answers, its rename command, headless
@@ -39,7 +40,7 @@ if TYPE_CHECKING:
     from .driver import Driver
     from .launching import Launch, Run
 
-VERSION = "4"
+VERSION = "5"
 
 
 class Launcher(Protocol):
@@ -90,6 +91,7 @@ class Transcript(Protocol):
     def title(self, reply: list) -> Optional[str]: ...
     def recap(self, reply: list) -> Optional[str]: ...
     def spawned(self, call: Any, output: str) -> Optional[Dict[str, Any]]: ...
+    def published(self, call: Any, output: str) -> Optional[Dict[str, Any]]: ...
     def script_results(self, call: Any, result: Any) -> Tuple[List[Tuple[Any, ...]], str]: ...
     def derived(self, parts: list, at: float, history: Optional[list] = None) -> list: ...
 

@@ -281,13 +281,13 @@ def _read(typ: str, parts: List[Dict[str, Any]], properties: Dict[str, Any], tex
             done = subagents.waited(started, p.get("text") or "")
             if done:
                 p["waited"] = done
-            made_for_user = artifacts.found(p, started)
+            made_for_user = artifacts.found(p, started, rules)
             if made_for_user:
                 p["artifacts"] = made_for_user
             if cwd is not None:
                 p["files"] = readings.result_reading(p, started, cwd, rules)
         elif p.get("kind") == "text" and p.get("role") == "assistant":
-            made_for_user = artifacts.found(p)
+            made_for_user = artifacts.found(p, None, rules)
             if made_for_user:
                 p["artifacts"] = made_for_user
     if typ == "user_message" and not (properties.get("kind") and properties.get("words") is not None):

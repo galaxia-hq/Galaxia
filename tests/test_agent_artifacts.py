@@ -14,6 +14,10 @@ sys.path.insert(0, ROOT)
 
 from galaxia.agents.knowledge.history import artifacts  # noqa: E402
 from galaxia.agents.knowledge.history import events  # noqa: E402
+from galaxia.agents.execution import harnesses  # noqa: E402
+
+#: Claude Code's rules: what its own Artifact tool published is its harness's to read (its class's `published`).
+CLAUDE = harnesses.get("claude")
 
 CASES = os.path.join(ROOT, "frontend", "packages", "ui", "src", "html-artifacts.cases.json")
 URL = "https://claude.ai/artifact/PY6pvhQbA3y95JFVp1rkod"
@@ -60,22 +64,26 @@ class PublishedTest(unittest.TestCase):
     def test_the_built_in_tool_s_words(self):
         file = "/tmp/s/page/index.html"
         made = artifacts.found(result(f"Published {file} at {URL} (Version 1, version id 1792879065-1746) No icon"),
-                               {"name": "Artifact", "input": {"action": "publish", "file_path": file}})
+                               {"name": "Artifact", "input": {"action": "publish", "file_path": file}}, CLAUDE)
         titled = artifacts.found(result(f"Published {file} at {URL} (Version 1, version id 1-a)"),
-                                 {"name": "Artifact", "input": {"file_path": file, "title": "The audit"}})
+                                 {"name": "Artifact", "input": {"file_path": file, "title": "The audit"}}, CLAUDE)
         changed = artifacts.found(result(f"Updated the Artifact at {URL} (Version 2, version id 1794088862-c4bd) with "
                                          f"/tmp/s/project/canvas.json (served at ...)"),
-                                  {"name": "Artifact", "input": {"url": URL}})
+                                  {"name": "Artifact", "input": {"url": URL}}, CLAUDE)
         typed = artifacts.found(result(f"Created a new Artifact at {URL} (version 1794088584-5a07) from the Artifact "
                                        f"type https://claude.ai/artifact/QKN21svewxgyPb6SYRqWnd (release 1-b)."),
-                                {"name": "Artifact", "input": {"type_url": "x", "title": "Task rail"}})
+                                {"name": "Artifact", "input": {"type_url": "x", "title": "Task rail"}}, CLAUDE)
         gone = artifacts.found(result(f"Artifact deleted: {URL}. Its link no longer works"),
-                               {"name": "Artifact", "input": {"action": "delete", "url": URL}})
+                               {"name": "Artifact", "input": {"action": "delete", "url": URL}}, CLAUDE)
         self.assertEqual([(a["key"], a["title"], a["action"], a["version"])
                           for a in made + titled + changed + typed + gone], [
             (URL, "index.html", "made", "1792879065-1746"), (URL, "The audit", "made", "1-a"),
             (URL, "canvas.json", "changed", "1794088862-c4bd"), (URL, "Task rail", "made", "1794088584-5a07"),
             (URL, "", "deleted", None)])
+        # another harness's rules, or none: its words are no other harness's tool's
+        self.assertEqual(artifacts.found(result(f"Artifact deleted: {URL}."), {"name": "Artifact", "input": {}},
+                                         harnesses.get("codex")), [])
+        self.assertEqual(artifacts.found(result(f"Artifact deleted: {URL}."), {"name": "Artifact", "input": {}}), [])
 
     def test_a_doc_made_by_the_docs_server(self):
         answer = json.dumps({"verdict": "allow", "acks": [], "created": {"minted": "d8010176"},
@@ -92,7 +100,7 @@ class PublishedTest(unittest.TestCase):
         self.assertEqual(artifacts.found(result(PUBLISHED), {"name": "mcp__claude-artifacts__get_artifact",
                                                              "input": {"slug": SLUG}}), [])
         self.assertEqual(artifacts.found(result(f"Opened the Artifact at {URL} for the user."),
-                                         {"name": "Artifact", "input": {"action": "open"}}), [])
+                                         {"name": "Artifact", "input": {"action": "open"}}, CLAUDE), [])
         self.assertEqual(artifacts.found(result("not json"), publish), [])
         self.assertEqual(artifacts.found(result(PUBLISHED), None), [])
 
