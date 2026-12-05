@@ -86,3 +86,43 @@ test("the + menu's app lines (step 27.3): the machine picked beside each where t
     .poll(() => asked.at(-1))
     .toEqual({ app: "scribe", group: GATHERER, cwd: "/work/demo", harness: "claude", machine: "mac" });
 });
+
+test("the list head's + app lines (step 31) keep the machine picked beside each: an app on its own opened or started there", async ({
+  page,
+}) => {
+  const asked: Record<string, unknown>[] = [];
+  await sidebarAs(page, {
+    home: (h) => ({ ...startable("/work/demo", ["claude"], ["local", "mac"])(h), merged: true }),
+    answers: {
+      "apps.open": (a) => {
+        asked.push(a);
+        return { id: "app-3", gatherer: "self:app:app-3" };
+      },
+      "apps.start": (a) => {
+        asked.push(a);
+        const own = `self:${CLAUDE_CHANNEL}`;
+        return { instance: { id: "app-4", gatherer: own }, session: { session_id: CLAUDE_CHANNEL, gatherer: own } };
+      },
+    },
+  });
+  await openSidebar(page);
+  const plus = side(page).locator(".aside-head button.alone-new");
+  await plus.click();
+  const line = sideMenu(page).getByRole("group", { name: "Notepad", exact: true });
+  const where = line.getByRole("combobox", { name: "Notepad's machine", exact: true });
+  await expect(where.locator("option")).toHaveText(["This Mac", "mac"]); // as a group's "+" has it
+  await where.selectOption("mac");
+  await line.getByRole("menuitem").click();
+  // on its own, on mac: no folder there
+  await expect.poll(() => asked.at(-1)).toEqual({ app: "notepad", group: GATHERER, machine: "mac", alone: true });
+  await plus.click();
+  const scribe = sideMenu(page).getByRole("group", { name: "Scribe…", exact: true });
+  await scribe.getByRole("combobox", { name: "Scribe's machine", exact: true }).selectOption("mac");
+  await scribe.getByRole("menuitem").click();
+  const box = sideBox(page);
+  await expect(box.locator(".head")).toHaveText("New Scribe on its own · on mac");
+  await box.locator("button.go").first().click();
+  await expect
+    .poll(() => asked.at(-1))
+    .toEqual({ app: "scribe", group: GATHERER, cwd: "/work/demo", harness: "claude", machine: "mac", alone: true });
+});

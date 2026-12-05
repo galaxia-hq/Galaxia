@@ -167,17 +167,17 @@ export function aloneUnder(): Gatherer | null {
 }
 /** The list head's "+", as a group's "+" is (startMenu): what starts outside every group -- "Agent", an actor on its
  * own, its harness's and its machine's drop-downs opening the box with what they picked; then the coordinator agent
- * over everything while none is open (crewItems: the one over a group or a folder is in that one's "+") -- headed "New
- * outside every group"; its button's key (the box's too), one of them starting (busy), something starting anywhere
- * (off). No items: none can start (`title` says why). None: no such "+" here. No apps: an app opens in a group
- * (apps.start, apps.open). No face on the Agent line: a group of one's avatar is picked as it starts, not the group it
- * runs under's. */
+ * over everything while none is open (crewItems: the one over a group or a folder is in that one's "+"); then the apps,
+ * each on its own (step 31, provisional: frame/starts.ts's aloneStarts) -- headed "New outside every group"; its
+ * button's key (the boxes' too), one of them starting (busy), something starting anywhere (off). No items: none can
+ * start (`title` says why). None: no such "+" here. No face on the Agent line: a group of one's avatar is picked as it
+ * starts, not the group it runs under's. */
 export function aloneMenu(): StartMenu | null {
   const state = S();
   if (snap() || inPane() || !state.home!.merged) return null;
   const P = L.panes,
     hs = P.startable();
-  const alone: MenuItem[] = !aloneUnder()
+  const lone: MenuItem[] = !aloneUnder()
     ? []
     : P.agentItems(hs).map(({ h, ...it }) => ({
         ...it,
@@ -188,7 +188,10 @@ export function aloneMenu(): StartMenu | null {
             P.railNewBox(aloneUnder(), hs, picked?.harness || h, P.startCwd(everyActor()), "", true, picked?.machine),
           ),
       }));
-  const items = [...alone, ...P.crewItems(null, "all", hs)];
+  const under = aloneUnder(),
+    apps = under ? P.aloneStarts(under, hs) : [];
+  const agents = [...lone, ...P.crewItems(null, "all", hs)];
+  const items = [...agents, ...(agents.length && apps.length ? [{ sep: true, text: "", run: () => {} }] : []), ...apps];
   const s = state.starting;
   return {
     key: ALONE_NEW,

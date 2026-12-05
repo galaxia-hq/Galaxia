@@ -149,6 +149,8 @@ export interface PanesPart {
   /** "Coordinator agent" of a "+", over `node` (`g` none: everything), while it has none open (frame/agent-line.ts's
    * `crewItems`) */
   crewItems(g: Gatherer | null, node: string, hs: string[]): MenuItem[];
+  /** the list head's "+"'s apps, each on its own, what it starts run under `g` (frame/starts.ts's `aloneStarts`) */
+  aloneStarts(g: Gatherer, hs: string[]): MenuItem[];
   /** the avatar the next actor started in `g` is given, in its frame (frame/agent-line.ts's `nextFace`) */
   nextFace(g: Gatherer | null | undefined, crew?: boolean): string | null;
   readonly taskAppsOpening: Promise<unknown> | null;

@@ -138,7 +138,8 @@ test('the list head\'s "+" starts one over everything from its menu, after an ac
   const plus = side(page).locator(".aside-head button.alone-new");
   await expect(side(page).locator("#agents .aside-head .act.crew")).toHaveCount(0); // no owl of its own in the head
   await plus.click();
-  await expect(plusItems(page)).toHaveText(["Agent", "Coordinator agent"]); // as a group's or a folder's "+"
+  await expect(plusItems(page).nth(0)).toHaveText("Agent"); // as a group's or a folder's "+" (then the apps)
+  await expect(plusItems(page).nth(1)).toHaveText("Coordinator agent");
   const harness = sideMenu(page).getByRole("combobox", { name: "Coordinator agent's harness" });
   await harness.selectOption("codex");
   await sideMenu(page).getByRole("group", { name: "Coordinator agent" }).getByRole("menuitem").click();
@@ -150,7 +151,8 @@ test('with one over everything open, the list head\'s "+" offers an actor on its
   await withEditor(page, { all: true });
   await open(page);
   await side(page).locator(".aside-head button.alone-new").click();
-  await expect(plusItems(page)).toHaveText(["Agent"]); // its row is at the list's top
+  await expect(plusItems(page).first()).toHaveText("Agent");
+  await expect(plusItems(page).filter({ hasText: /^Coordinator agent$/ })).toHaveCount(0); // its row: the list's top
 });
 
 test('closed, a group\'s coordinator agent is in its closed line, its "+" line opening it again, never a second', async ({

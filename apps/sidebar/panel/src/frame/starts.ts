@@ -197,7 +197,8 @@ export async function startSession(
   return s;
 }
 /** One of an app with an agent of its own started (apps.start): its actor listed and shown, its panel above.
- * `opening.machine`: the machine the app runs on (step 27.3; its agent runs here, in `cwd`). */
+ * `opening.machine`: the machine the app runs on (step 27.3; its agent runs here, in `cwd`). `opening.alone` (step 31,
+ * provisional): both on their own -- the actor run under `gatherer`, the app in its group of one. */
 async function startWithApp(
   gatherer: string,
   cwd: string | null,
@@ -205,25 +206,28 @@ async function startWithApp(
   harness: string,
   opening: AppOpening = {},
 ): Promise<void> {
-  state.starting = { gatherer, harness: `${APP_START}${name}:${harness}` };
+  state.starting = { gatherer: opening.alone ? ALONE_NEW : gatherer, harness: `${APP_START}${name}:${harness}` };
   renderAgents();
   try {
     const got = (await sys().apps.start(name, gatherer, {
       ...(cwd ? { cwd } : {}),
       harness,
       ...onMachine(opening),
+      ...(opening.alone ? { alone: true } : {}),
     })) as unknown as {
       instance: { id: string };
       session: { session_id: string; gatherer: string };
     };
-    keep({ place: placeOf(gatherer, false) });
-    const at = got.session.session_id;
-    await fileStarted(gatherer, at);
+    keep({ place: placeOf(gatherer, !!opening.alone) });
+    const at = got.session.session_id,
+      g = opening.alone ? got.session.gatherer : gatherer; // (on its own: its group of one)
+    if (!opening.alone) await fileStarted(gatherer, at);
     state.adding = null;
-    collapsed.delete(gatherer);
+    collapsed.delete(g);
+    if (opening.alone) await L.data.loadHome(); // (its group of one listed before it is shown)
     try {
-      await shown(gatherer, at, { view: "files" });
-      await shown(gatherer, `app:${got.instance.id}`); // (its panel above it)
+      await shown(g, at, { view: "files" });
+      await shown(g, `app:${got.instance.id}`); // (its panel above it)
     } catch (e) {
       say(`Started, but not shown: ${said(e)}`);
     }
@@ -232,27 +236,30 @@ async function startWithApp(
     renderAgents();
   }
 }
-/** An app opened in group `gname` at `folder`: shown as a click on its row shows it. */
+/** An app opened in group `gname` at `folder`: shown as a click on its row shows it. `opening.alone` (step 31,
+ * provisional): a new one on its own, in a group of one of its own (`self:app:<its id>`), listed before it is shown. */
 async function openAppTab(gname: string, name: string, folder: string | null, opening: AppOpening = {}): Promise<void> {
   const app = appNamed(name);
   if (!app || snap()) return;
-  const at = folderOn(folder, opening);
-  let inst: { id: string };
+  const at = folderOn(folder, opening),
+    alone = !!opening.alone;
+  let inst: { id: string; gatherer: string };
   try {
     inst = (await sys().apps.open(name, gname, {
       ...(at ? { folder: at } : {}),
       ...onMachine(opening),
-    })) as unknown as {
-      id: string;
-    };
+      ...(alone ? { alone: true } : {}),
+    })) as unknown as { id: string; gatherer: string };
   } catch (e) {
     say(`${app.label}: ${said(e)}`);
     return;
   }
-  await readApps(gname, true);
-  const o = appInfo(gname, inst.id);
-  if (o) await selectApp(gname, o, {} as never);
-  else await shown(gname, `app:${inst.id}`).catch((e: unknown) => say(`${app.label}: ${said(e)}`));
+  const g = alone ? inst.gatherer : gname;
+  if (alone) await L.data.loadHome();
+  await readApps(g, true);
+  const o = appInfo(g, inst.id);
+  if (o) await selectApp(g, o, {} as never);
+  else await shown(g, `app:${inst.id}`).catch((e: unknown) => say(`${app.label}: ${said(e)}`));
 }
 
 /** A new actor in `g` on `harness` (its commands run on `machine`) in its latest directory -- or, with none (or
@@ -274,9 +281,12 @@ async function addSession(g: Gatherer, harness: string, machine = LOCAL): Promis
 // ---------------------------------------------------------------- the "+" menu, the card's buttons
 
 /** What "+ ⋯" offers: each app by its name and mark -- "…" where it opens a box first (its own agent's harness, its
- * folder), hung from `at` (else the button its menu hung from). */
-function moreStarts(g: Gatherer, hs: string[], key: string, at: HungFrom | null = null): MenuItem[] {
+ * folder), hung from `at` (else the button its menu hung from). `alone` (the list head's "+", step 31, provisional):
+ * each on its own -- an app's agent an actor on its own run under `g`, the app in its group of one; one with no agent
+ * in a group of one of its own, at the latest active actor's directory. */
+function moreStarts(g: Gatherer, hs: string[], key: string, at: HungFrom | null = null, alone = false): MenuItem[] {
   const tooled = tooledOf(hs);
+  const cwd = alone ? startCwd(everyActor(home()!)) : startCwd(g);
   return openableApps().map((a): MenuItem => ({
     icon: "app",
     mark: a.mark ? appMarkImg(a) : null,
@@ -285,16 +295,19 @@ function moreStarts(g: Gatherer, hs: string[], key: string, at: HungFrom | null 
           text: `${a.label}…`,
           ...machinePicks(a),
           run: (button: HTMLElement, picked?: AgentPicked) =>
-            openPop(key, at || button, appStartBox(g, tooled, a, { machine: picked?.machine })),
+            openPop(key, at || button, appStartBox(g, tooled, a, { machine: picked?.machine, alone })),
         }
       : {
           text: a.label,
           ...machinePicks(a),
           run: (_b: HTMLElement, picked?: AgentPicked) =>
-            void openAppTab(g.name, a.name, startCwd(g), { machine: picked?.machine }),
+            void openAppTab(g.name, a.name, cwd, { machine: picked?.machine, alone }),
         }),
   }));
 }
+/** The list head's "+"'s apps (group-moves.ts's aloneMenu): each on its own (`moreStarts`'s `alone`), what it starts
+ * run under `g`, its box hung from the head's "+". */
+export const aloneStarts = (g: Gatherer, hs: string[]): MenuItem[] => moreStarts(g, hs, ALONE_NEW, null, true);
 
 /** What the list's "+" holds (a group's row's, or a folder's line's, `folder`: what it starts goes in it): everything
  * that can start there, in one menu -- a new agent (its harness and machine picked on its line), the coordinator
@@ -479,20 +492,23 @@ export function railNewBox(
 }
 /** The box for a new one of an app with an agent of its own (and its actor) in a folder of the reader's choice: its
  * group's current one to start with, the folders its actors work in a click away, a button for each harness its agent
- * can run on. */
+ * can run on. `opening.alone` (the list head's, step 31, provisional): both on their own, the actor run under `g` --
+ * the latest active actor's folder to start with, the folders any actor works in a click away. */
 function appStartBox(g: Gatherer, hs: string[], app: AppManifest, opening: AppOpening = {}): { box: StartBox } {
-  const cwd = startCwd(g),
+  const alone = !!opening.alone;
+  const of = alone ? everyActor(home()!) : (g as unknown as StartGroup);
+  const cwd = startCwd(of),
     dir = cwd ? tildePath(cwd, homeDir()) : "";
   return {
     box: {
       wire: {
-        title: `New ${app.label}${onWords(opening)}`,
-        alone: false,
+        title: `New ${app.label}${alone ? " on its own" : ""}${onWords(opening)}`,
+        alone,
         label: "Folder",
         placeholder: "~/writing/my-paper",
         dir,
-        picks: folderPicks(foldersOf(g as unknown as StartGroup, homeDir()), dir),
-        picksLabel: "Where its actors work",
+        picks: folderPicks(foldersOf(of, homeDir()), dir),
+        picksLabel: alone ? "Where actors work" : "Where its actors work",
         runOn: "Run its agent on",
         hs: harnessButtons(hs),
         enter: hs[0],

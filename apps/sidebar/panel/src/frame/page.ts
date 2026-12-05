@@ -160,6 +160,7 @@ const panes: PanesPart = {
   startable: ST.startable,
   agentItems: ST.agentItems,
   crewItems: ST.crewItems,
+  aloneStarts: ST.aloneStarts,
   nextFace: ST.nextFace,
   taskAppsOpening: null,
   taskKey: (gname, c) => taskKeyOf(gname, c),

@@ -15,6 +15,9 @@ import { appMarkImg } from "./apps";
  * Mac: where the home is. */
 export interface AppOpening {
   machine?: string;
+  /** (step 31, provisional: the list head's "+") on its own: an app's agent an actor on its own, the app in its group
+   * of one; one with no agent in a group of one of its own */
+  alone?: boolean;
 }
 
 /** The machine an opening names besides the home's own, else null. */
