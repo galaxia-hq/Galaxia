@@ -13,11 +13,15 @@ export function seenOf(ctx: Ctx, k: string): number {
   const at = k.indexOf("\u0000");
   return ((ctx.home.seen || {})[k.slice(0, at)] || {})[k.slice(at + 1)] || 0;
 }
+/** A subagent the reader never touched (step 26: messaged, answered, renamed, saved, moved -- not its Chat opened): its
+ * replies are its starter's to read, so it is never finished -- once its turn is over, idle or closed as it is. */
+export const startersToRead = (a: Pick<Actor, "subagent" | "touched">): boolean => !!a.subagent && !a.touched;
+
 /** An actor that has stopped with activity since the reader last looked at it: finished, not yet seen -- by its key
- * (its own, else of group `gname`'s). */
+ * (its own, else of group `gname`'s). Never a subagent the reader did not touch (`startersToRead`). */
 export function unseen(ctx: Ctx, a: Actor, gname?: string): boolean {
   const k = a.key ?? (gname === undefined ? null : key(gname, a.channel));
-  return !!k && !!a.last && a.last > seenOf(ctx, k);
+  return !!k && !!a.last && !startersToRead(a) && a.last > seenOf(ctx, k);
 }
 
 /** What the platform started says first (starting, a message waiting, failed); then a turn a pane saw its harness

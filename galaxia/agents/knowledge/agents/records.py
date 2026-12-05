@@ -92,6 +92,8 @@ def wire(e: Entry) -> Dict[str, Any]:
         out["role"] = e.role
     if a.started_by:
         out["started_by"] = a.started_by
+    if a.subagent:
+        out["subagent"] = True
     if e.answer is not None:
         out["answer"] = e.answer
     if e.stated:

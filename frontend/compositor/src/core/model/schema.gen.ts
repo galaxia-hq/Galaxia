@@ -57,8 +57,14 @@ export interface components {
       avatar_hello: string | null;
       /** @description a coordinator agent's node of the list (folders/tree.py): "all", "groups:<id>", "folder:<id>"; none, its group's */
       over?: string;
-      /** @description (step 26) a coordinator agent that is a lead -- an actor made the coordinator agent of its subagents' folder while it ran (relationships/leads.ts): true, drawn where it is filed */
+      /** @description (step 26) a coordinator agent that is a lead -- an actor made the coordinator agent of its subagents' folder while it ran (relationships/leads.ts): true, drawn at its folder's top as any coordinator agent */
       lead?: boolean;
+      /** @description (step 26) the agent that started it, where one did (AgentAPI's AgentRecord's `started_by`) */
+      started_by?: string;
+      /** @description (step 26) started as a subagent of that agent's (AgentRecord's `subagent`): true -- never shown finished unless the reader touched it */
+      subagent?: boolean;
+      /** @description (step 26) on a subagent the reader touched -- messaged, answered, renamed, saved, moved (relationships/marks/touched.ts, in_home.ts): true */
+      touched?: boolean;
     };
     /**
      * AgentDetail

@@ -60,6 +60,15 @@ describe("an actor's status and group", () => {
     expect(statusOf(ctxOf({ gatherers: [g] }, { seenAt: { "g\u0000c1": 200 } }), a)).toEqual(["finished", "Finished"]);
     expect(statusOf(ctxOf({ gatherers: [gatherer("g", [a])] }), a)).toEqual(["closed", "Closed"]);
   });
+  it("never says a subagent the reader did not touch is finished: its replies are its starter's (step 26)", () => {
+    const ctx = ctxOf({ gatherers: [g] }, { seenAt: { "g\u0000c1": 200 } });
+    const sub = actor("g", "c1", { last: 300, status: "closed", started_by: "p", subagent: true });
+    expect(statusOf(ctx, sub)).toEqual(["closed", "Closed"]);
+    expect(statusOf(ctx, { ...sub, status: "idle" })).toEqual(["idle", "Idle"]); // kept open (`stay`), its turn over
+    expect(statusOf(ctx, { ...sub, touched: true })).toEqual(["finished", "Finished"]); // the reader messaged it, ...
+    expect(statusOf(ctx, { ...sub, subagent: undefined })).toEqual(["finished", "Finished"]); // an actor an agent
+    // started for the reader (a coordinator agent's), as any
+  });
   it("puts a closed actor saved in Saved, by its channel or the one it was started as", () => {
     const a = actor("g", "c1", { status: "closed", session: sessionOf({ started_as: "old" }) });
     const ctx = ctxOf({ gatherers: [gatherer("g", [a])], saved: { g: { old: "2026-01-01" } } });

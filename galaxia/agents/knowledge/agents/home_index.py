@@ -23,7 +23,7 @@ What is kept of each channel, folded in from each new row of `events` and `_read
 the conversation it has (not a record: log.py's NOT_RECORD) and when the first and the newest were stored; when its newest answer's
 part or end came (`reply_part`, `reply_end`); its newest user messages (not a background agent's report), of which the
 newest not withdrawn is its last; its newest recap, its harness (its newest `model_call` or `harness` record), its
-names (the reader's newest and another's), who started it (its newest `started_by` record's `by`); its reads, the newest read's sizes, where it ran and what it sent (`_sent`),
+names (the reader's newest and another's), who started it (its newest `started_by` record's `by`, and whether as a subagent); its reads, the newest read's sizes, where it ran and what it sent (`_sent`),
 and the process of its newest read that named one, with when it first called (each process's first read kept). ag
 never deletes a row of either, so nothing is counted twice or missed; a database made again (its newest row below the
 last read, or another row there) is read from its start.
@@ -63,8 +63,8 @@ store.table(STATE, "CREATE TABLE IF NOT EXISTS home_index (file TEXT PRIMARY KEY
 store.table(CHANNELS, "CREATE TABLE IF NOT EXISTS home_index_channels (file TEXT NOT NULL, channel TEXT NOT NULL, "
                       "kept TEXT NOT NULL, PRIMARY KEY (file, channel))")
 
-VERSION = 3                  # what a snapshot was kept by: another's is read again from the start (3: who started each
-#                              agent, its `started_by` record, kept too)
+VERSION = 4                  # what a snapshot was kept by: another's is read again from the start (3: who started each
+#                              agent, its `started_by` record, kept too; 4: and whether as a subagent)
 BATCH = 20000                # rows read at once
 USERS_KEPT = 8               # a channel's newest user messages kept: one withdrawn, the one before is there
 NEWEST_COUNTED = 20          # "counts" naming nothing: the sizes of the channels of this many newest reads read again
@@ -342,9 +342,9 @@ class Index:
             if c["harness"] is None or row > c["harness"][0]:
                 c["harness"] = [row, (agent_log.parsed(raw) or NO_OBJECT).get("harness")]
         elif name == event_types.STARTED_BY and ch:
-            by = (agent_log.parsed(raw) or NO_OBJECT).get("by")
-            if by and (c.get("by") is None or row > c["by"][0]):
-                c["by"] = [row, str(by)]
+            got = agent_log.parsed(raw) or NO_OBJECT
+            if got.get("by") and (c.get("by") is None or row > c["by"][0]):
+                c["by"] = [row, str(got["by"]), bool(got.get("subagent"))]
         elif name == "name" and ch:
             got = agent_log.parsed(raw) or {}
             key = [agent_log.seconds(at) or 0, row]
@@ -481,7 +481,7 @@ class Index:
         a.building = ch in self.building
         a.said_at = said_at
         a.watch = watch
-        a.started_by = c["by"][1] if c.get("by") else None
+        a.started_by, a.subagent = (c["by"][1], bool(c["by"][2:3] and c["by"][2])) if c.get("by") else (None, False)
         return a
 
     def _sizes(self, conn: sqlite3.Connection, c: Dict[str, Any]) -> None:

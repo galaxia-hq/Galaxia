@@ -378,6 +378,7 @@ export class Relationships implements Offered {
       ofGroups: this.ofGroups,
       over: this.over,
       leads: () => this.leads.leads(),
+      touched: () => this.marks.touched(),
     });
   }
 

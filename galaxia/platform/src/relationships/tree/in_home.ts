@@ -6,7 +6,10 @@
 //     over               on each coordinator agent, and on its session, the node it is over (CoordinatorOver's
 //                        `overs`; none: its group's) -- every session's own `over`, null but a coordinator agent's
 //     lead               (step 26) on a coordinator agent that is a lead (leads.ts: an actor made the coordinator
-//                        agent of its subagents' folder): true -- the page draws it where it is filed, as an actor
+//                        agent of its subagents' folder): true -- drawn at its folder's top, as any coordinator agent
+//     touched            (step 26) on a subagent (the agent layer's `subagent`) the reader touched (marks/touched.ts:
+//                        by its channel, or the one it was started under): true -- the page shows it finished as any
+//                        actor; one not touched never, its replies being its starter's to read
 //     changed            a group's: the later of the agent layer's and of when its folders, or what is filed in them,
 //                        last changed (kept.ts's `changed`)
 import type { CoordinatorOver } from "../titles.ts";
@@ -21,11 +24,19 @@ type Row = Record<string, unknown>;
  * agent layer's own left as it was. */
 export function join(
   home: Row,
-  o: { kept: Kept; inGroups: InGroups; ofGroups: OfGroups; over: CoordinatorOver; leads?: () => ReadonlySet<string> },
+  o: {
+    kept: Kept;
+    inGroups: InGroups;
+    ofGroups: OfGroups;
+    over: CoordinatorOver;
+    leads?: () => ReadonlySet<string>;
+    touched?: () => ReadonlySet<string>;
+  },
 ): Row {
   return o.kept.oneRead(() => {
     const overs = o.over.overs();
     const leads = o.leads?.() ?? new Set<string>();
+    let touched: ReadonlySet<string> | null = null; // (read once, at the first subagent)
     const changed = o.kept.changed();
     const groups: Row[] = [];
     for (let g of (home.gatherers ?? []) as Row[]) {
@@ -40,6 +51,14 @@ export function join(
         if (a.role && overs[String(a.channel || "")]) {
           a = { ...a, over: overs[String(a.channel)], ...(leads.has(String(a.channel)) ? { lead: true } : {}) };
           joined = true;
+        }
+        if (a.subagent) {
+          touched ??= o.touched?.() ?? new Set<string>();
+          const as = (a.session as Row | null | undefined)?.started_as;
+          if (touched.has(String(a.channel)) || (as && touched.has(String(as)))) {
+            a = { ...a, touched: true };
+            joined = true;
+          }
         }
         agents.push(a);
       }

@@ -1,4 +1,4 @@
-// agent_api 10.8's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
+// agent_api 10.9's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
 // by `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 // Each record an interface of its fields: one that may be left out optional (`?`), one that may be null
 // `| null`; an enum its values; a union of records its members, each naming itself by its `tag`.
@@ -742,6 +742,10 @@ export interface AgentRecord {
   role?: string;
   /** the agent that started it, where one did (`actors_new`: its `started_by` record in its channel) */
   started_by?: AgentId;
+  /** started as a subagent (`actors_new`'s `subagent`: its `started_by` record's), where it was: its replies are its
+   * starter's to read, so the list never shows it finished unless the user touched it (DESIGN.md, "Step 26")
+   */
+  subagent?: boolean;
   answer?: AnswerNow;
   /** the page's word: running, background, asking, idle, error, closed */
   status: string;

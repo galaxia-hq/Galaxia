@@ -51,7 +51,7 @@ describe("where a subagent goes (step 26)", () => {
     await p.places.application.placed("p1", "s2", "g", again.then);
     assert.equal(folders(p).filed.s2, fid);
     assert.equal(p.asked("set_role").length, 1);
-    // the home says it is a lead: the page keeps it where it is filed
+    // the home says it is a lead: the page draws it at its folder's top, as any coordinator agent
     const joined = p.places.join({
       gatherers: [{ name: "g", agents: [{ channel: "p1", role: "coordinator" }, { channel: "s1" }] }],
     }) as { gatherers: { agents: Row[] }[] };
@@ -62,6 +62,26 @@ describe("where a subagent goes (step 26)", () => {
       lead: true,
     });
     assert.deepEqual(joined.gatherers[0].agents[1], { channel: "s1" });
+    // and of a subagent, whether the reader touched it (by its channel, or the one it was started as): the page shows
+    // one not touched never finished
+    const subs = () =>
+      (
+        p.places.join({
+          gatherers: [
+            {
+              name: "g",
+              agents: [
+                { channel: "s1", subagent: true },
+                { channel: "s2", subagent: true, session: { session_id: "s2", started_as: "old" } },
+                { channel: "o", started_by: "p1" },
+              ],
+            },
+          ],
+        }) as { gatherers: { agents: Row[] }[] }
+      ).gatherers[0].agents.map((a) => a.touched ?? false);
+    assert.deepEqual(subs(), [false, false, false]);
+    p.places.marks.touch("g", ["s1", "old", "o"]);
+    assert.deepEqual(subs(), [true, true, false], "(an actor not started as a subagent: never said)");
   });
 
   it("names an unnamed asker's folder short and clear, beside its namesakes, at its group's top", async () => {

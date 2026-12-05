@@ -120,7 +120,7 @@ def home(started: List[Listed], kept: Optional["Kept"] = None, given: Given = NO
     now = time.time()
     groups: List[Dict[str, Any]] = []
     named: Dict[str, Dict[str, NameRead]] = {}   # the names of sessions started here with no message yet, which `_agents` lists not
-    starters: Dict[str, Dict[str, str]] = {}     # and who started them, where an agent did
+    starters: Dict[str, Dict[str, Dict[str, Any]]] = {}   # and who started them, where an agent did (`started_by`)
     theirs: Dict[str, Set[Any]] = {}          # each group's sessions started here
     stored: Dict[str, Dict[str, Answered]] = {}   # and its stored answers (`answers_given`)
     for s in started:
@@ -195,7 +195,7 @@ class _Reading:
         self.opened: Dict[str, Optional[sqlite3.Connection]] = {}
         self.failed: Dict[str, sqlite3.Error] = {}
         self.named: Dict[str, Dict[str, NameRead]] = {}
-        self.started_by: Dict[str, Dict[str, str]] = {}
+        self.started_by: Dict[str, Dict[str, Dict[str, Any]]] = {}
         self.stored: Dict[str, Dict[str, Answered]] = {}
         self.every: Dict[str, List[AgentRead]] = {}      # each database's agents, read once (`agents`)
 
@@ -243,10 +243,10 @@ class _Reading:
             self.named[key] = home_reads.names_of(conn)
         return self.named[key]
 
-    def starters(self, conn: sqlite3.Connection) -> Dict[str, str]:
+    def starters(self, conn: sqlite3.Connection) -> Dict[str, Dict[str, Any]]:
         key = agent_log.file_of(conn)
         if key not in self.started_by:
-            self.started_by[key] = home_reads.starters_of(conn)
+            self.started_by[key] = home_reads.starts_of(conn)
         return self.started_by[key]
 
     def answers(self, conn: sqlite3.Connection) -> Dict[str, Answered]:
@@ -274,11 +274,11 @@ def entries(group: GroupId, channels: Set[Any], started: List[Listed], given: Gi
     now = time.time()
     conn = store.group_db(group)
     mine = [s for s in started if s.agent.group == group and s.agent.id in channels]
-    starters: Dict[str, Dict[str, str]] = {}
+    starters: Dict[str, Dict[str, Dict[str, Any]]] = {}
     try:
         agents = indexed(conn, now, set(channels)) if conn is not None else []
         if conn is not None and {s.agent.id for s in mine} - {a.channel for a in agents}:
-            starters[group] = home_reads.starters_of(conn)
+            starters[group] = home_reads.starts_of(conn)
     finally:
         if conn is not None:
             conn.close()
@@ -324,13 +324,13 @@ def group_agents(group: GroupId, started: List[Listed], given: Given = NOTHING) 
     now = time.time()
     conn = store.group_db(group)
     named: Dict[str, Dict[str, NameRead]] = {}
-    starters: Dict[str, Dict[str, str]] = {}
+    starters: Dict[str, Dict[str, Dict[str, Any]]] = {}
     try:
         agents = indexed(conn, now, placement.members(conn, group)) if conn is not None else []
         mine = [s for s in started if s.agent.group == group]
         if conn is not None and {s.agent.id for s in mine} - {a.channel for a in agents}:
             named[group] = home_reads.names_of(conn)
-            starters[group] = home_reads.starters_of(conn)
+            starters[group] = home_reads.starts_of(conn)
     finally:
         if conn is not None:
             conn.close()
@@ -373,10 +373,10 @@ class Kept:
 def with_started(groups: List[Dict[str, Any]], started: List[Listed], now: Optional[float] = None,
                  named: Optional[Dict[str, Dict[str, NameRead]]] = None, newest: bool = False,
                  stored: Optional[Dict[str, Dict[str, Answered]]] = None, reading: Given = NOTHING,
-                 starters: Optional[Dict[str, Dict[str, str]]] = None) -> None:
+                 starters: Optional[Dict[str, Dict[str, Dict[str, Any]]]] = None) -> None:
     """Each session started here on its agent's record (each group's `agents` the read's Entries: its `session`); one
     with no message yet listed all the same, with the name the reader gave it (`named`: {gatherer: names}), if any, and
-    the agent that started it (`starters`: {gatherer: {channel: its starter's id}}), if one did. Then
+    the agent that started it (`starters`: {gatherer: {channel: its `started_by` record}}), if one did. Then
     every agent's status (status.py's `with_states`). `newest`: the home's index was caught up by this read (home()'s,
     with a `Kept`), so what an answer became is looked for again only in an agent written to since it was last looked
     for (`answer_result`'s `newest`). `stored`: each group's stored answers, read for all its sessions at once
@@ -399,11 +399,11 @@ def with_started(groups: List[Dict[str, Any]], started: List[Listed], now: Optio
             mine = listed_in[s.group] = {x.read.channel: x for x in reversed(g["agents"])}   # (the first of a channel)
         a = mine.get(s.id)
         if a is None:
+            by, subagent = home_reads.started(((starters or NO_OBJECT).get(s.group) or NO_OBJECT).get(s.id))
             a = mine[s.id] = Entry(read=AgentRead(channel=s.id, cwd=s.cwd, harness=s.harness,
                                                   name=((named or NO_OBJECT).get(s.group) or NO_OBJECT).get(s.id),
                                                   last=agent_log.seconds(s.created_at), started=True,
-                                                  started_by=((starters or NO_OBJECT).get(s.group)
-                                                              or NO_OBJECT).get(s.id)))
+                                                  started_by=by, subagent=subagent))
             g["agents"].append(a)
         session = a.session = view_agents.session_of(listed)
         role = session["role"]                   # (as AgentAPI says it: an attachment's, its JSON)

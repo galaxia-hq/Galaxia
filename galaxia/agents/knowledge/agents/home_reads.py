@@ -9,7 +9,9 @@ started here and every agent's status, and makes the wire's records of once, at 
     agents_of(conn, now, only)  each agent of the database (`only`: those channels), newest created first
     process_of(conn, channel)   the process of its newest call that named one, or that holds it open now: Process
     names_of(conn)            each channel's name: NameRead
-    starters_of(conn)         who started each channel's agent, where an agent did (its `started_by` record): its id
+    starts_of(conn), started(start)
+                              each channel's `started_by` record, where an agent started it; who, and whether as a
+                              subagent
     has_conversation(conn, channel)
                               whether the database holds a conversation of the agent (a model call, or an event of its
                               conversation)
@@ -76,7 +78,8 @@ class AgentRead:
     newest call that named one (`called`), or of the process that holds it open (`holder`), which comes first; `since`
     said only where one of them is known. `watch`, the process seen running, which the home's reads watch (the index's).
     `started`: one started here with no event yet (the view's, of its row alone): no `pid`, `alive` nor `said_at` then.
-    `started_by`: the agent that started it, where one did (`galaxia actors new`: its `started_by` record)."""
+    `started_by`: the agent that started it, where one did (`galaxia actors new`: its `started_by` record); `subagent`:
+    as a subagent of that agent's (the record's `subagent`, step 26)."""
     channel: str
     events: int = 0
     created: Optional[float] = None
@@ -104,6 +107,7 @@ class AgentRead:
     watch: Optional[Tuple[Any, Any]] = None
     started: bool = False
     started_by: Optional[str] = None
+    subagent: bool = False
 
     def took(self, p: "Process") -> None:
         """Its process as `_called_from` / `_holders` found it, as the wire's `update`s laid it out."""
@@ -196,7 +200,7 @@ def agents_of(conn: sqlite3.Connection, now: float, only: Optional[Set[str]] = N
         if ch and (ch not in recaps or (agent_log.seconds(made) or 0) >= (recaps[ch].at or 0)):
             recaps[ch] = RecapRead(text=" ".join((text or "").split())[:600], at=agent_log.seconds(made))
     names = names_of(conn)
-    starters = starters_of(conn)
+    starts = starts_of(conn)
     for ch, a in out.items():
         a.harness = agent_records.harness_in(conn, ch)
         typed, text = last_user.get(ch, (None, ""))
@@ -211,7 +215,7 @@ def agents_of(conn: sqlite3.Connection, now: float, only: Optional[Set[str]] = N
         a.last = max(a.last_read or 0, answered.get(ch) or 0) or (None if a.reads else a.last_event)
         a.building = ch in building
         a.said_at = user_at.get(ch)          # when the newest message was stored: as a read began, before it is recorded
-        a.started_by = starters.get(ch)
+        a.started_by, a.subagent = started(starts.get(ch))
     return sorted(out.values(), key=lambda a: a.created or 0, reverse=True)   # newest created first
 
 
@@ -282,21 +286,6 @@ def names_of(conn: sqlite3.Connection) -> Dict[str, NameRead]:
     return {**others, **{ch: n for ch, n in users.items() if n.text}}
 
 
-def starters_of(conn: sqlite3.Connection) -> Dict[str, str]:
-    """{channel: the id of the agent that started it}, of the channels an agent started (`galaxia actors new`): each one's
-    newest `started_by` record's `by`. None in a database with no log yet."""
-    out: Dict[str, str] = {}
-    if agent_log.CHANNEL not in agent_log.columns(conn, "events"):
-        return out
-    for ch, raw in conn.execute(f"SELECT e.{agent_log.CHANNEL}, e.payload_json FROM events e JOIN event_types t "
-                                f"ON t.event_type_id = e.event_type_id WHERE t.name = '{event_types.STARTED_BY}' "
-                                f"ORDER BY e.row_id"):
-        by = (agent_log.parsed(raw) or {}).get("by")
-        if ch and by:
-            out[ch] = str(by)
-    return out
-
-
 def starts_of(conn: sqlite3.Connection) -> Dict[str, Dict[str, Any]]:
     """{channel: its newest `started_by` record's payload} -- {by, subagent, stay} (step 26) -- of the channels an agent
     started (`galaxia actors new`). None in a database with no log yet."""
@@ -310,6 +299,14 @@ def starts_of(conn: sqlite3.Connection) -> Dict[str, Dict[str, Any]]:
         if ch and isinstance(got, dict) and got.get("by"):
             out[ch] = dict(got)
     return out
+
+
+def started(start: Optional[Dict[str, Any]]) -> Tuple[Optional[str], bool]:
+    """Of a channel's `started_by` record's payload (`starts_of`'s; None: no agent started it): (the agent that started
+    it, whether as its subagent)."""
+    if not start or not start.get("by"):
+        return None, False
+    return str(start["by"]), bool(start.get("subagent"))
 
 
 def read_sent(conn: sqlite3.Connection, read_id: int) -> int:

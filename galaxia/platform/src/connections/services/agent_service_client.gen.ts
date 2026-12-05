@@ -1,11 +1,11 @@
-// agent_api 10.8's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
+// agent_api 10.9's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "agent_api";
-export const VERSION = "10.8";
+export const VERSION = "10.9";
 
 /** an agent's id: the session id its harness keeps it under (ag's channel) */
 export type AgentId = string;
@@ -746,6 +746,10 @@ export interface AgentRecord {
 	role?: string;
 	/** the agent that started it, where one did (`actors_new`: its `started_by` record in its channel) */
 	started_by?: AgentId;
+	/** started as a subagent (`actors_new`'s `subagent`: its `started_by` record's), where it was: its replies are its
+	 * starter's to read, so the list never shows it finished unless the user touched it (DESIGN.md, "Step 26")
+	 */
+	subagent?: boolean;
 	answer?: AnswerNow;
 	/** the page's word: running, background, asking, idle, error, closed */
 	status: string;

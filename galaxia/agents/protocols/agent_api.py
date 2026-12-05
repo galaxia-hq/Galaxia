@@ -1,4 +1,4 @@
-"""agent_api 10.8's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
+"""agent_api 10.9's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -22,7 +22,7 @@ from galaxia.utils import rpc
 from galaxia.agents.model.plain import Base, new_dict, new_list, plain, typed
 
 INTERFACE = "agent_api"
-VERSION = "10.8"
+VERSION = "10.9"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -858,6 +858,9 @@ class AgentRecord(TypedDict):
     """its session's role, where it has one: a coordinator agent's"""
     started_by: NotRequired[AgentId]
     """the agent that started it, where one did (`actors_new`: its `started_by` record in its channel)"""
+    subagent: NotRequired[bool]
+    """started as a subagent (`actors_new`'s `subagent`: its `started_by` record's), where it was: its replies are its
+    starter's to read, so the list never shows it finished unless the user touched it (DESIGN.md, "Step 26")"""
     answer: NotRequired[AnswerNow]
     status: str
     """the page's word: running, background, asking, idle, error, closed"""
