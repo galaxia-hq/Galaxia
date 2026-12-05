@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Messenger</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234f6bed'/%3E%3Cpath d='M9 11h14v9H15l-4 3v-3H9z' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <aside id="side">
+    <header>
+      <div class="brand"><span class="logo"></span>Messenger</div>
+      <div id="galaxia" class="status off" title="">Galaxia not running</div>
+    </header>
+    <section>
+      <div class="head">Channels <button id="new-channel" title="New channel" aria-label="New channel">+</button></div>
+      <form id="channel-form" hidden><input id="channel-name" placeholder="new-channel" autocomplete="off"></form>
+      <ul id="channels"></ul>
+    </section>
+    <section>
+      <div class="head">Agents <span id="group" class="muted"></span></div>
+      <ul id="agents"></ul>
+      <p id="agents-none" class="muted small"></p>
+    </section>
+  </aside>
+  <main>
+    <header id="title"><h1 id="name"></h1><span id="sub" class="muted"></span></header>
+    <div id="log"><div id="empty" class="muted" hidden></div><ol id="messages"></ol></div>
+    <form id="composer">
+      <textarea id="text" rows="1" placeholder="Message" autocomplete="off"></textarea>
+      <button id="send" type="submit" aria-label="Send">Send</button>
+    </form>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

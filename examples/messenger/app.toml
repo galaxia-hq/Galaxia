@@ -1,0 +1,36 @@
+# Messenger: a simple messaging app with a window of its own -- a program you run yourself, outside Galaxia
+# (messenger.py), its page served by it (ui/). It connects to the Galaxia it finds as an app Galaxia did not start
+# (DESIGN.md, step 28): agents of its group read and post its messages (its tools), and what you write to an agent in
+# it reaches that agent. With no Galaxia running it is a plain messaging app.
+name = "messenger"
+label = "Messenger"
+version = "1"
+description = "a simple messaging app in a window of its own: channels and direct messages, with your agents in them"
+instances = "one"
+access = "group"
+galaxia = "1.7"
+instructions = """Messenger is the user's messaging app: a program of its own, outside Galaxia, in a window of its own.
+It has channels (#general, and those the user makes) and a direct conversation between the user and each agent. When
+the user writes to you there, the message reaches you starting "(Messenger · direct)" or "(Messenger · #<channel>)".
+Answer it in Messenger with messenger_send -- in that channel, or with no channel in your direct conversation -- since
+the user reads Messenger, not this conversation. messenger_read gives a channel's latest messages, messenger_channels
+the channels. Post in Messenger only what the user asked for there."""
+
+[capabilities]
+message_actors = true             # the user's message to an agent of the group, sent to it
+actors = true                     # the group's agents, for its list of direct conversations
+
+[[tools]]
+name = "channels"
+description = "Messenger's channels, and your direct conversation with the user: each with its latest message."
+input_schema = { type = "object", properties = {} }
+
+[[tools]]
+name = "read"
+description = "A Messenger channel's latest messages, oldest first: who wrote each, when, and what. No channel: your direct conversation with the user."
+input_schema = { type = "object", properties = { channel = { type = "string", description = "a channel's name, such as general; none: your direct conversation with the user" }, limit = { type = "integer", description = "how many messages (default 30, at most 200)" } } }
+
+[[tools]]
+name = "send"
+description = "A message posted in Messenger, as you: in a channel, or with no channel in your direct conversation with the user. Answer the user's Messenger messages with this."
+input_schema = { type = "object", properties = { text = { type = "string", description = "the message (plain text)" }, channel = { type = "string", description = "a channel's name, such as general; none: your direct conversation with the user" } }, required = ["text"] }
