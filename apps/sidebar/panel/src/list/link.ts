@@ -5,7 +5,7 @@
 // dragged's task) is read as it is now; what the list reads of each is typed here, and nothing else (checked there).
 import type { AppPane as CoreAppPane, Pane } from "../page/types";
 import type { AgentPicks } from "./card-wire";
-import type { AnyEvent, StartMenu } from "./host";
+import type { AnyEvent, MenuItem, StartMenu } from "./host";
 import type { HungFrom } from "./menu-popup";
 import type { Actor, AppItem, AppManifest, Folder, Gatherer, ListHome } from "./types";
 
@@ -146,6 +146,9 @@ export interface PanesPart {
     note?: string | null,
     face?: string | null,
   ): { h: string; mark: Node; text: string; note?: string; picks: AgentPicks }[];
+  /** "Coordinator agent" of a "+", over `node` (`g` none: everything), while it has none open (frame/agent-line.ts's
+   * `crewItems`) */
+  crewItems(g: Gatherer | null, node: string, hs: string[]): MenuItem[];
   /** the avatar the next actor started in `g` is given, in its frame (frame/agent-line.ts's `nextFace`) */
   nextFace(g: Gatherer | null | undefined, crew?: boolean): string | null;
   readonly taskAppsOpening: Promise<unknown> | null;

@@ -11,15 +11,21 @@ const span = (cls: string) => Object.assign(document.createElement("span"), { cl
 afterEach(() => document.body.replaceChildren());
 
 describe("the list's head", () => {
-  /** Its "+" for an actor on its own: its menu (group-moves.ts's aloneMenu), none starting there (`why`) or one. */
+  /** Its "+" of what starts outside every group: its menu (group-moves.ts's aloneMenu), nothing starting there
+   * (`why`) or an actor on its own and the coordinator agent over everything. */
   const alone = (why = "") => ({
     key: "self:new",
     busy: false,
     off: false,
-    title: why || "New actor on its own · shares context with no group",
-    label: "New actor on its own",
-    head: "New on its own",
-    items: why ? [] : [{ text: "Agent", run: () => {} }],
+    title: why || "New outside every group",
+    label: "New outside every group",
+    head: "New outside every group",
+    items: why
+      ? []
+      : [
+          { text: "Agent", run: () => {} },
+          { text: "Coordinator agent", run: () => {} },
+        ],
   });
   const host = (more: Partial<ListHost> = {}) =>
     ({
@@ -38,7 +44,7 @@ describe("the list's head", () => {
       ...more,
     }) as unknown as ListHost;
 
-  it("draws its title, the drop outside every group, a new group, an actor on its own and its own buttons", () => {
+  it('draws its title, the drop outside every group, a new group, its "+" and its own buttons', () => {
     const h = host();
     const { container } = render(<HeadParts host={h} merged={true} />);
     expect([...container.children].map((n) => n.tagName.toLowerCase() + "." + n.className)).toEqual([
@@ -53,7 +59,7 @@ describe("the list's head", () => {
     const plus = container.querySelector<HTMLButtonElement>(".alone-new")!;
     expect(plus.getAttribute("data-pop")).toBe("self:new");
     expect(plus.getAttribute("aria-haspopup")).toBe("menu"); // its menu, as a group's "+"
-    expect(plus.getAttribute("aria-label")).toBe("New actor on its own");
+    expect(plus.getAttribute("aria-label")).toBe("New outside every group");
     expect(plus.querySelector(".icon")).not.toBeNull(); // the "+" icon, not "+" written and an actor's mark
     expect(plus.textContent).toBe("");
     fireEvent.click(container.querySelector(".lb-fold")!);
@@ -65,7 +71,7 @@ describe("the list's head", () => {
     const { container } = render(<HeadParts host={host({ snapshot: true, aloneMenu: () => null })} merged={false} />);
     expect([...container.children].map((n) => n.tagName.toLowerCase())).toEqual(["h2", "span"]);
   });
-  it("an actor on its own that can't start says why, pressed or not", () => {
+  it('its "+" with nothing to start says why, pressed or not', () => {
     const h = host({ aloneMenu: () => alone("Make a group first") });
     const { container } = render(<HeadParts host={h} merged={true} />);
     const plus = container.querySelector<HTMLButtonElement>(".alone-new")!;

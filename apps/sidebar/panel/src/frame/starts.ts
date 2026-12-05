@@ -47,7 +47,7 @@ import { appMarkImg, appNamed, appsFound } from "./apps";
 import { galaxia } from "./features";
 import { appsOnlyKey } from "./shown";
 
-export { agentItems, nextFace, rowPop };
+export { agentItems, crewItems, nextFace, rowPop };
 
 /** The form for a new actor under a group's row (state.adding): its group, the directory, the harness, the machine it
  * runs its commands on (none: This Mac), why not. */

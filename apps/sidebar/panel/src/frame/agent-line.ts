@@ -53,11 +53,12 @@ export const pickedOr = (h: string, picked?: AgentPicked): AgentPicked => ({
 /** Whether a new agent has something to pick on its line: more than one harness, or a machine besides This Mac. */
 export const choices = (hs: string[]): boolean => hs.length > 1 || (!!state.home && machinesOf(state.home).length > 1);
 
-/** The "+" menu's line for the coordinator agent over `node` (a group's top, a folder), while the node has none open:
+/** The "+" menu's line for the coordinator agent over `node` (a group's top, a folder; everything, `g` none: the list
+ * head's "+"), while the node has none open:
  * with none, "Coordinator agent" starting one on the harness picked on its line (it runs here: no machine to pick);
  * closed (saved too), that one opened as a click on its row in the closed line opens it -- never a second. Open, none:
  * its row is at the node's top. */
-export function crewItems(g: Gatherer, node: string, hs: string[]): MenuItem[] {
+export function crewItems(g: Gatherer | null, node: string, hs: string[]): MenuItem[] {
   if (snap()) return [];
   const [cg, there] = crewAt(node, g);
   if (cg && there)

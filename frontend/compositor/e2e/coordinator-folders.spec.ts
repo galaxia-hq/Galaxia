@@ -129,6 +129,30 @@ test('a folder with none starts one over itself from its "+" menu, on the harnes
   expect(asked[0]).toMatchObject({ over: `folder:${EDITOR}`, harness: "codex" });
 });
 
+test('the list head\'s "+" starts one over everything from its menu, after an actor on its own; with one open, none', async ({
+  page,
+}) => {
+  await withEditor(page, {});
+  const asked = await coordinatorsAsked(page);
+  await open(page);
+  const plus = side(page).locator(".aside-head button.alone-new");
+  await expect(side(page).locator("#agents .aside-head .act.crew")).toHaveCount(0); // no owl of its own in the head
+  await plus.click();
+  await expect(plusItems(page)).toHaveText(["Agent", "Coordinator agent"]); // as a group's or a folder's "+"
+  const harness = sideMenu(page).getByRole("combobox", { name: "Coordinator agent's harness" });
+  await harness.selectOption("codex");
+  await sideMenu(page).getByRole("group", { name: "Coordinator agent" }).getByRole("menuitem").click();
+  await expect.poll(() => asked.length).toBe(1);
+  expect(asked[0]).toMatchObject({ over: "all", harness: "codex" });
+});
+
+test('with one over everything open, the list head\'s "+" offers an actor on its own alone', async ({ page }) => {
+  await withEditor(page, { all: true });
+  await open(page);
+  await side(page).locator(".aside-head button.alone-new").click();
+  await expect(plusItems(page)).toHaveText(["Agent"]); // its row is at the list's top
+});
+
 test('closed, a group\'s coordinator agent is in its closed line, its "+" line opening it again, never a second', async ({
   page,
 }) => {
