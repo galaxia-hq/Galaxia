@@ -22,10 +22,8 @@ import {
   noHarness as noHarnessIn,
   opensWithAgent,
   startCwd,
-  startKind,
   startable as startableIn,
   tooledOf as tooledIn,
-  withAgentChosen,
   type StartGroup,
 } from "@galaxia/ui/start-rules";
 import { aimStart, fileStarted, folderById, startIn } from "../list/folders";
@@ -80,11 +78,9 @@ export const startable = (): string[] => startableIn(home());
 export const noHarness = (): string => noHarnessIn(home());
 /** The harnesses that can give an app's agent its tools. */
 const tooledOf = (hs: string[]): string[] => tooledIn(home(), hs);
-/** The apps offered (each once, by its label) -- not Galaxia's own -- and those that open with an agent of their own
- * (which the form for a new actor also offers on each harness). */
+/** The apps offered (each once, by its label) -- not Galaxia's own. */
 const openableApps = (): AppManifest[] =>
   (snap() ? [] : appsFound()).filter((a) => !a.failed && !a.first_party).sort(byLabel);
-const startingApps = () => openableApps().filter(withAgentChosen);
 const where = (g: Gatherer): string | null => {
   const cwd = startCwd(g);
   return cwd ? tildePath(cwd, homeDir()) : null;
@@ -156,14 +152,6 @@ const shown = (group: string, item: string, opts: { beside?: boolean; view?: str
     ...(opts.view ? { view: opts.view } : {}),
     ...(opts.focus ? { focus: true } : {}),
   });
-
-/** What a start button's value starts: an app with its agent, an actor (its commands run on `machine`). */
-function startAny(gatherer: string, cwd: string, harness: string, machine = LOCAL): Promise<unknown> {
-  const s = startKind(harness);
-  return s.kind === "app"
-    ? startWithApp(gatherer, cwd, s.app, s.harness)
-    : startSession(gatherer, cwd, harness, null, false, machine);
-}
 
 /** The new actor shown, its message box ready: its agent starts with its first message. Listed before it is shown.
  * `join`, for one added to a task (the list's addToTask): what puts it there, once started -- and it shown beside the
@@ -255,7 +243,7 @@ async function addSession(g: Gatherer, harness: string, machine = LOCAL): Promis
   const cwd = startCwd(g);
   if (harness && cwd) {
     try {
-      return await startAny(g.name, cwd, harness, machine);
+      return await startSession(g.name, cwd, harness, null, false, machine);
     } catch (e) {
       state.adding = { gatherer: g.name, cwd, harness, machine, error: said(e) } satisfies Adding;
     }
@@ -489,9 +477,9 @@ function appStartBox(g: Gatherer, hs: string[], app: AppManifest): { box: StartB
 }
 
 // The list's FORM FOR A NEW ACTOR, under its group's row (state.adding: the list asks for it, Boxes.tsx's NewForm, and
-// puts it in whole): the directory, a button for each harness -- an app with its agent on each harness that can give it
-// its tools -- and why it did not start. Enter starts the harness last chosen (the primary), not the first of the
-// buttons; with none chosen, no harness is marked, and Enter waits for a click.
+// puts it in whole), opened by the "+" menu's Agent line: the directory, a button for each harness, and why it did not
+// start -- no app, each one the menu's own line, opening its own box. Enter starts the harness last chosen (the
+// primary), not the first of the buttons; with none chosen, no harness is marked, and Enter waits for a click.
 export function newForm(): HTMLFormElement {
   const adding = state.adding as Adding,
     fixed = adding.gatherer,
@@ -511,35 +499,13 @@ export function newForm(): HTMLFormElement {
       harnessName(h),
     ),
   );
-  const tooled = tooledOf(hs);
-  for (const a of tooled.length ? startingApps() : [])
-    for (const h of tooled) {
-      const value = `${APP_START}${a.name}:${h}`;
-      starts.push(
-        el(
-          "button",
-          {
-            type: "submit",
-            value,
-            class: adding.harness === value ? "primary" : "",
-            title: `${a.label} with its agent on ${harnessName(h)}`,
-            ...off,
-          },
-          a.mark ? appMarkImg(a) : strokeIcon(ICONS.app, 14),
-          a.label,
-          harnessBadge(h),
-        ),
-      );
-    }
-  const kind = startKind(String(adding.harness || ""));
-  const appAt = kind.kind === "app" ? appNamed(kind.app) : null;
   const form = el(
     "form",
     { class: "newform", "aria-label": "New session" },
     el("div", {
       class: "desc",
       text:
-        (appAt ? `New ${appAt.label} in ${fixed}` : `New actor in ${fixed}`) +
+        `New actor in ${fixed}` +
         (adding.machine && adding.machine !== LOCAL ? ` · on ${machineLabel(state.home, adding.machine)}` : ""),
     }),
     el("label", {}, "Working directory", cwd),
@@ -573,7 +539,7 @@ export function newForm(): HTMLFormElement {
     const harness = submitter ? submitter.value : adding.harness || "";
     Object.assign(adding, { cwd: cwd.value.trim(), harness, error: "" });
     try {
-      await startAny(fixed, adding.cwd || "", harness, adding.machine || LOCAL);
+      await startSession(fixed, adding.cwd || "", harness, null, false, adding.machine || LOCAL);
     } catch (e) {
       adding.error = said(e);
       renderAgents();

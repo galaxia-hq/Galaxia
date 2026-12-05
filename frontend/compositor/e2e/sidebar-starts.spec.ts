@@ -320,7 +320,7 @@ test("on the home's one database, the Sidebar's head + starts an actor on its ow
   await expect(side(page).locator("#agents .gatherer.alone .agent")).toHaveCount(1);
 });
 
-test("with no directory known, the + menu's Agent opens the list's form for a new actor: Enter starts the one chosen", async ({
+test("with no directory known, the + menu's Agent opens the list's form for a new actor -- its harnesses' buttons, no app's: Enter starts the one chosen", async ({
   page,
 }) => {
   const asked: Record<string, unknown>[] = [];
@@ -343,6 +343,11 @@ test("with no directory known, the + menu's Agent opens the list's form for a ne
   await expect(form).toBeVisible();
   await expect(form.locator(".desc")).toHaveText(`New actor in ${GATHERER}`);
   await expect(form.locator("button.primary")).toContainText("Claude Code"); // the one chosen: Enter's
+  // an actor's start alone: Cancel and a button for each harness -- not Scribe, which starts with an agent of its own (the
+  // menu's own line, opening its box); each fits in the form
+  await expect(form.locator("button")).toHaveText(["Cancel", /Claude Code/]);
+  await expect(form.locator(".app-mark")).toHaveCount(0);
+  expect(await form.evaluate((f) => f.scrollWidth <= f.clientWidth && f.scrollHeight <= f.clientHeight)).toBe(true);
   const input = form.locator("input[name=cwd]");
   await expect(input).toBeFocused();
   await input.fill("/work/fresh");
