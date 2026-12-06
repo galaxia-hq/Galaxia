@@ -22,8 +22,9 @@ version's (`--version`, asked once a command), else the newest captured, and say
               left where it was otherwise; `timeout` ms (120000, at most 600000); output (stdout and stderr together,
               as one stream) cut past MAX_OUTPUT characters ("... [N lines truncated] ..."); a failure's "Exit code N"
               before it, the call an error. `run_in_background`: started at once, its output to a file in the
-              executor's temporary folder (TASKS); a command past its timeout runs on, moved to the background (as
-              Claude Code moves one). Each an id of Claude Code's kind ("b" and eight letters or digits).
+              executor's temporary folder (TASKS) -- refused, not run, without `waited_on` from an agent whose tool
+              list had it (WAITED_ON); a command past its timeout runs on, moved to the background (as Claude Code
+              moves one). Each an id of Claude Code's kind ("b" and eight letters or digits).
     TaskStop  `stop` of a background command (its process group), answered in Claude Code's JSON
     Read      `read`; its lines numbered `cat -n`'s way ("N\\t..."), from `offset` (a line, from 1) up to `limit`
               (2000), a line over LINE_MOST characters cut, the whole over MAX_TOKENS refused; an image as an image; a
@@ -119,16 +120,25 @@ NOTIFIES = True            # (a background command's end told: the executor's no
 #: to go on with its work, or leaves it running once its work is done -- a server -- which leaves the agent idle, not
 #: "background" (knowledge/state/step.py's rule 5). Read off the call (transcript.py's `waited_on_of`); its command run
 #: the same either way. Checked live (Claude Code 2.1.337, Opus 5.5): test runs and builds said true, servers, previews and
-#: watchers false, none left out.
+#: watchers false, none left out -- in a new conversation. An agent with a long history of background calls made before
+#: the field existed left it out, copying them: so a background command without it is refused (MISSING_WAITED_ON), the
+#: agent running it again with it. Only from an agent that listed the stand-ins' tools (StandIns.listed): one whose
+#: Claude Code started before the field, its tool list kept across an update, was never told of it, and is not refused.
 WAITED_ON = {
     "type": "boolean",
     "description": (
         "With run_in_background: true if you will wait on this command's result to carry on with your work "
         "(tests, a build, a script whose output you need); false if it is meant to keep running after your work "
-        "is done (a server, a preview or a watcher you start for the user). Give it on every command you run in "
-        "the background."
+        "is done (a server, a preview or a watcher you start for the user). Required with run_in_background: a "
+        "background command without it is not run."
     ),
 }
+#: The refusal of a background command that does not say `waited_on` (nothing run): what to give, for the agent's retry.
+MISSING_WAITED_ON = (
+    "<tool_use_error>InputValidationError: waited_on is required with run_in_background -- true if you will wait on "
+    "this command's result to carry on with your work (tests, a build, a script whose output you need), false if it "
+    "is meant to keep running after your work is done (a server, a preview or a watcher you start for the user). The "
+    "command was not run: run it again with waited_on.</tool_use_error>")
 #: The stand-ins' fields of Galaxia's own, by tool: added to Claude Code's schema as captured (`tool_list`).
 OWN_FIELDS: Dict[str, Dict[str, Any]] = {"Bash": {"waited_on": WAITED_ON}}
 IMAGES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}
@@ -548,6 +558,7 @@ class StandIns:
 
     def __init__(self, executor, machine: Machine, tools: Dict[str, Any]):
         self.executor, self.machine, self.tools = executor, machine, tools
+        self.listed = False                          # its tools listed to the agent: Bash's `waited_on` among them
         self.start = machine.cwd
         self.cwd = machine.cwd
         self.folders = [os.path.normpath(f) for f in [machine.cwd, *machine.other_folders] if f]
@@ -593,6 +604,7 @@ class StandIns:
                                       "serverInfo": {"name": SERVER, "version": "1"}}
         elif method == "tools/list":
             result = {"tools": tool_list(self.tools)}
+            self.listed = True
         elif method == "tools/call":
             meta = dict_of(params.get("_meta"))
             result = await self.call(str(params.get("name") or ""), params.get("arguments") or {},
@@ -659,6 +671,8 @@ class StandIns:
         if not isinstance(command, str) or not command.strip():
             raise Refusal("<tool_use_error>InputValidationError: command is required</tool_use_error>")
         if a.get("run_in_background"):
+            if self.listed and not isinstance(a.get("waited_on"), bool):
+                raise Refusal(MISSING_WAITED_ON)     # (WAITED_ON: told of the field, it says, or is not run)
             return await self._background(command, call)
         wait = max(1, min(int(a.get("timeout") or WAIT), MOST_WAIT))
         marker = f"__galaxia_cwd_{secrets.token_hex(4)}__"

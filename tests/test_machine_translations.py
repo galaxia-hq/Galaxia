@@ -253,6 +253,26 @@ class StandInsTest(Supervised):
         self.assertEqual(await self.tool("TaskStop", task_id="bnothere1"),
                          ("<tool_use_error>No task found with ID: bnothere1</tool_use_error>", True))
 
+    async def test_a_background_command_not_saying_waited_on_is_refused_once_its_tools_were_listed(self):
+        """An agent told of `waited_on` (its tools listed) that leaves it out of a background command: refused, nothing
+        run, the refusal saying what to give; given (true or false), run. Never listed (a Claude Code started before
+        the field, its tool list kept across an update): run as before. A foreground command: never asked for it."""
+        text, err = await self.tool("Bash", command="sleep 0.2", run_in_background=True)
+        self.assertFalse(err)                                    # (not listed: run, as before the field)
+        await self.s.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+        before = set(self.s.tasks)
+        for said in ({}, {"waited_on": "yes"}, {"waited_on": None}):
+            self.assertEqual(await self.tool("Bash", command="sleep 0.2", run_in_background=True, **said),
+                             (claude_machine.MISSING_WAITED_ON, True))
+        self.assertEqual(set(self.s.tasks), before)              # nothing started
+        self.assertIn("waited_on is required with run_in_background", claude_machine.MISSING_WAITED_ON)
+        for waited in (True, False):
+            text, err = await self.tool("Bash", command="sleep 0.2", run_in_background=True, waited_on=waited)
+            self.assertFalse(err)
+            self.assertTrue(text.startswith("Command running in background with ID: "))
+        self.assertEqual(len(self.s.tasks), len(before) + 2)
+        self.assertEqual(await self.tool("Bash", command="echo here"), ("here", False))
+
     async def test_a_command_past_its_timeout_is_moved_to_the_background(self):
         text, err = await self.tool("Bash", command="echo early; sleep 20", timeout=1500)
         self.assertFalse(err)
