@@ -319,6 +319,7 @@ class WayBackTest(unittest.TestCase):
         self.tmp = tempfile.mkdtemp(prefix="gx-back-")
         self.lent = True
         self.runners = []
+        self.heres = []
         pipe_near, pipe_far = socket.socketpair()
         self.pipes = (pipe_near, pipe_far)
         self.far = channels.Mux(pipe_far.fileno(), pipe_far.fileno(), first=2, name="far").start()
@@ -329,7 +330,8 @@ class WayBackTest(unittest.TestCase):
     def opener(self, to):
         if to != "back" or not self.lent:
             raise OSError(1, "not lent to it")
-        here, there = socket.socketpair()
+        here, there = socket.socketpair()                    # (both blocking, as socketpair makes them)
+        self.heres.append(here)
         self.runners.append(self.back.Runner(there).start())
         return here, False
 
@@ -367,6 +369,16 @@ class WayBackTest(unittest.TestCase):
         p = self.client("cat")
         out, _ = p.communicate(data, timeout=60)
         self.assertEqual((len(out), out == data, p.returncode), (len(data), True, 0))
+
+    def test_the_loop_makes_its_channel_s_socket_non_blocking_whatever_the_opener_gave(self):
+        # (a blocking one stalled the loop on its first full send -- the whole link, until the far end gave up hearing
+        # nothing: on Linux, where a Unix socket's buffer fills sooner, nearly every 3 MB copy ended early)
+        p = self.client("sleep", "30", stdin=subprocess.DEVNULL)
+        self.assertTrue(until(lambda: self.runners and self.runners[0].proc is not None))
+        self.assertEqual(len(self.heres), 1)
+        self.assertFalse(self.heres[0].getblocking())       # (the channel still open: its socket the loop's)
+        p.kill()
+        p.wait()
 
     def test_not_lent_it_is_refused_in_the_near_end_s_words(self):
         self.lent = False

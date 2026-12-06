@@ -397,6 +397,7 @@ class Mux:
         except OSError as exc:
             self._send({"close": n, "error": exc.strerror or str(exc)})
             return
+        sock.setblocking(False)     # (whatever the opener gave: one blocking would stall the loop on its first full send)
         ch = Channel(n, sock, connecting=connecting)
         self.channels[n] = ch
         self._interest(ch)
