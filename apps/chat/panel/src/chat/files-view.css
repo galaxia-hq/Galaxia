@@ -10,7 +10,7 @@
 /* --lh: a line of the conversation, which a reply's dot and its first line share */
 /* the conversation's column: on top, the bar of what it shows; under it, what runs in the background and what the agent
    waits on the user for (askingNote) */
-.files .fl-right { min-width: 0; min-height: 0; display: flex; flex-direction: column; border-left: 1px solid var(--ring); }
+.files .fl-right { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; border-left: 1px solid var(--ring); }
 .files .fl-grid:not(.open) .fl-right { border-left: 0; }
 .files .fl-right > .asking-note { flex-shrink: 1; min-height: 0; max-height: min(560px, 75%); }
 .files .fl-talk { flex: 1; min-height: 0; position: relative; overflow: auto; padding: 6px 0 24px; font-size: var(--fs-ui); --lh: 20px; line-height: var(--lh); }
@@ -672,7 +672,42 @@ svg.stage.arriving { transform-origin: 30% 90%; animation: w-arrive .55s cubic-b
    panel open above the panes, the pane's head's icons at its other end (PaneActs), the head itself hidden */
 .files .fl-tools { flex: none; display: flex; align-items: center; gap: 4px 10px; min-width: 0; padding: 4px 8px 4px 10px;
   border-bottom: 1px solid var(--grid); font-size: var(--fs-meta); container: tools / inline-size; }
-.files .fl-shown { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 2px 4px; min-width: 0; }
+/* hidden till the pointer comes to it (or a key to a switch; or while a list of its is open). On its own: a thin strip
+   over the conversation's top (.fl-tools-at) that lays the bar over the conversation, which doesn't move. With the
+   pane's head (.head): its row kept for the head's icons, the switches and Collapse/Expand all shown on its hover --
+   over the conversation (its lists too: under the switches' container, .fl-shown-at, the stacking of its own). */
+.files .fl-tools.head { position: relative; z-index: 5; }
+.files .fl-tools-at { position: absolute; top: 0; left: 0; right: 0; height: 10px; z-index: 5; }
+.files .fl-tools-at > .fl-tools { position: absolute; top: 0; left: 0; right: 0; background: var(--surface);
+  box-shadow: 0 4px 14px rgba(0,0,0,.10); transform: translateY(-4px); }
+.files .fl-tools-at > .fl-tools, .files .fl-tools.head > :is(.fl-shown-at, .fl-alls) { opacity: 0; pointer-events: none;
+  transition: opacity .15s ease .25s, transform .15s ease .25s; }
+.files .fl-tools-at:is(:hover, :has(:focus-visible, .fl-pop)) > .fl-tools,
+.files .fl-tools.head:is(:hover, :has(:focus-visible, .fl-pop)) > :is(.fl-shown-at, .fl-alls) { opacity: 1;
+  transform: none; pointer-events: auto; transition-delay: .06s; }
+@media (prefers-reduced-motion: reduce) { .files .fl-tools-at > .fl-tools { transform: none; } }
+/* the switches on one line, or, where they don't fit, folded into one button that lists them (.fl-shown-menu) -- by the
+   room they have (container "shown": the bar's but what Collapse/Expand all and the head's icons take) */
+.files .fl-shown-at { flex: 1 1 0; min-width: 0; display: flex; align-items: center; container: shown / inline-size; }
+.files .fl-shown { display: inline-flex; align-items: center; flex-wrap: nowrap; gap: 2px 4px; min-width: 0; }
+.files .fl-shown-menu { display: none; position: relative; }
+/* (the switches on one line: 49.1em, their words at the bar's size) */
+@container shown (max-width: 50em) { .files .fl-shown { display: none; } .files .fl-shown-menu { display: inline-flex; } }
+.files .fl-shown-btn { display: inline-flex; align-items: center; gap: 5px; height: 24px; margin: 0; padding: 0 4px 0 6px;
+  font: inherit; color: var(--ink-2); background: none; border: 0; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+.files .fl-shown-btn > .lbl { color: var(--muted); }
+.files .fl-shown-btn > .m { display: inline-flex; color: var(--k); }
+.files .fl-shown-btn > svg { color: var(--muted); }
+.files .fl-shown-btn:hover, .files .fl-shown-btn[aria-expanded="true"] { background: var(--wash); color: var(--ink); }
+.files .fl-shown-pop { left: 0; min-width: 190px; }
+.files .fl-kind.fl-show-item input { accent-color: var(--k, var(--s1)); }
+.files .fl-show-item > svg { flex: none; color: var(--k); }
+.files .fl-show-item:has(input:not(:checked)) { color: var(--muted); }
+.files .fl-show-item:has(input:not(:checked)) > svg { opacity: .55; }
+.files .fl-show-kinds { display: flex; flex-direction: column; padding-left: 21px; }
+.files .fl-show-kinds .fl-kind { padding-top: 2px; padding-bottom: 2px; }
+.files .fl-show-kinds .fl-kind:has(input:disabled) { color: var(--muted); cursor: default; }
+.files .fl-show-kinds .fl-kind:has(input:disabled):hover { background: none; }
 .files .fl-shown > .lbl { color: var(--muted); margin-right: 2px; }
 /* each switch a box ticked or not, its mark and its name: dimmer while off */
 .files .fl-show-at { position: relative; display: inline-flex; align-items: center; }
@@ -680,9 +715,11 @@ svg.stage.arriving { transform-origin: 30% 90%; animation: w-arrive .55s cubic-b
   line-height: 18px; white-space: nowrap; cursor: pointer; user-select: none; }
 .files .fl-show:hover { background: var(--wash); color: var(--ink); }
 .files .fl-show input { margin: 0; width: 13px; height: 13px; accent-color: var(--k, var(--s1)); cursor: pointer; }
-.files .fl-show-at[data-shown="messages"] { --k: var(--k-msg); } .files .fl-show-at[data-shown="thoughts"] { --k: var(--k-th); }
-.files .fl-show-at[data-shown="commands"] { --k: var(--k-cmd); } .files .fl-show-at[data-shown="agents"] { --k: var(--k-agent); }
-.files .fl-show-at[data-shown="notices"] { --k: var(--k-notice); }
+.files .fl-tools :is([data-shown="messages"], [data-mark="messages"]) { --k: var(--k-msg); }
+.files .fl-tools :is([data-shown="thoughts"], [data-mark="thoughts"]) { --k: var(--k-th); }
+.files .fl-tools :is([data-shown="commands"], [data-mark="commands"]) { --k: var(--k-cmd); }
+.files .fl-tools :is([data-shown="agents"], [data-mark="agents"]) { --k: var(--k-agent); }
+.files .fl-tools :is([data-shown="notices"], [data-mark="notices"]) { --k: var(--k-notice); }
 .files .fl-show > svg { color: var(--k); }
 .files .fl-show > svg { flex: none; }
 .files .fl-show:has(input:not(:checked)) { color: var(--muted); }
@@ -692,8 +729,9 @@ svg.stage.arriving { transform-origin: 30% 90%; animation: w-arrive .55s cubic-b
   border-radius: 5px; background: none; color: var(--muted); cursor: pointer; }
 .files .fl-caret:hover, .files .fl-caret[aria-expanded="true"] { background: var(--wash); color: var(--ink); }
 .files .fl-kinds-at { position: relative; display: inline-flex; }
-.files .fl-kinds-pop { position: absolute; top: calc(100% + 4px); left: -40px; z-index: 8; display: flex; flex-direction: column; min-width: 150px;
+.files .fl-pop { position: absolute; top: calc(100% + 4px); z-index: 8; display: flex; flex-direction: column; min-width: 150px;
   padding: 4px; background: var(--surface); border: 1px solid var(--ring); border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.18); }
+.files .fl-kinds-pop { left: -40px; }
 .files .fl-kind { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 5px; color: var(--ink); cursor: pointer; }
 .files .fl-kind:hover { background: var(--wash); }
 .files .fl-kind input { margin: 0; accent-color: var(--k-cmd); cursor: pointer; }
@@ -703,7 +741,6 @@ svg.stage.arriving { transform-origin: 30% 90%; animation: w-arrive .55s cubic-b
   color: var(--ink-2); background: none; border: 0; border-radius: 6px; cursor: pointer; white-space: nowrap; }
 .files .fl-all:hover, .files .fl-all:focus-visible { background: var(--wash); color: var(--ink); }
 .files .fl-all > svg { display: none; flex: none; color: var(--muted); }
-@container tools (max-width: 640px) { .files .fl-show > .w { display: none; } .files .fl-shown > .lbl { display: none; } }
 @container tools (max-width: 400px) { .files .fl-all > .w, .files .fl-alls > .sep { display: none; } .files .fl-all > svg { display: block; }
   .files .fl-all { width: var(--ib); padding: 0; justify-content: center; } }
 /* a turn whose message is left out (another agent's, a notice) and shows nothing else: a line's room, as one */

@@ -7,13 +7,12 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { replyOf } from "../core/api/testing";
 import { loadVendored } from "@galaxia/ui/testing";
 import { useShown } from "./shown";
-import { testPage, turn } from "./testing";
+import { showEveryKind, testPage, turn } from "./testing";
 
-const ON = { messages: true, thoughts: true, commands: false, agents: true, notices: true };
 beforeAll(() => loadVendored());
 beforeEach(() => {
   localStorage.clear();
-  useShown.setState({ on: { ...ON }, hiddenCmds: new Set() });
+  showEveryKind();
 });
 afterEach(() => document.body.replaceChildren());
 

@@ -1,16 +1,17 @@
 // A user's message in its bubble: a `!` command and its output, a command typed as /name; a message not the user's -- one
 // between actors, a watch's news, an app's own message, one the actor sent -- drawn as an agent's thought is (its row).
 import { act } from "@testing-library/react";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { actorOf, gathererOf, homeOf, sentMessageOf, userMessageOf } from "../core/api/testing";
 import { loadVendored } from "@galaxia/ui/testing";
-import { ACTOR, AT, testPage, turn } from "./testing";
+import { ACTOR, AT, showEveryKind, testPage, turn } from "./testing";
 import type { Actor } from "./types";
 
 const HELPER: Actor = actorOf("abc12345-6789", { avatar: "animal/owl", name: { text: "Fixer", by: "user" } });
 const COORDINATOR: Actor = actorOf("zz-1", { role: "coordinator", avatar: "animal/koala" });
 
 beforeAll(() => loadVendored());
+beforeEach(() => showEveryKind());
 afterEach(() => document.body.replaceChildren());
 
 /** The page with one turn whose message is `text`, the actors of its gatherer `agents`. */

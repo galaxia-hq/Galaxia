@@ -7,7 +7,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { replyOf } from "../../core/api/testing";
 import { loadVendored } from "@galaxia/ui/testing";
 import type { Artifact } from "../types";
-import { AT, testPage, turn, withTurns } from "../testing";
+import { AT, showEveryKind, testPage, turn, withTurns } from "../testing";
 import { useSide } from "../side/store";
 import { ArtifactCard } from "./ArtifactCard";
 import { ArtifactList } from "./ArtifactList";
@@ -31,6 +31,7 @@ beforeAll(() => loadVendored());
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime((AT + 60) * 1000);
+  showEveryKind();
 });
 afterEach(() => {
   vi.useRealTimers();

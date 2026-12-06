@@ -48,7 +48,13 @@ test("shows the agent's commands among its messages, and folds or shows every tu
   await openActor(page, CLAUDE);
   const main = chat(page).locator("#main");
   const tools = main.locator(".fl-tools");
+  // hidden till the pointer comes to the conversation's top, laid over it there
+  const top = main.locator(".fl-tools-at");
+  await expect(tools).toHaveCSS("opacity", "0");
+  await top.hover();
+  await expect(tools).toHaveCSS("opacity", "1");
   await expect(tools.locator(".fl-show")).toHaveText(["Messages", "Thoughts", "Commands", "Other agents", "Notices"]);
+  await expect(tools.locator(".fl-show input:checked")).toHaveCount(2); // Messages and Thoughts, at first
   const commands = tools.getByRole("checkbox", { name: "Commands" });
   await commands.check();
   await expect(commands).toBeChecked();
@@ -61,10 +67,34 @@ test("shows the agent's commands among its messages, and folds or shows every tu
   await tools.getByRole("checkbox", { name: "Skills" }).uncheck();
   await expect(main.locator(".fl-step")).toHaveCount(0);
   await page.keyboard.press("Escape");
+  await top.hover(); // the pointer left it for the list of kinds, gone
   await tools.getByRole("button", { name: "Expand all" }).click();
   await expect(main.locator(".fl-turn.folded")).toHaveCount(0);
   await tools.getByRole("button", { name: "Collapse all" }).click();
   await expect(main.locator(".fl-turn:not(.on):not(.folded)")).toHaveCount(0);
+});
+
+test("folds the switches into one button's list where they don't fit on one line", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 800 });
+  await openActor(page, CLAUDE);
+  const main = chat(page).locator("#main");
+  await main.locator(".fl-tools-at").hover();
+  const tools = main.locator(".fl-tools");
+  await expect(tools.locator(".fl-shown")).toBeHidden();
+  await tools.getByRole("button", { name: "Show", exact: true }).click();
+  const list = tools.locator(".fl-shown-pop");
+  await expect(list.locator(".fl-show-item")).toHaveText([
+    "Messages",
+    "Thoughts",
+    "Commands",
+    "Other agents",
+    "Notices",
+  ]);
+  await list.getByRole("checkbox", { name: "Commands", exact: true }).check();
+  await expect(main.locator(".fl-step").first()).toBeVisible();
+  await expect(tools.locator(".fl-shown-btn .m")).toHaveCount(3);
+  await page.keyboard.press("Escape");
+  await expect(list).toHaveCount(0);
 });
 
 test("shows a Codex actor's chat", async ({ page }) => {

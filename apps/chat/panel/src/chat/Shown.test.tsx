@@ -7,7 +7,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { commandOf, replyOf, turnFileOf } from "../core/api/testing";
 import { loadVendored } from "@galaxia/ui/testing";
 import { filesClient, filesKey } from "./files";
-import { cmdKind, senderShown, useShown } from "./shown";
+import { cmdKind, savedSwitches, senderShown, useShown } from "./shown";
 import { foldsOf } from "./store";
 import { AT, testPage, turn, withTurns } from "./testing";
 import { filesOfTurn } from "./TurnFiles";
@@ -110,7 +110,7 @@ describe("what a turn shows", () => {
     expect(steps()).toEqual(["ls", "Looked.", "cat a", "Done."]);
     act(() => useShown.getState().set("messages", false));
     expect(steps()).toEqual(["ls", "cat a"]);
-    expect(JSON.parse(localStorage.getItem("ag-platform-chat-shown")!)).toEqual({
+    expect(JSON.parse(localStorage.getItem("ag-platform-chat-shown-2")!)).toEqual({
       messages: false,
       thoughts: false,
       commands: true,
@@ -152,10 +152,26 @@ describe("what a turn shows", () => {
     expect(cmdKind(commandOf("x", { call: { name: "mcp__thing" } }))).toBe("other");
   });
 
+  it("shows only the messages and the thoughts at first; those kept before other agents and notices were off, carried", () => {
+    expect(savedSwitches()).toEqual({ messages: true, thoughts: true, commands: false, agents: false, notices: false });
+    // kept under the old key: its messages, thoughts and commands as they were, other agents and notices off
+    localStorage.setItem(
+      "ag-platform-chat-shown",
+      JSON.stringify({ messages: true, thoughts: false, commands: true, agents: true, notices: true }),
+    );
+    expect(savedSwitches()).toEqual({ messages: true, thoughts: false, commands: true, agents: false, notices: false });
+    // kept under the new one: all as kept
+    localStorage.setItem("ag-platform-chat-shown-2", JSON.stringify({ messages: false, agents: true }));
+    expect(savedSwitches()).toEqual({ messages: false, thoughts: true, commands: false, agents: true, notices: false });
+  });
+
   it("draws the switches as boxes on top, Commands' kinds in a list under its caret", () => {
     const { page } = testPage(turns(2));
     page.draw();
     const bar = document.querySelector<HTMLElement>(".fl-tools")!;
+    // hidden till the pointer comes to it: in a strip laid over the conversation's top, out of its flow (the CSS's)
+    expect(bar.parentElement!.className).toBe("fl-tools-at");
+    expect(bar.classList.contains("head")).toBe(false);
     const box = (k: string) => bar.querySelector<HTMLInputElement>(`[data-shown=${k}] input`)!;
     expect([...bar.querySelectorAll(".fl-show .w")].map((n) => n.textContent)).toEqual([
       "Messages",
@@ -184,6 +200,47 @@ describe("what a turn shows", () => {
     expect(box("commands").indeterminate).toBe(true); // some kinds left out
     act(() => fireEvent.keyDown(document, { key: "Escape" }));
     expect(bar.querySelector(".fl-kinds-pop")).toBeNull();
+  });
+
+  it("folds the switches into one button's list, Commands' kinds under it, for where they don't fit on one line", () => {
+    useShown.setState({ on: { messages: true, thoughts: true, commands: false, agents: false, notices: false } });
+    const { page } = testPage(turns(2));
+    page.draw();
+    const bar = document.querySelector<HTMLElement>(".fl-tools")!;
+    const button = bar.querySelector<HTMLButtonElement>(".fl-shown-menu .fl-shown-btn")!;
+    // the marks of those on, by the button's words
+    expect([...button.querySelectorAll(".m")].map((n) => n.getAttribute("data-mark"))).toEqual([
+      "messages",
+      "thoughts",
+    ]);
+    expect(bar.querySelector(".fl-shown-pop")).toBeNull();
+    act(() => fireEvent.click(button));
+    const list = bar.querySelector<HTMLElement>(".fl-shown-pop")!;
+    expect([...list.querySelectorAll(".fl-show-item")].map((n) => n.textContent)).toEqual([
+      "Messages",
+      "Thoughts",
+      "Commands",
+      "Other agents",
+      "Notices",
+    ]);
+    const kinds = () => [...list.querySelectorAll<HTMLInputElement>(".fl-show-kinds input")];
+    expect(kinds().map((k) => k.disabled)).toEqual(Array(8).fill(true)); // the commands not shown: their kinds kept
+    const item = (k: string) => list.querySelector<HTMLInputElement>(`.fl-show-item[data-mark=${k}] input`)!;
+    act(() => fireEvent.click(item("agents")));
+    act(() => fireEvent.click(item("commands")));
+    expect(useShown.getState().on).toMatchObject({ agents: true, commands: true });
+    expect(kinds().map((k) => k.disabled)).toEqual(Array(8).fill(false));
+    act(() => fireEvent.click(kinds()[0]));
+    expect(useShown.getState().hiddenCmds.has("shell")).toBe(true);
+    expect(item("commands").indeterminate).toBe(true);
+    expect([...button.querySelectorAll(".m")].map((n) => n.getAttribute("data-mark"))).toEqual([
+      "messages",
+      "thoughts",
+      "commands",
+      "agents",
+    ]);
+    act(() => fireEvent.keyDown(document, { key: "Escape" }));
+    expect(bar.querySelector(".fl-shown-pop")).toBeNull();
   });
 
   it("folds every earlier turn, or shows every turn whole, at once", () => {

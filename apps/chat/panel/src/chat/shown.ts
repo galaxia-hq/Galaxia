@@ -2,8 +2,8 @@
 // messages, its thinking, its commands -- and among those, each kind of command (cmdKind: by the view its harness gives
 // the call) -- the messages to and from other agents (the coordinator's and other actors', a subagent's report, those
 // it sent), and the notices of apps and watches. Each turned on or off by the reader, kept in this browser, the same for
-// every actor. At first all but the commands: those off, the turn's latest call still shown under the rest while
-// nothing readable followed it.
+// every actor. At first only the messages and the thoughts: the rest off, the turn's latest call still shown under the
+// rest while nothing readable followed it.
 import { create } from "zustand";
 import * as prefs from "../core/prefs";
 import { envelopeOf } from "./Bubble";
@@ -65,21 +65,27 @@ export function senderShown(s: Sender | null | undefined): Shown | null {
   return env.from === "update" || env.from === "app" ? "notices" : "agents";
 }
 
-const KEY = "ag-platform-chat-shown",
+// (kept under a key of its own since Other agents and Notices start off: those kept on before under the old key, back
+// to off; the messages, thoughts and commands as the reader had them)
+const KEY = "ag-platform-chat-shown-2",
+  OLD_KEY = "ag-platform-chat-shown",
   KINDS_KEY = "ag-platform-chat-cmd-kinds-hidden";
 const AT_FIRST: Record<Shown, boolean> = {
   messages: true,
   thoughts: true,
   commands: false,
-  agents: true,
-  notices: true,
+  agents: false,
+  notices: false,
 };
+const CARRIED: readonly Shown[] = ["messages", "thoughts", "commands"];
 
-function kept(): Record<Shown, boolean> {
-  const got = prefs.json(KEY);
+/** The switches as this browser keeps them; those it keeps none of, as at first. */
+export function savedSwitches(): Record<Shown, boolean> {
+  const now = prefs.json(KEY),
+    got = now ?? prefs.json(OLD_KEY);
   const out = { ...AT_FIRST };
   if (got && typeof got === "object")
-    for (const k of Object.keys(AT_FIRST) as Shown[]) {
+    for (const k of now ? (Object.keys(AT_FIRST) as Shown[]) : CARRIED) {
       const v = (got as Record<string, unknown>)[k];
       if (typeof v === "boolean") out[k] = v;
     }
@@ -97,7 +103,7 @@ export interface ShownState {
 }
 
 export const useShown = create<ShownState>()((set, get) => ({
-  on: kept(),
+  on: savedSwitches(),
   hiddenCmds: new Set(((prefs.list(KINDS_KEY) as string[] | null) || []).filter((k) => BY_KIND.has(k)) as CmdKind[]),
   set: (k, on) => {
     const now = { ...get().on, [k]: on };

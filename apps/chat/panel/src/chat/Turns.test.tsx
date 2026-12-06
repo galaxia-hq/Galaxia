@@ -22,7 +22,7 @@ import { sizesForTests } from "@galaxia/ui/lists";
 import { loadVendored } from "@galaxia/ui/testing";
 import { chatOf } from "./actors";
 import { clearFlips, foldsOf } from "./store";
-import { ACTOR, AT, chatView, now, testPage, turn, withTurns } from "./testing";
+import { ACTOR, AT, chatView, now, showEveryKind, testPage, turn, withTurns } from "./testing";
 
 const NOW = AT + 3600;
 const turns = (n: number) => Array.from({ length: n }, (_, i) => turn(i));
@@ -34,6 +34,7 @@ beforeAll(() => loadVendored());
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW * 1000);
+  showEveryKind();
 });
 afterEach(() => {
   vi.useRealTimers();

@@ -4,7 +4,7 @@ import { act } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadVendored } from "@galaxia/ui/testing";
 import { foldsOf } from "./store";
-import { AT, testPage, turn } from "./testing";
+import { AT, showEveryKind, testPage, turn } from "./testing";
 
 const NOW = AT + 3600;
 const turns = (n: number) => Array.from({ length: n }, (_, i) => turn(i));
@@ -13,6 +13,7 @@ beforeAll(() => loadVendored());
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW * 1000);
+  showEveryKind();
 });
 afterEach(() => {
   vi.useRealTimers();

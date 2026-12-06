@@ -10,7 +10,16 @@ import { avatarSrc } from "@galaxia/ui/stage/model";
 import type { Home } from "../core/api/types";
 import type { Actor, ChatFeed, TurnsHost, ChatView, Current, PageFeed, Turn } from "./types";
 import { appMessageOf, noticeOf, type NoticeApp } from "./notice";
+import { useShown } from "./shown";
 
+/** The switches on top (shown.ts) as tests of how a turn draws want them: every kind shown but the commands -- other
+ * agents' messages and the notices too, which a reader's Chat leaves out at first. */
+export function showEveryKind() {
+  useShown.setState({
+    on: { messages: true, thoughts: true, commands: false, agents: true, notices: true },
+    hiddenCmds: new Set(),
+  });
+}
 /** (1.10) The apps the tests' Chat knows: the executor, with its one message of its own, as its manifest declares it. */
 export const TEST_APPS: NoticeApp[] = [
   {
