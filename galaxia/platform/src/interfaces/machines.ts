@@ -28,6 +28,9 @@ export interface MachineSeen {
   why: string | null;
   /** its Galaxia folder's real path there, as its link last said (the home's: its folder; null: not reached yet) */
   there: string | null;
+  /** (step 32.1) a client that dialed in -- reached back over its own link, as the machines service says (1.5) --
+   * not one this home reaches itself; absent for the rest */
+  dialed?: true;
 }
 
 export interface MachinesOffered {

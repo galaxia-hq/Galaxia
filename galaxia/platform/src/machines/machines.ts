@@ -4,7 +4,8 @@
 // platform its client there with its own token, as on the home); a port of a machine reached from the home. No other
 // part imports it: main.ts hands apps/ what it offers (interfaces/machines.ts) and registers its answers with the gate.
 //
-//     machines.list                   every machine, the home first: {name, reach, home, state, since, why}
+//     machines.list                   every machine, the home first: {name, reach, home, state, since, why}; (step
+//                                     32.1) `dialed` on a client that dialed in (the machines service's 1.5)
 //     machines.add {name, reach, home?}   one listed (the service's `add`), its link kept up from then on -> it
 //     machines.remove {name}          one no longer listed: its link closed, what runs there running on
 //     machines.port {port, machine?}  a port of a machine (none named: the one the calling instance runs on) reached
@@ -204,6 +205,7 @@ export class Machines implements MachinesOffered {
           since: s && typeof s.since === "number" ? s.since : null,
           why: s && typeof s.why === "string" ? s.why : null,
           there: s && typeof s.there === "string" ? s.there : null,
+          ...(m.dialed === true ? { dialed: true as const } : {}),
         };
       }),
     ];
