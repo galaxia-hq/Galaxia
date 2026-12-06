@@ -2,47 +2,21 @@
 // picked beside it -- This Mac first, then Settings -> Machines' -- where the home lists a machine besides its own, as
 // the Agent line has (sidebar-starts.spec.ts). An app opened alone goes to apps.open with that machine and no folder
 // (the home's are not there); one with an agent of its own carries the pick into its start box and on to apps.start.
-import type { Page } from "@playwright/test";
 import { GATHERER } from "./home";
 import { openSidebar, side, sideBox, sideMenu, sidebarAs } from "./sidebar";
+import { CLAUDE_CHANNEL, machine, pick, startable } from "./sidebar-starts-kit";
 import { expect, oneProcess, test } from "./test";
 
 oneProcess(); // (Esc in a popup of the Sidebar's, which closes it: e2e/test.ts)
-
-type Home = Record<string, unknown>;
-type Actor = Record<string, unknown> & { channel: string };
-type Group = { name: string; agents: Actor[] };
-
-const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
-
-/** A home with `hs` running here, every actor of the test's group working in `cwd`, and machines `names` listed. */
-function startable(cwd: string, hs: string[], names: string[]) {
-  return (home: Home): Home => {
-    for (const a of (home.gatherers as Group[]).find((g) => g.name === GATHERER)!.agents) a.cwd = cwd;
-    home.harnesses = hs;
-    const info = home.harness_info as Record<string, Record<string, unknown>>;
-    for (const h of hs) info[h] = { ...info[h], runs: true };
-    home.machines = names.map((name) => ({
-      name,
-      reach: name === "local" ? [] : ["ssh"],
-      home: name === "local" ? "/h" : "~/.galaxia",
-      state: "reachable",
-      since: null,
-      why: null,
-      there: null,
-    }));
-    return home;
-  };
-}
-/** The Agent line's machine drop-down, named "Machine" alone. */
-const pick = (page: Page) => sideMenu(page).getByRole("combobox", { name: "Machine", exact: true });
 
 test("the + menu's app lines (step 27.3): the machine picked beside each where the home lists another, the app opened or started there", async ({
   page,
 }) => {
   const asked: Record<string, unknown>[] = [];
   await sidebarAs(page, {
-    home: startable("/work/demo", ["claude"], ["local", "mac"]),
+    home: startable("/work/demo", ["claude"], (home) => {
+      home.machines = [machine("local"), machine("mac")];
+    }),
     answers: {
       "apps.open": (a) => {
         asked.push(a);
@@ -62,7 +36,7 @@ test("the + menu's app lines (step 27.3): the machine picked beside each where t
   const where = line.getByRole("combobox", { name: "Notepad's machine", exact: true });
   await expect(where).toHaveValue("local");
   await expect(where.locator("option")).toHaveText(["This Mac", "mac"]);
-  await expect(pick(page)).toHaveCount(1); // (the Agent line's drop-down is still the one named so)
+  await expect(pick(page, "Machine")).toHaveCount(1); // (the Agent line's drop-down is still the one named so)
   await expect(line.getByRole("combobox", { name: "Harness" })).toHaveCount(0); // (an app picks no harness)
   // on This Mac, as before: no machine named
   await line.getByRole("menuitem").click();
@@ -92,7 +66,12 @@ test("the list head's + app lines (step 31) keep the machine picked beside each:
 }) => {
   const asked: Record<string, unknown>[] = [];
   await sidebarAs(page, {
-    home: (h) => ({ ...startable("/work/demo", ["claude"], ["local", "mac"])(h), merged: true }),
+    home: (h) => ({
+      ...startable("/work/demo", ["claude"], (home) => {
+        home.machines = [machine("local"), machine("mac")];
+      })(h),
+      merged: true,
+    }),
     answers: {
       "apps.open": (a) => {
         asked.push(a);
