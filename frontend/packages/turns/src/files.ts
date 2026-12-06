@@ -32,7 +32,8 @@ import {
   viewOf,
   type File,
 } from "./file-record.ts";
-import { callView, COMMAND_OUTPUT, type Ev } from "./heads.ts";
+import type { Ev } from "./heads.ts";
+import { callView, COMMAND_OUTPUT } from "./parts.ts";
 import { strip } from "./text.ts";
 import type { Obj, Part } from "./types.ts";
 

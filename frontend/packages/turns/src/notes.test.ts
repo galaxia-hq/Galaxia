@@ -3,7 +3,8 @@
 // and its stream's label (an app's own events.insert); a stream's note of no app, none.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { appNoteSender, pass, type Ev } from "./heads.ts";
+import { pass, type Ev } from "./heads.ts";
+import { appNoteSender } from "./parts.ts";
 import type { Part } from "./types.ts";
 
 const ev = (row: number, type: string, parts: Part[]): Ev => ({ row, type, at: row, parts, stored: null });
