@@ -880,6 +880,15 @@ def label_of(call: Optional[ToolCall]) -> Optional[str]:
     return call.name
 
 
+def waited_on_of(call: Optional[ToolCall]) -> Optional[bool]:
+    """Whether the agent said it waits on what a call started in the background to go on with its work (the stand-in
+    Bash's `waited_on`, machine.py's WAITED_ON: tests, a build) or leaves it running once its work is done (False: a
+    server, a preview, a watcher); None where the call did not say (Claude Code's own tools never do)."""
+    given = call.input if call is not None and isinstance(call.input, dict) else {}
+    waited = given.get("waited_on")
+    return waited if isinstance(waited, bool) else None
+
+
 def plan_path(payload) -> Optional[Tuple[str, Optional[str]]]:
     """(the plan file a stored tool call writes, what it writes there), for the last such call in a piece; None."""
     for b in reversed(blocks_of(payload) if isinstance(payload, dict) else []):
@@ -965,10 +974,13 @@ class ClaudeTranscript(TranscriptBase):
                     out.append(Fact(Facts.TASK_ENDED, f"{task['id']}.{r.call_id}", at,
                                     {"task": task["id"], "kind": None, "status": "stopped"}))
                 elif task and task.get("id"):
-                    out.append(Fact(Facts.TASK_STARTED, f"{task['id']}.{r.call_id}", at,
-                                    {"task": task["id"], "kind": task.get("kind"), "how": task.get("how"),
-                                     "label": task.get("label") or label_of(calls.get(r.call_id)), "output": task.get("output"),
-                                     "call": r.call_id}))
+                    started = {"task": task["id"], "kind": task.get("kind"), "how": task.get("how"),
+                               "label": task.get("label") or label_of(calls.get(r.call_id)), "output": task.get("output"),
+                               "call": r.call_id}
+                    waited = waited_on_of(calls.get(r.call_id))
+                    if waited is not None:
+                        started["waited_on"] = waited
+                    out.append(Fact(Facts.TASK_STARTED, f"{task['id']}.{r.call_id}", at, started))
             for n in p.detail.get("notices") or []:
                 if not n.get("id"):
                     continue

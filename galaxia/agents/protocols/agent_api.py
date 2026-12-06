@@ -1,4 +1,4 @@
-"""agent_api 10.15's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
+"""agent_api 10.16's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -22,7 +22,7 @@ from galaxia.utils import rpc
 from galaxia.agents.model.plain import Base, new_dict, new_list, plain, typed
 
 INTERFACE = "agent_api"
-VERSION = "10.15"
+VERSION = "10.16"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -226,6 +226,9 @@ class TaskRunning(TypedDict):
     event_at: Optional[Number]
     written: Optional[Number]
     active: Optional[Number]
+    waited_on: Optional[bool]
+    """whether the agent waits on it to go on with its work (True), or left it running once its work is done (False: a
+    server); None: its call did not say"""
 
 
 class TakenBackNow(TypedDict):

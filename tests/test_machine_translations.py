@@ -161,6 +161,9 @@ class StandInsTest(Supervised):
         self.assertEqual([t["name"] for t in listed], ["Bash", "Read", "Edit", "Write", "NotebookEdit", "TaskStop"])
         bash = next(t for t in listed if t["name"] == "Bash")
         self.assertIn("run_in_background", bash["inputSchema"]["properties"])
+        self.assertEqual(bash["inputSchema"]["properties"]["waited_on"]["type"], "boolean")   # Galaxia's own field
+        self.assertNotIn("waited_on", claude_machine.tools_for("2.1.336")[1]["tools"]["Bash"]["input_schema"]["properties"])   # (the captured schema kept)
+        self.assertNotIn("waited_on", json.dumps([t for t in listed if t["name"] != "Bash"]))
         self.assertTrue(bash["description"].startswith("Executes a bash command"))
         init = await self.s.handle({"jsonrpc": "2.0", "id": 0, "method": "initialize",
                                     "params": {"protocolVersion": "2025-06-18"}})

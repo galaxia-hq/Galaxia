@@ -163,7 +163,8 @@ def with_state(e: Entry, state: Optional[AgentState], now: float, database: Call
     its record (records.py's Entry): `status` (in the page's words, WORDS), `turn_over`, `stopped` (how its turn
     stopped: {kind "interrupted" or "error", at, text, status}), `failing` (its calls failing: {at, first, attempts,
     status, error, retrying}), `asking` (what it waits on the user for, as `ask_view` or `shown_ask` has it),
-    `background` (its tasks that still run, each with `active`, its last sign of life), `running` (at work, or a build
+    `background` (its tasks that still run, each with `active`, its last sign of life, and `waited_on`: False, left
+    running once its work is done -- a server; True or None, waited on), `running` (at work, or a build
     running for it), `taken_back` (the message Esc took back, `taken_back`'s), `user_turn_last` (its latest activity in
     its newest turn with a message of the user's own in it: what the page's Finished is measured by), `wake` (when the
     clock alone changes it);
@@ -201,7 +202,8 @@ def with_state(e: Entry, state: Optional[AgentState], now: float, database: Call
     e.asking = ask_of(why.ask, a.harness, database)
     e.background = [{"id": key, "kind": t.get("kind"), "label": t.get("label"), "started": t.get("started"),
                      "output": t.get("output"), "event": t.get("event"), "event_at": t.get("event_at"),
-                     "written": t.get("written"), "active": t.get("active")} for key, t in why.tasks]
+                     "written": t.get("written"), "active": t.get("active"), "waited_on": t.get("waited_on")}
+                    for key, t in why.tasks]
     e.todos = [dict(i) for i in got.todos]            # (step 30) its own list, as its task tools left it
     e.todos_at = got.todos_at
     e.running = bool(a.building) or e.status in (status_words.RUNNING, status_words.BACKGROUND)

@@ -1,4 +1,4 @@
-// agent_api 10.15's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
+// agent_api 10.16's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
 // by `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 // Each record an interface of its fields: one that may be left out optional (`?`), one that may be null
 // `| null`; an enum its values; a union of records its members, each naming itself by its `tag`.
@@ -603,6 +603,10 @@ export interface TaskRunning {
   event_at: number | null;
   written: number | null;
   active: number | null;
+  /** whether the agent waits on it to go on with its work (True), or left it running once its work is done (False: a
+   * server); None: its call did not say
+   */
+  waited_on: boolean | null;
 }
 
 /** The message its harness put back in its box, stopped (Esc) before any of its answer came: its words, when, and when

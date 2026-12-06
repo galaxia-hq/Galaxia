@@ -37,7 +37,9 @@ names -- is worked out from that memory at `now`, the latest time it was told (a
      of the turn, a new one running since with nothing -- STOPPED ("closed"); failed, nothing since -- FAILED; a menu
      its terminal shows as it starts -- ASKING, whatever else;
   5. an IDLE agent whose background tasks still run -- those started by the process it has, and, where no process
-     is known to have it, with a sign of life in STALE_SECONDS -- is BACKGROUND.
+     is known to have it, with a sign of life in STALE_SECONDS -- is BACKGROUND, where it waits on any of them: a task
+     its call said it leaves running once its work is done (`waited_on` False: a server, a preview, a watcher) leaves
+     it IDLE, listed all the same; one that did not say is waited on.
 
 `due` (AgentState's) is the next time the clock alone changes what it says: when to tick it. Statuses that depend on the
 person (Finished, Saved) are the application's, not here -- but what Finished is measured by is: `user_turn_last`, the
@@ -131,7 +133,7 @@ class Why:
     ask: Optional[Dict[str, Any]] = None       # what it asks: an ask as remembered ({row, call, kind, async, at, ...}, `wait`), or
                                      # the dialog (`Outside`), `dialog` True
     tasks: List[Tuple[str, Dict[str, Any]]] = field(default_factory=new_list)   # its background tasks that run: (id, {kind, label, started,
-                                     # event_at, written, active})
+                                     # event_at, written, active, waited_on})
 
 
 #: What the reducer reads of an agent's harness: its info (the model's HarnessInfo) by the harness's name, handed in by
@@ -485,9 +487,11 @@ def _task(m: Memory, kind: str, p: Dict[str, Any]) -> None:
             m.outputs = dict(list(dict(m.outputs, **{task: p["output"]}).items())[-OUTPUTS_KEPT:])
         if p.get("call") and p["call"] in m.ran:            # its command ended before its start was stored
             return
+        waited = p.get("waited_on")
         m.tasks = dict(tasks, **{task: {"kind": p.get("kind"), "label": p.get("label"), "started": p.get("at"),
                                            "output": output, "event": None, "event_at": None, "written": None,
-                                           "call": p.get("call")}})
+                                           "call": p.get("call"),
+                                           "waited_on": waited if isinstance(waited, bool) else None}})
     elif task not in tasks:
         return
     elif kind == "task_ended":                      # an end from before it started (again) is not this run's
@@ -871,8 +875,8 @@ def _status(m: Memory, now: float, outside: Optional[Outside] = None, info: Opti
     # 5. background tasks
     tasks = _background(m, session, process, seen_now, status, now, due)
     out["background"] = [BackgroundTask(id=k, text=str(t.get("label") or t.get("kind") or "")) for k, t in tasks]
-    if tasks and status == StatusCode.IDLE:
-        status = StatusCode.BACKGROUND
+    if status == StatusCode.IDLE and any(t.get("waited_on") is not False for _, t in tasks):
+        status = StatusCode.BACKGROUND              # (one left running once its work is done: idle, listed)
     if status == StatusCode.IDLE and stopped == "esc":
         status = StatusCode.STOPPED
     if trouble and status not in (StatusCode.ERROR, StatusCode.IDLE, StatusCode.STOPPED, StatusCode.CLOSED):

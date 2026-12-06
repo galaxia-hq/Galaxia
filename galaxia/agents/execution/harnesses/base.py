@@ -912,7 +912,10 @@ class Facts:
         turn_stopped       how ("over", "interrupted": Esc; "error": it gave up on a model call), error, status (the
                            error's HTTP status), turn
         task_started       task, kind ("agent", "command", "monitor", "workflow"), label, output (the file it writes
-                           to), how ("started", "resumed"): a background task it went on without
+                           to), how ("started", "resumed"), call (the tool call that started it), waited_on (only where
+                           the call said: True, the agent waits on its result to go on with its work -- tests, a build;
+                           False, it is left running once its work is done -- a server, a preview, a watcher): a
+                           background task it went on without
         task_ended         task, kind, status (as its notice says: "completed", "failed", "killed", "stopped"), report
                            (what an agent answered, once known)
         task_activity      task, event (a monitor's, or an agent waiting on its own background work; None: its output

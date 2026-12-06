@@ -1,11 +1,11 @@
-// agent_api 10.15's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
+// agent_api 10.16's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "agent_api";
-export const VERSION = "10.15";
+export const VERSION = "10.16";
 
 /** an agent's id: the session id its harness keeps it under (ag's channel) */
 export type AgentId = string;
@@ -607,6 +607,10 @@ export interface TaskRunning {
 	event_at: number | null;
 	written: number | null;
 	active: number | null;
+	/** whether the agent waits on it to go on with its work (True), or left it running once its work is done (False: a
+	 * server); None: its call did not say
+	 */
+	waited_on: boolean | null;
 }
 
 /** The message its harness put back in its box, stopped (Esc) before any of its answer came: its words, when, and when

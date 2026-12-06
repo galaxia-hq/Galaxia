@@ -442,6 +442,31 @@ class BackgroundTest(unittest.TestCase):
         self.assertEqual(ch.fact("executor.ran", call="toolu_other").status, StatusCode.BACKGROUND)
         self.assertEqual(ch.fact("executor.ran", call="toolu_bg").status, StatusCode.IDLE)
 
+    def test_one_left_running_once_its_work_is_done_leaves_it_IDLE_and_listed(self):
+        """A command its call said it leaves running (the stand-in Bash's `waited_on` False: a server) is no work the
+        agent waits on: idle, the task listed all the same."""
+        ch = Channel()
+        ch.turn()
+        ch.fact("task_started", task="b1", kind="command", label="Serve the docs preview", call="toolu_s", waited_on=False)
+        state = ch.answered()
+        self.assertEqual((state.status, [t.text for t in state.background]), (StatusCode.IDLE, ["Serve the docs preview"]))
+        self.assertEqual(ch.tick(reducer.STALE_SECONDS - 10).status, StatusCode.IDLE)
+
+    def test_one_it_waits_on_beside_one_left_running_keeps_it_BACKGROUND_until_it_ends(self):
+        ch = Channel()
+        ch.turn()
+        ch.fact("task_started", task="b1", kind="command", label="Serve", call="toolu_s", waited_on=False)
+        ch.fact("task_started", task="b2", kind="command", label="Run the tests", call="toolu_t", waited_on=True)
+        self.assertEqual(ch.answered().status, StatusCode.BACKGROUND)
+        state = ch.fact("executor.ran", call="toolu_t")             # the tests ended; the server runs on
+        self.assertEqual((state.status, [t.text for t in state.background]), (StatusCode.IDLE, ["Serve"]))
+
+    def test_one_whose_call_did_not_say_is_waited_on(self):
+        ch = Channel()
+        ch.turn()
+        ch.fact("task_started", task="b1", kind="command", label="npm test", call="toolu_bg", waited_on="no")
+        self.assertEqual(ch.answered().status, StatusCode.BACKGROUND)  # (not a boolean: not said)
+
     def test_one_whose_end_is_stored_before_its_start_never_runs(self):
         ch = Channel()
         ch.turn()

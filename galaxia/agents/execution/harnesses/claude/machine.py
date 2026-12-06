@@ -9,7 +9,8 @@ whose stand-in Read is allowed unasked, as its own Read is in its folder. The mo
 
 **The stand-ins** carry Claude Code's own names, schemas and descriptions, as its requests have them: data a version
 (machine_tools.json: {version: {builtin: its built-in tools' names, tools: {name: {description, input_schema}}}}),
-known before it starts -- its MCP servers list their tools before its first model request. `capture` (run as `python -m
+known before it starts -- its MCP servers list their tools before its first model request -- and one field of Galaxia's
+own on Bash (OWN_FIELDS: `waited_on`, whether a command run in the background is waited on). `capture` (run as `python -m
 galaxia.agents.execution.harnesses.claude.machine capture`) asks the installed Claude Code for them: it is pointed at a
 stub of the Messages API that keeps each request's body and answers 400, so no model is called. A launch uses its
 version's (`--version`, asked once a command), else the newest captured, and says which.
@@ -114,6 +115,22 @@ TASKS = "/tmp/galaxia-tasks"
 #: Whether something tells the agent a background command ended (the platform, from `executor.ran`): until it does,
 #: its result says to read its output rather than wait to be told (module doc).
 NOTIFIES = True            # (a background command's end told: the executor's note, its `context_stream`)
+#: Bash's one field of Galaxia's own, beside Claude Code's: whether the agent waits on what it runs in the background
+#: to go on with its work, or leaves it running once its work is done -- a server -- which leaves the agent idle, not
+#: "background" (knowledge/state/step.py's rule 5). Read off the call (transcript.py's `waited_on_of`); its command run
+#: the same either way. Checked live (Claude Code 2.1.337, Opus 5.5): test runs and builds said true, servers, previews and
+#: watchers false, none left out.
+WAITED_ON = {
+    "type": "boolean",
+    "description": (
+        "With run_in_background: true if you will wait on this command's result to carry on with your work "
+        "(tests, a build, a script whose output you need); false if it is meant to keep running after your work "
+        "is done (a server, a preview or a watcher you start for the user). Give it on every command you run in "
+        "the background."
+    ),
+}
+#: The stand-ins' fields of Galaxia's own, by tool: added to Claude Code's schema as captured (`tool_list`).
+OWN_FIELDS: Dict[str, Dict[str, Any]] = {"Bash": {"waited_on": WAITED_ON}}
 IMAGES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}
 PROTOCOL = "2025-06-18"
 
@@ -196,13 +213,17 @@ def tools_for(version: Optional[str]) -> Tuple[Optional[str], Dict[str, Any], st
 
 
 def tool_list(tools: Dict[str, Any]) -> List[Dict[str, Any]]:
-    """The stand-ins as MCP lists them, in Claude Code's own names, descriptions and schemas."""
+    """The stand-ins as MCP lists them, in Claude Code's own names, descriptions and schemas -- Bash's with one field of
+    Galaxia's own (OWN_FIELDS: `waited_on`)."""
     out = []
     for name in STAND_INS:
         t = tools.get(name)
         if isinstance(t, dict):
-            out.append({"name": name, "description": t.get("description") or "",
-                        "inputSchema": t.get("input_schema") or {"type": "object"}})
+            schema = t.get("input_schema") or {"type": "object"}
+            own = OWN_FIELDS.get(name)
+            if own:
+                schema = dict(schema, properties={**(schema.get("properties") or {}), **own})
+            out.append({"name": name, "description": t.get("description") or "", "inputSchema": schema})
     return out
 
 

@@ -2552,6 +2552,9 @@ export interface components {
       event_at: number | null;
       written: number | null;
       active: number | null;
+      /** whether the agent waits on it to go on with its work (true), or left it running once its work is done
+       * (false: a server); null: its call did not say */
+      waited_on?: boolean | null;
     };
     /**
      * Tasks
