@@ -204,10 +204,13 @@ test("shows an interrupted turn's latest call and how it stopped; the call opens
   await expect(chat(page).locator("#main")).toHaveScreenshot("turns-call.png", { mask: masks(page) });
   // a call its harness rejected, in an earlier turn: failed, and the turn interrupted
   await openActor(page, CLAUDE);
+  const earlier = chat(page).locator("#main .fl-earlier");
+  for (const left of ["6 earlier turns · scroll up for more", "1 earlier turn · scroll up for more"]) {
+    await pull(page);
+    await expect(earlier).toHaveText(left); // (drawn before the next pull: one pulled too soon is not heard)
+  }
   await pull(page);
-  await pull(page);
-  await pull(page);
-  await expect(chat(page).locator("#main .fl-earlier")).toHaveCount(0);
+  await expect(earlier).toHaveCount(0);
   const asked = turn(page, 2);
   await asked.locator(".fl-head .fl-user").click();
   await expect(asked.locator("details.fl-reply.call > summary")).toHaveText("●Failed:Ask: Tea or coffee?");
