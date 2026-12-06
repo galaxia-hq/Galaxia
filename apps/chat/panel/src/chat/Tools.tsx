@@ -1,6 +1,7 @@
-// The bar on top of the Chat view's conversation: what each turn shows -- the agent's messages, its thoughts, its
-// commands (and which kinds of them, in a list opened by the caret beside: Commands' box ticked while every kind shows,
-// partly while some do, not while none does), the messages to and from other agents, the notices of apps and watches --
+// The bar on top of the Chat view's conversation: what each turn shows -- the agent's messages (and which types of
+// them: persistent messages, progress updates, untyped), its thoughts, its commands (and which kinds of them) -- each
+// switch with kinds a list of them opened by the caret beside it, its box ticked while every kind shows, partly while
+// some do, not while none does -- the messages to and from other agents, the notices of apps and watches --
 // each a box ticked or not (shown.ts); and every turn folded or shown whole at once
 // ("Collapse all", "Expand all": store.ts). With a panel open above the panes, the pane's head too, at its other end, as
 // small icons (PaneActs.tsx): the head itself hidden, its room the chat's.
@@ -12,7 +13,7 @@
 // shows, by the room the switches have: container "shown").
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { StrokeIcon } from "@galaxia/ui/Icon";
-import { CMD_KINDS, SHOWN, useShown, type CmdKind, type Shown } from "./shown";
+import { CMD_KINDS, MSG_KINDS, SHOWN, useShown, type ShownState, type Shown } from "./shown";
 import { foldsOf } from "./store";
 
 /** Two chevrons turned in, or out: every turn folded, or shown whole. */
@@ -31,16 +32,48 @@ const MARKS: Record<Shown, string> = {
   notices: "M4.25 11V7.5a3.75 3.75 0 0 1 7.5 0V11l1 1.25h-9.5zM6.75 13.75h2.5",
 };
 
-/** A switch's box: ticked, and partly so -- Commands' by its kinds: ticked while every kind shows, partly while some do
+/** A switch's kinds, where it has them (Commands', Messages'): the kinds, those left out, how one is set, and how the
+ * list is named. */
+interface KindsOf {
+  kinds: readonly (readonly [string, string])[];
+  hidden: ReadonlySet<string>;
+  setKind: (k: string, on: boolean) => void;
+  which: string;
+  named: string;
+}
+
+function kindsOf(k: Shown, st: ShownState): KindsOf | null {
+  if (k === "commands")
+    return {
+      kinds: CMD_KINDS,
+      hidden: st.hiddenCmds,
+      setKind: (x, on) => st.setCmd(x as Parameters<ShownState["setCmd"]>[0], on),
+      which: "commands",
+      named: "Kinds of command",
+    };
+  if (k === "messages")
+    return {
+      kinds: MSG_KINDS,
+      hidden: st.hiddenMsgs,
+      setKind: (x, on) => st.setMsg(x as Parameters<ShownState["setMsg"]>[0], on),
+      which: "messages",
+      named: "Types of message",
+    };
+  return null;
+}
+
+/** A switch's box: ticked, and partly so -- one with kinds by them: ticked while every kind shows, partly while some do
  * (a click on it then showing every kind, as one on a box not ticked does). */
-function ticks(k: Shown, on: Readonly<Record<Shown, boolean>>, hiddenCmds: ReadonlySet<string>) {
-  return k === "commands"
-    ? { checked: on.commands && hiddenCmds.size === 0, partly: on.commands && hiddenCmds.size > 0 }
-    : { checked: on[k], partly: false };
+function ticks(k: Shown, st: ShownState) {
+  const of = kindsOf(k, st);
+  return of
+    ? { checked: st.on[k] && of.hidden.size === 0, partly: st.on[k] && of.hidden.size > 0 }
+    : { checked: st.on[k], partly: false };
 }
 
 export function Tools({ actor, acts }: { actor: string; acts: ReactNode }) {
-  const { on, set, hiddenCmds, setCmd } = useShown();
+  const st = useShown();
+  const { set } = st;
   const folds = () => foldsOf(actor).getState();
   const bar = (
     <div className={"fl-tools" + (acts ? " head" : "")} role="toolbar" aria-label="What the conversation shows">
@@ -48,7 +81,8 @@ export function Tools({ actor, acts }: { actor: string; acts: ReactNode }) {
         <span className="fl-shown" role="group" aria-label="Show">
           <span className="lbl">Show</span>
           {SHOWN.map(([k, words, what]) => {
-            const t = ticks(k, on, hiddenCmds);
+            const t = ticks(k, st),
+              of = kindsOf(k, st);
             return (
               <span key={k} className="fl-show-at" data-shown={k}>
                 <label className="fl-show" title={`${t.checked ? "Hide" : "Show"} ${what}`}>
@@ -56,7 +90,7 @@ export function Tools({ actor, acts }: { actor: string; acts: ReactNode }) {
                   <StrokeIcon d={MARKS[k]} size={13} />
                   <span className="w">{words}</span>
                 </label>
-                {k === "commands" ? <Kinds commands={on.commands} hidden={hiddenCmds} setCmd={setCmd} /> : null}
+                {of ? <Kinds on={st.on[k]} of={of} /> : null}
               </span>
             );
           })}
@@ -129,41 +163,27 @@ function usePopup(within?: string) {
   return { open, setOpen, at };
 }
 
-/** The kinds of command, each a box ticked or not -- none while the commands are off (`commands`): one ticked then, the
- * commands on with it. */
-function KindBoxes({
-  commands,
-  hidden,
-  setCmd,
-}: {
-  commands: boolean;
-  hidden: ReadonlySet<string>;
-  setCmd: (k: CmdKind, on: boolean) => void;
-}) {
-  return CMD_KINDS.map(([k, words]) => (
+/** A switch's kinds, each a box ticked or not -- none while the switch is off (`on`): one ticked then, the switch on
+ * with it. */
+function KindBoxes({ on, of }: { on: boolean; of: KindsOf }) {
+  return of.kinds.map(([k, words]) => (
     <label key={k} className="fl-kind" data-kind={k}>
       <input
         type="checkbox"
-        checked={commands && !hidden.has(k)}
-        onChange={(ev) => setCmd(k, ev.currentTarget.checked)}
+        checked={on && !of.hidden.has(k)}
+        onChange={(ev) => of.setKind(k, ev.currentTarget.checked)}
       />
       {words}
     </label>
   ));
 }
 
-/** The caret beside Commands: a list of the kinds of command, each ticked or not -- closed by a click elsewhere or Esc. */
-function Kinds({
-  commands,
-  hidden,
-  setCmd,
-}: {
-  commands: boolean;
-  hidden: ReadonlySet<string>;
-  setCmd: (k: CmdKind, on: boolean) => void;
-}) {
-  const { open, setOpen, at } = usePopup(".fl-show-at"); // (Commands' box pressed: the list kept open, following it)
-  const shown = commands ? CMD_KINDS.length - hidden.size : 0;
+/** The caret beside a switch with kinds (Commands, Messages): a list of them, each ticked or not -- closed by a click
+ * elsewhere or Esc. */
+function Kinds({ on, of }: { on: boolean; of: KindsOf }) {
+  const { open, setOpen, at } = usePopup(".fl-show-at"); // (its box pressed: the list kept open, following it)
+  const all = of.kinds.length,
+    shown = on ? all - of.hidden.size : 0;
   return (
     <span className="fl-kinds-at" ref={at}>
       <button
@@ -171,15 +191,15 @@ function Kinds({
         className="fl-caret"
         aria-expanded={open ? "true" : "false"}
         aria-haspopup="true"
-        title={`Which commands: ${shown === CMD_KINDS.length ? "every kind" : shown ? `${shown} of ${CMD_KINDS.length} kinds` : "none"}`}
-        aria-label="Which kinds of command"
+        title={`Which ${of.which}: ${shown === all ? "every kind" : shown ? `${shown} of ${all} kinds` : "none"}`}
+        aria-label={`Which ${of.named.toLowerCase()}`}
         onClick={() => setOpen(!open)}
       >
         <StrokeIcon d={CARET} size={12} />
       </button>
       {open ? (
-        <span className="fl-pop fl-kinds-pop" role="group" aria-label="Kinds of command">
-          <KindBoxes commands={commands} hidden={hidden} setCmd={setCmd} />
+        <span className="fl-pop fl-kinds-pop" role="group" aria-label={of.named}>
+          <KindBoxes on={on} of={of} />
         </span>
       ) : null}
     </span>
@@ -187,9 +207,10 @@ function Kinds({
 }
 
 /** The switches folded, where they don't fit on one line: a button, "Show" and the marks of those on, opening them as a
- * list -- Commands' kinds under it, set apart. */
+ * list -- each one's kinds under it (Commands', Messages'), set apart. */
 function ShownMenu() {
-  const { on, set, hiddenCmds, setCmd } = useShown();
+  const st = useShown();
+  const { on, set } = st;
   const { open, setOpen, at } = usePopup();
   const now = SHOWN.filter(([k]) => on[k]);
   return (
@@ -214,7 +235,8 @@ function ShownMenu() {
       {open ? (
         <span className="fl-pop fl-shown-pop" role="group" aria-label="What the conversation shows">
           {SHOWN.map(([k, words, what]) => {
-            const t = ticks(k, on, hiddenCmds);
+            const t = ticks(k, st),
+              of = kindsOf(k, st);
             return (
               <Fragment key={k}>
                 <label className="fl-kind fl-show-item" data-mark={k} title={`${t.checked ? "Hide" : "Show"} ${what}`}>
@@ -222,9 +244,9 @@ function ShownMenu() {
                   <StrokeIcon d={MARKS[k]} size={13} />
                   {words}
                 </label>
-                {k === "commands" ? (
-                  <span className="fl-show-kinds" role="group" aria-label="Kinds of command">
-                    <KindBoxes commands={on.commands} hidden={hiddenCmds} setCmd={setCmd} />
+                {of ? (
+                  <span className="fl-show-kinds" role="group" aria-label={of.named}>
+                    <KindBoxes on={on[k]} of={of} />
                   </span>
                 ) : null}
               </Fragment>

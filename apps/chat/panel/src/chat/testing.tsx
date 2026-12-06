@@ -18,6 +18,7 @@ export function showEveryKind() {
   useShown.setState({
     on: { messages: true, thoughts: true, commands: false, agents: true, notices: true },
     hiddenCmds: new Set(),
+    hiddenMsgs: new Set(),
   });
 }
 /** (1.10) The apps the tests' Chat knows: the executor, with its one message of its own, as its manifest declares it. */

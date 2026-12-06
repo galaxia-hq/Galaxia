@@ -198,9 +198,9 @@ describe("what a turn shows", () => {
     expect([box("messages").checked, box("commands").checked]).toEqual([true, false]);
     act(() => fireEvent.click(box("commands")));
     expect(useShown.getState().on.commands).toBe(true);
-    act(() => fireEvent.click(bar.querySelector<HTMLElement>(".fl-caret")!));
-    const kinds = [...bar.querySelectorAll<HTMLInputElement>(".fl-kinds-pop input")];
-    expect([...bar.querySelectorAll(".fl-kind")].map((n) => n.textContent)).toEqual([
+    act(() => fireEvent.click(bar.querySelector<HTMLElement>("[data-shown=commands] .fl-caret")!));
+    const kinds = [...bar.querySelectorAll<HTMLInputElement>("[data-shown=commands] .fl-kinds-pop input")];
+    expect([...bar.querySelectorAll("[data-shown=commands] .fl-kind")].map((n) => n.textContent)).toEqual([
       "Shell",
       "Reads",
       "Edits",
@@ -222,9 +222,9 @@ describe("what a turn shows", () => {
     page.draw();
     const bar = document.querySelector<HTMLElement>(".fl-tools")!;
     const box = bar.querySelector<HTMLInputElement>("[data-shown=commands] .fl-show input")!;
-    const caret = bar.querySelector<HTMLElement>(".fl-caret")!;
+    const caret = bar.querySelector<HTMLElement>("[data-shown=commands] .fl-caret")!;
     act(() => fireEvent.click(caret));
-    const kinds = () => [...bar.querySelectorAll<HTMLInputElement>(".fl-kinds-pop input")];
+    const kinds = () => [...bar.querySelectorAll<HTMLInputElement>("[data-shown=commands] .fl-kinds-pop input")];
     const state = () => [box.checked, box.indeterminate, kinds().filter((k) => k.checked).length];
     // off: none of its kinds ticked
     expect(state()).toEqual([false, false, 0]);
@@ -284,7 +284,9 @@ describe("what a turn shows", () => {
       "Other agents",
       "Notices",
     ]);
-    const kinds = () => [...list.querySelectorAll<HTMLInputElement>(".fl-show-kinds input")];
+    const kinds = () => [
+      ...list.querySelectorAll<HTMLInputElement>('.fl-show-kinds[aria-label="Kinds of command"] input'),
+    ];
     expect(kinds().map((k) => k.checked)).toEqual(Array(8).fill(false)); // the commands not shown: none of their kinds
     expect(kinds().some((k) => k.disabled)).toBe(false);
     const item = (k: string) => list.querySelector<HTMLInputElement>(`.fl-show-item[data-mark=${k}] input`)!;

@@ -1,11 +1,12 @@
 // What an agent said, by its type (laid.ts): every persistent message it gave whole where it came, its progress updates
 // and steps between them folded; a turn with none (no types given, a malformed marker: no `message_type`) its last
 // message whole, as before. A turn folded -- an earlier one, every one under Collapse all -- folds them with it.
-import { act } from "@testing-library/react";
+import { act, fireEvent } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { replyOf } from "../core/api/testing";
 import { loadVendored } from "@galaxia/ui/testing";
 import { laid } from "./laid";
+import { useShown } from "./shown";
 import { foldsOf } from "./store";
 import { AT, showEveryKind, testPage, turn } from "./testing";
 import type { Step } from "./TurnFiles";
@@ -103,5 +104,44 @@ describe("Turns, by their messages' types", () => {
     act(() => foldsOf(page.feed.key).getState().collapseAll());
     expect(node.querySelector("#fl-turn-0 .fl-reply")).toBeNull();
     expect(wholeIn(node, 3)).toEqual(["The answer of 3."]); // (the latest is never folded)
+  });
+
+  it("shows only the types ticked in Messages' list, the box partly ticked while some are left out; kept so", () => {
+    const { page } = testPage([turn(0, { replies: [update("Looking."), kept("Found it."), plain("Old words.")] })]);
+    const node = page.draw();
+    const bar = document.querySelector<HTMLElement>(".fl-tools")!;
+    const box = bar.querySelector<HTMLInputElement>("[data-shown=messages] .fl-show input")!;
+    const caret = bar.querySelector<HTMLElement>("[data-shown=messages] .fl-caret")!;
+    act(() => fireEvent.click(caret));
+    const kinds = () => [...bar.querySelectorAll<HTMLInputElement>("[data-shown=messages] .fl-kinds-pop input")];
+    expect([...bar.querySelectorAll("[data-shown=messages] .fl-kind")].map((n) => n.textContent)).toEqual([
+      "Persistent messages",
+      "Progress updates",
+      "Untyped messages",
+    ]);
+    const said = () => [...node.querySelectorAll("#fl-turn-0 details.fl-reply .md")].map((d) => d.textContent!.trim());
+    expect(said()).toEqual(["Looking.", "Found it.", "Old words."]);
+    // the progress updates and the untyped left out: the persistent messages alone
+    act(() => fireEvent.click(kinds()[1]));
+    act(() => fireEvent.click(kinds()[2]));
+    expect(said()).toEqual(["Found it."]);
+    expect([box.checked, box.indeterminate]).toEqual([false, true]);
+    expect(caret.title).toBe("Which messages: 1 of 3 kinds");
+    expect(JSON.parse(localStorage.getItem("ag-platform-chat-msg-kinds-hidden")!).sort()).toEqual(
+      ["progress_update", "untyped"].sort(),
+    );
+    // the progress updates alone
+    act(() => fireEvent.click(kinds()[1]));
+    act(() => fireEvent.click(kinds()[0]));
+    expect(said()).toEqual(["Looking."]);
+    // the box: every type again; and off, none -- one ticked then, it alone
+    act(() => fireEvent.click(box));
+    expect(said()).toEqual(["Looking.", "Found it.", "Old words."]);
+    act(() => fireEvent.click(box));
+    expect(useShown.getState().on.messages).toBe(false);
+    expect(said()).toEqual([]);
+    act(() => fireEvent.click(kinds()[0]));
+    expect(said()).toEqual(["Found it."]);
+    expect(useShown.getState().on.messages).toBe(true);
   });
 });

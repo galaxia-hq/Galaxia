@@ -19,7 +19,7 @@ import { Pending, seenKey, useGrowing, waiting } from "./Pending";
 import { laid } from "./laid";
 import { keepTurn } from "./pull";
 import { drawn, fromOther, LastCall, RECEIVED, Reply } from "./Reply";
-import { cmdKind, senderShown, useShown } from "./shown";
+import { cmdKind, msgKind, senderShown, useShown } from "./shown";
 import { foldsOf } from "./store";
 import { CommandStep, FilesButton, stepsOf, useTurnFiles, type Step } from "./TurnFiles";
 import type { Reply as ReplyData, Stopped, Turn as TurnData } from "./types";
@@ -55,7 +55,8 @@ export interface TurnPlace {
 export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
   const { feed, folds, host } = useChat();
   const shown = useShown((s) => s.on),
-    hiddenCmds = useShown((s) => s.hiddenCmds);
+    hiddenCmds = useShown((s) => s.hiddenCmds),
+    hiddenMsgs = useShown((s) => s.hiddenMsgs);
   // a message from another agent, or an app's or a watch's notice: left out while its switch is off
   const given = (s: TurnData["sender"]) => {
     const k = senderShown(s);
@@ -89,7 +90,7 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
       : r.kind === "thinking"
         ? shown.thoughts
         : r.kind === "text"
-          ? shown.messages
+          ? shown.messages && !hiddenMsgs.has(msgKind(r)) // (its type's: persistent, a progress update, untyped)
           : shown.agents,
   );
   // before the latest, its replies shown or folded -- as "Collapse all" or "Expand all" last said; else folded at first
