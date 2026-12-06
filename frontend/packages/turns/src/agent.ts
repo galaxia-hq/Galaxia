@@ -41,8 +41,9 @@ export const LIMIT = 5000;
 export const MOST = 20000;
 /** What is kept on disk changes in a way nothing else would tell (3: a message's sender, step 22.4b -- what was kept
  * before is read again, so that every message another agent sent says who it is from; 4: a message written while a turn
- * ran a turn of its own, step 30 -- the turns kept before had it stacked on the turn's message). */
-export const FORMAT = 4;
+ * ran a turn of its own, step 30 -- the turns kept before had it stacked on the turn's message; 5: an app's
+ * note given as the agent worked a reply where it came, step 30's part 2). */
+export const FORMAT = 5;
 
 /** What is kept no longer holds: the session's events are to be read again from its start (`refill`). */
 export class NeedsRefill extends Error {}

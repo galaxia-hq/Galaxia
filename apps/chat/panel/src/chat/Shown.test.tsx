@@ -145,7 +145,8 @@ describe("what a turn shows", () => {
     expect(senderShown(null)).toBeNull();
     expect(senderShown(from("actor"))).toBe("agents");
     expect(senderShown(from("update"))).toBe("notices");
-    expect(senderShown(from("app", { by_user: true }))).toBe("notices"); // as its bubble draws it: an app's notice
+    expect(senderShown(from("app", { by_user: false }))).toBe("notices"); // as its bubble draws it: an app's notice
+    expect(senderShown(from("app", { by_user: true }))).toBeNull(); // ((1.11) the user's own words an app carried: theirs)
     expect(cmdKind(commandOf("x", { call: { view: { shape: "patch" } } }))).toBe("edit");
     expect(cmdKind(commandOf("x", { loaded: true }))).toBe("skill");
     expect(cmdKind(commandOf("x", { call: { name: "mcp__thing" } }))).toBe("other");

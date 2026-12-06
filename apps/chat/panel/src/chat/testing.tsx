@@ -9,7 +9,7 @@ import { sizesForTests } from "@galaxia/ui/lists";
 import { avatarSrc } from "@galaxia/ui/stage/model";
 import type { Home } from "../core/api/types";
 import type { Actor, ChatFeed, TurnsHost, ChatView, Current, PageFeed, Turn } from "./types";
-import { noticeOf, type NoticeApp } from "./notice";
+import { appMessageOf, noticeOf, type NoticeApp } from "./notice";
 
 /** (1.10) The apps the tests' Chat knows: the executor, with its one message of its own, as its manifest declares it. */
 export const TEST_APPS: NoticeApp[] = [
@@ -23,6 +23,18 @@ export const TEST_APPS: NoticeApp[] = [
       pattern: "^(?=\\(From the executor: [^)]*\\)\\s*([\\s\\S]*)$)",
       otherwise: "",
     },
+  },
+  {
+    name: "notes",
+    label: "Notes",
+    mark: null,
+    messages: [{ kind: "line", shape: "yours", line: "{page}", open: "ag://notes/page/{page_id}" }],
+  },
+  {
+    name: "chat",
+    label: "Chat",
+    mark: null,
+    messages: [{ kind: "page_error", shape: "inline", line: "Page error: {error}" }],
   },
 ];
 
@@ -72,6 +84,7 @@ export function testHost(): TestHost {
     },
     appWords: (text) => (text.startsWith("[app] ") ? span("tx", null, text.slice(6)) : null),
     appNotice: (sender) => noticeOf(TEST_APPS, sender),
+    appMessage: (sender) => appMessageOf(TEST_APPS, sender),
     actors: () => [],
     typedAs,
     sameWords: (a, b) => typedAs(a).slice(0, 200) === typedAs(b).slice(0, 200),

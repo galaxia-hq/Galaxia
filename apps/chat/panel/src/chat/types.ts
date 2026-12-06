@@ -5,7 +5,7 @@
 // page's own sends the view does not have yet; the actor as the home lists it (agents.view's `actor`: data.ts).
 import type { Actor, ChatView, Files, Home } from "../core/api/types";
 import type { CardsHost } from "./asking/Cards";
-import type { AppSender, Notice } from "./notice";
+import type { AppMessage, AppSender, Notice } from "./notice";
 import type { PaneActsProps } from "./side/PaneActs";
 
 // What the server sends of the conversation, as generated from its schema (core/api/types.ts): a turn and its parts,
@@ -102,6 +102,8 @@ export interface TurnsHost extends CardsHost {
   appWords(text: string): Node | null;
   /** (1.10) an app's own message (a Sender of `from` "app") as its notice: by the kinds its manifest declares */
   appNotice(sender: AppSender): Notice;
+  /** (1.11) an app's message, by the shape its kind declares (notice.ts's appMessageOf) */
+  appMessage(sender: AppSender): AppMessage;
   /** the actors of group `group` as the list shows them (null: of every group): who a message between actors names */
   actors(group: string | null): Actor[];
   /** a message's words as matched with one stored, and whether two say the same */
@@ -130,4 +132,6 @@ export interface Envelope {
   /** (1.10) an app's: which of the messages its manifest declares, and its data */
   kind?: string | null;
   fields?: Record<string, unknown> | null;
+  /** (1.11) an app's: its words the user's own, which the app carries */
+  by_user?: boolean;
 }

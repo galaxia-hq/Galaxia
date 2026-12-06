@@ -11423,6 +11423,23 @@ harness's task tools, not its background tasks -- is part of its state, worked o
   of its own, drawn as any message where it came (@galaxia/turns heads.ts `turnStarts`: `more` always empty); the
   view kept on disk is read again (FORMAT 4).
 
+**Part 2: apps say what their messages are (app protocol 1.11, AgentAPI 10.15):**
+- agents.send's `kind` and `fields`: one of the sending app's [[messages]] kinds and its data; the platform keeps the
+  message as the app's whichever way it reaches the agent (`said` {kind, fields, by_user}, by_user as the manifest
+  says: agents/said.ts `appSaid`). [[messages]]' `by_user`, and two shapes besides "notice": "yours" (the user's own
+  words an app carries, its `words` field, drawn as the user's message with its kind's line as the source above them)
+  and "inline" (never in the conversation: Chat's own page error, drawn under the page). A manifest asking a newer
+  protocol is refused as that, first, in the words the user is shown ("update Galaxia"), never for a key only that
+  protocol knows -- on 1.10 an update to a 1.11 app read "app.toml: <path>: messages[0].by_user: not a key here".
+- The home's record says who an agent's last message is from (`last_user_by`, its delivery's Sender: the index works
+  it out once, as the message is new), and the list's line of what it was asked reads it: another actor's "From X:",
+  an app's own message its kind's line, the user's words an app carried as theirs; [asked] and the envelope only for
+  a message stored before.
+- Chat draws an app's message by its kind's shape (notice.ts `appMessageOf`): a yours message as the user's; a note
+  an app gave the agent as it worked a reply where it came (@galaxia/turns' `appNoteSender`, kind "app_note": the
+  notices' square, under the Notices switch; an inline one none); a message with `by_user` counts with the user's.
+- Left: the apps' own repositories (Notes, Paper news, the Browser, DocWriter) declaring their kinds (galaxia = "1.11").
+
 #### Step 31: an app on its own (provisional)
 
 **The user's, 2026-12-05.** The list head's "+" -- what starts outside every group -- offers the apps too, as a group's

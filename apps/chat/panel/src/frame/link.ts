@@ -42,7 +42,7 @@ import { actorLogo } from "./head";
 import { callsNow, platformCommand, DETAILS_TIP, drawPane, renderPane, setDetails } from "./main-view";
 import { canMinimize, chatMin, ME_MARKS, MINI_VIEW, setChatMin } from "./mini";
 import { allPanes, drawingPane, paneAt, paneInfo, paneKey, paneOf, paneWith } from "./pane";
-import { appNotice, appWords, say } from "./shim";
+import { appMessage, appNotice, appWords, say } from "./shim";
 import { offeredIn } from "./offered";
 import { contributionIcon } from "@galaxia/ui/contribution-icons";
 import { frameState } from "./ui";
@@ -186,6 +186,7 @@ export function linkChat(): void {
         .flatMap((g) => g.agents as unknown as Actor[]),
     appWords,
     appNotice,
+    appMessage,
     historyOpened: (actor) => viewOpened(actor),
     terminalOpens: (info) => {
       const t = termOf(info.channel);

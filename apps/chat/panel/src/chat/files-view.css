@@ -175,6 +175,12 @@
 .files .fl-user.crew.notice .tx { gap: 8px; }
 .files .notice-mark { width: 16px; height: 16px; flex: none; margin-top: calc((var(--lh) - 16px) / 2); }
 .files .notice-mark.none { width: 6px; height: 6px; margin: calc((var(--lh) - 6px) / 2) 5px 0; border-radius: 1.5px; background: var(--k-notice); }
+/* (step 30) an app's message given as a note as the agent worked, where it came (Reply.tsx's AppNote): the notices'
+   square (or the app's mark), its label and line; opened, the words the agent was told (one carrying the user's words:
+   the user's own bubble, .fl-user) */
+.files .fl-reply.app-note > summary .notice-mark { flex: none; }
+.files .fl-reply.app-note > summary .lbl { flex: none; color: var(--muted); }
+.files .fl-reply.app-note > .app-note-words { margin: 0 0 6px 15px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink-2); }
 .files .notice-line { color: var(--muted); font-size: var(--fs-ui); }
 .files .notice-line .crew-from { font-size: inherit; color: var(--ink-2); }
 .files .notice-line a { color: inherit; }

@@ -1,7 +1,7 @@
 // An app's own message as Chat draws it (notice.ts, protocol 1.10): its kind's line, filled as plain text; its link, an
 // ag:// one alone; a kind not declared, its words' first line past who it is from.
 import { describe, expect, it } from "vitest";
-import { filled, linked, LINE_MOST, noticeOf, type NoticeApp } from "./notice";
+import { appMessageOf, filled, linked, LINE_MOST, noticeOf, type NoticeApp } from "./notice";
 
 const EXECUTOR: NoticeApp = {
   name: "executor",
@@ -41,5 +41,49 @@ describe("notice", () => {
       line: "Hello",
       open: null,
     });
+  });
+});
+
+describe("(1.11) an app's message by its kind's shape", () => {
+  const NOTES: NoticeApp = {
+    name: "notes",
+    label: "Notes",
+    mark: null,
+    messages: [{ kind: "line", shape: "yours", line: "{page}", open: "ag://notes/page/{page_id}" }],
+  };
+  const CHAT: NoticeApp = {
+    name: "chat",
+    label: "Chat",
+    mark: null,
+    messages: [{ kind: "page_error", shape: "inline" }],
+  };
+  const apps = [EXECUTOR, NOTES, CHAT];
+  it("draws the user's words it carries as theirs: its source line, its link, the words", () => {
+    const fields = { page: "Todo <b>", page_id: "p 1", words: "water the plants" };
+    expect(
+      appMessageOf(apps, { id: "notes", kind: "line", fields, by_user: true, text: "(From my Notes...) x" }),
+    ).toEqual({
+      shape: "yours",
+      label: "Notes",
+      mark: null,
+      line: "Todo <b>", // (as text: React writes it so)
+      open: "ag://notes/page/p%201",
+      words: "water the plants",
+    });
+    // no words field: the words the agent was given; a kind not declared, but the user's: theirs all the same
+    expect(appMessageOf(apps, { id: "notes", kind: "line", fields: {}, text: "x" }).words).toBe("x");
+    expect(appMessageOf(apps, { id: "notes", kind: "other", by_user: true, text: "y" }).shape).toBe("yours");
+  });
+  it("is inline where its kind says, a notice by its kind's line, else a notice of its first line", () => {
+    expect(appMessageOf(apps, { id: "chat", kind: "page_error", text: "x" }).shape).toBe("inline");
+    const n = appMessageOf(apps, {
+      id: "executor",
+      kind: "command_ended",
+      fields: { how: "Done", command: "make" },
+      text: "x",
+    });
+    expect([n.shape, n.line]).toEqual(["notice", "Done: make"]);
+    const other = appMessageOf(apps, { id: "gone", name: "Paper news", kind: "picks", text: "Three papers\nmore" });
+    expect([other.shape, other.label, other.line]).toEqual(["notice", "Paper news", "Three papers"]);
   });
 });

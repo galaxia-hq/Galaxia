@@ -74,6 +74,7 @@ const host: TurnsHost = {
   crewFace: (a) => P().crewFace(a),
   appWords: (text) => P().appWords(text),
   appNotice: (sender) => P().appNotice(sender),
+  appMessage: (sender) => P().appMessage(sender),
   // a turn picked, the view switched, the head: the pane's showing the actor
   setFilesTurn: (actor, n) => {
     const p = paneKeyed(actor);

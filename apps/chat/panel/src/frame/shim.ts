@@ -13,7 +13,7 @@
 import { MARK } from "@galaxia/protocol";
 import { el } from "../core/page/dom";
 import { galaxia } from "../core/features";
-import { noticeOf, type AppSender, type MessageDef, type Notice } from "../chat/notice";
+import { appMessageOf, noticeOf, type AppMessage, type AppSender, type MessageDef, type Notice } from "../chat/notice";
 
 const params = new URLSearchParams(location.search);
 /** The platform's origin: the page around the panel (the kit's HOST). */
@@ -74,6 +74,8 @@ export function appWords(text: unknown): HTMLSpanElement | null {
 /** (1.10) An app's own message (who it is from, as the view says it) as its notice: its kind's line, from the app's
  * [[messages]] as the page said them. */
 export const appNotice = (sender: AppSender): Notice => noticeOf(apps, sender);
+/** (1.11) An app's message, by the shape its kind declares (chat/notice.ts's appMessageOf). */
+export const appMessage = (sender: AppSender): AppMessage => appMessageOf(apps, sender);
 /** The app an actor's role names, as the page said it (its mark on the actor's avatar). */
 export const saidApp = (name: string): SaidApp | null => apps.find((a) => a.name === name) || null;
 

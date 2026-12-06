@@ -6,6 +6,7 @@
 import { firstLine } from "@galaxia/ui/format";
 import { Markdown } from "@galaxia/ui/Markdown";
 import { unplanned } from "@galaxia/ui/md";
+import { appSenderOf, envelopeOf, YoursBubble } from "./Bubble";
 import { useChat } from "./context";
 import { Html } from "./Hosted";
 import { CallLabel, CallView } from "./side/CallView";
@@ -30,11 +31,15 @@ export const SUBAGENT = "subagent";
  * published, where its call came back) */
 export const ARTIFACT = "artifact";
 
-/** Whether a reply is drawn: a message, a note, a subagent, an artifact, or thinking with something to read (encrypted
- * thinking has nothing). */
+/** (step 30) an app's message given to the agent as a note as it worked (@galaxia/turns' heads.ts `appNoteSender`) */
+export const APP_NOTE = "app_note";
+
+/** Whether a reply is drawn: a message, a note, a subagent, an artifact, an app's note, or thinking with something to
+ * read (encrypted thinking has nothing). */
 export const drawn = (r: ReplyData): boolean =>
   r.kind === "text" ||
   noted(r.kind) ||
+  (r.kind === APP_NOTE && !!r.sender) ||
   (r.kind === SUBAGENT && !!r.id) ||
   (r.kind === ARTIFACT && !!r.artifact) ||
   (r.kind === "thinking" && (r.texts || []).length > 0);
@@ -46,6 +51,7 @@ export function Reply({ r, i, n, main = false }: { r: ReplyData; i: number; n: n
   const latest = n === turnsOf(feed).length - 1; // (its turn the latest: its pages' errors told to the agent)
   const id = `fl-${main ? "m" : "r"}-${n}-${i}`;
   if (noted(r.kind)) return <Noted r={r} id={id} />;
+  if (r.kind === APP_NOTE) return <AppNote r={r} id={id} />;
   if (r.kind === SUBAGENT) return <Subagent r={r} id={id} latest={latest} />;
   if (r.kind === ARTIFACT) return <ArtifactCard a={r.artifact!} id={id} />;
   const thought = r.kind !== "text",
@@ -81,6 +87,33 @@ function Noted({ r, id }: { r: ReplyData; id: string }) {
         <span className="first">{firstLine(peer ? r.text : r.name || r.text, 200)}</span>
       </summary>
       {r.text ? <Markdown text={r.text} breaks /> : <div className="fl-none">Empty.</div>}
+    </details>
+  );
+}
+
+/** (step 30) An app's message given to the agent as a note as it worked, where it came: drawn by its kind's shape (the
+ * page's, notice.ts's appMessageOf) -- a notice, the notices' square and the app's label and line, opened to the words
+ * the agent was given; the user's words an app carried, the user's own bubble (Bubble.tsx's YoursBubble); an "inline"
+ * kind none (Turn.tsx leaves it out:
+ * the app draws it where it belongs, as Chat does a page's error under the page). */
+function AppNote({ r, id }: { r: ReplyData; id: string }) {
+  const { host } = useChat();
+  const env = envelopeOf(r.sender)!;
+  const m = host.appMessage(appSenderOf(env));
+  if (m.shape === "inline") return null;
+  if (m.shape === "yours") return <YoursBubble env={env} id={id} />;
+  return (
+    <details className="fl-reply app-note" id={id}>
+      <summary title="Show or fold what the agent was told">
+        {m.mark ? (
+          <img className="notice-mark" src={m.mark} alt="" draggable={false} />
+        ) : (
+          <span className="notice-mark none" aria-hidden="true" />
+        )}
+        <span className="lbl">{`${m.label}:`}</span>
+        <span className="first">{firstLine(m.line, 200)}</span>
+      </summary>
+      <div className="app-note-words">{env.text}</div>
     </details>
   );
 }

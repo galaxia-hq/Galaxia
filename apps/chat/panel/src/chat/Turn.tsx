@@ -8,11 +8,11 @@
 // "Collapse all" or "Expand all" last said, else as the setting "Chat's earlier turns" has them.
 import { useState } from "react";
 import { plural } from "@galaxia/ui/format";
-import { bashOutput, Bubble, envelopeOf, SentBubble } from "./Bubble";
+import { appSenderOf, bashOutput, Bubble, envelopeOf, SentBubble } from "./Bubble";
 import { useChat } from "./context";
 import { Pending, seenKey, useGrowing, waiting } from "./Pending";
 import { keepTurn } from "./pull";
-import { drawn, LastCall, Reply } from "./Reply";
+import { APP_NOTE, drawn, LastCall, Reply } from "./Reply";
 import { cmdKind, senderShown, useShown } from "./shown";
 import { foldsOf } from "./store";
 import { CommandStep, FilesButton, stepsOf, useTurnFiles, type Step } from "./TurnFiles";
@@ -45,7 +45,7 @@ export interface TurnPlace {
 }
 
 export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
-  const { feed, folds } = useChat();
+  const { feed, folds, host } = useChat();
   const shown = useShown((s) => s.on),
     hiddenCmds = useShown((s) => s.hiddenCmds);
   // a message from another agent, or an app's or a watch's notice: left out while its switch is off
@@ -61,11 +61,20 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
   const info = feed.info;
   // its messages and its thinking, by their place in the turn (their ids keep it); those the switches show -- a
   // subagent's report, another session's message and a subagent started, with other agents'
+  // (step 30) an app's note as it worked: by its sender's switch; one its kind says the app draws in place, none
+  const inline = (r: ReplyData) =>
+    r.kind === APP_NOTE && host.appMessage(appSenderOf(envelopeOf(r.sender)!)).shape === "inline";
   const all: [ReplyData, number][] = (t.replies || [])
     .map((r, i): [ReplyData, number] => [r, i])
-    .filter(([r]) => drawn(r));
+    .filter(([r]) => drawn(r) && !inline(r));
   const said = all.filter(([r]) =>
-    r.kind === "thinking" ? shown.thoughts : r.kind === "text" ? shown.messages : shown.agents,
+    r.kind === APP_NOTE
+      ? given(r.sender)
+      : r.kind === "thinking"
+        ? shown.thoughts
+        : r.kind === "text"
+          ? shown.messages
+          : shown.agents,
   );
   // before the latest, its replies shown or folded -- as "Collapse all" or "Expand all" last said; else folded at first
   // under "Messages only" those before `folds`, shown under "Whole" -- the chevron at its message the other way, kept so

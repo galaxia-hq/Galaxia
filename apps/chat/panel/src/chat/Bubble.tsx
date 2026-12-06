@@ -59,9 +59,21 @@ const ShellSpan = ({ text }: { text: string }) => (
   <span className="sh-t" dangerouslySetInnerHTML={{ __html: hlLines(text, "shell").join("\n") }} />
 );
 
-/** A message's words, in its bubble -- one from another actor (`env`), by who it is from. */
-export function UserWords({ text, kind, env }: { text: string; kind?: string; env?: Envelope | null }) {
+/** A message's words, in its bubble -- one from another actor (`env`), by who it is from; (1.11) the user's own words
+ * an app carries (`yours`), as theirs. */
+export function UserWords({
+  text,
+  kind,
+  env,
+  yours = null,
+}: {
+  text: string;
+  kind?: string;
+  env?: Envelope | null;
+  yours?: Envelope | null;
+}) {
   const { host } = useChat();
+  if (yours) return <YoursWords env={yours} />;
   if (isBash(text))
     return (
       <span className="tx bang">
@@ -139,6 +151,44 @@ function Received({ env }: { env: Envelope }) {
     a = crewActor(feed, host, coordinator, env.id);
   const me = feed.info?.name?.text || "this actor";
   return <ActorMessage text={env.text} from={crewName(coordinator, a, env)} to={me} />;
+}
+
+/** An app's message as notice.ts reads it: who it is from, as the view says it. */
+export const appSenderOf = (env: Envelope) => ({
+  id: env.id,
+  name: env.name,
+  kind: env.kind ?? null,
+  fields: env.fields ?? null,
+  by_user: env.by_user === true,
+  text: env.text,
+});
+
+/** (1.11) A note an app gave the agent as it worked carrying the user's own words (Reply.tsx's AppNote): the user's own
+ * bubble, as a message of theirs is drawn -- never a thought's or a notice's row. */
+export function YoursBubble({ env, id }: { env: Envelope; id: string }) {
+  return (
+    <div className="fl-user" id={id}>
+      <YoursWords env={env} />
+    </div>
+  );
+}
+
+/** (1.11) The user's own words an app carried (a kind of its [[messages]] of shape "yours"): drawn as the user's -- the
+ * app's mark and label, its kind's source line (filled as text), linked where its kind opens one -- then the words,
+ * as a message the app wrote was drawn by its [asked] (the page shim's appWords). */
+function YoursWords({ env }: { env: Envelope }) {
+  const { host } = useChat();
+  const m = host.appMessage(appSenderOf(env));
+  const from = `From ${m.label}${m.line ? ` · ${m.line}` : ""}`;
+  return (
+    <span className="tx app-said">
+      <span className="app-from">
+        {m.mark ? <img src={m.mark} alt="" draggable={false} /> : null}
+        {m.open ? <a href={m.open}>{from}</a> : from}
+      </span>
+      <span className="app-words">{m.words}</span>
+    </span>
+  );
 }
 
 /** (1.10) An app's own message: one quiet line -- the app's mark and label, its kind's line (filled as text: React writes
@@ -295,15 +345,18 @@ export function Bubble({
   end,
   wrap,
 }: BubbleProps) {
-  const { feed } = useChat();
-  const env = envelopeOf(sender);
+  const { feed, host } = useChat();
+  const sent = envelopeOf(sender);
+  // (1.11) an app's message carrying the user's own words: the user's, drawn as theirs -- its source above them
+  const yours = sent?.from === "app" && host.appMessage(appSenderOf(sent)).shape === "yours" ? sent : null;
+  const env = yours ? null : sent;
   const banded = !!env && !!env.text && (env.from === "update" || env.from === "app"); // (an actor message: no band)
   const cls = "fl-user" + (joined && !banded ? " joined" : "") + bubbleClass(text, env);
   const own = !!env && env.from !== "update"; // its words hold what can be clicked: a box, not a button
   const clicked = own ? ownClick(onClick) : onClick;
   const words = (
     <>
-      <UserWords text={text} kind={kind} env={env} />
+      <UserWords text={text} kind={kind} env={env} yours={yours} />
       {end}
     </>
   );

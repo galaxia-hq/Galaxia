@@ -200,6 +200,32 @@ export function note(part: Part, loadedBy: Obj | null): Obj | null {
   return { kind, text: pySlice(text("text"), COMMAND_OUTPUT) };
 }
 
+/** (step 30) Who an app's note is from (a context_stream's payload, its part's text): its `sender` (the agent layer's,
+ * an app's), else its `said` and the stream's label (an app's own events.insert); null: no app's message (another
+ * stream's words, or none to read). */
+export function appNoteSender(text: unknown): Obj | null {
+  let payload: unknown;
+  try {
+    payload = typeof text === "string" ? JSON.parse(text) : null;
+  } catch {
+    return null;
+  }
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return null;
+  const { sender, said, stream, text: words } = payload as Obj;
+  if (sender && typeof sender === "object" && (sender as Obj).from === "app") return sender as Obj;
+  if (!said || typeof said !== "object" || Array.isArray(said)) return null;
+  const s = said as Obj;
+  return {
+    from: "app",
+    id: null,
+    name: typeof stream === "string" ? stream : null,
+    kind: typeof s.kind === "string" ? s.kind : null,
+    fields: s.fields && typeof s.fields === "object" ? s.fields : {},
+    by_user: s.by_user === true,
+    text: typeof words === "string" ? words : "",
+  };
+}
+
 class Turn {
   head: Head;
   acts = new Map<string, Act>();
@@ -365,6 +391,10 @@ export function pass(ctx: PassContext, evs: Ev[], carry: Carry | null, final: bo
           head.last = null;
         }
         head.now = { kind: "thinking" };
+      } else if (p.kind === "note" && p.name === "context_stream") {
+        // (step 30) an app's message given to the agent as a note as it worked: where it came, who it is from
+        const sender = appNoteSender(p.text);
+        if (sender) (head.replies as Obj[]).push({ kind: "app_note", sender, _o: order.length });
       } else if (p.kind === "note") {
         const by = p.loaded_by;
         const n = note(p, by ? ({ input: skills[by] } as Obj) : null);

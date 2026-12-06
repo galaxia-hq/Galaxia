@@ -61,7 +61,7 @@ export function cmdKind(c: Pick<Command, "call" | "loaded">): CmdKind {
  * own. */
 export function senderShown(s: Sender | null | undefined): Shown | null {
   const env = envelopeOf(s);
-  if (!env) return null;
+  if (!env || (env.from === "app" && env.by_user === true)) return null; // ((1.11) an app carrying the user's words: theirs)
   return env.from === "update" || env.from === "app" ? "notices" : "agents";
 }
 

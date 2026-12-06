@@ -27,9 +27,21 @@ export interface NoticeApp {
 /** Who a message is from, an app's (the view's `sender`). */
 export interface AppSender {
   id?: string | null;
+  /** (an app's own note, kept with no sender of the agent layer's: its stream's label) */
+  name?: string | null;
   kind?: string | null;
   fields?: Record<string, unknown> | null;
+  /** (1.11) its words are the user's own, which the app carries */
+  by_user?: boolean;
   text: string;
+}
+
+/** (1.11) An app's message as Chat draws it, by the shape its kind declares: "notice", one quiet line (`line`);
+ * "yours", the user's own words it carries (`words`) as the user's message, `line` the source above them; "inline",
+ * not drawn in the conversation at all (the app draws it where it belongs). */
+export interface AppMessage extends Notice {
+  shape: "notice" | "yours" | "inline";
+  words: string;
 }
 
 /** A notice as Chat draws it: who it is from, its line, where a click on it goes (null: nowhere). */
@@ -90,6 +102,36 @@ function firstWords(app: NoticeApp | null, text: string): string {
     }
   }
   return filled(words.trim().split("\n")[0] || "", null);
+}
+
+/** (1.11) An app's message as `apps` (the page's) declare its kind: its shape -- a kind it declares none of, a notice,
+ * or the user's words where it says they are (`by_user`) -- and what each shape draws: a notice's line (its kind's,
+ * else its words' first); a yours message's source line (its kind's, filled; none: just the app) and the user's words
+ * (its `words` field, else the words the agent was given). Every {field} filled as plain text. */
+export function appMessageOf(apps: readonly NoticeApp[], sender: AppSender): AppMessage {
+  const app = apps.find((a) => a.name === sender.id) || null;
+  const def = (app?.messages || []).find((m) => m.kind === sender.kind) || null;
+  const shape =
+    def?.shape === "yours" || def?.shape === "inline"
+      ? def.shape
+      : def
+        ? "notice"
+        : sender.by_user
+          ? "yours"
+          : "notice";
+  const words =
+    typeof sender.fields?.words === "string" && sender.fields.words.trim()
+      ? sender.fields.words
+      : String(sender.text || "");
+  const filledLine = def?.line ? filled(def.line, sender.fields) : "";
+  return {
+    shape,
+    label: app?.label || sender.name || sender.id || "An app",
+    mark: app?.mark || null,
+    line: shape === "notice" ? filledLine || firstWords(app, String(sender.text || "")) : filledLine,
+    open: def?.open ? linked(def.open, sender.fields) : null,
+    words,
+  };
 }
 
 /** The notice an app's own message is, as `apps` (the page's) say: its kind's line, else its words' first line. */
