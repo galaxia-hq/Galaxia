@@ -125,7 +125,7 @@ function TaskSection({
       <div className="fl-scroll" data-keep={left ? "files-left" : "files-bg"}>
         {tasks.map((t) => (
           <div key={t.id} className="fl-cmd">
-            <span className={"g bg" + (left ? " left" : "")}>{left ? "○" : "●"}</span>
+            <span className={"g bg" + (left ? " left" : "")}>●</span>
             <details id={`fl-bg-${t.id}`}>
               <summary>
                 <span className="kind">{TASK_KINDS[t.kind] || t.kind}</span>
