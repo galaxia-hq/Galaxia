@@ -1,0 +1,97 @@
+// What Chat's backend's tests of its views of agents (chat.test.ts) read from: an agent's log of the test's own, paged
+// as the agent layer's events.py pages it, and the agent's status as the home lists it.
+import type { Event, Page, PageAsk, Read } from "@galaxia/turns/types";
+
+export const AGENT = "c1";
+export const T = 1_800_000_000;
+
+/** An agent's log, paged as events.py pages it (after, before, types, skip, turns, limit, reads_after). */
+export class Log {
+  events: Event[] = [];
+  reads: Read[] = [];
+  asked: PageAsk[] = [];
+  add(type: string, parts: Event["parts"] = [], extra: Partial<Event> = {}): Event {
+    const row = this.events.length + 1;
+    const e: Event = {
+      row,
+      type,
+      at: T + row,
+      agent: AGENT,
+      text: null,
+      payload: null,
+      properties: {},
+      parts,
+      cut: [],
+      reading: {},
+      ...extra,
+    } as Event;
+    this.events.push(e);
+    return e;
+  }
+  user(text: string): Event {
+    return this.add("user_message", [{ kind: "text", role: "user", text }], {
+      properties: { kind: "user", words: text },
+    });
+  }
+  page(a: PageAsk): Page {
+    this.asked.push(a);
+    const newest = this.events.length;
+    let first = (a.after || 0) + 1;
+    if (a.turns !== undefined) {
+      const opens = this.events.filter((e) => e.type === "user_message").map((e) => e.row);
+      if (opens.length >= a.turns) first = Math.max(first, opens[opens.length - a.turns]);
+    }
+    const upper = a.before !== undefined ? Math.min(newest, a.before - 1) : newest;
+    const limit = a.limit || 2000;
+    const rows = this.events.filter(
+      (e) =>
+        e.row >= first && e.row <= upper && (!a.types || a.types.includes(e.type)) && !(a.skip || []).includes(e.type),
+    );
+    const more = rows.length > limit;
+    const got = rows.slice(0, limit);
+    let reads: Read[] = [];
+    let readsNext = Math.max(a.reads_after || 0, 0);
+    if (a.reads_after !== undefined) {
+      let after = a.reads_after;
+      if (after < 0) after = Math.max(0, ...this.reads.filter((r) => (r.row || 0) < first).map((r) => r.id)) - 1;
+      reads = this.reads.filter((r) => r.id > after);
+      readsNext = reads.length ? reads[reads.length - 1].id : after;
+    }
+    return {
+      events: structuredClone(got),
+      first,
+      next: more ? got[got.length - 1].row : Math.max(a.after || 0, upper),
+      more,
+      newest,
+      remade: false,
+      withdrawn: [],
+      reads,
+      reads_next: readsNext,
+      reads_more: false,
+    };
+  }
+}
+
+export const NOW = {
+  agent: AGENT,
+  group: "g",
+  status: "idle",
+  code: "idle",
+  turn_over: true,
+  running: false,
+  stopped: null,
+  cut_off: null,
+  cut: null,
+  stop: null,
+  failing: null,
+  asking: null,
+  background: [],
+  taken_back: null,
+  queued: [],
+  sent: [],
+  ended: 0,
+  terminal: { open: false, shown: null, box: null, stopped_at: null, typed: null },
+  harness: "claude",
+  esc_takes_back: true,
+  queue_ends_with_process: true,
+};

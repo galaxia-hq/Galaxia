@@ -2264,7 +2264,19 @@ earlier turns left unread (2026-12-05: read at once there, the Chat's and the Mo
 ~130 MB of the user's, 8-11 s -- kept the agent service from the page's own first reads after every update: its home
 3.4-9 s late, every tab "New tab", the executor's backend's start 11-20 s; measured live, the Monitor's backend alone
 restarted: the page's home 3.4-3.6 s, against 0.1 s). The Monitor's (ChatsOptions' `earlier: "asked"`, its cards of
-the latest turn alone) never reads them unasked, not a first read's either.
+the latest turn alone) never reads them unasked, not a first read's either. **A view kept of another FORMAT**
+(2026-12-06: an update that changes what is kept -- 59bef025's 4 to 5, the third since 12-03 -- left every kept view
+unreadable: each of the 16 warmed was a first read from the session's start, all at once; live, the coordinator's Chat
+10.6 s after its backend started and the page's home 0.9-1.3 s for 15 s): `warm` reads back only those kept in the
+FORMAT it writes, one at a time, each once no pane's ask is being read; one of another is read once a pane asks for
+it. And a first read draws its latest window first (agent.ts's `window`: its latest turns' events and the answers
+after them, numbered as of the window), its records and its user's messages from the session's start then read apart
+and taken in (`fromStart`, `takeFromStart`: the view numbered from the start, its watchers told), the view not
+written to disk till then, an earlier turn, a turn's files or a file's changes asked for waiting on that one read.
+Measured on a copy of the user's home, every kept view made the FORMAT before, Chat's and the Monitor's backends
+restarted: the coordinator's Chat 4.8-5.6 s before, its latest 30 turns 0.97-1.16 s and all 866 at 1.8-3.2 s after;
+the page's home at most 3.2-3.3 s before, 0.21-0.47 s after; the agent service's CPU over 30 s 16-18 s before, 5-6 s
+after.
 **Measured** on a copy of the user's home (`.backup`, 3.6 GB, deleted after; session c66d4911, 169 turns, its newest
 3,000 rows held back and stored again 150 at a time; Python answering the pages as AgentAPI does, the agent's now
 made apart, as the home's follower keeps it; scratchpad/11b-events/measure3.py, real3.json): the first view, nothing
