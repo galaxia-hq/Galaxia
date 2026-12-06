@@ -732,8 +732,6 @@ svg.stage.arriving { transform-origin: 30% 90%; animation: w-arrive .55s cubic-b
 .files .fl-show-item:has(input:not(:checked)) > svg { opacity: .55; }
 .files .fl-show-kinds { display: flex; flex-direction: column; padding-left: 21px; }
 .files .fl-show-kinds .fl-kind { padding-top: 2px; padding-bottom: 2px; }
-.files .fl-show-kinds .fl-kind:has(input:disabled) { color: var(--muted); cursor: default; }
-.files .fl-show-kinds .fl-kind:has(input:disabled):hover { background: none; }
 .files .fl-shown > .lbl { color: var(--muted); margin-right: 2px; }
 /* each switch a box ticked or not, its mark and its name: dimmer while off */
 .files .fl-show-at { position: relative; display: inline-flex; align-items: center; }

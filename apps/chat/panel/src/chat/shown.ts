@@ -94,27 +94,48 @@ export function savedSwitches(): Record<Shown, boolean> {
 
 export interface ShownState {
   on: Readonly<Record<Shown, boolean>>;
-  /** the kinds of command left out while the commands show */
+  /** the kinds of command left out while the commands show: never every kind; none while the commands are off */
   hiddenCmds: ReadonlySet<CmdKind>;
-  /** one switched on or off, and kept so */
+  /** one switched on or off, and kept so -- Commands with its kinds: on, every kind; off, none */
   set: (k: Shown, on: boolean) => void;
-  /** a kind of command shown or left out, and kept so */
+  /** a kind of command shown or left out, and kept so -- the commands with it: one ticked while they are off, they on
+   * with it alone; the last one unticked, they off */
   setCmd: (k: CmdKind, on: boolean) => void;
 }
 
-export const useShown = create<ShownState>()((set, get) => ({
-  on: savedSwitches(),
-  hiddenCmds: new Set(((prefs.list(KINDS_KEY) as string[] | null) || []).filter((k) => BY_KIND.has(k)) as CmdKind[]),
-  set: (k, on) => {
-    const now = { ...get().on, [k]: on };
-    prefs.keep(KEY, now);
-    set({ on: now });
-  },
-  setCmd: (k, on) => {
-    const hiddenCmds = new Set(get().hiddenCmds);
-    if (on) hiddenCmds.delete(k);
-    else hiddenCmds.add(k);
-    prefs.keep(KINDS_KEY, [...hiddenCmds]);
-    set({ hiddenCmds });
-  },
-}));
+/** Commands and its kinds in step, as a box and the boxes under it are: the commands on while some kind shows, off
+ * while none does -- off, no kind kept left out (ticked again, every kind shown). */
+function inStep(on: Record<Shown, boolean>, hidden: Set<CmdKind>): Pick<ShownState, "on" | "hiddenCmds"> {
+  const commands = on.commands && hidden.size < CMD_KINDS.length;
+  return { on: { ...on, commands }, hiddenCmds: commands ? hidden : new Set() };
+}
+
+export const useShown = create<ShownState>()((set, get) => {
+  const keep = (now: Pick<ShownState, "on" | "hiddenCmds">) => {
+    prefs.keep(KEY, now.on);
+    prefs.keep(KINDS_KEY, [...now.hiddenCmds]);
+    set(now);
+  };
+  return {
+    // (as this browser kept them -- in step, though kept apart before)
+    ...inStep(
+      savedSwitches(),
+      new Set(((prefs.list(KINDS_KEY) as string[] | null) || []).filter((k) => BY_KIND.has(k)) as CmdKind[]),
+    ),
+    set: (k, on) => {
+      const now = { ...get().on, [k]: on };
+      if (k !== "commands") {
+        prefs.keep(KEY, now);
+        return set({ on: now });
+      }
+      keep(inStep(now, new Set()));
+    },
+    setCmd: (k, on) => {
+      // while the commands are off, every kind left out: one ticked, it alone shown
+      const hidden = new Set<CmdKind>(get().on.commands ? get().hiddenCmds : CMD_KINDS.map(([x]) => x));
+      if (on) hidden.delete(k);
+      else hidden.add(k);
+      keep(inStep({ ...get().on, commands: true }, hidden));
+    },
+  };
+});

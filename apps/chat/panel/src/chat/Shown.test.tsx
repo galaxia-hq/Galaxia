@@ -217,6 +217,52 @@ describe("what a turn shows", () => {
     expect(bar.querySelector(".fl-kinds-pop")).toBeNull();
   });
 
+  it("keeps Commands' box and its kinds in step: ticked, every kind; partly, some; not, none -- either one changing the other", () => {
+    const { page } = testPage(turns(2));
+    page.draw();
+    const bar = document.querySelector<HTMLElement>(".fl-tools")!;
+    const box = bar.querySelector<HTMLInputElement>("[data-shown=commands] .fl-show input")!;
+    const caret = bar.querySelector<HTMLElement>(".fl-caret")!;
+    act(() => fireEvent.click(caret));
+    const kinds = () => [...bar.querySelectorAll<HTMLInputElement>(".fl-kinds-pop input")];
+    const state = () => [box.checked, box.indeterminate, kinds().filter((k) => k.checked).length];
+    // off: none of its kinds ticked
+    expect(state()).toEqual([false, false, 0]);
+    expect(caret.title).toBe("Which commands: none");
+    // a kind ticked while off: the commands on, that kind alone -- the box partly ticked
+    act(() => fireEvent.click(kinds()[1]));
+    expect(useShown.getState().on.commands).toBe(true);
+    expect([...useShown.getState().hiddenCmds].sort()).toEqual(
+      ["shell", "edit", "search", "web", "agent", "skill", "other"].sort(),
+    );
+    expect(state()).toEqual([false, true, 1]);
+    expect(caret.title).toBe("Which commands: 1 of 8 kinds");
+    // the box clicked, partly ticked: every kind shown -- the list kept open (a press elsewhere closes it)
+    act(() => {
+      fireEvent.pointerDown(box);
+      fireEvent.click(box);
+    });
+    expect(bar.querySelector(".fl-kinds-pop")).not.toBeNull();
+    expect(state()).toEqual([true, false, 8]);
+    expect(caret.title).toBe("Which commands: every kind");
+    // clicked again: none -- and ticked again, every kind back
+    act(() => fireEvent.click(box));
+    expect(state()).toEqual([false, false, 0]);
+    expect(useShown.getState().hiddenCmds.size).toBe(0);
+    act(() => fireEvent.click(box));
+    expect(state()).toEqual([true, false, 8]);
+    // every kind unticked, one by one: the box partly ticked, then -- the last gone -- not, the commands off
+    for (const k of kinds().slice(0, 7)) act(() => fireEvent.click(k));
+    expect(state()).toEqual([false, true, 1]);
+    act(() => fireEvent.click(kinds()[7]));
+    expect(state()).toEqual([false, false, 0]);
+    expect(useShown.getState().on.commands).toBe(false);
+    expect(JSON.parse(localStorage.getItem("ag-platform-chat-cmd-kinds-hidden")!)).toEqual([]);
+    expect(JSON.parse(localStorage.getItem("ag-platform-chat-shown-2")!).commands).toBe(false);
+    act(() => fireEvent.pointerDown(bar.querySelector("[data-shown=messages] input")!));
+    expect(bar.querySelector(".fl-kinds-pop")).toBeNull();
+  });
+
   it("folds the switches into one button's list, Commands' kinds under it, for where they don't fit on one line", () => {
     useShown.setState({ on: { messages: true, thoughts: true, commands: false, agents: false, notices: false } });
     const { page } = testPage(turns(2));
@@ -239,12 +285,13 @@ describe("what a turn shows", () => {
       "Notices",
     ]);
     const kinds = () => [...list.querySelectorAll<HTMLInputElement>(".fl-show-kinds input")];
-    expect(kinds().map((k) => k.disabled)).toEqual(Array(8).fill(true)); // the commands not shown: their kinds kept
+    expect(kinds().map((k) => k.checked)).toEqual(Array(8).fill(false)); // the commands not shown: none of their kinds
+    expect(kinds().some((k) => k.disabled)).toBe(false);
     const item = (k: string) => list.querySelector<HTMLInputElement>(`.fl-show-item[data-mark=${k}] input`)!;
     act(() => fireEvent.click(item("agents")));
     act(() => fireEvent.click(item("commands")));
     expect(useShown.getState().on).toMatchObject({ agents: true, commands: true });
-    expect(kinds().map((k) => k.disabled)).toEqual(Array(8).fill(false));
+    expect(kinds().map((k) => k.checked)).toEqual(Array(8).fill(true));
     act(() => fireEvent.click(kinds()[0]));
     expect(useShown.getState().hiddenCmds.has("shell")).toBe(true);
     expect(item("commands").indeterminate).toBe(true);
