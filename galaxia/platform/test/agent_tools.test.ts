@@ -13,6 +13,11 @@ import type { Instance } from "../src/interfaces/apps.ts";
 import { AppError } from "../src/interfaces/dispatch.ts";
 import { APPS_SERVER, type Row } from "../src/interfaces/agents.ts";
 import type { Req } from "../src/interfaces/http.ts";
+
+/** A fake router keyed by path alone: a path's first route, or its POST (the MCP server's 405 to a GET is not it). */
+function posted(m: string | readonly string[], path: string, routes: Map<string, unknown>): boolean {
+  return !routes.has(path) || (typeof m === "string" ? [m] : m).includes("POST");
+}
 import { app, inst, parts, req, ROWS, text } from "./agent_tools_parts.ts";
 
 describe("tools.ts: the apps' tools for an agent", () => {
@@ -184,7 +189,10 @@ describe("tools.ts: the apps' tools for an agent", () => {
     const gw = new AgentRoutes({ tools: g, sessions: async () => rows, now: () => 77 });
     const routes = new Map<string, (r: Req) => Promise<{ body: Buffer }>>();
     gw.register(
-      { add: (_m, at, handler) => void routes.set(at, handler as (r: Req) => Promise<{ body: Buffer }>) },
+      {
+        add: (m, at, handler) =>
+          void (posted(m, at, routes) && routes.set(at, handler as (r: Req) => Promise<{ body: Buffer }>)),
+      },
       { answer: () => undefined },
       () => undefined,
     );
@@ -288,13 +296,29 @@ describe("agent_routes.ts: its routes and calls back", () => {
     const answers: Record<string, (a: Row) => unknown> = {};
     const told: [string, number][] = [];
     gw.register(
-      { add: (_m, path, handler) => void routes.set(path, handler) },
+      { add: (m, path, handler) => void (posted(m, path, routes) && routes.set(path, handler)) },
       { answer: (_s, calls) => Object.assign(answers, calls) },
       (url, at) => told.push([url, at]),
     );
     return { gw, routes, answers, told };
   }
   const body = (r: { body: Buffer }) => JSON.parse(r.body.toString());
+
+  it("answers a GET or a DELETE of an actor's MCP server 405, POST alone allowed (MCP's streamable HTTP: no stream)", async () => {
+    const { p } = parts({ rows: ROWS });
+    const gw = new AgentRoutes({ tools: new AgentTools(p), sessions: () => p.sessions(), now: () => 77 });
+    const added: [string | readonly string[], string, (r: Req) => unknown][] = [];
+    gw.register(
+      { add: (m, path, handler) => void added.push([m, path, handler]) },
+      { answer: () => undefined },
+      () => undefined,
+    );
+    const other = added.find(([m, path]) => path === "/mcp/{actor}" && m !== "POST")!;
+    assert.deepEqual(other[0], ["GET", "DELETE"]);
+    const got = (await other[2](req("/mcp/c1", null, "c1"))) as { status: number; headers: Record<string, string> };
+    assert.equal(got.status, 405);
+    assert.equal(got.headers["Allow"], "POST");
+  });
 
   it("serves an actor's MCP server, refusing an actor it does not run", async () => {
     const { routes, told, gw } = made();

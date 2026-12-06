@@ -61,10 +61,10 @@
   [
    "claude: GET",
    {
-    "status": 404,
-    "type": "text/plain",
+    "status": 405,
+    "type": "application/json",
     "body": {
-     "text": "not found"
+     "error": "POST JSON-RPC messages"
     },
     "headers": {
      "cache-control": "no-store"
@@ -1737,10 +1737,10 @@
   [
    "GET",
    {
-    "status": 404,
-    "type": "text/plain",
+    "status": 405,
+    "type": "application/json",
     "body": {
-     "text": "not found"
+     "error": "POST JSON-RPC messages"
     }
    }
   ],

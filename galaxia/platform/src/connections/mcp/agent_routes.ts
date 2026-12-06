@@ -94,6 +94,9 @@ export class AgentRoutes {
    * service (`tell(url, at)`: its op `listed`) as it happens, the server by the url `contributions` gave it. */
   register(routes: Routes, callbacks: Callbacks, tell: (url: string, at: number) => void): void {
     routes.add("POST", "/mcp/{actor}", (req) => this.mcp(req), PART);
+    // no stream of its own, nor a session to end: a GET or a DELETE answered 405, as MCP's streamable HTTP says --
+    // a 404 has a client (Claude Code) take the session for gone and drop the connection it just made
+    routes.add(["GET", "DELETE"], "/mcp/{actor}", () => postOnly(), PART);
     routes.add("POST", "/api/apps/agent", (req) => this.agent(req), PART);
     routes.add("POST", "/api/apps/agent/call", (req) => this.agentCall(req), PART);
     callbacks.answer("contributions", {
@@ -175,4 +178,11 @@ export class AgentRoutes {
       return asRoute(err);
     }
   }
+}
+
+/** MCP's answer to a GET or a DELETE of a server that takes JSON-RPC by POST alone (no stream, no session to end). */
+function postOnly(): Res {
+  const res = failure(405, "POST JSON-RPC messages");
+  res.headers["Allow"] = "POST";
+  return res;
 }

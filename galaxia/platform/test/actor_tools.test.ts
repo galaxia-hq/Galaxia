@@ -16,6 +16,11 @@ import { APPS_SERVER, type AgentCallsDefined, type Row } from "../src/interfaces
 import type { Req } from "../src/interfaces/http.ts";
 import { app, parts, req, ROWS, text } from "./agent_tools_parts.ts";
 
+/** A fake router keyed by path alone: a path's first route, or its POST (the MCP server's 405 to a GET is not it). */
+function posted(m: string | readonly string[], path: string, routes: Map<string, unknown>): boolean {
+  return !routes.has(path) || (typeof m === "string" ? [m] : m).includes("POST");
+}
+
 type Op = { callers?: string[]; for_agents?: string; params: { name: string; default?: unknown }[] };
 const OPS = (CONTRACT as unknown as { ops: Record<string, Op> }).ops;
 const TYPES = (CONTRACT as unknown as { types: AgentCallsDefined["types"] }).types;
@@ -200,7 +205,7 @@ describe("agent_routes.ts: what agents ask of one another, on an actor's MCP ser
     const gw = new AgentRoutes({ tools: new AgentTools(p), sessions: () => p.sessions(), now: () => 77 });
     const routes = new Map<string, (r: Req) => unknown>();
     gw.register(
-      { add: (_m, path, handler) => void routes.set(path, handler) },
+      { add: (m, path, handler) => void (posted(m, path, routes) && routes.set(path, handler)) },
       { answer: () => undefined },
       () => undefined,
     );
@@ -220,7 +225,7 @@ describe("agent_routes.ts: what agents ask of one another, on an actor's MCP ser
     const gw = new AgentRoutes({ tools: new AgentTools(p), sessions: () => p.sessions(), now: () => 77 });
     const routes = new Map<string, (r: Req) => unknown>();
     gw.register(
-      { add: (_m, path, handler) => void routes.set(path, handler) },
+      { add: (m, path, handler) => void (posted(m, path, routes) && routes.set(path, handler)) },
       { answer: () => undefined },
       () => undefined,
     );
