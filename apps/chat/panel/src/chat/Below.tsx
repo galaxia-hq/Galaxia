@@ -1,12 +1,14 @@
 // Under the Chat view's conversation, above what the agent asks: what runs in the background -- a section folded to its
 // heading ("● 3 background tasks running"), opened by a click to its tasks, each a row as a command is: its dot, what
-// kind it is and what it is for, opened to when it started, its last sign of life and the file it writes to -- and the
+// kind it is and what it is for, opened to when it started, its last sign of life and the file it writes to; what it
+// left running once its work was done (a server, a preview: `waited_on` false) a section of its own the same way, a
+// ring for its mark ("○ 1 left running"), since it is no work the agent waits on -- and the
 // actor's artifacts, a section folded to its heading ("3 artifacts") the same way, its list drawn by their own component
 // (`artifacts`, `count` of them). Nothing while neither has anything.
 import type { ReactNode } from "react";
 import { ago, firstLine, plural } from "@galaxia/ui/format";
 import { TASK_KINDS } from "./side/marks";
-import type { Task } from "./side/Side";
+import { leftRunning, type Task } from "./side/Side";
 import { useSide } from "./side/store";
 
 export function Below({
@@ -54,31 +56,76 @@ function Artifacts({ count, children }: { count: number; children: ReactNode }) 
 }
 
 function Background({ tasks }: { tasks: Task[] }) {
-  const open = useSide((s) => s.bgOpen);
-  if (!tasks.length) return null;
+  const bgOpen = useSide((s) => s.bgOpen);
+  const leftOpen = useSide((s) => s.leftOpen);
+  const waited = tasks.filter((t) => !leftRunning(t));
+  const left = tasks.filter(leftRunning);
+  return (
+    <>
+      {waited.length ? (
+        <TaskSection
+          tasks={waited}
+          open={bgOpen}
+          what="the background tasks"
+          head={`${plural(waited.length, "background task")} running`}
+          toggle={(open) => useSide.getState().openBackground(open)}
+        />
+      ) : null}
+      {left.length ? (
+        <TaskSection
+          tasks={left}
+          left
+          open={leftOpen}
+          what="what it left running"
+          head={`${left.length} left running`}
+          toggle={(open) => useSide.getState().openLeft(open)}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/** A section of tasks: those it waits on (its Background dot), or those it left running once its work was done
+ * (`left`: a ring, quieter -- up, but no work it waits on). */
+function TaskSection({
+  tasks,
+  left = false,
+  open,
+  what,
+  head: words,
+  toggle,
+}: {
+  tasks: Task[];
+  left?: boolean;
+  open: boolean;
+  what: string;
+  head: string;
+  toggle: (open: boolean) => void;
+}) {
   const head = (
     <button
       type="button"
       className="fl-h"
       aria-expanded={open ? "true" : "false"}
-      title={open ? "Fold the background tasks" : "Show the background tasks"}
-      onClick={() => useSide.getState().openBackground(!open)}
+      title={(open ? "Fold " : "Show ") + what}
+      onClick={() => toggle(!open)}
     >
       <span className="tw" aria-hidden="true">
         {open ? "▼" : "▶"}
       </span>
       <span className="mark" aria-hidden="true" />
-      <span>{`${plural(tasks.length, "background task")} running`}</span>
+      <span>{words}</span>
     </button>
   );
-  if (!open) return <section className="fl-sec bg-sec">{head}</section>;
+  const cls = "fl-sec bg-sec" + (left ? " left-sec" : "");
+  if (!open) return <section className={cls}>{head}</section>;
   return (
-    <section className="fl-sec bg-sec open">
+    <section className={cls + " open"}>
       {head}
-      <div className="fl-scroll" data-keep="files-bg">
+      <div className="fl-scroll" data-keep={left ? "files-left" : "files-bg"}>
         {tasks.map((t) => (
           <div key={t.id} className="fl-cmd">
-            <span className="g bg">●</span>
+            <span className={"g bg" + (left ? " left" : "")}>{left ? "○" : "●"}</span>
             <details id={`fl-bg-${t.id}`}>
               <summary>
                 <span className="kind">{TASK_KINDS[t.kind] || t.kind}</span>

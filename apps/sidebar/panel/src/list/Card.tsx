@@ -13,6 +13,7 @@ import { askedOf } from "@galaxia/ui/envelope";
 import { titleOf } from "./groups";
 import { Face } from "./Parts";
 import { railName } from "./rail-model";
+import { bgLines } from "./bg";
 import { savedAs, statusOf } from "./status";
 import { taskOf } from "./tasks";
 import type { Actor, Gatherer } from "./types";
@@ -122,9 +123,11 @@ function ActorCard({ host, g, a, shown }: { host: CardHost; g: Gatherer; a: Acto
           {a.recap.text}
         </div>
       ) : null}
-      {bg.length ? (
-        <div className="c-bg">{`${bg.length} in background · ${bg.map((b) => b.label || b.id).join(", ")}`}</div>
-      ) : null}
+      {bgLines(bg).map((l) => (
+        <div key={l.left ? "left" : "bg"} className={"c-bg" + (l.left ? " left" : "")}>
+          {l.text}
+        </div>
+      ))}
       {host.snapshot ? null : <AgentParts host={host} g={g} a={a} />}
       <TabLine host={host} k={key(g.name, t === null ? a.channel : taskId(t))} />
       <div className="c-hint">{hint.join(" · ")}</div>

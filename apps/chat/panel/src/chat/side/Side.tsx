@@ -13,7 +13,12 @@ export interface Task {
   event?: string | null;
   event_at?: number | null;
   output?: string | null;
+  /** whether the agent waits on it to go on with its work; false: left running once its work was done (a server) */
+  waited_on?: boolean | null;
 }
+
+/** A task the agent left running once its work was done (a server, a preview, a watcher): not work it waits on. */
+export const leftRunning = (t: Task) => t.waited_on === false;
 
 /** A file only git changed. */
 export const gitOnly = (f: TurnFile) => !f.kinds.length && !!(f.git || []).length;

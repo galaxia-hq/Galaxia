@@ -52,7 +52,14 @@ function files(d: FilesData | null, over: { failed?: boolean; live?: boolean } =
 
 beforeEach(() => {
   localStorage.clear();
-  useSide.setState({ hiddenKinds: new Set(["hit"]), showTmp: false, showGit: false, bgOpen: false, artOpen: false });
+  useSide.setState({
+    hiddenKinds: new Set(["hit"]),
+    showTmp: false,
+    showGit: false,
+    bgOpen: false,
+    leftOpen: false,
+    artOpen: false,
+  });
   foldsOf(KEY).setState({ sel: null, dirs: new Set(), filesAt: 0 });
 });
 
@@ -166,6 +173,25 @@ describe("what runs in the background, under the conversation", () => {
     fireEvent.click(head);
     expect(useSide.getState().bgOpen).toBe(true);
     expect(container.querySelector("#fl-bg-b1 summary")!.textContent).toBe("Monitorwatch the logs");
+  });
+
+  it("puts what it left running once its work was done in a section of its own, folded the same way", () => {
+    const bg = [
+      { id: "b1", kind: "command", label: "Run the tests", started: 100, waited_on: true },
+      { id: "b2", kind: "command", label: "Serve the docs preview", started: 100, waited_on: false },
+      { id: "b3", kind: "command", label: "Build", started: 100 }, // (its call did not say: waited on)
+    ];
+    const { container } = render(<Below tasks={bg} />);
+    const heads = [...container.querySelectorAll<HTMLElement>(".fl-below .bg-sec > .fl-h")];
+    expect(heads.map((h) => h.textContent)).toEqual(["▶2 background tasks running", "▶1 left running"]);
+    expect(heads[1]!.closest("section")!.classList.contains("left-sec")).toBe(true);
+    fireEvent.click(heads[1]!);
+    expect(useSide.getState().leftOpen).toBe(true);
+    expect(useSide.getState().bgOpen).toBe(false);
+    expect(container.querySelector(".left-sec #fl-bg-b2 summary")!.textContent).toBe("CommandServe the docs preview");
+    expect(container.querySelector(".left-sec #fl-bg-b1")).toBeNull();
+    const only = render(<Below tasks={[bg[1]!]} />).container;
+    expect([...only.querySelectorAll(".fl-h")].map((h) => h.textContent)).toEqual(["▼1 left running"]);
   });
 
   it("puts the artifacts under them, folded to their count, their list shown once opened", () => {

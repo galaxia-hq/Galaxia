@@ -10,6 +10,7 @@ const KINDS_KEY = "ag-platform-files-hidden-kinds",
   TMP_KEY = "ag-platform-files-tmp",
   GIT_KEY = "ag-platform-files-git",
   BG_KEY = "ag-platform-files-bg-open",
+  LEFT_KEY = "ag-platform-files-left-open",
   ART_KEY = "ag-platform-chat-artifacts-open";
 
 /** A pane under this many pixels (two side by side, a small window) has no room for a file beside the conversation:
@@ -21,8 +22,9 @@ export interface SideState {
   hiddenKinds: ReadonlySet<string>;
   showTmp: boolean;
   showGit: boolean;
-  /** the background tasks' section opened; the artifacts' */
+  /** the background tasks' section opened; the one of those left running (a server); the artifacts' */
   bgOpen: boolean;
+  leftOpen: boolean;
   artOpen: boolean;
   /** each actor's pane too narrow for a file beside the conversation, by its key */
   narrow: Readonly<Record<string, boolean>>;
@@ -30,6 +32,7 @@ export interface SideState {
   setTmp: (on: boolean) => void;
   setGit: (on: boolean) => void;
   openBackground: (open: boolean) => void;
+  openLeft: (open: boolean) => void;
   openArtifacts: (open: boolean) => void;
   /** actor `key`'s pane's width now, as against NARROW_SIDE */
   setNarrow: (key: string, narrow: boolean) => void;
@@ -43,6 +46,7 @@ export const useSide = create<SideState>()((set, get) => ({
   showTmp: prefs.flag(TMP_KEY),
   showGit: prefs.flag(GIT_KEY),
   bgOpen: prefs.flag(BG_KEY),
+  leftOpen: prefs.flag(LEFT_KEY),
   artOpen: prefs.flag(ART_KEY),
   narrow: {},
   switchKind: (kind) => {
@@ -63,6 +67,10 @@ export const useSide = create<SideState>()((set, get) => ({
   openBackground: (bgOpen) => {
     prefs.setFlag(BG_KEY, bgOpen);
     set({ bgOpen });
+  },
+  openLeft: (leftOpen) => {
+    prefs.setFlag(LEFT_KEY, leftOpen);
+    set({ leftOpen });
   },
   openArtifacts: (artOpen) => {
     prefs.setFlag(ART_KEY, artOpen);

@@ -788,6 +788,9 @@ svg.stage.arriving { transform-origin: 30% 90%; animation: w-arrive .55s cubic-b
 .files .fl-sec.bg-sec > .fl-h .tw { flex: none; width: 10px; text-align: center; font-size: 8px; color: var(--ink-2); }   /* as its rows' */
 .files .fl-sec.bg-sec > .fl-h .mark { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--good); }   /* the Background dot */
 .files .fl-cmd .g.bg { color: var(--good); }
+/* what it left running once its work was done (a server): up, but no work it waits on -- a quiet ring, not the dot */
+.files .fl-sec.left-sec > .fl-h .mark { background: none; box-shadow: inset 0 0 0 1.5px var(--ink-2); }
+.files .fl-cmd .g.bg.left { color: var(--ink-2); }
 .files .fl-cmd summary .kind { color: var(--muted); font: var(--fs-label) var(--mono); margin-right: 6px; }
 .files .fl-bg-meta { font-size: var(--fs-meta); color: var(--ink-2); margin: 2px 0 6px; }
 .files .fl-bg-meta .p { font: var(--fs-label) var(--mono); overflow-wrap: anywhere; }

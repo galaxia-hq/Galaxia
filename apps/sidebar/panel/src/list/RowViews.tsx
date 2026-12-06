@@ -11,6 +11,7 @@ import { Html } from "../page/PageNode";
 import type { ListHost } from "./host";
 import { PageMenu } from "./Menus";
 import { Badges, offeredButton, taskOfferedButton } from "./Offered";
+import { bgLines } from "./bg";
 import { Face, NameBox, RowButton, TabMark } from "./Parts";
 import type { ActorRow, AppRow, TaskRow } from "./rows";
 import type { Actor, Gatherer } from "./types";
@@ -189,11 +190,15 @@ export function ActorRowView({ host, r }: { host: ListHost; r: ActorRow }) {
             {r.label.text}
           </div>
         )}
-        {bg.length ? (
-          <div className="bgline" title={bg.map((t) => `${host.taskKind(t.kind)}: ${t.label || t.id}`).join("\n")}>
-            {`${bg.length} in background · ${bg.map((t) => t.label || t.id).join(", ")}`}
+        {bgLines(bg).map((l) => (
+          <div
+            key={l.left ? "left" : "bg"}
+            className={"bgline" + (l.left ? " left" : "")}
+            title={l.tasks.map((t) => `${host.taskKind(t.kind)}: ${t.label || t.id}`).join("\n")}
+          >
+            {l.text}
           </div>
-        ) : null}
+        ))}
       </div>
       <span className="a-face">
         <Badges host={host} g={g} a={a} />

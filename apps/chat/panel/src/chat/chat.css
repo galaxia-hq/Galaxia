@@ -24,6 +24,9 @@
 .term .bg-tasks { border: 0; background: none; padding: 0; margin-top: 6px; font-size: inherit; }
 .term .bg-tasks .head { color: var(--term-accent); font-weight: 400; }
 .term .bg-tasks .mark { background: currentColor; }
+.bg-tasks .head.left { margin-top: 2px; }
+.bg-tasks .head.left .mark { background: none; box-shadow: inset 0 0 0 1.5px var(--ink-2); }   /* left running: a ring */
+.term .bg-tasks .head.left .mark { background: none; box-shadow: inset 0 0 0 1.5px currentColor; }
 .term .bg-tasks .task, .term .bg-tasks .kind, .term .bg-tasks .when { color: var(--term-dim); }
 .term .bg-tasks .label { color: var(--term-ink); }
 :root.page-narrow { .bg-tasks .when { display: none; } }
