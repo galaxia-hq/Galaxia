@@ -2,20 +2,20 @@
 // them (shown.ts): its messages, its thinking, its commands among them in the order they came (TurnFiles.tsx) -- its last
 // message whole (a click folds it to its first line), the steps before it each folded to a line, the latest few shown and
 // the earlier behind a + (a − folds them again); its latest call while nothing followed it and its commands are not
-// shown; the line under it while it runs, or how it stopped; what waits to reach the agent. A click on its message shows
-// its files under it (a turn folded opened with them), again folds the files alone. Before the latest, its replies are
-// shown or folded as "Collapse all" or "Expand all" last said, else as the setting "Chat's earlier turns" has them, the
-// chevron at its message the other way.
+// shown; the line under it while it runs, or how it stopped; what waits to reach the agent. At its message's right, while
+// the pointer is on it, its files button: what its files hold, a click showing them in the panel at the left (a turn
+// folded opened with them), again closing the panel alone. Before the latest, its replies are shown or folded as
+// "Collapse all" or "Expand all" last said, else as the setting "Chat's earlier turns" has them.
+import { useState } from "react";
 import { plural } from "@galaxia/ui/format";
-import { StrokeIcon } from "@galaxia/ui/Icon";
 import { bashOutput, Bubble, envelopeOf, SentBubble } from "./Bubble";
 import { useChat } from "./context";
 import { Pending, seenKey, useGrowing, waiting } from "./Pending";
 import { keepTurn } from "./pull";
 import { drawn, LastCall, Reply } from "./Reply";
-import { useShown } from "./shown";
+import { cmdKind, senderShown, useShown } from "./shown";
 import { foldsOf } from "./store";
-import { CommandStep, stepsOf, TurnFiles, useTurnFiles, type Step } from "./TurnFiles";
+import { CommandStep, FilesButton, stepsOf, useTurnFiles, type Step } from "./TurnFiles";
 import type { Reply as ReplyData, Stopped, Turn as TurnData } from "./types";
 import { pickedOf, turnsOf } from "./view";
 import { Todos } from "./Todos";
@@ -45,37 +45,46 @@ export interface TurnPlace {
 }
 
 export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
-  const { feed, host, folds } = useChat();
-  const shown = useShown((s) => s.on);
+  const { feed, folds } = useChat();
+  const shown = useShown((s) => s.on),
+    hiddenCmds = useShown((s) => s.hiddenCmds);
+  // a message from another agent, or an app's or a watch's notice: left out while its switch is off
+  const given = (s: TurnData["sender"]) => {
+    const k = senderShown(s);
+    return k === null || shown[k];
+  };
   const turns = turnsOf(feed),
     last = turns.length - 1,
     latest = t.n === last;
   const { live, done } = place;
   const on = t.n === pickedOf(feed, turns);
   const info = feed.info;
-  // its messages and its thinking, by their place in the turn (their ids keep it); those the switches show
+  // its messages and its thinking, by their place in the turn (their ids keep it); those the switches show -- a
+  // subagent's report, another session's message and a subagent started, with other agents'
   const all: [ReplyData, number][] = (t.replies || [])
     .map((r, i): [ReplyData, number] => [r, i])
     .filter(([r]) => drawn(r));
-  const said = all.filter(([r]) => (r.kind === "thinking" ? shown.thoughts : shown.messages));
+  const said = all.filter(([r]) =>
+    r.kind === "thinking" ? shown.thoughts : r.kind === "text" ? shown.messages : shown.agents,
+  );
   // before the latest, its replies shown or folded -- as "Collapse all" or "Expand all" last said; else folded at first
   // under "Messages only" those before `folds`, shown under "Whole" -- the chevron at its message the other way, kept so
   // as the turns move on (flips), until it puts it back
   const earlier = !latest,
     atFirst = !earlier || (folds.all ? folds.all === "expanded" : t.n >= place.folds || feed.earlierTurns === "whole");
   // a turn another actor's or a coordinator agent's message started: never a turn of the user's -- none of its head's
-  // controls (no count, files, click or fold), its message a thought's row; nothing folds it, so it is whole
+  // controls (no files button), its message a thought's row; nothing folds it, so it is whole
   const env = envelopeOf(t.sender),
     byActor = !!env && (env.from === "actor" || env.from === "coordinator");
   const whole = byActor || (folds.flips.has(t.n) ? folds.flips.get(t.n)! : atFirst);
-  // its files and commands: fetched once its files show, or its commands among its replies
-  const filesOn = folds.filesShown.has(t.n);
+  // its files shown in the panel at the left (ChatMain.tsx draws it); its commands, fetched once shown among its replies
+  const filesOn = folds.filesAt === t.n;
   const cmdsOn = shown.commands && whole && (t.calls || 0) > 0;
-  const got = useTurnFiles(feed, t.n, filesOn || cmdsOn);
+  const got = useTurnFiles(feed, t.n, cmdsOn);
   const d = got.d && got.d.turn === t.n ? got.d : null; // (the latest's, until fetched again for a turn come since)
   const cmds = cmdsOn ? (d ? d.commands : null) : shown.commands ? [] : null;
   // its steps in order; the last message whole, the steps before it folded behind its + but the latest few
-  const steps = stepsOf(said, cmds);
+  const steps = stepsOf(said, cmds, (c) => !hiddenCmds.has(cmdKind(c)));
   const lastText = steps.map((x) => ("r" in x ? x.r.kind : "")).lastIndexOf("text");
   const before = lastText < 0 ? steps : steps.slice(0, lastText),
     after = lastText < 0 ? [] : steps.slice(lastText + 1);
@@ -91,28 +100,26 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
         ? plural(extraCmds, "earlier command")
         : plural(extraSaid, "earlier message");
   // its latest call, while nothing readable followed it -- unless its commands show, it among them
-  const lastCall = t.last && !(cmds && d && cmds.length >= (t.calls || 0)) ? t.last : null;
+  const lastCall =
+    t.last && !(cmds && d && cmds.length >= (t.calls || 0)) && !(shown.commands && hiddenCmds.has(cmdKind(t.last)))
+      ? t.last
+      : null;
+  // its message: left out if it is another agent's or a notice and their switch is off (its replies drawn still)
+  const head = given(t.sender);
+  const more = (t.more || []).filter((m) => given(m.sender));
   const from = live ? (place.began ?? null) : null; // when it began: its message sent
-  const flip = () => keepTurn(feed.key, t.n, () => foldsOf(feed.key).getState().flip(t.n, whole, atFirst));
-  // a click on the user's message: its files shown under it, the turn opened with them if it is folded; again, the
-  // files folded away alone
-  const click = () =>
+  // its files button, at its message's right while the pointer is on it (or its files show): their summary -- fetched
+  // the first time the pointer comes -- and a click showing them in the panel at the left, the turn opened with them
+  // if it is folded; again, the panel closed alone
+  const [near, setNear] = useState(false);
+  const files = useTurnFiles(feed, t.n, near || filesOn).d;
+  const openFiles = () =>
     keepTurn(feed.key, t.n, () => {
       const st = foldsOf(feed.key).getState();
       if (filesOn) return st.showFiles(t.n, false);
       st.showFiles(t.n, true);
       if (!whole) st.flip(t.n, whole, atFirst);
     });
-  const clickTip = filesOn
-    ? "Fold this turn's files"
-    : whole
-      ? "Show this turn's files"
-      : "Show this turn's replies and files";
-  const foldTip = whole ? "Fold this turn to your message" : "Show this turn's replies";
-  const titled = (title: string | null) => `${title ? title + ". " : ""}${clickTip}`;
-  // at the first message's end, how much the turn holds: what the agent said and thought (as Chat draws them), and its
-  // calls (files.py's `calls`, as its commands list them)
-  const held = all.length + (t.calls || 0);
   // what waits to reach the agent: at the latest turn's end, unless the session opened a turn since (drawn there)
   const waits = latest && !place.opened ? waiting(feed) : null;
   // the latest, drawn in the place of the turn opening it was a moment ago: growing in on from where that one was
@@ -130,67 +137,31 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
         (on ? " on" : "") +
         (whole ? "" : " folded") +
         (whole && earlier && !byActor && (!atFirst || folds.all === "expanded") ? " shown" : "") + // its message whole too
-        (grow ? " fl-in" : "")
+        (grow ? " fl-in" : "") +
+        (head ? "" : " headless")
       }
       style={grow ?? undefined}
       id={`fl-turn-${t.n}`}
+      data-files={filesOn ? "" : undefined}
     >
-      <div className={"fl-head" + (byActor ? " by-actor" : "")}>
-        <Bubble
-          text={t.text}
-          kind={t.kind}
-          sender={t.sender}
-          title={byActor ? "" : titled(null)}
-          button={!byActor}
-          expanded={filesOn}
-          onClick={byActor ? undefined : click}
-          wrap={bashOutput(t)}
-          end={
-            <>
-              {held && !byActor ? (
-                <span
-                  className="fl-count"
-                  title={`${plural(all.length, "message")} from the agent, ${plural(t.calls || 0, "command")}`}
-                >
-                  {plural(held, "message")}
-                </span>
-              ) : null}
-              {byActor ? null : (
-                <span className="files-mark" aria-hidden="true">
-                  <StrokeIcon d={host.icons.page} size={13} />
-                </span>
-              )}
-            </>
-          }
-        />
-        {earlier && !byActor ? (
-          <span className="fl-btns">
-            <button
-              type="button"
-              className="fl-fold-btn"
-              aria-expanded={whole ? "true" : "false"}
-              title={foldTip}
-              aria-label={foldTip}
-              onClick={flip}
-            >
-              <StrokeIcon d={host.icons.chevron} size={14} />
-            </button>
-          </span>
-        ) : null}
-      </div>
-      {(t.more || []).map((m, i) => (
-        <Bubble
-          key={i}
-          text={m.text}
-          kind={m.kind}
-          sender={m.sender}
-          title={titled("Sent while the agent was working")}
-          button
-          expanded={filesOn}
-          onClick={click}
-        />
+      {head ? (
+        <div
+          className={"fl-head" + (byActor ? " by-actor" : "")}
+          onPointerEnter={() => setNear(true)}
+          onFocus={() => setNear(true)}
+        >
+          <Bubble text={t.text} kind={t.kind} sender={t.sender} title="" wrap={bashOutput(t)} />
+          {/* the user's own message alone: another agent's, or a notice, drawn as the agent's lines are, no button */}
+          {t.sender ? null : (
+            <span className="fl-btns">
+              <FilesButton d={files && files.turn === t.n ? files : null} on={filesOn} open={openFiles} />
+            </span>
+          )}
+        </div>
+      ) : null}
+      {more.map((m, i) => (
+        <Bubble key={i} text={m.text} kind={m.kind} sender={m.sender} title="Sent while the agent was working" />
       ))}
-      {filesOn ? <TurnFiles n={t.n} d={d} failed={got.failed} live={live} /> : null}
       {!whole ? null : (
         <>
           {before.length ? (
@@ -212,7 +183,7 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
               {before.slice(hidden).map(step)}
             </div>
           ) : null}
-          {shown.messages ? (t.sent || []).map((m, i) => <SentBubble key={i} m={m} />) : null}
+          {shown.agents ? (t.sent || []).map((m, i) => <SentBubble key={i} m={m} />) : null}
           {lastText < 0 ? null : (
             <Reply
               key={`m${(steps[lastText] as { i: number }).i}`}

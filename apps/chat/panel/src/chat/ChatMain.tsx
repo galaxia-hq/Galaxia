@@ -1,7 +1,8 @@
 // The Chat view's frame, for the actor given (its key, the feed's): the conversation, on top of it the bar of what it
 // shows (Tools.tsx), under it what runs in the background and what the agent made for the user to look at (Below.tsx,
-// the session's artifacts drawn by artifacts/ArtifactList.tsx); a file picked among a turn's files at its left
-// (side/FileView.tsx), over it in a narrow pane; before the first turn is stored, the actor waving hello;
+// the session's artifacts drawn by artifacts/ArtifactList.tsx); a turn's files at its left once its message's files
+// button shows them (TurnFiles.tsx: nothing there until then, nothing once closed), a file picked between them
+// (side/FileView.tsx), over the conversation in a narrow pane; before the first turn is stored, the actor waving hello;
 // before the files and the stream's view of the conversation have come, "Loading…". What the agent waits on the user
 // for, or the call it stopped on, under the conversation (asking/). It draws again by itself when what it shows
 // changes -- the stream's view of the conversation (data.ts), the turn's files (files.ts), a fold, a file picked -- and as
@@ -27,7 +28,7 @@ import { NARROW_SIDE, useSideOf, useSide, type SideOf } from "./side/store";
 import { foldsOf, useFoldsOf, useOnPage } from "./store";
 import { Talk } from "./Talk";
 import { Tools } from "./Tools";
-import { useTurnFiles } from "./TurnFiles";
+import { TurnFiles, useTurnFiles } from "./TurnFiles";
 import type { ChatFeed, FilesData } from "./types";
 import { AT_WORK, currentOf, turnsOf } from "./view";
 
@@ -200,9 +201,25 @@ function Grid({
   const background = (feed.info.background || []) as Task[];
   const arts = feed.view?.artifacts ?? []; // the session's, the latest said first (the view's)
   const acts = host.paneActs(feed.key);
+  // the turn whose files show at the left (its message's files button), fetched for it if they are not kept
+  const at = folds.filesAt;
+  const shown = useTurnFiles(feed, at, at !== null);
+  const latest = at !== null && at === turnsOf(feed).length - 1;
+  const panel =
+    at === null ? null : (
+      <ChatContext value={chat}>
+        <TurnFiles
+          n={at}
+          d={shown.d && shown.d.turn === at ? shown.d : null}
+          failed={shown.failed}
+          live={latest && feed.running}
+        />
+      </ChatContext>
+    );
   return (
     <Paths value={{ cwd: feed.info.cwd || "", home: (of || d).home || "" }}>
-      <div className={"fl-grid" + (sel ? " open" : "") + (side.narrow ? " narrow" : "")}>
+      <div className={"fl-grid" + (panel ? " side" : "") + (sel ? " open" : "") + (side.narrow ? " narrow" : "")}>
+        {panel}
         {/* the file view only while a file is picked: the conversation has the page until then */}
         {sel && picked && of ? (
           <div className="fl-pane" data-keep="files-pane">

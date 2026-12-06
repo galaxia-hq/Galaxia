@@ -1,9 +1,10 @@
 // The Chat view's own state, kept across the page's draws and across views: which latest replies a click folded, which
 // turns show all their earlier messages, the turns before the latest a click showed or folded against the setting, and
-// "Collapse all" or "Expand all" pressed last; the first turn drawn, and the turn last brought into view; the turns whose
-// files show under their message, the file picked among them, and the folders folded in their trees. Each actor's its own (`foldsOf`: every pane on the page shows its own actor's Chat): they start over when
-// the pane's files feed does (`files`, made anew each time the pane is given the actor), as they did when they were kept
-// in it. A change here draws that actor's Chat again (ChatMain.tsx reads it), nothing else of the page.
+// "Collapse all" or "Expand all" pressed last; the first turn drawn, and the turn last brought into view; the turn whose
+// files show in the panel at the left, the file picked, and the folders folded in the files' tree. Each actor's its own
+// (`foldsOf`: every pane on the page shows its own actor's Chat): they start over when the pane's files feed does
+// (`files`, made anew each time the pane is given the actor), as they did when they were kept in it. A change here
+// draws that actor's Chat again (ChatMain.tsx reads it), nothing else of the page.
 import { create, createStore, useStore, type StoreApi } from "zustand";
 
 /** The latest turns drawn at first; and how many more each pull up past the top draws. */
@@ -20,8 +21,8 @@ export interface Folds {
   /** "Collapse all" or "Expand all" pressed last: every turn as it says, but those a click changed since; null, as the
    * setting "Chat's earlier turns" has them */
   all: "collapsed" | "expanded" | null;
-  /** the turns whose files show under their message (a click on it) */
-  filesShown: ReadonlySet<number>;
+  /** the turn whose files show in the panel at the left (a click on its message); null: no panel */
+  filesAt: number | null;
   /** the first turn drawn: the latest few at first; then where the reader pulled it to, or the turn they picked */
   first: number | null;
   /** the file picked in a turn's files, shown beside the conversation, by the turn and its path; the folders folded in
@@ -49,7 +50,7 @@ interface TurnsState extends Folds {
    * messages folded away; or every turn shown whole, all its messages */
   collapseAll: () => void;
   expandAll: () => void;
-  /** a turn's files shown under its message, or folded away (`show`: which; else the other way) */
+  /** a turn's files shown in the panel at the left, or the panel closed (`show`: which; else the other way) */
   showFiles: (n: number, show?: boolean) => void;
   setFirst: (first: number) => void;
   setShown: (at: string | null) => void;
@@ -64,7 +65,7 @@ const fresh = (): Folds => ({
   opened: new Set(),
   flips: new Map(),
   all: null,
-  filesShown: new Set(),
+  filesAt: null,
   first: null,
   sel: null,
   dirs: new Set(),
@@ -102,16 +103,13 @@ const makeFolds = () =>
         return { flips };
       }),
     clearFlips: () => set({ flips: new Map(), all: null }),
-    collapseAll: () =>
-      set({ all: "collapsed", flips: new Map(), opened: new Set(), filesShown: new Set(), closed: new Set() }),
+    collapseAll: () => set({ all: "collapsed", flips: new Map(), opened: new Set(), filesAt: null, closed: new Set() }),
     expandAll: () => set({ all: "expanded", flips: new Map(), opened: new Set(), closed: new Set() }),
     showFiles: (n, show) =>
       set((st) => {
-        const filesShown = new Set(st.filesShown);
-        if (show ?? !filesShown.has(n)) filesShown.add(n);
-        else filesShown.delete(n);
-        // a file of a turn whose files fold away: closed with them
-        return { filesShown, ...(st.sel && st.sel.n === n && !filesShown.has(n) ? { sel: null } : {}) };
+        const filesAt = (show ?? st.filesAt !== n) ? n : st.filesAt === n ? null : st.filesAt;
+        // a file of a turn whose files close: closed with them
+        return { filesAt, ...(st.sel && st.sel.n === n && filesAt !== n ? { sel: null } : {}) };
       }),
     setFirst: (first) => set({ first }),
     setShown: (shown) => set({ shown }),

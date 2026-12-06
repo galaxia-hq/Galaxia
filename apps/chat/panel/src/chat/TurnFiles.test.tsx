@@ -53,10 +53,10 @@ function files(d: FilesData | null, over: { failed?: boolean; live?: boolean } =
 beforeEach(() => {
   localStorage.clear();
   useSide.setState({ hiddenKinds: new Set(["hit"]), showTmp: false, showGit: false, bgOpen: false, artOpen: false });
-  foldsOf(KEY).setState({ sel: null, dirs: new Set(), filesShown: new Set([0]) });
+  foldsOf(KEY).setState({ sel: null, dirs: new Set(), filesAt: 0 });
 });
 
-describe("a turn's files, under its message", () => {
+describe("a turn's files, in the panel at the left", () => {
   it("lists them as a tree, a chain of single folders as one row, the session's directory marked", () => {
     const { container } = files(
       data([file("/home/u/app/src/a.ts", ["edit"]), file("/home/u/app/src/b.ts", ["read"]), file("/etc/x", ["read"])]),
@@ -64,7 +64,8 @@ describe("a turn's files, under its message", () => {
     const rows = [...container.querySelectorAll(".fl-dir, .fl-file")].map((n) => n.querySelector(".name")!.textContent);
     expect(rows).toEqual(["/", "etc/", "x", "~/app/", "src/", "a.ts", "b.ts"]);
     expect(container.querySelector(".fl-dir .wd")!.textContent).toBe("cwd");
-    expect(container.querySelector(".fl-files-h > .n")!.textContent).toBe("3 files");
+    expect(container.querySelector(".fl-side .fl-h > span")!.textContent).toBe("3 files");
+    expect(container.querySelector(".fl-wd .p")!.textContent).toBe("~/app");
   });
 
   it("says they are loading, or could not be", () => {
@@ -77,8 +78,8 @@ describe("a turn's files, under its message", () => {
   it("leaves out the kinds switched off, and says why none is left", () => {
     const { container } = files(data([file("/a/hit.ts", ["hit"])]));
     expect(container.querySelector(".fl-file")).toBeNull();
-    expect(container.querySelector(".fl-files > .fv-note")!.textContent).toBe(
-      "Only 1 file of the kinds turned off above.",
+    expect(container.querySelector(".fl-scroll > .fv-note")!.textContent).toBe(
+      "Only 1 file of the kinds turned off below.",
     );
     const hits = [...container.querySelectorAll(".fl-kinds .kind")].find((b) => b.textContent === "search hit")!;
     expect(hits.getAttribute("aria-pressed")).toBe("false");
@@ -90,7 +91,7 @@ describe("a turn's files, under its message", () => {
   it("leaves out the temporary folders' and git's files until asked for", () => {
     const both = data([file("/tmp/t.txt", ["write"], { temporary: true }), file("/a/g.ts", [], { git: ["edit"] })]);
     const { container, unmount } = files(both);
-    expect(container.querySelector(".fl-files > .fv-note")!.textContent).toBe("Only 1 file git changed.");
+    expect(container.querySelector(".fl-scroll > .fv-note")!.textContent).toBe("Only 1 file git changed.");
     expect(container.querySelector("label.tmp")!.textContent).toBe("tmp (1)");
     expect(container.querySelector(".fl-kinds .kind:last-of-type")!.textContent).toBe("by git (1)");
     act(() => useSide.getState().setGit(true));
@@ -99,7 +100,7 @@ describe("a turn's files, under its message", () => {
     expect([...again.container.querySelectorAll(".fl-file .name")].map((n) => n.textContent)).toEqual(["g.ts"]);
   });
 
-  it("picks a file by a click, by its turn; folds a folder; and folds away by its button", () => {
+  it("picks a file by a click, by its turn; folds a folder; and closes by its button", () => {
     const f = file("/home/u/app/a.ts", ["edit"], { changed: [3, 1] });
     const { container } = files(data([f]));
     expect(container.querySelector(".fl-file .chg")!.textContent).toBe("+3−1");
@@ -107,8 +108,8 @@ describe("a turn's files, under its message", () => {
     expect(foldsOf(KEY).getState().sel).toEqual({ n: 0, path: "/home/u/app/a.ts" });
     fireEvent.click(container.querySelector(".fl-dir")!);
     expect(foldsOf(KEY).getState().dirs.has("/home/u/app")).toBe(true);
-    fireEvent.click(container.querySelector(".fl-files-x")!);
-    expect(foldsOf(KEY).getState().filesShown.has(0)).toBe(false);
+    fireEvent.click(container.querySelector(".fl-h .fold")!);
+    expect(foldsOf(KEY).getState().filesAt).toBeNull();
     expect(foldsOf(KEY).getState().sel).toBeNull(); // the file picked among them closed with them
   });
 });

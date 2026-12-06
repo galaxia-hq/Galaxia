@@ -1,7 +1,7 @@
 // The Chat view's turns (page.html's filesTalk; apps/chat's chat/ since A5): an earlier turn's replies folded and shown, its
 // earlier messages behind a +, the latest reply folded, the earlier turns pulled in as the reader scrolls up past the
 // top, a turn's notes and its latest call, and the folds kept across views and started over for another actor.
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { chat, chatAs, expect, galaxiaAs, galaxiaDropped, galaxiaHeld, oneProcess, PASS, test } from "./test";
 import { CLAUDE, CODEX, masks, openActor } from "./home";
 import { side, sideCard } from "./sidebar";
@@ -10,6 +10,17 @@ oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
 const talk = (page: Page) => chat(page).locator("#main .fl-talk");
 const turn = (page: Page, n: number) => chat(page).locator(`#main #fl-turn-${n}`);
+/** A turn's files button pressed (shown while the pointer is on its message): its files at the left, a folded turn
+ * opened with them. */
+const filesOf = async (t: Locator) => {
+  await t.locator(".fl-head").hover();
+  await t.locator(".fl-head .fl-files-btn").click();
+};
+/** A folded turn opened: by its files button, the files closed again by the panel's own. */
+const openTurn = async (page: Page, t: Locator) => {
+  await filesOf(t);
+  await chat(page).locator("#main .fl-side .fl-h .fold").click();
+};
 /** The turns drawn, by their numbers: each in its item box of the list (react-virtuoso's). */
 const drawn = (page: Page) =>
   talk(page)
@@ -89,35 +100,31 @@ test("keeps what the reader looks at in place as earlier turns come in above it"
 
 test("pulls earlier turns in by a key too, the focus in the conversation", async ({ page }) => {
   await openActor(page, CLAUDE);
-  await turn(page, 11).locator(".fl-user").focus();
+  await turn(page, 11).locator(".fl-files-btn").focus(); // (a message's words take no focus: its files button does)
   await page.keyboard.press("Home");
   await later(page);
   await page.keyboard.press("Home");
   await expect(chat(page).locator("#main .fl-earlier")).toHaveText("6 earlier turns · scroll up for more");
 });
 
-test("shows an earlier turn's replies and files on a click on its message; its chevron folds the replies", async ({
+test("shows an earlier turn's replies and its files at the left by its files button; again, the files alone close", async ({
   page,
 }) => {
   await openActor(page, CLAUDE);
   const t = turn(page, 13),
-    message = t.locator(".fl-head .fl-user"),
-    chevron = t.locator(".fl-head .fl-fold-btn");
+    button = t.locator(".fl-head .fl-files-btn"),
+    side = chat(page).locator("#main .fl-grid > .fl-side");
   await expect(t).toHaveClass("fl-turn folded");
-  await expect(message).toHaveAttribute("aria-expanded", "false");
-  await expect(chevron).toHaveAttribute("aria-expanded", "false");
   await expect(t.locator(".fl-reply")).toHaveCount(0);
-  await message.click();
+  await expect(t.locator(".fl-head > .fl-user")).not.toHaveAttribute("role"); // its words: no click of their own
+  await filesOf(t);
   await expect(t).toHaveClass("fl-turn shown");
-  await expect(message).toHaveAttribute("aria-expanded", "true"); // its files shown
-  await expect(t.locator(".fl-files")).toBeVisible();
+  await expect(button).toHaveAttribute("aria-pressed", "true");
+  await expect(side).toBeVisible();
   await expect(t.locator("details.fl-reply.main > .md")).toHaveText("ok");
-  await message.click(); // the files alone folded
-  await expect(t.locator(".fl-files")).toHaveCount(0);
+  await filesOf(t); // the files alone closed
+  await expect(side).toHaveCount(0);
   await expect(t).toHaveClass("fl-turn shown");
-  await chevron.click();
-  await expect(t).toHaveClass("fl-turn folded");
-  await expect(t.locator(".fl-reply")).toHaveCount(0);
 });
 
 test("shows a turn's earlier messages behind its +, and folds them again by its −", async ({ page }) => {
@@ -125,7 +132,7 @@ test("shows a turn's earlier messages behind its +, and folds them again by its 
   await pull(page);
   await expect(chat(page).locator("#main .fl-earlier")).toHaveText("6 earlier turns · scroll up for more");
   const t = turn(page, 7);
-  await t.locator(".fl-head .fl-fold-btn").click(); // its replies alone: not its files
+  await openTurn(page, t);
   const more = t.locator("button.fl-more");
   await expect(more).toHaveText("+2 earlier messages");
   await expect(more).toHaveAttribute("aria-expanded", "false");
@@ -184,7 +191,7 @@ test("shows a subagent's report among a turn's messages, folded to its line; thi
   // an earlier turn's report, named by its task
   await openActor(page, CLAUDE);
   await pull(page);
-  await turn(page, 6).locator(".fl-head .fl-user").click();
+  await openTurn(page, turn(page, 6));
   const named = turn(page, 6).locator("details.fl-reply.noted.report");
   await expect(named.locator("summary .first")).toHaveText("sleepy helper");
   await named.locator("summary").click();
@@ -212,7 +219,7 @@ test("shows an interrupted turn's latest call and how it stopped; the call opens
   await pull(page);
   await expect(earlier).toHaveCount(0);
   const asked = turn(page, 2);
-  await asked.locator(".fl-head .fl-user").click();
+  await openTurn(page, asked);
   await expect(asked.locator("details.fl-reply.call > summary")).toHaveText("●Failed:Ask: Tea or coffee?");
   await expect(asked.locator(".fl-stopped")).toHaveText("⎿Interrupted · What should Claude do instead?");
 });
@@ -306,7 +313,7 @@ test("draws the actor's first turn once stored, where the actor waved hello", as
 test("starts every turn over as the setting has them, once it is picked", async ({ page }) => {
   await openActor(page, CLAUDE);
   const t = turn(page, 13);
-  await t.locator(".fl-head .fl-user").click();
+  await openTurn(page, t);
   await expect(t).toHaveClass("fl-turn shown");
   const pick = async (which: string) => {
     await page.locator("#about-btn").click();

@@ -63,12 +63,12 @@ describe("Turns", () => {
         "fl-user crew msg",
       ]);
       expect(message.querySelector("details.fl-reply.actor-msg summary .lbl")!.textContent).toBe("Actor message:");
-      expect(t.querySelectorAll(".fl-count, .files-mark, .fl-fold-btn")).toHaveLength(0);
+      expect(t.querySelectorAll(".fl-count, .files-mark, .fl-fold-btn, .fl-files-btn")).toHaveLength(0);
       expect(t.querySelector(`#fl-m-${n}-0 .md`)!.textContent!.trim()).toBe(`Answer ${n}`); // its reply shown
     }
     // a click on it opens the message alone: no files of the turn shown
     act(() => node.querySelector<HTMLElement>("#fl-turn-4 .fl-head > .fl-user")!.click());
-    expect(foldsOf(page.feed.key).getState().filesShown.has(4)).toBe(false);
+    expect(foldsOf(page.feed.key).getState().filesAt).toBeNull();
   });
 
   it("draws the latest turns, the earlier counted above them, those before the latest two answered folded", () => {
@@ -85,22 +85,18 @@ describe("Turns", () => {
       "fl-turn",
       "fl-turn on",
     ]);
-    // each message a button showing its turn's files (a folded turn opened with them); before the latest, a chevron
-    // beside it folding or showing the turn's replies
+    // each message its words alone, no click of its own; beside it its files button (shown on hover)
     const folded = node.querySelector("#fl-turn-4 .fl-head > .fl-user")!;
-    expect(folded.tagName).toBe("BUTTON");
-    expect(folded.getAttribute("aria-expanded")).toBe("false");
-    expect(folded.getAttribute("title")).toBe("Show this turn's replies and files");
-    expect(node.querySelector("#fl-turn-4 .fl-fold-btn")!.getAttribute("title")).toBe("Show this turn's replies");
+    expect(folded.tagName).toBe("DIV");
+    expect(folded.getAttribute("role")).toBeNull();
     expect(node.querySelector("#fl-turn-4 .fl-reply")).toBeNull();
-    const shown = node.querySelector("#fl-turn-6 .fl-head > .fl-user")!;
-    expect(shown.getAttribute("title")).toBe("Show this turn's files");
-    expect(node.querySelector("#fl-turn-6 .fl-fold-btn")!.getAttribute("title")).toBe("Fold this turn to your message");
+    const files = node.querySelector("#fl-turn-4 .fl-head .fl-files-btn")!;
+    expect(files.getAttribute("aria-pressed")).toBe("false");
+    expect(files.getAttribute("title")).toBe("This turn's files. Show them at the left");
     const latest = node.querySelector("#fl-turn-7 .fl-head > .fl-user")!;
-    expect(latest.tagName).toBe("BUTTON");
-    expect(latest.getAttribute("title")).toBe("Show this turn's files");
-    expect(node.querySelector("#fl-turn-7 .fl-fold-btn")).toBeNull();
-    expect(latest.querySelector(".fl-count")!.textContent).toBe("1 message");
+    expect(latest.tagName).toBe("DIV");
+    expect(node.querySelector("#fl-turn-7 .fl-head .fl-files-btn")).not.toBeNull();
+    expect(node.querySelector(".fl-fold-btn, .fl-count")).toBeNull();
     const main = node.querySelector<HTMLDetailsElement>("#fl-m-7-0")!;
     expect(main.open).toBe(true);
     expect(main.querySelector(".md")!.textContent!.trim()).toBe("Answer 7");
@@ -126,25 +122,26 @@ describe("Turns", () => {
     expect(node.querySelectorAll(".fl-done").length).toBe(1);
   });
 
-  it("shows an earlier turn's replies by its chevron, kept as turns come; the setting picked again starts over", () => {
+  it("opens an earlier turn with its files by its files button, kept as turns come; the setting picked again starts over", () => {
     const { page } = testPage(turns(5));
     const node = page.draw();
-    const message = () => node.querySelector<HTMLElement>("#fl-turn-1 .fl-fold-btn")!;
-    act(() => message().click());
+    const button = () => node.querySelector<HTMLElement>("#fl-turn-1 .fl-files-btn")!;
+    act(() => button().click());
     expect(node.querySelector("#fl-turn-1")!.className).toBe("fl-turn shown");
-    expect(message().getAttribute("aria-expanded")).toBe("true");
+    expect(node.querySelector("#fl-turn-1")!.hasAttribute("data-files")).toBe(true);
+    expect(button().getAttribute("aria-pressed")).toBe("true");
     expect(node.querySelector("#fl-m-1-0")).not.toBeNull();
-    expect(node.querySelector("#fl-files-1")).toBeNull(); // the replies alone: not its files
+    // again: the files closed alone, the turn left open
+    act(() => button().click());
+    expect(node.querySelector("#fl-turn-1")!.hasAttribute("data-files")).toBe(false);
+    expect(node.querySelector("#fl-turn-1")!.className).toBe("fl-turn shown");
     page.draw(withTurns(turns(6)));
     expect(node.querySelector("#fl-turn-1")!.className).toBe("fl-turn shown");
     clearFlips();
     page.draw();
     expect(node.querySelector("#fl-turn-1")!.className).toBe("fl-turn folded");
-    // under "Whole", every turn shown; a click folds one
     page.draw({ earlierTurns: "whole" });
     expect(node.querySelector("#fl-turn-1")!.className).toBe("fl-turn");
-    act(() => message().click());
-    expect(node.querySelector("#fl-turn-1")!.className).toBe("fl-turn folded");
   });
 
   it("shows a turn's earlier messages behind its +, and folds them again by its −", () => {
@@ -246,7 +243,6 @@ describe("Turns", () => {
     expect(call.querySelector("summary")!.textContent).toBe("●Failed:ls -la");
     expect(call.querySelector(".dot")!.className).toBe("dot err");
     expect(call.querySelector(".cv.err pre.out")!.textContent).toBe("denied");
-    expect(node.querySelector(".fl-count")!.getAttribute("title")).toBe("3 messages from the agent, 0 commands");
   });
 
   it("says how the latest call is: running, waiting for the user, stopped, or ran", () => {
@@ -428,7 +424,7 @@ describe("Turns", () => {
     expect(node.querySelector(".fl-user.joined")).toBeNull();
     const later = node.querySelector("#fl-turn-0 > .fl-user")!; // (after the turn's own, which is in its head)
     expect(later.textContent).toBe("Also this.");
-    expect(later.getAttribute("title")).toBe("Sent while the agent was working. Show this turn's files");
+    expect(later.getAttribute("title")).toBe("Sent while the agent was working");
     expect(node.querySelector("#fl-turn-1 > .fl-user")!.textContent).toBe("And that.");
   });
 

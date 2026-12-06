@@ -1,12 +1,13 @@
 // What the Chat view's conversation shows of each turn, as the reader asks: its files under its message, on a click on it
 // (a folded turn opened with them; again, the files alone folded); the agent's messages, thoughts and commands as the
-// switches on top say, the commands among the messages in the order they came; every turn folded or shown whole at once.
-import { act } from "@testing-library/react";
+// switches on top say, the commands among the messages in the order they came and of the kinds ticked, other agents'
+// messages and notices; every turn folded or shown whole at once.
+import { act, fireEvent } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { commandOf, replyOf, turnFileOf } from "../core/api/testing";
 import { loadVendored } from "@galaxia/ui/testing";
 import { filesClient, filesKey } from "./files";
-import { useShown } from "./shown";
+import { cmdKind, senderShown, useShown } from "./shown";
 import { foldsOf } from "./store";
 import { AT, testPage, turn, withTurns } from "./testing";
 import { filesOfTurn } from "./TurnFiles";
@@ -21,7 +22,10 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW * 1000);
   localStorage.clear();
-  useShown.setState({ on: { messages: true, thoughts: true, commands: false } });
+  useShown.setState({
+    on: { messages: true, thoughts: true, commands: false, agents: true, notices: true },
+    hiddenCmds: new Set(),
+  });
   filesClient.clear();
 });
 afterEach(() => {
@@ -30,7 +34,7 @@ afterEach(() => {
 });
 
 describe("what a turn shows", () => {
-  it("shows a turn's files under its message on a click, a folded turn opened with them; again, the files alone fold", () => {
+  it("shows a turn's files at the left by its files button, a folded turn opened with them; again, the panel alone closes", () => {
     const ts = turns(5);
     const { page } = testPage(ts);
     const files = (n: number) => ({
@@ -40,28 +44,34 @@ describe("what a turn shows", () => {
     });
     filesClient.setQueryData(filesKey(filesOfTurn(page.feed, 1)), files(1));
     const node = page.draw();
-    const message = () => node.querySelector<HTMLElement>("#fl-turn-1 .fl-head > .fl-user")!;
-    act(() => message().click());
+    const side = () => document.querySelector<HTMLElement>(".fl-grid > .fl-side");
+    expect(side()).toBeNull(); // no panel, nor any bar, until a turn's files are asked for
+    const button = () => node.querySelector<HTMLElement>("#fl-turn-1 .fl-files-btn")!;
+    // the pointer on the message: its files fetched (here: kept), what they hold said on its button
+    act(() => {
+      node.querySelector("#fl-turn-1 .fl-head")!.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
+    });
+    expect(button().getAttribute("title")).toBe("2 files: 1 read, 1 edited. Show them at the left");
+    act(() => button().click());
     expect(node.querySelector("#fl-turn-1")!.className).toBe("fl-turn shown"); // opened with them
-    expect(message().getAttribute("aria-expanded")).toBe("true");
-    expect(message().getAttribute("title")).toBe("Fold this turn's files");
-    const box = node.querySelector("#fl-turn-1 > .fl-files")!;
-    expect(box.querySelector(".fl-files-h > .n")!.textContent).toBe("2 files");
-    expect([...box.querySelectorAll(".fl-file .name")].map((n) => n.textContent)).toEqual(["a.ts", "b.ts"]);
-    // a file clicked: picked, by its turn; the files folded: it closed with them
-    act(() => box.querySelector<HTMLElement>(".fl-file")!.click());
+    expect(button().getAttribute("aria-pressed")).toBe("true");
+    expect(side()!.dataset.turn).toBe("1");
+    expect(side()!.querySelector(".fl-h > span")!.textContent).toBe("2 files");
+    expect([...side()!.querySelectorAll(".fl-file .name")].map((n) => n.textContent)).toEqual(["a.ts", "b.ts"]);
+    expect(document.querySelector(".fl-grid")!.classList.contains("side")).toBe(true);
+    // a file clicked: picked, by its turn, opened between them; the files closed: it closed with them
+    act(() => side()!.querySelector<HTMLElement>(".fl-file")!.click());
     expect(foldsOf(page.feed.key).getState().sel).toEqual({ n: 1, path: "/home/u/app/a.ts" });
-    act(() => message().click());
-    expect(node.querySelector("#fl-turn-1 > .fl-files")).toBeNull();
+    expect(document.querySelector(".fl-grid > .fl-pane")).not.toBeNull();
+    act(() => button().click());
+    expect(side()).toBeNull();
     expect(node.querySelector("#fl-turn-1")!.className).toBe("fl-turn shown"); // the turn stays open
     expect(foldsOf(page.feed.key).getState().sel).toBeNull();
-    // the latest's: the page's files until its own come
-    act(() => node.querySelector<HTMLElement>("#fl-turn-4 .fl-head > .fl-user")!.click());
-    expect(node.querySelector("#fl-turn-4 .fl-files .fv-note")!.textContent).toBe(
-      "The agent touched no files in this turn.",
-    );
-    act(() => node.querySelector<HTMLElement>("#fl-turn-4 .fl-files-x")!.click());
-    expect(node.querySelector("#fl-turn-4 .fl-files")).toBeNull();
+    // the latest's: the page's files until its own come; closed by the panel's own button
+    act(() => node.querySelector<HTMLElement>("#fl-turn-4 .fl-files-btn")!.click());
+    expect(side()!.querySelector(".fv-note")!.textContent).toBe("The agent touched no files in this turn.");
+    act(() => side()!.querySelector<HTMLElement>(".fl-h .fold")!.click());
+    expect(side()).toBeNull();
   });
 
   it("shows what the switches on top say: the messages, the thoughts, the commands among them in order", () => {
@@ -74,7 +84,10 @@ describe("what a turn shows", () => {
       ],
     });
     const { page } = testPage([t]);
-    const d = { ...withTurns([t]).data!, turn: 0, commands: [commandOf("ls"), commandOf("cat a", { error: true })] };
+    const shell = { view: { shape: "shell" } },
+      read = { view: { shape: "read" } };
+    const commands = [commandOf("ls", { call: shell }), commandOf("cat a", { error: true, call: read })];
+    const d = { ...withTurns([t]).data!, turn: 0, commands };
     filesClient.setQueryData(filesKey(filesOfTurn(page.feed, 0)), d);
     const node = page.draw();
     const steps = () =>
@@ -88,6 +101,11 @@ describe("what a turn shows", () => {
     act(() => more.click());
     expect(steps()).toEqual(["Let me look.", "ls", "Looked.", "cat a", "Done."]);
     expect(node.querySelector("#fl-cmd-0-1 .lbl")!.textContent).toBe("Failed:");
+    // a kind of command left out: the others by their places still
+    act(() => useShown.getState().setCmd("shell", false));
+    expect(steps()).toEqual(["Let me look.", "Looked.", "cat a", "Done."]);
+    expect(JSON.parse(localStorage.getItem("ag-platform-chat-cmd-kinds-hidden")!)).toEqual(["shell"]);
+    act(() => useShown.getState().setCmd("shell", true));
     act(() => useShown.getState().set("thoughts", false));
     expect(steps()).toEqual(["ls", "Looked.", "cat a", "Done."]);
     act(() => useShown.getState().set("messages", false));
@@ -96,7 +114,75 @@ describe("what a turn shows", () => {
       messages: false,
       thoughts: false,
       commands: true,
+      agents: true,
+      notices: true,
     });
+  });
+
+  it("leaves out other agents' messages and the notices while their switches are off, the replies to them drawn", () => {
+    const from = (f: string, more = {}) => ({ from: f, id: null, name: "Coordinator", text: "Do it.", ...more });
+    const ts = [
+      turn(0, { sender: from("coordinator"), replies: [replyOf({ kind: "text", text: "On it." })] }),
+      turn(1, { sender: from("app", { by_user: false, kind: "command_ended" }), replies: [] }),
+      turn(2, {
+        sent: [{ text: "Please check.", kind: "send" } as never],
+        replies: [replyOf({ kind: "report", name: "helper", text: "ok" }), replyOf({ kind: "text", text: "Done." })],
+      }),
+    ];
+    const { page } = testPage(ts, { earlierTurns: "whole" });
+    const node = page.draw();
+    const heads = () => drawnTurns(node).map((t) => !!t.querySelector(":scope > .fl-head"));
+    expect(heads()).toEqual([true, true, true]);
+    expect(node.querySelector("#fl-turn-2 .fl-reply.noted.report")).not.toBeNull();
+    act(() => useShown.getState().set("agents", false));
+    expect(heads()).toEqual([false, true, true]);
+    expect(node.querySelector("#fl-turn-0")!.classList.contains("headless")).toBe(true);
+    expect(node.querySelector("#fl-turn-0 .fl-reply.main .md")!.textContent!.trim()).toBe("On it."); // the reply stays
+    expect(node.querySelector("#fl-turn-2 .fl-reply.noted.report")).toBeNull();
+    act(() => useShown.getState().set("notices", false));
+    expect(heads()).toEqual([false, false, true]);
+    // who a message is from, by its switch; a command's kind, by its view
+    expect(senderShown(null)).toBeNull();
+    expect(senderShown(from("actor"))).toBe("agents");
+    expect(senderShown(from("update"))).toBe("notices");
+    expect(senderShown(from("app", { by_user: true }))).toBe("notices"); // as its bubble draws it: an app's notice
+    expect(cmdKind(commandOf("x", { call: { view: { shape: "patch" } } }))).toBe("edit");
+    expect(cmdKind(commandOf("x", { loaded: true }))).toBe("skill");
+    expect(cmdKind(commandOf("x", { call: { name: "mcp__thing" } }))).toBe("other");
+  });
+
+  it("draws the switches as boxes on top, Commands' kinds in a list under its caret", () => {
+    const { page } = testPage(turns(2));
+    page.draw();
+    const bar = document.querySelector<HTMLElement>(".fl-tools")!;
+    const box = (k: string) => bar.querySelector<HTMLInputElement>(`[data-shown=${k}] input`)!;
+    expect([...bar.querySelectorAll(".fl-show .w")].map((n) => n.textContent)).toEqual([
+      "Messages",
+      "Thoughts",
+      "Commands",
+      "Other agents",
+      "Notices",
+    ]);
+    expect([box("messages").checked, box("commands").checked]).toEqual([true, false]);
+    act(() => fireEvent.click(box("commands")));
+    expect(useShown.getState().on.commands).toBe(true);
+    act(() => fireEvent.click(bar.querySelector<HTMLElement>(".fl-caret")!));
+    const kinds = [...bar.querySelectorAll<HTMLInputElement>(".fl-kinds-pop input")];
+    expect([...bar.querySelectorAll(".fl-kind")].map((n) => n.textContent)).toEqual([
+      "Shell",
+      "Reads",
+      "Edits",
+      "Searches",
+      "Web",
+      "Subagents",
+      "Skills",
+      "Other tools",
+    ]);
+    act(() => fireEvent.click(kinds[1]));
+    expect(useShown.getState().hiddenCmds.has("read")).toBe(true);
+    expect(box("commands").indeterminate).toBe(true); // some kinds left out
+    act(() => fireEvent.keyDown(document, { key: "Escape" }));
+    expect(bar.querySelector(".fl-kinds-pop")).toBeNull();
   });
 
   it("folds every earlier turn, or shows every turn whole, at once", () => {

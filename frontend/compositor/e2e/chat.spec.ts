@@ -23,17 +23,24 @@ test("shows a `!` command as a bash bubble, its output under it", async ({ page 
   await expect(chat(page).locator("#main")).toContainText("bang");
 });
 
-test("opens a folded turn and its files on a click, and folds the files alone again", async ({ page }) => {
+test("opens a turn's files at the left by its files button, shown on hover, and closes them alone", async ({
+  page,
+}) => {
   await openActor(page, CLAUDE);
   const main = chat(page).locator("#main");
-  const turn = main.getByText("Reply with just: ok", { exact: true });
-  await turn.click();
-  await expect(main).toContainText("ok");
-  const box = main.locator(".fl-turn:has(.fl-files) .fl-files");
-  await expect(box).toBeVisible();
+  const head = main.locator(".fl-head", { hasText: "Reply with just: ok" });
+  await expect(main.locator(".fl-side")).toHaveCount(0); // no panel, nor bar, until asked
+  await head.hover();
+  const button = head.locator(".fl-files-btn");
+  await expect(button).toBeVisible();
+  await button.click();
+  await expect(main).toContainText("ok"); // the folded turn opened with them
+  const side = main.locator(".fl-grid > .fl-side");
+  await expect(side).toBeVisible();
   await expect(main).toHaveScreenshot("chat-turn-open.png", { mask: masks(page) });
-  await turn.click();
-  await expect(box).toHaveCount(0);
+  await head.hover();
+  await button.click();
+  await expect(side).toHaveCount(0);
   await expect(main).toContainText("ok"); // the turn still open
 });
 
@@ -41,11 +48,19 @@ test("shows the agent's commands among its messages, and folds or shows every tu
   await openActor(page, CLAUDE);
   const main = chat(page).locator("#main");
   const tools = main.locator(".fl-tools");
-  await expect(tools.locator(".fl-show")).toHaveText(["Messages", "Thoughts", "Commands"]);
-  await tools.getByRole("button", { name: "Commands" }).click();
-  await expect(tools.getByRole("button", { name: "Commands" })).toHaveAttribute("aria-pressed", "true");
+  await expect(tools.locator(".fl-show")).toHaveText(["Messages", "Thoughts", "Commands", "Other agents", "Notices"]);
+  const commands = tools.getByRole("checkbox", { name: "Commands" });
+  await commands.check();
+  await expect(commands).toBeChecked();
   await expect(main.locator(".fl-step").first()).toBeVisible();
   await expect(main).toHaveScreenshot("chat-commands.png", { mask: masks(page) });
+  // its kinds: Skills left out, the skills loaded gone
+  await tools.getByRole("button", { name: "Which kinds of command" }).click();
+  await expect(tools.locator(".fl-kinds-pop")).toBeVisible();
+  await expect(main).toHaveScreenshot("chat-command-kinds.png", { mask: masks(page) });
+  await tools.getByRole("checkbox", { name: "Skills" }).uncheck();
+  await expect(main.locator(".fl-step")).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await tools.getByRole("button", { name: "Expand all" }).click();
   await expect(main.locator(".fl-turn.folded")).toHaveCount(0);
   await tools.getByRole("button", { name: "Collapse all" }).click();

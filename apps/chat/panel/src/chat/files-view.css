@@ -4,6 +4,9 @@
 .files .fl-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
 /* a file picked: it at the left, the conversation at the right */
 .files .fl-grid.open { grid-template-columns: minmax(0, 1fr) minmax(300px, 420px); }
+/* a turn's files shown (its message's files button): they at the left; a file picked, between them and the conversation */
+.files .fl-grid.side { grid-template-columns: minmax(220px, 320px) minmax(0, 1fr); }
+.files .fl-grid.side.open { grid-template-columns: minmax(200px, 280px) minmax(0, 1fr) minmax(240px, 340px); }
 /* --lh: a line of the conversation, which a reply's dot and its first line share */
 /* the conversation's column: on top, the bar of what it shows; under it, what runs in the background and what the agent
    waits on the user for (askingNote) */
@@ -38,45 +41,33 @@
   border-radius: 8px; padding: 6px 12px; font: inherit; line-height: var(--lh); color: var(--ink); }
 .files .fl-user .tx { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
 .files .fl-turn.on .fl-user .tx, .files .fl-turn.shown .fl-user .tx { -webkit-line-clamp: unset; }
-/* the message a button: a click shows the turn's files under it (a folded turn opened with them), again folds them; the
-   files' mark at the end of its first line, lit while they show. Before the latest, at the right of the message, clear of
-   its band, the chevron that shows or folds the turn's replies alone. */
+/* the message: words alone, no click of its own. At its right, while the pointer is on it (or its files are open), its
+   files button: their mark and what they hold, short; a click opens them at the left */
 .files :is(button.fl-user, .fl-user[role="button"]) { cursor: pointer; }
 .files button.fl-user:hover { background: color-mix(in srgb, var(--s7) 17%, var(--surface)); border-color: color-mix(in srgb, var(--s7) 55%, transparent); }
 .files .fl-bash > button.fl-user.bash:hover { background: color-mix(in srgb, var(--term-bash) 7%, transparent); }
 .files .fl-user > .tx { flex: 1 1 auto; }   /* its words wide as the band: the count and the chevron at its end */
 /* the count and the files' mark on its first line, however many lines it runs to: by the chevron, the top row's */
-.files .fl-user .files-mark { flex: none; align-self: flex-start; height: var(--lh); display: grid; place-items: center; color: var(--muted);
-  opacity: .55; }
-.files .fl-user:hover .files-mark { opacity: 1; }
-.files .fl-user[aria-expanded="true"] .files-mark { opacity: 1; color: var(--md-link); }
-.files .fl-user .fl-count { flex: none; align-self: flex-start; font-size: var(--fs-meta); line-height: var(--lh); color: var(--muted); white-space: nowrap;
-  font-variant-numeric: tabular-nums; }
 .files .fl-turn.folded { padding-top: 3px; padding-bottom: 3px; }
 .files .fl-head { position: relative; }
-.files .fl-head:has(> .fl-btns) > .fl-user, .files .fl-head:has(> .fl-btns) > :is(.fl-bash, .fl-crew) > .fl-user { padding-right: 40px; }
 .files .fl-btns { position: absolute; top: 3px; right: 4px; display: flex; }
 .files .fl-btns button { width: 28px; height: calc(var(--lh) + 6px); padding: 0; border: 0; border-radius: 6px; background: none;
   color: var(--muted); cursor: pointer; display: grid; place-items: center; }
 /* on the message's violet band: a wash under the pointer; the chevron turned down while the replies show */
 .files .fl-btns button:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 10%, transparent); }
-.files .fl-fold-btn svg { transition: transform .15s; }
-.files .fl-fold-btn[aria-expanded="true"] svg { transform: rotate(90deg); }
-/* a turn's files, under its message: a box of their own -- their count, the kinds switched in their legend, a fold --
-   and the files as a tree, scrolled past a few screens' lines */
-.files .fl-files { margin: 6px 0 2px; border: 1px solid var(--ring); border-radius: 8px; background: var(--surface); font-size: var(--fs-meta);
-  --lh: 18px; line-height: var(--lh); }
-.files .fl-files-h { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; padding: 5px 6px 5px 12px; color: var(--muted); }
-.files .fl-files-h > .n { flex: none; font-size: var(--fs-label); text-transform: uppercase; letter-spacing: .05em; }
-.files .fl-files-h > .fl-legend { flex: 1 1 auto; min-width: 0; }
-.files .fl-files-h > .fv-note { flex: 1; padding: 0; }
-.files .fl-files-h .tmp { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
-.files .fl-files-h .tmp:hover { color: var(--ink-2); } .files .fl-files-h .tmp input { margin: 0; }
-.files .fl-files-x { flex: none; margin-left: auto; display: inline-grid; place-items: center; width: var(--ib); height: var(--ib); padding: 0;
-  background: none; border: 0; border-radius: 6px; color: var(--muted); cursor: pointer; }
-.files .fl-files-x:hover { background: var(--wash); color: var(--ink); }
-.files .fl-files-tree { max-height: 320px; overflow: auto; padding: 2px 0 6px; border-top: 1px solid var(--grid); }
-.files .fl-files > .fv-note { padding: 4px 12px 8px; }
+.files .fl-head > .fl-btns { opacity: 0; pointer-events: none; transition: opacity .12s; }
+.files .fl-head:hover > .fl-btns, .files .fl-head:focus-within > .fl-btns, .files .fl-btns:has([aria-pressed="true"]) {
+  opacity: 1; pointer-events: auto; }
+@media (hover: none) { .files .fl-head > .fl-btns { opacity: 1; pointer-events: auto; } }
+.files .fl-btns button.fl-files-btn { width: auto; min-width: 28px; max-width: 160px; overflow: hidden; display: inline-flex; align-items: center;
+  justify-content: center; gap: 5px; padding: 0 7px; font: var(--fs-label) var(--mono); white-space: nowrap; color: var(--ink-2);
+  background: var(--surface); border: 1px solid var(--ring); }
+.files .fl-btns button.fl-files-btn:hover { background: var(--surface); border-color: var(--axis); color: var(--ink); }
+.files .fl-btns button.fl-files-btn[aria-pressed="true"] { background: var(--surface); border-color: var(--axis); color: var(--ink); }
+.files .fl-files-btn > svg { flex: none; }
+.files .fl-files-btn .chg-a { color: var(--term-ok); } .files .fl-files-btn .chg-r { color: var(--term-err); }
+/* the turn whose files show at the left: a grey line at its left */
+.files .fl-turn[data-files] { box-shadow: inset 2px 0 0 var(--muted); }
 /* a command among a turn's messages: a line as its latest call is (LastCall), opened to the files it touched */
 .files .fl-reply.call > .fl-cmd-files { margin: 4px 0 2px 15px; }
 .files .fl-loading { margin: 4px 0 0 17px; font-style: italic; }
@@ -122,7 +113,7 @@
 .files :is(button.fl-user, .fl-user[role="button"]).crew.msg:hover { background: none; }
 .files .fl-user.crew.msg > .fl-reply { flex: 1 1 auto; min-width: 0; margin: 4px 0 0 2px; }
 .files .fl-reply.actor-msg > summary { font-size: var(--fs-ui); color: var(--muted); }
-.files .fl-reply.actor-msg > summary .dot, .files .fl-reply.actor-msg[open] > summary .dot { color: var(--s5); }
+.files .fl-reply.actor-msg > summary .dot, .files .fl-reply.actor-msg[open] > summary .dot { color: var(--k-agent); }
 .files .fl-reply.actor-msg > summary .lbl { flex: none; color: var(--muted); font-style: italic; }
 .files .fl-reply.actor-msg > .msg-route { margin: 1px 0 3px 15px; font-size: var(--fs-meta); color: var(--muted); }
 .files .fl-reply.actor-msg > .msg-route b { font-weight: 600; color: var(--ink-2); }
@@ -183,7 +174,7 @@
 .files .fl-user.crew.notice { background: none; border-color: transparent; padding-top: 3px; padding-bottom: 3px; }
 .files .fl-user.crew.notice .tx { gap: 8px; }
 .files .notice-mark { width: 16px; height: 16px; flex: none; margin-top: calc((var(--lh) - 16px) / 2); }
-.files .notice-mark.none { width: 6px; height: 6px; margin: calc((var(--lh) - 6px) / 2) 5px 0; border-radius: 50%; background: var(--muted); }
+.files .notice-mark.none { width: 6px; height: 6px; margin: calc((var(--lh) - 6px) / 2) 5px 0; border-radius: 1.5px; background: var(--k-notice); }
 .files .notice-line { color: var(--muted); font-size: var(--fs-ui); }
 .files .notice-line .crew-from { font-size: inherit; color: var(--ink-2); }
 .files .notice-line a { color: inherit; }
@@ -202,13 +193,20 @@
 .files .fl-reply > summary .dot { flex: none; color: var(--muted); font-size: 9px; line-height: var(--lh); }
 .files .fl-reply > summary .first { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .files .fl-reply > summary:hover .first { color: var(--ink); }
-.files .fl-reply[open] > summary .dot { color: var(--ink-2); } .files .fl-reply > summary:hover .dot { color: var(--s1); }
+/* each kind of line its colour -- the switch on top that shows it in the same (Tools.tsx) -- and none of them blue on
+   hover: the agent's messages red-orange, its thoughts a violet ring, its commands green (failed red, running amber,
+   by how they went), other agents' pink, notices an amber square. Shapes and their words ("Thought:", "Ran:", "Actor
+   message:") tell them apart where colours don't. */
+.files { --k-msg: var(--s2); --k-th: var(--s7); --k-cmd: var(--good); --k-agent: var(--s5); --k-notice: var(--s4); }
+.files .fl-reply:not(.thought, .call, .noted, .actor-msg) > summary .dot { color: var(--k-msg); }
+.files .fl-reply.thought > summary .dot { color: transparent; -webkit-text-stroke: 1.3px var(--k-th); }
+.files .fl-reply.noted > summary .dot { color: var(--k-agent); }
 .files .fl-reply[open] > summary .first { display: none; }
 .files .fl-reply > .md { margin: calc(-1 * var(--lh)) 0 6px 15px; }
 /* a turn's last message, whole, in the page's ink; the ones before it smaller and quieter, each folded to a line,
    the latest few shown and the earlier behind "+ N earlier messages" (folded again by its "−") */
 .files .fl-reply.main { margin-top: 6px; color: var(--ink); }
-.files .fl-reply.main > summary .dot, .files .fl-reply.main[open] > summary .dot { color: var(--ink); }
+
 .files .fl-minor { font-size: var(--fs-ui); --lh: 18px; color: var(--muted); }
 .files .fl-minor .fl-reply { color: var(--ink-2); }
 .files .fl-minor .fl-reply:not([open]) > summary .first { color: var(--muted); }
@@ -712,17 +710,43 @@ svg.stage.arriving { transform-origin: 30% 90%; animation: w-arrive .55s cubic-b
    panel open above the panes, the pane's head's icons at its other end (PaneActs), the head itself hidden */
 .files .fl-tools { flex: none; display: flex; align-items: center; gap: 4px 10px; min-width: 0; padding: 4px 8px 4px 10px;
   border-bottom: 1px solid var(--grid); font-size: var(--fs-meta); container: tools / inline-size; }
-.files .fl-shown { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
-.files .fl-show { margin: 0; padding: 2px 9px; font: inherit; line-height: 18px; color: var(--muted); background: none;
-  border: 1px dashed var(--ring); border-radius: 999px; cursor: pointer; white-space: nowrap; }
-.files .fl-show:hover { color: var(--ink-2); background: var(--wash); }
-.files .fl-show[aria-pressed="true"] { color: var(--ink); background: var(--selected); border-style: solid; border-color: transparent; }
-.files .fl-alls { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; }
-.files .fl-all { display: inline-flex; align-items: center; gap: 4px; height: var(--ib); margin: 0; padding: 0 7px; font: inherit;
+.files .fl-shown { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 2px 4px; min-width: 0; }
+.files .fl-shown > .lbl { color: var(--muted); margin-right: 2px; }
+/* each switch a box ticked or not, its mark and its name: dimmer while off */
+.files .fl-show-at { position: relative; display: inline-flex; align-items: center; }
+.files .fl-show { display: inline-flex; align-items: center; gap: 5px; padding: 2px 5px; border-radius: 6px; color: var(--ink-2);
+  line-height: 18px; white-space: nowrap; cursor: pointer; user-select: none; }
+.files .fl-show:hover { background: var(--wash); color: var(--ink); }
+.files .fl-show input { margin: 0; width: 13px; height: 13px; accent-color: var(--k, var(--s1)); cursor: pointer; }
+.files .fl-show-at[data-shown="messages"] { --k: var(--k-msg); } .files .fl-show-at[data-shown="thoughts"] { --k: var(--k-th); }
+.files .fl-show-at[data-shown="commands"] { --k: var(--k-cmd); } .files .fl-show-at[data-shown="agents"] { --k: var(--k-agent); }
+.files .fl-show-at[data-shown="notices"] { --k: var(--k-notice); }
+.files .fl-show > svg { color: var(--k); }
+.files .fl-show > svg { flex: none; }
+.files .fl-show:has(input:not(:checked)) { color: var(--muted); }
+.files .fl-show:has(input:not(:checked)) > svg { opacity: .55; }
+/* beside Commands, its caret: the kinds of command, a list of their own under it */
+.files .fl-caret { display: inline-grid; place-items: center; width: 18px; height: 22px; margin: 0 0 0 -3px; padding: 0; border: 0;
+  border-radius: 5px; background: none; color: var(--muted); cursor: pointer; }
+.files .fl-caret:hover, .files .fl-caret[aria-expanded="true"] { background: var(--wash); color: var(--ink); }
+.files .fl-kinds-at { position: relative; display: inline-flex; }
+.files .fl-kinds-pop { position: absolute; top: calc(100% + 4px); left: -40px; z-index: 8; display: flex; flex-direction: column; min-width: 150px;
+  padding: 4px; background: var(--surface); border: 1px solid var(--ring); border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.18); }
+.files .fl-kind { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 5px; color: var(--ink); cursor: pointer; }
+.files .fl-kind:hover { background: var(--wash); }
+.files .fl-kind input { margin: 0; accent-color: var(--k-cmd); cursor: pointer; }
+/* at its other end, Collapse all · Expand all: quiet words (their icons alone where the bar is narrow) */
+.files .fl-alls { display: inline-flex; align-items: center; gap: 0; margin-left: auto; color: var(--muted); }
+.files .fl-all { display: inline-flex; align-items: center; gap: 4px; height: 24px; margin: 0; padding: 0 6px; font: inherit;
   color: var(--ink-2); background: none; border: 0; border-radius: 6px; cursor: pointer; white-space: nowrap; }
 .files .fl-all:hover, .files .fl-all:focus-visible { background: var(--wash); color: var(--ink); }
-.files .fl-all > svg { flex: none; color: var(--muted); }
-@container tools (max-width: 470px) { .files .fl-all > .w { display: none; } .files .fl-all { width: var(--ib); padding: 0; justify-content: center; } }
+.files .fl-all > svg { display: none; flex: none; color: var(--muted); }
+@container tools (max-width: 640px) { .files .fl-show > .w { display: none; } .files .fl-shown > .lbl { display: none; } }
+@container tools (max-width: 400px) { .files .fl-all > .w, .files .fl-alls > .sep { display: none; } .files .fl-all > svg { display: block; }
+  .files .fl-all { width: var(--ib); padding: 0; justify-content: center; } }
+/* a turn whose message is left out (another agent's, a notice) and shows nothing else: a line's room, as one */
+.files .fl-turn.headless { min-height: 1px; }
+.files .fl-turn.headless.folded { padding: 0; }
 .files .fl-acts { flex: none; display: flex; align-items: center; gap: 2px; padding-left: 8px; border-left: 1px solid var(--grid); }
 .files .fl-act { display: inline-flex; align-items: center; justify-content: center; width: var(--ib); height: var(--ib); padding: 0;
   border: 0; border-radius: 5px; background: none; color: var(--ink-2); font-size: 16px; line-height: 1; cursor: pointer; }
@@ -733,7 +757,18 @@ svg.stage.arriving { transform-origin: 30% 90%; animation: w-arrive .55s cubic-b
 /* under the conversation, what runs in the background (and the agent's artifacts): a section folded to its heading,
    opened by a click to its tasks, listed as commands are, up to 40% of the column */
 .files .fl-below { flex: none; display: flex; flex-direction: column; min-height: 0; max-height: 40%; border-top: 1px solid var(--ring); }
+.files .fl-side { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; border-right: 1px solid var(--ring); }
 .files .fl-sec { display: flex; flex-direction: column; min-height: 0; }
+.files .fl-sec.files-sec { flex: 1 1 auto; overflow: hidden; }
+.files .fl-sec > .fl-legend { flex: none; padding: 6px 12px 8px; border-top: 1px solid var(--ring); }
+.files .fl-h .fold { flex: none; display: inline-grid; place-items: center; width: var(--ib); height: var(--ib); margin: -6px -8px -6px auto; padding: 0;
+  background: none; border: 0; border-radius: 7px; color: var(--muted); cursor: pointer; }
+.files .fl-h .tmp + .fold { margin-left: 0; }
+.files .fl-h .fold:hover { background: var(--wash); color: var(--ink); }
+/* where the session works, under the files' heading */
+.files .fl-wd { flex: none; display: flex; align-items: baseline; gap: 6px; padding: 0 12px 6px; font-size: var(--fs-meta); color: var(--muted); }
+.files .fl-wd > span:first-child { flex: none; white-space: nowrap; }
+.files .fl-wd .p { min-width: 0; font: var(--fs-label) var(--mono); color: var(--ink-2); overflow-wrap: anywhere; }
 .files .fl-sec > .fl-h { flex: none; }
 .files .fl-scroll { flex: 1; min-height: 0; overflow: auto; padding-bottom: 8px; }
 .files .fl-sec:is(.bg-sec, .art-sec) { flex: none; }
@@ -903,11 +938,16 @@ svg.stage.arriving { transform-origin: 30% 90%; animation: w-arrive .55s cubic-b
 .files .cmdline { font: .92em var(--mono); }
 /* short of room -- a narrow window, a pane under NARROW_SIDE (side/store.ts: one of several side by side) -- a file picked
    lies over the conversation, not beside it */
-@media (max-width: 1100px) { .files .fl-grid.open { grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); } }
-@container pane (max-width: 1100px) { .files .fl-grid.open { grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); } }
-:root.page-narrow .files .fl-grid.open { position: relative; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
-.files .fl-grid.narrow.open { position: relative; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
-:root.page-narrow .files .fl-grid.open > :is(.fl-pane, .fl-right), .files .fl-grid.narrow.open > :is(.fl-pane, .fl-right) { grid-column: 1; grid-row: 1; }
+@media (max-width: 1100px) { .files .fl-grid.open { grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); }
+  .files .fl-grid.side.open { grid-template-columns: minmax(180px, 240px) minmax(0, 1fr) minmax(200px, 260px); } }
+@container pane (max-width: 1100px) { .files .fl-grid.open { grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); }
+  .files .fl-grid.side.open { grid-template-columns: minmax(180px, 240px) minmax(0, 1fr) minmax(200px, 260px); } }
+:root.page-narrow .files .fl-grid:is(.open, .side) { position: relative; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.files .fl-grid.narrow:is(.open, .side) { position: relative; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+:root.page-narrow .files .fl-grid:is(.open, .side) > :is(.fl-pane, .fl-right),
+  .files .fl-grid.narrow:is(.open, .side) > :is(.fl-pane, .fl-right) { grid-column: 1; grid-row: 1; }
+:root.page-narrow .files .fl-grid.side > .fl-side, .files .fl-grid.narrow.side > .fl-side { position: absolute; inset: 0 auto 0 0; z-index: 7;
+  width: min(320px, 88%); background: var(--surface); box-shadow: 6px 0 22px rgba(0,0,0,.28); }
 :root.page-narrow .files .fl-grid.open > .fl-pane, .files .fl-grid.narrow.open > .fl-pane { position: relative; z-index: 6; background: var(--surface); }
 /* the History view: the history to pick from at the left; what the Gatherer made of it at the right, once something is picked */
 .chat .chat-frame.hist { overflow: hidden; display: flex; flex-direction: column; padding: 0; }

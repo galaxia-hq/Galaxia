@@ -1,17 +1,17 @@
-// A turn's files and commands, shown in the conversation itself (files.py's `files`, fetched for the turn on demand:
-// files.ts): its files under its message, as one tree, once a click on the message shows them -- the kinds of file
-// switched in their legend, a file clicked opening it beside the conversation; its commands among its messages, each a
+// A turn's files and commands (files.py's `files`, fetched for the turn on demand: files.ts): its files in a panel at the
+// left of the conversation, as one tree, once a click on its message shows them -- the kinds of file switched in their
+// legend, a file clicked opening it beside the conversation; its commands among its messages, each a
 // line saying how it went (the switch "Commands" on top of the conversation), opened to the files it touched, its call
 // and its output. The latest turn's are the files feed's own (fetched again as the turns move on); an earlier turn's
 // fetched once, when first shown: it is over.
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { full, plural } from "@galaxia/ui/format";
+import { brief, full, plural } from "@galaxia/ui/format";
 import { StrokeIcon } from "@galaxia/ui/Icon";
 import { useChat } from "./context";
 import { filesClient, filesKey, keptFiles, loadFiles, type FilesOf } from "./files";
 import { CallLabel, CallView } from "./side/CallView";
-import { Changed, FILE_KINDS, GitMark, KindMark } from "./side/marks";
+import { addChanged, Changed, FILE_KINDS, GitMark, KindMark } from "./side/marks";
 import { shownFiles } from "./side/Side";
 import { useSideOf } from "./side/store";
 import { Tree } from "./side/Tree";
@@ -65,9 +65,10 @@ export function useTurnFiles(feed: ChatFeed, n: number | null, on: boolean): { d
   return { d: d ?? page, failed: failed === key };
 }
 
-/** A turn's files, under its message: their count, the kinds of file switched on and off, the files in temporary
- * folders and git's shown or not; the files as a tree, one clicked opened beside the conversation (again: closed); a
- * button folding them away. */
+/** A turn's files, in the panel at the left of the conversation (once a click on its message shows them): their count,
+ * the files in temporary folders shown or not, a button closing the panel; the session's directory; the files as one
+ * tree, one clicked opened beside the conversation (again: closed); under them the kinds of file switched on and off,
+ * and git's. No bar is left when it closes. */
 export function TurnFiles({ n, d, failed, live }: { n: number; d: FilesData | null; failed: boolean; live: boolean }) {
   const { feed, folds, host } = useChat();
   const side = useSideOf(feed.key);
@@ -75,21 +76,24 @@ export function TurnFiles({ n, d, failed, live }: { n: number; d: FilesData | nu
   const close = (
     <button
       type="button"
-      className="fl-files-x"
-      title="Fold this turn's files"
-      aria-label="Fold this turn's files"
+      className="fold"
+      title="Close this turn's files"
+      aria-label="Close this turn's files"
       onClick={() => foldsOf(feed.key).getState().showFiles(n, false)}
     >
-      <StrokeIcon d={host.icons.x} size={13} />
+      <StrokeIcon d={host.icons.x} size={14} />
     </button>
   );
   if (!d)
     return (
-      <div className="fl-files" id={`fl-files-${n}`}>
-        <div className="fl-files-h">
-          <span className="fv-note">{failed ? "Couldn't load this turn's files." : "Loading files…"}</span>
-          {close}
-        </div>
+      <div className="fl-side" data-turn={n}>
+        <section className="fl-sec files-sec">
+          <div className="fl-h">
+            <span>Files</span>
+            {close}
+          </div>
+          <div className="fv-note">{failed ? "Couldn't load this turn's files." : "Loading files…"}</div>
+        </section>
       </div>
     );
   const cwd = (feed.info.cwd || "").replace(/\/$/, ""),
@@ -101,12 +105,56 @@ export function TurnFiles({ n, d, failed, live }: { n: number; d: FilesData | nu
       .getState()
       .pick(path === null ? null : { n, path });
   return (
-    <div className="fl-files" id={`fl-files-${n}`}>
-      <div className="fl-files-h">
-        <span className="n">{files.length ? plural(files.length, "file") : "No files"}</span>
+    <div className="fl-side" data-turn={n}>
+      <section className="fl-sec files-sec">
+        <div className="fl-h">
+          <span>{files.length ? plural(files.length, "file") : "No files"}</span>
+          {tmpFiles ? (
+            <label className="tmp" title="Show files in temporary folders (/tmp, $TMPDIR)">
+              <input type="checkbox" checked={showTmp} onChange={(ev) => setTmp(ev.currentTarget.checked)} />
+              {`tmp (${tmpFiles})`}
+            </label>
+          ) : null}
+          {close}
+        </div>
+        {cwd ? (
+          <div className="fl-wd" title={cwd}>
+            <span>Working directory</span>
+            <span className="p">
+              {home && (cwd === home || cwd.startsWith(home + "/")) ? "~" + cwd.slice(home.length) : cwd}
+            </span>
+          </div>
+        ) : null}
+        <div className="fl-scroll" data-keep={`files-tree-${n}`}>
+          {files.length ? (
+            <Tree
+              files={files}
+              cwd={cwd}
+              home={home}
+              sel={sel}
+              showGit={showGit}
+              folded={folds.dirs}
+              harnesses={feed.home?.harness_info || {}}
+              pick={pick}
+              fold={(p) => foldsOf(feed.key).getState().foldDir(p)}
+            />
+          ) : (
+            <div className="fv-note">
+              {kindHidden
+                ? `Only ${plural(kindHidden, "file")} of the kinds turned off below.`
+                : gitHidden
+                  ? `Only ${plural(gitHidden, "file")} git changed.`
+                  : tmpFiles
+                    ? `Only ${plural(tmpFiles, "file")} in temporary folders.`
+                    : live
+                      ? "No files yet in this turn."
+                      : "The agent touched no files in this turn."}
+            </div>
+          )}
+        </div>
         {/* the kinds' switches, for files to switch: none for a turn that touched none */}
         {d.files.length ? (
-          <span className="fl-legend fl-kinds">
+          <div className="fl-legend fl-kinds">
             {Object.entries(FILE_KINDS).map(([k, [name]]) => {
               const on = !hiddenKinds.has(k);
               return (
@@ -135,44 +183,52 @@ export function TurnFiles({ n, d, failed, live }: { n: number; d: FilesData | nu
                 {`by git (${full(gitFiles)})`}
               </button>
             ) : null}
-            {tmpFiles ? (
-              <label className="tmp" title="Show files in temporary folders (/tmp, $TMPDIR)">
-                <input type="checkbox" checked={showTmp} onChange={(ev) => setTmp(ev.currentTarget.checked)} />
-                {`tmp (${tmpFiles})`}
-              </label>
-            ) : null}
-          </span>
+          </div>
         ) : null}
-        {close}
-      </div>
-      {files.length ? (
-        <div className="fl-files-tree" data-keep={`files-tree-${n}`}>
-          <Tree
-            files={files}
-            cwd={cwd}
-            home={home}
-            sel={sel}
-            showGit={showGit}
-            folded={folds.dirs}
-            harnesses={feed.home?.harness_info || {}}
-            pick={pick}
-            fold={(p) => foldsOf(feed.key).getState().foldDir(p)}
-          />
-        </div>
-      ) : (
-        <div className="fv-note">
-          {kindHidden
-            ? `Only ${plural(kindHidden, "file")} of the kinds turned off above.`
-            : gitHidden
-              ? `Only ${plural(gitHidden, "file")} git changed.`
-              : tmpFiles
-                ? `Only ${plural(tmpFiles, "file")} in temporary folders.`
-                : live
-                  ? "No files yet in this turn."
-                  : "The agent touched no files in this turn."}
-        </div>
-      )}
+      </section>
     </div>
+  );
+}
+
+/** A turn's files button, at its message's right (shown while the pointer is on the message, or its files are open):
+ * the lines its files gained and lost, each number short ("21k": brief) -- the files' mark alone where none changed,
+ * or before they are fetched; in its title, in full, the files of each kind (a file of two kinds counted in both; the
+ * kinds switched off, temporary folders' and git's left out, as the panel has them) and the lines. A click opens the
+ * turn's files in the panel at the left, or closes it. */
+export function FilesButton({ d, on, open }: { d: FilesData | null; on: boolean; open: () => void }) {
+  const { feed, host } = useChat();
+  const { hiddenKinds, showTmp, showGit } = useSideOf(feed.key);
+  const files = d ? shownFiles(d.files, hiddenKinds, showTmp, showGit).files : null;
+  const kinds = Object.entries(FILE_KINDS)
+    .map(([k, [name]]) => [files ? files.filter((f) => f.kinds.includes(k)).length : 0, k, name] as const)
+    .filter(([c]) => c);
+  const changed = files ? addChanged(files.map((f) => f.changed)) : null;
+  const said = !files
+    ? "This turn's files"
+    : files.length
+      ? plural(files.length, "file") +
+        (kinds.length ? ": " + kinds.map(([c, , w]) => `${full(c)} ${w}`).join(", ") : "") +
+        (changed ? `; ${plural(changed[0], "line")} added, ${full(changed[1])} removed` : "")
+      : "No files in this turn";
+  const tip = `${said}. ${on ? "Close them" : "Show them at the left"}`;
+  return (
+    <button
+      type="button"
+      className="fl-files-btn"
+      aria-pressed={on ? "true" : "false"}
+      title={tip}
+      aria-label={tip}
+      onClick={open}
+    >
+      {changed && (changed[0] || changed[1]) ? (
+        <>
+          <span className="chg-a">{`+${brief(changed[0])}`}</span>
+          <span className="chg-r">{`−${brief(changed[1])}`}</span>
+        </>
+      ) : (
+        <StrokeIcon d={host.icons.page} size={13} />
+      )}
+    </button>
   );
 }
 
@@ -180,18 +236,23 @@ export function TurnFiles({ n, d, failed, live }: { n: number; d: FilesData | nu
 export type Step = { r: Reply; i: number } | { c: Command; ci: number };
 
 /** A turn's replies shown, among its commands: each reply after as many commands as its `after` says, the commands
- * after the last reply at the end. `cmds` null: no commands among them. */
-export function stepsOf(replies: [Reply, number][], cmds: readonly Command[] | null): Step[] {
+ * after the last reply at the end -- those `keep` says (the kinds shown), each by its place among all of them. `cmds`
+ * null: no commands among them. */
+export function stepsOf(
+  replies: [Reply, number][],
+  cmds: readonly Command[] | null,
+  keep: (c: Command) => boolean = () => true,
+): Step[] {
   const out: Step[] = [];
   let ci = 0;
+  const upTo = (n: number) => {
+    for (; ci < n; ci++) if (keep(cmds![ci])) out.push({ c: cmds![ci], ci });
+  };
   for (const [r, i] of replies) {
-    if (cmds) {
-      const upto = Math.min(typeof r.after === "number" ? r.after : ci, cmds.length);
-      while (ci < upto) out.push({ c: cmds[ci], ci: ci++ });
-    }
+    if (cmds) upTo(Math.min(typeof r.after === "number" ? r.after : ci, cmds.length));
     out.push({ r, i });
   }
-  if (cmds) while (ci < cmds.length) out.push({ c: cmds[ci], ci: ci++ });
+  if (cmds) upTo(cmds.length);
   return out;
 }
 
