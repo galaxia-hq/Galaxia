@@ -41,7 +41,7 @@ AgentAPI's wire say: step 21's harness type cleanup).
 | **history task** | A span of an agent's history the policy names (the policy's `tasks`). | task (the policy's) |
 | **context job** / **model job** | The worker's background work / a `complete` call to the group's context model. | job (alone) |
 | **task** | The platform's: agents and app instances worked on together. | — |
-| **background task** | Work a harness started and went on without. | Task (AgentAPI's `types.Task`), Background |
+| **background task** | Work a harness started and went on without: work the agent waits on (a test run), or something it left running once its work was done (a server: `waited_on` false), which leaves it idle, not Background. | Task (AgentAPI's `types.Task`), Background |
 | **harness** (`HarnessName`, its name) | A kind of agent program Galaxia runs (Claude Code, Codex, Antigravity, pi, opencode): one plugin, its info and its parts (step 20c). An agent's is never empty: the store gives the default (`DEFAULT_HARNESS`, Claude Code) to one nothing recorded a harness for, and StartSpec to a start that names none. | harness_kit, rules, kinds, facts |
 | **hook** | A harness's proxy hook in a hook server. | context manager (as a hook: its class names stay until step 21, which hook servers are started by) |
 | **policy** | A context-management plugin (`ag_interface`, `context/interface/` from step 21). | context manager (as a policy) |
