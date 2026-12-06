@@ -402,7 +402,7 @@ class ProgressTest(unittest.TestCase):
             def step(self, *a):
                 pass
 
-            def end(self, *a):
+            def end(self, *a, **k):
                 done.append(("end", a[0]))
 
         run = type("Run", (), {"prog": Prog(), "say": lambda self, *a: None})()
@@ -411,6 +411,64 @@ class ProgressTest(unittest.TestCase):
                 unittest.mock.patch.object(update, "_desktop", lambda *a: done.append("desktop")):
             self.assertEqual(update._work(run, p, {}, True, []), 0)
         self.assertEqual(done, ["restart", "backends", "desktop", ("end", "done")])
+
+    def test_the_hook_servers_restart_last_and_the_update_ends_without_waiting_for_their_replies(self):
+        # each hook server lets the replies streaming through it finish before it stops (up to 10 s): the update's end,
+        # and so the page's reload, waits for none of it -- the backends restarted first, the hook servers' step said
+        # once they are back
+        restarts = [{"name": n, "label": f"the {n}", "closes": "c"} for n in ("agents", "web", "hooks")]
+        p = {"target": {"commit": "x" * 40, "short": "x"}, "full": None, "restarts": restarts, "up_to_date": False,
+             "desktop": {"label": "d"}, "backends": [{"label": "Chat"}], "stops": []}
+        steps = update.steps_of(p, True, [])
+        self.assertEqual([s["name"] for s in steps], ["code", "build", "restart", "backends", "hooks", "desktop"])
+        self.assertEqual(steps[2]["label"], "Restarting the agents, the web")
+        self.assertNotIn("hooks", [s["name"] for s in update.steps_of({**p, "full": {"why": "s"}}, True, [])])
+        done = []
+
+        class Prog:
+            def step(self, name, state, *a):
+                done.append((name, state))
+
+            def end(self, state, said="", going=()):
+                done.append(("end", state, list(going)))
+
+        class Hooks:
+            def wait(self):
+                done.append("hooks ended")
+                return 0
+
+        run = type("Run", (), {"prog": Prog(), "say": lambda self, *a: None, "galaxia": ["galaxia"], "home": "/h",
+                               "cwd": "/", "env": {}})()
+        started = []
+        with unittest.mock.patch.object(update, "_galaxia", lambda *a: done.append("restart") or 0), \
+                unittest.mock.patch.object(update, "_backends", lambda *a: done.append("backends") or 0), \
+                unittest.mock.patch.object(update, "_desktop", lambda *a: done.append("desktop")), \
+                unittest.mock.patch.object(update.subprocess, "Popen",
+                                           lambda argv, **k: started.append(argv) or Hooks()):
+            self.assertEqual(update._work(run, p, {}, True, []), 0)
+        self.assertEqual(started, [["galaxia", "--home", "/h", "restart", "--hooks"]])
+        self.assertEqual(done, ["restart", "backends", ("hooks", "running"), "desktop", ("end", "done", ["hooks"]),
+                                "hooks ended", ("hooks", "done")])
+
+    def test_the_restart_step_leaves_the_hook_servers_out_and_the_end_leaves_their_step_going(self):
+        p = {"target": {"commit": "y" * 40, "short": "y"}, "live": {"commit": "x" * 40}, "full": None,
+             "restarts": [{"name": "web", "label": "the platform"}, {"name": "hooks", "label": "the hook servers"}]}
+        gx = []
+        run = type("Run", (), {"prog": unittest.mock.MagicMock(), "say": lambda self, *a: None, "repo": "/r",
+                               "cmd": lambda self, argv, cwd=None: 0, "gx": lambda self, *a: gx.append(a) or 0})()
+        with unittest.mock.patch.object(update, "git", lambda *a, **k: ""):
+            self.assertEqual(update._galaxia(run, p, {}, True), 0)
+        self.assertEqual(gx, [("restart", "--web")])
+        with tempfile.TemporaryDirectory() as home:
+            prog = update.Progress(home, {"state": "running", "steps": update.steps_of(p, True, [])})
+            prog.step("restart", "running")
+            prog.step("hooks", "running")
+            prog.end("done", "updated", going=["hooks"])
+            got = {s["name"]: s["state"] for s in update.progress(home)["steps"]}
+            self.assertEqual((got["restart"], got["hooks"]), ("done", "running"))
+            prog.step("hooks", "done")
+            self.assertEqual(update.progress(home)["steps"][-1]["state"], "done")
+            self.assertEqual(update.progress(home)["state"], "done")
 
     def test_the_desktop_apps_build_run_and_a_failed_one_said_not_fatal(self):
         class FakeRun:

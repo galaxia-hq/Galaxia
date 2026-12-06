@@ -180,10 +180,17 @@ function DesktopSaid({ desktop }: { desktop: NonNullable<Plan["desktop"]> }) {
 }
 
 /** What updating Galaxia restarts and closes: a full restart's warning, with every agent it ends; else each service
- * restarted and what that closes, then the apps' backends -- and, either way, the desktop app built again where it is
- * (it relaunches). Then the tests run first. */
+ * restarted and what that closes, then the apps' backends, then the hook servers (restarted last: the update's end
+ * waits for none of their replies) -- and, either way, the desktop app built again where it is (it relaunches). Then
+ * the tests run first. In the order the update runs them. */
 function Closes({ plan }: { plan: Plan }) {
   const running = plan.agents.filter((a) => RUNNING.has(a.status));
+  const said = (r: Plan["restarts"][number]) => (
+    <li key={r.name} data-restart={r.name}>
+      <b>{upper(r.label)}.</b> {r.closes}
+      {r.name === "hooks" && running.length ? <> Running now: {named(running)}.</> : null}
+    </li>
+  );
   return (
     <>
       {plan.full ? (
@@ -204,13 +211,9 @@ function Closes({ plan }: { plan: Plan }) {
         <div className="upd-closes">
           <h4>What restarts</h4>
           <ul>
-            {plan.restarts.map((r) => (
-              <li key={r.name} data-restart={r.name}>
-                <b>{upper(r.label)}.</b> {r.closes}
-                {r.name === "hooks" && running.length ? <> Running now: {named(running)}.</> : null}
-              </li>
-            ))}
+            {plan.restarts.filter((r) => r.name !== "hooks").map(said)}
             <BackendsSaid plan={plan} />
+            {plan.restarts.filter((r) => r.name === "hooks").map(said)}
             {plan.desktop ? (
               <li data-restart="desktop">
                 <DesktopSaid desktop={plan.desktop} />

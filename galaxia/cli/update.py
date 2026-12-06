@@ -41,13 +41,16 @@ restart, too): the go-live check first (the target's tests/selection `golive`: t
 the target in the worktree <checkout>-worktrees/golive, never in the checkout; --force skips it); in a full restart,
 everything stopped (`galaxia stop --all`, on the code of before); the checkout fast-forwarded, Galaxia installed again
 where its dependencies changed, pnpm's packages where the lockfile did, the page and the platform built (`node
-build.mjs`); the services restarted (`galaxia restart --log --machines --agents --context --web --hooks`, those that
-need it, in that order: core/restarts.py's ORDER, the platform before the hook servers, whose stop waits for the
-replies streaming through them) -- in a full restart, `galaxia start`, where the platform listened before -- then the
-apps' backends restarted and stopped, so the page the platform's restart reloaded meets the new ones at once, then the
-desktop app built again where the commits change what it runs and it is used on this machine (DESKTOP: it relaunches
-itself once its build has changed), then the apps asked for updated (`galaxia apps update`). Galaxia up to date: the
-backends and the apps alone. A failure before anything restarted puts the checkout back as it was, and
+build.mjs`); the services restarted (`galaxia restart --log --machines --agents --context --web`, those that need
+it, in that order: core/restarts.py's ORDER) -- in a full restart, `galaxia start`, where the platform listened
+before -- then the apps' backends restarted and stopped, so the page the platform's restart reloaded meets the new ones
+at once; then the hook servers' restart (`galaxia restart --hooks`, where they need it) started and not waited for:
+each lets the replies streaming through it finish before it stops (up to its stop wait), and neither the update's end
+nor the page's reload (once it ends) waits for that -- its step said once they are back, after the end where it runs
+on (`_hooks`); then the desktop app built again where the commits change what it runs and it is used on this machine
+(DESKTOP: it relaunches itself once its build has changed), then the apps asked for updated (`galaxia apps update`).
+Galaxia up to date: the backends and the apps alone. A failure before anything restarted puts the checkout back as it
+was, and
 builds it again (and, in a full restart, starts Galaxia again on it). Each step is kept in <home>/run/update.json as it
 goes, what each command says in <home>/logs/update-<time>.log; one update at a time (<home>/run/update.lock).
 """
@@ -77,6 +80,8 @@ from galaxia.core.app_backends import (  # noqa: F401 - this module's names, as 
 )
 
 LOCKFILE = "pnpm-lock.yaml"
+#: the hook servers' service (core's SERVICES): restarted last, its replies' wait not the update's (`_hooks`)
+HOOKS = "hooks"
 NODE_LEAST = (22, 13)
 #: the go-live check's rough length, in minutes, with every test selected (Dec 2026, on the user's Mac)
 CHECK_MINUTES = 30
@@ -405,9 +410,14 @@ class Progress:
             self.data["step"] = name
         self.save()
 
-    def end(self, state: str, said: str = "") -> None:
+    def end(self, state: str, said: str = "", going: Iterable[str] = ()) -> None:
+        """The update ended (`state`, `said`): its steps running done with it (or failed), its waiting ones skipped
+        where it failed -- but those `going` on after it (the hook servers' restart: `_hooks`), said as they end."""
         self.data.update(state=state, said=said, ended=time.time(), step=None)
+        going = set(going)
         for s in self.data["steps"]:
+            if s["name"] in going:
+                continue
             if s["state"] == "running":
                 s["state"] = "failed" if state == "failed" else "done"
             elif s["state"] == "waiting" and state == "failed":
@@ -432,14 +442,31 @@ def steps_of(p: Dict[str, Any], force: bool, apps: List[str]) -> List[Dict[str, 
         if full:
             out.append(("start", "Starting Galaxia again"))
         else:
-            out.append(("restart", "Restarting " + ", ".join(r["label"] for r in p["restarts"])))
+            out.append(("restart", "Restarting " + ", ".join(r["label"] for r in restarted_first(p))))
     if p.get("backends") or p.get("stops"):
         out.append(("backends", backends_said(p)))
+    hooks = hooks_of(p)
+    if hooks:
+        out.append(("hooks", f"Restarting {hooks['label']}: the replies streaming through them finish first"))
     if not p.get("up_to_date") and p.get("desktop"):
         out.append(("desktop", "Building the desktop app (it relaunches)"))
     if apps:
         out.append(("apps", "Updating " + ", ".join(apps)))
     return [{"name": n, "label": label, "state": "waiting", "said": "", "at": None} for n, label in out]
+
+
+def hooks_of(p: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """The hook servers' restart, where the plan has one: restarted last, after the apps' backends -- each lets the
+    replies streaming through it finish before it stops (up to its stop wait), and neither the update's end nor the
+    page's reload waits for that (`_hooks`). None in a full restart or an update of the backends alone."""
+    if p.get("up_to_date") or p.get("full"):
+        return None
+    return next((r for r in p.get("restarts") or [] if r.get("name") == HOOKS), None)
+
+
+def restarted_first(p: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """The plan's restarts the restart step makes -- `galaxia restart`'s, in its ORDER -- the hook servers' apart."""
+    return [r for r in p.get("restarts") or [] if r.get("name") != HOOKS]
 
 
 def backends_said(p: Dict[str, Any], done: bool = False) -> str:
@@ -583,21 +610,48 @@ def _work(run: Run, p: Dict[str, Any], labels: Dict[str, Any], force: bool, apps
         rc = _backends(run, p)
         if rc != 0:
             return rc
-    if not p.get("up_to_date") and p.get("desktop"):
-        _desktop(run)                    # (after the backends: the page the restart reloaded waits for none of it)
-    if apps:
-        prog.step("apps", "running")
-        failed = [a for a in apps if run.gx("apps", "update", a, "--yes") != 0]
-        if failed:
-            prog.step("apps", "failed", "not updated: " + ", ".join(failed))
-            prog.end("failed", ("Galaxia is updated, but not every app: " if not p.get("up_to_date") else
-                                "not updated: ") + ", ".join(failed))
-            return 1
-        prog.step("apps", "done")
-    prog.end("done", f"Galaxia is updated to {sha[:8]}" if not p.get("up_to_date") else
-             f"Updated {', '.join(apps)}" if apps else backends_said(p, done=True))
-    run.say("Done")
-    return 0
+    hooks = _hooks(run, p)               # (its replies' wait the update's own: neither its end nor the page waits)
+    try:
+        if not p.get("up_to_date") and p.get("desktop"):
+            _desktop(run)                # (after the backends: the page the restart reloaded waits for none of it)
+        if apps:
+            prog.step("apps", "running")
+            failed = [a for a in apps if run.gx("apps", "update", a, "--yes") != 0]
+            if failed:
+                prog.step("apps", "failed", "not updated: " + ", ".join(failed))
+                prog.end("failed", ("Galaxia is updated, but not every app: " if not p.get("up_to_date") else
+                                    "not updated: ") + ", ".join(failed), going=["hooks"] if hooks else [])
+                return 1
+            prog.step("apps", "done")
+        prog.end("done", f"Galaxia is updated to {sha[:8]}" if not p.get("up_to_date") else
+                 f"Updated {', '.join(apps)}" if apps else backends_said(p, done=True),
+                 going=["hooks"] if hooks else [])
+        run.say("Done")
+        return 0
+    finally:
+        if hooks is not None:
+            _hooks_ended(run, hooks)
+
+
+def _hooks(run: Run, p: Dict[str, Any]) -> Optional[subprocess.Popen]:
+    """The hook servers restarted (`hooks_of`), not waited for: `galaxia restart --hooks` started, its output the log's;
+    its step said once it ends (`_hooks_ended`). None where the plan restarts none."""
+    if hooks_of(p) is None:
+        return None
+    run.prog.step("hooks", "running")
+    argv = [*run.galaxia, "--home", run.home, "restart", f"--{HOOKS}"]
+    print("$ " + " ".join(argv), flush=True)
+    return subprocess.Popen(argv, cwd=run.cwd, env=run.env, stdin=subprocess.DEVNULL, stdout=sys.stdout,
+                            stderr=subprocess.STDOUT)
+
+
+def _hooks_ended(run: Run, proc: subprocess.Popen) -> None:
+    """The hook servers' restart waited for -- after the update's end, where it ran on -- and its step said."""
+    if proc.wait() == 0:
+        run.prog.step("hooks", "done")
+    else:
+        run.prog.step("hooks", "failed", "a hook server didn't restart: the log says which (`galaxia restart --hooks` "
+                      "starts it again)")
 
 
 #: seconds a backend restarted has to come back as a new process
@@ -670,7 +724,7 @@ def _galaxia(run: Run, p: Dict[str, Any], labels: Dict[str, Any], force: bool) -
         prog.step("start", "done")
     else:
         prog.step("restart", "running")
-        if run.gx("restart", *[f"--{r['name']}" for r in p["restarts"]]) != 0:
+        if run.gx("restart", *[f"--{r['name']}" for r in restarted_first(p)]) != 0:
             prog.step("restart", "failed")
             prog.end("failed", f"Galaxia's code is at {sha[:8]}, but a restart failed (its log says which)")
             return 1
@@ -724,8 +778,11 @@ def said(p: Dict[str, Any]) -> str:
         out.append(f"A FULL RESTART ({p['full']['why']} is the supervisor's code): {p['full']['closes']}")
     else:
         out.append("Restarts:")
-        out += [f"  {r['label']}: {r['closes']}" for r in p["restarts"]]
+        out += [f"  {r['label']}: {r['closes']}" for r in restarted_first(p)]
     out += _backends_lines(p)
+    hooks = hooks_of(p)
+    if hooks:
+        out.append(f"  {hooks['label']}, last: {hooks['closes']}")
     if p.get("desktop"):
         out.append(f"  {p['desktop']['label']} is built again ({p['desktop']['why']}): {p['desktop']['closes']}")
     if p["install"]["python"]:

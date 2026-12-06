@@ -112,9 +112,9 @@ describe("Settings' Update, in the logo's menu", () => {
     expect([...card.querySelectorAll(".upd-closes li")].map((li) => li.textContent)).toEqual([
       "The machines service. Links reconnect.",
       "The platform. The page reloads.",
-      "The hook servers. A reply streaming at that moment is cut. Running now: Writer.",
       "Chat's backend. Its open windows reconnect.",
       "Sandboxes' backend stops. Its app is no longer shipped or installed.",
+      "The hook servers. A reply streaming at that moment is cut. Running now: Writer.", // (last, as the run does)
     ]);
     expect(card.querySelector('[data-backend="chat"]')!.getAttribute("title")).toBe("its code changes");
     expect(card.querySelector(".upd-check")!.textContent).toBe(
@@ -163,10 +163,11 @@ describe("Settings' Update, in the logo's menu", () => {
     act(() => q<HTMLButtonElement>("#update-btn")!.click());
     await flush();
     const said = [...q("#update")!.querySelectorAll(".upd-closes li")].map((li) => li.textContent);
-    // as the update runs them: the platform before the hook servers, the backends, then the desktop app
+    // as the update runs them: the platform, the backends, the hook servers (their replies' wait not the update's),
+    // then the desktop app
     expect(said[1]).toBe("The platform. The page reloads.");
-    expect(said[2]).toMatch(/^The hook servers\./);
-    expect(said.indexOf("Chat's backend. Its open windows reconnect.")).toBeGreaterThan(2);
+    expect(said[2]).toBe("Chat's backend. Its open windows reconnect.");
+    expect(said[said.length - 2]).toMatch(/^The hook servers\./);
     expect(said[said.length - 1]).toBe("The desktop app. It relaunches.");
     act(() => q<HTMLButtonElement>("#update-btn")!.click()); // (closed)
     full = true;
