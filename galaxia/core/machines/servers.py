@@ -502,15 +502,15 @@ class Servers:
 
     def _restarting(self, name: str, home: str, source: str) -> Tuple[List[str], str]:
         """What serving Galaxia again on `name` restarts, its home `home` running there (module doc's AN UPDATE): the
-        services by `galaxia restart`'s names, the platform last; and a file that makes it the supervisor's own change
-        ("": none)."""
+        services by `galaxia restart`'s names, in the order it takes them (core/restarts.py's ORDER: the platform before the
+        hook servers); and a file that makes it the supervisor's own change ("": none)."""
         kept = self.kept.read().get(name) or {}
         since = kept.get("commit") if kept.get("home") == home else None
         files = R.changed_since(source, str(since)) if since else None
         if files is None:                                   # (what it runs unknown: every service)
-            return [n for n, *_ in R.SERVICES] + [R.WEB[0]], ""
+            return R.in_order([n for n, *_ in R.SERVICES] + [R.WEB[0]]), ""
         plan = R.restarts(files, R.parts_at(source, "HEAD"))
-        return [*plan["services"], R.WEB[0]], plan["full"]
+        return R.in_order([*plan["services"], R.WEB[0]]), plan["full"]
 
     # -- stopping
 

@@ -20,8 +20,8 @@ const planOf = (more: Partial<Plan> = {}): Plan => ({
   files: 7,
   restarts: [
     { name: "machines", label: "the machines service", closes: "Links reconnect.", why: "x" },
-    { name: "hooks", label: "the hook servers", closes: "A reply streaming at that moment is cut.", why: "y" },
     { name: "web", label: "the platform", closes: "The page reloads.", why: "" },
+    { name: "hooks", label: "the hook servers", closes: "A reply streaming at that moment is cut.", why: "y" },
   ],
   full: null,
   backends: [{ name: "chat", label: "Chat", closes: "Its open windows reconnect.", why: "its code changes" }],
@@ -111,8 +111,8 @@ describe("Settings' Update, in the logo's menu", () => {
     ]);
     expect([...card.querySelectorAll(".upd-closes li")].map((li) => li.textContent)).toEqual([
       "The machines service. Links reconnect.",
-      "The hook servers. A reply streaming at that moment is cut. Running now: Writer.",
       "The platform. The page reloads.",
+      "The hook servers. A reply streaming at that moment is cut. Running now: Writer.",
       "Chat's backend. Its open windows reconnect.",
       "Sandboxes' backend stops. Its app is no longer shipped or installed.",
     ]);
@@ -149,7 +149,7 @@ describe("Settings' Update, in the logo's menu", () => {
     expect(q("#update-go")!.className).toBe("primary danger");
   });
 
-  it("says the desktop app is built again and relaunches, where it is: after the platform, a full restart's too", async () => {
+  it("says the desktop app is built again and relaunches, where it is: after the backends, a full restart's too", async () => {
     const desktop = { label: "the desktop app", closes: "It relaunches.", why: "frontend/desktop/src/main.ts" };
     let full = false;
     fakeGalaxia({
@@ -163,7 +163,11 @@ describe("Settings' Update, in the logo's menu", () => {
     act(() => q<HTMLButtonElement>("#update-btn")!.click());
     await flush();
     const said = [...q("#update")!.querySelectorAll(".upd-closes li")].map((li) => li.textContent);
-    expect(said.slice(2, 4)).toEqual(["The platform. The page reloads.", "The desktop app. It relaunches."]);
+    // as the update runs them: the platform before the hook servers, the backends, then the desktop app
+    expect(said[1]).toBe("The platform. The page reloads.");
+    expect(said[2]).toMatch(/^The hook servers\./);
+    expect(said.indexOf("Chat's backend. Its open windows reconnect.")).toBeGreaterThan(2);
+    expect(said[said.length - 1]).toBe("The desktop app. It relaunches.");
     act(() => q<HTMLButtonElement>("#update-btn")!.click()); // (closed)
     full = true;
     act(() => q<HTMLButtonElement>("#update-btn")!.click());

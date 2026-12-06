@@ -11,13 +11,15 @@ command (or among start's, stop's, restart's, status's and home's own options) -
                         the platform stopped; its agents go on running in the supervisor -- with --all, everything
                         stopped: the web server, the agent service, the context service, the hook servers, every agent
     galaxia restart [--host H] [--port N] [--open] [--log] [--machines] [--agents] [--context] [--hooks] [--web]
-                        started again on the code now on disk, the rest left running, in this order: the log service
-                        (--log: writes wait for it, a model call meanwhile goes out unmanaged), the machines service
-                        (--machines: the links to the other machines reconnect, what runs there going on), the agent
-                        service (--agents: its agents go on, taken back as it starts), the context service
-                        (--context), the hook servers (--hooks: a model call under way through one is cut), the web
-                        server (the default, --web: its agents and their terminals going on, the page and panels
-                        reconnecting on their ports); the log service started first wherever it does not run
+                        started again on the code now on disk, the rest left running, in this order (core/restarts.py's
+                        ORDER): the log service (--log: writes wait for it, a model call meanwhile goes out unmanaged),
+                        the machines service (--machines: the links to the other machines reconnect, what runs there
+                        going on), the agent service (--agents: its agents go on, taken back as it starts), the
+                        context service (--context), the web server (the default, --web: its agents and their
+                        terminals going on, the page and panels reconnecting on their ports), the hook servers
+                        (--hooks: each waits for the replies streaming through it, then a model call under way is
+                        cut -- the page not waiting with them); the log service started first wherever it does not
+                        run
     galaxia status      what runs: the supervisor and each of its processes, where the platform listens (exit 1:
                         no platform)
     galaxia apps [list] | install <folder | git URL | name> | uninstall <name> [--data] | update <name> [--yes]
@@ -128,7 +130,8 @@ def restart(home: Optional[str], rest: List[str], given: List[str]) -> int:
     args = ap.parse_args(rest)
     _point(args.home or home)
     from galaxia.agents.service import where
-    what = [n for n in ("log", "machines", "agents", "context", "hooks", "web") if getattr(args, n)] or ["web"]
+    from galaxia.core.restarts import ORDER
+    what = [n for n in ORDER if getattr(args, n)] or ["web"]
     code = supervised.restart(where.home(), what, args.host, args.port, args.open)
     if code != -1:
         return code

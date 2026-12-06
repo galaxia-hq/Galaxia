@@ -41,11 +41,12 @@ restart, too): the go-live check first (the target's tests/selection `golive`: t
 the target in the worktree <checkout>-worktrees/golive, never in the checkout; --force skips it); in a full restart,
 everything stopped (`galaxia stop --all`, on the code of before); the checkout fast-forwarded, Galaxia installed again
 where its dependencies changed, pnpm's packages where the lockfile did, the page and the platform built (`node
-build.mjs`); the services restarted (`galaxia restart --log --machines --agents --context --hooks --web`, those that
-need it, in that order) -- in a full restart, `galaxia start`, where the platform listened before -- then the desktop
-app built again where the commits change what it runs and it is used on this machine (DESKTOP: it relaunches itself
-once its build has changed), then the apps' backends restarted and stopped, then the apps asked for updated (`galaxia
-apps update`). Galaxia up to date: the
+build.mjs`); the services restarted (`galaxia restart --log --machines --agents --context --web --hooks`, those that
+need it, in that order: core/restarts.py's ORDER, the platform before the hook servers, whose stop waits for the
+replies streaming through them) -- in a full restart, `galaxia start`, where the platform listened before -- then the
+apps' backends restarted and stopped, so the page the platform's restart reloaded meets the new ones at once, then the
+desktop app built again where the commits change what it runs and it is used on this machine (DESKTOP: it relaunches
+itself once its build has changed), then the apps asked for updated (`galaxia apps update`). Galaxia up to date: the
 backends and the apps alone. A failure before anything restarted puts the checkout back as it was, and
 builds it again (and, in a full restart, starts Galaxia again on it). Each step is kept in <home>/run/update.json as it
 goes, what each command says in <home>/logs/update-<time>.log; one update at a time (<home>/run/update.lock).
@@ -65,7 +66,7 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 # what a change restarts (WHAT RESTARTS above): core's, the machines service's too (galaxia/core/restarts.py)
 from galaxia.core.restarts import (  # noqa: F401 - SERVICES, WEB, FULL, INSTALLED: this module's, as before
-    FULL, INSTALLED, SERVICES, SUPERVISOR_PARTS, SUPERVISOR_PATHS, WEB, Parts, PartsError, restarts,
+    FULL, INSTALLED, SERVICES, SUPERVISOR_PARTS, SUPERVISOR_PATHS, WEB, Parts, PartsError, in_order, restarts,
 )
 # the apps' backends (THE APPS' BACKENDS above): core's, the machines service's too (galaxia/core/app_backends.py)
 from galaxia.core.app_backends import (  # noqa: F401 - this module's names, as before
@@ -271,9 +272,10 @@ def plan(home: str, repo: Optional[str] = None, to: Optional[str] = None, fetch:
         parts = _parts(repo, sha)
         r = restarts(files, parts)
         labels = {name: (label, closes) for name, label, _, closes in SERVICES}
-        out["restarts"] = ([{"name": n, "label": labels[n][0], "closes": labels[n][1], "why": r["why"][n]}
-                            for n in r["services"]]
-                           + [{"name": WEB[0], "label": WEB[1], "closes": WEB[2], "why": ""}])
+        listed = {n: {"name": n, "label": labels[n][0], "closes": labels[n][1], "why": r["why"][n]}
+                  for n in r["services"]}
+        listed[WEB[0]] = {"name": WEB[0], "label": WEB[1], "closes": WEB[2], "why": ""}
+        out["restarts"] = [listed[n] for n in in_order(listed)]      # (as `galaxia restart` takes them: ORDER)
         if r["full"]:
             out["full"] = {"why": r["full"], "closes": FULL}
         desktop = desktop_change(files)
@@ -431,10 +433,10 @@ def steps_of(p: Dict[str, Any], force: bool, apps: List[str]) -> List[Dict[str, 
             out.append(("start", "Starting Galaxia again"))
         else:
             out.append(("restart", "Restarting " + ", ".join(r["label"] for r in p["restarts"])))
-        if p.get("desktop"):
-            out.append(("desktop", "Building the desktop app (it relaunches)"))
     if p.get("backends") or p.get("stops"):
         out.append(("backends", backends_said(p)))
+    if not p.get("up_to_date") and p.get("desktop"):
+        out.append(("desktop", "Building the desktop app (it relaunches)"))
     if apps:
         out.append(("apps", "Updating " + ", ".join(apps)))
     return [{"name": n, "label": label, "state": "waiting", "said": "", "at": None} for n, label in out]
@@ -581,6 +583,8 @@ def _work(run: Run, p: Dict[str, Any], labels: Dict[str, Any], force: bool, apps
         rc = _backends(run, p)
         if rc != 0:
             return rc
+    if not p.get("up_to_date") and p.get("desktop"):
+        _desktop(run)                    # (after the backends: the page the restart reloaded waits for none of it)
     if apps:
         prog.step("apps", "running")
         failed = [a for a in apps if run.gx("apps", "update", a, "--yes") != 0]
@@ -671,8 +675,6 @@ def _galaxia(run: Run, p: Dict[str, Any], labels: Dict[str, Any], force: bool) -
             prog.end("failed", f"Galaxia's code is at {sha[:8]}, but a restart failed (its log says which)")
             return 1
         prog.step("restart", "done")
-    if p.get("desktop"):
-        _desktop(run)
     return 0
 
 
@@ -723,9 +725,9 @@ def said(p: Dict[str, Any]) -> str:
     else:
         out.append("Restarts:")
         out += [f"  {r['label']}: {r['closes']}" for r in p["restarts"]]
+    out += _backends_lines(p)
     if p.get("desktop"):
         out.append(f"  {p['desktop']['label']} is built again ({p['desktop']['why']}): {p['desktop']['closes']}")
-    out += _backends_lines(p)
     if p["install"]["python"]:
         out.append("Galaxia is installed again (pip): its dependencies changed")
     if p["install"]["packages"]:

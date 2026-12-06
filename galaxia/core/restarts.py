@@ -7,6 +7,8 @@ and git alone.
     Parts(repo, rev)          the map of parts at `rev` -- tests/selection's own model and parts.toml, read out of git
     parts_at(repo, rev)       -> it, or None where `rev` has none, or one this can't read (then by folder)
     restarts(files, parts)    -> {services: [name, ...] in SERVICES' order, why: {name: a file}, full: a file or ""}
+    in_order(names)           -> `names` in the order `galaxia restart` takes them (ORDER: the platform before the hook
+                                 servers)
     changed_since(repo, rev)  -> the files of the folder `repo` that differ from `rev`'s, as a copy of its files carries
                                  them (tracked, changed or not yet committed, and untracked but not ignored); None:
                                  `rev` unknown there
@@ -31,8 +33,9 @@ try:
 except ModuleNotFoundError:                                          # (Python 3.10)
     tomllib = None  # type: ignore[assignment]
 
-#: The services a change may restart, in the order `galaxia restart` takes them: (its name, what it is, the parts
-#: whose code it runs -- a name ending in "*", every part named so -- and what restarting it closes, in plain words).
+#: The services a change may restart, in the order `galaxia restart` takes them (but the platform: ORDER): (its name,
+#: what it is, the parts whose code it runs -- a name ending in "*", every part named so -- and what restarting it
+#: closes, in plain words).
 SERVICES: Tuple[Tuple[str, str, Tuple[str, ...], str], ...] = (
     ("log", "the log service", ("core.log",),
      "Events wait while it restarts; a model call in that moment goes out without context management."),
@@ -49,6 +52,22 @@ WEB = ("web", "the platform", "The page and every panel reload; the platform doe
        "Agents keep running.")
 FULL = ("Every agent ends and every terminal closes; each agent comes back when you message it. App backends start "
         "again.")
+#: The order `galaxia restart` takes what it is given (galaxia/cli/platform.py), and an update lists it in: SERVICES',
+#: the platform before the hook servers. A hook server's stop waits for the replies streaming through it (up to its
+#: STOP_WAIT, 10 s), and the page -- reloading as the platform starts again -- need not wait with it (2026-12-05: an
+#: update's page came back 7 s late, behind two replies still streaming). The new platform works beside the hook
+#: servers of before for those seconds: it registers nothing with them, nor they with it, and neither checks the
+#: other's version -- an agent's executor routes in a hook server read the agent's registration at each call and
+#: reach the platform at its port, whichever platform answers there.
+ORDER = ("log", "machines", "agents", "context", "web", "hooks")
+
+
+def in_order(names: Iterable[str]) -> List[str]:
+    """`names` (SERVICES' and WEB's) in ORDER."""
+    given = set(names)
+    return [n for n in ORDER if n in given]
+
+
 SUPERVISOR_PARTS = ("core.supervisor",)
 #: without a map of parts: the supervisor's own code
 SUPERVISOR_PATHS = ("galaxia/core/supervisor/", "galaxia/utils/terminal/")

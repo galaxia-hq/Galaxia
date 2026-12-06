@@ -365,8 +365,8 @@ def stop(home: str, everything: bool = False) -> int:
 
 
 def restart(home: str, what: List[str], host: Optional[str], port: Optional[int], opened: bool) -> int:
-    """What is named started again (module doc): "log", "machines", "agents", "context", "hooks", "web". -1: no
-    supervisor runs."""
+    """What is named started again, in the order given (module doc; platform.py gives core/restarts.py's ORDER: "log",
+    "machines", "agents", "context", "web", "hooks"). -1: no supervisor runs."""
     from galaxia.core import services
     from galaxia.core.clients import supervisor as sv
     pid = sv.running(home)

@@ -210,12 +210,12 @@ function Closes({ plan }: { plan: Plan }) {
                 {r.name === "hooks" && running.length ? <> Running now: {named(running)}.</> : null}
               </li>
             ))}
+            <BackendsSaid plan={plan} />
             {plan.desktop ? (
               <li data-restart="desktop">
                 <DesktopSaid desktop={plan.desktop} />
               </li>
             ) : null}
-            <BackendsSaid plan={plan} />
           </ul>
         </div>
       )}

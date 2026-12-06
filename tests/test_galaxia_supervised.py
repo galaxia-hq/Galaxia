@@ -7,6 +7,7 @@ no process left; `galaxia start --out` writes the page with the home inside it (
 with its standard input this process's pipe, so it ends with the
 test even where the test is killed; its process group is killed at the end all the same."""
 
+import http.server
 import json
 import os
 import shutil
@@ -279,6 +280,77 @@ class SupervisedTest(Supervised):
         self.http("POST", "/api/send", {"session_id": sid, "text": "two"})
         self.assertTrue(until(lambda: turns()["turns"] >= 2 and turns()["status"] == "idle"), turns())
         self.assertEqual(self.agent_pid(sid), pid)                      # the same process: its next turn its own
+
+    def test_restart_has_the_platform_answer_while_a_hook_server_waits_for_a_reply(self):
+        """`galaxia restart --hooks --web` (an update's, core/restarts.py's ORDER): the platform started again first, and
+        answering while the hook server of before still waits for a reply streaming through it -- the page reloads
+        without waiting for that reply, which is not cut, the hook server started again once it ended."""
+        self.start()
+        hold = 6.0
+        reached = threading.Event()
+
+        class Slow(http.server.BaseHTTPRequestHandler):       # a model's upstream, its answer taking `hold` seconds
+            def do_POST(self):
+                self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                reached.set()
+                time.sleep(hold)
+                body = b'{"answer": "whole"}'
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *_):
+                pass
+        upstream = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Slow)
+        threading.Thread(target=upstream.serve_forever, daemon=True).start()
+        self.addCleanup(upstream.server_close)
+        self.addCleanup(upstream.shutdown)
+        from galaxia.agents.execution.model_calls.relays import HookServers
+        client = sv.connect(self.home)
+        before = sv.current()
+        sv.use(client)
+        try:                                       # (a hook that changes nothing: each request passed through as it is)
+            relay = HookServers(self.home).start("builtins:print", f"http://127.0.0.1:{upstream.server_port}",
+                                                 free_port())
+        finally:
+            sv.use(before)
+            client.close()
+        answer = {}
+
+        def call():
+            req = urllib.request.Request(f"http://127.0.0.1:{relay.port}/v1/messages", data=b'{"model": "m"}',
+                                         headers={"Content-Type": "application/json"}, method="POST")
+            with urllib.request.urlopen(req, timeout=60) as r:
+                answer.update(status=r.status, body=r.read(), at=time.monotonic())
+        caller = threading.Thread(target=call, daemon=True)
+        caller.start()
+        self.assertTrue(reached.wait(20), "the call reached the upstream through the hook server")
+        held = self.held()
+        web, hook = held["web"]["pid"], held[relay.supervised]["pid"]
+        restart = threading.Thread(target=lambda: answer.update(restart=self.galaxia("restart", "--hooks", "--web")),
+                                   daemon=True)
+        restart.start()
+
+        def platform_again():
+            now = self.held()
+            if now["web"]["pid"] == web or now["web"]["state"] != "running":
+                return False
+            try:
+                with urllib.request.urlopen(self.url + "api/home", timeout=2) as r:
+                    return r.status == 200
+            except OSError:
+                return False
+        self.assertTrue(until(platform_again, hold), "the platform started again and answered")
+        self.assertNotIn("status", answer, "while the reply still streamed")
+        self.assertEqual(self.held()[relay.supervised]["pid"], hook, "the hook server of before still waiting")
+        caller.join(30)
+        restart.join(60)
+        self.assertEqual((answer.get("status"), answer.get("body")), (200, b'{"answer": "whole"}'))   # not cut
+        self.assertIn("restarted " + relay.supervised, answer["restart"].stderr)
+        self.assertTrue(until(lambda: self.held()[relay.supervised]["pid"] not in (hook, None)
+                              and self.held()[relay.supervised]["state"] == "running"))
 
     def test_the_context_service_restarts_alone(self):
         """`galaxia restart --context`: its pool's front and workers started again on the code on disk, the rest left

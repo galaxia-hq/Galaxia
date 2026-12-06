@@ -120,6 +120,11 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(p["full"]["why"], "galaxia/core/supervisor/supervisor.py")
         self.assertIn("Every agent ends", p["full"]["closes"])
 
+    def test_the_platform_restarts_before_the_hook_servers(self):
+        self.r.write("galaxia/agents/execution/model_calls/relay.py", "# 2\n")
+        self.r.commit("the relay")
+        self.assertEqual([r["name"] for r in self.plan()["restarts"]][-2:], ["web", "hooks"])
+
     def test_a_policy_restarts_the_context_service_alone(self):
         self.r.write("galaxia/agents/context/policies/a.py", "# 2\n")
         self.r.commit("a policy")
@@ -129,7 +134,7 @@ class PlanTest(unittest.TestCase):
         self.r.write("requirements.txt", "x\n")
         self.r.commit("deps")
         p = self.plan()
-        self.assertEqual([r["name"] for r in p["restarts"]], ["log", "machines", "agents", "context", "hooks", "web"])
+        self.assertEqual([r["name"] for r in p["restarts"]], ["log", "machines", "agents", "context", "web", "hooks"])
         self.assertTrue(p["install"]["python"])
 
     def test_without_a_map_of_parts_by_folder(self):
@@ -137,7 +142,7 @@ class PlanTest(unittest.TestCase):
         self.r.write("galaxia/agents/x.py", "# 2\n")
         self.r.commit("no map")
         self.assertEqual([r["name"] for r in self.plan()["restarts"]],
-                         ["log", "machines", "agents", "context", "hooks", "web"])
+                         ["log", "machines", "agents", "context", "web", "hooks"])
 
     def test_a_full_restart_lists_no_backend(self):
         with_chat(self.r)
@@ -383,6 +388,29 @@ class ProgressTest(unittest.TestCase):
         full = {**p, "full": {"why": "s"}}
         self.assertEqual([s["name"] for s in update.steps_of(full, True, [])],
                          ["stop", "code", "build", "start", "desktop"])
+        # the backends restarted before it: the page the restart reloaded meets them at once, the build not waited for
+        backends = {**p, "backends": [{"label": "Chat", "why": "w", "closes": "c"}]}
+        self.assertEqual([s["name"] for s in update.steps_of(backends, True, ["notes"])],
+                         ["code", "build", "restart", "backends", "desktop", "apps"])
+
+    def test_the_run_restarts_the_backends_before_building_the_desktop_app(self):
+        done = []
+        p = {"target": {"commit": "x" * 40, "short": "x"}, "full": None, "restarts": [], "up_to_date": False,
+             "desktop": {"label": "d"}, "backends": [{"label": "Chat"}], "stops": []}
+
+        class Prog:
+            def step(self, *a):
+                pass
+
+            def end(self, *a):
+                done.append(("end", a[0]))
+
+        run = type("Run", (), {"prog": Prog(), "say": lambda self, *a: None})()
+        with unittest.mock.patch.object(update, "_galaxia", lambda *a: done.append("restart") or 0), \
+                unittest.mock.patch.object(update, "_backends", lambda *a: done.append("backends") or 0), \
+                unittest.mock.patch.object(update, "_desktop", lambda *a: done.append("desktop")):
+            self.assertEqual(update._work(run, p, {}, True, []), 0)
+        self.assertEqual(done, ["restart", "backends", "desktop", ("end", "done")])
 
     def test_the_desktop_apps_build_run_and_a_failed_one_said_not_fatal(self):
         class FakeRun:
