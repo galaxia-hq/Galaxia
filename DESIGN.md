@@ -11439,6 +11439,9 @@ harness's task tools, not its background tasks -- is part of its state, worked o
   an app gave the agent as it worked a reply where it came (@galaxia/turns' `appNoteSender`, kind "app_note": the
   notices' square, under the Notices switch; an inline one none); a message with `by_user` counts with the user's.
 - Left: the apps' own repositories (Notes, Paper news, the Browser, DocWriter) declaring their kinds (galaxia = "1.11").
+- Next small protocol step (1.12, not built): agents.start's `kind` and `fields`, as agents.send's. An app's first
+  message to an agent it starts (Notes' line to a new actor, Paper news' first ask) can't say what it is in 1.11, so
+  it reads as the user's -- its app's [asked] still says where it came from; the apps keep [asked] for it until then.
 
 #### Step 31: an app on its own (provisional)
 
