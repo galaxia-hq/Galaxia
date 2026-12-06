@@ -30,6 +30,7 @@ from galaxia.agents.model.agent import HarnessName
 from galaxia.agents.model.home_agent import HolderRead as HolderRead      # (the model's since step 22.5b)
 from galaxia.agents import db
 from galaxia.agents.knowledge.agents import agent_records
+from galaxia.agents.knowledge.history import senders
 from galaxia.agents import log as agent_log
 from galaxia.agents.model import event_types
 from galaxia.utils.processes import recorded
@@ -99,6 +100,7 @@ class AgentRead:
     holder: Optional[HolderRead] = None
     harness: Optional[HarnessName] = None
     last_user_message: Optional[str] = None
+    last_user_by: Optional[Dict[str, Any]] = None    # (step 30) who that message is from (its delivery's Sender)
     recap: Optional[RecapRead] = None
     name: Optional[NameRead] = None
     last: Optional[float] = None
@@ -185,13 +187,15 @@ def agents_of(conn: sqlite3.Connection, now: float, only: Optional[Set[str]] = N
     last_user: Dict[str, Tuple[Optional[str], Optional[str]]] = {}   # each agent's newest user message: what it was
     user_at: Dict[str, Optional[float]] = {}         # last asked -- as the user typed it, where it was kept
     words = "e.p_words" if "p_words" in agent_log.columns(conn, "events") else "NULL"
-    for ch, text, payload, said, stored in conn.execute(   # not a background agent's report, which comes as one (HANDBACK)
-            f"SELECT e.{agent_log.CHANNEL}, e.text, e.payload_json, {words}, e.inserted_at FROM events e JOIN event_types t ON t.event_type_id = e.event_type_id "
+    user_row: Dict[str, int] = {}                    # and its row (its delivery's: who it is from)
+    for ch, text, payload, said, stored, row in conn.execute(   # not a background agent's report, which comes as one (HANDBACK)
+            f"SELECT e.{agent_log.CHANNEL}, e.text, e.payload_json, {words}, e.inserted_at, e.row_id FROM events e JOIN event_types t ON t.event_type_id = e.event_type_id "
             f"WHERE t.name = 'user_message' AND e.row_id IN (SELECT max(e2.row_id) FROM events e2 "
             f"JOIN event_types t2 ON t2.event_type_id = e2.event_type_id WHERE t2.name = 'user_message' "
             f"AND ifnull(e2.text, '') NOT LIKE '%[Subagent hand-back]%'{agent_log.kept(agent_log.tables(conn), 'e2')} GROUP BY e2.{agent_log.CHANNEL})"):
         last_user[ch] = (said, None) if said is not None else (None, (text if text else agent_log.readable(payload)) or "")
         user_at[ch] = agent_log.seconds(stored)               # and when ag stored it: as a read began, before its context is built
+        user_row[ch] = row
     recaps: Dict[str, RecapRead] = {}                # each agent's newest recap (Claude Code's, while the user was away)
     found = [(ch, at, (agent_log.parsed(raw) or {}).get("text")) for ch, at, raw in conn.execute(
         f"SELECT e.{agent_log.CHANNEL}, e.inserted_at, e.payload_json FROM events e WHERE e.row_id IN (SELECT max(x.row_id) FROM "
@@ -201,11 +205,13 @@ def agents_of(conn: sqlite3.Connection, now: float, only: Optional[Set[str]] = N
             recaps[ch] = RecapRead(text=" ".join((text or "").split())[:600], at=agent_log.seconds(made))
     names = names_of(conn)
     starts = starts_of(conn)
+    delivered, by_row = senders.deliveries(conn, list(out)), senders.delivered_rows(conn, list(out))   # (step 30)
     for ch, a in out.items():
         a.harness = agent_records.harness_in(conn, ch)
         typed, text = last_user.get(ch, (None, ""))
         said = typed if typed is not None else kinds.words(text or "", a.harness)[1]   # as the user typed it
         a.last_user_message = " ".join(said.split())[:600] or None
+        a.last_user_by = senders.sender(said, delivered.get(ch, {}), user_row.get(ch), by_row.get(ch)) if said else None
         a.recap = recaps.get(ch)
         a.name = names.get(ch)
         # its latest activity: its newest call or answer, not a side call's events; its newest event only where it has

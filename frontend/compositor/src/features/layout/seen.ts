@@ -105,7 +105,7 @@ export function takeHome(home: PageHome): void {
       a.key = key(g.name, a.channel);
       if (a.last_user_message) {
         // an app's words: the user's -- and what in the app they are about
-        a.asked_of = appOwnActors.appAskedOf(a.last_user_message);
+        a.asked_of = appOwnActors.appAskedOf(a.last_user_message, a);
         a.last_user_message = appOwnActors.appAsked(a, a.last_user_message) ?? null;
       }
     }

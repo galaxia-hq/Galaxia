@@ -17,7 +17,7 @@
 //   appActors   an app's own agent (its role), its avatar from the platform's origin, an app's words in a message
 //   appHost     the apps found (apps.list), an app's instance opened (apps.open)
 import { listViews } from "@galaxia/ui/home/list";
-import { askedIn, askedOfIn, roleOf, type AskingApp } from "@galaxia/ui/asked";
+import { askedFrom, askedOfFrom, roleOf, type AskingApp } from "@galaxia/ui/asked";
 import { tildePath } from "@galaxia/ui/highlight";
 import { startCwd } from "@galaxia/ui/start-rules";
 import { avatarSrc } from "@galaxia/ui/stage/model";
@@ -252,8 +252,8 @@ export function framePage(redraw: () => void, again: () => void): ListPage {
     appActors: {
       appRole: (s) => roleOf(s && s.session && s.session.role),
       actorLogo: (a) => actorLogo(a),
-      appAsked: (_a, text) => askedIn(apps(), text),
-      appAskedOf: (text) => askedOfIn(apps(), text),
+      appAsked: (a, text) => askedFrom(apps(), text, a.last_user_by), // (step 30: by the record, else its words)
+      appAskedOf: (text, a) => askedOfFrom(apps(), text, a?.last_user_by),
     },
     settingsApp: { appsChanged: () => readApps(), homeCame: () => {} },
     native: {

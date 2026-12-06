@@ -1,11 +1,11 @@
-// agent_api 10.14's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
+// agent_api 10.15's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "agent_api";
-export const VERSION = "10.14";
+export const VERSION = "10.15";
 
 /** an agent's id: the session id its harness keeps it under (ag's channel) */
 export type AgentId = string;
@@ -750,6 +750,10 @@ export interface AgentRecord {
 	holder?: Holder;
 	harness: string | null;
 	last_user_message: string | null;
+	/** (step 30) who that message is from: its delivery's Sender -- another actor, a coordinator agent, a watch's news, an
+	 * app (by_user: its words the user's own) -- None: the user's own
+	 */
+	last_user_by?: Sender | null;
 	recap: Recap | null;
 	name: Name | null;
 	/** its latest activity */

@@ -9,7 +9,7 @@ import { SNAPSHOT } from "../../core/page/state";
 import { el } from "../../core/page/dom";
 import { harnessBadge, harnessLogo } from "../../core/page/harness";
 import type { PageActor } from "../../core/page/types";
-import { askedIn, askedOfIn, roleOf, type AskingApp } from "./asked";
+import { askedFrom, askedOfFrom, roleOf, type AskingApp, type SaidBy } from "./asked";
 import * as appHost from "./host";
 
 /** An app as the host lists it, with what of its manifest these read. */
@@ -53,8 +53,13 @@ function appMark(info: PageActor): HTMLImageElement | null {
     draggable: "false",
   });
 }
-/** What in an app a message an app wrote is about (a Notes line): {app, item}; null for none. */
-export const appAskedOf = (text: unknown): { app: string; item: string } | null => askedOfIn(apps(), text);
-/** What an actor was asked, as the list shows it: an app's words in a message it wrote, any other message as it is. */
-export const appAsked = (_info: unknown, text: string | null | undefined): string | null | undefined =>
-  askedIn(apps(), text);
+/** Who the actor's record says its last message is from (the home's `last_user_by`; step 30), null: none said. */
+const byOf = (info: unknown): SaidBy | null => (info as { last_user_by?: SaidBy | null } | null)?.last_user_by ?? null;
+/** What in an app a message an app wrote is about (a Notes line): {app, item}; null for none -- by the actor's record
+ * (`info`) where it says an app sent it, else as its words say. */
+export const appAskedOf = (text: unknown, info?: unknown): { app: string; item: string } | null =>
+  askedOfFrom(apps(), text, byOf(info));
+/** What an actor was asked, as the list shows it: an app's words in a message it wrote, an app's own message as its
+ * kind's line says it -- by the actor's record (`info`), else as its words say -- any other message as it is. */
+export const appAsked = (info: unknown, text: string | null | undefined): string | null | undefined =>
+  askedFrom(apps(), text, byOf(info));

@@ -20,6 +20,7 @@ from galaxia.agents.context.policies.proactive_context_manager import ProactiveC
 from galaxia.agents.knowledge.agents import home as view_home
 from galaxia.agents.knowledge.history import files, group as group_view, tasks as view_tasks  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
+from galaxia.agents.model import sender as model_sender  # noqa: E402
 import codex_items  # noqa: E402
 from channels import ch  # noqa: E402
 from replies import insert  # noqa: E402
@@ -79,6 +80,25 @@ class MergedHomeTest(unittest.TestCase):
     def test_every_gatherer_s_work_is_in_the_one_database(self):
         self.assertFalse(os.path.exists(os.path.join(paths.TRACE_DIR, "a", "context.db")))
         self.assertFalse(os.path.exists(os.path.join(paths.TRACE_DIR, "b", "context.db")))
+
+    def test_the_home_says_who_an_agent_s_last_message_is_from(self):
+        """Step 30 (AgentAPI 10.15): the home's record of an agent says who its last message is from (`last_user_by`:
+        its delivery's Sender; None, the user's own) -- an app's own message the app's -- so the list's line of what it
+        was asked reads the record, not the words; the same read through the home's index as without it."""
+        def last(kept=None):
+            h = view_home.home([], kept) if kept is not None else view_home.home([])
+            return next(a for g in h["gatherers"] for a in g["agents"] if a["channel"] == "c1")
+        kept = view_home.Kept()
+        self.assertEqual((last()["last_user_by"], last(kept)["last_user_by"]), (None, None))   # the user's own
+        note = "(From the executor: background command) Background command \"make\" completed (exit code 0)."
+        given = model_sender.app("executor", "command_ended", {"command": "make", "code": 0}, note)
+        insert(self.m, "a", ch("c1"), [
+            {"type": "delivered", "id": "delivered:9", "payload": {"text": note, "sender": given}},
+            {"type": "user_message", "id": "user_message:9", "payload": {"role": "user", "content": note},
+             "text": note, "properties": {"kind": "user", "words": note}}])
+        kept.changed("a", "c1")
+        self.assertEqual(last()["last_user_by"], given)
+        self.assertEqual(last(kept)["last_user_by"], given)
 
     def test_each_gatherer_lists_the_actors_of_its_group(self):
         h = view_home.home([])

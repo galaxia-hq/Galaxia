@@ -235,7 +235,7 @@ export interface ListPage {
     appRole(s: { session?: { role?: string | null } | null }): { key: string } | null;
     actorLogo(a: Actor): Node;
     appAsked(a: Actor, text: string | null | undefined): string | null | undefined;
-    appAskedOf(text: string): unknown;
+    appAskedOf(text: string, a?: Actor): unknown;
   };
   /** features/apps/settings-app.ts: Settings (apps/settings) opened, the apps installed read again */
   settingsApp: { appsChanged(): Promise<void> | void; homeCame(requests: readonly { id: string }[]): void };

@@ -401,7 +401,7 @@ class Builder {
     const open = !current && !away && !view.appsOnly && this.inPane(g, a.channel);
     const picked = view.picks.g === g.name && view.picks.cs.has(a.channel);
     const named = (a.name && a.name.text) || "",
-      asked = askedOf(a.last_user_message);
+      asked = askedOf(a.last_user_message, a.last_user_by);
     const coordinator = isCoordinator(a);
     const t = taskOf(ctx, g.name, a),
       task = key(g.name, t === null ? a.channel : taskId(t));

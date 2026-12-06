@@ -68,7 +68,7 @@ def wire(e: Entry) -> Dict[str, Any]:
             "channel": a.channel, "events": a.events, "last_event": a.last_event, "reads": a.reads,
             "last_read": a.last_read, "cwd": a.cwd, "tasks": a.tasks, "est_tokens": a.est_tokens,
             "real_tokens": a.real_tokens, "limit_tokens": a.limit_tokens, "sent_tokens": a.sent_tokens,
-            "harness": a.harness, "last_user_message": a.last_user_message,
+            "harness": a.harness, "last_user_message": a.last_user_message, "last_user_by": a.last_user_by,
             "recap": a.recap.wire() if a.recap is not None else None,
             "name": a.name.wire() if a.name is not None else None,
             "created": a.created, "last": a.last, "building": a.building}
@@ -86,6 +86,7 @@ def wire(e: Entry) -> Dict[str, Any]:
             out["since"] = a.since
         out["harness"] = a.harness
         out["last_user_message"] = a.last_user_message
+        out["last_user_by"] = a.last_user_by                # (step 30) who that message is from
         out["recap"] = a.recap.wire() if a.recap is not None else None
         out["name"] = a.name.wire() if a.name is not None else None
         out["last"] = a.last

@@ -3,7 +3,8 @@
 // name for it or its kind and what it shows -- read from the home and the apps found, and the faces from the platform's
 // own origin (`origin`: an avatar, an app's mark) or the home's harnesses (a harness's mark).
 import { listViews } from "@galaxia/ui/home/list";
-import { askedIn } from "@galaxia/ui/asked";
+import { askedFrom } from "@galaxia/ui/asked";
+import { askedOf } from "@galaxia/ui/envelope";
 import { firstLine } from "@galaxia/ui/format";
 import { avatarUrl, frameOf } from "@galaxia/ui/stage/model";
 import type { Want } from "./want";
@@ -29,9 +30,10 @@ export class Words {
     return g.alone ? "On its own" : listViews(this.home).titles[g.name] || g.name;
   }
 
-  /** An actor by its name, else what it was last asked (an app's words in a message it wrote: their own). */
+  /** An actor by its name, else what it was last asked (an app's words in a message it wrote: their own; another
+   * actor's message, from it) -- by the record where it says who sent it (step 30), else as the words say. */
   actorTitle(a: Actor): string {
-    const asked = askedIn(this.apps, a.last_user_message);
+    const asked = askedOf(askedFrom(this.apps, a.last_user_message, a.last_user_by) ?? null, a.last_user_by);
     return (a.name && a.name.text) || (asked ? firstLine(asked, 120) : "No message yet");
   }
 

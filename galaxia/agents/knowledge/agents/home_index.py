@@ -52,6 +52,7 @@ from galaxia.core import home as paths
 from galaxia.agents import db as store
 
 from galaxia.agents.knowledge.agents import home_reads
+from galaxia.agents.knowledge.history import senders
 from galaxia.agents import log as agent_log
 from galaxia.agents.knowledge.agents.home_reads import AgentRead, HolderRead, NameRead, Process, RecapRead
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
@@ -469,7 +470,7 @@ class Index:
             a.tasks = self.tasks[ch]
         harness = c["harness"][1] if c["harness"] else None
         a.harness = harness
-        said, said_at = self._said(conn, c, harness)
+        said, said_at, a.last_user_by = self._said(conn, ch, c, harness)
         a.last_user_message = said
         a.recap = RecapRead(text=" ".join((c["recap"][1] or "").split())[:600], at=agent_log.seconds(c["recap"][2])) \
             if c["recap"] else None
@@ -495,15 +496,18 @@ class Index:
         c["cwd"] = got["p_cwd"] if "p_cwd" in cols else None
         c["sent"] = home_reads.read_sent(conn, c["read"])
 
-    def _said(self, conn: sqlite3.Connection, c: Dict[str, Any], harness: Optional[str]) -> Tuple[Optional[str], Optional[float]]:
-        """(the newest user message not withdrawn, as the user typed it, clipped; when ag stored it)."""
+    def _said(self, conn: sqlite3.Connection, ch: str, c: Dict[str, Any],
+              harness: Optional[str]) -> Tuple[Optional[str], Optional[float], Optional[Dict[str, Any]]]:
+        """(the newest user message not withdrawn, as the user typed it, clipped; when ag stored it; who it is from --
+        another actor, a coordinator agent, a watch, an app: its delivery's Sender (step 30), None: the user's own),
+        kept by its row: its sender looked up once, as its row is new (its delivery is recorded before it is typed)."""
         users = [r for r in c["users"] if r not in self.withdrawn]
         if not users and c["users"]:                 # all kept withdrawn: the ones before them
             c["users"] = self._users_before(conn, c["users"][0])
             users = [r for r in c["users"] if r not in self.withdrawn]
         row = users[-1] if users else 0
-        if c["msg"] is not None and c["msg"][:2] == [row, harness]:
-            return c["msg"][2], c["msg"][3]
+        if c["msg"] is not None and len(c["msg"]) == 5 and c["msg"][:2] == [row, harness]:   # (one kept before
+            return c["msg"][2], c["msg"][3], c["msg"][4]                                        # its sender: again)
         typed, text, stored = None, "", None
         if row:
             words = "p_words" if "p_words" in agent_log.columns(conn, "events") else "NULL"
@@ -514,9 +518,11 @@ class Index:
                 text = "" if typed is not None else ((got[0] if got[0] else agent_log.readable(got[1])) or "")
                 stored = agent_log.seconds(got[3])
         said = typed if typed is not None else harnesses.words(text, harness)[1]
-        msg: List[Any] = [row, harness, " ".join(said.split())[:600] or None, stored]
+        by = senders.sender(said, senders.deliveries(conn, [ch]).get(ch, {}), row,
+                            senders.delivered_rows(conn, [ch]).get(ch)) if row and said else None
+        msg: List[Any] = [row, harness, " ".join(said.split())[:600] or None, stored, by]
         c["msg"] = msg
-        return msg[2], msg[3]
+        return msg[2], msg[3], msg[4]
 
     def _users_before(self, conn: sqlite3.Connection, row: int) -> List[int]:
         ch = next((k for k, v in self.channels.items() if v["users"] and v["users"][0] == row), None)

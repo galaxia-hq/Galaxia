@@ -66,7 +66,7 @@ function appActorSaid(g: Gatherer, a: Actor): Record<string, unknown> {
     over: a.over || null,
     saved: !!H.savedAs(g.name, a),
     turn_over: !!a.turn_over,
-    asked_of: a.asked_of || appOwnActors.appAskedOf(a.last_user_message || ""), // (read before the apps were: from it now)
+    asked_of: a.asked_of || appOwnActors.appAskedOf(a.last_user_message || "", a), // (read before the apps were: from it now)
     recap: a.recap && a.recap.text ? { text: a.recap.text, at: a.recap.at } : null,
     asking: ask ? { ...said, id: askKey(ask) } : null,
     answerable: !!ask && askWhere(a, ask, state.home?.harness_info, snap()).here,

@@ -494,7 +494,7 @@ const tallyAny = (t: Tally): boolean => !!(t.asking || t.error || t.notified || 
  * message from another actor, as the list says it), else that it has had none. */
 export function railName(a: Actor): RActor["name"] {
   if (a.name && a.name.text) return { text: a.name.text, cls: "" };
-  const asked = askedOf(a.last_user_message);
+  const asked = askedOf(a.last_user_message, a.last_user_by);
   if (asked) return { text: firstLine(asked, 160), cls: "unnamed" };
   return { text: isCoordinator(a) ? "Coordinator agent" : "No message yet", cls: "none" };
 }

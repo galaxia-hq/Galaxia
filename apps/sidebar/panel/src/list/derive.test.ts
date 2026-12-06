@@ -133,6 +133,21 @@ describe("a message from another actor", () => {
     expect(askedOf("just words")).toBe("just words");
     expect(askedOf("")).toBe(null);
   });
+
+  it("(step 30) says who a message is from as the record says it: another actor's, a coordinator agent's, a watch's", () => {
+    const words = 'Message from actor 1a2b3c4d-0000, "Old name":\n\nhi';
+    expect(askedOf(words, { from: "actor", id: "1a2b3c4d-0000", name: "Fix it", text: "hi" })).toBe("From Fix it: hi");
+    expect(askedOf("go", { from: "coordinator", id: null, name: null, over: "g/Figures", text: "go" })).toBe(
+      "From the Figures coordinator: go",
+    );
+    expect(askedOf("x", { from: "update", id: "1a2b3c4d-0000", name: null, how: "its turn is over", watch: 3 })).toBe(
+      "Actor 1a2b3c4d is done: its turn is over",
+    );
+    // the user's own, or an app's: as its words say
+    expect(askedOf("just words", null)).toBe("just words");
+    expect(askedOf("Executor: Finished", { from: "app", id: "executor", text: "x" })).toBe("Executor: Finished");
+    expect(askedOf(words, null)).toBe("From Old name: hi"); // (none recorded, one from before: its envelope)
+  });
 });
 
 describe("folders", () => {

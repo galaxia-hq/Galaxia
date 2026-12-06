@@ -1,4 +1,4 @@
-"""agent_api 10.14's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
+"""agent_api 10.15's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -22,7 +22,7 @@ from galaxia.utils import rpc
 from galaxia.agents.model.plain import Base, new_dict, new_list, plain, typed
 
 INTERFACE = "agent_api"
-VERSION = "10.14"
+VERSION = "10.15"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -887,6 +887,9 @@ class AgentRecord(TypedDict):
     holder: NotRequired[Holder]
     harness: Optional[str]
     last_user_message: Optional[str]
+    last_user_by: NotRequired[Optional[Sender]]
+    """(step 30) who that message is from: its delivery's Sender -- another actor, a coordinator agent, a watch's news,
+    an app (by_user: its words the user's own) -- None: the user's own"""
     recap: Optional[Recap]
     name: Optional[Name]
     last: Optional[Number]

@@ -1,4 +1,4 @@
-// agent_api 10.14's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
+// agent_api 10.15's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
 // by `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 // Each record an interface of its fields: one that may be left out optional (`?`), one that may be null
 // `| null`; an enum its values; a union of records its members, each naming itself by its `tag`.
@@ -746,6 +746,10 @@ export interface AgentRecord {
   holder?: Holder;
   harness: string | null;
   last_user_message: string | null;
+  /** (step 30) who that message is from: its delivery's Sender -- another actor, a coordinator agent, a watch's news, an
+   * app (by_user: its words the user's own) -- None: the user's own
+   */
+  last_user_by?: Sender | null;
   recap: Recap | null;
   name: Name | null;
   /** its latest activity */

@@ -31,6 +31,8 @@ export interface components {
       holder?: components["schemas"]["Holder"];
       harness: string | null;
       last_user_message: string | null;
+      /** @description (step 30, AgentAPI 10.15) who that message is from: its delivery's Sender; null: the user's own */
+      last_user_by?: components["schemas"]["Sender"] | null;
       recap: components["schemas"]["Recap"] | null;
       name: components["schemas"]["Name"] | null;
       last: number | null;
@@ -695,6 +697,9 @@ export interface components {
       over?: string | null;
       how?: string;
       watch?: number;
+      kind?: string | null;
+      fields?: { [key: string]: unknown };
+      by_user?: boolean;
       text: string;
     };
     /**

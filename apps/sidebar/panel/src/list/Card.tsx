@@ -67,7 +67,7 @@ function ActorCard({ host, g, a, shown }: { host: CardHost; g: Gatherer; a: Acto
   const [cls, label] = statusOf(ctx, a),
     nm = railName(a),
     size = a.real_tokens ?? a.sent_tokens;
-  const asked = askedOf(a.last_user_message),
+  const asked = askedOf(a.last_user_message, a.last_user_by),
     bg = a.background || [],
     dir = host.cwdOf(a);
   // one hint, the same wherever the card shows (the list, the rail, shown or not): every way to use the row

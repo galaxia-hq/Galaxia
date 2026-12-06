@@ -1,6 +1,6 @@
 // An app's actor and a message an app wrote, as the page reads them (asked.ts).
 import { describe, expect, it } from "vitest";
-import { askedIn, askedOfIn, roleOf, wroteIn, type AskingApp } from "./asked";
+import { askedFrom, askedIn, askedOfFrom, askedOfIn, roleOf, wroteIn, type AskingApp } from "./asked";
 
 const notes: AskingApp = {
   name: "notes",
@@ -44,5 +44,34 @@ describe("a message an app wrote", () => {
     expect(askedIn([words], "just words")).toBe("just words");
     expect(askedIn([words], null)).toBeNull();
     expect(askedIn([broken, words], "[bad] [doc] x")).toBe("x"); // a pattern that does not compile: the next app
+  });
+});
+
+describe("(step 30) a message the record says an app sent", () => {
+  const executor: AskingApp = {
+    name: "executor",
+    label: "Executor",
+    messages: [{ kind: "command_ended", shape: "notice", line: "Finished: {command} · exit {code}" }],
+  };
+  const apps = [notes, executor];
+  const said = '(From the executor: background command) Background command "sleep 30" completed (exit 0)';
+  it("says the app's own message as its kind's line, its fields as plain text; no line, its first line", () => {
+    const by = { from: "app", id: "executor", kind: "command_ended", fields: { command: "sleep 30", code: 0 } };
+    expect(askedFrom(apps, said, by)).toBe("Executor: Finished: sleep 30 · exit 0");
+    expect(askedFrom(apps, said + "\nmore", { ...by, kind: "other" })).toBe(`Executor: ${said}`);
+    expect(askedFrom(apps, "x", { from: "app", id: "gone" })).toBe("gone: x"); // (an app not listed: its name)
+  });
+  it("says the user's own words an app carries as theirs, and what in the app they are about", () => {
+    const text = "(From my Notes, page Todo, block b1.) water the plants";
+    const by = { from: "app", id: "notes", kind: "line", by_user: true, fields: { words: "water it", item: "b1, b2" } };
+    expect(askedFrom(apps, text, by)).toBe("water it");
+    expect(askedFrom(apps, text, { ...by, fields: {} })).toBe(askedIn(apps, text)); // (no words: as [asked] reads them)
+    expect(askedOfFrom(apps, text, by)).toEqual({ app: "notes", item: "b1, b2" });
+  });
+  it("reads any other message as its words say: none recorded, or another actor's", () => {
+    const text = "(From my Notes, page Todo, block b1.) water the plants";
+    expect(askedFrom(apps, text, null)).toBe(askedIn(apps, text));
+    expect(askedOfFrom(apps, text, null)).toEqual(askedOfIn(apps, text));
+    expect(askedFrom(apps, "hi", { from: "actor", id: "a1" })).toBe("hi");
   });
 });

@@ -60,8 +60,40 @@ export const crewLine = (env: Envelope): string =>
     ? `${env.name || `Actor ${crewId(env.id)}`} is done: ${env.how}`
     : `${env.from === "coordinator" ? `From ${crewOverName(env.over)}` : `From ${env.name || `actor ${crewId(env.id)}`}`}: ${env.text}`;
 
-/** What an actor was last asked, as the list says it: a message from another actor in a line; null, nothing yet. */
-export function askedOf(message: string | null | undefined): string | null {
-  const env = envelope(message);
+/** (step 30) Who the record says a message is from (the agent layer's Sender: the home's `last_user_by`), as far as
+ * the list reads it. */
+export interface RecordedBy {
+  from: string;
+  id?: string | null;
+  name?: string | null;
+  over?: string | null;
+  how?: string;
+  watch?: number;
+  text?: string;
+}
+/** The message `by` the record says another actor, a coordinator agent or a watch sent, as `envelope` reads one;
+ * null: none of theirs (the user's own, an app's). */
+export function recorded(by: RecordedBy | null | undefined, text: string): Envelope | null {
+  if (!by) return null;
+  const words = by.text ?? text;
+  if (by.from === "update")
+    return {
+      from: "update",
+      id: by.id || "",
+      name: by.name ?? null,
+      how: by.how || "",
+      watch: by.watch || 0,
+      text: words,
+    };
+  if (by.from === "coordinator")
+    return { from: "coordinator", id: by.id ?? null, name: null, over: by.over ?? null, text: words };
+  if (by.from === "actor") return { from: "actor", id: by.id ?? null, name: by.name ?? null, text: words };
+  return null;
+}
+/** What an actor was last asked, as the list says it: a message from another actor in a line -- who it is from as
+ * the record says (`by`, the home's `last_user_by`; step 30), else as its words say (one stored before such records);
+ * null, nothing yet. */
+export function askedOf(message: string | null | undefined, by?: RecordedBy | null): string | null {
+  const env = recorded(by, envelope(message)?.text ?? message ?? "") ?? envelope(message);
   return env ? crewLine(env) : message || null;
 }
