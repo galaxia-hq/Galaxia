@@ -159,11 +159,19 @@ class HereAgents(parts.HereAgentsOwn):
         """each agent's state as it changes: items {channel, state}"""
         return self._call("agents.states", {"all": all})
 
-    def send(self, channel: str, text: str) -> Dict[str, Any]:
+    def send(
+        self,
+        channel: str,
+        text: str,
+        kind: Optional[str] = None,
+        fields: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
         """a message to it, as the user, as Chat sends one -> {channel}; an agent not attached: capability
-        message_actors -- "gatherer" its group's coordinator agent, started if it has none (1.2) (capability
-        `message_agents`)"""
-        return self._call("agents.send", {"channel": channel, "text": text})
+        message_actors -- "gatherer" its group's coordinator agent, started if it has none (1.2); `kind` (1.11):
+        one of the app's [[messages]] kinds, `fields` its data -- the message kept as the app's, not the user's
+        (by_user as its manifest says), and drawn by its kind's shape; a kind it doesn't declare refused
+        (capability `message_agents`)"""
+        return self._call("agents.send", {"channel": channel, "text": text, "kind": kind, "fields": fields})
 
     def answer(self, channel: str, call: str, choice: Dict[str, Any]) -> None:
         """what it asks answered, as the user (capability `message_agents`)"""

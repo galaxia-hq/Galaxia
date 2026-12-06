@@ -280,12 +280,27 @@ app's message, not the user's -- a Sender of `from` "app", its `kind` and `field
 or markup: a field cannot change how Chat draws), opened, clicked, at `open` (an ag:// link, its `{field}`s filled).
 A kind it does not declare, or none, is a notice of the words' first line.
 
+(1.11) `agents.send` may say the same of a message an app sends: `kind`, one of its `[[messages]]` kinds, and `fields`,
+its data. The platform keeps it as the app's message whichever way it reaches the agent (typed, or queued for its
+turn's end), `said` `{kind, fields, by_user}` -- `by_user` as the manifest declares it, never the caller's to say; a
+kind the app does not declare is refused. A `[[messages]]` entry's `by_user` (default false) says its words are the
+user's own, which the app carries: the message counts as the user's (a turn the user started). Two more shapes:
+`yours`, the user's own words (its `words` field, else the words the agent was given) drawn as the user's message, with
+`line` the source above them (`{field}`s filled; "": the app's label) and `open` its link back -- a yours message's
+`by_user` must be true; `inline`, never drawn in the conversation: the app draws it where it belongs (Chat's own page
+error, under the failed page).
+
 ## The manifest
 
 `app.toml`, its format `manifest.schema.json`: its tables and keys, their types, enums and defaults; a key not
 there is refused, not read past. An implementation reads it as the schema says, applies its defaults, and refuses it
 saying where (`<file>: <key>: <why>`, the key as `tools[0].name`), by the schema's checks and these rules besides, which
 no schema says:
+
+- (1.11) A manifest whose `galaxia` asks a protocol this one can't run -- a newer minor, another major -- is refused as
+  that before anything else of it is read, in the words the user is shown ("Notes needs Galaxia's app protocol 1.12,
+  and this Galaxia speaks 1.11: update Galaxia to run it."): a key or a value only that protocol knows is never what an
+  update of the app is refused for.
 
 - An event type's name is `<the app's name>.<what>`; a tool's name as agents see it, `<app>_<tool>`, is 64 characters at
   most.

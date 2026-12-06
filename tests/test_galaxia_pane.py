@@ -109,9 +109,10 @@ class DefinitionTest(unittest.TestCase):
                 self.assertEqual((c.where, c.capability), (definition.BOTH, "chat"))
         self.assertTrue(definition.SYSTEM["agents.view"].stream and definition.SYSTEM["agents.terminal"].stream)
         self.assertEqual([p for p in definition.SYSTEM["agents.send"].params if p.endswith("?")],
-                         ["cid?", "said?", "note?", "cols?", "rows?", "fullscreen?", "group?"])
+                         ["kind?", "fields?", "cid?", "said?", "note?", "cols?", "rows?", "fullscreen?", "group?"])
         self.assertEqual(definition.SYSTEM_CAPABILITIES[0], "chat")             # the first (the shell's after it)
-        self.assertEqual(definition.call("agents.send").params, {"channel": "string", "text": "string"})
+        self.assertEqual(definition.call("agents.send").params,
+                         {"channel": "string", "text": "string", "kind?": "string", "fields?": "object"})   # (1.11)
         self.assertIs(definition.call("agents.send", system=True), definition.SYSTEM["agents.send"])
 
     def test_an_agent_pane_s_calls_of_the_page_are_the_page_s_alone(self):
@@ -137,7 +138,10 @@ class DefinitionTest(unittest.TestCase):
             with self.subTest(os.path.basename(path)):
                 self.assertEqual(own & set(recorded["calls"]), set())
                 self.assertEqual(recorded["calls"]["agents.send"]["params"]["required"], ["channel", "text"])
-                self.assertEqual(list(recorded["calls"]["agents.send"]["params"]["properties"]), ["channel", "text"])
+                # its own (1.11: kind and fields besides), none of the system tier's
+                since = tuple(map(int, recorded["protocol"].split("."))) >= (1, 11)
+                self.assertEqual(list(recorded["calls"]["agents.send"]["params"]["properties"]),
+                                 ["channel", "text"] + (["kind", "fields"] if since else []))
                 self.assertNotIn('"capability": "chat"', json.dumps(recorded))
         with open(os.path.join(ROOT, "tests", "galaxia_schema", "1.3.json")) as fh, \
                 open(os.path.join(ROOT, "tests", "galaxia_schema", "1.2.json")) as before:

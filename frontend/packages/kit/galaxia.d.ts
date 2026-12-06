@@ -8,8 +8,8 @@
 // arguments, in order; its optional ones an object after them, by name. A call answered by a stream returns a
 // GalaxiaStream: `for await` its items, or `.on(fn)` (a function as its last argument is the same), and `.close()`.
 
-/** Protocol 1.10: within a major version only additions. */
-export type GalaxiaProtocol = "1.10";
+/** Protocol 1.11: within a major version only additions. */
+export type GalaxiaProtocol = "1.11";
 export type JSONObject = Record<string, unknown>;
 
 /** A call's answer that comes as a stream of items, until either side ends it. */
@@ -151,8 +151,8 @@ export interface Galaxia {
     /** each agent's state as it changes: items {channel, state} */
     states(options?: { all?: boolean }, each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
     states(each: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
-    /** a message to it, as the user, as Chat sends one -> {channel}; an agent not attached: capability message_actors -- "gatherer" its group's coordinator agent, started if it has none (1.2) (capability `message_agents`) */
-    send(channel: string, text: string): Promise<JSONObject>;
+    /** a message to it, as the user, as Chat sends one -> {channel}; an agent not attached: capability message_actors -- "gatherer" its group's coordinator agent, started if it has none (1.2); `kind` (1.11): one of the app's [[messages]] kinds, `fields` its data -- the message kept as the app's, not the user's (by_user as its manifest says), and drawn by its kind's shape; a kind it doesn't declare refused (capability `message_agents`) */
+    send(channel: string, text: string, options?: { kind?: string; fields?: JSONObject }): Promise<JSONObject>;
     /** what it asks answered, as the user (capability `message_agents`) */
     answer(channel: string, call: string, choice: JSONObject): Promise<void>;
     /** its turn stopped (Esc) (capability `message_agents`) */

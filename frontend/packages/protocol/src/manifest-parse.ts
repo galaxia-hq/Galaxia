@@ -18,6 +18,8 @@ import {
   onTaskDefault,
   RESERVED,
   SCHEMA,
+  TooNewError,
+  tooNew,
   type Manifest,
 } from "./manifest.ts";
 import {
@@ -58,6 +60,15 @@ export type { Files } from "./manifest-reader.ts";
 
 const TOP = SCHEMA.properties;
 
+/** (1.11) A manifest asking a newer protocol than this one speaks refused as that, first: a key or a value only that
+ * protocol knows would else be refused in a reader's words ("not a key here"), never as "update Galaxia". */
+function refuseNewer(data: unknown): void {
+  if (!isDict(data)) return;
+  const text = (v: unknown) => (typeof v === "string" ? v : "");
+  const why = tooNew({ galaxia: text(data.galaxia), label: text(data.label) || text(data.name) || FILE });
+  if (why) throw new TooNewError(why);
+}
+
 export interface ParseOptions {
   /** What a refusal names first: the file (default "app.toml"; loadManifest's, its path). */
   where?: string;
@@ -69,8 +80,10 @@ export interface ParseOptions {
 }
 
 /** The manifest the TOML's `data` says. With `folder`, the files it names are read from there (through
- * `options.files`) and must exist. Throws a ManifestError: `<where>: <key>: <why>`. */
+ * `options.files`) and must exist. Throws a ManifestError: `<where>: <key>: <why>` -- or, its `galaxia` asking a newer
+ * protocol, a TooNewError in `tooNew`'s words, before anything else of it is read (1.11). */
 export function parseManifest(data: unknown, folder: string | null = null, options: ParseOptions = {}): Manifest {
+  refuseNewer(data);
   const r = new Reader(options.where ?? FILE, options.numbers ?? "number");
   if (folder !== null && !options.files)
     throw new TypeError("parseManifest: a folder's files are read through `files`");

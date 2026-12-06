@@ -5,8 +5,8 @@
 // stale. Not edited by hand.
 import type { CallDef, HandlerDef, TypedCall } from "./definition.ts";
 
-/** Protocol 1.10: within a major version only additions. */
-export const PROTOCOL = "1.10";
+/** Protocol 1.11: within a major version only additions. */
+export const PROTOCOL = "1.11";
 /** Each call a panel makes. */
 export const CALLS: Readonly<Record<string, CallDef>> = {
   "agents.attached": { where: "both", params: [], capability: null, stream: false },
@@ -16,7 +16,12 @@ export const CALLS: Readonly<Record<string, CallDef>> = {
   "agents.detach": { where: "both", params: ["channel"], capability: null, stream: false },
   "agents.state": { where: "both", params: ["channel"], capability: null, stream: false },
   "agents.states": { where: "both", params: ["all?"], capability: null, stream: true },
-  "agents.send": { where: "both", params: ["channel", "text"], capability: "message_agents", stream: false },
+  "agents.send": {
+    where: "both",
+    params: ["channel", "text", "kind?", "fields?"],
+    capability: "message_agents",
+    stream: false,
+  },
   "agents.answer": {
     where: "both",
     params: ["channel", "call", "choice"],
@@ -121,7 +126,19 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
   "commands.run": { where: "both", params: ["app", "command", "target"], capability: "contributions", stream: false },
   "agents.send": {
     where: "both",
-    params: ["channel", "text", "cid?", "said?", "note?", "cols?", "rows?", "fullscreen?", "group?"],
+    params: [
+      "channel",
+      "text",
+      "kind?",
+      "fields?",
+      "cid?",
+      "said?",
+      "note?",
+      "cols?",
+      "rows?",
+      "fullscreen?",
+      "group?",
+    ],
     capability: "chat",
     stream: false,
   },
@@ -415,7 +432,7 @@ export const TYPED: Readonly<{
     },
     "agents.send": {
       where: "both",
-      params: { channel: "string", text: "string" },
+      params: { channel: "string", text: "string", "kind?": "string", "fields?": "object" },
       returns: "object",
       capability: "message_agents",
       stream: false,
@@ -785,6 +802,8 @@ export const TYPED: Readonly<{
       params: {
         channel: "string",
         text: "string",
+        "kind?": "string",
+        "fields?": "object",
         "cid?": "string",
         "said?": "object",
         "note?": "boolean",

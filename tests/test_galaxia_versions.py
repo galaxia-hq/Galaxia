@@ -4,6 +4,7 @@ one that adds passes; an app's manifest saying which version it needs (`galaxia`
 -- by a platform, through its routes -- when this Galaxia speaks an older minor or another major."""
 
 import copy
+import dataclasses
 import glob
 import json
 import os
@@ -17,7 +18,7 @@ sys.path.insert(0, ROOT)
 import galaxia  # noqa: E402,F401 - this checkout's galaxia_app first (galaxia/sdk)
 from galaxia.testing import HomeBase, Platform  # noqa: E402
 from galaxia_interface import definition  # noqa: E402
-from galaxia_interface.manifest import ManifestError, parse, too_new  # noqa: E402
+from galaxia_interface.manifest import ManifestError, TooNew, parse, too_new  # noqa: E402
 
 RECORDED = os.path.join(ROOT, "tests", "galaxia_schema")
 
@@ -107,16 +108,32 @@ class ManifestVersionTest(unittest.TestCase):
         speaks = "%d.%d" % definition.PROTOCOL
         self.assertIsNone(too_new(parse({"name": "a", "galaxia": speaks})))
         self.assertIsNone(too_new(parse({"name": "a"})))                     # names none
-        newer = too_new(parse({"name": "a", "label": "A", "galaxia": "1.4"}), (1, 0))
+        # (one this reader can't read can't be parsed here: 1.11) what another platform makes of a manifest
+        needs = lambda galaxia: dataclasses.replace(parse({"name": "a", "label": "A"}), galaxia=galaxia)
+        newer = too_new(needs("1.4"), (1, 0))
         self.assertIn("1.4", newer)
         self.assertIn("1.0", newer)
         self.assertIn("update Galaxia", newer)
-        self.assertIsNone(too_new(parse({"name": "a", "galaxia": "1.0"}), (1, 3)))   # an older minor runs
-        other = too_new(parse({"name": "a", "galaxia": "2.0"}), (1, 0))
+        self.assertIsNone(too_new(needs("1.0"), (1, 3)))   # an older minor runs
+        other = too_new(needs("2.0"), (1, 0))
         self.assertIn("a different major", other)
-        self.assertIn("different major", too_new(parse({"name": "a", "galaxia": "0.9"}), (1, 0)))
+        self.assertIn("different major", too_new(needs("0.9"), (1, 0)))
         with self.assertRaises(ManifestError):
             parse({"name": "a", "galaxia": "one"})
+
+    def test_one_asking_a_newer_protocol_refused_as_that_before_anything_else_of_it_is_read(self):
+        """(1.11) A key or a value only a newer protocol knows is not what the user is told: "update Galaxia" is."""
+        major, minor = definition.PROTOCOL
+        later = {"name": "a", "label": "A", "galaxia": "%d.%d" % (major, minor + 1),
+                 "messages": [{"kind": "line", "shape": "card", "zzz": 1}], "yyy": True}
+        with self.assertRaises(TooNew) as got:
+            parse(later)
+        self.assertEqual(str(got.exception), too_new(dataclasses.replace(parse({"name": "a", "label": "A"}),
+                                                                         galaxia=later["galaxia"])))
+        self.assertIn("update Galaxia to run it", str(got.exception))
+        self.assertIsInstance(got.exception, ManifestError)                 # (refused as any manifest is)
+        with self.assertRaises(TooNew):
+            parse({"name": "a", "galaxia": "%d.0" % (major + 1)})          # another major
 
 
 

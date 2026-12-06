@@ -447,8 +447,9 @@
       "additionalProperties": false,
       "properties": {
         "kind": {"$ref": "#/$defs/part", "description": "What it names the message by, in what it sends (`said`'s kind)"},
-        "shape": {"type": "string", "enum": ["notice"], "description": "How Chat draws it: notice, one quiet line with the app's mark, opened to the words the agent was given"},
-        "line": {"type": "string", "maxLength": 200, "default": "", "description": "The notice's line: each {field} filled from the message's fields as plain text, never markup (\"\": the words' first line)"},
+        "shape": {"type": "string", "enum": ["notice", "yours", "inline"], "description": "How Chat draws it: notice, one quiet line with the app's mark, opened to the words the agent was given; (1.11) yours, the user's own words it carries (its `words` field, else the words the agent was given) as the user's message, `line` its source above them; inline, never in the conversation -- the app draws it where it belongs"},
+        "by_user": {"type": "boolean", "default": false, "description": "(1.11) Its words are the user's own, carried by the app: the message counts as the user's (a turn the user started) -- a yours message's must be true"},
+        "line": {"type": "string", "maxLength": 200, "default": "", "description": "The notice's line, or a yours message's source: each {field} filled from the message's fields as plain text, never markup (\"\": the words' first line; a yours message's: the app's label)"},
         "open": {"type": "string", "pattern": "^(ag://.*)?$", "default": "", "description": "Where a click on it goes: an ag:// link, each {field} filled (\"\": nowhere)"}
       }
     },

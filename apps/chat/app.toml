@@ -11,13 +11,14 @@ name = "chat"
 label = "Chat"
 version = "1"
 description = "every agent's pane: its conversation, its terminal, its history and what Galaxia did for it"
-galaxia = "1.10"
+galaxia = "1.11"
 
 # Its own message to an agent (1.10): a page in the agent's latest reply that failed (panel/src/chat/page-errors.ts) --
-# told as a note its next model call carries, never typed, never waking it; Chat draws the error under the page.
+# told as a note its next model call carries, never typed, never waking it; Chat draws the error under the page, and
+# (1.11, "inline") nowhere else: never a notice in the conversation as well.
 [[messages]]
 kind = "page_error"
-shape = "notice"
+shape = "inline"
 line = "Page error: {error}"
 
 [panel]

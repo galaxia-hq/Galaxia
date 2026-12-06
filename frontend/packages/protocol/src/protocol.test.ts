@@ -34,7 +34,7 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
 describe("the definition", () => {
   it("has each call a panel makes, each handler it registers, and the system tier's calls apart", () => {
     assert.match(PROTOCOL, /^\d+\.\d+$/);
-    assert.deepEqual(CALLS["agents.send"].params, ["channel", "text"]);
+    assert.deepEqual(CALLS["agents.send"].params, ["channel", "text", "kind?", "fields?"]); // (1.11: kind, fields)
     assert.equal(CALLS["events.subscribe"].stream, true);
     assert.equal(CALLS["ui.native_place"].where, "panel");
     assert.equal(CALLS["panels.tell"], undefined); // the backend's own: not a panel's

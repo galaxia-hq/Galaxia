@@ -8,9 +8,10 @@
 import os
 import tempfile
 import time
+import tomllib
 from typing import Callable, Iterable, Optional
 
-from galaxia_interface.manifest import load
+from galaxia_interface.manifest import FILE, TooNew, load
 
 
 def installed(folders: Iterable[str], into: Optional[str] = None) -> str:
@@ -20,7 +21,11 @@ def installed(folders: Iterable[str], into: Optional[str] = None) -> str:
     os.makedirs(into, exist_ok=True)
     for folder in folders:
         folder = os.path.abspath(folder)
-        name = load(folder).name
+        try:
+            name = load(folder).name
+        except TooNew:                                  # (one asking a newer protocol: its name as its file says it)
+            with open(os.path.join(folder, FILE), "rb") as fh:
+                name = tomllib.load(fh)["name"]
         at = os.path.join(into, name)
         if os.path.lexists(at):
             os.remove(at)

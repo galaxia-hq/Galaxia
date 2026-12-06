@@ -34,6 +34,7 @@ import {
   checkedOf,
   installRefusal,
   ManifestError,
+  TooNewError,
   MANIFEST_FILE as FILE,
   pyRepr,
   tooNew,
@@ -244,6 +245,7 @@ export class Installing {
       try {
         m = loadManifest(dest);
       } catch (err) {
+        if (err instanceof TooNewError) throw new InstallError(err.message); // (1.11: "update Galaxia", as it says)
         if (err instanceof ManifestError) throw new InstallError(`${FILE}: ${err.message}`);
         throw err;
       }

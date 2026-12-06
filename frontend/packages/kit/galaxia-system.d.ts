@@ -25,6 +25,8 @@ export interface GalaxiaSystem {
       channel: string,
       text: string,
       options?: {
+        kind?: string;
+        fields?: JSONObject;
         cid?: string;
         said?: JSONObject;
         note?: boolean;

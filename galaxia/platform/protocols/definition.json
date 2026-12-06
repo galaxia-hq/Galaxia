@@ -1,6 +1,6 @@
 {
   "$schema": "./definition.schema.json",
-  "protocol": "1.10",
+  "protocol": "1.11",
   "added": {
     "1.1": "ui.request_focus; a request's answer may be a file the platform serves (`file`: Response.file_at)",
     "1.2": "ui.native_stills, ui.native_drawn: a native page's still picture, drawn by its panel while it is covered; agents.harnesses; agents.list's agents with their hue, said, last and harness; ui.actors; agents.send to \"gatherer\": the group's coordinator agent, started if it has none; events.subscribe's channel; data.home; settings.get and the settings_changed handler (the app's own [[settings]]); the panel_opened and panel_closed handlers, and the panel a request (`panel`) or a tool call (its caller's `panel`) came from; the error kind \"busy\" (a refusal that may pass later: an agent's terminal busy); a request answered with frames (Response.stream: each {head, data}); the capability `context`, which events.insert of a context type (context_stream, environment_update) needs",
@@ -11,7 +11,8 @@
     "1.7": "connected apps (DESIGN.md, step 28): an app's process Galaxia did not start connects to it over a WebSocket on the platform's address (`/apps/connect`; the address `run/address.json` says, or GALAXIA_URL), speaking the protocol as a panel's socket does; its hello then says who it is and where its instance goes -- `manifest` (its app.toml's data), `group`, `folder`, `place` (the folder of the list its window is filed in as it first opens) and `instance` (the id it was given before) -- and Galaxia opens its instance as apps.open would, its `open` handler asked; while it is not connected its tools answer that it isn't running; it runs its own [[schedules]], and the platform runs none of a connected app's",
     "1.8": "connected apps shown (DESIGN.md, step 28, C3b): a connected app's hello may say `window` (it has a window of its own: {pid, bundle, url}) and `launch` (how Galaxia starts it while it isn't running: {command, cwd, env}); the `show` handler (the user asked to see it, at the link they followed); the system tier's apps.show",
     "1.9": "a connected app's panel (DESIGN.md, step 28, C4b): the `panel_file` handler -- a file of its panel, which the platform asks of it rather than reading a disk it may not share -- so a connected app's manifest's [panel] opens in Galaxia's page as an installed app's does",
-    "1.10": "an app's own messages to its agents (DESIGN.md, step 30): the manifest's [[messages]] -- each a `kind`, a `shape` (\"notice\": one quiet line), a `line` ({field}s filled from the message's fields as plain text, never markup) and an `open` (an ag:// link) -- and a context_stream note's `said` ({kind, fields, by_user}): a note that starts the next turn of an agent whose turn is over is kept as the app's message, not the user's (a Sender of from \"app\"; `by_user`: its words the user's own, which the app carries), and Chat draws it by its kind"
+    "1.10": "an app's own messages to its agents (DESIGN.md, step 30): the manifest's [[messages]] -- each a `kind`, a `shape` (\"notice\": one quiet line), a `line` ({field}s filled from the message's fields as plain text, never markup) and an `open` (an ag:// link) -- and a context_stream note's `said` ({kind, fields, by_user}): a note that starts the next turn of an agent whose turn is over is kept as the app's message, not the user's (a Sender of from \"app\"; `by_user`: its words the user's own, which the app carries), and Chat draws it by its kind",
+    "1.11": "apps saying what their messages are (DESIGN.md, step 30, part 2): agents.send's `kind` and `fields` -- a kind of the sending app's [[messages]], its data -- keep the message as the app's (a Sender of from \"app\", `by_user` as its manifest says), whichever way it reaches the agent; [[messages]]' `by_user` (its words the user's own: the message counts as the user's) and two shapes: \"yours\" (the user's words it carries, its `words` field, drawn as the user's message, `line` the source above them) and \"inline\" (never in the conversation: the app draws it where it belongs). A manifest whose `galaxia` asks a newer protocol is refused as that before anything else of it is read"
   },
   "frames": "application/vnd.galaxia.frames",
   "system_capabilities": ["chat", "home", "organize", "layout", "config", "manage_apps", "notifications", "contributions"],
@@ -108,12 +109,13 @@
     },
     "agents.send": {
       "where": "both",
-      "params": {"channel": "string", "text": "string"},
+      "params": {"channel": "string", "text": "string", "kind?": "string", "fields?": "object"},
       "returns": "object",
       "capability": "message_agents",
       "stream": false,
       "since": "1.0",
-      "doc": "a message to it, as the user, as Chat sends one -> {channel}; an agent not attached: capability message_actors -- \"gatherer\" its group's coordinator agent, started if it has none (1.2)"
+      "params_since": {"kind": "1.11", "fields": "1.11"},
+      "doc": "a message to it, as the user, as Chat sends one -> {channel}; an agent not attached: capability message_actors -- \"gatherer\" its group's coordinator agent, started if it has none (1.2); `kind` (1.11): one of the app's [[messages]] kinds, `fields` its data -- the message kept as the app's, not the user's (by_user as its manifest says), and drawn by its kind's shape; a kind it doesn't declare refused"
     },
     "agents.answer": {
       "where": "both",
@@ -946,6 +948,8 @@
       "params": {
         "channel": "string",
         "text": "string",
+        "kind?": "string",
+        "fields?": "object",
         "cid?": "string",
         "said?": "object",
         "note?": "boolean",

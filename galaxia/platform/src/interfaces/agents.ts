@@ -18,14 +18,14 @@ export type Row = Record<string, unknown>;
  * Messenger), each refusal an AppError of its status: apps/' Host is one. */
 export interface AppsForAgents {
   /** a message of app `app`'s to agent `channel` attached to `instance`, as the user (`message_agents`) */
-  sendAgent(app: string, instance: Instance, channel: unknown, text: unknown): Promise<void>;
+  sendAgent(app: string, instance: Instance, channel: unknown, text: unknown, said?: object): Promise<void>;
   /** a new agent of app `app`'s own, attached to `instance`, started with `text` (`o`: name, harness, model, folder)
    * -> its channel */
   startAgent(app: string, instance: Instance, text: unknown, o: Row): Promise<string>;
   messenger: {
     /** the message to any agent of group `group`, in its harness's own screen, from `sender` (an app): one not
      * started here taken in first */
-    send(group: string, channel: string, text: string, sender: string | null): Promise<void>;
+    send(group: string, channel: string, text: string, sender: string | null, said?: object | null): Promise<void>;
   };
 }
 

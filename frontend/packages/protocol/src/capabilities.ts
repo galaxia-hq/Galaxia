@@ -26,6 +26,8 @@ export interface CheckedManifest {
   panel?: { slot?: string } | null;
   /** (1.6) Its [executor] role: an app serving agents' machine tools (a table of no keys in app.toml; true parsed). */
   executor?: unknown;
+  /** (1.11) Its [[messages]]: the kinds agents.send's `kind` may name, each whether its words are the user's. */
+  messages?: readonly { kind: string; by_user?: boolean }[];
 }
 /** (1.4) The longest a badge's value, a status item's text, and either's tip may be (manifest.py's). */
 export const LIMITS = { badge: 16, status: 40, tip: 200 } as const;

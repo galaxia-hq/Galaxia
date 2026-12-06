@@ -25,6 +25,8 @@ class SystemAgents(parts.Part):
         self,
         channel: str,
         text: str,
+        kind: Optional[str] = None,
+        fields: Optional[Dict[str, Any]] = None,
         cid: Optional[str] = None,
         said: Optional[Dict[str, Any]] = None,
         note: Optional[bool] = None,
@@ -42,6 +44,8 @@ class SystemAgents(parts.Part):
         return self._call("agents.send", {
             "channel": channel,
             "text": text,
+            "kind": kind,
+            "fields": fields,
             "cid": cid,
             "said": said,
             "note": note,

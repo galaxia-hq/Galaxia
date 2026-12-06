@@ -101,6 +101,7 @@ export {
   INTENTS,
   linkOf,
   ManifestError,
+  TooNewError,
   NAME as APP_NAME,
   NOTICE_KEY_CHARS,
   NOTICE_TEXT_CHARS,

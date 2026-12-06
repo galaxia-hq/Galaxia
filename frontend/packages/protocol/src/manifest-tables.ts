@@ -292,7 +292,9 @@ export function readMessage(r: Reader, i: number, d: Dict): Message {
   if (cpLength(line) > DEFS.message.properties.line.maxLength) r.fail(at + "line", "at most 200 characters");
   const open = r.string(d, "open", "", at);
   if (open && !open.startsWith("ag://")) r.fail(at + "open", `${strRepr(open)}: an ag:// link`);
-  return { kind, shape, line, open };
+  const by_user = r.flag(d, "by_user", at);
+  if (shape === "yours" && !by_user) r.fail(at + "by_user", "a yours message carries the user's own words: true");
+  return { kind, shape, line, open, by_user };
 }
 
 /** (1.4) Its [[commands]], [[menus]], [[badges]] and [[status]]: each named once; a menu's command, and a status

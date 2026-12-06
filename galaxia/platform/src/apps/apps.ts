@@ -456,13 +456,14 @@ export class Apps implements Host {
     this.record(i, "app_notice_settled", { ...settled(which, by === "app" ? "cleared" : "dismissed"), by });
   }
 
-  /** A message of app `name`'s to an agent attached to `instance`, as the user (`message_agents`). */
-  async sendAgent(name: string, instance: Instance, channel: unknown, text: unknown): Promise<void> {
+  /** A message of app `name`'s to an agent attached to `instance`, as the user (`message_agents`); `said` (1.11):
+   * what it is, of its [[messages]] (agents/said.ts's `appSaid`); none: the user's words, as before. */
+  async sendAgent(name: string, instance: Instance, channel: unknown, text: unknown, said?: object): Promise<void> {
     this.mayMessage(name, instance);
     if (!this.places.agentsOf(instance.id).includes(channel as string))
       throw new AppError(`${String(channel)}: not an agent attached to this ${this.need(name).manifest.label}`, 403);
     if (typeof text !== "string" || !text.trim()) throw new AppError("send_agent: what to say?");
-    await this.messenger.send(instance.gatherer, String(channel), text, name);
+    await this.messenger.send(instance.gatherer, String(channel), text, name, said ?? null);
   }
 
   /** A new agent of app `name`'s own, attached to `instance`, started with `text` -> its channel. */

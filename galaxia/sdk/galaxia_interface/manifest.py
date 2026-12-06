@@ -160,6 +160,12 @@ class ManifestError(ValueError):
     """A manifest that can't be used: what is wrong, and where (the file, then the key)."""
 
 
+class TooNew(ManifestError):
+    """(1.11) A manifest whose `galaxia` asks a newer protocol, refused as that before anything else of it is read
+    (`parse`): its message `too_new`'s words alone, which the user is shown -- not a reader's refusal of a key or a value
+    only the newer protocol knows."""
+
+
 @dataclass(frozen=True)
 class PropertyDef:
     """A property of an app's event type, as ag's Property says one: its name; whether every event of the type carries
@@ -407,18 +413,22 @@ class Asked:
 
 @dataclass(frozen=True)
 class Message:
-    """(1.10) One of its [[messages]]: a message of its own it sends its agents (not the user's words it carries) --
-    the executor's note of a background command's end, say -- which it names by `kind` in what it sends (a
-    context_stream note's `said`), and which Chat draws by its `shape`: "notice", one quiet line, `line` with each
-    {field} filled from the message's fields as plain text ("": the words' first line), opened, clicked, at `open` (an
-    ag:// link, its {field}s filled too; "": nowhere)."""
+    """(1.10) One of its [[messages]]: a message it sends its agents -- the executor's note of a background command's
+    end, say -- which it names by `kind` in what it sends (a context_stream note's `said`, or agents.send's `kind`),
+    and which Chat draws by its `shape`: "notice", one quiet line, `line` with each {field} filled from the message's
+    fields as plain text ("": the words' first line), opened, clicked, at `open` (an ag:// link, its {field}s filled
+    too; "": nowhere). (1.11) "yours": the user's own words it carries (its `words` field, else the words the agent was
+    given), drawn as the user's message, `line` the source above them; "inline": never in the conversation, the app
+    drawing it where it belongs. `by_user`: its words are the user's (a yours message's always), so the message counts
+    as the user's -- a turn the user started."""
     kind: str
     shape: str = "notice"
     line: str = ""
     open: str = ""
+    by_user: bool = False
 
     def to_dict(self) -> dict:
-        return {"kind": self.kind, "shape": self.shape, "line": self.line, "open": self.open}
+        return {"kind": self.kind, "shape": self.shape, "line": self.line, "open": self.open, "by_user": self.by_user}
 
 
 @dataclass(frozen=True)
@@ -672,7 +682,16 @@ def load(folder: str) -> Manifest:
 
 
 def parse(data: Dict[str, Any], folder: Optional[str] = None, where: str = FILE) -> Manifest:
-    """The manifest the TOML's `data` says. With `folder`, the files it names are read from there and must exist."""
+    """The manifest the TOML's `data` says. With `folder`, the files it names are read from there and must exist.
+    (1.11) Its `galaxia` asking a newer protocol: TooNew, in `too_new`'s words, before anything else of it is read -- a
+    key or a value only that protocol knows would else be refused in a reader's words, never as "update Galaxia"."""
+    if isinstance(data, dict):
+        text = lambda v: v if isinstance(v, str) else ""
+        why = too_new(Manifest(name=text(data.get("name")) or FILE, version="0",
+                               label=text(data.get("label")) or text(data.get("name")) or FILE,
+                               galaxia=text(data.get("galaxia"))))
+        if why:
+            raise TooNew(why)
     r = _Reader(where)
     _known(r, data, "", _keys(SCHEMA))
     name = r.string(data, "name")
@@ -1099,7 +1118,10 @@ def _message(r: "_Reader", i: int, d: dict) -> Message:
     link = r.string(d, "open", "", at)
     if link and not link.startswith("ag://"):
         r.fail(at + "open", f"{link!r}: an ag:// link")
-    return Message(kind=kind, shape=shape, line=line, open=link)
+    by_user = r.flag(d, "by_user", at)
+    if shape == "yours" and not by_user:
+        r.fail(at + "by_user", "a yours message carries the user's own words: true")
+    return Message(kind=kind, shape=shape, line=line, open=link, by_user=by_user)
 
 
 def _contributed(r: _Reader, data: dict, backend: Backend) -> Tuple[Tuple[Command, ...], Tuple[Menu, ...],
@@ -1188,6 +1210,6 @@ __all__ = ["FILE", "NAME", "PART", "PROPERTY_NAME", "GALAXIA_VERSION", "TOOL_NAM
            "CONTEXT_TYPES", "EXECUTOR_TYPES", "NEWER_FLAGS", "HOST_RECORDS", "NOTICE_TYPES", "SHOWS", "NOTICE_TITLE_CHARS", "NOTICE_TEXT_CHARS",
            "NOTICE_KEY_CHARS", "NOTICE_WHERE_BYTES", "INTENTS", "CAPABILITIES", "ManifestError", "PropertyDef",
            "EventDef", "Tool", "Handles", "PollerDef", "Backend", "Capabilities", "Asked", "Message", "Agent", "Manifest",
-           "Setting", "SETTING_TYPES", "setting_value", "on_task_default", "too_new", "tool_name", "split_tool_name",
+           "Setting", "SETTING_TYPES", "setting_value", "on_task_default", "too_new", "TooNew", "tool_name", "split_tool_name",
            "load", "parse", "SCHEMA", "SLOTS", "SYSTEM_SLOTS", "ICON", "BADGE_CHARS", "STATUS_CHARS", "TIP_CHARS",
            "Command", "Menu", "Badge", "StatusItem"]

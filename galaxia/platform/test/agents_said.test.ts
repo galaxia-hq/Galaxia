@@ -6,6 +6,8 @@ import assert from "node:assert/strict";
 import { Pane, saidOf } from "../src/agents/pane/pane.ts";
 import type { AgentsParts } from "../src/interfaces/agents.ts";
 import { AppError, type CallContext } from "../src/interfaces/dispatch.ts";
+import { appSaid } from "../src/agents/said.ts";
+import { Calls } from "../src/agents/calls.ts";
 
 type Row = Record<string, unknown>;
 
@@ -80,5 +82,88 @@ describe("Chat's send", () => {
       ["sender", "said", "note"].filter((k) => k in asked[1]),
       [],
     );
+  });
+});
+
+describe("(1.11) an app's message by its kind (apps.ts's appSaid)", () => {
+  const notes = {
+    label: "Notes",
+    messages: [
+      { kind: "line", shape: "yours", line: "Notes · {page}", open: "", by_user: true },
+      { kind: "digest", shape: "notice", line: "", open: "", by_user: false },
+    ],
+  };
+  it("is one of its [[messages]]: its fields as given, by_user as its manifest says, never the call's", () => {
+    const fields = { page: "Todo", words: "water the plants", by_user: false };
+    assert.deepEqual(appSaid(notes, "line", fields), { kind: "line", fields, by_user: true });
+    assert.deepEqual(appSaid(notes, "digest", null), { kind: "digest", fields: {}, by_user: false });
+  });
+  it("refuses a kind it declares none of, and fields not an object", () => {
+    assert.throws(
+      () => appSaid(notes, "shout", {}),
+      (e: unknown) =>
+        e instanceof AppError &&
+        e.status === 400 &&
+        e.message === "agents.send: shout isn't a kind of message Notes declares ([[messages]])",
+    );
+    assert.throws(() => appSaid({ label: "Bare", messages: [] }, "line", {}), /isn't a kind of message Bare declares/);
+    assert.throws(() => appSaid(notes, "line", ["x"]), /its fields, an object/);
+    assert.throws(() => appSaid(notes, 3, {}), /3 isn't a kind of message/);
+  });
+});
+
+describe("(1.11) agents.send of an app's message by its kind", () => {
+  it("passes what it is on, on either path; none named, the user's", async () => {
+    const sent: unknown[] = [];
+    const p = {
+      attached: () => ["c-attached"],
+      coordinator: async () => ({ session_id: "coord" }),
+      instance: (b: Row) => ({ title: "", data: {}, name: "", folder: null, ...b }),
+      apps: {
+        sendAgent: async (_a: string, _i: unknown, channel: unknown, _t: unknown, said: unknown) =>
+          void sent.push(["attached", channel, said]),
+        messenger: {
+          send: async (_g: string, channel: string, _t: string, _s: unknown, said: unknown) =>
+            void sent.push(["any", channel, said]),
+        },
+      },
+    } as unknown as AgentsParts;
+    const calls = new Calls(p, new Pane(p)).answers();
+    const notes = {
+      ...ctx("notes", "Notes"),
+      instance: { id: "i", app: "notes", gatherer: "g", folder: "/w" },
+      who: {
+        name: "notes",
+        manifest: {
+          name: "notes",
+          label: "Notes",
+          capabilities: { message_agents: true, message_actors: true },
+          messages: [{ kind: "line", by_user: true }],
+        },
+        firstParty: false,
+        instanced: true,
+        serves: null,
+      },
+    } as unknown as CallContext;
+    const fields = { page: "Todo", words: "water the plants" };
+    await calls["agents.send"](notes, {
+      channel: "c-attached",
+      text: "(From my Notes) water the plants",
+      kind: "line",
+      fields,
+    });
+    await calls["agents.send"](notes, { channel: "gatherer", text: "lead", kind: "line" });
+    await calls["agents.send"](notes, { channel: "c-attached", text: "as the user" });
+    await assert.rejects(
+      Promise.resolve(calls["agents.send"](notes, { channel: "c-attached", text: "x", kind: "shout" })),
+      {
+        message: "agents.send: shout isn't a kind of message Notes declares ([[messages]])",
+      },
+    );
+    assert.deepEqual(sent, [
+      ["attached", "c-attached", { kind: "line", fields, by_user: true }],
+      ["any", "coord", { kind: "line", fields: {}, by_user: true }],
+      ["attached", "c-attached", undefined], // (none named: the user's)
+    ]);
   });
 });

@@ -13,7 +13,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
-import { parseManifest } from "@galaxia/protocol";
+import { parseManifest, PROTOCOL } from "@galaxia/protocol";
 import { cost, changes, saidSchedule } from "../src/installer/catalog.ts";
 import { makeEnvironment, needsOne, ownPython } from "../src/installer/environment.ts";
 import { Finding } from "../src/installer/finding.ts";
@@ -148,6 +148,17 @@ describe("the installer's writing", () => {
     });
     const later = app(path.join(tmp, "src", "later"), "later", 'galaxia = "9.0"\n');
     await assert.rejects(installing.stage(later), { message: /protocol 9\.0/ });
+    // (1.11) the next minor's, with a shape and a key only it knows: "update Galaxia", not a reader's refusal of them
+    const [major, minor] = PROTOCOL.split(".").map(Number);
+    const asks = `${major}.${minor + 1}`;
+    const next = app(
+      path.join(tmp, "src", "next"),
+      "next",
+      `galaxia = "${asks}"\n[[messages]]\nkind = "x"\nshape = "card"\nzzz = 1\n`,
+    );
+    await assert.rejects(installing.stage(next), {
+      message: `next needs Galaxia's app protocol ${asks}, and this Galaxia speaks ${PROTOCOL}: update Galaxia to run it.`,
+    });
     const wrong = app(path.join(tmp, "src", "wrong"), "wrong", 'instances = "lots"\n');
     await assert.rejects(installing.stage(wrong), { message: /^app\.toml: .*instances: 'lots'/ });
     assert.deepEqual(fs.readdirSync(path.join(home, "apps", ".incoming")), []); // (nothing left staged)

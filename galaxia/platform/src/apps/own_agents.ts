@@ -196,11 +196,18 @@ export class Messenger {
   }
 
   /** The message to the agent, in its harness's own screen; one not started here taken in first (`send`'s `group`).
+   * (1.11) `said`: what an app's message is (apps.ts's `saidOf`), kept with it as the app's; null: the user's words.
    * Refused: 404, it could not be taken in; 409 ("busy"), its terminal could not take the message now. */
-  async send(gatherer: string, channel: string, text: string, sender: string | null = null): Promise<void> {
+  async send(
+    gatherer: string,
+    channel: string,
+    text: string,
+    sender: string | null = null,
+    said: object | null = null,
+  ): Promise<void> {
     const group = (await this.startedHere(channel)) ? null : gatherer;
     try {
-      await this.agents.call("send", { agent: channel, text, sender, group, fullscreen: null });
+      await this.agents.call("send", { agent: channel, text, sender, group, fullscreen: null, ...(said ? { said } : {}) });
     } catch (err) {
       if (group !== null && !(await this.startedHere(channel)))
         throw new AppError(`${channel}: ${(err as Error).message}`, 404);

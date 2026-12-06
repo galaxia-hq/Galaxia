@@ -151,6 +151,13 @@ export class ManifestError extends Error {
   override name = "ManifestError";
 }
 
+/** (1.11) A manifest whose `galaxia` asks a newer protocol, refused as that before anything else of it is read
+ * (parseManifest): its message `tooNew`'s words alone, which the user is shown -- not a reader's refusal of a key or a
+ * value only the newer protocol knows. */
+export class TooNewError extends ManifestError {
+  override name = "TooNewError";
+}
+
 // ---------------------------------------------------------------- what it says
 
 /** A property of an app's event type, as ag's Property says one: its name; whether every event of the type carries it
@@ -378,16 +385,20 @@ export interface StatusItem {
   readonly command: string;
 }
 
-/** (1.10) One of its [[messages]]: a message of its own it sends its agents (not the user's words it carries) -- the
- * executor's note of a background command's end, say -- which it names by `kind` in what it sends (a context_stream
- * note's `said`), and which Chat draws by its `shape`: "notice", one quiet line, `line` with each {field} filled from the
- * message's fields as plain text ("": the words' first line), opened, clicked, at `open` (an ag:// link, its {field}s
- * filled too; "": nowhere). Its JSON is itself. */
+/** (1.10) One of its [[messages]]: a message it sends its agents -- the executor's note of a background command's
+ * end, say -- which it names by `kind` in what it sends (a context_stream note's `said`, or agents.send's `kind`), and
+ * which Chat draws by its `shape`: "notice", one quiet line, `line` with each {field} filled from the message's fields
+ * as plain text ("": the words' first line), opened, clicked, at `open` (an ag:// link, its {field}s filled too; "":
+ * nowhere). (1.11) "yours": the user's own words it carries (its `words` field, else the words the agent was given),
+ * drawn as the user's message, `line` the source above them; "inline": never in the conversation, the app drawing it
+ * where it belongs. `by_user`: its words are the user's (a yours message's always), so the message counts as the
+ * user's -- a turn the user started. Its JSON is itself. */
 export interface Message {
   readonly kind: string;
   readonly shape: string;
   readonly line: string;
   readonly open: string;
+  readonly by_user: boolean;
 }
 
 /** `[asked]`: what an agent was asked, as a list of actors and Chat show it, when the app writes its messages
@@ -593,7 +604,8 @@ export function toDict(m: Manifest): Record<string, unknown> {
 }
 
 /** The manifest as the capability check reads one (capabilities.ts's CheckedManifest: check, installRefusal, mayRead,
- * mayInsert): its name, label, capabilities, events, badges, status items, and where its panel draws. */
+ * mayInsert): its name, label, capabilities, events, badges, status items, and where its panel draws; (1.11) its
+ * [[messages]], which agents.send's `kind` names. */
 export const checkedOf = (m: Manifest): CheckedManifest => ({
   name: m.name,
   label: m.label,
@@ -603,6 +615,7 @@ export const checkedOf = (m: Manifest): CheckedManifest => ({
   status: m.status,
   panel: m.panel === null ? null : { slot: m.slot },
   executor: m.executor,
+  messages: m.messages,
 });
 
 /** Why a platform speaking `protocol` can't run the app: its manifest's `galaxia` names another major, or a newer

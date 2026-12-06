@@ -22,6 +22,7 @@ import fs from "node:fs";
 import { AppError, type Answer, type Bound, type CallContext, Streamed } from "../interfaces/dispatch.ts";
 import type { AgentsParts } from "../interfaces/agents.ts";
 import { openExecutor } from "./starts.ts";
+import { appSaid } from "./said.ts";
 import { cut } from "../shared/text.ts";
 import { agentError, notReadNow, refusals } from "./errors.ts";
 import { isChat, type Pane } from "./pane/pane.ts";
@@ -285,14 +286,16 @@ export class Calls {
     const text = a.text;
     const inst = c.instance as Bound;
     const caps = c.who.manifest.capabilities as Record<string, unknown> | undefined;
+    // (1.11) one of its [[messages]] kinds: kept as the app's message, not the user's
+    const said = a.kind === undefined || a.kind === null ? null : appSaid(c.who.manifest, a.kind, a.fields);
     if (this.mine(c).includes(channel) && truthy(caps?.message_agents))
-      await this.parts.apps.sendAgent(c.who.name, this.parts.instance(inst), channel, text);
+      await this.parts.apps.sendAgent(c.who.name, this.parts.instance(inst), channel, text, said ?? undefined);
     else {
       if (!truthy(typeof text === "string" ? text.trim() : text)) throw new AppError("agents.send: what to say?", 400);
       if (channel === GROUP_AGENT)
         // the group's coordinator agent, started if it has none
         channel = asText((await this.parts.coordinator(inst.gatherer, null, null)).session_id);
-      await this.parts.apps.messenger.send(inst.gatherer, channel, text as string, c.who.name);
+      await this.parts.apps.messenger.send(inst.gatherer, channel, text as string, c.who.name, said);
     }
     return { channel };
   }
