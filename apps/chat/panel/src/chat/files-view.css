@@ -69,8 +69,8 @@
 /* the turn whose files show at the left: a grey line at its left */
 .files .fl-turn[data-files] { box-shadow: inset 2px 0 0 var(--muted); }
 /* a command among a turn's messages: a line as its latest call is (LastCall), opened to the files it touched */
-.files .fl-reply.call > .fl-cmd-files { margin: 4px 0 2px 15px; }
-.files .fl-loading { margin: 4px 0 0 17px; font-style: italic; }
+.files .fl-reply.call > .fl-cmd-files { margin: 4px 0 2px var(--mark-in); }
+.files .fl-loading { margin: 4px 0 0 calc(var(--mark-in) + 2px); font-style: italic; }
 /* what was written while the turn ran, sent to the agent: under the turn's message, set in a little, a + in the gap
    by its first line saying it came later in the same turn, and a thin line down from the message above into the +
    (::after; its box starts at the bottom edge of what is above: the 4px gap and this one's border). Another written
@@ -115,14 +115,14 @@
 .files .fl-reply.actor-msg > summary { font-size: var(--fs-ui); color: var(--muted); }
 .files .fl-reply.actor-msg > summary .dot, .files .fl-reply.actor-msg[open] > summary .dot { color: var(--k-agent); }
 .files .fl-reply.actor-msg > summary .lbl { flex: none; color: var(--muted); font-style: italic; }
-.files .fl-reply.actor-msg > .msg-route { margin: 1px 0 3px 15px; font-size: var(--fs-meta); color: var(--muted); }
+.files .fl-reply.actor-msg > .msg-route { margin: 1px 0 3px var(--mark-in); font-size: var(--fs-meta); color: var(--muted); }
 .files .fl-reply.actor-msg > .msg-route b { font-weight: 600; color: var(--ink-2); }
-.files .fl-reply.actor-msg > .md { margin: 0 0 6px 15px; color: var(--ink); }
+.files .fl-reply.actor-msg > .md { margin: 0 0 6px var(--mark-in); color: var(--ink); }
 /* a notice -- (1.10) an app's own message (the executor's note of a command's end, notice.ts), a watch's news -- drawn as
    an actor message is: its dot the notices' amber square, "Notice:" and its line; opened, from whom to whom (and where
    its kind's link goes), then the words the agent was given as they were, plain (an app's never markup) */
 .files .fl-reply.actor-msg.notice > summary .dot, .files .fl-reply.actor-msg.notice[open] > summary .dot { color: var(--k-notice); }
-.files .fl-reply.actor-msg > .said { margin: 0 0 6px 15px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
+.files .fl-reply.actor-msg > .said { margin: 0 0 6px var(--mark-in); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
 .files .fl-reply.actor-msg > .msg-route a { color: inherit; }
 .files .crew-face { width: 26px; height: 26px; flex: none; }
 .files .crew-face.none { display: grid; place-items: center; color: var(--muted); background: var(--wash); border-radius: 50%; }
@@ -152,7 +152,14 @@
 .files .fl-reply { margin: 4px 0 0 2px; color: var(--ink-2); overflow-wrap: anywhere; }
 .files .fl-reply > summary { display: flex; gap: 6px; margin: 0; font-size: inherit; cursor: pointer; list-style: none; }
 .files .fl-reply > summary::-webkit-details-marker { display: none; }
-.files .fl-reply > summary .dot { flex: none; color: var(--muted); font-size: 9px; line-height: var(--lh); }
+/* every line's mark in one column (--mark wide, its words after it at --mark-in): the agent's messages its avatar, another
+   actor's message its writer's (Bubble.tsx's FaceDot), the line's size; a thought, a command, a notice its own mark,
+   centred in the same column */
+.files { --mark: 16px; --mark-in: calc(var(--mark) + 6px); }
+.files .fl-reply > summary .dot { flex: none; width: var(--mark); text-align: center; color: var(--muted); font-size: 9px; line-height: var(--lh); }
+.files .fl-reply > summary .dot.face { display: inline-flex; align-items: center; justify-content: center; height: var(--lh); }
+.files .fl-reply > summary .dot.face img { width: var(--mark); height: var(--mark); display: block;
+  filter: drop-shadow(0 0 .6px var(--buddy-edge, rgba(0, 0, 0, .45))); }
 .files .fl-reply > summary .first { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .files .fl-reply > summary:hover .first { color: var(--ink); }
 /* each kind of line its colour -- the switch on top that shows it in the same (Tools.tsx) -- and none of them blue on
@@ -164,7 +171,7 @@
 .files .fl-reply.thought > summary .dot { color: transparent; -webkit-text-stroke: 1.3px var(--k-th); }
 .files .fl-reply.noted > summary .dot { color: var(--k-agent); }
 .files .fl-reply[open] > summary .first { display: none; }
-.files .fl-reply > .md { margin: calc(-1 * var(--lh)) 0 6px 15px; }
+.files .fl-reply > .md { margin: calc(-1 * var(--lh)) 0 6px var(--mark-in); }
 /* a turn's last message, whole, in the page's ink; the ones before it smaller and quieter, each folded to a line,
    the latest few shown and the earlier behind "+ N earlier messages" (folded again by its "−") */
 .files .fl-reply.main { margin-top: 6px; color: var(--ink); }
@@ -175,7 +182,7 @@
 .files .fl-minor .fl-reply > summary:hover .first { color: var(--ink-2); }
 .files .fl-more { background: none; border: 0; border-radius: 4px; margin: 4px 0 0 2px; padding: 0 4px 0 0;
   font-size: var(--fs-ui); color: var(--muted); cursor: pointer; }
-.files .fl-more .sg { display: inline-block; width: 15px; text-align: left; }   /* + or −, under the messages' dots */
+.files .fl-more .sg { display: inline-block; width: var(--mark); margin-right: 6px; text-align: center; }   /* + or −, under the lines' marks */
 .files .fl-more:hover { background: none; color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
 /* above the turns drawn, how many are not yet: a pull up past the top draws them */
 .files .fl-earlier { margin: 2px 6px 6px; padding: 2px 10px; font-size: var(--fs-meta); color: var(--muted); text-align: center; }
@@ -298,7 +305,7 @@
 /* Claude Code's notes among the messages (notedReply): a line, what it is in grey; opened, the rest under it */
 .files .fl-reply.noted > summary .lbl { flex: none; color: var(--muted); }
 .files .fl-reply.noted[open] > summary .first { display: block; }
-.files .fl-reply.noted > .md, .files .fl-reply.noted > .fl-none { margin: 4px 0 6px 15px; }
+.files .fl-reply.noted > .md, .files .fl-reply.noted > .fl-none { margin: 4px 0 6px var(--mark-in); }
 /* a subagent it started as an actor (Reply.tsx's Subagent): a card -- its avatar, "Subagent", its name -- a click opening its
    Chat; under it, in the card's band, its reply folded to its first line */
 .files .fl-sub { display: flex; flex-direction: column; min-width: 0; margin: 6px 0 4px; background: var(--surface); border: 1px solid var(--ring);
@@ -935,7 +942,7 @@ svg.stage.arriving { transform-origin: 30% 90%; animation: w-arrive .55s cubic-b
 .files .cv-tags .ok { color: var(--good); } .files .cv-tags .bad { color: var(--critical); border-color: color-mix(in srgb, var(--critical) 40%, transparent); }
 .files .cv pre.out { margin: 4px 0 0; font-size: var(--fs-meta); }
 .files .cv.err pre.out { box-shadow: inset 3px 0 0 color-mix(in srgb, var(--critical) 60%, transparent); }
-.files .fl-reply.call > .cv { margin: 4px 0 6px 15px; }
+.files .fl-reply.call > .cv { margin: 4px 0 6px var(--mark-in); }
 .files .fv-cmd .cv { margin: 4px 0; }
 /* a call's line that is a shell command (no description given): in the terminal's type, coloured */
 .files .cmdline { font: .92em var(--mono); }

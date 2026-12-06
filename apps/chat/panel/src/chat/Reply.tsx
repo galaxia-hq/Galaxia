@@ -6,7 +6,7 @@
 import { firstLine } from "@galaxia/ui/format";
 import { Markdown } from "@galaxia/ui/Markdown";
 import { unplanned } from "@galaxia/ui/md";
-import { AppNotice, appSenderOf, envelopeOf, YoursBubble } from "./Bubble";
+import { AppNotice, appSenderOf, envelopeOf, FaceDot, faceOf, YoursBubble } from "./Bubble";
 import { useChat } from "./context";
 import { Html } from "./Hosted";
 import { CallLabel, CallView } from "./side/CallView";
@@ -64,7 +64,8 @@ export function Reply({ r, i, n, main = false }: { r: ReplyData; i: number; n: n
       onToggle={main ? (ev) => foldsOf(feed.key).getState().fold(id, ev.currentTarget.open) : undefined}
     >
       <summary title={thought ? "Fold or show what it thought" : "Fold or show the whole message"}>
-        <span className="dot">●</span>
+        {/* a thought its ring; a message the agent's avatar, where the dot was */}
+        {thought ? <span className="dot">●</span> : <FaceDot src={faceOf(feed.info)} />}
         {thought ? <span className="lbl">Thought:</span> : null}
         {/* its first line, less the markdown's marks */}
         <span className="first">{firstLine(unplanned(text).replace(/`|\*\*|^#{1,6}\s+/gm, ""), 200)}</span>

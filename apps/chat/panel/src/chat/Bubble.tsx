@@ -5,7 +5,8 @@
 //
 // A message not the user's -- who it is from, as the view says it (`sender`: the agent layer's record of its delivery;
 // one of before, read from its envelope there) -- drawn as an agent's thought is, never as the user's band (ActorMessage):
-// one between the actors of a gatherer folded to a thought's row, "Actor message:" and its first line; opened, from whom
+// one between the actors of a gatherer folded to a thought's row, its writer's avatar its mark (FaceDot: the sender's,
+// or the actor shown's for one it sent), "Actor message:" and its first line; opened, from whom
 // to whom, then its words in markdown (never running a page's html: Markdown's own reply alone does). A notice -- (1.10)
 // an app's own message (the executor's note of a command's end; notice.ts, by the kind its manifest declares) or a
 // watch's news -- the same row, the notices' square its dot, "Notice:" and its line; opened, from whom to whom, then the
@@ -15,6 +16,7 @@ import type { MouseEvent, ReactNode } from "react";
 import { hlLines, outputHtml } from "@galaxia/ui/highlight";
 import { firstLine } from "@galaxia/ui/format";
 import { Markdown } from "@galaxia/ui/Markdown";
+import { bareAvatar } from "@galaxia/ui/stage/model";
 import { useChat } from "./context";
 import { Html } from "./Hosted";
 import type { Actor, ChatFeed, TurnsHost, Envelope, Sender, SentMessage, Turn } from "./types";
@@ -31,6 +33,24 @@ export function bubbleClass(text: string, env: Envelope | null): string {
   if (isBash(text)) return " bash";
   return !env ? "" : " crew msg" + (env.from === "update" ? " update" : env.from === "app" ? " notice" : "");
 }
+
+/** A line's mark, where its dot goes: the avatar of the actor who wrote it (`src`, the home's picture of it), the size of
+ * a line -- the agent's own messages (Reply.tsx), another actor's or a coordinator's to it, its own to another; else, for
+ * one with no picture, its dot (`dot`). */
+export function FaceDot({ src, dot = "●" }: { src: string | null; dot?: string }) {
+  return src ? (
+    <span className="dot face">
+      <img src={src} alt="" />
+    </span>
+  ) : (
+    <span className="dot">{dot}</span>
+  );
+}
+
+/** An actor's picture as a line's mark shows it (FaceDot): the home's, bare (a coordinator's in its hexagon); null with
+ * none. */
+export const faceOf = (a: Actor | ChatFeed["info"] | null | undefined): string | null =>
+  bareAvatar(a as Parameters<typeof bareAvatar>[0]);
 
 /** A message's first line as its folded row shows it, less markdown's marks (Reply.tsx's). */
 const firstOf = (text: string) => firstLine(String(text || "").replace(/`|\*\*|^#{1,6}\s+/gm, ""), 200);
@@ -49,6 +69,7 @@ export function ActorMessage({
   first,
   open = null,
   id,
+  face = null,
 }: {
   text: string;
   from: string;
@@ -58,13 +79,15 @@ export function ActorMessage({
   first?: string;
   open?: string | null;
   id?: string;
+  /** the avatar of the actor who wrote it (faceOf), its mark; a notice's the notices' square */
+  face?: string | null;
 }) {
   return (
     <details className={"fl-reply actor-msg" + (notice ? " notice" : "")} id={id}>
       <summary
         title={title || (notice ? "Show or fold what the agent was told" : "Show or fold the message between actors")}
       >
-        <span className="dot">{notice ? "■" : "●"}</span>
+        {notice ? <span className="dot">■</span> : <FaceDot src={face} />}
         <span className="lbl">{notice ? "Notice:" : "Actor message:"}</span>
         <span className="first">{first ?? firstOf(text)}</span>
       </summary>
@@ -162,7 +185,7 @@ function Received({ env }: { env: Envelope }) {
   const { feed, host } = useChat();
   const coordinator = env.from === "coordinator",
     a = crewActor(feed, host, coordinator, env.id);
-  return <ActorMessage text={env.text} from={crewName(coordinator, a, env)} to={meOf(feed)} />;
+  return <ActorMessage text={env.text} from={crewName(coordinator, a, env)} to={meOf(feed)} face={faceOf(a)} />;
 }
 
 /** A watch's news, as a notice: which actor is done, and how; opened, from the watch to the actor shown, what it was asked
@@ -333,7 +356,7 @@ export function bashOutput(t: Turn) {
 }
 
 /** A message the actor sent another (files.py's `sent`: `galaxia actors send`, or a new actor started with it), in its
- * turn: with its receiver's avatar and name. */
+ * turn: its own avatar its mark (it wrote it), its receiver named. */
 export function SentBubble({ m }: { m: SentMessage }) {
   const { feed, host } = useChat();
   const crew = crewActor(feed, host, true, String(m.to || "")),
@@ -345,6 +368,7 @@ export function SentBubble({ m }: { m: SentMessage }) {
   return (
     <ActorMessage
       text={m.text}
+      face={faceOf(feed.info)}
       from={meOf(feed)}
       to={m.kind === "new" ? `${who} (a new actor, started with it)` : who}
       title={m.kind === "new" ? "A new actor, started with this message" : "Sent with `galaxia actors send`"}
