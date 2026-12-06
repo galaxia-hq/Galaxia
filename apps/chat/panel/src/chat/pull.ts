@@ -1,18 +1,19 @@
 // Moving about the conversation as the reader does: a turn's replies or its files shown or folded from its message,
-// that message kept where it was on the screen; and the earlier turns pulled in as the reader scrolls up past the top --
-// what they look at kept in place by react-virtuoso, the turns put before its first (Turns.tsx's firstItemIndex).
+// that message kept where it was on the screen; a turn shown whole and brought into view, to go to something in it;
+// and the earlier turns pulled in as the reader scrolls up past the top -- what they look at kept in place by
+// react-virtuoso, the turns put before its first (Turns.tsx's firstItemIndex).
 import { flushSync } from "react-dom";
 import { fetchEarlier, missing } from "./earlier";
-import { placed } from "./follow";
-import { TURNS_MORE, foldsOf, shownOf } from "./store";
+import { placed, toTurnIn } from "./follow";
+import { TURNS_MORE, TURNS_SHOWN, foldsOf, shownOf } from "./store";
 import type { ChatFeed } from "./types";
 import { turnsOf } from "./view";
 
 /** Each actor's feed of its turn list's last draw by the page (mount.tsx): what its pane shows now. */
 export const drawn = new Map<string, ChatFeed>();
 
-// an actor's conversation on the page: in its frame (mount.tsx's, keyed by its data-sig), in the pane showing it
-const talkNow = (key: string) =>
+/** An actor's conversation on the page: in its frame (mount.tsx's, keyed by its data-sig), in the pane showing it. */
+export const talkNow = (key: string): HTMLElement | null =>
   [...document.querySelectorAll<HTMLElement>(".pane .chat-frame.files")]
     .find((f) => f.dataset.sig === encodeURIComponent(key))
     ?.querySelector<HTMLElement>(".fl-talk") ?? null;
@@ -44,6 +45,49 @@ export async function keepTurn(key: string, n: number, change: () => unknown): P
     again = turnIn(now, n);
   if (y !== null && now && again) now.scrollTop += top(again) - top(now) - y;
   if (now) placed(now); // not at its end, if it is no longer: the message stays where it is as the box changes size
+}
+
+/** How long a turn being drawn is waited for (a page of earlier turns fetched, the list brought to it). */
+const WAIT_MS = 3000;
+
+/** `got()` once it is something: tried at once, then each frame for WAIT_MS at most (null: it never was). */
+async function until<T>(got: () => T | null): Promise<T | null> {
+  const end = performance.now() + WAIT_MS;
+  for (let v = got(); ; v = got()) {
+    if (v || performance.now() > end) return v;
+    await new Promise((r) => requestAnimationFrame(r));
+  }
+}
+
+/**
+ * Turn `n` of actor `key`'s conversation shown whole, as a click on it would -- and, `all`, all its earlier messages
+ * too -- to go to something in it: drawn first where it is not -- before the first turn drawn, fetched if it is not
+ * yet, as a pull up would -- and, not on the page, brought to the top. Its node once drawn so; null where the actor's
+ * conversation is not on the page, or the turn did not come.
+ */
+export async function showTurn(key: string, n: number, all = false): Promise<HTMLElement | null> {
+  const feed = drawn.get(key);
+  if (!talkNow(key) || !feed) return null;
+  const folds = foldsOf(key),
+    turns = turnsOf(feed);
+  if (n < 0 || n >= turns.length) return null;
+  const first = Math.min(folds.getState().first ?? Math.max(0, turns.length - TURNS_SHOWN), turns.length - 1);
+  if (n < first) {
+    if (missing(turns, n, first)) await fetchEarlier(key, n, first);
+    flushSync(() => folds.getState().setFirst(n));
+  }
+  flushSync(() => folds.getState().showWhole(n, all));
+  let brought = false;
+  return until(() => {
+    const talk = talkNow(key),
+      turn = turnIn(talk, n);
+    // the list brought to it once it has the turn among its items (Turns.tsx's bringTurn: not before its first)
+    if (!turn && talk && !brought && (folds.getState().first ?? n) <= n) {
+      brought = true;
+      toTurnIn(talk, n);
+    }
+    return turn?.classList.contains("fl-turn") ? turn : null; // (not its place while it loads: Turns.tsx's Fetching)
+  });
 }
 
 // Scrolled to its top, a pull further up -- the wheel, a finger drawn down, or ↑, Page Up or Home with the focus in it --

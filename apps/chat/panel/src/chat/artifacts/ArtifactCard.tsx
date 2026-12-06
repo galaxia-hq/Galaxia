@@ -28,8 +28,19 @@ function Body({ a, line }: { a: Artifact; line: boolean }) {
   );
 }
 
-/** One artifact: a link, a button, or (nothing to open) neither. `line`: one line of a list. */
-export function ArtifactCard({ a, line = false, id }: { a: Artifact; line?: boolean; id?: string }) {
+/** One artifact: a link, a button, or (nothing to open) neither. `line`: one line of a list. `actor`: the actor whose
+ * artifact it is, whose conversation a button's click goes to it in. */
+export function ArtifactCard({
+  a,
+  line = false,
+  id,
+  actor = null,
+}: {
+  a: Artifact;
+  line?: boolean;
+  id?: string;
+  actor?: string | null;
+}) {
   const d = displayOf(a.kind),
     href = hrefOf(a),
     cls = `art-card art-${a.kind}${line ? " line" : ""}${a.action === "deleted" ? " gone" : ""}`;
@@ -42,7 +53,7 @@ export function ArtifactCard({ a, line = false, id }: { a: Artifact; line?: bool
     );
   if (d.open && a.action !== "deleted")
     return (
-      <button type="button" className={cls} id={id} title={`Show ${titleOf(a)}`} onClick={() => d.open!(a)}>
+      <button type="button" className={cls} id={id} title={`Show ${titleOf(a)}`} onClick={() => d.open!(a, actor)}>
         <Body a={a} line={line} />
       </button>
     );

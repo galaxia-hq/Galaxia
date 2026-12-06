@@ -53,7 +53,7 @@ export function Reply({ r, i, n, main = false }: { r: ReplyData; i: number; n: n
   if (noted(r.kind)) return <Noted r={r} id={id} />;
   if (r.kind === APP_NOTE) return <AppNote r={r} id={id} />;
   if (r.kind === SUBAGENT) return <Subagent r={r} id={id} latest={latest} />;
-  if (r.kind === ARTIFACT) return <ArtifactCard a={r.artifact!} id={id} />;
+  if (r.kind === ARTIFACT) return <ArtifactCard a={r.artifact!} id={id} actor={feed.key} />;
   const thought = r.kind !== "text",
     text = thought ? (r.texts || []).join("\n\n") : r.text || "";
   return (

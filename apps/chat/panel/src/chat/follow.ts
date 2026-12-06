@@ -141,6 +141,13 @@ export function placeAt(node: HTMLElement, place: Place): void {
   if (b) places.set(b.key, place);
 }
 
+/** `node` put with turn `turn` at its top -- brought there by the list where the turn is not drawn -- and kept there. */
+export function toTurnIn(node: HTMLElement, turn: number): void {
+  const place: Place = { end: false, turn, y: 0 };
+  placeAt(node, place);
+  putAt(node, place);
+}
+
 /** The place kept for actor `key` (null: none yet -- not shown in this frame). */
 export const placeOf = (key: string): Place | null => places.get(key) ?? null;
 

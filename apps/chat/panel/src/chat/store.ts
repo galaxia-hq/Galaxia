@@ -44,6 +44,9 @@ interface TurnsState extends Folds {
   toggleOpened: (n: number) => void;
   /** a turn before the latest shown whole or folded by a click: kept so, until a click puts it back as the setting has it */
   flip: (n: number, whole: boolean, atFirst: boolean) => void;
+  /** a turn shown whole, as a click on it would -- and, `all`, all its earlier messages too: something in it gone to
+   * (pull.ts's showTurn) */
+  showWhole: (n: number, all?: boolean) => void;
   /** the setting picked again: every turn as it has them */
   clearFlips: () => void;
   /** every turn before the latest folded to its message, each turn's earlier messages behind its +, the files under the
@@ -101,6 +104,15 @@ const makeFolds = () =>
         if (!whole === atFirst) flips.delete(n);
         else flips.set(n, !whole);
         return { flips };
+      }),
+    showWhole: (n, all = false) =>
+      set((st) => {
+        const flips = new Map(st.flips).set(n, true);
+        if (!all) return { flips };
+        const opened = new Set(st.opened);
+        if (st.all === "expanded") opened.delete(n);
+        else opened.add(n);
+        return { flips, opened };
       }),
     clearFlips: () => set({ flips: new Map(), all: null }),
     collapseAll: () => set({ all: "collapsed", flips: new Map(), opened: new Set(), filesAt: null, closed: new Set() }),

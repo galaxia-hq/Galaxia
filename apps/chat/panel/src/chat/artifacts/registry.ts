@@ -9,6 +9,7 @@
 //                     there is nothing to open (deleted, its link gone)
 //
 // A new kind is one more entry in DISPLAYS, beside its finder in the agent layer.
+import { showTurn, talkNow } from "../pull";
 import type { Artifact } from "../types";
 
 export interface ArtifactDisplay {
@@ -20,8 +21,9 @@ export interface ArtifactDisplay {
   untitled: string;
   /** where a click on its card goes: a link the page opens; none, `open` */
   href?(a: Artifact): string | null;
-  /** what a click does, where it goes nowhere a link can (an html page: to where its reply draws it) */
-  open?(a: Artifact): void;
+  /** what a click does, where it goes nowhere a link can (an html page: to where its reply draws it), in the
+   * conversation of `actor`, the actor whose artifact it is (null: not known where its card is) */
+  open?(a: Artifact, actor: string | null): void;
 }
 
 /** A page's or a doc's link, where its artifact names one (a web link): the page opens it in a Browser. */
@@ -53,10 +55,21 @@ export async function liveBlockOf(a: Artifact, root: ParentNode = document): Pro
   return null;
 }
 
-/** An html page opened: its reply unfolded and scrolled to it, flashed; else the turn it was said in, where drawn. */
-async function toLivePage(a: Artifact): Promise<void> {
-  const block = await liveBlockOf(a);
-  const at = block ?? (a.n !== null && a.n !== undefined ? document.getElementById(`fl-turn-${a.n}`) : null);
+/** An html page opened, in actor `actor`'s conversation: scrolled to and flashed, the reply it is in unfolded. Hidden --
+ * its turn not drawn (before the latest few), folded, or its message among the earlier ones behind the turn's + -- its
+ * turn shown whole first (pull.ts's showTurn), and then, not there yet, its earlier messages too. Not found even so: the
+ * turn it was said in, where drawn. */
+async function toLivePage(a: Artifact, actor: string | null): Promise<void> {
+  const n = a.n ?? null,
+    talk = actor ? talkNow(actor) : null;
+  let block = await liveBlockOf(a, talk ?? document),
+    turn: HTMLElement | null = null;
+  for (const all of [false, true]) {
+    if (block || !actor || n === null) break;
+    turn = await showTurn(actor, n, all);
+    if (turn) block = await liveBlockOf(a, turn);
+  }
+  const at = block ?? turn ?? (n !== null ? (talk ?? document).querySelector<HTMLElement>(`#fl-turn-${n}`) : null);
   if (!at) return;
   for (let d = at.closest("details"); d; d = d.parentElement?.closest("details") ?? null) d.open = true;
   at.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -68,7 +81,12 @@ async function toLivePage(a: Artifact): Promise<void> {
 export const DISPLAYS: Record<string, ArtifactDisplay> = {
   page: { word: "Page", icon: ICON.page, untitled: "A page", href: urlOf },
   doc: { word: "Doc", icon: ICON.doc, untitled: "A doc", href: urlOf },
-  html: { word: "Visualization", icon: ICON.chart, untitled: "A visualization", open: (a) => void toLivePage(a) },
+  html: {
+    word: "Visualization",
+    icon: ICON.chart,
+    untitled: "A visualization",
+    open: (a, actor) => void toLivePage(a, actor),
+  },
 };
 
 export const FALLBACK: ArtifactDisplay = { word: "Artifact", icon: ICON.thing, untitled: "An artifact", href: urlOf };

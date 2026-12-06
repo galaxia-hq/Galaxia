@@ -327,7 +327,7 @@ export function DetailsPanel({ feed, host }: { feed: DetailsFeed; host: DetailsH
         <Facts feed={feed} />
         {feed.artifacts?.length ? (
           <Part id="artifacts" name="Artifacts" what="what it made for you to look at">
-            <ArtifactList artifacts={feed.artifacts} />
+            <ArtifactList artifacts={feed.artifacts} actor={feed.key} />
           </Part>
         ) : null}
         {!a || !a.reads ? (

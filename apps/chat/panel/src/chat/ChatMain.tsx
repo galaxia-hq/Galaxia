@@ -237,7 +237,11 @@ function Grid({
         <div className="fl-right">
           <Tools actor={feed.key} acts={acts ? <PaneActs icons={host.icons} {...acts} /> : null} />
           {conversation}
-          <Below tasks={background} count={arts.length} artifacts={<ArtifactList artifacts={arts} />} />
+          <Below
+            tasks={background}
+            count={arts.length}
+            artifacts={<ArtifactList artifacts={arts} actor={feed.key} />}
+          />
           {cards}
         </div>
       </div>
