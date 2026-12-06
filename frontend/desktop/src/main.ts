@@ -35,7 +35,7 @@
 // onto servers and its pages' own kept -- each with its tabs as they are (29.3) -- and opened again once this home's
 // page is up. Quit (Cmd+Q) and started again, only the main window comes back, as a browser's does.
 import { app, BrowserWindow, ipcMain, Menu, nativeTheme, screen, shell, type WebContents } from "electron";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { appToken, Link, Pages, type Dialog, type Stage } from "./browsers.ts";
@@ -43,7 +43,13 @@ import { connect, DEFAULT_PORT, homeOf, loginEnv } from "./platform.ts";
 import { appMenu } from "./keys.ts";
 import { editItems, spellingItems, tidy } from "./menu.ts";
 import { profileOf } from "./profile.ts";
-import { serverWindowAt, type ServerWindow } from "./servers.ts";
+import {
+  clientFolders,
+  clientsRoot,
+  clientWindows,
+  serverWindowAt as serverWindowIn,
+  type ServerWindow,
+} from "./servers.ts";
 import { notePage, show as showPlatform } from "./shown.ts";
 import {
   LEAST,
@@ -76,6 +82,25 @@ function option(name: string): string | undefined {
 }
 
 const home = homeOf(process.env, option("--home"));
+/** (step 32.1) Where this machine's clients of Galaxia servers live: each a window onto its server, as a home's is. */
+const clients = clientsRoot(process.env);
+/** The window onto a server -- this home's, or a client's -- whose origin `url` is, if one is open. */
+const serverWindowAt = (at: string, url: string): ServerWindow | null => serverWindowIn(at, url, clients);
+
+/** (step 32.1) Whether this machine is a client's alone: no home folder, and a client (running or not). Then the app
+ * starts no home and makes no home folder -- its own files are kept in the clients' folder (`userData` below). Said
+ * once, as it starts. */
+const clientsOnly = !existsSync(home) && clientFolders(clients).length > 0;
+
+/** (step 32.1) What the app opens as it starts, or is asked to show: this machine's home -- unless it is a client's
+ * alone -- then each client's window onto its server that is open. */
+function boot(): void {
+  if (!clientsOnly) {
+    if (!win) openWindow({ kind: "home" });
+    else win.show();
+  }
+  for (const server of clientWindows(clients)) openWindow({ kind: "server", server });
+}
 const port = Number(option("--port")) || DEFAULT_PORT;
 const RETRY = "ag-retry:";
 /** The key a platform's page keeps its layout under (the compositor's core/model/layout.ts's KEY): a page's own window's
@@ -85,8 +110,9 @@ const LAYOUT_KEY = "ag-platform-layout";
 const ICON = path.join(HERE, "..", "icon.png");
 
 app.setName("Galaxia"); // the name it shows: its menu's About, Hide and Quit (the Dock's is its bundle's)
-// The app's own files go in Galaxia's home, as the platform's do (profile.ts).
-app.setPath("userData", profileOf(home));
+// The app's own files go in Galaxia's home, as the platform's do (profile.ts) -- a client's alone, in its clients'
+// folder: no home folder made (step 32.1).
+app.setPath("userData", clientsOnly ? path.join(clients, "desktop") : profileOf(home));
 
 /** A window of the app's: the platform's page in it, its Browsers' native pages, and their link to the platform. Each
  * window made here has its own (`made`); one platform has one desktop link, so a window of a platform another window
@@ -131,7 +157,7 @@ unseen(); // (GALAXIA_DESKTOP_UNSEEN=1, its end-to-end tests': out of the user's
 
 if (!app.requestSingleInstanceLock()) app.quit(); // one app per home: a second start shows the first one's window
 app.on("second-instance", () => {
-  if (!win) return void openWindow({ kind: "home" });
+  if (!win) return void boot();
   if (win.isMinimized()) win.restore();
   win.focus();
 });
@@ -720,12 +746,12 @@ function menu(): void {
 app.whenReady().then(() => {
   app.dock?.setIcon(ICON); // (Electron's own, unpackaged, else)
   menu();
-  openWindow({ kind: "home" });
+  boot();
   watchCode(HERE, RUNNING, relaunch);
 });
 app.on("before-quit", () => (quitting = true)); // Cmd+Q: the window closes, its pages with it (the Browsers pause)
 app.on("activate", () => {
-  if (!win) openWindow({ kind: "home" });
+  if (!win) boot();
   else win.show();
 });
 app.on("window-all-closed", () => {

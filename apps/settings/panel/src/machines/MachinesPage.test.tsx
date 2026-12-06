@@ -416,6 +416,28 @@ describe("the page", () => {
     expect(within(vm).getByRole("button", { name: "Start it again" })).toBeTruthy();
   });
 
+  it("(step 32.1) shows a client that dialed in as one: no reach, no home to start there, how it leaves", async () => {
+    const mac1: Listed = {
+      name: "mac1",
+      reach: ["/g/.venv/bin/python", "-m", "galaxia.core.link.back", "/far/run/back.sock", "python3"],
+      home: "/c/windows/srv/node",
+      state: "reachable",
+      since: 1_700_000_000,
+      why: null,
+      there: "/c/windows/srv/node",
+      dialed: true,
+    };
+    page({ "machines.list": [...LISTED, mac1], "machines.servers": [] });
+    await settle();
+    const row = document.querySelector<HTMLElement>('.mc-row[data-machine="mac1"]')!;
+    expect(row.querySelector(".mc-kind")!.textContent).toBe("a client that connected here");
+    expect(row.textContent).not.toContain("galaxia.core.link.back");
+    expect(row.textContent).toContain("It leaves with galaxia client stop on that machine");
+    expect(within(row).queryByRole("button", { name: "Start Galaxia there" })).toBeNull();
+    const vm = document.querySelector<HTMLElement>('.mc-row[data-machine="vm"]')!;
+    expect(within(vm).getByRole("button", { name: "Start Galaxia there" })).toBeTruthy(); // (a machine as before)
+  });
+
   it("(step 27) a platform without the homes' call shows the machines all the same", async () => {
     page({
       "machines.servers": () => {

@@ -102,12 +102,18 @@ function Row({ m, all, busy: working, server }: { m: Machine; all: Machine[]; bu
       {facts.length ? <div className="mc-facts">{facts.join(" · ")}</div> : null}
       {m.listed ? <div className="mc-facts mc-agents">{agentsSaid(m)}</div> : null}
       {troubled(m) ? <Trouble m={m} /> : null}
-      {!m.local && !m.made ? (
+      {m.dialed ? (
+        <div className="mc-facts">
+          It leaves with <code>galaxia client stop</code> on that machine
+        </div>
+      ) : !m.local && !m.made ? (
         <div className="mc-facts">
           To remove it: <code>galaxia machines remove {m.name}</code>
         </div>
       ) : null}
-      {!m.local && m.listed ? <HomeThere m={m} server={server} busy={working} here={homeMachine(all)} /> : null}
+      {!m.local && m.listed && !m.dialed ? (
+        <HomeThere m={m} server={server} busy={working} here={homeMachine(all)} />
+      ) : null}
       {asking ? (
         <div className="mc-ask" role="group" aria-label={`Remove ${m.name}`}>
           <span>{removing(m, all)}</span>

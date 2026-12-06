@@ -16,6 +16,9 @@ export interface Listed {
   since: number | null;
   why: string | null;
   there: string | null;
+  /** (step 32.1) a client that dialed in (`galaxia client connect` there), reached back over its own link; absent
+   * for a machine this home reaches itself */
+  dialed?: boolean;
 }
 
 /** What is known of a machine (machines.details): each one listed, and each added by kind and listed no more. */

@@ -11622,6 +11622,49 @@ home.
 **Stays as it is:** homes, machines, windows from a home (Settings -> Connect) and lending from a home all keep
 working, each with its tests unchanged.
 
+##### As built (32.1, 2026-12-06)
+
+As planned above, in three commits:
+1. **The service and the CLI:** machines interface 1.5 (`join`, `Machine.dialed`, `Server.joined`);
+   galaxia/core/machines/client.py; galaxia/cli/client.py.
+2. **The platform:** `dialed` on a dialed-in client in machines.list and the home read, and nothing on the rest.
+   Its window mode needed no change: told the client's machine socket, it serves the server's page through the
+   client's link.
+3. **Settings and the desktop app.**
+
+**Two details as built:**
+- **Each client's folder on its server's machine is its own** (`--there`, default `~/.galaxia-node-<as>`), not a
+  home's machines' `~/.galaxia-node`. Two links to one folder would share a far end and its back socket.
+- **`--no-window`:** a client nobody looks at (a container, a test) runs only what its server places on it.
+- **A client's alone:** the desktop app decides once, as it starts, that the machine is a client's alone: no home
+  folder, and a client's folder (running or not). It then keeps its own files in the clients' folder
+  (`~/.galaxia-clients/desktop`), since `<home>/desktop` would make a home folder and the next start would start a
+  home.
+
+**Checked live, on this machine** (a scratch server home on :4932 and a client of it through a stand-in for ssh):
+- The client connected in 4 s.
+- Its page showed the server's Galaxia.
+- The server's Settings -> Machines listed it as "a client that connected here", reachable, with no home to start
+  there.
+- `galaxia client stop` removed it from the server, and `galaxia client connect SERVER` brought it back with the
+  same page.
+
+**Tests:**
+- test_machines_client.py: end to end through the stand-in ssh, an unlisted client refused, a taken name refused;
+- JoinTest;
+- the platform's machines-clients.test.ts;
+- Settings' dialed-in row;
+- the desktop app's clients' windows, and its end-to-end clients.spec.ts (a client's alone: its window opened, no
+  home folder made, no home's platform started).
+
+The machines, servers, link, window and lending suites pass unchanged.
+
+**Not yet:**
+- **A real server over ssh or gcloud** (the VM test home waits on the user).
+- **The desktop app, on a client's alone,** opens its clients' windows as it starts. The windows a relaunch kept
+  (items, tabs) come back only with a home's window, as before.
+- **No "Galaxias" menu** in the desktop app.
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --

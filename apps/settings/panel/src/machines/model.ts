@@ -45,6 +45,7 @@ export const homeMachine = (all: readonly Pick<Machine, "name" | "label">[]): st
 /** What kind of machine it is, in a few words. */
 export function kindOf(m: Machine, all: Machine[] = []): string {
   if (m.local) return "where Galaxia runs";
+  if (m.dialed) return "a client that connected here";
   if (m.kind === "container") {
     const host = m.container?.host || LOCAL;
     const on = all.find((x) => x.name === host);
@@ -97,7 +98,7 @@ export function factsOf(m: Machine): string[] {
   if (m.container?.image) out.push(`from ${m.container.image}`);
   if (m.copied) out.push(`${m.copied.from} copied to ${m.copied.to}`);
   if (!m.local && m.there) out.push(`Galaxia's folder there: ${m.there}`);
-  if (!m.local && !m.made && m.reach.length) out.push(m.reach.join(" "));
+  if (!m.local && !m.made && !m.dialed && m.reach.length) out.push(m.reach.join(" ")); // (a client's: the way back)
   return out;
 }
 
