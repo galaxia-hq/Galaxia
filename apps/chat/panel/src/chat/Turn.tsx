@@ -8,7 +8,7 @@
 // chevron at its message the other way.
 import { plural } from "@galaxia/ui/format";
 import { StrokeIcon } from "@galaxia/ui/Icon";
-import { bashOutput, Bubble, SentBubble } from "./Bubble";
+import { bashOutput, Bubble, envelopeOf, SentBubble } from "./Bubble";
 import { useChat } from "./context";
 import { Pending, seenKey, useGrowing, waiting } from "./Pending";
 import { keepTurn } from "./pull";
@@ -63,7 +63,11 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
   // as the turns move on (flips), until it puts it back
   const earlier = !latest,
     atFirst = !earlier || (folds.all ? folds.all === "expanded" : t.n >= place.folds || feed.earlierTurns === "whole");
-  const whole = folds.flips.has(t.n) ? folds.flips.get(t.n)! : atFirst;
+  // a turn another actor's or a coordinator agent's message started: never a turn of the user's -- none of its head's
+  // controls (no count, files, click or fold), its message a thought's row; nothing folds it, so it is whole
+  const env = envelopeOf(t.sender),
+    byActor = !!env && (env.from === "actor" || env.from === "coordinator");
+  const whole = byActor || (folds.flips.has(t.n) ? folds.flips.get(t.n)! : atFirst);
   // its files and commands: fetched once its files show, or its commands among its replies
   const filesOn = folds.filesShown.has(t.n);
   const cmdsOn = shown.commands && whole && (t.calls || 0) > 0;
@@ -125,25 +129,25 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
         "fl-turn" +
         (on ? " on" : "") +
         (whole ? "" : " folded") +
-        (whole && earlier && (!atFirst || folds.all === "expanded") ? " shown" : "") + // its message whole too
+        (whole && earlier && !byActor && (!atFirst || folds.all === "expanded") ? " shown" : "") + // its message whole too
         (grow ? " fl-in" : "")
       }
       style={grow ?? undefined}
       id={`fl-turn-${t.n}`}
     >
-      <div className="fl-head">
+      <div className={"fl-head" + (byActor ? " by-actor" : "")}>
         <Bubble
           text={t.text}
           kind={t.kind}
           sender={t.sender}
-          title={titled(null)}
-          button
+          title={byActor ? "" : titled(null)}
+          button={!byActor}
           expanded={filesOn}
-          onClick={click}
+          onClick={byActor ? undefined : click}
           wrap={bashOutput(t)}
           end={
             <>
-              {held ? (
+              {held && !byActor ? (
                 <span
                   className="fl-count"
                   title={`${plural(all.length, "message")} from the agent, ${plural(t.calls || 0, "command")}`}
@@ -151,13 +155,15 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
                   {plural(held, "message")}
                 </span>
               ) : null}
-              <span className="files-mark" aria-hidden="true">
-                <StrokeIcon d={host.icons.page} size={13} />
-              </span>
+              {byActor ? null : (
+                <span className="files-mark" aria-hidden="true">
+                  <StrokeIcon d={host.icons.page} size={13} />
+                </span>
+              )}
             </>
           }
         />
-        {earlier ? (
+        {earlier && !byActor ? (
           <span className="fl-btns">
             <button
               type="button"

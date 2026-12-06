@@ -131,7 +131,7 @@ describe("Bubble", () => {
     expect(node.querySelector(".notice-line")!.textContent).toBe("Executor · Background command ended.");
   });
 
-  it("draws another agent's words in markdown, and an earlier turn's message a box whose summary only opens it", () => {
+  it("draws another agent's words in markdown, and an earlier turn's message no button: its summary alone opens it", () => {
     const text = "Message from the gatherer agent:\n\nRun **the** tests.";
     const sender = { from: "coordinator", id: null, name: null, text: "Run **the** tests." };
     const t = page(text, { sender }, [ACTOR, COORDINATOR]);
@@ -140,7 +140,7 @@ describe("Bubble", () => {
     const node = t.page.draw();
     const head = node.querySelector("#fl-turn-0 .fl-head .fl-user.crew")!;
     expect(head.tagName).toBe("DIV"); // (a button holds no link)
-    expect(head.getAttribute("role")).toBe("button");
+    expect(head.getAttribute("role")).toBeNull(); // (never a user's turn head: nothing of the turn's to click)
     expect(head.querySelector(".actor-msg .md strong")!.textContent).toBe("the");
     expect(head.querySelector("summary .first")!.textContent).toBe("Run the tests."); // (its marks taken off)
   });

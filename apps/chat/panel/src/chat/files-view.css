@@ -118,7 +118,7 @@
 /* a message between actors (Bubble.tsx's ActorMessage): drawn as a thought is -- folded, a thought's row (.fl-minor's
    size and colour: a turn's head is not in one), its dot marked in its own colour, "Actor message:" as "Thought:" is;
    opened, who it was from and to, then its words at the conversation's size, as an agent's reply -- no band, no box */
-.files .fl-user.crew.msg { padding: 0 40px 0 0; background: none; border: 0; }
+.files .fl-user.crew.msg { padding: 0; background: none; border: 0; }
 .files :is(button.fl-user, .fl-user[role="button"]).crew.msg:hover { background: none; }
 .files .fl-user.crew.msg > .fl-reply { flex: 1 1 auto; min-width: 0; margin: 4px 0 0 2px; }
 .files .fl-reply.actor-msg > summary { font-size: var(--fs-ui); color: var(--muted); }
