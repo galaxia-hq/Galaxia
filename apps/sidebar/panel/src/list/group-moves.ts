@@ -170,8 +170,8 @@ export function aloneUnder(): Gatherer | null {
  * over everything while none is open (crewItems: the one over a group or a folder is in that one's "+"); then the apps,
  * each on its own (step 31, provisional: frame/starts.ts's aloneStarts) -- headed "New outside every group"; its
  * button's key (the boxes' too), one of them starting (busy), something starting anywhere (off). No items: none can
- * start (`title` says why). None: no such "+" here. No face on the Agent line: a group of one's avatar is picked as it
- * starts, not the group it runs under's. */
+ * start (`title` says why). None: no such "+" here. Its lines' faces: the avatar one on its own is given (the home's
+ * `next_avatar_alone`), not the group it runs under's. */
 export function aloneMenu(): StartMenu | null {
   const state = S();
   if (snap() || inPane() || !state.home!.merged) return null;
@@ -179,7 +179,7 @@ export function aloneMenu(): StartMenu | null {
     hs = P.startable();
   const lone: MenuItem[] = !aloneUnder()
     ? []
-    : P.agentItems(hs).map(({ h, ...it }) => ({
+    : P.agentItems(hs, null, P.nextFace(null)).map(({ h, ...it }) => ({
         ...it,
         run: (button: HTMLElement, picked?: AgentPicked) =>
           P.openPop(

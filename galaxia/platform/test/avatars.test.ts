@@ -75,6 +75,33 @@ describe("the marks (relationships/marks/) and the avatars (agents/avatars.ts)",
     assert.equal(bare.gatherers[0].next_avatar, null, "no pictures: none");
   });
 
+  it("says the picture an actor started on its own is given -- its group of one new -- and that actor is given it", () => {
+    const { home, store } = platform();
+    const dir = path.join(home, "pics");
+    for (const [kind, name, hue] of [
+      ["animal", "cat-red", "red"],
+      ["animal", "fox-red", "red"],
+      ["animal", "dog-blue", "blue"],
+    ]) {
+      fs.mkdirSync(path.join(dir, kind), { recursive: true });
+      fs.writeFileSync(path.join(dir, kind, `${name}.svg`), `<svg data-hue="${hue}"></svg>`);
+    }
+    const pictures = new Avatars(store, dir);
+    type H = { gatherers: { name: string; agents: Row[] }[]; next_avatar_alone?: string | null };
+    const first: H = pictures.avatars({ gatherers: [{ name: "g", agents: [{ channel: "a", last: 1 }] }] });
+    const alone = first.next_avatar_alone as string;
+    assert.ok(alone && alone !== first.gatherers[0].agents[0].avatar, "one no actor in the home has");
+    const later: H = pictures.avatars({
+      gatherers: [
+        { name: "g", agents: [{ channel: "a", last: 1 }] },
+        { name: "self:b", agents: [{ channel: "b", last: 2 }] },
+      ],
+    });
+    assert.equal(later.gatherers[1].agents[0].avatar, alone, "the actor on its own given the one said");
+    const none = new Avatars(store, path.join(home, "no-pictures"));
+    assert.equal(none.avatars({ gatherers: [] } as H).next_avatar_alone, null, "no pictures: none");
+  });
+
   it("gives a coordinator agent a picture of the pool and keeps it; an actor made a lead keeps the one it had", () => {
     const { home, store } = platform();
     const dir = path.join(home, "pics");

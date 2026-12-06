@@ -19,7 +19,9 @@
 // the actor's harness's mark. Each actor carries its picture's hue and motion too (`avatar_hue`, `avatar_motion`), for
 // the page to draw it at work, and the line it says before its first message (`avatar_hello`). And each group carries
 // the picture the next actor started in it would be given now (`next_avatar`: the same pick, nothing kept), for the
-// list's "+" to show on its new agent's line -- another started first, the next home read says the one after.
+// list's "+" to show on its new agent's line -- another started first, the next home read says the one after. And the
+// home carries the one an actor started on its own would be given (`next_avatar_alone`): its group of one new, no other
+// actor's hue in it to keep clear of -- the list head's "+" shows it, as a coordinator agent over everything's too.
 //
 // A coordinator agent -- one the user started, or a lead (relationships/leads.ts) -- is given a picture and keeps it
 // like any actor (step 26: the fixed manager picture gone): the page draws it in a hexagon in its circle's place
@@ -63,7 +65,10 @@ function folder(p: string): boolean {
     return false;
   }
 }
-type Home = { gatherers: { name: string; agents: Agent[]; next_avatar?: string | null }[] };
+type Home = {
+  gatherers: { name: string; agents: Agent[]; next_avatar?: string | null }[];
+  next_avatar_alone?: string | null;
+};
 type Key = string; // `${group}\u0000${channel}`
 
 const key = (g: string, c: string): Key => `${g}\u0000${c}`;
@@ -248,7 +253,8 @@ export class Avatars implements AvatarsOffered {
   }
 
   /** Each group of `home` with its `next_avatar` (module doc): `pick` for an actor started in it now, from `kept` (each
-   * actor's picture) -- nothing kept; null with no pictures. */
+   * actor's picture) -- nothing kept; null with no pictures. And the home's `next_avatar_alone`: for an actor started on
+   * its own, in a new group of one -- no hue of another of its group's to keep clear of. */
   private withNext<H extends Home>(home: H, kept: Map<Key, string>, pool: Map<string, string>): H {
     const last = pool.size ? this.lastGiven() : new Map<string, string>();
     const own = (g: { name: string }, a: Agent): string | null => {
@@ -266,6 +272,7 @@ export class Avatars implements AvatarsOffered {
       );
       g.next_avatar = Avatars.pick(pool, taken, held, last);
     }
+    home.next_avatar_alone = pool.size ? Avatars.pick(pool, new Set(), held, last) : null;
     return home;
   }
 

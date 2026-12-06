@@ -49,6 +49,14 @@ test("on the home's one database, the Sidebar's head + is a group's: its menu's 
   const lines = sideMenu(page).locator("[role=menuitem] .nm");
   await expect(lines.nth(0)).toHaveText("Agent");
   await expect(lines.nth(1)).toHaveText("Coordinator agent"); // (then the apps, each on its own)
+  // their faces as a folder's "+" has them: the avatar one started on its own is given (the home's next_avatar_alone),
+  // the coordinator agent's in its hexagon -- not a harness's mark
+  const avatar = /\/avatars\/[a-z0-9_-]+\/[a-z0-9_-]+\.svg$/;
+  await expect(menuItem(page, "Agent").locator(".nx img")).toHaveAttribute("src", avatar);
+  await expect(sideMenu(page).getByRole("group", { name: "Coordinator agent" }).locator(".nx img")).toHaveAttribute(
+    "src",
+    /\/avatars\/[a-z0-9_-]+\/[a-z0-9_-]+\.svg\?frame=hexagon$/,
+  );
   await expect(options(page, "Harness")).toHaveText(["Claude Code", "Codex"]);
   await expect(options(page, "Machine")).toHaveText([THIS_MACHINE]);
   await menuItem(page, "Agent").click(); // the box asks the directory first, as with no directory known

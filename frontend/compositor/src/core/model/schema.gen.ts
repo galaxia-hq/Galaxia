@@ -559,6 +559,9 @@ export interface components {
       home: string;
       /** @description the home's one database (ag home merge) */
       merged: boolean;
+      /** @description the avatar an actor started on its own is given (avatars.ts's `next_avatar_alone`: its group of one
+       *     new); none: no pictures */
+      next_avatar_alone?: string | null;
       now: number;
       running_seconds: number;
       gatherers: components["schemas"]["Gatherer"][];

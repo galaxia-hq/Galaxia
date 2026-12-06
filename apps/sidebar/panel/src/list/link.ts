@@ -151,7 +151,8 @@ export interface PanesPart {
   crewItems(g: Gatherer | null, node: string, hs: string[]): MenuItem[];
   /** the list head's "+"'s apps, each on its own, what it starts run under `g` (frame/starts.ts's `aloneStarts`) */
   aloneStarts(g: Gatherer, hs: string[]): MenuItem[];
-  /** the avatar the next actor started in `g` is given, in its frame (frame/agent-line.ts's `nextFace`) */
+  /** the avatar the next actor started in `g` is given, in its frame -- `g` none: one on its own
+   * (frame/agent-line.ts's `nextFace`) */
   nextFace(g: Gatherer | null | undefined, crew?: boolean): string | null;
   readonly taskAppsOpening: Promise<unknown> | null;
   taskKey(gname: string, c: string): string | null;

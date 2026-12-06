@@ -295,6 +295,7 @@
       }
      },
      "harness_default": "claude",
+     "next_avatar_alone": "food/matcha",
      "app_groups": {},
      "instances": {},
      "machines": [
@@ -623,6 +624,7 @@
       }
      },
      "harness_default": "claude",
+     "next_avatar_alone": "food/matcha",
      "app_groups": {},
      "instances": {},
      "machines": [

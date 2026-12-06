@@ -6,7 +6,8 @@
  * (saved; the list's tree -- its folders, groups, tasks, titles and hidden marks, and where each item is --; seen); the
  * harnesses and the one a new agent starts on (step 25); the group each open app is
  * in and every open instance -- each its machine and the agent whose own it is --, and the machines (step 25.3: an
- * agent's executor, in its card); the apps installed's version; where a new actor starts; whether the home is merged. */
+ * agent's executor, in its card); the apps installed's version; where a new actor starts; whether the home is merged;
+ * the avatar an actor started on its own is given (the list head's "+"). */
 export const TOPICS = [
   "merged",
   "gatherers",
@@ -24,4 +25,5 @@ export const TOPICS = [
   "apps_version",
   "cwd",
   "home_dir",
+  "next_avatar_alone",
 ];

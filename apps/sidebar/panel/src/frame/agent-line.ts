@@ -20,9 +20,12 @@ import { harnessBadge, harnessName } from "../page/harness";
 import { state } from "../page/state";
 
 /** Where the avatar the next actor started in `g` is given is (the home's `next_avatar`), in its frame -- a coordinator
- * agent's (`crew`) in a hexagon; null: none to show (no pictures, no group). */
-export const nextFace = (g: Gatherer | null | undefined, crew = false): string | null =>
-  g && g.next_avatar ? pictureOf({ avatar: g.next_avatar, role: crew ? "coordinator" : null }) : null;
+ * agent's (`crew`) in a hexagon; `g` none: one started on its own, in a new group of one (the home's
+ * `next_avatar_alone`: the list head's "+", the coordinator agent over everything). Null: none to show (no pictures). */
+export function nextFace(g: Gatherer | null | undefined, crew = false): string | null {
+  const avatar = g ? g.next_avatar : state.home?.next_avatar_alone;
+  return avatar ? pictureOf({ avatar, role: crew ? "coordinator" : null }) : null;
+}
 
 /** The line, of the harnesses `hs` (startable's: the default first) -- `note` under it; `h`: the harness picked to
  * begin with; `face`, the avatar it shows (nextFace). None: no harness runs here. */
