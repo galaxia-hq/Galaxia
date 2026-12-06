@@ -33,7 +33,10 @@ The sources read now:
     html_pages  a ```html block in an agent's reply drawn live (@galaxia/ui html-blocks.ts's rule: its info string just
                 "html", closed by its fence; ```html source stays code), and only one that draws: it has an <svg> or a
                 <canvas>, or its script loads a chart library (DRAWS) -- a block of text, a table, styles or a script
-                alone (controls, a form) is HTML shown, not a visualization. Its title where it names itself (NAMES).
+                alone (controls, a form) is HTML shown, not a visualization. Its title where its own markup names it
+                (NAMES: a <title>, as agents are asked for, galaxia/platform/src/agents/told.ts's CHAT; else a heading,
+                a label, a bold line -- never inside its scripts or styles, nor a template's `${...}`); else the
+                reply's words just before it (its line there, the first sentence).
                 The cases both sides hold to: frontend/packages/ui/src/html-artifacts.cases.json.
 
 Standard library only, but for the agent layer's own.
@@ -43,7 +46,7 @@ import hashlib
 import html
 import json
 import re
-from typing import Any, Callable, Dict, List, Optional, cast
+from typing import Any, Callable, Dict, List, Optional, Tuple, cast
 
 from galaxia.agents.execution.harnesses import Harness, ToolCall
 
@@ -157,21 +160,30 @@ OPENS = re.compile(r"^ {0,3}(`{3,}|~{3,})[ \t]*([^\n]*?)[ \t]*$")
 #: script alone (controls, a form, text it writes) is a page shown, not one.
 DRAWS = re.compile(r"<(?:svg|canvas)\b|<script\b[^>]*\bsrc\s*=\s*[\"']?[^\"'>\s]*"
                    r"(?:d3|plotly|chart|vega|echarts|highcharts|apexcharts|observablehq|three)[^\"'>\s]*", re.I)
-#: Where a page names itself, in order: its <title>, its first heading, its drawing's label, its first bold line.
+#: Where a page names itself, in order: its <title>, its first heading, its drawing's label, its first bold line --
+#: each in its own markup, never what its scripts or styles hold (OWN_MARKUP), nor a template's `${...}`.
 NAMES = (re.compile(r"<title\b[^>]*>(.*?)</title\s*>", re.I | re.S),
          re.compile(r"<h[1-3]\b[^>]*>(.*?)</h[1-3]\s*>", re.I | re.S),
          re.compile(r"<(?:svg|canvas|figure)\b[^>]*\baria-label\s*=\s*\"([^\"]*)\"", re.I),
          re.compile(r"<(?:b|strong)\b[^>]*>(.*?)</(?:b|strong)\s*>", re.I | re.S))
+OWN_MARKUP = re.compile(r"<(script|style)\b[^>]*>.*?</\1\s*>", re.I | re.S)
+TEMPLATE = "${"
 TAG = re.compile(r"<[^>]*>")
+#: A line's markdown marks, taken off where it names a page: a heading's, a quote's, a list item's at its start; bold
+#: and code anywhere.
+LINE_MARKS = re.compile(r"^\s*(?:#{1,6}|>+|[-*+]|\d+[.)])\s+")
+INLINE_MARKS = re.compile(r"\*\*|__|`")
+SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+#: The most of the reply's words kept as a page's name (cut at a word).
+SAID_CHARS = 80
 
 
-def live_blocks(text: str) -> List[str]:
-    """The ```html blocks a reply's markdown draws live, each its source, in order: its info string just "html" (any
-    case), closed by a fence of its own character at least as long (html-blocks.ts's isLiveHtml, fence.ts's
-    fenceClosed); a block left open -- a reply still streaming -- is not one."""
-    out: List[str] = []
+def _blocks(text: str) -> List[Tuple[str, str]]:
+    """The ```html blocks a reply's markdown draws live (live_blocks' rule), each (its source, the reply's text before
+    it since the code block before, if any)."""
+    out: List[Tuple[str, str]] = []
     lines = (text or "").split("\n")
-    i = 0
+    i = after = 0
     while i < len(lines):
         m = OPENS.match(lines[i])
         if not m or (m.group(1)[0] == "`" and "`" in m.group(2)):
@@ -183,30 +195,49 @@ def live_blocks(text: str) -> List[str]:
         if end is None:
             break                                    # open to the end: code, still coming
         if info.lower() == "html":
-            out.append("\n".join(lines[i + 1:end]))
-        i = end + 1
+            out.append(("\n".join(lines[i + 1:end]), "\n".join(lines[after:i])))
+        i = after = end + 1
     return out
 
 
+def live_blocks(text: str) -> List[str]:
+    """The ```html blocks a reply's markdown draws live, each its source, in order: its info string just "html" (any
+    case), closed by a fence of its own character at least as long (html-blocks.ts's isLiveHtml, fence.ts's
+    fenceClosed); a block left open -- a reply still streaming -- is not one."""
+    return [source for source, _ in _blocks(text)]
+
+
 def _page_title(source: str) -> str:
-    """A page's name, where it names itself (NAMES); "" for none."""
-    for found in NAMES:
-        m = found.search(source)
-        said = html.unescape(TAG.sub(" ", m.group(1))).strip() if m else ""
-        if said:
-            return said
+    """A page's name, where its own markup names it (NAMES); "" for none."""
+    own = OWN_MARKUP.sub(" ", source)
+    for names in NAMES:
+        for m in names.finditer(own):
+            said = html.unescape(TAG.sub(" ", m.group(1))).strip()
+            if said and TEMPLATE not in said:
+                return said
     return ""
 
 
+def _said_before(text: str) -> str:
+    """What the reply says of a page just before it: its last line there, its first sentence -- without markdown's
+    marks (a list item's number, bold, code) or a closing colon, cut at a word past SAID_CHARS; "" for none."""
+    line = next((x for x in reversed(text.split("\n")) if x.strip()), "")
+    line = LINE_MARKS.sub("", INLINE_MARKS.sub("", line)).strip()
+    said = SENTENCE_END.split(line, 1)[0].rstrip(":").strip()
+    return said if len(said) <= SAID_CHARS else said[:SAID_CHARS].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+
+
 def html_pages(part: Dict[str, Any], call: Optional[Dict[str, Any]], rules: Optional[Harness] = None) -> List[Artifact]:
-    """The visualizations an agent's reply text (`part`) draws live (module doc): [] for any other part."""
+    """The visualizations an agent's reply text (`part`) draws live (module doc): [] for any other part. Each named as
+    its page names itself (a <title>, told.ts's CHAT asks for one), else by what the reply says just before it."""
     if part.get("kind") != "text" or part.get("role") != "assistant":
         return []
     out: List[Artifact] = []
-    for index, source in enumerate(live_blocks(str(part.get("text") or ""))):
+    for index, (source, before) in enumerate(_blocks(str(part.get("text") or ""))):
         if DRAWS.search(source):
             key = "html:" + hashlib.sha1(source.encode("utf-8", "replace")).hexdigest()[:16]
-            out.append(_artifact(HTML, key, _page_title(source), MADE, None, {"index": index}))
+            title = _page_title(source) or _said_before(before)
+            out.append(_artifact(HTML, key, title, MADE, None, {"index": index}))
     return out
 
 
