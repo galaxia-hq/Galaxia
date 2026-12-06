@@ -185,6 +185,7 @@
         "executor_output",
         "executor_input",
         "executor_stop",
+        "executor_stop_agent",
         "executor_read",
         "executor_write",
         "executor_replace",
@@ -547,6 +548,7 @@
         "executor_output",
         "executor_input",
         "executor_stop",
+        "executor_stop_agent",
         "executor_read",
         "executor_write",
         "executor_replace",
@@ -1384,6 +1386,33 @@
           "properties": {
            "id": {
             "type": "string"
+           },
+           "at": {
+            "type": "string",
+            "description": "the folder its caller learned this executor's to be: refused where this one's is another (another executor serves the caller now)"
+           },
+           "call": {
+            "type": "string"
+           }
+          }
+         },
+         "handled_by": "backend"
+        },
+        {
+         "name": "stop_agent",
+         "description": "Stop every command the agent `agents` (its ids) started in this executor that still runs: the platform's call as that agent is closed, never another agent's (an agent calling it may name itself alone). Its end is recorded and told no one. Answers {stopped: [{id, code}]}.",
+         "input_schema": {
+          "type": "object",
+          "required": [
+           "agents"
+          ],
+          "properties": {
+           "agents": {
+            "type": "array",
+            "items": {
+             "type": "string"
+            },
+            "description": "the agent's ids (its session's, and the one it was started as)"
            },
            "at": {
             "type": "string",
@@ -3125,6 +3154,33 @@
           "properties": {
            "id": {
             "type": "string"
+           },
+           "at": {
+            "type": "string",
+            "description": "the folder its caller learned this executor's to be: refused where this one's is another (another executor serves the caller now)"
+           },
+           "call": {
+            "type": "string"
+           }
+          }
+         },
+         "handled_by": "backend"
+        },
+        {
+         "name": "stop_agent",
+         "description": "Stop every command the agent `agents` (its ids) started in this executor that still runs: the platform's call as that agent is closed, never another agent's (an agent calling it may name itself alone). Its end is recorded and told no one. Answers {stopped: [{id, code}]}.",
+         "input_schema": {
+          "type": "object",
+          "required": [
+           "agents"
+          ],
+          "properties": {
+           "agents": {
+            "type": "array",
+            "items": {
+             "type": "string"
+            },
+            "description": "the agent's ids (its session's, and the one it was started as)"
            },
            "at": {
             "type": "string",
