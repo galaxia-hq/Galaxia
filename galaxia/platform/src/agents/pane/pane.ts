@@ -28,7 +28,8 @@
 //     agents.history        (the Messages view) AgentAPI's agent_history
 //     agents.context        (Details) AgentAPI's read
 //     agents.rename         AgentAPI's rename
-//     agents.close          (the list's x: its process closed) AgentAPI's stop
+//     agents.close          (the list's x: its process closed) AgentAPI's stop; then the commands it started that still
+//                           run in its executor stopped (closed_commands.ts)
 //     agents.reopen         (the Terminal view's "Open again") AgentAPI's open_terminal
 //     agents.discard        AgentAPI's discard
 //     agents.group_events,  a group's history, as the History view reads it -- Chat's backend lays it out, and makes
@@ -47,6 +48,7 @@
 import { AppError, type Answer, type Bound, type CallContext, Streamed } from "../../interfaces/dispatch.ts";
 import type { AgentsParts } from "../../interfaces/agents.ts";
 import { printedBy, terminalOutput } from "./details.ts";
+import { stopCommandsOf } from "../closed_commands.ts";
 import { agentError, notFound, refusals } from "../errors.ts";
 import { guessType, saveUpload } from "../uploads.ts";
 import { Views } from "./views.ts";
@@ -402,7 +404,9 @@ export class Pane {
       },
       "agents.rename": (c, a) => this.rename(c, a),
       "agents.close": async (_c, a) => {
-        await ag.call("stop", { agent: channelOf(a) });
+        const channel = channelOf(a);
+        await ag.call("stop", { agent: channel });
+        await stopCommandsOf(this.parts, channel); // (closed: the commands its executor runs for it stopped)
         return null;
       },
       "agents.reopen": (c, a) => this.reopen(c, a),

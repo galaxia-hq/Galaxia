@@ -42,6 +42,7 @@ import { parseArgs } from "node:util";
 import { checkedOf } from "@galaxia/protocol";
 import { Agents, executorParts } from "./agents/agents.ts";
 import { Avatars } from "./agents/avatars.ts";
+import { stopCommandsOf } from "./agents/closed_commands.ts";
 import { answers as appAnswers, callbacks as appCallbacks, full } from "./apps/calls.ts";
 import { addControlRoutes } from "./apps/test_control.ts";
 import { Apps, Connected } from "./apps/apps.ts";
@@ -336,6 +337,7 @@ export async function build(o: {
       (await apps.backend(inst.app, inst)).call(inst, tool, args, { channel: null, gatherer: inst.gatherer }),
   });
   agentsPart.putAway.shown = () => theHome.shown(); // (an actor a page shows is never put away)
+  places.agentClosed = (agent) => stopCommandsOf(agentsPart.parts, agent); // (the platform closed it: its commands)
 
   places.register(gate, front, agents);
   theHome.register(gate, front);

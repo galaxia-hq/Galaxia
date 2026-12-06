@@ -16,10 +16,12 @@ import { refusals } from "../src/agents/errors.ts";
 import { answers, openExecutor } from "../src/agents/starts.ts";
 import { answers as executorAnswers } from "../src/agents/executors.ts";
 import { Pane } from "../src/agents/pane/pane.ts";
+import { stopCommandsOf } from "../src/agents/closed_commands.ts";
 import { guessType, saveUpload } from "../src/agents/uploads.ts";
 import { bytesOf, decimal } from "../src/shared/arguments.ts";
 import { recordNow } from "../src/agents/pane/views.ts";
 import type { AgentsParts } from "../src/interfaces/agents.ts";
+import type { Instance, ToolResult } from "../src/interfaces/apps.ts";
 import { AppError, type Bound, type CallContext, type Streamed } from "../src/interfaces/dispatch.ts";
 import type { HomeWatch } from "../src/interfaces/overview.ts";
 
@@ -519,6 +521,45 @@ describe("the public agents.* calls", () => {
     code = "running";
     assert.equal(await esc(), null);
     assert.deepEqual(typed, ["Gw==", "Gw=="]);
+  });
+});
+
+describe("an agent closed", () => {
+  it("the list's x stops the commands it started in its executor, its own alone; Esc stops none", async () => {
+    const row: Row = { session_id: "a", started_as: "a0", gatherer: "g", cwd: "/w", terminal: true };
+    const asked: [string, Row][] = [];
+    const { p, said } = parts({
+      calls: { session: () => row, state: () => ({ code: "running" }), type: () => undefined, stop: () => 1 },
+    });
+    const window: Instance = { id: "ex1", app: "executor", gatherer: "g", folder: "/w", title: "", data: {}, name: "" };
+    let answer: ToolResult = {
+      content: [{ type: "text", text: '{"stopped": [{"id": "executor-1", "code": -15}]}' }],
+      isError: false,
+    };
+    p.executorFor = async () => window;
+    p.callTool = async (_inst, tool, args) => {
+      asked.push([tool, args]);
+      return answer;
+    };
+    const pane = new Pane(p);
+    const calls = new Calls(p, pane).answers();
+    const close = pane.answers()["agents.close"];
+    assert.equal(await calls["agents.interrupt"](ctx(), { channel: "a" }), null);
+    assert.deepEqual(asked, [], "Esc: nothing stopped");
+    assert.equal(await close(ctx(), { channel: "a" }), null);
+    assert.deepEqual(
+      asked,
+      [["stop_agent", { agents: ["a", "a0"] }]],
+      "the agent's ids alone: the executor stops no other's",
+    );
+    assert.deepEqual(await stopCommandsOf(p, "a"), ["executor-1"]);
+    answer = { content: [{ type: "text", text: "the supervisor: gone" }], isError: true };
+    assert.equal(await close(ctx(), { channel: "a" }), null, "a refusal: closed all the same");
+    assert.match(said.at(-1) ?? "", /a: its commands not stopped as it closed: the supervisor: gone/);
+    p.executorFor = async () => null;
+    asked.length = 0;
+    assert.deepEqual(await stopCommandsOf(p, "a"), [], "no executor open: nothing asked");
+    assert.deepEqual(asked, []);
   });
 });
 

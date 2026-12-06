@@ -264,10 +264,13 @@ describe("how long a lead's folder lasts (step 26)", () => {
 
   it("closes the subagents the reader did not touch once their lead is closed", async () => {
     const p = await led();
+    const closed: string[] = [];
+    p.places.agentClosed = async (agent) => void closed.push(agent); // (main.ts's: its executor's commands stopped)
     p.reader.touch("g", ["s2"]);
     p.status.p1 = "closed";
     assert.deepEqual(await p.places.leads.settle(), [], "s2, touched and open: the folder stays");
     assert.deepEqual(p.asked("stop"), [{ agent: "s1" }], "s1 closed as the list's x closes one");
+    assert.deepEqual(closed, ["s1"], "its commands stopped as it closed: s1's alone");
     assert.equal(p.status.s2, undefined, "s2 left open");
     p.status.s2 = "closed";
     assert.deepEqual(await p.places.leads.settle(), [], "s2 touched: kept all the same");
@@ -282,12 +285,15 @@ describe("how long a lead's folder lasts (step 26)", () => {
 
   it("closes a lead's folder from the list without its lead: a lead closes as any actor, where it is filed", async () => {
     const p = await led();
+    const closed: string[] = [];
+    p.places.agentClosed = async (agent) => void closed.push(agent);
     await p.places.folderCalls.folderChange({ gatherer: "g", do: "close", id: p.fid });
     assert.deepEqual(
       p.asked("stop").map((a) => a.agent),
       ["s1", "s2"],
       "its subagents closed, not its lead",
     );
+    assert.deepEqual(closed, ["s1", "s2"], "the commands of each it closed stopped, not the lead's");
     assert.equal(p.status.p1, undefined, "the lead left open");
     const q = await led();
     await q.places.folderCalls.folderChange({ gatherer: "g", do: "close", id: q.work });

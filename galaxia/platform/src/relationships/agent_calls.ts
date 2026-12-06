@@ -27,6 +27,9 @@ export class Agents {
   /** (step 26) a session row as relationships/ marks it (relationships.ts's `marked`: a lead's `lead`), so whatever
    * here decides by its role takes a lead for the actor it was; none set, as it is */
   marked: (row: Row) => Row = (row) => row;
+  /** told each agent `stop` closed (relationships.ts's `agentClosed`: the commands its executor runs for it stopped,
+   * agents/closed_commands.ts); none: nothing more */
+  closed: ((agent: string) => Promise<unknown>) | null = null;
 
   constructor(calls: AgentCalls) {
     this.calls = calls;
@@ -63,8 +66,12 @@ export class Agents {
     return this.call("set_scope", { coordinator, scope });
   }
 
-  stop(agent: string): Promise<unknown> {
-    return this.call("stop", { agent });
+  /** The agent closed (AgentAPI's `stop`, as the list's x closes one: a lead's subagents, a coordinator agent over
+   * nothing), then `closed` told. */
+  async stop(agent: string): Promise<unknown> {
+    const got = await this.call("stop", { agent });
+    if (this.closed) await this.closed(agent);
+    return got;
   }
 
   /** (step 26) The running agent made a coordinator agent (`role` "coordinator": a lead, its scope this platform's to

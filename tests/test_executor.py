@@ -529,6 +529,27 @@ class CommandsTest(Case):
         time.sleep(0.3)                                            # (its watch has seen it end too)
         self.assertEqual([r for r in self.fake.rows if r["type"] == "context_stream"], [])
 
+    def test_a_closed_agent_s_commands_stopped_alone_and_it_told_nothing(self):
+        """`stop_agent`, the platform's as an agent is closed: every command of that agent still running stopped, its
+        end recorded and no note of it to the agent (which would wake it); another agent's, in the executor they share,
+        left running -- and an agent may name only itself."""
+        self.fake.attach(self.inst, "c2")
+        mine = self.call("run", {"command": "sleep 30", "background": True, "call": "s1"})
+        done = self.call("run", {"command": "true"})
+        theirs = self.call("run", {"command": "sleep 30", "background": True, "call": "s2"}, caller="c2")
+        self.addCleanup(lambda: self.fake.tool(self.inst, "stop", {"id": theirs["id"]}, "c2"))
+        with self.assertRaises(Refused):
+            self.call("stop_agent", {"agents": ["c2"]}, caller="c1")
+        got = self.call("stop_agent", {"agents": ["c1"]}, caller=None)
+        self.assertEqual([s["id"] for s in got["stopped"]], [mine["id"]])
+        self.assertIsNotNone(got["stopped"][0]["code"])
+        self.assertNotIn(done["id"], [s["id"] for s in got["stopped"]])
+        self.assertEqual(self.mine()[theirs["id"]]["state"], "running")
+        self.assertEqual([r["id"] for r in self.ran() if r["id"] == mine["id"]], [mine["id"]])   # recorded
+        time.sleep(0.5)                                            # (its watch has seen it end too)
+        self.assertEqual([r for r in self.fake.rows if r["type"] == "context_stream"], [])
+        self.assertEqual(self.call("stop_agent", {"agents": ["c1"]}, caller=None), {"stopped": []})
+
     def test_its_output_after_the_backend_restarts(self):
         got = self.call("run", {"command": "echo one; sleep 1; echo two", "background": True})
         self.fake.close()                                          # the backend gone; the command runs on

@@ -91,6 +91,9 @@ export class Relationships implements Offered {
   readonly leads: Leads;
   /** which window serves an agent's tool call, and which apps' tools it is given (access/serving.ts) */
   readonly serving: Serving;
+  /** told each agent the platform closed -- a folder's close, a lead's subagents, a coordinator agent over nothing
+   * (main.ts's: agents/closed_commands.ts, the commands its executor runs for it stopped); none: nothing more */
+  agentClosed: ((agent: string) => Promise<unknown>) | null = null;
   private changesBus: Changes;
   private now: () => number;
 
@@ -111,6 +114,7 @@ export class Relationships implements Offered {
     this.now = o.now;
     const ring = () => this.ring();
     this.agents = new Agents(o.agents);
+    this.agents.closed = async (agent) => this.agentClosed?.(agent); // (a lead's subagents, a coordinator agent)
     this.marks = new Marks({ store: o.store, changes: o.changes });
     this.tasksKept = new Tasks(o.store, o.now);
     this.titlesKept = new Titles(o.store, o.now);
@@ -170,6 +174,7 @@ export class Relationships implements Offered {
       whole: this.whole,
       ring,
       leads: () => this.leads.leads(),
+      closed: async (agent) => this.agentClosed?.(agent),
     });
     this.treeCalls = new TreeCalls({
       folders: this.folderCalls,

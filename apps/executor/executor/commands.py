@@ -19,6 +19,9 @@ supervisor does not (each command's labels say what it was started as).
         printed is read; `cut`, bytes lost before what is shown (the ring keeps its last KEEP bytes)
     input {id, text, end?}  `text` to its stdin; `end`: its stdin closed after -> {id}
     stop {id}               its process group told to stop (TERM; KILL after STOP_WAIT s) -> {id, code}
+    stop_agent {agents}     every command of the instance that agent (its ids) started and that still runs, stopped,
+                            its end recorded and told no one -- the platform's, as that agent is closed; never
+                            another agent's -> {stopped: [{id, code}]}
 
 A `run` given the agent's `call` (its tool call's id) is ASKED AGAIN safely: the same call of the same agent, of the same
 command, answers the command it started -- waited for again while it runs, its answer as it was once it ended (kept KEPT_ANSWERED s)
@@ -359,6 +362,38 @@ class Commands:
         if code is not None:
             self._ended(here, labels, code)
         return {"id": cid, "code": code}
+
+    def stop_agent(self, here, args: dict, caller) -> dict:
+        """Every command of this instance that the agent `agents` names (its ids) started and that still runs, stopped
+        (each its whole process group) -- the platform's call as that agent is closed (its agents/closed_commands.ts),
+        never another agent's, in an executor it shares; an agent calling it may name itself alone. Its end recorded
+        (`executor.ran`, which ends the task the agent's state has of it), and nothing told the agent: no note that
+        would wake it again. -> {stopped: [{id, code}]}."""
+        agents = args.get("agents")
+        if not isinstance(agents, list) or not agents or not all(isinstance(a, str) and a for a in agents):
+            raise Invalid("agents: the agent's ids, a list")
+        asking = getattr(caller, "channel", None)
+        if asking is not None and any(a != asking for a in agents):
+            raise Refused("stop_agent: an agent may name only itself")
+        mine = []
+        for p in self._call(lambda c: c.list()):
+            labels = p.get("labels") or {}
+            if (labels.get(LABEL) == "command" and labels.get("instance") == here.instance.id
+                    and labels.get("channel") in agents and p.get("state") in ("running", "stopping")):
+                kept = self._labels.setdefault(p["name"], {**labels, "id": p["name"]})
+                kept["left"] = False                   # (its watch, holding these labels, tells no one of its end)
+                mine.append((p["name"], kept))
+        stopped = []
+        for name, labels in mine:
+            try:
+                self._call(lambda c: c.stop(name, STOP_WAIT))
+                code = self._call(lambda c: c.wait(name, STOP_WAIT + 5))
+            except NotFound:
+                continue                                     # (ended meanwhile)
+            if code is not None:
+                self._ended(here, labels, code)
+            stopped.append({"id": name, "code": code})
+        return {"stopped": stopped}
 
     # -- what is kept
 
