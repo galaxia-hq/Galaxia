@@ -2207,7 +2207,8 @@ export interface components {
       id?: string;
       /** @description an artifact's (kind "artifact": a page it published, its card where its call came back) */
       artifact?: components["schemas"]["Artifact"];
-      /** @description (step 30) an app's note given as the agent worked (kind "app_note"): who it is from */
+      /** @description (step 30) an app's note given as the agent worked (kind "app_note"), or another agent's message or a
+       *     notice written while the turn ran (kind "received"): who it is from */
       sender?: components["schemas"]["Sender"];
       /** @description how many of the turn's calls came before it */
       after: number;

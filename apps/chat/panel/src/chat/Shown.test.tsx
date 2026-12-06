@@ -119,14 +119,18 @@ describe("what a turn shows", () => {
     });
   });
 
-  it("leaves out other agents' messages and the notices while their switches are off, the replies to them drawn", () => {
+  it("leaves out other agents' messages and the notices among a turn's rows while their switches are off -- the message a turn began with always drawn -- the replies to them drawn", () => {
     const from = (f: string, more = {}) => ({ from: f, id: null, name: "Coordinator", text: "Do it.", ...more });
     const ts = [
       turn(0, { sender: from("coordinator"), replies: [replyOf({ kind: "text", text: "On it." })] }),
       turn(1, { sender: from("app", { by_user: false, kind: "command_ended" }), replies: [] }),
       turn(2, {
         sent: [{ text: "Please check.", kind: "send" } as never],
-        replies: [replyOf({ kind: "report", name: "helper", text: "ok" }), replyOf({ kind: "text", text: "Done." })],
+        replies: [
+          replyOf({ kind: "report", name: "helper", text: "ok" }),
+          replyOf({ kind: "received", sender: from("actor") }), // given as the turn ran: a row of it
+          replyOf({ kind: "text", text: "Done." }),
+        ],
       }),
     ];
     const { page } = testPage(ts, { earlierTurns: "whole" });
@@ -134,13 +138,17 @@ describe("what a turn shows", () => {
     const heads = () => drawnTurns(node).map((t) => !!t.querySelector(":scope > .fl-head"));
     expect(heads()).toEqual([true, true, true]);
     expect(node.querySelector("#fl-turn-2 .fl-reply.noted.report")).not.toBeNull();
+    expect(node.querySelector("#fl-r-2-1.actor-msg")).not.toBeNull();
     act(() => useShown.getState().set("agents", false));
-    expect(heads()).toEqual([false, true, true]);
-    expect(node.querySelector("#fl-turn-0")!.classList.contains("headless")).toBe(true);
+    expect(heads()).toEqual([true, true, true]); // the coordinator's turn: its message the turn's own, as the user's
+    expect(node.querySelector("#fl-turn-0")!.classList.contains("headless")).toBe(false);
+    expect(node.querySelector("#fl-turn-0 .fl-head > .fl-user.other.agent")).not.toBeNull();
     expect(node.querySelector("#fl-turn-0 .fl-reply.main .md")!.textContent!.trim()).toBe("On it."); // the reply stays
     expect(node.querySelector("#fl-turn-2 .fl-reply.noted.report")).toBeNull();
+    expect(node.querySelector("#fl-r-2-1")).toBeNull(); // the row given as it ran, left out
+    expect(node.querySelector("#fl-turn-2 .fl-reply.main .md")!.textContent!.trim()).toBe("Done.");
     act(() => useShown.getState().set("notices", false));
-    expect(heads()).toEqual([false, false, true]);
+    expect(heads()).toEqual([true, true, true]); // the notice a turn began with: its message, drawn all the same
     // who a message is from, by its switch; a command's kind, by its view
     expect(senderShown(null)).toBeNull();
     expect(senderShown(from("actor"))).toBe("agents");

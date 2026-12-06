@@ -11,7 +11,8 @@
 // an app's own message (the executor's note of a command's end; notice.ts, by the kind its manifest declares) or a
 // watch's news -- the same row, the notices' square its dot, "Notice:" and its line; opened, from whom to whom, then the
 // words the agent was given as they were, plain. A message an app wrote with its own block (a Browser's), as the app
-// draws it (the host's appWords).
+// draws it (the host's appWords). Any of these a turn began with (`head`), drawn as the user's own message is instead: in
+// its bubble, bordered, who it is from beside it (OtherWords).
 import type { MouseEvent, ReactNode } from "react";
 import { hlLines, outputHtml } from "@galaxia/ui/highlight";
 import { firstLine } from "@galaxia/ui/format";
@@ -181,20 +182,87 @@ const crewName = (coordinator: boolean, a: Actor | null, env: Envelope) =>
   coordinator ? a?.name?.text || crewOverName(env.over) : a?.name?.text || env.name || `Actor ${crewId(env.id)}`;
 
 /** A message another actor or a coordinator agent sent the actor shown: an actor message, from its sender to it. */
-function Received({ env }: { env: Envelope }) {
+function Received({ env, id }: { env: Envelope; id?: string }) {
   const { feed, host } = useChat();
   const coordinator = env.from === "coordinator",
     a = crewActor(feed, host, coordinator, env.id);
-  return <ActorMessage text={env.text} from={crewName(coordinator, a, env)} to={meOf(feed)} face={faceOf(a)} />;
+  return <ActorMessage text={env.text} from={crewName(coordinator, a, env)} to={meOf(feed)} face={faceOf(a)} id={id} />;
+}
+
+/** Whether a message is another actor's or a coordinator agent's (not an app's notice, a watch's news or the user's). */
+export const byAgent = (env: Envelope | null): boolean => !!env && (env.from === "actor" || env.from === "coordinator");
+
+/** (step 30) Another actor's or a coordinator agent's message, or a watch's news, given to the agent as the turn ran
+ * (@galaxia/turns' heads.ts `givenAsRow`): its row among the turn's, where it came -- as the same message at a turn's
+ * head is drawn. (An app's: Reply.tsx's AppNote.) */
+export function MessageRow({ env, id }: { env: Envelope; id: string }) {
+  return env.from === "update" ? <WatchNews env={env} id={id} /> : <Received env={env} id={id} />;
+}
+
+/** A message not the user's at the head of the turn it started -- another actor's or a coordinator agent's, an app's
+ * notice, a watch's news: drawn as the user's own message is, in its bubble, bordered -- who it is from at its left (an
+ * agent's avatar, FaceDot; an app's mark, else the notices' square) and named over its words (an app's kind's line, or
+ * a watch's "X is done · how", after the name), its words as the agent was given them, plain. */
+function OtherWords({ env }: { env: Envelope }) {
+  const { feed, host } = useChat();
+  if (byAgent(env)) {
+    const coordinator = env.from === "coordinator",
+      a = crewActor(feed, host, coordinator, env.id);
+    return <Said mark={<FaceDot src={faceOf(a)} />} from={crewName(coordinator, a, env)} words={env.text} />;
+  }
+  const square = <span className="dot">■</span>;
+  if (env.from === "update") {
+    const done = `${crewName(false, crewActor(feed, host, false, env.id), env)} is done`;
+    const from = env.watch ? `Galaxia (watch ${env.watch})` : "Galaxia";
+    return <Said mark={square} from={from} line={`${done} · ${env.how}`} words={env.text} />;
+  }
+  const m = host.appMessage(appSenderOf(env));
+  const mark = m.mark ? (
+    <span className="dot face app">
+      <img src={m.mark} alt="" draggable={false} />
+    </span>
+  ) : (
+    square
+  );
+  // its kind's line, unless it only repeats its words (a kind it does not declare: their first line)
+  const line = m.line && !String(env.text || "").includes(m.line) ? m.line : null;
+  return <Said mark={mark} from={m.label} line={line} open={m.open} words={env.text} />;
+}
+
+/** OtherWords' parts: its mark, who it is from (and its line; linked where its kind opens one), its words. */
+function Said({
+  mark,
+  from,
+  line,
+  open = null,
+  words,
+}: {
+  mark: ReactNode;
+  from: string;
+  line?: string | null;
+  open?: string | null;
+  words: string;
+}) {
+  const name = line ? `${from} · ${line}` : from;
+  return (
+    <>
+      {mark}
+      <span className="tx other-said">
+        <span className="other-from">{open ? <a href={open}>{name}</a> : name}</span>
+        {words ? <span className="other-words">{words}</span> : null}
+      </span>
+    </>
+  );
 }
 
 /** A watch's news, as a notice: which actor is done, and how; opened, from the watch to the actor shown, what it was asked
  * and said. */
-function WatchNews({ env }: { env: Envelope }) {
+function WatchNews({ env, id }: { env: Envelope; id?: string }) {
   const { feed, host } = useChat();
   const done = `${crewName(false, crewActor(feed, host, false, env.id), env)} is done`;
   return (
     <ActorMessage
+      id={id}
       notice
       text={[`${done}: ${env.how}.`, env.text].filter(Boolean).join("\n\n")}
       first={`${done} · ${env.how}`}
@@ -259,6 +327,8 @@ export interface BubbleProps {
   /** written while the turn worked, and given to the agent in it: stacked on the turn's message */
   joined?: boolean;
   title: string;
+  /** a turn's head: a message not the user's drawn as the user's is (OtherWords), not as a row */
+  head?: boolean;
   /** a button (a turn's message before the latest: a click shows or folds its replies), its state; else a div */
   button?: boolean;
   expanded?: boolean;
@@ -269,22 +339,27 @@ export interface BubbleProps {
   wrap?: (bubble: ReactNode) => ReactNode;
 }
 
-/** A click on a message drawn with words of its own to click (a link, a code block's buttons) -- another agent's, an
- * app's notice -- unless it was on one of those: a turn's message before the latest is no button then (a button holds
- * no link), but a box that takes clicks and keys as one. */
+/** A click on a message, unless it was on what it holds to click of its own (a link, a code block's buttons, a row's
+ * summary) or ended a selection of its words: a turn's message before the latest is no button (a button holds no link,
+ * nor lets its words be selected), but a box that takes clicks and keys as one. */
 const ownClick = (onClick?: (ev: MouseEvent) => void) =>
   onClick &&
   ((ev: MouseEvent) => {
-    if (!(ev.target instanceof Element && ev.target.closest("a, button, pre, summary, input, textarea"))) onClick(ev);
+    if (ev.target instanceof Element && ev.target.closest("a, button, pre, summary, input, textarea")) return;
+    if (String(window.getSelection?.() ?? "")) return;
+    onClick(ev);
   });
 
-/** A message in its bubble; one not the user's, its row (ActorMessage): a box, its summary to click, not a button. */
+/** A message in its bubble; one not the user's, its row (ActorMessage): a box, its summary to click -- but, at a turn's
+ * head (`head`), in a bubble as the user's is (OtherWords). A button (`button`): a box taking clicks
+ * and keys as one, its words still for selecting -- a click that ends a selection, or on a link of its own, not one. */
 export function Bubble({
   text,
   kind,
   sender,
   joined = false,
   title,
+  head = false,
   button = false,
   expanded,
   onClick,
@@ -296,42 +371,40 @@ export function Bubble({
   // (1.11) an app's message carrying the user's own words: the user's, drawn as theirs -- its source above them
   const yours = sent?.from === "app" && host.appMessage(appSenderOf(sent)).shape === "yours" ? sent : null;
   const env = yours ? null : sent;
-  const cls = "fl-user" + (joined ? " joined" : "") + bubbleClass(text, env);
-  const own = !!env; // its words hold what can be clicked (its row's summary, a link): a box, not a button
-  const clicked = own ? ownClick(onClick) : onClick;
+  const other = head && !!env; // a message not the user's a turn began with: in the user's bubble, bordered
+  const cls =
+    "fl-user" +
+    (joined ? " joined" : "") +
+    (other ? (byAgent(env) ? " other agent" : " other notice") : bubbleClass(text, env));
+  const clicked = ownClick(onClick);
   const words = (
     <>
-      <UserWords text={text} kind={kind} env={env} yours={yours} />
+      {other ? <OtherWords env={env!} /> : <UserWords text={text} kind={kind} env={env} yours={yours} />}
       {end}
     </>
   );
-  const bubble =
-    button && !own ? (
-      <button type="button" className={cls} aria-expanded={expanded ? "true" : "false"} title={title} onClick={onClick}>
-        {words}
-      </button>
-    ) : button ? (
-      <div
-        className={cls}
-        role="button"
-        tabIndex={0}
-        aria-expanded={expanded ? "true" : "false"}
-        title={title}
-        onClick={clicked}
-        onKeyDown={(ev) => {
-          if ((ev.key === "Enter" || ev.key === " ") && ev.target === ev.currentTarget && onClick) {
-            ev.preventDefault();
-            onClick(ev as unknown as MouseEvent);
-          }
-        }}
-      >
-        {words}
-      </div>
-    ) : (
-      <div className={cls} title={title} onClick={clicked}>
-        {words}
-      </div>
-    );
+  const bubble = button ? (
+    <div
+      className={cls}
+      role="button"
+      tabIndex={0}
+      aria-expanded={expanded ? "true" : "false"}
+      title={title}
+      onClick={clicked}
+      onKeyDown={(ev) => {
+        if ((ev.key === "Enter" || ev.key === " ") && ev.target === ev.currentTarget && onClick) {
+          ev.preventDefault();
+          onClick(ev as unknown as MouseEvent);
+        }
+      }}
+    >
+      {words}
+    </div>
+  ) : (
+    <div className={cls} title={title} onClick={clicked}>
+      {words}
+    </div>
+  );
   return wrap ? wrap(bubble) : bubble;
 }
 

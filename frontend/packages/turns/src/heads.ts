@@ -1,6 +1,7 @@
 // A session's turns, from its events (galaxia/agents/view/files.py's turn-building, ported for Chat's view: `_turn_starts`
-// and `_pass` for no turn's files). A turn is what follows one of the user's messages, up to the next -- not counting
-// one written while the turn ran (sent mid-turn, held until it ended, an answer to what it asked), which is part of it.
+// and `_pass` for no turn's files). A turn is what follows one of the user's messages, up to the next -- each message of
+// the user's its own turn, one written while a turn ran too; another agent's message or a notice written while a turn
+// ran is a row of that turn (kind "received", `sender` who it is from: givenAsRow), where it came.
 // Each turn's head: {n, row_id, at, text, kind, replies, now, more, last, end, stopped, calls, sent?, ran?, output?,
 // artifacts?, work} -- what the user asked, what the agent said back and thought (each reply with `after`, how many of
 // the turn's calls came before it), what it is doing (`now`), its newest call while nothing readable came after it
@@ -117,19 +118,37 @@ export interface Start {
   sender?: Sender;
 }
 
-/** Where the turns start, of the events `evs` (files.py's `_turn_starts`): ([start], more). Every message of the user's
- * starts a turn of its own, drawn as any other where it came -- one written while a turn ran too (Kind.MID_TURN, an
- * answer typed to a question, one the harness held for the turn's end): no longer stacked on the turn's own message,
- * so `more` is always empty (kept for the view's shape). `held` is taken from as matched, as before. */
-export function turnStarts(evs: Ev[], held: Held[]): { starts: Start[]; more: Map<number, Obj[]> } {
+/** Whether a message is given to the agent as a row of the turn it came in, not a turn of its own: one written while
+ * the turn ran (Kind.MID_TURN) that is not the user's -- another actor's or a coordinator agent's, an app's notice, a
+ * watch's news (an app carrying the user's own words aside: theirs). The turn went on with it, the agent working as
+ * before. */
+export const givenAsRow = (kind: string, sender: Sender | undefined): sender is Sender =>
+  kind === Kind.MID_TURN && !!sender && !(sender.from === "app" && sender.by_user === true);
+
+/** Where the turns start, of the events `evs` (files.py's `_turn_starts`): ([start], more, rows). Every message of the
+ * user's starts a turn of its own, drawn as any other where it came -- one written while a turn ran too (Kind.MID_TURN,
+ * an answer typed to a question, one the harness held for the turn's end): no longer stacked on the turn's own message,
+ * so `more` is always empty (kept for the view's shape). A message not the user's written while a turn ran starts none
+ * (givenAsRow): `rows`, by its event's place, who it is from -- a row of the turn it came in. `held` is taken from as
+ * matched, as before. */
+export function turnStarts(
+  evs: Ev[],
+  held: Held[],
+): { starts: Start[]; more: Map<number, Obj[]>; rows: Map<number, Sender> } {
   const starts: Start[] = [];
   const more = new Map<number, Obj[]>();
+  const rows = new Map<number, Sender>();
   for (let i = 0; i < evs.length; i++) {
     const e = evs[i];
     if (e.type !== "user_message") continue;
     const said = userTexts(e.parts);
     if (!said.length) continue;
     const [kind, text] = e.stored || ["user", said[0]]; // (the events carry what its harness's rules read, if not stored)
+    const { sender } = senderOf(e.parts);
+    if (givenAsRow(kind, sender)) {
+      rows.set(i, sender);
+      continue;
+    }
     if (kind !== Kind.MID_TURN && kind !== Kind.ASK_REPLY && e.at !== null) {
       const first = strip(said[0]);
       const k = held.findIndex(
@@ -141,9 +160,9 @@ export function turnStarts(evs: Ev[], held: Held[]): { starts: Start[]; more: Ma
       );
       if (k >= 0) held.splice(k, 1); // (the message its harness held: stored now, no longer held)
     }
-    starts.push({ i, row: e.row, at: e.at, text, kind, ...senderOf(e.parts) });
+    starts.push({ i, row: e.row, at: e.at, text, kind, ...(sender ? { sender } : {}) });
   }
-  return { starts, more };
+  return { starts, more, rows };
 }
 
 class Turn {
@@ -204,7 +223,7 @@ export function pass(ctx: PassContext, evs: Ev[], carry: Carry | null, final: bo
   const used0 = new Set(carry ? carry.used : []);
   const held = ctx.held.filter((q) => !used0.has(heldKey(q)));
   const was = new Set(held.map(heldKey));
-  const { starts, more } = turnStarts(evs, held);
+  const { starts, more, rows } = turnStarts(evs, held);
   const left = new Set(held.map(heldKey));
   const used = new Set([...was].filter((k) => !left.has(k)));
   if (carry && (!starts.length || starts[0].row !== carry.row)) throw new Stale("the first turn after those kept");
@@ -239,13 +258,16 @@ export function pass(ctx: PassContext, evs: Ev[], carry: Carry | null, final: bo
   for (let i = 0; i < evs.length; i++) {
     const e = evs[i];
     cur = begins.get(i) || cur;
-    if (joined.has(e.row) && cur) {
+    const given = rows.get(i);
+    if ((joined.has(e.row) || given) && cur) {
       cur.head.stopped = null; // it went on, with a message written as it ran
       cur.wentOn = e.at;
     }
     const head: Obj = cur ? cur.head : { replies: [], now: null, last: null };
     const acts = cur ? cur.acts : new Map<string, Act>();
     if (e.at && ((head.end as number) || 0) < e.at) head.end = e.at;
+    // another's message written as the turn ran (givenAsRow): a row of the turn, where it came, who it is from
+    if (given) (head.replies as Obj[]).push({ kind: "received", sender: given, _o: order.length });
     e.parts.forEach((p, k) => {
       if (p.kind === "call") {
         order.push([cur, { part: p, at: e.at }]);

@@ -56,16 +56,30 @@ describe("Turns", () => {
       "fl-turn",
       "fl-turn on",
     ]);
-    // each message its words alone, no click of its own; beside it its files button (shown on hover)
-    const folded = node.querySelector("#fl-turn-4 .fl-head > .fl-user")!;
+    // an earlier turn's message a box taking clicks (its words still for selecting); beside it its files button (shown on
+    // hover). A click shows the turn whole; again, folds it to its message
+    const folded = node.querySelector<HTMLElement>("#fl-turn-4 .fl-head > .fl-user")!;
     expect(folded.tagName).toBe("DIV");
-    expect(folded.getAttribute("role")).toBeNull();
+    expect([folded.getAttribute("role"), folded.getAttribute("aria-expanded")]).toEqual(["button", "false"]);
+    expect(folded.getAttribute("title")).toBe("Show this turn");
+    expect(node.querySelector("#fl-turn-4 .fl-reply")).toBeNull();
+    act(() => folded.click());
+    expect(node.querySelector("#fl-turn-4")!.className).toBe("fl-turn shown");
+    expect(node.querySelector("#fl-turn-4 .fl-reply.main .md")!.textContent!.trim()).toBe("Answer 4");
+    const opened = node.querySelector<HTMLElement>("#fl-turn-4 .fl-head > .fl-user")!;
+    expect([opened.getAttribute("aria-expanded"), opened.getAttribute("title")]).toEqual([
+      "true",
+      "Fold this turn to its message",
+    ]);
+    act(() => opened.click());
+    expect(node.querySelector("#fl-turn-4")!.className).toBe("fl-turn folded");
     expect(node.querySelector("#fl-turn-4 .fl-reply")).toBeNull();
     const files = node.querySelector("#fl-turn-4 .fl-head .fl-files-btn")!;
     expect(files.getAttribute("aria-pressed")).toBe("false");
     expect(files.getAttribute("title")).toBe("This turn's files. Show them at the left");
     const latest = node.querySelector("#fl-turn-7 .fl-head > .fl-user")!;
     expect(latest.tagName).toBe("DIV");
+    expect(latest.getAttribute("role")).toBeNull(); // the latest: nothing to fold
     expect(node.querySelector("#fl-turn-7 .fl-head .fl-files-btn")).not.toBeNull();
     expect(node.querySelector(".fl-fold-btn, .fl-count")).toBeNull();
     const main = node.querySelector<HTMLDetailsElement>("#fl-m-7-0")!;

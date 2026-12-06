@@ -46,22 +46,35 @@ describe("a line's mark", () => {
 
   it("is a message's writer's avatar between actors: the sender's, a coordinator's, the actor's own for one it sent", () => {
     const from = (id: string, coordinator = false) => ({
-      sender: { from: coordinator ? "coordinator" : "actor", id, name: null, text: "Hi." },
+      from: coordinator ? "coordinator" : "actor",
+      id,
+      name: null,
+      text: "Hi.",
     });
+    const asRow = (id: string, coordinator = false) =>
+      replyOf({ kind: "received", sender: from(id, coordinator) as never });
     const node = drawn([
-      turn(0, { text: "Message from actor abc12345-6789:\n\nHi.", ...from("abc12345-6789") }),
-      turn(1, { text: "From the coordinator agent: Hi.", ...from("zz-1", true) }),
-      turn(2, { text: "Message from actor bbb12345-0000:\n\nHi.", ...from("bbb12345-0000") }),
-      turn(3, { sent: [sentMessageOf("Please review.", { kind: "send", to: "abc12345-6789" })] }),
+      turn(0, { text: "From the coordinator agent: Hi.", sender: from("zz-1", true) as never }),
+      turn(1, { sent: [sentMessageOf("Please review.", { kind: "send", to: "abc12345-6789" })] }),
+      turn(2, { replies: [asRow("abc12345-6789"), asRow("zz-1", true), asRow("bbb12345-0000")] }),
     ]);
-    const heads = [0, 1, 2].map((n) => node.querySelector(`#fl-turn-${n} details.actor-msg`)!);
-    expect(heads.map(mark)).toEqual(["face:owl", "face:koala", "●"]); // (one with no picture: its dot)
-    expect(mark(node.querySelector("#fl-turn-3 > details.actor-msg")!)).toBe("face:fox"); // (it wrote it)
+    // given as a turn ran: rows, each its writer's mark (one with no picture: its dot)
+    const rows = [0, 1, 2].map((i) => node.querySelector(`#fl-r-2-${i}.actor-msg`)!);
+    expect(rows.map(mark)).toEqual(["face:owl", "face:koala", "●"]);
+    // a turn it started: the same avatar, in its bubble
+    expect(node.querySelector("#fl-turn-0 .fl-user.other > .dot.face img")!.getAttribute("src")).toContain("koala");
+    expect(mark(node.querySelector("#fl-turn-1 > details.actor-msg")!)).toBe("face:fox"); // (it wrote it)
   });
 
   it("keeps a notice's square: a watch's news is no actor's words", () => {
     const told = { from: "update", id: "abc12345-6789", name: null, how: "its turn is over", watch: 3, text: "" };
-    const node = drawn([turn(0, { text: "Update (watch 3): done.", sender: told })]);
-    expect(mark(node.querySelector("#fl-turn-0 details.actor-msg.notice")!)).toBe("■");
+    const node = drawn([
+      turn(0, { text: "Update (watch 3): done.", sender: told }),
+      turn(1, {
+        replies: [replyOf({ kind: "received", sender: told as never }), replyOf({ kind: "text", text: "ok" })],
+      }),
+    ]);
+    expect(node.querySelector("#fl-turn-0 .fl-user.other > .dot")!.textContent).toBe("■"); // a turn it began
+    expect(mark(node.querySelector("#fl-r-1-0.actor-msg.notice")!)).toBe("■"); // given as a turn ran
   });
 });

@@ -11465,6 +11465,28 @@ harness's task tools, not its background tasks -- is part of its state, worked o
   of its own, drawn as any message where it came (@galaxia/turns heads.ts `turnStarts`: `more` always empty); the
   view kept on disk is read again (FORMAT 4).
 
+**Messages not the user's, mid-turn and at a turn's head (the user's, 2026-12-06):** a mid-turn message from the
+coordinator had split one run of work into two turns -- its earlier part shown whole above the second part's +, a
+break with no message to show for it while "Other agents" is off.
+- Only the user's own messages start turns mid-turn. Another actor's or a coordinator agent's message, an app's notice
+  or a watch's news written while a turn ran (Kind.MID_TURN) is a row of that turn, where it came (@galaxia/turns
+  heads.ts `givenAsRow`: a reply of kind "received", `sender` who it is from; the turn went on with it), drawn as the
+  same message's row is ("Actor message:"/"Notice:", Bubble.tsx `MessageRow`, an app's Reply.tsx `AppNote`), left out
+  by its switch, folded behind the turn's + with the rest. The view kept on disk is read again (FORMAT 6).
+- A turn any message not the user's started -- another actor's or a coordinator agent's, an app's notice, a watch's
+  news ("anything that starts something gets a bordered bubble") -- is drawn as the user's: its message in a bubble,
+  bordered in the other agents' pink or the notices' amber, who it is from at its left (an agent's avatar, Bubble.tsx
+  `FaceDot`/`faceOf`; an app's mark, else the notices' square) and named over its words (`OtherWords`; an app's kind's
+  line or a watch's "X is done · how" after the name); its files button; folded as the user's turns are. (Replaces
+  80812d0a's row and c4571852's "no user head" for such turns.)
+- The message a turn began with is always drawn, whatever the switches -- the user's, another agent's, a notice (a
+  Settings Diagnose brief, which starts its actor's first turn): "Other agents" and "Notices" leave out only the rows
+  of such messages within a turn (mid-turn ones, and those the actor sent). No turn is drawn without its message.
+- A click on an earlier turn's message -- the user's, or another agent's at its head -- shows the turn whole, or folds
+  it to its message again (store.ts `flip`), as "Collapse all"/"Expand all" and the setting do for every turn. The
+  message is a box taking clicks, not a button: its words can still be selected, and a click that ends a selection,
+  or lands on a link of its own, does nothing.
+
 **Part 2: apps say what their messages are (app protocol 1.11, AgentAPI 10.15):**
 - agents.send's `kind` and `fields`: one of the sending app's [[messages]] kinds and its data; the platform keeps the
   message as the app's whichever way it reaches the agent (`said` {kind, fields, by_user}, by_user as the manifest
