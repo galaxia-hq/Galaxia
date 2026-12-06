@@ -169,7 +169,11 @@ export class Views {
         const woken = await watch.wait(this.home.timing.keepalive * 1000);
         if (cancelled()) return;
         if (woken) await sleep(this.home.timing.coalesce * 1000); // the rest of a burst
-        watch.take();
+        // A change of another agent's has nothing for this page: a page holds its agent's own rows alone (its channel's,
+        // what was written to it by others too -- a message, an app's notice -- and its reads and withdrawals), and a
+        // ring of them names it, or none (unknown: every agent's). Read at each KEEPALIVE besides, a ring lost.
+        const [, concerned] = watch.take();
+        if (woken && !concerned) continue;
       }
       for (;;) {
         // to the newest, a page at a time
