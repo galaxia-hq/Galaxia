@@ -1150,9 +1150,10 @@
        "messages": [
         {
          "kind": "page_error",
-         "shape": "notice",
+         "shape": "inline",
          "line": "Page error: {error}",
-         "open": ""
+         "open": "",
+         "by_user": false
         }
        ],
        "mark": false,
@@ -1246,7 +1247,8 @@
          "kind": "command_ended",
          "shape": "notice",
          "line": "{how}: {command} · {result}",
-         "open": ""
+         "open": "",
+         "by_user": false
         }
        ],
        "mark": false,
@@ -2889,9 +2891,10 @@
        "messages": [
         {
          "kind": "page_error",
-         "shape": "notice",
+         "shape": "inline",
          "line": "Page error: {error}",
-         "open": ""
+         "open": "",
+         "by_user": false
         }
        ],
        "mark": false,
@@ -2985,7 +2988,8 @@
          "kind": "command_ended",
          "shape": "notice",
          "line": "{how}: {command} · {result}",
-         "open": ""
+         "open": "",
+         "by_user": false
         }
        ],
        "mark": false,
@@ -4488,7 +4492,7 @@
   [
    "the page's hello",
    {
-    "protocol": "1.10",
+    "protocol": "1.11",
     "calls": [
      "agents.answer",
      "agents.close",

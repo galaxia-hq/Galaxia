@@ -171,9 +171,10 @@
        "messages": [
         {
          "kind": "page_error",
-         "shape": "notice",
+         "shape": "inline",
          "line": "Page error: {error}",
-         "open": ""
+         "open": "",
+         "by_user": false
         }
        ],
        "mark": false,
@@ -267,7 +268,8 @@
          "kind": "command_ended",
          "shape": "notice",
          "line": "{how}: {command} · {result}",
-         "open": ""
+         "open": "",
+         "by_user": false
         }
        ],
        "mark": false,
@@ -1905,9 +1907,10 @@
        "messages": [
         {
          "kind": "page_error",
-         "shape": "notice",
+         "shape": "inline",
          "line": "Page error: {error}",
-         "open": ""
+         "open": "",
+         "by_user": false
         }
        ],
        "mark": false,
@@ -2001,7 +2004,8 @@
          "kind": "command_ended",
          "shape": "notice",
          "line": "{how}: {command} · {result}",
-         "open": ""
+         "open": "",
+         "by_user": false
         }
        ],
        "mark": false,

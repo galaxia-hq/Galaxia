@@ -2880,6 +2880,7 @@
        "alive": null,
        "harness": "claude",
        "last_user_message": "/probe-greet Bob",
+       "last_user_by": null,
        "recap": null,
        "name": null,
        "last": "<time>",
