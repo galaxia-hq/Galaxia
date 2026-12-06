@@ -11538,6 +11538,90 @@ break with no message to show for it while "Other agents" is off.
 **Open, for the grouping:** who may use an app on its own (an actor added to its task, or dragged in); whether one
 moves into a group (a drag) or a group's moves out; the list's line for it.
 
+#### Step 32: servers and clients -- where Galaxia's parts run, the plan
+
+**The user's, 2026-12-06** (the design: galaxia-plans/servers-and-clients.md, beside the repo; the data map it rests
+on: galaxia-plans/data-map.md and data-map-details/). Galaxia's parts run on two kinds of host:
+- **A server** is a home: all the shared data and the services that own it (log, context, agent service, machines,
+  platform), together.
+- **A client** has Galaxia and no home. It is listed by its **one** server and runs only what that server places on
+  it: agent runs, executors, app backends, and a window onto the server's page where someone looks at it.
+- **Agents and apps run only on a Galaxia, a server or a client.** So today's machines (the bundle: a supervisor and
+  the link's far end, Python alone) are clients the server starts itself, where it can reach the machine. A laptop
+  behind a router is a client that **dials in**.
+- **A machine may host several Galaxias:** a home, and a client per server it joins.
+- **Clients run agent runs too** (phase 3): a harness with its relay and terminal, placed and driven by the server,
+  with no agent data on the client. Every service call carries a token per run (phase 2). File activity runs beside
+  the agent's executor.
+
+The phases, each landable on its own and each brought to the coordinator before it starts:
+- **32.1 clients**;
+- **32.2** the server's services at local endpoints on a client, carried by the link, with a token per run;
+- **32.3** agent runs placed on a server or client;
+- **32.4** what is left of 27.3's gap (c): file answers and `docs.*` read on the instance's machine.
+
+##### 32.1: clients
+
+**A client is a Galaxia folder with no home in it.** Its processes:
+- **its supervisor;**
+- **its machines service**, with one machine listed: its server. It keeps one link up, the server's machine reached
+  by the user's own login: `ssh`, `gcloud compute ssh` or any command, as a machine's reach is today;
+- **lent to that server** (27.3) from the start, since a client exists to run what its server places on it. Its
+  server reaches it back over that link and starts the server's own supervisor for it in
+  `windows/<server>/node`, which runs the apps placed there;
+- **the window onto the server's page** (27.2), in `windows/<server>/`, as a home keeps one.
+
+So a client folder is laid out as a home's: `run/`, `logs/`, `machines.json`, `servers.json`, `windows/<server>/`.
+What a home runs besides is simply not started: no log, agent or context service, no platform, no databases. Its
+mark, `client.json` (`{server, as, started}`), says it is a client. Clients live in `~/.galaxia-clients/<server>/`,
+where the desktop app and `galaxia client` find them.
+
+**`galaxia client connect SERVER [--as NAME] [--home DIR] [--code DIR] [--there DIR] REACH...`:**
+1. The folder made, and its supervisor started with only the machines service (core/services' `start_all` of that
+   one declaration).
+2. `SERVER` listed with `REACH`, its Galaxia folder there `--there` (`~/.galaxia-node`, as a machine's), and waited
+   for until reachable.
+3. **Joined** (`machines.join`, new): the home there (`--home`, default `~/.galaxia`) asked for its address, and its
+   code folder found. That is `--code`, else what the home's own `agents/bin/galaxia` runs, else `~/galaxia`. It is
+   kept in `servers.json` as **joined**, not started: a client never stops a server it joined (`unserve` refuses one).
+4. **Lent** (`machines.lend`, as 27.3 does it): listed there as `--as` (default: the machine's own name), its folder
+   for the server here `windows/<server>/node`. Waited for until the server reaches it.
+5. **The window started** by the client's supervisor, as the platform starts one (machines/windows.ts: the same
+   `window.json`, the same job `window-<server>`), and its address said: the client's page.
+
+**`galaxia client stop SERVER`** ends it:
+1. the window stopped;
+2. unlent: the client removed from the server's list, and what the server ran here stopped;
+3. the supervisor stopped.
+
+**`galaxia client [list]`** lists the clients here, each with its server, its state and its page.
+
+**How a client proves itself to its server, until 32.2's tokens.** It only ever comes over the link's own
+authenticated channel, the user's ssh (or gcloud) login to the server's machine, as every machine does today:
+- **No new listener:** nothing new listens on a network port.
+- **Joining and lending** run on the server's machine as that user, with the server's own `galaxia` command, whose
+  supervisor trusts that user (its 0600 owner token).
+- **The server reaches the client only through the 0600 back socket** of the link that client's own login opened,
+  and only while the client lends itself.
+- **A client the server does not list is refused:** the server reaches it for nothing, places nothing on it, and
+  starts nothing there (`machine <name> is not one this home reaches`). A client asking to be listed under a name the
+  server uses for another machine is refused.
+
+**The server's list of its clients:** its machines, each now said to be one of:
+- **dialed in** (reached the way back: back.py), or
+- **started by the server** (a machine it reaches: a client it started).
+
+The machines interface (1.5) says which on each machine (`dialed`). Settings -> Machines shows a dialed-in client
+as such.
+
+**The desktop app:** the Galaxias on this machine are the home (`GALAXIA_HOME`, else `~/.galaxia`) and each client
+in `~/.galaxia-clients/`. It opens a window onto each client's page as it opens one onto a server's today
+(servers.ts: the client's `windows/<server>/`). Where there is no home folder but there are clients, it starts no
+home.
+
+**Stays as it is:** homes, machines, windows from a home (Settings -> Connect) and lending from a home all keep
+working, each with its tests unchanged.
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --

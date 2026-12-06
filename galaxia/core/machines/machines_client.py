@@ -1,4 +1,4 @@
-"""machines 1.4's clients and types: GENERATED from galaxia/core/machines/machines.json by `python -m
+"""machines 1.5's clients and types: GENERATED from galaxia/core/machines/machines.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -18,7 +18,7 @@ from galaxia.utils import rpc
 from galaxia.utils.rpc import aio
 
 INTERFACE = "machines"
-VERSION = "1.4"
+VERSION = "1.5"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -37,6 +37,10 @@ class Machine(TypedDict):
     "exec", "-i", "sbx-7", "python3"] (a trailing "-" dropped)"""
     home: str
     """its Galaxia folder there (~ its user's home): the bundle, its supervisor's run/ and logs/"""
+    dialed: Optional[bool]
+    """(1.5) whether it is a client that dialed in -- reached the way back over its own link
+    (galaxia/core/link/back.py), as `galaxia client connect` lists it -- not one this home reaches itself (as `list`
+    says it)"""
 
 
 class State(TypedDict):
@@ -167,6 +171,9 @@ class Server(TypedDict):
     """the commit of the checkout copied there"""
     lent: Optional[str]
     """(1.3) the name this machine is listed by in that home while it is lent to it; null: not lent"""
+    joined: Optional[bool]
+    """(1.5) whether this machine joined that home (one already running there), not started it: never stopped from here
+    """
 
 
 ERRORS: Dict[str, Type[rpc.Error]] = {}
@@ -254,6 +261,14 @@ class Handlers(Protocol):
         machine as `named` (default: what this home calls its machine, else its host name), its Galaxia folder here
         <home>/windows/<name>/node; done once that home reaches it. Invalid: the machine not reachable now, or `named`
         not a name, or that home lists another machine by it. not_found: no home was started there."""
+        ...
+
+    def join(self, name: str, home: Optional[str] = None, code: Optional[str] = None) -> Job:
+        """(1.5) The Galaxia home already running on machine `name` (its folder there `home`, ~/.galaxia by default)
+        joined, as a job, for this machine to be its client (`galaxia client connect`): its address read there, its code
+        folder found (`code`, else what its own agents/bin/galaxia runs, else ~/galaxia), and kept as joined -- lending
+        then works as for a home started from here; a joined home is never stopped from here. Invalid: this machine, a
+        path not full, or a home started from here kept there already. not_found: no such machine."""
         ...
 
     def retry(self, name: str) -> State:
@@ -359,6 +374,15 @@ class Client:
         <home>/windows/<name>/node; done once that home reaches it. Invalid: the machine not reachable now, or `named`
         not a name, or that home lists another machine by it. not_found: no home was started there."""
         return cast(Job, self.rpc.call("lend", {"name": name, "named": named}, timeout=timeout))
+
+    def join(self, name: str, home: Optional[str] = None, code: Optional[str] = None, *, timeout: Optional[float] = None
+             ) -> Job:
+        """(1.5) The Galaxia home already running on machine `name` (its folder there `home`, ~/.galaxia by default)
+        joined, as a job, for this machine to be its client (`galaxia client connect`): its address read there, its code
+        folder found (`code`, else what its own agents/bin/galaxia runs, else ~/galaxia), and kept as joined -- lending
+        then works as for a home started from here; a joined home is never stopped from here. Invalid: this machine, a
+        path not full, or a home started from here kept there already. not_found: no such machine."""
+        return cast(Job, self.rpc.call("join", {"name": name, "home": home, "code": code}, timeout=timeout))
 
     def retry(self, name: str, *, timeout: Optional[float] = None) -> State:
         """(1.4) Machine `name`'s link tried again at once, where it is down and waits out its backoff -- its backoff
@@ -467,6 +491,15 @@ class AsyncClient:
         <home>/windows/<name>/node; done once that home reaches it. Invalid: the machine not reachable now, or `named`
         not a name, or that home lists another machine by it. not_found: no home was started there."""
         return cast(Job, await self.rpc.call("lend", {"name": name, "named": named}, timeout=timeout))
+
+    async def join(self, name: str, home: Optional[str] = None, code: Optional[str] = None, *,
+                   timeout: Optional[float] = None) -> Job:
+        """(1.5) The Galaxia home already running on machine `name` (its folder there `home`, ~/.galaxia by default)
+        joined, as a job, for this machine to be its client (`galaxia client connect`): its address read there, its code
+        folder found (`code`, else what its own agents/bin/galaxia runs, else ~/galaxia), and kept as joined -- lending
+        then works as for a home started from here; a joined home is never stopped from here. Invalid: this machine, a
+        path not full, or a home started from here kept there already. not_found: no such machine."""
+        return cast(Job, await self.rpc.call("join", {"name": name, "home": home, "code": code}, timeout=timeout))
 
     async def retry(self, name: str, *, timeout: Optional[float] = None) -> State:
         """(1.4) Machine `name`'s link tried again at once, where it is down and waits out its backoff -- its backoff

@@ -9,6 +9,8 @@ alone.
     load(home)                  the machines listed, in the order they were added ([] for no file)
     add(home, name, reach, there) -> the machine listed; ValueError: not one, or its name taken
     remove(home, name)          whether it was listed (it is not now)
+    dialed(entry)               (step 32.1) whether it is a client that dialed in: reached back over its own link
+                                (galaxia/core/link/back.py's client is its reach), not one this home reaches itself
 """
 
 import fcntl
@@ -95,6 +97,14 @@ def add(home: str, name: str, reach: Sequence[str], there: str = DEFAULT_HOME) -
             raise ValueError(f"a machine named {name} is listed already (galaxia machines remove {name} first)")
         _write(home, entries + [entry])
     return entry
+
+
+#: (step 32.1) the way back's client (galaxia/core/link/back.py), in the reach of a client that dialed in
+WAY_BACK = "galaxia.core.link.back"
+
+
+def dialed(entry: Entry) -> bool:
+    return WAY_BACK in (entry.get("reach") or [])
 
 
 def remove(home: str, name: str) -> bool:

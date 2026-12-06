@@ -15,6 +15,9 @@ Standard library, galaxia.core and galaxia.utils alone.
       record(name)       one kept, or None
       lend(name, named)  (27.3) -> its job: this machine lent to the home on `name` (LENDING)
       unlend(name)       (27.3) -> its job: taken back -- what the way back runs here for it ended at once
+      join(name, home, code)
+                         (step 32.1) -> its job: the home already running on `name` -- not started from here -- kept
+                         as JOINED, for this machine to be a client of it (galaxia client connect)
 
 AN UPDATE (serve again, its home running there -- its supervisor runs): what restarts there is what `galaxia update`
 would restart for the same change (galaxia/core/restarts.py): the files of this checkout changed since the commit kept
@@ -36,10 +39,16 @@ apps placed on it copied there and run. What that grants: anything of that home 
 here as this machine's user. Taking it back ends at once what the way back runs here, refuses it again, removes the
 machine there (if lending listed it), and stops that folder's supervisor here, with what it ran.
 
+JOINED (step 32.1: a client, DESIGN.md "Step 32"). A home this machine did not start -- one already running there --
+is joined: its address read from its run/address.json, its code folder from what its own `galaxia` runs (its
+agents/bin/galaxia: the Python of <code>/.venv), else `code` as said, else ~/galaxia -- and kept as `joined`, so that
+lending works as for a home started from here. A joined home is never stopped from here (`unserve` refuses it): this
+machine only leaves it (unlend).
+
 KEPT in <home>/servers.json (0600): {"servers": {machine: {code, home, port, address, started, commit, backends,
-lent?}}} -- `address` the platform's there (http://127.0.0.1:<port>, as its run/address.json says it), `commit` the
-checkout's here when it was copied, `backends` {app: its backend's code} as copied, `lent` {as, node, since} while this
-machine is lent to it. Only what it started it stops."""
+lent?, joined?}}} -- `address` the platform's there (http://127.0.0.1:<port>, as its run/address.json says it),
+`commit` the checkout's here when it was copied, `backends` {app: its backend's code} as copied, `lent` {as, node,
+since} while this machine is lent to it, `joined` true for one joined, not started. Only what it started it stops."""
 import json
 import os
 import posixpath
@@ -50,6 +59,7 @@ import socket
 import subprocess
 import threading
 import time
+import urllib.parse
 from typing import Any, Dict, List, Optional, Tuple
 
 from galaxia.core import app_backends as A, restarts as R
@@ -211,6 +221,24 @@ h=$(eval echo "$2")
 was=$(.venv/bin/galaxia --home "$h" machines list --json | python3 -c """ + shlex.quote(LISTED) + r""" "$3") || exit 1
 [ "$was" = ours ] && .venv/bin/galaxia --home "$h" machines remove "$3" >&2
 echo "$was"
+"""
+
+
+#: (step 32.1) a home running there, joined: its code folder ($2 as said, else what its agents/bin/galaxia runs: the
+#: Python of <code>/.venv, else ~/galaxia) said as `code <folder>`, then its run/address.json on one line
+JOIN = r"""h=$(eval echo "$1")
+[ -f "$h/run/address.json" ] || { echo "no Galaxia home runs at $h there (no run/address.json)"; exit 3; }
+code="$2"
+if [ -z "$code" ] && [ -f "$h/agents/bin/galaxia" ]; then
+  py=$(sed -n 's/^exec \([^ ]*\) .*/\1/p' "$h/agents/bin/galaxia" | head -n 1)
+  [ -n "$py" ] && code=$(dirname "$(dirname "$(dirname "$py")")")
+fi
+[ -n "$code" ] || code="$HOME/galaxia"
+code=$(eval echo "$code")
+[ -x "$code/.venv/bin/galaxia" ] || {
+  echo "no Galaxia at $code there (no .venv/bin/galaxia): say where with --code"; exit 4; }
+echo "code $code"
+python3 -c 'import json, sys; print(json.dumps(json.load(open(sys.argv[1]))))' "$h/run/address.json"
 """
 
 
@@ -518,6 +546,9 @@ class Servers:
         record = self.kept.read().get(name)
         if record is None:
             raise rpc.NotFound(f"Galaxia started no home on {name}")
+        if record.get("joined"):
+            raise rpc.Invalid(f"this machine joined the Galaxia home on {name} as a client, it did not start it: it "
+                              f"stops nothing there (galaxia client stop {name} leaves it)")
         transport = self._transport(name)
         return self.jobs._job("unserve", name, f"Stopping the Galaxia home on {name}",
                               lambda job: self._unserve(job, name, transport, record))
@@ -531,6 +562,45 @@ class Servers:
             raise rpc.Invalid(f"Galaxia could not be stopped there: {_said(ran)}")
         self.kept.drop(name)
         job.step(f"Its folders stay on {name}: {record.get('code')} and {record.get('home')}")
+
+    # -- a home there joined (step 32.1)
+
+    def join(self, name: str, home: Optional[str] = None, code: Optional[str] = None) -> Dict[str, Any]:
+        """The Galaxia home running on machine `name`, joined (module doc's JOINED) -> its job; what is said checked
+        now (rpc.Invalid): another machine, full paths, and no home started from here kept there already."""
+        transport = self._transport(name)
+        if not transport.words:
+            raise rpc.Invalid(f"{name} is this machine: a client joins a home on another")
+        home = (home or "").strip() or DEFAULT_HOME
+        code = (code or "").strip()
+        for what, path in (("its home", home), ("its code", code)):
+            if path and not (path.startswith("/") or path.startswith("~")):
+                raise rpc.Invalid(f"Galaxia's {what} there: a full path (or one under ~), not {path!r}")
+        had = self.kept.read().get(name)
+        if had is not None and not had.get("joined"):
+            raise rpc.Invalid(f"Galaxia here started the home on {name}: it is kept already, nothing to join")
+        return self.jobs._job("join", name, f"Joining the Galaxia home on {name}",
+                              lambda job: self._join(job, name, transport, home, code, had))
+
+    def _join(self, job: Any, name: str, transport: K.Transport, home: str, code: str,
+              had: Optional[Dict[str, Any]]) -> None:
+        job.step(f"Asking the Galaxia home there ({home}) where it is")
+        ran = self._there(transport, JOIN, [home, code], STATE_WAIT)
+        if not ran.ok:
+            raise rpc.Invalid(_said(ran))
+        text = (ran.out or b"").decode("utf-8", "replace")
+        found = next((ln[5:].strip() for ln in text.splitlines() if ln.startswith("code ")), "")
+        address = address_of(text)
+        if not found or not address:
+            raise rpc.Invalid(f"the home there said no address: {_said(ran)}")
+        port = urllib.parse.urlsplit(address).port or DEFAULT_PORT
+        record: Dict[str, Any] = {"code": found, "home": home, "port": port, "address": address,
+                                  "started": time.time(), "joined": True}
+        if had and had.get("lent") and had.get("home") == home:     # (joined again: still lent to it)
+            record["lent"] = had["lent"]
+        self.kept.put(name, record)
+        job.said(f"its platform at {address} there, Galaxia in {found}")
+        job.result = {"machine": name, "home": home, "code": found, "address": address}
 
     # -- this machine lent to the home there (27.3)
 
@@ -625,7 +695,7 @@ class Servers:
                 else "unreachable"
             out.append({"machine": name, "state": state, **{k: record.get(k) for k in
                                                             ("code", "home", "port", "address", "started", "commit")},
-                        "lent": (record.get("lent") or {}).get("as")})
+                        "lent": (record.get("lent") or {}).get("as"), "joined": bool(record.get("joined"))})
         return out
 
     def _state(self, name: str, record: Dict[str, Any], listed: Dict[str, Dict[str, Any]]) -> str:

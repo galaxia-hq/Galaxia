@@ -1,0 +1,184 @@
+"""Clients (DESIGN.md, "Step 32", 32.1; galaxia/core/machines/client.py, galaxia/cli/client.py): a client's folder
+and mark; its window as the platform's machines/windows.ts starts one; a machine said to be a client that dialed in
+(the way back its reach); `galaxia client connect`'s words; and the whole of it end to end on this machine -- a home
+(the server) and a client of it, the client's link to the server's "machine" through a stand-in for ssh: the client's
+folder made with only its supervisor and machines service, the home there joined, the client lent to it, the server
+listing it as dialed in and reaching it back (its own supervisor for it started in the client's folder), then the
+client stopped: the server no longer lists it, and a client it does not list is refused."""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+import unittest.mock
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from galaxia.cli import client as cli  # noqa: E402
+from galaxia.core import home as homes  # noqa: E402
+from galaxia.core.clients import supervisor as sv  # noqa: E402
+from galaxia.core.machines import client as C, machines_client, service, store  # noqa: E402
+from galaxia.utils import rpc  # noqa: E402
+from test_machines import Home, until  # noqa: E402
+
+
+class FolderTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="gx-cl-")
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def test_clients_live_where_galaxia_clients_says_each_marked(self):
+        with unittest.mock.patch.dict(os.environ, {C.ENV: self.tmp}):
+            self.assertEqual(C.folder_of("vm"), os.path.join(self.tmp, "vm"))
+            self.assertEqual(C.clients(), [])
+            os.makedirs(os.path.join(self.tmp, "vm"))
+            os.makedirs(os.path.join(self.tmp, "not-a-client"))
+            C.put_mark(os.path.join(self.tmp, "vm"), "vm", "mac1")
+            got = C.clients()
+        self.assertEqual([(c["server"], c["as"], c["running"], c["page"]) for c in got], [("vm", "mac1", False, None)])
+        self.assertEqual(C.there_of("mac1"), "~/.galaxia-node-mac1")
+
+    def test_its_window_is_started_as_the_platform_starts_one(self):
+        folder = os.path.join(self.tmp, "vm")
+        spec = C.window(folder, "vm", 4381, command=["node", "platform.mjs"])
+        at = os.path.join(folder, "windows", "vm")
+        with open(os.path.join(at, "window.json")) as fh:
+            self.assertEqual(json.load(fh), {"machine": "vm", "port": 4381,
+                                             "socket": homes.machine_socket(folder, "vm")})
+        self.assertEqual(spec["name"], "window-vm")
+        self.assertEqual(spec["argv"], ["node", "platform.mjs", "--window", at])
+        self.assertEqual((spec["cwd"], spec["restart"], spec["client"], spec["connect"]), (at, "always", True, True))
+        self.assertEqual(spec["labels"], {"kind": "window", "machine": "vm"})
+        self.assertIsNone(C.page_of(folder, "vm"))
+        with open(os.path.join(at, "run", "address.json"), "w") as fh:
+            json.dump({"url": "http://127.0.0.1:53725", "pid": 1}, fh)
+        self.assertEqual(C.page_of(folder, "vm"), "http://127.0.0.1:53725")
+
+
+class DialedTest(unittest.TestCase):
+    def test_a_machine_reached_the_way_back_is_a_client_that_dialed_in(self):
+        back = {"name": "mac1", "reach": ["/g/.venv/bin/python", "-m", "galaxia.core.link.back", "/s", "python3"],
+                "home": "/n"}
+        ssh = {"name": "vm", "reach": ["ssh", "vm", "python3"], "home": "~/.galaxia-node"}
+        self.assertEqual([store.dialed(back), store.dialed(ssh)], [True, False])
+        tmp = tempfile.mkdtemp(prefix="gx-cl-")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        for e in (ssh, back):
+            store.add(tmp, e["name"], e["reach"], e["home"])
+        got = service.Machines.list(unittest.mock.Mock(home=tmp))
+        self.assertEqual([(m["name"], m["dialed"]) for m in got], [("vm", False), ("mac1", True)])
+
+
+class WordsTest(unittest.TestCase):
+    def test_connect_s_own_options_then_the_reach_its_own_words(self):
+        self.assertEqual(cli._split(["vm", "--as", "mac1", "--home=~/.g", "--no-window", "gcloud", "compute", "ssh",
+                                     "--zone", "z", "vm", "--", "python3"]),
+                         (["vm", "--as", "mac1", "--home=~/.g", "--no-window"],
+                          ["gcloud", "compute", "ssh", "--zone", "z", "vm", "--", "python3"]))
+        self.assertEqual(cli._split(["vm", "--", "ssh", "vm", "python3"]), (["vm"], ["ssh", "vm", "python3"]))
+        self.assertEqual(cli._split(["vm"]), (["vm"], []))
+
+
+#: ssh as it is to the other machine: its words but the host's joined, and run by a shell there (here)
+FAKE_SSH = "#!/bin/sh\nshift\nexec /bin/sh -c \"$*\"\n"
+
+
+class EndToEndTest(Home):
+    """A home here (the server: its supervisor, its machines service started by the `galaxia machines` it is told
+    through) and a client of it, its link to the server's "machine" through FAKE_SSH -- no window (no platform)."""
+
+    def setUp(self):
+        super().setUp()
+        bin_ = os.path.join(self.tmp, "bin")
+        os.makedirs(bin_)
+        self.ssh = os.path.join(bin_, "ssh")
+        with open(self.ssh, "w") as fh:
+            fh.write(FAKE_SSH)
+        os.chmod(self.ssh, 0o755)
+        self.clients = os.path.join(self.tmp, "c")
+        self.far = os.path.join(self.tmp, "far")            # (the client's Galaxia folder on the server's machine)
+        os.makedirs(os.path.join(self.home, "run"), exist_ok=True)
+        os.makedirs(os.path.join(self.home, "agents", "bin"))
+        with open(os.path.join(self.home, "run", "address.json"), "w") as fh:
+            json.dump({"url": "http://127.0.0.1:4999", "pid": os.getpid()}, fh)
+        python = os.path.join(ROOT, ".venv", "bin", os.path.basename(os.path.realpath(sys.executable)))
+        if not os.path.exists(python):
+            python = os.path.join(ROOT, ".venv", "bin", "python")
+        with open(os.path.join(self.home, "agents", "bin", "galaxia"), "w") as fh:
+            fh.write(f"#!/bin/sh\nexec {python} -P -m galaxia.cli \"$@\"\n")
+        patched = unittest.mock.patch.dict(os.environ, {C.ENV: self.clients})
+        patched.start()
+        self.addCleanup(patched.stop)
+        self.closing.append(self.stop_all)
+
+    def stop_all(self):
+        for folder in (os.path.join(self.clients, "srv", "windows", "srv", "node"), os.path.join(self.clients, "srv"),
+                       self.far):
+            if sv.running(folder):
+                try:
+                    sv.connect(folder).shutdown()
+                    until(lambda: sv.running(folder) is None, 15)
+                except Exception:  # noqa: BLE001
+                    pass
+
+    def server(self):
+        """The server's machines service, started as its own `galaxia machines` starts it where it does not run."""
+        from galaxia.cli import machines
+        client = machines.service(self.home)
+        self.assertIsNotNone(client)
+        self.closing.append(client.rpc.close)
+        return client
+
+    def test_a_client_joins_is_listed_as_dialed_in_reached_back_and_leaves(self):
+        code = cli.connect("srv", [self.ssh, "srv", "python3"], "mac1", self.home, None, self.far, window=False)
+        self.assertEqual(code, 0)
+        folder = os.path.join(self.clients, "srv")
+        self.assertEqual(C.mark(folder)["as"], "mac1")
+        self.assertFalse(os.path.exists(os.path.join(folder, "log.db")), "no home in a client's folder")
+        names = [p["name"] for p in sv.connect(folder).list()]
+        self.assertEqual(names, ["machines"], "its supervisor runs its machines service alone")
+        here = machines_client.connect(homes.machines_socket(folder))
+        self.closing.append(here.rpc.close)
+        kept = next(dict(s) for s in here.servers() if s["machine"] == "srv")
+        self.assertEqual((kept["joined"], kept["lent"], kept["home"]), (True, "mac1", self.home))
+        # the server lists it as a client that dialed in, and reaches it back: its own supervisor for it, here
+        srv = self.server()
+        entry = next(dict(e) for e in srv.list() if e["name"] == "mac1")
+        self.assertTrue(entry["dialed"])
+        node = os.path.join(folder, "windows", "srv", "node")
+        self.assertEqual(entry["home"], node)
+        self.assertTrue(until(lambda: srv.state("mac1")[0]["state"] == "reachable", 60), srv.state("mac1"))
+        self.assertIsNotNone(sv.running(node))
+        there = sv.Client(homes.machine_socket(self.home, "mac1"), self.owner_token())
+        self.closing.append(there.close)
+        self.assertEqual(os.path.realpath(there.hello["home"]), os.path.realpath(node))
+        # it leaves: the server lists it no more, what it ran here ends, its supervisor stops
+        self.assertEqual(cli.stop("srv"), 0)
+        self.assertTrue(until(lambda: all(e["name"] != "mac1" for e in srv.list()), 30), srv.list())
+        self.assertIsNone(sv.running(folder))
+        self.assertTrue(until(lambda: sv.running(node) is None, 15))
+        # one it does not list is refused: nothing reached, nothing started there
+        with self.assertRaises(rpc.NotFound):
+            srv.state("mac1")
+        self.assertFalse(os.path.exists(homes.machine_socket(self.home, "mac1")))
+        self.assertEqual(C.mark(folder)["server"], "srv", "its folder kept, marked")
+
+    def test_a_name_the_server_lists_for_another_machine_is_refused(self):
+        self.server().add("mac1", ["ssh", "mac1", "python3"], "~/.galaxia-node")
+        code = cli.connect("srv", [self.ssh, "srv", "python3"], "mac1", self.home, None, self.far, window=False)
+        self.assertEqual(code, 1)
+        here = machines_client.connect(homes.machines_socket(os.path.join(self.clients, "srv")))
+        self.closing.append(here.rpc.close)
+        self.assertFalse(any(s.get("lent") for s in here.servers()), "not lent")
+        self.assertEqual(next(dict(e) for e in self.server().list() if e["name"] == "mac1")["reach"],
+                         ["ssh", "mac1", "python3"], "the other machine left as it was")
+
+
+if __name__ == "__main__":
+    unittest.main()

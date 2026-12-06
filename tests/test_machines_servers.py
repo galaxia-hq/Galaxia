@@ -34,12 +34,16 @@ def has(argv, script):
 
 
 def machine(node="22.22.2", python="3.11.2", install=0, build=0, start=0, there=False, state="running",
-            running=False, backends=None, lend=0, lent="reachable", listed="ours"):
+            running=False, backends=None, lend=0, lent="reachable", listed="ours", join=0):
     """The machine's side played (FakeRunner's answer): each script of servers.py answered as said -- `running`, whether
     the home's supervisor runs there (an update); `backends`, what the new copy's after_copy answers."""
     said = {"restarted": [], "stopped": [], "failed": [], "said": []} if backends is None else backends
 
     def answer(argv, data):
+        if has(argv, servers.JOIN):
+            if join:
+                return (join, b"no Galaxia home runs at /root/.galaxia there (no run/address.json)\n", b"")
+            return (0, b"code /srv/galaxia\n" + json.dumps(ADDRESS).encode() + b"\n", b"")
         if has(argv, servers.LEND):
             return (lend, b"" if not lend else b"the home there lists another machine named mac1\n", b"")
         if has(argv, servers.LENT):
@@ -632,6 +636,64 @@ class LendTest(Case):
         self.assertEqual(self.ended, ["vm"])
 
 
+class JoinTest(Case):
+    """(step 32.1) A home already running there, joined -- this machine its client: its address and code folder read
+    there and kept as joined; lending then works as for one started from here; a joined home is never stopped from
+    here; what is said checked first."""
+
+    def test_joining_keeps_its_address_and_code_as_joined_and_lending_uses_them(self):
+        s = self.servers(machine())
+        job = finished(self.jobs, s.join("vm", "~/.galaxia-livetest"))
+        self.assertEqual(job["state"], "done", job)
+        self.assertEqual(self.ran(servers.JOIN)[0][-2:], [shlex.quote("~/.galaxia-livetest"), shlex.quote("")])
+        record = s.record("vm")
+        self.assertEqual({k: record[k] for k in ("code", "home", "port", "address", "joined")},
+                         {"code": "/srv/galaxia", "home": "~/.galaxia-livetest", "port": 4300,
+                          "address": "http://127.0.0.1:4300", "joined": True})
+        self.assertEqual([x["joined"] for x in s.servers()], [True])
+        stopped = []
+        had = servers.stop_node
+        servers.stop_node = lambda node: stopped.append(node) or "stopped"
+        self.addCleanup(setattr, servers, "stop_node", had)
+        job = finished(self.jobs, s.lend("vm", "mac1"))
+        self.assertEqual(job["state"], "done", job)
+        self.assertEqual(self.ran(servers.LEND)[0][-5:-2], ["/srv/galaxia", shlex.quote("~/.galaxia-livetest"), "mac1"])
+        job = finished(self.jobs, s.join("vm", "~/.galaxia-livetest"))       # (again: still lent)
+        self.assertEqual(job["state"], "done", job)
+        self.assertEqual(s.record("vm")["lent"]["as"], "mac1")
+
+    def test_a_joined_home_is_never_stopped_from_here(self):
+        s = self.servers(machine())
+        finished(self.jobs, s.join("vm"))
+        with self.assertRaises(rpc.Invalid) as said:
+            s.unserve("vm")
+        self.assertIn("joined", str(said.exception))
+        self.assertEqual(self.ran(servers.STOP), [])
+
+    def test_no_home_running_there_is_said_and_nothing_kept(self):
+        s = self.servers(machine(join=3))
+        job = finished(self.jobs, s.join("vm"))
+        self.assertEqual(job["state"], "failed")
+        self.assertIn("no Galaxia home runs", job["error"])
+        self.assertIsNone(s.record("vm"))
+
+    def test_what_is_said_is_checked_first(self):
+        s = self.servers(machine())
+        with self.assertRaises(rpc.NotFound):
+            s.join("nowhere")
+        with self.assertRaises(rpc.Invalid):
+            s.join("vm", "relative/home")
+        with self.assertRaises(rpc.Invalid):
+            s.join("vm", "~/.galaxia", "galaxia")
+        finished(self.jobs, s.serve("vm"))
+        with self.assertRaises(rpc.Invalid) as said:
+            s.join("vm")
+        self.assertIn("started the home", str(said.exception))
+        self.machines.add("here", ["python3"], "~/.galaxia-node")
+        with self.assertRaises(rpc.Invalid):
+            s.join("here")
+
+
 class LentNamesTest(unittest.TestCase):
     def test_its_name_is_its_home_s_for_its_machine_else_its_host_s(self):
         home = tempfile.mkdtemp(prefix="gx-own-")
@@ -674,8 +736,8 @@ class LentNamesTest(unittest.TestCase):
 class InterfaceTest(unittest.TestCase):
     def test_the_interface_has_the_calls_and_its_clients_are_current(self):
         ops = {op for op in dir(machines_client.Client) if not op.startswith("_")}
-        self.assertTrue({"serve", "unserve", "servers", "lend", "unlend", "retry"} <= ops)
-        self.assertEqual(machines_client.VERSION, "1.4")
+        self.assertTrue({"serve", "unserve", "servers", "lend", "unlend", "retry", "join"} <= ops)
+        self.assertEqual(machines_client.VERSION, "1.5")
 
 
 if __name__ == "__main__":

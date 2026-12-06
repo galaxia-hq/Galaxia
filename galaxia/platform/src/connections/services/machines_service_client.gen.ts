@@ -1,11 +1,11 @@
-// machines 1.4's client and types: GENERATED from galaxia/core/machines/machines.json by
+// machines 1.5's client and types: GENERATED from galaxia/core/machines/machines.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "machines";
-export const VERSION = "1.4";
+export const VERSION = "1.5";
 
 /** a machine, as machines.json lists it */
 export interface Machine {
@@ -17,6 +17,10 @@ export interface Machine {
 	reach: string[];
 	/** its Galaxia folder there (~ its user's home): the bundle, its supervisor's run/ and logs/ */
 	home: string;
+	/** (1.5) whether it is a client that dialed in -- reached the way back over its own link (galaxia/core/link/back.py),
+	 * as `galaxia client connect` lists it -- not one this home reaches itself (as `list` says it)
+	 */
+	dialed: boolean | null;
 }
 
 /** how a machine is reached now */
@@ -153,6 +157,8 @@ export interface Server {
 	commit: string | null;
 	/** (1.3) the name this machine is listed by in that home while it is lent to it; null: not lent */
 	lent: string | null;
+	/** (1.5) whether this machine joined that home (one already running there), not started it: never stopped from here */
+	joined: boolean | null;
 }
 
 /** add's arguments. */
@@ -231,6 +237,13 @@ export interface ServersArgs {
 export interface LendArgs {
 	name: string;
 	named?: string | null;
+}
+
+/** join's arguments. */
+export interface JoinArgs {
+	name: string;
+	home?: string | null;
+	code?: string | null;
 }
 
 /** retry's arguments. */
@@ -355,6 +368,16 @@ export class MachinesClient {
 	 */
 	lend(args: LendArgs, options: CallOptions = {}): Promise<Job> {
 		return this.rpc.call("lend", args, options) as Promise<Job>;
+	}
+
+	/** (1.5) The Galaxia home already running on machine `name` (its folder there `home`, ~/.galaxia by default) joined, as
+	 * a job, for this machine to be its client (`galaxia client connect`): its address read there, its code folder found
+	 * (`code`, else what its own agents/bin/galaxia runs, else ~/galaxia), and kept as joined -- lending then works as for
+	 * a home started from here; a joined home is never stopped from here. Invalid: this machine, a path not full, or a
+	 * home started from here kept there already. not_found: no such machine.
+	 */
+	join(args: JoinArgs, options: CallOptions = {}): Promise<Job> {
+		return this.rpc.call("join", args, options) as Promise<Job>;
 	}
 
 	/** (1.4) Machine `name`'s link tried again at once, where it is down and waits out its backoff -- its backoff from its

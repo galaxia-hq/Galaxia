@@ -1,0 +1,147 @@
+"""A client (DESIGN.md, "Step 32", 32.1): a Galaxia folder with no home in it, for one server. Its processes:
+- its supervisor;
+- its machines service, with one machine listed -- its server's, reached by the user's own login -- and lent to the
+  home there from the start (servers.py's JOINED and LENDING);
+- the window onto that home's page (27.2).
+Its folder is laid out as a home's (run/, logs/, machines.json, servers.json, windows/<server>/), with nothing else of
+a home started: no log, agent or context service, no platform, no databases. Clients live in ~/.galaxia-clients/
+<server>/ (GALAXIA_CLIENTS, else there), each marked by its client.json: {server, as, started}. `galaxia client`
+(galaxia/cli/client.py) starts and stops one; the desktop app finds them here. Standard library and galaxia.core alone.
+
+    root()                        where clients live
+    folder_of(server, root)       a client's folder
+    mark(folder) / put_mark(...)  its client.json read (None: not a client), written
+    clients(root)                 each client here: {server, as, folder, started, running, page}
+    page_of(folder, server)       its window's address -- the client's page -- or None
+    there_of(as_name)             its Galaxia folder on its server's machine, where none is said: one of its own
+                                  (~/.galaxia-node-<as>), not a home's machines' (~/.galaxia-node), which a home on this
+                                  machine reaching the same server may use
+    WINDOW_JOB / window(...)      the window onto the server's page, started by the client's supervisor as the
+                                  platform's machines/windows.ts starts one from a home: the same window.json, the
+                                  same job (window-<server>), the same spec
+"""
+
+import json
+import os
+import shutil
+import time
+from typing import Any, Dict, List, Optional, Sequence
+
+from galaxia.core import home as homes
+
+ENV = "GALAXIA_CLIENTS"
+DEFAULT_ROOT = "~/.galaxia-clients"
+MARK = "client.json"
+WINDOWS = "windows"             # as a home keeps its windows (platform/src/machines/windows.ts's WINDOWS)
+WINDOW_WAIT = 30.0              # seconds a window has to say its address once started (windows.ts's START_WAIT)
+#: the platform's bundle, which a window runs (`--window <folder>`)
+PLATFORM = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "platform",
+                        "dist", "platform.mjs")
+
+
+def root() -> str:
+    return os.path.abspath(os.path.expanduser(os.environ.get(ENV) or DEFAULT_ROOT))
+
+
+def folder_of(server: str, under: Optional[str] = None) -> str:
+    return os.path.join(under or root(), server)
+
+
+def there_of(as_name: str) -> str:
+    return f"~/.galaxia-node-{as_name}"
+
+
+def mark(folder: str) -> Optional[Dict[str, Any]]:
+    try:
+        with open(os.path.join(folder, MARK), encoding="utf-8") as fh:
+            got = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    return got if isinstance(got, dict) and got.get("server") else None
+
+
+def put_mark(folder: str, server: str, as_name: str) -> Dict[str, Any]:
+    made = {"server": server, "as": as_name, "started": time.time()}
+    path = os.path.join(folder, MARK)
+    with open(path + ".new", "w", encoding="utf-8") as fh:
+        json.dump(made, fh, indent=1)
+    os.replace(path + ".new", path)
+    return made
+
+
+def window_folder(folder: str, server: str) -> str:
+    return os.path.join(folder, WINDOWS, server)
+
+
+def page_of(folder: str, server: str) -> Optional[str]:
+    """Its window's address, as the window said it (its folder's run/address.json), if its process runs."""
+    try:
+        with open(os.path.join(window_folder(folder, server), "run", "address.json"), encoding="utf-8") as fh:
+            got = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    url = got.get("url") if isinstance(got, dict) else None
+    return url if isinstance(url, str) and url.startswith("http") else None
+
+
+def clients(under: Optional[str] = None) -> List[Dict[str, Any]]:
+    """Each client here, by its server's name: its mark, its folder, whether its supervisor runs, and its page."""
+    from galaxia.core.clients import supervisor as sv
+    base = under or root()
+    try:
+        names = sorted(os.listdir(base))
+    except OSError:
+        return []
+    out = []
+    for name in names:
+        folder = os.path.join(base, name)
+        got = mark(folder)
+        if got is None:
+            continue
+        running = sv.running(folder) is not None
+        out.append({"server": got["server"], "as": got.get("as"), "folder": folder, "started": got.get("started"),
+                    "running": running, "page": page_of(folder, got["server"]) if running else None})
+    return out
+
+
+# -- its window onto the server's page
+
+WINDOW_JOB = "window-{}"
+
+
+def node() -> Optional[str]:
+    return shutil.which("node")
+
+
+def window(folder: str, server: str, port: int, command: Optional[Sequence[str]] = None) -> Dict[str, Any]:
+    """The supervisor spec of the window onto `server`'s page at `port` there, its folder made and told what it is
+    (window.json: {machine, port, socket}, the socket its link's on this client: windows.ts's Spec). `command`: what
+    runs the platform (node and its bundle, by default)."""
+    at = window_folder(folder, server)
+    os.makedirs(os.path.join(at, "run"), mode=0o700, exist_ok=True)
+    spec = {"machine": server, "port": int(port), "socket": homes.machine_socket(folder, server)}
+    with open(os.path.join(at, "window.json"), "w", encoding="utf-8") as fh:
+        json.dump(spec, fh)
+    try:
+        os.remove(os.path.join(at, "run", "address.json"))
+    except FileNotFoundError:
+        pass
+    argv = list(command or [node() or "node", "--disable-warning=ExperimentalWarning", PLATFORM])
+    return {"name": WINDOW_JOB.format(server), "argv": [*argv, "--window", at],
+            "env": {"PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"), "HOME": os.path.expanduser("~")},
+            "cwd": at, "output": "log", "log": os.path.join(at, "window.log"), "restart": "always",
+            "client": True, "connect": True, "labels": {"kind": "window", "machine": server}}
+
+
+def wait_page(folder: str, server: str, wait: float = WINDOW_WAIT) -> Optional[str]:
+    end = time.time() + wait
+    while time.time() < end:
+        got = page_of(folder, server)
+        if got:
+            return got
+        time.sleep(0.1)
+    return page_of(folder, server)
+
+
+__all__ = ["root", "folder_of", "there_of", "mark", "put_mark", "clients", "page_of", "window", "wait_page",
+           "window_folder", "WINDOW_JOB", "MARK", "ENV"]

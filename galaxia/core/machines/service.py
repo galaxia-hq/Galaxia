@@ -11,7 +11,9 @@ state, watch (a feed: each machine's State, then each change); and (1.1) machine
 (jobs.py): create, delete, jobs, answer, details -- what it made for each kept in <home>/machines_made.json (made.py);
 and (1.2, step 27) a Galaxia home started on a machine listed, as a job too (servers.py): serve, unserve, servers --
 each kept in <home>/servers.json; and (1.3, step 27.3) this machine lent to such a home, and taken back: lend, unlend;
-and (1.4, "Step 25", 1, "Trouble") a machine's link tried again at once: retry.
+and (1.4, "Step 25", 1, "Trouble") a machine's link tried again at once: retry; and (1.5, step 32.1) a home running on
+a machine joined, for this machine to be its client: join -- and each machine said to be a client that dialed in
+(`dialed`: reached the way back) or one this home reaches itself.
 
 THE WAY BACK (27.3). A channel a machine's far end opens (its run/back.sock: galaxia/core/link/back.py) is a command
 the home on that machine runs here -- answered (Machine's `back`) only while this machine is lent to it (servers.py's
@@ -457,7 +459,7 @@ class Machines:
         return listed or m is not None
 
     def list(self) -> List[store.Entry]:
-        return store.load(self.home)
+        return [dict(e, dialed=store.dialed(e)) for e in store.load(self.home)]
 
     def listed(self) -> Dict[str, Dict[str, Any]]:
         """Each machine listed, by name: its entry and its link's state (jobs.py's view of the list)."""
@@ -494,6 +496,9 @@ class Machines:
 
     def servers(self) -> List[Dict[str, Any]]:
         return self.served.servers()
+
+    def join(self, name: str, home: Optional[str] = None, code: Optional[str] = None) -> Dict[str, Any]:
+        return self.served.join(name, home, code)
 
     # -- this machine lent to a home on a machine (servers.py's LENDING, 27.3)
 
