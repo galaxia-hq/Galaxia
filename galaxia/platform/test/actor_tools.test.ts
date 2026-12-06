@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { AgentRoutes } from "../src/connections/mcp/agent_routes.ts";
 import { AgentTools } from "../src/agents/tools.ts";
-import { waitedMost } from "../src/agents/told.ts";
+import { CHAT, waitedMost } from "../src/agents/told.ts";
 import { ACTOR, answerText, schemaOf, toolsOf, WAIT_MOST } from "../src/agents/actor_tools.ts";
 import { AGENT_CALLS, agentCalls } from "../src/connections/services/agent_service.ts";
 import CONTRACT from "../../agents/protocols/agent_api.json" with { type: "json" };
@@ -177,10 +177,13 @@ describe("actor_tools.ts: what agents ask of one another, as tools", () => {
   it("gives every agent the server at launch, no app installed, for these tools; leaves out an app's tool named so", async () => {
     const g = new AgentTools(parts({ apps: [] }).p);
     g.origin = "http://127.0.0.1:4999";
+    const kit = await g.launchKit(ROWS[0]);
     assert.deepEqual(
-      (await g.launchKit(ROWS[0])).tools.map((t) => [t.name, t.url, t.instead]),
-      [[APPS_SERVER, "http://127.0.0.1:4999/mcp/c1", ""]],
+      kit.tools.map((t) => [t.name, t.url]),
+      [[APPS_SERVER, "http://127.0.0.1:4999/mcp/c1"]],
     );
+    // what a harness given no MCP server is told instead: how Chat shows its replies, even with no app on yet
+    assert.ok(kit.tools[0].instead.includes("galaxia apps call") && kit.tools[0].instead.endsWith(CHAT));
     const none = new AgentTools(parts({ apps: [], agentCalls: { calls: [], types: {} } }).p);
     none.origin = g.origin;
     assert.deepEqual(await none.launchKit(ROWS[0]), { tools: [], hooks: [], instructions: "", pollers: [] });

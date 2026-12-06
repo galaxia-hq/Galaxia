@@ -54,7 +54,9 @@ describe("tools.ts: the apps' tools for an agent", () => {
     assert.ok(said.includes("\n\n" + CHAT + "\n\n")); // how its replies are shown: Chat, and Mermaid drawn
     assert.ok(CHAT.includes("```html block") && CHAT.includes("```html source")); // a live page, or HTML as code
     assert.ok(!g.instructions().includes("## Book (book)")); // a task's app: told to its task's agents alone
-    assert.equal(new AgentTools(parts({ apps: [] }).p).instructions(), "");
+    // no app on yet (a new home's apps still connecting): how its replies are shown all the same, no apps listed
+    const bare = new AgentTools(parts({ apps: [] }).p).instructions();
+    assert.ok(bare.endsWith("\n\n" + CHAT) && !bare.includes("Installed:"));
   });
 
   it("gives at launch the apps' server, a task's app's words and its edit guard; nothing without an origin", async () => {

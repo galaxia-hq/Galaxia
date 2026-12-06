@@ -133,15 +133,16 @@ export function gone(name: string, apps: readonly Manifest[]): string {
 
 /** What every agent is told of the apps (`apps`: apps/' forAgents): how they are used, every app installed and who may
  * use it, and the "group" apps' own words, each under its name -- for `head`, the gatherer's own agent, every app's.
- * `cli`: with how to reach them through `galaxia apps`, for a harness given no MCP server. "" with no app installed. */
+ * `cli`: with how to reach them through `galaxia apps`, for a harness given no MCP server. With no app on yet, how they are
+ * used and how Chat shows its replies alone. */
 export function instructions(apps: readonly Manifest[], cli = false, head = false): string {
-  if (!apps.length) return "";
-  const parts = [
-    ABOUT + (cli ? " " + CLI : "") + " " + PYTHON + (head ? " " + LEAD : ""),
-    CHAT,
+  const parts = [ABOUT + (cli ? " " + CLI : "") + " " + PYTHON + (head ? " " + LEAD : ""), CHAT];
+  // no app on yet (a new home's apps still connecting): what Chat shows all the same -- a harness reads it once
+  if (!apps.length) return parts.join("\n\n");
+  parts.push(
     "Installed:\n" +
       apps.map((m) => `- ${m.label} (${m.name}): ${m.description || m.label} -- used by ${WHO[m.access]}`).join("\n"),
-  ];
+  );
   for (const m of apps)
     if (m.access === GROUP || head) {
       const about = (told(m) || m.description).trim();
