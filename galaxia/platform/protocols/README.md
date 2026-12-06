@@ -276,9 +276,10 @@ one of the messages of the app's own its manifest declares (`[[messages]]`, by `
 `by_user` true where its words are the user's own, which the app carries (else the app's own). Where the
 note starts the next turn of an agent whose turn is over (an executor's note of a command's end), it is kept as the
 app's message, not the user's -- a Sender of `from` "app", its `kind` and `fields` -- and Chat draws it by its kind's
-`shape`: a notice, one quiet line with the app's mark, `line` with each `{field}` filled as plain text (never markdown
-or markup: a field cannot change how Chat draws), opened, clicked, at `open` (an ag:// link, its `{field}`s filled).
-A kind it does not declare, or none, is a notice of the words' first line.
+`shape`: a notice, drawn as a message between agents is -- folded, `line` with each `{field}` filled as plain text
+(never markdown or markup: a field cannot change how Chat draws); opened, the words the agent was given, and a link to
+`open` (an ag:// link, its `{field}`s filled). A kind it does not declare, or none, is a notice of the words' first
+line.
 
 (1.11) `agents.send` may say the same of a message an app sends: `kind`, one of its `[[messages]]` kinds, and `fields`,
 its data. The platform keeps it as the app's message whichever way it reaches the agent (typed, or queued for its

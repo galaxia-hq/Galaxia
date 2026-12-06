@@ -11417,8 +11417,11 @@ harness's task tools, not its background tasks -- is part of its state, worked o
 **Messages between actors, and messages sent mid-turn (the user's, 2026-12-05):**
 - A message another actor or a coordinator agent sent, and one the actor sent (Bubble.tsx `ActorMessage`), is drawn as
   an agent's message or thought is: a dot in its own colour, "Actor message:" as "Thought:" is, its first line;
-  opened, "From X to Y", then its words in markdown (no page of html run). No band, no avatar. A watch's news and an
-  app's notice keep their quiet lines.
+  opened, "From X to Y", then its words in markdown (no page of html run). No band, no avatar.
+- A watch's news and an app's notice (the user's, 2026-12-06: drawn "just like actor messages") the same: the notices'
+  amber square, "Notice:" and its line (an app's kind's, filled as text; a watch's "X is done · how"); opened, from whom
+  to whom (and an app kind's link), then the words the agent was given, plain. A turn any message not the user's starts
+  has no user head (Turn.tsx `byActor`): no count, files button or fold. Errors and interruptions keep their own lines.
 - A message written while a turn ran -- typed mid-turn, an answer typed to a question, one its harness held -- is a turn
   of its own, drawn as any message where it came (@galaxia/turns heads.ts `turnStarts`: `more` always empty); the
   view kept on disk is read again (FORMAT 4).

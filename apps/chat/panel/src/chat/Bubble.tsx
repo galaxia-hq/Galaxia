@@ -3,15 +3,15 @@
 // "user_command") in the terminal's type, as is one typed in this page's box ("!ls"), which the harness runs as one. A
 // `!` command's bubble is a bash bubble: its `!` in bash mode's colour, and under it, once run, what it printed.
 //
-// A message between the actors of a gatherer -- who it is from, as the view says it (`sender`: the agent layer's record
-// of its delivery; one of before, read from its envelope there) -- drawn as an agent's reply is, not as the user's band:
-// its sender's avatar and name -- a coordinator agent's (in its hexagon), with the folder it is over -- over its words
-// in markdown (never running a page's html: Markdown's own reply alone does); or the news of a watch, as a quiet line
-// with the avatar of the actor it is about; long as they mostly are, folded to their first lines (.crew-fold; news,
-// two) with a toggle to show the rest. (1.10) An app's own message (the executor's note of a command's end): a notice, one
-// quiet line with the app's mark (notice.ts, by the kind its manifest declares), the words the agent was given under a
-// toggle. A message an app wrote with its own block (a Browser's), as the app draws it (the host's appWords).
-import { createContext, useContext, useLayoutEffect, useReducer, useRef, type MouseEvent, type ReactNode } from "react";
+// A message not the user's -- who it is from, as the view says it (`sender`: the agent layer's record of its delivery;
+// one of before, read from its envelope there) -- drawn as an agent's thought is, never as the user's band (ActorMessage):
+// one between the actors of a gatherer folded to a thought's row, "Actor message:" and its first line; opened, from whom
+// to whom, then its words in markdown (never running a page's html: Markdown's own reply alone does). A notice -- (1.10)
+// an app's own message (the executor's note of a command's end; notice.ts, by the kind its manifest declares) or a
+// watch's news -- the same row, the notices' square its dot, "Notice:" and its line; opened, from whom to whom, then the
+// words the agent was given as they were, plain. A message an app wrote with its own block (a Browser's), as the app
+// draws it (the host's appWords).
+import type { MouseEvent, ReactNode } from "react";
 import { hlLines, outputHtml } from "@galaxia/ui/highlight";
 import { firstLine } from "@galaxia/ui/format";
 import { Markdown } from "@galaxia/ui/Markdown";
@@ -25,11 +25,11 @@ export const isBash = (text: string | null | undefined): boolean => !!text && /^
 export const envelopeOf = (sender: Sender | null | undefined): Envelope | null =>
   sender ? ({ ...sender, from: sender.from as Envelope["from"] } as Envelope) : null;
 
-/** A bubble's classes after "fl-user": a bash bubble's, a message between actors' (drawn as an agent's message is),
- * a watch's news or an app's notice (quieter). */
+/** A bubble's classes after "fl-user": a bash bubble's, or a message not the user's (drawn as an agent's thought is): one
+ * between actors, a watch's news or an app's notice, each its own besides. */
 export function bubbleClass(text: string, env: Envelope | null): string {
   if (isBash(text)) return " bash";
-  return !env ? "" : env.from === "update" ? " crew update" : env.from === "app" ? " crew notice" : " crew msg";
+  return !env ? "" : " crew msg" + (env.from === "update" ? " update" : env.from === "app" ? " notice" : "");
 }
 
 /** A message's first line as its folded row shows it, less markdown's marks (Reply.tsx's). */
@@ -37,22 +37,53 @@ const firstOf = (text: string) => firstLine(String(text || "").replace(/`|\*\*|^
 
 /** A message between actors, drawn as an agent's message or thought is (Reply.tsx's): its dot marked, "Actor message:"
  * and its first line; opened, who it was from and to, then its words in markdown (no page of html run: an agent's own
- * reply alone runs them). */
-export function ActorMessage({ text, from, to, title }: { text: string; from: string; to: string; title?: string }) {
+ * reply alone runs them). A notice (`notice`: an app's, a watch's) the same: its dot the notices' square, "Notice:" and
+ * its line (`first`); opened, who it was from and to -- and where its kind's link goes (`open`) -- then the words the
+ * agent was given, plain (an app's never drawn as markup). */
+export function ActorMessage({
+  text,
+  from,
+  to,
+  title,
+  notice = false,
+  first,
+  open = null,
+  id,
+}: {
+  text: string;
+  from: string;
+  to: string;
+  title?: string;
+  notice?: boolean;
+  first?: string;
+  open?: string | null;
+  id?: string;
+}) {
   return (
-    <details className="fl-reply actor-msg">
-      <summary title={title || "Show or fold the message between actors"}>
-        <span className="dot">●</span>
-        <span className="lbl">Actor message:</span>
-        <span className="first">{firstOf(text)}</span>
+    <details className={"fl-reply actor-msg" + (notice ? " notice" : "")} id={id}>
+      <summary
+        title={title || (notice ? "Show or fold what the agent was told" : "Show or fold the message between actors")}
+      >
+        <span className="dot">{notice ? "■" : "●"}</span>
+        <span className="lbl">{notice ? "Notice:" : "Actor message:"}</span>
+        <span className="first">{first ?? firstOf(text)}</span>
       </summary>
       <div className="msg-route">
         From <b>{from}</b> to <b>{to}</b>
+        {open ? (
+          <>
+            {" · "}
+            <a href={open}>{`open in ${from}`}</a>
+          </>
+        ) : null}
       </div>
-      <Markdown text={text} />
+      {notice ? <div className="said">{text}</div> : <Markdown text={text} />}
     </details>
   );
 }
+
+/** The actor shown, as a message to it names it. */
+const meOf = (feed: ChatFeed) => feed.info?.name?.text || "this actor";
 
 /** A command, coloured as the shell reads it (the old page's shellSpan). */
 const ShellSpan = ({ text }: { text: string }) => (
@@ -85,9 +116,9 @@ export function UserWords({
     );
   if (env)
     return env.from === "app" ? (
-      <NoticeWords env={env} />
+      <AppNotice env={env} />
     ) : env.from === "update" ? (
-      <CrewWords env={env} />
+      <WatchNews env={env} />
     ) : (
       <Received env={env} />
     );
@@ -126,31 +157,37 @@ const crewOverName = (over: string | null | undefined) =>
 const crewName = (coordinator: boolean, a: Actor | null, env: Envelope) =>
   coordinator ? a?.name?.text || crewOverName(env.over) : a?.name?.text || env.name || `Actor ${crewId(env.id)}`;
 
-/** A watch's news: a quiet line, the actor it is about small beside it, what it was asked and said folded under. */
-function CrewWords({ env }: { env: Envelope }) {
-  const { feed, host } = useChat();
-  const a = crewActor(feed, host, false, env.id);
-  return (
-    <span className="tx crew">
-      <Html node={host.crewFace(a)} />
-      <span className="crew-body">
-        <span className="crew-from">
-          {`${crewName(false, a, env)} is done`}
-          <span className="crew-how">{` · ${env.how}`}</span>
-        </span>
-        {env.text ? <CrewText text={env.text} /> : null}
-      </span>
-    </span>
-  );
-}
-
 /** A message another actor or a coordinator agent sent the actor shown: an actor message, from its sender to it. */
 function Received({ env }: { env: Envelope }) {
   const { feed, host } = useChat();
   const coordinator = env.from === "coordinator",
     a = crewActor(feed, host, coordinator, env.id);
-  const me = feed.info?.name?.text || "this actor";
-  return <ActorMessage text={env.text} from={crewName(coordinator, a, env)} to={me} />;
+  return <ActorMessage text={env.text} from={crewName(coordinator, a, env)} to={meOf(feed)} />;
+}
+
+/** A watch's news, as a notice: which actor is done, and how; opened, from the watch to the actor shown, what it was asked
+ * and said. */
+function WatchNews({ env }: { env: Envelope }) {
+  const { feed, host } = useChat();
+  const done = `${crewName(false, crewActor(feed, host, false, env.id), env)} is done`;
+  return (
+    <ActorMessage
+      notice
+      text={[`${done}: ${env.how}.`, env.text].filter(Boolean).join("\n\n")}
+      first={`${done} · ${env.how}`}
+      from={env.watch ? `Galaxia (watch ${env.watch})` : "Galaxia"}
+      to={meOf(feed)}
+    />
+  );
+}
+
+/** (1.10) An app's own message (the executor's note of a command's end): a notice -- its kind's line (filled as text:
+ * React writes it so, never as markup); opened, from the app to the actor shown, with its kind's link, and the words the
+ * agent was given. At a turn's head, or (step 30) given as a note as the agent worked (Reply.tsx's AppNote: `id`). */
+export function AppNotice({ env, id }: { env: Envelope; id?: string }) {
+  const { feed, host } = useChat();
+  const m = host.appMessage(appSenderOf(env));
+  return <ActorMessage notice text={env.text} first={m.line} from={m.label} to={meOf(feed)} open={m.open} id={id} />;
 }
 
 /** An app's message as notice.ts reads it: who it is from, as the view says it. */
@@ -191,119 +228,6 @@ function YoursWords({ env }: { env: Envelope }) {
   );
 }
 
-/** (1.10) An app's own message: one quiet line -- the app's mark and label, its kind's line (filled as text: React writes
- * it so, never as markup), a link where its kind opens one -- and under it, while its band is open, the words the agent
- * was given. */
-function NoticeWords({ env }: { env: Envelope }) {
-  const { host } = useChat();
-  const n = host.appNotice({ id: env.id, kind: env.kind ?? null, fields: env.fields ?? null, text: env.text });
-  return (
-    <span className="tx crew notice">
-      {n.mark ? (
-        <img className="notice-mark" src={n.mark} alt="" draggable={false} />
-      ) : (
-        <span className="notice-mark none" aria-hidden="true" />
-      )}
-      <span className="crew-body">
-        <span className="notice-line">
-          <span className="crew-from">{n.label}</span>
-          {" · "}
-          {n.open ? <a href={n.open}>{n.line}</a> : n.line}
-        </span>
-        <CrewText text={env.text} />
-      </span>
-    </span>
-  );
-}
-
-// A message between actors opened by its toggle, kept so by the actor shown and the message's words -- across draws, and
-// once ag stores a message sent from its pending bubble; and whether its words run past its first lines, as measured
-// where it is drawn and again when its width changes, so a draw has the toggle (.long) only then.
-const crewOpen = new Set<string>(),
-  crewLong = new Map<string, boolean>();
-const crewKey = (feed: ChatFeed, text: string) => `${feed.key}\u0000${text.length}\u0000${text.slice(0, 200)}`;
-
-/** A folded message's box (a band, or a sent message): its classes, its toggle, and what its words' size says. */
-function useCrewFold(k: string) {
-  const [, redraw] = useReducer((n: number) => n + 1, 0);
-  const open = crewOpen.has(k);
-  return {
-    cls: " crew-fold" + (crewLong.get(k) || open ? " long" : "") + (open ? " open" : ""),
-    open,
-    toggle: () => {
-      if (crewOpen.has(k)) crewOpen.delete(k);
-      else crewOpen.add(k);
-      redraw();
-    },
-    measured: (long: boolean) => {
-      if (crewLong.get(k) === long) return;
-      if (crewLong.size > 500) crewLong.clear();
-      crewLong.set(k, long);
-      redraw();
-    },
-  };
-}
-
-// Each message's words, watched for their size while drawn: a folded one's longer than its lines or not.
-const said = new WeakMap<Element, (long: boolean) => void>();
-let sizes: ResizeObserver | null = null;
-function watchSize(t: Element, measured: (long: boolean) => void): () => void {
-  if (typeof ResizeObserver === "undefined") return () => {};
-  sizes ??= new ResizeObserver((seen) => {
-    for (const { target } of seen) {
-      const box = target.isConnected && target.closest(".crew-fold");
-      if (!box || box.classList.contains("open")) continue;
-      said.get(target)?.(target.scrollHeight > target.clientHeight + 1);
-    }
-  });
-  said.set(t, measured);
-  sizes.observe(t);
-  return () => {
-    sizes?.unobserve(t);
-    said.delete(t);
-  };
-}
-
-/** What a folded message's box makes of its words' size (useCrewFold's `measured`), for the words in it. */
-const Measured = createContext<((long: boolean) => void) | null>(null);
-
-function CrewText({ text }: { text: string }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const measured = useContext(Measured),
-    latest = useRef(measured);
-  useLayoutEffect(() => {
-    latest.current = measured;
-  });
-  useLayoutEffect(() => (ref.current ? watchSize(ref.current, (long) => latest.current?.(long)) : undefined), []);
-  return (
-    <span ref={ref} className="crew-text">
-      {text}
-    </span>
-  );
-}
-
-function CrewMore({ open, toggle, notice = false }: { open: boolean; toggle: () => void; notice?: boolean }) {
-  return (
-    <button
-      type="button"
-      className="crew-more"
-      aria-expanded={open ? "true" : "false"}
-      title={
-        notice
-          ? open
-            ? "Hide the words the agent was given"
-            : "Show the words the agent was given"
-          : open
-            ? "Fold the message to its first lines"
-            : "Show the whole message"
-      }
-      onClick={toggle}
-    >
-      {notice ? (open ? "Hide the message" : "Show the message") : open ? "Show less" : "Show all"}
-    </button>
-  );
-}
-
 export interface BubbleProps {
   text: string;
   kind?: string;
@@ -331,8 +255,7 @@ const ownClick = (onClick?: (ev: MouseEvent) => void) =>
     if (!(ev.target instanceof Element && ev.target.closest("a, button, pre, summary, input, textarea"))) onClick(ev);
   });
 
-/** A message in its bubble; a message between actors, or a watch's news, in a band with its toggle under the bubble,
- * which a button (a turn's message) cannot hold. */
+/** A message in its bubble; one not the user's, its row (ActorMessage): a box, its summary to click, not a button. */
 export function Bubble({
   text,
   kind,
@@ -345,14 +268,13 @@ export function Bubble({
   end,
   wrap,
 }: BubbleProps) {
-  const { feed, host } = useChat();
+  const { host } = useChat();
   const sent = envelopeOf(sender);
   // (1.11) an app's message carrying the user's own words: the user's, drawn as theirs -- its source above them
   const yours = sent?.from === "app" && host.appMessage(appSenderOf(sent)).shape === "yours" ? sent : null;
   const env = yours ? null : sent;
-  const banded = !!env && !!env.text && (env.from === "update" || env.from === "app"); // (an actor message: no band)
-  const cls = "fl-user" + (joined && !banded ? " joined" : "") + bubbleClass(text, env);
-  const own = !!env && env.from !== "update"; // its words hold what can be clicked: a box, not a button
+  const cls = "fl-user" + (joined ? " joined" : "") + bubbleClass(text, env);
+  const own = !!env; // its words hold what can be clicked (its row's summary, a link): a box, not a button
   const clicked = own ? ownClick(onClick) : onClick;
   const words = (
     <>
@@ -387,40 +309,7 @@ export function Bubble({
         {words}
       </div>
     );
-  const inner = wrap ? wrap(bubble) : bubble;
-  if (!banded) return inner;
-  return (
-    <CrewBand k={crewKey(feed, env.text)} update={env.from === "update"} notice={env.from === "app"} joined={joined}>
-      {inner}
-    </CrewBand>
-  );
-}
-
-function CrewBand({
-  k,
-  update,
-  notice = false,
-  joined,
-  children,
-}: {
-  k: string;
-  update: boolean;
-  /** an app's notice: its words the agent was given hidden till opened, its toggle always there */
-  notice?: boolean;
-  joined: boolean;
-  children: ReactNode;
-}) {
-  const fold = useCrewFold(k);
-  return (
-    <div
-      className={
-        "fl-crew" + (update ? " update" : "") + (notice ? " notice long" : "") + (joined ? " joined" : "") + fold.cls
-      }
-    >
-      <Measured value={notice ? null : fold.measured}>{children}</Measured>
-      <CrewMore open={fold.open} toggle={fold.toggle} notice={notice} />
-    </div>
-  );
+  return wrap ? wrap(bubble) : bubble;
 }
 
 /** A turn's first bubble; a command the user ran with `!` in a bash bubble: the command at its top, and under a rule
@@ -453,11 +342,10 @@ export function SentBubble({ m }: { m: SentMessage }) {
   const who = coordinator
     ? to?.name?.text || (m.to_name && m.to_name !== COORDINATOR_NAME ? m.to_name : "the coordinator agent")
     : to?.name?.text || m.to_name || `actor ${crewId(m.to)}`;
-  const me = feed.info?.name?.text || "this actor";
   return (
     <ActorMessage
       text={m.text}
-      from={me}
+      from={meOf(feed)}
       to={m.kind === "new" ? `${who} (a new actor, started with it)` : who}
       title={m.kind === "new" ? "A new actor, started with this message" : "Sent with `galaxia actors send`"}
     />

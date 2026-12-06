@@ -1,6 +1,6 @@
 // (1.11) An app's message as Chat draws it by the shape its kind declares (notice.ts's appMessageOf): the user's own words
 // an app carried as theirs, its source line above them (Bubble.tsx's YoursWords); a note an app gave the agent as it
-// worked, where it came (Reply.tsx's AppNote) -- a notice by its kind's line, under the Notices switch -- and one its
+// worked, where it came (Reply.tsx's AppNote) -- a notice, an actor message's row, under the Notices switch -- and one its
 // kind says the app draws in place (inline: Chat's own page error) not at all.
 import { act } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -34,6 +34,8 @@ describe("an app's message", () => {
     const node = testPage([turn(0, { text: "(From my Notes) water the plants", sender })]).page.draw();
     const head = node.querySelector("#fl-turn-0 .fl-head > .fl-user")!;
     expect(head.className).toBe("fl-user"); // (the user's own: no notice, no band)
+    expect(head.parentElement!.className).toBe("fl-head"); // a turn of the user's: its head's, with its files button
+    expect(head.parentElement!.querySelector(".fl-files-btn, .fl-btns")).not.toBeNull();
     expect(head.querySelector(".app-from")!.textContent).toBe("From Notes · Todo");
     expect(head.querySelector(".app-from a")!.getAttribute("href")).toBe("ag://notes/page/p1");
     expect(head.querySelector(".app-words")!.textContent).toBe("water the plants");
@@ -52,13 +54,14 @@ describe("an app's message", () => {
       ],
     });
     const node = testPage([t]).page.draw();
-    const notes = () => [...node.querySelectorAll<HTMLDetailsElement>("#fl-turn-0 .fl-reply.app-note")];
+    const notes = () => [...node.querySelectorAll<HTMLDetailsElement>("#fl-turn-0 .fl-reply.actor-msg.notice")];
     expect(notes()).toHaveLength(1); // (the page's error: Chat draws it under the page, never here)
     const [n] = notes();
-    expect(n.querySelector("summary .lbl")!.textContent).toBe("Executor:");
+    expect(n.querySelector("summary .dot")!.textContent).toBe("■"); // (the notices' square)
+    expect(n.querySelector("summary .lbl")!.textContent).toBe("Notice:");
     expect(n.querySelector("summary .first")!.textContent).toBe("Finished: make · exit 0");
-    expect(n.querySelector(".notice-mark.none")).not.toBeNull(); // (the notices' square)
-    expect(n.querySelector(".app-note-words")!.textContent).toBe("the words the agent was given");
+    expect(n.querySelector(".msg-route")!.textContent).toBe("From Executor to this actor");
+    expect(n.querySelector(".said")!.textContent).toBe("the words the agent was given");
     expect(node.querySelector("#fl-turn-0")!.textContent).not.toContain("ReferenceError");
     act(() => useShown.getState().set("notices", false));
     expect(notes()).toHaveLength(0);
@@ -74,7 +77,7 @@ describe("an app's message", () => {
       ],
     });
     const node = testPage([t]).page.draw();
-    expect(node.querySelector("#fl-turn-0 .fl-reply.app-note")).toBeNull();
+    expect(node.querySelector("#fl-turn-0 .fl-reply.actor-msg")).toBeNull();
     const bubble = node.querySelector("#fl-turn-0 .fl-user:not(.fl-head > .fl-user)")!;
     expect(bubble.className).toBe("fl-user"); // (the user's own: its band and box)
     expect(bubble.querySelector(".app-from")!.textContent).toBe("From Notes · Todo");

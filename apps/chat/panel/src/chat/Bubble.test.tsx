@@ -1,5 +1,5 @@
-// A user's message in its bubble: a `!` command and its output, a command typed as /name, a message between actors in
-// its band (folded to its first lines, its toggle), a watch's news, an app's own message, a message the actor sent.
+// A user's message in its bubble: a `!` command and its output, a command typed as /name; a message not the user's -- one
+// between actors, a watch's news, an app's own message, one the actor sent -- drawn as an agent's thought is (its row).
 import { act } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { actorOf, gathererOf, homeOf, sentMessageOf, userMessageOf } from "../core/api/testing";
@@ -66,7 +66,7 @@ describe("Bubble", () => {
     expect(msg.querySelector(".md")!.textContent).toContain("Then report.");
   });
 
-  it("names a message from another actor by the actor, and a watch's news quietly", () => {
+  it("names a message from another actor by the actor, and draws a watch's news as one: a notice's row", () => {
     const text = "Message from actor abc12345-6789:\n\nDone with the parser.";
     const t = page(
       text,
@@ -80,11 +80,16 @@ describe("Bubble", () => {
     const node = t.page.draw();
     const from = node.querySelector("#fl-turn-0 .fl-user.crew.msg")!;
     expect(from.querySelector(".msg-route")!.textContent).toBe("From Fixer to this actor");
-    // news with no words after: no band, a quiet bubble
+    // the news: an actor message's row, a notice's -- which actor is done, and how; opened, from the watch
     const quiet = node.querySelector("#fl-turn-1 .fl-head > .fl-user")!;
-    expect(quiet.className).toBe("fl-user crew update");
-    expect(quiet.querySelector(".crew-from")!.textContent).toBe("Fixer is done · its turn is over");
-    expect(quiet.querySelector(".crew-text")).toBeNull();
+    expect(quiet.className).toBe("fl-user crew msg update");
+    const row = quiet.querySelector<HTMLDetailsElement>("details.fl-reply.actor-msg.notice")!;
+    expect(row.open).toBe(false);
+    expect(row.querySelector("summary .lbl")!.textContent).toBe("Notice:");
+    expect(row.querySelector("summary .first")!.textContent).toBe("Fixer is done · its turn is over");
+    expect(row.querySelector(".msg-route")!.textContent).toBe("From Galaxia (watch 3) to this actor");
+    expect(row.querySelector(".said")!.textContent).toBe("Fixer is done: its turn is over.");
+    expect(node.querySelector(".fl-crew, .crew-more")).toBeNull(); // (no band, no toggle of its own)
   });
 
   it("knows a message from another actor by who the view says it is from, never by its words", () => {
@@ -95,7 +100,7 @@ describe("Bubble", () => {
     expect(node.querySelector(".fl-user > .tx")!.textContent).toBe(text);
   });
 
-  it("(1.10) draws an app's own message as a notice: its kind's line, its fields as plain text, its words folded", () => {
+  it("(1.10) draws an app's own message as an actor message's row: 'Notice:', its kind's line, its fields as text", () => {
     const note =
       '(From the executor: background command) Background command "make" completed (exit code 0, after 3 s; ' +
       "executor command executor-1): read its output to see what it printed.";
@@ -109,26 +114,28 @@ describe("Bubble", () => {
     };
     const t = page(note, { sender }, [ACTOR]);
     const node = t.page.draw();
-    const band = node.querySelector(".fl-head > .fl-crew")!;
-    expect(band.classList.contains("notice")).toBe(true);
-    const bubble = band.querySelector(":scope > .fl-user")!;
-    expect(bubble.className).toBe("fl-user crew notice");
-    const line = bubble.querySelector(".notice-line")!;
-    expect(line.textContent).toBe("Executor · Finished: <b>make</b> **all** · exit 0 after 3 s");
-    expect(line.querySelector("b, strong")).toBeNull(); // a field is text, never markup
-    const more = band.querySelector<HTMLButtonElement>(":scope > .crew-more")!;
-    expect(more.textContent).toBe("Show the message");
-    expect(band.classList.contains("open")).toBe(false);
-    act(() => more.click());
-    expect(more.textContent).toBe("Hide the message");
-    expect(bubble.querySelector(".crew-text")!.textContent).toBe(note);
+    expect(node.querySelector(".fl-crew, .crew-more")).toBeNull(); // (no band, no toggle of its own)
+    const bubble = node.querySelector(".fl-head > .fl-user")!;
+    expect(bubble.className).toBe("fl-user crew msg notice");
+    const row = bubble.querySelector<HTMLDetailsElement>("details.fl-reply.actor-msg.notice")!;
+    expect(row.querySelector("summary .dot")!.textContent).toBe("■"); // the notices' square
+    expect(row.querySelector("summary .lbl")!.textContent).toBe("Notice:");
+    const first = row.querySelector("summary .first")!;
+    expect(first.textContent).toBe("Finished: <b>make</b> **all** · exit 0 after 3 s");
+    expect(first.children).toHaveLength(0); // a field is text, never markup
+    expect(row.open).toBe(false);
+    act(() => row.querySelector<HTMLElement>("summary")!.click());
+    expect(row.open).toBe(true);
+    expect(row.querySelector(".msg-route")!.textContent).toBe("From Executor to this actor");
+    expect(row.querySelector(".said")!.textContent).toBe(note); // the words the agent was given, as they were
+    expect(row.querySelector(".md")).toBeNull(); // (an app's words never markdown)
   });
 
   it("(1.10) draws an app's message of no kind it declares by its words' first line, past who it is from", () => {
     const note = "(From the executor: background command) Background command ended.\nMore.";
     const sender = { from: "app", id: "executor", name: null, kind: "other", fields: {}, text: note };
     const node = drawn(note, { sender }).node;
-    expect(node.querySelector(".notice-line")!.textContent).toBe("Executor · Background command ended.");
+    expect(node.querySelector(".actor-msg.notice summary .first")!.textContent).toBe("Background command ended.");
   });
 
   it("draws another agent's words in markdown, and an earlier turn's message no button: its summary alone opens it", () => {

@@ -6,7 +6,7 @@
 import { firstLine } from "@galaxia/ui/format";
 import { Markdown } from "@galaxia/ui/Markdown";
 import { unplanned } from "@galaxia/ui/md";
-import { appSenderOf, envelopeOf, YoursBubble } from "./Bubble";
+import { AppNotice, appSenderOf, envelopeOf, YoursBubble } from "./Bubble";
 import { useChat } from "./context";
 import { Html } from "./Hosted";
 import { CallLabel, CallView } from "./side/CallView";
@@ -92,30 +92,16 @@ function Noted({ r, id }: { r: ReplyData; id: string }) {
 }
 
 /** (step 30) An app's message given to the agent as a note as it worked, where it came: drawn by its kind's shape (the
- * page's, notice.ts's appMessageOf) -- a notice, the notices' square and the app's label and line, opened to the words
- * the agent was given; the user's words an app carried, the user's own bubble (Bubble.tsx's YoursBubble); an "inline"
- * kind none (Turn.tsx leaves it out:
- * the app draws it where it belongs, as Chat does a page's error under the page). */
+ * page's, notice.ts's appMessageOf) -- a notice, as at a turn's head, an actor message's row (Bubble.tsx's AppNotice);
+ * the user's words an app carried, the user's own bubble (Bubble.tsx's YoursBubble); an "inline" kind none (Turn.tsx
+ * leaves it out: the app draws it where it belongs, as Chat does a page's error under the page). */
 function AppNote({ r, id }: { r: ReplyData; id: string }) {
   const { host } = useChat();
   const env = envelopeOf(r.sender)!;
   const m = host.appMessage(appSenderOf(env));
   if (m.shape === "inline") return null;
   if (m.shape === "yours") return <YoursBubble env={env} id={id} />;
-  return (
-    <details className="fl-reply app-note" id={id}>
-      <summary title="Show or fold what the agent was told">
-        {m.mark ? (
-          <img className="notice-mark" src={m.mark} alt="" draggable={false} />
-        ) : (
-          <span className="notice-mark none" aria-hidden="true" />
-        )}
-        <span className="lbl">{`${m.label}:`}</span>
-        <span className="first">{firstLine(m.line, 200)}</span>
-      </summary>
-      <div className="app-note-words">{env.text}</div>
-    </details>
-  );
+  return <AppNotice env={env} id={id} />;
 }
 
 /** A subagent the agent started, an actor of the platform's: a card naming it -- its avatar, its name (else what it was

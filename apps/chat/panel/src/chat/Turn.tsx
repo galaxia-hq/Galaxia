@@ -81,10 +81,11 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
   // as the turns move on (flips), until it puts it back
   const earlier = !latest,
     atFirst = !earlier || (folds.all ? folds.all === "expanded" : t.n >= place.folds || feed.earlierTurns === "whole");
-  // a turn another actor's or a coordinator agent's message started: never a turn of the user's -- none of its head's
-  // controls (no files button), its message a thought's row; nothing folds it, so it is whole
+  // a turn a message not the user's started -- another actor's or a coordinator agent's, an app's notice or a watch's
+  // news (an app carrying the user's own words aside: theirs): never a turn of the user's -- none of its head's controls
+  // (no files button), its message a thought's row; nothing folds it, so it is whole
   const env = envelopeOf(t.sender),
-    byActor = !!env && (env.from === "actor" || env.from === "coordinator");
+    byActor = !!env && !(env.from === "app" && host.appMessage(appSenderOf(env)).shape === "yours");
   const whole = byActor || (folds.flips.has(t.n) ? folds.flips.get(t.n)! : atFirst);
   // its files shown in the panel at the left (ChatMain.tsx draws it); its commands, fetched once shown among its replies
   const filesOn = folds.filesAt === t.n;
@@ -160,8 +161,9 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
           onFocus={() => setNear(true)}
         >
           <Bubble text={t.text} kind={t.kind} sender={t.sender} title="" wrap={bashOutput(t)} />
-          {/* the user's own message alone: another agent's, or a notice, drawn as the agent's lines are, no button */}
-          {t.sender ? null : (
+          {/* the user's own message alone (theirs an app carried too): another agent's, or a notice, drawn as the agent's
+              lines are, no button */}
+          {byActor ? null : (
             <span className="fl-btns">
               <FilesButton d={files && files.turn === t.n ? files : null} on={filesOn} open={openFiles} />
             </span>

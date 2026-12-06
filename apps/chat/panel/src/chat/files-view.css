@@ -75,14 +75,14 @@
    by its first line saying it came later in the same turn, and a thin line down from the message above into the +
    (::after; its box starts at the bottom edge of what is above: the 4px gap and this one's border). Another written
    after it: the line goes on under the + to the next one's, a gap in it where the + sits -- one rail through them. */
-.files :is(.fl-user, .fl-crew).joined { --join-in: 18px; --join-line: color-mix(in srgb, var(--s7) 40%, transparent);
+.files .fl-user.joined { --join-in: 18px; --join-line: color-mix(in srgb, var(--s7) 40%, transparent);
   position: relative; margin: 4px 0 0 var(--join-in); }
 .files .fl-user.joined { width: calc(100% - var(--join-in)); }
-.files :is(.fl-user, .fl-crew).joined::before { content: "+"; position: absolute; top: 6px; left: calc(-1 * var(--join-in) - 1px);
+.files .fl-user.joined::before { content: "+"; position: absolute; top: 6px; left: calc(-1 * var(--join-in) - 1px);
   width: var(--join-in); line-height: var(--lh); text-align: center; font-weight: 600; color: var(--muted); pointer-events: none; }
-.files :is(.fl-user, .fl-crew).joined::after { content: ""; position: absolute; top: -5px; left: calc(-1 * var(--join-in) / 2 - 1.75px);
+.files .fl-user.joined::after { content: ""; position: absolute; top: -5px; left: calc(-1 * var(--join-in) / 2 - 1.75px);
   width: 1.5px; height: calc(var(--lh) / 2 + 3px); border-radius: 1px; background: var(--join-line); pointer-events: none; }
-.files :is(.fl-user, .fl-crew).joined:has(+ .joined)::after { height: auto; bottom: -1px; background: linear-gradient(
+.files .fl-user.joined:has(+ .joined)::after { height: auto; bottom: -1px; background: linear-gradient(
   var(--join-line) calc(var(--lh) / 2 + 3px), transparent 0 calc(var(--lh) / 2 + 19px), var(--join-line) 0); }
 /* written while it works, not sent yet: at the turn's end, faded, until the harness gives it to the agent */
 .files .fl-pending { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; }
@@ -104,7 +104,7 @@
 .files .fl-user .bash-mark { color: var(--term-bash); font-weight: 700; }
 /* a message between the gatherer's actors (envelope, sentBubble): drawn as an agent's reply is, not as the user's band --
    no box, its sender's avatar beside it (the receiver's, for one sent) and its name over its words in markdown */
-.files .fl-user.crew, .files .fl-sent.crew { background: none; border: 1px solid transparent; }
+.files .fl-user.crew { background: none; border: 1px solid transparent; }
 .files :is(button.fl-user, .fl-user[role="button"]).crew:hover { background: var(--wash); }
 /* a message between actors (Bubble.tsx's ActorMessage): drawn as a thought is -- folded, a thought's row (.fl-minor's
    size and colour: a turn's head is not in one), its dot marked in its own colour, "Actor message:" as "Thought:" is;
@@ -118,42 +118,16 @@
 .files .fl-reply.actor-msg > .msg-route { margin: 1px 0 3px 15px; font-size: var(--fs-meta); color: var(--muted); }
 .files .fl-reply.actor-msg > .msg-route b { font-weight: 600; color: var(--ink-2); }
 .files .fl-reply.actor-msg > .md { margin: 0 0 6px 15px; color: var(--ink); }
-.files .fl-user.crew .tx { -webkit-line-clamp: unset; display: flex; gap: 10px; align-items: flex-start; }
+/* a notice -- (1.10) an app's own message (the executor's note of a command's end, notice.ts), a watch's news -- drawn as
+   an actor message is: its dot the notices' amber square, "Notice:" and its line; opened, from whom to whom (and where
+   its kind's link goes), then the words the agent was given as they were, plain (an app's never markup) */
+.files .fl-reply.actor-msg.notice > summary .dot, .files .fl-reply.actor-msg.notice[open] > summary .dot { color: var(--k-notice); }
+.files .fl-reply.actor-msg > .said { margin: 0 0 6px 15px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
+.files .fl-reply.actor-msg > .msg-route a { color: inherit; }
 .files .crew-face { width: 26px; height: 26px; flex: none; }
 .files .crew-face.none { display: grid; place-items: center; color: var(--muted); background: var(--wash); border-radius: 50%; }
 .files .crew-body { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .files .crew-from { font-size: var(--fs-meta); font-weight: 600; color: var(--ink-2); }
-.files .crew-text { white-space: pre-wrap; overflow-wrap: anywhere; }
-.files .fl-sent { display: flex; gap: 10px; align-items: flex-start; margin: 6px 0 4px; padding: 6px 12px; border-radius: 8px;
-  line-height: var(--lh); color: var(--ink); }
-.files .fl-sent .crew-from { font-weight: 600; color: var(--muted); }
-/* its words folded to their first three lines (crewFold; news, two), the rest under "Show all" -- shown only where
-   there is more (.long). A turn's bubble, a button, is in a band (.fl-crew) with the toggle under it. */
-.files .crew-fold:not(.open) .crew-text { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.files .crew-more { align-self: flex-start; margin: 0; padding: 0; background: none; border: 0; font: inherit; font-size: var(--fs-meta);
-  line-height: 18px; color: var(--muted); cursor: pointer; }
-.files .crew-more:hover { color: var(--ink); text-decoration: underline; }
-.files .crew-fold:not(.long) .crew-more { display: none; }
-.files .fl-crew { display: flex; flex-direction: column; min-width: 0; background: none; border: 1px solid transparent; border-radius: 8px; }
-.files .fl-crew:has(> :is(button.fl-user, .fl-user[role="button"])):hover { background: var(--wash); }
-.files .fl-crew > .fl-user.crew, .files .fl-crew > :is(button.fl-user, .fl-user[role="button"]).crew:hover { background: none; border: 0; border-radius: 8px; }
-.files .fl-crew.long > .fl-user.crew { padding-bottom: 1px; }
-.files .fl-crew > .crew-more { margin: 0 12px 5px 48px; }   /* under the words: the bubble's padding, the avatar, its gap */
-.files .fl-sent .crew-more { margin-top: 1px; }
-.files .fl-pending .fl-crew { opacity: .55; }
-.files .fl-pending .fl-crew > .fl-user { opacity: 1; }
-/* a watch's news: a quiet line, the actor it is about small beside it; what it was asked and said, folded to two lines
-   (crewFold, as a message is) */
-.files .fl-user.crew.update { background: none; border-color: transparent; padding-top: 3px; padding-bottom: 3px; }
-.files button.fl-user.crew.update:hover { background: var(--wash); }
-.files .fl-user.crew.update .crew-face { width: 18px; height: 18px; margin-top: 2px; }
-.files .fl-user.crew.update .crew-from { font-weight: 600; }
-.files .fl-user.crew.update .crew-how { font-weight: 400; color: var(--muted); }
-.files .fl-user.crew.update .crew-text { font-size: var(--fs-ui); color: var(--muted); }
-.files .crew-fold.update:not(.open) .crew-text { -webkit-line-clamp: 2; }
-.files .fl-crew.update { background: none; border-color: transparent; }
-.files .fl-crew.update:has(> button.fl-user):hover { background: var(--wash); }
-.files .fl-crew.update > .crew-more { margin: 0 12px 3px 40px; }   /* its avatar smaller */
 /* (step 30) the actor's own list of what it plans to do (Todos.tsx), under the latest turn as a terminal shows it: done
    dimmed and ticked, the item at work in ink, to do muted; its turn over, one quiet line that opens it */
 .files .fl-todos { margin: 6px 0 2px 2px; font-size: var(--fs-ui); line-height: var(--lh); }
@@ -169,24 +143,6 @@
 .files .fl-todos :is(.todos-line, .todos-more):hover { color: var(--ink); text-decoration: underline; }
 .files .fl-todos .todos-more { margin: 1px 0 0 22px; font-size: var(--fs-meta); }
 .files .fl-todos.over ul { margin-top: 2px; }
-/* (1.10) an app's own message (the executor's note of a command's end, notice.ts): a quiet line -- the app's mark, its
-   name, its kind's line, all muted -- the words the agent was given under its toggle, folded away */
-.files .fl-user.crew.notice { background: none; border-color: transparent; padding-top: 3px; padding-bottom: 3px; }
-.files .fl-user.crew.notice .tx { gap: 8px; }
-.files .notice-mark { width: 16px; height: 16px; flex: none; margin-top: calc((var(--lh) - 16px) / 2); }
-.files .notice-mark.none { width: 6px; height: 6px; margin: calc((var(--lh) - 6px) / 2) 5px 0; border-radius: 1.5px; background: var(--k-notice); }
-/* (step 30) an app's message given as a note as the agent worked, where it came (Reply.tsx's AppNote): the notices'
-   square (or the app's mark), its label and line; opened, the words the agent was told (one carrying the user's words:
-   the user's own bubble, .fl-user) */
-.files .fl-reply.app-note > summary .notice-mark { flex: none; }
-.files .fl-reply.app-note > summary .lbl { flex: none; color: var(--muted); }
-.files .fl-reply.app-note > .app-note-words { margin: 0 0 6px 15px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink-2); }
-.files .notice-line { color: var(--muted); font-size: var(--fs-ui); }
-.files .notice-line .crew-from { font-size: inherit; color: var(--ink-2); }
-.files .notice-line a { color: inherit; }
-.files .crew-fold.notice:not(.open) .crew-text { display: none; }
-.files .crew-fold.notice .crew-text { margin-top: 2px; font-size: var(--fs-ui); color: var(--muted); }
-.files .fl-crew.notice > .crew-more { margin: 0 12px 3px 36px; }   /* under the line: the padding, the mark, its gap */
 .files .fl-bash { display: flex; flex-direction: column; min-width: 0; margin: 0;
   background: var(--term-code); border: 1px solid color-mix(in srgb, var(--term-bash) 45%, transparent); border-radius: 8px; overflow: hidden; }
 .files .fl-bash > .fl-user.bash { border: 0; border-radius: 0; background: none; }
