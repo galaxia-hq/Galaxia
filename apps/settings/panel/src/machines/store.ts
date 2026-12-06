@@ -3,10 +3,13 @@
 // machines.jobs, `manage_apps`: the machines service's own work, passed through by the platform), the agents running on
 // each (step 25.3: the home's open instances and groups, home.read, and the apps found, apps.list) -- read when the page
 // is shown, and again each second while a job runs, until none does. Adding, removing and answering what a job asks
-// are the system tier's machines.create, delete and answer.
+// are the system tier's machines.create, delete and answer. (Step 25's "Trouble") A machine that is down: read again
+// every TROUBLE_WATCH ms while shown, tried again now (machines.retry), or handed to a new actor to diagnose
+// (diagnose.ts's brief, given as Settings' own message).
 import { create } from "zustand";
 import { galaxia } from "../galaxia";
-import { createArgs, machinesOf, runningOn, type Kind } from "./model";
+import { brief, DIAGNOSE, fieldsOf, startOf, type HomeRead } from "./diagnose";
+import { createArgs, machinesOf, runningOn, troubled, type Kind } from "./model";
 import type { Details, Job, Listed, Machine, Server } from "./types";
 
 interface MachinesState {
@@ -20,6 +23,9 @@ interface MachinesState {
   adding: boolean;
   /** (step 27.2) a window opened that the browser would not show as a tab: its address, shown as a link */
   opened: { machine: string; url: string } | null;
+  /** (Step 25's "Trouble") the machines being tried again now, and the one whose diagnosing actor is starting */
+  retrying: string[];
+  diagnosing: string | null;
 }
 
 export const useMachines = create<MachinesState>()(() => ({
@@ -29,11 +35,17 @@ export const useMachines = create<MachinesState>()(() => ({
   error: "",
   adding: false,
   opened: null,
+  retrying: [],
+  diagnosing: null,
 }));
 const set = useMachines.setState;
 
 /** How often the page reads again while a job runs, in ms. */
 export const WATCH = 1000;
+/** (Step 25's "Trouble") and while a machine is down: its state, and when it is tried next, kept current */
+export const TROUBLE_WATCH = 5000;
+/** how long a machine tried again now is read again for, until that try has ended, in ms */
+export const RETRY_WAIT = 20000;
 let watching = 0;
 let shown = false;
 
@@ -50,8 +62,10 @@ export async function load(): Promise<void> {
       g.system.machines.jobs() as Promise<unknown> as Promise<Job[]>,
       agentsRunning(),
     ]);
-    set({ machines: machinesOf(listed || [], details || [], running), jobs: jobs || [] });
+    const machines = machinesOf(listed || [], details || [], running);
+    set({ machines, jobs: jobs || [] });
     if ((jobs || []).some((j) => j.state === "running")) watch();
+    else if (machines.some(troubled)) watch(TROUBLE_WATCH);
   } catch (e) {
     set({ error: `Couldn't read the machines: ${said(e)}` });
   }
@@ -73,13 +87,13 @@ async function agentsRunning(): Promise<Record<string, string[]>> {
   }
 }
 
-// read again in WATCH ms, once (the next load sets it again while a job still runs)
-function watch(): void {
+// read again in `ms`, once (the next load sets it again while a job still runs, or a machine is down)
+function watch(ms = WATCH): void {
   if (watching || !shown) return;
   watching = window.setTimeout(() => {
     watching = 0;
     void load();
-  }, WATCH);
+  }, ms);
 }
 
 /** The page shown (read, and followed while a job runs) or not (no longer read). */
@@ -201,6 +215,60 @@ export async function answer(job: string, choice: "into" | "other" | "skip", fol
     set({ error: said(e) });
   }
   await load();
+}
+
+/** (Step 25's "Trouble") Machine `name`'s link tried again now (machines.retry), then read again until that try has
+ * ended -- its tries counted on and its next try set, or it is up -- or RETRY_WAIT ms on. Refused: said. */
+export async function retry(name: string): Promise<void> {
+  const of = () => useMachines.getState().machines?.find((m) => m.name === name);
+  const before = of()?.tries ?? 0;
+  set({ retrying: [...useMachines.getState().retrying, name], error: "" });
+  try {
+    await galaxia().system.machines.retry(name);
+    const end = Date.now() + RETRY_WAIT;
+    while (Date.now() < end) {
+      await load();
+      const m = of();
+      if (!m || m.state === "reachable" || (m.next && (m.tries ?? 0) > before)) break;
+      await new Promise((ok) => setTimeout(ok, 500));
+    }
+  } catch (e) {
+    set({ error: `Couldn't try ${name} again: ${said(e)}` });
+  } finally {
+    set({ retrying: useMachines.getState().retrying.filter((x) => x !== name) });
+  }
+}
+
+/** (Step 25's "Trouble") Machine `name` handed to a new actor to find what's wrong and fix it: an actor on its own (in
+ * no folder) under the group the list head's "+" would pick, in Galaxia's home folder, on the default harness --
+ * agents.create -- given diagnose.ts's brief as Settings' own message (agents.send's `said`: its kind "diagnose",
+ * not the user's words), and shown. Refused, or none can start on its own here: said. */
+export async function diagnose(name: string): Promise<void> {
+  const all = useMachines.getState().machines || [];
+  const m = all.find((x) => x.name === name);
+  if (!m) return;
+  const g = galaxia().system;
+  set({ diagnosing: name, error: "" });
+  try {
+    const here = all.find((x) => x.local)?.home || null; // (Galaxia's home folder: This Mac's `home`)
+    const where = startOf((await g.home.read()) as unknown as HomeRead, here);
+    if (!where) {
+      set({ error: `Couldn't start an actor to diagnose ${name}: this home can't start an actor on its own.` });
+      return;
+    }
+    const s = (await g.agents.create(where.group, { cwd: where.cwd, alone: true })) as unknown as {
+      session_id: string;
+      gatherer: string;
+    };
+    // (the system tier's send, a first party app's with `chat`, takes the app's own message as `said`)
+    const said = { kind: DIAGNOSE, fields: fieldsOf(m), by_user: false };
+    await g.agents.send(s.session_id, brief(m, all), { said, group: s.gatherer });
+    await g.layout.show(s.gatherer, s.session_id, { focus: true });
+  } catch (e) {
+    set({ error: `Couldn't start an actor to diagnose ${name}: ${said(e)}` });
+  } finally {
+    set({ diagnosing: null });
+  }
 }
 
 /** The add form shown, or closed. */

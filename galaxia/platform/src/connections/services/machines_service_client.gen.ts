@@ -1,11 +1,11 @@
-// machines 1.3's client and types: GENERATED from galaxia/core/machines/machines.json by
+// machines 1.4's client and types: GENERATED from galaxia/core/machines/machines.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "machines";
-export const VERSION = "1.3";
+export const VERSION = "1.4";
 
 /** a machine, as machines.json lists it */
 export interface Machine {
@@ -46,6 +46,17 @@ export interface State {
 	there: string | null;
 	/** its host name, as it says */
 	machine: string | null;
+	/** (1.4) what its reach wrote during its last failed try, the lines worth showing (causes.py: at most 8, 600
+	 * characters; what looks like a secret cut out); none while reachable
+	 */
+	said: string | null;
+	/** (1.4) the cause of its last failed try in plain words, and what to do, where its words name one known (causes.py);
+	 * none else
+	 */
+	hint: string | null;
+	/** (1.4) when its link is tried next (time.time()), waiting out its backoff; none while a try is on, or it is reachable
+	 */
+	next: number | null;
 }
 
 /** a step of a job */
@@ -222,6 +233,11 @@ export interface LendArgs {
 	named?: string | null;
 }
 
+/** retry's arguments. */
+export interface RetryArgs {
+	name: string;
+}
+
 /** unlend's arguments. */
 export interface UnlendArgs {
 	name: string;
@@ -339,6 +355,13 @@ export class MachinesClient {
 	 */
 	lend(args: LendArgs, options: CallOptions = {}): Promise<Job> {
 		return this.rpc.call("lend", args, options) as Promise<Job>;
+	}
+
+	/** (1.4) Machine `name`'s link tried again at once, where it is down and waits out its backoff -- its backoff from its
+	 * first again; one being tried, or up: nothing done. Its State as it was asked; not_found where it is not listed.
+	 */
+	retry(args: RetryArgs, options: CallOptions = {}): Promise<State> {
+		return this.rpc.call("retry", args, options) as Promise<State>;
 	}
 
 	/** (1.3) This machine taken back from the Galaxia home on machine `name`: at once, each command the way back runs here

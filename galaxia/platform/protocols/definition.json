@@ -1770,7 +1770,7 @@
       "returns": "array",
       "capability": "manage_apps",
       "stream": false,
-      "doc": "(step 25) what is known of each machine listed, and of each added by kind and listed no more: {name, listed, made (added by kind: machines.delete removes it), kind, python, hostname, home_dir, made_home, added, container: {name, host, image}, copied: {from, to, how, files, bytes}}"
+      "doc": "(step 25) what is known of each machine listed, and of each added by kind and listed no more: {name, listed, made (added by kind: machines.delete removes it), kind, python, hostname, home_dir, made_home, added, container: {name, host, image}, copied: {from, to, how, files, bytes}, and (Step 25's \"Trouble\") its link's as the machines service last told it: said (what its reach wrote during its last failed try, the lines worth showing), hint (its cause in plain words, where one is known), next (when it is tried next; null while a try is on, or it is reachable), tries}"
     },
     "machines.serve": {
       "where": "both",
@@ -1827,6 +1827,14 @@
       "capability": "manage_apps",
       "stream": false,
       "doc": "(step 27.3) this machine taken back from the Galaxia home on machine `name`: at once, what that home runs here through the link ended and refused from now on; then, as a job, the machine it lists removed there and what it ran here stopped -> its job"
+    },
+    "machines.retry": {
+      "where": "both",
+      "params": {"name": "string"},
+      "returns": "object",
+      "capability": "manage_apps",
+      "stream": false,
+      "doc": "(Step 25's \"Trouble\") machine `name`'s link tried again now, where it is down and waits out its backoff (its backoff from its first again; one being tried, or up: nothing done) -> its state as the machines service had it when asked: {name, state, since, why, tries, said, hint, next, ...}"
     },
     "update.plan": {
       "where": "both",

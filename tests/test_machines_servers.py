@@ -674,8 +674,8 @@ class LentNamesTest(unittest.TestCase):
 class InterfaceTest(unittest.TestCase):
     def test_the_interface_has_the_calls_and_its_clients_are_current(self):
         ops = {op for op in dir(machines_client.Client) if not op.startswith("_")}
-        self.assertTrue({"serve", "unserve", "servers", "lend", "unlend"} <= ops)
-        self.assertEqual(machines_client.VERSION, "1.3")
+        self.assertTrue({"serve", "unserve", "servers", "lend", "unlend", "retry"} <= ops)
+        self.assertEqual(machines_client.VERSION, "1.4")
 
 
 if __name__ == "__main__":

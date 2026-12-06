@@ -8,6 +8,7 @@ supervisor the home reaches through a link, at run/machines/<name>/supervisor.so
                                            exec -i sbx-7 python3); DIR its Galaxia folder there (~/.galaxia-node)
     galaxia machines remove NAME           no longer listed: its link closed; what runs there runs on
     galaxia machines watch                 each machine's state, then each change, until Ctrl-C
+    galaxia machines retry NAME            its link tried again now, where it is down ("Step 25", 1, "Trouble")
     galaxia machines serve NAME [--home DIR] [--port N] [--to DIR]
                                            a Galaxia home started on machine NAME (step 27): this checkout copied there
                                            (to ~/galaxia), installed, built and started (its home ~/.galaxia, its
@@ -77,6 +78,13 @@ def _said(state: Optional[Dict[str, Any]]) -> str:
         out += f" (its supervisor pid {state['pid']})"
     if state.get("why") and state.get("state") != "reachable":
         out += f": {state['why']}"
+    if state.get("state") != "reachable":
+        if state.get("hint"):
+            out += f"\n    {state['hint']}"
+        if state.get("said"):
+            out += "".join(f"\n    | {line}" for line in str(state["said"]).splitlines())
+        if state.get("next"):
+            out += f"\n    tried again at {_when(state['next'])} (galaxia machines retry {state['name']}: now)"
     return out
 
 
@@ -153,6 +161,38 @@ def remove(home: str, name: str) -> int:
         return 1
     say(f"{name} removed: its link closed; what runs there runs on")
     return 0
+
+
+def retry(home: str, name: str) -> int:
+    """Its link tried again now (the service's `retry`): said once that try has ended, or 20 s on."""
+    from galaxia.utils import rpc
+    client = service(home, start=False)
+    if client is None:
+        say("the machines service does not run: galaxia start")
+        return 1
+    try:
+        try:
+            was = client.retry(name)
+        except rpc.Error as exc:
+            say(exc.message)
+            return 1
+        if was["state"] == "reachable":
+            say(f"{name} is reachable: nothing to try")
+            return 0
+        if not was.get("next"):
+            say(f"{name} is being tried now")
+        tries = was["tries"]
+        end = time.time() + 20
+        now = dict(was)
+        while time.time() < end:
+            now = dict(client.state(name)[0])
+            if now["state"] == "reachable" or (now["tries"] > tries and now.get("next")):
+                break
+            time.sleep(0.2)
+    finally:
+        client.rpc.close()
+    print(f"{name}: {_said(now)}")
+    return 0 if now["state"] == "reachable" else 1
 
 
 def watch(home: str) -> int:
@@ -273,6 +313,8 @@ def main(argv: List[str]) -> int:
         removed = sub.add_parser("remove", help="a machine no longer listed")
         removed.add_argument("name")
         sub.add_parser("watch", help="each machine's state as it changes")
+        retried = sub.add_parser("retry", help="a machine's link tried again now, where it is down")
+        retried.add_argument("name")
         served = sub.add_parser("serve", help="a Galaxia home started on a machine listed (step 27)")
         served.add_argument("name")
         served.add_argument("--home", default=None, help="its home there (default ~/.galaxia)")
@@ -292,6 +334,8 @@ def main(argv: List[str]) -> int:
             return remove(home, args.name)
         if args.command == "watch":
             return watch(home)
+        if args.command == "retry":
+            return retry(home, args.name)
         if args.command == "serve":
             return job(home, "serve", name=args.name, home=args.home, port=args.port, to=args.to)
         if args.command == "unserve":

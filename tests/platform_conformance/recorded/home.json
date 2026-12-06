@@ -2215,7 +2215,15 @@
         "pattern": "",
         "otherwise": ""
        },
-       "messages": [],
+       "messages": [
+        {
+         "kind": "diagnose",
+         "shape": "notice",
+         "line": "Diagnose {machine}",
+         "open": "",
+         "by_user": false
+        }
+       ],
        "mark": false,
        "backend": {
         "python": null,
@@ -2277,7 +2285,7 @@
         "message_actors": false,
         "context": false,
         "machines": true,
-        "chat": false,
+        "chat": true,
         "home": true,
         "organize": true,
         "layout": true,
@@ -4536,7 +4544,15 @@
         "pattern": "",
         "otherwise": ""
        },
-       "messages": [],
+       "messages": [
+        {
+         "kind": "diagnose",
+         "shape": "notice",
+         "line": "Diagnose {machine}",
+         "open": "",
+         "by_user": false
+        }
+       ],
        "mark": false,
        "backend": {
         "python": null,
@@ -4598,7 +4614,7 @@
         "message_actors": false,
         "context": false,
         "machines": true,
-        "chat": false,
+        "chat": true,
         "home": true,
         "organize": true,
         "layout": true,
@@ -5764,11 +5780,11 @@
      "now": "<time>",
      "task": 4,
      "attached": {
-      "<uuid:3>": [
-       "<id:5>"
-      ],
       "<uuid:4>": [
        "<id:4>"
+      ],
+      "<uuid:3>": [
+       "<id:5>"
       ]
      },
      "nodes": [
@@ -7617,13 +7633,13 @@
       "<uuid:6>": 200
      },
      "10": {
-      "<uuid:3>": 100,
-      "<uuid:4>": 200
+      "<uuid:4>": 200,
+      "<uuid:3>": 100
      },
      "g": {
       "<uuid:1>": 100,
-      "c1": "<time>",
-      "<uuid:2>": 200
+      "<uuid:2>": 200,
+      "c1": "<time>"
      }
     }
    }

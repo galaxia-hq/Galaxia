@@ -592,6 +592,10 @@
      "invalid",
      "machines.lend: name is required"
     ],
+    "machines.retry": [
+     "invalid",
+     "machines.retry: name is required"
+    ],
     "machines.serve": [
      "invalid",
      "machines.serve: name is required"

@@ -781,7 +781,10 @@ class SystemMachines(parts.Part):
     def details(self) -> List[Any]:
         """(step 25) what is known of each machine listed, and of each added by kind and listed no more: {name,
         listed, made (added by kind: machines.delete removes it), kind, python, hostname, home_dir, made_home,
-        added, container: {name, host, image}, copied: {from, to, how, files, bytes}} (capability `manage_apps`)"""
+        added, container: {name, host, image}, copied: {from, to, how, files, bytes}, and (Step 25's "Trouble")
+        its link's as the machines service last told it: said (what its reach wrote during its last failed try,
+        the lines worth showing), hint (its cause in plain words, where one is known), next (when it is tried
+        next; null while a try is on, or it is reachable), tries} (capability `manage_apps`)"""
         return self._call("machines.details", {})
 
     def serve(
@@ -832,6 +835,13 @@ class SystemMachines(parts.Part):
         here through the link ended and refused from now on; then, as a job, the machine it lists removed there
         and what it ran here stopped -> its job (capability `manage_apps`)"""
         return self._call("machines.unlend", {"name": name})
+
+    def retry(self, name: str) -> Dict[str, Any]:
+        """(Step 25's "Trouble") machine `name`'s link tried again now, where it is down and waits out its backoff
+        (its backoff from its first again; one being tried, or up: nothing done) -> its state as the machines
+        service had it when asked: {name, state, since, why, tries, said, hint, next, ...} (capability
+        `manage_apps`)"""
+        return self._call("machines.retry", {"name": name})
 
 
 class SystemNotify(parts.Part):

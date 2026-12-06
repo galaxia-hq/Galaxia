@@ -12,7 +12,7 @@ name = "settings"
 label = "Settings"
 version = "1"
 description = "Galaxia's settings, the page's look, the apps installed (installing, updating and uninstalling them, each app's settings) and the machines it reaches"
-galaxia = "1.6"
+galaxia = "1.11"
 instances = "one"
 access = "group"
 on_task = "no"
@@ -44,6 +44,14 @@ about = "the machines Galaxia reaches, and adding one"
 form = "request/<id>"
 about = "an agent's request to install, update or uninstall an app, put to the user"
 
+# (1.11; DESIGN.md, Step 25, 1, "Trouble") What Settings says to an agent: Machines' Diagnose's brief to the actor it
+# starts -- what Galaxia knows of a machine it can't reach, and how to work -- Settings' words, not the user's: a notice.
+[[messages]]
+kind = "diagnose"
+shape = "notice"
+by_user = false
+line = "Diagnose {machine}"
+
 [capabilities]
 config = true          # ag's settings (config.*) and the page's look (config.look)
 manage_apps = true     # the app manager (apps.catalog ... apps.decide), and machines added by kind (machines.create ...
@@ -53,3 +61,5 @@ notifications = true   # notify.say: a note over the page
 home = true            # an app opened from its details: where things start (home.read: the group at work last),
 organize = true        # opened there (apps.open, apps.start)
 layout = true          # and shown (layout.show)
+chat = true            # an actor started from Machines' Diagnose given its first message (agents.send): the brief
+                       # alone, as its [[messages]] kind "diagnose" -- Settings' words, never the user's

@@ -21,6 +21,10 @@ export function machinesOf(listed: Listed[], details: Details[], running: Record
     container: d?.container ?? null,
     copied: d?.copied ?? null,
     agents: running[m.name] ?? [],
+    said: d?.said ?? null,
+    hint: d?.hint ?? null,
+    next: d?.next ?? null,
+    tries: d?.tries ?? null,
   });
   const out = listed.map((m) => shown(m, known.get(m.name), true));
   const names = new Set(listed.map((m) => m.name));
@@ -71,6 +75,19 @@ export function stateOf(m: Machine, now = new Date()): string {
   if (m.state === "reachable") return m.since ? `connected since ${when(m.since, now)}` : "connected";
   if (m.state === "connecting") return "connecting…";
   return m.since ? `unreachable since ${when(m.since, now)}` : "unreachable";
+}
+
+/** (Step 25's "Trouble") Whether its link's trouble is shown: a machine listed that is down (not This Mac, not one
+ * connecting for the first time). */
+export const troubled = (m: Machine): boolean => !m.local && m.listed && m.state === "unreachable";
+
+/** When its link is tried next, in words: "Trying again now…" while a try is on, else in how long ('' where the
+ * platform says nothing of its tries: an older one). */
+export function nextSaid(m: Pick<Machine, "next" | "tries">, now = Date.now()): string {
+  if (m.tries === null) return "";
+  if (!m.next) return "Trying again now…";
+  const s = Math.max(0, Math.round(m.next - now / 1000));
+  return s < 2 ? "Trying again now…" : s < 90 ? `Next try in ${s} s` : `Next try in ${Math.round(s / 60)} min`;
 }
 
 /** What else is known of it, in words: its Python, its image, the folder copied in, Galaxia's folder there. */

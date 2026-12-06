@@ -12,6 +12,7 @@ export const CAPABILITIES = {
   home: true,
   organize: true,
   layout: true,
+  chat: true,
 };
 
 export function fakeGalaxia(answers: Record<string, unknown> = {}): FakeGalaxia {

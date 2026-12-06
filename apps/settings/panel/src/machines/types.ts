@@ -32,6 +32,15 @@ export interface Details {
   added: number | null;
   container: { name: string; host: string; image: string } | null;
   copied: { from: string; to: string; how: string; files: number; bytes: number } | null;
+  /** (Step 25's "Trouble") what its reach wrote during its last failed try, the lines worth showing (none: up, or an
+   * older platform) */
+  said?: string | null;
+  /** its last failed try's cause in plain words, where one is known */
+  hint?: string | null;
+  /** when its link is tried next (seconds since the epoch); null while a try is on, or it is up */
+  next?: number | null;
+  /** the links tried since the machines service started */
+  tries?: number | null;
 }
 
 export interface Step {
@@ -76,6 +85,11 @@ export interface Machine extends Listed {
   copied: Details["copied"];
   /** (step 25.3) the agents whose own executor runs there, each as named (none known: []) */
   agents: string[];
+  /** (Step 25's "Trouble") its link's, as machines.details says (Details') -- null where it says none */
+  said: string | null;
+  hint: string | null;
+  next: number | null;
+  tries: number | null;
 }
 
 /** (step 27) A Galaxia home started on a machine (machines.servers): whether it answers now, where it is there. */

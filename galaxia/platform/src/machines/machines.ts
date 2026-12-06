@@ -21,7 +21,11 @@
 //     machines.jobs                   each job, as it goes: its steps, what it asks
 //     machines.answer {job, choice, folder?}   what a job asks, answered
 //     machines.details                what is known of each machine: its kind, Python, the folder copied in, whether
-//                                     Galaxia made it
+//                                     Galaxia made it -- and ("Step 25", 1, "Trouble") its link's trouble as the
+//                                     service last told it (trouble()): what its reach wrote, its cause in plain words,
+//                                     when it is tried next, its tries; kept out of machines.list, which the home read
+//                                     carries, as each try changes them
+//     machines.retry {name}           its link tried again now, where it is down -> its state as the service had it
 //     machines.serve {name, home?, port?, to?}   a Galaxia home started on a machine (step 27: servers.py) -> its job
 //     machines.unserve {name}         that home stopped -> its job (its window here closed first)
 //     machines.servers                each home started so, and whether it answers now
@@ -227,6 +231,16 @@ export class Machines implements MachinesOffered {
     this.told.push(fn);
   }
 
+  /** ("Step 25", 1, "Trouble") Machine `name`'s link's trouble, as the service last told it: what its reach wrote
+   * during its last failed try (`said`), its cause in plain words (`hint`), when it is tried next (`next`; null while
+   * a try is on, or it is reachable), the links tried (`tries`) -- each null where it told none (an older service). */
+  trouble(name: string): { said: string | null; hint: string | null; next: number | null; tries: number | null } {
+    const s = this.states.get(name);
+    const text = (k: string) => (s && typeof s[k] === "string" && s[k] ? (s[k] as string) : null);
+    const num = (k: string) => (s && typeof s[k] === "number" ? (s[k] as number) : null);
+    return { said: text("said"), hint: text("hint"), next: num("next"), tries: num("tries") };
+  }
+
   // -- a port
 
   /** A port of machine `name` reached from the home -> its address there: the home's own port; another machine's,
@@ -280,7 +294,12 @@ export class Machines implements MachinesOffered {
       "machines.delete": (_c, a) => service("delete", { name: a.name }),
       "machines.jobs": () => service("jobs", {}),
       "machines.answer": (_c, a) => service("answer", { job: a.job, choice: a.choice, ...given(a, "folder") }),
-      "machines.details": () => service("details", {}),
+      "machines.details": async () => {
+        const got = await service("details", {});
+        const told = (d: Row) => (this.states.has(String(d.name)) ? this.trouble(String(d.name)) : {});
+        return Array.isArray(got) ? got.map((d: Row) => ({ ...d, ...told(d) })) : got;
+      },
+      "machines.retry": (_c, a) => service("retry", { name: a.name }),
       "machines.serve": (_c, a) => service("serve", { name: a.name, ...given(a, "home", "port", "to") }),
       "machines.unserve": async (_c, a) => {
         await disconnect(this.windows(service), String(a.name)); // (its window closes with it)

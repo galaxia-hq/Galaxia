@@ -1,4 +1,4 @@
-"""machines 1.3's clients and types: GENERATED from galaxia/core/machines/machines.json by `python -m
+"""machines 1.4's clients and types: GENERATED from galaxia/core/machines/machines.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -18,7 +18,7 @@ from galaxia.utils import rpc
 from galaxia.utils.rpc import aio
 
 INTERFACE = "machines"
-VERSION = "1.3"
+VERSION = "1.4"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -63,6 +63,15 @@ class State(TypedDict):
     """its Galaxia folder's real path there"""
     machine: Optional[str]
     """its host name, as it says"""
+    said: Optional[str]
+    """(1.4) what its reach wrote during its last failed try, the lines worth showing (causes.py: at most 8, 600
+    characters; what looks like a secret cut out); none while reachable"""
+    hint: Optional[str]
+    """(1.4) the cause of its last failed try in plain words, and what to do, where its words name one known
+    (causes.py); none else"""
+    next: Optional[Number]
+    """(1.4) when its link is tried next (time.time()), waiting out its backoff; none while a try is on, or it is
+    reachable"""
 
 
 class Step(TypedDict):
@@ -247,6 +256,12 @@ class Handlers(Protocol):
         not a name, or that home lists another machine by it. not_found: no home was started there."""
         ...
 
+    def retry(self, name: str) -> State:
+        """(1.4) Machine `name`'s link tried again at once, where it is down and waits out its backoff -- its backoff
+        from its first again; one being tried, or up: nothing done. Its State as it was asked; not_found where it is not
+        listed."""
+        ...
+
     def unlend(self, name: str) -> Job:
         """(1.3) This machine taken back from the Galaxia home on machine `name`: at once, each command the way back
         runs here for it ended and new ones refused; then, as a job, the machine it lists removed there (where lending
@@ -344,6 +359,12 @@ class Client:
         <home>/windows/<name>/node; done once that home reaches it. Invalid: the machine not reachable now, or `named`
         not a name, or that home lists another machine by it. not_found: no home was started there."""
         return cast(Job, self.rpc.call("lend", {"name": name, "named": named}, timeout=timeout))
+
+    def retry(self, name: str, *, timeout: Optional[float] = None) -> State:
+        """(1.4) Machine `name`'s link tried again at once, where it is down and waits out its backoff -- its backoff
+        from its first again; one being tried, or up: nothing done. Its State as it was asked; not_found where it is not
+        listed."""
+        return cast(State, self.rpc.call("retry", {"name": name}, timeout=timeout))
 
     def unlend(self, name: str, *, timeout: Optional[float] = None) -> Job:
         """(1.3) This machine taken back from the Galaxia home on machine `name`: at once, each command the way back
@@ -446,6 +467,12 @@ class AsyncClient:
         <home>/windows/<name>/node; done once that home reaches it. Invalid: the machine not reachable now, or `named`
         not a name, or that home lists another machine by it. not_found: no home was started there."""
         return cast(Job, await self.rpc.call("lend", {"name": name, "named": named}, timeout=timeout))
+
+    async def retry(self, name: str, *, timeout: Optional[float] = None) -> State:
+        """(1.4) Machine `name`'s link tried again at once, where it is down and waits out its backoff -- its backoff
+        from its first again; one being tried, or up: nothing done. Its State as it was asked; not_found where it is not
+        listed."""
+        return cast(State, await self.rpc.call("retry", {"name": name}, timeout=timeout))
 
     async def unlend(self, name: str, *, timeout: Optional[float] = None) -> Job:
         """(1.3) This machine taken back from the Galaxia home on machine `name`: at once, each command the way back

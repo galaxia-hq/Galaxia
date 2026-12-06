@@ -553,7 +553,7 @@ export interface SystemMachines {
   jobs(): Promise<unknown[]>;
   /** (step 25) the answer to what job `job` asks: a folder there already where one is to be copied -- `choice` into (copy into it), other (into `folder`, a full path there: asked again if that is there too) or skip (no copy) -> the job (capability `manage_apps`) */
   answer(job: string, choice: string, options?: { folder?: string }): Promise<JSONObject>;
-  /** (step 25) what is known of each machine listed, and of each added by kind and listed no more: {name, listed, made (added by kind: machines.delete removes it), kind, python, hostname, home_dir, made_home, added, container: {name, host, image}, copied: {from, to, how, files, bytes}} (capability `manage_apps`) */
+  /** (step 25) what is known of each machine listed, and of each added by kind and listed no more: {name, listed, made (added by kind: machines.delete removes it), kind, python, hostname, home_dir, made_home, added, container: {name, host, image}, copied: {from, to, how, files, bytes}, and (Step 25's "Trouble") its link's as the machines service last told it: said (what its reach wrote during its last failed try, the lines worth showing), hint (its cause in plain words, where one is known), next (when it is tried next; null while a try is on, or it is reachable), tries} (capability `manage_apps`) */
   details(): Promise<unknown[]>;
   /** (step 27) a Galaxia home started on machine `name`, as the machines service does it (galaxia/core/machines/servers.py) -> its job, followed by machines.jobs: Node and Python checked there, this home's Galaxia checkout copied in (to `to`, else <its home folder there>/galaxia; something there already: the job asks first, machines.answer -- into it is an update), installed and built there, and its home `home` (~/.galaxia) started with its platform on `port` (4200) (capability `manage_apps`) */
   serve(name: string, options?: { home?: string; port?: number; to?: string }): Promise<JSONObject>;
@@ -569,6 +569,8 @@ export interface SystemMachines {
   lend(name: string, options?: { named?: string }): Promise<JSONObject>;
   /** (step 27.3) this machine taken back from the Galaxia home on machine `name`: at once, what that home runs here through the link ended and refused from now on; then, as a job, the machine it lists removed there and what it ran here stopped -> its job (capability `manage_apps`) */
   unlend(name: string): Promise<JSONObject>;
+  /** (Step 25's "Trouble") machine `name`'s link tried again now, where it is down and waits out its backoff (its backoff from its first again; one being tried, or up: nothing done) -> its state as the machines service had it when asked: {name, state, since, why, tries, said, hint, next, ...} (capability `manage_apps`) */
+  retry(name: string): Promise<JSONObject>;
 }
 
 /** The system tier's calls (`system.at(here)`), Galaxia's own apps' alone: `notify.*`. */

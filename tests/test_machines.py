@@ -475,6 +475,57 @@ class StopTest(Home):
         self.assertLess(took, 8.0, out)
 
 
+#: a reach that fails at once, as gcloud does when its login has lapsed -- its words on its standard error
+LAPSED = [PY, "-c", "import sys; sys.stderr.write('ERROR: (gcloud.compute.ssh) There was a problem refreshing your "
+          "current auth tokens: Reauthentication failed. cannot prompt during non-interactive execution.\\n"
+          "Please run:\\n\\n  $ gcloud auth login\\n\\nto obtain new credentials.\\n'); sys.exit(1)"]
+
+
+class TroubleTest(Home):
+    """(1.4, "Step 25", 1, "Trouble") A machine whose reach fails: its state says what the reach wrote during the try
+    and its cause in plain words, and when it is tried next; `retry` tries it at once, its backoff from the first again;
+    a stop during the backoff's wait ends at once. (The service run as StopTest runs it.)"""
+
+    serve = StopTest.serve
+    stop = StopTest.stop
+
+    def failing(self):
+        store.add(self.home, "vm", LAPSED, self.there)
+        proc, client = self.serve()
+        # (its fourth try failed: its backoff now 8 s -- long enough that a wake is told from the wait's end)
+        self.assertTrue(until(lambda: (client.state("vm")[0].get("next") or 0) - time.time() > 5, 30),
+                        client.state("vm"))
+        return proc, client
+
+    def test_its_state_says_what_the_reach_wrote_and_the_cause(self):
+        proc, client = self.failing()
+        s = client.state("vm")[0]
+        self.assertEqual(s["state"], "unreachable")
+        self.assertTrue(s["said"].startswith("ERROR: (gcloud.compute.ssh)"), s["said"])
+        self.assertIn("$ gcloud auth login", s["said"])
+        self.assertNotIn("machines: ", s["said"])             # (the service's own line before it: not the reach's)
+        self.assertIn("gcloud auth login", s["hint"])
+        self.assertIn("its reach ended: 1", s["why"])
+
+    def test_retry_tries_at_once_its_backoff_from_the_first_again(self):
+        proc, client = self.failing()
+        tries = client.state("vm")[0]["tries"]
+        asked = time.time()
+        client.retry("vm")
+        self.assertTrue(until(lambda: client.state("vm")[0]["tries"] > tries, 3), client.state("vm"))
+        s = until(lambda: (lambda s: s if s["next"] else None)(client.state("vm")[0]), 5)
+        self.assertLess(time.time() - asked, 3.0)
+        self.assertLess(s["next"] - time.time(), 2.0, s)      # (its backoff 1 s again, not 16)
+        with self.assertRaises(Exception) as said:
+            client.retry("nowhere")
+        self.assertIn("no machine nowhere", str(said.exception))
+
+    def test_a_stop_during_the_backoff_ends_at_once(self):
+        proc, client = self.failing()
+        took, out = self.stop(proc)
+        self.assertLess(took, 4.0, out)
+
+
 class FarPythonTest(unittest.TestCase):
     """What runs on another machine runs on its python3, 3.9 or later (DESIGN.md, step 23, section 5): the bundle, and
     what apps.place sends -- an app's folder (the executor's) and Galaxia's SDK beside it. Python 3.11's tomllib is

@@ -151,6 +151,45 @@
 .mc-why {
   color: var(--critical);
 }
+/* (Step 25's "Trouble") under a machine that is down: its cause in plain words, how its last try ended, what its reach
+   wrote then, when it is tried next, Try again and Diagnose */
+.mc-trouble {
+  margin: 4px 0 0 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.mc-trouble .mc-facts {
+  margin-left: 0;
+}
+.mc-hint {
+  color: var(--ink);
+  font-size: var(--fs-ui);
+}
+.mc-said {
+  margin: 0;
+  padding: 6px 8px;
+  max-height: 9em;
+  overflow: auto;
+  background: var(--wash);
+  border: 1px solid var(--grid);
+  border-radius: 4px;
+  color: var(--ink-2);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--fs-meta);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.mc-trouble-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.mc-next {
+  color: var(--muted);
+  font-size: var(--fs-meta);
+}
 .mc-ask {
   margin: 6px 0 0 18px;
   display: flex;

@@ -394,6 +394,7 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
   "machines.disconnect": { where: "both", params: ["name"], capability: "manage_apps", stream: false },
   "machines.lend": { where: "both", params: ["name", "named?"], capability: "manage_apps", stream: false },
   "machines.unlend": { where: "both", params: ["name"], capability: "manage_apps", stream: false },
+  "machines.retry": { where: "both", params: ["name"], capability: "manage_apps", stream: false },
   "update.plan": { where: "both", params: ["tests?"], capability: "manage_apps", stream: false },
   "update.start": { where: "both", params: ["to", "force?", "apps?"], capability: "manage_apps", stream: false },
   "update.progress": { where: "both", params: [], capability: "manage_apps", stream: false },
@@ -1537,6 +1538,13 @@ export const TYPED: Readonly<{
       stream: false,
     },
     "machines.unlend": {
+      where: "both",
+      params: { name: "string" },
+      returns: "object",
+      capability: "manage_apps",
+      stream: false,
+    },
+    "machines.retry": {
       where: "both",
       params: { name: "string" },
       returns: "object",

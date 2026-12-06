@@ -1496,7 +1496,15 @@
         "pattern": "",
         "otherwise": ""
        },
-       "messages": [],
+       "messages": [
+        {
+         "kind": "diagnose",
+         "shape": "notice",
+         "line": "Diagnose {machine}",
+         "open": "",
+         "by_user": false
+        }
+       ],
        "mark": false,
        "backend": {
         "python": null,
@@ -1558,7 +1566,7 @@
         "message_actors": false,
         "context": false,
         "machines": true,
-        "chat": false,
+        "chat": true,
         "home": true,
         "organize": true,
         "layout": true,
@@ -3259,7 +3267,15 @@
         "pattern": "",
         "otherwise": ""
        },
-       "messages": [],
+       "messages": [
+        {
+         "kind": "diagnose",
+         "shape": "notice",
+         "line": "Diagnose {machine}",
+         "open": "",
+         "by_user": false
+        }
+       ],
        "mark": false,
        "backend": {
         "python": null,
@@ -3321,7 +3337,7 @@
         "message_actors": false,
         "context": false,
         "machines": true,
-        "chat": false,
+        "chat": true,
         "home": true,
         "organize": true,
         "layout": true,

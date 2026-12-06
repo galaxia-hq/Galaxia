@@ -10184,6 +10184,33 @@ the Sandboxes app) and replaces its "a Local executor for every agent" switch.
 | The page | apps/settings/panel: a Machines page beside General and Apps | the machines (This Mac first): connected or since when, Python, the agents running there; Add (the four kinds), Remove, a job's steps as it runs |
 | The Sandboxes app | apps/sandboxes | retired: its task menu's "Run commands on a machine..." goes (an agent's hover card and Chat's section do it now) |
 
+**Trouble: what failed, Try again, Diagnose** (2026-12-06). A machine that is down said only how its link's last try
+ended ("its far end did not start: its pipe closed (its reach ended: 1)"); what its reach said -- gcloud's
+"Reauthentication failed ... Please run: gcloud auth login" -- went to logs/machines/<name>.log alone. Now:
+- **The service** (galaxia/core/machines/service.py, interface 1.4): a failed try keeps in the machine's State what its
+  reach wrote to that log during the try (`said`: causes.py's lines of it -- from the first that says what went wrong,
+  at most 8 lines and 600 characters, what looks like a token cut out; nothing of the service's environment), the cause
+  they name in plain words where it is one known (`hint`: gcloud's login lapsed; its name lookup failing, which also
+  says "refreshing your current auth tokens", so it is matched first; a key or host key refused; a machine off or
+  timing out; no python3 there; a container gone; ...), and when it is tried next (`next`; none while a try is on).
+  `retry` wakes the backoff's wait, its backoff from 1 s again; the service's stop wakes it as before. `galaxia machines`
+  prints the hint and the words; `galaxia machines retry NAME`.
+- **The platform** (machines/machines.ts): `said`, `hint`, `next`, `tries` merged into the system tier's
+  `machines.details`, not `machines.list` -- the home read carries that, and `next` changes with each try.
+  `machines.retry` passed on: a system-tier call with no protocol bump, as `machines.connect` and `machines.lend` were
+  added.
+- **Settings -> Machines** (Trouble.tsx): under a machine that is down, the hint, how its try ended, the reach's words,
+  "Next try in 40 s", **Try again** and **Diagnose**; read again every 5 s while one is down. **Diagnose**
+  (diagnose.ts, store.ts) starts an actor on its own -- in no folder, under the latest active group, in Galaxia's home
+  folder (its logs are there; Claude Code asks to trust the user's home folder on every start, another folder once), on
+  the default harness -- whose first message is Settings' brief, as its [[messages]] kind `diagnose` (shape "notice":
+  Settings' words, not the user's; Settings' manifest now `galaxia = "1.11"`, with `chat` for that `agents.send`
+  alone, which a first party app's system-tier send takes as `said: {kind, fields, by_user}`). The brief: what Galaxia knows (the machine, its reach, since when and how many tries, the
+  reach's words, the hint, the log's path); how to work (run the reach with `--version`, check this Mac's side, fix it
+  here and say what changed, `galaxia machines retry`; a bug in Galaxia's own code reported, not edited); what it asks
+  first (removing or re-adding the machine or changing its reach; stopping or deleting anything on the machine;
+  anything touching the user's credentials beyond telling them the exact `! command`).
+
 ##### 2. Starting an agent: Chat + its executor
 
 - **The platform** (agents/starts.ts; relationships/access/placing.ts): `agents.create` (and what starts an agent with

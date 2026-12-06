@@ -10,7 +10,8 @@ ITS INTERFACE: utils/rpc's, machines.json (its client generated beside it, machi
 state, watch (a feed: each machine's State, then each change); and (1.1) machines added and removed by kind, as jobs
 (jobs.py): create, delete, jobs, answer, details -- what it made for each kept in <home>/machines_made.json (made.py);
 and (1.2, step 27) a Galaxia home started on a machine listed, as a job too (servers.py): serve, unserve, servers --
-each kept in <home>/servers.json; and (1.3, step 27.3) this machine lent to such a home, and taken back: lend, unlend.
+each kept in <home>/servers.json; and (1.3, step 27.3) this machine lent to such a home, and taken back: lend, unlend;
+and (1.4, "Step 25", 1, "Trouble") a machine's link tried again at once: retry.
 
 THE WAY BACK (27.3). A channel a machine's far end opens (its run/back.sock: galaxia/core/link/back.py) is a command
 the home on that machine runs here -- answered (Machine's `back`) only while this machine is lent to it (servers.py's
@@ -25,6 +26,11 @@ pipe (galaxia/core/link). A link that ends -- its pipe closed, nothing heard for
 again with backoff (BACKOFF: 1 s, doubling to 60, from 1 s again after a link that held STEADY s); meanwhile the
 machine is `unreachable` since then, and its supervisor there and what it runs run on. Its reach's standard error, and
 what its far end says, go to the home's logs/machines/<name>.log.
+
+ITS TROUBLE, SAID (1.4). A try that fails keeps in the machine's state what its reach wrote to that log during the try
+(`said`: causes.py's lines of it, the reach's own words alone, what looks like a secret cut out), the cause they name in
+plain words where it is one known (`hint`), and when it is tried next (`next`; none while a try is on). `retry` wakes
+the backoff's wait: tried at once, its backoff from BACKOFF's first again -- as the service's stop wakes it.
 
 ITS STOP is quick: a `watch` ends as the server stops (its client follows it again once the service is back), where it
 would hold the server's graceful stop -- each request read answered first -- for all its STOP_WAIT, and have the
@@ -58,7 +64,7 @@ from galaxia.core.services import Service as Declared
 from galaxia.core.services import process
 from galaxia.utils import rpc
 
-from . import bundle, store
+from . import bundle, causes, store
 from .jobs import Jobs
 from .made import Made
 from .runner import Runner
@@ -105,9 +111,12 @@ class Machine:
         self.proc: Optional[subprocess.Popen] = None
         self.token: Optional[str] = None             # its supervisor's owner's token, as its far end said
         self.backs: set = set()                      # (27.3) the way back's commands running here for it
+        self.wake = threading.Event()                # (1.4) the backoff's wait woken: retry, or the stop
+        self.tried: Optional[tuple] = None           # (1.4) this try's log and where its words in it began
         self.state: Dict[str, Any] = {"name": self.name, "state": "connecting", "since": time.time(), "why": None,
                                       "tries": 0, "pid": None, "started": None, "version": None, "sent": None,
-                                      "python": None, "there": None, "machine": None}
+                                      "python": None, "there": None, "machine": None,
+                                      "said": None, "hint": None, "next": None}
         home = owner.home
         folder = homes.machine_run(home, self.name)
         os.makedirs(folder, mode=0o700, exist_ok=True)
@@ -134,7 +143,9 @@ class Machine:
     def keep(self) -> None:
         delay = BACKOFF[0]
         while not self.stopped.is_set():
+            self.wake.clear()
             began = time.monotonic()
+            self.tried = None
             try:
                 why = self.once()
             except Exception as exc:  # noqa: BLE001 - one try's trouble, said; tried again
@@ -144,26 +155,54 @@ class Machine:
             held = time.monotonic() - began
             if held >= STEADY:
                 delay = BACKOFF[0]
-            was = self.current()
-            if was["state"] != "unreachable":
-                self._set(state="unreachable", since=time.time(), why=why)
+            words = self._words()
+            told = dict(why=why, said=causes.said(words) or None, hint=causes.hint(words, why),
+                        next=time.time() + delay)
+            if self.current()["state"] != "unreachable":
+                self._set(state="unreachable", since=time.time(), **told)
             else:
-                self._set(why=why)
+                self._set(**told)
             say(f"{self.name}: unreachable ({why}); tried again in {delay:g} s")
-            if self.stopped.wait(delay):
-                break
+            if self.wake.wait(delay):
+                if self.stopped.is_set():
+                    break
+                say(f"{self.name}: tried again now, as asked")
+                delay = BACKOFF[0]
+                continue
             delay = min(BACKOFF[1], delay * 2)
+
+    def retry(self) -> Dict[str, Any]:
+        """(1.4) Its link tried at once, where it is down and waits out its backoff (one being tried, or up: nothing
+        to do) -> its state."""
+        now = self.current()
+        if now["state"] != "reachable" and now["next"] is not None:
+            self.wake.set()
+        return now
+
+    def _words(self) -> str:
+        """What its reach wrote to its log during the try just ended (its last causes.READ_BYTES): '' for none."""
+        if self.tried is None:
+            return ""
+        path, began = self.tried
+        try:
+            with open(path, "rb") as fh:
+                end = fh.seek(0, os.SEEK_END)
+                fh.seek(max(began, end - causes.READ_BYTES))
+                return fh.read().decode("utf-8", "replace")
+        except OSError:
+            return ""
 
     def once(self) -> str:
         """One link: its reach started, the far end started through it, its connections carried until it ends ->
         why it ended."""
-        self._set(tries=self.current()["tries"] + 1)
+        self._set(tries=self.current()["tries"] + 1, next=None)
         logs = os.path.join(homes.logs(self.owner.home), "machines")
         os.makedirs(logs, exist_ok=True)
         argv = bundle.command(self.entry["reach"])
         with open(os.path.join(logs, f"{self.name}.log"), "ab") as log:
             log.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} machines: {' '.join(argv[:-4])} ...\n".encode())
             log.flush()
+            self.tried = (log.name, log.tell())
             try:
                 proc = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log,
                                         close_fds=True, cwd=self.owner.home, start_new_session=True)
@@ -185,7 +224,8 @@ class Machine:
         link.start()
         self._set(state="reachable", since=time.time(), why=None, pid=hello.get("pid"),
                   started=bool(hello.get("started")), version=done["version"], sent=done["sent"],
-                  python=done["python"], there=done["home"], machine=hello.get("machine"))
+                  python=done["python"], there=done["home"], machine=hello.get("machine"), said=None, hint=None,
+                  next=None)
         say(f"{self.name}: reachable -- its supervisor pid {hello.get('pid')} "
             f"({'started now' if hello.get('started') else 'running'}), bundle {done['version']}"
             f" ({'sent' if done['sent'] else 'there already'})")
@@ -260,6 +300,7 @@ class Machine:
         left open here: their end wakes the start's wait on them (bundle's `_ready`), where closing them here would
         not -- a selector stops watching a file closed under it, and waits on to its START_WAIT."""
         self.stopped.set()
+        self.wake.set()
         with self.lock:
             link, proc = self.link, self.proc
         if link is not None:
@@ -471,6 +512,14 @@ class Machines:
         ended = m.end_backs() if m is not None else 0
         if ended:
             say(f"{name}: no longer lent -- {ended} command{'s' if ended != 1 else ''} it ran here ended")
+
+    def retry(self, name: str) -> Dict[str, Any]:
+        """(1.4) Machine `name`'s link tried at once (Machine's `retry`) -> its state as it was asked."""
+        with self.lock:
+            m = self.machines.get(name)
+        if m is None:
+            raise rpc.NotFound(f"no machine {name} is listed")
+        return m.retry()
 
     def state(self, name: Optional[str] = None) -> List[Dict[str, Any]]:
         with self.lock:

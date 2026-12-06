@@ -3,7 +3,8 @@
 // over SSH, a gcloud VM, a container, any command; a folder of this Mac copied in), and removing one Galaxia added
 // (with what adding it made; one added otherwise says how to take it off); and (step 27) a Galaxia home of its own
 // started on a machine, or stopped. What the machines service does is a job of steps, shown as it goes, and what a job
-// asks is answered here. Its state is the store's (store.ts).
+// asks is answered here; a machine that is down says what failed, with Try again and Diagnose (Trouble.tsx). Its state
+// is the store's (store.ts).
 import { useEffect, useState, type ReactNode } from "react";
 import {
   agentsSaid,
@@ -22,9 +23,11 @@ import {
   reachable,
   removing,
   stateOf,
+  troubled,
   type Kind,
 } from "./model";
 import { add, answer, connect, lend, openForm, remove, serve, showing, unlend, unserve, useMachines } from "./store";
+import { Trouble } from "./Trouble";
 import { LOCAL, type Job, type Machine, type Server } from "./types";
 
 export function MachinesPage() {
@@ -98,7 +101,7 @@ function Row({ m, all, busy: working, server }: { m: Machine; all: Machine[]; bu
       </div>
       {facts.length ? <div className="mc-facts">{facts.join(" · ")}</div> : null}
       {m.listed ? <div className="mc-facts mc-agents">{agentsSaid(m)}</div> : null}
-      {!m.local && m.why && !reachable(m) && m.listed ? <div className="mc-facts mc-why">{m.why}</div> : null}
+      {troubled(m) ? <Trouble m={m} /> : null}
       {!m.local && !m.made ? (
         <div className="mc-facts">
           To remove it: <code>galaxia machines remove {m.name}</code>
