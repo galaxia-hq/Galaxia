@@ -15,6 +15,8 @@ from galaxia.agents.model.event_types import (CONVERSATION, TOLD, HOOK_RECORDS, 
                                               RUNTIME_ACTIONS, COORDINATION, PLATFORM_RECORDS, APP_RECORDS, RECORDS,
                                               EVENT_PROPERTIES, PROPERTIES, is_record)
 from galaxia.agents.model.group import ALONE  # noqa: F401 - a `group` record's group of one: `self:<its channel>`
+from galaxia.agents.model.message_types import (PERSISTENT_MESSAGE, PROGRESS_UPDATE,  # noqa: F401 - an agent
+                                                unmarked)  # message's type, its marker taken off (message_types.py)
 from galaxia.agents.model.standard_types import (AGENT_MESSAGE_TYPE, AGENT_REASONING_TYPE, CHANNEL_PROPERTY,  # noqa: F401
                                                  CONTEXT_STREAM_TYPE, CONTEXT_TYPE, CWD_PROPERTY, ENVIRONMENT_UPDATE_TYPE,
                                                  EVENT_TYPES, SOURCE_PROPERTY, TOOL_CALL_TYPE, TOOL_OUTPUT_TYPE,

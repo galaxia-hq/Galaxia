@@ -3,6 +3,7 @@
 // rows the list shows of it, and what a selection holds.
 import type { BuildState, OutlineEvent, OutlineTask } from "../core/api/types";
 import { itemType } from "../core/model/items";
+import { unmarked } from "@galaxia/ui/message-types";
 
 // An event of the outline (history.py's `outline`), a task ag found, how an actor's latest build stands: as generated
 // from the server's schema (core/api/types.ts).
@@ -121,7 +122,7 @@ export function buildTree(h: Pick<Outline, "events" | "tasks">): { tree: HNode[]
       if (asks && !w.a.ask) w.a.ask = e.text;
       if (asks && !w.task!.ask) w.task!.ask = e.text; // the request a task opens with
     }
-    if (e.type === "agent_message" && e.text) w.turn.reply = e.text;
+    if (e.type === "agent_message" && e.text) w.turn.reply = unmarked(e.text)[1]; // (the marker of its type off)
     const m = node("message", `m:${e.row_id}`, { channel: e.channel, event: e });
     byId.set(m.id, m);
     add(m, e);

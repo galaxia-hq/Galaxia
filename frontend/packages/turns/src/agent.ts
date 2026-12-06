@@ -46,8 +46,9 @@ export const MOST = 20000;
  * before is read again, so that every message another agent sent says who it is from; 4: a message written while a turn
  * ran a turn of its own, step 30 -- the turns kept before had it stacked on the turn's message; 5: an app's
  * note given as the agent worked a reply where it came, step 30's part 2; 6: another agent's message or a notice written
- * while a turn ran a row of that turn, not a turn of its own). */
-export const FORMAT = 6;
+ * while a turn ran a row of that turn, not a turn of its own; 7: an agent's message with the type it gave it,
+ * persistent_message or progress_update, its marker taken off). */
+export const FORMAT = 7;
 
 /** What is kept no longer holds: the session's events are to be read again from its start (`refill`). */
 export class NeedsRefill extends Error {}

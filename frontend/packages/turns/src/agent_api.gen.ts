@@ -1,4 +1,4 @@
-// agent_api 10.16's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
+// agent_api 10.17's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
 // by `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 // Each record an interface of its fields: one that may be left out optional (`?`), one that may be null
 // `| null`; an enum its values; a union of records its members, each naming itself by its `tag`.
@@ -1177,7 +1177,8 @@ export interface Artifact {
 }
 
 /** A part of an event, as its harness's rules read it, whatever harness wrote it (knowledge's parts.py `parts`), by
- * `kind`: "text" (`role`: user, assistant, system), "thinking" ("" when encrypted), "call" (`id`, `name`, `input`; what
+ * `kind`: "text" (`role`: user, assistant, system; an agent's, the type it gave it, `message_type`: persistent_message
+ * or progress_update, its marker taken off `text`), "thinking" ("" when encrypted), "call" (`id`, `name`, `input`; what
  * it does and how it is shown, as its harness's rules read it: `action`, `view`; a script's `calls`), "result" (its
  * call's `id`, `error`, `text`; its harness's lines about the run taken off, `shown`, and what they said: `exit`,
  * `took`), "note" (`name`, `text`; what its harness's rules read of it: `said`) -- and what the agent layer's reading
@@ -1217,6 +1218,7 @@ export interface Part {
   loaded_by?: string;
   files?: CallFiles;
   sender?: Sender;
+  message_type?: string | null;
 }
 
 /** One event in parts, as the transcript shows it (`event_parts`; knowledge's parts.py `event_parts`). */

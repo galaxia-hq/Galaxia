@@ -24,14 +24,19 @@ export const ABOUT =
   "may show these tools, and the apps', with a prefix for this server (mcp__ag-apps__apps_list).";
 /** What every agent is told of how its replies are shown: Chat draws their markdown, and a Mermaid diagram as one
  * (@galaxia/ui's diagrams.ts) -- which a diagram drawn in text, wrapped in a narrow pane, is not; a live page named by
- * its <title> among what it made for the user (knowledge/history/artifacts.py). */
+ * its <title> among what it made for the user (knowledge/history/artifacts.py); and each message's type, the marker it
+ * begins with (galaxia/agents/model/message_types.py): a persistent message always shown, a progress update folded. */
 export const CHAT =
   "The user reads your replies in Chat, which draws their markdown -- and a ```mermaid block as the diagram it " +
   "says: for a flowchart, a sequence of calls or a state machine, write Mermaid rather than drawing it in text. A " +
   "```html block it draws as a live page of its own (its scripts run, it may load from the internet, and its <html> " +
   'says data-theme="light" or "dark"): use one for a plot, a visualization or anything shown more easily in HTML ' +
   "than in text, and give it a <title> naming it in a few words: Chat lists it by that name under the " +
-  "conversation. To show HTML as code instead, write ```html source.";
+  "conversation. To show HTML as code instead, write ```html source. Begin every message you write with what it is, " +
+  "[type=persistent_message] or [type=progress_update], on its first line (Chat takes it off). A persistent message is " +
+  "what the user needs to know even if they didn't care how you did it or what you were doing at any point in time -- " +
+  "Chat always shows it; a progress update is what they would only want to know while waiting and watching you work " +
+  "-- Chat folds it once it is past.";
 export const CLI =
   "Run them in your shell, where they reach the platform on this machine: `galaxia apps list`, `galaxia apps help <app>`, " +
   "`galaxia apps mine`, `galaxia apps call <app>_<tool> '<JSON arguments>' [--instance ID]` and `galaxia tasks [path]`.";

@@ -8,12 +8,15 @@
 // "Collapse all" or "Expand all" last said, else as the setting "Chat's earlier turns" has them -- a click on its message
 // the other way. A turn a message not the user's started (another agent's, an app's notice, a watch's news): at its head,
 // where the user's message goes, a line saying who started it -- folded, that line alone -- and the message itself its
-// first row, as another's message given as a turn ran is (Reply.tsx's RECEIVED), shown or left out by its switch.
-import { useState } from "react";
+// first row, as another's message given as a turn ran is (Reply.tsx's RECEIVED), shown or left out by its switch. The
+// agent's persistent messages (laid.ts) are whole where they came, in its place of "its last message"; folded with their
+// turn.
+import { Fragment, useState } from "react";
 import { plural } from "@galaxia/ui/format";
 import { appSenderOf, bashOutput, Bubble, envelopeOf, SentBubble } from "./Bubble";
 import { useChat } from "./context";
 import { Pending, seenKey, useGrowing, waiting } from "./Pending";
+import { laid } from "./laid";
 import { keepTurn } from "./pull";
 import { drawn, fromOther, LastCall, RECEIVED, Reply } from "./Reply";
 import { cmdKind, senderShown, useShown } from "./shown";
@@ -101,22 +104,11 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
   const got = useTurnFiles(feed, t.n, cmdsOn);
   const d = got.d && got.d.turn === t.n ? got.d : null; // (the latest's, until fetched again for a turn come since)
   const cmds = cmdsOn ? (d ? d.commands : null) : shown.commands ? [] : null;
-  // its steps in order; the last message whole, the steps before it folded behind its + but the latest few
+  // its steps in order, laid out (laid.ts): its persistent messages whole where they came (it gave none: its last
+  // message), the steps before each folded behind a + but the latest few
   const steps = stepsOf(said, cmds, (c) => !hiddenCmds.has(cmdKind(c)));
-  const lastText = steps.map((x) => ("r" in x ? x.r.kind : "")).lastIndexOf("text");
-  const before = lastText < 0 ? steps : steps.slice(0, lastText),
-    after = lastText < 0 ? [] : steps.slice(lastText + 1);
-  const extra = before.length <= MINOR_SHOWN + 1 ? 0 : before.length - MINOR_SHOWN; // behind the +, or under the −
+  const lay = laid(steps);
   const allShown = folds.opened.has(t.n) !== (folds.all === "expanded");
-  const hidden = allShown ? 0 : extra;
-  const extraCmds = before.slice(0, extra).filter((x) => "c" in x).length,
-    extraSaid = extra - extraCmds;
-  const extraWords =
-    extraCmds && extraSaid
-      ? `${plural(extraSaid, "earlier message")} and ${plural(extraCmds, "command")}`
-      : extraCmds
-        ? plural(extraCmds, "earlier command")
-        : plural(extraSaid, "earlier message");
   // its latest call, while nothing readable followed it -- unless its commands show, it among them
   const lastCall =
     t.last && !(cmds && d && cmds.length >= (t.calls || 0)) && !(shown.commands && hiddenCmds.has(cmdKind(t.last)))
@@ -151,6 +143,41 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
     ) : (
       <Reply key={`r${x.i}`} r={x.r} i={x.i} n={t.n} />
     );
+  // a message shown whole; the steps before it, each folded to a line, the earlier behind a + (a − folds them again)
+  const whole1 = (x: Step) => ("r" in x ? <Reply key={`m${x.i}`} r={x.r} i={x.i} n={t.n} main /> : step(x));
+  const minor = (run: Step[]) => {
+    if (!run.length) return null;
+    const extra = run.length <= MINOR_SHOWN + 1 ? 0 : run.length - MINOR_SHOWN; // behind the +, or under the −
+    const hidden = allShown ? 0 : extra;
+    const extraCmds = run.slice(0, extra).filter((x) => "c" in x).length,
+      extraSaid = extra - extraCmds;
+    const extraWords =
+      extraCmds && extraSaid
+        ? `${plural(extraSaid, "earlier message")} and ${plural(extraCmds, "command")}`
+        : extraCmds
+          ? plural(extraCmds, "earlier command")
+          : plural(extraSaid, "earlier message");
+    return (
+      <div className="fl-minor">
+        {extra ? (
+          <button
+            type="button"
+            className="fl-more"
+            aria-expanded={hidden ? "false" : "true"}
+            title={hidden ? "Show all earlier messages" : "Fold earlier messages"}
+            onClick={() => foldsOf(feed.key).getState().toggleOpened(t.n)}
+          >
+            <span className="sg" aria-hidden="true">
+              {hidden ? "+" : "−"}
+            </span>
+            {extraWords}
+          </button>
+        ) : null}
+        {run.slice(hidden).map(step)}
+      </div>
+    );
+  };
+  const sent = shown.agents ? (t.sent || []).map((m, i) => <SentBubble key={i} m={m} />) : null;
   return (
     <div
       className={
@@ -189,36 +216,15 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
       ))}
       {!whole ? null : (
         <>
-          {before.length ? (
-            <div className="fl-minor">
-              {extra ? (
-                <button
-                  type="button"
-                  className="fl-more"
-                  aria-expanded={hidden ? "false" : "true"}
-                  title={hidden ? "Show all earlier messages" : "Fold earlier messages"}
-                  onClick={() => foldsOf(feed.key).getState().toggleOpened(t.n)}
-                >
-                  <span className="sg" aria-hidden="true">
-                    {hidden ? "+" : "−"}
-                  </span>
-                  {extraWords}
-                </button>
-              ) : null}
-              {before.slice(hidden).map(step)}
-            </div>
-          ) : null}
-          {shown.agents ? (t.sent || []).map((m, i) => <SentBubble key={i} m={m} />) : null}
-          {lastText < 0 ? null : (
-            <Reply
-              key={`m${(steps[lastText] as { i: number }).i}`}
-              r={(steps[lastText] as { r: ReplyData }).r}
-              i={(steps[lastText] as { i: number }).i}
-              n={t.n}
-              main
-            />
-          )}
-          {after.length ? <div className="fl-minor">{after.map(step)}</div> : null}
+          {lay.runs.map((run, k) => (
+            <Fragment key={`run${k}`}>
+              {minor(run.minor)}
+              {k === lay.runs.length - 1 ? sent : null}
+              {run.main ? whole1(run.main) : null}
+            </Fragment>
+          ))}
+          {lay.runs.length ? null : sent}
+          {lay.after.length ? <div className="fl-minor">{lay.after.map(step)}</div> : null}
           {cmdsOn && !d ? <div className="fl-minor fl-loading">Loading commands…</div> : null}
           {lastCall ? (
             <div className="fl-minor">

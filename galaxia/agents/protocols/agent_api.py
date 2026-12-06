@@ -1,4 +1,4 @@
-"""agent_api 10.16's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
+"""agent_api 10.17's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -22,7 +22,7 @@ from galaxia.utils import rpc
 from galaxia.agents.model.plain import Base, new_dict, new_list, plain, typed
 
 INTERFACE = "agent_api"
-VERSION = "10.16"
+VERSION = "10.17"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -523,7 +523,8 @@ class Artifact(TypedDict):
 
 class Part(TypedDict):
     """A part of an event, as its harness's rules read it, whatever harness wrote it (knowledge's parts.py `parts`), by
-    `kind`: "text" (`role`: user, assistant, system), "thinking" ("" when encrypted), "call" (`id`, `name`, `input`;
+    `kind`: "text" (`role`: user, assistant, system; an agent's, the type it gave it, `message_type`: persistent_message
+    or progress_update, its marker taken off `text`), "thinking" ("" when encrypted), "call" (`id`, `name`, `input`;
     what it does and how it is shown, as its harness's rules read it: `action`, `view`; a script's `calls`), "result"
     (its call's `id`, `error`, `text`; its harness's lines about the run taken off, `shown`, and what they said: `exit`,
     `took`), "note" (`name`, `text`; what its harness's rules read of it: `said`) -- and what the agent layer's reading
@@ -559,6 +560,7 @@ class Part(TypedDict):
     loaded_by: NotRequired[str]
     files: NotRequired[CallFiles]
     sender: NotRequired[Sender]
+    message_type: NotRequired[Optional[str]]
 
 
 @dataclass

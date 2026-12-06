@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Callable, List, Optional, Tuple
 
 from galaxia.agents.context.interface import LLM, Tokenizer
-from galaxia.agents.context.interface.event_types import AGENT_MESSAGE, TOOL_CALL
+from galaxia.agents.context.interface.event_types import AGENT_MESSAGE, PERSISTENT_MESSAGE, TOOL_CALL, unmarked
 from .answers import find_objects
 from .history import Task, Turn, by_turn, locate, task_tokens
 
@@ -120,9 +120,13 @@ DESCRIPTION_KEYS = ("description", "summary", "objective", "desc")
 # ---------------------------------------------------------------- rendering
 
 def render_turn(turn: Turn) -> str:
-    """How segmentation sees a turn: the user's text, the agent's LAST reply,
-    and how many tool calls it made. No tool content."""
-    replies = [e.text for e in turn.entries[1:] if e.type == AGENT_MESSAGE and e.text.strip()]
+    """How segmentation sees a turn: the user's text, the agent's LAST reply
+    (its persistent messages, where it gave any: message_types.py), and how
+    many tool calls it made. No tool content."""
+    said = [unmarked(e.text) for e in turn.entries[1:] if e.type == AGENT_MESSAGE]
+    said = [(typed, words) for typed, words in said if (words or "").strip()]
+    kept = [words for typed, words in said if typed == PERSISTENT_MESSAGE]
+    replies = ["\n\n".join(kept)] if kept else [words for _, words in said]
     calls = sum(1 for e in turn.entries if e.type == TOOL_CALL)
     lines = [f"### turn {turn.index}", f"USER: {turn.user_text[:TURN_CHARS]}"]
     if replies:

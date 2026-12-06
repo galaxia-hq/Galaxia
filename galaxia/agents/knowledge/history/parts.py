@@ -18,7 +18,7 @@ from galaxia.agents.execution.harnesses.base import output_of as _output
 from galaxia.agents.model import agent as kept_agents
 from galaxia.agents import db as store
 from galaxia.agents import log as agent_log
-from galaxia.agents.model import event_types
+from galaxia.agents.model import event_types, message_types
 from galaxia.agents.model.agent import GroupId
 
 
@@ -59,7 +59,10 @@ def clip(value: Any, chars: int = TEXT_CHARS) -> Any:
 def parts(event_type: Optional[str], payload_json: Optional[str], text: Optional[str],
           chars: Optional[int] = TEXT_CHARS, harness: Optional[str] = None, kind: Optional[str] = None) -> List[Dict[str, Any]]:
     """An event as the transcript shows it, whatever harness wrote it: its parts, each one of
-        {"kind": "text", "role": user/assistant/system, "text"}
+        {"kind": "text", "role": user/assistant/system, "text", "message_type"?}
+                                                    an agent's words: the type it gave them (`message_type`:
+                                                    persistent_message, progress_update), its marker taken off them
+                                                    (model/message_types.py)
         {"kind": "thinking", "text"}                ("" when it is encrypted)
         {"kind": "call", "id", "name", "input", "action"?, "view"?}
                                                     a tool call (input: its object, or a string), what it does and
@@ -100,7 +103,7 @@ def parts(event_type: Optional[str], payload_json: Optional[str], text: Optional
             if event_type == "agent_reasoning":
                 out.append({"kind": "thinking", "text": words if words != payload_json else ""})
             elif words:
-                out.append({"kind": "text", "role": role, "text": words})
+                out.extend(_text(role, words))
     if chars is not None:
         for part in out:
             for k in ("text", "input", "calls", "said", "view", "shown"):
@@ -149,8 +152,20 @@ def _view(x: "harnesses.Part", role: str) -> List[Dict[str, Any]]:
     if not (x.text or "").strip():
         return []
     if x.kind in USERS or x.kind == Kind.AGENT:
-        return [{"kind": "text", "role": "system" if x.role in ("system", "developer") else role, "text": x.text}]
+        return _text("system" if x.role in ("system", "developer") else role, x.text)
     return [{"kind": "note", "name": "context", "text": x.text, "said": _reading(x)}]
+
+
+def _text(role: str, given: Optional[str]) -> List[Dict[str, Any]]:
+    """Words said in `role`, as a text part: an agent's with the type it gave them, their marker taken off
+    (model/message_types.py; nothing where the marker was all of them); anyone else's as they are."""
+    text = given or ""
+    if role != "assistant":
+        return [{"kind": "text", "role": role, "text": text}]
+    typed, words = message_types.unmarked(text)
+    if typed is None:
+        return [{"kind": "text", "role": role, "text": text}]
+    return [{"kind": "text", "role": role, "text": words, "message_type": typed}] if (words or "").strip() else []
 
 
 def _blocks_view(content: List[Any], speaker: str) -> List[Dict[str, Any]]:
@@ -163,7 +178,7 @@ def _blocks_view(content: List[Any], speaker: str) -> List[Dict[str, Any]]:
         t = b.get("type")
         if t in ("text", "input_text", "output_text"):
             if (b.get("text") or "").strip():
-                out.append({"kind": "text", "role": speaker, "text": b["text"]})
+                out.extend(_text(speaker, b["text"]))
         elif t in ("thinking", "redacted_thinking", "reasoning_text"):
             out.append({"kind": "thinking", "text": b.get("thinking") or b.get("text") or ""})
         elif t in ("tool_use", "server_tool_use"):

@@ -2085,6 +2085,8 @@ export interface components {
       kind: string;
       role?: string;
       text?: string;
+      /** @description an agent's text's: the type it gave it (persistent_message, progress_update), its marker off `text` */
+      message_type?: string | null;
       id?: string | null;
       name?: string | null;
       input?: unknown;
@@ -2210,6 +2212,9 @@ export interface components {
       /** @description (step 30) an app's note given as the agent worked (kind "app_note"), or another agent's message or a
        *     notice written while the turn ran (kind "received"): who it is from */
       sender?: components["schemas"]["Sender"];
+      /** @description an agent's message's (kind "text"): the type it gave it -- persistent_message (always shown) or
+       *     progress_update (folded once past); none where it gave none (message_types.py) */
+      message_type?: string | null;
       /** @description how many of the turn's calls came before it */
       after: number;
     };

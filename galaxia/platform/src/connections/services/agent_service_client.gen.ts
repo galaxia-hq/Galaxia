@@ -1,11 +1,11 @@
-// agent_api 10.16's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
+// agent_api 10.17's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "agent_api";
-export const VERSION = "10.16";
+export const VERSION = "10.17";
 
 /** an agent's id: the session id its harness keeps it under (ag's channel) */
 export type AgentId = string;
@@ -1180,7 +1180,8 @@ export interface Artifact {
 }
 
 /** A part of an event, as its harness's rules read it, whatever harness wrote it (knowledge's parts.py `parts`), by
- * `kind`: "text" (`role`: user, assistant, system), "thinking" ("" when encrypted), "call" (`id`, `name`, `input`; what
+ * `kind`: "text" (`role`: user, assistant, system; an agent's, the type it gave it, `message_type`: persistent_message
+ * or progress_update, its marker taken off `text`), "thinking" ("" when encrypted), "call" (`id`, `name`, `input`; what
  * it does and how it is shown, as its harness's rules read it: `action`, `view`; a script's `calls`), "result" (its
  * call's `id`, `error`, `text`; its harness's lines about the run taken off, `shown`, and what they said: `exit`,
  * `took`), "note" (`name`, `text`; what its harness's rules read of it: `said`) -- and what the agent layer's reading
@@ -1220,6 +1221,7 @@ export interface Part {
 	loaded_by?: string;
 	files?: CallFiles;
 	sender?: Sender;
+	message_type?: string | null;
 }
 
 /** One event in parts, as the transcript shows it (`event_parts`; knowledge's parts.py `event_parts`). */

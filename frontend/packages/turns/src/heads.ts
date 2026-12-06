@@ -332,7 +332,9 @@ export function pass(ctx: PassContext, evs: Ev[], carry: Carry | null, final: bo
         // what it made for the user to look at (a page it published): the turn's, and a card where its call came back
         if (p.artifacts?.length) keep(head, p.artifacts, order.length, e.at, e.row);
       } else if (p.kind === "text" && p.role === "assistant" && strip(p.text || "")) {
-        (head.replies as Obj[]).push({ kind: "text", text: p.text, _o: order.length });
+        // its words, and the type it gave them (persistent_message, progress_update: knowledge's parts.py)
+        const typed = p.message_type ? { message_type: p.message_type } : {};
+        (head.replies as Obj[]).push({ kind: "text", text: p.text, ...typed, _o: order.length });
         head.now = head.last = null;
         // a visualization it drew live in this reply: the turn's (shown where it is, no card of its own)
         if (p.artifacts?.length) keep(head, p.artifacts, order.length, e.at, e.row);

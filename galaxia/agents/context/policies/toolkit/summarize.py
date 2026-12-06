@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from typing import List
 
 from galaxia.agents.context.interface import LLM
-from galaxia.agents.context.interface.event_types import AGENT_MESSAGE, TOOL_CALL, TOOL_OUTPUT
+from galaxia.agents.context.interface.event_types import AGENT_MESSAGE, TOOL_CALL, TOOL_OUTPUT, unmarked
 from .answers import find_object, pairs
 from .history import Task, Turn
 
@@ -156,8 +156,8 @@ def render_turn_full(turn: Turn) -> str:
             lines.append(f"[tool call] {e.text[:3000]}")
         elif e.type == TOOL_OUTPUT:
             lines.append(f"[tool output] {e.text[:750]}")
-        elif e.type == AGENT_MESSAGE and e.text.strip():
-            lines.append(f"AGENT: {e.text[:4000]}")
+        elif e.type == AGENT_MESSAGE and (unmarked(e.text)[1] or "").strip():
+            lines.append(f"AGENT: {(unmarked(e.text)[1] or '')[:4000]}")   # (its words, the marker of its type off)
     return "\n".join(lines)
 
 
