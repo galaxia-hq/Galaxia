@@ -118,6 +118,9 @@ export interface Start {
   sender?: Sender;
 }
 
+/** The kind of a row another's message given as a turn ran makes among the turn's replies (`givenAsRow`). */
+export const RECEIVED = "received";
+
 /** Whether a message is given to the agent as a row of the turn it came in, not a turn of its own: one written while
  * the turn ran (Kind.MID_TURN) that is not the user's -- another actor's or a coordinator agent's, an app's notice, a
  * watch's news (an app carrying the user's own words aside: theirs). The turn went on with it, the agent working as
@@ -266,8 +269,17 @@ export function pass(ctx: PassContext, evs: Ev[], carry: Carry | null, final: bo
     const head: Obj = cur ? cur.head : { replies: [], now: null, last: null };
     const acts = cur ? cur.acts : new Map<string, Act>();
     if (e.at && ((head.end as number) || 0) < e.at) head.end = e.at;
-    // another's message written as the turn ran (givenAsRow): a row of the turn, where it came, who it is from
-    if (given) (head.replies as Obj[]).push({ kind: "received", sender: given, _o: order.length });
+    // another's message written as the turn ran (givenAsRow): a row of the turn, where it came, who it is from; and
+    // the stored message's row, time and words (`message`), which the view links its send by (chat.ts's `messages`)
+    if (given)
+      (head.replies as Obj[]).push({
+        kind: RECEIVED,
+        sender: given,
+        row_id: e.row,
+        at: e.at,
+        message: e.stored ? e.stored[1] : userTexts(e.parts)[0] || "",
+        _o: order.length,
+      });
     e.parts.forEach((p, k) => {
       if (p.kind === "call") {
         order.push([cur, { part: p, at: e.at }]);

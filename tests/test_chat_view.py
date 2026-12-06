@@ -10,6 +10,7 @@ import copy
 import json
 import os
 import sys
+import tempfile
 import unittest
 from datetime import datetime, timezone
 
@@ -216,6 +217,119 @@ class PastedHeldTest(unittest.TestCase):
         # (step 30) written while the turn ran, a turn of its own as any message, not stacked on the turn's
         self.assertEqual((got["turns"][-1]["text"].strip(), got["turns"][-1]["more"]), (self.WORDS, []))
 
+
+class DeliveredMidTurnTest(unittest.TestCase):
+    """A message another actor or a coordinator agent sent while the agent's turn ran (heads.ts's `givenAsRow`: a
+    "received" row of that turn, not a turn of its own), delivered, stored and linked to its send (`chat_stored`): its
+    send is no longer pending -- not waiting as the turn works, no turn opening once it is over -- read fresh, or from a
+    view kept before received rows said which message they were (a restart, no FORMAT read again)."""
+
+    WORKING = {"code": "running", "turn_over": False, "as_of": 0, "sent": [], "queued": []}
+    OVER = {"code": "idle", "turn_over": True, "as_of": 0, "sent": [], "queued": []}
+    SENDER = {"from": "coordinator", "id": "c-1", "name": None, "over": "g", "text": "Go on with (1) first."}
+    WORDS = 'Message from the coordinator agent over "g":\n\nGo on with (1) first.'
+    #: how Claude Code gives the model a message written as its turn ran
+    WRAPPED = ("The user sent a new message while you were working:\n{0}\n\nThis is how Claude Code surfaces messages "
+               "the user sends mid-turn -- within the running turn. Address the message above as you continue this turn.")
+
+    def put(self, conn, channel, kind, payload, at, text=None, props=None):
+        conn.execute("INSERT OR IGNORE INTO event_types (name, created_at) VALUES (?, '')", (kind,))
+        stamp = datetime.fromtimestamp(at, timezone.utc).isoformat()
+        cols = {"p_kind": None, "p_words": None, **(props or {})}
+        cur = conn.execute(
+            "INSERT INTO events (inserted_at, event_id, event_type_id, payload_json, tokens, text, p_channel, p_kind, "
+            "p_words) SELECT ?, ?, event_type_id, ?, 0, ?, ?, ?, ? FROM event_types WHERE name = ?",
+            (stamp, f"{kind}:{at}", json.dumps(payload), text, channel, cols["p_kind"], cols["p_words"], kind))
+        return cur.lastrowid
+
+    def deliver(self, conn, channel, cid, words, at, mid_turn=True):
+        """`words` sent through Galaxia at `at` (cid `cid`) and stored a moment after -- written as the turn ran
+        (`mid_turn`), wrapped as Claude Code gives it, else a turn's first message: its row."""
+        sent = {"at": at, "cid": cid, "text": words}
+        self.put(conn, channel, "chat_sending", sent, at)
+        self.put(conn, channel, "chat_sent", sent, at)
+        self.put(conn, channel, "delivered", dict(sent, sender=dict(self.SENDER, text=words)), at)
+        queued = f"{at}.0a0b"
+        if mid_turn:
+            self.put(conn, channel, "message_queued", {"at": at + 0.2, "queued": queued, "text": words,
+                                                       "words": words, "joins_after": at + 1.2}, at + 0.2)
+        text = self.WRAPPED.format(words) if mid_turn else words
+        row = self.put(conn, channel, "user_message", {"content": [{"text": text, "type": "text"}], "role": "user"},
+                       at + 3.0, text, {"p_kind": "mid_turn", "p_words": words} if mid_turn else None)
+        self.put(conn, channel, "chat_stored", {"cid": cid, "row": row}, at + 3.0)
+        how = {"how": "mid_turn", "joins": True, "queued": queued} if mid_turn else \
+            {"how": "prompt", "joins": False, "queued": None}
+        self.put(conn, channel, "message_sent", dict(how, at=at + 3.5, text=words, words=words, written=at + 0.2),
+                 at + 3.5)
+        return row
+
+    def run_at_end(self):
+        run = chat_replay.load("claude-tool-call")
+        conn = chat_replay.at_end(run)
+        return run["channel"], conn, chat_backend.view(conn, run["channel"], None)["turns"][-1]["at"]
+
+    def view(self, conn, channel, at, now, mode="fresh"):
+        return chat_backend.backend().view(conn, channel, None, at, mode=mode, now=now)
+
+    def received(self, v):
+        return [r for r in v["turns"][-1]["replies"] if r["kind"] == "received"]
+
+    def assert_none_pending(self, v, state):
+        self.assertEqual((v["current"]["state"], v["opening"], v["waiting"]), (state, None, []))
+
+    def test_its_send_is_not_pending_as_the_turn_works_nor_a_turn_opening_once_it_is_over(self):
+        channel, conn, at = self.run_at_end()
+        row = self.deliver(conn, channel, "chat:c9", self.WORDS, at + 5.0)
+        for now, state in ((self.WORKING, "working"), (self.OVER, "done")):
+            v = self.view(conn, channel, at + 20.0, now)
+            self.assert_none_pending(v, state)
+            self.assertEqual([(r.get("row_id"), r.get("message")) for r in self.received(v)], [(row, self.WORDS)])
+
+    def test_a_turn_it_started_and_one_written_as_it_ran_each_their_own_send(self):
+        """(9ba688f0) a turn another agent started is headed by it, its message the turn's first row (Chat's panel):
+        that message is the turn's own, linked as any turn's; the one written as it ran a received row of it."""
+        channel, conn, at = self.run_at_end()
+        first = self.deliver(conn, channel, "chat:c1", "Start on (1).", at + 60.0, mid_turn=False)
+        second = self.deliver(conn, channel, "chat:c2", self.WORDS, at + 70.0)
+        for now, state in ((self.WORKING, "working"), (self.OVER, "done")):
+            v = self.view(conn, channel, at + 90.0, now)
+            last = v["turns"][-1]
+            self.assert_none_pending(v, state)
+            self.assertEqual((last["row_id"], last["cid"], last["sender"]["from"]), (first, "chat:c1", "coordinator"))
+            self.assertEqual([r.get("row_id") for r in self.received(v)], [second])
+
+    def test_a_view_kept_before_its_received_rows_said_their_message_none_pending_after_a_restart(self):
+        """What Chat's backend kept at FORMAT 6 before this (a received row: who it is from alone), read back as a
+        restart does: the latest turns are read again (heads.ts's TAIL_TURNS), so no FORMAT is read again for it."""
+        channel, conn, at = self.run_at_end()
+        self.deliver(conn, channel, "chat:c8", self.WORDS, at + 5.0)                 # in a turn kept (carried)
+        self.deliver(conn, channel, "chat:c1", "Start on (1).", at + 60.0, mid_turn=False)
+        self.deliver(conn, channel, "chat:c9", "And (2).", at + 70.0)                 # in the latest, read again
+        b = chat_backend.backend()
+        b.request(conn, channel, {"op": "steps", "tail": 1, "step": 1})    # what is kept moved on every turn
+        try:
+            self.view(conn, channel, at + 90.0, self.WORKING)
+            with tempfile.TemporaryDirectory() as tmp:
+                path = os.path.join(tmp, "kept.json")
+                b.request(conn, channel, {"op": "save", "path": path})
+                with open(path) as fh:
+                    kept = json.load(fh)
+                old = 0
+                for h in (kept.get("carry") or {}).get("heads") or []:
+                    for r in h.get("replies") or []:
+                        if r.get("kind") == "received":
+                            old += 1
+                            for key in ("row_id", "at", "message"):
+                                r.pop(key, None)
+                self.assertEqual(old, 1)                                     # the earlier turn's, carried
+                with open(path, "w") as fh:
+                    json.dump(kept, fh)
+                for mode in ("back", "restart"):
+                    for now, state in ((self.WORKING, "working"), (self.OVER, "done")):
+                        self.assertTrue(b.request(conn, channel, {"op": "load", "path": path})["loaded"])
+                        self.assert_none_pending(self.view(conn, channel, at + 90.0, now, mode), state)
+        finally:
+            b.request(conn, channel, {"op": "steps", "tail": 4, "step": 8})
 
 class OnEscTest(unittest.TestCase):
     """agent_records.py's `on_esc`: Claude Code's record of a call hung up on, its message "Hello" sent as a turn's first at 10.0,

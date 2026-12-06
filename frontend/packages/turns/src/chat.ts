@@ -6,7 +6,7 @@
 //   {turns, turns_from, turns_count, opening, current, waiting, taken_back, version}: as chat_view.py's module doc says;
 //   and `artifacts`, what the agent made for the user to look at in all its turns (artifacts.ts's sessionArtifacts).
 import { HarnessRecord, interrupts, onEsc, recordOf, sentAgain, stopOn, takenBack, HUNG_UP, ESC_FACTS } from "./esc.ts";
-import type { Head, Held } from "./heads.ts";
+import { RECEIVED, type Head, type Held } from "./heads.ts";
 import { FACTS_READ, type Store } from "./store.ts";
 import { linked, linksOf, RECORD_READ, sends, type Send } from "./sends.ts";
 import { said, strip } from "./text.ts";
@@ -139,12 +139,17 @@ export function took(
   return again && !newer;
 }
 
+/** The messages stored in `turns`: each turn's own, those stacked on it (`more`), and another's given as it ran (a
+ * "received" row, heads.ts's givenAsRow) -- each [row, words, when], which the sends shown pending are matched to. */
 function messages(turns: Head[]): Message[] {
   const out: Message[] = [];
   for (const t of turns) {
     out.push([t.row_id ?? null, (t.text as string) || "", (t.at as number | null) ?? null]);
     for (const m of (t.more as Obj[]) || [])
       out.push([(m.row_id as number | null) ?? null, (m.text as string) || "", (m.at as number | null) ?? null]);
+    for (const r of (t.replies as Obj[]) || [])
+      if (r.kind === RECEIVED && typeof r.row_id === "number")
+        out.push([r.row_id, (r.message as string) || "", (r.at as number | null) ?? null]);
   }
   return out;
 }
