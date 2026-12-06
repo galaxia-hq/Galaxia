@@ -715,16 +715,24 @@ def view_of(name: str, inp, ask: Optional[dict] = None) -> dict:
 TASK_CREATED = re.compile(r"Task #(\w+) created")
 
 
+#: How long after its task list's last item is completed Claude Code clears the whole list itself, with no call of its own
+#: (its terminal's list watcher, 2.1.337: it waits this long, checks every item is still completed, then deletes them;
+#: a change in between keeps the list). A TaskCreate after that starts a new list, its numbers going on (#4 after #1-3).
+DONE_CLEARED_AFTER = 5.0
+
+
 def todos_of(call: Optional[ToolCall], output: Optional[str]) -> Optional[Dict[str, Any]]:
     """What a call of its task tools did to the agent's own list (Facts.TODOS), once its result came back with no error:
-    TaskCreate an item added (its id, from the result), TaskUpdate one changed by its id (status "deleted": gone),
-    TodoWrite the whole list set; None: no such call, or one that says nothing of the list."""
+    TaskCreate an item added (its id, from the result; the list it clears itself once done, DONE_CLEARED_AFTER),
+    TaskUpdate one changed by its id (status "deleted": gone), TodoWrite the whole list set; None: no such call, or one
+    that says nothing of the list."""
     if call is None or not isinstance(call.input, dict):
         return None
     i = call.input
     if call.name == "TaskCreate":
         m = TASK_CREATED.search(output or "")
-        return {"op": "add", "item": todo_item(m.group(1), i.get("subject"), i.get("activeForm"))} if m else None
+        return {"op": "add", "item": todo_item(m.group(1), i.get("subject"), i.get("activeForm")),
+                "done_cleared_after": DONE_CLEARED_AFTER} if m else None
     if call.name == "TaskUpdate" and i.get("taskId") not in (None, ""):
         changed: Dict[str, Any] = {"op": "update", "id": str(i["taskId"])}
         if i.get("status"):

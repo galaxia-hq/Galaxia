@@ -411,7 +411,7 @@ class DerivedTest(unittest.TestCase):
         got = [(k, d) for t, k, d in self.facts(calls, results) if t == "todos"]
         self.assertEqual(got, [
             ("todos.c1", {"op": "add", "item": {"id": "3", "text": "Write the parser", "active_form": "Writing the parser",
-                                                "status": "pending"}}),
+                                                "status": "pending"}, "done_cleared_after": 5.0}),
             ("todos.c2", {"op": "update", "id": "3", "status": "in_progress"}),
             ("todos.c3", {"op": "set", "items": [{"id": "1", "text": "A", "active_form": "Doing A", "status": "completed"},
                                                  {"id": "2", "text": "B", "active_form": None, "status": "pending"}]})])

@@ -76,9 +76,10 @@ TASK_STARTED = "task_started"        # a background task it went on without
 TASK_ENDED = "task_ended"
 TASK_ACTIVITY = "task_activity"
 #: (step 30) a change of the agent's own list of what it plans to do -- its harness's task tools' (Claude Code's
-#: TaskCreate, TaskUpdate, TodoWrite; Codex's update_plan): {op: "set" (items, the whole list), "add" (item), "update"
-#: (id, and what changed: status, text, active_form; status "deleted": gone)}, each item {id, text, active_form, status:
-#: "pending", "in_progress", "completed"} -- not its background tasks (TASK_STARTED's)
+#: TaskCreate, TaskUpdate, TodoWrite; Codex's update_plan): {op: "set" (items, the whole list), "add" (item; and
+#: done_cleared_after, seconds, where the harness clears a list all completed itself: the item then starts a new list),
+#: "update" (id, and what changed: status, text, active_form; status "deleted": gone)}, each item {id, text, active_form,
+#: status: "pending", "in_progress", "completed"} -- not its background tasks (TASK_STARTED's)
 TODOS = "todos"
 #: The executor app's record of a command run, in the channel of the agent that ran it (step 23): its `call`, the agent's
 #: tool call that started it -- a background command's end, where a stand-in started it, as Claude Code's notice of its

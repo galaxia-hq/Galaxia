@@ -923,9 +923,11 @@ class Facts:
         name               text, by (the harness's name): the harness's own name for the session, as it made it --
                            the same event a proxy hook records of a title the harness asked for (records.py's `name`)
         todos              (step 30) its own list of what it plans to do, changed by its task tools: op ("set": items,
-                           the whole list; "add": item; "update": id and what changed -- status, text, active_form;
-                           status "deleted": gone), each item {id, text, active_form (what it says as it does it), status
-                           ("pending", "in_progress", "completed")} -- not a background task
+                           the whole list; "add": item, and done_cleared_after if the harness clears a list itself, with
+                           no call to say so, that many seconds after its items are all completed -- the item then starts
+                           a new list; "update": id and what changed -- status, text, active_form; status "deleted":
+                           gone), each item {id, text, active_form (what it says as it does it), status ("pending",
+                           "in_progress", "completed")} -- not a background task
     """
     MESSAGE_QUEUED = event_types.MESSAGE_QUEUED          # each the agent layer's event type (its catalog)
     MESSAGE_SENT = event_types.MESSAGE_SENT

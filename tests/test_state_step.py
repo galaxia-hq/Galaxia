@@ -523,6 +523,42 @@ class TodosTest(unittest.TestCase):
         self.assertEqual(says(s)["todos"], s.todos)                       # what the state says, as its versions tell it
         self.assertGreaterEqual(s.todos_at, before)
 
+    def test_an_item_after_its_harness_cleared_a_done_list_starts_a_new_one(self):
+        """Claude Code clears a list all completed itself, `done_cleared_after` seconds on, with no call to say so: an
+        item added after that starts a new list; one added sooner, while an item is not done, or by a harness that does
+        not clear its list (no `done_cleared_after`), joins the list."""
+        item = lambda i, status="pending": {"id": i, "text": f"Step {i}", "active_form": None, "status": status}
+        add = lambda ch, i, after=1.0, **more: ch.fact("todos", after=after, op="add", item=item(i), **more)
+        done = lambda ch, i, after=1.0: ch.fact("todos", after=after, op="update", id=i, status="completed")
+        ids = lambda s: [i["id"] for i in s.todos]
+
+        def finished(**more):
+            ch = Channel()
+            ch.turn()
+            for i in ("1", "2"):
+                add(ch, i, **more)
+            for i in ("1", "2"):
+                done(ch, i)
+            return ch
+
+        ch = finished(done_cleared_after=5.0)                       # a later turn, long after: the old list is gone
+        self.assertEqual(ids(add(ch, "3", after=60.0, done_cleared_after=5.0)), ["3"])
+        self.assertEqual(ids(add(ch, "4", after=60.0, done_cleared_after=5.0)), ["3", "4"])   # "3" not done: kept
+        ch = finished(done_cleared_after=5.0)                       # added with the last done (one batch): kept
+        self.assertEqual(ids(add(ch, "3", after=0.0, done_cleared_after=5.0)), ["1", "2", "3"])
+        ch = finished(done_cleared_after=5.0)                       # sooner than it clears: kept
+        self.assertEqual(ids(add(ch, "3", after=4.0, done_cleared_after=5.0)), ["1", "2", "3"])
+        ch = finished(done_cleared_after=5.0)                       # exactly then: gone
+        self.assertEqual(ids(add(ch, "3", after=5.0, done_cleared_after=5.0)), ["3"])
+        ch = finished()                                             # a harness that never clears it: kept
+        self.assertEqual(ids(add(ch, "3", after=60.0)), ["1", "2", "3"])
+        ch = Channel()                                              # an item still to do: kept, however long
+        ch.turn()
+        add(ch, "1", done_cleared_after=5.0)
+        add(ch, "2", done_cleared_after=5.0)
+        done(ch, "1")
+        self.assertEqual(ids(add(ch, "3", after=60.0, done_cleared_after=5.0)), ["1", "2", "3"])
+
 
 class FailingTest(unittest.TestCase):
     def test_a_failing_call_tried_again_then_given_up(self):

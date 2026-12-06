@@ -11444,6 +11444,10 @@ harness's task tools, not its background tasks -- is part of its state, worked o
   Code's rules (claude/transcript.py `todos_of`, in `derived`): TaskCreate adds, its id read from its result ("Task #N
   created"); TaskUpdate changes one by its id; TodoWrite sets the whole list -- each once its result came back with no
   error, a batch's changes in the order their calls were written (results come back as their calls end, side by side).
+  Claude Code clears its list itself, with no call to say so, 5 s after its last item is completed (its terminal's list
+  watcher); so its TaskCreate's add carries `done_cleared_after` (claude/transcript.py DONE_CLEARED_AFTER), and an item
+  added to a list all completed and unchanged that long starts a new one (step.py `_cleared`) -- the old items gone, as
+  from its terminal.
   Codex's (codex/record.py `todos_of_plan`): each update_plan sets the whole list.
 - **The state keeps it** (knowledge/state/step.py `_todos`; Memory `todos`, `todos_at`, last; AgentState and SAYS
   `todos`, `todos_at`): the list and when it last changed, on the actor's record and in AgentNow (TodoItem).

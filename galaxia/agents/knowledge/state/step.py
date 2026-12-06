@@ -451,8 +451,9 @@ TODOS_KEPT = 100
 
 
 def _todos(m: Memory, p: Dict[str, Any], at: Optional[float]) -> None:
-    """(step 30) Its own list changed by its task tools (event_types.TODOS): set whole, an item added, or one changed
-    by its id (status "deleted": gone); when it changed remembered (`at`, the event's)."""
+    """(step 30) Its own list changed by its task tools (event_types.TODOS): set whole, an item added (to a new list
+    where its harness had cleared the old one, `_cleared`), or one changed by its id (status "deleted": gone); when it
+    changed remembered (`at`, the event's)."""
     op = p.get("op")
     items: List[Dict[str, Any]] = [dict(cast(Dict[str, Any], i)) for i in m.todos]
     given: Any = p.get("items")
@@ -460,6 +461,8 @@ def _todos(m: Memory, p: Dict[str, Any], at: Optional[float]) -> None:
         items = [dict(cast(Dict[str, Any], i)) for i in cast(List[Any], given) if isinstance(i, dict)]
     elif op == "add" and isinstance(p.get("item"), dict):
         new: Dict[str, Any] = dict(cast(Dict[str, Any], p["item"]))
+        if _cleared(items, p.get("done_cleared_after"), m.todos_at, at):
+            items = []
         items = [i for i in items if i.get("id") != new.get("id")] + [new]
     elif op == "update" and p.get("id") is not None:
         key = str(p["id"])
@@ -473,6 +476,15 @@ def _todos(m: Memory, p: Dict[str, Any], at: Optional[float]) -> None:
         return
     m.todos = items[-TODOS_KEPT:]
     m.todos_at = at
+
+
+def _cleared(items: List[Dict[str, Any]], after: Any, last: Optional[float], at: Optional[float]) -> bool:
+    """Whether its harness had cleared its list itself, with no call to say so, before an item came (Claude Code clears
+    one whose items are all completed, `after` seconds on -- the add's `done_cleared_after`): every item completed, and
+    the list unchanged since for at least that long."""
+    if not items or isinstance(after, bool) or not isinstance(after, (int, float)) or last is None or at is None:
+        return False
+    return all(i.get("status") == "completed" for i in items) and at - last >= after
 
 
 def _task(m: Memory, kind: str, p: Dict[str, Any]) -> None:
