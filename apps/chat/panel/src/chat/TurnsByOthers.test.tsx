@@ -1,8 +1,8 @@
 // A turn a message not the user's started, and one given to the agent as a turn ran, as the page draws them: a turn
-// another actor, a coordinator agent, an app's notice or a watch's news started drawn as the user's -- its message in a
-// bubble with who it is from, folded as the user's, a click on it showing it (Turn.tsx, Bubble.tsx's OtherWords);
-// another's message given as a turn ran, a row among its replies (Reply.tsx's RECEIVED), folded behind its + with the
-// rest.
+// another actor, a coordinator agent, an app's notice or a watch's news started -- at its head who started it, folded to
+// that line as the user's turns are, a click on it showing it, the message itself its first row as its switch says
+// (Turn.tsx, Bubble.tsx's StartedBy); another's message given as a turn ran, a row among its replies (Reply.tsx's
+// RECEIVED), folded behind its + with the rest.
 import { act } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { actorOf, gathererOf, homeOf, replyOf } from "../core/api/testing";
@@ -32,43 +32,52 @@ const by = (from: "actor" | "coordinator", text: string, id: string | null = nul
 });
 
 describe("a turn not the user's", () => {
-  it("draws a turn another agent started as the user's: a bubble with its sender's avatar and name, its files button, folded as the user's and shown by a click", () => {
+  it("heads a turn another agent started with who started it, its sender's avatar beside, its files button; folded to that line, a click showing it -- the message its first row", () => {
     const ts = turns(8);
     ts[4] = turn(4, by("coordinator", "Rebase onto main."));
     ts[7] = turn(7, by("actor", "Done with the parser.", "abc12345-6789"));
     const { page } = testPage(ts, { home: home() });
     const node = page.draw();
-    // before the latest two answered: folded to its message, as the user's turns are
+    // before the latest two answered: folded to its head, as the user's turns are
     expect(node.querySelector("#fl-turn-4")!.className).toBe("fl-turn folded");
     expect(node.querySelector("#fl-turn-7")!.className).toBe("fl-turn on");
-    for (const [n, name, words] of [
-      [4, "Coordinator agent", "Rebase onto main."],
-      [7, "Fixer", "Done with the parser."],
+    for (const [n, name] of [
+      [4, "Coordinator agent"],
+      [7, "Fixer"],
     ] as const) {
       const head = node.querySelector(`#fl-turn-${n} > .fl-head`)!;
       expect(head.className).toBe("fl-head by-other");
       const bubble = head.querySelector(":scope > .fl-user")!;
       expect(bubble.className).toBe("fl-user other agent");
+      expect(bubble.querySelector(".other-said")!.textContent).toBe(`${name} started a turn`);
       expect(bubble.querySelector(".other-from")!.textContent).toBe(name);
-      expect(bubble.querySelector(".other-words")!.textContent).toBe(words);
-      expect(bubble.querySelector("details.actor-msg")).toBeNull(); // (no row: the turn's own message)
+      expect(bubble.querySelector("details")).toBeNull(); // (its words not in it: the turn's first row)
       expect(head.querySelector(".fl-files-btn")).not.toBeNull();
     }
     // its sender's avatar beside it (Bubble.tsx's FaceDot): Fixer's owl; no picture of the coordinator here, its dot
     const face = node.querySelector("#fl-turn-7 .fl-user.other > .dot.face img")!;
     expect(face.getAttribute("src")).toContain("owl");
     expect(node.querySelector("#fl-turn-4 .fl-user.other > .dot")!.textContent).toBe("●");
-    // a click on an earlier one shows it whole; the latest takes none
+    // the latest: the message its first row, as one given as it ran -- then the reply
+    const row = node.querySelector<HTMLDetailsElement>("#fl-r-7--1")!;
+    expect(row.className).toBe("fl-reply actor-msg");
+    expect(row.querySelector("summary .first")!.textContent).toBe("Done with the parser.");
+    expect(row.querySelector(".msg-route")!.textContent).toBe("From Fixer to this actor");
+    expect([...node.querySelectorAll("#fl-turn-7 [id^='fl-']")].map((e) => e.id)).toEqual(["fl-r-7--1", "fl-m-7-0"]);
+    // folded: its head alone; a click on an earlier one shows it whole, its message first; the latest takes none
     const folded = node.querySelector<HTMLElement>("#fl-turn-4 .fl-head > .fl-user")!;
     expect([folded.getAttribute("role"), folded.getAttribute("aria-expanded")]).toEqual(["button", "false"]);
+    expect(folded.title).toBe("Show this turn");
     expect(node.querySelector("#fl-turn-4 .fl-reply")).toBeNull();
     act(() => folded.click());
     expect(node.querySelector("#fl-turn-4")!.className).toBe("fl-turn shown");
+    expect(folded.title).toBe("Fold this turn");
+    expect(node.querySelector("#fl-r-4--1 summary .first")!.textContent).toBe("Rebase onto main.");
     expect(node.querySelector("#fl-m-4-0 .md")!.textContent!.trim()).toBe("Answer 4");
     expect(node.querySelector("#fl-turn-7 .fl-head > .fl-user")!.getAttribute("role")).toBeNull();
   });
 
-  it("draws a turn an app's notice or a watch's news started as the user's too: a bubble with the notices' mark, who it is from, its files button, folded and shown by a click", () => {
+  it("heads a turn an app's notice or a watch's news started with who started it too: the notices' mark, its files button, folded and shown by a click -- the notice its first row", () => {
     const ts = turns(8);
     ts[4] = turn(4, {
       text: "Background command ended.",
@@ -77,7 +86,7 @@ describe("a turn not the user's", () => {
         id: "executor",
         name: null,
         kind: "command_ended",
-        fields: {},
+        fields: { how: "Finished", command: "make", result: "exit 0 after 3 s" },
         text: "Background command ended.",
       },
     });
@@ -87,9 +96,9 @@ describe("a turn not the user's", () => {
     });
     const { page } = testPage(ts);
     const node = page.draw();
-    for (const [n, from] of [
-      [4, "Executor"],
-      [5, "Galaxia (watch 3) · Actor abc is done · its turn is over"],
+    for (const [n, from, first] of [
+      [4, "Executor", "Finished: make · exit 0 after 3 s"],
+      [5, "Galaxia (watch 3)", "Actor abc is done · its turn is over"],
     ] as const) {
       const t = node.querySelector(`#fl-turn-${n}`)!;
       expect(t.className).toBe("fl-turn folded"); // before the latest two answered: folded, as the user's are
@@ -101,11 +110,13 @@ describe("a turn not the user's", () => {
         "button",
         "fl-user other notice",
       ]);
-      expect(message.querySelector(".other-from")!.textContent).toContain(from);
-      expect(message.querySelector("details")).toBeNull(); // (no row: the turn's own message)
+      expect(message.querySelector(".other-said")!.textContent).toBe(`${from} started a turn`);
+      expect(message.querySelector("details")).toBeNull(); // (its words not in it: the turn's first row)
       expect(head.querySelector(".fl-files-btn")).not.toBeNull();
+      expect(t.querySelector(".fl-reply")).toBeNull(); // folded: its head alone
       act(() => message.click());
       expect(t.className).toBe("fl-turn shown");
+      expect(t.querySelector(`#fl-r-${n}--1.actor-msg.notice summary .first`)!.textContent).toBe(first);
       expect(t.querySelector(`#fl-m-${n}-0 .md`)!.textContent!.trim()).toBe(`Answer ${n}`); // its reply shown
     }
   });
