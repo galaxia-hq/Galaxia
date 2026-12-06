@@ -96,6 +96,7 @@ from aiohttp import ClientSession, ClientTimeout, web
 from galaxia.utils import imports
 from galaxia.utils.logstamp import stamped
 from galaxia.utils.processes import peer, recorded
+from .message_markers import Markers, Stripper
 from .trace import ModelTrace, response_of, streamed_of
 
 HOP = {"host", "content-length", "transfer-encoding", "connection", "content-encoding", "accept-encoding"}
@@ -330,12 +331,15 @@ def input_tokens_of(raw: bytes) -> Optional[int]:
 
 def make_app(upstream: str, hook: Callable, log_dir: Optional[str] = None,
              trace_root: Optional[str] = None, thread_headers=(), routes=(),
-             port: Optional[int] = None) -> web.Application:
+             port: Optional[int] = None, markers: Optional[Markers] = None) -> web.Application:
     """The hook server as an aiohttp application forwarding to `upstream`
     (e.g. http://127.0.0.1:4011); each of `routes` (a callable given the application: `--routes`) adds its own
     routes, served before the relay's. `port`: the one it serves on, told to the hook's `started` (if it has one)
-    before it serves."""
+    before it serves. `markers`: the message types' markers taken off answers and put back on requests
+    (message_markers.py; None: the home's, GALAXIA_HOME's run/message_markers.jsonl)."""
     counter = itertools.count(1)
+    if markers is None:
+        markers = Markers.of_home(os.environ.get("GALAXIA_HOME") or None)
     trace = ModelTrace(trace_root) if trace_root else None
     senders = {}                                # connection -> its process: found once, on its first request
 
@@ -373,6 +377,9 @@ def make_app(upstream: str, hook: Callable, log_dir: Optional[str] = None,
             body = json.loads(raw) if raw else None
         except ValueError:
             body = None                                    # not JSON (e.g. compressed): as it is
+        # the message types' markers taken off answers before the harness saw them, put back on what it carries of
+        # them (message_markers.py): the request as it would have been had it seen them
+        restored = markers.restore(label or "", body) if request.method == "POST" else False
         given = Request(request.method, path_qs.split("?", 1)[0], label, dict(request.headers), body, limit,
                         upstream=upstream, process=sender(request), run=run, config=config, actor=actor)
         try:
@@ -387,6 +394,8 @@ def make_app(upstream: str, hook: Callable, log_dir: Optional[str] = None,
         if new is not None:
             raw = json.dumps(new).encode()
             record.update(body_in=body, body_out=new)
+        elif restored:
+            raw = json.dumps(body).encode()
         print(f"#{n:04d} {request.method} {request.path_qs} {'hooked' if new is not None else 'passed through'}",
               flush=True)
         if log_dir and new is not None:
@@ -422,6 +431,10 @@ def make_app(upstream: str, hook: Callable, log_dir: Optional[str] = None,
                     resp = web.StreamResponse(status=up.status, headers={
                         k: v for k, v in up.headers.items() if k.lower() not in HOP})
                     await resp.prepare(request)
+                    # an answer's text as the harness is given it: each text block's marker taken off (its words
+                    # and the marker kept, to put it back on the next request); the answer kept below as it came
+                    strip = Stripper(lambda words, marker: markers.add(label or "", words, marker)) \
+                        if status == 200 and "text/event-stream" in up.headers.get("Content-Type", "") else None
                     tail = b""
                     while True:
                         chunk = await next_bytes(up, request)
@@ -431,7 +444,9 @@ def make_app(upstream: str, hook: Callable, log_dir: Optional[str] = None,
                             given.answer_started = time.time()
                         if answer is not None:
                             answer.append(chunk)
-                        await resp.write(chunk)
+                        out = strip.feed(chunk) if strip is not None else chunk
+                        if out:
+                            await resp.write(out)
                         if given.answer_reached != "text":    # what of it the harness has, in words
                             seen = tail + chunk
                             given.answer_reached = next((what for words, what in REACHED if words.search(seen)
@@ -459,6 +474,8 @@ def make_app(upstream: str, hook: Callable, log_dir: Optional[str] = None,
                                 await result
                         except Exception as exc:  # noqa: BLE001 - never breaks the answer
                             print(f"#{n:04d} before_end failed: {exc!r}", file=sys.stderr, flush=True)
+                    if strip is not None and (held := strip.end()):
+                        await resp.write(held)                # (a text's start held to its end: as it came)
                     try:
                         await resp.write_eof()
                     except ConnectionResetError:              # the harness hung up once it had the whole answer

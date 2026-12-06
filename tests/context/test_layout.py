@@ -338,13 +338,15 @@ class RoutingTest(unittest.TestCase):
                 self.assertNotIn(f'"{name}"', source, f"{rel(path)} names {name}")
 
     def test_the_relay_builds_on_no_other_tool(self):
-        """The relay (relay.py, trace.py) knows HTTP alone: of the tools it imports nothing but its own trace.py."""
-        for name in ("relay.py", "trace.py"):
+        """The relay (relay.py, trace.py, message_markers.py) knows HTTP alone: of the tools it imports nothing but its
+        own trace.py and message_markers.py (a message type's marker kept out of the harness's answer: the stream's)."""
+        for name in ("relay.py", "trace.py", "message_markers.py"):
             path = os.path.join(REPO, M_DIR, name)
             for level, module in imports_of(path):
                 self.assertFalse(level == 0 and module.startswith("integrations"), f"{rel(path)} imports {module}")
                 if level:
-                    self.assertEqual((level, module), (1, "trace"), f"{rel(path)} imports {'.' * level}{module}")
+                    self.assertIn((level, module), ((1, "trace"), (1, "message_markers")),
+                                  f"{rel(path)} imports {'.' * level}{module}")
 
     def test_an_orchestrator_reaches_its_adaptor_only_through_its_adaptor_class(self):
         for harness in ("pi", "opencode"):
