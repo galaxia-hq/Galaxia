@@ -30,9 +30,24 @@
 // - A WINDOW OF ITS OWN'S PAGE: the platform's own page, its address saying what it started with (`?window=<spec>`),
 //   its layout kept in the window's own storage (core/store/layout.ts), never the main window's. Its last tab closed
 //   (tabs.ts's closeShown), the window closes; closed, its tabs close with it (its actors, its apps go on).
-// Another kind -- a link opened in a window of its own -- is a kind of spec more, opened here the same way.
+// - A LINK OPENED IN A WINDOW OF ITS OWN (29.4: `openAppInWindow`): a link clicked to something in an app whose links
+//   open in a new window (the reader's choice: pane-links.ts) and whose panel no window shows -- the app's panel in a
+//   window of its own, as one taken out is (over the work area, a little down and right, as big), its spec carrying
+//   what the panel is to be handed (the link); that window's page hands it once its panel is made (`handOnStart`:
+//   once, not again as the page loads again). A link to something another window shows or holds: that window in
+//   front (`viaWindows`), handed it there.
+// Another kind is a kind of spec more, opened here the same way.
 import { appItem, isApp, parse as parseKey, taskNumber } from "@galaxia/ui/home/keys";
-import { specOf, tabSpec, tabTaken as tabRead, type TabTaken, type WindowSpec } from "../../core/model/layout-window";
+import {
+  handOf,
+  handSaid,
+  specOf,
+  tabSpec,
+  tabTaken as tabRead,
+  type Hand,
+  type TabTaken,
+  type WindowSpec,
+} from "../../core/model/layout-window";
 import { key as itemKey } from "../../core/model/keys";
 import { setFront, TAB_TYPE, windowSpecHere } from "../../core/page/window";
 import * as store from "../../core/store/layout";
@@ -43,7 +58,7 @@ import * as H from "./home";
 import { allPanes, appPaneTask, isAway, openActors, taskKey } from "./open";
 import { closeHerePane, closePane } from "./render";
 import { workClosed, workPlacer } from "./work-area";
-import type { AppPanel, Pane } from "./types";
+import type { AppPanel, Instance, Pane } from "./types";
 import { onShown, shownChanged } from "./shown";
 import * as appHost from "../apps/host";
 
@@ -77,8 +92,8 @@ interface Desktop {
   // (29.3)
   tellHolds?: (holds: Holds) => void;
   onElsewhere?: (cb: (holds: Holds) => void) => void;
-  goTo?: (task: string, group: string, item: string) => Promise<boolean> | boolean;
-  onGo?: (cb: (group: string, item: string) => void) => void;
+  goTo?: (task: string, group: string, item: string, hand?: string) => Promise<boolean> | boolean;
+  onGo?: (cb: (group: string, item: string, hand?: string) => void) => void;
   onFront?: (cb: (front: { here: boolean; other: boolean }) => void) => void;
   tabOver?: (on: boolean) => void;
   tabIn?: (tab: string) => void;
@@ -214,6 +229,29 @@ export function openInWindow(node: HTMLElement, at?: WindowPlace): Promise<boole
 /** Item `c` of group `g` in a window of its own, shown at `at` -> whether it was. */
 export function openItemInWindow(g: string, c: string, at: WindowPlace): Promise<boolean> {
   return opened(itemTaken(g, c), at);
+}
+
+/** (29.4) Instance `inst` of group `g` -- one no panel here shows -- in a window of its own, its panel handed `hand`
+ * there once it is made (none: nothing): over the work area, a little down and right, as big -> whether it was. */
+export function openAppInWindow(g: string, inst: Instance, hand: Hand | null): Promise<boolean> {
+  instCache.set(inst.id, inst);
+  const taken = itemTaken(g, appItem(inst.id));
+  if (!taken || taken.node || taken.spec.kind !== "item") return Promise.resolve(false); // (shown here: shown here)
+  const said = hand ? handSaid(hand) : null;
+  if (hand && !said) return Promise.resolve(false); // (too much to carry: opened here)
+  const spec: WindowSpec = said ? { ...taken.spec, hand: said } : taken.spec;
+  return opened({ spec, close: taken.close }, tabPlace());
+}
+
+/** (29.4) Whether this window has app item `item` of group `g` already -- a panel of it, shown or kept for another
+ * tab; or, an app in no task, a tab here holding it: a link to it is opened here, never in a window of its own. (An app
+ * of a task here whose panel is closed is not: its actor stays, the panel opens in a window of its own.) */
+export function hasHere(g: string, item: string): boolean {
+  if (!isApp(item)) return false;
+  const id = item.slice("app:".length);
+  if (frames.apps.some((p) => p.g === g && p.instance.id === id)) return true;
+  const k = taskKey(g, item);
+  return !!k && parseKey(k).id === item && holdsHere().tasks.includes(k);
 }
 
 /** Screen tab `id` (its id: tabs.ts's) as a window's spec, and its closing here; none for a tab of no task. */
@@ -379,19 +417,21 @@ export function elsewhere(
 }
 
 /** A click (`ev`) on task `k` -- on its item `item`, if one -- that another window of the app's takes (`elsewhere`):
- * that window in front, showing it as the click would there -> whether one did (nothing more to do here). ⌥ and Shift
- * keep it here; a tab being shown, too. */
+ * that window in front, showing it as the click would there -- an app's panel there handed `hand`, if one (29.4: a
+ * link) -> whether one did (nothing more to do here). ⌥ and Shift keep it here; a tab being shown, too. */
 export async function viaWindows(
   k: string | null,
   ev: { inTabs?: boolean; altKey?: boolean; shiftKey?: boolean } | null | undefined,
   item: string | null = null,
+  hand: Hand | null = null,
 ): Promise<boolean> {
   const d = desktop();
   if (!k || !others || going || !d?.goTo || snap() || ev?.inTabs || ev?.altKey || ev?.shiftKey) return false;
   if (!elsewhere(k, item, holdsHere(), others)) return false;
   const { group, id } = parseKey(k);
+  const said = hand ? handSaid(hand) : null;
   try {
-    return (await d.goTo(k, group, item ?? id)) === true;
+    return (await (said ? d.goTo(k, group, item ?? id, said) : d.goTo(k, group, item ?? id))) === true;
   } catch {
     return false;
   }
@@ -399,6 +439,48 @@ export async function viaWindows(
 
 let started = false;
 let toldHolds = "";
+/** (29.4) App item `item`'s panel ("app:<id>") handed `hand`, if one shows here -> whether one did. */
+function handTo(item: string, hand: Hand): boolean {
+  if (!isApp(item)) return false;
+  const id = item.slice("app:".length);
+  const p = frames.apps.find((q) => !q.held && q.instance.id === id);
+  if (!p) return false;
+  p.panel.intent(hand.intent, hand.data); // (held by its host till a panel just made has connected)
+  return true;
+}
+const HANDED = "galaxia.window.handed"; // (this window's storage: its spec's hand handed already)
+/** (29.4) A window of its own opened for a link: its panel handed it once it is made -- once for the window, not again
+ * as its page loads again; given up after a while (its panel never made). */
+function handOnStart(): void {
+  const spec = windowHere;
+  const hand = spec?.kind === "item" && spec.hand ? handOf(spec.hand) : null;
+  if (!spec || spec.kind !== "item" || !hand) return;
+  try {
+    if (sessionStorage.getItem(HANDED)) return;
+  } catch {
+    /* (no storage: handed each time it loads) */
+  }
+  const item = spec.item;
+  let stop: (() => void) | null = null;
+  const done = () => {
+    stop?.();
+    stop = null;
+    clearTimeout(late);
+  };
+  const tryHand = () => {
+    if (!handTo(item, hand)) return;
+    try {
+      sessionStorage.setItem(HANDED, "1");
+    } catch {
+      /* (as above) */
+    }
+    done();
+  };
+  const late = setTimeout(done, 120_000);
+  stop = onShown(tryHand);
+  tryHand();
+}
+
 /** The page's part in the app's windows (once, as the page starts: app/start.ts) -- a window of its own's marked so
  * (its root's data-window, its spec's kind); in the desktop app, what it holds told as it changes, what the others hold
  * heard, another window's click shown here (`go`: as a click on its row shows it), which window is in front heard, and a
@@ -409,12 +491,17 @@ export function startWindows(go: (group: string, item: string) => Promise<void>)
   if (windowHere) document.documentElement.dataset.window = windowHere.kind;
   const d = desktop();
   if (!d || snap()) return;
+  handOnStart();
   d.onElsewhere?.((h) => {
     others = { tasks: new Set(h?.tasks || []), items: new Set(h?.items || []) };
   });
-  d.onGo?.((group, item) => {
+  d.onGo?.((group, item, hand) => {
     going = true;
     void go(group, item)
+      .then(() => {
+        const h = typeof hand === "string" ? handOf(hand) : null;
+        if (h) handTo(item, h);
+      })
       .catch((err: unknown) => console.error(`not shown here: ${(err as Error).message || err}`))
       .finally(() => (going = false));
   });

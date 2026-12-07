@@ -4,6 +4,8 @@
 
 /** What adding the app to an actor or a task does: put in the task, opened at the agent's folder, or not offered. */
 export type OnTask = "join" | "folder" | "no";
+/** (step 29.4) Where a link to something in an app opens, clicked in the page: a new window, a screen tab, here. */
+export type LinksOpen = "window" | "tab" | "here";
 
 /** One of an app's own settings, as its manifest declares it ([[settings]]), with its value now. */
 export interface AppSetting {
@@ -35,6 +37,8 @@ export interface CatalogApp {
   access?: string;
   with_agent?: boolean;
   opens_with_agent?: boolean;
+  /** (step 29.4) where a link to something in it opens: the reader's choice, else its default */
+  links_open?: LinksOpen;
   instances?: string;
   on_task?: OnTask;
   on_task_own?: OnTask;

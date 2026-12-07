@@ -367,7 +367,7 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
   "apps.place": { where: "both", params: ["app", "machine"], capability: "manage_apps", stream: false },
   "apps.choose": {
     where: "both",
-    params: ["app", "agent?", "on_task?", "settings?"],
+    params: ["app", "agent?", "on_task?", "settings?", "links?"],
     capability: "manage_apps",
     stream: false,
   },
@@ -1459,7 +1459,7 @@ export const TYPED: Readonly<{
     },
     "apps.choose": {
       where: "both",
-      params: { app: "string", "agent?": "boolean", "on_task?": "string", "settings?": "object" },
+      params: { app: "string", "agent?": "boolean", "on_task?": "string", "settings?": "object", "links?": "string" },
       returns: "object",
       capability: "manage_apps",
       stream: false,

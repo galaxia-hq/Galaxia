@@ -119,6 +119,7 @@ export class Catalog {
   /** What the page shows of an app: its manifest's words, what agents get of it and what it may do. */
   described(m: Manifest, where: string, src: Record<string, unknown> | null = null): Record<string, unknown> {
     const s = src ?? {};
+    const opens = this.parts.opens(m);
     return {
       name: m.name,
       label: m.label,
@@ -132,7 +133,8 @@ export class Catalog {
       installed_at: s.at || null,
       access: m.access,
       with_agent: m.agent.offered,
-      opens_with_agent: this.parts.opensWithAgent(m),
+      opens_with_agent: opens.agent,
+      links_open: opens.links,
       instances: m.instances,
       on_task: this.parts.onTask(m),
       on_task_own: m.on_task,

@@ -16,7 +16,8 @@
 //
 // ITS WINDOWS TOGETHER (29.3): each page of a platform tells what it holds (agApp.tellHolds: the tasks in its tabs, the
 // items it shows), and is told what the others of that platform hold ("ag:elsewhere") -- a click on something another
-// holds goes there (agApp.goTo: that window in front, told to show it, "ag:go"); told which of them is in front
+// holds goes there (agApp.goTo: that window in front, told to show it, "ag:go" -- 29.4: with what its app's panel is
+// handed, a link clicked); told which of them is in front
 // ("ag:front": what wants the reader pops up in that one alone); and a tab dragged from one onto another's tabs' bar
 // is put there and closed where it came from (agApp.tabIn -> "ag:tab-taken"), the snapshot of it out of sight while it
 // is over that bar (agApp.tabOver).
@@ -639,10 +640,15 @@ ipcMain.on("ag:holds", (event, h: unknown) => {
 });
 // A page's click on something another window of its platform holds (`task`; `group`'s `item`): that window -- one that
 // shows the item, else one that holds the task -- in front, told to show it as the click would ("ag:go") -> whether
-// one was.
+// one was. (29.4) `hand`: what that window's panel of it is handed (a link, as JSON), passed on as it came.
 ipcMain.handle("ag:go", (event, asked: unknown) => {
   const from = shownBy(event.sender);
-  const a = (asked && typeof asked === "object" ? asked : {}) as { task?: unknown; group?: unknown; item?: unknown };
+  const a = (asked && typeof asked === "object" ? asked : {}) as {
+    task?: unknown;
+    group?: unknown;
+    item?: unknown;
+    hand?: unknown;
+  };
   if (!from || typeof a.task !== "string" || typeof a.group !== "string" || typeof a.item !== "string") return false;
   const key = `${a.group}\0${a.item}`,
     task = a.task;
@@ -650,7 +656,8 @@ ipcMain.handle("ag:go", (event, asked: unknown) => {
   const to = others.find((x) => x.holds?.items.includes(key)) ?? others.find((x) => x.holds?.tasks.includes(task));
   if (!to) return false;
   raise(to.w);
-  to.w.webContents.send("ag:go", { group: a.group, item: a.item });
+  const hand = typeof a.hand === "string" && a.hand && a.hand.length <= 4000 ? a.hand : undefined;
+  to.w.webContents.send("ag:go", { group: a.group, item: a.item, ...(hand ? { hand } : {}) });
   return true;
 });
 /** Each window told which window of its platform's is in front: it, another, or none. */

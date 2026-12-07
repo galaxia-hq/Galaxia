@@ -33,7 +33,7 @@ import { answer, dumps, failure, HttpError, jsonBody, notFound } from "../shared
 import { framed as frameBytes } from "./backends/backend.ts";
 import type { Apps } from "./apps.ts";
 import type { Panels } from "./panels.ts";
-import { allowed, chooseOnTask, listedWithOnTask } from "./settings.ts";
+import { allowed, chooseOnTask, LINKS_OPEN, listedWithOnTask, type LinksOpen } from "./settings.ts";
 
 /** A backend request naming its instance in its path, /api/w/<gatherer>/<instance>/<rest>. */
 export const IN_PATH = /^w\/([^/]+)\/([0-9a-f]{16})(?:\/(.*))?$/s;
@@ -176,7 +176,7 @@ export function addRoutes(routes: Routes, host: Apps, panels: Panels, agents: Ag
       guarded(async () => {
         const body = jsonBody(req.body);
         const chosen = Object.fromEntries(
-          Object.entries(body).filter(([k]) => ["agent", "on_task", "settings"].includes(k)),
+          Object.entries(body).filter(([k]) => ["agent", "on_task", "settings", "links"].includes(k)),
         );
         return answer(await choose(host, panels, config, String(body.app || ""), chosen));
       }),
@@ -185,7 +185,7 @@ export function addRoutes(routes: Routes, host: Apps, panels: Panels, agents: Ag
 }
 
 /** The user's choices of app `app` (manage_apps.py's `choose`): each checked before any is kept, then kept (module
- * doc) -> those kept: {agent?, on_task?, settings?}. The installer's apps.choose asks the same. */
+ * doc) -> those kept: {agent?, on_task?, settings?, links?}. The installer's apps.choose asks the same. */
 export async function choose(
   host: Apps,
   panels: Panels,
@@ -194,8 +194,8 @@ export async function choose(
   chosen: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
   const m = host.need(app).manifest;
-  if (!["agent", "on_task", "settings"].some((k) => k in chosen))
-    throw new AppError("which choice? agent, on_task or settings");
+  if (!["agent", "on_task", "settings", "links"].some((k) => k in chosen))
+    throw new AppError("which choice? agent, on_task, settings or links");
   if ("settings" in chosen) {
     const s = chosen.settings;
     if (!s || typeof s !== "object" || Array.isArray(s) || !Object.keys(s).length)
@@ -216,8 +216,11 @@ export async function choose(
     const can = ON_TASK.filter((v) => allowed(m, v));
     throw new AppError(`on_task: one of ${can.join(", ")} for ${m.label}`);
   }
+  if ("links" in chosen && !LINKS_OPEN.includes(chosen.links as LinksOpen))
+    throw new AppError(`links: one of ${LINKS_OPEN.join(", ")}`);
   let got: Record<string, unknown> = "agent" in chosen ? host.settings.choose(app, chosen.agent as boolean) : {};
   if ("on_task" in chosen) got = { ...got, on_task: chooseOnTask(host.settings, m, chosen.on_task as string) };
+  if ("links" in chosen) got = { ...got, links: host.settings.chooseLinks(m, chosen.links) };
   if ("settings" in chosen) {
     const now = await host.settings.setValues(m, chosen.settings, config);
     host.settingsChanged(app, now); // its backend told, if it runs
@@ -368,7 +371,7 @@ async function* mapItems(items: AsyncIterable<unknown>, fn: (x: unknown) => Uint
 }
 
 /** Every app found as GET /api/apps lists it (its manifest, its panel's origin, whether the reader opens it with
- * an agent of its own, whether it comes with Galaxia, the slot it draws in -- a first party app's alone -- whether
+ * an agent of its own, where a link to something in it opens (step 29.4), whether it comes with Galaxia, the slot it draws in -- a first party app's alone -- whether
  * its backend failed to start), and the broken ones. */
 export function listedApps(host: Apps): { apps: Record<string, unknown>[]; broken: Record<string, unknown>[] } {
   const byName = <T>(xs: [string, T][]) => xs.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
@@ -379,6 +382,7 @@ export function listedApps(host: Apps): { apps: Record<string, unknown>[]; broke
       origin: host.o.origin(n),
       folder: h.manifest.folder,
       opens_with_agent: host.settings.opensWithAgent(h.manifest),
+      links_open: host.settings.linksOpen(h.manifest),
       first_party: first,
       slot: first ? h.manifest.slot : "panel",
       failed: h.failed,

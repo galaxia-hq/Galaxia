@@ -59,8 +59,8 @@ export async function desktopWindows(page: Page) {
       onKey: on("key"),
       tellHolds: (h: Holds) => void w.__holds.push(h),
       onElsewhere: on("elsewhere"),
-      goTo: (task: string, group: string, item: string) => {
-        w.__said.push(`go ${task} ${group} ${item}`);
+      goTo: (task: string, group: string, item: string, hand?: string) => {
+        w.__said.push(`go ${task} ${group} ${item}${hand ? ` ${hand}` : ""}`); // (29.4: what it hands, a link)
         return Promise.resolve(true);
       },
       onGo: on("go"),
@@ -86,8 +86,8 @@ export async function desktopWindows(page: Page) {
     key: (k: string) => call("key", k),
     /** what the other windows hold, told */
     elsewhere: (h: Holds) => call("elsewhere", h),
-    /** another window's click on `item` of `group`, to show here */
-    go: (group: string, item: string) => call("go", group, item),
+    /** another window's click on `item` of `group`, to show here -- its app's panel handed `hand` (29.4), if one */
+    go: (group: string, item: string, hand?: string) => call("go", group, item, hand),
     /** which window is in front */
     front: (f: { here: boolean; other: boolean }) => call("front", f),
     /** tab `id` of this page's taken by another window's bar */

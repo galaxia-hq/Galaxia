@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { load } from "./layout";
 import type { Layout } from "./layout";
 import {
+  handOf,
+  handSaid,
   isAppItem,
   keptLayout,
   MAX_LAYOUT,
@@ -57,6 +59,18 @@ describe("a window's spec", () => {
     expect(specOf({ ...app, shut: "app:i8" })).toEqual(unshut); // (an actor, never an app's item)
     expect(isAppItem(app)).toBe(true);
     expect(isAppItem(actor)).toBe(false);
+  });
+
+  it("(29.4) an app's carries what its panel is handed: an intent and its data, read whole; none for an actor", () => {
+    const hand = handSaid({ intent: "link", data: { href: "ag://notepad/note/3", path: "note/3" } })!;
+    const handing: WindowSpec = { ...app, hand };
+    expect(specIn(`?${queryOf(handing)}`)).toEqual(handing);
+    expect(handOf(hand)).toEqual({ intent: "link", data: { href: "ag://notepad/note/3", path: "note/3" } });
+    expect(specOf({ ...actor, hand })).toEqual(actor); // (an actor's pane: nothing to hand)
+    expect(specOf({ ...app, hand: '{"intent":"link"}' })).toEqual(app); // (no data)
+    expect(specOf({ ...app, hand: "not json" })).toEqual(app);
+    expect(handSaid({ intent: "link", data: { href: "x".repeat(3000) } })).toBeNull(); // (more than a field holds)
+    expect(windowLayout(handing, 5)).toEqual(windowLayout(app, 5)); // (the layout the same)
   });
 });
 

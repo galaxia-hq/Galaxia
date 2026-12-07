@@ -151,13 +151,16 @@ contextBridge.exposeInMainWorld("agApp", {
   // tab dragged in from another
   tellHolds: (holds: unknown) => ipcRenderer.send("ag:holds", holds),
   onElsewhere: (cb: unknown) => hear("ag:elsewhere", cb),
-  goTo: (task: unknown, group: unknown, item: unknown): Promise<boolean> =>
-    ipcRenderer.invoke("ag:go", { task: str(task), group: str(group), item: str(item) }).then((ok) => ok === true, () => false),
+  // (29.4: `hand`, what the panel there is handed: a link, as JSON)
+  goTo: (task: unknown, group: unknown, item: unknown, hand?: unknown): Promise<boolean> =>
+    ipcRenderer
+      .invoke("ag:go", { task: str(task), group: str(group), item: str(item), hand: str(hand) })
+      .then((ok) => ok === true, () => false),
   onGo: (cb: unknown) => {
     if (typeof cb !== "function") return;
     hear("ag:go", (v: unknown) => {
-      const a = (v && typeof v === "object" ? v : {}) as { group?: unknown; item?: unknown };
-      (cb as (group: string, item: string) => void)(str(a.group), str(a.item));
+      const a = (v && typeof v === "object" ? v : {}) as { group?: unknown; item?: unknown; hand?: unknown };
+      (cb as (group: string, item: string, hand: string) => void)(str(a.group), str(a.item), str(a.hand));
     });
   },
   onFront: (cb: unknown) => hear("ag:front", cb),

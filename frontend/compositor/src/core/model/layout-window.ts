@@ -5,8 +5,9 @@
 // a screen TAB (29.2), a whole screen of tasks taken off the tabs' bar, as it was laid out; or a window's whole layout
 // as it was KEPT (29.3: the app relaunched on new code opens its windows again so). The spec is the one shape every
 // opener hands the desktop app (a panel or a tab dragged out of the window, "Open in new window" in its menu) and the
-// desktop app hands the window's page back, so another kind -- a link opened in a window of its own (a file in Files)
-// -- is one more case here, its layout one more case of `windowLayout`.
+// desktop app hands the window's page back, so another kind is one more case here, its layout one more case of
+// `windowLayout`. (29.4) An app's item may carry what its panel is to be HANDED once it is made -- a link clicked in
+// another window, opened in a window of its own (`hand`: an intent and its data, as JSON).
 // Pure: no DOM, no storage, no clock but `now` given.
 import { KEY, load, type Layout, type Left, type Tab, type TaskLayout } from "./layout";
 
@@ -25,6 +26,13 @@ export interface WindowItem {
    * shown alone -- none: a task of apps alone */
   shut?: string;
   name?: string;
+  /** (29.4) an app's panel's: what it is handed once it is made, as JSON -- {intent, data} (Hand) */
+  hand?: string;
+}
+/** (29.4) What an app's panel is handed: an intent (a link's "link", a web page's "open-url") and its data. */
+export interface Hand {
+  intent: string;
+  data: Record<string, unknown>;
 }
 /** A screen tab in a window of its own (29.2): `tab` its id in the window it was taken from, `layout` what the window
  * shows -- that tab and its tasks' records ({tab, tasks}: core/model/layout.ts's), as JSON -- `name`, as for an item. */
@@ -148,7 +156,25 @@ export function specOf(raw: unknown): WindowSpec | null {
   const shut = str(r.shut);
   if (shut && item.startsWith(APP) && !shut.startsWith(APP)) spec.shut = shut;
   if (name) spec.name = name;
+  const hand = str(r.hand);
+  if (hand && item.startsWith(APP) && handOf(hand)) spec.hand = hand;
   return spec;
+}
+
+/** (29.4) A spec's `hand` read, if it is one: an intent named, its data an object. */
+export function handOf(raw: string): Hand | null {
+  let h: unknown;
+  try {
+    h = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  return obj(h) && typeof h.intent === "string" && h.intent && obj(h.data) ? { intent: h.intent, data: h.data } : null;
+}
+/** (29.4) `hand` as a spec carries it, if it fits (a field's most: MAX); none, too long. */
+export function handSaid(hand: Hand): string | null {
+  const s = JSON.stringify({ intent: hand.intent, data: hand.data });
+  return s.length <= MAX ? s : null;
 }
 
 /** The spec a page's address carries (its query, `location.search`), if one does: a page of a window of its own. */

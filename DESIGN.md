@@ -11391,11 +11391,42 @@ only the main window comes back (an update's relaunch opens the others again, wi
   by a click goes there even when the user is mid-way through something in it; the list of a window shows what is open
   in it alone.
 
+##### Where a link opens: a new window, a new tab or here (29.4)
+
+**The user's, 2026-12-07**: "can you create a 'open on link click' mode which can be set to new window or new tab.
+Then, by default, for apps that don't have an agent attached to them (e.g., notes, files), it will open in a new
+galaxia window as opposed to tab". A link opened today put its app's panel above what the tab shows; a third choice,
+"This tab", keeps that, and stays the default of the apps an agent works with.
+- **The reader's choice, per app** (Settings' Apps page: an app's details, "Links open" -- New window, New tab, This
+  tab): kept by the platform in app_settings.json as `links` ("window", "tab", "here"; apps/settings.ts's `linksOpen`,
+  `chooseLinks`), chosen through apps.choose's `links` (system tier: no protocol change) or POST /api/apps/settings, and
+  listed with each app as `links_open` (/api/apps, apps.list, the Apps page's catalog). Unless chosen: "window" for an
+  app every agent of the group uses (access "group": Notes, Files -- no agent is ever attached to one), else "here".
+  The default chosen is kept as none, so a later version's default is followed.
+- **Where a link's app opens** (features/layout/pane-links.ts: `openAppLink` for a link to something in an app or a
+  file's path, `linkInApp` for a web page's in the app that takes open-url; a link in Chat, in a panel -- its
+  galaxia.ui.link -- or a command's answer): the instance picked as before; its panel shown in this window, there,
+  whatever the choice. Else, this window having it already (a panel of it kept for another tab, or -- an app in no
+  task -- a tab holding it: windows.ts's `hasHere`), here. Else another window of the desktop app's showing or holding
+  it is brought in front and shows it, its panel handed the link there (`viaWindows`, ag:go's `hand`). Else as chosen:
+  "window", in a window of its own (`openAppInWindow`: as an item taken out is, over the work area, 24 px down and
+  right, as big, with this window's list and bars around it; an app of a task here, its actor kept out of sight there,
+  `shut`, and staying here); "tab", as a click on its row shows it (items.ts's `selectApp`: its task's tab, else a tab
+  of its own); "here", above what is shown, as before (of another task, that task shown). In a browser there are no
+  windows: "window" is "here". A link dropped on the page (a panel's drag let go there) opens here.
+- **The link handed in the new window**: the item's spec carries what its panel is handed (`hand`: `{intent, data}` as
+  JSON -- "link" and the link's place, or "open-url" and the page's address; layout-window.ts's `handOf`, `handSaid`,
+  a field's 2000 characters at most, else opened here). The window's page hands it once the panel is made
+  (windows.ts's `handOnStart`, followed with `onShown`, given up after 2 minutes) and keeps that it did in its
+  sessionStorage, so loading again hands it no more. The desktop app passes `hand` along as it came (windowSpecOf
+  takes any string field; ag:go forwards it, 4000 characters at most).
+- **Not done**: a link's window placed by where the link was clicked; a link to an actor (ag://actors/<id>) is shown
+  as before, never in a window of its own; New tab opens a tab even for an app of the actor's own task whose panel is
+  closed (it is that task's tab: the actor's).
+
 ##### Not done
 
 - A task dragged out into a window by its card head (a screen tab of its own there).
-- A link or a file opened in a window of its own (Files there): a `link` kind, its page routing the link as a click in
-  it would.
 - Dragging a panel (not a tab: 29.3) from one window into another.
 
 ##### As built
@@ -11432,6 +11463,16 @@ only the main window comes back (an update's relaunch opens the others again, wi
   drag-out.ts (`around`, `covered`), relaunch.ts, preload.cts; tests windows.test.ts, drags.test.ts, e2e/windows.spec.ts
   (a whole window closed once its last tab is; what it holds asked for there; the window around a drag's snapshot; a
   tab over another window's bar and put there; a relaunch keeping a window's two tabs).
+- 29.4: platform apps/settings.ts (`linksOpen`, `chooseLinks`, LINKS_OPEN), apps/routes.ts (`links_open` listed,
+  choose's `links`), installer/catalog.ts, interfaces/installer.ts, main.ts; definition.json (apps.choose's `links`,
+  apps.list's doc) and what is generated from it. Settings: apps/AppsPage.tsx ("Links open"), store.ts
+  (`chooseLinks`), types.ts. Compositor: layout-window.ts (`hand`), windows.ts (`openAppInWindow`, `hasHere`,
+  `handOnStart`, `viaWindows`' and ag:go's hand), pane-links.ts (`linksOpen`, `openedElsewhere`), app-hooks.ts (a
+  dropped link here), schema.gen.ts. Desktop: main.ts and preload.cts (ag:go's `hand`). Tests: apps_kept.test.ts,
+  AppsPage.test.tsx, layout-window.test.ts, Chromium e2e/link-windows.spec.ts (the platform's defaults; a Shelf's link
+  in a window of its own, handed there, and to the window showing it; Notepad here, then chosen a window, then a tab;
+  an actor's own Scribe here while shown, in a window once its panel is closed), desktop e2e/windows.spec.ts (a web
+  page's link, the Browser's set to a new window: its panel in a second window at that page, its actor staying).
 
 #### Step 30: who a message is from, apart from how it reaches the agent
 

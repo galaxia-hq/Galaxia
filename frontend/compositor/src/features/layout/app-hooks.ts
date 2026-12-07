@@ -138,7 +138,8 @@ async function droppedOnPage(item: Record<string, unknown>, g: string): Promise<
   }
   if (item.kind === "link" && text("href")) {
     const href = text("href");
-    if (href.startsWith("ag://")) await openAppLink(g, null, href, {});
+    if (href.startsWith("ag://"))
+      await openAppLink(g, null, href, {}, "here"); // (let go here: opened here)
     else if (/^https?:\/\//.test(href)) await appIntent("open-url", { url: href }, g);
     else return false;
     return true;

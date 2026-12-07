@@ -122,7 +122,8 @@ Every window of the app is opened in one place, `src/main.ts`'s `openWindow`, by
 
 The windows of a platform together (Step 29.3): each page tells what it holds (`agApp.tellHolds`) and is told what the
 others hold (`ag:elsewhere`); a click on something another holds goes there (`agApp.goTo`: that window in front, told
-`ag:go`); each is told which is in front (`ag:front`: only that one pops up what wants the reader); a tab dropped on
+`ag:go` -- since 29.4 with what its app's panel there is handed, a link clicked, passed along as it came); each is told
+which is in front (`ag:front`: only that one pops up what wants the reader); a tab dropped on
 another window's bar is closed where it came from (`agApp.tabIn` -> `ag:tab-taken`).
 
 While a pane, a row or a tab is dragged (the preload's `agApp.dragOut`, DESIGN.md's Step 29.2), a snapshot of it --

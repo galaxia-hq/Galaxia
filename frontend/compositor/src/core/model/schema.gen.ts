@@ -186,6 +186,12 @@ export interface components {
       folder: string | null;
       opens_with_agent: boolean;
       /**
+       * @description (step 29.4) where a link to something in it opens, clicked in the page: the reader's choice, else its
+       *     default ("window" for an app every agent of the group uses, else "here")
+       * @enum {string}
+       */
+      links_open?: "window" | "tab" | "here";
+      /**
        * @description whether it comes with Galaxia: may make the system tier's calls its manifest asks for; the page keeps it out of
        *     its menus of apps and its list's rows (Settings: opened by the page's own controls)
        */
@@ -396,6 +402,8 @@ export interface components {
       with_agent?: boolean;
       /** @description opened, it starts with an agent of its own: the reader's choice (app_settings.py) */
       opens_with_agent?: boolean;
+      /** @description (step 29.4) where a link to something in it opens: "window", "tab" or "here" */
+      links_open?: string;
       instances?: string;
       /**
        * @description what "+" on an actor or a task does with it, as chosen; its manifest's own; and those it can take

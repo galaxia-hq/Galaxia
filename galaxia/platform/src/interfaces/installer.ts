@@ -65,8 +65,9 @@ export interface Installed extends InstalledApps {
 export interface CatalogParts {
   /** apps/: why its backend failed to start (null: it did not fail) */
   failed(name: string): string | null;
-  /** apps/: whether it opens with an agent of its own (the reader's choice, app_settings.json) */
-  opensWithAgent(m: Manifest): boolean;
+  /** apps/: how it opens, as the reader chose (app_settings.json) -- with an agent of its own, and where a link to
+   * something in it opens, clicked in the page (step 29.4: else its default) */
+  opens(m: Manifest): { agent: boolean; links: string };
   /** apps/: its [[settings]] as the Apps page shows them, each as declared with its value now */
   settingsOf(m: Manifest): Promise<Record<string, unknown>[]>;
   /** relationships/: what adding it to an actor or a task does now (app_policy's `of`) */

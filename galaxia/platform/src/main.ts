@@ -51,7 +51,7 @@ import { Panels } from "./apps/panels.ts";
 import { Kept, logsRead } from "./apps/notices.ts";
 import { addRoutes as addAppRoutes, appApi, listedApps } from "./apps/routes.ts";
 import { scheduleHostOf, Schedules } from "./apps/schedules.ts";
-import { listedWithOnTask, shownSettings } from "./apps/settings.ts";
+import { linksDefault, listedWithOnTask, shownSettings } from "./apps/settings.ts";
 import { Files } from "./files/files.ts";
 import { writeOut } from "./connections/http/page_files.ts";
 import { Http } from "./connections/http/http.ts";
@@ -121,7 +121,7 @@ export async function build(o: {
       onTaskAllowed: (m, value): boolean => places.policy.allowed(m, value),
       open: (): Promise<Record<string, Record<string, number>>> => places.windows(),
       failed: (name) => apps?.hosted(name)?.failed ?? null, // apps/': its backend's failure, the reader's choices
-      opensWithAgent: (m) => (apps ? apps.settings.opensWithAgent(m) : false),
+      opens: (m) => apps?.settings.opens(m) ?? { agent: false, links: linksDefault(m) },
       settingsOf: async (m) => shownSettings(m, apps ? await apps.settings.valuesOf(m, config) : {}),
       connected: () => listed.connected.listing(), // (step 28) the apps that connected, and forgetting one
       forget: async (name, data) => (await places.windows(), listed.connected.forget(name, data)),

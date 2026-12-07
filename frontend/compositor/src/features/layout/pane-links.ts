@@ -7,6 +7,11 @@
 // a link where there is no agent to give the app (a terminal of its own, the gatherer agent's), and any link when no
 // app installed takes open-url. A link to something in an app (ag://) or to a file opened in the app there
 // (openAppLink, openFileLink); a link to an actor (ag://actors/<id>) shows that actor (openActorLink).
+// WHERE AN APP'S PANEL OPENS for a link (step 29.4: `linksOpen`, the reader's choice for the app, Settings' Apps page):
+// shown in this window already (or kept for one of its tabs), there; another window of the desktop app's showing or
+// holding it, that window in front, handed the link there; else "window", in a window of its own (only in the desktop
+// app: in a browser, as "here"), handed the link there; "tab", as a click on its row shows it -- its task's tab, else a
+// tab of its own; "here", above what is shown (or, of another task, that task shown).
 import { ACTORS, actorId } from "@galaxia/protocol";
 import { galaxia } from "../../core/features";
 import { key } from "../../core/model/keys";
@@ -19,6 +24,8 @@ import { cwdOf } from "@galaxia/ui/start-rules";
 import { executorOf, LOCAL } from "@galaxia/ui/home/executors";
 import { isExecutor } from "./agent-own";
 import { SETTINGS, showSettings } from "./settings-page";
+import { canOpenWindows, hasHere, openAppInWindow, viaWindows } from "./windows";
+import type { Hand } from "../../core/model/layout-window";
 import { openOverlayAt } from "./slots";
 import type { Actor, AppManifest, AppPanel, Gatherer, Instance, Pane } from "./types";
 import * as H from "./home";
@@ -33,6 +40,27 @@ const linkOpening = new Map<string, Promise<unknown>>(), // per actor: its links
   linkMade = new Map<string, string>(); // a link made it (attachedTo's read may be a second old)
 const appLink = (href: string) => appLinks.isAppHref(href);
 const fileLink = (href: string) => !!appLinks.filePath(href); // a file's path (openFileLink)
+
+/** (29.4) Where a link to something in an app opens: a new window, a screen tab, here (module doc). */
+export type LinksOpen = "window" | "tab" | "here";
+/** Where a link to something in `app` opens: the reader's choice, as the platform lists it -- else (a platform older
+ * than 29.4) its default: a new window for an app every agent of the group uses, else here. */
+export const linksOpen = (app: AppManifest): LinksOpen =>
+  app.links_open === "window" || app.links_open === "tab" || app.links_open === "here"
+    ? app.links_open
+    : app.access === "group"
+      ? "window"
+      : "here";
+/** Instance `inst` of group `g`, shown nowhere here, opened elsewhere as `where` says, handed `hand` there
+ * (none: shown as it is):
+ * another window that shows or holds it, in front; else, "window", in a window of its own -> whether it was (nothing
+ * more to do here). This window having it already (a tab's): never. */
+async function openedElsewhere(g: string, inst: Instance, hand: Hand | null, where: LinksOpen): Promise<boolean> {
+  const item = H.appItem(inst.id);
+  if (hasHere(g, item)) return false;
+  if (await viaWindows(taskKey(g, item), null, item, hand)) return true;
+  return where === "window" && canOpenWindows() && (await openAppInWindow(g, inst, hand));
+}
 
 /** Whether the page takes a click on a link to `href` shown with the actor of pane `p` (the one clicked in; this page's
  * own, by default). A link to something in an app (ag://, openAppLink), or to a file -- file://, or a path in what an
@@ -73,7 +101,8 @@ function openLink(gname: string, c: string | null, url: string): boolean {
   return true;
 }
 async function linkInApp(g: Gatherer, a: Actor, app: AppManifest, url: string): Promise<void> {
-  await I.showItemsTask(g, a.channel);
+  const where = linksOpen(app);
+  if (where !== "window") await I.showItemsTask(g, a.channel);
   const k = key(g.name, a.channel),
     made = linkMade.get(k);
   const had = (await appHost.attachedTo(g.name, a.channel)).filter((i) => i.app === app.name);
@@ -86,6 +115,9 @@ async function linkInApp(g: Gatherer, a: Actor, app: AppManifest, url: string): 
     await H.readApps(g.name, true); // the task it made, as the server has it now
     I.retask(was);
   }
+  // (29.4) its panel shown nowhere here: another window's, or (the reader's choice) a window of its own
+  if (!shown(inst.id) && (await openedElsewhere(g.name, inst, { intent: LINK_INTENT, data: { url } }, where))) return;
+  if (where === "window") await I.showItemsTask(g, a.channel); // (in a browser, or this window has it: here)
   const p = showAppPanel(app, inst);
   selectAppPane(p);
   p?.panel.intent(LINK_INTENT, { url }); // held by the panel's host until a new panel has connected
@@ -127,6 +159,7 @@ export async function openAppLink(
   c: string | null,
   href: string,
   from: { folder?: string | null; item?: string; machine?: string | null } = {},
+  how: LinksOpen | null = null,
 ): Promise<void> {
   const h = appLinks.parseHref(href);
   if (!h) throw new Error(`Not a link to anything in an app: ${href}`);
@@ -184,8 +217,14 @@ export async function openAppLink(
   }
   const id = inst.id;
   let p: AppPanel | null = shown(id) || null;
-  if (!p && elsewhere(id)) {
-    // another task's: that task shown, its panel there
+  const where = how ?? linksOpen(app);
+  const hand = linked ? { intent: "link", data: linked } : null;
+  if (!p && (await openedElsewhere(gname, inst, hand, where))) {
+    if (fresh) await H.readApps(gname, true); // (the list's rows, the app now open)
+    return;
+  }
+  if (!p && (elsewhere(id) || where === "tab")) {
+    // another task's -- or, "tab", any (29.4) -- as a click on its row shows it: its task's tab, else one of its own
     let o = H.appInfo(gname, id);
     if (!o) {
       await H.readApps(gname, true);

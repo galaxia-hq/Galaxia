@@ -124,6 +124,7 @@
        "access": "task",
        "with_agent": false,
        "opens_with_agent": false,
+       "links_open": "here",
        "instances": "many",
        "on_task": "join",
        "on_task_own": "join",
@@ -172,6 +173,7 @@
        "access": "task",
        "with_agent": false,
        "opens_with_agent": false,
+       "links_open": "here",
        "instances": "per-folder",
        "on_task": "join",
        "on_task_own": "join",
@@ -230,6 +232,7 @@
        "access": "group",
        "with_agent": false,
        "opens_with_agent": false,
+       "links_open": "window",
        "instances": "one",
        "on_task": "no",
        "on_task_own": "no",
@@ -272,6 +275,7 @@
        "access": "task",
        "with_agent": false,
        "opens_with_agent": false,
+       "links_open": "here",
        "instances": "per-folder",
        "on_task": "join",
        "on_task_own": "join",
@@ -339,6 +343,7 @@
        "access": "task",
        "with_agent": true,
        "opens_with_agent": true,
+       "links_open": "here",
        "instances": "many",
        "on_task": "join",
        "on_task_own": "join",
@@ -383,6 +388,7 @@
        "access": "group",
        "with_agent": false,
        "opens_with_agent": false,
+       "links_open": "window",
        "instances": "one",
        "on_task": "no",
        "on_task_own": "no",
@@ -429,6 +435,7 @@
        "access": "group",
        "with_agent": false,
        "opens_with_agent": false,
+       "links_open": "window",
        "instances": "many",
        "on_task": "folder",
        "on_task_own": "folder",
@@ -488,6 +495,7 @@
        "access": "task",
        "with_agent": false,
        "opens_with_agent": false,
+       "links_open": "here",
        "instances": "many",
        "on_task": "join",
        "on_task_own": "join",
@@ -536,6 +544,7 @@
        "access": "task",
        "with_agent": false,
        "opens_with_agent": false,
+       "links_open": "here",
        "instances": "per-folder",
        "on_task": "join",
        "on_task_own": "join",
@@ -594,6 +603,7 @@
        "access": "group",
        "with_agent": false,
        "opens_with_agent": false,
+       "links_open": "window",
        "instances": "one",
        "on_task": "no",
        "on_task_own": "no",
@@ -636,6 +646,7 @@
        "access": "task",
        "with_agent": false,
        "opens_with_agent": false,
+       "links_open": "here",
        "instances": "per-folder",
        "on_task": "join",
        "on_task_own": "join",
@@ -703,6 +714,7 @@
        "access": "task",
        "with_agent": true,
        "opens_with_agent": true,
+       "links_open": "here",
        "instances": "many",
        "on_task": "join",
        "on_task_own": "join",
@@ -747,6 +759,7 @@
        "access": "group",
        "with_agent": false,
        "opens_with_agent": false,
+       "links_open": "window",
        "instances": "one",
        "on_task": "no",
        "on_task_own": "no",
@@ -793,6 +806,7 @@
        "access": "group",
        "with_agent": false,
        "opens_with_agent": false,
+       "links_open": "window",
        "instances": "many",
        "on_task": "folder",
        "on_task_own": "folder",
@@ -1130,6 +1144,7 @@
        "origin": "http://127.0.0.1:<port:1>",
        "folder": "<apps>/beacon",
        "opens_with_agent": false,
+       "links_open": "here",
        "first_party": false,
        "failed": null
       },
@@ -1225,6 +1240,7 @@
        "origin": "http://127.0.0.1:<port:2>",
        "folder": "<repo>/apps/chat",
        "opens_with_agent": false,
+       "links_open": "here",
        "first_party": true,
        "failed": null
       },
@@ -1798,6 +1814,7 @@
        "origin": "http://127.0.0.1:<port:3>",
        "folder": "<repo>/apps/executor",
        "opens_with_agent": false,
+       "links_open": "here",
        "first_party": true,
        "failed": null
       },
@@ -1892,6 +1909,7 @@
        "origin": "http://127.0.0.1:<port:4>",
        "folder": "<repo>/apps/file_activity",
        "opens_with_agent": false,
+       "links_open": "window",
        "first_party": true,
        "failed": null
       },
@@ -1961,6 +1979,7 @@
        "origin": "http://127.0.0.1:<port:5>",
        "folder": "<repo>/apps/groups",
        "opens_with_agent": false,
+       "links_open": "here",
        "first_party": true,
        "failed": null
       },
@@ -2030,6 +2049,7 @@
        "origin": "http://127.0.0.1:<port:6>",
        "folder": "<repo>/apps/launcher",
        "opens_with_agent": false,
+       "links_open": "here",
        "first_party": true,
        "failed": null
       },
@@ -2102,6 +2122,7 @@
        "origin": "http://127.0.0.1:<port:7>",
        "folder": "<repo>/apps/monitor",
        "opens_with_agent": false,
+       "links_open": "here",
        "first_party": true,
        "failed": null
       },
@@ -2250,6 +2271,7 @@
        "origin": "http://127.0.0.1:<port:8>",
        "folder": "<apps>/notepad",
        "opens_with_agent": false,
+       "links_open": "here",
        "first_party": false,
        "failed": null
       },
@@ -2338,6 +2360,7 @@
        "origin": "http://127.0.0.1:<port:9>",
        "folder": "<repo>/apps/notifications",
        "opens_with_agent": false,
+       "links_open": "here",
        "first_party": true,
        "failed": null
       },
@@ -2458,6 +2481,7 @@
        "origin": "http://127.0.0.1:<port:10>",
        "folder": "<apps>/scribe",
        "opens_with_agent": true,
+       "links_open": "here",
        "first_party": false,
        "failed": null
       },
@@ -2561,6 +2585,7 @@
        "origin": "http://127.0.0.1:<port:11>",
        "folder": "<repo>/apps/settings",
        "opens_with_agent": false,
+       "links_open": "window",
        "first_party": true,
        "failed": null
       },
@@ -2671,6 +2696,7 @@
        "origin": "http://127.0.0.1:<port:12>",
        "folder": "<apps>/shelf",
        "opens_with_agent": false,
+       "links_open": "window",
        "first_party": false,
        "failed": null
       },
@@ -2744,6 +2770,7 @@
        "origin": "http://127.0.0.1:<port:13>",
        "folder": "<repo>/apps/sidebar",
        "opens_with_agent": false,
+       "links_open": "here",
        "first_party": true,
        "failed": null
       }
@@ -2906,6 +2933,7 @@
        "origin": "http://127.0.0.1:<port:1>",
        "folder": "<apps>/beacon",
        "opens_with_agent": false,
+       "links_open": "here",
        "first_party": false,
        "failed": null
       },
@@ -3001,6 +3029,7 @@
        "origin": "http://127.0.0.1:<port:2>",
        "folder": "<repo>/apps/chat",
        "opens_with_agent": false,
+       "links_open": "here",
        "first_party": true,
        "failed": null
       },
@@ -3574,6 +3603,7 @@
        "origin": "http://127.0.0.1:<port:3>",
        "folder": "<repo>/apps/executor",
        "opens_with_agent": false,
+       "links_open": "here",
        "first_party": true,
        "failed": null
       },
@@ -3668,6 +3698,7 @@
        "origin": "http://127.0.0.1:<port:4>",
        "folder": "<repo>/apps/file_activity",
        "opens_with_agent": false,
+       "links_open": "window",
        "first_party": true,
        "failed": null
       },
@@ -3737,6 +3768,7 @@
        "origin": "http://127.0.0.1:<port:5>",
        "folder": "<repo>/apps/groups",
        "opens_with_agent": false,
+       "links_open": "here",
        "first_party": true,
        "failed": null
       },
@@ -3806,6 +3838,7 @@
        "origin": "http://127.0.0.1:<port:6>",
        "folder": "<repo>/apps/launcher",
        "opens_with_agent": false,
+       "links_open": "here",
        "first_party": true,
        "failed": null
       },
@@ -3878,6 +3911,7 @@
        "origin": "http://127.0.0.1:<port:7>",
        "folder": "<repo>/apps/monitor",
        "opens_with_agent": false,
+       "links_open": "here",
        "first_party": true,
        "failed": null
       },
@@ -4026,6 +4060,7 @@
        "origin": "http://127.0.0.1:<port:8>",
        "folder": "<apps>/notepad",
        "opens_with_agent": false,
+       "links_open": "here",
        "first_party": false,
        "failed": null
       },
@@ -4114,6 +4149,7 @@
        "origin": "http://127.0.0.1:<port:9>",
        "folder": "<repo>/apps/notifications",
        "opens_with_agent": false,
+       "links_open": "here",
        "first_party": true,
        "failed": null
       },
@@ -4234,6 +4270,7 @@
        "origin": "http://127.0.0.1:<port:10>",
        "folder": "<apps>/scribe",
        "opens_with_agent": true,
+       "links_open": "here",
        "first_party": false,
        "failed": null
       },
@@ -4337,6 +4374,7 @@
        "origin": "http://127.0.0.1:<port:11>",
        "folder": "<repo>/apps/settings",
        "opens_with_agent": false,
+       "links_open": "window",
        "first_party": true,
        "failed": null
       },
@@ -4447,6 +4485,7 @@
        "origin": "http://127.0.0.1:<port:12>",
        "folder": "<apps>/shelf",
        "opens_with_agent": false,
+       "links_open": "window",
        "first_party": false,
        "failed": null
       },
@@ -4520,6 +4559,7 @@
        "origin": "http://127.0.0.1:<port:13>",
        "folder": "<repo>/apps/sidebar",
        "opens_with_agent": false,
+       "links_open": "here",
        "first_party": true,
        "failed": null
       }

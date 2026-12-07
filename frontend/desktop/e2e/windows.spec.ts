@@ -7,8 +7,9 @@
 // follows the pointer out of the window -- the pointer the app reads played here -- the window it would open loaded out
 // of sight, then shown with what was dragged where the snapshot was; however the drag ends, nothing is left. A screen
 // tab, its Browser's page with it, in a window of its own. (29.3) The windows together: a click on what another holds
-// goes there; a tab over another window's bar, its snapshot out of sight; put there, closed where it came from. A real
-// platform from this checkout (its harnesses stubbed), the Browser app (e2e/apps.ts), a local test site.
+// goes there; a tab over another window's bar, its snapshot out of sight; put there, closed where it came from. (29.4) A
+// link clicked to an app whose links open in a new window: that app's panel in a window of its own, handed the link
+// there. A real platform from this checkout (its harnesses stubbed), the Browser app (e2e/apps.ts), a local test site.
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -16,7 +17,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { panelMenu } from "../../../galaxia/testing/e2e/test.ts";
+import { closePanel, panelMenu } from "../../../galaxia/testing/e2e/test.ts";
 import { appsEnv, BROWSER_APP, NO_BROWSER_APP } from "./apps.ts";
 import { appWindow, chat, ONE_PROCESS, platformShown, sidebar, sidebarPopupPage } from "./page.ts";
 import { portsOf } from "./ports.ts";
@@ -571,6 +572,44 @@ test("a tab over another window's bar: its snapshot out of sight there; put ther
     await until(async () => (await allWindows(app)).length === 2, 10_000); // the app's and the other: nothing else
   } finally {
     await pointerAt(app, null).catch(() => {});
+    await app.close();
+  }
+});
+
+test("a web page's link, the Browser's links set to a new window: its panel in a window of its own, at that page", async () => {
+  expect((await ask("/api/apps/settings", { app: "browser", links: "window" })).links).toBe("window");
+  const { app, page } = await launch();
+  try {
+    await alone(page, agent);
+    const panel = page.locator("#top-row .app-pane[data-app=browser]");
+    await expect(panel).toHaveCount(1, { timeout: 30_000 });
+    await closePanel(page, panel); // (its panel shown above its actor: a link would open there)
+    await expect(panel).toHaveCount(0);
+    // a link in its actor's Chat, as Chat draws one, clicked
+    await chat(page)
+      .locator("#pane-here")
+      .evaluate((here, href) => {
+        const ag = (window as unknown as { agChat: { ui: { markdown: (t: string) => HTMLElement } } }).agChat;
+        const box = ag.ui.markdown(`See [the page](${href}).`);
+        box.id = "said-linked";
+        Object.assign(box.style, { position: "absolute", left: "40px", top: "60px", zIndex: "50" });
+        here.append(box);
+      }, `${site}linked`);
+    await chat(page).locator("#said-linked a").click();
+    const other = await ownPage(app);
+    await expect(other.locator("#top-row .app-pane[data-app=browser]")).toHaveCount(1, { timeout: 30_000 });
+    // handed the link there: its page at it, drawn over its panel in that window
+    await until(
+      async () => !!own(await windowsOf(app))?.pages.some((p) => p.url === `${site}linked` && p.visible),
+      30_000,
+    ).catch(async (e) => {
+      console.log("windows:", JSON.stringify(await windowsOf(app)));
+      throw e;
+    });
+    await expect(panel).toHaveCount(0); // not in the app's window, where its actor stays
+    await expect(page.locator("#pane-here")).toBeVisible();
+  } finally {
+    await ask("/api/apps/settings", { app: "browser", links: "here" }).catch(() => {});
     await app.close();
   }
 });

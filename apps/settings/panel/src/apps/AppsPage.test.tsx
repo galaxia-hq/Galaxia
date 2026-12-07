@@ -24,6 +24,7 @@ const CATALOG: Catalog = {
       access: "task",
       with_agent: false,
       opens_with_agent: false,
+      links_open: "here",
       instances: "many",
       on_task: "join",
       on_task_own: "join",
@@ -172,6 +173,25 @@ describe("the Apps page", () => {
     await act(async () => fireEvent.keyDown(screen.getByRole("button", { name: "More for Memo" }), { key: "Enter" }));
     expect(screen.getByRole("menuitem", { name: "Open" })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "Forget…" })).toBeTruthy();
+  });
+
+  it("chooses where a link to something in an app opens: kept by the server, the one chosen pressed (29.4)", async () => {
+    const fake = answering({
+      "apps.catalog": CATALOG,
+      "apps.choose": (b: { links: string }) => ({ links: b.links }),
+    });
+    await shown();
+    await act(async () => useCatalog.setState({ sel: "browser" }));
+    const side = screen.getByRole("complementary", { name: "Browser's details" });
+    const links = within(within(side).getByRole("group", { name: "Where a link to something in Browser opens" }));
+    expect(links.getByText("This tab").getAttribute("aria-pressed")).toBe("true");
+    expect(within(side).getByText("Above what the tab shows.")).toBeTruthy();
+    await act(async () => fireEvent.click(links.getByText("New window")));
+    await act(async () => fireEvent.click(links.getByText("New window"))); // (chosen already: nothing asked)
+    expect(fake.made("apps.choose")).toEqual([{ app: "browser", links: "window" }]);
+    expect(useCatalog.getState().got!.installed[0].links_open).toBe("window");
+    expect(links.getByText("New window").getAttribute("aria-pressed")).toBe("true");
+    expect(links.getByText("This tab").getAttribute("aria-pressed")).toBe("false");
   });
 
   it("sets an app's own settings in its details: on or off, a choice, a path -- each kept by the server", async () => {

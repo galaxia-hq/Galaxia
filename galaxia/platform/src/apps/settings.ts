@@ -8,12 +8,19 @@
 //   "settings"  the app's own settings, as its manifest declares them ([[settings]]: protocol 1.2): {name: value},
 //               each set by the reader on the Apps page, the app reading them (settings.get) and told of a change (its
 //               settings_changed handler)
+//   "links"     (step 29.4) where a link to something in it opens, clicked in the page: "window", a new window of the
+//               desktop app's; "tab", a screen tab -- its task's, else one of its own; "here", above what the tab
+//               shown shows. Unless chosen: "window" for an app every agent of the group uses (access "group": no
+//               agent is ever attached to one), else "here"
 //
 // (A line's "every_agent", step 23's setting of a Local executor for every agent, is no choice since step 25 -- every
 // agent is started with its own -- and is read by no one.)
 //
 //   opensWithAgent(m)   True when it opens with an agent of its own -- the reader's choice, else yes (an app that offers
 //                       one is mostly used with it); False for an app that offers none
+//   linksOpen(m)        where a link to something in it opens: the reader's choice, else its default (`links` above)
+//   opens(m)            {agent: opensWithAgent(m), links: linksOpen(m)}
+//   chooseLinks(m, v)   that choice kept (its default kept as none, so a later version's is followed) -> linksOpen(m)
 //   chosen(key)         {app: its value} of every app that has a choice `key`
 //   keep(name, k, v)    app `name`'s choice `k` kept as `v` (null: none kept, the app's own followed)
 //   valuesOf(m, config) {name: value} of manifest `m`'s settings: each the reader's, else -- never set, and its
@@ -23,8 +30,8 @@
 //   setValues(m, values, config)   those of `values` kept, each checked against its declared type (an Error: a name it
 //                       does not declare, a value it does not take) -> valuesOf(m, config) now
 //
-// Kept in <home>/app_settings.json, {name: {"agent": bool, "on_task": str, "settings": {...}}}: a file of the
-// platform's own, not events or config.toml -- the choice is an app's, in no one gatherer, the agent layer never reads
+// Kept in <home>/app_settings.json, {name: {"agent": bool, "on_task": str, "settings": {...}, "links": str}}: a file
+// of the platform's own, not events or config.toml -- the choice is an app's, in no one gatherer, the agent layer never reads
 // it, and every page reads the same. This module alone reads and writes it. An app uninstalled keeps its line, for
 // when it is installed again.
 import fs from "node:fs";
@@ -34,6 +41,15 @@ import { parse as parseToml } from "smol-toml";
 import { fileJson } from "../shared/home_folder.ts";
 
 export const SETTINGS = "settings";
+
+/** (step 29.4) Where a link to something in an app opens, clicked in the page: a new window, a screen tab, here. */
+export const LINKS_OPEN = ["window", "tab", "here"] as const;
+export type LinksOpen = (typeof LINKS_OPEN)[number];
+export const LINKS_KEY = "links";
+const isLinksOpen = (v: unknown): v is LinksOpen => LINKS_OPEN.includes(v as LinksOpen);
+/** Where an app's links open unless the reader chose: a new window for an app every agent of the group uses (no agent
+ * is ever attached to one), else here. */
+export const linksDefault = (m: Manifest): LinksOpen => (m.access === "group" ? "window" : "here");
 
 /** The home's config.toml as the agent layer has it (AgentAPI's `config`): {text}. */
 export type Config = () => Promise<Record<string, unknown>>;
@@ -69,6 +85,25 @@ export class Settings {
   choose(name: string, agent: boolean): { agent: boolean } {
     this.keep(name, "agent", !!agent);
     return { agent: !!agent };
+  }
+
+  /** Where a link to something in app manifest `m` opens, clicked in the page (step 29.4: module doc's `links`). */
+  linksOpen(m: Manifest): LinksOpen {
+    const v = (this.read()[m.name] ?? {})[LINKS_KEY];
+    return isLinksOpen(v) ? v : linksDefault(m);
+  }
+
+  /** How app manifest `m` opens, as the reader chose: with an agent of its own, and where a link to something in it
+   * opens. */
+  opens(m: Manifest): { agent: boolean; links: LinksOpen } {
+    return { agent: this.opensWithAgent(m), links: this.linksOpen(m) };
+  }
+
+  /** That choice for `m` kept as `value` -> where its links open now. */
+  chooseLinks(m: Manifest, value: unknown): LinksOpen {
+    if (!isLinksOpen(value)) throw new Error(`links: one of ${LINKS_OPEN.join(", ")}`);
+    this.keep(m.name, LINKS_KEY, value === linksDefault(m) ? null : value);
+    return this.linksOpen(m);
   }
 
   chosen(key: string): Record<string, unknown> {

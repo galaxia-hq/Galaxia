@@ -9,7 +9,7 @@
 // apps_version: its panels of an app gone closed, its list drawn again).
 import { create } from "zustand";
 import { galaxia } from "../galaxia";
-import type { AgentRequest, Catalog, CatalogApp, OnTask, Staged } from "./types";
+import type { AgentRequest, Catalog, CatalogApp, LinksOpen, OnTask, Staged } from "./types";
 
 /** The app manager's calls. */
 const apps = () => galaxia().system.apps;
@@ -116,10 +116,10 @@ export function openApp(a: CatalogApp, withAgent = false): void {
 async function setting(
   a: CatalogApp,
   body: Record<string, unknown>,
-  changed: (got: Partial<CatalogApp>) => Partial<CatalogApp>,
+  changed: (got: Partial<CatalogApp> & { links?: LinksOpen }) => Partial<CatalogApp>,
 ): Promise<void> {
   try {
-    const change = changed((await apps().choose(a.name, body)) as Partial<CatalogApp>);
+    const change = changed((await apps().choose(a.name, body)) as Partial<CatalogApp> & { links?: LinksOpen });
     set((s) => {
       const got = s.got && {
         ...s.got,
@@ -134,6 +134,9 @@ async function setting(
 /** How it opens: with an agent of its own, or on its own. */
 export const chooseOpens = (a: CatalogApp, agent: boolean): Promise<void> =>
   !!a.opens_with_agent === agent ? Promise.resolve() : setting(a, { agent }, () => ({ opens_with_agent: agent }));
+/** (step 29.4) Where a link to something in it opens, clicked in the page. */
+export const chooseLinks = (a: CatalogApp, v: LinksOpen): Promise<void> =>
+  v === a.links_open ? Promise.resolve() : setting(a, { links: v }, (got) => ({ links_open: got.links || v }));
 /** What "+" on an actor or a task does with it. */
 export const chooseOnTask = (a: CatalogApp, v: OnTask): Promise<void> =>
   v === a.on_task ? Promise.resolve() : setting(a, { on_task: v }, (got) => ({ on_task: got.on_task || v }));

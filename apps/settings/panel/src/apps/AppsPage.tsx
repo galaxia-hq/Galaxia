@@ -13,6 +13,7 @@ import { Choice, Setting } from "./Choice";
 import { connected, kb, said, shipped, whoGets, windows } from "./said";
 import {
   busy,
+  chooseLinks,
   chooseOnTask,
   chooseOpens,
   confirmUninstall,
@@ -23,7 +24,7 @@ import {
   stageUpdate,
   useCatalog,
 } from "./store";
-import type { Broken, CatalogApp, OnTask } from "./types";
+import type { Broken, CatalogApp, LinksOpen, OnTask } from "./types";
 import { Adds } from "./Adds";
 
 export function AppsPage() {
@@ -330,6 +331,13 @@ const ON_TASK: Record<OnTask, [string, string]> = {
   no: ["Not offered", "Left out of the + menu, and not put in a task by dragging."],
 };
 
+// (step 29.4) where a link to something in it opens, clicked in a conversation or another app: its words, what it does
+const LINKS: [LinksOpen, string, string][] = [
+  ["window", "New window", "In a new window of the desktop app (in a browser: this tab)."],
+  ["tab", "New tab", "In a screen tab: its task's, else a tab of its own."],
+  ["here", "This tab", "Above what the tab shows."],
+];
+
 // ITS DETAILS, beside the list: how it opens, what "+" does with it, what agents get, what it may do, when it works on
 // its own, its windows, its data
 function Details({ app: a }: { app: CatalogApp }) {
@@ -371,6 +379,17 @@ function Details({ app: a }: { app: CatalogApp }) {
             [false, "On its own"],
           ]}
           pick={(agent) => void chooseOpens(a, agent)}
+        />
+      ) : null}
+      {a.panel && a.links_open && !shipped(a) ? ( // (Galaxia's own: Settings in its tab, the page's own slots)
+        <Choice
+          label="Links open"
+          className=" ap-links"
+          group={`Where a link to something in ${a.label} opens`}
+          value={a.links_open}
+          options={LINKS}
+          pick={(v) => void chooseLinks(a, v)}
+          note={LINKS.find(([v]) => v === a.links_open)?.[2]}
         />
       ) : null}
       {a.on_task && can.length >= 2 ? (

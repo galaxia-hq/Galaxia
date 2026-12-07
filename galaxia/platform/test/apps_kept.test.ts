@@ -225,6 +225,25 @@ describe("notices, contributions, settings, schedules, a file served", () => {
     fs.rmSync(home, { recursive: true, force: true });
   });
 
+  it("links (29.4): a group's app's open in a new window, a task's here, unless chosen; its default kept as none", () => {
+    const home = fs.mkdtempSync(path.join(TMP, "gx-links-"));
+    const file = path.join(home, "app_settings.json");
+    const group = parseManifest(`name = "g"\nlabel = "G"\naccess = "group"\n`);
+    const task = parseManifest(`name = "t"\nlabel = "T"\n`);
+    const s = new Settings(file);
+    assert.equal(s.linksOpen(group), "window");
+    assert.equal(s.linksOpen(task), "here");
+    assert.equal(s.chooseLinks(group, "tab"), "tab");
+    assert.equal(s.chooseLinks(task, "window"), "window");
+    assert.deepEqual(JSON.parse(fs.readFileSync(file, "utf8")), { g: { links: "tab" }, t: { links: "window" } });
+    assert.equal(s.chooseLinks(group, "window"), "window"); // its default: none kept
+    assert.deepEqual(JSON.parse(fs.readFileSync(file, "utf8")), { t: { links: "window" } });
+    assert.throws(() => s.chooseLinks(task, "beside"), /links: one of window, tab, here/);
+    fs.writeFileSync(file, JSON.stringify({ t: { links: "nowhere" } }));
+    assert.equal(s.linksOpen(task), "here"); // a value no longer taken: its default
+    fs.rmSync(home, { recursive: true, force: true });
+  });
+
   it("schedules: first seen, run at its next time; due, run once its app is open; its retry kept", async () => {
     const home = fs.mkdtempSync(path.join(TMP, "gx-sched-"));
     const m = parseManifest(

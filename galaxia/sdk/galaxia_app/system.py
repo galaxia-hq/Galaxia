@@ -418,10 +418,10 @@ class SystemApps(parts.Part):
     _part = "apps"
 
     def list(self, group: Optional[str] = None) -> Dict[str, Any]:
-        """the apps found -- each its manifest as listed, its panel's origin, its on_task as the user chose it -- and
-        those whose manifest can't be read (`broken`); `group` named, its open instances, the agents attached to
-        each and its tasks, with when they were read (`now`): {apps, broken, instances, attached, tasks?, now?}
-        (as /api/apps) (capability `home`)"""
+        """the apps found -- each its manifest as listed, its panel's origin, its on_task as the user chose it, where
+        a link to something in it opens (`links_open`, step 29.4) -- and those whose manifest can't be read
+        (`broken`); `group` named, its open instances, the agents attached to each and its tasks, with when they
+        were read (`now`): {apps, broken, instances, attached, tasks?, now?} (as /api/apps) (capability `home`)"""
         return self._call("apps.list", {"group": group})
 
     def open(
@@ -572,12 +572,21 @@ class SystemApps(parts.Part):
         agent: Optional[bool] = None,
         on_task: Optional[str] = None,
         settings: Optional[Dict[str, Any]] = None,
+        links: Optional[str] = None,
     ) -> Dict[str, Any]:
         """the user's choices of an app, each given kept: `agent`, opened with an agent of its own or on its own (an
         app that can have one); `on_task`, what adding it to an actor or a task does ("join", "folder", "no": one
         it can take); `settings`, {name: value} of its [[settings]], each checked against its type before any is
-        kept, the app told (settings_changed) -> {agent?, on_task?, settings?} (capability `manage_apps`)"""
-        return self._call("apps.choose", {"app": app, "agent": agent, "on_task": on_task, "settings": settings})
+        kept, the app told (settings_changed); `links` (step 29.4), where a link to something in it opens, clicked
+        in the page ("window", a new window of the desktop app's; "tab", a screen tab; "here", above what is
+        shown) -> {agent?, on_task?, settings?, links?} (capability `manage_apps`)"""
+        return self._call("apps.choose", {
+            "app": app,
+            "agent": agent,
+            "on_task": on_task,
+            "settings": settings,
+            "links": links,
+        })
 
     def decide(self, id: str, approve: bool) -> Dict[str, Any]:
         """the user's answer to an agent's request to install, update or uninstall an app (the home's app_requests):
