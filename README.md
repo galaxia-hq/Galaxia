@@ -78,6 +78,7 @@ Start Galaxia:
 
 ```bash
 galaxia start                                            # http://127.0.0.1:4200, opened in your browser
+galaxia start desktop                                    # or in the desktop app
 ```
 
 The first start also installs Galaxia's [apps](#apps) in the background. Then start an agent: a new tab shows a box
@@ -193,16 +194,16 @@ See [Writing an app](https://galaxia-hq.github.io/docs/developers/writing-an-app
 
 Galaxia also runs as a desktop app: the same page in a window of its own, where the Browser app's pages are real
 Chromium pages rather than a picture of a hidden Chrome tab, and a tab can be dragged out into a window of its own.
-From the repository's root:
+Start it with:
 
 ```bash
-corepack pnpm install                                    # the front end, with Electron
-cd frontend/desktop && corepack pnpm start               # starts Galaxia too, if it isn't running
+galaxia start desktop
 ```
 
-It runs on `~/.galaxia` with Galaxia on port 4200; `corepack pnpm start -- --home DIR --port N` picks another home or
-port. On a Mac it runs as **Galaxia**, with its own name and icon in the Dock. After a `git pull`, run
-`corepack pnpm start` again.
+The first time, this downloads Electron (about 120 MB) and builds the app. After that it opens in a few seconds, and
+it's rebuilt each time, so it stays current after a `git pull`. If it's already open, its window comes to the front.
+On a Mac it runs as **Galaxia**, with its own name and icon in the Dock, and you can open it from there too. Opened
+that way while Galaxia isn't running, it starts Galaxia itself, which needs `galaxia` on your login shell's PATH.
 
 ## Agents working together
 
