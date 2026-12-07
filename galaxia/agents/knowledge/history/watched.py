@@ -4,7 +4,9 @@ conversation's event into its parts through its harness's class (parts.py), a re
 (`reply_part`) into the parts of the event it will be -- with what a reader of plain parts needs besides: the agent
 (its channel), its group, the folder it works in (the event's `cwd`, else the agent's newest known), its harness, and,
 for a result of a call that runs a script calling other tools (codex's code mode), those calls each with its own result
-(`script`: the harness's `script_results`).
+(`script`: the harness's `script_results`; a call of chat_say, the agent's message, left out, as the call's `calls`
+leave it out (parts.py), so each other call is the one at its place there; a result that is the script's whole output,
+not the call's own, marked `own: false`: shell.py's `own_output`).
 
     Feed(home)                 one per host, its caches kept between reads
       .dbs()                   the databases to follow: the home's one, else each group's own
@@ -26,6 +28,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 from galaxia.agents.model.plain import is_object
 from galaxia.agents.execution import harnesses
 from galaxia.agents.model import agent as kept_agents
+from galaxia.agents.model import message_types
 from galaxia.agents.knowledge.agents import agent_records
 from galaxia.agents.organization import members as store_groups
 from galaxia.agents import log as agent_log
@@ -34,8 +37,25 @@ from galaxia.agents.knowledge.agents import placement
 from galaxia.agents.knowledge.history import parts as view_parts
 from galaxia.agents.model.agent import GroupId
 from galaxia.core.log import query
+from galaxia.utils.files.shell import own_output
 
 KEPT_CALLS = 2000           # script calls kept per feed, for their results that come later
+
+
+def script_of(rules: harnesses.Harness, call: Dict[str, Any],
+              result: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], str]:
+    """A script's result (`result`, a result part) split into the calls its script (`call`, its call part) made, each
+    with its own result, by its harness's rules (`script_results`) -- [{id, name, input, result: {text, error, own?} or
+    None}] -- and what the script printed. A call of chat_say is the agent's message: left out, as the call's `calls`
+    leave it out (parts.py), so each other call is the one at its place there. A result that is the script's whole
+    output, not the call's own, says so (`own`: false; shell.py's `own_output`)."""
+    shown = result.get("shown") if result.get("shown") is not None else result.get("text")
+    inner, printed = rules.script_results(harnesses.ToolCall(call["id"], call.get("name") or "", call.get("input")),
+                                          (shown or "", bool(result.get("error"))))
+    return [{"id": iid, "name": name, "input": inp,
+             "result": None if got is None else {"text": got[0], "error": bool(got[1]),
+                                                 **({} if own_output(got) else {"own": False})}}
+            for iid, name, inp, got in inner or [] if message_types.said(name, inp) is None], printed
 
 
 class Feed:
@@ -223,15 +243,8 @@ class Feed:
                 with self.lock:
                     call = self.scripts.get(p["id"])
                 if call is not None:
-                    shown = p.get("shown") if p.get("shown") is not None else p.get("text")
                     try:
-                        inner, printed = rules.script_results(harnesses.ToolCall(call["id"], call.get("name") or "",
-                                                                                 call.get("input")),
-                                                              (shown or "", bool(p.get("error"))))
+                        p["script"], p["printed"] = script_of(rules, call, p)
                     except Exception:  # noqa: BLE001 - a script its rules can't split: as it is
                         continue
-                    p["script"] = [{"id": iid, "name": name, "input": inp,
-                                    "result": None if got is None else {"text": got[0], "error": bool(got[1])}}
-                                   for iid, name, inp, got in inner or []]
-                    p["printed"] = printed
         return out

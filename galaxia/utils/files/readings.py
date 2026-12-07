@@ -157,6 +157,11 @@ def _found(part: Dict[str, Any], result: Dict[str, Any], cwd: str) -> Dict[str, 
     elif shape == Shape.SHELL:
         line, workdir = command(part)
         here = resolve_path(workdir, cwd) if workdir else cwd
+        if result.get("own") is False:                # its output somewhere in its script's: the files it prints whole,
+            found, _ = shell_reads(line, "", here)     # where in that not known
+            out["reads"] = [[p, "unsplit", None, []] for p, how, _, _ in found
+                            if how in ("lines", "unsplit") and not GLOB.search(p)]
+            return out
         found, _ = shell_reads(line, "" if error else shown(result), here)
         out["reads"] = [[p, how, n, got] for p, how, n, got in found if not GLOB.search(p)]
     elif shape == Shape.SEARCH:
@@ -176,7 +181,8 @@ def result_reading(call: Optional[Dict[str, Any]], result: Dict[str, Any], cwd: 
     """What a call's result says of the files, by its call (`call`, None: not known): {lines (a Read's numbered lines),
     reads (a command's: shell.py's shell_reads, [[path, how, n, got]]), hits (a search's: [[path, n, text]], n None for
     a file listed by name)} -- and a script's calls each with its own result (`inner`: [(call, result)], the harness's
-    split of it): [{id, name, input, view, action, files, result: {text, error, printed} or None, found}]."""
+    split of it): [{id, name, input, view, action, files, result: {text, error, printed} or None, found}]. A command's
+    result that is not its own (`own`: false, its script's whole output) reads each file it prints `unsplit`."""
     if call is None:
         return {}
     if not inner or (len(inner) == 1 and inner[0][0] is call):

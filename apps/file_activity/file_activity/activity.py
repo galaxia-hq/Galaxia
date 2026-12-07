@@ -295,7 +295,9 @@ class Activity:
                             continue
                         entries.append((inner.get("id") or f"{i}#{n}",
                                         ToolCall(inner.get("id"), inner.get("name") or own.name, inner.get("input"),
-                                                 own.action, view=own.view), r.get("text") or "", bool(r.get("error"))))
+                                                 own.action, view=own.view),
+                                        None if r.get("own") is False else r.get("text") or "",   # its output in
+                                        bool(r.get("error"))))                                    # the script's: where?
                     continue
                 text = res.get("shown") if res.get("shown") is not None else res.get("text")
                 entries.append((i, call, text or "", bool(res.get("error"))))

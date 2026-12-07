@@ -36,7 +36,7 @@ from galaxia.utils.files import readings
 from galaxia.utils.files.readings import (  # the library's reading of a call's files, as the view hands it on
     CHANGES, TEMPORARY as TEMPORARY, TOUCH_ID, command, says_writes as says_writes, shown as shown,
     temporary as temporary, view)
-from galaxia.utils.files.shell import resolve_path, runs_git, worktrees_added
+from galaxia.utils.files.shell import own_output, resolve_path, runs_git, worktrees_added
 from galaxia.utils.files import git_found
 
 from galaxia.agents.knowledge.agents import agent_records
@@ -139,7 +139,9 @@ def opened(rules: Optional[Harness], part: Dict[str, Any], result: Optional[Dict
     split them (`script_results`) -- or a galaxia_exec program's, as the platform recorded them (`ran`: programs.py's
     `split`, put in by events.py's `_read`) -- the last also with what the script printed (`printed`), shown as its
     output; any other call as it is. A call of the platform's chat_say in it is none of them: the agent's message
-    (parts.py, which leaves it out of the script's `calls`, in their order -- so each other's view is still its own)."""
+    (parts.py, which leaves it out of the script's `calls`, in their order -- so each other's view is still its own).
+    A command's result that is the script's whole output, not its own (shell.py's `own_output`), says so (`own`:
+    false): what it read of a file is somewhere in it, not known where (readings.py's `_found`)."""
     inner: List[Tuple[Any, ...]]
     printed: Optional[str]
     if part.get("ran") is not None:                  # a program's, recorded: what it printed its last call's output --
@@ -161,7 +163,8 @@ def opened(rules: Optional[Harness], part: Dict[str, Any], result: Optional[Dict
         q.update(id=iid, name=name, input=inp, view=own.get("view") or {}, action=own.get("action"))
         last = printed if n == len(inner) and printed is not None else None
         r = None if got is None else {k: v for k, v in dict(result or {}, text=got[0], error=got[1],
-                                                               printed=got[0] if last is None else last).items()
+                                                               printed=got[0] if last is None else last,
+                                                               **({} if own_output(got) else {"own": False})).items()
                                       if k not in ("shown", "exit", "took", "files", "spawned", "waited")}   # the script's
         out.append((q, r))
     return out

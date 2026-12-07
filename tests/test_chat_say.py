@@ -201,6 +201,8 @@ class CodexScriptTest(unittest.TestCase):
         rows = calls.opened(harnesses.get("codex"), call, result)
         self.assertEqual([(q["name"], q["view"].get("shape"), q["input"]) for q, _ in rows],
                          [("exec_command", "shell", {"cmd": "ls", "workdir": "/w"})])
+        self.assertEqual([(q["id"], r["text"], r.get("own")) for q, r in rows], [("x1#2", "b.txt\n", None)])  # ls's
+        # own output, at its key of what the script printed (`{chat: a, ls: b.output}`): its id the one after chat_say's
         self.assertEqual(listing.latest(GroupId("g"), "x", "").said, "Found it.\n\nOne file: b.txt.")
         feed = [e["text"] for e in group_history.events(GroupId("g"), "x")["events"] if e["type"] == "tool_call"]
         self.assertEqual(feed[1], "Found it.")

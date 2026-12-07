@@ -20,6 +20,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 from galaxia.agents.execution import harnesses  # noqa: E402
 from galaxia.agents.knowledge.history import parts as view_parts  # noqa: E402
+from galaxia.agents.knowledge.history import watched  # noqa: E402
 from galaxia_app.context_source import Call, NeedReset  # noqa: E402
 from file_activity import activity as act  # noqa: E402
 from file_activity.changed import Changed  # noqa: E402
@@ -28,6 +29,31 @@ SCRIPT = ("const r = await tools.exec_command({cmd:\"printf 'one\\\\n' > notes.t
           "&& cat notes.txt\",max_output_tokens:1000});\ntext(r.output);\n")
 SCRIPT_OUT = [{"type": "input_text", "text": "Script completed\nWall time 0.1 seconds\nOutput:\n"},
               {"type": "input_text", "text": "two\n"}]
+
+#: Codex 0.174.0 (gpt-6-luna) code-mode scripts as it sent them live, and what each printed (each `text` its own item;
+#: the notes tool's description in `nested` cut short): a cat of notes.txt or data.json in each
+LIVE_0174 = {
+    "chat_say": (
+        "await tools.mcp__ag_apps__chat_say({text:\"Reading the notes.\", type:\"progress_update"
+        "\"});\nconst r = await tools.exec_command({cmd:\"cat notes.txt\"});\ntext(r.output);\n",
+        ["the word is HERON\nsecond line\nthird line\n"]),
+    "json": (
+        "const r = await tools.exec_command({cmd:\"cat data.json\"});\ntext(JSON.stringify(r));\n",
+        ["{\"chunk_id\":\"e67208\",\"wall_time_seconds\":0.000006,\"exit_code\":0,\"original_toke"
+         "n_count\":9,\"output\":\"{\\\"name\\\": \\\"demo\\\", \\\"items\\\": [1, 2]}\\n\"}"]),
+    "nested": (
+        "const a = await tools.exec_command({cmd:\"cat notes.txt\"});\nconst n = ALL_TOOLS.find("
+        "x => /notes_read/.test(x.name));\ntext(JSON.stringify({shell: a, notes: n}));\n",
+        ["{\"shell\":{\"chunk_id\":\"643a4e\",\"wall_time_seconds\":0.000006083,\"exit_code\":0,\""
+         "original_token_count\":11,\"output\":\"the word is HERON\\nsecond line\\nthird line\\n\""
+         "},\"notes\":{\"name\":\"mcp__ag_apps__notes_read\",\"description\":\"Notes: The noteboo"
+         "k's pages (no `page`), or one page: its bl\"}}"]),
+    "two_prints": (
+        "const r = await tools.exec_command({cmd:\"cat notes.txt\"});\ntext(r.output);\ntext(`ex"
+        "it_code=${r.exit_code}`);\n",
+        ["the word is HERON\nsecond line\nthird line\n", "exit_code=0"]),
+}
+NOTES = ["the word is HERON", "second line", "third line"]
 
 
 def write(path, text):
@@ -67,11 +93,7 @@ def results(harness, items, calls):
     for p in out:
         call = by.get(p["id"])
         if call and call.get("calls"):
-            shown = p.get("shown") if p.get("shown") is not None else p.get("text")
-            inner, printed = h.script_results(harnesses.ToolCall(call["id"], call["name"], call.get("input")),
-                                              (shown or "", bool(p.get("error"))))
-            p["script"] = [{"id": i, "name": n, "input": inp, "result": None if r is None else
-                            {"text": r[0], "error": bool(r[1])}} for i, n, inp, r in inner]
+            p["script"], p["printed"] = watched.script_of(h, call, p)
     return out
 
 
@@ -230,6 +252,35 @@ class ActivityTest(unittest.TestCase):
         run.results(calls, res)
         got = run.touches(1)
         self.assertIn(("c1", "notes.txt", "created"), got)
+
+    def script_read(self, which):
+        """A script of codex's from LIVE_0174, on notes.txt and data.json as they were: File activity's records."""
+        write(os.path.join(self.d, "notes.txt"), "the word is HERON\nsecond line\nthird line\n")
+        write(os.path.join(self.d, "data.json"), '{"name": "demo", "items": [1, 2]}\n')
+        script, printed = LIVE_0174[which]
+        run = Run(self.d, watcher=None)
+        calls = parts("codex", [{"type": "custom_tool_call", "call_id": "c1", "name": "exec", "input": script}])
+        run.answer(calls, time.time())
+        out = SCRIPT_OUT[:1] + [{"type": "input_text", "text": t} for t in printed]
+        res = results("codex", [{"type": "custom_tool_call_output", "call_id": "c1", "output": out}], calls)
+        run.results(calls, res)
+        until(lambda: run.records)
+        time.sleep(0.3)
+        return {(e["payload"]["call"], os.path.basename(e["payload"]["path"] or "-"), e["payload"]["how"]):
+                (e["payload"]["checked"], e["payload"]["detail"]) for e in run.records}
+
+    def test_a_script_s_command_printed_as_json_is_read_at_its_lines(self):
+        self.assertEqual(self.script_read("json"),                    # text(JSON.stringify(r)), a JSON file's cat
+                         {("c1", "data.json", "read"): (True, {"lines": [[1, ['{"name": "demo", "items": [1, 2]}']]]})})
+        self.assertEqual(self.script_read("nested"),                  # text(JSON.stringify({shell: a, notes: n}))
+                         {("c1", "notes.txt", "read"): (True, {"lines": [[1, NOTES]]})})
+
+    def test_a_command_after_chat_say_has_its_own_reads_the_message_none(self):
+        self.assertEqual(self.script_read("chat_say"), {("c1#2", "notes.txt", "read"): (True, {"lines": [[1, NOTES]]})})
+
+    def test_a_command_whose_output_is_somewhere_in_what_its_script_printed_read_unsplit(self):
+        self.assertEqual(self.script_read("two_prints"),              # text(r.output); text(`exit_code=...`)
+                         {("c1", "notes.txt", "read"): (None, {"unsplit": True})})
 
     def test_a_call_run_as_the_answer_streamed_in_and_another_in_the_same_file(self):
         """As Claude Code did live: its Edit ran before the answer ended (before the look at its file), then a sed in

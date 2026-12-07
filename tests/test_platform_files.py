@@ -255,6 +255,30 @@ class FilesTest(unittest.TestCase):
                                                                 "input": SCRIPT}), None, harness="codex") if p["kind"] == "call"]
         self.assertEqual([c["name"] for c in part["calls"]], ["exec_command"])  # the Chat view titles it by its call
 
+    def test_a_codex_script_s_command_its_output_found_or_shown_whole_with_its_caveat(self):
+        result = {"chunk_id": "7b868d", "wall_time_seconds": 0.39, "exit_code": 0, "original_token_count": 3,
+                  "output": "two\n"}
+        say = 'await tools.mcp__ag_apps__chat_say({text:"Reading.", type:"progress_update"});\n'
+        cat = 'const r = await tools.exec_command({cmd:"cat notes.txt"});\n'
+
+        self.add(("model_call", {"kind": "turn", "harness": "codex"}), channel="cx")       # a codex thread
+
+        def run(cid, script, printed):
+            self.add(asked(f"read it ({cid})"),
+                     ("tool_call", {"type": "custom_tool_call", "call_id": cid, "name": "exec", "input": script}),
+                     ("tool_output", {"type": "custom_tool_call_output", "call_id": cid, "output": SCRIPT_OUT[:1] + [
+                         {"type": "input_text", "text": t} for t in printed]}), channel="cx")
+            got = chat_backend.files("g", "cx", cwd="/w")
+            return [b for f in got["files"] for s in f["sources"] for b in s["blocks"]], got["commands"]
+
+        found, _ = run("j1", say + cat + "text(JSON.stringify(r));", [json.dumps(result, separators=(",", ":"))])
+        self.assertEqual(found, [{"t": "lines", "start": 1, "lines": ["two"], "cut": 0}])   # unwrapped: its lines
+        whole, commands = run("j2", cat + "text(r.output);\ntext(`exit_code=${r.exit_code}`);",
+                              ["two\n", "exit_code=0"])
+        self.assertEqual(whole, [{"t": "output", "lines": ["two", "", "exit_code=0"], "cut": 0,
+                                  "note": "the command's full output, with this file's lines somewhere in it"}])
+        self.assertEqual(commands[-1]["output"], "two\n\nexit_code=0")
+
     def test_the_turns_and_the_latest_by_default(self):
         got = chat_backend.files("g", "c1", cwd="/w")
         self.assertEqual([t["text"] for t in got["turns"]], ["look at a.py", "change g"])

@@ -16,7 +16,7 @@ import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, befo
 from galaxia.utils.files import rules, touches as ck, watch  # noqa: E402
 from galaxia.agents.execution.harnesses.claude.transcript import tool_call  # noqa: E402
 from galaxia.utils.files.shell import (  # noqa: E402
-    opened_script, script_calls, script_output, script_prints_result, shell_changes, shell_reads, read_only)
+    opened_script, own_output, printed_output, script_calls, script_output, shell_changes, shell_reads, read_only)
 
 # As codex 0.164 wrote it live: its code-mode script (`exec`), and what the call gave back
 SCRIPT = ("const r = await tools.exec_command({cmd:\"printf 'one\\\\n' > notes.txt && printf 'two\\\\n' > notes.txt "
@@ -353,21 +353,90 @@ class CodeModeTest(unittest.TestCase):
         self.assertEqual(script_calls(tricky), [("exec_command", None), ("exec_command", None), ("exec_command", "echo \u00e9\U0001F600")])
         self.assertEqual(script_calls("text(1)"), [])
 
-    def test_a_lone_call_whose_output_is_all_the_script_printed_has_it_as_its_own(self):
-        self.assertTrue(script_prints_result(SCRIPT))
-        self.assertTrue(script_prints_result('text((await tools.exec_command({cmd: "ls"})).output)'))
-        self.assertFalse(script_prints_result('const r = await tools.exec_command({cmd: "ls"}); text("files:"); text(r.output)'))
-        self.assertFalse(script_prints_result('const r = await tools.exec_command({cmd: "ls"}); text(r.output.trim())'))
+    def test_whose_output_a_script_printed_is_told_exactly_or_not_at_all(self):
+        result = {"chunk_id": "7b868d", "wall_time_seconds": 0.38, "exit_code": 0, "original_token_count": 5,
+                  "output": "the word is HERON\n"}            # exec_command's result, as codex 0.174.0 printed it
+        out, j = result["output"], json.dumps(result, separators=(",", ":"))
+        cat = 'const r = await tools.exec_command({cmd:"cat notes.txt"});\n'
+        say = 'await tools.mcp__ag_apps__chat_say({text:"Reading the notes.", type:"progress_update"});\n'
+        told = [
+            (cat + "text(r.output);", out, {0: out}),
+            (cat.rstrip(";\n") + "\ntext(r.output)", out, {0: out}),                           # no semicolons
+            ('text((await tools.exec_command({cmd:"cat notes.txt"})).output)', out, {0: out}),
+            (cat + "text(r);", j, {0: out}),                                                     # text's JSON.stringify
+            (cat + "text(JSON.stringify(r));", j, {0: out}),
+            (cat + "text(JSON.stringify(r, null, 2));", json.dumps(result, indent=2), {0: out}),
+            ('const a = await tools.exec_command({cmd:"cat notes.txt", workdir:"/w"});\n'   # as Codex 0.174.0
+                                                                                            # wrote it live
+             "const n = ALL_TOOLS.find(x=>/notes_read/.test(x.name));\ntext(JSON.stringify({shell:a, notes:n}));",
+             json.dumps({"shell": result, "notes": {"name": "n"}}, separators=(",", ":")), {0: out}),
+            (say + cat + "text(r.output);", out, {1: out}),                       # chat_say prints nothing
+            ("const m = " + say + cat + "text(r.output);", out, {1: out}),
+            (cat + 'text(JSON.stringify({"out": r.output, code: r.exit_code}, null, 2));',
+             json.dumps({"out": out, "code": 0}, indent=2), {0: out}),
+            ('const a = await tools.exec_command({cmd:"cat a"});\nconst b = await tools.exec_command({cmd:"cat b"});\n'
+             "text(JSON.stringify({a: a.output, b: b.output}));", '{"a":"A\\n","b":"B\\n"}', {0: "A\n", 1: "B\n"}),
+            ('const a = await tools.exec_command({cmd:"cat a"});\nconst b = await tools.exec_command({cmd:"cat b"});\n'
+             "text(b.output);", "B\n", {1: "B\n"}),
+            (cat + "text(r.output);", j, {0: j}),                   # a cat of a JSON file: its output, not unwrapped
+            (cat + 'const s = "text(x)";\ntext(r.output);', out, {0: out}),
+        ]
+        not_told = [
+            (cat + "text(r.output);\ntext(`exit_code=${r.exit_code}`);", out + "\nexit_code=0"),   # two prints
+            (cat + "if (r.exit_code === 0) text(r.output);", out),
+            (cat + "if (r.exit_code === 0) { text(r.output); }", out),
+            (cat + "if (!r) {} else text(r.output);", out),
+            (cat + "text(r.output.trim());", out),
+            (cat + 'text(r.output || "done");', out),
+            (cat + "text(r.exit_code);", "0"),
+            (cat + "text(JSON.stringify(r.output));", json.dumps(out)),
+            ('for (const f of ["a","b"]) { const r = await tools.exec_command({cmd:"cat "+f}); text(r.output); }', "x\ny"),
+            (cat + "for (const x of [1,2]) text(r.output);", "x\nx"),
+            (cat + "const f = () => text(r.output);\nf();", "x"),
+            ('const [a,b] = await Promise.all([tools.exec_command({cmd:"cat a"}), tools.exec_command({cmd:"cat b"})]);\n'
+             "text(JSON.stringify({a,b}));", json.dumps({"a": result, "b": result})),
+            (cat + 'r = {output: "x"};\ntext(r.output);', "x"),
+            (cat + 'r.output = "x";\ntext(r.output);', "x"),
+            (cat + 'text(JSON.stringify({r, before: load("x")}));', json.dumps({"r": result})),
+            (cat + "const n = 1;\ntext(JSON.stringify({code: r.exit_code, n}));", '{"code":0,"n":1}'),
+            (cat + 'notify("hi");\ntext(r.output);', out),
+            (cat + "text(r.output);", "Warning: truncated output (original token count: 9)\nTotal output lines: 1\n\nx"),
+            (cat + "const o = {}; text(JSON.stringify({...o, out: r.output}));", '{"out":"x"}'),
+            (cat + "text(JSON.stringify({out: r.output}, (k, v) => v));", '{"out":"x"}'),
+            (cat + "text(JSON.stringify({out: r.output, out: 1}));", '{"out":1}'),
+            (cat + 'const k = "o"; text(JSON.stringify({[k]: r.output}));', '{"o":"x"}'),
+            (cat + "text(JSON.stringify({out: r.output.trim()}));", '{"out":"x"}'),
+            (cat + "text(JSON.stringify({out: r.output /* , x: 1 */}));", '{"out":"x"}'),
+            (cat + "text(JSON.stringify({out: r.output}));", '{"out":null}'),
+            (cat + "text(r);", '{"output":"x"}'),                                 # not a result: no time
+        ]
+        for script, printed, want in told:
+            self.assertEqual(printed_output(script, printed), want, script)
+        for script, printed in not_told:
+            self.assertEqual(printed_output(script, printed), {}, script)
+
+    def test_each_call_of_a_script_its_own_output_or_the_script_s_whole_saying_so(self):
         self.assertEqual(script_output("Script completed\nWall time 0.1 seconds\nOutput:\n\ntwo\n"), ("two\n", "completed"))
         self.assertEqual(script_output("Script failed\nWall time 0.1 seconds\nOutput:\n\nError: x")[1], "failed")
         self.assertEqual(script_output("plain"), ("plain", None))
         done = ("Script completed\nWall time 0.1 seconds\nOutput:\ntwo\n", False)
         (cid, name, inp, got), = opened_script("c1", SCRIPT, done)
         self.assertEqual((cid, name, inp["cmd"].split(" > ")[0], got), ("c1", "exec_command", "printf 'one\\n'", ("two\n", False)))
+        self.assertTrue(own_output(got))
         two = opened_script("c2", 'await tools.exec_command({cmd: "ls"});\nawait tools.exec_command({cmd: "pwd"});', done)
-        self.assertEqual([(i, r) for i, _, _, r in two], [("c2#1", ("", False)), ("c2#2", ("", False))])   # whose output: not known
+        self.assertEqual([(i, r) for i, _, _, r in two], [("c2#1", ("two\n", False, False)), ("c2#2", ("two\n", False, False))])
+        self.assertFalse(own_output(two[0][3]))                  # whose output: somewhere in the script's, not known
+        said = opened_script("c6", 'await tools.mcp__ag_apps__chat_say({text: "Looking.", type: "progress_update"});\n'
+                                   'const r = await tools.exec_command({cmd: "ls"});\ntext(r.output);', done)
+        self.assertEqual([(i, n, r) for i, n, _, r in said], [("c6#1", "mcp__ag_apps__chat_say", ("", False)),
+                                                               ("c6#2", "exec_command", ("two\n", False))])
+        patch = opened_script("c7", 'await tools.apply_patch("*** Begin Patch");\nconst r = await tools.exec_command('
+                                    '{cmd: "ls"});\ntext(r.output);\ntext(r.exit_code);', done)
+        self.assertEqual([r for _, _, _, r in patch], [("", False), ("two\n", False, False)])   # a patch prints nothing
         failed = opened_script("c3", SCRIPT, ("Script failed\nWall time 0.1 seconds\nOutput:\n\nError: x", False))
         self.assertEqual(failed[0][3], ("", True))
+        running = opened_script("c8", SCRIPT, ("Script running\nWall time 10.0 seconds\nOutput:\n\none\n", False))
+        self.assertEqual(running[0][3], ("", False))
         self.assertEqual(opened_script("c4", SCRIPT), [("c4", "exec_command", script_calls(SCRIPT)[0][1], None)])
         self.assertEqual(opened_script("c5", "text(1)", done), [])
 

@@ -21,7 +21,9 @@ A read is found by reading the call's output (galaxia/utils/files/shell.py), and
 a path is kept when it is a file; a line shown as line 12 of a file, when line 12 of the file is that
 text -- one that is not (another command's output in the same form, a match of another of the files
 searched) is left out. What a call showed of a file it changed itself, or that changed while the
-calls ran, is kept unchecked: the file is no longer as the call saw it.
+calls ran, is kept unchecked: the file is no longer as the call saw it. A command whose own output is not known
+apart from what its script printed (a codex script's: shell.py's `own_output`; its output given as None) read the
+files it prints whole, their lines somewhere in that -- each kept `unsplit`, never matched against the file.
 
 Each touch: {"call_id", "path", "how" (read, hit, created, modified, deleted), "checked" (True: what the
 call showed of it is on disk; False: it is not; None: nothing to match), "named" (whether the call
@@ -394,11 +396,12 @@ class _Found:
         return out
 
 
-def _reads(call: ToolCall, text: str, cwd: Optional[str], was: Dict[str, Optional[Look]], moved: set,
+def _reads(call: ToolCall, text: Optional[str], cwd: Optional[str], was: Dict[str, Optional[Look]], moved: set,
            found: _Found) -> None:
     """What the call showed of files it read, each kept where the file says so (see the module's
     docstring). A file changed while the calls ran (`moved`) is matched as it was before them
-    (`was`) and as it is after: the call may have read either."""
+    (`was`) and as it is after: the call may have read either. `text` None: a command's output not known apart from
+    the rest of what its script printed -- each file it prints, unsplit."""
     def versions(path: str) -> Tuple[bool, List[List[str]]]:
         """(whether the file is there, or was; its texts to match against: as it is, as it was)"""
         now, then = look(path), was.get(path)
@@ -433,6 +436,15 @@ def _reads(call: ToolCall, text: str, cwd: Optional[str], was: Dict[str, Optiona
             found.hit(path, n, shown, None)
 
     v = call.view or {}
+    if text is None:
+        if v.get("shape") == Shape.SHELL:
+            command, here = _shell(call, cwd)
+            for path, how, _, _ in shell_reads(command, "", here or "")[0]:
+                if how in ("lines", "unsplit"):
+                    for p in sorted(glob.glob(path))[:MAX_NAMED] if GLOB.search(path) else [path]:
+                        if os.path.isfile(p) or p in moved:
+                            found.unsplit(p)
+        return
     if v.get("shape") == Shape.READ and isinstance(v.get("path"), str) and v["path"]:
         path = resolve_path(v["path"], cwd or "")
         if text.strip() == "[image]":
@@ -534,10 +546,11 @@ def created(path: str, now: Optional[Look] = None) -> Optional[Tuple[str, dict]]
     return "created", {"lines": lines, **({"cut": cut} if cut else {})}
 
 
-def check(calls: List[Tuple[str, ToolCall, str, bool]], cwd: Optional[str],
+def check(calls: List[Tuple[str, ToolCall, Optional[str], bool]], cwd: Optional[str],
           was: Dict[str, Optional[Look]], watched: Dict[str, str], seen: Optional[Dict[str, List[str]]] = None) -> List[dict]:
     """What an answer's calls did to files: `calls`, [(call id, the call as its harness's rules read it, its output as it
-    printed it -- the harness's own lines about the run taken off: ToolResult.shown --, error)] --
+    printed it -- the harness's own lines about the run taken off: ToolResult.shown; None: not known apart from the
+    rest of what its script printed --, error)] --
     those whose results are in; `was`, the files they name as they were before they ran (`before`;
     {}: not looked at); `watched`, {path: created/modified/deleted}, what the watcher saw change while
     they ran; `seen`, files' lines as last seen (a file changed, not looked at before, is told from
@@ -581,7 +594,7 @@ def check(calls: List[Tuple[str, ToolCall, str, bool]], cwd: Optional[str],
         mine = []
         if not error:
             found = _Found()
-            _reads(call, text or "", cwd, was, set(changes), found)
+            _reads(call, text, cwd, was, set(changes), found)
             mine += found.touches(cid, names[cid])
         for p, (how, detail) in changes.items():
             if cid in owners[p]:

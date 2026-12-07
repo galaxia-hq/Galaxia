@@ -18,6 +18,7 @@ reads a command's simple commands itself, for the kind of work a call does (fron
 import ast
 import fnmatch
 import functools
+import json
 import os
 import re
 import shlex
@@ -1004,7 +1005,17 @@ def _patch_files(text: str):
 CODE_MODE = "exec"          # codex's code-mode tool: a JavaScript script, which calls the others as `tools.<name>(...)`
 TOOL_AT = re.compile(r"tools\s*\.\s*([A-Za-z_$][\w$]*)\s*\(")
 PRINT_AT = re.compile(r"text\s*\(")
-BOUND = re.compile(r"(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*await\s+tools\s*\.")
+EXEC_COMMAND = "exec_command"   # codex's command tool, as a script calls it
+#: The fields of what exec_command gives a script back, its result: what `text(r)` prints of it, as JSON (codex's
+#: `text` prints a value that is not a string by JSON.stringify).
+EXEC_RESULT = frozenset(("chunk_id", "wall_time_seconds", "exit_code", "session_id", "original_token_count", "output"))
+#: codex's helpers but `text` that put something in a script's output -- or read a value another script stored (a
+#: command's result, it may be): a script that calls one is not read for whose output it printed.
+OTHER_OUTPUT = re.compile(r"(?<![\w$.])(?:notify|image|audio|generatedImage|yield_control|load)\s*\(")
+BINDS = re.compile(r"\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*await\s+$")      # before `tools.<name>(`
+GOVERNED = re.compile(r"\b(?:if|while|for|switch|catch|with)\s*$")     # before a `(...)`: a branch's or a loop's head
+NAME = r"[A-Za-z_$][\w$]*"
+TRUNCATED = "Warning: truncated output"         # codex's head on a script's output cut to its token budget
 KEY = re.compile(r"[A-Za-z_$][\w$]*|\d+")
 NUMBER = re.compile(r"-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?")
 WORDS = {"true": True, "false": False, "null": None, "undefined": None}
@@ -1157,15 +1168,22 @@ def _after(s: str, i: int) -> bool:
     return i == 0 or not (s[i - 1].isalnum() or s[i - 1] in "_$.")
 
 
+def _tools_at(s: str) -> List[Tuple[int, Any]]:
+    """Where a script calls a tool (`tools.<name>(`), each with its match, in the order written."""
+    out = []
+    for i in _code(s):
+        m = TOOL_AT.match(s, i)
+        if m and _after(s, i):
+            out.append((i, m))
+    return out
+
+
 def script_calls(script: str) -> List[Tuple[str, Any]]:
     """The tools a codex code-mode script calls (`tools.<name>(...)`), in the order written: (name, its
     argument -- a string, or an object of literals), the argument None where the script does not write it
     out (a variable, an expression, a template with ${...}). A call in a loop is listed once."""
     s, out = script if isinstance(script, str) else "", []
-    for i in _code(s):
-        m = TOOL_AT.match(s, i)
-        if not m or not _after(s, i):
-            continue
+    for i, m in _tools_at(s):
         try:
             arg, end = _literal(s, m.end())
             if s[_space(s, end):_space(s, end) + 1] not in (")", ","):
@@ -1191,21 +1209,188 @@ def _inside(s: str, i: int) -> str:
     return s[i + 1:]
 
 
-def script_prints_result(script: str) -> bool:
-    """Whether a script prints its call's output and nothing else: one `text(...)`, of `r.output` (`r` the
-    call's result: `const r = await tools.exec_command(...)`) or `(await tools.exec_command(...)).output`.
-    What it printed is then the command's own output."""
-    s = script if isinstance(script, str) else ""
-    bound = {m.group(1) for m in BOUND.finditer(s)}
-    said = []
+def _depths(s: str) -> Dict[int, int]:
+    """Each code position of a script, and how deep it is in (), [] and {} -- 0: its top level."""
+    out, depth = {}, 0
     for i in _code(s):
-        m = PRINT_AT.match(s, i)
-        if m and _after(s, i):
-            said.append(_inside(s, m.end() - 1).strip())
-    if len(said) != 1:
+        if s[i] in ")]}":
+            depth -= 1
+        out[i] = depth
+        if s[i] in "([{":
+            depth += 1
+    return out
+
+
+def _runs_once(s: str, i: int, depths: Dict[int, int]) -> bool:
+    """Whether a statement of the script's top level starts at s[i], one it runs once, in its turn: at depth 0, at the
+    script's start or after a `;`, a `}` or a `)` -- not an `if (...)`'s, a loop's or the like's (an `else`, a `do`, an
+    arrow's `=>` before it are none of these: not once)."""
+    if depths.get(i) != 0:
         return False
-    m = re.fullmatch(r"([A-Za-z_$][\w$]*)\.output", said[0])
-    return bool(m and m.group(1) in bound or re.fullmatch(r"\(\s*await\s+tools\s*\.[\s\S]*\)\s*\)\.output", said[0]))
+    j = max((k for k in depths if k < i and not s[k].isspace()), default=None)
+    if j is None or s[j] in ";}":
+        return True
+    if s[j] != ")":
+        return False
+    level = 0
+    for k in sorted((k for k in depths if k <= j), reverse=True):        # the `(` that `)` closes
+        level += {")": 1, "(": -1}.get(s[k], 0)
+        if level == 0:
+            return not GOVERNED.search(s[:k])
+    return False
+
+
+def _bound(s: str, at: int, depths: Dict[int, int]) -> Optional[str]:
+    """The name a tool's result is kept under, the call at s[at] (`const r = await tools.exec_command(...)`), a
+    statement of the top level run once -- the name given no other value anywhere in the script (`r = ...`, `r += ...`,
+    `r.output = ...`); else None."""
+    m = BINDS.search(s, 0, at)
+    if not m or m.end() != at or not _runs_once(s, m.start(), depths):
+        return None
+    name = m.group(1)
+    sets = re.compile(rf"(?<![\w$.]){re.escape(name)}\s*(?:\.\s*output\s*)?(?:[-+*/%]?=(?!=)|\+\+|--)")
+    if [k for k in (x.start() for x in sets.finditer(s)) if k in depths] != [m.start(1)]:
+        return None
+    return name
+
+
+def printed_output(script: str, printed: str) -> Dict[int, str]:
+    """Whose output a codex script printed, exactly -- {the call (its index among `script_calls`): its output} -- or
+    {}: none told. Told only where nothing else can be in what it printed: the script prints once (one `text(...)`;
+    none of codex's other helpers that put out something), in a statement of its top level run once, and that print is
+    - `text(r.output)`, `r` the result of a command (`const r = await tools.exec_command(...)`, run once, never given
+      another value): all it printed is that command's output -- whatever other tools the script calls (chat_say, a
+      patch, an app's tool), which print nothing;
+    - `text((await tools.exec_command(...)).output)`, the one call in the print: the same;
+    - `text(JSON.stringify({ls: r.output, ...}))`, the object written out (`_keyed_output`): its value at `ls` -- and
+      so for each command's output in it, each at a key of its own;
+    - the script's one command's result itself, as JSON: `text(r)`, `text(JSON.stringify(r))`, `text(JSON.stringify({
+      shell: r, ...}))` -- `r` named in it (or the command called in it), `.output` nowhere in it (a command's own
+      output printed is never read as JSON): the one result object in what it printed (EXEC_RESULT's fields, its output
+      and its time among them), its output.
+    What it printed cut to its budget (codex's TRUNCATED head) is no one's whole output. Anything else, not told: an
+    unknown form is never a guess."""
+    s = script if isinstance(script, str) else ""
+    if not isinstance(printed, str) or printed.startswith(TRUNCATED):
+        return {}
+    depths = _depths(s)
+    code = "".join(s[i] for i in depths)
+    prints = [i for i in depths if PRINT_AT.match(s, i) and _after(s, i)]
+    if len(prints) != 1 or OTHER_OUTPUT.search(code) or not _runs_once(s, prints[0], depths):
+        return {}
+    tools = _tools_at(s)
+    commands = [n for n, (_, m) in enumerate(tools) if m.group(1) == EXEC_COMMAND]
+    opens = PRINT_AT.match(s, prints[0]).end() - 1
+    arg = _inside(s, opens)
+    within = [n for n, (i, _) in enumerate(tools) if opens < i <= opens + len(arg)]
+    named: Dict[str, int] = {}                                       # a command's result's name: the command
+    for n in commands:
+        name = _bound(s, tools[n][0], depths)
+        if name is not None:
+            named[name] = n
+    said = arg.strip()
+    m = re.fullmatch(rf"({NAME})\s*\.\s*output", said)
+    if m:
+        n = named.get(m.group(1))
+        return {} if n is None or within else {n: printed}
+    if re.fullmatch(r"\(\s*await\s+tools\s*\.\s*exec_command\s*\([\s\S]*\)\s*\)\s*\.\s*output", said):
+        return {within[0]: printed} if len(within) == 1 and within[0] in commands else {}
+    keyed = _keyed_output(said, named)
+    if keyed is not None:
+        try:
+            value = json.loads(printed)
+        except ValueError:
+            return {}
+        got = {n: value.get(key) for n, key in keyed.items()} if isinstance(value, dict) and not within else {}
+        return got if got and all(isinstance(v, str) for v in got.values()) else {}
+    arg_code = "".join(s[i] for i in range(opens + 1, opens + 1 + len(arg)) if i in depths)
+    if len(commands) != 1 or re.search(r"\.\s*output\b", arg_code):
+        return {}
+    n = commands[0]
+    mentioned = n in within or any(v == n and re.search(rf"(?<![\w$.]){re.escape(k)}(?![\w$])(?!\s*\.)", arg_code)
+                                   for k, v in named.items())
+    if not mentioned:
+        return {}
+    try:
+        value = json.loads(printed)
+    except ValueError:
+        return {}
+    found: List[str] = []
+
+    def walk(v: Any) -> None:
+        if isinstance(v, dict):
+            if v and set(v) <= EXEC_RESULT and isinstance(v.get("output"), str) and "wall_time_seconds" in v:
+                found.append(v["output"])
+                return
+            for x in v.values():
+                walk(x)
+        elif isinstance(v, list):
+            for x in v:
+                walk(x)
+    walk(value)
+    return {n: found[0]} if len(found) == 1 else {}
+
+
+def _closing(s: str, i: int) -> Optional[int]:
+    """Where the bracket that closes the one at s[i] (`(`, `[` or `{`) is, strings skipped; None: not closed."""
+    depth, j = 0, i
+    while j < len(s):
+        c = s[j]
+        if c in "'\"`":
+            j = _skip(s, j)
+            continue
+        depth += 1 if c in "([{" else -1 if c in ")]}" else 0
+        if depth == 0:
+            return j
+        j += 1
+    return None
+
+
+def _keyed_output(said: str, named: Dict[str, int]) -> Optional[Dict[int, str]]:
+    """A print of `JSON.stringify({key: r.output, ...})` (`said`, the print's argument; `named`, the commands' results'
+    names): {each command whose output is printed in it: the key it is at} -- the object written out, its keys plain
+    and each once, no spread, no comment, no replacer (`, null, 2` at most), a command's output at one key at most;
+    else None."""
+    m = re.match(r"JSON\s*\.\s*stringify\s*\(\s*", said)
+    if not m or not said.endswith(")") or "//" in said or "/*" in said or said[m.end():m.end() + 1] != "{":
+        return None
+    close = _closing(said, m.end())
+    if close is None or not re.fullmatch(r"\s*(?:,\s*(?:null|undefined)\s*(?:,\s*\d+\s*)?)?\)", said[close + 1:]):
+        return None
+    body, entries, start, depth, j = said[m.end() + 1:close], [], 0, 0, 0
+    while j < len(body):                                       # its entries: split at its own commas
+        c = body[j]
+        if c in "'\"`":
+            j = _skip(body, j)
+            continue
+        depth += 1 if c in "([{" else -1 if c in ")]}" else 0
+        if c == "," and depth == 0:
+            entries.append(body[start:j])
+            start = j + 1
+        j += 1
+    entries.append(body[start:])
+    keys, found = [], []
+    for entry in (e.strip() for e in entries):
+        if not entry:
+            continue
+        e = re.fullmatch(rf"({NAME}|\"[\w$ .-]*\"|'[\w$ .-]*')\s*:\s*([\s\S]+)|({NAME})", entry)
+        if not e:
+            return None                                        # a spread, a computed key, a method
+        key = (e.group(1) or e.group(3)).strip("\"'")
+        keys.append(key)
+        v = re.fullmatch(rf"({NAME})\s*\.\s*output", (e.group(2) or "").strip())
+        if v and v.group(1) in named:
+            found.append((named[v.group(1)], key))
+    commands = [n for n, _ in found]
+    if not found or len(set(keys)) != len(keys) or len(set(commands)) != len(commands):
+        return None
+    return dict(found)
+
+
+def own_output(result: Any) -> bool:
+    """Whether a script's call's result (`opened_script`'s) is its own output -- not the script's whole output, the
+    call's somewhere in it."""
+    return not (isinstance(result, tuple) and len(result) > 2 and result[2] is False)
 
 
 def script_output(text: str) -> Tuple[str, Optional[str]]:
@@ -1222,14 +1407,21 @@ def script_output(text: str) -> Tuple[str, Optional[str]]:
 def opened_script(call_id: str, script: str, result: Optional[Tuple[str, bool]] = None) -> List[tuple]:
     """A code-mode call as the calls its script makes, each a call of its own: [(id, name, input, result)]
     -- one call keeps the script's id, several are each `<id>#<n>`; none found: []. `result`, the script's
-    (text, failed), gives each its own: to a lone call whose output is all the script printed, that
-    output; to any other, "" -- what it showed of files then not known; failed when the script failed."""
+    (text, failed), gives each its own, once the script completed: to the command whose output it printed, exactly
+    (`printed_output`), that output; to any other command, (what the script printed, failed, False) -- not its own:
+    its output is somewhere in it, or not, where is not known (`own_output`); to any other call, "". The script
+    failed or still at work: "" to each, failed when it failed."""
     calls = script_calls(script)
     if not calls:
         return []
     text, how = script_output(result[0]) if result else ("", None)
     failed = bool(result and (result[1] or how == "failed"))
-    whole = len(calls) == 1 and how == "completed" and script_prints_result(script)
-    return [(call_id if len(calls) == 1 else f"{call_id}#{n}", name, arg,
-             None if result is None else (text if whole else "", failed))
-            for n, (name, arg) in enumerate(calls, 1)]
+    told = printed_output(script, text) if how == "completed" else {}
+    out = []
+    for n, (name, arg) in enumerate(calls):
+        got: Optional[tuple] = None
+        if result is not None:
+            got = (told[n], failed) if n in told else \
+                (text, failed, False) if how == "completed" and text and name == EXEC_COMMAND else ("", failed)
+        out.append((call_id if len(calls) == 1 else f"{call_id}#{n + 1}", name, arg, got))
+    return out
