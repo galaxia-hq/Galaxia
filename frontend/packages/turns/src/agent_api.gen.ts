@@ -280,7 +280,9 @@ export interface OldRuleRun {
    * terminal did not start again, or ended as it started (no run of it is live: its next message or terminal starts
    * one, with a token, or says why it can't); starting: its terminal started again with a token, not ready yet; asking:
    * started again with a token, at a menu or a dialog its harness shows as it starts (waiting on the user in its
-   * terminal: `why` says what it shows), or not ready long after it started
+   * terminal: `why` says what it shows), or not ready long after it started; stored (32.3c0): launched between 32.2b
+   * and 32.3b1, its harness sending no token to the relay's executor routes (its registration holds it), started again
+   * once its turn is over, as a waiting one is (not answered as said: it has a token)
    */
   state: string;
   /** when it was listed, or its state last changed (UTC, ISO) */

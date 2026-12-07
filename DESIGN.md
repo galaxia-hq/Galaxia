@@ -12007,7 +12007,7 @@ and its registration holds one: a call carrying none is served with that one. A 
 rule) has none stored either: its call goes on with none, and the platform answers by its rule (answered while it is on
 the old rule). Only a run launched under 32.3b1 is refused without its token, by the platform. **That fallback goes in
 32.3c's first commit:** by then each run whose registration still holds a token is started again, as 32.3a started the
-runs with no token.
+runs with no token (32.3c0 below).
 
 **Not here (moved to 32.3c, with the relay onto clients):** the context service's token check (the relay's context
 calls are made for many runs over one connection: each run's token comes from its harness's model requests,
@@ -12019,6 +12019,42 @@ relay on the home until then.
 header, its url's query, the registration's, none; a translation per token; what Claude Code's stand-ins, its ! shell
 and Codex's url are launched to send, the token said nowhere); tests/test_run_tokens.py and
 test_machine_translations.py as before.
+
+##### 32.3c0: the runs launched before 32.3b1 started again; the relay says its own routes' requests (as built, 2026-12-07)
+
+**What was left:** a run launched between 32.2b and 32.3b1 has a token, but its harness was launched to send none on the
+relay's /x/ routes. Its registration (run/executors/<agent>.json) holds its token, and the relay serves its calls with
+that one (32.3b1's fallback). A registration of a run no longer live kept its token too, so anything on the Mac could
+still call /x/<agent>/ as that agent, as before 32.3b1, until the agent's next run.
+
+**Listed once, started again by 32.3a's rules** (runtime/old_rule.py's `take_stored`, the agent service's `_stored`):
+- As the agent service first starts on this code, each live run it holds whose registration holds a token is listed
+  **stored**, in 32.3a's table. `due` starts it again exactly as a waiting one: once its turn is over (never cut: not
+  running, asking, in the background, starting, queued, typed into lately), AT_ONCE at most coming up, followed until
+  ready, a menu or dialog listed as asking. Its new launch writes its registration without a token.
+- Every other registration holding a token (no run of it live) is written again without it at once
+  (harnesses/executor.py's `stored`, `unstore`).
+- A stored run is not answered as said with no token (not exempt: it has one). Ending on its own, or put away to start
+  again, its registration loses its token.
+- So once none is listed, no registration holds a token, and the relay's fallback serves no one. Its code goes
+  when no home can have one: never written since 32.3b1, and every such run started again here.
+- **A home from before run tokens** (never updated past 32.2b): no run has a token and no registration holds one. At
+  its update, 32.3a lists every live run and starts it again under this code (no token written to its registration),
+  and 32.3c0 lists none (tested). **The user's home** updated to 32.3a's code before 32.3b1 (2026-12-06): 10 of its 76
+  registrations hold a token; at its next update the live ones among them are started again once, the rest's token
+  taken out.
+- `galaxia status` and the Update card say a stored run: "launched before its tools carried its run token: starts again
+  once its turn is over". AgentAPI's `OldRuleRun.state` doc names it (no version step: a doc).
+
+**The relay's request lines** (relay.py's `Said`, aiohttp's access log class): a line for each request of its own
+routes (/x/), "GET /x/<agent>/exec?run_token=<run token> 101 (12 ms)", its url's token hidden (32.2b's `redacted`). A
+model call says itself, as before (#NNNN). aiohttp's own access log, which 32.3b1 turned off, had said nothing: this
+process configures no logging, and aiohttp logs at INFO (checked).
+
+**Tests:** tests/test_old_rule.py's StoredTest (the live ones listed once, the rest's token taken out, a stored one
+not exempt; a home from before run tokens lists none; started again never cutting a turn, a few at a time with the
+waiting ones, its token taken out as it ends); test_relay_tokens.py's AccessLogTest (a ?run_token= url said hidden,
+also as aiohttp serves it; a model call not said); Update.test.tsx (a stored run said).
 
 #### Step 33: `galaxia_exec` -- an agent's tool calls as a program, part of routing, the plan
 

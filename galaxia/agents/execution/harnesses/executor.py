@@ -12,7 +12,11 @@ contributions name (the platform's gateway endpoint for that agent), which route
                                 32.3b1 it holds no run token (written without its `env`'s): each call of the routes
                                 carries its run's, and the relay passes that on; one written before (32.2b-32.3a)
                                 holds it, and the relay uses it for a call that carries none (model_calls/
-                                machines.py)
+                                machines.py) -- only while that run is live and not yet started again (32.3c0:
+                                runtime/old_rule.py's `stored`)
+    stored(home), unstore(home, agent)
+                                (32.3c0) the agents whose file still holds a run token (written before 32.3b1); one's
+                                file written again without it
     route(relay, agent, kind)   the relay's address of an agent's translation: <relay>/x/<agent>/<kind> (ws:// for
                                 "exec")
     ExecutorError, result_of(result)
@@ -111,6 +115,38 @@ def registered(home: str, agent: str) -> Optional[Machine]:
             return Machine.of(json.load(fh))
     except (OSError, ValueError):
         return None
+
+
+def stored(home: str) -> List[str]:
+    """The agents whose registration still holds a run token (written before step 32.3b1: module doc), sorted."""
+    folder = os.path.join(home, "run", FOLDER)
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        return []
+    out = []
+    for name in names:
+        agent = name[:-len(".json")] if name.endswith(".json") else ""
+        if not AGENT.match(agent):
+            continue
+        try:
+            with open(os.path.join(folder, name), encoding="utf-8") as fh:
+                env = json.load(fh).get("env")
+        except (OSError, ValueError, AttributeError):
+            continue
+        if isinstance(env, dict) and env.get(RUN_TOKEN):
+            out.append(agent)
+    return sorted(out)
+
+
+def unstore(home: str, agent: str) -> bool:
+    """`agent`'s registration written again without its run token (step 32.3c0: its run is no longer live, or is
+    started again) -> whether it held one."""
+    machine = registered(home, agent)
+    if machine is None or not machine.env.get(RUN_TOKEN):
+        return False
+    register(home, machine)                         # (written without it)
+    return True
 
 
 def forget(home: str, agent: str) -> None:

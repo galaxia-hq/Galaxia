@@ -16,6 +16,11 @@
     ShellTest       `galaxia <harness>` from a shell given its run's token at launch, its session named where its
                     arguments name none (Claude Code's `--session-id`; a channel for a harness that picks its own id)
     ListedTest      `galaxia status`'s lines, and AgentAPI's `old_rule`
+    StoredTest      (32.3c0) the runs launched before 32.3b1, whose registration holds their token: listed once as the
+                    agent service first starts (live ones it holds), every other registration's token taken out at
+                    once; none in a home from before run tokens; started again as the waiting ones are
+                    -- never cutting a turn, a few at a time -- and not answered as said; their token taken out of
+                    the registration as they end, or are put away to start again
 
 Every test runs on a home of its own, never the user's."""
 
@@ -120,6 +125,7 @@ class Stand:
         self.done: List[Any] = []
         self.refuse_put_away = False
         self.terminal_fails: Optional[str] = None
+        self.unstored: List[str] = []
 
     def due(self) -> old_rule.Due:
         def put_away(agent, before):
@@ -132,7 +138,8 @@ class Stand:
                 raise SessionError(self.terminal_fails)
             self.done.append(("terminal", agent, cols, rows, fullscreen))
         return old_rule.Due(held=lambda a: self.runs.get(a), status=lambda g, a: self.status.get(a),
-                            put_away=put_away, terminal=terminal, tokened=run_tokens.tokened)
+                            put_away=put_away, terminal=terminal, tokened=run_tokens.tokened,
+                            unstore=self.unstored.append)
 
 
 class DueTest(HomeBase):
@@ -461,3 +468,128 @@ class RestartTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class StoredTest(HomeBase):
+    """(32.3c0) Runs launched between 32.2b and 32.3b1: their registration (harnesses/executor.py's) holds their token."""
+
+    def setUp(self):
+        super().setUp()
+        self.t = Stand()
+        self.now = time.time()
+
+    def registered(self, agent: str, token: Optional[str] = None) -> None:
+        """`agent`'s registration as its launch wrote it: before 32.3b1 with its token, before 32.2b with none."""
+        import json
+        from galaxia.agents.execution.harnesses import executor
+        from galaxia.agents.execution.harnesses.executor import Machine
+        path = executor._path(self.tmp.name, agent)
+        os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+        env = {"GALAXIA_AGENT": agent, **({run_token.VAR: token} if token else {})}
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(Machine(agent=agent, url=f"http://127.0.0.1:9/mcp/{agent}", prefix="executor_",
+                              cwd=self.tmp.name, harness="claude", env=env).as_dict(), fh)
+
+    def daemon(self, live: List[str]):
+        from galaxia.agents.service import process as agent_daemon
+
+        class Execution:
+            @staticmethod
+            def live():
+                return list(live)
+        local = mock.Mock()
+        local.parts.sessions = object()
+        local.parts.execution = Execution()
+        local.home_agents.return_value = {"gatherers": [{"name": "g", "agents": [
+            {"channel": a, "status": "idle", "last": self.now} for a in live]}]}
+        daemon = agent_daemon.Daemon(self.tmp.name)
+        daemon.local = local
+        return agent_daemon, daemon
+
+    def test_the_agent_service_lists_the_live_ones_once_and_takes_the_rest_s_token_out(self):
+        from galaxia.agents.execution.harnesses import executor
+        self.registered("a1", self.a1)                # live: listed
+        self.registered("cx", self.cx)                # no run of it live: its token taken out at once
+        self.registered("old")                        # from before run tokens: 32.3a's
+        agent_daemon, daemon = self.daemon(["a1", "old"])
+        said: List[str] = []
+        with mock.patch.object(agent_daemon, "say", said.append):
+            daemon._old_rule()
+            daemon._stored()
+            daemon._stored()
+        self.assertEqual({(r["agent"], r["state"]) for r in old_rule.rows()},
+                         {("old", old_rule.WAITING), ("a1", old_rule.STORED)})
+        self.assertEqual(executor.stored(self.tmp.name), ["a1"], "only the listed live one keeps it, for the relay")
+        cx = executor.registered(self.tmp.name, "cx")
+        assert cx is not None
+        self.assertNotIn(run_token.VAR, cx.env, "its token out")
+        self.assertEqual(cx.url, "http://127.0.0.1:9/mcp/cx", "the rest of it kept")
+        self.assertEqual(old_rule.exempt(), {"old"}, "a stored one is not answered as said: it has a token")
+        self.assertEqual(len([s for s in said if "registration" in s]), 1, said)
+
+    def test_a_home_from_before_run_tokens_lists_none(self):
+        """A home never updated past 32.2b: no run has a token, no registration holds one. 32.3a lists every live run,
+        32.3c0 none; and their launches under 32.3a's restart write no token either."""
+        from galaxia.agents.execution.harnesses import executor
+        from galaxia.agents.execution.harnesses.executor import Machine
+        with db.transaction(run_tokens.TABLE) as conn:
+            conn.execute(f"DELETE FROM {run_tokens.TABLE}")
+        for agent in ("a1", "cx", "old"):
+            self.registered(agent)
+        agent_daemon, daemon = self.daemon(["a1", "cx", "old"])
+        said: List[str] = []
+        with mock.patch.object(agent_daemon, "say", said.append):
+            daemon._old_rule()
+            daemon._stored()
+        self.assertEqual({(r["agent"], r["state"]) for r in old_rule.rows()},
+                         {(a, old_rule.WAITING) for a in ("a1", "cx", "old")})
+        self.assertTrue(old_rule.stored_taken())
+        self.assertEqual(executor.stored(self.tmp.name), [])
+        self.assertEqual([s for s in said if "registration" in s], [], said)
+        executor.register(self.tmp.name, Machine(agent="a1", url="http://127.0.0.1:9/mcp/a1", prefix="executor_",
+                                                 cwd=self.tmp.name, env={run_token.VAR: run_tokens.mint("a1")}))
+        self.assertEqual(executor.stored(self.tmp.name), [], "started again with a token: none in its registration")
+
+    def term(self, **more):
+        return {"terminal": True, "cols": 100, "rows": 30, "fullscreen": False, "starting": False, "queued": 0,
+                "typed": None, **more}
+
+    def test_started_again_as_a_waiting_one_is_never_cutting_a_turn(self):
+        old_rule.take_stored({"a1": "g"})
+        self.t.runs["a1"] = self.term()
+        for status in ("running", "asking", "background"):
+            self.t.status["a1"] = {"status": status}
+            self.assertEqual(old_rule.due(self.t.due(), now=self.now), [], status)
+        self.t.runs["a1"] = self.term(typed=self.now - 5)
+        self.t.status["a1"] = {"status": "idle"}
+        self.assertEqual(old_rule.due(self.t.due(), now=self.now), [], "a draft in its box")
+        self.assertEqual((self.t.done, self.t.unstored), ([], []))
+        self.t.runs["a1"] = self.term()
+        self.assertEqual(old_rule.due(self.t.due(), now=self.now), ["a1"])
+        self.assertEqual(self.t.done, [("put_away", "a1"), ("terminal", "a1", 100, 30, False)])
+        self.assertEqual(self.t.unstored, ["a1"], "its token out of the registration its new launch writes over")
+        self.assertEqual({r["agent"]: r["state"] for r in old_rule.rows()}, {"a1": old_rule.STARTING})
+
+    def test_a_few_at_a_time_with_the_waiting_ones(self):
+        old_rule.take({"old": "g"}, {})
+        old_rule.take_stored({"a1": "g", "cx": "g"})
+        for agent in ("old", "a1", "cx"):
+            self.t.runs[agent] = self.term()
+            self.t.status[agent] = {"status": "idle"}
+        started = old_rule.due(self.t.due(), now=self.now) + old_rule.due(self.t.due(), now=self.now)
+        self.assertEqual(len(started), old_rule.AT_ONCE)
+        self.assertEqual(old_rule.due(self.t.due(), now=self.now), [], "AT_ONCE coming up: the next waits")
+
+    def test_one_that_ended_on_its_own_goes_off_it_its_token_taken_out(self):
+        old_rule.take_stored({"a1": "g"})
+        self.t.runs["a1"] = None
+        old_rule.due(self.t.due(), now=self.now)
+        self.assertEqual((old_rule.rows(), self.t.unstored), ([], ["a1"]))
+
+    def test_listed_once(self):
+        self.assertTrue(old_rule.take_stored({"a1": "g"}))
+        self.assertFalse(old_rule.take_stored({"cx": "g"}))
+        self.assertEqual([r["agent"] for r in old_rule.rows()], ["a1"])
+
+    def test_galaxia_status_and_the_update_card_say_it(self):
+        from galaxia.cli import platform as cli_platform
+        self.assertIn(old_rule.STORED, cli_platform.OLD_RULE_SAID)

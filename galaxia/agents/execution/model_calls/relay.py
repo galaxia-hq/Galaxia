@@ -93,6 +93,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Optional
 
 from aiohttp import ClientSession, ClientTimeout, web
+from aiohttp.abc import AbstractAccessLogger
 
 from galaxia.utils import imports, run_token
 from galaxia.utils.logstamp import stamped
@@ -101,6 +102,22 @@ from .message_markers import Markers, Stripper
 from .trace import ModelTrace, response_of, streamed_of
 
 HOP = {"host", "content-length", "transfer-encoding", "connection", "content-encoding", "accept-encoding"}
+#: the routes whose requests the access log says (`Said`): the relay's own (`--routes`, machines.py's /x/<agent>/...);
+#: a model call says itself (#NNNN)
+SAID_ROUTES = "/x/"
+
+
+class Said(AbstractAccessLogger):
+    """The relay's access log (step 32.3c0): a line for each request of its own routes (SAID_ROUTES), as its output's
+    other lines are -- its method, its path with any run token hidden (step 32.2b's `redacted`: Codex's exec-server url
+    carries one, `?run_token=`), its status and how long it took. (aiohttp's own access log said nothing here: this
+    process configures no logging, and it logs at INFO.)"""
+
+    def log(self, request: web.BaseRequest, response: web.StreamResponse, time: float) -> None:
+        if not request.path.startswith(SAID_ROUTES):
+            return
+        print(f"{request.method} {run_token.redacted(request.path_qs)} {response.status} ({time * 1000:.0f} ms)",
+              flush=True)
 LABEL_PREFIX = re.compile(r"^/h/([A-Za-z0-9._-]+)(?=/|$)")
 RUN_PREFIX = re.compile(r"^/r/([A-Za-z0-9._-]+)(?=/|$)")
 ACTOR_PREFIX = re.compile(r"^/a/([A-Za-z0-9._-]+)(?=/|$)")
@@ -558,8 +575,7 @@ def serve(hook: Callable, port: int = 4013, upstream: str = "http://127.0.0.1:40
           log_dir: Optional[str] = None, trace_root: Optional[str] = None, thread_headers=(), routes=()) -> None:
     """Run the hook server on 127.0.0.1:`port` until interrupted."""
     web.run_app(make_app(upstream, hook, log_dir, trace_root, thread_headers, routes, port), host="127.0.0.1", port=port,
-                print=None, access_log=None)     # (no request line logged by aiohttp: one may carry a run's token in
-    #                                              its url -- Codex's exec-server route's `?run_token=`, step 32.3b1)
+                print=None, access_log_class=Said)    # (its own routes' requests said, any run token hidden)
 
 
 def load_hook(spec: str, options: dict, paths=()) -> Callable:

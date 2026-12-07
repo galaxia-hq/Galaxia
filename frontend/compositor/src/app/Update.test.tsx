@@ -358,6 +358,7 @@ describe("Settings' Update, in the logo's menu", () => {
         why: "waiting on you: answer it in its Chat or its terminal -- Update available",
         since,
       },
+      { agent: "e2eeeeeeeeee", name: "Reviewer", group: "g", state: "stored", why: "", since },
     ];
     fakeGalaxia({
       answers: {
@@ -374,6 +375,7 @@ describe("Settings' Update, in the logo's menu", () => {
       "c9cccccc. Keeps the old rule until it ends. Started outside Galaxia.",
       "Tests. Its terminal didn't start again with a run token. Claude is not installed.",
       "Codex. Started again with a run token. Waiting on you: answer it in its Chat or its terminal -- Update available.",
+      "Reviewer. Launched before its tools carried its run token: starts again once its turn is over, its conversation kept.",
     ]);
     act(() => q<HTMLButtonElement>("#update-btn")!.click()); // (closed)
     resetUpdate();

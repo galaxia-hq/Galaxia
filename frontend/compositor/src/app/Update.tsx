@@ -164,6 +164,7 @@ const OLD_RULE_SAID: Record<string, string> = {
   failed: "its terminal didn't start again with a run token",
   starting: "started again with a run token, coming up in its terminal",
   asking: "started again with a run token",
+  stored: "launched before its tools carried its run token: starts again once its turn is over, its conversation kept",
 };
 
 /** (step 32.3a) The runs from before run tokens: those that still run without one, those started again with one and

@@ -9,6 +9,8 @@ its registration was written with; none, and the platform answers as its rule sa
                        kept per token, made anew for a run started again
     HarnessTest        what each harness is launched to send: Claude Code's stand-ins' header (the variable, never the
                        token), its ! shell's header, Codex's url (the token said nowhere in its notes)
+    AccessLogTest      (32.3c0) the relay's access log: a line for each request of its /x/ routes, any run token in its
+                       url hidden; none for a model call (it says itself); as aiohttp serves it
 
 Every test runs on a home of its own, never the user's."""
 
@@ -158,6 +160,53 @@ class HarnessTest(unittest.TestCase):
             self.assertIn(run_token.HIDDEN, " ".join(notes))
             _, env, _ = h.machine_launch(self.run_of(False), "http://127.0.0.1:7")
             self.assertNotIn(run_token.QUERY, env["CODEX_EXEC_SERVER_URL"])
+
+
+
+class AccessLogTest(unittest.TestCase):
+    def said(self, path: str, status: int = 200) -> str:
+        import contextlib
+        import io
+        from aiohttp import web
+        from galaxia.agents.execution.model_calls import relay
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            relay.Said(mock.Mock(), "").log(make_mocked_request("GET", path), web.Response(status=status), 0.012)
+        return out.getvalue()
+
+    def test_an_x_route_s_request_is_said_its_token_hidden(self):
+        line = self.said(f"/x/a1/exec?{run_token.QUERY}={TOKEN}", 101)
+        self.assertEqual(line, f"GET /x/a1/exec?{run_token.QUERY}={run_token.HIDDEN} 101 (12 ms)\n")
+        self.assertNotIn(TOKEN, line)
+        self.assertEqual(self.said("/h/g/v1/messages"), "", "a model call says itself (#NNNN)")
+
+    def test_as_aiohttp_serves_it(self):
+        import asyncio
+        import contextlib
+        import io
+        import urllib.request
+        from aiohttp import web
+        from galaxia.agents.execution.model_calls import relay
+
+        async def ok(request):
+            return web.Response(text="ok")
+
+        async def run() -> None:
+            app = web.Application()
+            app.router.add_get("/x/{agent}/mcp", ok)
+            runner = web.AppRunner(app, access_log_class=relay.Said)
+            await runner.setup()
+            site = web.TCPSite(runner, "127.0.0.1", 0)
+            await site.start()
+            port = runner.addresses[0][1]
+            url = f"http://127.0.0.1:{port}/x/a1/mcp?{run_token.QUERY}={TOKEN}"
+            await asyncio.get_running_loop().run_in_executor(None, lambda: urllib.request.urlopen(url).read())
+            await runner.cleanup()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            asyncio.run(run())
+        self.assertIn(f"GET /x/a1/mcp?{run_token.QUERY}={run_token.HIDDEN} 200", out.getvalue())
+        self.assertNotIn(TOKEN, out.getvalue())
 
 
 if __name__ == "__main__":

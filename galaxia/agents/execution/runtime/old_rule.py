@@ -35,6 +35,17 @@ the user can act.
 A row goes once its agent is started with a token (run_tokens.mint), discarded, or -- waiting -- has no live run
 any more (it ended on its own). `listed()` is what AgentAPI's `old_rule` answers: the CLI's `galaxia status` and the
 Update card say it.
+
+STORED (32.3c0): a run launched between 32.2b and 32.3b1 has a token, but its harness was launched to send none to the
+relay's executor routes (Claude Code's stand-ins, Codex's exec-server url), and its registration holds it (harnesses/
+executor.py's `stored`): the relay serves its calls with that one (model_calls/machines.py). ONCE, as the agent service
+first starts on this code (`take_stored`: STORED_TAKEN says it was), each live run the agent service holds whose
+registration holds a token is listed **stored**, and started again as a waiting one is (`due`: the same rules -- once
+its turn is over, AT_ONCE at most coming up, followed until ready, a menu asking), its new launch's registration
+written without a token; every other registration holding one (no run of it live) is written again without it at once.
+A stored run is not answered as said: it has a token (not EXEMPT). Its row going as it ends on its own, its
+registration loses its token too (Due's `unstore`). So once none is listed, no registration holds a token, and the
+relay's fallback serves no one.
 """
 
 import time
@@ -43,8 +54,10 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Set
 
 from galaxia.agents import db
 
-TABLE, TAKEN = "old_rule", "old_rule_taken"
-WAITING, KEPT, FAILED, STARTING, ASKING = "waiting", "kept", "failed", "starting", "asking"
+TABLE, TAKEN, STORED_TAKEN = "old_rule", "old_rule_taken", "old_rule_stored_taken"
+WAITING, KEPT, FAILED, STARTING, ASKING, STORED = "waiting", "kept", "failed", "starting", "asking", "stored"
+#: those started again once their turn is over (`due`): with no token (32.3a), or one their registration holds (32.3c0)
+RESTARTED = (WAITING, STORED)
 #: those answered as they say with no token (`exempt`): a failed one has no live run, a starting or asking one a token
 EXEMPT = (WAITING, KEPT)
 TICK = 2.0                 # how often `due` looks, in the agent service
@@ -68,6 +81,9 @@ db.table(TABLE, """CREATE TABLE IF NOT EXISTS old_rule (
 )""", actor="agent", merged=db.MOVE)
 db.table(TAKEN, """CREATE TABLE IF NOT EXISTS old_rule_taken (
     at          TEXT NOT NULL       -- when the runs on the old rule were listed: once (`take`)
+)""", discarded=False)
+db.table(STORED_TAKEN, """CREATE TABLE IF NOT EXISTS old_rule_stored_taken (
+    at          TEXT NOT NULL       -- when the runs whose registration holds a token were listed: once (`take_stored`)
 )""", discarded=False)
 
 
@@ -97,6 +113,28 @@ def take(waiting: Dict[str, str], kept: Dict[str, str], home: Optional[str] = No
                 conn.execute("INSERT OR REPLACE INTO old_rule (agent, group_name, state, why, since) "
                              "VALUES (?, ?, ?, ?, ?)", (agent, group, KEPT, OUTSIDE, at))
         conn.execute("INSERT INTO old_rule_taken (at) VALUES (?)", (at,))
+    return True
+
+
+def stored_taken(home: Optional[str] = None) -> bool:
+    """Whether the runs whose registration holds a run token were listed (`take_stored`, module doc)."""
+    with db.reading(root=home) as conn:
+        return conn is not None and db.has(conn, STORED_TAKEN) and \
+            conn.execute("SELECT 1 FROM old_rule_stored_taken LIMIT 1").fetchone() is not None
+
+
+def take_stored(stored: Dict[str, str], home: Optional[str] = None) -> bool:
+    """The live runs whose registration holds a run token listed, once (module doc): `stored`, {agent: its group}.
+    Whether this was the time (False: listed before, nothing written). A row of the agent there already (32.3a's) is
+    kept: it is started again either way."""
+    with db.transaction(TABLE, STORED_TAKEN, root=home) as conn:
+        if conn.execute("SELECT 1 FROM old_rule_stored_taken LIMIT 1").fetchone() is not None:
+            return False
+        at = _now()
+        for agent, group in sorted(stored.items()):
+            conn.execute("INSERT OR IGNORE INTO old_rule (agent, group_name, state, why, since) VALUES (?, ?, ?, ?, ?)",
+                         (agent, group, STORED, "", at))
+        conn.execute("INSERT INTO old_rule_stored_taken (at) VALUES (?)", (at,))
     return True
 
 
@@ -175,14 +213,16 @@ class Due:
         terminal(agent, cols, rows, fullscreen)
                                  its terminal started again (registry.py's `terminal`); SessionError: not
         tokened(agents)          -> those given a token (run_tokens.py's)
+        unstore(agent)           its registration written again without the run token it holds (32.3c0: executor.py's
+                                 `unstore`, on the home): its run is not live any more, or put away to start again
     """
 
     def __init__(self, held: Callable[[str], Optional[Dict[str, Any]]],
                  status: Callable[[str, str], Optional[Dict[str, Any]]], put_away: Callable[[str, float], bool],
                  terminal: Callable[[str, int, int, bool], Any], tokened: Callable[[Iterable[str]], Set[str]],
-                 say: Callable[[str], None] = lambda text: None):
+                 say: Callable[[str], None] = lambda text: None, unstore: Callable[[str], Any] = lambda agent: None):
         self.held, self.status, self.put_away, self.terminal = held, status, put_away, terminal
-        self.tokened, self.say = tokened, say
+        self.tokened, self.say, self.unstore = tokened, say, unstore
 
 
 def due(d: Due, home: Optional[str] = None, now: Optional[float] = None) -> List[str]:
@@ -204,7 +244,7 @@ def due(d: Due, home: Optional[str] = None, now: Optional[float] = None) -> List
         if state in EXEMPT and agent in tokened:     # started with a token meanwhile (mint drops it; a race's left)
             drop(agent, home)
             continue
-        if state == WAITING:
+        if state in RESTARTED:
             if coming >= AT_ONCE or done:
                 continue                              # (one a look, AT_ONCE at most coming up)
             if _restarted(d, r, now, home):
@@ -259,9 +299,12 @@ def _ended(record: Dict[str, Any], now: float) -> bool:
 
 def _restarted(d: Due, r: Dict[str, Any], now: float, home: Optional[str]) -> bool:
     agent = r["agent"]
+    stored = r["state"] == STORED
     run = d.held(agent)
     if run is None:                                   # it ended on its own: its next run is given a token
         drop(agent, home)
+        if stored:
+            d.unstore(agent)                          # (32.3c0: nothing of it live to serve with that token)
         return False
     if run.get("starting") or run.get("queued"):
         return False
@@ -273,9 +316,12 @@ def _restarted(d: Due, r: Dict[str, Any], now: float, home: Optional[str]) -> bo
         return False                                  # its turn not over: at work, asking, in the background
     if not d.put_away(agent, now - QUIET):
         return False                                  # something was done with it meanwhile: the next look
+    if stored:
+        d.unstore(agent)                              # (its run put away: its next launch registers it without one)
     if not run.get("terminal"):
         drop(agent, home)                             # headless: its next message starts it, with a token
-        d.say(f"{agent[:8]}: put away to be given a run token; its next message resumes it")
+        d.say(f"{agent[:8]}: put away to be " + ("launched again" if stored else "given a run token")
+              + "; its next message resumes it")
         return True
     try:
         d.terminal(agent, int(run.get("cols") or 120), int(run.get("rows") or 32), bool(run.get("fullscreen")))
@@ -297,6 +343,5 @@ def _insert(agent: str, group: str, state: str, why: str, home: Optional[str]) -
                      (agent, group, state, why, _now()))
 
 
-__all__ = ["ASKING", "EXEMPT", "FAILED", "KEPT", "OUTSIDE", "STARTING", "WAITING", "Due", "drop", "due", "exempt",
-           "live_tokenless", "mark",
-           "outside", "rows", "take", "taken"]
+__all__ = ["ASKING", "EXEMPT", "FAILED", "KEPT", "OUTSIDE", "RESTARTED", "STARTING", "STORED", "WAITING", "Due", "drop",
+           "due", "exempt", "live_tokenless", "mark", "outside", "rows", "take", "take_stored", "taken", "stored_taken"]

@@ -337,6 +337,36 @@ class Daemon:
         except Exception as exc:  # noqa: BLE001 - said; nothing listed: every run keeps the rule of before meanwhile
             say(f"run tokens: the runs from before not listed ({exc!r}): every run keeps the old rule meanwhile")
 
+    def _stored(self) -> None:
+        """The live runs whose registration holds a run token listed, once (32.3c0: old_rule.py's `take_stored`): those
+        this service holds, started again like the waiting ones; every other registration holding one (no run of it
+        live) written again without it at once. Never in the way of the agents: a failure is said, and the relay goes
+        on serving each with the token its registration holds until a start lists them."""
+        from galaxia.agents.execution.harnesses import executor
+        from galaxia.agents.execution.runtime import agents as started, old_rule
+        from galaxia.core import home
+        local = self.local
+        if local is None:
+            return
+        try:
+            if old_rule.stored_taken():
+                return
+            parts = local.parts
+            live = set(parts.execution.live() if parts.sessions is not None else [])
+            holding = executor.stored(home.HOME)
+            rows = {a.id: a for a in started.every()}
+            stored = {a: (rows[a].group if a in rows else "") for a in holding if a in live}
+            if old_rule.take_stored(stored):
+                for agent in holding:
+                    if agent not in stored:
+                        executor.unstore(home.HOME, agent)
+                if holding:
+                    say(f"run tokens: {len(stored)} run(s) launched before the relay kept none are started again once "
+                        f"their turn is over; {len(holding) - len(stored)} registration(s) of runs no longer live "
+                        f"written again without their token")
+        except Exception as exc:  # noqa: BLE001 - said; the relay serves each as before meanwhile
+            say(f"run tokens: the runs whose registration holds a token not listed ({exc!r})")
+
     def _old_rule_due(self) -> None:
         """Every TICK seconds, the waiting runs whose turn is over started again with a token, and those that ended
         dropped (old_rule.py's `due`)."""
@@ -352,9 +382,12 @@ class Daemon:
             except Exception:  # noqa: BLE001 - not read now: the next look
                 return None
             return dict(got[0]) if got else None
+        from galaxia.agents.execution.harnesses import executor
+        from galaxia.core import home
         due = old_rule.Due(held=execution.run_now, status=status, put_away=execution.put_away,
                            terminal=lambda agent, cols, rows, full: execution.terminal(agent, cols, rows, full),
-                           tokened=run_tokens.tokened, say=lambda text: say(f"run tokens: {text}"))
+                           tokened=run_tokens.tokened, say=lambda text: say(f"run tokens: {text}"),
+                           unstore=lambda agent: executor.unstore(home.HOME, agent))
         while not self.stopping.wait(old_rule.TICK):
             try:
                 if old_rule.rows():
@@ -377,6 +410,7 @@ class Daemon:
                 say(f"took back {len(taken)} agent(s) the supervisor held: {', '.join(t[:8] for t in taken)}")
         self.local.start_watching()
         self._old_rule()                            # (32.3a) once, before any call is answered: runs from before listed
+        self._stored()                              # (32.3c0) once: runs whose registration holds a token listed
         self._sources()
         self._listen()                              # served once it is built: a client waits for its socket
         say(f"serving {self.where['socket']} for {self.home} (agent_api {self._interface().version}; live updates: "

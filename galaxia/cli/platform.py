@@ -258,7 +258,9 @@ def status() -> int:
 OLD_RULE_SAID = {"waiting": "started again with a run token once its turn is over (answered as it says meanwhile)",
                  "kept": "keeps the old rule until it ends", "failed": "not started again",
                  "starting": "started again with a run token, coming up in its terminal",
-                 "asking": "started again with a run token"}
+                 "asking": "started again with a run token",
+                 "stored": "launched before its tools carried its run token: started again once its turn is over "
+                           "(32.3c0)"}
 
 
 def old_rule_lines(home: str) -> List[str]:
