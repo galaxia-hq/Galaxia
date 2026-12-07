@@ -3,7 +3,9 @@
 //   POST /api/apps/guard?gatherer=G&channel=C {path}    an agent of G (C) about to change `path` with its harness's own
 //                                                       edit tools, asked by its guard (the agent layer's
 //                                                       edit_guard.py) -> {deny: why} when an app it is attached to
-//                                                       refuses it (an app asking `edit_guard`), else {}
+//                                                       refuses it (an app asking `edit_guard`), else {}; asked with
+//                                                       C's run token (step 32.2b), else 403 {error} where its run
+//                                                       has one
 //   GET  /api/files/changes?gatherer&channel&path&since[&cwd]   Chat's backend's changes of the actor's to the file
 //                                                       since S (seconds): its answer; 502 {error} where it could not
 //                                                       make one
@@ -29,6 +31,7 @@ export function addRoutes(routes: Routes, needs: DocsNeeds): void {
       const lack = ["gatherer", "channel"].filter((k) => q[k] === undefined);
       const body = jsonBody(req.body); // (a body not a JSON object: 400, as Body reads it)
       if (lack.length) return notFound();
+      await needs.runs.check(q.channel, req); // (C's run's token: an HttpError, answered as it says, else)
       let why: string | null = null;
       if (typeof body.path === "string" && body.path) {
         try {

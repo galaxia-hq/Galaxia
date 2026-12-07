@@ -246,3 +246,11 @@ export interface AgentToolsOffered {
   /** what the session `s` is given for the apps at launch */
   launchKit(s: Row): Promise<LaunchKit>;
 }
+
+/** Who a call made for an agent is (DESIGN.md, "Step 32", 32.2b): shared/run_tokens.ts's RunTokens, which asks the
+ * agent service whose run the token a request carries is. connections/mcp/' routes and files/' edit guard ask it. */
+export interface RunCheck {
+  /** resolves where a call carried by `req` may be made as `actor` (its run's token, or none where its run was given
+   * none); throws an HttpError (403: another agent's run, or none where its run has one) else */
+  check(actor: string, req: { headers: Record<string, string>; query: Record<string, string> }): Promise<void>;
+}

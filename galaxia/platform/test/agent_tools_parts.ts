@@ -6,7 +6,7 @@ import { executorsOf, forAgents, isExecutorTool } from "../src/apps/for_agents.t
 import { AGENT_CALLS } from "../src/connections/services/agent_service.ts";
 import { Serving, type ServingParts } from "../src/relationships/access/serving.ts";
 import type { Caller, Instance, ToolResult } from "../src/interfaces/apps.ts";
-import type { AgentCallsDefined, AgentToolsParts, Row } from "../src/interfaces/agents.ts";
+import type { AgentCallsDefined, AgentToolsParts, Row, RunCheck } from "../src/interfaces/agents.ts";
 import type { Req } from "../src/interfaces/http.ts";
 
 export const json = (v: unknown) => Buffer.from(JSON.stringify(v));
@@ -111,6 +111,10 @@ export const ROWS: Row[] = [
   { session_id: "lead", gatherer: "g", cwd: "/w", harness: "claude", role: "coordinator" },
 ];
 export const text = (r: ToolResult) => (r.content[0] as { text: string }).text;
+
+/** A run check that lets every call through, as for agents whose runs were given no token (from before step 32.2b):
+ * the routes' tests that are not about tokens (run_tokens.test.ts is). */
+export const OPEN_RUNS: RunCheck = { check: async () => undefined };
 
 export const req = (path: string, body: unknown, actor = ""): Req => ({
   method: "POST",

@@ -376,6 +376,7 @@ describe("the calls, as the gate hands them", () => {
     guard: async () => null,
     request: async () => ({ status: 200, body: Buffer.from('{"path": "p", "changes": [], "home": "/h"}') }),
     jobs: NO_JOBS,
+    runs: { check: async () => undefined },
   };
 
   it("lists a folder, says what a file is, and makes one", async () => {
@@ -427,6 +428,7 @@ describe("the calls, as the gate hands them", () => {
       {
         guard: async () => null,
         jobs: NO_JOBS,
+        runs: { check: async () => undefined },
         request: async (app, method, p, query) => {
           asked.push([app, method, p, query]);
           return { status: 200, body: Buffer.from('{"path": "x", "changes": [], "home": "/h"}') };
@@ -444,6 +446,7 @@ describe("the calls, as the gate hands them", () => {
       {
         guard: async () => null,
         jobs: NO_JOBS,
+        runs: { check: async () => undefined },
         request: async () => {
           throw new AppError("chat: no such app", 404);
         },

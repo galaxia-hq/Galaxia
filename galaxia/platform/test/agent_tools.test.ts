@@ -18,7 +18,7 @@ import type { Req } from "../src/interfaces/http.ts";
 function posted(m: string | readonly string[], path: string, routes: Map<string, unknown>): boolean {
   return !routes.has(path) || (typeof m === "string" ? [m] : m).includes("POST");
 }
-import { app, inst, parts, req, ROWS, text } from "./agent_tools_parts.ts";
+import { app, inst, OPEN_RUNS, parts, req, ROWS, text } from "./agent_tools_parts.ts";
 
 describe("tools.ts: the apps' tools for an agent", () => {
   it("lists every app but the page's own and Galaxia's that give agents nothing; a coordinator agent every one", async () => {
@@ -188,7 +188,7 @@ describe("tools.ts: the apps' tools for an agent", () => {
     assert.equal(calls.at(-1)?.[5], true, "a coordinator agent the user started: every instance of its group");
     assert.ok(text(await g.call(rows, "p1", "apps_mine", {})).startsWith("The instances you may use now."));
     assert.equal((await g.launchKit(p1)).instructions, "Use book.", "its task's apps' words, as any actor's");
-    const gw = new AgentRoutes({ tools: g, sessions: async () => rows, now: () => 77 });
+    const gw = new AgentRoutes({ tools: g, sessions: async () => rows, now: () => 77, runs: OPEN_RUNS });
     const routes = new Map<string, (r: Req) => Promise<{ body: Buffer }>>();
     gw.register(
       {
@@ -293,7 +293,12 @@ describe("tools.ts: the apps' tools for an agent", () => {
 describe("agent_routes.ts: its routes and calls back", () => {
   function made() {
     const { p } = parts({ rows: ROWS, usable: { c1: [[inst("b1", "book"), "your task (task:1)"]] } });
-    const gw = new AgentRoutes({ tools: new AgentTools(p), sessions: () => p.sessions(), now: () => 77 });
+    const gw = new AgentRoutes({
+      tools: new AgentTools(p),
+      sessions: () => p.sessions(),
+      now: () => 77,
+      runs: OPEN_RUNS,
+    });
     const routes = new Map<string, (r: Req) => unknown>();
     const answers: Record<string, (a: Row) => unknown> = {};
     const told: [string, number][] = [];
@@ -308,7 +313,12 @@ describe("agent_routes.ts: its routes and calls back", () => {
 
   it("answers a GET or a DELETE of an actor's MCP server 405, POST alone allowed (MCP's streamable HTTP: no stream)", async () => {
     const { p } = parts({ rows: ROWS });
-    const gw = new AgentRoutes({ tools: new AgentTools(p), sessions: () => p.sessions(), now: () => 77 });
+    const gw = new AgentRoutes({
+      tools: new AgentTools(p),
+      sessions: () => p.sessions(),
+      now: () => 77,
+      runs: OPEN_RUNS,
+    });
     const added: [string | readonly string[], string, (r: Req) => unknown][] = [];
     gw.register(
       { add: (m, path, handler) => void added.push([m, path, handler]) },

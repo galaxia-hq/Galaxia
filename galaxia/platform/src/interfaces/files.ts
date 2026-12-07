@@ -3,6 +3,7 @@
 // git's list of a folder's files a job of the home's supervisor, connections/'s Jobs).
 // A service no part imports: it registers its answers with the gate and its routes with
 // connections/http/, and main.ts hands it these, so it could be a process of its own.
+import type { RunCheck } from "./agents.ts";
 import type { Jobs } from "./services.ts";
 
 /** An app's backend's answer to a request (apps/': a backend's `request`), as files/ reads one. */
@@ -20,6 +21,8 @@ export interface DocsNeeds {
   request(app: string, method: string, path: string, query: Record<string, string>): Promise<AppAnswer>;
   /** programs run as jobs of the home's supervisor (connections/services/jobs.ts): git, for Go to file's list */
   jobs: Jobs;
+  /** whether a call to the edit guard may be made as the agent it names: its run's token (step 32.2b) */
+  runs: RunCheck;
 }
 
 /** What files/ asks of apps/' Host, in its shape (main.ts hands apps/' own): its guard, and a backend asked a

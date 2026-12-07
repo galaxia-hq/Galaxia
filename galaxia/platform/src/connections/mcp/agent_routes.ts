@@ -16,8 +16,13 @@
 // which the agent service answers itself, from what this part tells it of each listing (its op `listed`, told: the
 // agent layer types a session's first message only once its endpoints have listed their tools).
 //
+// Each route is a call made as an actor, and carries that actor's run token (DESIGN.md, "Step 32", 32.2b: a bearer
+// header, else `?run_token=` in its url): one made as another agent than the token's run is refused 403, as is one with
+// no token for an actor whose run was given one (`runs`: shared/run_tokens.ts, which asks the agent service).
+//
 // A refusal of a route is the page's {"error": message} with its status (an AppError's); the agent layer's refusal 400
-// {error, ...its details}; an actor the platform does not run, on its MCP server, a JSON-RPC error -32001 (404).
+// {error, ...its details}; an actor the platform does not run, on its MCP server, a JSON-RPC error -32001 (404); a call
+// its run's token does not bear out, on its MCP server, a JSON-RPC error -32002 (403).
 // (Kept in memory: when each endpoint listed its tools. An agent's asking to install is the installer's.)
 import type { Callbacks } from "../../interfaces/services.ts";
 import {
@@ -27,6 +32,7 @@ import {
   coordinatesGroup,
   type AgentToolsOffered,
   type Row,
+  type RunCheck,
 } from "../../interfaces/agents.ts";
 import type { Req, Res, Routes } from "../../interfaces/http.ts";
 import { AppError } from "../../interfaces/dispatch.ts";
@@ -71,12 +77,15 @@ export class AgentRoutes {
   /** the tool calls under way on the actors' MCP servers: a harness's cancel aborts its call (mcp.ts) */
   readonly calls = new Calls();
   private sessions: () => Promise<Row[]>;
+  private runs: RunCheck;
 
   /** `tools`: agents/' (agents/tools.ts); `sessions`: the sessions the agent layer runs, each its row
-   * (connections/services/' AgentAPI's transitional `sessions`). */
-  constructor(o: { tools: AgentToolsOffered; sessions: () => Promise<Row[]>; now: () => number }) {
+   * (connections/services/' AgentAPI's transitional `sessions`); `runs`: whose run a call's token is
+   * (shared/run_tokens.ts). */
+  constructor(o: { tools: AgentToolsOffered; sessions: () => Promise<Row[]>; now: () => number; runs: RunCheck }) {
     this.tools = o.tools;
     this.sessions = o.sessions;
+    this.runs = o.runs;
     this.listings = new Listings(o.now);
   }
 
@@ -115,6 +124,13 @@ export class AgentRoutes {
   /** POST /mcp/<actor> (module doc). */
   async mcp(req: Req): Promise<Res> {
     const actor = req.params.actor;
+    try {
+      await this.runs.check(actor, req);
+    } catch (err) {
+      if (err instanceof HttpError && err.status === 403)
+        return answer({ jsonrpc: "2.0", id: null, error: { code: -32002, message: err.message } }, 403);
+      throw err;
+    }
     try {
       let row: Row;
       try {
@@ -157,6 +173,7 @@ export class AgentRoutes {
     const body = jsonBody(req.body);
     try {
       const [actor] = need(body, "actor");
+      await this.runs.check(actor, req);
       return answer(await this.tools.listed(await this.sessions(), actor));
     } catch (err) {
       if (err instanceof AppError) return failed(err);
@@ -169,6 +186,7 @@ export class AgentRoutes {
     const body = jsonBody(req.body);
     try {
       const [actor, tool] = need(body, "actor", "tool");
+      await this.runs.check(actor, req);
       const given = body.args;
       const args =
         given && typeof given === "object" && !Array.isArray(given) ? (given as Record<string, unknown>) : {};

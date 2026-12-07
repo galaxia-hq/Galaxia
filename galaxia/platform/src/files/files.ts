@@ -3,11 +3,14 @@
 // backend's), and the edit guard's answer. A file's live document is its editor app's own (galaxia-fileedit's). A
 // service no part imports: its answers registered with the gate, its routes with connections/http/; what it needs of
 // apps/ (the guard, a backend asked) and of connections/ (the home supervisor's jobs: git's list for Go to file) handed
-// in by main.ts (interfaces/files.ts), so it could be a process of its own.
+// in by main.ts (interfaces/files.ts), so it could be a process of its own. Whose run a call's token is (the edit
+// guard's caller, step 32.2b) it asks the agent service itself (`needs.runs`: shared/run_tokens.ts), which main.ts
+// hands connections/mcp/' routes too.
 import type { Calls } from "../interfaces/dispatch.ts";
 import type { AppsAsked, DocsNeeds } from "../interfaces/files.ts";
 import type { Routes } from "../interfaces/http.ts";
 import type { AgentCalls, Jobs } from "../interfaces/services.ts";
+import { RunTokens } from "../shared/run_tokens.ts";
 import { answers } from "./calls.ts";
 import { addRoutes } from "./routes.ts";
 
@@ -24,6 +27,7 @@ export class Files {
       guard: (gatherer, channel, file) => apps.guard(gatherer, channel, file),
       request: (app, method, rest, query) => apps.request(app, null, method, rest, query, Buffer.alloc(0)),
       jobs: o.jobs,
+      runs: RunTokens.asking(o.agents),
     };
     this.agents = o.agents;
     this.now = o.now;

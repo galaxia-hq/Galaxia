@@ -14,7 +14,7 @@ import CONTRACT from "../../agents/protocols/agent_api.json" with { type: "json"
 import { RpcError } from "../../utils/rpc/client.ts";
 import { APPS_SERVER, type AgentCallsDefined, type Row } from "../src/interfaces/agents.ts";
 import type { Req } from "../src/interfaces/http.ts";
-import { app, parts, req, ROWS, text } from "./agent_tools_parts.ts";
+import { app, OPEN_RUNS, parts, req, ROWS, text } from "./agent_tools_parts.ts";
 
 /** A fake router keyed by path alone: a path's first route, or its POST (the MCP server's 405 to a GET is not it). */
 function posted(m: string | readonly string[], path: string, routes: Map<string, unknown>): boolean {
@@ -205,7 +205,12 @@ describe("agent_routes.ts: what agents ask of one another, on an actor's MCP ser
   const body = (r: { body: Buffer }) => JSON.parse(r.body.toString());
   function made() {
     const { p } = parts({ rows: ROWS });
-    const gw = new AgentRoutes({ tools: new AgentTools(p), sessions: () => p.sessions(), now: () => 77 });
+    const gw = new AgentRoutes({
+      tools: new AgentTools(p),
+      sessions: () => p.sessions(),
+      now: () => 77,
+      runs: OPEN_RUNS,
+    });
     const routes = new Map<string, (r: Req) => unknown>();
     gw.register(
       { add: (m, path, handler) => void (posted(m, path, routes) && routes.set(path, handler)) },
@@ -225,7 +230,12 @@ describe("agent_routes.ts: what agents ask of one another, on an actor's MCP ser
           signal?.addEventListener("abort", () => no(new RpcError("cancelled", "actors_wait: cancelled")));
         }),
     });
-    const gw = new AgentRoutes({ tools: new AgentTools(p), sessions: () => p.sessions(), now: () => 77 });
+    const gw = new AgentRoutes({
+      tools: new AgentTools(p),
+      sessions: () => p.sessions(),
+      now: () => 77,
+      runs: OPEN_RUNS,
+    });
     const routes = new Map<string, (r: Req) => unknown>();
     gw.register(
       { add: (m, path, handler) => void (posted(m, path, routes) && routes.set(path, handler)) },

@@ -358,6 +358,7 @@ export async function build(o: {
     tools: agentTools,
     sessions: async () => (await agents.call("sessions", {})) as Record<string, unknown>[],
     now: () => clock.now(),
+    runs: docs.needs.runs, // whose run a call's token is (step 32.2b): asked of the agent service, kept a while
   });
   mcp.register(front, agents, (url, at) => agents.tell("listed", { url, at }, { key: url }));
   docs.register(gate, front);
