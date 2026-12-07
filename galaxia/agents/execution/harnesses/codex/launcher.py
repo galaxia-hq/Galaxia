@@ -510,6 +510,13 @@ class CodexLauncher(LauncherBase):
         called without asking for approval (its values, 0.169: auto, prompt, writes, approve)."""
         return [x for t in tools for x in ("-c", f'mcp_servers.{server}.tools.{t}.approval_mode="approve"')]
 
+    def model_tool_name(self, server: str, tool: str) -> Optional[str]:
+        """In its code mode (0.169, gpt-6-luna) its model is shown an MCP server only as a namespace of its `exec` tool,
+        `mcp__<server>` -- each character of the name not a letter, digit or underscore an underscore -- and not each
+        tool with its description (asked, it named none of ag-apps' tools; it found one only by searching ALL_TOOLS in a
+        script): a script calls the tool as `tools.mcp__<server>__<tool>`."""
+        return "tools." + re.sub(r"[^A-Za-z0-9_]", "_", f"mcp__{server}__{tool}")
+
     def own_subagents_off(self) -> List[str]:
         """Both of its spawn_agent families off for the run (`-c` each of SUBAGENTS_OFF): neither is then among its
         model's tools, a v1 model's or a v2 one's (checked in 0.169's requests, gpt-5.5's and gpt-6-luna's)."""

@@ -14,6 +14,7 @@
 // events from the carry's row on, on top of it -- the same as a pass from the start, but where what came later changed
 // what was kept (a held message matched with an earlier turn's, an earlier event withdrawn: `Stale`).
 import { pySlice, strip } from "./text.ts";
+import { dropEcho } from "./echo.ts";
 import { Kind, Shape, type Obj, type Part, type Sender } from "./types.ts";
 import { ok, summary, type Act } from "./work.ts";
 import { ARTIFACT, keep } from "./artifacts.ts";
@@ -357,6 +358,7 @@ export function pass(
       } else if (p.kind === "text" && p.role === "assistant" && strip(p.text || "")) {
         // its words, and the type it gave them (persistent_message, progress_update: knowledge's parts.py)
         const typed = p.message_type ? { message_type: p.message_type } : {};
+        if (p.message_type) dropEcho(head.replies as Obj[], p.text || "");
         (head.replies as Obj[]).push({ kind: "text", text: p.text, ...typed, _o: order.length });
         head.now = head.last = null;
         // a visualization it drew live in this reply: the turn's (shown where it is, no card of its own)

@@ -749,6 +749,12 @@ class LauncherBase:
         without asking first, whatever its permission mode -- the platform's own calls, as the agents' tools (DESIGN.md,
         "Step 26"); [] where it asks of none, or cannot be told."""
         return []
+    def model_tool_name(self, server: str, tool: str) -> Optional[str]:
+        """How its model calls the tool `tool` of the MCP server `server` (given it by `mcp_args`) where it is not shown
+        the server's tools one by one, each with its description -- so the agent layer tells it of a tool it is to use
+        (launch.py's `told_of_tools`); None where its model is shown each tool, its description with it (the contract's
+        7)."""
+        return None
     def own_subagents_off(self) -> List[str]:
         """Its own options that leave its own subagent tool out of one run, so that its agent starts a subagent as an
         actor, with the platform's tools (DESIGN.md, "Step 26", 4: `[agents] subagents = "actors"`); [] where it has

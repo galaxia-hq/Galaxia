@@ -1,8 +1,10 @@
 """A message to the user before a turn's last one, through the platform's chat_say (galaxia/agents/model/message_types.py):
 its call read as the agent's message, its type the call's -- in knowledge's parts.py for every harness, the events'
 page without its result, the context policies' reading of a turn -- and what a turn keeps of its messages: its
-persistent ones and its last where that gave no type (its reply). The platform's side (the tool, its answer, what agents
-are told) is held by galaxia/platform/test/agent_tools.test.ts."""
+persistent ones and its last where that gave no type (its reply). A Codex code-mode script's chat_say call (as one was
+recorded live: Codex 0.169.1, gpt-6-luna) the same, the script's command row without it; and what a harness whose model
+is not shown the tools one by one is told at launch (launch.py's `told_of_tools`). The platform's side (the tool, its
+answer, what agents are told) is held by galaxia/platform/test/agent_tools.test.ts."""
 import json
 import os
 import sys
@@ -12,9 +14,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from galaxia.agents.context.policies.toolkit import segmentation, summarize
 from galaxia.agents.context.policies.toolkit.history import Entry, Turn
-from galaxia.agents.knowledge.history import events, group as group_history
+from galaxia.agents.execution import harnesses
+from galaxia.agents.execution.harnesses import contract
+from galaxia.agents.execution.runtime import launch
+from galaxia.agents.knowledge.history import calls, events, group as group_history
 from galaxia.agents.knowledge.history.parts import parts
-from galaxia.agents.model.agent import GroupId
+from galaxia.agents.model.agent import Agent, GroupId
+from galaxia.agents.protocols.agent_api import Contributions, ToolServer
 from galaxia.agents.model.message_types import PERSISTENT_MESSAGE, PROGRESS_UPDATE, kept, said, said_in
 from galaxia.agents.service import listing
 import test_platform_files as files_test  # noqa: E402 - its group of a test's own, its events
@@ -142,6 +148,96 @@ class PoliciesTest(unittest.TestCase):
         got = summarize.render_turn_full(self.turn(("tool_call", f"{NAME}({json.dumps(FOUND)})"), ("tool_output", "Shown.")))
         self.assertIn(f"AGENT: {FOUND['text']}", got)
         self.assertNotIn("[tool call]", got)
+
+
+#: A code-mode script as Codex 0.169.1 (gpt-6-luna) sent it live, told to call chat_say: its call and its result
+SCRIPT = ("const a = await tools.mcp__ag_apps__chat_say({text:\"Checking the folder again.\", type:\"progress_update\"});\n"
+          "const b = await tools.exec_command({cmd:\"ls\", workdir:\"/w\"});\ntext(JSON.stringify({chat:a, ls:b.output}));\n")
+SCRIPT_OUT = [{"type": "input_text", "text": "Script completed\nWall time 0.3 seconds\nOutput:\n"},
+              {"type": "input_text", "text": '{"chat":{"content":[{"type":"text","text":"Shown."}],"isError":false},"ls":"b.txt\\n"}'}]
+#: One whose only call is chat_say
+SAID_ONLY = "await tools.mcp__ag_apps__chat_say({text:\"Found it.\", type:\"persistent_message\"});\n"
+
+
+def script(cid, source):
+    return ("tool_call", {"type": "custom_tool_call", "call_id": cid, "name": "exec", "input": source, "status": "completed"})
+
+
+def script_out(cid, output):
+    return ("tool_output", {"type": "custom_tool_call_output", "call_id": cid, "output": output})
+
+
+class CodexScriptTest(unittest.TestCase):
+    """A chat_say call a Codex code-mode script makes: the agent's message, before the script's call, which no longer
+    lists it; a script that only said, its messages alone -- in the parts, the events' page, its command rows."""
+
+    setUp = files_test.FilesTest.setUp
+    add = files_test.FilesTest.add
+
+    def test_its_parts_a_typed_text_before_the_script_that_keeps_its_other_calls(self):
+        got = parts("tool_call", json.dumps(script("x1", SCRIPT)[1]), None, harness="codex")
+        self.assertEqual([(p["kind"], p.get("message_type"), p.get("text")) for p in got],
+                         [("text", PROGRESS_UPDATE, "Checking the folder again."), ("call", None, None)])
+        self.assertNotIn("id", got[0])
+        self.assertEqual([(c["name"], c["view"]["shape"]) for c in got[1]["calls"]], [("exec_command", "shell")])
+        only = parts("tool_call", json.dumps(script("x2", SAID_ONLY)[1]), None, harness="codex")
+        self.assertEqual(only, [{"kind": "text", "role": "assistant", "text": "Found it.", "message_type": PERSISTENT_MESSAGE,
+                                 "id": "x2"}])
+
+    def test_the_page_its_command_rows_and_the_feed(self):
+        self.add(("model_call", {"kind": "turn", "harness": "codex"}), files_test.asked("look"),
+                 script("x1", SCRIPT), script_out("x1", SCRIPT_OUT), script("x2", SAID_ONLY),
+                 script_out("x2", [{"type": "input_text", "text": "Script completed\nWall time 0.1 seconds\nOutput:\n"}]),
+                 files_test.said("One file: b.txt."), channel="x")
+        page = events.events(GroupId("g"), "x").to_dict()["events"]
+        got = [(p["kind"], p.get("message_type"), p.get("text") if p["kind"] != "call" else p["name"])
+               for e in page for p in e["parts"] if e["type"] != "user_message"]
+        self.assertEqual(got, [("text", PROGRESS_UPDATE, "Checking the folder again."), ("call", None, "exec"),
+                               ("result", None, got[2][2]), ("text", PERSISTENT_MESSAGE, "Found it."),
+                               ("text", None, "One file: b.txt.")])      # (the second script's result left out)
+        call = next(p for e in page for p in e["parts"] if p["kind"] == "call")
+        result = next(p for e in page for p in e["parts"] if p["kind"] == "result")
+        rows = calls.opened(harnesses.get("codex"), call, result)
+        self.assertEqual([(q["name"], q["view"].get("shape"), q["input"]) for q, _ in rows],
+                         [("exec_command", "shell", {"cmd": "ls", "workdir": "/w"})])
+        self.assertEqual(listing.latest(GroupId("g"), "x", "").said, "Found it.\n\nOne file: b.txt.")
+        feed = [e["text"] for e in group_history.events(GroupId("g"), "x")["events"] if e["type"] == "tool_call"]
+        self.assertEqual(feed[1], "Found it.")
+        self.assertTrue(feed[0].startswith("Checking the folder again."), feed[0])
+
+
+class ToldTest(unittest.TestCase):
+    """What an agent is told of chat_say at launch where its model is not shown the tool (the harness contract's 7)."""
+
+    def test_codex_is_told_the_rule_by_the_name_its_scripts_call_it_claude_code_nothing(self):
+        self.assertEqual(contract.VERSION, "7")
+        codex, claude = harnesses.get("codex"), harnesses.get("claude")
+        self.assertEqual(codex.model_tool_name("ag-apps", "chat_say"), "tools.mcp__ag_apps__chat_say")
+        self.assertIsNone(claude.model_tool_name("ag-apps", "chat_say"))
+        words = launch.told_of_tools(codex, ["ag-apps"])
+        self.assertIn("`tools.mcp__ag_apps__chat_say({text, type})`", words)
+        for typed in (PERSISTENT_MESSAGE, PROGRESS_UPDATE):
+            self.assertIn(f'"{typed}"', words)
+        self.assertEqual(launch.told_of_tools(claude, ["ag-apps"]), "")
+        self.assertEqual(launch.told_of_tools(codex, []), "")
+
+        class Six:                                           # a harness written to 6: no model_tool_name
+            pass
+        self.assertEqual(launch.told_of_tools(Six(), ["ag-apps"]), "")
+
+    def test_a_codex_actor_gets_it_among_its_developer_instructions_a_role_its_own_words_alone(self):
+        given = Contributions(tools=[ToolServer("ag-apps", "http://127.0.0.1:9/mcp/c1")], hooks=[], instructions="")
+        actor = Agent.from_session({"session_id": "c1", "gatherer": "g", "harness": "codex"})
+        args = launch.contributed_args(given, actor)
+        told = [a for a in args if a.startswith("developer_instructions=")]
+        self.assertEqual(len(told), 1)
+        self.assertEqual(json.loads(told[0].split("=", 1)[1]), launch.told_of_tools(harnesses.get("codex"), ["ag-apps"]))
+        with_words = launch.contributed_args(Contributions(tools=given.tools, hooks=[], instructions="Use book."), actor)
+        both = json.loads(next(a for a in with_words if a.startswith("developer_instructions=")).split("=", 1)[1])
+        self.assertTrue(both.startswith("Use book.\n\n") and "tools.mcp__ag_apps__chat_say" in both, both)
+        self.assertFalse(any(a.startswith("developer_instructions=") for a in launch.contributed_args(given, actor, own=True)))
+        claude = Agent.from_session({"session_id": "c1", "gatherer": "g", "harness": "claude"})
+        self.assertFalse(any("chat_say({text" in a for a in launch.contributed_args(given, claude)))
 
 
 if __name__ == "__main__":

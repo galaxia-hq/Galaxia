@@ -133,7 +133,9 @@ def _view(x: "harnesses.Part", role: str) -> List[Dict[str, Any]]:
     """A piece, as its harness's rules read it (harness_kit's Part), as the transcript draws it -- the same for every
     harness: a tool call (and the calls of a script), a result, thinking, an attachment, the user's or the model's
     words in the role they came in (a system message's as the system's), and the harness's own text a note. A call of
-    the platform's chat_say is the agent's message (`_said`)."""
+    the platform's chat_say is the agent's message (`_said`) -- one a script makes (codex's code mode) too: its text
+    part before the script's call, which no longer lists it among its calls; a script that only said, its messages
+    alone, with the script's id (its result left out: events.py's `_read`)."""
     if x.tool is not None:
         spoken = _said(x.tool.id, x.tool.name, x.tool.input) if not x.tool.server else []
         if spoken:
@@ -142,11 +144,17 @@ def _view(x: "harnesses.Part", role: str) -> List[Dict[str, Any]]:
             lambda v: {k: x for k, x in (v or {}).items() if x is not None}     # noqa: E731 - what it says, no more
         call: Dict[str, Any] = {"kind": "call", "id": x.tool.id, "name": x.tool.name, "input": x.tool.input, "action": x.tool.action,
                 "view": bare(x.tool.view)}
+        said_first: List[Dict[str, Any]] = []
         if x.tool.calls:
-            call["calls"] = [{"name": c.name, "input": c.input, "action": c.action, "view": bare(c.view)} for c in x.tool.calls]
+            inner = [(c, _said(None, c.name, c.input)) for c in x.tool.calls]
+            said_first = [p for _, s in inner for p in s]
+            if said_first and all(s for _, s in inner):                   # a script that only said
+                return [{**p, "id": x.tool.id} for p in said_first]
+            call["calls"] = [{"name": c.name, "input": c.input, "action": c.action, "view": bare(c.view)}
+                             for c, s in inner if not s]
         if x.tool.server:                                # a tool the model's provider ran itself, not the harness
             call["server"] = True
-        return [call]
+        return [*[{k: v for k, v in p.items() if k != "id"} for p in said_first], call]
     if x.result is not None:
         r = x.result
         return [{"kind": "result", "id": r.call_id, "error": r.error, "text": r.output,

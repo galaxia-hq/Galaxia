@@ -7,7 +7,9 @@ here, as the policy interface's are (2: the `machine` part, step 23.3; 3: the te
 26; 5: the transcript part's `published`, what a call of its own tool that publishes made -- knowledge/history/
 artifacts.py's; 6: the launcher's `mcp_args` takes `token_env`, the variable holding the run's token that each call of
 the server carries as a bearer header -- step 32.2b: a harness written to 5 is still run, its token in the server's
-url's query instead).
+url's query instead; 7: the launcher's `model_tool_name`, how its model calls an MCP server's tool where it is not
+shown the tools' own descriptions -- Codex's code mode -- so that the agent layer tells it of the platform's chat_say
+by that name, launch.py's `told_of_tools`: a harness written to 6 is told nothing more, as before).
 
     launcher    how it is started: its arguments, its environment, its models, its settings      (the runtime)
     terminal    its screen and keys: its box, menus, permission prompts, answers, its rename command, headless
@@ -42,7 +44,7 @@ if TYPE_CHECKING:
     from .driver import Driver
     from .launching import Launch, Run
 
-VERSION = "6"
+VERSION = "7"
 
 
 class Launcher(Protocol):
@@ -59,6 +61,7 @@ class Launcher(Protocol):
     def edit_guard_args(self, command: str) -> List[str]: ...
     def mcp_args(self, name: str, url: str, token_env: Optional[str] = None) -> Optional[List[str]]: ...
     def unasked_args(self, server: str, tools: Sequence[str]) -> List[str]: ...
+    def model_tool_name(self, server: str, tool: str) -> Optional[str]: ...
     def own_subagents_off(self) -> List[str]: ...
     def screen_env(self, fullscreen: bool) -> Dict[str, Optional[str]]: ...
     def headless_args(self, session: str, resume: bool = False, model: Optional[str] = None, **kw) -> List[str]: ...

@@ -43,6 +43,7 @@ from galaxia.agents.knowledge.agents import agent_records
 from galaxia.agents import db as store
 from galaxia.agents import log as agent_log
 from galaxia.agents.knowledge.history import parts as view_parts
+from galaxia.agents.model import message_types
 from galaxia.core import home as paths
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 from galaxia.agents.execution.harnesses import registry
@@ -136,12 +137,14 @@ def label(part: Dict[str, Any], cwd: str) -> str:
 def opened(rules: Optional[Harness], part: Dict[str, Any], result: Optional[Dict[str, Any]]) -> List[Tuple[Any, ...]]:
     """[(call, its result)]: a script's calls (codex's code mode), each with its own result, as its harness's rules
     split them (`script_results`) -- the last also with what the script printed (`printed`), shown as its output; any
-    other call as it is."""
+    other call as it is. A call of the platform's chat_say in it is none of them: the agent's message (parts.py, which
+    leaves it out of the script's `calls`, in their order -- so each other's view is still its own)."""
     inner: List[Tuple[Any, ...]]
     printed: str
     inner, printed = rules.script_results(ToolCall(part.get("id"), part.get("name") or "", part.get("input")),
                                           None if result is None else (result.get("text") or "", bool(result.get("error")))) \
         if part.get("calls") and rules is not None else ([], "")
+    inner = [x for x in inner if message_types.said(x[1], x[2]) is None]
     if not inner:
         return [(part, result)]
     views: List[Any] = list(part.get("calls") or [])

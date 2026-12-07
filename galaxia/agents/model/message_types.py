@@ -26,7 +26,7 @@ them (a text part's `message_type`). The stored event keeps it. Standard library
 
 import json
 import re
-from typing import Any, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple, cast
 
 PERSISTENT_MESSAGE = "persistent_message"
 PROGRESS_UPDATE = "progress_update"
@@ -83,8 +83,9 @@ def said(name: Any, given: Any) -> Optional[Tuple[str, str]]:
             return None
     if not isinstance(given, dict):
         return None
-    typed, words = given.get("type"), given.get("text")
-    if typed not in TYPES or not isinstance(words, str) or not words.strip():
+    fields = cast(Dict[str, Any], given)
+    typed, words = fields.get("type"), fields.get("text")
+    if not isinstance(typed, str) or typed not in TYPES or not isinstance(words, str) or not words.strip():
         return None
     return typed, words
 
@@ -93,3 +94,17 @@ def said_in(text: Optional[str]) -> Optional[Tuple[str, str]]:
     """`said` of a call as the log's readable text writes it (`CALL_TEXT`); None for any other text."""
     m = CALL_TEXT.match(text or "")
     return said(m.group(1), m.group(2)) if m else None
+
+
+def told(name: str) -> str:
+    """The rule, as an agent is told it where its model is not shown chat_say's own description (the platform's tool
+    list gives it there): Codex's code mode, which shows an MCP server only as a namespace (its harness's
+    `model_tool_name` -- `name`, the tool as its model calls it: runtime/launch.py's `told_of_tools`)."""
+    return (f"Your messages to the user before your turn's last one go through the platform's tool chat_say: call "
+            f"`{name}({{text, type}})` with your words, together with your next tool call, rather than writing them as "
+            f"a message -- what you write between tool calls is not shown to the user as a message. The tool is there "
+            f"as written here: no need to look it up. `type` is "
+            f"\"{PERSISTENT_MESSAGE}\" for what the user needs to know even if they didn't care how you did it or what you "
+            f"were doing at any point in time (Chat always shows it), or \"{PROGRESS_UPDATE}\" for what they would only "
+            f"want to know while waiting and watching you work (Chat folds it once it is past). Your turn's last "
+            f"message, after your last tool call, is your reply: write it as a message, as always.")

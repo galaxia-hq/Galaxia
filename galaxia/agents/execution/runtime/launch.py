@@ -318,6 +318,17 @@ def _takes_token_env(h: harnesses.Harness) -> bool:
         return False
 
 
+def told_of_tools(h: harnesses.Harness, servers: List[str]) -> str:
+    """What an agent is told of the platform's tools where its model is not shown them one by one, each with its
+    description (its harness's `model_tool_name`, the harness contract's 7: Codex's code mode, which shows an MCP server
+    only as a namespace): chat_say's rule (message_types.py's `told`), by the name its model calls it, for each of the
+    MCP servers `servers` its harness takes. "" where its model is shown each tool -- the rule is chat_say's own
+    description then -- and for a harness written to 6, which has no `model_tool_name`."""
+    named = getattr(h, "model_tool_name", None)
+    names = [n for n in (named(s, message_types.SAY) for s in servers) if n] if named is not None else []
+    return "\n\n".join(message_types.told(n) for n in names)
+
+
 def contributed_args(given: Contributions, s: Agent, own: Optional[bool] = None,
                      token: Optional[str] = None) -> List[str]:
     """What the agent `s` is started with for what the application gives it (`given`), besides
@@ -327,7 +338,9 @@ def contributed_args(given: Contributions, s: Agent, own: Optional[bool] = None,
     (declared.py's AGENT_CALLS: the platform's tools of those names, DESIGN.md "Step 26") and the platform's chat_say
     (a message to the user: message_types.py's SAY) called unasked
     (`unasked_args`), whatever its permission mode; as its own instructions (`instruction_args`), what it is
-    told of them, unless it has instructions of its own (`own`; None: a role of the agent layer's, a coordinator's); and
+    told of them -- chat_say's rule among it where its model is not shown the tool one by one (`told_of_tools`) --
+    unless it has instructions of its own (`own`; None: a role of the agent layer's, a coordinator's: its role's words
+    alone, as its harness takes one set of them); and
     the hook it is given before its own file edits (EDIT), as its harness runs one (`edit_guard_args`): its command, or,
     given a url alone, the agent layer's guard asking that url (edit_guard.py). [] for a harness harness_kit has no
     rules for. Where its machine tools go (`executor`) is the launch's to apply (`machine_of`, `launched`): what its harness's
@@ -338,13 +351,15 @@ def contributed_args(given: Contributions, s: Agent, own: Optional[bool] = None,
         return []
     out: List[str] = []
     told: List[str] = []
+    taken: List[str] = []
     for server in given.tools:
         served = mcp_args(h, server.name, server.url, token)
         if served is None:
             told.append(server.instead)
         else:
             out += [*served, *(h.unasked_args(server.name, UNASKED) or [])]
-    told = [t for t in (*told, given.instructions) if t]
+            taken.append(server.name)
+    told = [t for t in (*told, given.instructions, told_of_tools(h, taken)) if t]
     own = bool(s.role) if own is None else own   # a role of its own (an app's attachment is none): instructions of its own
     if told and not own:
         out += list(h.instruction_args("\n\n".join(told)) or [])
