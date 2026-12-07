@@ -93,7 +93,8 @@ class HookTest(unittest.TestCase):
             sent = self.server.asked[0][1]["events"]
             self.assertFalse(any("stepped away" in json.dumps(e) for e in sent))   # its message is not stored
             self.assertEqual(out["messages"][-1], RECAP)
-            self.assertEqual(out["messages"][0]["content"][0]["text"], "SUMMARY")    # the context, before it
+            self.assertEqual(out["messages"][0]["content"][0]["text"],               # the context, before it: a note
+                             "<system-reminder>\nSUMMARY\n</system-reminder>")
 
     def recorded(self, *types):
         return [(e["type"], e["channel"], e["payload"]) for e in getattr(self.server, "records", []) if e["type"] in types]

@@ -176,11 +176,12 @@ class CounterTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_ag_s_own_items_once_per_text(self):
         counter = Counter()
+        sent_as = cost(claude.reminder({"type": "text", "text": "SUMMARY of earlier tasks"})) + 2   # a reminder
         sent = await self.run_call(counter, turn(), ag_items=[(7, "SUMMARY of earlier tasks")])
-        self.assertEqual(sent["made"], {"7": cost({"type": "text", "text": "SUMMARY of earlier tasks"}) + 2})
+        self.assertEqual(sent["made"], {"7": sent_as})
         before = len(self.asked)
         sent = await self.run_call(counter, turn(), ag_items=[(8, "SUMMARY of earlier tasks")])
-        self.assertEqual(sent["made"], {"8": cost({"type": "text", "text": "SUMMARY of earlier tasks"}) + 2})
+        self.assertEqual(sent["made"], {"8": sent_as})
         self.assertFalse(any("SUMMARY" in json.dumps(b) for b in self.asked[before:]))   # not asked again
 
     async def test_a_step_the_api_will_not_take_alone_is_counted_in_the_history(self):
@@ -330,7 +331,7 @@ class HookTest(unittest.IsolatedAsyncioTestCase):
         ops = [op for op, _ in server.asked]
         self.assertEqual(ops, ["rewrite", "counted"])
         counted = server.asked[1][1]
-        self.assertEqual(counted["made"], {"3": cost({"type": "text", "text": "SUMMARY"}) + 2})
+        self.assertEqual(counted["made"], {"3": cost(claude.reminder({"type": "text", "text": "SUMMARY"})) + 2})
         self.assertEqual(counted["properties"], {"channel": "s"})
 
 

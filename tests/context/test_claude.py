@@ -27,6 +27,11 @@ REMINDER = {"type": "text", "text": "<system-reminder>\nAs you answer the user's
 ENV = {"role": "system", "content": [{"type": "text", "text": "# Environment\n - Primary working directory: /w/ws\n"}]}
 
 
+def marked(text):
+    """A note's text as it goes out made user text: a system reminder, not the user's words."""
+    return {"type": "text", "text": f"<system-reminder>\n{text}\n</system-reminder>"}
+
+
 def first_turn(cache=True):
     ask = {"type": "text", "text": "count the rows"}
     if cache:
@@ -268,8 +273,24 @@ class MessagesTest(unittest.TestCase):
         out = back.to_messages(events + [{"type": "ag", "name": "notice", "text": "N"}])      # last: kept
         self.assertEqual(out[-1], {"role": "system", "content": [{"type": "text", "text": "N"}]})
         out = back.to_messages([{"type": "ag", "name": "earlier", "text": "SUMMARY"}] + events)  # before a user turn
-        self.assertEqual(out, [{"role": "user", "content": [{"type": "text", "text": "SUMMARY"},
-                                                            {"type": "text", "text": "q"}]}])
+        self.assertEqual(out, [{"role": "user", "content": [marked("SUMMARY"), {"type": "text", "text": "q"}]}])
+
+    def test_a_parallel_request_before_the_users_request_goes_out_marked_as_a_note(self):
+        """Found live (a coordinator on Haiku, its first request): the request made to another session, shown right
+        before this session's own and joined into its turn bare, was read with it -- "the two requests in it were
+        sent to another session (2d6ecd64...), not to me" -- and the session did nothing. Marked, the notes are
+        notes and the user's words alone are not."""
+        sent = first_turn(cache=False)
+        events = claude.to_events(sent)
+        request = next(i for i, e in enumerate(events) if e["type"] == USER_MESSAGE)
+        notice = "The user sent this to another session working in parallel with you:\nRemember PELICAN."
+        guide = "About this context, from the gatherer."
+        ctx = events[:request] + [{"type": "ag", "name": "gatherer_guide", "text": guide},
+                                  {"type": "ag", "name": "parallel_request", "text": notice}] + events[request:]
+        out = back.to_messages(ctx, sent)
+        self.assertEqual(out[0], {"role": "user", "content": [REMINDER, marked(guide), marked(notice),
+                                                              {"type": "text", "text": "count the rows"}]})
+        self.assertEqual(out[1:], [ENV])                        # Claude Code's own note, where it sent it
 
     def test_every_system_message_is_last_or_before_an_assistant(self):
         sent = first_turn() + tool_turn() + [ENV, {"role": "user", "content": "next"}]
@@ -285,7 +306,7 @@ class MessagesTest(unittest.TestCase):
         events = claude.to_events([{"role": "user", "content": "q"}, {"role": "assistant", "content": "a"}])
         out = back.to_messages(events + [{"type": "ag", "name": "parallel", "text": "N"}])
         self.assert_takes(out)
-        self.assertEqual(out[-1], {"role": "user", "content": [{"type": "text", "text": "N"}]})
+        self.assertEqual(out[-1], {"role": "user", "content": [marked("N")]})
 
     def test_a_note_between_two_replies_is_user_text(self):
         sent = [{"role": "user", "content": "q"},
@@ -296,7 +317,7 @@ class MessagesTest(unittest.TestCase):
         out = back.to_messages(events[:2] + [{"type": "ag", "name": "left_out", "text": "N"}] + events[2:])
         self.assert_takes(out)
         self.assertEqual([m["role"] for m in out], ["user", "assistant", "user", "assistant", "user"])
-        self.assertEqual(out[2]["content"], [{"type": "text", "text": "N"}])
+        self.assertEqual(out[2]["content"], [marked("N")])
 
     def test_a_note_after_a_server_tools_result_stays_a_system_message(self):
         searched = {"role": "assistant", "content": [
@@ -340,7 +361,7 @@ class MessagesTest(unittest.TestCase):
         self.assert_takes(out)
         self.assertEqual(out[-1]["role"], "system")
         self.assertEqual([claude.without_cache_control(b) for b in out[-1]["content"]], [ADD])
-        self.assertIn({"type": "text", "text": "Tools just became available: mcp__demo__search"},
+        self.assertIn(marked("Tools just became available: mcp__demo__search"),
                       [b for m in out if m["role"] == "user" for b in m["content"]])    # its words: user text
 
     def test_a_tool_notice_moves_to_right_before_the_next_reply(self):
@@ -424,7 +445,7 @@ class MessagesTest(unittest.TestCase):
         self.assertEqual([e["type"] for e in events][-1], USER_MESSAGE)
         out = back.to_messages([{"type": "ag", "name": "earlier", "text": "S"}] + events, sent)
         self.assertEqual([m["role"] for m in out], ["user", "system"])
-        self.assertEqual(out[0]["content"][0]["text"], "S")
+        self.assertEqual(out[0]["content"][0], marked("S"))
         self.assertEqual(out[-1]["content"], [{**ENV["content"][0], "cache_control": {"type": "ephemeral"}}])
         self.assertNotIn("# Environment", json.dumps(out[0]))
 
@@ -533,7 +554,7 @@ class HookTest(unittest.TestCase):
         self.assertEqual(out["system"], body["system"])
         self.assertEqual(out["tools"], body["tools"])
         self.assertEqual(out["messages"][0]["role"], "user")             # before the request: in its turn
-        self.assertEqual(out["messages"][0]["content"][0], {"type": "text", "text": "SUMMARY"})
+        self.assertEqual(out["messages"][0]["content"][0], marked("SUMMARY"))
         op, sent = client.asked[0]
         self.assertEqual((op, sent["gatherer"], sent["properties"]["channel"]), ("rewrite", "ag-x", "sess"))
         self.assertEqual(sent["cwd"], "/w/ws")
@@ -705,6 +726,20 @@ def layout(messages):
             for m in messages]
 
 
+class NoticeStoreClient(StoreClient):
+    """StoreClient whose answer has a request made to another session right before the channel's latest user
+    message, where the policy puts one it has not shown before."""
+    NOTICE = "The user sent this to another session working in parallel with you:\nPlease remember PELICAN."
+
+    async def request(self, op, body=None, timeout=None):
+        out = await super().request(op, body, timeout)
+        if op in ("latest", "insert"):
+            return out
+        last = max(i for i, e in enumerate(out["context"]) if e["type"] == USER_MESSAGE)
+        out["context"].insert(last, {"type": "ag", "name": "parallel_request", "text": self.NOTICE})
+        return out
+
+
 class RepeatsTest(unittest.TestCase):
     """Issue #35: blocks Claude Code sends twice word for word are events of their own."""
 
@@ -736,6 +771,32 @@ class RepeatsTest(unittest.TestCase):
         out = self.call(second)
         self.assertEqual([m["content"][0]["text"] for m in out],
                          ["Write step 1.", "Step 1 done.", "continue", "Step 2 done.", "continue"])
+
+    def test_the_notes_sent_marked_are_not_stored_by_the_requests_after(self):
+        """The context manager's notes go out marked as system reminders, which Claude Code's own are too. They are
+        never stored: Claude Code never sees the request as sent, so its next request carries on from the stored
+        history with its own new words alone; and a request that carried back the notes sent before a stored
+        request (as the hook sent them) stores nothing of them either -- the run of stored pieces after them is
+        where it carries on."""
+        self.client = NoticeStoreClient()
+        notice = marked(NoticeStoreClient.NOTICE)
+        first = [{"role": "user", "content": [REMINDER, {"type": "text", "text": "Watch agent 2d6e."}]}, ENV]
+        sent = self.call(first, hook=self.new_hook())
+        self.assertEqual(sent[0]["content"], [REMINDER, notice, {"type": "text", "text": "Watch agent 2d6e."}])
+        stored = len(self.client.events)
+        own = self.call(first + [txt("assistant", "OK"), txt("user", "next")], hook=self.new_hook())
+        self.assertEqual([(e["type"], e["payload"]["content"][0]["text"]) for e in self.client.events[stored:]],
+                         [(AGENT_MESSAGE, "OK"), (USER_MESSAGE, "next")])
+        self.assertIn(notice, own[-1]["content"])                              # shown before the new request too
+        self.assertFalse([e for e in self.client.events if "PELICAN" in json.dumps(e["payload"])])
+        self.client = NoticeStoreClient()                                        # the same first call, then
+        self.assertEqual(self.call(first, hook=self.new_hook()), sent)          # what it sent, carried back
+        stored = len(self.client.events)
+        self.call(sent + [txt("assistant", "Set."), txt("user", "and then?")], hook=self.new_hook())
+        self.assertEqual([(e["type"], e["payload"]["content"][0]["text"]) for e in self.client.events[stored:]],
+                         [(AGENT_MESSAGE, "Set."), (USER_MESSAGE, "and then?")])
+        self.assertFalse([e for e in self.client.events if "PELICAN" in json.dumps(e["payload"])])
+        self.assertFalse([line for line in self.lines if "stored history's end" in line])
 
     def test_the_same_request_again_stores_nothing_new(self):
         self.call(READDED)

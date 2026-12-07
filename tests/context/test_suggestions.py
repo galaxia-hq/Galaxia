@@ -163,7 +163,8 @@ class HookTest(unittest.TestCase):
         sent = server.asked[0][1]["events"]
         self.assertFalse(any("SUGGESTION MODE" in json.dumps(e) for e in sent))   # its message is not stored
         self.assertEqual(out["messages"][-1], SUGGEST)
-        self.assertEqual(out["messages"][0]["content"][0]["text"], "SUMMARY")      # the context, before it
+        self.assertEqual(out["messages"][0]["content"][0]["text"],               # the context, before it: a note
+                         "<system-reminder>\nSUMMARY\n</system-reminder>")
         self.assertEqual(claude_ag.suggestion_at(conversation_so_far()), None)
 
     def test_a_suggestion_that_called_a_tool_is_still_the_suggestion(self):

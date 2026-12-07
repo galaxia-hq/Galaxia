@@ -99,15 +99,24 @@ back where it sent them (`as_sent`). `finish` does all of this.
 
 System-role messages, by `system_messages`: "keep" (the default) sends them as
 Claude Code does, but one the API would refuse where it is made user text
-(`placed`) -- its tool search blocks, which only a system message may hold, first
-moved on to where one is taken (`tools_placed`). The API takes one that says something
-only where Claude Code puts its own (`fits`): right after a user message (or the
-model's turn ending in a server tool's result: `takes_system`), and last or right
-before the model's turn; an effort directive alone (`content: []`) anywhere.
-"user" sends every one that says something as user-turn
-`<system-reminder>` text (`as_user`), for a gateway that moves system messages
-into the model's system instruction, where a new one per call would keep the
-request from caching. Nothing of the context manager is imported here.
+(`placed`), each text block a `<system-reminder>`, the form Claude Code gives its
+own notes in a user turn -- its tool search blocks, which only a system message may
+hold, first moved on to where one is taken (`tools_placed`). Bare, the context
+manager's notes read as the user's own words: a request made to another session, put
+right before this one's request and joined into its turn, was taken for part of it,
+and the request for the other session's (2026-12-06, a coordinator's first request:
+on Haiku in 4 of 7 trials, none of 12 marked; on Sonnet in none of 6 either way).
+Marked or not, they are never stored: Claude Code never sees the request as sent,
+and its next one carries on from its own. A request that carried one back between
+two stored pieces would read as a rewind, the note and what follows it stored as new
+-- only a request Claude Code never sends can do that. The API takes one that says
+something only where Claude Code puts its own (`fits`): right after a user message
+(or the model's turn ending in a server tool's result: `takes_system`), and last or
+right before the model's turn; an effort directive alone (`content: []`) anywhere.
+"user" sends every one that says something as user-turn `<system-reminder>` text
+(`as_user`), for a gateway that moves system messages into the model's system
+instruction, where a new one per call would keep the request from caching. Nothing
+of the context manager is imported here.
 """
 
 import hashlib
@@ -604,13 +613,15 @@ def tools_placed(out: List[dict]) -> List[dict]:
 def placed(out: List[dict]) -> List[dict]:
     """`out` with each system-role message that says something the API would refuse where it is (`fits`) --
     before a user message, or after the model's words: a context that ends on the model's last reply, with the
-    context manager's notes after it -- made a user message, joined into the user turn beside it. An effort
+    context manager's notes after it -- made a user message, each text block a `<system-reminder>` (`reminder`),
+    joined into the user turn beside it: marked as notes, not the user's words, whatever they say. An effort
     directive alone (`content: []`) the API takes anywhere: it stays."""
     fixed = []
     for i, m in enumerate(out):
         nxt = out[i + 1] if i + 1 < len(out) else None
         if m.get("role") == "system" and m.get("content") and not fits(out[i - 1] if i else None, nxt):
-            m = {**m, "role": "user"}
+            blocks = m["content"] if isinstance(m["content"], list) else [{"type": "text", "text": m["content"]}]
+            m = {**m, "role": "user", "content": [reminder(b) if isinstance(b, dict) else b for b in blocks]}
         fixed.append(m)
     return join(fixed)
 

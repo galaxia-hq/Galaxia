@@ -166,7 +166,7 @@ def keeps_on_esc(headers) -> bool:
     agent = next((str(v) for k, v in (headers or {}).items() if str(k).lower() == "user-agent"), "")
     return bool(HEADLESS_AGENT.search(agent))
 from .adaptor import ClaudeAdaptor
-from .adaptor import COUNTED, TAIL, Continuity
+from .adaptor import COUNTED, TAIL, Continuity, reminder
 
 
 #: What count_tokens takes of a request. (Not COUNTED, adaptor.py's: the event types a Continuity's TAIL counts.)
@@ -389,7 +389,9 @@ class Counter(counting.Counter):
         return as_blocks(items)
 
     def made_item(self, text: str) -> Optional[dict]:
-        return {"role": "user", "content": [{"type": "text", "text": text}]}
+        """As the adaptor sends one nearly always: made user text before the user's next words, a system reminder
+        (adaptor.py's `placed`); one left a system message where it stands costs a little less."""
+        return {"role": "user", "content": [reminder({"type": "text", "text": text})]}
 
     # ------------------------------------------------------------------ what the hook left out; thinking
 
