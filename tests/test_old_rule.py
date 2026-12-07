@@ -465,6 +465,51 @@ class RestartTest(unittest.TestCase):
         Case().run(result)
         self.assertEqual(result.errors + result.failures, [], [t for _, t in result.errors + result.failures])
 
+    def test_one_started_again_quiet_at_its_box_reads_as_ready(self):
+        """Its terminal draws its message box and prints nothing more -- as a harness idle at its box -- before and
+        after it is started again: read as started READY_SECONDS on (runner.py's `run_now` reads it again), not
+        "starting" -- so started again, and off the list once followed. Nothing set by hand."""
+        from test_platform_sessions import SessionsBase
+        from galaxia.agents.execution.runtime.drivers import terminal
+
+        class Case(SessionsBase):
+            def runTest(inner):
+                inner.check()
+
+            def check(inner):
+                s = inner.s
+                sid = s.create("g", inner.work, harness="claude").id
+                s.terminal(sid, 100, 30)
+                inner.until(lambda: inner.term(sid) is not None and inner.term(sid).pid)
+                inner.until(lambda: s.run_now(sid)["ready"])          # its box drawn, quiet since: started
+                before = inner.term(sid).pid
+                import json
+                from galaxia.agents.execution import harnesses
+                record = os.path.join(inner.claude, "projects", harnesses.claude.record.project_key(inner.work),
+                                      sid + ".jsonl")
+                os.makedirs(os.path.dirname(record), exist_ok=True)
+                with open(record, "w") as fh:                           # Claude Code's record of it: it has run
+                    fh.write(json.dumps({"type": "user", "sessionId": sid}) + "\n")
+                with sqlite3.connect(db.path()) as conn:               # its run from before: no token
+                    conn.execute("DELETE FROM run_tokens")
+                inner.assertTrue(old_rule.take({sid: "g"}, {}))
+                due = old_rule.Due(held=s.run_now, status=lambda g, a: {"status": "idle"}, put_away=s.put_away,
+                                   terminal=lambda a, c, r, f: s.terminal(a, c, r, f), tokened=run_tokens.tokened)
+                inner.assertEqual(old_rule.due(due, now=time.time() + 60), [sid])
+                inner.until(lambda: inner.term(sid) is not None and inner.term(sid).pid != before)
+                inner.until(lambda: b"fake terminal" in (s.output(sid, -1) or [b""])[0])
+                inner.assertEqual([r["state"] for r in old_rule.rows()], [old_rule.STARTING])
+                time.sleep(terminal.READY_SECONDS + 0.3)                # quiet: nothing it prints reads it
+                inner.assertFalse(inner.term(sid).ready)
+                run = s.run_now(sid)
+                inner.assertEqual((run["starting"], run["ready"]), (False, True))
+                old_rule.due(due, now=time.time() + 60)                  # followed: ready, off the list
+                inner.assertEqual(old_rule.rows(), [])
+
+        result = unittest.TestResult()
+        Case().run(result)
+        self.assertEqual(result.errors + result.failures, [], [t for _, t in result.errors + result.failures])
+
 
 if __name__ == "__main__":
     unittest.main()

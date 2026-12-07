@@ -227,11 +227,14 @@ class Runner:
         """Its live process, as old_rule.py's `due` reads it (32.3a) -- {terminal, cols, rows, fullscreen, starting,
         queued, typed, ready, asks} -- or None: none live. Read without the lock, each field as it is then (as
         `listed`). A draft typed into its terminal's box and not sent counts as typed now: starting it again would lose
-        it. `ready`: its harness has started, its message box shown; `asks`: what a menu or dialog its terminal shows
-        says (its title, its choices), "" none."""
+        it. `ready`: its harness has started, its message box shown -- read again now (`watch_ready`): a harness quiet at
+        its box since it drew it, as one idle there is, prints nothing that would read it; `asks`: what a menu or
+        dialog its terminal shows says (its title, its choices), "" none."""
         t, a = self.terminal, self.agent
         starting = self._now("status") == RunPhase.STARTING
         if t is not None:
+            if not t.ready:
+                t.watch_ready()
             size = (t.screen.cols, t.screen.rows) if t.screen is not None else (120, 32)
             shown = t.shown or {}
             asks = str(shown.get("title") or shown.get("question") or ("a menu" if shown else ""))
