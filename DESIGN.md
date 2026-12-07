@@ -12331,6 +12331,41 @@ folder, the node folder's parent. machines/'s `placeAt` (the installer's `machin
 (frame/app-machines.ts's `machinesFor`); a panel-less app, every machine. No home has placed an app on another machine
 but in tests and the live checks of 27.3, so none is stranded.
 
+##### 32.4b: a file served where it is (as built, 2026-12-07)
+
+**The problem (27.3's gap (c)).** A backend answers a file by its path (galaxia_app's `Response.file_at`: Notes'
+pictures, LaTeX's PDF, the Browser's downloads), and the platform read that path on its own disk -- for a backend on a
+full client, the wrong disk: refused, or not found.
+
+**The rule (the user's, 2026-12-07): files are served on the app's machine, by the platform process there.** The
+server decides which app, which instance and which folders, and never reads another machine's disk; the bytes come
+from that client's window, with the platform's own code.
+- **Decided on the server.** apps/backends/served_files.ts's `servedThere`, for an instance whose backend runs on
+  machine M: the manifest's part of the rule (`servedFolders`: an absolute path; a `root` only for an app asking
+  `docs`), over the app's folders there (its data folder and its own, as the installer placed it; the instance's),
+  answered as `Res.file.there` -- nothing read here.
+- **Checked and served there.** shared/served_file.ts's `fileUnder` (the disk's part, split out of `servedFile`: its
+  real path, links and `..` followed, a regular file under one of those folders) and file_ranges.ts's `serveFile`
+  (its ranges, bounded as at home: one past the end 416, more than MAX_RANGES the whole file), run by M's window
+  (connections/http/files_there.ts's FilesHere).
+- **Asked through M's own window** (the page on M): the window says its client's name on each request it passes
+  (`x-galaxia-via`, from window.json's `as`, which core/machines/client.py's `window` takes from the client's mark);
+  the server answers with the file told (`x-galaxia-file-there`, no bytes), and the window serves it from its disk --
+  nothing crossing the link.
+- **Asked from anywhere else** (the server's own page, another client's window): the server (FilesThere) fetches the
+  range asked from M's window's own route, `/_galaxia/file` -- a supervisor `connect` to its page's port through M's
+  link -- and passes it back, the app's headers kept as at home. Its port and token are read there by a job of M's
+  supervisor (its run/address.json, run/files-token), kept, read again once the window refuses the token (it started
+  again).
+- **M's window not reached:** 502, saying the file is on M and why its window can't be reached -- never this disk.
+
+**Trust (within 32.3c1's same-user boundary).** The window's own route answers only with its files token: made by the
+window as it starts (run/files-token, 0600, a new one each start), compared in constant time, never logged; read by
+the server only through M's supervisor, over the link. A page never says the headers between them (the window drops
+them from what it passes), nor does a backend (`withoutOurs` drops them from every answer of one). A window serves
+only what passes `fileUnder` over the folders the server named, and only a file the server's answer names for its own
+client's name. Its ports stay 127.0.0.1.
+
 #### Step 33: `galaxia_exec` -- an agent's tool calls as a program, part of routing, the plan
 
 **The user's, 2026-12-06.** Design only; each phase is brought to the coordinator before it starts.

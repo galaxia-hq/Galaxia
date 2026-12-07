@@ -61,6 +61,10 @@ class FolderTest(unittest.TestCase):
         with open(os.path.join(at, "run", "address.json"), "w") as fh:
             json.dump({"url": "http://127.0.0.1:53725", "pid": 1}, fh)
         self.assertEqual(C.page_of(folder, "vm"), "http://127.0.0.1:53725")
+        C.put_mark(folder, "vm", "mac1")                           # (32.4b: a client's window says its name there)
+        C.window(folder, "vm", 4381, command=["node", "platform.mjs"])
+        with open(os.path.join(at, "window.json")) as fh:
+            self.assertEqual(json.load(fh)["as"], "mac1")
 
 
 class CarriedTest(unittest.TestCase):

@@ -13,6 +13,7 @@
 // names a file on disk is served by the platform itself, ranges and all, once its path is checked (served.ts).
 import { frameBytes, type GalaxiaError } from "@galaxia/protocol";
 import { AppError } from "../../interfaces/dispatch.ts";
+import { withoutOurs, type FileThere } from "../../interfaces/http.ts";
 import { callerDict, instanceDict, type Caller, type Instance, type ToolResult } from "../../interfaces/apps.ts";
 import type { Connection } from "./connection.ts";
 import { CALL_WAIT, SCHEDULED_WAIT, START_WAIT, STATUS, type BackendProcess } from "./process.ts";
@@ -34,7 +35,7 @@ export interface BackendResponse {
     items: AsyncIterable<unknown>;
     close(): void;
   };
-  file?: { path: string; mediaType: string; filename: string; download: boolean };
+  file?: { path: string; mediaType: string; filename: string; download: boolean; there?: FileThere };
 }
 
 /** A GalaxiaError as the AppError an app in the platform's process raised (process.py's `_app_error`). */
@@ -46,8 +47,11 @@ export function appError(err: unknown): AppError {
 }
 
 /** A file the backend answered with, checked (`served`: capabilities.served_file) -> its real path, its media type,
- * the name it is shown by. */
-export type Served = (instance: Instance | null, named: unknown) => { path: string; mediaType: string; name: string };
+ * the name it is shown by -- (32.4b) or, a backend on another machine's, `there`: checked and served on that machine. */
+export type Served = (
+  instance: Instance | null,
+  named: unknown,
+) => { path: string; mediaType: string; name: string; there?: FileThere };
 
 /** An app in its own process, as the host holds a backend (module doc). */
 export class Backend {
@@ -211,7 +215,7 @@ export class Backend {
       if (!got || typeof got !== "object" || Array.isArray(got))
         throw new AppError(`${this.name}: its request answered no response`, 502);
       const d = got as Record<string, unknown>;
-      const headers = stringHeaders(d.headers);
+      const headers = withoutOurs(stringHeaders(d.headers)); // (32.4b: never a backend's say of where a file is)
       if (d.file !== undefined && d.file !== null) {
         const f = this.served(instance, d.file);
         const named = d.file as Record<string, unknown>;
@@ -219,7 +223,13 @@ export class Backend {
           status: 200,
           headers,
           body: Buffer.alloc(0),
-          file: { path: f.path, mediaType: f.mediaType, filename: f.name, download: !!named.download },
+          file: {
+            path: f.path,
+            mediaType: f.mediaType,
+            filename: f.name,
+            download: !!named.download,
+            ...(f.there ? { there: f.there } : {}),
+          },
         };
       }
       const raw = d.body;
@@ -243,7 +253,7 @@ export class Backend {
       throw new AppError(`${this.name}: its streamed answer had no status first`, 502);
     }
     const h = head as Record<string, unknown>;
-    const headers = stringHeaders(h.headers);
+    const headers = withoutOurs(stringHeaders(h.headers));
     const ctype = Object.entries(headers).find(([k]) => k.toLowerCase() === "content-type");
     const kind = ctype ? ctype[1].split(";")[0].trim() : "";
     const rest: AsyncIterable<unknown> = {

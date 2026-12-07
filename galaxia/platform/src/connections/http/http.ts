@@ -18,6 +18,7 @@ import { WebSocketServer, type WebSocket } from "ws";
 import type { Bound, Instances, Sockets } from "../../interfaces/dispatch.ts";
 import type { AppApiRequest, Req, Res, Routes } from "../../interfaces/http.ts";
 import type { InstalledApps } from "../../interfaces/installer.ts";
+import type { MachinesOffered } from "../../interfaces/machines.ts";
 import type { Built } from "../../shared/build_paths.ts";
 import type { Home } from "../../shared/home_folder.ts";
 import { dumps, failure, HttpError, send } from "../../shared/http_answers.ts";
@@ -28,6 +29,7 @@ import { MAX_BODY, namedHere, ownPageSocket, refusal } from "./own_page.ts";
 import { HOST, listenOn, Ports } from "./app_ports.ts";
 import { firstValues, Router } from "./router.ts";
 import { serveFile } from "./file_ranges.ts";
+import { FilesThere } from "./files_there.ts";
 import { follow, SocketTransport } from "./socket_frames.ts";
 
 export const PATH = "/_galaxia/ws";
@@ -47,6 +49,8 @@ export const MAX_HEAD = 1 << 20;
 export interface HttpOptions {
   host: string;
   port: number;
+  /** (32.4b) the machines: a file a backend on a full client answered, served by that client's window (files_there.ts) */
+  machines?: MachinesOffered | null;
   home: Home;
   built: Built;
   installed: InstalledApps;
@@ -68,6 +72,7 @@ export interface HttpOptions {
 
 export class Http implements Routes {
   readonly o: HttpOptions;
+  private readonly filesThere: FilesThere;
   readonly router = new Router();
   readonly ports: Ports;
   readonly wss = new WebSocketServer({
@@ -84,6 +89,7 @@ export class Http implements Routes {
   constructor(o: HttpOptions) {
     this.o = o;
     this.ports = new Ports(o.home.portsFile);
+    this.filesThere = new FilesThere(() => o.machines);
     addPageFiles(this.router, o.built, o.installed);
   }
 
@@ -175,7 +181,9 @@ export class Http implements Routes {
     if (answered.stream) return this.streamed(res, answered);
     if (answered.file) {
       try {
-        await serveFile(req, res, answered);
+        if (answered.file.there)
+          await this.filesThere.serve(req, res, answered); // (32.4b: served on its machine)
+        else await serveFile(req, res, answered);
       } catch (err) {
         if (!res.headersSent) {
           const failed = failure(500, `${(err as Error)?.name || "Error"}: ${(err as Error)?.message ?? err}`);

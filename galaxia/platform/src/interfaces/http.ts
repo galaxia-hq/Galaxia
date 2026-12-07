@@ -22,16 +22,57 @@ export interface Req {
   gone?: AbortSignal;
 }
 
+/** (32.4b, DESIGN.md "Step 32") A file an app's backend on another machine answered with: on that machine's disk, to
+ * be checked and served there (shared/served_file.ts's `fileUnder` over `folders`, by that machine's window:
+ * connections/http/files_there.ts), never read on this one. */
+export interface FileThere {
+  machine: string;
+  path: string;
+  /** the folders it may be served from there (apps/backends/served_files.ts's `servedFolders`, made that machine's) */
+  folders: string[];
+  /** what the 403 says where it is under none of them */
+  refused: string;
+}
+
 /** An answer to a request: its status, its headers (lower case), its body -- or, `stream`, a body sent piece by piece
  * as each comes (server-sent events, a chunked body), `close()` once it is over however (the other side gone too); or,
  * `file`, a file on disk served as it is, its ranges as asked for (Starlette's FileResponse:
- * connections/http/ranges.ts). */
+ * connections/http/ranges.ts) -- `there`: on another machine's disk, served there (32.4b). */
 export interface Res {
   status: number;
   headers: Record<string, string>;
   body: Buffer;
   stream?: { pieces: AsyncIterable<Uint8Array>; close?: () => void };
-  file?: { path: string; mediaType: string; filename: string | null; disposition: "inline" | "attachment" };
+  file?: {
+    path: string;
+    mediaType: string;
+    filename: string | null;
+    disposition: "inline" | "attachment";
+    there?: FileThere;
+  };
+}
+
+/** (32.4b) The headers between a full client's window and its server's platform for a file served there
+ * (connections/http/files_there.ts): never a backend's (its answer's are dropped: `withoutOurs`), never the page's (the
+ * window drops them before passing a request on). */
+export const OURS = {
+  /** a request passed on by a full client's window: that client's name on its server */
+  via: "x-galaxia-via",
+  /** the server's answer to a request its window passed: the file, there, as JSON -- served by that window */
+  fileThere: "x-galaxia-file-there",
+  /** the server's fetch from a window's own route: that window's files token */
+  token: "x-galaxia-files",
+  /** the server's fetch from a window's own route: the file, as JSON */
+  file: "x-galaxia-file",
+} as const;
+
+/** A window's own route, the server's way to a file on its machine for a page elsewhere (32.4b). */
+export const FILE_ROUTE = "/_galaxia/file";
+
+/** `headers` less any of OURS: a backend's answer, or a page's request, says none of them. */
+export function withoutOurs<T>(headers: Record<string, T>): Record<string, T> {
+  const ours = new Set<string>(Object.values(OURS));
+  return Object.fromEntries(Object.entries(headers).filter(([k]) => !ours.has(k.toLowerCase())));
 }
 
 /** A request to an app's backend's routes, on its own origin (/api/<path>, any method), as connections/http/ hands it

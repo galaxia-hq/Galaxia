@@ -231,6 +231,7 @@ export async function build(o: {
   front = new Http({
     host: o.host,
     port: o.port,
+    machines, // (32.4b: a file on a full client served by its window)
     home,
     built: at,
     installed: installer,

@@ -31,14 +31,17 @@ import { Ports } from "./app_ports.ts";
 import { appToken, desktopLink, type NativeLink } from "./desktop_link.ts";
 import { CONNECTED_PORT } from "./http.ts";
 import { namedHere } from "./own_page.ts";
+import { FilesHere } from "./files_there.ts";
 import { appsIn, Lines, rewritable, WindowOrigins } from "./window_origins.ts";
 
 /** What a window is told (<folder>/window.json): the main's machine, its page's port there, and that machine's
- * supervisor's socket on this home. */
+ * supervisor's socket on this home; (32.4b) `as`, a full client's window: this client's name on its server, where a
+ * file of a backend here is served (files_there.ts). */
 export interface WindowSpec {
   machine: string;
   port: number;
   socket: string;
+  as?: string;
 }
 
 export const SPEC = "window.json";
@@ -98,6 +101,7 @@ function read(stream: NodeJS.ReadableStream): Promise<Buffer> {
 export class Window {
   readonly origins = new WindowOrigins();
   readonly ports: Ports;
+  readonly files: FilesHere;
   private readonly http: Through;
   private readonly upgrades: Through;
   private servers: http.Server[] = [];
@@ -111,6 +115,7 @@ export class Window {
   constructor(o: { folder: string; spec: WindowSpec; sup: SupervisorCalls; say: (line: string) => void }) {
     this.o = o;
     this.ports = new Ports(path.join(o.folder, "app_ports.json"));
+    this.files = new FilesHere(o.folder, o.spec.as);
     const up = async (port: number) => {
       try {
         return await o.sup.connect({ port });
@@ -132,6 +137,7 @@ export class Window {
 
   /** Listening on its page's port and each app's of the main: its address. */
   async start(): Promise<string> {
+    this.files.start(); // (32.4b: its files token, anew)
     await this.ports.listen([""], () => this.server());
     const page = this.ports.ports.get("") as number;
     this.origins.set("", this.o.spec.port, page);
@@ -233,6 +239,7 @@ export class Window {
       out[k] = Array.isArray(v) ? v.map((x) => this.origins.in(x)) : this.origins.in(v);
     }
     out.host = `127.0.0.1:${port}`;
+    this.files.passed(out); // (32.4b: none of the page's own of OURS; this client's name)
     return out;
   }
 
@@ -253,6 +260,7 @@ export class Window {
     if (port === null) return void res.writeHead(404, { "content-type": "text/plain" }).end("no such app here");
     if (!namedHere(req.headers.host, "127.0.0.1"))
       return void res.writeHead(403, { "content-type": "text/plain" }).end("only the platform's own page may do that");
+    if (req.socket.localPort === this.ports.ports.get("") && (await this.files.route(req, res))) return; // (32.4b)
     const headers = this.headersIn(req.headers, port);
     const length = Number(req.headers["content-length"] || 0);
     let body: Buffer | null = null;
@@ -261,7 +269,7 @@ export class Window {
       headers["content-length"] = String(body.length);
     }
     const up = http.request({ agent: this.http, host: "127.0.0.1", port, method: req.method, path: req.url, headers });
-    up.on("response", (r) => void this.answer(r, res).catch(() => res.destroy()));
+    up.on("response", (r) => void this.answer(r, res, req).catch(() => res.destroy()));
     up.on("error", (err) => {
       if (res.headersSent) return void res.destroy();
       res.writeHead(502, { "content-type": "text/plain; charset=utf-8" }).end(err.message);
@@ -273,10 +281,11 @@ export class Window {
     else req.pipe(up);
   }
 
-  private async answer(r: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+  private async answer(r: http.IncomingMessage, res: http.ServerResponse, req: http.IncomingMessage): Promise<void> {
     const status = r.statusCode ?? 502;
     const headers = this.headersOut(r.headers);
     res.on("close", () => r.destroy());
+    if (await this.files.intercept(r, req, res, headers)) return; // (32.4b: a file on this machine, served here)
     if (!rewritable(r.headers["content-type"]) || r.headers["content-encoding"]) {
       res.writeHead(status, headers);
       r.pipe(res);

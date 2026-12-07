@@ -56,7 +56,7 @@ import { made, settled } from "./notices.ts";
 import { Messenger, OwnAgentsTable } from "./own_agents.ts";
 import { backendOf, closedElsewhere, Hosted, type Starts } from "./hosted.ts";
 import { LOCAL, type MachinesOffered } from "../interfaces/machines.ts";
-import { servedAs, servedFile } from "./backends/served_files.ts";
+import { servedAs, servedFile, servedThere } from "./backends/served_files.ts";
 import { Settings } from "./settings.ts";
 import { servedCall, type ServeAs } from "./backends/streamed.ts";
 import { Tools } from "./tools.ts";
@@ -301,10 +301,9 @@ export class Apps implements Host {
   }
 
   private servedFile(name: string, instance: Instance | null, named: unknown) {
-    const m = this.need(name).manifest;
-    if (!named || typeof named !== "object" || Array.isArray(named))
-      throw new AppError(`${name}: its answer named no file`, 502);
+    const m = this.need(name).manifest; // (an answer naming no file: 502, servedFolders' -- both ways below ask it)
     if (instance && instance.app !== name) throw new AppError(`${instance.id}: not an instance of ${name}`, 403);
+    if (instance?.machine && instance.machine !== LOCAL) return servedThere(m, instance, named, this.o.machines);
     const real = servedFile(m, named, [this.dataFolder(name), instance ? instance.folder : null, m.folder]);
     return { path: real, ...servedAs(real, named as Record<string, unknown>) };
   }

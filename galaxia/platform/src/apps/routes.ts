@@ -330,6 +330,7 @@ export function appApi(host: Apps, panels: Panels): (r: AppApiRequest) => Promis
           mediaType: got.file.mediaType,
           filename: got.file.filename || null,
           disposition: got.file.download ? "attachment" : "inline",
+          ...(got.file.there ? { there: got.file.there } : {}), // (32.4b: on its machine's disk, served there)
         },
       };
     return { status: got.status, headers: withFramed(got.headers, r.port), body: got.body };

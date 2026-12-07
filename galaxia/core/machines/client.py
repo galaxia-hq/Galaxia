@@ -212,11 +212,14 @@ def node() -> Optional[str]:
 
 def window(folder: str, server: str, port: int, command: Optional[Sequence[str]] = None) -> Dict[str, Any]:
     """The supervisor spec of the window onto `server`'s page at `port` there, its folder made and told what it is
-    (window.json: {machine, port, socket}, the socket its link's on this client: windows.ts's Spec). `command`: what
-    runs the platform (node and its bundle, by default)."""
+    (window.json: {machine, port, socket, as}, the socket its link's on this client: windows.ts's Spec; `as`, this
+    client's name on its server, from its mark: where a file of a backend here is served by this window, 32.4b).
+    `command`: what runs the platform (node and its bundle, by default)."""
     at = window_folder(folder, server)
     os.makedirs(os.path.join(at, "run"), mode=0o700, exist_ok=True)
-    spec = {"machine": server, "port": int(port), "socket": homes.machine_socket(folder, server)}
+    named = str((mark(folder) or {}).get("as") or "")
+    spec = {"machine": server, "port": int(port), "socket": homes.machine_socket(folder, server),
+            **({"as": named} if named else {})}
     with open(os.path.join(at, "window.json"), "w", encoding="utf-8") as fh:
         json.dump(spec, fh)
     try:
