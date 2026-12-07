@@ -4,13 +4,15 @@
 one launch path (galaxia/agents/execution/harnesses/launching.py) that `ag <harness>` takes too. Each session a row of the
 runtime's table (sessions.py).
 
-    agent_env(environ), actor_env(s, env), entry_env(harness)
-                                         the environment an agent runs in, who it is there, config.toml's for a harness
+    agent_env(environ), actor_env(s, env, token), entry_env(harness)
+                                         the environment an agent runs in, who it is there (and its run's token: step
+                                         32.2b, minted by the runner, run_tokens.py), config.toml's for a harness
     launch_group(s), channel_of(s), picks_id(harness)
                                          the group a session runs under, and the channel it is kept in
-    instructions(s), taken_tools(given, s), contributed_args(given, s), machine_of(given, s)
-                                         what it is told besides its harness's own, what it is given at launch, and
-                                         where its machine tools go (its executor's, where it is given one)
+    instructions(s), taken_tools(given, s), contributed_args(given, s, own, token), machine_of(given, s, token)
+                                         what it is told besides its harness's own, what it is given at launch -- each
+                                         MCP server sent its run's token (`mcp_args`) -- and where its machine tools go
+                                         (its executor's, where it is given one: its commands given the token too)
     own_subagents(s)                     its harness's own subagent tool left out, where agents start subagents as
                                          actors (`[agents] subagents`)
     trusts_folders()                     whether a terminal starts with its folder trusted
@@ -23,11 +25,12 @@ runtime's table (sessions.py).
     home_command()                       the context code's own command line, for what is not run in this process
                                          until the context server has a socket of its own (step 18): a build, the
                                          context model asked, its model set
-    unsaid(argv, told)                   a command line as its log has it
+    unsaid(argv, told)                   a command line as its log has it: no role's instructions, no run's token
 """
 
 import contextlib
 import dataclasses
+import inspect
 import json
 import os
 import shlex
@@ -39,12 +42,12 @@ from typing import Callable, Dict, List, Optional, Set, Tuple
 from urllib.parse import urlsplit
 
 from galaxia.agents.execution import harnesses
-from galaxia.agents.execution.harnesses import launching, stub
+from galaxia.agents.execution.harnesses import executor, launching, stub
 from galaxia.agents.execution.harnesses.executor import Machine
 from galaxia.agents.model.ports import EDIT
 from galaxia.agents.model.agent import Agent, HarnessName
 from galaxia.agents.model.plain import as_object
-from galaxia.agents.model.agent import ACTOR_VAR, COORDINATOR, PLATFORM_VAR
+from galaxia.agents.model.agent import ACTOR_VAR, COORDINATOR, PLATFORM_VAR, RUN_TOKEN_VAR
 from galaxia.agents.model.ports import Contributions, ToolServer
 from galaxia.agents.model.settings import SUBAGENTS_ACTORS
 from galaxia.agents.protocols import declared
@@ -53,6 +56,7 @@ from galaxia.agents.execution.runtime.errors import SessionError
 from galaxia.agents.organization import members as store_groups
 from galaxia.core import home
 from galaxia.agents.settings import agents as home_settings   # the settings, read anew at each call
+from galaxia.utils import run_token
 from galaxia.utils.terminal import ptys
 from galaxia.core.home import agent_bin_folder as bin_folder
 from galaxia.agents.execution.harnesses import registry
@@ -194,15 +198,16 @@ def _another_ag(folder: str, own: str) -> bool:
 def agent_env(environ: Optional[Dict[str, str]] = None) -> Dict[str, str]:
     """The environment an agent runs in: the platform's, less what says the platform runs inside a harness's session
     -- that session's own variables (PARENT_SESSION), and its API pointed at a hook server (HOOKED), which a launch
-    refuses to hook again; nor what tells the agent service its supervisor (SUPERVISOR_OWN) -- and with the platform's
-    home named (GALAXIA_HOME), so that `galaxia` run in it is on the platform's home. Where Galaxia has its own ag
+    refuses to hook again; nor what tells the agent service its supervisor (SUPERVISOR_OWN), nor a run's token
+    (RUN_TOKEN_VAR: the platform's own, where it runs in an agent's shell -- a run is given its own) -- and with the
+    platform's home named (GALAXIA_HOME), so that `galaxia` run in it is on the platform's home. Where Galaxia has its own ag
     (`own_ag`) and no stub stands in for the harnesses (GALAXIA_STUB_HARNESS: as GALAXIA_COMMAND before), that ag is the
     agent's too: first on its PATH (`ag_folder`), and nothing of another ag's on its
     PYTHONPATH (`_another_ag`), which the agent's ag would import first -- the rest of it kept, the daemon's own folder
     first (client.py's `start_daemon`: what ag's process imports of Galaxia's: the apps' pollers), which holds this ag
     itself where Galaxia is installed editable."""
     env = {k: v for k, v in (os.environ if environ is None else environ).items()
-           if k not in PARENT_SESSION and k not in SUPERVISOR_OWN}
+           if k not in PARENT_SESSION and k not in SUPERVISOR_OWN and k != RUN_TOKEN_VAR}
     ports = None
     for name in HOOKED:
         url = env.get(name)
@@ -231,10 +236,12 @@ def agent_env(environ: Optional[Dict[str, str]] = None) -> Dict[str, str]:
     return env
 
 
-def actor_env(s: Agent, env: Dict[str, str]) -> Dict[str, str]:
+def actor_env(s: Agent, env: Dict[str, str], token: Optional[str] = None) -> Dict[str, str]:
     """`env` for the agent `s` to run in: who it is (ACTOR_VAR: the id it was started under --
-    a codex session's before its thread had one, which coordination knows it by) and the platform that runs it."""
-    return {**env, ACTOR_VAR: s.started_as or s.id, **({PLATFORM_VAR: PLATFORM} if PLATFORM else {})}
+    a codex session's before its thread had one, which coordination knows it by), the platform that runs it, and its
+    run's token (RUN_TOKEN_VAR, where it was given one: `token`)."""
+    return {**env, ACTOR_VAR: s.started_as or s.id, **({PLATFORM_VAR: PLATFORM} if PLATFORM else {}),
+            **({RUN_TOKEN_VAR: token} if token else {})}
 
 
 def entry_env(harness: str) -> Dict[str, str]:
@@ -285,10 +292,34 @@ def taken_tools(given: Contributions, s: Agent) -> List[ToolServer]:
     return [server for server in given.tools if h.mcp_args(server.name, server.url) is not None]
 
 
-def contributed_args(given: Contributions, s: Agent, own: Optional[bool] = None) -> List[str]:
+def mcp_args(h: harnesses.Harness, name: str, url: str, token: Optional[str]) -> Optional[List[str]]:
+    """Its harness's options giving it the MCP server `name` at `url` (`mcp_args`), each call of it carrying the run's
+    `token` (step 32.2b): in a header its harness reads from the run's environment (`token_env`: RUN_TOKEN_VAR), where
+    its MCP config can carry one (the harness contract's 6: Claude Code's and Codex's) -- so the token is on no command
+    line -- else in the url's query (run_token.py's QUERY, which `unsaid` keeps out of its log). None: its harness takes
+    no MCP server; no `token`: the url alone, as before."""
+    if not token:
+        return h.mcp_args(name, url)
+    if _takes_token_env(h):
+        return h.mcp_args(name, url, token_env=RUN_TOKEN_VAR)
+    return h.mcp_args(name, run_token.with_token(url, token))
+
+
+def _takes_token_env(h: harnesses.Harness) -> bool:
+    """Whether a harness's `mcp_args` takes `token_env` (the contract's 6; one written to 5 does not): asked of the
+    method as it is now, each launch -- a class's may be replaced (a plugin reloaded, a test's stand-in)."""
+    try:
+        return "token_env" in inspect.signature(h.mcp_args).parameters
+    except (TypeError, ValueError, AttributeError):
+        return False
+
+
+def contributed_args(given: Contributions, s: Agent, own: Optional[bool] = None,
+                     token: Optional[str] = None) -> List[str]:
     """What the agent `s` is started with for what the application gives it (`given`), besides
     its harness's own options: each tool server as an MCP server, where its harness takes one (`mcp_args`) -- where it
-    takes none, what the server says to do instead is told -- each with the agent layer's calls an agent makes
+    takes none, what the server says to do instead is told; each carrying the run's `token` (`mcp_args`) -- each with
+    the agent layer's calls an agent makes
     (declared.py's AGENT_CALLS: the platform's tools of those names, DESIGN.md "Step 26") called unasked
     (`unasked_args`), whatever its permission mode; as its own instructions (`instruction_args`), what it is
     told of them, unless it has instructions of its own (`own`; None: a role of the agent layer's, a coordinator's); and
@@ -303,7 +334,7 @@ def contributed_args(given: Contributions, s: Agent, own: Optional[bool] = None)
     out: List[str] = []
     told: List[str] = []
     for server in given.tools:
-        served = h.mcp_args(server.name, server.url)
+        served = mcp_args(h, server.name, server.url, token)
         if served is None:
             told.append(server.instead)
         else:
@@ -332,11 +363,12 @@ def own_subagents(s: Agent) -> List[str]:
     return list(h.own_subagents_off() or [])
 
 
-def machine_of(given: Contributions, s: Agent) -> Optional[Machine]:
+def machine_of(given: Contributions, s: Agent, token: Optional[str] = None) -> Optional[Machine]:
     """Where the agent `s`'s machine tools go, as what it is given says (`executor`, AgentAPI 10.1): its executor's
     tools, called through the tool server it names (its url, the tools' prefix there), from its folder, its commands
-    told who runs them (ACTOR_VAR, PLATFORM_VAR, the home) -- for the launch to give its harness (its machine part,
-    where it has one: else the launch says in the agent's log that it runs its own, launching.py). None: none given, or
+    told who runs them (ACTOR_VAR, PLATFORM_VAR, the home) and given its run's token (RUN_TOKEN_VAR: `token`, which
+    the relay's calls of that tool server carry too: model_calls/machines.py) -- for the launch to give its harness
+    (its machine part, where it has one: else the launch says in the agent's log that it runs its own, launching.py). None: none given, or
     the tool server it names is not among its tools (said in this process's log)."""
     if given.executor is None:
         return None
@@ -345,7 +377,8 @@ def machine_of(given: Contributions, s: Agent) -> Optional[Machine]:
         _say_once(f"an executor through the tool server {given.executor.server!r}, which is not among an agent's "
                   f"tools: its machine tools stay its own")
         return None
-    env = {ACTOR_VAR: s.started_as or s.id, "GALAXIA_HOME": home.HOME, **({PLATFORM_VAR: PLATFORM} if PLATFORM else {})}
+    env = {ACTOR_VAR: s.started_as or s.id, "GALAXIA_HOME": home.HOME, **({PLATFORM_VAR: PLATFORM} if PLATFORM else {}),
+           **({RUN_TOKEN_VAR: token} if token else {})}
     return Machine(agent=s.id, url=server.url, prefix=given.executor.prefix, cwd=s.cwd, harness=s.harness or "",
                    env=env)
 
@@ -358,9 +391,11 @@ def trusts_folders() -> bool:
 
 
 def unsaid(argv: List[str], told: Optional[str]) -> List[str]:
-    """`argv` as its log line has it: a role's instructions (`told`) named, not written out."""
+    """`argv` as its log line has it: a role's instructions (`told`) named, not written out; a run's token out of
+    sight (run_token.py's `redacted`: in an MCP server's url, for a harness that takes no header)."""
     hidden = (told, json.dumps(told)) if told else ()                  # as given, or as codex's `-c` value has it
-    return [a if not any(h in a for h in hidden) else "<the instructions of its role>" for a in argv]
+    return [run_token.redacted(a) if not any(h in a for h in hidden) else "<the instructions of its role>"
+            for a in argv]
 
 
 def headless_command(s: Agent, resume: bool, own: Callable[[Agent], str], extra: Callable[[Agent], List[str]],
@@ -377,19 +412,22 @@ def headless_command(s: Agent, resume: bool, own: Callable[[Agent], str], extra:
 
 
 def terminal_command(s: Agent, resume: bool, fullscreen: bool, prompt: Optional[str], typed_later: bool,
-                     own: Callable[[Agent], str], extra: Callable[[Agent], List[str]], told: Optional[str] = None
+                     own: Callable[[Agent], str], extra: Callable[[Agent], List[str]], told: Optional[str] = None,
+                     token: Optional[str] = None
                      ) -> Tuple[List[str], Dict[str, str], List[str], Optional[str], Optional[str]]:
     """What its harness's class launches the agent `s` in a terminal with, its own interactive UI: in its
     classic screen, or with `fullscreen` the screen its settings choose; resuming it (`resume`); `prompt` its first
     message on its command line, unless it is typed in later (`typed_later`); its folder trusted ahead where the config
-    says to (`trusts_folders`); what its role tells it (`told`: `instructions`). -> (its arguments, the environment, the
+    says (`trusts_folders`); what its role tells it (`told`: `instructions`); its run's token in its environment
+    (`token`: `actor_env`). -> (its arguments, the environment, the
     part of them that is its first message, what its role tells it, why its folder could not be trusted ahead). SessionError for a harness there is no class for."""
     h = harnesses.get(s.harness)               # its own options: the harness's (its class's `command`)
     if h is None:
         raise SessionError(f"unknown harness {s.harness!r}")
     first = h.first_prompt(prompt) if prompt and not typed_later else []   # its first message, never read as an option
     screen = h.screen_env(fullscreen)            # its screen as asked, whatever the platform's own environment says
-    env = {**{k: v for k, v in actor_env(s, agent_env()).items() if k not in ptys.OUTER_TERMINAL and k not in screen},
+    env = {**{k: v for k, v in actor_env(s, agent_env(), token).items()
+              if k not in ptys.OUTER_TERMINAL and k not in screen},
            "TERM": "xterm-256color", "COLORTERM": "truecolor", **{k: v for k, v in screen.items() if v is not None}}
     trusted, untrusted = [], None                # its folder trusted: no question first, holding back its message
     if trusts_folders():
@@ -408,8 +446,11 @@ def launched(s: Agent, args: List[str], env: Dict[str, str], pid: int,
     """The session `s` (a row) launched by its harness's class, the one launch path (launching.py's `launch`): its
     arguments `args` in the environment `env`, under its group and in its channel, for the process `pid` it will run as
     (drivers/later.py, which execs what this returns) -- its hook server started where none listens, its session
-    claimed for that process, its machine tools given to its executor where `machine` says (`machine_of`).
-    SessionError (the launch's words) where it cannot be started."""
+    claimed for that process, its machine tools given to its executor where `machine` says (`machine_of`) -- and,
+    where none does, the relay's word of an executor for it from a run before taken back (executor.py's `forget`: it
+    holds that run's token). SessionError (the launch's words) where it cannot be started."""
+    if machine is None:
+        executor.forget(home.HOME, s.id)
     run = launching.Run(list(args), [], dict(env), launch_group(s), s.cwd, channel=channel_of(s), pid=pid,
                         machine=dataclasses.replace(machine) if machine is not None else None)
     try:

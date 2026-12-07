@@ -567,13 +567,18 @@ class ClaudeLauncher(LauncherBase):
                    "CLAUDE_CODE_MESSAGING_SOCKET", "CLAUDE_CODE_MESSAGING_TOKEN", "CLAUDE_CODE_SESSION_ATTENDED",
                    "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_EXECPATH")
 
-    def mcp_args(self, name: str, url: str) -> Optional[List[str]]:
+    def mcp_args(self, name: str, url: str, token_env: Optional[str] = None) -> Optional[List[str]]:
         """`--mcp-config`, the server over HTTP, its tools always loaded (`alwaysLoad`): else Claude Code may hold them
         back behind its tool search, a model call more each time the run first wants one -- and they are its work. A
         call of one given MCP_TOOL_SECONDS (its `timeout`, ms): Claude Code otherwise gives up on an HTTP server's
         answer after 60 s (2.1.337: the larger of the server's `timeout`, MCP_TOOL_TIMEOUT, and MCP_TIMEOUT's 30 s, at
-        least 60 s), and the platform's actors_wait answers in up to 600 s."""
-        server = {"type": "http", "url": url, "alwaysLoad": True, "timeout": MCP_TOOL_SECONDS * 1000}
+        least 60 s), and the platform's actors_wait answers in up to 600 s. `token_env`: each call carries the run's
+        token as a bearer header, `${<token_env>}` -- Claude Code expands a variable in a `--mcp-config` from its own
+        environment as it reads it (2.1.337: the command line's config parsed with `expandVars`), so the token itself
+        is on no command line."""
+        server: Dict[str, Any] = {"type": "http", "url": url, "alwaysLoad": True, "timeout": MCP_TOOL_SECONDS * 1000}
+        if token_env:
+            server["headers"] = {"Authorization": f"Bearer ${{{token_env}}}"}
         return ["--mcp-config", json.dumps({"mcpServers": {name: server}})]
 
     def unasked_args(self, server: str, tools: Sequence[str]) -> List[str]:

@@ -8,6 +8,9 @@ Transitional calls (DESIGN.md's table), what today's routes and modules read unt
     home_records(group, agents)        today's records of some agents of a group, as the home lists them (stage 4)
     put_away(agent, unused_since)      the platform's process for an agent left unused ended, kept to resume (stage 5)
 
+`run_of(actor, token)` -- as whom a call the platform carries for an agent is answered, by its run's token (step
+32.2b) -- is callers.py's rule, asked of the platform.
+
 What an agent's `galaxia actors <op>` asks is actors.py's, each its own call (step 22.4b: `actors_op` gone).
 """
 
@@ -20,7 +23,8 @@ from galaxia.agents.execution import harnesses
 
 from galaxia.agents.model.errors import Invalid, Refused
 from galaxia.agents.model.event_types import CONTEXT_STREAM
-from galaxia.agents.protocols.agent_api import AgentId, Harness, Renamed, Said, Sent, StartSpec, Started, Version
+from galaxia.agents.protocols.agent_api import (AgentId, Harness, Renamed, RunOf, Said, Sent, StartSpec, Started,
+                                                Version)
 from galaxia.agents.model.agent import COORDINATOR, GroupId
 from galaxia.agents.model import sender as senders
 from galaxia.agents.model.ask import PLAN, Asked, Choice
@@ -272,6 +276,12 @@ class AgentsCalls:
     def session(self, agent: AgentId) -> Dict[str, Any]:
         """The agent's session, as `sessions` lists it (the view's agents.session)."""
         return self.parts.knowledge.session_of(self.parts.knowledge.session(self.parts.sessions, agent))
+
+    def run_of(self, actor: AgentId, token: Optional[str] = None) -> RunOf:
+        """As whom a call the platform carries for `actor` with its run's `token` is answered: the rule an agent's
+        hello is held to (service/callers.py's `run_of`; DESIGN.md, "Step 32", 32.2b)."""
+        from galaxia.agents.service import callers
+        return callers.run_of(actor, token)
 
     def home_records(self, group: GroupId, agents: Sequence[AgentId]) -> List[Dict[str, Any]]:
         """Those agents of the group as the home lists them (the view's agents.home_records)."""

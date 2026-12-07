@@ -73,7 +73,7 @@ READS = frozenset({
     "agent_history", "event_parts", "job", "read_by_kind", "stored_events", "group_names",
     "has_calls", "runs_under", "writers", "home_agents", "listening", "snapshot",
     "start_options", "actors_list", "actors_coordinators", "actors_show", "actors_who", "actors_apps",
-    "actors_watches", "actors_reach", "actors_find"})
+    "actors_watches", "actors_reach", "actors_find", "run_of"})
 ASKED_AGAIN = 3             # how many times a read is asked again so
 
 

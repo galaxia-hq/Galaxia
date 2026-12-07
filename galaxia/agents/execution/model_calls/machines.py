@@ -15,7 +15,9 @@ executor's tool server, the tools' prefix, the agent's folder).
                        goes (the harness's `machine_shell`)
 
 An agent with no registration, or whose harness has no route of that kind, is answered 404. The executor's tools are
-called through Executor, one an agent. The relay is given these routes by its command line (`--routes
+called through Executor, one an agent, each call carrying the agent's run token (step 32.2b: the Machine's `env` has it,
+as RUN_TOKEN_VAR, its launch's: `Executor.of`) as a bearer header -- the tool server is the agent's own MCP server on
+the platform, which refuses a call made as an agent without its run's token. The relay is given these routes by its command line (`--routes
 galaxia.agents.execution.model_calls.machines:add_routes`, relays.py's ROUTES): it knows HTTP alone."""
 
 import asyncio
@@ -27,6 +29,8 @@ from typing import Any, Dict, Optional, Tuple
 from aiohttp import ClientSession, ClientTimeout, web
 
 from galaxia.agents.execution.harnesses.executor import AGENT, ExecutorError, Machine, registered, result_of
+from galaxia.agents.model.agent import RUN_TOKEN_VAR
+from galaxia.utils import run_token
 
 #: How long a call to the executor may take at most: its longest command (600 s), and then some.
 CALL_WAIT = 900.0
@@ -34,14 +38,21 @@ CALL_WAIT = 900.0
 
 class Executor:
     """The executor's tools, called through an MCP endpoint over HTTP (`url`, its tools named `prefix` + the tool's):
-    each `tools/call` POSTed and answered with JSON (the platform's MCP server for agents: connections/mcp/mcp.ts). `session`: an aiohttp
-    ClientSession to call with (one is made, and closed with `close`, when none is given)."""
+    each `tools/call` POSTed and answered with JSON (the platform's MCP server for agents: connections/mcp/mcp.ts),
+    carrying the agent's run token (`token`) as a bearer header. `session`: an aiohttp ClientSession to call with (one
+    is made, and closed with `close`, when none is given)."""
 
-    def __init__(self, url: str, prefix: str, session: Optional[ClientSession] = None):
-        self.url, self.prefix = url, prefix
+    def __init__(self, url: str, prefix: str, session: Optional[ClientSession] = None, token: Optional[str] = None):
+        self.url, self.prefix, self.token = url, prefix, token
         self._session = session
         self._own = session is None
         self._ids = itertools.count(1)
+
+    @classmethod
+    def of(cls, machine: Machine) -> "Executor":
+        """The executor's tools of `machine` (an agent's registration), called with its run's token (its `env`'s
+        RUN_TOKEN_VAR, where its launch gave it one)."""
+        return cls(machine.url, machine.prefix, token=machine.env.get(RUN_TOKEN_VAR) or None)
 
     async def call(self, tool: str, args: Dict[str, Any]) -> Any:
         """The executor's `tool` called with `args` (None values left out) -> its answer, its JSON read (its text where
@@ -51,8 +62,9 @@ class Executor:
         if self._session is None:
             self._session = ClientSession(timeout=ClientTimeout(total=CALL_WAIT))
         try:
-            async with self._session.post(self.url, json=message,
-                                          headers={"Accept": "application/json, text/event-stream"}) as answer:
+            headers = {"Accept": "application/json, text/event-stream",
+                       **({run_token.HEADER: run_token.bearer(self.token)} if self.token else {})}
+            async with self._session.post(self.url, json=message, headers=headers) as answer:
                 raw = await answer.read()
                 status = answer.status
         except (OSError, asyncio.TimeoutError) as exc:
@@ -102,7 +114,7 @@ class Machines:
             return held[1]
         if held is not None:
             await held[2].close()
-        executor = Executor(machine.url, machine.prefix)
+        executor = Executor.of(machine)
         server = h.machine_server(executor, machine)
         self._mcp[machine.agent] = (machine.as_dict(), server, executor)
         return server
@@ -128,7 +140,7 @@ class Machines:
         machine, h = self._machine(request, "exec")
         ws = web.WebSocketResponse(max_msg_size=1 << 28, heartbeat=30)
         await ws.prepare(request)
-        executor = Executor(machine.url, machine.prefix)
+        executor = Executor.of(machine)
         try:
             await h.machine_server(executor, machine).serve(ws)
         finally:
@@ -154,7 +166,7 @@ class Machines:
         answer = web.StreamResponse(headers={"Content-Type": "application/x-ndjson"})
         await answer.prepare(request)
         gone = lambda: request.transport is None or request.transport.is_closing()     # noqa: E731
-        executor = Executor(machine.url, machine.prefix)
+        executor = Executor.of(machine)
         try:
             async for said in h.machine_shell(executor, machine).run(asked["command"], asked.get("cwd"), gone):
                 await answer.write((json.dumps(said) + "\n").encode())

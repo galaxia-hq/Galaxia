@@ -208,7 +208,7 @@ calls go as JSON lines over `~/.ag/agent.sock`.
 
 | Group | Calls |
 |---|---|
-| Agents | `start`, `send`, `stop`, `answer`, `close`, `reopen`, `discard`, `rename`; `agents`, `state`, `agent_now`, `detail`, `harnesses`, `models` |
+| Agents | `start`, `send`, `stop`, `answer`, `close`, `reopen`, `discard`, `rename`; `agents`, `state`, `agent_now`, `detail`, `harnesses`, `models`; `run_of` (32.2b: whose run a call's token is) |
 | An agent's terminal | `open_terminal`, `type`, `resize`, `output` |
 | What agents ask of one another | `actors_list`, `actors_coordinators`, `actors_show`, `actors_who`, `actors_send`, `actors_new`, `actors_apps`, `actors_when`, `actors_watches`, `actors_unwatch`, `actors_wait`, `actors_close`; the platform's alone, `actors_reach`, `actors_find` -- an agent's galaxia actors, straight to the agent service, each answered as its asker (step 22.4b: actors_op gone) |
 | Organization | `make_group`, `rename_group`, `merge_groups`, `split_group`, `move`; `set_scope`, `scopes`, `covering`, `set_role`. A coordinator is `start` with `role="coordinator"`, then whom it coordinates `set_scope` (step 19b, phase 4: the list's folders are the platform's); a running agent made one, or ordinary again, `set_role` (step 26). |
@@ -11720,6 +11720,90 @@ client's link (galaxia/core/machines/endpoints.py). Nothing uses it before 32.3 
 - **Checked live over gcloud** (the VM's test home): both services answered through a client's endpoints, the
   context service (its pool of 4 workers) and the agent API (10.17, its home `/home/sep/.galaxia-livetest`). Setting
   up a new connection takes about 0.7 s, so 32.3's relay keeps its connections rather than opening one per call.
+
+##### 32.2b: a token per agent run (as built, 2026-12-06)
+
+**What it closes:** step 19b's TODO, "who calls is taken as said". Until now an agent's `galaxia actors` named itself in
+its hello (`agent:<id>`, from its environment), and the platform's routes for an agent named it in their path or body.
+Any process that could reach the socket or the port could call as any agent. Once agent runs move onto clients
+(32.3), neither a socket's file permissions nor a loopback address can vouch for a caller, so every call made for an
+agent now carries its run's token.
+
+**Minted at launch.** The runner mints a token for each run it starts (execution/runtime/run_tokens.py's `mint`:
+`secrets.token_urlsafe(32)`, galaxia/utils/run_token.py), just before it builds the run's command and environment:
+- **a run** is a terminal, or a headless process for the session; a harness run as a process per turn (`codex exec`)
+  keeps its first turn's token for its later turns, so a command one turn left running still has a good one at the
+  next (runner.py's `_token`);
+- **kept:** only the token's SHA-256, in agents.db's `run_tokens` (one row an agent: its latest run's), so it outlives
+  the agent service's restarts as a supervised run does. A new run's token replaces the last: an ended run's is
+  refused once its agent runs again. A discarded agent's row goes with it.
+- **given:** the run's environment, `GALAXIA_RUN_TOKEN` (the model's RUN_TOKEN_VAR), so every command it runs has it;
+  its executor's commands too (the Machine's `env`); never passed on from the platform's own environment
+  (`agent_env`), and left out of what the application starts from an agent's shell (service/environment.py).
+
+**How each call carries it:**
+- **the agent service:** an `agent:<id>` hello says `token` (galaxia/cli/actors.py). service/callers.py checks it as the
+  hello is read, and does not keep it.
+- **the platform's routes** for an agent -- its MCP server (`/mcp/<actor>`), `galaxia apps` and agapps
+  (`/api/apps/agent`, `/api/apps/agent/call`), its edit guard (`/api/apps/guard`) -- take `Authorization: Bearer
+  <token>`, else `?run_token=<token>` in the url. The platform asks the agent service whose run a token is (AgentAPI
+  10.18's `run_of`, the same rule) and keeps the answer a while (shared/run_tokens.ts: 60 s where a token proved it,
+  5 s where taken as said, a refusal never). A refusal is a 403 (on the MCP server, JSON-RPC -32002).
+- **a harness's MCP config:** the header, read by the harness from its own environment, so the token is on no command
+  line: Claude Code's `--mcp-config` header `Bearer ${GALAXIA_RUN_TOKEN}` (2.1.337 parses the command line's config
+  with its variables expanded) and Codex's `bearer_token_env_var` (0.169). A harness written to the harness contract's
+  5 (its `mcp_args` takes no `token_env`) gets the token in the url's query instead (runtime/launch.py's `mcp_args`).
+  The contract is 6: `mcp_args`' `token_env`.
+- **the relay's executor calls** go through the agent's MCP server, with the bearer header (model_calls/machines.py's
+  `Executor.of`, from the Machine's `env`).
+- **the edit guard** sends the header from the environment its harness runs its hooks in (edit_guard.py).
+- **`galaxia apps` and agapps** send the header (actors.py's `ask`; agapps.py's `_post`).
+
+**The rule** (run_tokens.py's `check`, the one place it is read):
+- **a token** must be the latest run's of an agent, and the agent the call names must be that one: its id, the id it
+  was started under, its harness's own id (a codex thread), as the model's `named` matches an id, or that thread as its
+  group's log names it before the agent's row does.
+- **no token** is answered as said, as before, unless the id it names (whole, or as an id's start) is an agent whose
+  run was given a token.
+- **A refusal says why, in plain words, and what to do instead** (run_tokens.py's NONE, ANOTHERS, STALE), the
+  agent service's words passed on as they are by the platform's 403 and printed by `galaxia actors` and `galaxia
+  apps`. The user's own `galaxia actors --as X` is told that X's commands carry X's own token, so a call made as X
+  from anywhere else is refused, and to run it in X's own shell (its terminal, or `!` in its Chat) or ask X to; a
+  command run in another agent's shell, that it acts only as that agent; a token of an ended run, to run it again.
+
+**The old rule.** A run started before this update has no row in `run_tokens`, so its calls carry no token and are
+taken as said, until it is launched again (its next run is given one). A run the agent service did not launch --
+`galaxia <harness>` from a shell -- has none either. The rule of before, "no token, taken as said", goes in 32.3's first
+commit: from then a hello or a route call with no token is refused as any agent. Before that commit lands:
+- 32.3's update relaunches (resumed) every run still without a row, as its agent service first starts;
+- `galaxia <harness>` from a shell gets its token from the agent service at launch (the claims call 32.3 adds for it).
+
+**Secrets.** Only the hash is stored. The token is on no command line (header from the environment), and no line that
+is logged carries it: a run's command line in its log (launch.py's `unsaid`) and the relay's request lines, NNNN.json
+and trace (relay.py) are written with `run_token.redacted`; the platform logs no request line or url.
+
+**The raw token on disk, and 32.3's plan for it.**
+- **Today, one copy is written:** `<home>/run/executors/<agent>.json`, the relay's word of an agent's executor (the
+  Machine; its `env` carries the token). The relay's executor calls go through the agent's MCP server, which now asks
+  for the token, and the relay -- one process serving every agent of the home -- reads that file on each connection.
+- **How it is kept:** 0600, in a 0700 folder; written anew at each run's launch (so it holds the latest run's token);
+  taken back when a run is launched with no executor, or its harness can take none, and when the agent is discarded
+  (executor.py's `forget`, which nothing called before 32.2b).
+- **In 32.3 it is handed over at launch instead.** A run's relay is started for that run, on its machine (the server
+  or a client), beside its harness, as the design says of every record now read by path ("handed at launch"). The
+  launch gives it the Machine, the token with it, over the pipe it is started through -- as drivers/later.py hands a
+  harness its arguments and environment -- and the relay keeps it in memory for that run alone.
+- **Then run/executors/<agent>.json no longer holds the token,** nor is written for a run on a client at all (no
+  agent data is kept on a client): `registered` reads what the launch handed. No raw token is on disk anywhere.
+
+**Not covered here:** the context service (no caller named today) gets its check in 32.3, with the relay that calls it;
+the platform's `/api/actors/<op>` (save, folders, move: the list's ops `galaxia actors` asks of it) still takes its
+`actor` as said.
+
+**Tests:** tests/test_run_tokens.py (the rule, the hello and `run_of` as served, the token outliving a restart and read
+by a process of its own, launches' environments and MCP args, every caller carrying it, redaction);
+galaxia/platform/test/run_tokens.test.ts (each of the four routes: none or another run's refused, its own answered, a
+run given none answered as before; the platform's keeping of answers).
 
 ### Apps: the contract (protocol 1.3)
 

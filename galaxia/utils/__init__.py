@@ -11,6 +11,8 @@ the platform and ag may import one. A module comes here when it is general AND u
                  (the package); whether a process is still the one recorded (recorded.py); which local process sent a
                  TCP request (peer.py). Standard library only: the supervisor may import it
     logstamp.py  each line a process writes to its log stamped with the time
+    run_token.py a run's token (step 32.2b): minted, kept only as its hash, carried by a request (a bearer header, else
+                 the URL's query), and put out of sight in a line that is logged
     imports.py   what a "module:attr" string names, imported (a class or a factory a setting names: the one loader of
                  every layer), and a callable called with as many of the given arguments as it takes
 

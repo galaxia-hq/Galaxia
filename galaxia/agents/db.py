@@ -1,7 +1,7 @@
 """The agent layer's own database, <galaxia home>/agents/agents.db (core's home.py), and how it opens the log -- shared
 by the parts (DESIGN.md, "Step 22: the agent layer by its parts": the store's db.py until step 22.4a), each of its
-tables declared by the part that owns it: `sessions` execution's (runtime/agents.py), its facts (runtime/facts.py) and
-the sessions' claims (runtime/claims.py),
+tables declared by the part that owns it: `sessions` execution's (runtime/agents.py), its facts (runtime/facts.py),
+the sessions' claims (runtime/claims.py) and their runs' tokens' hashes (runtime/run_tokens.py),
 `scopes` and `merged_groups` organization's, `agent_states` and the home's index knowledge's caches, `watches` the
 agent service's (OWNERS). I/O alone: it knows no part's rows. Besides them it holds what git did to files as knowledge
 found it (`git_read`, `git_found`): galaxia/utils/files/git_found.py's tables, made and kept by that library in the
@@ -73,7 +73,7 @@ class Table:
 OWNERS = ("galaxia.agents.execution.runtime.agents", "galaxia.agents.organization.merged", "galaxia.agents.service.watches",
           "galaxia.agents.organization.kept_scopes", "galaxia.agents.knowledge.state.follow",
           "galaxia.agents.execution.runtime.facts", "galaxia.agents.execution.runtime.claims",
-          "galaxia.agents.knowledge.agents.home_index")
+          "galaxia.agents.execution.runtime.run_tokens", "galaxia.agents.knowledge.agents.home_index")
 TABLES: Dict[str, Table] = {}
 # (database file) -> (its schema's version then, the tables made and given their columns at it), in this process: a
 # change to its schema since (another process's, or a table dropped and made again) has them looked at again. The file

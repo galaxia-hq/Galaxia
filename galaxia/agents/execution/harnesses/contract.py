@@ -5,7 +5,9 @@ here, as the policy interface's are (2: the `machine` part, step 23.3; 3: the te
 `answer_message`, a harness driven headless through its own protocol -- driver.py; 4: the launcher's
 `own_subagents_off`, its own subagent tool left out, and `unasked_args`, an MCP server's tools called unasked -- step
 26; 5: the transcript part's `published`, what a call of its own tool that publishes made -- knowledge/history/
-artifacts.py's).
+artifacts.py's; 6: the launcher's `mcp_args` takes `token_env`, the variable holding the run's token that each call of
+the server carries as a bearer header -- step 32.2b: a harness written to 5 is still run, its token in the server's
+url's query instead).
 
     launcher    how it is started: its arguments, its environment, its models, its settings      (the runtime)
     terminal    its screen and keys: its box, menus, permission prompts, answers, its rename command, headless
@@ -40,7 +42,7 @@ if TYPE_CHECKING:
     from .driver import Driver
     from .launching import Launch, Run
 
-VERSION = "5"
+VERSION = "6"
 
 
 class Launcher(Protocol):
@@ -55,7 +57,7 @@ class Launcher(Protocol):
     def trust(self, cwd: str, env: Optional[Dict[str, str]] = None) -> List[str]: ...
     def instruction_args(self, text: str) -> List[str]: ...
     def edit_guard_args(self, command: str) -> List[str]: ...
-    def mcp_args(self, name: str, url: str) -> Optional[List[str]]: ...
+    def mcp_args(self, name: str, url: str, token_env: Optional[str] = None) -> Optional[List[str]]: ...
     def unasked_args(self, server: str, tools: Sequence[str]) -> List[str]: ...
     def own_subagents_off(self) -> List[str]: ...
     def screen_env(self, fullscreen: bool) -> Dict[str, Optional[str]]: ...

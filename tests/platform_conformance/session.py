@@ -16,7 +16,11 @@ normalised (normalise.py) -- to be recorded or compared.
     run(part, platform) -> {scenario: [[label, value], ...]}
 
 What it saw: an HTTP answer as {status, type, body} -- JSON parsed; a short text whole; a file by its first line --
-and its headers named in `keep=`; a call's reply as the protocol carries it, its error's message with its kind."""
+and its headers named in `keep=`; a call's reply as the protocol carries it, its error's message with its kind.
+
+Each call made as an actor -- its MCP server's, `galaxia apps`' and its edit guard's requests, `galaxia actors`'
+hello, the `galaxia` command in its shell -- carries a run token of that actor's (`token`), as its run's do (DESIGN.md,
+"Step 32", 32.2b), the session minting it in its home: it is no run's own, the agent service keeping only hashes."""
 
 import contextlib
 import http.client
@@ -28,6 +32,7 @@ import re
 import shutil
 import tempfile
 import traceback
+import urllib.parse
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 from .normalise import Norm
@@ -134,7 +139,7 @@ class Session:
         conn = http.client.HTTPConnection("127.0.0.1", port, timeout=60)
         raw = body if isinstance(body, (bytes, bytearray)) else (json.dumps(body).encode() if body is not None else None)
         sent = {"Host": f"127.0.0.1:{port}", **({"Content-Type": "application/json"} if raw is not None else {}),
-                **(headers or {})}
+                **(self.carried(path, body) if port == self.d.port else {}), **(headers or {})}
         conn.request(method, path, raw, sent)
         r = conn.getresponse()
         data = r.read()
@@ -204,6 +209,26 @@ class Session:
 
     # -- agents' endpoints
 
+    def token(self, actor: str) -> str:
+        """A run token of `actor`'s, as its run's environment has one (DESIGN.md, "Step 32", 32.2b): minted anew in the
+        session's home for each call made as it -- the agent service keeps only a token's hash, so the session makes
+        the one it presents; the stub that stands in for the actor's harness calls nothing."""
+        from galaxia.agents.execution.runtime import run_tokens
+        return run_tokens.mint(actor, home=self.home)
+
+    def carried(self, path: str, body: Any) -> Dict[str, str]:
+        """The headers a request to an agent's route carries, as its run sends them: a bearer header with a token of
+        the actor it is made as (its MCP server's path, `galaxia apps`' body, its edit guard's query); none for any
+        other request."""
+        actor: Any = None
+        if path.startswith("/mcp/"):
+            actor = path[len("/mcp/"):].split("?", 1)[0].split("/", 1)[0]
+        elif path in ("/api/apps/agent", "/api/apps/agent/call") and isinstance(body, dict):
+            actor = body.get("actor")
+        elif path.startswith("/api/apps/guard?"):
+            actor = dict(urllib.parse.parse_qsl(path.split("?", 1)[1])).get("channel")
+        return {"Authorization": f"Bearer {self.token(actor)}"} if isinstance(actor, str) and actor else {}
+
     def mcp(self, actor: str, message: dict, headers: Optional[dict] = None, label: Optional[str] = None) -> Any:
         return self.http("POST", f"/mcp/{actor}", message, {"Accept": "application/json, text/event-stream",
                                                             **(headers or {})}, label=label or f"mcp {message.get('method')}")[1]
@@ -217,7 +242,8 @@ class Session:
         from galaxia.core import home as homes
         from galaxia.utils import rpc
         link = rpc.Client(homes.agents_socket(self.home), interface=agent_api.INTERFACE, version=agent_api.VERSION,
-                          caller=f"agent:{asker}", timeout=60, connect_wait=10, reconnect=False, name="conformance")
+                          caller=f"agent:{asker}", hello={"token": self.token(asker)}, timeout=60, connect_wait=10,
+                          reconnect=False, name="conformance")
         try:
             return dict(getattr(agent_api.Client(link), f"actors_{op}")(*args, **opts))
         finally:
@@ -237,6 +263,7 @@ class Session:
         import sys
         env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID")}
         env.update({"GALAXIA_HOME": self.home, "GALAXIA_PLATFORM": self.d.url, "GALAXIA_AGENT": actor,
+                    "GALAXIA_RUN_TOKEN": self.token(actor),
                     "PYTHONPATH": os.pathsep.join([os.path.join(ROOT, "galaxia", "cli", "pylib"), ROOT])})
         cmd = [sys.executable, "-c", argv, *args] if script else [sys.executable, "-m", "galaxia.cli", *argv]
         done = subprocess.run(cmd, env=env, cwd=self.work, capture_output=True, text=True, timeout=120)

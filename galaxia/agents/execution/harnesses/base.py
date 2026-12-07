@@ -736,9 +736,13 @@ class LauncherBase:
     session_env: Tuple[str, ...] = ()
     # ---- what a run is given: tools, and its edits guarded
 
-    def mcp_args(self, name: str, url: str) -> Optional[List[str]]:
+    def mcp_args(self, name: str, url: str, token_env: Optional[str] = None) -> Optional[List[str]]:
         """Its own options that give it, for one run, the tools of an MCP server (`name`, over HTTP at `url`); None: it
-        takes none here."""
+        takes none here. `token_env` (contract 6): the variable of the run's environment holding its run token, which
+        each call of the server carries as a bearer header (`Authorization: Bearer <token>`), read from there by the
+        harness itself -- never written on its command line. A harness whose MCP config carries no header takes no
+        `token_env` (written to contract 5): the runtime then puts the token in `url`'s query (runtime/launch.py's
+        `mcp_args`)."""
         return None
     def unasked_args(self, server: str, tools: Sequence[str]) -> List[str]:
         """Its own options that let it call the tools `tools` of the MCP server `server` (given it by `mcp_args`)

@@ -35,7 +35,7 @@ from galaxia.agents.execution.harnesses import driver as drive
 from galaxia.agents.model.agent import Agent, Answered, GroupId, HarnessName, Listed, RunPhase, SentMessage
 from galaxia.agents.model.ask import Asked, Choice
 from galaxia.agents.model.ports import ToolServer
-from galaxia.agents.execution.runtime import actions, answers, facts, launch, sessions
+from galaxia.agents.execution.runtime import actions, answers, facts, launch, run_tokens, sessions
 from galaxia.agents.execution.runtime.drivers import held
 from galaxia.agents.execution.runtime.drivers.headless import HeadlessAgent
 from galaxia.agents.execution.runtime.drivers.later import Later
@@ -114,6 +114,7 @@ class Runner:
         self._working = False                    # a command runs
         self._typing = 0                         # the commands that type into its terminal handed to it, not done yet:
         #                                          a message, an answer, keys, a rename (`keys_ahead`)
+        self.run_token: Optional[str] = None     # its run's token (`_token`), kept for the turns of a process a turn
 
     # -- its commands, in order on its own thread
 
@@ -585,9 +586,10 @@ class Runner:
         if self.registry.closing:
             raise SessionError(CLOSING)
         resume = sessions.resumes(s)
-        args, env, first, told, untrusted = launch.terminal_command(s, resume, fullscreen, prompt, typed_later,
-                                                                     self.registry._own, self.registry.extra_args,
-                                                                     self.registry.told(s))
+        token = self._token(fresh=True)
+        args, env, first, told, untrusted = launch.terminal_command(
+            s, resume, fullscreen, prompt, typed_later, self.registry._own,
+            lambda a: self.registry.extra_args(a, token), self.registry.told(s), token)
         log = self._log()
         log.write(f"--- {sessions.timestamp()} terminal{' (full screen)' if fullscreen else ''} {s.harness} "
                   f"{shlex.join(launch.unsaid(args[:len(args) - len(first)], told))}"
@@ -748,7 +750,7 @@ class Runner:
         driver says (`_next`), and each line it prints read by it (`_follow_session`)."""
         if self.registry.closing:
             raise SessionError(CLOSING)
-        a = self._started(s)
+        a = self._started(s, fresh=True)
         a.driver = _rules(s.harness).headless_driver(self.registry._own(s), sessions.resumes(s), s.model,
                                                      s.permission_mode, s.cwd)
         try:
@@ -767,7 +769,7 @@ class Runner:
         if self.registry.closing:
             raise SessionError(CLOSING)
         h = _rules(s.harness)
-        a = self._started(s)
+        a = self._started(s, fresh=False)
         a.busy = True
         self.agent = a
         a.give_last(h.headless_message(text))
@@ -776,13 +778,25 @@ class Runner:
         a.reader.start()
         return a
 
-    def _started(self, s: Agent) -> HeadlessAgent:
+    def _token(self, fresh: bool) -> str:
+        """Its run's token (step 32.2b: run_tokens.py), the lock held: a new one for a new run -- its terminal, its
+        headless process for the session (`fresh`) -- or, for a harness run a process per turn (`codex exec`), the one
+        its turns have had since this runner first started one, so that a command a turn left running still has a
+        good one at the next. Its environment carries it, its tools' calls and its executor's commands."""
+        if fresh or self.run_token is None:
+            self.run_token = run_tokens.mint(self.session_id)
+        return self.run_token
+
+    def _started(self, s: Agent, fresh: bool = True) -> HeadlessAgent:
         """Its agent's process, headless, launched by its harness's class (launch.py's `launched`) for that process --
-        started first (drivers/later.py), so the launch knows its id -- the lock held. SessionError where it cannot be
-        started, or launched (the launch's words, in its log too)."""
+        started first (drivers/later.py), so the launch knows its id -- the lock held; given its run's token (`_token`:
+        a new one, `fresh`, else the one its earlier turns had). SessionError where it cannot be started, or launched
+        (the launch's words, in its log too)."""
         told = self.registry.told(s)
-        args = launch.headless_command(s, sessions.resumes(s), self.registry._own, self.registry.extra_args, told)
-        env = launch.actor_env(s, launch.agent_env())
+        token = self._token(fresh)
+        args = launch.headless_command(s, sessions.resumes(s), self.registry._own,
+                                       lambda a: self.registry.extra_args(a, token), told)
+        env = launch.actor_env(s, launch.agent_env(), token)
         log = self._log()
         log.write(f"--- {sessions.timestamp()} {s.harness} {shlex.join(launch.unsaid(args, told))}\n")
         later = Later()

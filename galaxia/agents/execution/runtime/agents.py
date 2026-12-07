@@ -171,9 +171,14 @@ def left_running(held: Iterable[str], at: Optional[float] = None) -> Tuple[List[
 
 def discard(conn: sqlite3.Connection, agent: Agent) -> None:
     """In `conn`'s transaction: the agent's row gone, with every row the agent layer keeps of it as an actor
-    (db.py's `discard_actor`, by the group its row names) and its scope (scopes.py)."""
+    (db.py's `discard_actor`, by the group its row names), its scope (scopes.py), its runs' token (run_tokens.py) and
+    the relay's word of its executor, which holds that token (harnesses/executor.py's `forget`)."""
+    from galaxia.agents.execution.harnesses import executor
+    from galaxia.agents.execution.runtime import run_tokens
     db.discard_actor(conn, agent.started_in, agent.id)
     scopes.forget(conn, agent.id)
+    run_tokens.forget(conn, agent.id)
+    executor.forget(home.HOME, agent.id)
 
 
 def as_json(agent: Agent) -> str:

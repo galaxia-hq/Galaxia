@@ -1,4 +1,4 @@
-"""agent_api 10.17's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
+"""agent_api 10.18's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -22,7 +22,7 @@ from galaxia.utils import rpc
 from galaxia.agents.model.plain import Base, new_dict, new_list, plain, typed
 
 INTERFACE = "agent_api"
-VERSION = "10.17"
+VERSION = "10.18"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -449,6 +449,16 @@ class Renamed(Base):
     """why it was not given there"""
     terminal: bool = False
     """held for its terminal, typed there once its turn is over"""
+
+
+@dataclass
+class RunOf(Base):
+    """What `run_of` answers: as whom the platform carries a call made for an agent."""
+    agent: AgentId
+    """the agent the call is made as: the actor it named"""
+    proven: bool
+    """whether its run's token showed it that agent's run (false: no token, taken as said -- a run started before 10.18,
+    which keeps the rule of before until it is launched again)"""
 
 
 @dataclass
@@ -2190,6 +2200,15 @@ class Handlers(Protocol):
         """The agent's session, as `sessions` lists it."""
         ...
 
+    def run_of(self, actor: AgentId, token: Optional[str] = None) -> RunOf:
+        """As whom a call the platform carries for an agent is answered -- its MCP server's (/mcp/<actor>), `galaxia
+        apps`' and agapps' (/api/apps/agent, /api/apps/agent/call), its edit guard's (/api/apps/guard): the rule an
+        agent's hello is held to (service/callers.py). `actor`: the agent the call is made as; `token`: the run token it
+        carries (none: it carries none). Refused: a token that is no agent run's, or another agent's run's than
+        `actor`'s; none where `actor`'s run was given one. The platform keeps an answer a while (shared/run_tokens.ts).
+        """
+        ...
+
     def sessions(self) -> List[SessionRow]:
         """Every session started from the platform, newest first, as its table has it (sessions.py's `list`)."""
         ...
@@ -2871,6 +2890,15 @@ class Client:
     def session(self, agent: AgentId, *, timeout: Optional[float] = None) -> SessionRow:
         """The agent's session, as `sessions` lists it."""
         return typed(SessionRow, self.rpc.call("session", plain({"agent": agent}), timeout=timeout))
+
+    def run_of(self, actor: AgentId, token: Optional[str] = None, *, timeout: Optional[float] = None) -> RunOf:
+        """As whom a call the platform carries for an agent is answered -- its MCP server's (/mcp/<actor>), `galaxia
+        apps`' and agapps' (/api/apps/agent, /api/apps/agent/call), its edit guard's (/api/apps/guard): the rule an
+        agent's hello is held to (service/callers.py). `actor`: the agent the call is made as; `token`: the run token it
+        carries (none: it carries none). Refused: a token that is no agent run's, or another agent's run's than
+        `actor`'s; none where `actor`'s run was given one. The platform keeps an answer a while (shared/run_tokens.ts).
+        """
+        return typed(RunOf, self.rpc.call("run_of", plain({"actor": actor, "token": token}), timeout=timeout))
 
     def sessions(self, *, timeout: Optional[float] = None) -> List[SessionRow]:
         """Every session started from the platform, newest first, as its table has it (sessions.py's `list`)."""

@@ -7,7 +7,9 @@ contributions name (the platform's gateway endpoint for that agent), which route
                                 agent, the tool server's url, the tools' prefix there, where the agent works
     register(home, m), registered(home, agent), forget(home, agent)
                                 the relay's word of an agent's machine: <home>/run/executors/<agent>.json, written as
-                                the agent is launched, read by the relay's /x/<agent>/ routes on each connection
+                                the agent is launched, read by the relay's /x/<agent>/ routes on each connection;
+                                taken back as one is launched with no executor, and as it is discarded -- it holds the
+                                run's token (its `env`, step 32.2b), until 32.3 hands it to the relay at launch
     route(relay, agent, kind)   the relay's address of an agent's translation: <relay>/x/<agent>/<kind> (ws:// for
                                 "exec")
     ExecutorError, result_of(result)

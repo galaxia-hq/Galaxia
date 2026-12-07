@@ -496,12 +496,14 @@ class CodexLauncher(LauncherBase):
             pass
         return {"models": found, "default": default}
 
-    def mcp_args(self, name: str, url: str) -> Optional[List[str]]:
+    def mcp_args(self, name: str, url: str, token_env: Optional[str] = None) -> Optional[List[str]]:
         """Its config's `mcp_servers.<name>.url`, set for the run (`-c`), and its `tool_timeout_sec`, MCP_TOOL_SECONDS:
         Codex otherwise gives up on a call of one of its tools after 60 s, and the platform's actors_wait answers in up
-        to 600 s."""
+        to 600 s. `token_env`: its `bearer_token_env_var`, each call carrying as a bearer header the run's token, which
+        Codex reads from that variable of its environment (0.169), so the token itself is on no command line."""
         return ["-c", f'mcp_servers.{name}.url="{url}"',
-                "-c", f"mcp_servers.{name}.tool_timeout_sec={MCP_TOOL_SECONDS}"]
+                "-c", f"mcp_servers.{name}.tool_timeout_sec={MCP_TOOL_SECONDS}",
+                *(["-c", f'mcp_servers.{name}.bearer_token_env_var="{token_env}"'] if token_env else [])]
 
     def unasked_args(self, server: str, tools: Sequence[str]) -> List[str]:
         """Each tool's `approval_mode = "approve"` in its config's `mcp_servers.<server>.tools`, set for the run (`-c`):

@@ -1,11 +1,11 @@
-// agent_api 10.17's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
+// agent_api 10.18's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "agent_api";
-export const VERSION = "10.17";
+export const VERSION = "10.18";
 
 /** an agent's id: the session id its harness keeps it under (ag's channel) */
 export type AgentId = string;
@@ -258,6 +258,16 @@ export interface Renamed {
 	error: string | null;
 	/** held for its terminal, typed there once its turn is over */
 	terminal: boolean;
+}
+
+/** What `run_of` answers: as whom the platform carries a call made for an agent. */
+export interface RunOf {
+	/** the agent the call is made as: the actor it named */
+	agent: AgentId;
+	/** whether its run's token showed it that agent's run (false: no token, taken as said -- a run started before 10.18,
+	 * which keeps the rule of before until it is launched again)
+	 */
+	proven: boolean;
 }
 
 /** What `set_model` answers: the version, and what ag says the model now runs on. */
@@ -2261,6 +2271,12 @@ export interface SessionArgs {
 	agent: AgentId;
 }
 
+/** run_of's arguments. */
+export interface RunOfArgs {
+	actor: AgentId;
+	token?: string | null;
+}
+
 /** sessions's arguments. */
 export interface SessionsArgs {
 }
@@ -2902,6 +2918,16 @@ export class AgentApiClient {
 	/** The agent's session, as `sessions` lists it. */
 	session(args: SessionArgs, options: CallOptions = {}): Promise<SessionRow> {
 		return this.rpc.call("session", args, options) as Promise<SessionRow>;
+	}
+
+	/** As whom a call the platform carries for an agent is answered -- its MCP server's (/mcp/<actor>), `galaxia apps`' and
+	 * agapps' (/api/apps/agent, /api/apps/agent/call), its edit guard's (/api/apps/guard): the rule an agent's hello is
+	 * held to (service/callers.py). `actor`: the agent the call is made as; `token`: the run token it carries (none: it
+	 * carries none). Refused: a token that is no agent run's, or another agent's run's than `actor`'s; none where
+	 * `actor`'s run was given one. The platform keeps an answer a while (shared/run_tokens.ts).
+	 */
+	run_of(args: RunOfArgs, options: CallOptions = {}): Promise<RunOf> {
+		return this.rpc.call("run_of", args, options) as Promise<RunOf>;
 	}
 
 	/** Every session started from the platform, newest first, as its table has it (sessions.py's `list`). */

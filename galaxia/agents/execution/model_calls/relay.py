@@ -72,7 +72,8 @@ With `--log-dir`, each request the hook changed is written there as
 NNNN.json: its body before and after, then the status and duration. With
 `--trace-root`, every model call -- as the model got it, and its answer -- is
 traced there (trace.py), each call
-under the thread the first `--thread-header` it carries names.
+under the thread the first `--thread-header` it carries names. A request's path is named in its log lines, its
+NNNN.json and its trace with any run token it carries out of sight (galaxia/utils/run_token.py's `redacted`: step 32.2b).
 
 Needs aiohttp.
 """
@@ -93,7 +94,7 @@ from typing import Any, Callable, Optional
 
 from aiohttp import ClientSession, ClientTimeout, web
 
-from galaxia.utils import imports
+from galaxia.utils import imports, run_token
 from galaxia.utils.logstamp import stamped
 from galaxia.utils.processes import peer, recorded
 from .message_markers import Markers, Stripper
@@ -366,6 +367,7 @@ def make_app(upstream: str, hook: Callable, log_dir: Optional[str] = None,
         if request.headers.get("Upgrade", "").lower() == "websocket":
             return web.Response(status=426, text="WebSockets are not relayed: use HTTP")
         n = next(counter)
+        shown = run_token.redacted(request.path_qs)        # as its log lines have it: no run's token (step 32.2b)
         label, path_qs = route_of(request.path_qs)
         run, path_qs = run_of(path_qs)
         actor, path_qs = actor_of(path_qs)
@@ -388,15 +390,15 @@ def make_app(upstream: str, hook: Callable, log_dir: Optional[str] = None,
             print(f"#{n:04d} hook failed: {exc!r}; request unchanged", file=sys.stderr, flush=True)
             new = None
         if isinstance(new, Answer):
-            print(f"#{n:04d} {request.method} {request.path_qs} answered by the hook: {new.status}", flush=True)
+            print(f"#{n:04d} {request.method} {shown} answered by the hook: {new.status}", flush=True)
             return web.json_response(new.body, status=new.status)
-        record = {"n": n, "method": request.method, "path": request.path_qs, "label": label, "t_start": time.time()}
+        record = {"n": n, "method": request.method, "path": shown, "label": label, "t_start": time.time()}
         if new is not None:
             raw = json.dumps(new).encode()
             record.update(body_in=body, body_out=new)
         elif restored:
             raw = json.dumps(body).encode()
-        print(f"#{n:04d} {request.method} {request.path_qs} {'hooked' if new is not None else 'passed through'}",
+        print(f"#{n:04d} {request.method} {shown} {'hooked' if new is not None else 'passed through'}",
               flush=True)
         if log_dir and new is not None:
             save(n, record)                               # what was sent, before the answer streams
@@ -404,7 +406,7 @@ def make_app(upstream: str, hook: Callable, log_dir: Optional[str] = None,
         call = None
         if trace is not None and request.method == "POST" and isinstance(sent, dict):
             thread = next((request.headers[h] for h in thread_headers if request.headers.get(h)), None)
-            call = (trace.started(n, path_qs, label, thread, sent, new is not None), thread)
+            call = (trace.started(n, run_token.redacted(path_qs), label, thread, sent, new is not None), thread)
 
         measured = getattr(hook, "measured", None) if request.method == "POST" and given.state else None
         answered = getattr(hook, "answered", None) if request.method == "POST" and given.state else None
@@ -510,7 +512,7 @@ def make_app(upstream: str, hook: Callable, log_dir: Optional[str] = None,
                                 error)
         record["seconds"] = time.time() - record["t_start"]
         if resp is None:                                      # no answer came: the harness is told why
-            print(f"#{n:04d} {request.method} {request.path_qs}: no answer from {upstream}: {why}",
+            print(f"#{n:04d} {request.method} {shown}: no answer from {upstream}: {why}",
                   file=sys.stderr, flush=True)
             record.update(status=502, error=why)
             if log_dir and new is not None:

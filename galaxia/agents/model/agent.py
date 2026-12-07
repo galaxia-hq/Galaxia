@@ -57,6 +57,9 @@ class RunPhase(enum.StrEnum):
 #: under) and where the platform that delivers its messages listens -- set in every agent's (`galaxia actors` and `agapps`
 #: read them)
 ACTOR_VAR, PLATFORM_VAR = "GALAXIA_AGENT", "GALAXIA_PLATFORM"
+#: ... and the token of its run, which every call made for it carries (DESIGN.md, "Step 32", 32.2b;
+#: galaxia/utils/run_token.py's VAR): set in each run the agent layer launches, never passed on from another's
+RUN_TOKEN_VAR = "GALAXIA_RUN_TOKEN"
 
 
 class Driver(str, enum.Enum):

@@ -1,4 +1,4 @@
-// agent_api 10.17's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
+// agent_api 10.18's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
 // by `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 // Each record an interface of its fields: one that may be left out optional (`?`), one that may be null
 // `| null`; an enum its values; a union of records its members, each naming itself by its `tag`.
@@ -254,6 +254,16 @@ export interface Renamed {
   error: string | null;
   /** held for its terminal, typed there once its turn is over */
   terminal: boolean;
+}
+
+/** What `run_of` answers: as whom the platform carries a call made for an agent. */
+export interface RunOf {
+  /** the agent the call is made as: the actor it named */
+  agent: AgentId;
+  /** whether its run's token showed it that agent's run (false: no token, taken as said -- a run started before 10.18,
+   * which keeps the rule of before until it is launched again)
+   */
+  proven: boolean;
 }
 
 /** What `set_model` answers: the version, and what ag says the model now runs on. */

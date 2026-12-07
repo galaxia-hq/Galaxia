@@ -221,7 +221,8 @@ def _quietly(s, method: str, path: str, body: bytes):
     """A request whose answer is not said as it is: (its status, its JSON)."""
     import http.client
     conn = http.client.HTTPConnection("127.0.0.1", s.d.port, timeout=60)
-    conn.request(method, path, body, {"Host": f"127.0.0.1:{s.d.port}", "Content-Type": "application/json"})
+    conn.request(method, path, body, {"Host": f"127.0.0.1:{s.d.port}", "Content-Type": "application/json",
+                                      **s.carried(path, None)})
     r = conn.getresponse()
     data = r.read()
     conn.close()

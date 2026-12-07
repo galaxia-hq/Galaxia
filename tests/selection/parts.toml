@@ -142,7 +142,7 @@ paths = ["galaxia/agents/execution/__init__.py", "galaxia/agents/execution/runti
 deps = [
   "agents.context", "agents.context.sources", "agents.context.store", "agents.harness.stub", "agents.harnesses",
   "agents.knowledge", "agents.model", "agents.organization", "agents.protocols", "agents.settings", "agents.shared",
-  "agents.context_client", "core", "core.log", "utils.processes", "utils.rpc", "utils.terminal",
+  "agents.context_client", "core", "core.log", "utils", "utils.processes", "utils.rpc", "utils.terminal",
 ]
 
 [parts."agents.model_calls"]

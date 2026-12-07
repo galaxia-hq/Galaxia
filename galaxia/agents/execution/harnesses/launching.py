@@ -37,7 +37,7 @@ from galaxia.agents.settings import agents as agent_settings
 from galaxia.agents.model.settings import OWN_CLASS, HarnessSection
 
 from .base import Harness
-from .executor import Machine, register
+from .executor import Machine, forget, register
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 #: The folder that holds galaxia/ and ag/ (the checkout, or site-packages): what a launch's own processes need on
@@ -421,6 +421,8 @@ def launch(name: str, run: Run, home: str, entry: Optional[Dict[str, Any]] = Non
         raise LaunchError(f"[harnesses.{name}] command is empty in {path}")
     if run.machine is not None and not h.machine_route:
         notes.append(f"its machine tools are its own: {h.label or name} has no way to give them to an executor")
+        if not run.dry_run:
+            forget(home, run.machine.agent)              # (a run before's word of one, and its run token, taken back)
         run.machine = None
     if run.machine is not None:
         run.machine.harness = run.machine.harness or name
