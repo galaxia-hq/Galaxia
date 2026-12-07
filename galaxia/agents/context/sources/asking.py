@@ -12,8 +12,13 @@ An answer's events are stored as a poller's were: only of the types the source d
 has, with the properties their types declare (the source's name as `poller` where the type has it and the event names
 none), belonging to no conversation unless they name one; the same event twice is stored once (its id).
 
+Late answers are stored by a thread of the Asker's own, started with the first late answer (a worker whose sources
+answer in time, and a test's Asker, have none), which lasts until `close`.
+
     Asker(home, log)           one per worker process
-    .ask(manager, group, properties, cwd)   -> how many events were stored before the call"""
+    .ask(manager, group, properties, cwd)   -> how many events were stored before the call
+    .close()                   the late answers' thread ended, once what it has is stored (a test's; a worker's Asker
+                               lasts its process)"""
 
 import json
 import os
@@ -150,8 +155,8 @@ class Asker:
         self.records: Dict[str, Dict[str, Any]] = {}     # each running source's record (its host's)
         self.sources: Dict[str, found.Source] = {}
         self.configs: Dict[str, Optional[found.GroupSettings]] = {}   # each group's settings, as the settings read them
-        self.later: "queue.Queue[_Asked]" = queue.Queue()   # late answers, stored in order by one thread
-        threading.Thread(target=self._storing, name="source-late", daemon=True).start()
+        self.later: "queue.Queue[Optional[_Asked]]" = queue.Queue()   # late answers, stored in order by one thread
+        self.storer: Optional[threading.Thread] = None   # that thread: started with the first late answer
 
     # -- what runs, and what a group has on
 
@@ -271,15 +276,34 @@ class Asker:
                 a.state = TAKEN
         a.event.set()
         if late:
+            with self.lock:
+                if self.storer is None:
+                    self.storer = threading.Thread(target=self._storing, name="source-late", daemon=True)
+                    self.storer.start()
             self.later.put(a)
 
     def _storing(self) -> None:
-        while True:
-            a = self.later.get()
-            try:
-                self._store(a)
-            except Exception as exc:  # noqa: BLE001
-                self.log(a.group, f"source {a.source.name}: its late answer not stored ({exc!r})")
+        """The late answers stored, each as it comes, until `close`; this thread's connections closed as it ends."""
+        from galaxia.agents.context.store import connection
+        try:
+            while True:
+                a = self.later.get()
+                if a is None:
+                    return
+                try:
+                    self._store(a)
+                except Exception as exc:  # noqa: BLE001
+                    self.log(a.group, f"source {a.source.name}: its late answer not stored ({exc!r})")
+        finally:
+            connection.release()
+
+    def close(self, wait: float = 5.0) -> None:
+        """The late answers' thread ended, once the answers it has are stored (module doc)."""
+        with self.lock:
+            storer, self.storer = self.storer, None
+        if storer is not None:
+            self.later.put(None)
+            storer.join(wait)
 
     def _store(self, a: _Asked) -> int:
         """`a`'s answer stored, its mark moved; how many events were newly stored."""

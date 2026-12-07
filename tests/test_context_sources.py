@@ -12,6 +12,7 @@ import textwrap
 import threading
 import time
 import unittest
+import unittest.mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -154,6 +155,7 @@ class Hosted(unittest.TestCase):
 
     def tearDown(self):
         self.src.stop()
+        self.asker.close()                              # its late answers' thread, and that thread's connections
         paths.TRACE_DIR = self.saved[0]
         for k, v in ((found.FIRST_PARTY_ENV, self.saved[1]), (found.PATH_ENV, self.saved[2])):
             if v is None:
@@ -204,12 +206,34 @@ class AskingTest(Hosted):
         mark = marks.get(self.m._conn("g"), marks.name("echo", {"channel": "c"}))
         self.assertIsNotNone(mark)
 
+    def test_a_worker_s_ops_start_no_thread_until_an_answer_is_late(self):
+        """The context service's handlers made (service.make, as a worker and galaxia/testing's home builder make
+        them): an Asker, and no thread of its; its close ends the late answers' thread where one was started."""
+        from galaxia.agents.context import service
+        from galaxia.core.services.process import Started
+        late = lambda: [t for t in threading.enumerate() if t.name == "source-late"]
+        before = late()
+        with unittest.mock.patch.dict(os.environ, {"GALAXIA_HOME": self.home}):
+            ops = service.make(Started(self.home, "", None), own=False)
+        self.assertIsInstance(ops.sources, asking.Asker)
+        self.assertEqual(late(), before)
+        self.how("sleep 0.6")
+        self.m.read("g", self.note(1, "first"), properties={"channel": "c"})
+        end = time.time() + 5
+        while not self.told() and time.time() < end:
+            time.sleep(0.05)
+        storer = self.asker.storer
+        self.assertEqual([t for t in late() if t not in before], [storer])
+        self.asker.close()
+        self.assertFalse(storer.is_alive())
+
     def test_a_read_of_no_conversation_asks_none(self):
         r1 = self.note(1, "first", channel=None)
         self.m.read("g", r1, properties={})
         self.assertEqual(self.told(), [])
 
     def test_a_late_answer_is_stored_for_the_next_call_and_the_source_is_not_waited_for(self):
+        self.assertIsNone(self.asker.storer)                                    # no late answer yet: no thread
         self.how("sleep 0.6")
         r1 = self.note(1, "first")
         t0 = time.time()
@@ -221,6 +245,7 @@ class AskingTest(Hosted):
             time.sleep(0.05)
         self.assertEqual(len(self.told()), 1)                                   # stored once it came
         self.assertTrue(any("late" in line for line in self.lines))
+        self.assertEqual(self.asker.storer.name, "source-late")                 # by the thread the late one started
         self.how("")
         t0 = time.time()
         r2 = self.note(2, "second")
