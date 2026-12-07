@@ -24,12 +24,13 @@ import {
   type Ev,
   type Head,
 } from "./heads.ts";
-import { leftOutRows, recordOf, stops as stopsOf, AGENTS_OWN } from "./esc.ts";
-import { meanwhile, unstored, view, WINDOW, type ViewAsk } from "./chat.ts";
+import { AGENTS_OWN } from "./esc.ts";
+import { unstored, view, WINDOW, type ViewAsk } from "./chat.ts";
 import { FACT_TYPES, Store, type Fact, type UserMessage } from "./store.ts";
 import { strip } from "./text.ts";
 import { doings } from "./work.ts";
 import { lean } from "./lean.ts";
+import { contextOf, keptBy, pendingOf, sentOf } from "./pass-input.ts";
 import type { FilesPlan } from "./files-read.ts";
 import type { Event, Obj, Page, PageAsk, Source } from "./types.ts";
 import { lighter } from "./disk.ts";
@@ -259,7 +260,7 @@ export class AgentView {
     // a turn was over opens none here (heads.ts's givenAsRow) -- so a window that holds none of the view's turns is read
     // again from further back, till it holds the latest whole or begins at the session's first row (the turns before
     // its latest are read once its messages from the session's start are: #bare's gap)
-    let start: number | null = null;
+    let start: number | null;
     for (let turns = WINDOW + MORE_TURNS; ; turns *= 4) {
       start = await this.#latest(source, turns);
       if ((start ?? 1) <= 1 || this.#starts() > 0) break;
@@ -346,8 +347,8 @@ export class AgentView {
    * holds on, the read's events. `opened`: the messages known begin after the session's first (a window's alone): a
    * turn before them, so that one not the user's among them opens none (heads.ts's givenAsRow). */
   async #bare(source: Source, first: number, opened = false): Promise<void> {
-    const ctx = this.#context();
-    const kept = this.#kept(ctx.leftOut);
+    const ctx = contextOf(this.store);
+    const kept = keptBy(ctx.leftOut);
     const users: Ev[] = this.store.users
       .filter((u) => kept(u.row, "user_message"))
       .map((u) => ({
@@ -453,69 +454,18 @@ export class AgentView {
 
   // ---------------------------------------------------------------- the turns
 
-  #context() {
-    const stops = stopsOf(this.store);
-    return {
-      stops,
-      held: meanwhile(this.store),
-      reports: recordOf(this.store).reports(),
-      leftOut: leftOutRows(this.store, stops),
-    };
-  }
-
-  /** Whether an event of row `row` and type `type` is the conversation's (files.py's `_kept`): not left out, or the
-   * agent's own. */
-  #kept(leftOut: Set<number>) {
-    return (row: number | null, type: string) => row === null || !leftOut.has(row) || AGENTS_OWN.has(type);
-  }
-
   /** The rows before `row` of the conversation left out (files.py's `_left_out`). */
   #leftBefore(leftOut: Set<number>, row: number): number[] {
     const others = new Set(this.others);
     return [...leftOut].filter((r) => r < row && (this.store.userAt.has(r) || others.has(r))).sort((a, b) => a - b);
   }
 
-  #sent(from: number): [number, Obj][] {
-    const out: [number, Obj][] = [];
-    for (const f of this.store.of("actor_message")) {
-      if (f.row < from || typeof f.payload.text !== "string") continue;
-      const m: Obj = {};
-      for (const k of ["kind", "to", "to_name", "text", "at"]) m[k] = f.payload[k] ?? null;
-      out.push([f.row, m]);
-    }
-    return out;
-  }
-
-  /** The answers recorded as they came that no call carried back yet (data.py's `replies`), as events. */
-  #pending(): Ev[] {
-    const ends = new Map<unknown, unknown>();
-    let turned = 0;
-    const lastPart = new Map<unknown, number>();
-    for (const r of this.replies) {
-      if (r.type === "reply_end") ends.set(r.answer, r.stop);
-      else if (r.type === "model_call" && r.turn) turned = Math.max(turned, r.row);
-      else if (r.type === "reply_part") lastPart.set(r.answer, r.row);
-    }
-    const out: Ev[] = [];
-    for (const r of this.replies) {
-      if (r.type !== "reply_part" || (!ends.has(r.answer) && turned > lastPart.get(r.answer)!)) continue;
-      out.push({
-        row: null,
-        type: r.piece || "?",
-        at: r.at,
-        parts: (r.parts || []).map((p) => ({ ...p })),
-        stored: null,
-      });
-    }
-    return out;
-  }
-
   /** Every turn of the session (heads.ts's pass, on top of what is kept), what is kept moved on where it may.
    * NeedsRefill: what is kept no longer holds. */
   turns(): Head[] {
     if (this.#turns) return this.#turns;
-    const ctx = this.#context();
-    const kept = this.#kept(ctx.leftOut);
+    const ctx = contextOf(this.store);
+    const kept = keptBy(ctx.leftOut);
     const carry = this.carry;
     try {
       if (carry && !carry.bare) {
@@ -530,8 +480,8 @@ export class AgentView {
         )
           throw new Stale("a message of an earlier turn's held by the harness");
       }
-      const evs = [...this.conv.filter((e) => kept(e.row, e.type)), ...this.#pending()];
-      const pc = { ...ctx, sent: this.#sent(carry ? carry.row : 0) };
+      const evs = [...this.conv.filter((e) => kept(e.row, e.type)), ...pendingOf(this.replies)];
+      const pc = { ...ctx, sent: sentOf(this.store, carry ? carry.row : 0) };
       if (carry?.bare && !evs.some((e) => e.row === carry.row)) return (this.#turns = carry.heads); // (none read)
       const got = pass(pc, evs, carry, true);
       this.#turns = got.turns;
@@ -588,7 +538,7 @@ export class AgentView {
     const turns = this.opened && this.newest ? this.turns() : [];
     if (!turns.length) return { plan: null, turns };
     const pick = turn === null ? turns.length - 1 : Math.max(0, Math.min(Math.trunc(turn), turns.length - 1));
-    const leftOut = this.#context().leftOut;
+    const leftOut = contextOf(this.store).leftOut;
     return { plan: { pick, starts: turns.map((h) => h.row_id), leftOut, agentsOwn: AGENTS_OWN, isRecord }, turns };
   }
 
