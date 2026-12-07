@@ -246,9 +246,8 @@ Because agents persist across apps, several apps can work with the same agent. T
 
 Galaxia is extensible. You can:
 
-- [write an app](https://galaxia-hq.github.io/docs/developers/writing-an-app/), in Python or
-  [TypeScript](https://galaxia-hq.github.io/docs/developers/typescript-backends/), with a panel built on the
-  [panel kit](https://galaxia-hq.github.io/docs/developers/panel-kit/), so you and your agents can work in it,
+- [write an app](https://galaxia-hq.github.io/docs/developers/writing-an-app/), with its backend in Python or
+  TypeScript and a panel built on Galaxia's panel kit, so you and your agents can work in it,
 - [add a harness](https://galaxia-hq.github.io/docs/developers/harnesses/), so Galaxia can run another coding agent,
   or
 - write your own context policy, which decides what each agent's context holds (the built-in one is
