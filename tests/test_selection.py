@@ -11,6 +11,7 @@ import sys
 import tempfile
 import textwrap
 import unittest
+import unittest.mock
 from contextlib import redirect_stdout
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -445,6 +446,54 @@ class GoliveTest(unittest.TestCase):
             self.assertTrue(FAILED_LINE.match(line), line)
         for line in ("ok 3 - fine", "Ran 3 tests in 1.0s", "### Python tests"):
             self.assertFalse(FAILED_LINE.match(line), line)
+
+
+class CleanEnvTest(unittest.TestCase):
+    """What a run's commands are started with (runners.py's `clean_env`): none of the variables Galaxia sets for a
+    process it starts -- an agent's shell carries them -- so no test reaches the live platform, agent or app."""
+
+    #: What Galaxia sets that galaxia/cli/config.py's ENVIRONMENT leaves out, each where it is set.
+    RUNTIME = (
+        "GALAXIA_SUPERVISOR", "GALAXIA_SUPERVISOR_PID",          # core/supervisor/supervisor.py: its processes
+        "GALAXIA_PLATFORM_PID", "GALAXIA_APP",                   # platform/src/apps/backends/process.ts: an app's
+        "GALAXIA_URL",                                           # platform/src/apps/connected.ts: an app it starts
+        "GALAXIA_CLOCK_BEHIND",                                  # platform/src/main.ts: its apps' clock
+        "GALAXIA_APP_PARENT",                                    # sdk/galaxia_app/app.py: an app's children
+        "GALAXIA_SOURCE_TOKEN", "GALAXIA_SOURCE_DATA", "GALAXIA_SOURCE_NAME",  # agents/context/sources/hosting.py
+        "CLAUDE_CODE_SHELL_PREFIX",                              # agents/.../claude/machine.py: its ! commands
+        "AG_ACTOR", "AG_PLATFORM", "AG_HOME", "AG_COMMAND",      # ag's, before Galaxia (an old agent's shell)
+    )  # fmt: skip
+
+    def carried(self):
+        """Every variable an agent's shell may carry, as Galaxia sets them: ENVIRONMENT's "set by ..." entries, the
+        update's CLEAN_ENV (what its commands never inherit), and RUNTIME."""
+        from galaxia.cli import config, update
+        catalog = {name for name, _, who, _ in config.ENVIRONMENT if str(who).startswith("set by")}
+        return catalog | set(update.CLEAN_ENV) - {"VIRTUAL_ENV"} | set(self.RUNTIME)
+
+    def test_it_drops_every_variable_galaxia_sets_for_a_process_it_starts(self):
+        from selection import runners
+        names = sorted(self.carried() | {"GALAXIA_HOME", "PYTHONPATH"})
+        self.assertIn("GALAXIA_RUN_TOKEN", names)                 # (the agent service's: in the catalog)
+        with unittest.mock.patch.dict(os.environ, {n: "the-live-one" for n in names}):
+            env = runners.clean_env()
+        self.addCleanup(shutil.rmtree, env["GALAXIA_HOME"], True)
+        self.assertEqual([n for n in names if env.get(n) == "the-live-one"], [])
+        self.assertEqual(env["PYTHONPATH"], runners.ROOT)          # (this checkout's, and a home of its own)
+        self.assertTrue(os.path.basename(env["GALAXIA_HOME"]).startswith("galaxia-run-"))
+
+    def test_its_list_names_each_of_them(self):
+        from selection import runners
+        self.assertEqual(sorted(self.carried() - set(runners.UNSET)), [],
+                         "add each to tests/selection/runners.py's UNSET")
+
+    def test_it_keeps_what_the_user_sets_for_a_run(self):
+        from selection import runners
+        own = {"GALAXIA_TEST_PYTHON": "/x/python", "GALAXIA_APPS_PATH": "/x/apps", "PATH": os.environ.get("PATH", "")}
+        with unittest.mock.patch.dict(os.environ, own):
+            env = runners.clean_env()
+        self.addCleanup(shutil.rmtree, env["GALAXIA_HOME"], True)
+        self.assertEqual({k: env.get(k) for k in own}, own)
 
 
 class _stderr:

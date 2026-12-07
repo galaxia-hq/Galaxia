@@ -16,11 +16,25 @@ from .model import ROOT
 from .plan import Plan
 
 #: What a test's process must not inherit from an agent's shell: the live home, its sockets, the agent it is
-#: (a test dropping PYTHONPATH would run the live checkout's code), a harness's session.
+#: (a test dropping PYTHONPATH would run the live checkout's code), a harness's session -- every variable Galaxia sets
+#: for a process it starts (galaxia/cli/config.py's ENVIRONMENT, "set by ...", and those it leaves out), each of
+#: which would tie a test to the live platform, its agent or its app (test_selection.CleanEnvTest checks the list):
 UNSET = ("PYTHONPATH", "GALAXIA_HOME", "GALAXIA_LOG_SOCKET", "GALAXIA_CONTEXT_SOCKET", "GALAXIA_AGENT", "GALAXIA_PLATFORM",
          "GALAXIA_SUPERVISOR", "GALAXIA_SUPERVISOR_TOKEN", "GALAXIA_SUPERVISOR_PID", "GALAXIA_STUB_HARNESS",
          "CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "AG_ACTOR", "AG_PLATFORM", "AG_HOME", "AG_COMMAND",
-         "ANTHROPIC_BASE_URL", "GALAXIA_TEST_SERVER")
+         "ANTHROPIC_BASE_URL", "GALAXIA_TEST_SERVER",
+         # the agent's run (the agent service's token: a call made with it is the live agent's)
+         "GALAXIA_RUN_TOKEN",
+         # an app's process, as the platform starts it: the platform's pid and address, its name, the clock it holds
+         # behind; and its children's mark (galaxia_app's)
+         "GALAXIA_PLATFORM_PID", "GALAXIA_URL", "GALAXIA_APP", "GALAXIA_CLOCK_BEHIND", "GALAXIA_APP_PARENT",
+         # a context source's process, and a context job's (the worker's)
+         "GALAXIA_SOURCE_TOKEN", "GALAXIA_SOURCE_DATA", "GALAXIA_SOURCE_NAME", "GALAXIA_JOB",
+         # a harness's own: a command typed with ! sent to the live agent's executor (Claude Code's), the adaptor its
+         # extension loads (Pi's, OpenCode's)
+         "CLAUDE_CODE_SHELL_PREFIX", "GALAXIA_BANG_URL", "GALAXIA_BANG_PYTHON", "GALAXIA_BANG_NEXT", "GALAXIA_ADAPTOR",
+         # the platform's own Python (`galaxia start`'s), not a test's
+         "GALAXIA_PLATFORM_PYTHON")
 
 
 #: The example app laid out as an app's own repository is (galaxia/testing/README.md): its browser tests, the app-e2e
