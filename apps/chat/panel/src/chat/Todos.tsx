@@ -1,9 +1,11 @@
 // (step 30) THE ACTOR'S OWN LIST of what it plans to do -- its task tools' (Claude Code's TaskCreate, TaskUpdate and
 // TodoWrite; Codex's update_plan), as its state keeps it (the Actor's `todos`, `todos_at`) -- under the latest turn, as a
 // terminal shows it under its spinner. At work, each item: done (dimmed, ticked), at work (what it says as it does it),
-// to do; a long list folded to the item at work and those around it, "show all" for the rest. Its turn over, one quiet
-// line ("Tasks · 3 of 5 done"), opened by a click. Shown only in a turn that changed the list (`todos_at` since the
-// turn began): a list left from an earlier turn is not this one's.
+// to do; a long list folded to the item at work and those around it, "show all" for the rest. Its turn over, the same
+// under one quiet line ("Tasks · 3 of 5 done") that folds it -- folded already once every item is done. Shown while
+// any item is left, whichever turn changed it last, as Claude Code's terminal keeps its list over the next messages
+// until its items are all done; a list all done only in the turn that changed it (`todos_at` since the turn began),
+// as that terminal clears it 5 s after its last item is done.
 import { useState } from "react";
 import { useChat } from "./context";
 import type { Actor } from "./types";
@@ -19,11 +21,17 @@ export interface TodoItem {
 /** The most items shown of a long list at work, folded. */
 export const TODOS_SHOWN = 6;
 
-/** The actor's list, if a turn that began at `since` changed it (null: none to show). */
+/** Whether any item of the list is still to do or at work. */
+export const leftIn = (items: TodoItem[]): boolean => items.some((i) => i.status !== "completed");
+
+/** The actor's list under a turn that began at `since`: any with an item left, else one that turn changed (null: none
+ * to show). */
 export function todosOf(info: Actor | null | undefined, since: number | null | undefined): TodoItem[] | null {
   const a = (info || {}) as { todos?: TodoItem[] | null; todos_at?: number | null };
   const items = Array.isArray(a.todos) ? a.todos : [];
-  if (!items.length || !a.todos_at || !since || a.todos_at < since) return null;
+  if (!items.length) return null;
+  if (leftIn(items)) return items;
+  if (!a.todos_at || !since || a.todos_at < since) return null;
   return items;
 }
 
@@ -57,30 +65,33 @@ function Item({ i, live }: { i: TodoItem; live: boolean }) {
   );
 }
 
-/** The list under the latest turn: whole (folded when long) while the actor is at work (`live`); its turn over, one
- * line that opens it. */
+/** The list under the latest turn: shown (folded round the item at work when long) while the actor is at work
+ * (`live`); its turn over, under one line that folds it, folded already once every item is done. */
 export function Todos({ since, live }: { since: number | null | undefined; live: boolean }) {
   const { feed } = useChat();
-  const [open, setOpen] = useState(false);
+  const [shut, setShut] = useState<boolean | null>(null); // the line clicked, its turn over (null: not yet)
+  const [all, setAll] = useState(false); // "show all" clicked
   const items = todosOf(feed.info, since);
   if (!items) return null;
+  const left = leftIn(items);
   const done = items.filter((i) => i.status === "completed").length;
   const count = `${done} of ${items.length} done`;
-  if (!live && !open)
+  if (!live && (shut ?? !left))
     return (
       <div className="fl-todos over">
-        <button type="button" className="todos-line" aria-expanded="false" onClick={() => setOpen(true)}>
-          {`Tasks \u00b7 ${count}`}
+        <button type="button" className="todos-line" aria-expanded="false" onClick={() => setShut(false)}>
+          {`Tasks · ${count}`}
         </button>
       </div>
     );
-  const whole = open || items.length <= TODOS_SHOWN;
+  const folds = left && items.length > TODOS_SHOWN; // (a list all done has no item at work to fold round)
+  const whole = all || !folds;
   const { from, to } = whole ? { from: 0, to: items.length } : shownOf(items);
   return (
     <div className={"fl-todos" + (live ? "" : " over")}>
       {!live ? (
-        <button type="button" className="todos-line" aria-expanded="true" onClick={() => setOpen(false)}>
-          {`Tasks \u00b7 ${count}`}
+        <button type="button" className="todos-line" aria-expanded="true" onClick={() => setShut(true)}>
+          {`Tasks · ${count}`}
         </button>
       ) : null}
       <ul aria-label={`Tasks, ${count}`}>
@@ -89,11 +100,11 @@ export function Todos({ since, live }: { since: number | null | undefined; live:
         ))}
       </ul>
       {!whole ? (
-        <button type="button" className="todos-more" onClick={() => setOpen(true)}>
-          {`${count} \u00b7 show all ${items.length}`}
+        <button type="button" className="todos-more" onClick={() => setAll(true)}>
+          {`${count} · show all ${items.length}`}
         </button>
-      ) : live && open && items.length > TODOS_SHOWN ? (
-        <button type="button" className="todos-more" onClick={() => setOpen(false)}>
+      ) : all && folds ? (
+        <button type="button" className="todos-more" onClick={() => setAll(false)}>
           Show less
         </button>
       ) : null}

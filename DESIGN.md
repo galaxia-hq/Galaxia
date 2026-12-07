@@ -11534,9 +11534,13 @@ harness's task tools, not its background tasks -- is part of its state, worked o
   Codex's (codex/record.py `todos_of_plan`): each update_plan sets the whole list.
 - **The state keeps it** (knowledge/state/step.py `_todos`; Memory `todos`, `todos_at`, last; AgentState and SAYS
   `todos`, `todos_at`): the list and when it last changed, on the actor's record and in AgentNow (TodoItem).
-- **Chat draws it** (chat/Todos.tsx) under the latest turn, only where that turn changed it (`todos_at` since the turn
-  began): at work each item -- done ticked and struck, the one at work by what it says as it does it, to do -- a long
-  list folded round the item at work; the turn over, one line, "Tasks · 2 of 3 done", opened by a click.
+- **Chat draws it** (chat/Todos.tsx) under the latest turn: at work each item -- done ticked and struck, the one at work
+  by what it says as it does it, to do -- a long list folded round the item at work; the turn over, the same under one
+  line, "Tasks · 2 of 3 done", that folds it, folded already once every item is done. A list with an item left stays
+  under the turns after the one that changed it (the user's, 2026-12-07: it had gone at the next message, while Claude
+  Code's terminal keeps its list -- opened by each TaskCreate/TaskUpdate, above the prompt when idle -- until ctrl+t
+  or its clearing 5 s after the last item is done); a list all done shows only in the turn that changed it (`todos_at`
+  since the turn began), as that terminal has cleared it by the next.
 - Left: the list's progress beside the actor in the list and its hover card; a coordinator reading another agent's
   list; the history's tasks seeded by it.
 
