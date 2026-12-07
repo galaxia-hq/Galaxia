@@ -15,6 +15,9 @@ runtime's table (sessions.py).
                                          (its executor's, where it is given one: its commands given the token too)
     unasked(s)                           the platform's tools it calls without a permission prompt, by its permission
                                          mode: galaxia_exec only where nothing is asked or its harness reviews
+    own_machine_tools(given, s), told_of_machine(given, s)
+                                         whether its harness's own machine tools are served, or it reaches its machine
+                                         through galaxia_exec alone (`[agents] machine_tools`), and what it is told then
     own_subagents(s)                     its harness's own subagent tool left out, where agents start subagents as
                                          actors (`[agents] subagents`)
     trusts_folders()                     whether a terminal starts with its folder trusted
@@ -52,7 +55,7 @@ from galaxia.agents.model.plain import as_object
 from galaxia.agents.model.agent import ACTOR_VAR, COORDINATOR, PLATFORM_VAR, RUN_TOKEN_VAR
 from galaxia.agents.model import message_types
 from galaxia.agents.model.ports import Contributions, ToolServer
-from galaxia.agents.model.settings import SUBAGENTS_ACTORS
+from galaxia.agents.model.settings import MACHINE_GALAXIA_EXEC, SUBAGENTS_ACTORS
 from galaxia.agents.protocols import declared
 from galaxia.agents.execution.runtime import edit_guard
 from galaxia.agents.execution.runtime.errors import SessionError
@@ -346,6 +349,47 @@ def told_of_tools(h: harnesses.Harness, servers: List[str]) -> str:
     return "\n\n".join(message_types.told(n) for n in names)
 
 
+#: What an agent is told where it reaches its machine through galaxia_exec alone (`own_machine_tools` false: DESIGN.md,
+#: "Step 33", 33.5), `{exec}` the name its model calls galaxia_exec by: its harness's own tools for commands and files
+#: are not given it, or are refused where its harness cannot be launched without them (Codex's exec_command and
+#: apply_patch).
+MACHINE_TOLD = ("Your harness's own tools for commands and files are turned off here, and any of them still in your "
+                "tool list is refused: reach your machine through {exec} alone. In its program, "
+                "galaxia.machine.run(command) runs a command, .read(path), .write(path, content), "
+                ".replace(path, old, new) and .grep(pattern, path) read, write, edit and search files, and "
+                "galaxia.show(path) shows you an image. Read what you need in one program, then edit and test in the "
+                "next.")
+
+
+def own_machine_tools(given: Contributions, s: Agent) -> bool:
+    """Whether the agent `s`'s harness's own machine tools are served (Machine's `own_tools`): yes unless the home's
+    config.toml says galaxia_exec alone (`[agents] machine_tools`, read anew at each launch) and its harness takes the
+    tool server its executor's tools -- and galaxia_exec -- are on as an MCP server (`mcp_args`): a harness that takes
+    none has no galaxia_exec, and keeps its own."""
+    if home_settings.agents(home.HOME).machine_tools != MACHINE_GALAXIA_EXEC or given.executor is None:
+        return True
+    h = harnesses.get(s.harness)
+    server = next((t for t in given.tools if t.name == given.executor.server), None)
+    return h is None or server is None or mcp_args(h, server.name, server.url, None) is None
+
+
+def exec_name(given: Contributions, s: Agent) -> str:
+    """The name the agent `s`'s model calls galaxia_exec by: its harness's `model_tool_name` where it is not shown the
+    tool by name (Codex's code mode: tools.mcp__ag_apps__galaxia_exec), else galaxia_exec."""
+    h = harnesses.get(s.harness)
+    named = getattr(h, "model_tool_name", None)
+    server = given.executor.server if given.executor is not None else ""
+    return (named(server, message_types.EXEC) if named is not None and server else None) or message_types.EXEC
+
+
+def told_of_machine(given: Contributions, s: Agent) -> str:
+    """MACHINE_TOLD, galaxia_exec named as its harness's model calls it (`exec_name`), where the agent reaches its
+    machine through galaxia_exec alone; else ""."""
+    if given.executor is None or own_machine_tools(given, s):
+        return ""
+    return MACHINE_TOLD.format(exec=exec_name(given, s))
+
+
 def contributed_args(given: Contributions, s: Agent, own: Optional[bool] = None,
                      token: Optional[str] = None) -> List[str]:
     """What the agent `s` is started with for what the application gives it (`given`), besides
@@ -378,7 +422,7 @@ def contributed_args(given: Contributions, s: Agent, own: Optional[bool] = None,
         else:
             out += [*served, *(h.unasked_args(server.name, called) or [])]
             taken.append(server.name)
-    told = [t for t in (*told, given.instructions, told_of_tools(h, taken)) if t]
+    told = [t for t in (*told, given.instructions, told_of_tools(h, taken), told_of_machine(given, s)) if t]
     own = bool(s.role) if own is None else own   # a role of its own (an app's attachment is none): instructions of its own
     if told and not own:
         out += list(h.instruction_args("\n\n".join(told)) or [])
@@ -419,7 +463,7 @@ def machine_of(given: Contributions, s: Agent, token: Optional[str] = None) -> O
     env = {ACTOR_VAR: s.started_as or s.id, "GALAXIA_HOME": home.HOME, **({PLATFORM_VAR: PLATFORM} if PLATFORM else {}),
            **({RUN_TOKEN_VAR: token} if token else {})}
     return Machine(agent=s.id, url=server.url, prefix=given.executor.prefix, cwd=s.cwd, harness=s.harness or "",
-                   env=env)
+                   env=env, own_tools=own_machine_tools(given, s), exec_name=exec_name(given, s))
 
 
 def trusts_folders() -> bool:

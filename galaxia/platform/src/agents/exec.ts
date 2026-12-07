@@ -14,6 +14,9 @@
 //                    "error"}: refused before it was made (past the calls a program may make, or in flight, or a
 //                    program from a program)
 //     what it prints {"print": text} from it (its fds 1 and 2)
+//     an image       {"show": {mime, data}} from it (galaxia.show; base64): an image part of the answer, after its
+//                    text -- LIMITS.images at most, each LIMITS.image bytes at most, of IMAGE_TYPES; one past them
+//                    said in what it printed instead (Shown)
 //
 // What it printed is the call's answer, cut past LIMITS.output -- with a line saying how it ended where it did not end
 // well: an exit code, its time or memory passed, its call cancelled (the harness's Esc: MCP's `signal`). The job is
@@ -94,7 +97,8 @@ export function programRecords(apps: Writes, now: () => number) {
 export const MEMORY = "galaxia_exec: stopped: memory";
 
 /** A program's limits: its time (`wall` seconds by default, `most` at most), memory and a file's size (bytes), what it
- * prints (characters), its calls (all told, and at once), and programs at once (an agent's, and in all). */
+ * prints (characters), its calls (all told, and at once), programs at once (an agent's, and in all), and the images it
+ * shows (galaxia.show: how many, and each one's bytes). */
 export const LIMITS = {
   wall: 120,
   most: 600,
@@ -105,8 +109,12 @@ export const LIMITS = {
   inFlight: 8,
   perAgent: 2,
   all: 16,
+  images: 5,
+  image: 5 * 1024 * 1024,
 };
 export type Limits = typeof LIMITS;
+/** The images a program may show (galaxia.show; the models' APIs take these), by their MIME types. */
+export const IMAGE_TYPES: readonly string[] = ["image/png", "image/jpeg", "image/gif", "image/webp"];
 
 /** A tool a program may call, as the start lists it: its kind, and for an app's or the executor's, whose it is. */
 export interface ProgramTool extends ListedTool {
@@ -120,7 +128,8 @@ export type Caller = (name: string, args: Record<string, unknown>, signal: Abort
 
 const answer = (text: string, isError = false): ToolResult => ({ content: [{ type: "text", text }], isError });
 /** A size in bytes, as an agent reads it. */
-const sized = (n: number): string => (n >= 1024 ** 3 ? `${n / 1024 ** 3} GB` : `${Math.round(n / 1024 ** 2)} MB`);
+const sized = (n: number): string =>
+  n >= 1024 ** 3 ? `${n / 1024 ** 3} GB` : n >= 1024 ** 2 ? `${Math.round(n / 1024 ** 2)} MB` : `${n} bytes`;
 
 /** The folder of what a program runs: exec/ beside the platform's source (galaxia.py, the library; watch.py). */
 export function execFolder(root: string = rootFrom(import.meta.dirname)): string {
@@ -153,6 +162,45 @@ class Printed {
 
   text(): string {
     return this.cut ? `${this.head}\n... [${this.cut} characters cut] ...\n${this.tail}` : this.head + this.tail;
+  }
+}
+
+/** An image part of an answer (MCP's). */
+interface ImagePart {
+  type: "image";
+  data: string;
+  mimeType: string;
+}
+
+/** The images a program showed (galaxia.show's {"show": {mime, data}}), each its answer's image part after its text:
+ * `most` at most, of IMAGE_TYPES, each `bytes` at most -- one past them said in what it printed instead. */
+class Shown {
+  readonly parts: ImagePart[] = [];
+  private readonly most: number;
+  private readonly bytes: number;
+  private readonly printed: Printed;
+  constructor(most: number, bytes: number, printed: Printed) {
+    this.most = most;
+    this.bytes = bytes;
+    this.printed = printed;
+  }
+
+  take(given: unknown): void {
+    const g = (given && typeof given === "object" ? given : {}) as { mime?: unknown; data?: unknown };
+    const mime = typeof g.mime === "string" ? g.mime : "";
+    const data = typeof g.data === "string" ? g.data : "";
+    const size = Buffer.from(data, "base64").length;
+    const why = !IMAGE_TYPES.includes(mime)
+      ? `not one of ${IMAGE_TYPES.join(", ")}`
+      : size === 0
+        ? "no bytes"
+        : size > this.bytes
+          ? `${sized(size)}, past the ${sized(this.bytes)} an image may be`
+          : this.parts.length >= this.most
+            ? `a program shows ${this.most} images at most`
+            : "";
+    if (why) return this.printed.add(`(galaxia.show: an image not shown: ${why})\n`);
+    this.parts.push({ type: "image", data, mimeType: mime });
   }
 }
 
@@ -255,6 +303,7 @@ export class Programs {
       cwd: folder,
     });
     const printed = new Printed(limits.output);
+    const shown = new Shown(limits.images, limits.image, printed);
     const calls = new AbortController(); // the calls in flight, cancelled as the program ends
     let cancelled = false;
     let callsMade = 0;
@@ -271,13 +320,14 @@ export class Programs {
     job.io.on("error", () => {}); // (written to after its end: the program is gone)
     readline.createInterface({ input: job.io, crlfDelay: Infinity }).on("line", (line) => {
       if (cancelled) return; // (what it prints while it is torn down -- Linux's sandbox ends a moment after -- dropped)
-      let said: { id?: unknown; tool?: unknown; args?: unknown; print?: unknown };
+      let said: { id?: unknown; tool?: unknown; args?: unknown; print?: unknown; show?: unknown };
       try {
         said = JSON.parse(line) as typeof said;
       } catch {
         return printed.add(line + "\n"); // (not the library's: what the program printed before it took the line)
       }
       if (typeof said.print === "string") return printed.add(said.print);
+      if (said.show !== undefined) return shown.take(said.show);
       const id = said.id;
       const tool = typeof said.tool === "string" ? said.tool : "";
       const given =
@@ -334,7 +384,7 @@ export class Programs {
       });
       await recorder.flush().catch(() => {}); // (a write that failed is the writer's to say: the answer goes back)
     }
-    return answer(text, failed);
+    return { ...answer(text, failed), content: [{ type: "text", text }, ...shown.parts] };
   }
 }
 

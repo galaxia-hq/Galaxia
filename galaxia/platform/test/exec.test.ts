@@ -17,7 +17,7 @@ import { bwrapArgs, OLDEST, Sandboxes, seatbelt } from "../src/agents/sandbox.ts
 import { AgentTools } from "../src/agents/tools.ts";
 import { AG_TOOL_NAMES, AG_TOOLS, CLI, MACHINE_CALLS, PROGRAMS, PYTHON, SAY } from "../src/agents/told.ts";
 import type { ToolResult } from "../src/interfaces/apps.ts";
-import { inst, parts, ROWS, text } from "./agent_tools_parts.ts";
+import { app, inst, parts, ROWS, text } from "./agent_tools_parts.ts";
 import { startSupervisor } from "./supervisor.ts";
 
 const sup = await startSupervisor("gx-exec-");
@@ -395,6 +395,33 @@ describe("exec.ts: the limits, and cancelling", () => {
 });
 
 describe("tools.ts: galaxia_exec, part of routing", () => {
+  it("gives a program its executor's tools where no executor window is held yet: the Local one, as a translation's", async () => {
+    const its = (name: string) => ({ name, description: `${name}.`, input_schema: { type: "object", properties: {} } });
+    const executor = app("executor", { executor: true, tools: [its("run"), its("read"), its("stop_agent")] });
+    const { p } = parts({ rows: ROWS, apps: [app("book"), executor] });
+    const g = new AgentTools({ ...p, jobs });
+    assert.equal(await p.executorApp(p.executors(), ROWS[0]), null); // (none held: its launch's own lookup)
+    const machine = (await g.programTools(ROWS[0])).filter((t) => t.kind === "machine");
+    assert.deepEqual(
+      machine.map((t) => [t.name, t.tool]),
+      [
+        ["executor_run", "run"],
+        ["executor_read", "read"],
+      ],
+    );
+    // no folder, no Local executor to open for it (serving.ts's `machine` refuses the same): none
+    const nowhere = { ...ROWS[0], cwd: "" };
+    assert.deepEqual(
+      (await g.programTools(nowhere)).filter((t) => t.kind === "machine"),
+      [],
+    );
+    const none = parts({ rows: ROWS, apps: [app("book")] });
+    const without = new AgentTools({ ...none.p, jobs });
+    assert.deepEqual(
+      (await without.programTools(ROWS[0])).filter((t) => t.kind === "machine"),
+      [],
+    );
+  });
   it(
     "is listed, told and given its tools; each of its calls is routed and refused as the agent's own",
     { skip },

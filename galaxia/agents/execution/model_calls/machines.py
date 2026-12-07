@@ -105,7 +105,7 @@ def carrying(machine: Machine, token: Optional[str]) -> Machine:
     if token:
         env[RUN_TOKEN_VAR] = token
     return Machine(machine.agent, machine.url, machine.prefix, machine.cwd, machine.harness, list(machine.other_folders),
-                   env, machine.version)
+                   env, machine.version, machine.own_tools, machine.exec_name)
 
 
 class Machines:

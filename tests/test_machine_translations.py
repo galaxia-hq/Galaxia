@@ -728,6 +728,46 @@ class ExecServerTest(Supervised):
         self.assertEqual(config["config"], {"layers": [], "cloudInsertionIndex": 0})
         self.assertEqual((await self.ask("fs/walk", path=self.uri(), options={}))["error"]["code"], -32601)
 
+    async def test_its_commands_and_writes_refused_where_galaxia_exec_alone_its_own_reads_served(self):
+        """The machine's own_tools false (`[agents] machine_tools = "galaxia_exec"`: DESIGN.md, "Step 33", 33.5):
+        exec_command's process/start and apply_patch's writes refused in words that send its model to galaxia_exec
+        (TURNED_OFF), nothing run or written; Codex's own reads -- AGENTS.md, .git, skills, its environment -- served."""
+        self.machine.own_tools = False
+        self.machine.exec_name = "tools.mcp__ag_apps__galaxia_exec"            # (its code mode's name for it)
+        with open(self.path("a.txt"), "w", encoding="utf-8") as fh:
+            fh.write("one\n")
+        started = await self.ask("process/start", processId="p1", argv=["/bin/bash", "-lc", "touch ran"],
+                                 cwd=self.uri(), env={}, tty=False, pipeStdin=False, arg0=None)
+        words = {m: w.format(exec="tools.mcp__ag_apps__galaxia_exec") for m, w in codex_machine.TURNED_OFF.items()}
+        self.assertEqual(started["error"], {"code": -32600, "message": words["process/start"]})
+        self.assertIn("tools.mcp__ag_apps__galaxia_exec({code: \"print(galaxia.machine.run(", words["process/start"])
+        self.assertIn("Do not call exec_command again", started["error"]["message"])
+        data = base64.b64encode(b"two\n").decode()
+        for method, params in (("fs/writeFile", {"path": self.uri("a.txt"), "dataBase64": data}),
+                               ("fs/createDirectory", {"path": self.uri("d"), "recursive": True}),
+                               ("fs/remove", {"path": self.uri("a.txt"), "recursive": False, "force": True}),
+                               ("fs/copy", {"sourcePath": self.uri("a.txt"), "destinationPath": self.uri("b.txt"),
+                                            "recursive": False})):
+            got = await self.ask(method, sandbox=None, **params)
+            self.assertEqual(got.get("error", {}).get("message"), words[method], method)
+        self.assertIn("Do not call apply_patch again", words["fs/writeFile"])
+        await asyncio.sleep(0.3)
+        self.assertEqual(sorted(os.listdir(self.folder)), ["a.txt"])                 # nothing run, written or made
+        self.assertEqual(content(self.path("a.txt"), True), b"one\n")
+        self.assertEqual([r for r in self.fake.rows if r["type"] == "executor.ran"], [])
+        # its own reads, as before
+        self.assertEqual((await self.ask("fs/readFile", path=self.uri("a.txt"), sandbox=None))["result"],
+                         {"dataBase64": base64.b64encode(b"one\n").decode()})
+        meta = (await self.ask("fs/getMetadata", path=self.uri("a.txt"), sandbox=None))["result"]
+        self.assertEqual((meta["isFile"], meta["size"]), (True, 4))
+        entries = (await self.ask("fs/readDirectory", path=self.uri(), sandbox=None))["result"]["entries"]
+        self.assertEqual([e["fileName"] for e in entries], ["a.txt"])
+        self.assertIn("result", await self.ask("environmentConfig/read", cwd=self.uri(), configPaths=[],
+                                               requirementsPaths=[]))
+        self.machine.own_tools = True                                            # "harness": served again
+        self.assertIn("result", await self.ask("process/start", processId="p2", argv=["true"], cwd=self.uri(), env={},
+                                               tty=False, pipeStdin=False, arg0=None))
+
 
 class RelayRoutesTest(Supervised):
     """The relay's /x/<agent>/ routes, for the agent a launch registered, the executor reached through an MCP endpoint
@@ -955,6 +995,94 @@ class LaunchTest(unittest.TestCase):
             args, env, notes = h.machine_launch(run, "http://127.0.0.1:47393")
         self.assertEqual((args, env), ([], {"CODEX_EXEC_SERVER_URL": f"ws://127.0.0.1:47393/x/{AGENT}/exec"}))
         self.assertEqual(run.machine.version, "0.169.1")
+
+    def configured(self, text):
+        """The suite home's config.toml saying `text` for this test (as it was again after it: none, where it had
+        none -- its folder made, where the runner's home has none yet)."""
+        from galaxia.core import home as platform_home
+        path = os.path.join(platform_home.HOME, "config.toml")
+        os.makedirs(platform_home.HOME, exist_ok=True)
+        before = open(path, encoding="utf-8").read() if os.path.exists(path) else None
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+
+        def back():
+            if before is None:
+                if os.path.exists(path):
+                    os.remove(path)
+            else:
+                with open(path, "w", encoding="utf-8") as fh:
+                    fh.write(before)
+        self.addCleanup(back)
+
+    def test_machine_tools_setting_reached_through_galaxia_exec_alone_or_the_harness_s_own(self):
+        """`[agents] machine_tools` (DESIGN.md, "Step 33", 33.5), read at each launch: "galaxia_exec" (the default)
+        -- the harness's own machine tools not served (Machine's own_tools false) and the agent told so, galaxia_exec
+        by the name its model calls it; "harness" -- as before. A harness that takes no MCP server (no galaxia_exec)
+        keeps its own whatever it says; an agent given no executor has no machine to reach."""
+        given = Contributions(tools=[ToolServer("ag-apps", "http://127.0.0.1:47390/mcp/" + AGENT)],
+                              executor=Given(server="ag-apps", prefix="executor_"))
+        self.configured("")                                                  # nothing said: the default
+        self.assertFalse(launch.machine_of(given, self.agent("claude")).own_tools)
+        self.assertFalse(launch.machine_of(given, self.agent("codex")).own_tools)
+        self.assertTrue(launch.own_machine_tools(given, self.agent("antigravity")))   # no MCP server, no galaxia_exec
+        told = " ".join(launch.contributed_args(given, self.agent("claude")))
+        self.assertIn(launch.MACHINE_TOLD.format(exec="galaxia_exec"), told)
+        codex_told = " ".join(launch.contributed_args(given, self.agent("codex")))
+        self.assertIn(launch.MACHINE_TOLD.format(exec="tools.mcp__ag_apps__galaxia_exec").replace('"', '\\"'),
+                      codex_told.replace('"', '\\"'))
+        self.assertNotIn("turned off here", " ".join(launch.contributed_args(Contributions(tools=given.tools),
+                                                                              self.agent("claude"))))
+        self.configured('[agents]\nmachine_tools = "harness"\n')
+        self.assertTrue(launch.machine_of(given, self.agent("claude")).own_tools)
+        self.assertNotIn("turned off here", " ".join(launch.contributed_args(given, self.agent("claude"))))
+        self.configured('[agents]\nmachine_tools = "something else"\n')        # what is no value: the default
+        self.assertFalse(launch.machine_of(given, self.agent("claude")).own_tools)
+        m = launch.machine_of(given, self.agent("codex"))
+        self.assertEqual(m.exec_name, "tools.mcp__ag_apps__galaxia_exec")     # as its code mode calls it, its refusals'
+        self.assertEqual(launch.machine_of(given, self.agent("claude")).exec_name, "galaxia_exec")
+        self.assertEqual(Machine.of(m.as_dict()), m)                            # registered for the relay as it is
+        before = Machine.of({k: v for k, v in m.as_dict().items() if k not in ("own_tools", "exec_name")})  # (before)
+        self.assertEqual((before.own_tools, before.exec_name), (True, "galaxia_exec"))
+
+    def test_its_own_machine_tools_taken_away_only_where_it_has_an_executor(self):
+        """However it was started -- the page's "+", a coordinator's, an actor's subagent, the agent service alone, a
+        restart, a client's run -- an agent whose harness's own machine tools are taken away (galaxia_exec alone) has an
+        executor its launch is given (`machine_of`), the one its exec-server or a program reaches: one given none (the
+        agent service's start alone opens none) keeps its own, and is told nothing of galaxia_exec alone."""
+        server = ToolServer("ag-apps", "http://127.0.0.1:47390/mcp/" + AGENT)
+        givens = {"with an executor": Contributions(tools=[server], executor=Given(server="ag-apps", prefix="executor_")),
+                  "none": Contributions(tools=[server]),
+                  "its server not given": Contributions(executor=Given(server="ag-apps", prefix="executor_"))}
+        for setting in ("", '[agents]\nmachine_tools = "harness"\n', '[agents]\nmachine_tools = "galaxia_exec"\n'):
+            self.configured(setting)
+            for name, given in givens.items():
+                for harness in ("claude", "codex", "antigravity"):
+                    with self.subTest(setting=setting, given=name, harness=harness):
+                        s = self.agent(harness)
+                        if not launch.own_machine_tools(given, s):
+                            self.assertIsNotNone(launch.machine_of(given, s))
+                            self.assertFalse(launch.machine_of(given, s).own_tools)
+                        else:
+                            self.assertEqual(launch.told_of_machine(given, s), "")
+                        if name != "with an executor":
+                            self.assertTrue(launch.own_machine_tools(given, s))   # no executor: its own tools kept
+
+    def test_claude_code_started_with_no_stand_ins_where_galaxia_exec_alone(self):
+        h = registry.harness("claude")
+        run = launching.Run(["--session-id", AGENT, "--", "hi"], ["claude"], {}, "g", "/w",
+                            machine=Machine(agent=AGENT, url="u", prefix="executor_", cwd="/w", own_tools=False))
+        with mock.patch.object(claude_machine, "installed_version", return_value="2.1.336"):
+            args, env, notes = h.machine_launch(run, "http://127.0.0.1:47392")
+        tools = args[args.index("--tools") + 1].split(",")
+        for own in ("Bash", "Read", "Edit", "Write", "NotebookEdit", "Grep", "Glob", "TaskStop", "EnterWorktree"):
+            self.assertNotIn(own, tools)                                        # its own machine tools still away
+        for kept in ("Agent", "Skill", "ToolSearch", "WebFetch", "WebSearch", "AskUserQuestion", "ExitPlanMode"):
+            self.assertIn(kept, tools)
+        self.assertNotIn("--mcp-config", args)                                  # no stand-ins
+        self.assertNotIn("--allowedTools", args)
+        self.assertEqual(env["GALAXIA_BANG_URL"], f"http://127.0.0.1:47392/x/{AGENT}/shell")   # ! still its executor's
+        self.assertTrue(any("galaxia_exec alone" in n for n in notes), notes)
 
     def test_codex_s_version_asked_again_once_its_file_changes(self):
         # (`npm install -g` puts a new Codex in the old one's place: the same path, another file)

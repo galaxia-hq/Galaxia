@@ -63,6 +63,7 @@ import { truthy } from "../shared/arguments.ts";
 import { AG_TOOL_NAMES, AG_TOOLS, appsHelp, appsList, gone, GROUP, instructions, SAY, say, TASK } from "./told.ts";
 import { argumentsOf, said, toolsOf } from "./actor_tools.ts";
 import { EXEC, Programs, type Caller, type ProgramTool, type Recorder } from "./exec.ts";
+import { EXECUTOR } from "./executors.ts";
 export { programRecords } from "./exec.ts"; // (main.ts's: a program's records, through the host's writer)
 
 /** a Hook's `when`: before each of the harness's own file edits (galaxia/agents/model/ports.py's EDIT) */
@@ -173,7 +174,9 @@ export class AgentTools implements AgentToolsOffered {
 
   /** What a program of the actor of `row` may call, as it starts (exec.ts's start): its tools as MCP lists them (but
    * galaxia_exec), each with its kind -- an app's with the app and the tool -- and its executor's tools by name (but
-   * stop_agent), as its translations call them. */
+   * stop_agent), as its translations call them: the executor rule as a translation's call takes it (serving.ts's
+   * `machine`) -- its own or its task's executor window, else the Local executor, opened at its folder on its first
+   * call -- so a program reaches the executor its harness's translations would, one held or not yet. */
   async programTools(row: Row): Promise<ProgramTool[]> {
     const gatherer = textOf(row.gatherer);
     const platform = AG_TOOLS.filter((t) => t.name !== EXEC).map((t) => ({ ...t, kind: "platform" as const }));
@@ -189,7 +192,8 @@ export class AgentTools implements AgentToolsOffered {
         }))
         .filter((t) => !taken.has(t.name)),
     );
-    const executor = await this.p.executorApp(this.executors(), row);
+    const held = await this.p.executorApp(this.executors(), row);
+    const executor = held ?? (textOf(row.cwd) && this.executors().some((m) => m.name === EXECUTOR) ? EXECUTOR : null);
     const own = this.executors().find((m) => m.name === executor);
     const machine = (own === undefined ? [] : own.tools)
       .filter((t) => t.name !== "stop_agent")

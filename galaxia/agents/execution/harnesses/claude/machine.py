@@ -253,21 +253,29 @@ class ClaudeMachine(MachineBase):
         to its executor too, through CLAUDE_CODE_SHELL_PREFIX (module doc; GALAXIA_BANG_NEXT: the user's own prefix,
         for the rest). Where its run has a token (step 32.3b1), each call of the stand-ins carries it as a bearer
         header, `${GALAXIA_RUN_TOKEN}` -- expanded by Claude Code from its own environment, as its ag-apps server's
-        is (launcher.py's `mcp_args`): the relay keeps no token, and passes on the one each call carries."""
+        is (launcher.py's `mcp_args`): the relay keeps no token, and passes on the one each call carries. Where its
+        machine is reached through galaxia_exec alone (the machine's `own_tools` false: DESIGN.md, "Step 33", 33.5),
+        no stand-ins: `--tools` without its machine tools all the same, its ! commands still its executor's."""
         url = route(relay, run.machine.agent if run.machine is not None else "", self.machine_route or "mcp")
         version = installed_version(list(run.command), run.env)
         used, data, said = tools_for(version)
+        stand_ins = run.machine is None or run.machine.own_tools
         if run.machine is not None:
             run.machine.version = used or ""         # the relay's stand-ins: this version's
         named = [*(data.get("builtin") or []), *(n for n in ELSEWHERE if n not in (data.get("builtin") or []))]
         builtin = [n for n in named if n not in MACHINE_TOOLS and n not in AWAY]
-        server: Dict[str, Any] = {"type": "http", "url": url, "alwaysLoad": True, "timeout": TIMEOUT}
-        if (run.env or {}).get(RUN_TOKEN):
-            server["headers"] = {"Authorization": f"Bearer ${{{RUN_TOKEN}}}"}
-        args = ["--tools", ",".join(builtin), "--mcp-config", json.dumps({"mcpServers": {SERVER: server}}),
-                "--allowedTools", f"mcp__{SERVER}__Read"]
-        notes = [f"its machine tools go to its executor: stand-ins at {url} ({said}); its own built-in tools but "
-                 f"those: {', '.join(builtin) or 'none'}"]
+        args = ["--tools", ",".join(builtin)]
+        if stand_ins:
+            server: Dict[str, Any] = {"type": "http", "url": url, "alwaysLoad": True, "timeout": TIMEOUT}
+            if (run.env or {}).get(RUN_TOKEN):
+                server["headers"] = {"Authorization": f"Bearer ${{{RUN_TOKEN}}}"}
+            args += ["--mcp-config", json.dumps({"mcpServers": {SERVER: server}}), "--allowedTools",
+                     f"mcp__{SERVER}__Read"]
+            notes = [f"its machine tools go to its executor: stand-ins at {url} ({said}); its own built-in tools but "
+                     f"those: {', '.join(builtin) or 'none'}"]
+        else:
+            notes = [f"its machine reached through galaxia_exec alone ([agents] machine_tools): no stand-ins; its own "
+                     f"built-in tools but its machine ones: {', '.join(builtin) or 'none'}"]
         env: Dict[str, str] = {}
         if run.machine is not None:
             env = {"CLAUDE_CODE_SHELL_PREFIX": BANG_PREFIX, "GALAXIA_BANG_PYTHON": sys.executable,

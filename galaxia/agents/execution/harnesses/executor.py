@@ -58,7 +58,11 @@ class Machine:
     executor's tools are called through (`url`, a tool server of its contributions) and their names' prefix there
     (`prefix`), where it works (`cwd`: its commands' first folder) and the folders it may also use (`other_folders`), what
     its commands' environment has of its own over the executor's (`env`: who the agent is, its platform); its
-    harness's name and version (`harness`, `version`: whose translation serves it, and as which version's)."""
+    harness's name and version (`harness`, `version`: whose translation serves it, and as which version's); whether its
+    harness's own machine tools are served (`own_tools`: false where the agent reaches its machine through
+    galaxia_exec alone, the settings' `[agents] machine_tools` -- Claude Code given no stand-ins, Codex's commands and
+    writes refused: DESIGN.md, "Step 33", 33.5), and the name its model calls galaxia_exec by (`exec_name`: Codex's
+    code mode's `tools.mcp__ag_apps__galaxia_exec`), which a refusal names."""
     agent: str
     url: str
     prefix: str
@@ -67,6 +71,8 @@ class Machine:
     other_folders: List[str] = field(default_factory=list)
     env: Dict[str, str] = field(default_factory=dict)
     version: str = ""
+    own_tools: bool = True
+    exec_name: str = "galaxia_exec"
 
     def as_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -78,7 +84,8 @@ class Machine:
         others = [f for f in data.get("other_folders") or [] if isinstance(f, str)]
         env = {str(k): str(v) for k, v in (data.get("env") or {}).items()} if isinstance(data.get("env"), dict) else {}
         return cls(data["agent"], data["url"], data["prefix"], data["cwd"], str(data.get("harness") or ""), others,
-                   env, str(data.get("version") or ""))
+                   env, str(data.get("version") or ""), data.get("own_tools") is not False,
+                   str(data.get("exec_name") or "galaxia_exec"))
 
 
 def _path(home: str, agent: str) -> str:

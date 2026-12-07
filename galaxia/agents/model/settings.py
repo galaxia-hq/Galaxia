@@ -11,7 +11,11 @@ KEYS, the one place that maps them):
                       (the runtime's CHAT_MODES; anything else: the runtime's default) -- and `subagents` (step 26),
                       how an agent starts a subagent: "actors" (SUBAGENTS' first, the default), as an actor, through
                       the platform's tools, its harness's own subagent tools off; "harness", with its harness's own
-                      tools (anything else: DEFAULT_SUBAGENTS); read at each launch
+                      tools (anything else: DEFAULT_SUBAGENTS); read at each launch -- and `machine_tools` (DESIGN.md,
+                      "Step 33", 33.5), how an agent given an executor reaches its machine: "galaxia_exec"
+                      (MACHINE_TOOLS' first, the default), through galaxia_exec alone, its harness's own machine tools
+                      not given it (Claude Code's stand-ins) or refused (Codex's commands and writes); "harness", its
+                      harness's own as well (anything else: DEFAULT_MACHINE_TOOLS); read at each launch
     StartSettings     [cli] (step 21: [start]): `group`, the group `galaxia <harness>` files a run into when none is
                       named (today's key `gatherer`; "." one per session); `detach_key`, the key that detaches a
                       terminal attached to an agent (`galaxia <harness>`, `galaxia attach`): "ctrl-\\" (DETACH_KEYS'
@@ -38,6 +42,13 @@ SUBAGENTS_ACTORS, SUBAGENTS_HARNESS = SUBAGENTS
 #: How agents start subagents where the settings say nothing (or what no value of SUBAGENTS is): as actors, since the
 #: live checks of step 26.4.
 DEFAULT_SUBAGENTS = SUBAGENTS_ACTORS
+#: [agents] machine_tools' values (DESIGN.md, "Step 33", 33.5): an agent's machine reached through galaxia_exec alone;
+#: or its harness's own machine tools too, as before. The user's word (2026-12-07): galaxia_exec alone, the harness's
+#: own kept as this setting.
+MACHINE_TOOLS = ("galaxia_exec", "harness")
+MACHINE_GALAXIA_EXEC, MACHINE_HARNESS = MACHINE_TOOLS
+#: How an agent reaches its machine where the settings say nothing (or what no value of MACHINE_TOOLS is).
+DEFAULT_MACHINE_TOOLS = MACHINE_GALAXIA_EXEC
 #: The keys of a harness's section that name a class of the user's own: `class = "module:Class"` or "file.py:Class"
 #: (relative to the home), or `file = "file.py"` with `class = "Class"`.
 OWN_CLASS = ("class", "file")
@@ -46,10 +57,12 @@ OWN_CLASS = ("class", "file")
 @dataclass(frozen=True)
 class AgentSettings:
     """[platform]'s settings the runtime reads (module doc). `chat` is the value as written where it is text, else
-    None: the runtime takes it where it is one of its modes. `subagents` one of SUBAGENTS."""
+    None: the runtime takes it where it is one of its modes. `subagents` one of SUBAGENTS; `machine_tools` one of
+    MACHINE_TOOLS."""
     trust_folders: bool = True
     chat: Optional[str] = None
     subagents: str = DEFAULT_SUBAGENTS
+    machine_tools: str = DEFAULT_MACHINE_TOOLS
 
     @classmethod
     def of(cls, table: object) -> "AgentSettings":
@@ -59,9 +72,11 @@ class AgentSettings:
         section = cast(Dict[str, Any], table)
         chat = section.get("chat")
         subagents = section.get("subagents")
+        machine = section.get("machine_tools")
         return cls(trust_folders=section.get("trust_folders") is not False,
                    chat=chat if isinstance(chat, str) else None,
-                   subagents=subagents if subagents in SUBAGENTS else DEFAULT_SUBAGENTS)
+                   subagents=subagents if subagents in SUBAGENTS else DEFAULT_SUBAGENTS,
+                   machine_tools=machine if machine in MACHINE_TOOLS else DEFAULT_MACHINE_TOOLS)
 
 
 @dataclass(frozen=True)

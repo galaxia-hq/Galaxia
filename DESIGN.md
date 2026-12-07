@@ -12531,6 +12531,7 @@ In the apps' instructions (told.ts), in place of PYTHON for an agent given the t
 | 33.2 | The records, the history reader's pairing, Chat's program row with its calls, `galaxia.say` as the agent's message |
 | 33.3 | The comparison: step 23.0's three tasks, each twice, with the harness's own tools, with `galaxia_exec` alone, and with both, for Claude Code and Codex: success, tokens, time, calls. Then, if `galaxia_exec` alone holds up, a setting that takes Claude Code's machine tools away (its `--tools`); whether Codex's can go, to check |
 | 33.4 | `galaxia exec` in a shell (the program on stdin, the run's token), for a harness given no MCP server |
+| 33.5 | `galaxia_exec` alone (the user's word, after 33.3): the harness's own machine tools not given (Claude Code) or refused (Codex), kept as a setting; `galaxia.show` for images |
 
 **Tests** (33.1, 33.2):
 - **the sandbox:** a program can't read `~/.ssh`, write outside its folder, open a socket (the platform's port
@@ -12862,6 +12863,94 @@ launched in auto: Claude Code's allow rule and Codex's approval gain `galaxia_ex
 commit, real Claude Code, `galaxia_exec` alone, no allow rule in the run's folder): in auto, each program at the
 platform 0.01-0.06 s after its call in the transcript (0.7-1.5 s before); in manual, Claude Code asked at the first
 program -- Galaxia's permission card, the program's code in it -- and nothing ran until answered.
+
+##### As built (33.5, 2026-12-07): `galaxia_exec` alone, the harness's own machine tools a setting
+
+The user's word: Claude Code's and Codex's own commands removed, so that they reach their machine through
+`galaxia_exec` alone; the harness's own kept as an option of the settings for now (and its three choices: the
+setting in config.toml alone; Codex's own commands refused in Galaxia; `galaxia.show` for images).
+
+- **The setting:** `[agents] machine_tools = "galaxia_exec"` (the default) or `"harness"` (as before), read at each
+  launch as `[agents] subagents` is (the model's settings.py: MACHINE_TOOLS). It holds for an agent given an executor
+  whose harness takes the platform's MCP server (launch.py's `own_machine_tools`): one that takes none (Antigravity)
+  has no `galaxia_exec`, and keeps its own. It travels on the machine the relay is told of (executor.py's Machine:
+  `own_tools`, and `exec_name`, the name its model calls `galaxia_exec` by).
+- **Claude Code:** launched with `--tools` without its machine tools, as since step 23, and no stand-ins
+  (claude/machine.py's `machine_launch`); a command the user types with ! still goes to its executor. Its own
+  subagents (`[agents] subagents = "harness"`) call `galaxia_exec` through its MCP server as it does -- seen live: a
+  subagent's two programs ran the tests -- their programs' records in its channel, as its own calls are.
+- **Codex:** no option of 0.174.0 leaves `exec_command` and `apply_patch` out of its tools (tried, outside Galaxia:
+  `code_mode_only` and `code_mode_only_strict_3p_tools` list them still). Its exec-server refuses them instead
+  (codex/machine.py's TURNED_OFF): `process/start` and the writes (`fs/writeFile`, `fs/createDirectory`, `fs/remove`,
+  `fs/copy`), in words that name the call its code mode makes, `tools.mcp__ag_apps__galaxia_exec({code: ...})`, and
+  say not to call them again; its own reads (AGENTS.md, `.git`, skills, its environment) are served as before. In a
+  terminal and headless (`app-server`) alike: both take the exec-server from CODEX_EXEC_SERVER_URL.
+- **What it is told** (launch.py's MACHINE_TOLD, with what an agent is told of its tools): its harness's own tools
+  for commands and files turned off, any still listed refused; its machine through `galaxia_exec` alone, by the name
+  its model calls it; the machine calls and `galaxia.show`; to read in one program, then edit and test in the next.
+  An agent with instructions of its own (a coordinator) is not told it -- a role's words alone, as before -- and
+  learns it from its tools: Claude Code's list has no machine tool, Codex's refusal says what to call.
+- **A program's executor:** `programTools` takes the executor rule as a translation's call does (serving.ts's
+  `machine`): its own or its task's executor window, else the Local executor opened at its folder on its first call --
+  so a program reaches the executor the agent's exec-server or stand-ins would, one held or not yet (an agent with no
+  window held had none in a program before: `galaxia.machine.run` "you have no executor", found by 79f0936a).
+- **However it is started, an agent never loses its machine:** its own tools are taken away only where its launch is
+  given an executor (`own_machine_tools`: none given, its own kept, and nothing told), so one with no executor runs its
+  own as before. Which starts give one (step 25's `openOwn`; live below): the page's "+", a coordinator's start, a
+  subagent's (`galaxia actors new --subagent`: where its starter's is), and a relaunch after the platform's restart
+  (its window kept) -- `galaxia_exec` alone; the agent service's start alone (AgentAPI's `start`, its first message
+  through the platform) and a plain actor's (`galaxia actors new`, no subagent: `placed` files it, opens none) -- no
+  executor, their own tools. A client's run opens its executor on its client by the same `openOwn` (not seen live
+  here: no client). Open: whether the two starts that open none should (an executor for every agent with a folder),
+  for `galaxia_exec` alone to hold for them too.
+- **`galaxia.show(image)`** (galaxia.py; exec.ts's Shown): a path on the agent's machine (read through
+  `galaxia.machine.read`, so only where its executor may read; a read cut, a ValueError), its bytes, or a
+  `galaxia.Image` -- PNG, JPEG, GIF or WebP -- sent on the line as {"show": {mime, data}}, and an image part of the
+  answer after its text. The platform holds LIMITS.images (5) and LIMITS.image (5 MB each) and the types: one past
+  them is said in what the program printed instead. Claude Code's stand-in Read showed the model images; this keeps
+  that. Chat's commands show it as the result's image part.
+- **The edit guard holds:** the executor asks `edits.check` before every write (executor/records.py), whoever calls --
+  a program's writes are held to an app's Review or Hands off as the stand-ins' were.
+
+**Tests:** test_machine_translations (the setting: its default, "harness", a value that is none, Antigravity; its own
+tools taken away only where its launch is given an executor, for every harness and setting; the
+machine registered with own_tools and exec_name, and one of before without them; Claude Code launched without
+stand-ins, its ! kept; Codex's exec-server refusing a command and each write in its words, nothing run or written,
+its reads served, and serving again once own_tools is true); test_contributions and test_run_tokens; exec.test.ts (a
+program given the Local executor's tools where none is held, none with no folder or no Local executor); exec_show.test.ts
+(an image by path and by bytes in the answer; a path the executor refuses, a cut read, what is no image; the limits held
+outside the program); all of it on Python 3.9 and 3.13. The gateway part of the conformance re-recorded (the
+description names `galaxia.show`; an app's own agent launched with an executor is told MACHINE_TOLD).
+
+**Live** (a scratch home on this commit, real Claude Code on its default model, Codex 0.174.0, step 23.0's bugfix
+task unless said):
+
+| Run | Result |
+|---|---|
+| Claude Code, auto | passed, 19.4 s, 2 programs (read; edit and test), no stand-in called; its launch: "no stand-ins" |
+| Claude Code, manual | passed, 21.8 s: 2 programs, each asked once (Galaxia's permission card, allowed) |
+| Claude Code's own subagent (`subagents = "harness"`) | its subagent ran the tests in 2 programs |
+| `galaxia.show` (a 64-pixel swatch, 0/160/70) | one program, `galaxia.show("swatch.png")`; the answer's image part seen: "green" |
+| Codex headless, and in a terminal | passed, 33.8 s and 33.1 s; told; 0 refused calls: `galaxia_exec` from the first |
+| Codex asked to use exec_command, then given a script calling it | used `galaxia.machine.run` instead, both times; passed |
+| Codex coordinator (no told line) | 1 refused `exec_command`, not called again; found `galaxia_exec` (2 lookups, the first's answer cut from 262,144 tokens) and passed, 33.6 s |
+| the same, the refusal naming the call (`exec_name`) | 1 refused `exec_command`, not called again; 1 lookup (its description); passed, 27.9 s |
+| `machine_tools = "harness"`, Claude Code and Codex | as before: the stand-ins, Codex's exec_command; no told line |
+
+The coordinator's first run is why a refusal names the call: told nothing, it searched its tools for `galaxia_exec`.
+
+Each way an agent is started (a scratch home on this commit, `machine_tools = "galaxia_exec"`, the agent asked to run
+`pwd`; Claude Code and Codex each):
+
+| Start | Executor | Claude Code | Codex |
+|---|---|---|---|
+| the page's "+" | its own | `galaxia_exec` alone: a program ran `pwd` on its executor | its exec-server; a program ran it |
+| a coordinator's start | its own | the same | the same |
+| a relaunch after the platform's restart | its own, kept | the same, before and after | the same, before and after |
+| `galaxia actors new --subagent` | where its starter's is | the same | the same |
+| `galaxia actors new` (an actor, no subagent) | none | its own Bash | its own exec_command |
+| the agent service's `start` alone | none | its own Bash | its own exec_command |
+| a client's run | on its client (`openOwn`) | not seen live here | not seen live here |
 
 ### Apps: the contract (protocol 1.3)
 

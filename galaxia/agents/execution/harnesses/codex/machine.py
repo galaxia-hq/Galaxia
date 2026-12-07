@@ -5,7 +5,10 @@ run by an executor app, through its exec-server protocol.
 ws://.../x/<agent>/exec. Codex keeps its own tools and the model sees no change; every command it runs, every file
 `apply_patch` reads and writes, its look for and read of AGENTS.md, `.git` and skills, and its environment's MCP
 configuration go through that protocol (23.0) -- `codex exec`, its interactive terminal (which runs embedded with it:
-`--no-daemon` or not) and `codex app-server` all take it from the variable.
+`--no-daemon` or not) and `codex app-server` all take it from the variable. Where the agent reaches its machine through
+galaxia_exec alone (the machine's `own_tools` false, `[agents] machine_tools`: DESIGN.md, "Step 33", 33.5), its
+commands and file writes are refused here, in words that send its model to galaxia_exec (TURNED_OFF): no option of
+Codex's leaves exec_command and apply_patch out of its tools.
 
 **ExecServer** speaks the protocol (codex-rs/exec-server, CHECKED_WITH: JSON-RPC over a WebSocket, one message a frame,
 no "jsonrpc" member) and makes each call the executor's:
@@ -80,6 +83,21 @@ CHECKED_WITH = ("0.169.1", "0.174.0")
 #: How long a pump's `output` waits for more (s), and the most bytes one `process/read` gives.
 PUMP_WAIT, READ_MOST = 20.0, 1 << 20
 NOT_FOUND, INVALID, INTERNAL, NO_METHOD, BAD_PARAMS = -32004, -32600, -32603, -32601, -32602
+#: What is refused where the agent reaches its machine through galaxia_exec alone (the machine's `own_tools` false:
+#: DESIGN.md, "Step 33", 33.5) -- Codex cannot be launched without exec_command and apply_patch (0.174.0: no option, nor
+#: code_mode_only, leaves them out) -- each method its refusal's words, which Codex hands its model, `{exec}` the name its
+#: model calls galaxia_exec by (the machine's `exec_name`: a model without the told line -- an agent with instructions
+#: of its own, a coordinator -- went looking for it otherwise): a command it starts (exec_command), a file it writes,
+#: makes, removes or copies (apply_patch); its own reads (AGENTS.md, .git, skills, its environment) are served as before.
+TURNED_OFF = {
+    "process/start": "exec_command is turned off here: run the command in a Python program with {exec} instead "
+                     "-- {exec}({{code: \"print(galaxia.machine.run('<command>')['output'])\"}}). Do not call "
+                     "exec_command again.",
+    **dict.fromkeys(("fs/writeFile", "fs/createDirectory", "fs/remove", "fs/copy"),
+                    "apply_patch and file writes are turned off here: edit files in a Python program with {exec} "
+                    "instead -- galaxia.machine.replace(path, old, new) or .write(path, content) in its code. Do not "
+                    "call apply_patch again."),
+}
 #: The executor's word for a directory, its `stat`'s and `list`'s type (apps/executor/executor/files.py): no folder of
 #: the list's.
 DIRECTORY = "folder"
@@ -369,6 +387,8 @@ class Connection:
             empty = {"layers": [], "cloudInsertionIndex": 0}
             return {"userHomeDir": uri_of(home), "codexHomeDir": uri_of(os.path.join(home, ".codex")),
                     "hostname": None, "config": empty, "requirements": empty}
+        if not self.machine.own_tools and method in TURNED_OFF:      # (galaxia_exec alone: its commands, writes refused)
+            raise Failed(INVALID, TURNED_OFF[method].format(exec=self.machine.exec_name))
         if method.startswith("process/"):
             return await self.process(method, p)
         if method.startswith("fs/"):

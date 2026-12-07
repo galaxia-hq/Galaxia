@@ -4,6 +4,8 @@
     galaxia.machine.<tool>(**args)        your machine's, through your executor: run, read, write, replace, grep, ...
     galaxia.actors.<call>(**args)         the other agents: list, send, new, wait, ...
     galaxia.say(text, type)               chat_say: a message to the user, shown in Chat when the program ends
+    galaxia.show(image)                   an image (a path on your machine, its bytes, a galaxia.Image) shown to you:
+                                          it comes back with what the program printed
     galaxia.call("<name>", {...})         any of them by its MCP name
     galaxia.tools()                       the names of every one you may call
 
@@ -25,8 +27,9 @@ line protocol, under the watcher (watch.py) that holds its limits from outside. 
 the program, the tools the agent may call -- and, on Linux, the run puts on the filter that refuses starting a process
 (the kernel's to hold, once on) before the program's first line. Its stdout carries {"id", "tool", "args"}, a call -- answered on its stdin by {"id", "result": {content,
 isError}} (or {"id", "error"}): the platform calls it as the agent whose galaxia_exec call this is, as that agent's own
--- and {"print": text}, what the program printed (its fds 1 and 2 a pipe of the run's). Standard library only, Python
-3.9 on (sandbox.ts's OLDEST).
+-- and {"print": text}, what the program printed (its fds 1 and 2 a pipe of the run's), and {"show": {mime, data}}, an
+image galaxia.show gives (base64: the platform holds its limits and puts it in the answer). Standard library only,
+Python 3.9 on (sandbox.ts's OLDEST).
 """
 
 import base64
@@ -42,7 +45,7 @@ import traceback
 import types
 from typing import Any, Callable, Dict, List, Optional
 
-__all__ = ["ToolError", "Image", "app", "machine", "actors", "say", "call", "tools"]
+__all__ = ["ToolError", "Image", "app", "machine", "actors", "say", "show", "call", "tools"]
 
 #: Where the platform's answers come (stdin), and where the run's messages go: its stdout as it started (the run's
 #: `_main` puts the program's own fds 1 and 2 on a pipe of its own).
@@ -238,6 +241,46 @@ def say(text: str, type: str = "progress_update") -> Any:
     """chat_say: tell the user `text` (`type` persistent_message or progress_update), shown in Chat when the program
     ends, beside its calls (the platform's records of them: DESIGN.md "Step 33", 7)."""
     return call(SAY, {"text": text, "type": type})
+
+
+#: The images galaxia.show takes (the platform's agents/exec.ts's IMAGE_TYPES), known by their first bytes.
+_MAGIC = ((b"\x89PNG\r\n\x1a\n", "image/png"), (b"\xff\xd8\xff", "image/jpeg"), (b"GIF87a", "image/gif"),
+          (b"GIF89a", "image/gif"))
+
+
+def _image_type(data: bytes) -> Optional[str]:
+    for magic, kind in _MAGIC:
+        if data.startswith(magic):
+            return kind
+    return "image/webp" if data[:4] == b"RIFF" and data[8:12] == b"WEBP" else None
+
+
+def show(image: Any, mime: Optional[str] = None) -> None:
+    """Show yourself an image (PNG, JPEG, GIF or WebP): it comes back to you with what the program printed, as an image
+    you see. `image` a path on your machine -- read through galaxia.machine.read, so only where your executor may read
+    -- its bytes, or a galaxia.Image (a tool's). The platform holds how many and how big (an image past them is said in
+    what comes back instead); not an image of those types, a ValueError; a read refused, a galaxia.ToolError."""
+    if isinstance(image, Image):
+        data, kind = image.data, mime or image.mime
+    elif isinstance(image, (bytes, bytearray)):
+        data = bytes(image)
+        kind = mime or _image_type(data)
+    elif isinstance(image, (str, os.PathLike)):
+        where = os.fspath(image)
+        got = call(machine_tool("read"), {"path": where})
+        if not isinstance(got, dict) or not isinstance(got.get("content"), str):
+            raise ToolError("galaxia.show: {} did not read as a file".format(where))
+        if got.get("cut"):
+            raise ValueError("galaxia.show: {} is larger than one read shows ({} bytes past it)".format(where,
+                                                                                                    got["cut"]))
+        content = got["content"]
+        data = base64.b64decode(content) if got.get("encoding") == "base64" else content.encode("utf-8")
+        kind = mime or _image_type(data)
+    else:
+        raise TypeError("galaxia.show: a path, bytes or a galaxia.Image, not {}".format(type(image).__name__))
+    if kind not in [k for _, k in _MAGIC] + ["image/webp"]:
+        raise ValueError("galaxia.show: not a PNG, JPEG, GIF or WebP image")
+    _send({"show": {"mime": kind, "data": base64.b64encode(data).decode("ascii")}})
 
 
 def tools() -> List[str]:
