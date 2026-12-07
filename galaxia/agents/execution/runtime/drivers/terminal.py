@@ -39,6 +39,7 @@ TERM_KEEP = 512 * 1024             # how much of a terminal's output is kept, fo
 PASTE_ENTER = 0.15                 # after a message is pasted into a terminal, how long before its Enter
 CLEAR_GAP = 0.2                    # after Claude Code's input box is emptied (Ctrl+C), how long before a message is pasted
 STOP_KEYS = ("\x1b", "\x03")       # keys that stop a turn: Esc, Ctrl+C
+ESC = STOP_KEYS[0]
 KEYS_GAP = 0.1                     # around the platform's own keys (a paste, an answer): a stop key typed is kept this far off
 HOLD_MAX = 10.0                    # a stop key held while the platform's own keys go in, at most this long
 ANSWER_GAP = 0.3                   # between the keys of an answer typed into a dialog: several at once are one input to it
@@ -112,6 +113,12 @@ class Terminal(ptys.Pty):
         self.ready_lock = threading.Lock()
         self.box_seen = 0.0             # since when its message box has had the keys, until then; 0: it has not now
         self.prompt: Optional[str] = None    # the message it was started with
+        self.first: Optional[str] = None     # its first message, while it waits to be typed (runner.py's
+        #                                 `_first_message`): None once typed, or taken back (`take_pending`)
+        self.held: List[str] = []       # messages from a view that wait -- for its harness to start, or behind the one
+        #                                 before them -- to be typed in order (runner.py's `_hold_message`)
+        self.held_lock = threading.Lock()
+        self.draining = False           # a thread of its runner's types its first message or what is held (`_type_held`)
         self.restart = False            # started again once it ends, as its harness ends to update itself (a pick's)
         self.drafted = 0                # characters the reader typed into its input box and has not sent (`drafted`)
         self.kept = False               # put away: its end is kept
@@ -127,6 +134,25 @@ class Terminal(ptys.Pty):
     def tell(self) -> None:
         """The page told: what it shows of this terminal changed."""
         self.on_change(self.group or "", self.session_id)
+
+    def take_held(self) -> List[str]:
+        """What is held (`held`), taken: none held after."""
+        with self.held_lock:
+            got, self.held = self.held, []
+        return got
+
+    def take_first(self) -> Optional[str]:
+        """Its first message (`first`), taken as it is typed: None where it was taken back meanwhile."""
+        with self.held_lock:
+            got, self.first = self.first, None
+        return got
+
+    def take_pending(self) -> List[str]:
+        """Every message the platform has yet to type into it, taken: its first (`first`), then what is held."""
+        with self.held_lock:
+            got = ([self.first] if self.first is not None else []) + self.held
+            self.first, self.held = None, []
+        return got
 
     def note(self, line: str) -> None:
         """A line of the platform's own in its log (sessions.py's `log_path`), as its start and end are written; none
@@ -463,7 +489,21 @@ class Terminal(ptys.Pty):
         if data in STOP_KEYS and (self.answering or self.keying > time.time() or self.ahead() or self.unsent()):
             threading.Thread(target=self._type_after, args=(data,), name="ag-stop-key", daemon=True).start()
             return
+        if self.at_start(data):
+            return
         self.type_now(data)
+
+    def at_start(self, data: str) -> bool:
+        """Whether `data`, about to be typed, is Esc while its harness has not started -- its box never with the keys
+        READY_SECONDS (`ready`), no turn begun since its terminal started (`began`) -- so at a screen it shows as it
+        starts, where Esc answers it: Claude Code's folder trust quits on it, Codex's update menu skips. Not typed then,
+        noted: that screen is answered from its Chat card (or other keys); the platform's own Esc (Chat's) means "stop",
+        and once its harness has started it goes in as before."""
+        if data != ESC or not self.reads_box() or self.ready or self.began(self.since):
+            return False
+        self.note("Esc typed from the page before its harness started: not typed -- at the screen it shows as it starts, "
+                  "Esc may answer it (Claude Code's folder trust: it quits); that is answered from its Chat card")
+        return True
 
     def unsent(self) -> bool:
         """Whether the harness has yet to start on the message the platform gave it, up to HOLD_MAX after: one it pasted,
@@ -475,9 +515,10 @@ class Terminal(ptys.Pty):
             return True
         return bool(self.pasted) and now - self.pasted < HOLD_MAX and self.box() == Box.HOLDS
 
-    def began(self) -> bool:
+    def began(self, since: Optional[float] = None) -> bool:
         """Whether the harness has begun the turn of the message it was started with, so a stop key stops it: the turn's
-        first call has come in -- the hook's `model_call` of a turn in the session's channel since it started, recorded
+        first call has come in -- the hook's `model_call` of a turn in the session's channel since it started (`since`:
+        since then instead; `at_start` asks since its terminal started), recorded
         as the call comes in, before ag reads for it (seconds, on a busy group). True where that is not known (no
         session for it now)."""
         s = self.row()
@@ -487,12 +528,12 @@ class Terminal(ptys.Pty):
         conn = store.group_db(s.group)
         if conn is None:
             return False
-        since = datetime.fromtimestamp(self.prompted, timezone.utc).isoformat()
+        after = datetime.fromtimestamp(self.prompted if since is None else since, timezone.utc).isoformat()
         try:
             got = conn.execute(
                 f"SELECT 1 FROM events e JOIN event_types y ON y.event_type_id = e.event_type_id WHERE y.name = 'model_call' "
                 f"AND ifnull(e.{agent_log.CHANNEL}, '') = ? AND e.inserted_at >= ? "
-                f"AND json_extract(e.payload_json, '$.kind') = 'turn' LIMIT 1", (self.session_id, since)).fetchone()
+                f"AND json_extract(e.payload_json, '$.kind') = 'turn' LIMIT 1", (self.session_id, after)).fetchone()
         except sqlite3.Error:
             return False
         finally:
@@ -504,6 +545,8 @@ class Terminal(ptys.Pty):
         while (self.answering or self.keying > time.time() or self.ahead() or self.unsent()) and time.time() < end:
             time.sleep(0.05)
         time.sleep(KEYS_GAP)
+        if self.at_start(data):
+            return
         try:
             self.type_now(data)
         except SessionError:

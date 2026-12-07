@@ -192,6 +192,18 @@ class SessionsBase(unittest.TestCase):
         held = (started or self.s).runners.get(sid)
         return held.terminal if held is not None else None
 
+    def ready(self, sid):
+        """Until the session's terminal has its harness started (its `ready`: its message box with the keys
+        READY_SECONDS on end), as a reader finds it after a moment: a message sent before then is held, typed once it
+        is (runner.py's `_hold_message`), not typed or refused at once."""
+        def got():
+            t = self.term(sid)
+            if t is None:
+                return False
+            t.watch_ready()                                  # (the fake's screen quiet once its box is drawn)
+            return t.ready
+        self.until(got)
+
     def agent(self, sid):
         """The session's agent run headless (drivers/headless.py's), while its runner has one."""
         held = self.s.runners.get(sid)
@@ -474,6 +486,7 @@ class TerminalTest(SessionsBase):
     def started(self, sid, cols=120, rows=32):
         self.s.terminal(sid, cols, rows)
         self.until(lambda: "fake terminal" in self.screen(sid))
+        self.ready(sid)
 
     def test_nothing_reaches_its_number_once_it_is_gone(self):
         """Once the terminal has ended, a late write -- a paste's Enter, typed a moment after the paste -- or a resize
@@ -839,7 +852,7 @@ class ChatTerminalTest(SessionsBase):
         while the harness starts up, it lets the key go by -- the key waits until the turn's first call (`_began`)."""
         sid = self.s.create("g", self.work, harness="claude").id
         began = []
-        with unittest.mock.patch.object(terminal.Terminal, "began", lambda t: len(began) > 0):
+        with unittest.mock.patch.object(terminal.Terminal, "began", lambda t, since=None: len(began) > 0):
             self.s.send(sid, "hello")
             self.until(lambda: "fake terminal" in self.screen(sid))
             self.s.type(sid, "\x1b")
@@ -1130,6 +1143,7 @@ class ChatBoxTest(SessionsBase):
         sid = self.s.create("g", self.work, harness=harness).id
         self.s.terminal(sid, 100, 30)
         self.until(lambda: self.term(sid).box() == Box.EMPTY)
+        self.ready(sid)
         return sid
 
     def shows(self, sid, data):

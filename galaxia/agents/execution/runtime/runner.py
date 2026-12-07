@@ -39,7 +39,7 @@ from galaxia.agents.execution.runtime import actions, answers, facts, launch, ru
 from galaxia.agents.execution.runtime.drivers import held
 from galaxia.agents.execution.runtime.drivers.headless import HeadlessAgent
 from galaxia.agents.execution.runtime.drivers.later import Later
-from galaxia.agents.execution.runtime.drivers.terminal import Terminal
+from galaxia.agents.execution.runtime.drivers.terminal import STOP_KEYS, Terminal
 from galaxia.agents.execution.runtime.errors import NotAtBox, SessionError
 from galaxia.utils.terminal import ptys
 from galaxia.agents.execution.runtime import agents
@@ -235,7 +235,7 @@ class Runner:
             if shown.get("options"):
                 asks += f" (its choices: {', '.join(str(o) for o in shown['options'])})"
             return {"terminal": True, "cols": size[0], "rows": size[1], "fullscreen": t.fullscreen,
-                    "starting": starting or not t.ready, "queued": 0,
+                    "starting": starting or not t.ready, "queued": len(t.held),
                     "typed": time.time() if t.drafted or t.answering else (t.typed or None),
                     "ready": bool(t.ready) and not shown, "asks": asks}
         if a is not None and a.running():
@@ -289,6 +289,11 @@ class Runner:
         if opens:                                    # outside the lock: an idle agent's end is recorded by its reader
             return self.open_terminal(cols, rows, fullscreen, prompt=text)
         t, s = self.terminal, self.row()             # its terminal, open: typed only into its message box
+        if t is not None and t.exited is None and s is not None and self._holds_messages(t):
+            with self.lock:                          # its harness not started, or messages before it wait: held
+                if self.terminal is t and t.exited is None:
+                    self._hold_message(t, text)
+                    return self.listed()
         clear = t.at_box(s) if t is not None and t.exited is None and s is not None else None   # (outside the lock:
         #                                                                                       it may wait on its screen)
         with self.lock:
@@ -441,11 +446,12 @@ class Runner:
                 tools = launch.taken_tools(self.registry.contributions.launch(row.session()), row) if prompt else []
                 t = self._start_terminal(row, cols, rows, fullscreen, prompt, typed_later=bool(tools))
                 if tools:                            # typed in once its tools are there, not on its command line
+                    t.draining, t.first = True, prompt   # (what is sent meanwhile held, typed after it: `_hold_message`)
                     threading.Thread(target=self._first_message, args=(t, prompt, tools), daemon=True).start()
-            else:                                    # open already (opened meanwhile): the prompt typed into it, once
-                self.resize(cols, rows)              # its message box has the keys, as a first message is
+            else:                                    # open already (opened meanwhile): the prompt held, typed once its
+                self.resize(cols, rows)              # message box has the keys, after any before it (`_hold_message`)
                 if prompt:
-                    threading.Thread(target=self._first_message, args=(self.terminal, prompt, []), daemon=True).start()
+                    self._hold_message(self.terminal, prompt)
             return self.listed()
 
     def type(self, data: str) -> None:
@@ -453,7 +459,9 @@ class Runner:
         t = self.terminal
         if t is None:
             raise SessionError("the session has no terminal open")
-        t.type(data)
+        if data in STOP_KEYS:                        # what it has yet to type taken back -- its first message, what is
+            self._unsent(t, t.take_pending(), "a key that stops a turn was typed from the page")   # held: "stop"
+        t.type(data)                                 # (Esc before its harness has started: not typed, its driver's `type`)
 
     def resize(self, cols: int, rows: int) -> None:
         """The registry's `resize`: its terminal's new size, its process told."""
@@ -715,27 +723,17 @@ class Runner:
             now = time.time()
             return [server.url for server in tools
                     if not t.since <= (self.registry.contributions.listed(s.session(), server) or 0) <= now - TOOLS_TAKEN]
-        reads = t.reads_box()
         shown = None                                 # when its box first had the keys, its harness started
-        noted = None                                 # the dialog or menu it was last noted waiting on
-        clear: Optional[bool] = None                 # (at its box: True, the box to be emptied first)
+        noted: List[Optional[str]] = [None]          # the dialog or menu it was last noted waiting on
         while True:
             s = self.row()
             if s is None or t.exited is not None or self.terminal is not t:
                 return                               # closed meanwhile, or another terminal has it
-            if reads and not t.ready:
-                t.watch_ready()                      # (its screen may have gone quiet once its box was drawn)
-            waits = reads and not t.ready            # its harness not started: what it shows not its box yet
-            if not waits:
-                try:
-                    clear = t.at_box(s)
-                except NotAtBox:
-                    waits = True
-            if waits:
-                on = (t.shown or {}).get("title")
-                if on and on != noted:
-                    noted = on
-                    t.note(f"its first message waits: its terminal shows {on!r}")
+            if t.first is None:                      # taken back (`type`): what is held after it, if any
+                self._type_held(t)
+                return
+            at, clear = self._at_started_box(t, s, noted, "its first message")
+            if not at:
                 time.sleep(BOX_POLL)
                 continue
             shown = shown or time.time()
@@ -746,11 +744,102 @@ class Runner:
         with self.lock:
             if self.terminal is not t or t.exited is not None:
                 return
-            t.paste(text, clear=bool(clear))
+            taken_back = t.take_first() is None      # (Esc from the page meanwhile: `type`)
+            if not taken_back:
+                t.paste(text, clear=bool(clear))
+        if taken_back:
+            self._type_held(t)
+            return
         t.note(f"its tools not listed {TOOLS_WAIT:g}s after its message box showed ({', '.join(missing)}): the "
                f"message sent without them" if missing else
-               f"its tools listed {time.time() - t.since:.2f}s after its start: the message sent" if tools else
-               "its message box had the keys: the message sent")
+               f"its tools listed {time.time() - t.since:.2f}s after its start: the message sent")
+        self._type_held(t)                           # then what was sent meanwhile, in order
+
+    def _at_started_box(self, t: Terminal, s: Agent, noted: List[Optional[str]], what: str
+                        ) -> Tuple[bool, Optional[bool]]:
+        """One look for a message the platform types once its harness has started (`_first_message`, `_type_held`):
+        (True, `at_box`'s answer) where its harness has started (its terminal's `ready`, watched here too: its screen
+        may have gone quiet once its box was drawn) and its message box has the keys; else (False, None) -- a dialog or
+        a menu it shows noted in its log once each (`noted`: the last one; `what`: what waits on it). A harness with no
+        rule for its box (`reads_box`): at once, `at_box` saying nothing (None)."""
+        reads = t.reads_box()
+        if reads and not t.ready:
+            t.watch_ready()
+        if not reads or t.ready:
+            try:
+                return True, t.at_box(s)
+            except NotAtBox:
+                pass
+        on = (t.shown or {}).get("title")
+        if on and on != noted[0]:
+            noted[0] = on
+            t.note(f"{what} waits: its terminal shows {on!r}")
+        return False, None
+
+    def _holds_messages(self, t: Terminal) -> bool:
+        """Whether a message sent now to the terminal `t` is held (`_hold_message`), not typed or refused: its harness has not
+        started (its terminal's `ready`: its box not seen with the keys READY_SECONDS on end -- blank, being drawn, or
+        at a menu it shows as it starts, its update, a folder's trust), or a message before it waits to be typed
+        (its first, or one held). Once it has started, a menu or a dialog of the reader's own refuses it (`at_box`)."""
+        if t.reads_box() and not t.ready:
+            t.watch_ready()
+        with t.held_lock:
+            return t.draining or bool(t.held) or (t.reads_box() and not t.ready)
+
+    def _hold_message(self, t: Terminal, text: str) -> None:
+        """`text` held for the terminal `t`, typed after what waits before it once its message box has the keys
+        (`_type_held`, on a thread of its own unless one types for it already): Chat's view has it as sent and not yet
+        had (`sent`); a key that stops a turn, typed from the page, takes it back (`type`); its terminal ending
+        first, it is not sent -- unless its harness ended to update itself, where it goes to the terminal started
+        again (`_restart`)."""
+        with t.held_lock:
+            t.held.append(text)
+            start = not t.draining
+            t.draining = True
+        t.note("a message held, to be typed once its harness has started and the messages before it have gone in")
+        if start:
+            threading.Thread(target=self._type_held, args=(t,), name="ag-held", daemon=True).start()
+
+    def _type_held(self, t: Terminal) -> None:
+        """What is held for the terminal `t` (`_hold_message`), typed one at a time, in order, each once its harness has
+        started and its message box has the keys (`_at_started_box`; `at_box` waits for the one before to have gone in);
+        no tools waited for. Until none is held, or its terminal is gone -- what is held then its end's (`_follow_terminal`, `_restart`)."""
+        noted: List[Optional[str]] = [None]
+        while True:
+            s = self.row()
+            if s is None or t.exited is not None or self.terminal is not t:
+                return
+            with t.held_lock:
+                if not t.held:
+                    t.draining = False
+                    return
+            at, clear = self._at_started_box(t, s, noted, "a held message")
+            if not at:
+                time.sleep(BOX_POLL)
+                continue
+            with self.lock:
+                if self.terminal is not t or t.exited is not None:
+                    return
+                with t.held_lock:
+                    text = t.held.pop(0) if t.held else None
+                if text is not None:
+                    t.paste(text, clear=bool(clear))
+            if text is not None:
+                t.note("a held message sent")
+
+    def _unsent(self, t: Terminal, texts: List[str], why: str) -> None:
+        """Messages that were held for the terminal `t` and are not sent (`why`): out of what Chat's view has as sent
+        and not yet had (`sent`), and said in its log."""
+        if not texts:
+            return
+        with self.lock:
+            for text in texts:
+                m = next((m for m in reversed(self.sent) if m.text == text.strip()), None)
+                if m is not None:
+                    self.sent.remove(m)
+        n = len(texts)
+        t.note(f"{n} waiting message{'' if n == 1 else 's'} not sent: {why}")
+        self._changed(self._now("group") or t.group or "")
 
     def _follow_terminal(self, t: Terminal) -> None:
         """Its terminal's reader: what it prints, until it exits (its driver's `follow`); then its end recorded. Not
@@ -764,6 +853,8 @@ class Runner:
         with self.lock:
             closing = self.registry.closing
             t.log.write(f"--- {sessions.timestamp()} terminal exited {code}\n")
+            if not (t.restart and code == 0 and not closing):   # (an update's: carried to the next, `_restart`)
+                self._unsent(t, t.take_pending(), "its terminal ended")
             t.log.close()
             if self.terminal is not t:
                 return
@@ -779,11 +870,20 @@ class Runner:
         harness ended it to update itself, at a pick of the reader's (`_pick`'s `restarts`): the message, not sent
         before it ended, goes this time. Through the registry, as a command."""
         size = (t.screen.cols, t.screen.rows) if t.screen is not None else (120, 32)
+        held = t.take_held()                         # what was held for it, after its message
         try:
             self.registry.terminal(self.session_id, *size, fullscreen=t.fullscreen, prompt=t.prompt)
         except SessionError as exc:
             with open(sessions.log_path(self.session_id), "a", encoding="utf-8") as log:
-                log.write(f"--- {sessions.timestamp()} not started again after its update: {exc}\n")
+                log.write(f"--- {sessions.timestamp()} not started again after its update: {exc}"
+                          f"{f' -- {len(held)} held messages not sent' if held else ''}\n")
+            self._unsent(t, held, "its terminal was not started again")
+            return
+        with self.lock:
+            again = self.terminal
+            for text in held:
+                if again is not None and again is not t:
+                    self._hold_message(again, text)
 
     # -- its agent run headless
 

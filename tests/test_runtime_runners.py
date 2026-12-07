@@ -30,6 +30,7 @@ class RunnersBase(SessionsBase):
         sid = self.s.create("g", self.work, harness="claude").id
         self.s.terminal(sid, 100, 30)
         self.until(lambda: self.term(sid) is not None and self.term(sid).box() == Box.EMPTY)
+        self.ready(sid)
         return sid
 
     def stuck_at_box(self, sid):

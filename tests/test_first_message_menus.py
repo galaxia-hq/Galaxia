@@ -1,5 +1,6 @@
 """A terminal's first message never typed into a menu, a dialog, or a screen that does not say (runner.py's
-`_first_message`, the terminal driver's `at_box` and `watch_ready`), on harnesses' starts as recorded live: Codex 0.169.1
+`_first_message`, the terminal driver's `at_box` and `watch_ready`) -- nor a message sent before its harness has started,
+held then (`_hold_message`) -- on harnesses' starts as recorded live: Codex 0.169.1
 offering its update, its screen cleared to draw the menu again when its terminal's size changed (codex 2026-12-07: the
 message's Enter, typed then, picked "Update now" and updated the user's Codex), and the empty composer it draws for a
 moment between two of its screens; Claude Code 2.1.337's folder-trust question, drawn again at each size."""
@@ -18,11 +19,12 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 from galaxia.agents.execution.harnesses.base import Box  # noqa: E402
-from galaxia.agents.execution.runtime import runner  # noqa: E402
+from galaxia.agents.execution.runtime import runner, sessions  # noqa: E402
 from galaxia.agents.execution.runtime.drivers import terminal  # noqa: E402
 from galaxia.agents.execution.runtime.errors import NotAtBox  # noqa: E402
-from galaxia.agents.model.ports import ToolServer  # noqa: E402
+from galaxia.agents.model.ports import Contributions, ToolServer  # noqa: E402
 from galaxia.utils.terminal.screen import Screen  # noqa: E402
+from test_platform_sessions import FakeContributions, SessionsBase  # noqa: E402
 
 FIXTURES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "galaxia", "agents", "execution",
                         "harnesses")
@@ -88,8 +90,11 @@ class Waiting:
         self.t, self.pasted = t, []
         t.paste = lambda text, clear=False: self.pasted.append((text, clear))
         row = SimpleNamespace(harness=harness, group="g", id="s1", session=lambda: "s1")
-        self.runner = SimpleNamespace(terminal=t, lock=threading.Lock(), row=lambda: row,
-                                      registry=SimpleNamespace(contributions=SimpleNamespace(listed=lambda s, x: None)))
+        self.runner = runner.Runner.__new__(runner.Runner)          # its runner's methods, the rest stood in for
+        self.runner.terminal, self.runner.lock, self.runner.sent = t, threading.RLock(), []
+        self.runner.row = lambda: row
+        self.runner.registry = SimpleNamespace(contributions=SimpleNamespace(listed=lambda s, x: None))
+        t.draining, t.first = True, "hello"                        # (as `open_terminal` starts it)
         self.patches = [mock.patch.object(terminal, "READY_SECONDS", 0.3), mock.patch.object(runner, "TOOLS_WAIT", 0.3),
                         mock.patch.object(runner, "BOX_POLL", 0.02), mock.patch.object(terminal, "BOX_SETTLE", 0.05)]
         for p in self.patches:
@@ -252,6 +257,161 @@ class FirstMessageTest(unittest.TestCase):
         while not w.pasted and time.time() < deadline:
             time.sleep(0.02)
         self.assertEqual(w.pasted, [("hello", False)])
+
+
+@unittest.skipUnless(sessions.TERMINALS, "a terminal needs a Unix pseudo-terminal")
+class HeldTest(SessionsBase):
+    """A message sent to an open terminal before its harness has started -- its box not yet with the keys a moment,
+    being drawn, at a menu it shows as it starts -- or while one before it waits to be typed: held, typed in order once
+    it has started (runner.py's `_hold_message`); taken back by a key that stops a turn -- the first message too, while
+    it waits -- and Esc then not typed while its harness has not started (at Claude Code's folder trust it quits); not
+    sent if its terminal ends first, unless its harness ended to update itself. The fake draws Claude Code's box, empty."""
+
+    AT = "http://127.0.0.1:9/mcp/0123456789abcdef"
+
+    def setUp(self):
+        super().setUp()
+        self.chat(None)
+
+    def typed(self):
+        return "".join(x.get("typed", "") for x in self.logged()) if os.path.exists(self.log) else ""
+
+    def opened(self):
+        """A session with its terminal open, its box drawn, its harness not started yet (`ready`)."""
+        sid = self.s.create("g", self.work, harness="claude").id
+        self.s.terminal(sid, 100, 30)
+        self.until(lambda: self.term(sid) is not None and self.term(sid).box() == Box.EMPTY)
+        self.assertFalse(self.term(sid).ready)
+        return sid
+
+    def shows(self, sid, data):
+        t = self.term(sid)
+        with t.screen_lock:
+            t.screen.feed(data)
+
+    def noted(self, sid, words):
+        def got():
+            with open(sessions.log_path(sid)) as fh:
+                return words in fh.read()
+        self.until(got)
+
+    def sent(self, sid):
+        """What Chat's view has as sent and not yet had (the runner's `sent`)."""
+        return [m.text for m in self.s.runners[sid].sent]
+
+    def test_held_then_typed_once_it_has_started(self):
+        sid = self.opened()
+        self.s.send(sid, "early")                            # not refused, not typed yet
+        self.assertNotIn("early", self.typed())
+        self.assertEqual(self.term(sid).held, ["early"])
+        self.assertIn("early", self.sent(sid))
+        self.until(lambda: "\x1b[200~early\x1b[201~\r" in self.typed())
+        self.assertTrue(self.term(sid).ready)
+        self.noted(sid, "a held message sent")
+
+    def test_held_at_a_menu_as_it_starts_refused_at_one_once_started(self):
+        sid = self.opened()
+        self.shows(sid, b"\x1b[?25l")                       # a menu it shows as it starts has the keys
+        self.s.send(sid, "early")
+        time.sleep(1.5)
+        self.assertNotIn("early", self.typed())
+        self.shows(sid, b"\x1b[?25h")                       # answered: its box
+        self.until(lambda: "\x1b[200~early\x1b[201~\r" in self.typed())
+        self.until(lambda: not self.term(sid).draining)
+        self.shows(sid, b"\x1b[?25l")                       # a dialog, once started: refused, as before
+        with self.assertRaises(sessions.NotAtBox):
+            self.s.send(sid, "later")
+        self.assertEqual(self.term(sid).held, [])
+
+    def test_in_order_after_its_first_message(self):
+        given = FakeContributions(Contributions(tools=[ToolServer("fake-tools", self.AT)]))
+        self.s.contributions = given
+        sid = self.s.create("g", self.work, harness="claude").id
+        self.s.send(sid, "first")                            # opens its terminal: typed once its tools are listed
+        self.until(lambda: self.term(sid) is not None and self.term(sid).box() == Box.EMPTY)
+        self.s.send(sid, "second")
+        self.ready(sid)
+        time.sleep(0.3)
+        self.assertEqual(self.typed(), "")                   # neither, its tools not listed
+        given.list_tools(self.AT)
+        self.until(lambda: self.typed() == "\x1b[200~first\x1b[201~\r\x1b[200~second\x1b[201~\r")
+
+    def test_esc_before_it_has_started_takes_back_what_is_held_and_is_not_typed(self):
+        sid = self.opened()
+        self.shows(sid, b"\x1b[?25l")                       # a screen it shows as it starts has the keys
+        self.s.send(sid, "early")
+        self.s.type(sid, "\x1b")
+        self.noted(sid, "1 waiting message not sent: a key that stops a turn was typed from the page")
+        self.noted(sid, "Esc typed from the page before its harness started: not typed")
+        self.assertEqual((self.term(sid).held, self.sent(sid)), ([], []))
+        self.shows(sid, b"\x1b[?25h")                       # answered from its card: its box
+        self.ready(sid)
+        time.sleep(0.5)
+        self.assertEqual(self.typed(), "")                   # neither the message nor the Esc
+        self.s.type(sid, "\x1b")                             # once started: typed, as before
+        self.until(lambda: self.typed() == "\x1b")
+
+    def test_esc_takes_back_its_first_message_while_it_waits(self):
+        given = FakeContributions(Contributions(tools=[ToolServer("fake-tools", self.AT)]))
+        self.s.contributions = given
+        sid = self.s.create("g", self.work, harness="claude").id
+        self.s.send(sid, "first")                            # typed once its tools are listed
+        self.until(lambda: self.term(sid) is not None and self.term(sid).box() == Box.EMPTY)
+        self.s.send(sid, "second")                           # held behind it
+        self.ready(sid)
+        self.s.type(sid, "\x1b")                             # started: the Esc goes in, both taken back
+        self.noted(sid, "2 waiting messages not sent: a key that stops a turn was typed from the page")
+        self.assertEqual((self.term(sid).first, self.term(sid).held, self.sent(sid)), (None, [], []))
+        given.list_tools(self.AT)
+        self.until(lambda: not self.term(sid).draining)
+        time.sleep(0.5)
+        self.assertEqual(self.typed(), "\x1b")
+
+    def test_esc_before_it_has_started_takes_back_its_first_message(self):
+        given = FakeContributions(Contributions(tools=[ToolServer("fake-tools", self.AT)]))
+        self.s.contributions = given
+        sid = self.s.create("g", self.work, harness="claude").id
+        self.s.send(sid, "first")
+        self.until(lambda: self.term(sid) is not None and self.term(sid).box() == Box.EMPTY)
+        self.assertFalse(self.term(sid).ready)
+        self.s.type(sid, "\x1b")
+        self.noted(sid, "1 waiting message not sent: a key that stops a turn was typed from the page")
+        given.list_tools(self.AT)
+        self.ready(sid)
+        self.until(lambda: not self.term(sid).draining)
+        time.sleep(0.5)
+        self.assertEqual(self.typed(), "")                   # neither the message nor the Esc
+
+    def test_esc_after_a_message_on_its_command_line_never_typed_at_a_screen_it_starts_on(self):
+        """No tools to wait for: its message on its command line, an Esc held until its turn has begun (`unsent`) --
+        which, at a screen it shows as it starts past the hold, never comes: the Esc not typed then either."""
+        with mock.patch.object(terminal, "HOLD_MAX", 0.6):
+            sid = self.s.create("g", self.work, harness="claude").id
+            self.s.send(sid, "hello")
+            self.until(lambda: self.term(sid) is not None and self.term(sid).box() == Box.EMPTY)
+            self.shows(sid, b"\x1b[?25l")                   # its folder-trust question, say
+            self.s.type(sid, "\x1b")
+            self.noted(sid, "Esc typed from the page before its harness started: not typed")
+            time.sleep(0.3)
+            self.assertNotIn("\x1b", self.typed())
+
+    def test_its_terminal_ending_first(self):
+        sid = self.opened()
+        self.s.send(sid, "early")
+        self.term(sid).write(b"\x04")                       # it ends
+        self.until(lambda: self.term(sid) is None)
+        self.noted(sid, "1 waiting message not sent: its terminal ended")
+        self.assertNotIn("early", self.sent(sid))
+
+    def test_carried_to_the_terminal_its_update_starts_again(self):
+        sid = self.opened()
+        t = self.term(sid)
+        t.restart = True                                     # (a pick of "Update now": `_pick`)
+        self.s.send(sid, "early")
+        t.write(b"\x04")                                    # it ends, as codex does once its update ran
+        self.until(lambda: self.term(sid) is not None and self.term(sid) is not t)
+        self.until(lambda: "\x1b[200~early\x1b[201~\r" in self.typed())
+        self.noted(sid, "a held message sent")
 
 
 if __name__ == "__main__":
