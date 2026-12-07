@@ -7,7 +7,6 @@ import type { ListHost } from "./host";
 import { buildList } from "./model";
 import { drawList } from "./mount";
 import { actor, app, ctxOf, gatherer, viewOf } from "./testing";
-import type { ListHome } from "./types";
 
 const span = (cls: string) => Object.assign(document.createElement("span"), { className: cls });
 /** A host with every call recorded (`calls`), building plain nodes where the page builds its own. */
@@ -65,12 +64,40 @@ const calls = (host: ListHost) => (host as unknown as { calls: Record<string, Re
 
 let box: HTMLElement;
 afterEach(() => box?.remove());
-function draw(home: Partial<ListHome> & { gatherers: ListHome["gatherers"] }, host: ListHost, view = viewOf()) {
+function draw(home: Parameters<typeof ctxOf>[0], host: ListHost, view = viewOf()) {
   box ??= document.createElement("aside");
   if (!box.isConnected) document.body.append(box);
   drawList(box, buildList(ctxOf(home, { apps: { g: [app("g", "i1", { title: "Shop" })] } }), view), host);
   return box;
 }
+
+describe("a group's and a folder's counts", () => {
+  const chips = (el: Element | null) =>
+    [...(el?.querySelectorAll(".count") || [])].map((c) => [c.className, c.textContent, c.getAttribute("title")]);
+  it("draw every state the top bar does, a coordinator agent over the folder counted, idle only when nothing else is", () => {
+    const g = gatherer("g", [
+      actor("g", "r", { status: "running" }),
+      actor("g", "b", { status: "background" }),
+      actor("g", "i", {}),
+      actor("g", "k", { role: "coordinator", over: "folder:1", status: "running" }),
+      actor("g", "q", { status: "asking" }), // at the group's top
+    ]);
+    const folders = { g: { folders: [{ id: 1, parent: null, name: "F" }], filed: { r: 1, b: 1, i: 1 } } };
+    const aside = draw({ gatherers: [g], folders }, hostOf());
+    expect(chips(aside.querySelector(".folder-line"))).toEqual([
+      ["count running", "2", "2 of 4 agents running"],
+      ["count background", "1", "1 of 4 agents running in the background"],
+    ]);
+    expect(chips(aside.querySelector(".gatherer-row")).map(([cls, n]) => [cls, n])).toEqual([
+      ["count asking", "1"],
+      ["count running", "2"],
+      ["count background", "1"],
+    ]);
+    const idle = gatherer("g", [actor("g", "i", {})]);
+    const at = draw({ gatherers: [idle], folders: { g: { ...folders.g, filed: { i: 1 } } } }, hostOf());
+    expect(chips(at.querySelector(".folder-line"))).toEqual([["count idle", "1", "1 of 1 agent idle"]]);
+  });
+});
 
 describe("the list in React", () => {
   const a1 = actor("g", "a1", { name: { text: "Parser", by: "user" }, created: 2 }),

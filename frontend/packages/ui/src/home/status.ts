@@ -143,6 +143,40 @@ export const LEAD_RANK: Readonly<Record<string, number>> = {
 };
 export const rankOf = (ctx: Ctx, g: Group, a: Actor): number => LEAD_RANK[groupOf(ctx, g, a)] ?? 9;
 
+/** How many actors wait on the reader, stopped on an error, run, run only in the background, finished and not yet
+ * seen, are idle; how many apps have a notification unseen: what the top bar counts (groups.ts's `totals`), and a
+ * group's line and a folder's, the same way (countState). */
+export interface States {
+  asking: number;
+  error: number;
+  notified: number;
+  running: number;
+  background: number;
+  finished: number;
+  idle: number;
+}
+export const noStates = (): States => ({
+  asking: 0,
+  error: 0,
+  notified: 0,
+  running: 0,
+  background: 0,
+  finished: 0,
+  idle: 0,
+});
+/** One actor counted into `t` by its list group: a coordinator agent too, but not at rest (every group has one idle);
+ * saved or closed, not at all. Whether it was counted. */
+export function countState(t: States, group: RowGroup, a: Actor): boolean {
+  if (group === "Idle" && isCoordinator(a)) return false;
+  if (group === "Waiting for you") t.asking++;
+  else if (group === "Error") t.error++;
+  else if (group === "Running") t.running++;
+  else if (group === "Background") t.background++;
+  else if (group === "Finished") t.finished++;
+  else if (group === "Idle") t.idle++;
+  return true;
+}
+
 /** An app with a notification since the reader last looked: NOTIFIED, as an actor done since is finished. */
 export const NOTIFIED: Status = ["notified", "Notification"];
 const gathererNamed = <G extends Group>(ctx: Ctx<G>, name: string): G | null =>

@@ -364,7 +364,7 @@ class RailBuilder {
     } else {
       if (f) {
         const t = folderTally(ctx, g, f.id);
-        counts = tallyAny(t) ? { kind: "tally", t } : null;
+        counts = countsAny(t) ? { kind: "tally", t } : null;
       } else {
         const c = gathererCounts(ctx, g);
         counts = countsAny(c) ? { kind: "counts", c } : null;
@@ -487,8 +487,9 @@ class RailBuilder {
   }
 }
 
-const countsAny = (c: Counts): boolean => !!(c.asking || c.error || c.notified || c.running);
-const tallyAny = (t: Tally): boolean => !!(t.asking || t.error || t.notified || t.running);
+/** Whether a folded group or folder has a count the rail draws: any but idle (the rail marks no idle actor). */
+const countsAny = (c: Counts | Tally): boolean =>
+  !!(c.asking || c.error || c.notified || c.running || c.background || c.finished);
 
 /** What the rail writes under an actor's avatar, and its card at its top: its name, else what it was last asked (a
  * message from another actor, as the list says it), else that it has had none. */

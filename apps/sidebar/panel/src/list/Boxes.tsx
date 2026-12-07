@@ -4,7 +4,7 @@
 import type { DragEvent, KeyboardEvent, MouseEvent } from "react";
 import { plural } from "@galaxia/ui/format";
 import type { ListHost } from "./host";
-import { AskClose, CountChips, FoldMark, FolderBox, NameBox, TallyChips, useFilled } from "./Parts";
+import { AskClose, FoldMark, FolderBox, NameBox, StateChips, useFilled } from "./Parts";
 import type { FoldNode, FolderNode, GathererNode, GfFolderNode, Node } from "./rows";
 import { FolderActs, GathererActs, GfActs } from "./Menus";
 import { useList } from "./store";
@@ -142,7 +142,7 @@ function GathererBox({ host, n }: { host: ListHost; n: GathererNode }) {
         </button>
         {n.renaming ? <NameBox host={host} /> : null}
         <span className="fill" onClick={toggle}>
-          <CountChips c={n.counts} />
+          <StateChips t={n.counts} of={n.counts.of} />
           <span className="g-acts" onClick={stop}>
             <GathererActs host={host} g={g} title={n.title} />
           </span>
@@ -225,7 +225,7 @@ function FolderLine({ host, n }: { host: ListHost; n: FolderNode }) {
             </span>
           ) : null
         ) : (
-          <TallyChips t={t} />
+          <StateChips t={t} of={t.open} />
         )}
         {host.snapshot ? null : (
           <span className="f-acts" onClick={stop}>

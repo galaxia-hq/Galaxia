@@ -8,7 +8,8 @@ import { plural } from "@galaxia/ui/format";
 import { Html } from "../page/PageNode";
 import { CardAct, EditBox, RowStatus, type CardEdit, type CardHost, type CardWhat } from "./CardParts";
 import { gathererCounts, titleOf } from "./groups";
-import { AskClose, CountChips } from "./Parts";
+import { AskClose, StateChips } from "./Parts";
+import { totalsShown } from "./Totals";
 import { railName } from "./rail-model";
 import { groupOf, isCoordinator, statusOf } from "./status";
 import {
@@ -309,9 +310,9 @@ export function GathererCard({ host, w, edit }: { host: CardHost; w: GathererWha
           </div>
         </div>
       </div>
-      {c.asking || c.error || c.notified || c.running ? (
+      {totalsShown(c).length ? (
         <div className="c-counts">
-          <CountChips c={c} />
+          <StateChips t={c} of={c.of} />
         </div>
       ) : null}
       <div className="c-acts">

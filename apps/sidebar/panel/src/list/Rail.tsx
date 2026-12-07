@@ -9,7 +9,7 @@ import { key } from "@galaxia/ui/home/keys";
 import { Html } from "../page/PageNode";
 import { drops } from "./Boxes";
 import type { ListHost, PageParts } from "./host";
-import { CountChips, FoldMark, TallyChips } from "./Parts";
+import { FoldMark, StateChips } from "./Parts";
 import type { RailAt, RailModel, RAlone, RCounts, RFold, RFolder, RGatherer, RGf, RHere, RNode } from "./rail-model";
 import { ActorTile, AppTile, TaskTile } from "./RailTiles";
 import { GF, type Tally } from "./tree";
@@ -128,7 +128,13 @@ const folderSays = (f: Folder, t: Tally) =>
   `${f.name}: ${plural(t.open, "actor")} open${t.saved ? `, ${t.saved} saved` : ""}${t.closed ? `, ${t.closed} closed` : ""}`;
 function CountsView({ c }: { c: RCounts }) {
   return (
-    <div className="r-counts">{c.kind === "counts" ? <CountChips c={c.c} /> : <TallyChips t={c.t} idle={false} />}</div>
+    <div className="r-counts">
+      {c.kind === "counts" ? (
+        <StateChips t={c.c} of={c.c.of} idle={false} />
+      ) : (
+        <StateChips t={c.t} of={c.t.open} idle={false} />
+      )}
+    </div>
   );
 }
 

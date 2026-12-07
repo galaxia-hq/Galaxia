@@ -24,6 +24,13 @@ export function totalsSaid(t: Totals): [number, string, string][] {
   return counts.filter(([k]) => k);
 }
 
+/** The counts drawn: each with any -- idle only when nothing else is (`idle` false: never). */
+export function totalsShown(t: Totals, idle = true): [number, string, string][] {
+  const counts = totalsSaid(t);
+  const needs = counts.filter(([, cls]) => cls !== "idle");
+  return needs.length || !idle ? needs : counts;
+}
+
 function Count({ k, cls }: { k: number; cls: string }) {
   return (
     <span className={`count ${cls}`}>
@@ -34,7 +41,5 @@ function Count({ k, cls }: { k: number; cls: string }) {
 }
 
 export function TotalsChips({ t }: { t: Totals }) {
-  const counts = totalsSaid(t);
-  const needs = counts.filter(([, cls]) => cls !== "idle");
-  return (needs.length ? needs : counts).map(([k, cls]) => <Count key={cls} k={k} cls={cls} />);
+  return totalsShown(t).map(([k, cls]) => <Count key={cls} k={k} cls={cls} />);
 }

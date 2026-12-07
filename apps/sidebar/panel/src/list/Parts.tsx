@@ -1,12 +1,13 @@
 // The small parts the list's rows and lines are made of (AgentList.tsx): the page's own drawing put in an element of the
-// list's, a fold's mark, counts, a name's box, a coordinator agent's face, a row's buttons, its tab, an actor's face.
+// list's, a fold's mark, a group's or a folder's counts, a name's box, a coordinator agent's face, a row's buttons, its
+// tab, an actor's face.
 import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { plural } from "@galaxia/ui/format";
 import { Html } from "../page/PageNode";
 import type { ListHost, PageParts } from "./host";
-import type { Counts } from "./groups";
 import type { TabAt } from "./rows";
-import type { Tally } from "./tree";
+import { totalsShown } from "./Totals";
+import type { States } from "./status";
 import type { Actor, Folder, Gatherer } from "./types";
 
 /** An element of the list's whose contents the page builds (`make`, afresh at each draw -- or, `deps` given, only when
@@ -27,47 +28,16 @@ export const FoldMark = ({ open }: { open: boolean }) => (
   </span>
 );
 
-/** One count, with its dot: "3 of 5 actors running". */
-function Chip({ k, cls, of, what }: { k: number; cls: string; of: string; what: string }) {
-  return k ? (
-    <span className={"count" + cls} title={`${k} of ${of} ${what}`}>
+/** A group's or a folder's counts, as the top bar draws its own (Totals.tsx): each state any of its actors is in, a
+ * mark and a number -- idle only when nothing else is (`idle` false: never) -- each titled "3 of 5 agents running". */
+export function StateChips({ t, of, idle = true }: { t: States; of: number; idle?: boolean }) {
+  const all = plural(of, "agent");
+  return totalsShown(t, idle).map(([k, cls, what]) => (
+    <span key={cls} className={`count ${cls}`} title={cls === "notified" ? `${k} ${what}` : `${k} of ${all} ${what}`}>
       <i aria-hidden="true" />
       {String(k)}
     </span>
-  ) : null;
-}
-function Told({ n }: { n: number }) {
-  return n ? (
-    <span className="count notified" title={`${plural(n, "app")} with a notification you haven't seen`}>
-      <i aria-hidden="true" />
-      {String(n)}
-    </span>
-  ) : null;
-}
-/** How many of a group's actors wait on the reader, stopped on an error, run; its apps notified. */
-export function CountChips({ c }: { c: Counts }) {
-  const of = plural(c.of, "actor");
-  return (
-    <>
-      <Chip k={c.asking} cls=" asking" of={of} what="waiting for you" />
-      <Chip k={c.error} cls=" error" of={of} what="stopped on an error" />
-      <Told n={c.notified} />
-      <Chip k={c.running} cls="" of={of} what="running" />
-    </>
-  );
-}
-/** A folder's: the same, and (on its line in the list) how many are idle. */
-export function TallyChips({ t, idle = true }: { t: Tally; idle?: boolean }) {
-  const of = plural(t.open, "actor");
-  return (
-    <>
-      <Chip k={t.asking} cls=" asking" of={of} what="waiting for you" />
-      <Chip k={t.error} cls=" error" of={of} what="stopped on an error" />
-      <Told n={t.notified} />
-      <Chip k={t.running} cls="" of={of} what="running" />
-      {idle ? <Chip k={t.idle} cls=" idle" of={of} what="idle" /> : null}
-    </>
-  );
+  ));
 }
 
 /** The box a name is typed in: what was typed kept as it is typed; Enter keeps it, Esc leaves it, leaving it (Tab away)

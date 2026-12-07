@@ -7,11 +7,13 @@ body { margin: 0; background: var(--page); color: var(--ink); font: var(--fs-bod
    working.css: --orbit, loaded before this sheet). A box of its own size (1em: each place sets its font-size), so
    nothing beside it moves; the picture moves itself, every copy in step; at rest under reduced motion */
 .spin::before, .agent .dot.running::before, .rail .r-actor .rd.running::before,
-.lay-dot[data-status="working"]::before, .top-totals .count.running i::before { content: ""; display: inline-block; width: 1em; height: 1em; vertical-align: -0.125em;
+.lay-dot[data-status="working"]::before, .top-totals .count.running i::before,
+  :is(.gatherer-row, .folder-line, .actor-card .c-counts, .rail .r-counts) .count.running i::before { content: ""; display: inline-block; width: 1em; height: 1em; vertical-align: -0.125em;
   background: var(--orbit) center / contain no-repeat; }
 @media (prefers-reduced-motion: reduce) {
   .spin::before, .agent .dot.running::before, .rail .r-actor .rd.running::before,
-  .lay-dot[data-status="working"]::before, .top-totals .count.running i::before { background-image: var(--orbit-still); } }
+  .lay-dot[data-status="working"]::before, .top-totals .count.running i::before,
+  :is(.gatherer-row, .folder-line, .actor-card .c-counts, .rail .r-counts) .count.running i::before { background-image: var(--orbit-still); } }
 /* THE TOP BAR, across the page over the list and the panes: the logo -- a button, the settings -- every actor over the
    whole page (top-full: a button, pressed while it is), how many actors do what (top-totals), then the screen's tabs
    (tabs.ts's bar, in #tab-slot); under it, the list's own

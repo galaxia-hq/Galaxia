@@ -176,7 +176,7 @@ describe("folders", () => {
   it("counts what a folder holds, its folders' too", () => {
     expect(folderTally(ctx, g, 1)).toMatchObject({ open: 1, closed: 1, idle: 1, saved: 0 });
   });
-  it("counts the coordinator agents over a folder and its folders, as the top bar does (one at rest not)", () => {
+  it("counts a folder's actors in every state the top bar counts, the coordinator agents over it and its folders too (one at rest not)", () => {
     const over = (ch: string, at: string, status: string) => actor("g", ch, { role: "coordinator", over: at, status });
     const crewed = gatherer("g", [
       a1,
@@ -188,6 +188,18 @@ describe("folders", () => {
     const c = ctxOf({ ...ctx.home, gatherers: [crewed] });
     expect(folderTally(c, crewed, 1)).toMatchObject({ open: 3, running: 1, asking: 1, idle: 1 });
     expect(folderTally(c, crewed, 2)).toMatchObject({ open: 2, running: 0, asking: 1, idle: 1 });
+    const busy = gatherer("g", [
+      actor("g", "b1", { status: "background" }),
+      actor("g", "b2", { status: "closed", last: 300 }), // done since the reader looked: finished
+      a1,
+    ]);
+    const seen = ctxOf(
+      { ...ctx.home, gatherers: [busy], folders: { g: { folders, filed: { b1: 1, b2: 2, a1: 2 } } } },
+      {
+        seenAt: { "g\u0000b2": 200 },
+      },
+    );
+    expect(folderTally(seen, busy, 1)).toMatchObject({ open: 3, background: 1, finished: 1, idle: 1, running: 0 });
     const resting = gatherer("g", [a1, over("k1", "folder:1", "idle")]);
     expect(folderTally(ctxOf({ ...ctx.home, gatherers: [resting] }), resting, 1)).toMatchObject({ open: 1, idle: 1 });
   });
@@ -328,7 +340,9 @@ describe("gatherers", () => {
       actor("g", "4", { status: "idle" }),
     ]);
     const c = ctxOf({ gatherers: [g] });
-    expect(gathererCounts(c, g)).toEqual({ of: 4, asking: 1, error: 0, notified: 0, running: 1 });
+    const said = { asking: 1, error: 0, notified: 0, running: 1, background: 0, finished: 0, idle: 1 };
+    expect(gathererCounts(c, g)).toEqual({ of: 4, ...said }); // as the top bar counts them
+    expect(totals(c, [g])).toEqual(said);
     expect(totals(c, [g])).toMatchObject({ asking: 1, running: 1, idle: 1 });
   });
   it("counts a group's apps notified from its home, its apps read or not (the page reads only its tasks' shown)", () => {

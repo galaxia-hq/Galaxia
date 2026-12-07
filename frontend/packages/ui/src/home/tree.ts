@@ -9,7 +9,16 @@
 import { plural } from "../format";
 import { appItem } from "./keys";
 import { listViews } from "./list";
-import { appStatusOf, groupOf, isCoordinator, isOpen, type RowGroup } from "./status";
+import {
+  appStatusOf,
+  countState,
+  groupOf,
+  isCoordinator,
+  isOpen,
+  noStates,
+  type RowGroup,
+  type States,
+} from "./status";
 import type { Actor, ActorOf, Ctx, Folder, Group, Tree } from "./types";
 
 /** The gatherer the folders of gatherers are kept under (gatherer_folders.py): a name no gatherer has. */
@@ -89,44 +98,26 @@ export const appsNotified = (ctx: Ctx, g: Group, inside?: number | null): number
         return f !== null && within(ctx, g.name, f, inside);
       }).length;
 
-/** What a folder holds, its folders' too: how many actors wait on the reader, stopped on an error, run, are idle; how
- * many apps have a notification; how many actors are open, saved (closed), closed. The coordinator agents over it and
- * over its folders are counted too, as the top bar counts them (`totals`): in every state but idle. */
-export interface Tally {
-  asking: number;
-  error: number;
-  notified: number;
-  running: number;
-  idle: number;
+/** What a folder holds, its folders' too: how many of its actors do what, as the top bar counts them (status.ts's
+ * `countState`) -- the coordinator agents over it and over its folders among them; how many apps have a notification;
+ * how many actors are open, saved (closed), closed. */
+export interface Tally extends States {
   open: number;
   saved: number;
   closed: number;
 }
 export function folderTally(ctx: Ctx, g: Group, id: number | null): Tally {
-  const t = {
-    asking: 0,
-    error: 0,
-    notified: appsNotified(ctx, g, id),
-    running: 0,
-    idle: 0,
-    open: 0,
-    saved: 0,
-    closed: 0,
-  };
+  const t = { ...noStates(), notified: appsNotified(ctx, g, id), open: 0, saved: 0, closed: 0 };
   const crews = g.agents.filter((a) => {
     const box = isCoordinator(a) ? crewBox(a) : null;
     return box !== null && box !== undefined && within(ctx, g.name, box, id);
   });
   for (const a of [...actorsWithin(ctx, g, id), ...crews]) {
     const group = groupOf(ctx, g, a);
-    if (group === "Idle" && isCoordinator(a)) continue;
+    if (!countState(t, group, a)) continue; // a coordinator agent at rest
     if (group === "Saved") t.saved++;
     else if (group === "Closed") t.closed++;
     else t.open++;
-    if (group === "Waiting for you") t.asking++;
-    else if (group === "Error") t.error++;
-    else if (group === "Running") t.running++;
-    else if (group === "Idle") t.idle++;
   }
   return t;
 }

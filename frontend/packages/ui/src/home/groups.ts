@@ -4,7 +4,7 @@
 // counted.
 import { listViews } from "./list";
 import { appsNotified, byName, folderById, GF, treeOf } from "./tree";
-import { groupOf, isCoordinator, savedAs } from "./status";
+import { countState, groupOf, isCoordinator, noStates, savedAs, type States } from "./status";
 import type { Actor, ActorOf, Ctx, Group } from "./types";
 
 // HIDDEN gatherers, kept by the server (hiding.py, `home.hiding`) so every platform on this home hides the same ones:
@@ -139,50 +139,23 @@ export const placedIn = <G extends Group>(ctx: Ctx<G>, gname: string, id: number
     })
     .sort((x, y) => (x.alone ? 1 : 0) - (y.alone ? 1 : 0) || byName(titleOf(ctx, x), titleOf(ctx, y)));
 
-/** How many of a group's actors wait on the reader, stopped on an error, run; how many of its apps have a notification
- * unseen; how many actors it has. */
-export interface Counts {
+/** A group's line: how many of its actors do what, as the top bar counts them (status.ts's `countState`); how many of
+ * its apps have a notification unseen; how many actors it has. */
+export interface Counts extends States {
   of: number;
-  asking: number;
-  error: number;
-  notified: number;
-  running: number;
 }
 export function gathererCounts(ctx: Ctx, g: Group): Counts {
-  const n = (group: string) => g.agents.filter((a) => groupOf(ctx, g, a) === group).length;
-  return {
-    of: g.agents.length,
-    asking: n("Waiting for you"),
-    error: n("Error"),
-    notified: appsNotified(ctx, g),
-    running: n("Running"),
-  };
+  const t = { ...noStates(), of: g.agents.length, notified: appsNotified(ctx, g) };
+  for (const a of g.agents) countState(t, groupOf(ctx, g, a), a);
+  return t;
 }
 
 /** In the page's top bar: every shown group's actors, counted by what they do -- a coordinator agent counted too, but
  * not idle -- and its apps with a notification unseen. */
-export interface Totals {
-  asking: number;
-  error: number;
-  notified: number;
-  running: number;
-  background: number;
-  finished: number;
-  idle: number;
-}
+export type Totals = States;
 export function totals(ctx: Ctx, shown: Group[]): Totals {
-  const t = { asking: 0, error: 0, notified: 0, running: 0, background: 0, finished: 0, idle: 0 };
-  for (const g of shown)
-    for (const a of g.agents) {
-      const group = groupOf(ctx, g, a);
-      if (group === "Idle" && isCoordinator(a)) continue;
-      if (group === "Waiting for you") t.asking++;
-      else if (group === "Error") t.error++;
-      else if (group === "Running") t.running++;
-      else if (group === "Background") t.background++;
-      else if (group === "Finished") t.finished++;
-      else if (group === "Idle") t.idle++;
-    }
+  const t = noStates();
+  for (const g of shown) for (const a of g.agents) countState(t, groupOf(ctx, g, a), a);
   t.notified = shown.reduce((n, g) => n + appsNotified(ctx, g), 0);
   return t;
 }
