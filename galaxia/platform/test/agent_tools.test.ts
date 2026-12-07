@@ -250,6 +250,31 @@ describe("tools.ts: the apps' tools for an agent", () => {
     assert.equal(text(await g.call(ROWS, "tmp-2", "platform_ls", { path: "nope" })), 'no folder "nope"');
   });
 
+  it("answers chat_say, a message before a turn's last one, Shown. -- refusing one with no words or no type of two", async () => {
+    const { p, calls } = parts({});
+    const g = new AgentTools(p);
+    const said = { text: "Found it.", type: "persistent_message" };
+    assert.deepEqual(await g.call(ROWS, "c1", "chat_say", said), {
+      content: [{ type: "text", text: "Shown." }],
+      isError: false,
+    });
+    assert.equal(text(await g.call(ROWS, "c1", "chat_say", { ...said, type: "progress_update" })), "Shown.");
+    for (const [given, why] of [
+      [{ ...said, text: " " }, "chat_say: `text`, your message to the user"],
+      [{ text: "x" }, "chat_say: `type` is persistent_message or progress_update, not null"],
+      [{ ...said, type: "final" }, 'chat_say: `type` is persistent_message or progress_update, not "final"'],
+    ] as const) {
+      const got = await g.call(ROWS, "c1", "chat_say", given);
+      assert.deepEqual([got.isError, text(got)], [true, why]);
+    }
+    assert.equal(calls.length, 0, "no app called");
+    const tool = (await g.tools("g")).find((t) => t.name === "chat_say");
+    assert.deepEqual(tool?.inputSchema.required, ["text", "type"]);
+    assert.match(tool?.description ?? "", /before your turn's last message/);
+    assert.match(CHAT, /call chat_say with your words and their type/);
+    assert.doesNotMatch(CHAT, /\[type=/, "no marker asked any more");
+  });
+
   it("lists for `galaxia apps` what an agent is given and may use", async () => {
     const { p } = parts({ usable: { c1: [[inst("b1", "book", { title: "T" }), "your task (task:1)"]] } });
     const got = await new AgentTools(p).listed(ROWS, "c1");

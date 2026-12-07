@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Callable, List, Optional, Tuple
 
 from galaxia.agents.context.interface import LLM, Tokenizer
-from galaxia.agents.context.interface.event_types import AGENT_MESSAGE, PERSISTENT_MESSAGE, TOOL_CALL, unmarked
+from galaxia.agents.context.interface.event_types import AGENT_MESSAGE, TOOL_CALL, kept, said_in, unmarked
 from .answers import find_objects
 from .history import Task, Turn, by_turn, locate, task_tokens
 
@@ -119,15 +119,24 @@ DESCRIPTION_KEYS = ("description", "summary", "objective", "desc")
 
 # ---------------------------------------------------------------- rendering
 
+def _said(e) -> Optional[Tuple[Optional[str], Optional[str]]]:
+    """An entry as the agent's message: (its type, its words) -- a message's, its marker taken off, or a chat_say
+    call's (message_types.py); None for any other entry."""
+    if e.type == AGENT_MESSAGE:
+        return unmarked(e.text)
+    return said_in(e.text) if e.type == TOOL_CALL else None
+
+
 def render_turn(turn: Turn) -> str:
-    """How segmentation sees a turn: the user's text, the agent's LAST reply
-    (its persistent messages, where it gave any: message_types.py), and how
-    many tool calls it made. No tool content."""
-    said = [unmarked(e.text) for e in turn.entries[1:] if e.type == AGENT_MESSAGE]
+    """How segmentation sees a turn: the user's text, the agent's reply
+    (what the turn keeps of its messages: its persistent ones, a chat_say
+    call's among them, and its untyped last -- message_types.py's `kept` --
+    else its last message), and how many tool calls it made. No tool content."""
+    said = [x for x in map(_said, turn.entries[1:]) if x is not None]
     said = [(typed, words) for typed, words in said if (words or "").strip()]
-    kept = [words for typed, words in said if typed == PERSISTENT_MESSAGE]
-    replies = ["\n\n".join(kept)] if kept else [words for _, words in said]
-    calls = sum(1 for e in turn.entries if e.type == TOOL_CALL)
+    shown = kept(said)
+    replies = ["\n\n".join(shown)] if shown else [words for _, words in said]
+    calls = sum(1 for e in turn.entries if e.type == TOOL_CALL and said_in(e.text) is None)
     lines = [f"### turn {turn.index}", f"USER: {turn.user_text[:TURN_CHARS]}"]
     if replies:
         lines.append(f"AGENT: {replies[-1][:TURN_CHARS]}")

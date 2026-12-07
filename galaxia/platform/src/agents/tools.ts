@@ -57,7 +57,7 @@ import type { Instance, ToolResult } from "../interfaces/apps.ts";
 import { AppError } from "../interfaces/dispatch.ts";
 import { asText, textOf } from "../shared/text.ts";
 import { truthy } from "../shared/arguments.ts";
-import { AG_TOOL_NAMES, AG_TOOLS, appsHelp, appsList, gone, GROUP, instructions, TASK } from "./told.ts";
+import { AG_TOOL_NAMES, AG_TOOLS, appsHelp, appsList, gone, GROUP, instructions, SAY, say, TASK } from "./told.ts";
 import { argumentsOf, said, toolsOf } from "./actor_tools.ts";
 
 /** a Hook's `when`: before each of the harness's own file edits (galaxia/agents/model/ports.py's EDIT) */
@@ -296,6 +296,7 @@ export class AgentTools implements AgentToolsOffered {
 
   /** One of AG_TOOLS, for the actor of `row`. */
   private async agTool(row: Row, name: string, args: Record<string, unknown>): Promise<ToolResult> {
+    if (name === SAY) return text(say(args));
     if (name === "apps_list") return text(this.appsList());
     if (name === "apps_help") return text(this.appsHelp(textOf(args.app)));
     if (name === "apps_mine") return text(await this.appsMine(row));

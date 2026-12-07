@@ -77,8 +77,8 @@ def as_shown(a: HomeAgent, me: Optional[HomeAgent] = None,
 def latest(group: GroupId, channel: str, cwd: Optional[str]) -> LatestTurn:
     """Of the actor's latest turn, read from its events (events.py: the agent layer knows no turn -- its latest message
     that opens one, and what came after it): {turns (how many of its messages opened one), asked (that message's
-    words), said (what it said since: its persistent messages, where it gave any (model/message_types.py), else the
-    last it said), now (what it is doing: {kind: "call", id, text} for its latest call with no
+    words), said (what it said since: its persistent messages and its last where that gave no type -- its reply
+    (model/message_types.py's `kept`) -- where any, else the last it said), now (what it is doing: {kind: "call", id, text} for its latest call with no
     result yet, {kind: "thinking"}; None: neither), changed (the files its calls since changed, as ag's hook found them
     or, a call it did not check, as the call says: not in a temporary folder)}; {turns: 0} before its first.
     What it said and did since its last model call -- its answer that no call has carried back as conversation yet
@@ -100,7 +100,7 @@ def latest(group: GroupId, channel: str, cwd: Optional[str]) -> LatestTurn:
     asked: Any = None
     asked_by: Any = None
     said: Any = None
-    kept: List[str] = []                             # its persistent messages, in order: what it said, where any
+    messages: List[Tuple[Optional[str], str]] = []   # what it said, in order: (the type it gave it, its words)
     now: Optional[Dict[str, Any]] = None
     changed: Dict[str, None] = {}
     touched: Set[Any] = set()
@@ -125,8 +125,7 @@ def latest(group: GroupId, channel: str, cwd: Optional[str]) -> LatestTurn:
                 now = None
             elif kind == "text" and p.get("role") == "assistant" and (p.get("text") or "").strip():
                 said, now = p["text"], None
-                if p.get("message_type") == message_types.PERSISTENT_MESSAGE:
-                    kept.append(p["text"])
+                messages.append((p.get("message_type"), p["text"]))
             elif kind == "thinking":
                 now = {"kind": "thinking"}
     for r in pending:                                # its answer no call has carried back yet: its newest words
@@ -136,14 +135,14 @@ def latest(group: GroupId, channel: str, cwd: Optional[str]) -> LatestTurn:
                 now = {"kind": "call", "id": p.get("id"), "text": p.get("label") or p.get("name")}
             elif kind == "text" and p.get("role") == "assistant" and (p.get("text") or "").strip():
                 said, now = p["text"], None
-                if p.get("message_type") == message_types.PERSISTENT_MESSAGE:
-                    kept.append(p["text"])
+                messages.append((p.get("message_type"), p["text"]))
             elif kind == "thinking":
                 now = {"kind": "thinking"}
     for cid, paths in written:                       # a call ag's hook did not check: the files it says it writes
         if cid not in touched:
             for path in paths:
                 changed.setdefault(path)
+    kept = message_types.kept(messages)              # its persistent messages and its untyped last: where any
     if kept:
         said = "\n\n".join(kept)
     return LatestTurn(turns=len(opens), asked=asked, asked_by=asked_by, now=now, said=said,

@@ -59,7 +59,7 @@ from galaxia.agents.knowledge.history import artifacts, parts as view_parts, rea
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 
 from galaxia.agents.knowledge.history import calls as readings
-from galaxia.agents.model import event_types
+from galaxia.agents.model import event_types, message_types
 from galaxia.agents.model.agent import GroupId
 
 #: The most of a body sent (characters), unless asked otherwise: as much of a command's output as Chat shows.
@@ -224,8 +224,8 @@ class _Calls:
             if is_record(typ or "?"):
                 continue
             for p in view_parts.parts(typ or "?", raw, text, None, self.harness, k):
-                if p.get("kind") == "call" and p.get("id") == cid:
-                    self.take(p)
+                if p.get("id") == cid and p.get("kind") in ("call", "text"):   # (a chat_say call: a text of its id)
+                    self.take(p if p.get("kind") == "call" else {"id": cid, "name": message_types.SAY, "input": None})
                     with _CALLS_LOCK:
                         return (_CALLS.get(self.key) or NO_OBJECT).get(cid)
         return None
@@ -256,9 +256,13 @@ def _read(typ: str, parts: List[Dict[str, Any]], properties: Dict[str, Any], tex
     before, its envelope). Read in the session's directory `cwd` (None: not), what a call says it does to files and
     what its result says of them (readings.py's `call_reading`, `result_reading`): each part's `files`. What an agent
     made for the user to look at, a result's (by its call) or its reply text's: each part's `artifacts` (artifacts.py's
-    `found`), none put in where none."""
+    `found`), none put in where none. A call of the platform's chat_say is the agent's message (parts.py), and its result
+    -- the platform's "Shown." -- is left out of `parts`: no command was run."""
     rules = harnesses.get(kept_agents.harness_of(harness))
+    spoken: List[Dict[str, Any]] = []
     for p in parts:
+        if p.get("kind") == "text" and p.get("id") and calls is not None:     # (a chat_say call: its result found by it)
+            calls.take({"id": p["id"], "name": message_types.SAY, "input": None})
         if p.get("kind") == "call":
             p["label"] = readings.label(p, "")
             writes = readings.writes(p)
@@ -270,6 +274,9 @@ def _read(typ: str, parts: List[Dict[str, Any]], properties: Dict[str, Any], tex
                 calls.take(p)
         elif p.get("kind") == "result" and p.get("id") and rules is not None and calls is not None:
             started = calls.find(p["id"], row)
+            if started is not None and message_types.bare(started.get("name")) == message_types.SAY:
+                spoken.append(p)
+                continue
             made = rules.spawned(harnesses.ToolCall(p["id"], started["name"], started["input"]), p.get("text") or "") \
                 if started is not None else None
             if not (made and made.get("id")):
@@ -290,6 +297,8 @@ def _read(typ: str, parts: List[Dict[str, Any]], properties: Dict[str, Any], tex
             made_for_user = artifacts.found(p, None, rules)
             if made_for_user:
                 p["artifacts"] = made_for_user
+    if spoken:
+        parts[:] = [p for p in parts if not any(p is s for s in spoken)]
     if typ == "user_message" and not (properties.get("kind") and properties.get("words") is not None):
         said = next((p.get("text") or "" for p in parts if p.get("kind") == "text" and p.get("role") == "user"), None)
         kind, words = harnesses.words(said if said is not None else text or "", harness)   # (its words as sent)

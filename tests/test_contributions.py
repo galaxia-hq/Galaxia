@@ -36,7 +36,7 @@ class ArgsTest(unittest.TestCase):
         claude = harnesses.get("claude")
         s = {"session_id": "c1", "gatherer": "g", "harness": "claude"}
         self.assertEqual(sessions.contributed_args(GIVEN, Agent.from_session(s)),
-                         [*claude.mcp_args("tools", URL), *claude.unasked_args("tools", AGENT_CALLS),
+                         [*claude.mcp_args("tools", URL), *claude.unasked_args("tools", launch.UNASKED),
                           *claude.instruction_args("Use the tools."), *claude.edit_guard_args(GUARD)])
         self.assertEqual(sessions.taken_tools(GIVEN, Agent.from_session(s)), GIVEN.tools)
 
@@ -78,9 +78,9 @@ class ArgsTest(unittest.TestCase):
                                                                            "harness": name}))
                 mcp = h.mcp_args("tools", URL)
                 self.assertEqual(got[:len(mcp)], mcp)
-                self.assertEqual(got[len(mcp):len(mcp) + len(h.unasked_args("tools", AGENT_CALLS))],
-                                 h.unasked_args("tools", AGENT_CALLS))
-        self.assertEqual(harnesses.get("antigravity").unasked_args("tools", AGENT_CALLS), [])   # takes no server
+                self.assertEqual(got[len(mcp):len(mcp) + len(h.unasked_args("tools", launch.UNASKED))],
+                                 h.unasked_args("tools", launch.UNASKED))
+        self.assertEqual(harnesses.get("antigravity").unasked_args("tools", launch.UNASKED), [])   # takes no server
 
     def test_one_that_takes_none_is_told_what_to_do_instead(self):
         agy = harnesses.get("antigravity")
@@ -95,7 +95,7 @@ class ArgsTest(unittest.TestCase):
         claude = harnesses.get("claude")
         s = {"session_id": "c1", "gatherer": "g", "harness": "claude", "role": "coordinator"}
         self.assertEqual(sessions.contributed_args(GIVEN, Agent.from_session(s)),
-                         [*claude.mcp_args("tools", URL), *claude.unasked_args("tools", AGENT_CALLS),
+                         [*claude.mcp_args("tools", URL), *claude.unasked_args("tools", launch.UNASKED),
                           *claude.edit_guard_args(GUARD)])
         app_agent = {**s, "role": json.dumps({"app": "notes", "key": "k"})}  # an app's agent: these are its own
         self.assertIn("Use the tools.", " ".join(sessions.contributed_args(GIVEN, Agent.from_session(app_agent))))
@@ -197,7 +197,7 @@ class LaunchTest(SessionsBase):
         self.until(lambda: os.path.exists(self.log) and self.argvs())
         [argv] = self.argvs()
         self.assertIn("--disallowedTools=Agent,Workflow", argv)
-        self.assertIn("--allowedTools=" + ",".join(f"mcp__tools__{t}" for t in AGENT_CALLS), argv)
+        self.assertIn("--allowedTools=" + ",".join(f"mcp__tools__{t}" for t in launch.UNASKED), argv)
         self.s.stop(sid)
         with open(path, "w") as fh:
             fh.write('[agents]\nchat = "headless"\nsubagents = "harness"\n')

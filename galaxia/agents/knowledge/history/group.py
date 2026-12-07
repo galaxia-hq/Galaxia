@@ -67,9 +67,11 @@ def _no_database(group: GroupId) -> Dict[str, Any]:
 # ---------------------------------------------------------------- light, after a row
 
 def _call_label(payload: Optional[str], text: Optional[str], cwd: str, harness: Optional[str], preview: int) -> str:
-    """A tool call in a line, as calls.py's `label` makes it of each call in it; "" when the event holds no call."""
-    labels = [readings.label(p, cwd) for p in view_parts.parts("tool_call", payload, text, chars=None, harness=harness)
-              if p.get("kind") == "call"]
+    """A tool call in a line, as calls.py's `label` makes it of each call in it -- a chat_say call, the agent's message
+    (parts.py): its words; "" when the event holds no call."""
+    labels = [readings.label(p, cwd) if p.get("kind") == "call" else " ".join((p.get("text") or "").split())
+              for p in view_parts.parts("tool_call", payload, text, chars=None, harness=harness)
+              if p.get("kind") == "call" or (p.get("kind") == "text" and p.get("id"))]
     return "; ".join(x for x in labels if x)[:preview]
 
 

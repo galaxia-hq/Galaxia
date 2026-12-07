@@ -48,6 +48,7 @@ from galaxia.agents.model.ports import EDIT
 from galaxia.agents.model.agent import Agent, HarnessName
 from galaxia.agents.model.plain import as_object
 from galaxia.agents.model.agent import ACTOR_VAR, COORDINATOR, PLATFORM_VAR, RUN_TOKEN_VAR
+from galaxia.agents.model import message_types
 from galaxia.agents.model.ports import Contributions, ToolServer
 from galaxia.agents.model.settings import SUBAGENTS_ACTORS
 from galaxia.agents.protocols import declared
@@ -81,6 +82,9 @@ SUPERVISOR_OWN = ("GALAXIA_SUPERVISOR", "GALAXIA_SUPERVISOR_TOKEN", "GALAXIA_SUP
 OWN_AG = ("-P", "-m", "galaxia.cli")
 #: The command an agent runs, its script's name in the agent layer's bin/ (`ag_folder`): Galaxia's one command.
 COMMAND = "galaxia"
+#: The platform's tools an agent calls unasked, whatever its permission mode (`contributed_args`): the agent layer's
+#: calls an agent makes (declared.py's AGENT_CALLS) and chat_say, a message to the user (message_types.py's SAY).
+UNASKED = (*declared.AGENT_CALLS, message_types.SAY)
 #: The context code's command line (`home_command`): ag's home, on this Python, with no working directory on its path.
 HOME = ("-P", "-m", "galaxia.agents.context.home")
 _OWN: Dict[str, Optional[Dict[str, str]]] = {}      # this Python -> its own ag (`own_ag`), asked once
@@ -320,7 +324,8 @@ def contributed_args(given: Contributions, s: Agent, own: Optional[bool] = None,
     its harness's own options: each tool server as an MCP server, where its harness takes one (`mcp_args`) -- where it
     takes none, what the server says to do instead is told; each carrying the run's `token` (`mcp_args`) -- each with
     the agent layer's calls an agent makes
-    (declared.py's AGENT_CALLS: the platform's tools of those names, DESIGN.md "Step 26") called unasked
+    (declared.py's AGENT_CALLS: the platform's tools of those names, DESIGN.md "Step 26") and the platform's chat_say
+    (a message to the user: message_types.py's SAY) called unasked
     (`unasked_args`), whatever its permission mode; as its own instructions (`instruction_args`), what it is
     told of them, unless it has instructions of its own (`own`; None: a role of the agent layer's, a coordinator's); and
     the hook it is given before its own file edits (EDIT), as its harness runs one (`edit_guard_args`): its command, or,
@@ -338,7 +343,7 @@ def contributed_args(given: Contributions, s: Agent, own: Optional[bool] = None,
         if served is None:
             told.append(server.instead)
         else:
-            out += [*served, *(h.unasked_args(server.name, declared.AGENT_CALLS) or [])]
+            out += [*served, *(h.unasked_args(server.name, UNASKED) or [])]
     told = [t for t in (*told, given.instructions) if t]
     own = bool(s.role) if own is None else own   # a role of its own (an app's attachment is none): instructions of its own
     if told and not own:

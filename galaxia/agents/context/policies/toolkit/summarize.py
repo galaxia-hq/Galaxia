@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from typing import List
 
 from galaxia.agents.context.interface import LLM
-from galaxia.agents.context.interface.event_types import AGENT_MESSAGE, TOOL_CALL, TOOL_OUTPUT, unmarked
+from galaxia.agents.context.interface.event_types import AGENT_MESSAGE, TOOL_CALL, TOOL_OUTPUT, said_in, unmarked
 from .answers import find_object, pairs
 from .history import Task, Turn
 
@@ -152,7 +152,10 @@ def render_turn_full(turn: Turn) -> str:
     their output, truncated."""
     lines = [f"### turn {turn.index}", f"USER: {turn.user_text[:4000]}"]
     for e in turn.entries[1:]:
-        if e.type == TOOL_CALL:
+        spoken = said_in(e.text) if e.type == TOOL_CALL else None
+        if spoken is not None:                                             # (a chat_say call: the agent's message)
+            lines.append(f"AGENT: {spoken[1][:4000]}")
+        elif e.type == TOOL_CALL:
             lines.append(f"[tool call] {e.text[:3000]}")
         elif e.type == TOOL_OUTPUT:
             lines.append(f"[tool output] {e.text[:750]}")

@@ -1,20 +1,23 @@
-// A turn's steps as Chat lays them out: the messages it shows whole, and what folds between them. Every persistent
-// message the agent gave (its `message_type`, knowledge's parts.py: persistent_message -- what the user needs even if
-// they didn't care how it did its work) is shown whole where it came, while its turn is; its progress updates, thoughts
-// and commands fold between them. A turn folded (by itself, a click, "Collapse all") is folded whole, these with it. A turn with no persistent message -- an agent that gave no types, a malformed marker, one
-// it forgot -- has its last message shown whole, as before types were given.
+// A turn's steps as Chat lays them out: the messages it shows whole, and what folds between them -- what the turn keeps
+// of its messages (galaxia/agents/model/message_types.py's `kept`). Every persistent message the agent gave (its
+// `message_type`, knowledge's parts.py: persistent_message -- what the user needs even if they didn't care how it did
+// its work; a chat_say call's, or a marker's of old) is shown whole where it came, while its turn is, and so is its last
+// message where that gave no type: its reply, which is persistent. Its progress updates, any other message that gave no
+// type (an agent that wrote it plain, or one started before chat_say), thoughts and commands fold between them; a turn
+// whose last message is a progress update (a chat_say call with no reply after it) folds that too. A turn folded (by
+// itself, a click, "Collapse all") is folded whole, these with it.
 import { PERSISTENT_MESSAGE } from "@galaxia/ui/message-types";
 import type { Step } from "./TurnFiles";
 
 /** One message shown whole (`main`), after the steps since the one before it (`minor`: folded behind a + but the
- * latest few); `main` null: a turn with no message, its steps all folded so. */
+ * latest few); `main` null: a turn with no message shown whole, its steps all folded so. */
 export interface Run {
   minor: Step[];
   main: Step | null;
 }
 
-/** A turn's steps laid out: its runs, the steps after the last message shown whole (`after`), and whether those are
- * its persistent messages (`kept`) or, it gave none, its last message. */
+/** A turn's steps laid out: its runs, the steps after the last message shown whole (`after`), and whether it gave any
+ * persistent message (`kept`) -- else what shows whole is its last message alone, or nothing. */
 export interface Laid {
   runs: Run[];
   after: Step[];
@@ -22,14 +25,16 @@ export interface Laid {
 }
 
 const isText = (x: Step): boolean => "r" in x && x.r.kind === "text";
+/** The type a message gave itself; null: none. */
+const typeOf = (x: Step): string | null => ("r" in x ? x.r.message_type || null : null);
 
 export function laid(steps: Step[]): Laid {
-  let mains = steps.flatMap((x, k) => ("r" in x && isText(x) && x.r.message_type === PERSISTENT_MESSAGE ? [k] : []));
-  const kept = mains.length > 0;
-  if (!kept) {
-    const last = steps.map(isText).lastIndexOf(true);
-    mains = last < 0 ? [] : [last];
-  }
+  const texts = steps.flatMap((x, k) => (isText(x) ? [k] : []));
+  const last = texts.length ? texts[texts.length - 1] : -1;
+  const mains = texts.filter(
+    (k) => typeOf(steps[k]) === PERSISTENT_MESSAGE || (k === last && typeOf(steps[k]) === null),
+  );
+  const kept = mains.some((k) => typeOf(steps[k]) === PERSISTENT_MESSAGE);
   if (!mains.length) return { runs: steps.length ? [{ minor: steps, main: null }] : [], after: [], kept };
   const runs: Run[] = [];
   let from = 0;

@@ -1,18 +1,32 @@
-"""What an agent says a message of its is (DESIGN.md, "message type"): every agent is told (the platform's told.ts,
-CHAT) to begin each message it writes with `[type=persistent_message]` or `[type=progress_update]`.
+"""What an agent says a message of its is (DESIGN.md, "message type"). Every agent is told (the platform's told.ts,
+CHAT) that its turn's last message, after its last tool call, is its reply, always shown -- and to say anything before
+it, while it still has tool calls to make, through the platform's tool chat_say, its type an argument (`said`): a model
+may give back the words it writes between tool calls only as a summary of them (Claude Opus 5.5's progress updates),
+and a tool call's input it gives back whole.
 
     persistent_message   what the user needs even if they didn't care how the agent did its work or what it was doing
                          at any moment: shown whole where it came (Chat folds it only with its turn)
     progress_update      what the user would want only while watching the agent work: folded once it is past
 
-The marker counts only at the very start of a message (spaces before it aside), and only as one of these two; then it
-is taken off the message's words wherever they are shown (`unmarked`: knowledge/history/parts.py's text parts, which
-every view reads), and the type goes beside them (a text part's `message_type`). A message without it, or with a
-malformed one, has no type: its words as written, and Chat's rule of old for it (a turn's last message whole). The
-stored event keeps the marker: the agent's own context shows its messages as it wrote them. Standard library only."""
+What a turn keeps (`kept`): its persistent messages, and its last message where that gave no type -- its reply, which
+is persistent. A message before the last that gave no type (an agent that wrote it plain, or one started before
+chat_say) folds; a turn whose last message is a chat_say call keeps that call's type. Chat's fold (laid.ts),
+`galaxia actors show`'s latest words (service/listing.py) and the context policies' reading of a turn read it so.
 
+A call of chat_say ({text, type}) is the agent's message wherever it is read: knowledge/history/parts.py makes its part
+a text of the agent's with its `message_type`, and the context policies read it as one (`said_in`: a call as the log's
+readable text writes it). A call whose type is not one of TYPES, or whose text is empty, is the platform's to refuse,
+and stays a call.
+
+The marker of old -- until chat_say, agents began each message with `[type=persistent_message]` or
+`[type=progress_update]`, and sessions started before it still do -- is still read: it counts only at the very start of
+a message (spaces before it aside), and only as one of these two; then it is taken off the message's words wherever
+they are shown (`unmarked`: knowledge/history/parts.py's text parts, which every view reads), and the type goes beside
+them (a text part's `message_type`). The stored event keeps it. Standard library only."""
+
+import json
 import re
-from typing import Optional, Tuple
+from typing import Any, List, Optional, Sequence, Tuple
 
 PERSISTENT_MESSAGE = "persistent_message"
 PROGRESS_UPDATE = "progress_update"
@@ -33,3 +47,49 @@ def unmarked(text: Optional[str]) -> Tuple[Optional[str], Optional[str]]:
     if m is None:
         return None, text
     return m.group(1), text[m.end():]
+
+
+def kept(said: Sequence[Tuple[Optional[str], str]]) -> List[str]:
+    """What a turn keeps of its messages, in order (`said`: (type -- None where it gave none -- , words) each): the words
+    of each persistent one, and of its last one where that gave no type (its reply: persistent). [] where neither."""
+    out = [words for typed, words in said if typed == PERSISTENT_MESSAGE]
+    if said and said[-1][0] is None:
+        out.append(said[-1][1])
+    return out
+
+
+#: The platform's tool for a message before a turn's last one (its told.ts's chat_say), by its name after any MCP
+#: server's prefix (mcp__ag-apps__chat_say, ag-apps.chat_say, ag-apps/chat_say).
+SAY = "chat_say"
+#: A call as the log's readable text writes it, whatever the harness: `<name>(<its input as JSON>)`.
+CALL_TEXT = re.compile(r"\A\s*([\w.\-/]+)\((.*)\)\s*\Z", re.S)
+
+
+def bare(name: Any) -> str:
+    """A tool's own name, after any MCP server's prefix (mcp__<server>__, <server>., <server>/)."""
+    text = str(name or "")
+    return re.split(r"__|[./]", text)[-1] if text else ""
+
+
+def said(name: Any, given: Any) -> Optional[Tuple[str, str]]:
+    """A call of chat_say (`name`, after any MCP prefix; `given`, its input: an object, or its JSON) -> (its type: one
+    of TYPES, its words); None for another tool's call, or one whose type is not one of TYPES or whose text is empty."""
+    if bare(name) != SAY:
+        return None
+    if isinstance(given, str):
+        try:
+            given = json.loads(given)
+        except ValueError:
+            return None
+    if not isinstance(given, dict):
+        return None
+    typed, words = given.get("type"), given.get("text")
+    if typed not in TYPES or not isinstance(words, str) or not words.strip():
+        return None
+    return typed, words
+
+
+def said_in(text: Optional[str]) -> Optional[Tuple[str, str]]:
+    """`said` of a call as the log's readable text writes it (`CALL_TEXT`); None for any other text."""
+    m = CALL_TEXT.match(text or "")
+    return said(m.group(1), m.group(2)) if m else None

@@ -59,10 +59,12 @@ def clip(value: Any, chars: int = TEXT_CHARS) -> Any:
 def parts(event_type: Optional[str], payload_json: Optional[str], text: Optional[str],
           chars: Optional[int] = TEXT_CHARS, harness: Optional[str] = None, kind: Optional[str] = None) -> List[Dict[str, Any]]:
     """An event as the transcript shows it, whatever harness wrote it: its parts, each one of
-        {"kind": "text", "role": user/assistant/system, "text", "message_type"?}
+        {"kind": "text", "role": user/assistant/system, "text", "message_type"?, "id"?}
                                                     an agent's words: the type it gave them (`message_type`:
                                                     persistent_message, progress_update), its marker taken off them
-                                                    (model/message_types.py)
+                                                    (model/message_types.py) -- or a call of the platform's chat_say,
+                                                    its words and type, with the call's `id` (its result is matched by
+                                                    it: events.py's `_read` leaves that out)
         {"kind": "thinking", "text"}                ("" when it is encrypted)
         {"kind": "call", "id", "name", "input", "action"?, "view"?}
                                                     a tool call (input: its object, or a string), what it does and
@@ -130,8 +132,12 @@ def _reading(x: "harnesses.Part") -> Dict[str, Any]:
 def _view(x: "harnesses.Part", role: str) -> List[Dict[str, Any]]:
     """A piece, as its harness's rules read it (harness_kit's Part), as the transcript draws it -- the same for every
     harness: a tool call (and the calls of a script), a result, thinking, an attachment, the user's or the model's
-    words in the role they came in (a system message's as the system's), and the harness's own text a note."""
+    words in the role they came in (a system message's as the system's), and the harness's own text a note. A call of
+    the platform's chat_say is the agent's message (`_said`)."""
     if x.tool is not None:
+        spoken = _said(x.tool.id, x.tool.name, x.tool.input) if not x.tool.server else []
+        if spoken:
+            return spoken
         bare: Callable[[Optional[Dict[str, Any]]], Dict[str, Any]] = \
             lambda v: {k: x for k, x in (v or {}).items() if x is not None}     # noqa: E731 - what it says, no more
         call: Dict[str, Any] = {"kind": "call", "id": x.tool.id, "name": x.tool.name, "input": x.tool.input, "action": x.tool.action,
@@ -168,6 +174,15 @@ def _text(role: str, given: Optional[str]) -> List[Dict[str, Any]]:
     return [{"kind": "text", "role": role, "text": words, "message_type": typed}] if (words or "").strip() else []
 
 
+def _said(cid: Any, name: Any, given: Any) -> List[Dict[str, Any]]:
+    """A call of the platform's chat_say (model/message_types.py's `said`) as the agent's message: its words, the type it
+    gave them and the call's id; [] for any other call."""
+    got = message_types.said(name, given)
+    if got is None:
+        return []
+    return [{"kind": "text", "role": "assistant", "text": got[1], "message_type": got[0], "id": cid}]
+
+
 def _blocks_view(content: List[Any], speaker: str) -> List[Dict[str, Any]]:
     """Content blocks of a format no harness's rules read (pi's; an item codex sends untyped), as the transcript draws
     them: their words and thinking, any calls and results among them, an image as a note."""
@@ -182,7 +197,9 @@ def _blocks_view(content: List[Any], speaker: str) -> List[Dict[str, Any]]:
         elif t in ("thinking", "redacted_thinking", "reasoning_text"):
             out.append({"kind": "thinking", "text": b.get("thinking") or b.get("text") or ""})
         elif t in ("tool_use", "server_tool_use"):
-            out.append({"kind": "call", "id": b.get("id"), "name": b.get("name") or "tool", "input": b.get("input")})
+            spoken = _said(b.get("id"), b.get("name"), b.get("input")) if t == "tool_use" else []
+            out.extend(spoken or [{"kind": "call", "id": b.get("id"), "name": b.get("name") or "tool",
+                                   "input": b.get("input")}])
         elif t in ("tool_result", "web_search_tool_result"):
             out.append({"kind": "result", "id": b.get("tool_use_id"), "error": bool(b.get("is_error")),
                         "text": _output(b.get("content"))})

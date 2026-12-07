@@ -47,10 +47,10 @@ describe("a turn laid out by its messages' types", () => {
     ]);
     expect(got.after.map((s) => ("r" in s ? s.r.text : ""))).toEqual(["d"]);
   });
-  it("shows the last message whole where none is persistent: no types, progress updates alone, a malformed marker", () => {
+  it("shows the last message whole where none is persistent and it gave no type: no types, a malformed marker", () => {
     for (const replies of [
       [plain("a"), plain("b")],
-      [update("a"), update("b")],
+      [update("a"), plain("b")],
       [plain("[type=final] a"), plain("b")],
     ]) {
       const got = laid(steps(...replies));
@@ -61,6 +61,25 @@ describe("a turn laid out by its messages' types", () => {
     }
     expect(laid(steps(replyOf({ kind: "thinking", texts: ["hm"] }))).runs.map((r) => r.main)).toEqual([null]);
     expect(laid([])).toEqual({ runs: [], after: [], kept: false });
+  });
+  it("shows a reply with no type whole after the persistent messages; a message before it with none folds", () => {
+    const got = laid(steps(plain("a"), kept("X"), update("b"), plain("c"), plain("Done.")));
+    expect(got.kept).toBe(true);
+    expect(
+      got.runs.map((r) => [r.minor.map((s) => ("r" in s ? s.r.text : "")), "r" in r.main! ? r.main.r.text : ""]),
+    ).toEqual([
+      [["a"], "X"],
+      [["b", "c"], "Done."],
+    ]);
+    expect(got.after).toEqual([]);
+  });
+  it("keeps the type of a turn's last message where it gave one: a progress update last folds", () => {
+    const got = laid(steps(kept("X"), update("b")));
+    expect(got.runs.map((r) => ("r" in r.main! ? r.main.r.text : ""))).toEqual(["X"]);
+    expect(got.after.map((s) => ("r" in s ? s.r.text : ""))).toEqual(["b"]);
+    const alone = laid(steps(update("a"), update("b")));
+    expect(alone.kept).toBe(false);
+    expect(alone.runs.map((r) => [r.minor.length, r.main])).toEqual([[2, null]]);
   });
 });
 
