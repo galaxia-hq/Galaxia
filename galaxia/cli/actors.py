@@ -169,7 +169,7 @@ def agent_layer(home: str, me: str, op: str, opts: argparse.Namespace, flagged: 
     from galaxia.core import home as homes
     from galaxia.agents.protocols import agent_api
     from galaxia.utils import rpc
-    path = homes.agents_socket(home)
+    path = homes.agents_reached(home)           # (32.3c2: on a client, its server's, carried over the link)
 
     token = run_token()                          # its run's: the agent service answers it as `me` by it (step 32.2b)
 

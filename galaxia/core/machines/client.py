@@ -22,8 +22,8 @@ and restarts one; the desktop app finds them here. Standard library and galaxia.
                                   same job (window-<server>), the same spec
     ENDPOINTS_JOB / endpoints(...)
                                   (32.2a) the server's services at endpoints here (galaxia/core/machines/endpoints.py),
-                                  a process of the client's supervisor that may connect -- off unless asked
-                                  (`--endpoints`, kept in its mark) until 32.2b's run tokens check who calls
+                                  a process of the client's supervisor that may connect -- on unless the user said
+                                  off (`--no-endpoints`, kept in its mark: `carries`), the link trusted (32.3c2)
     checkout_of(folder)           (32.2c) the checkout its supervisor runs from (its pid file's script), or None
     stale(folder, repo, target, parts)
                                   (32.2c) what an update of checkout `repo` to `target` restarts in it, by the same map
@@ -39,7 +39,7 @@ import shutil
 import subprocess
 import sys
 import time
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from galaxia.core import home as homes
 
@@ -74,12 +74,13 @@ def mark(folder: str) -> Optional[Dict[str, Any]]:
     return got if isinstance(got, dict) and got.get("server") else None
 
 
-def put_mark(folder: str, server: str, as_name: str, endpoints: bool = False,
-             commit: Optional[str] = None) -> Dict[str, Any]:
-    """Its client.json written: {server, as, started, endpoints, commit} -- `commit` the one its processes started
-    from (left out: not known, as a client's from before it was kept)."""
+def put_mark(folder: str, server: str, as_name: str, endpoints: bool = True,
+             commit: Optional[str] = None, endpoints_said: bool = False) -> Dict[str, Any]:
+    """Its client.json written: {server, as, started, endpoints, endpoints_said, commit} -- `commit` the one its
+    processes started from (left out: not known, as a client's from before it was kept); `endpoints_said`: whether
+    the user chose `endpoints` (--endpoints, --no-endpoints), kept from then on, rather than taking the default."""
     made = {"server": server, "as": as_name, "started": time.time(), "endpoints": bool(endpoints),
-            **({"commit": commit} if commit else {})}
+            **({"endpoints_said": True} if endpoints_said else {}), **({"commit": commit} if commit else {})}
     return _write_mark(folder, made)
 
 
@@ -169,6 +170,18 @@ def window(folder: str, server: str, port: int, command: Optional[Sequence[str]]
 ENDPOINTS_JOB = "endpoints-{}"
 #: the checkout this Galaxia runs from: what the endpoints process imports
 CHECKOUT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+
+
+def carries(had: Optional[Dict[str, Any]], asked: Optional[bool]) -> Tuple[bool, bool]:
+    """(32.3c2) Whether a client serves its server's services at endpoints -> (it does, the user chose it): `asked`
+    where given (--endpoints, --no-endpoints), kept as chosen; else what its mark kept where the user chose it once;
+    else on -- the default since the user had the link trusted (DESIGN.md, 32.3c2). A mark from before says off only
+    because that was the default then, so it is on now unless the user said off."""
+    if asked is not None:
+        return bool(asked), True
+    if had and had.get("endpoints_said"):
+        return bool(had.get("endpoints")), True
+    return True, False
 
 
 def endpoints(folder: str, server: str) -> Dict[str, Any]:

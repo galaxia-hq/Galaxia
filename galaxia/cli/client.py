@@ -13,9 +13,10 @@ is shown here through a window.
                                    there as NAME, this machine's name by default), and the window onto its page
                                    started -- its address said. Connected again: what runs is kept, what does not is
                                    started (REACH may be left out then)
-                                   --endpoints (32.2a): the server's context service and agent API served at
-                                   endpoints here, carried over the link -- off unless asked, kept once asked:
-                                   until run tokens (32.2b) check who calls, any process of yours here may use them
+                                   --endpoints (32.2a; the default since 32.3c2): the server's context service and
+                                   agent API served at endpoints here, carried over the link, for the agents it runs
+                                   here -- any process of yours here may use them (the link is trusted as your own
+                                   machine is); --no-endpoints: none, and no agent runs here. Kept once chosen
     galaxia client stop SERVER     the window stopped, this machine taken back from the home there (it lists it no
                                    more; what it ran here ends), the client's supervisor stopped; its folder kept
     galaxia client restart [SERVER...] [--changed]
@@ -25,7 +26,9 @@ is shown here through a window.
                                    services, as `galaxia update` does after it restarts the home. Never left, nor
                                    taken back: its server lists this machine throughout, and its link reconnects
 
-Its trust, until step 32.2's tokens: the client comes only over the link the user's own login opens (ssh, gcloud):
+Its trust: the client comes only over the link the user's own login opens (ssh, gcloud) -- and since 32.3c2 the link
+is trusted as the user's own machine is (the user's decision, 2026-12-07: any process of theirs on the client could
+reach the server's home through that same login anyway), so the services it carries check no caller:
 joining and lending run on the server's machine as that user, through the server's own `galaxia`; the home there
 reaches this machine only through that link's way back (0600), while it is lent; nothing listens on a network port.
 """
@@ -155,7 +158,7 @@ def connect(server: str, reach: List[str], as_name: Optional[str], home: Optiona
         return 1
     finally:
         mc.rpc.close()
-    carry = bool((had or {}).get("endpoints")) if endpoints is None else endpoints
+    carry, chosen = C.carries(had, endpoints)
     if server not in kept or (carry and not _sockets(folder, server)):      # (joined before 32.2a: again)
         print(f"Joining the Galaxia home on {server}", flush=True)
         if machines.job(folder, "join", name=server, home=home or (kept.get(server) or {}).get("home"), code=code):
@@ -172,15 +175,16 @@ def connect(server: str, reach: List[str], as_name: Optional[str], home: Optiona
         record = next(dict(s) for s in mc.servers() if s["machine"] == server)
     finally:
         mc.rpc.close()
-    C.put_mark(folder, server, named, carry, commit)
+    C.put_mark(folder, server, named, carry, commit, endpoints_said=chosen)
     if carry:
         if not _sockets(folder, server):
             say(f"the Galaxia home on {server} did not say where its services are (too old a Galaxia there?): "
                 f"no endpoints here")
             return _left(server)
         _restart(folder, C.endpoints(folder, server))
-        print(f"Its services at endpoints here (until run tokens check who calls, any process of yours here may "
-              f"use them): {C.window_folder(folder, server)}/node/run/server/", flush=True)
+        print(f"Its services at endpoints here, for the agents it runs here (any process of yours here may use them: "
+              f"the link is trusted as your own machine is): {C.window_folder(folder, server)}/node/run/server/",
+              flush=True)
     else:
         _stopped(folder, C.ENDPOINTS_JOB.format(server))
     if not window:
@@ -388,9 +392,10 @@ def main(argv: List[str]) -> int:
         ap.add_argument("--no-window", action="store_true", help="no window onto its page here: only what the "
                         "server places here runs (a client nobody looks at: a container)")
         ap.add_argument("--endpoints", dest="endpoints", action="store_true", default=None,
-                        help="the server's context service and agent API at endpoints here (step 32.2a; any process "
-                             "of yours here may use them until run tokens check who calls), kept from then on")
-        ap.add_argument("--no-endpoints", dest="endpoints", action="store_false", help="none (the default)")
+                        help="the server's context service and agent API at endpoints here, for the agents it runs "
+                             "here (the default; any process of yours here may use them), kept from then on")
+        ap.add_argument("--no-endpoints", dest="endpoints", action="store_false",
+                        help="none: no agent runs here, only apps (kept from then on)")
         mine, reach = _split(words[1:])
         args = ap.parse_args(mine)
         return connect(args.server, reach, args.as_name, args.home, args.code, args.there, window=not args.no_window,

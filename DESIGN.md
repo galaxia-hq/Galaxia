@@ -12056,6 +12056,49 @@ not exempt; a home from before run tokens lists none; started again never cuttin
 waiting ones, its token taken out as it ends); test_relay_tokens.py's AccessLogTest (a ?run_token= url said hidden,
 also as aiohttp serves it; a model call not said); Update.test.tsx (a stored run said).
 
+##### 32.3c1 and 32.3c1b: not built -- the link trusted (the user's decision, 2026-12-07)
+
+**What they were for:** the context service and the agent API checking who calls, so that a process on a client
+could not, through the services carried there, read or write another agent's context, claim its session, or call as
+the platform (taken as said, since 32.2b). The plan sent each run's token with its model requests; reading Claude Code
+2.1.337 showed that ANTHROPIC_CUSTOM_HEADERS also go to Anthropic (its startup bootstrap request, to Anthropic's own API
+host, carries them), and Codex's built-in provider takes no extra header, so a relay token of its own was designed in
+their place.
+
+**Why not built:** a client joins its server with the user's own ssh login, so any process of the user's on the client
+can already reach the server's home through that login -- checks on the carried services would protect little. The
+user decided to trust the link as the user's own machine is (the home's sockets, the same-user boundary). **Come back
+to it** if a client is ever less trusted than the user's own machine (someone else's, an agent in a sandbox): the
+unfinished relay-token work is kept outside the repo (a patch, with the plan, servers-and-clients.md 6c).
+
+**Found on the way** (read-only): Claude Code's error telemetry (tengu_api_error) carries the base URL hashed -- the
+first 12 hex characters of the SHA-256 of ANTHROPIC_BASE_URL less its userinfo, query and hash -- for a host not
+Anthropic's, so the relay's path (/h/<group>/l/<limit>) does not reach Anthropic readable; its identity attributes carry
+the host alone (127.0.0.1:<port>).
+
+##### 32.3c2a: what a run on a client reaches its server by (as built, 2026-12-07)
+
+**Endpoints on by default.** A client serves its server's context service and agent API at its node folder's
+endpoints (32.2a) unless the user says none: `galaxia client connect --no-endpoints`, kept in its mark
+(`endpoints_said`) from then on (core/machines/client.py's `carries`). A mark from before 32.3c2 says off only because
+that was the default, so it is on at its next connect. Still 0600 sockets in a 0700 folder; nothing on a network
+port. A client with none runs no agent (32.3c2b refuses it, as one with no window).
+
+**Found from the node folder** (core/home.py): `carried_socket(node, name)` -- where a service is carried, moved from
+endpoints.py; `carried(node)` -- whether a node's endpoints serve; `agents_reached(home)` -- the agent service an
+agent's own `galaxia actors` reaches from its GALAXIA_HOME, the carried one on a client's node. `context_socket_named`
+takes a node's carried context endpoint as its home's, never another node's.
+
+**Claims stay on the machine that can tell them.** The plan had a relay on a client claim its sessions through the
+agent API. Not needed: on macOS a process cannot be told (no /proc), so nothing is claimed there at all; a Linux
+client's pid could not be judged on the server (`_alive` and, for a holder that yields, a SIGTERM, are the server's
+process table's); and a run the agent service starts on a client is held by that client's supervisor, one process a
+session, which is what a claim keeps. So a relay on a client claims nothing (32.3c2b), and AgentAPI keeps its version.
+
+**Tests:** tests/test_machines_client.py's CarriedTest (the default and the user's word kept; a node's carried
+sockets, moved where too long; a relay on a node takes its carried context service, never another node's), its
+end-to-end endpoints test (on by default; none, once said, kept).
+
 #### Step 33: `galaxia_exec` -- an agent's tool calls as a program, part of routing, the plan
 
 **The user's, 2026-12-06.** Design only; each phase is brought to the coordinator before it starts.

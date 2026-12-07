@@ -63,6 +63,47 @@ class FolderTest(unittest.TestCase):
         self.assertEqual(C.page_of(folder, "vm"), "http://127.0.0.1:53725")
 
 
+class CarriedTest(unittest.TestCase):
+    """(32.3c2) What a run on a client reaches its server's services by: its node folder's carried sockets."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="gx-carried-")
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def test_endpoints_on_unless_the_user_said_off(self):
+        self.assertEqual(C.carries(None, None), (True, False), "a new client: on, the default")
+        self.assertEqual(C.carries({"endpoints": False}, None), (True, False),
+                         "a mark from before: off was the default")
+        self.assertEqual(C.carries({"endpoints": False, "endpoints_said": True}, None), (False, True), "said off: kept")
+        self.assertEqual(C.carries({"endpoints": True, "endpoints_said": True}, False), (False, True))
+        self.assertEqual(C.carries(None, True), (True, True))
+
+    def test_a_node_s_carried_sockets_are_where_its_endpoints_serve_them(self):
+        from galaxia.core.machines import endpoints
+        node = os.path.join(self.tmp, "node")
+        self.assertEqual(homes.carried_socket(node, "context"), endpoints.endpoint_path(node, "context"))
+        self.assertFalse(homes.carried(node))
+        self.assertEqual(homes.agents_reached(node), homes.agents_socket(node), "not a client's node: its own")
+        os.makedirs(os.path.join(node, "run", "server"))
+        with open(os.path.join(node, "run", "server", "endpoints.json"), "w") as fh:
+            fh.write("{}")
+        self.assertTrue(homes.carried(node))
+        self.assertEqual(homes.agents_reached(node), homes.carried_socket(node, "agents"))
+        deep = os.path.join(self.tmp, "x" * 90, "node")
+        self.assertTrue(homes.carried_socket(deep, "agents").startswith(tempfile.gettempdir()), "too long: moved")
+
+    def test_a_relay_on_a_node_takes_its_carried_context_service(self):
+        node = os.path.join(self.tmp, "node")
+        carried = homes.carried_socket(node, "context")
+        named = homes.context_socket_named({"GALAXIA_HOME": node, homes.CONTEXT_ENV: carried})
+        self.assertEqual(named, carried)
+        own = homes.context_socket(node)
+        self.assertEqual(homes.context_socket_named({"GALAXIA_HOME": node, homes.CONTEXT_ENV: own}), own)
+        other = homes.carried_socket(os.path.join(self.tmp, "other"), "context")
+        self.assertIsNone(homes.context_socket_named({"GALAXIA_HOME": node, homes.CONTEXT_ENV: other}),
+                          "never another node's")
+
+
 class DialedTest(unittest.TestCase):
     def test_a_machine_reached_the_way_back_is_a_client_that_dialed_in(self):
         back = {"name": "mac1", "reach": ["/g/.venv/bin/python", "-m", "galaxia.core.link.back", "/s", "python3"],
@@ -214,7 +255,8 @@ class EndToEndTest(Home):
         self.assertEqual(C.mark(folder)["as"], "mac1")
         self.assertFalse(os.path.exists(os.path.join(folder, "log.db")), "no home in a client's folder")
         names = [p["name"] for p in sv.connect(folder).list()]
-        self.assertEqual(names, ["machines"], "its supervisor runs its machines service alone")
+        self.assertEqual(names, ["machines", "endpoints-srv"], "its supervisor runs its machines service and, by "
+                         "default since 32.3c2, its server's services at endpoints: nothing else")
         here = machines_client.connect(homes.machines_socket(folder))
         self.closing.append(here.rpc.close)
         kept = next(dict(s) for s in here.servers() if s["machine"] == "srv")
@@ -323,13 +365,24 @@ class EndToEndTest(Home):
         self.assertFalse(any(os.path.exists(p) for p in here.values()))
         self.assertFalse(C.mark(folder)["endpoints"])
 
-    def test_no_endpoints_unless_asked(self):
+    def test_endpoints_by_default_and_none_once_the_user_says_none(self):
+        """(32.3c2) The link is trusted (the user's decision): a client serves its server's services at endpoints
+        unless the user says none, which is kept -- a connect again with neither flag leaves them off."""
         from galaxia.core.machines import endpoints
+        self.echo(homes.context_socket(self.home))
+        self.echo(homes.agents_socket(self.home))
         code = cli.connect("srv", [self.ssh, "srv", "python3"], "mac1", self.home, None, self.far, window=False)
         self.assertEqual(code, 0)
         folder = os.path.join(self.clients, "srv")
-        self.assertFalse(C.mark(folder)["endpoints"])
-        self.assertEqual(endpoints.said(os.path.join(folder, "windows", "srv", "node")), {})
+        node = os.path.join(folder, "windows", "srv", "node")
+        self.assertTrue(C.mark(folder)["endpoints"])
+        self.assertTrue(until(lambda: set(endpoints.said(node)) == {"context", "agents"}, 20))
+        self.assertTrue(homes.carried(node))
+        self.assertEqual(cli.connect("srv", [], None, self.home, None, None, window=False, endpoints=False), 0)
+        self.assertTrue(until(lambda: endpoints.said(node) == {}, 15))
+        self.assertEqual(cli.connect("srv", [], None, self.home, None, None, window=False), 0)
+        self.assertFalse(C.mark(folder)["endpoints"], "the user's none kept")
+        self.assertEqual(endpoints.said(node), {})
         self.assertEqual([p["name"] for p in sv.connect(folder).list()], ["machines"])
 
     def test_a_client_restarted_stays_listed_by_its_server_and_its_links_come_back(self):

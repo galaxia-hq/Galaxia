@@ -1,8 +1,8 @@
 """The server's services at local endpoints on a client (DESIGN.md, "Step 32", 32.2a): a process on a client --
-`endpoints-<server>`, run by the client's supervisor (galaxia/core/machines/client.py), off unless asked (`galaxia
-client connect --endpoints`) until 32.2b's run tokens check who calls -- that serves, on this machine, a Unix socket
-for each of its server's services it carries, and splices each connection to that service's own socket on the
-server's machine, through the client's link. Standard library and galaxia.core alone.
+`endpoints-<server>`, run by the client's supervisor (galaxia/core/machines/client.py), on unless the user said off
+(`galaxia client connect --no-endpoints`; the link trusted as the user's own machine is, 32.3c2) -- that serves, on
+this machine, a Unix socket for each of its server's services it carries, and splices each connection to that
+service's own socket on the server's machine, through the client's link. Standard library and galaxia.core alone.
 
     python -m galaxia.core.machines.endpoints FOLDER SERVER LINK
 
@@ -28,13 +28,11 @@ is down is closed at once; the endpoint stays, and carries again once the link i
 port.
 """
 
-import hashlib
 import json
 import os
 import signal
 import socket
 import sys
-import tempfile
 import threading
 from typing import Dict, List, Optional
 
@@ -44,8 +42,8 @@ from galaxia.core import home as homes  # noqa: E402
 from galaxia.core.clients import supervisor as sv  # noqa: E402
 
 CARRIED = ("context", "agents")
-SERVER_DIR = os.path.join("run", "server")
-SAID = "endpoints.json"
+SERVER_DIR = os.path.join(homes.RUN, homes.SERVER_RUN)
+SAID = homes.ENDPOINTS_SAID
 CHUNK = 64 * 1024
 TOKEN_ENV = "GALAXIA_SUPERVISOR_TOKEN"
 
@@ -55,12 +53,9 @@ def say(text: str) -> None:
 
 
 def endpoint_path(node: str, name: str) -> str:
-    """Service `name`'s socket on this client (module doc's WHERE)."""
-    sock = os.path.join(node, SERVER_DIR, f"{name}.sock")
-    if len(os.fsencode(os.path.realpath(sock))) >= homes.SOCKET_MAX:
-        key = hashlib.sha256(os.fsencode(os.path.realpath(node))).hexdigest()[:16]
-        return os.path.join(tempfile.gettempdir(), f"galaxia-{key}-server", f"{name}.sock")
-    return sock
+    """Service `name`'s socket on this client (module doc's WHERE): core/home.py's `carried_socket`, which an agent's
+    relay and its `galaxia actors` on this client find it by."""
+    return homes.carried_socket(node, name)
 
 
 def said(node: str) -> Dict[str, str]:

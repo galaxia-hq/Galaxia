@@ -30,6 +30,11 @@ what the platform keeps in the home is its own (galaxia/platform/src/shared/home
                             another machine's supervisor as the home reaches it, through its link:
                             run/machines/<name>/supervisor.sock, or a temporary file where too long
     agents_socket(home)     AgentAPI's, the agent service's: run/galaxia.sock, or a temporary file where too long
+    carried_socket(node, name), carried(node), agents_reached(home)
+                            (32.2a, 32.3c2) a client's node folder: where its server's service `name` is carried
+                            (run/server/<name>.sock, or a temporary folder's where too long), whether its endpoints
+                            serve there, and the agent service an agent's own `galaxia actors` reaches from `home` --
+                            the carried one on a client's node, else the home's own
     agents_lock(home), agents_pid(home)   run/agents.lock, run/agents.pid: the agent service's, one a home
     address_file(home)      run/address.json: where the platform serving the home listens ({url, pid, host, cwd})
     platform_running(home)  what that file says while the process it names runs; else None
@@ -112,7 +117,35 @@ def context_socket_named(env: Optional[Mapping[str, str]] = None) -> Optional[st
     given, named = env.get(CONTEXT_ENV), env.get("GALAXIA_HOME")
     if not given or not named:
         return None
-    return given if given == context_socket(os.path.abspath(os.path.expanduser(named))) else None
+    home = os.path.abspath(os.path.expanduser(named))
+    # (32.3c2) a client's node folder's carried endpoint is its server's context service, reached over the link
+    return given if given in (context_socket(home), carried_socket(home, "context")) else None
+
+
+#: a client's node: run/server/, where its server's services are carried, and what its endpoints say of them
+SERVER_RUN, ENDPOINTS_SAID = "server", "endpoints.json"
+
+
+def carried_socket(node: str, name: str) -> str:
+    """(32.2a) A client's node folder `node`: its server's service `name` carried there (galaxia/core/machines/
+    endpoints.py serves it) -- run/server/<name>.sock, 0600 in a 0700 folder; where that path is too long for a socket,
+    in a 0700 folder of its own in the temporary folder, named by a hash of the node's real path."""
+    sock = os.path.join(node, RUN, SERVER_RUN, f"{name}.sock")
+    if len(os.fsencode(os.path.realpath(sock))) >= SOCKET_MAX:
+        key = hashlib.sha256(os.fsencode(os.path.realpath(node))).hexdigest()[:16]
+        return os.path.join(tempfile.gettempdir(), f"galaxia-{key}-server", f"{name}.sock")
+    return sock
+
+
+def carried(node: str) -> bool:
+    """(32.3c2) Whether `node` is a client's node folder whose endpoints serve its server's services there."""
+    return os.path.isfile(os.path.join(node, RUN, SERVER_RUN, ENDPOINTS_SAID))
+
+
+def agents_reached(home: str) -> str:
+    """(32.3c2) The agent service an agent's own `galaxia actors` reaches from `home` (its GALAXIA_HOME): on a client's
+    node, its server's, carried over the link; else the home's own."""
+    return carried_socket(home, "agents") if carried(home) else agents_socket(home)
 
 
 def log_socket(home: str) -> str:
