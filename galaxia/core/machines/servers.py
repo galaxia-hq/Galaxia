@@ -46,7 +46,8 @@ lending works as for a home started from here. A joined home is never stopped fr
 machine only leaves it (unlend).
 
 KEPT in <home>/servers.json (0600): {"servers": {machine: {code, home, port, address, started, commit, backends,
-lent?, joined?}}} -- `address` the platform's there (http://127.0.0.1:<port>, as its run/address.json says it),
+lent?, joined?, there?, sockets?}}} -- `address` the platform's there (http://127.0.0.1:<port>, as its run/address.json
+says it), (a joined one's) `there` its folder's path there and `sockets` its services' sockets there (32.2a),
 `commit` the checkout's here when it was copied, `backends` {app: its backend's code} as copied, `lent` {as, node,
 since} while this machine is lent to it, `joined` true for one joined, not started. Only what it started it stops."""
 import json
@@ -225,7 +226,9 @@ echo "$was"
 
 
 #: (step 32.1) a home running there, joined: its code folder ($2 as said, else what its agents/bin/galaxia runs: the
-#: Python of <code>/.venv, else ~/galaxia) said as `code <folder>`, then its run/address.json on one line
+#: Python of <code>/.venv, else ~/galaxia) said as `code <folder>`, its folder's path there as `home <path>`, (32.2a)
+#: its services' sockets as its own Galaxia places them (a temporary file where its run/ path is too long) as
+#: `sockets {name: path}` -- none from a Galaxia too old to say -- then its run/address.json on one line
 JOIN = r"""h=$(eval echo "$1")
 [ -f "$h/run/address.json" ] || { echo "no Galaxia home runs at $h there (no run/address.json)"; exit 3; }
 code="$2"
@@ -238,6 +241,12 @@ code=$(eval echo "$code")
 [ -x "$code/.venv/bin/galaxia" ] || {
   echo "no Galaxia at $code there (no .venv/bin/galaxia): say where with --code"; exit 4; }
 echo "code $code"
+echo "home $h"
+"$code/.venv/bin/python" -c 'import json, sys
+from galaxia.core import home as g
+h = sys.argv[1]
+print("sockets " + json.dumps({"context": g.context_socket(h), "agents": g.agents_socket(h), "log": g.log_socket(h)}))
+' "$h" 2>/dev/null || true
 python3 -c 'import json, sys; print(json.dumps(json.load(open(sys.argv[1]))))' "$h/run/address.json"
 """
 
@@ -590,12 +599,22 @@ class Servers:
             raise rpc.Invalid(_said(ran))
         text = (ran.out or b"").decode("utf-8", "replace")
         found = next((ln[5:].strip() for ln in text.splitlines() if ln.startswith("code ")), "")
+        where = next((ln[5:].strip() for ln in text.splitlines() if ln.startswith("home ")), "")
+        sockets: Dict[str, str] = {}
+        for ln in text.splitlines():
+            if ln.startswith("sockets "):
+                try:
+                    got = json.loads(ln[8:])
+                except ValueError:
+                    got = {}
+                sockets = {str(k): str(v) for k, v in got.items()} if isinstance(got, dict) else {}
         address = address_of(text)
         if not found or not address:
             raise rpc.Invalid(f"the home there said no address: {_said(ran)}")
         port = urllib.parse.urlsplit(address).port or DEFAULT_PORT
         record: Dict[str, Any] = {"code": found, "home": home, "port": port, "address": address,
-                                  "started": time.time(), "joined": True}
+                                  "started": time.time(), "joined": True, "there": where or None,
+                                  "sockets": sockets or None}
         if had and had.get("lent") and had.get("home") == home:     # (joined again: still lent to it)
             record["lent"] = had["lent"]
         self.kept.put(name, record)

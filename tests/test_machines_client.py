@@ -9,6 +9,7 @@ client stopped: the server no longer lists it, and a client it does not list is 
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -168,6 +169,97 @@ class EndToEndTest(Home):
             srv.state("mac1")
         self.assertFalse(os.path.exists(homes.machine_socket(self.home, "mac1")))
         self.assertEqual(C.mark(folder)["server"], "srv", "its folder kept, marked")
+
+    def echo(self, path):
+        """A stand-in for one of the server's services: what it is sent, sent back, at `path` there."""
+        import socket
+        import threading
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        srv.bind(path)
+        srv.listen(8)
+        self.closing.append(srv.close)
+
+        def one(conn):
+            with conn:
+                while True:
+                    data = conn.recv(4096)
+                    if not data:
+                        return
+                    conn.sendall(data)
+
+        def serve():
+            while True:
+                try:
+                    conn, _ = srv.accept()
+                except OSError:
+                    return
+                threading.Thread(target=one, args=(conn,), daemon=True).start()
+        threading.Thread(target=serve, daemon=True).start()
+
+    def ask(self, path, data=b"ping", wait=10.0):
+        import socket
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.settimeout(wait)
+        s.connect(path)
+        s.sendall(data)
+        return s, s.recv(4096)
+
+    def test_endpoints_carry_the_server_s_services_end_with_the_link_and_come_back_with_it(self):
+        import stat
+        from galaxia.core.link import endpoints
+        self.echo(homes.context_socket(self.home))
+        self.echo(homes.agents_socket(self.home))
+        code = cli.connect("srv", [self.ssh, "srv", "python3"], "mac1", self.home, None, self.far, window=False,
+                           endpoints=True)
+        self.assertEqual(code, 0)
+        folder = os.path.join(self.clients, "srv")
+        node = os.path.join(folder, "windows", "srv", "node")
+        self.assertTrue(C.mark(folder)["endpoints"])
+        log = os.path.join(folder, "logs", "endpoints.log")
+        self.assertTrue(until(lambda: set(endpoints.said(node)) == {"context", "agents"}, 20),
+                        open(log).read()[-2000:] if os.path.exists(log) else f"no {log}")
+        here = endpoints.said(node)
+        for path in here.values():
+            self.assertEqual(stat.S_IMODE(os.stat(path).st_mode), 0o600, path)
+        self.assertEqual(stat.S_IMODE(os.stat(os.path.dirname(here["agents"])).st_mode), 0o700)
+        # carried: through the link to the server's own socket
+        held, got = self.ask(here["agents"])
+        self.assertEqual(got, b"ping", open(log).read()[-1500:])
+        self.assertEqual(self.ask(here["context"], b"context?")[1], b"context?")
+        # the link's end ends what it carried
+        here_sv = sv.connect(folder)
+        self.closing.append(here_sv.close)
+        machines_pid = next(p["pid"] for p in here_sv.list() if p["name"] == "machines")
+        reach = subprocess.run(["pgrep", "-P", str(machines_pid)], capture_output=True, text=True).stdout.split()
+        self.assertTrue(reach, "the link's reach runs under the client's machines service")
+        for pid in reach:
+            os.kill(int(pid), signal.SIGKILL)
+        held.settimeout(15)
+        self.assertEqual(held.recv(4096), b"", "the carried connection closed with the link")
+        held.close()
+        # the endpoint stays, and carries again once the link is back
+        mc = machines_client.connect(homes.machines_socket(folder))
+        self.closing.append(mc.rpc.close)
+        self.assertTrue(until(lambda: mc.state("srv")[0]["state"] == "reachable"
+                              and mc.state("srv")[0]["tries"] >= 2, 60), mc.state("srv"))
+        again, got = self.ask(here["agents"], b"again")
+        self.assertEqual(got, b"again")
+        again.close()
+        # turned off: its sockets and what it said gone
+        self.assertEqual(cli.connect("srv", [], None, self.home, None, None, window=False, endpoints=False), 0)
+        self.assertTrue(until(lambda: endpoints.said(node) == {}, 15))
+        self.assertFalse(any(os.path.exists(p) for p in here.values()))
+        self.assertFalse(C.mark(folder)["endpoints"])
+
+    def test_no_endpoints_unless_asked(self):
+        from galaxia.core.link import endpoints
+        code = cli.connect("srv", [self.ssh, "srv", "python3"], "mac1", self.home, None, self.far, window=False)
+        self.assertEqual(code, 0)
+        folder = os.path.join(self.clients, "srv")
+        self.assertFalse(C.mark(folder)["endpoints"])
+        self.assertEqual(endpoints.said(os.path.join(folder, "windows", "srv", "node")), {})
+        self.assertEqual([p["name"] for p in sv.connect(folder).list()], ["machines"])
 
     def test_a_name_the_server_lists_for_another_machine_is_refused(self):
         self.server().add("mac1", ["ssh", "mac1", "python3"], "~/.galaxia-node")

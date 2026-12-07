@@ -11689,6 +11689,37 @@ The machines, servers, link, window and lending suites pass unchanged.
 - **The desktop app, on a client's alone,** opens its clients' windows as it starts. The windows a relaunch kept
   (items, tabs) come back only with a home's window, as before.
 - **No "Galaxias" menu** in the desktop app.
+- **An update doesn't restart a client's own services.** A client keeps running the code it started with until it
+  is restarted (`galaxia --home <its folder> restart --machines`, or `galaxia client stop` then `connect`). Found
+  live in 32.2a: a client's machines service from before an update ran the old join.
+
+##### 32.2a: the server's services at endpoints on a client (built 2026-12-06)
+
+**What it is:** a client can serve, on its own machine, a Unix socket for each of its server's services that an
+agent run there will need, each connection carried to the service's own socket on the server's machine over the
+client's link (galaxia/core/link/endpoints.py). Nothing uses it before 32.3 puts agent runs on clients.
+
+- **What is carried:**
+  - the context service, which an agent's relay calls;
+  - the agent API, for an agent's own `galaxia actors`.
+  - Not the log service: nothing on a client writes the log itself. The platform's endpoint is the window.
+- **Where:** `<node>/run/server/<name>.sock`. `<node>` is the folder the server places things in on that client,
+  so the server finds them from the client's entry. Each socket is 0600 in a 0700 folder; where that path is too
+  long for a socket, it goes in a 0700 folder of its own in the temporary folder, named by a hash of `<node>`'s real
+  path. `<node>/run/server/endpoints.json` says where each is, and is removed when they stop.
+- **How a connection is carried:** the supervisor's `connect` to the service's socket path on the server's machine,
+  through the client's own link, as the window reaches the server's page. The endpoints process runs as a client of
+  the client's supervisor that may connect, told its link's socket as the window is. The sockets there are found at
+  join: the server's own Galaxia places them (a temporary file where its `run/` path is too long), so the join script
+  asks its Python (`sockets` in servers.json; a client joined before 32.2a joins again for them).
+- **Ends and comes back with the link:** the link's end closes every connection it carried. A connection made
+  while the link is down is closed at once, and the endpoint carries again once the link is back. Both are tested.
+- **Off unless asked:** `galaxia client connect SERVER --endpoints`, kept in the client's mark; `--no-endpoints`
+  turns it off. Until 32.2b's run tokens check who calls, any process of the client's user may use the carried agent
+  API as any agent ("taken as said", step 19b's TODO), so it stays off on real clients until 32.2b is on main.
+- **Checked live over gcloud** (the VM's test home): both services answered through a client's endpoints, the
+  context service (its pool of 4 workers) and the agent API (10.17, its home `/home/sep/.galaxia-livetest`). Setting
+  up a new connection takes about 0.7 s, so 32.3's relay keeps its connections rather than opening one per call.
 
 ### Apps: the contract (protocol 1.3)
 

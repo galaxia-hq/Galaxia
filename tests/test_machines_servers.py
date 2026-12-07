@@ -43,7 +43,9 @@ def machine(node="22.22.2", python="3.11.2", install=0, build=0, start=0, there=
         if has(argv, servers.JOIN):
             if join:
                 return (join, b"no Galaxia home runs at /root/.galaxia there (no run/address.json)\n", b"")
-            return (0, b"code /srv/galaxia\n" + json.dumps(ADDRESS).encode() + b"\n", b"")
+            sockets = {"context": "/root/.g/run/context.sock", "agents": "/root/.g/run/galaxia.sock"}
+            return (0, b"code /srv/galaxia\nhome /root/.g\nsockets " + json.dumps(sockets).encode() + b"\n"
+                    + json.dumps(ADDRESS).encode() + b"\n", b"")
         if has(argv, servers.LEND):
             return (lend, b"" if not lend else b"the home there lists another machine named mac1\n", b"")
         if has(argv, servers.LENT):
@@ -651,6 +653,8 @@ class JoinTest(Case):
                          {"code": "/srv/galaxia", "home": "~/.galaxia-livetest", "port": 4300,
                           "address": "http://127.0.0.1:4300", "joined": True})
         self.assertEqual([x["joined"] for x in s.servers()], [True])
+        self.assertEqual((record["there"], record["sockets"]),           # (32.2a: its services' sockets there)
+                         ("/root/.g", {"context": "/root/.g/run/context.sock", "agents": "/root/.g/run/galaxia.sock"}))
         stopped = []
         had = servers.stop_node
         servers.stop_node = lambda node: stopped.append(node) or "stopped"

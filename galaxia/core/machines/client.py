@@ -19,11 +19,16 @@ a home started: no log, agent or context service, no platform, no databases. Cli
     WINDOW_JOB / window(...)      the window onto the server's page, started by the client's supervisor as the
                                   platform's machines/windows.ts starts one from a home: the same window.json, the
                                   same job (window-<server>), the same spec
+    ENDPOINTS_JOB / endpoints(...)
+                                  (32.2a) the server's services at endpoints here (galaxia/core/link/endpoints.py),
+                                  a process of the client's supervisor that may connect -- off unless asked
+                                  (`--endpoints`, kept in its mark) until 32.2b's run tokens check who calls
 """
 
 import json
 import os
 import shutil
+import sys
 import time
 from typing import Any, Dict, List, Optional, Sequence
 
@@ -60,8 +65,8 @@ def mark(folder: str) -> Optional[Dict[str, Any]]:
     return got if isinstance(got, dict) and got.get("server") else None
 
 
-def put_mark(folder: str, server: str, as_name: str) -> Dict[str, Any]:
-    made = {"server": server, "as": as_name, "started": time.time()}
+def put_mark(folder: str, server: str, as_name: str, endpoints: bool = False) -> Dict[str, Any]:
+    made = {"server": server, "as": as_name, "started": time.time(), "endpoints": bool(endpoints)}
     path = os.path.join(folder, MARK)
     with open(path + ".new", "w", encoding="utf-8") as fh:
         json.dump(made, fh, indent=1)
@@ -133,6 +138,24 @@ def window(folder: str, server: str, port: int, command: Optional[Sequence[str]]
             "client": True, "connect": True, "labels": {"kind": "window", "machine": server}}
 
 
+ENDPOINTS_JOB = "endpoints-{}"
+#: the checkout this Galaxia runs from: what the endpoints process imports
+CHECKOUT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+
+
+def endpoints(folder: str, server: str) -> Dict[str, Any]:
+    """(32.2a) The supervisor spec of the process serving `server`'s services at endpoints on this client
+    (galaxia/core/link/endpoints.py): a client of the client's supervisor that may connect, as the window is."""
+    return {"name": ENDPOINTS_JOB.format(server),
+            "argv": [sys.executable, "-m", "galaxia.core.link.endpoints", folder, server,
+                     homes.machine_socket(folder, server)],
+            "env": {"PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"), "HOME": os.path.expanduser("~"),
+                    "PYTHONPATH": CHECKOUT,
+                    **({"TMPDIR": os.environ["TMPDIR"]} if os.environ.get("TMPDIR") else {})},
+            "cwd": folder, "output": "log", "log": os.path.join(homes.logs(folder), "endpoints.log"),
+            "restart": "always", "client": True, "connect": True, "labels": {"kind": "endpoints", "machine": server}}
+
+
 def wait_page(folder: str, server: str, wait: float = WINDOW_WAIT) -> Optional[str]:
     end = time.time() + wait
     while time.time() < end:
@@ -144,4 +167,4 @@ def wait_page(folder: str, server: str, wait: float = WINDOW_WAIT) -> Optional[s
 
 
 __all__ = ["root", "folder_of", "there_of", "mark", "put_mark", "clients", "page_of", "window", "wait_page",
-           "window_folder", "WINDOW_JOB", "MARK", "ENV"]
+           "window_folder", "WINDOW_JOB", "MARK", "ENV", "endpoints", "ENDPOINTS_JOB"]

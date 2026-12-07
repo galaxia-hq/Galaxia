@@ -3,7 +3,8 @@ client.py) -- a Galaxia with no home, for one server: what that server places on
 is shown here through a window.
 
     galaxia client [list]          each client on this machine: its server, whether it runs, its page
-    galaxia client connect SERVER [--as NAME] [--home DIR] [--code DIR] [--there DIR] [--no-window] [REACH...]
+    galaxia client connect SERVER [--as NAME] [--home DIR] [--code DIR] [--there DIR] [--no-window]
+                          [--endpoints | --no-endpoints] [REACH...]
                                    this machine a client of the Galaxia home running on SERVER: its folder
                                    (~/.galaxia-clients/SERVER) made, its supervisor started with only its machines
                                    service, SERVER listed there with REACH (the command that runs a Python 3 on it, as
@@ -12,6 +13,9 @@ is shown here through a window.
                                    there as NAME, this machine's name by default), and the window onto its page
                                    started -- its address said. Connected again: what runs is kept, what does not is
                                    started (REACH may be left out then)
+                                   --endpoints (32.2a): the server's context service and agent API served at
+                                   endpoints here, carried over the link -- off unless asked, kept once asked:
+                                   until run tokens (32.2b) check who calls, any process of yours here may use them
     galaxia client stop SERVER     the window stopped, this machine taken back from the home there (it lists it no
                                    more; what it ran here ends), the client's supervisor stopped; its folder kept
 
@@ -66,8 +70,35 @@ def _left(server: str) -> int:
     return 1
 
 
+def _restart(folder: str, spec: dict) -> None:
+    """Process `spec` of the client's supervisor started again: the one of its name before stopped first."""
+    from galaxia.core.clients import supervisor as sv
+    owner = sv.connect(folder)
+    try:
+        if any(p["name"] == spec["name"] for p in owner.list()):
+            owner.stop(spec["name"], 5)
+            owner.wait(spec["name"], 10)
+            owner.collect(spec["name"])
+        owner.start(spec)
+    finally:
+        owner.close()
+
+
+def _stopped(folder: str, name: str) -> None:
+    from galaxia.core.clients import supervisor as sv
+    owner = sv.connect(folder)
+    try:
+        if any(p["name"] == name for p in owner.list()):
+            owner.stop(name, 5)
+            owner.wait(name, 10)
+            owner.collect(name)
+    finally:
+        owner.close()
+
+
 def connect(server: str, reach: List[str], as_name: Optional[str], home: Optional[str], code: Optional[str],
-            there: Optional[str], under: Optional[str] = None, window: bool = True) -> int:
+            there: Optional[str], under: Optional[str] = None, window: bool = True,
+            endpoints: Optional[bool] = None) -> int:
     from galaxia.core.clients import supervisor as sv
     from galaxia.core.machines import servers, store
     from galaxia.utils import rpc
@@ -114,9 +145,10 @@ def connect(server: str, reach: List[str], as_name: Optional[str], home: Optiona
         return 1
     finally:
         mc.rpc.close()
-    if server not in kept:
+    carry = bool((had or {}).get("endpoints")) if endpoints is None else endpoints
+    if server not in kept or (carry and not _sockets(folder, server)):      # (joined before 32.2a: again)
         print(f"Joining the Galaxia home on {server}", flush=True)
-        if machines.job(folder, "join", name=server, home=home, code=code):
+        if machines.job(folder, "join", name=server, home=home or (kept.get(server) or {}).get("home"), code=code):
             return _left(server)
     if not (kept.get(server) or {}).get("lent"):
         print(f"Letting the Galaxia home on {server} run apps and agents' commands here, as {named}", flush=True)
@@ -130,7 +162,17 @@ def connect(server: str, reach: List[str], as_name: Optional[str], home: Optiona
         record = next(dict(s) for s in mc.servers() if s["machine"] == server)
     finally:
         mc.rpc.close()
-    C.put_mark(folder, server, named)
+    C.put_mark(folder, server, named, carry)
+    if carry:
+        if not _sockets(folder, server):
+            say(f"the Galaxia home on {server} did not say where its services are (too old a Galaxia there?): "
+                f"no endpoints here")
+            return _left(server)
+        _restart(folder, C.endpoints(folder, server))
+        print(f"Its services at endpoints here (until run tokens check who calls, any process of yours here may "
+              f"use them): {C.window_folder(folder, server)}/node/run/server/", flush=True)
+    else:
+        _stopped(folder, C.ENDPOINTS_JOB.format(server))
     if not window:
         print(f"client of {server}, with no window (listed there as {named}; its folder {folder})", flush=True)
         return 0
@@ -151,6 +193,12 @@ def connect(server: str, reach: List[str], as_name: Optional[str], home: Optiona
         return 1
     print(f"client of {server}: its page {page}/  (listed there as {named}; its folder {folder})", flush=True)
     return 0
+
+
+def _sockets(folder: str, server: str) -> dict:
+    """(32.2a) The server's services' sockets there, as its join found them (servers.json): {} for none."""
+    from galaxia.core.machines import servers
+    return dict((servers.Kept(folder).read().get(server) or {}).get("sockets") or {})
 
 
 def stop(server: str, under: Optional[str] = None) -> int:
@@ -207,9 +255,14 @@ def main(argv: List[str]) -> int:
         ap.add_argument("--there", default=None, help="this client's Galaxia folder there (~/.galaxia-node-<as>)")
         ap.add_argument("--no-window", action="store_true", help="no window onto its page here: only what the "
                         "server places here runs (a client nobody looks at: a container)")
+        ap.add_argument("--endpoints", dest="endpoints", action="store_true", default=None,
+                        help="the server's context service and agent API at endpoints here (step 32.2a; any process "
+                             "of yours here may use them until run tokens check who calls), kept from then on")
+        ap.add_argument("--no-endpoints", dest="endpoints", action="store_false", help="none (the default)")
         mine, reach = _split(words[1:])
         args = ap.parse_args(mine)
-        return connect(args.server, reach, args.as_name, args.home, args.code, args.there, window=not args.no_window)
+        return connect(args.server, reach, args.as_name, args.home, args.code, args.there, window=not args.no_window,
+                       endpoints=args.endpoints)
     ap = argparse.ArgumentParser(prog="galaxia client", description="This machine a client of a Galaxia server "
                                  "(DESIGN.md, Step 32).")
     sub = ap.add_subparsers(dest="command")
@@ -233,7 +286,7 @@ def _split(words: List[str]) -> "tuple[List[str], List[str]]":
     while i < len(words):
         w = words[i]
         name = w.split("=", 1)[0]
-        if name == "--no-window":
+        if name in ("--no-window", "--endpoints", "--no-endpoints"):
             mine.append(w)
             i += 1
             continue
