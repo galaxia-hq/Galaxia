@@ -12703,14 +12703,62 @@ Each task (round 1 / round 2, the median in brackets; Codex's tool calls are its
   `galaxia_exec` is for: loops over app tools, results filtered before they come back. A task that does (asked of the
   user; not run) would measure that.
 
-**Decided** (the coordinator's word): no setting that takes Claude Code's own machine tools away. `galaxia_exec`
-stays offered beside them; the harness picks.
+**The direction** (the user's, 2026-12-07, over the coordinator's first call of no such setting): `galaxia_exec` alone
+is the goal -- the stand-ins taken away once it holds up. Claude Code's own Bash, Read and Edit never ran here either:
+its stand-ins are the executor's tools (step 23), as Codex's commands are; the switch changes what the model is
+offered, not who runs it. Its first step, below: the harness's review of a program skipped where the user chose
+automatic review. The rest (the stand-ins' setting, shorter programs, Codex) is not built.
 
 **Measurement note.** One Codex C feature run first checked failing: the runner took its turn as over at 21 s, its
 `turn_stopped` was at 31.7 s, and its folder passes the check. The runner read the agent's state as over, nothing
-running, on two reads 3 s apart during a 10 s model call (16.8 to 26.9 s). Whether Galaxia's state says a Codex turn is
-over mid-turn, which would show Done in Chat too early, is looked into apart. Counted as passed above, its time its
-own transcript's.
+running, on two reads 3 s apart during a 10 s model call (16.8 to 26.9 s): Galaxia's state said a Codex turn was over
+mid-turn (fixed since, 16c1c38c). Counted as passed above, its time its own transcript's.
+
+##### After 33.3 (2026-12-07): where the time went; `galaxia_exec` unasked where the user chose automatic review
+
+**Where the time went** (the user's question; 9 Claude Code runs on a scratch home on 34e05478, the transcripts kept,
+the three tasks once with both tools (A) and with `galaxia_exec` alone (B), three more of B's bugfix):
+
+| Output, the three tasks once (tokens) | A, both | B, `galaxia_exec` alone |
+|---|---|---|
+| All | 6,924 | 6,204 |
+| Thinking | 506 | 1,343 |
+| Tool input (A: Write 2,881, Bash 1,537, Edit 326, Read 305; B: the programs) | 5,116 | 3,640 |
+| Text to the user | 1,301 | 1,221 |
+
+- **Not the code written:** B's programs were shorter than A's tool input (A wrote whole files with Write); 33.3's
+  +32% output was partly the runs' spread. B thought 2.7 times as much.
+- **The harness's review:** Galaxia starts Claude Code in auto mode, and `galaxia_exec` was not among the tools it
+  calls unasked, so its classifier reviewed each program before sending it: 0.7-1.5 s from the call in its transcript
+  to its arrival at the platform; with an allow rule for it, 0.02-0.04 s. The stand-ins' Read came back in 0.01 s.
+- **The platform's part is small:** listing a program's tools 1-3 ms, the sandbox and its job about 0.1-0.15 s; the
+  rest of a program's time is its own commands (`git`, the tests: 0.3-1.3 s).
+- **No fewer model calls:** 5 a task in B, 4-7 in A. These tasks go step by step (read, decide, edit, test); a program
+  saves a model call only for calls that need no result between them.
+- **Left:** with the review skipped, B's bugfix still took 22 s to A's 13 s, the difference in the model's time, with
+  its thinking (one run each: a lead, not a measure).
+- **Not built, suggested:** every program restated its setup (`m = galaxia.machine`, the run folder's absolute path,
+  `["output"]`, `["content"]`): a program started in the agent's folder, its relative paths resolved there; `run`, `read`,
+  `replace`, `write`, `grep` loaded as names; `run()` and `read()` answering their text; the last expression printed, as
+  a notebook's cell. Codex: 0.174.0's `code_mode_only` and `code_mode_only_strict_3p_tools` (under development) may
+  keep it to MCP servers' tools in its code mode -- untried.
+
+**`galaxia_exec` unasked in an unattended mode** (launch.py: UNATTENDED, UNASKED_UNATTENDED, `unasked(s)`). The
+user's call: skip the harness's review. Narrowed, the coordinator's word, to the modes where the user asked not to be
+asked: in **auto** and **bypassPermissions** (Claude Code's names, which Codex's launch reads: its `--approve-for-me`,
+its bypass) `galaxia_exec` joins the tools an agent calls unasked -- Claude Code's `--allowedTools`, Codex's
+`approval_mode = "approve"` -- skipping auto mode's classifier and Codex's reviewer. In a mode that asks (manual,
+acceptEdits, plan; dontAsk, which refuses what is not allowed) a program is asked, or refused, once, as a command of the
+harness's own would be: a program may run any command on the agent's machine, and letting it through there would pass
+by the very prompt the user chose while the stand-ins still ask. The agent's own calls and chat_say stay unasked in
+every mode (UNASKED). Decided at launch: a mode changed while the agent runs (auto to manual in its terminal, a plan
+approved into auto) keeps what its launch gave it until it is launched again. The user may widen it to every mode.
+Tests: test_contributions (every mode, both harnesses: unasked in auto and bypassPermissions, asked in the others,
+the agent's own calls unasked in all), test_run_tokens; the gateway part of the conformance re-recorded (an agent
+launched in auto: Claude Code's allow rule and Codex's approval gain `galaxia_exec`). Live (a scratch home on this
+commit, real Claude Code, `galaxia_exec` alone, no allow rule in the run's folder): in auto, each program at the
+platform 0.01-0.06 s after its call in the transcript (0.7-1.5 s before); in manual, Claude Code asked at the first
+program -- Galaxia's permission card, the program's code in it -- and nothing ran until answered.
 
 ### Apps: the contract (protocol 1.3)
 

@@ -61,6 +61,9 @@ def kept(said: Sequence[Tuple[Optional[str], str]]) -> List[str]:
 #: The platform's tool for a message before a turn's last one (its told.ts's chat_say), by its name after any MCP
 #: server's prefix (mcp__ag-apps__chat_say, ag-apps.chat_say, ag-apps/chat_say).
 SAY = "chat_say"
+#: The platform's tool that runs a Python program calling the agent's tools (its agents/exec.ts's EXEC: DESIGN.md,
+#: "Step 33"), by its name after any MCP server's prefix.
+EXEC = "galaxia_exec"
 #: A call as the log's readable text writes it, whatever the harness: `<name>(<its input as JSON>)`.
 CALL_TEXT = re.compile(r"\A\s*([\w.\-/]+)\((.*)\)\s*\Z", re.S)
 

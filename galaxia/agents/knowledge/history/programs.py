@@ -29,7 +29,7 @@ from galaxia.agents.execution.harnesses import Shape
 from galaxia.agents.model import event_types, message_types
 
 #: The platform's tool (its agents/exec.ts's EXEC), by its name after any MCP prefix.
-EXEC = "galaxia_exec"
+EXEC = message_types.EXEC
 #: How many rows before a result its run is looked for (of every channel's: the channel's index is read).
 RUN_SPAN = 200_000
 #: The most runs of one channel looked at for one result, the latest first.

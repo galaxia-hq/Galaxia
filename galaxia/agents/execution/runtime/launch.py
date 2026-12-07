@@ -13,6 +13,8 @@ runtime's table (sessions.py).
                                          what it is told besides its harness's own, what it is given at launch -- each
                                          MCP server sent its run's token (`mcp_args`) -- and where its machine tools go
                                          (its executor's, where it is given one: its commands given the token too)
+    unasked(s)                           the platform's tools it calls without a permission prompt, by its permission
+                                         mode: galaxia_exec only where nothing is asked or its harness reviews
     own_subagents(s)                     its harness's own subagent tool left out, where agents start subagents as
                                          actors (`[agents] subagents`)
     trusts_folders()                     whether a terminal starts with its folder trusted
@@ -85,6 +87,21 @@ COMMAND = "galaxia"
 #: The platform's tools an agent calls unasked, whatever its permission mode (`contributed_args`): the agent layer's
 #: calls an agent makes (declared.py's AGENT_CALLS) and chat_say, a message to the user (message_types.py's SAY).
 UNASKED = (*declared.AGENT_CALLS, message_types.SAY)
+#: The permission modes (Claude Code's names, which every harness's launch reads: Codex's PERMISSIONS) in which the agent
+#: is asked nothing anyway, or its harness reviews each action for the user: auto, bypassPermissions.
+UNATTENDED = ("auto", "bypassPermissions")
+#: The platform's tools an agent also calls unasked in an UNATTENDED mode alone (`unasked`): galaxia_exec, whose
+#: program may run any command on the agent's machine -- the harness's review of it (Claude Code's auto mode's
+#: classifier, Codex's reviewer) was 0.7-1.5 s a program (DESIGN.md, "Step 33", 33.3), and the user's call was to skip
+#: it. In a mode that asks (manual, acceptEdits, plan; dontAsk, which refuses what is not allowed) it is asked, or
+#: refused, once a program, as a command of its harness's own would be.
+UNASKED_UNATTENDED = (message_types.EXEC,)
+
+
+def unasked(s: Agent) -> Tuple[str, ...]:
+    """The platform's tools the agent `s` calls unasked, by its permission mode as it is launched: UNASKED, and
+    UNASKED_UNATTENDED too in an UNATTENDED mode. (A mode changed while it runs keeps what its launch gave it.)"""
+    return (*UNASKED, *(UNASKED_UNATTENDED if s.permission_mode in UNATTENDED else ()))
 #: The context code's command line (`home_command`): ag's home, on this Python, with no working directory on its path.
 HOME = ("-P", "-m", "galaxia.agents.context.home")
 _OWN: Dict[str, Optional[Dict[str, str]]] = {}      # this Python -> its own ag (`own_ag`), asked once
@@ -337,7 +354,8 @@ def contributed_args(given: Contributions, s: Agent, own: Optional[bool] = None,
     the agent layer's calls an agent makes
     (declared.py's AGENT_CALLS: the platform's tools of those names, DESIGN.md "Step 26") and the platform's chat_say
     (a message to the user: message_types.py's SAY) called unasked
-    (`unasked_args`), whatever its permission mode; as its own instructions (`instruction_args`), what it is
+    (`unasked_args`), whatever its permission mode -- galaxia_exec too, in a mode that asks nothing or reviews for the
+    user (`unasked`: UNATTENDED); as its own instructions (`instruction_args`), what it is
     told of them -- chat_say's rule among it where its model is not shown the tool one by one (`told_of_tools`) --
     unless it has instructions of its own (`own`; None: a role of the agent layer's, a coordinator's: its role's words
     alone, as its harness takes one set of them); and
@@ -352,12 +370,13 @@ def contributed_args(given: Contributions, s: Agent, own: Optional[bool] = None,
     out: List[str] = []
     told: List[str] = []
     taken: List[str] = []
+    called = unasked(s)
     for server in given.tools:
         served = mcp_args(h, server.name, server.url, token)
         if served is None:
             told.append(server.instead)
         else:
-            out += [*served, *(h.unasked_args(server.name, UNASKED) or [])]
+            out += [*served, *(h.unasked_args(server.name, called) or [])]
             taken.append(server.name)
     told = [t for t in (*told, given.instructions, told_of_tools(h, taken)) if t]
     own = bool(s.role) if own is None else own   # a role of its own (an app's attachment is none): instructions of its own

@@ -291,7 +291,7 @@ class LaunchTest(HomeBase):
             self.assertFalse(any(self.a1 in a for a in args), "the token is on no command line")
         self.assertEqual(launch.contributed_args(given, self.agent("claude"), own=False),
                          [*harnesses.get("claude").mcp_args("tools", URL),
-                          *harnesses.get("claude").unasked_args("tools", launch.UNASKED)])
+                          *harnesses.get("claude").unasked_args("tools", launch.unasked(self.agent("claude")))])
 
     def test_a_harness_written_to_contract_5_gets_it_in_the_url_s_query_out_of_its_log(self):
         old = _Contract5()
