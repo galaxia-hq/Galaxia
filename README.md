@@ -46,31 +46,31 @@ coding agent you are signed in to: Claude Code, Codex, Antigravity (with `GEMINI
 
 ```bash
 git clone https://github.com/galaxia-hq/Galaxia && cd Galaxia
-python3 -m venv .venv && .venv/bin/pip install -e .      # Galaxia, with ag and its support for each coding agent
+python3 -m venv .venv && .venv/bin/pip install -e .      # installs Galaxia
 node build.mjs                                           # builds the page (else the first start does)
 source .venv/bin/activate                                # puts `galaxia` on your PATH
 ```
 
 ### Set the Gatherer's model
 
-Galaxia manages context with [Actor-Gatherer](https://galaxia-hq.github.io/posts/actor-gatherer/), whose Gatherer needs a model. Set it to a coding
-agent, running on your own Claude or ChatGPT login:
+Galaxia manages context with [Actor-Gatherer](https://galaxia-hq.github.io/posts/actor-gatherer/), whose Gatherer
+needs a model. The simplest choice is a coding agent on your own Claude or ChatGPT login:
 
 ```bash
 galaxia config model claude-code/sonnet                  # runs Claude Code for the Gatherer
 galaxia config model codex/gpt-6-sol                     # runs Codex; needs pip install -e ".[codex]"
 ```
 
-Or an API-based model, called through [LiteLLM](https://docs.litellm.ai/docs/providers), named as
-`provider/model`, with that provider's API key set:
+Or use any model [LiteLLM](https://docs.litellm.ai/docs/providers) supports, named as `provider/model`, with that
+provider's API key set:
 
 ```bash
 galaxia config model openai/gpt-6-sol                    # the key from OPENAI_API_KEY
 export OPENAI_API_KEY=...
 ```
 
-`galaxia config model` alone shows the model that is set. You can also set it in Galaxia's Settings, under
-**Gatherer model**.
+`galaxia config model` alone shows the current model. You can also set it in Galaxia's Settings, under **Gatherer
+model**.
 
 ## Quickstart
 
@@ -100,29 +100,27 @@ The actor appears in the list on the left, where you can follow it and keep talk
 
 Apps open beside an actor's Chat, in the same tab: ⌘-click an app in the list, or click a link the actor gives you.
 Actors use the same apps you do. Below, the actor was asked to plan a release in Notes, make the first change, and
-show it in Files. It made the Notes page and ticked the to-do it did. Once Files was open, it opened `catalogue.py`
-there at line 33, where its new function starts, and Files marks the lines it changed with its avatar. Its replies
-link to the page and the file, and each link opens the app at what it names.
+show it in Files. It made the Notes page, ticked the to-do it finished, and opened `catalogue.py` in Files at the line
+where its new function starts. Files marks the lines it changed with its avatar, and the links in its replies open
+the page and the file.
 
 <p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="assets/work-across-apps-dark.png"><img src="assets/work-across-apps.png" alt="Galaxia with one task open: on the left, the list with the group catalogue, its actor and the apps Notes and Files; top middle, Notes showing the page Release 0.2 with three to-dos, the first ticked; top right, Files showing catalogue.py at line 33, where the actor's new function by_author starts, its changes marked with its avatar; below, the actor's Chat: the request and its reply linking to the Notes page and catalogue.py, then a request to show by_author in Files and its answer." width="900"></picture>
 </p>
 
 It works the other way too: you can point an actor at something in an app without copying it into a message, such
-as a line of Notes, text selected in Files, or an element of a page in the Browser. And actors in the same group
-share context, so another actor asked to "do the next to-do" knows about the page and what the first one changed.
+as a line in Notes, text selected in Files, or an element of a page in the Browser. And because actors in the same
+group share context, another actor asked to "do the next to-do" knows about the page and what the first one changed.
 
-You can also start an actor from a terminal. It works in the folder you run the command in, and your terminal is
-attached to it:
+You can also start an actor from a terminal. It works in the current folder, and your terminal is attached to it:
 
 ```bash
 galaxia claude "Add a README to this project"            # Claude Code
 galaxia --group backend codex "Fix the failing tests"    # Codex, in the group backend
 ```
 
-`galaxia antigravity`, `galaxia opencode` and `galaxia pi` start the other coding agents. What you type goes to the
-actor, and what it prints shows in your terminal. Closing the terminal only detaches it: the actor keeps working,
-and it's in the list like any other.
+`galaxia antigravity`, `galaxia opencode` and `galaxia pi` start the other coding agents. Closing the terminal
+doesn't stop the actor: it keeps working, and it's in the list like any other.
 
 To stop or update Galaxia:
 
@@ -130,23 +128,18 @@ To stop or update Galaxia:
 galaxia status                                           # what is running
 galaxia stop                                             # stops the page's server; your actors keep running
 galaxia stop --all                                       # stops everything, actors included
-galaxia update                                           # updates Galaxia to its repository's newer commits
+galaxia update                                           # says what will change and restart, then updates
 ```
 
-`galaxia update` first says what will change and what restarting will close, then runs the tests the change can
-affect, then updates. Run `galaxia --help` for every command, or see
-[The `galaxia` command](https://galaxia-hq.github.io/docs/cli/) in the docs, which also covers the settings file.
+For every command, and the settings file, run `galaxia --help` or see
+[The `galaxia` command](https://galaxia-hq.github.io/docs/cli/) in the docs.
 
 ## Apps
 
-Galaxia's apps are familiar ones (a notebook, a file editor, a browser, Slack), made to work with agents. What
-sets them apart from their usual versions is how you and your agents refer to what is in them. An agent can point you
-at something in an app, such as a Notes page, a line of a file, or an element of a page, with a link that opens it
-there, and the app shows what each agent did in it. And you can point an agent at something in an app, such as a line,
-a selection, or a part of a page, without copying it into a message.
-
-Each app is a repository of its own, with a README on what it does, installed by Galaxia's first start the same way
-any third-party app is installed:
+Galaxia's apps are familiar ones, a notebook, a file editor, a browser and Slack among them, made to work with
+agents: an agent can link you to something in an app, the app shows what each agent did in it, and you can point an
+agent at something in it without copying it into a message. Each app is its own repository, with a README, and
+Galaxia's first start installs them the same way it installs any third-party app:
 
 | App | What it is | With agents |
 |---|---|---|
@@ -159,26 +152,25 @@ any third-party app is installed:
 | [Slack](https://github.com/galaxia-hq/galaxia-slack#readme) | Your Slack conversations, as messages arrive. | **Reply with agent** or **Draft with agent** on a message. Agents are told of new messages while they work with it, and only you send what they draft. |
 | [Terminal](https://github.com/galaxia-hq/galaxia-terminal#readme) | Your own shell in a folder, beside your actors. | None: it's yours alone, and gives agents no tools. |
 
-Install, update or remove apps from Settings, under **Apps**, or with `galaxia apps`. Chat, the list of actors, the
+Install, update or remove apps in Settings, under **Apps**, or with `galaxia apps`. Chat, the list of actors, the
 new tab's page and Settings are Galaxia's own apps, in [`apps/`](apps/).
 
 ### Your own apps
 
 You can build apps of your own, in two ways:
 
-- **Install them in Galaxia.** Write an app (its manifest, a backend in Python or TypeScript, and a panel), and
-  install it from its folder or its git repository, as Galaxia's own apps are:
+- **Install them in Galaxia.** Write an app (a manifest, a backend in Python or TypeScript, and a panel) and install
+  it from its folder or its git repository:
 
   ```bash
   galaxia apps install ./my-app                          # or a git URL
   ```
 
-  Galaxia shows what the app may do and asks before it installs it. Then its panel opens beside your actors, and
-  your actors can use its tools.
-- **Use Galaxia's agents from an app you build outside Galaxia.** A program, a script or a desktop app of your own,
-  run by you, can connect to a running Galaxia. Agents then get its tools and can message it, and it can message
-  them, with the context of everything else you do in Galaxia. It doesn't need to run agents or manage their
-  context itself:
+  Galaxia shows what the app may do and asks before installing it. Its panel then opens beside your actors, and
+  they can use its tools.
+- **Use Galaxia's agents from an app you build outside Galaxia.** A program, script or desktop app you run yourself
+  can connect to a running Galaxia. Agents then get its tools, and it and the agents can message each other, with the
+  context of everything else you do in Galaxia. The app doesn't run agents or manage their context itself:
 
   ```python
   from galaxia_app import connect
@@ -192,22 +184,21 @@ See [Writing an app](https://galaxia-hq.github.io/docs/developers/writing-an-app
 
 ## Desktop app
 
-Galaxia also runs as a desktop app: the same page in a window of its own, where the Browser app's pages are real
-Chromium pages rather than a picture of a hidden Chrome tab, and a tab can be dragged out into a window of its own.
-Start it with:
+Galaxia also runs as a desktop app, in its own window. There the Browser app shows web pages directly instead of
+streaming them from a hidden Chrome, and you can drag a tab out into a new window. Start it with:
 
 ```bash
 galaxia start desktop
 ```
 
-The first time, this downloads Electron (about 120 MB) and builds the app. After that it opens in a few seconds, and
-it's rebuilt each time, so it stays current after a `git pull`. If it's already open, its window comes to the front.
-On a Mac it runs as **Galaxia**, with its own name and icon in the Dock, and you can open it from there too. Opened
-that way while Galaxia isn't running, it starts Galaxia itself, which needs `galaxia` on your login shell's PATH.
+The first time, this downloads Electron (about 120 MB) and builds the app. After that it opens in a few seconds. It's
+rebuilt each time, so it stays current after a `git pull`, and if it's already open, its window comes to the front.
+On a Mac it appears in the Dock as **Galaxia**, and you can open it from there too. If Galaxia isn't running when you
+do, the app starts it, which needs `galaxia` on your login shell's `PATH`.
 
 ## Agents working together
 
-Every actor is told about the others in its group, and about `galaxia actors`, a command it runs in its shell:
+Every actor is told about the others in its group and about `galaxia actors`, which it can run in its shell:
 
 ```bash
 galaxia actors                                           # the other actors of this group, and what each is doing
@@ -217,10 +208,10 @@ galaxia actors new --subagent "Check the tests"          # a new actor, for a pa
 galaxia actors send coordinator "..."                    # a message to the coordinator agent over it
 ```
 
-A **coordinator agent** coordinates the actors of a folder of the list. Start one from a group's or a folder's
-**+** menu, and talk to it like any actor: "after actor A is done, tell actor B to do X", or "when A is done, start
-another actor on what it left". When an actor finds another one working on its files or on the same task, it stops
-and tells the coordinator agent, which decides who does what and tells each actor.
+A **coordinator agent** coordinates the actors in a folder of the list. Start one from a group's or folder's **+**
+menu, and talk to it like any actor: "after actor A is done, tell actor B to do X", or "when A is done, start another
+actor on what it left". When an actor finds another one working on its files or its task, it stops and tells the
+coordinator agent, which decides who does what.
 
 ## How it works
 
@@ -230,34 +221,30 @@ and tells the coordinator agent, which decides who does what and tells each acto
 
 Galaxia has two layers:
 
-- **The application layer** runs the apps that you and your agents share. Each app has a user interface, which
-  Galaxia shows beside the others, and an agent interface, the tools agents use. The **platform server** handles
-  every call between the user interface, the apps and the agents: it routes them, checks access (which agents may
-  use which apps), and controls concurrency (keeping an agent from editing a file you are editing). It also runs
-  each app's backend.
-- **The agent layer** runs the agents. Every call between the two layers goes through **AgentAPI**. **Execution and
-  coordination** runs agents on existing harnesses, such as Claude Code and Codex, and passes messages between
-  them. **Context management and storage** records events from every app in a shared data layer, and manages
-  context with [Actor-Gatherer](https://galaxia-hq.github.io/posts/actor-gatherer/).
+- **The application layer** runs the apps. Each app has a user interface, shown beside the others, and tools for
+  agents. The **platform server** handles every call between the interface, the apps and the agents. It checks which
+  agents may use which apps, keeps an agent from editing a file while you edit it, and runs each app's backend.
+- **The agent layer** runs the agents, and the application layer reaches it through **AgentAPI**. It starts agents on
+  their harnesses, passes messages between them, records what happens in every app in one log, and builds each
+  agent's context from that log with [Actor-Gatherer](https://galaxia-hq.github.io/posts/actor-gatherer/).
 
 Because agents persist across apps, several apps can work with the same agent. The
 [blog post](https://galaxia-hq.github.io/posts/galaxia/) describes the design in more detail.
 
 ## Extending Galaxia
 
-Galaxia is extensible. You can:
+You can:
 
-- [write an app](https://galaxia-hq.github.io/docs/developers/writing-an-app/), with its backend in Python or
-  TypeScript and a panel built on Galaxia's panel kit, so you and your agents can work in it,
+- [write an app](https://galaxia-hq.github.io/docs/developers/writing-an-app/), with a backend in Python or
+  TypeScript and a panel built on Galaxia's panel kit,
 - [add a harness](https://galaxia-hq.github.io/docs/developers/harnesses/), so Galaxia can run another coding agent,
-  or
-- write your own context policy, which decides what each agent's context holds (the built-in one is
+- write your own context policy, which decides what each agent's context holds. The built-in one is
   [`proactive_context_manager`](galaxia/agents/context/policies/proactive_context_manager/), and the interface a
-  policy implements is in [`galaxia/agents/context/interface/`](galaxia/agents/context/interface/)).
+  policy implements is in [`galaxia/agents/context/interface/`](galaxia/agents/context/interface/).
 
 See [For developers](https://galaxia-hq.github.io/docs/#for-developers) in the docs.
 
 ## Developing Galaxia
 
-[DEVELOPING.md](DEVELOPING.md) covers working on Galaxia itself: the repository's layout, building from source,
-running the tests, and CI. [DESIGN.md](DESIGN.md) is the design, and the log of how it was built.
+[DEVELOPING.md](DEVELOPING.md) covers working on Galaxia itself: setting up a checkout, running it on a scratch home,
+and the tests. [DESIGN.md](DESIGN.md) is the design.
