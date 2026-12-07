@@ -323,6 +323,25 @@ class ReattachTest(unittest.TestCase):
         self.assertTrue(self.fake.galaxia.has("agents.send"))     # what the new hello says it serves, kept
         self.assertFalse(self.fake.galaxia.has("agents.interrupt"))
 
+    def test_its_hello_again_comes_once_it_has_taken_the_new_one_in(self):
+        """However late the app takes the platform's new hello in, its hello again waits for it: the platform, given
+        that hello, may ask at once, and what the app's handlers find is the new hello's (its calls). Before, the
+        hello again went first, and on a busy machine this test's first found the hello before's calls."""
+        import unittest.mock
+        from galaxia_app import app as app_module
+        real = app_module.Session.reattached
+
+        def late(session, peer):
+            time.sleep(0.3)
+            real(session, peer)
+        with unittest.mock.patch.object(app_module.Session, "reattached", late):   # (bound as the app connects)
+            fake = FakeGalaxia(Jot().setup, folder=self.folder)
+            self.addCleanup(fake.close)
+            fake.open(folder=self.folder)
+            fake.reattach(calls=["agents.send", "events.read", "events.insert", "instances.list"])
+            self.assertFalse(fake.galaxia.has("agents.interrupt"))
+            self.assertTrue(fake.galaxia.has("agents.send"))
+
     def test_a_call_waiting_fails_and_its_handlers_answer_on(self):
         import threading
         hold, asked = threading.Event(), threading.Event()

@@ -319,7 +319,9 @@ class Connection:
     are its own). `serve(call, args, incoming)` answers each request of the other side's -- a value, or `Streamed` --
     raising a GalaxiaError to refuse it; `on_event(name, args)` takes each event; `on_close(why)` is told once, when
     the connection is over; `on_reattach(theirs)` (the app's side) once Galaxia has attached again, with its new
-    hello, after the app's own hello again is sent."""
+    hello, before the app's own hello again is sent -- so what it takes of the new hello (its calls, its protocol) is
+    taken before Galaxia, given that hello, asks the app anything; it sends nothing (Galaxia passes over what comes
+    before the hello)."""
 
     def __init__(self, reader: BinaryIO, writer: BinaryIO, side: str,
                  serve: Optional[Callable[[str, dict, Incoming], Any]] = None,
@@ -473,9 +475,9 @@ class Connection:
         return self.peer
 
     def _reattached(self, theirs: Any) -> None:
-        """A hello mid-session, from the reader: the app's side of a reattach -- what was the attachment before's
-        ended and dropped, and its hello said again, at once (nothing of the new attachment's goes before it); or, on
-        Galaxia's side, the app's hello again (`reattach`'s)."""
+        """A hello mid-session, from the reader: the app's side of a reattach -- the new hello taken (`on_reattach`),
+        what was the attachment before's ended and dropped, and its hello said again, at once (nothing of the new
+        attachment's goes before it); or, on Galaxia's side, the app's hello again (`reattach`'s)."""
         if self.side == GALAXIA:
             done = self._awaiting
             if done is None or not isinstance(theirs, dict):
@@ -489,6 +491,13 @@ class Connection:
                   f"passed over", file=sys.stderr, flush=True)
             return
         said = self._check(theirs) if self._check else None
+        if not said and self._on_reattach is not None:
+            # taken before the hello again goes: Galaxia, given it, may ask at once, and a handler of the app's
+            # answering would find the hello before's calls (a test's `has` did, on a busy machine)
+            try:
+                self._on_reattach(theirs)
+            except Exception:  # noqa: BLE001 - the app's own trouble with it
+                traceback.print_exc(file=sys.stderr)
         with self._writing:
             ended = self._detach(f"{self.name}: Galaxia attached again")
             self.peer = theirs
@@ -499,12 +508,6 @@ class Connection:
         ended()
         if gone or said:
             self._lost(str(gone or said))
-            return
-        if self._on_reattach is not None:
-            try:
-                self._on_reattach(theirs)
-            except Exception:  # noqa: BLE001 - the app's own trouble with it
-                traceback.print_exc(file=sys.stderr)
 
     def _detach(self, why: str, awaiting: Optional[threading.Event] = None) -> Callable[[], None]:
         """The attachment over (`_writing` held, so nothing of it is sent after: each answer of it dropped, `_send`'s
