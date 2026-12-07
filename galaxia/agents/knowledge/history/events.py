@@ -55,7 +55,8 @@ from galaxia.agents.model import agent as kept_agents
 from galaxia.agents.knowledge.agents import agent_records
 from galaxia.agents import db as store
 from galaxia.agents import log as agent_log
-from galaxia.agents.knowledge.history import artifacts, parts as view_parts, reads as view_reads, senders, subagents
+from galaxia.agents.knowledge.history import artifacts, parts as view_parts, programs, reads as view_reads, senders, \
+    subagents
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 
 from galaxia.agents.knowledge.history import calls as readings
@@ -260,16 +261,26 @@ def _read(typ: str, parts: List[Dict[str, Any]], properties: Dict[str, Any], tex
     -- the platform's "Shown." -- is left out of `parts`: no command was run."""
     rules = harnesses.get(kept_agents.harness_of(harness))
     spoken: List[Dict[str, Any]] = []
+    programs_said: Dict[int, List[Dict[str, Any]]] = {}         # a program's result: its chat_say messages, put before it
     for p in parts:
         if p.get("kind") == "text" and p.get("id") and calls is not None:     # (a chat_say call: its result found by it)
             calls.take({"id": p["id"], "name": message_types.SAY, "input": None})
         if p.get("kind") == "call":
+            ran: List[Tuple[Any, ...]] = []
+            if calls is not None and not p.get("calls") and programs.is_program(p.get("name")):
+                # a galaxia_exec program whose run is already recorded (its call is stored with the next request,
+                # after it ran): its calls as a script's, so a reader counts them as it counts a script's
+                run = programs.run_of(calls.conn, calls.channel, row, p.get("input"))
+                if run is not None:
+                    ran, views, _ = programs.split(run, p.get("id"))
+                    if views:
+                        p["calls"] = views
             p["label"] = readings.label(p, "")
             writes = readings.writes(p)
             if writes:
                 p["writes"] = writes
             if cwd is not None:
-                p["files"] = readings.call_reading(p, cwd, rules)
+                p["files"] = readings.call_reading({**p, "ran": ran} if ran else p, cwd, rules)
             if calls is not None:
                 calls.take(p)
         elif p.get("kind") == "result" and p.get("id") and rules is not None and calls is not None:
@@ -277,6 +288,16 @@ def _read(typ: str, parts: List[Dict[str, Any]], properties: Dict[str, Any], tex
             if started is not None and message_types.bare(started.get("name")) == message_types.SAY:
                 spoken.append(p)
                 continue
+            if started is not None and programs.is_program(started.get("name")):
+                # a galaxia_exec program: its calls, as the platform recorded them, as a script's are; its chat_say
+                # calls the agent's messages, here at its result (programs.py)
+                run = programs.run_of(calls.conn, calls.channel, row, started.get("input"))
+                if run is not None:
+                    ran, views, said = programs.split(run, p["id"])
+                    started = {**started, "calls": views, "ran": ran}
+                    if said:                                     # (no call's id: no call of the agent's own said it)
+                        programs_said[id(p)] = [{"kind": "text", "role": "assistant", "text": words,
+                                                 "message_type": typed} for typed, words in said]
             made = rules.spawned(harnesses.ToolCall(p["id"], started["name"], started["input"]), p.get("text") or "") \
                 if started is not None else None
             if not (made and made.get("id")):
@@ -299,6 +320,8 @@ def _read(typ: str, parts: List[Dict[str, Any]], properties: Dict[str, Any], tex
                 p["artifacts"] = made_for_user
     if spoken:
         parts[:] = [p for p in parts if not any(p is s for s in spoken)]
+    if programs_said:
+        parts[:] = [q for p in parts for q in (*programs_said.get(id(p), ()), p)]
     if typ == "user_message" and not (properties.get("kind") and properties.get("words") is not None):
         said = next((p.get("text") or "" for p in parts if p.get("kind") == "text" and p.get("role") == "user"), None)
         kind, words = harnesses.words(said if said is not None else text or "", harness)   # (its words as sent)

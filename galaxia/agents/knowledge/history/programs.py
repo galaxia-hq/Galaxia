@@ -1,0 +1,137 @@
+"""A galaxia_exec program's run, as the platform recorded it (DESIGN.md, "Step 33", 7; the platform's agents/exec.ts):
+what events.py's `_read` gives a galaxia_exec call's result, so that a reader of the events (Chat's backend) shows the
+program's calls as it shows a Codex script's -- each with its own result (calls.py's `opened`: `ran`) -- and its
+chat_say calls (`galaxia.say`) as the agent's messages, at the result's place.
+
+    is_program(name)                 whether a call of the tool `name` (after any MCP prefix) is galaxia_exec
+    run_of(conn, channel, row, given)
+                                     the run of the galaxia_exec call given `given` (its input) whose result is row
+                                     `row`: the latest exec_ended in `channel` before it whose code_sha256 is its code's,
+                                     with its exec_call records in their order -- {run, ended, calls}; None where none
+    split(run, call_id)              (ran, views, said): its calls but chat_say as a script's calls ([(id, name, input,
+                                     (its output, failed))], and each one's {name, input, action, view}), and its
+                                     chat_say calls as the agent's messages ([(type, words)]), in their order
+    view(call), shown(call)          an exec_call's view and output as a harness's own tool's (a command, a file)
+
+The pairing: the platform writes a run's exec_ended -- and flushes it -- before the program's answer goes back to the
+harness, so a call's run is always before its result, in the agent's own channel. Two runs of the same code (a retry):
+each result takes the latest before it -- its own, the runs and their results coming in turn. A run in another channel
+is never read.
+"""
+
+import hashlib
+import json
+import sqlite3
+from typing import Any, Dict, List, Optional, Tuple
+
+from galaxia.agents import log as agent_log
+from galaxia.agents.execution.harnesses import Shape
+from galaxia.agents.model import event_types, message_types
+
+#: The platform's tool (its agents/exec.ts's EXEC), by its name after any MCP prefix.
+EXEC = "galaxia_exec"
+#: How many rows before a result its run is looked for (of every channel's: the channel's index is read).
+RUN_SPAN = 200_000
+#: The most runs of one channel looked at for one result, the latest first.
+RUNS_LOOKED_AT = 64
+
+
+def is_program(name: Any) -> bool:
+    return message_types.bare(name) == EXEC
+
+
+def code_of(given: Any) -> Optional[str]:
+    """The program of a galaxia_exec call's input (an object, or its JSON); None: none."""
+    if isinstance(given, str):
+        try:
+            given = json.loads(given)
+        except ValueError:
+            return None
+    code = given.get("code") if isinstance(given, dict) else None
+    return code if isinstance(code, str) else None
+
+
+def _records(conn: sqlite3.Connection, kind: str, channel: str, before: int, after: int,
+             has: Optional[str] = None) -> List[Tuple[int, Dict[str, Any]]]:
+    """The records `kind` of `channel` between rows `after` and `before`, the latest first; `has`: only those whose
+    payload holds that text (a run's id)."""
+    out: List[Tuple[int, Dict[str, Any]]] = []
+    for row_id, raw in conn.execute(
+            f"SELECT e.row_id, e.payload_json FROM events e JOIN event_types t ON t.event_type_id = +e.event_type_id "
+            f"WHERE t.name = ? AND ifnull(e.{agent_log.CHANNEL}, '') = ? AND e.row_id < ? AND e.row_id >= ? "
+            f"AND (? IS NULL OR instr(e.payload_json, ?) > 0) ORDER BY e.row_id DESC",
+            (kind, channel, before, after, has, has)):
+        payload = agent_log.parsed(raw)
+        if payload:
+            out.append((row_id, payload))
+    return out
+
+
+def run_of(conn: sqlite3.Connection, channel: str, row: int, given: Any) -> Optional[Dict[str, Any]]:
+    """The run whose result is row `row` (module doc): {run, ended (its exec_ended), calls (its exec_calls, by n)}."""
+    code = code_of(given)
+    if code is None or not channel:
+        return None
+    sha = hashlib.sha256(code.encode("utf-8")).hexdigest()
+    try:
+        ended = next(((r, p) for r, p in _records(conn, event_types.EXEC_ENDED, channel, row, row - RUN_SPAN)[
+            :RUNS_LOOKED_AT] if p.get("code_sha256") == sha and isinstance(p.get("run"), str)), None)
+        if ended is None:
+            return None
+        run = ended[1]["run"]
+        calls = [p for _, p in _records(conn, event_types.EXEC_CALL, channel, row, ended[0] - RUN_SPAN, run)
+                 if p.get("run") == run]
+    except sqlite3.Error:
+        return None
+    calls.sort(key=lambda p: p.get("n") if isinstance(p.get("n"), int) else 0)
+    return {"run": run, "ended": ended[1], "calls": calls}
+
+
+def view(call: Dict[str, Any]) -> Dict[str, Any]:
+    """An exec_call's view, as a harness's own tool's is (harness_kit's Shape): a machine call's by its tool -- a
+    command, a file read, written or edited, a search; any other, its tool's name alone."""
+    short, given = call.get("short"), call.get("input") if isinstance(call.get("input"), dict) else {}
+    title = str(call.get("tool") or "")
+    if call.get("kind") != "machine":
+        return {"title": title}
+    if short == "run":
+        return {"shape": Shape.SHELL, "title": title, "command": given.get("command") or "", "cwd": given.get("cwd")}
+    if short == "read":
+        return {"shape": Shape.READ, "title": title, "path": given.get("path")}
+    if short == "write":
+        return {"shape": Shape.WRITE, "title": title, "path": given.get("path"), "content": given.get("content")}
+    if short == "replace":
+        return {"shape": Shape.EDIT, "title": title, "path": given.get("path"), "all": bool(given.get("all")),
+                "edits": [{"old": given.get("old") or "", "new": given.get("new") or ""}]}
+    if short in ("grep", "glob"):
+        return {"shape": Shape.SEARCH, "title": title, "pattern": given.get("pattern"), "path": given.get("path"),
+                "glob": given.get("glob"), "finds": "files" if short == "glob" or given.get("files") else "lines"}
+    return {"title": title}
+
+
+def shown(call: Dict[str, Any]) -> str:
+    """An exec_call's output as a harness's own tool's would read: a command's what it printed, a file read its text
+    (the executor answers JSON: {output, code}, {content, ...}); any other as it came."""
+    output = str(call.get("output") or "")
+    if call.get("kind") == "machine" and call.get("ok") and call.get("short") in ("run", "read"):
+        got = agent_log.parsed(output)
+        field = "output" if call.get("short") == "run" else "content"
+        if got is not None and isinstance(got.get(field), str):
+            return got[field]
+    return output
+
+
+def split(run: Dict[str, Any], call_id: Any) -> Tuple[List[Tuple[Any, ...]], List[Dict[str, Any]], List[Tuple[str, str]]]:
+    """A run's calls (module doc): (ran, views, said)."""
+    ran: List[Tuple[Any, ...]] = []
+    views: List[Dict[str, Any]] = []
+    said: List[Tuple[str, str]] = []
+    for c in run.get("calls") or []:
+        name, given = str(c.get("tool") or ""), c.get("input")
+        spoken = message_types.said(name, given)
+        if spoken is not None:
+            said.append(spoken)
+            continue
+        ran.append((f"{call_id}:{c.get('n')}", name, given, (shown(c), not c.get("ok"))))
+        views.append({"name": name, "input": given, "action": None, "view": view(c)})
+    return ran, views, said

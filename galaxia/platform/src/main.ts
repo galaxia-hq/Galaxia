@@ -59,7 +59,7 @@ import { windowMain } from "./connections/http/window.ts";
 import { backendCalls, Dispatch, systemOf } from "./connections/dispatch/dispatch.ts";
 import { pageConnection, panelConnection } from "./connections/dispatch/protocol_connection.ts";
 import { AgentRoutes } from "./connections/mcp/agent_routes.ts";
-import { AgentTools } from "./agents/tools.ts";
+import { AgentTools, programRecords } from "./agents/tools.ts";
 import { Overview } from "./overview/overview.ts";
 import { Installer } from "./installer/installer.ts";
 import { AGENT_CALLS, AgentService } from "./connections/services/agent_service.ts";
@@ -352,6 +352,7 @@ export async function build(o: {
     agentCalls: () => AGENT_CALLS,
     ask: (op, args, signal) => agents.call(op, args, signal ? { signal } : {}),
     jobs, // (a galaxia_exec program runs as one: agents/exec.ts)
+    ...programRecords(apps, () => clock.now()), // a program's records, in its agent's channel (step 33.2)
   });
   const mcp = new AgentRoutes({
     tools: agentTools,

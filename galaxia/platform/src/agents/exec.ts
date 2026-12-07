@@ -21,19 +21,70 @@
 // already handed to its backend finishes, its answer dropped: apps/tools.ts takes no signal). Nothing of a program is
 // kept for the next.
 //
+// What it did is recorded (33.2: DESIGN.md "Step 33", 7), in its agent's channel, through the `Recorder` tools.ts gives
+// it -- records, never the conversation (galaxia/agents/model/event_types.py's EXEC_RECORDS):
+//
+//     exec_call   {run, n, tool, kind, short, input, ok, output (cut past KEPT_OUTPUT), took}: each call it made, as
+//                 it came back (n: its place among the program's calls, from 1)
+//     exec_ended  {run, code_sha256, ok, exit, took, calls}: the run, once it ended -- written, and flushed, before its
+//                 answer goes back: the history reader pairs a galaxia_exec call with the latest run of its code
+//                 before its result (knowledge/history/programs.py), so the run is there when the result is
+//
 // The limits (the user's, 2026-12-06; constants until a setting has them): LIMITS -- each held outside the program:
 // its time, calls and output here, its memory, CPU and files by the watcher.
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
 import type { ListedTool } from "../interfaces/agents.ts";
-import type { ToolResult } from "../interfaces/apps.ts";
+import type { EventType, ToolResult } from "../interfaces/apps.ts";
 import { NO_SUPERVISOR, type Jobs } from "../interfaces/services.ts";
 import { rootFrom } from "../shared/build_paths.ts";
 import { FLAGS, Sandboxes, type Made } from "./sandbox.ts";
 
 export const EXEC = "galaxia_exec";
+/** A program's records (module doc), and their types as the log is told them: in the agent's channel alone. */
+export const EXEC_CALL = "exec_call";
+export const EXEC_ENDED = "exec_ended";
+export const EXEC_TYPES: readonly EventType[] = [EXEC_CALL, EXEC_ENDED].map((name) => ({
+  name,
+  properties: [{ name: "channel", required: true, identifies: true }],
+}));
+/** The most of a call's output an exec_call keeps (characters), the rest said cut. */
+export const KEPT_OUTPUT = 20_000;
+
+/** Where a run's records go (tools.ts's: its agent's channel and group), and the wait for them to be written. */
+export interface Recorder {
+  record(kind: string, payload: Record<string, unknown>): void;
+  flush(): Promise<void>;
+}
+
+/** The host's writer as a program's records use it (apps/' `write` and `flush`). */
+interface Writes {
+  write(
+    group: string,
+    properties: Record<string, unknown>,
+    events: Record<string, unknown>[],
+    types: EventType[],
+  ): void;
+  flush(): Promise<void>;
+}
+
+/** AgentToolsParts' `record` and `flushRecords` (main.ts's): a record written in its group, in the agent's channel,
+ * behind and in order with the host's own writes, `at` the platform's clock. */
+export function programRecords(apps: Writes, now: () => number) {
+  return {
+    record: (group: string, channel: string, kind: string, payload: Record<string, unknown>) =>
+      apps.write(
+        group,
+        { channel },
+        [{ type: kind, payload: { ...payload, at: now() } }],
+        EXEC_TYPES.filter((t) => t.name === kind),
+      ),
+    flushRecords: () => apps.flush(),
+  };
+}
 /** What the watcher says on stderr when it killed its program for its memory (exec/watch.py's MEMORY). */
 export const MEMORY = "galaxia_exec: stopped: memory";
 
@@ -121,13 +172,15 @@ export class Programs {
   }
 
   /** The galaxia_exec call of `agent` (`args`: {code, timeout}), its program given `tools` and making each call
-   * through `call` -> what it printed, and how it ended (module doc). */
+   * through `call` -> what it printed, and how it ended (module doc); what it did recorded through `recorder` (none:
+   * not recorded -- a test's). */
   async run(
     agent: string,
     args: Record<string, unknown>,
     tools: readonly ProgramTool[],
     call: Caller,
     signal?: AbortSignal,
+    recorder?: Recorder,
   ): Promise<ToolResult> {
     const limits = this.limits;
     const code = typeof args.code === "string" ? args.code : "";
@@ -149,7 +202,7 @@ export class Programs {
     this.running.set(agent, (this.running.get(agent) ?? 0) + 1);
     this.all += 1;
     try {
-      return await this.start(made, folder, code, timeout, tools, call, signal);
+      return await this.start(made, folder, code, timeout, tools, call, signal, recorder);
     } catch (err) {
       return answer(`${EXEC}: the program could not start: ${(err as Error)?.message ?? String(err)}`, true);
     } finally {
@@ -169,8 +222,25 @@ export class Programs {
     tools: readonly ProgramTool[],
     call: Caller,
     signal?: AbortSignal,
+    recorder?: Recorder,
   ): Promise<ToolResult> {
     const limits = this.limits;
+    const run = crypto.randomUUID();
+    const began = Date.now();
+    const listed = new Map(tools.map((t) => [t.name, t]));
+    // each call as it came back (module doc), recorded before the program is answered, so before its next call
+    const recorded = (n: number, tool: string, input: unknown, ok: boolean, output: string, since: number) =>
+      recorder?.record(EXEC_CALL, {
+        run,
+        n,
+        tool,
+        kind: listed.get(tool)?.kind ?? null,
+        short: listed.get(tool)?.tool ?? null,
+        input,
+        ok,
+        output: kept(output),
+        took: seconds(Date.now() - since),
+      });
     const sandboxed = this.sandboxes.command(made, path.join(this.folder, "galaxia.py"), folder);
     const held = { cpu: Math.ceil(timeout) + 1, memory: limits.memory, file: limits.file };
     const watcher = [made.python.executable, ...FLAGS, path.join(this.folder, "watch.py"), JSON.stringify(held), "--"];
@@ -210,15 +280,23 @@ export class Programs {
           ? (said.args as Record<string, unknown>)
           : {};
       callsMade += 1;
-      if (tool === EXEC) return send({ id, error: `${EXEC}: a program can't run another program` });
-      if (callsMade > limits.calls)
-        return send({ id, error: `${tool}: a program may make ${limits.calls} calls at most` });
+      const n = callsMade;
+      const since = Date.now();
+      const refused = (error: string) => {
+        recorded(n, tool, given, false, error, since);
+        send({ id, error });
+      };
+      if (tool === EXEC) return refused(`${EXEC}: a program can't run another program`);
+      if (callsMade > limits.calls) return refused(`${tool}: a program may make ${limits.calls} calls at most`);
       if (inFlight >= limits.inFlight)
-        return send({ id, error: `${tool}: a program may have ${limits.inFlight} calls in flight at most` });
+        return refused(`${tool}: a program may have ${limits.inFlight} calls in flight at most`);
       inFlight += 1;
       call(tool, given, calls.signal)
-        .then((result) => send({ id, result }))
-        .catch((err: unknown) => send({ id, error: `${tool}: ${(err as Error)?.message ?? String(err)}` }))
+        .then((result) => {
+          recorded(n, tool, given, !result.isError, resultText(result), since);
+          send({ id, result });
+        })
+        .catch((err: unknown) => refused(`${tool}: ${(err as Error)?.message ?? String(err)}`))
         .finally(() => (inFlight -= 1));
     });
     send({ start: { code, tools } });
@@ -238,6 +316,38 @@ export class Programs {
     else if (cancelled) text += "\n(stopped: its call was cancelled)";
     else if (end.code === null) text += "\n(killed)";
     else if (end.code !== 0) text += `\n(exit code ${end.code})`;
-    return answer(text, end.timedOut || memory || cancelled || end.code !== 0);
+    const failed = end.timedOut || memory || cancelled || end.code !== 0;
+    if (recorder !== undefined) {
+      // the run, written before its answer goes back (module doc): its result is never read before it
+      recorder.record(EXEC_ENDED, {
+        run,
+        code_sha256: crypto.createHash("sha256").update(code, "utf8").digest("hex"),
+        ok: !failed,
+        exit: end.code,
+        took: seconds(Date.now() - began),
+        calls: callsMade,
+      });
+      await recorder.flush().catch(() => {}); // (a write that failed is the writer's to say: the answer goes back)
+    }
+    return answer(text, failed);
   }
 }
+
+/** A call's result as an exec_call keeps it: its text, an image as "[image <type>]". */
+function resultText(result: ToolResult): string {
+  return (result.content ?? [])
+    .map((x) => {
+      const p = (x && typeof x === "object" ? x : {}) as { type?: unknown; text?: unknown; mimeType?: unknown };
+      return p.type === "text" ? String(p.text ?? "") : `[${String(p.type ?? "part")} ${String(p.mimeType ?? "")}]`;
+    })
+    .join("\n");
+}
+
+/** `text` kept to KEPT_OUTPUT characters, what was cut said. */
+function kept(text: string): string {
+  return text.length <= KEPT_OUTPUT
+    ? text
+    : `${text.slice(0, KEPT_OUTPUT)}\n... [${text.length - KEPT_OUTPUT} characters cut] ...`;
+}
+
+const seconds = (ms: number): number => Math.round(ms) / 1000;

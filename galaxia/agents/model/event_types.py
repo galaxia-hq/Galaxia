@@ -121,7 +121,13 @@ COORDINATION: Tuple[str, ...] = (ACTOR_MESSAGE, ROLE, GROUP, STARTED_BY)
 # ---------------------------------------------------------------- the platform's, in the log
 
 FOLDER, FILED = "folder", "filed"    # the list's folders and what is filed in them, until step 21's home move
-PLATFORM_RECORDS: Tuple[str, ...] = (FOLDER, FILED)
+#: (step 33.2) A galaxia_exec program's records, the platform's, in its agent's channel (its agents/exec.ts): each call
+#: it made {run, n, tool, kind, short, input, ok, output, took}, and the run once it ended {run, code_sha256, ok, exit,
+#: took, calls} -- written before the program's answer goes back, so its result is never read before it
+#: (knowledge/history/programs.py pairs them).
+EXEC_CALL, EXEC_ENDED = "exec_call", "exec_ended"
+EXEC_RECORDS: Tuple[str, ...] = (EXEC_CALL, EXEC_ENDED)
+PLATFORM_RECORDS: Tuple[str, ...] = (FOLDER, FILED) + EXEC_RECORDS
 #: The app host's records of its instances and their agents: an instance opened, closed, named or moved to another
 #: group, an agent attached or detached, told of what it may use, a tool call passed to an app, a notification sent and
 #: settled (the application's galaxia_app names the same, its HOST_RECORDS). Each app's own types are `<app>.<what>`.
@@ -138,7 +144,7 @@ RECORDS: Tuple[str, ...] = (MODEL_CALL, REPLY_PART, REPLY_END, CALL_FAILED, RECA
                             ASK_SETTLED, TURN_STOPPED, TASK_STARTED, TASK_ENDED, TASK_ACTIVITY, MESSAGE_QUEUED,
                             MESSAGE_SENT, MESSAGE_WITHDRAWN, FILE_TOUCHED, CHAT_SENT, ANSWER_GIVEN, TERMINAL_INPUT,
                             ACTOR_MESSAGE, ROLE, GROUP, FOLDER, FILED, SESSION_MADE, SESSION_STATE, SESSION_DISCARDED,
-                            DELIVERED, CHAT_SENDING, CHAT_STORED, STARTED_BY, TODOS)
+                            DELIVERED, CHAT_SENDING, CHAT_STORED, STARTED_BY, TODOS, EXEC_CALL, EXEC_ENDED)
 
 # ---------------------------------------------------------------- properties
 

@@ -15,7 +15,7 @@
 // events from the carry's row on, on top of it -- the same as a pass from the start, but where what came later changed
 // what was kept (a held message matched with an earlier turn's, an earlier event withdrawn: `Stale`).
 import { pySlice, strip } from "./text.ts";
-import { dropEcho } from "./echo.ts";
+import { dropEcho, repeated } from "./echo.ts";
 import { Kind, Shape, type Obj, type Part, type Sender } from "./types.ts";
 import { ok, summary, type Act } from "./work.ts";
 import { ARTIFACT, keep } from "./artifacts.ts";
@@ -138,6 +138,12 @@ export interface Row {
 /** Whether a message is the user's own: none says who it is from (`sender`), or an app carried the user's words (1.11,
  * `by_user`). Another actor's or a coordinator agent's, an app's notice, a watch's news: not. */
 const theUsers = (sender: Sender | undefined): boolean => !sender || (sender.from === "app" && sender.by_user === true);
+
+/** Whether a call is of the platform's galaxia_exec, by its name after any MCP prefix (knowledge's programs.py). */
+const isProgram = (name: unknown): boolean =>
+  String(name ?? "")
+    .split(/__|[./]/)
+    .pop() === "galaxia_exec";
 
 /** Whether a message is given to the agent as a row of the latest turn, not a turn of its own: one not the user's
  * (another actor's or a coordinator agent's, an app's notice, a watch's news), once a turn is there (`opened`) --
@@ -363,7 +369,10 @@ export function pass(
         // its words, and the type it gave them (persistent_message, progress_update: knowledge's parts.py)
         const typed = p.message_type ? { message_type: p.message_type } : {};
         if (p.message_type) dropEcho(head.replies as Obj[], p.text || "");
-        (head.replies as Obj[]).push({ kind: "text", text: p.text, ...typed, _o: order.length });
+        // (a typed message said by no call of its own -- a script's, a program's -- and then by the agent's own
+        // chat_say: shown once, the first)
+        if (!(p.message_type && p.id && repeated(head.replies as Obj[], p.text || "")))
+          (head.replies as Obj[]).push({ kind: "text", text: p.text, ...typed, _o: order.length, _byCall: !!p.id });
         head.now = head.last = null;
         // a visualization it drew live in this reply: the turn's (shown where it is, no card of its own)
         if (p.artifacts?.length) keep(head, p.artifacts, order.length, e.at, e.row);
@@ -428,8 +437,10 @@ export function pass(
       }
     } else {
       const p = o.part as Part;
+      // a script's calls, each a command: a codex script's (its text its input), a galaxia_exec program's (the
+      // platform's records of them, put on its call by knowledge's events.py)
       const inner =
-        p.calls && p.calls.length && p.id && typeof p.input === "string"
+        p.calls && p.calls.length && p.id && (typeof p.input === "string" || isProgram(p.name))
           ? p.calls.map((c) => view(c as unknown as Obj))
           : [view(p)];
       for (const v of inner)
@@ -445,6 +456,7 @@ export function pass(
     for (const r of h.head.replies) {
       const o = r._o as number | undefined;
       delete r._o;
+      delete r._byCall;
       const k = o !== undefined ? bisectLeft(places, o) : places.length;
       r.after = k ? h.marks[k - 1][1] : 0;
     }

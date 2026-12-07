@@ -192,6 +192,11 @@ export interface AgentToolsParts {
   /** the app of the executor that runs the machine tools of the agent of `row` -- its task's executor window's, else
    * the Local executor's where every agent is given one; null: none (relationships/' serving.ts) */
   executorApp(executors: readonly Manifest[], row: Row): Promise<string | null>;
+  /** a galaxia_exec program's record `kind` (agents/exec.ts's EXEC_TYPES) written in group `group`, in the channel
+   * `channel` -- behind, in order with the host's other writes (apps/' `write`); none: not recorded */
+  record?(group: string, channel: string, kind: string, payload: Record<string, unknown>): void;
+  /** every write queued so far written (apps/' `flush`) */
+  flushRecords?(): Promise<void>;
   /** [app, tool, instance, its own arguments]: the window that runs a machine tool's call (an executor's tool, as its
    * translation calls it) by the agent of `row` (serving.ts's executor rule; a refusal an AppError) */
   machine(

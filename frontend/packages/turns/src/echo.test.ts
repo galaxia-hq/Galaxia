@@ -44,4 +44,22 @@ describe("a message written twice", () => {
     ];
     assert.deepEqual(replies(evs), ["persistent_message:Same.", "persistent_message:Same."]);
   });
+
+  it("shows a program's message once where the agent's own chat_say repeats it, and keeps its own repeats", () => {
+    // a galaxia_exec program's galaxia.say: at its result, by no call of the agent's own (knowledge's events.py)
+    const own = (text: string, id: string): Part => ({ ...reply(text, "persistent_message"), id }) as Part;
+    const evs = [
+      ev(1, "user_message", [asked("Count them.")]),
+      ev(2, "tool_output", [reply("Two found.", "persistent_message")]),
+      ev(3, "agent_reasoning", [thought()]),
+      ev(4, "tool_call", [own("Two found.", "s1")]),
+      ev(5, "tool_call", [own("Done.", "s2")]),
+      ev(6, "tool_call", [own("Done.", "s3")]),
+    ];
+    assert.deepEqual(replies(evs), [
+      "persistent_message:Two found.",
+      "persistent_message:Done.",
+      "persistent_message:Done.",
+    ]);
+  });
 });

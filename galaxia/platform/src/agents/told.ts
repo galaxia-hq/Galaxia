@@ -18,11 +18,6 @@ export const GROUP = "group";
  * SAY), and the types it takes (its TYPES). */
 export const SAY = "chat_say";
 export const SAY_TYPES: readonly string[] = ["persistent_message", "progress_update"];
-/** chat_say from a galaxia_exec program, refused (tools.ts): Chat reads a message from the agent's own call, in its
- * conversation, and a program's call is never there (DESIGN.md, "Step 33": 33.2 records them). */
-export const SAY_IN_PROGRAM =
-  `${SAY}: a program's message isn't shown to the user: call ${SAY} yourself, after the program, with what it ` +
-  "printed";
 /** The executor's tools a galaxia_exec program uses most, with their arguments (its own tool list has none of them by
  * name): each argument one of apps/executor/app.toml's (exec.test.ts checks), an optional one after "=". */
 export const MACHINE_CALLS =
@@ -73,9 +68,10 @@ export const PROGRAMS =
   "To call several tools in one step -- a loop, a filter, results combined -- write a Python program for " +
   `${EXEC}. It runs in a sandbox that exists only for that run and reaches nothing but your tools: in it, ` +
   '`galaxia.app("<app>").<tool>(...)` calls an app\'s tool, `galaxia.machine.<tool>(...)` acts on your machine ' +
-  "(run, read, write, ...) through your executor, and `galaxia.actors` reaches the other agents; `help(galaxia)` " +
-  "lists them. Nothing is kept between runs: to keep something, write it to your machine with " +
-  "`galaxia.machine.write`. Only what the program prints comes back to you.";
+  "(run, read, write, ...) through your executor, and `galaxia.actors` reaches the other agents; " +
+  "`galaxia.tools()` lists them, and `help()` of one says what it takes. Nothing is kept between runs: to keep " +
+  "something, write it to your machine with `galaxia.machine.write`. Only what the program prints comes back to " +
+  "you; the user sees its calls in Chat once it ends.";
 export const LEAD =
   "You coordinate this group: you may use every instance of its apps without being in their tasks. A call goes " +
   "to the one you name with `instance`, when several are open (a refusal lists them), and, none open, to one " +
@@ -183,13 +179,15 @@ export const AG_TOOLS: readonly ListedTool[] = [
       "round trip to you between calls -- only what it prints comes back. It runs in a sandbox that exists only " +
       "for that run: it can't reach files, the network or commands itself, and nothing is kept between runs. " +
       '`galaxia` is already loaded (import galaxia works too). In it, galaxia.app("<app>").<tool>(...) calls an ' +
-      "app's tool -- your tool <app>_<tool>, its arguments as keywords -- galaxia.actors.<call>(...) one of " +
-      'your actors_<call> tools, galaxia.call("<tool name>", {...}) any tool by its name, and ' +
+      "app's tool -- your tool <app>_<tool>, its required arguments in order or by name, the rest by name -- " +
+      'galaxia.actors.<call>(...) one of your actors_<call> tools, galaxia.call("<tool name>", {...}) any tool by ' +
+      "its name, and " +
       `galaxia.machine.<tool>(...) acts on your machine through your executor: ${MACHINE_CALLS}. ` +
       "galaxia.tools() lists every tool's name, help(galaxia.app(\"<app>\")) an app's, and help() of one what it " +
       "takes. Each call is checked as your own; a refused or failed one raises galaxia.ToolError. A result is the " +
-      "tool's text, parsed where it is JSON. To keep something for a later run, write it to your machine with galaxia.machine.write. " +
-      "A message to the user is your own chat_say call, not a program's.",
+      "tool's text, parsed where it is JSON. To keep something for a later run, write it to your machine with " +
+      "galaxia.machine.write. galaxia.say(text, type) is chat_say: the user sees its message in Chat when the " +
+      "program ends, beside the program's calls -- don't repeat it yourself.",
   },
 ];
 export const AG_TOOL_NAMES: readonly string[] = AG_TOOLS.map((t) => t.name);

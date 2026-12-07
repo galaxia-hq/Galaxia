@@ -136,14 +136,20 @@ def label(part: Dict[str, Any], cwd: str) -> str:
 
 def opened(rules: Optional[Harness], part: Dict[str, Any], result: Optional[Dict[str, Any]]) -> List[Tuple[Any, ...]]:
     """[(call, its result)]: a script's calls (codex's code mode), each with its own result, as its harness's rules
-    split them (`script_results`) -- the last also with what the script printed (`printed`), shown as its output; any
-    other call as it is. A call of the platform's chat_say in it is none of them: the agent's message (parts.py, which
-    leaves it out of the script's `calls`, in their order -- so each other's view is still its own)."""
+    split them (`script_results`) -- or a galaxia_exec program's, as the platform recorded them (`ran`: programs.py's
+    `split`, put in by events.py's `_read`) -- the last also with what the script printed (`printed`), shown as its
+    output; any other call as it is. A call of the platform's chat_say in it is none of them: the agent's message
+    (parts.py, which leaves it out of the script's `calls`, in their order -- so each other's view is still its own)."""
     inner: List[Tuple[Any, ...]]
-    printed: str
-    inner, printed = rules.script_results(ToolCall(part.get("id"), part.get("name") or "", part.get("input")),
-                                          None if result is None else (result.get("text") or "", bool(result.get("error")))) \
-        if part.get("calls") and rules is not None else ([], "")
+    printed: Optional[str]
+    if part.get("ran") is not None:                  # a program's, recorded: what it printed its last call's output --
+        text = "" if result is None else str(result.get("text") or "")         # but none (the platform's words for
+        inner, printed = list(part["ran"]), None if text.strip() == NO_OUTPUT else text  # it): its last call's own
+    else:
+        inner, printed = rules.script_results(ToolCall(part.get("id"), part.get("name") or "", part.get("input")),
+                                              None if result is None else (result.get("text") or "",
+                                                                           bool(result.get("error")))) \
+            if part.get("calls") and rules is not None else ([], "")
     inner = [x for x in inner if message_types.said(x[1], x[2]) is None]
     if not inner:
         return [(part, result)]
@@ -151,13 +157,18 @@ def opened(rules: Optional[Harness], part: Dict[str, Any], result: Optional[Dict
     out: List[Tuple[Any, ...]] = []
     for n, (iid, name, inp, got) in enumerate(inner, 1):
         own: Dict[str, Any] = views[n - 1] if n - 1 < len(views) else {}
-        q: Dict[str, Any] = {k: v for k, v in part.items() if k not in ("calls", "files", "label", "writes")}
+        q: Dict[str, Any] = {k: v for k, v in part.items() if k not in ("calls", "ran", "files", "label", "writes")}
         q.update(id=iid, name=name, input=inp, view=own.get("view") or {}, action=own.get("action"))
+        last = printed if n == len(inner) and printed is not None else None
         r = None if got is None else {k: v for k, v in dict(result or {}, text=got[0], error=got[1],
-                                                               printed=printed if n == len(inner) else got[0]).items()
+                                                               printed=got[0] if last is None else last).items()
                                       if k not in ("shown", "exit", "took", "files", "spawned", "waited")}   # the script's
         out.append((q, r))
     return out
+
+
+#: What the platform answers for a galaxia_exec program that printed nothing (its agents/exec.ts).
+NO_OUTPUT = "(no output)"
 
 
 def _labelled(reading: Dict[str, Any], part: Dict[str, Any], cwd: str) -> Dict[str, Any]:

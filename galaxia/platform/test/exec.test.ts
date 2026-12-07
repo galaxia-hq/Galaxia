@@ -6,24 +6,16 @@
 // machine can make a sandbox (macOS: sandbox-exec; Linux: bubblewrap), each such test skipped, saying why, where it
 // cannot.
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { after, describe, it } from "node:test";
-import { EXEC, Programs, type Caller, type ProgramTool } from "../src/agents/exec.ts";
+import { EXEC, EXEC_CALL, EXEC_ENDED, Programs, type Caller, type ProgramTool } from "../src/agents/exec.ts";
 import { bwrapArgs, OLDEST, Sandboxes, seatbelt } from "../src/agents/sandbox.ts";
 import { AgentTools } from "../src/agents/tools.ts";
-import {
-  AG_TOOL_NAMES,
-  AG_TOOLS,
-  CLI,
-  MACHINE_CALLS,
-  PROGRAMS,
-  PYTHON,
-  SAY,
-  SAY_IN_PROGRAM,
-} from "../src/agents/told.ts";
+import { AG_TOOL_NAMES, AG_TOOLS, CLI, MACHINE_CALLS, PROGRAMS, PYTHON, SAY } from "../src/agents/told.ts";
 import type { ToolResult } from "../src/interfaces/apps.ts";
 import { inst, parts, ROWS, text } from "./agent_tools_parts.ts";
 import { startSupervisor } from "./supervisor.ts";
@@ -97,10 +89,20 @@ describe("exec.ts: a program's calls, what it prints", () => {
         "galaxia.actors.list()",
         'galaxia.say("checking", "progress_update")',
         "print(len(rows), [f for f in files if f.endswith('.py')])",
+        // a required argument by position, as agents write it (33.2's live check: run("ls")); too many, or twice, refused
+        'galaxia.machine.run("ls -a")',
+        "for f in (lambda: galaxia.machine.run('a', 'b'), lambda: galaxia.machine.run('a', command='b')):",
+        "    try:",
+        "        f()",
+        "    except TypeError as e:",
+        "        print(e)",
       ].join("\n"),
       { call },
     );
-    assert.equal(text(got), "4 ['x.py']\n");
+    assert.equal(
+      text(got),
+      "4 ['x.py']\nrun() takes 1 positional argument (command), 2 given\nrun() got 'command' twice\n",
+    );
     assert.equal(got.isError, false);
     assert.deepEqual(calls, [
       ["notes_read", { page: "Plan" }],
@@ -108,6 +110,7 @@ describe("exec.ts: a program's calls, what it prints", () => {
       ["executor_run", { command: "ls" }],
       ["actors_list", {}],
       ["chat_say", { text: "checking", type: "progress_update" }],
+      ["executor_run", { command: "ls -a" }],
     ]);
   });
 
@@ -375,27 +378,69 @@ describe("tools.ts: galaxia_exec, part of routing", () => {
     },
   );
 
-  it("refuses a program's chat_say, saying to call it yourself, and lists it not", { skip }, async () => {
-    const { p } = parts({ rows: ROWS, usable: { c1: [[inst("b1", "book"), "your task (task:1)"]] } });
-    const g = new AgentTools({ ...p, jobs });
-    assert.ok(!(await g.programTools(ROWS[0])).some((t) => t.name === SAY));
-    const program = [
-      "import galaxia",
-      "for f in (lambda: galaxia.say('hi'), lambda: galaxia.call('chat_say', {'text': 'hi', 'type': 'progress_update'})):",
-      "    try:",
-      "        print(f())",
-      "    except galaxia.ToolError as e:",
-      "        print(e)",
-      "print('chat_say' in galaxia.tools())",
-    ].join("\n");
-    const got = await g.call(ROWS, "c1", EXEC, { code: program });
-    assert.equal(text(got), `${SAY_IN_PROGRAM}\n${SAY_IN_PROGRAM}\nFalse\n`);
-    assert.ok(SAY_IN_PROGRAM.includes(`call ${SAY} yourself`));
-  });
+  it(
+    "records each call a program makes and its end, in its agent's channel, the end written before it answers",
+    { skip },
+    async () => {
+      const { p } = parts({ rows: ROWS, usable: { c1: [[inst("b1", "book"), "your task (task:1)"]] } });
+      const recs: { group: string; channel: string; kind: string; payload: Record<string, unknown> }[] = [];
+      let flushed = 0;
+      const g = new AgentTools({
+        ...p,
+        jobs,
+        record: (group, channel, kind, payload) => recs.push({ group, channel, kind, payload }),
+        // a slow writer: the answer must wait for it
+        flushRecords: () => new Promise<void>((r) => setTimeout(() => r(void (flushed = Date.now())), 300)),
+      });
+      assert.ok((await g.programTools(ROWS[0])).some((t) => t.name === SAY));
+      const code = [
+        "import galaxia",
+        "galaxia.say('checking the book', 'progress_update')",
+        "print(galaxia.call('book_add', {'title': 'x'}))",
+        "try:",
+        "    galaxia.call('galaxia_exec', {'code': '1'})",
+        "except galaxia.ToolError as e:",
+        "    print(e)",
+      ].join("\n");
+      const got = await g.call(ROWS, "c1", EXEC, { code });
+      const answered = Date.now();
+      assert.equal(text(got), "book_add on b1\ngalaxia_exec: a program can't run another program\n");
+      assert.ok(flushed > 0 && answered >= flushed, "answered before its records were written");
+      assert.deepEqual(
+        recs.map((r) => [r.group, r.channel, r.kind]),
+        [
+          ["g", "c1", EXEC_CALL],
+          ["g", "c1", EXEC_CALL],
+          ["g", "c1", EXEC_CALL],
+          ["g", "c1", EXEC_ENDED],
+        ],
+      );
+      const run = recs[0].payload.run;
+      assert.ok(typeof run === "string" && recs.every((r) => r.payload.run === run));
+      const calls = recs.slice(0, 3).map((r) => r.payload);
+      assert.deepEqual(
+        calls.map((c) => [c.n, c.tool, c.kind, c.ok, c.output]),
+        [
+          [1, SAY, "platform", true, "Shown."],
+          [2, "book_add", "app", true, "book_add on b1"],
+          [3, EXEC, null, false, "galaxia_exec: a program can't run another program"],
+        ],
+      );
+      assert.deepEqual(calls[0].input, { text: "checking the book", type: "progress_update" });
+      assert.equal(calls[1].short, "add");
+      const ended = recs[3].payload;
+      assert.equal(ended.code_sha256, crypto.createHash("sha256").update(code, "utf8").digest("hex"));
+      assert.deepEqual([ended.ok, ended.exit, ended.calls], [true, 0, 3]);
+      // another agent's program: its records in its own channel
+      recs.length = 0;
+      await g.call(ROWS, "c2", EXEC, { code: "import galaxia\ngalaxia.say('hi')" });
+      assert.deepEqual([...new Set(recs.map((r) => r.channel))], ["c2"]);
+    },
+  );
 });
 
 describe("told.ts: galaxia_exec's description", () => {
-  it("names only the executor's own tools and arguments, and no galaxia.say", () => {
+  it("names only the executor's own tools and arguments, and galaxia.say as shown when the program ends", () => {
     const manifest = fs.readFileSync(new URL("../../../apps/executor/app.toml", import.meta.url), "utf8");
     const schemaOf = (tool: string): string => {
       const at = manifest.indexOf(`\nname = "${tool}"\n`);
@@ -421,6 +466,7 @@ describe("told.ts: galaxia_exec's description", () => {
     }
     const description = AG_TOOLS.find((t) => t.name === EXEC)?.description ?? "";
     assert.ok(description.includes(MACHINE_CALLS) && description.includes("already loaded"));
-    assert.ok(!description.includes("galaxia.say") && !description.includes("help(galaxia) lists"));
+    assert.ok(description.includes("galaxia.say(text, type) is chat_say") && description.includes("program ends"));
+    assert.ok(!description.includes("help(galaxia) lists") && !PROGRAMS.includes("help(galaxia)`"));
   });
 });

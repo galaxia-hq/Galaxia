@@ -421,9 +421,10 @@ export function filesOf(ask: FilesAsk): { files: Obj[]; commands: Obj[] } {
       const own = (p.files || {}) as CallFiles;
       const result = p.id ? (results.get(String(p.id)) ?? null) : null;
       const found = ((result && result.files) || {}) as ResultFiles;
-      if (own.inner) {
-        // a codex script: the calls it makes, each with its own result
-        const inner = result && found.inner ? found.inner : own.inner.map((q) => ({ ...q, result: null, found: {} }));
+      if (own.inner || (result && found.inner)) {
+        // a script: the calls it makes, each with its own result -- a codex script's read from its call, a
+        // galaxia_exec program's known only from its result (the platform's records of them: knowledge's programs.py)
+        const inner = result && found.inner ? found.inner : own.inner!.map((q) => ({ ...q, result: null, found: {} }));
         for (const q of inner) {
           const call: Obj = { ...p, id: q.id, name: q.name, input: q.input, view: q.view || {}, action: q.action };
           delete call.calls;

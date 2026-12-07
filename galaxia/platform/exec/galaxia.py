@@ -3,12 +3,13 @@
     galaxia.app("<app>").<tool>(**args)   an app's tool (`instance=`, where you may use several of its instances)
     galaxia.machine.<tool>(**args)        your machine's, through your executor: run, read, write, replace, grep, ...
     galaxia.actors.<call>(**args)         the other agents: list, send, new, wait, ...
+    galaxia.say(text, type)               chat_say: a message to the user, shown in Chat when the program ends
     galaxia.call("<name>", {...})         any of them by its MCP name
     galaxia.tools()                       the names of every one you may call
 
 `galaxia` is already loaded in a program (import galaxia works too). help(galaxia.app("notes")) lists an app's tools,
-help(galaxia.machine) your machine's. A message to the user is your own chat_say call, after the program: a program's
-is refused (galaxia.say), since Chat shows only yours.
+help(galaxia.machine) your machine's. Every call is recorded, and Chat shows them, and a galaxia.say's message, beside
+the program once it ends.
 
 A result is the tool's text, its JSON parsed where it is JSON, an image a galaxia.Image; several parts, a list of them.
 A call refused or failed raises galaxia.ToolError, in the platform's words. help(galaxia.machine.run) says what a tool
@@ -154,23 +155,31 @@ def _result(name: str, result: Dict[str, Any]) -> Any:
 # ------------------------------------------------------------------ the tools, as functions
 
 def _function(listed: Dict[str, Any], short: str) -> Callable[..., Any]:
-    """The tool `listed` as a function named `short`, its arguments keywords, its help its description and schema's."""
+    """The tool `listed` as a function named `short`, its help its description and schema's: its required arguments
+    by position too, in the schema's order (galaxia.machine.run("ls"), write(path, content)), the rest by keyword."""
     name = listed["name"]
     schema = listed.get("inputSchema") or {}
     props: Dict[str, Any] = schema.get("properties") or {}
-    required = set(schema.get("required") or [])
     hidden = {"at", "call"} if listed.get("kind") == MACHINE else set()     # the executor's own bookkeeping
+    named = [k for k in props if k.isidentifier() and not keyword.iskeyword(k) and k not in hidden]
+    order = [k for k in (schema.get("required") or []) if k in named]   # (as the schema lists them)
+    required = set(schema.get("required") or [])
 
-    def tool(**args: Any) -> Any:
+    def tool(*given: Any, **args: Any) -> Any:
+        if len(given) > len(order):
+            raise TypeError("{}() takes {} positional argument{} ({}), {} given".format(
+                tool.__name__, len(order), "" if len(order) == 1 else "s", ", ".join(order) or "none", len(given)))
+        for k, v in zip(order, given):
+            if k in args:
+                raise TypeError("{}() got {!r} twice".format(tool.__name__, k))
+            args[k] = v
         missing = sorted(k for k in required if args.get(k) is None)
         if missing:
             raise TypeError("{}() needs {}".format(tool.__name__, ", ".join(missing)))
         return call(name, {k: v for k, v in args.items() if v is not None})
 
-    params = [inspect.Parameter(k, inspect.Parameter.KEYWORD_ONLY,
-                                default=inspect.Parameter.empty if k in required else None)
-              for k in sorted(props, key=lambda k: (k not in required, k))
-              if k.isidentifier() and not keyword.iskeyword(k) and k not in hidden]
+    params = [inspect.Parameter(k, inspect.Parameter.POSITIONAL_OR_KEYWORD) for k in order] + \
+        [inspect.Parameter(k, inspect.Parameter.KEYWORD_ONLY, default=None) for k in sorted(named) if k not in order]
     lines = [listed.get("description") or name, ""]
     for k in (p.name for p in params):
         about = props.get(k) or {}
@@ -224,8 +233,8 @@ def app(name: str) -> types.ModuleType:
 
 
 def say(text: str, type: str = "progress_update") -> Any:
-    """chat_say from a program: refused, saying to call chat_say yourself -- Chat shows a message from your own call
-    alone (DESIGN.md "Step 33": 33.2 shows a program's)."""
+    """chat_say: tell the user `text` (`type` persistent_message or progress_update), shown in Chat when the program
+    ends, beside its calls (the platform's records of them: DESIGN.md "Step 33", 7)."""
     return call(SAY, {"text": text, "type": type})
 
 

@@ -27,8 +27,7 @@
 //                                  agent service as that actor (actor_tools.ts); else an app's, to the instance it may
 //                                  use (`resolve`) -- then as apps/ calls any (asking relationships/' access again)
 //     programTools(row)            what a program of the actor of `row` may call as it starts: `tools`' (but
-//                                  galaxia_exec, and chat_say: refused from a program until step 33.2), and its
-//                                  executor's tools by name (but stop_agent, the agent layer's)
+//                                  galaxia_exec), and its executor's tools by name (but stop_agent, the agent layer's)
 //     launchKit(session)           what a session's agent is given for them at launch (AgentAPI's Contributions: the
 //                                  agent layer makes its harness's options of it): the MCP server -- and, for a harness
 //                                  that takes none (Antigravity), instructions naming `galaxia apps` instead; the "task"
@@ -61,21 +60,10 @@ import type { Instance, ToolResult } from "../interfaces/apps.ts";
 import { AppError } from "../interfaces/dispatch.ts";
 import { asText, textOf } from "../shared/text.ts";
 import { truthy } from "../shared/arguments.ts";
-import {
-  AG_TOOL_NAMES,
-  AG_TOOLS,
-  appsHelp,
-  appsList,
-  gone,
-  GROUP,
-  instructions,
-  SAY,
-  SAY_IN_PROGRAM,
-  say,
-  TASK,
-} from "./told.ts";
+import { AG_TOOL_NAMES, AG_TOOLS, appsHelp, appsList, gone, GROUP, instructions, SAY, say, TASK } from "./told.ts";
 import { argumentsOf, said, toolsOf } from "./actor_tools.ts";
-import { EXEC, Programs, type Caller, type ProgramTool } from "./exec.ts";
+import { EXEC, Programs, type Caller, type ProgramTool, type Recorder } from "./exec.ts";
+export { programRecords } from "./exec.ts"; // (main.ts's: a program's records, through the host's writer)
 
 /** a Hook's `when`: before each of the harness's own file edits (galaxia/agents/model/ports.py's EDIT) */
 export const EDIT = "edit";
@@ -188,10 +176,7 @@ export class AgentTools implements AgentToolsOffered {
    * stop_agent), as its translations call them. */
   async programTools(row: Row): Promise<ProgramTool[]> {
     const gatherer = textOf(row.gatherer);
-    const platform = AG_TOOLS.filter((t) => t.name !== EXEC && t.name !== SAY).map((t) => ({
-      ...t,
-      kind: "platform" as const,
-    }));
+    const platform = AG_TOOLS.filter((t) => t.name !== EXEC).map((t) => ({ ...t, kind: "platform" as const }));
     const agents = this.actorTools().map((t) => ({ ...t, kind: "agent" as const }));
     const taken = new Set([...AG_TOOL_NAMES, ...agents.map((t) => t.name)]);
     const apps = (await this.offered(gatherer, channelsOf(row), coordinatesGroup(row))).flatMap((m) =>
@@ -300,11 +285,18 @@ export class AgentTools implements AgentToolsOffered {
     try {
       row = this.rowOf(rows, actor);
       if (name === EXEC) {
-        // a program: each call it makes comes back here as this actor's, routed and checked as its own -- but
-        // chat_say, which Chat reads from the agent's own call alone (SAY_IN_PROGRAM)
-        const asActor: Caller = async (tool, given, cancel) =>
-          tool === SAY ? failed(SAY_IN_PROGRAM) : await this.call(rows, actor, tool, given, cancel);
-        return await this.programs.run(actorOf(row), { ...args }, await this.programTools(row), asActor, signal);
+        // a program: each call it makes comes back here as this actor's, routed and checked as its own; what it did
+        // recorded in this actor's channel (exec.ts's EXEC_TYPES), as an app_call is, where it can be
+        const asActor: Caller = (tool, given, cancel) => this.call(rows, actor, tool, given, cancel);
+        const { record, flushRecords } = this.p;
+        const group = textOf(row.gatherer);
+        const channel = String(row.session_id);
+        const recorder: Recorder | undefined =
+          record && flushRecords
+            ? { record: (kind, payload) => record(group, channel, kind, payload), flush: () => flushRecords() }
+            : undefined;
+        const tools = await this.programTools(row);
+        return await this.programs.run(actorOf(row), { ...args }, tools, asActor, signal, recorder);
       }
       if (AG_TOOL_NAMES.includes(name)) return await this.agTool(row, name, { ...args });
       const asked = this.agentCall(name);

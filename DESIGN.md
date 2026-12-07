@@ -12423,7 +12423,7 @@ restart.
 - **A program's chat_say is refused** (tools.ts: SAY_IN_PROGRAM, "call chat_say yourself, after the program"), and
   left out of what a program is given. The platform answers chat_say "Shown." and does nothing else: Chat reads the
   message from the agent's own call in its conversation (parts.py's `_said`), and a program's call never reaches it,
-  so `galaxia.say` said "Shown." of a message no one saw. 33.2's records lift the refusal.
+  so `galaxia.say` said "Shown." of a message no one saw. 33.2's records lift the refusal (below: lifted).
 - **galaxia_exec's description** says `galaxia` is already loaded, maps a tool to its function (`<app>_<tool>` is
   `galaxia.app("<app>").<tool>`, `actors_<call>` is `galaxia.actors.<call>`), and lists galaxia.tools() and
   help(galaxia.app(...)) in place of "help(galaxia) lists them" (it shows the library's overview). It gives the
@@ -12439,6 +12439,69 @@ its time, output, calls, programs at once; its memory held while it stops its th
 Esc; no sandbox, no supervisor and a Python older than OLDEST, refused saying so; tools.ts's routing (a program's call routed as its agent's, and
 refused in the very words of its direct call). The gateway part of the conformance re-recorded (the new tool, the new
 words). CI installs bubblewrap for the platform's tests, so the Linux sandbox is tested there.
+
+##### As built (33.2, 2026-12-07)
+
+Section 7 as planned, the Codex script's shape reused whole: no AgentAPI field and no change to Chat's panel.
+- **The records** (exec.ts, through a `Recorder` tools.ts gives each run: the row's group and its session's channel,
+  as an app_call's): `exec_call` {run, n, tool, kind, short, input, ok, output (KEPT_OUTPUT: 20,000 characters), took}
+  for every call the program made -- a refused one too (a program from a program, past its calls) -- as it came back,
+  before the program is answered; `exec_ended` {run, code_sha256, ok, exit, took, calls}, then the writer flushed, and
+  only then the answer back to the harness. So a call's result is never stored before its run. main.ts hands the
+  host's writer in (exec.ts's `programRecords`). The agent layer's catalog has them among the platform's records
+  (event_types.py's EXEC_RECORDS in PLATFORM_RECORDS, RECORDS), Chat's backend too (turns' kinds.ts).
+- **The pairing** (knowledge/history/programs.py, from events.py's `_read` at a galaxia_exec call's result): the latest
+  exec_ended in the agent's own channel before the result whose code_sha256 is the call's code's -- a retry of the same
+  code takes its own run, the runs and results coming in turn -- and that run's exec_calls, by n. A run in another
+  channel is never read; a call with no run (refused before it ran) is its call alone.
+- **Its calls** go to calls.py's `opened` as `ran` in place of a harness's split of a script, so the result's `files`
+  carries `inner`, each call with its own result, as a Codex script's do. A machine call is given the view a harness's
+  own tool would have (a command, a file read, written or edited, a search: programs.py's `view`) and its output as
+  that tool's (a command's what it printed, a read's text: `shown`); the last call shows what the program printed --
+  its own output where the program printed nothing (the platform's "(no output)": calls.py's NO_OUTPUT).
+  Its call carries them too (`calls`, as a Codex script's), where its run is already recorded as the call is read --
+  as it is: a harness's call is stored with the next request, after the program ran -- so Chat counts each as a
+  command when it places the messages among them (turns' heads.ts: `after`); counted as one, the page put the agent's
+  messages after the program's first call and the rest of its calls after the reply (seen on the page, 2026-12-07).
+  Where the call has none, Chat's backend reads them from the result (turns' files.ts).
+- **Its galaxia.say** is the agent's message at the result, before it, in the program's order (text parts with the
+  type the call gave, and no call id). Chat shows it once: where the agent's own chat_say (a call id) then repeats the
+  typed message just before it that no call of its own said, the repeat is left out (turns' echo.ts `repeated`).
+  The platform answers it "Shown." as before; told.ts says it shows when the program ends.
+- **A required argument by position too** (galaxia.py's `_function`): `galaxia.machine.run("ls")`, `write(path,
+  content)`, in the schema's `required` order, the rest by name -- too many, or one given twice, a TypeError saying
+  so. The live check's agent and a Codex agent on the user's test dashboard both first wrote `run("ls")`, which 33.1
+  refused (its functions took keywords alone, though the description writes `run(command, ...)`).
+
+**Tests:** exec.test.ts (the records, their channel and group, their fields; the answer only after the slow writer's
+flush; another agent's program in its own channel; a required argument by position); tests/test_history_programs.py
+(the calls with their results in Chat's commands; a retry's own run; another channel's run of the same code never
+attached; galaxia.say once, at the result, the agent's repeat left out, its other messages kept; a call with no run);
+turns' echo.test.ts.
+
+**Live** (2026-12-07, a scratch home on 9d10fc50, real Claude Code on haiku, one message): its first program failed on
+`run("find ...")` (by position: the change above) after its galaxia.say -- one exec_call and its exec_ended, the
+command a failed row with its traceback; its second made 7 calls (two galaxia.say, four machine.run, notes_add) and
+Chat drew them as such: the two messages as the agent's at the result, each command with its own output (`grep -c TODO
+plan.py` -> 2), the program's printout under its last; the agent's own reply repeated neither. In the log, the agent's
+call event came after its run's records (a reply is stored with the next request), its result after both: the pairing
+needs only the result after the run, which the flush holds. Asked again on 462ebb08 to write its machine calls by
+position: `run('wc -l plan.py')` and the rest ran (6 calls), its two messages shown once, each command its own output --
+the last's too, once the program printed nothing (the NO_OUTPUT rule above, which that run showed missing). Seen on the
+page (Playwright's headless Chromium on that home, Show -> Commands): run 2 as its four commands, each opened to its
+output, then "Recounting." and the line counts once each, then the reply. The page first showed the rest of the calls
+after the reply (the program counted as one command: the call carries its calls since). Chat's backend keeps the parts
+it has read (its chats/<group>/<agent>.json); that call, read under the build before, needed it cleared. A call read
+under this one is stored after its run, so its calls are on it the first time it is read.
+
+**Open (33.2):**
+- **Calls shown when the program ends, not live.** A program's calls are given at its result: while it runs, Chat
+  shows its galaxia_exec call alone (from the answer's pieces as they came), and a galaxia.say's message appears once
+  the program has ended. Showing them live needs Chat's view to read a running call's records as they come (accepted
+  for now, 2026-12-07).
+- **Two programs of the same code in one reply**, both run before either result is stored: each result takes the
+  latest run, so the first shows the second's calls. A harness sends results of one reply together; pairing by order
+  among them would fix it, if it is ever seen.
 
 ### Apps: the contract (protocol 1.3)
 
