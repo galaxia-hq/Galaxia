@@ -1,0 +1,139 @@
+// galaxia_exec as part of routing (DESIGN.md, "Step 33"; agents/tools.ts): the tool listed and told, a program given
+// its agent's tools -- its executor's by the executor rule, the Local one where none is held -- each of its calls routed
+// and refused as the agent's own, and what it did recorded in its agent's channel, its end before its answer. Its
+// programs run as exec.test.ts's do, as jobs of a real supervisor, each such test skipped, saying why, where this
+// machine can make no sandbox.
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import { after, describe, it } from "node:test";
+import { EXEC, EXEC_CALL, EXEC_ENDED } from "../src/agents/exec.ts";
+import { Sandboxes } from "../src/agents/sandbox.ts";
+import { AgentTools } from "../src/agents/tools.ts";
+import { AG_TOOL_NAMES, CLI, PROGRAMS, PYTHON, SAY } from "../src/agents/told.ts";
+import { app, inst, parts, ROWS, text } from "./agent_tools_parts.ts";
+import { startSupervisor } from "./supervisor.ts";
+
+const sup = await startSupervisor("gx-routing-");
+after(() => sup.stop());
+const jobs = sup.jobs;
+const made = await new Sandboxes({ jobs }).made();
+const skip = "why" in made ? `no sandbox here: ${made.why}` : false;
+
+describe("tools.ts: galaxia_exec, part of routing", () => {
+  it("gives a program its executor's tools where no executor window is held yet: the Local one, as a translation's", async () => {
+    const its = (name: string) => ({ name, description: `${name}.`, input_schema: { type: "object", properties: {} } });
+    const executor = app("executor", { executor: true, tools: [its("run"), its("read"), its("stop_agent")] });
+    const { p } = parts({ rows: ROWS, apps: [app("book"), executor] });
+    const g = new AgentTools({ ...p, jobs });
+    assert.equal(await p.executorApp(p.executors(), ROWS[0]), null); // (none held: its launch's own lookup)
+    const machine = (await g.programTools(ROWS[0])).filter((t) => t.kind === "machine");
+    assert.deepEqual(
+      machine.map((t) => [t.name, t.tool]),
+      [
+        ["executor_run", "run"],
+        ["executor_read", "read"],
+      ],
+    );
+    // no folder, no Local executor to open for it (serving.ts's `machine` refuses the same): none
+    const nowhere = { ...ROWS[0], cwd: "" };
+    assert.deepEqual(
+      (await g.programTools(nowhere)).filter((t) => t.kind === "machine"),
+      [],
+    );
+    const none = parts({ rows: ROWS, apps: [app("book")] });
+    const without = new AgentTools({ ...none.p, jobs });
+    assert.deepEqual(
+      (await without.programTools(ROWS[0])).filter((t) => t.kind === "machine"),
+      [],
+    );
+  });
+  it(
+    "is listed, told and given its tools; each of its calls is routed and refused as the agent's own",
+    { skip },
+    async () => {
+      const { p, calls } = parts({ rows: ROWS, usable: { c1: [[inst("b1", "book"), "your task (task:1)"]] } });
+      const g = new AgentTools({ ...p, jobs });
+      assert.ok(AG_TOOL_NAMES.includes(EXEC) && (await g.tools("g")).some((t) => t.name === EXEC));
+      assert.ok(g.instructions().includes(PROGRAMS) && !g.instructions().includes(PYTHON));
+      assert.ok(g.instructions(true).includes(CLI + " " + PYTHON) && !g.instructions(true).includes(PROGRAMS));
+      const listed = await g.programTools(ROWS[0]);
+      assert.ok(!listed.some((t) => t.name === EXEC));
+      assert.deepEqual(
+        listed.filter((t) => t.kind === "app").map((t) => [t.name, t.app, t.tool]),
+        [
+          ["book_add", "book", "add"],
+          ["notes_add", "notes", "add"],
+        ],
+      );
+      const program =
+        "import galaxia\ntry:\n    print(galaxia.call('book_add'))\nexcept galaxia.ToolError as e:\n    print(e)";
+      // c1 may use b1: the call routed to it, as c1's
+      assert.equal(text(await g.call(ROWS, "c1", EXEC, { code: program })), "book_add on b1\n");
+      assert.equal(calls.at(-1)?.[4].channel, "c1");
+      // c2 may not: refused in the very words its own call is
+      const direct = await g.call(ROWS, "c2", "book_add", {});
+      assert.equal(direct.isError, true);
+      assert.equal(text(await g.call(ROWS, "c2", EXEC, { code: program })), text(direct) + "\n");
+    },
+  );
+
+  it(
+    "records each call a program makes and its end, in its agent's channel, the end written before it answers",
+    { skip },
+    async () => {
+      const { p } = parts({ rows: ROWS, usable: { c1: [[inst("b1", "book"), "your task (task:1)"]] } });
+      const recs: { group: string; channel: string; kind: string; payload: Record<string, unknown> }[] = [];
+      let flushed = 0;
+      const g = new AgentTools({
+        ...p,
+        jobs,
+        record: (group, channel, kind, payload) => recs.push({ group, channel, kind, payload }),
+        // a slow writer: the answer must wait for it
+        flushRecords: () => new Promise<void>((r) => setTimeout(() => r(void (flushed = Date.now())), 300)),
+      });
+      assert.ok((await g.programTools(ROWS[0])).some((t) => t.name === SAY));
+      const code = [
+        "import galaxia",
+        "galaxia.say('checking the book', 'progress_update')",
+        "print(galaxia.call('book_add', {'title': 'x'}))",
+        "try:",
+        "    galaxia.call('galaxia_exec', {'code': '1'})",
+        "except galaxia.ToolError as e:",
+        "    print(e)",
+      ].join("\n");
+      const got = await g.call(ROWS, "c1", EXEC, { code });
+      const answered = Date.now();
+      assert.equal(text(got), "book_add on b1\ngalaxia_exec: a program can't run another program\n");
+      assert.ok(flushed > 0 && answered >= flushed, "answered before its records were written");
+      assert.deepEqual(
+        recs.map((r) => [r.group, r.channel, r.kind]),
+        [
+          ["g", "c1", EXEC_CALL],
+          ["g", "c1", EXEC_CALL],
+          ["g", "c1", EXEC_CALL],
+          ["g", "c1", EXEC_ENDED],
+        ],
+      );
+      const run = recs[0].payload.run;
+      assert.ok(typeof run === "string" && recs.every((r) => r.payload.run === run));
+      const calls = recs.slice(0, 3).map((r) => r.payload);
+      assert.deepEqual(
+        calls.map((c) => [c.n, c.tool, c.kind, c.ok, c.output]),
+        [
+          [1, SAY, "platform", true, "Shown."],
+          [2, "book_add", "app", true, "book_add on b1"],
+          [3, EXEC, null, false, "galaxia_exec: a program can't run another program"],
+        ],
+      );
+      assert.deepEqual(calls[0].input, { text: "checking the book", type: "progress_update" });
+      assert.equal(calls[1].short, "add");
+      const ended = recs[3].payload;
+      assert.equal(ended.code_sha256, crypto.createHash("sha256").update(code, "utf8").digest("hex"));
+      assert.deepEqual([ended.ok, ended.exit, ended.calls], [true, 0, 3]);
+      // another agent's program: its records in its own channel
+      recs.length = 0;
+      await g.call(ROWS, "c2", EXEC, { code: "import galaxia\ngalaxia.say('hi')" });
+      assert.deepEqual([...new Set(recs.map((r) => r.channel))], ["c2"]);
+    },
+  );
+});
