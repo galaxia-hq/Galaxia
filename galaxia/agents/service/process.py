@@ -705,7 +705,7 @@ def start_watching(parts: "AgentParts") -> None:
         parts.sessions.keep_facts_of_all_once()
     parts.log_follower = feed.LogFollower(parts.hub)
     parts.listener = feed.ContextFollower(parts.hub)
-    parts.fallback = feed.Fallback(parts.hub)
+    parts.fallback = feed.Fallback(parts.hub, log=parts.log_follower, context=parts.listener)   # (theirs not again)
     try:
         parts.follower = Follower(keep=True, version=lambda: parts.hub.version,   # (the reducer handed each
                                   info=registry.info).start(parts.hub)            # harness's info: DESIGN.md, 20c)

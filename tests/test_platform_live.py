@@ -94,6 +94,92 @@ class FallbackTest(HomeBase):
         fallback.check()
         self.assertEqual((hub.take(), reset, hub.version), ([(None, None, "llm")], [1], 0))   # not the home's: not counted
 
+    def test_a_change_its_own_feed_told_of_is_not_rung_again_and_every_other_one_is(self):
+        """With the log's follower given: the log's change since the last check rung again only where the feed did not
+        tell of all of it -- told of no change, rows past those told, the feed lost (or followed again) or not
+        following -- as with no follower, every one."""
+        hub = Rung()
+
+        class Told:                                            # a LogFollower, as told by its feed
+            following, breaks, changes, told_row = True, 0, 0, 0
+        log = Told()
+        fallback = feed.Fallback(hub, seconds=3600, log=log)   # checked by hand
+        self.addCleanup(fallback.close)
+        conn = self.m._conn("g")
+
+        def write(told: bool, row_told: bool = True, lost: bool = False, following: bool = True):
+            conn.execute("UPDATE events SET tokens = tokens + 1 WHERE row_id = 1")
+            conn.commit()
+            if told:
+                log.changes += 1
+            if row_told:
+                log.told_row = conn.execute("SELECT max(row_id) FROM events").fetchone()[0]
+            log.breaks += int(lost)
+            log.following = following
+            fallback.check()
+            return hub.take()
+        fallback.check()
+        self.assertEqual(hub.take(), [])
+        self.assertEqual(write(told=True), [])                                   # told of: not again
+        self.assertIn((None, None, "file"), write(told=False))                   # a change of none told
+        log.told_row -= 1
+        self.assertIn((None, None, "file"), write(told=True, row_told=False))    # a row past those told
+        self.assertIn((None, None, "file"), write(told=True, lost=True))         # its feed lost, followed again
+        self.assertIn((None, None, "file"), write(told=True, following=False))   # its feed not following
+        self.assertEqual(write(told=True), [])                                   # following again: told of
+
+    def test_with_the_log_service_a_write_it_did_not_tell_of_is_rung_within_the_check(self):
+        """The real log service and LogFollower: a write through the service is told by its feed (its group, its
+        channel), not rung again by the fallback; one made in the database itself, which no feed told of, is rung
+        within the fallback's period; with the service gone (the feed lost), a write rings every group, as before."""
+        import subprocess
+        from galaxia.core.clients import log as log_client
+        repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        path = platform_home.log_socket(self.tmp.name)
+        platform_home.run(self.tmp.name, make=True)
+        proc = subprocess.Popen([sys.executable, "-P", "-m", "galaxia.core.log.service", "--home", self.tmp.name,
+                                 "--socket", path], cwd=repo, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                env={**os.environ, "PYTHONPATH": repo})
+        self.addCleanup(lambda: (proc.terminate(), proc.wait(10)))
+        self.assertTrue(log_client.wait_for(path, 10))
+        hub = Rung()
+        follower = feed.LogFollower(hub, path)
+        self.addCleanup(follower.close)
+        end = time.time() + 10
+        while not follower.following and time.time() < end:
+            time.sleep(0.05)
+        fallback = feed.Fallback(hub, seconds=0.2, log=follower)
+        self.addCleanup(fallback.close)
+        time.sleep(0.5)
+        hub.take()
+        db = platform_home.home_db()
+
+        def until(what: str, seconds: float = 3.0) -> list:
+            got, end = [], time.time() + seconds
+            while time.time() < end and not any(r[2] == what for r in got):
+                hub.more.wait(0.1)
+                got += hub.take()
+            return got
+        log_client.Client(path).call("insert", db=db, events=[{"type": "agent_message", "id": "told-1", "payload": {},
+                                                               "text": "told", "properties": {"channel": "c1"}}],
+                                     add_types=True, given=[], tag={"gatherer": "g"})
+        self.assertIn(("g", "c1", "events"), until("events"))                    # told by its feed
+        time.sleep(0.6)                                                           # (three checks of the fallback)
+        self.assertNotIn((None, None, "file"), hub.take())                        # not again
+        conn = self.m._conn("g")
+        conn.execute("UPDATE events SET tokens = tokens + 1 WHERE row_id = 1")    # no feed tells of it
+        conn.commit()
+        self.assertIn((None, None, "file"), until("file"))                        # rung within the check
+        proc.terminate()
+        proc.wait(10)
+        end = time.time() + 5
+        while follower.following and time.time() < end:
+            time.sleep(0.05)
+        hub.take()
+        conn.execute("UPDATE events SET tokens = tokens + 1 WHERE row_id = 1")    # the service gone: its feed lost
+        conn.commit()
+        self.assertIn((None, None, "file"), until("file"))                        # every group, as before
+
 
 class KeptTest(HomeBase):
     """The home's agents kept between its reads (home.py's `Kept`: home_index.py): what was written since read at each

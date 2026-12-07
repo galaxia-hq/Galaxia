@@ -21,6 +21,7 @@ A message only says that something changed; a reader reads what from the databas
 and never makes one wrong. Standard library and galaxia.core only."""
 
 import os
+import sqlite3
 import threading
 import time
 from typing import Any, Callable, Dict, List, Optional, Tuple, cast
@@ -86,7 +87,8 @@ class Hub:
 class LogFollower:
     """The log service's feed (module doc), rung on `hub` from a thread of its own until `close()`; each time it follows
     again (the service restarted), every group rung once: what was written meanwhile is read. `ok`: whether the
-    home names a log service to follow (GALAXIA_LOG_SOCKET)."""
+    home names a log service to follow (GALAXIA_LOG_SOCKET). What it was told, for the Fallback's check (`told`):
+    `changes` (how many), `told_row` (the newest row of them), `breaks` (how many times its feed was lost)."""
 
     def __init__(self, hub: Hub, path: Optional[str] = None):
         from galaxia.core.clients import log as log_client
@@ -94,7 +96,13 @@ class LogFollower:
         self.path = path or log_client.socket_of()
         self.ok = bool(self.path)
         self.lost = False
+        self.changes = self.told_row = self.breaks = 0
         self.feed = log_client.follow(self.path, self._change, self._lost) if self.path else None
+
+    @property
+    def following(self) -> bool:
+        """Whether its feed follows the log service now."""
+        return self.feed is not None and self.feed.following.is_set()
 
     def _change(self, c: Dict[str, Any]) -> None:
         if self.lost:
@@ -105,6 +113,9 @@ class LogFollower:
         props = _obj(c.get("properties"))
         channel = props.get("channel") if isinstance(props.get("channel"), str) else None
         kind = c.get("kind")
+        if kind in ("rows", "revived") and isinstance(c.get("row"), int):
+            self.told_row = max(self.told_row, c["row"])
+        self.changes += 1
         if kind in ("rows", "revived", "withdrawn"):
             self.hub.ring(group, channel, "events", c.get("row") if isinstance(c.get("row"), int) else None)
         elif kind == "counts":
@@ -112,6 +123,7 @@ class LogFollower:
 
     def _lost(self, why: str) -> None:
         self.lost = True
+        self.breaks += 1
 
     def close(self) -> None:
         if self.feed is not None:
@@ -124,7 +136,8 @@ class ContextFollower:
     {"group", "what", "properties": {"channel"}, "row"}: a read logged, its counts, a session claimed ("open"), the
     policy's builds, tasks and boundary checks, a context source's events, the context model's calls ("llm"). While
     the service does not answer (it restarts; none on a test's home) it tries again every RETRY seconds; what is written
-    meanwhile is read at the next change, or the fallback's check."""
+    meanwhile is read at the next change, or the fallback's check. What it was told, for the Fallback's check: `changes`
+    (how many), `breaks` (how many times its feed ended)."""
 
     RETRY = 1.0
 
@@ -132,8 +145,14 @@ class ContextFollower:
         self.hub = hub
         self.closed = False
         self.client: Optional[Any] = None
+        self.changes = self.breaks = 0
         self.path = home.context_socket(home.galaxia())
         threading.Thread(target=self._run, name="context-follower", daemon=True).start()
+
+    @property
+    def following(self) -> bool:
+        """Whether it follows the context service now."""
+        return self.client is not None
 
     def _run(self) -> None:
         from galaxia.utils import rpc
@@ -160,11 +179,13 @@ class ContextFollower:
                 if not is_object(said):
                     continue
                 props = _obj(said.get("properties"))
+                self.changes += 1
                 self.hub.ring(said.get("group") if isinstance(said.get("group"), str) else None,
                               props.get("channel") if isinstance(props.get("channel"), str) else None,
                               str(said.get("what") or ""), said.get("row") if isinstance(said.get("row"), int) else None)
         finally:
             self.client = None
+            self.breaks += 1
             client.rpc.close()
 
     def close(self) -> None:
@@ -180,6 +201,20 @@ def _stat(path: str):
         return s.st_mtime_ns, s.st_size
     except OSError:
         return None
+
+
+def _high_water(db: str) -> Optional[int]:
+    """The newest row of the log `db` (0: none); None where it cannot be read now (not known: rung)."""
+    try:
+        conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=2)
+    except sqlite3.Error:
+        return None
+    try:
+        return conn.execute("SELECT max(row_id) FROM events").fetchone()[0] or 0
+    except sqlite3.Error:
+        return None
+    finally:
+        conn.close()
 
 
 def wake_at(found: Dict[Tuple[str, str], float]) -> None:
@@ -212,24 +247,58 @@ def files() -> Dict[Optional[str], Any]:
 
 
 class Fallback:
-    """Every `seconds`, `files()` compared with the last: each gatherer that changed rung on `hub`."""
+    """Every `seconds`, `files()` compared with the last: a database that changed rings every gatherer on `hub` --
+    unless its own feed told of all of it (`told`): the log's (`log`, a LogFollower), followed with no break since the
+    last check, told of a change in that time, and of every row the log now holds; the context side's (`context`, a
+    ContextFollower) likewise, its rows not asked. So what neither feed told is still found, as before: a feed not
+    followed (no service, one restarting, a follower not connected), lost or followed again since, a change with none
+    told (a write made outside the service, one of no row), rows past those told (a writer outside the service, or
+    told after the check: rung, as unknown). With no followers given, every change rings, as before (the tests')."""
 
-    def __init__(self, hub: Hub, seconds: float = FALLBACK_SECONDS):
+    def __init__(self, hub: Hub, seconds: float = FALLBACK_SECONDS, log: Optional["LogFollower"] = None,
+                 context: Optional["ContextFollower"] = None):
         self.hub, self.seconds = hub, seconds
+        self.log, self.context = log, context
         self.stop = threading.Event()
+        self.counted = self._counts()
         self.last = files()
         threading.Thread(target=self._run, name="ag-fallback", daemon=True).start()
         threading.Thread(target=self._records, name="ag-records", daemon=True).start()
 
+    def _counts(self) -> Dict[str, Tuple[int, int]]:
+        """What each feed had told by now: (its breaks, its changes)."""
+        return {name: (f.breaks, f.changes) for name, f in (("log", self.log), ("context", self.context))
+                if f is not None}
+
+    def told(self, db: str, before: Dict[str, Tuple[int, int]], now: Dict[str, Tuple[int, int]]) -> bool:
+        """Whether the change of the database `db` since the last check (`before`: the feeds' counts then; `now`:
+        theirs as this check began) was all told by its own feed (the class doc)."""
+        if db == home.home_db():
+            f, name = self.log, "log"
+        elif db == home.context_db(home.HOME):
+            f, name = self.context, "context"
+        else:
+            return False
+        if f is None or not f.following or name not in before or name not in now:
+            return False
+        (breaks, changes), (breaks_now, changes_now) = before[name], now[name]
+        if breaks_now != breaks or changes_now == changes:
+            return False
+        if name != "log":
+            return True
+        newest = _high_water(db)
+        return newest is not None and newest <= cast(LogFollower, f).told_row
+
     def check(self) -> None:
+        counted = self._counts()                    # (before the files: a change told after them is rung, as unknown)
         now = files()
         for name in set(now) | set(self.last):
             if now.get(name) != self.last.get(name):
                 if name is None:
                     self.hub.ring(None, None, "llm")
-                else:
+                elif not self.told(name, self.counted, counted):
                     self.hub.ring(None, what="file")          # (a database: which group's, it does not say)
-        self.last = now
+        self.last, self.counted = now, counted
 
     def check_records(self) -> None:
         with _RECORDS_LOCK:
