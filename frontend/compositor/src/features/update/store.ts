@@ -64,6 +64,16 @@ export interface PlanApp {
   commit: string;
   open: number;
 }
+/** (32.2c) a client on this machine an update restarts (galaxia/core/machines/client.py's `stale`) */
+export interface PlanClient {
+  server: string;
+  /** its processes restarted, in order: "machines", "endpoints-<server>", "window-<server>" */
+  restarts: string[];
+  /** its supervisor started again too: why ("": not) */
+  full: string;
+  why: string;
+  closes: string;
+}
 /** update.plan's answer (galaxia/cli/update.py's `plan`, the platform's additions) */
 export interface Plan {
   can: boolean;
@@ -83,6 +93,11 @@ export interface Plan {
   backends: Backend[];
   /** each running backend stopped: its app is no longer shipped or installed */
   stops: Backend[];
+  /** (32.2c) each client on this machine whose own processes run older code: restarted after the hook servers (none:
+   * an older platform's plan) */
+  clients?: PlanClient[];
+  /** no home on this machine: its clients alone restart (a plan read through a client's window is its server's) */
+  homeless?: boolean;
   install: { python: boolean; packages: boolean };
   running: Progress | null;
   agents: PlanAgent[];

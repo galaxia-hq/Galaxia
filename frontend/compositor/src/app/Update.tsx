@@ -72,17 +72,19 @@ function Planned() {
   if (!plan) return <p className="cfg-note">{asking || !error ? "Checking for updates…" : error}</p>;
   const galaxiaToo = plan.can && !plan.up_to_date;
   const backends = plan.backends.length + plan.stops.length;
+  const clients = plan.clients?.length ?? 0;
   const apps = plan.apps.filter((a) => ticked[a.name]).length;
   return (
     <>
       <GalaxiaSaid plan={plan} />
       {galaxiaToo ? (
         <Closes plan={plan} />
-      ) : backends ? (
+      ) : backends || clients ? (
         <div className="upd-closes">
           <h4>What restarts</h4>
           <ul>
             <BackendsSaid plan={plan} />
+            <ClientsSaid plan={plan} />
           </ul>
         </div>
       ) : null}
@@ -98,7 +100,7 @@ function Planned() {
           type="button"
           id="update-go"
           className={plan.full && galaxiaToo ? "primary danger" : "primary"}
-          disabled={starting || (!galaxiaToo && !apps && !backends)}
+          disabled={starting || (!galaxiaToo && !apps && !backends && !clients)}
           onClick={() => void start(false)}
         >
           {starting ? "Starting…" : goSaid(plan, galaxiaToo, apps)}
@@ -114,6 +116,7 @@ export function goSaid(plan: Plan, galaxiaToo: boolean, apps: number): string {
   if (galaxiaToo) did.push("update Galaxia");
   else if (plan.backends.length) did.push(`restart ${plural(plan.backends.length, "backend")}`);
   else if (plan.stops.length) did.push(`stop ${plural(plan.stops.length, "backend")}`);
+  else if (plan.clients?.length) did.push(`restart ${plural(plan.clients.length, "client")}`);
   if (apps) did.push(galaxiaToo ? plural(apps, "app") : `update ${plural(apps, "app")}`);
   return did.length ? upper(did.join(" and ")) : "Nothing to update";
 }
@@ -133,6 +136,20 @@ function BackendsSaid({ plan }: { plan: Plan }) {
       {plan.stops.map((b) => (
         <li key={b.name} data-stop={b.name}>
           <b>{backendOf(b.label)} stops.</b> {b.closes}
+        </li>
+      ))}
+    </>
+  );
+}
+
+/** (32.2c) The clients on this machine restarted on the new code -- each one's own processes, its window and its
+ * link to its server -- each with what that closes: its server keeps listing this machine. */
+function ClientsSaid({ plan }: { plan: Plan }) {
+  return (
+    <>
+      {(plan.clients ?? []).map((c) => (
+        <li key={c.server} data-client={c.server} title={c.why}>
+          <b>The client here of {c.server}.</b> {c.closes}
         </li>
       ))}
     </>
@@ -181,8 +198,8 @@ function DesktopSaid({ desktop }: { desktop: NonNullable<Plan["desktop"]> }) {
 
 /** What updating Galaxia restarts and closes: a full restart's warning, with every agent it ends; else each service
  * restarted and what that closes, then the apps' backends, then the hook servers (restarted last: the update's end
- * waits for none of their replies) -- and, either way, the desktop app built again where it is (it relaunches). Then
- * the tests run first. In the order the update runs them. */
+ * waits for none of their replies), then this machine's clients (32.2c: nor for their links) -- and, either way, the
+ * desktop app built again where it is (it relaunches). Then the tests run first. In the order the update runs them. */
 function Closes({ plan }: { plan: Plan }) {
   const running = plan.agents.filter((a) => RUNNING.has(a.status));
   const said = (r: Plan["restarts"][number]) => (
@@ -201,6 +218,11 @@ function Closes({ plan }: { plan: Plan }) {
               {plural(plan.agents.length, "agent")} end: {named(plan.agents)}.
             </div>
           ) : null}
+          {plan.clients?.length ? (
+            <ul className="upd-ends">
+              <ClientsSaid plan={plan} />
+            </ul>
+          ) : null}
           {plan.desktop ? (
             <div className="upd-ends" data-restart="desktop">
               <DesktopSaid desktop={plan.desktop} />
@@ -214,6 +236,7 @@ function Closes({ plan }: { plan: Plan }) {
             {plan.restarts.filter((r) => r.name !== "hooks").map(said)}
             <BackendsSaid plan={plan} />
             {plan.restarts.filter((r) => r.name === "hooks").map(said)}
+            <ClientsSaid plan={plan} />
             {plan.desktop ? (
               <li data-restart="desktop">
                 <DesktopSaid desktop={plan.desktop} />

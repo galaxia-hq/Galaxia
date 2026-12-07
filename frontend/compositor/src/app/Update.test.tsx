@@ -176,6 +176,53 @@ describe("Settings' Update, in the logo's menu", () => {
     expect(q('.upd-full [data-restart="desktop"]')!.textContent).toBe("The desktop app. It relaunches.");
   });
 
+  it("says this machine's clients restart after the hook servers, and offers them alone with Galaxia up to date", async () => {
+    const clients = [
+      {
+        server: "gcpt",
+        restarts: ["machines", "window-gcpt"],
+        full: "",
+        why: "galaxia/core/machines/service.py",
+        closes: "Its window onto gcpt's page reloads and its link to gcpt reconnects in a few seconds.",
+      },
+    ];
+    const desktop = { label: "the desktop app", closes: "It relaunches.", why: "frontend/desktop/src/main.ts" };
+    let upToDate = false;
+    fakeGalaxia({
+      answers: {
+        "update.progress": () => null,
+        "update.plan": () =>
+          upToDate
+            ? planOf({
+                up_to_date: true,
+                target: commit("aaaa1111"),
+                changes: [],
+                apps: [],
+                backends: [],
+                stops: [],
+                clients,
+              })
+            : planOf({ clients, desktop }),
+      },
+    });
+    draw();
+    act(() => q<HTMLButtonElement>("#update-btn")!.click());
+    await flush();
+    const said = [...q("#update")!.querySelectorAll(".upd-closes li")].map((li) => li.textContent);
+    // as the update runs them: the hook servers, then the clients (neither waited for), then the desktop app
+    expect(said[said.length - 3]).toMatch(/^The hook servers\./);
+    expect(said[said.length - 2]).toBe(`The client here of gcpt. ${clients[0].closes}`);
+    expect(said[said.length - 1]).toBe("The desktop app. It relaunches.");
+    act(() => q<HTMLButtonElement>("#update-btn")!.click()); // (closed)
+    resetUpdate();
+    upToDate = true;
+    act(() => q<HTMLButtonElement>("#update-btn")!.click());
+    await flush();
+    expect(q('[data-client="gcpt"]')!.textContent).toBe(`The client here of gcpt. ${clients[0].closes}`);
+    expect(q("#update-go")!.textContent).toBe("Restart 1 client");
+    expect(q<HTMLButtonElement>("#update-go")!.disabled).toBe(false);
+  });
+
   it("starts the update with the apps ticked, follows it, and loads the page again once it is done", async () => {
     vi.useFakeTimers();
     let progress: Progress | null = null;
