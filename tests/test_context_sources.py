@@ -445,5 +445,191 @@ class HostingTest(unittest.TestCase):
         self.assertEqual(asking.Asker(self.home).on_in("g"), [])
 
 
+class FakeClients:
+    """(32.3d2) What the agent service tells the hosting of its clients (sources/clients.py's Clients): one client,
+    "mac", its supervisor a second one here (its node folder), reached only while `reachable`."""
+
+    def __init__(self, node):
+        from galaxia.core.clients import supervisor as sv
+        self.node, self.agents, self.reachable = node, {}, True
+        self.sup = sv.start(node, watch_stdin=True)
+        self.client = sv.connect(node)
+        self.machines = {"mac"}
+
+    def placed(self):
+        return dict(self.agents)
+
+    def listed(self):
+        return set(self.machines)
+
+    def supervisor(self, machine):
+        if not self.reachable:
+            raise RuntimeError(f"{machine} is not reachable now (its link is down)")
+        return self.client
+
+    def source_spec(self, machine, name, token):
+        from galaxia.agents.context.sources import there
+        self.supervisor(machine)
+        with unittest.mock.patch.dict(os.environ, {"GALAXIA_HOME": self.node}):
+            got = there.source({"name": name, "token": token})
+        if got.get("refused"):
+            raise RuntimeError(got["refused"])
+        return got
+
+    def close(self):
+        try:
+            self.client.shutdown()
+        except Exception:  # noqa: BLE001
+            pass
+        self.sup.stdin.close()
+        self.sup.wait(10)
+
+
+class ClientCopiesTest(HostingTest):
+    """(32.3d2) A copy of each source on each client with a live run: started on that client's supervisor from the spec
+    worked out there, handed only that client's agents' events (the home's copy, the rest), asked through a splice
+    here (0600 in a 0700 folder) for those agents; off and said once while the client is not reached, back and said
+    once; stopped, its record and splice removed, once no run of the client's is live."""
+
+    def setUp(self):
+        from galaxia.agents.context.sources import clients, hosting
+        super().setUp()
+        self.node = os.path.join(self.tmp.name, "node")
+        os.makedirs(self.node)
+        self.clients = FakeClients(self.node)
+        for module, name, value in ((hosting, "PLACED_READ", 0.0), (clients, "FOLLOW", 0.2), (clients, "RETRY", 0.3)):
+            patcher = unittest.mock.patch.object(module, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def tearDown(self):
+        for h in getattr(self, "hostings", []):
+            h.close()
+        self.clients.close()
+        super().tearDown()
+
+    def hosting(self, feed):
+        from galaxia.agents.context.sources.hosting import Hosting
+        h = Hosting(self.home, feed, say=self.said.append, clients=self.clients)
+        h.writes = lambda: self
+        self.hostings = getattr(self, "hostings", []) + [h]
+        h.start()
+        return h
+
+    def there(self):
+        return [p for p in self.clients.client.list() if p["name"] == "source-echo" and p["state"] != "exited"]
+
+    def test_a_client_s_agents_go_to_its_copy_there_and_the_rest_to_the_home_s(self):
+        self.clients.agents = {"m1": ("mac", True), "m0": ("mac", False)}
+        feed = FeedOf(os.path.join(self.home, "x.db"))
+        self.hosting(feed)
+        listed = self.wait(self.there)
+        self.assertEqual(listed[0]["labels"].get("kind"), "context_source")
+        path = homes.source_record(self.home, "echo", "mac")
+        record = self.wait(lambda: os.path.exists(path) and _json(path).get("pid") and _json(path))
+        self.assertEqual((record["machine"], record["agents"], record["off"]), ("mac", ["m0", "m1"], None))
+        self.assertEqual(record["socket"], homes.source_socket(self.home, "echo", "mac"))
+        self.assertEqual(oct(os.stat(path).st_mode & 0o777), "0o600")
+        self.wait(lambda: os.path.exists(record["socket"]))
+        self.assertEqual(oct(os.stat(record["socket"]).st_mode & 0o777), "0o600")
+        self.assertEqual(oct(os.stat(os.path.dirname(record["socket"])).st_mode & 0o777), "0o700")
+        self.wait(lambda: os.path.exists(homes.source_socket(self.home, "echo")))
+        time.sleep(0.5)
+        feed.add("note", agent="c")
+        feed.add("note", agent="m1")
+        home_log = os.path.join(self.home, "apps", "echo", "data", "watched.log")
+        there_log = os.path.join(self.node, "apps", "echo", "data", "watched.log")   # (the client's node folder)
+        self.assertEqual([g["agent"] for g in self.wait(lambda: os.path.exists(home_log) and _lines(home_log))], ["c"])
+        self.assertEqual([g["agent"] for g in self.wait(lambda: os.path.exists(there_log) and _lines(there_log))],
+                         ["m1"])
+        answered = threading.Event()
+        got = {}
+
+        def done(msg, took):
+            got.update(msg)
+            answered.set()
+        call = {"group": "g", "agent": "m1", "conversation": {"channel": "m1"}, "cwd": "/on/the/mac", "since": None,
+                "mark": "echo:m1", "asked": time.time()}
+        link = asking.Link(record["socket"], record["token"])          # (a worker's ask, through the splice)
+        try:
+            link.ask("before_call", {"call": call}, done)
+            self.assertTrue(answered.wait(10), "no answer through the splice")
+        finally:
+            if link.sock is not None:
+                link.sock.close()
+        self.assertEqual(got["events"][0]["payload"]["agent"], "m1")
+        self.assertEqual(got["events"][0]["payload"]["folder"], "/on/the/mac")
+        asker = asking.Asker(self.home)
+        asker._look()
+        home_record = asker.records["echo"]
+        self.assertEqual(asker._for("echo", "m1", home_record)["machine"], "mac")
+        self.assertIs(asker._for("echo", "c", home_record), home_record)
+
+    def test_a_client_not_reached_is_off_said_once_skipped_and_back_said_once(self):
+        self.clients.agents = {"m1": ("mac", True)}
+        self.clients.reachable = False
+        self.hosting(FeedOf(os.path.join(self.home, "x.db")))
+        path = homes.source_record(self.home, "echo", "mac")
+        record = self.wait(lambda: os.path.exists(path) and _json(path).get("off") and _json(path))
+        self.assertIn("not reachable now", record["off"])
+        time.sleep(1.2)                                                  # (several tries: RETRY 0.3 s)
+        offs = [x for x in self.said if "echo on mac: off" in x]
+        self.assertEqual(len(offs), 1, self.said)
+        asker = asking.Asker(self.home)
+        asker._look()
+        self.assertIsNone(asker._for("echo", "m1", {"name": "echo", "socket": "home"}))   # skipped, not the home's
+        self.clients.reachable = True
+        self.wait(lambda: [x for x in self.said if "echo on mac: back" in x])
+        self.wait(lambda: _json(path).get("off") is None and _json(path).get("pid"))
+        self.assertEqual(len([x for x in self.said if "echo on mac: off" in x]), 1)
+
+    def test_stopped_and_cleared_once_no_run_of_the_client_s_is_live(self):
+        stale = homes.source_record(self.home, "echo", "gone")          # (a copy's record from before: no host)
+        homes.run(self.home, make=True)
+        with open(stale, "w") as fh:
+            json.dump({"name": "echo", "machine": "gone", "socket": "x", "agents": ["z"]}, fh)
+        self.clients.agents = {"m1": ("mac", True)}
+        self.hosting(FeedOf(os.path.join(self.home, "x.db")))
+        self.wait(self.there)
+        path = homes.source_record(self.home, "echo", "mac")
+        splice = homes.source_socket(self.home, "echo", "mac")
+        self.wait(lambda: os.path.exists(splice))
+        self.wait(lambda: not os.path.exists(stale))
+        self.clients.agents = {"m1": ("mac", False)}                    # its run ended
+        self.wait(lambda: not os.path.exists(path) and not os.path.exists(splice))
+        self.wait(lambda: not self.there())
+        self.assertTrue([x for x in self.said if "echo on mac: stopped (no run of its there now)" in x])
+        self.clients.agents = {"m1": ("mac", True)}                     # a run again: a copy again
+        self.wait(self.there)
+        self.clients.machines = set()                                   # the home lists it no more
+        self.wait(lambda: not os.path.exists(path))
+        self.assertTrue([x for x in self.said if "the home lists that machine no more" in x])
+
+    def test_a_copy_that_crashes_three_times_in_a_minute_there_is_turned_off(self):
+        open(os.path.join(self.app, "crash"), "w").close()
+        self.clients.agents = {"m1": ("mac", True)}
+        self.hosting(FeedOf(os.path.join(self.home, "x.db")))
+        path = homes.source_record(self.home, "echo", "mac")
+        record = self.wait(lambda: os.path.exists(path) and "turned off" in str(_json(path).get("off") or "")
+                           and _json(path), seconds=30)
+        self.assertEqual(record["machine"], "mac")
+        asker = asking.Asker(self.home)
+        asker._look()
+        self.assertIsNone(asker._for("echo", "m1", {"name": "echo", "socket": "home"}))
+
+    def test_a_source_not_in_the_client_s_galaxia_is_refused_plainly(self):
+        from galaxia.agents.context.sources import there
+        with unittest.mock.patch.dict(os.environ, {"GALAXIA_HOME": self.node}):
+            got = there.source({"name": "nothing", "token": "t"})
+        self.assertEqual(got, {"refused": "no context source nothing in this client's Galaxia"})
+
+
+class FeedOf(FakeFeed):
+    """FakeFeed, its agents those of the client's as well as the home's."""
+
+    def belongs(self, group, channel):
+        return True
+
+
 if __name__ == "__main__":
     unittest.main()

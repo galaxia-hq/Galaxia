@@ -29,7 +29,7 @@ import threading
 import time
 from typing import TYPE_CHECKING, Any, BinaryIO, Callable, Dict, List, Optional, Tuple
 
-from galaxia.agents.model.plain import as_object
+from galaxia.agents.model.plain import as_list, as_object
 
 if TYPE_CHECKING:
     from galaxia.agents.context.manager import Manager
@@ -153,6 +153,8 @@ class Asker:
         self.under_way: Dict[str, _Asked] = {}           # by mark: an ask whose answer has not come
         self.checked = 0.0
         self.records: Dict[str, Dict[str, Any]] = {}     # each running source's record (its host's)
+        # (32.3d2) each source's copies on clients, by the agents each serves: {name: {agent: its record}}, off or not
+        self.on_clients: Dict[str, Dict[str, Dict[str, Any]]] = {}
         self.sources: Dict[str, found.Source] = {}
         self.configs: Dict[str, Optional[found.GroupSettings]] = {}   # each group's settings, as the settings read them
         self.later: "queue.Queue[Optional[_Asked]]" = queue.Queue()   # late answers, stored in order by one thread
@@ -167,15 +169,21 @@ class Asker:
         self.checked = now
         from galaxia.core import home as homes
         records: Dict[str, Dict[str, Any]] = {}
+        on_clients: Dict[str, Dict[str, Dict[str, Any]]] = {}
         for path in homes.source_records(self.home):
             try:
                 with open(path) as fh:
                     r = as_object(json.load(fh))
             except (OSError, ValueError):
                 continue
-            if r is not None and r.get("name") and r.get("socket") and not r.get("off"):
+            if r is None or not r.get("name") or not r.get("socket"):
+                continue
+            if r.get("machine"):                         # a copy on a client: its agents' (`_for`), off or not
+                for agent in as_list(r.get("agents")) or []:
+                    on_clients.setdefault(str(r["name"]), {})[str(agent)] = r
+            elif not r.get("off"):
                 records[r["name"]] = r
-        self.records = records
+        self.records, self.on_clients = records, on_clients
         self.sources = found.runnable(self.home) if records else {}
         self.configs = {}
 
@@ -192,10 +200,20 @@ class Asker:
 
     def _link(self, record: Dict[str, Any]) -> Link:
         with self.lock:
-            link = self.links.get(record["name"])
+            key = f"{record['name']}@{record.get('machine') or ''}"   # (a copy on a client its own: 32.3d2)
+            link = self.links.get(key)
             if link is None or link.path != record["socket"] or link.token != record.get("token"):
-                link = self.links[record["name"]] = Link(record["socket"], record.get("token") or "")
+                link = self.links[key] = Link(record["socket"], record.get("token") or "")
             return link
+
+    def _for(self, name: str, agent: str, home: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        """(32.3d2) The copy of source `name` a call of `agent` is asked of: its client's, where it runs on one -- None
+        while that copy is off (never the home's instead: it looks at the home's files) -- else the home's."""
+        with self.lock:
+            there = self.on_clients.get(name, {}).get(agent)
+        if there is None:
+            return home
+        return None if there.get("off") else there
 
     # -- asking
 
@@ -210,7 +228,11 @@ class Asker:
         raw = None
         high = marks.store.high_water(conn)
         asked: List[_Asked] = []
-        for source, record in on:
+        agent = str(own.get("channel") or "")
+        for source, home_record in on:
+            record = self._for(source.name, agent, home_record)
+            if record is None:
+                continue                                 # (its client's copy off: not asked, as a source off is not)
             mark = marks.name(source.name, own)
             with self.lock:
                 if mark in self.under_way:

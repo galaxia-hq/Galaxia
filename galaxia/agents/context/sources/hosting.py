@@ -32,6 +32,7 @@ from collections import deque
 from typing import TYPE_CHECKING, Any, Callable, Deque, Dict, List, Optional, Protocol, Sequence, Tuple
 
 if TYPE_CHECKING:
+    from galaxia.agents.context.sources.clients import Clients
     from galaxia.core.clients import log as log_client
     from galaxia.core.clients import supervisor as sv
     from galaxia.core.log.writes import Writes
@@ -68,6 +69,7 @@ FIRST_CATCH_UP = 120.0              # seconds of the log a source's first run is
                                     # results of calls the processes it takes over from may not have finished with)
 LOOK = 1.0                          # seconds between looks for new rows besides the log's feed (and at its crashes)
 STOP_WAIT = 5.0
+PLACED_READ = 2.0                   # (32.3d2) seconds the agents on clients are kept between reads
 START_WAIT = 0.0                    # how long `ensure` waits for one it started to answer: not at all (its host
                                     # connects as it can, CONNECT_AGAIN)
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
@@ -106,6 +108,28 @@ class _Conn:
             pass
 
 
+def source_service(source: found.Source, sock: str, data: str, log: str, token: str, base: Dict[str, str],
+                   root: str = _ROOT) -> Service:
+    """Context source `source` as core/services runs it (module doc): its command line the apps' library's (in the
+    checkout at `root`), its token and data folder in its environment, answering once its socket takes a connection --
+    the home's (SourceHost's), or (32.3d2) a client's copy, worked out there with its own paths (launch_there.py's
+    `source`)."""
+    sdk = os.path.join(root, "galaxia", "sdk")
+    path = os.pathsep.join([root, sdk] + [p for p in base.get("PYTHONPATH", "").split(os.pathsep)
+                                          if p and p not in (root, sdk)])
+    return Service(process_name(source.name), "galaxia_app.context_source", os.path.basename(sock), restart="always",
+                   stop_wait=STOP_WAIT, log=log, labels={"kind": "context_source", "app": source.name},
+                   argv=("--folder", source.folder, "--entry", source.entry, "--socket", sock, "--name", source.name),
+                   env={"PYTHONPATH": path, "PYTHONUNBUFFERED": "1", "GALAXIA_SOURCE_TOKEN": token,
+                        "GALAXIA_SOURCE_DATA": data, "GALAXIA_SOURCE_NAME": source.name},
+                   cwd=source.folder, answers="socket", start_wait=START_WAIT)
+
+
+def base_env(env: Dict[str, str]) -> Dict[str, str]:
+    """What a source's process is started from: `env` less what is a caller's own (_DROPPED_ENV)."""
+    return {k: v for k, v in env.items() if k not in _DROPPED_ENV}
+
+
 class SourceHost:
     def __init__(self, hosting: "Hosting", source: found.Source):
         self.h, self.s = hosting, source
@@ -127,13 +151,32 @@ class SourceHost:
     def _record(self, pid: Optional[int]) -> None:
         r = {"name": self.s.name, "socket": self.socket, "token": self.token, "pid": pid, "protocol": PROTOCOL,
              "outputs": list(self.s.outputs), "texts": self.s.texts, "watches": list(self.s.watches),
-             "before_call": self.s.before_call, "off": self.off, "at": time.time()}
+             "before_call": self.s.before_call, "off": self.off, "at": time.time(), **self._said()}
         homes.run(self.h.home, make=True)
         tmp = self.record_path + ".tmp"
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(fd, "w") as fh:
             json.dump(r, fh)
         os.replace(tmp, self.record_path)
+
+    def close(self) -> None:
+        """The hosting closing: its connection closed (its process left running: taken back by the next host)."""
+        self.wake.set()
+        if self.conn is not None:
+            self.conn.close()
+
+    def _said(self) -> Dict[str, Any]:
+        """What its record says besides (clients.py's: its machine, the agents it serves there)."""
+        return {}
+
+    def supervisor(self) -> "sv.Client":
+        """The supervisor its process is run by: the home's (clients.py's: its client's)."""
+        return self.h.supervisor()
+
+    def _mine(self, event: Dict[str, Any]) -> bool:
+        """(32.3d2) Whether a watched event is this copy's to be handed: the home's takes none of an agent run on a
+        client (that client's copy does: clients.py)."""
+        return self.h.on_client(str(event.get("agent") or "")) is None
 
     def _kept(self) -> Dict[str, Any]:
         try:
@@ -147,19 +190,8 @@ class SourceHost:
         return str(self._kept().get("token") or "")
 
     def declared(self, token: str) -> Service:
-        """The source as core/services runs it (module doc): its command line the apps' library's, its token and data
-        folder in its environment, answering once its socket takes a connection."""
-        base = {k: v for k, v in self.h.env().items() if k not in _DROPPED_ENV}
-        sdk = os.path.join(_ROOT, "galaxia", "sdk")
-        path = os.pathsep.join([_ROOT, sdk] + [p for p in base.get("PYTHONPATH", "").split(os.pathsep)
-                                              if p and p not in (_ROOT, sdk)])
-        return Service(self.name, "galaxia_app.context_source", os.path.basename(self.socket), restart="always",
-                       stop_wait=STOP_WAIT, log=self.log_path, labels={"kind": "context_source", "app": self.s.name},
-                       argv=("--folder", self.s.folder, "--entry", self.s.entry, "--socket", self.socket, "--name",
-                             self.s.name),
-                       env={"PYTHONPATH": path, "PYTHONUNBUFFERED": "1", "GALAXIA_SOURCE_TOKEN": token,
-                            "GALAXIA_SOURCE_DATA": self.data, "GALAXIA_SOURCE_NAME": self.s.name},
-                       cwd=self.s.folder, answers="socket", start_wait=START_WAIT)
+        """The source as core/services runs it (module doc, `source_service`)."""
+        return source_service(self.s, self.socket, self.data, self.log_path, token, base_env(self.h.env()))
 
     def ensure(self) -> None:
         from galaxia.core.services import declared_by, ensure
@@ -188,7 +220,7 @@ class SourceHost:
     def _crashed(self) -> bool:
         """Whether it has died CRASHES times in CRASH_SPAN (the supervisor's count of its restarts): then stopped, and
         its record says it is off."""
-        listed = next((p for p in self.h.supervisor().list() if p["name"] == self.name), None)
+        listed = next((p for p in self.supervisor().list() if p["name"] == self.name), None)
         if listed is None:
             return False
         n = listed.get("restarts") or 0
@@ -202,7 +234,7 @@ class SourceHost:
             return False
         self.off = f"it ended {len(self.restarts)} times in {CRASH_SPAN:.0f} s: turned off; its log {self.log_path}"
         try:
-            self.h.supervisor().stop(self.name, STOP_WAIT)
+            self.supervisor().stop(self.name, STOP_WAIT)
         except Exception:  # noqa: BLE001
             pass
         self._record(None)
@@ -211,11 +243,24 @@ class SourceHost:
 
     # -- its connection
 
-    def _connect(self) -> Optional[_Conn]:
+    def _open(self) -> socket.socket:
+        """A connection to its socket: here, the home's (clients.py's: through its client's supervisor)."""
         s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         try:
             s.settimeout(1.0)
             s.connect(self.socket)
+        except OSError:
+            s.close()
+            raise
+        return s
+
+    def _connect(self) -> Optional[_Conn]:
+        try:
+            s = self._open()
+        except Exception:  # noqa: BLE001 - not reached now: tried again
+            return None
+        try:
+            s.settimeout(1.0)
             s.sendall((json.dumps({"id": 0, "op": "hello", "role": "host", "token": self.token,
                                    "protocol": PROTOCOL}) + "\n").encode())
             c = _Conn(s)
@@ -345,6 +390,7 @@ class SourceHost:
                 if db not in self.cursors:
                     self.cursors[db] = 0
                 events, last = self.h.feed.read(db, group, self.cursors[db], self.s.watches, BATCH)
+                events = [e for e in events if self._mine(e)]
                 if events and not self._hand(c, events):
                     return
                 if last != self.cursors[db]:
@@ -365,7 +411,7 @@ class SourceHost:
 
 class Hosting:
     def __init__(self, home: str, feed: WatchFeed, say: Callable[[str], None] = lambda line: None,
-                 env: Optional[Callable[[], Dict[str, str]]] = None):
+                 env: Optional[Callable[[], Dict[str, str]]] = None, clients: Optional["Clients"] = None):
         self.home, self.feed, self.say = home, feed, say
         self.env = env or (lambda: dict(os.environ))
         self.closed = threading.Event()
@@ -373,6 +419,35 @@ class Hosting:
         self.client: Optional["sv.Client"] = None
         self.follower: Optional["log_client.Feed"] = None
         self._writes: Optional["Writes"] = None
+        # (32.3d2) the agents run on clients, and a copy of each source on each client with live runs (clients.py)
+        self.clients = clients
+        self.sources: Dict[str, found.Source] = {}               # those run here: the ones a client's copy may be of
+        self.client_hosts: Dict[Tuple[str, str], SourceHost] = {}
+        self._placed: Tuple[float, Dict[str, Tuple[str, bool]]] = (0.0, {})
+        self._placed_lock = threading.Lock()
+
+    def placed(self) -> Dict[str, Tuple[str, bool]]:
+        """(32.3d2) Each agent run on a client: {its channel: (that machine, whether a run of it is live)}, read at
+        most every PLACED_READ seconds (clients.py's Clients)."""
+        if self.clients is None:
+            return {}
+        with self._placed_lock:
+            at, got = self._placed
+            if time.monotonic() - at < PLACED_READ:
+                return got
+        try:
+            got = self.clients.placed()
+        except Exception as exc:  # noqa: BLE001 - kept as it was, said
+            self.say(f"context sources: the agents on clients not read ({exc!r})")
+            return self._placed[1]
+        with self._placed_lock:
+            self._placed = (time.monotonic(), got)
+        return got
+
+    def on_client(self, channel: str) -> Optional[str]:
+        """(32.3d2) The client agent `channel` runs on; None: the home."""
+        found_at = self.placed().get(channel)
+        return found_at[0] if found_at else None
 
     def supervisor(self) -> "sv.Client":
         """The supervisor that runs the sources (`start`'s): RuntimeError where none does."""
@@ -401,7 +476,11 @@ class Hosting:
                 self.say(f"context source {name}: not run ({why})")
                 continue
             host = self.hosts[name] = SourceHost(self, s)
+            self.sources[name] = s
             threading.Thread(target=host.run, name=f"source-host-{name}", daemon=True).start()
+        if self.clients is not None and self.sources:
+            from galaxia.agents.context.sources import clients
+            threading.Thread(target=clients.follow, args=(self,), name="source-clients", daemon=True).start()
         if any(h.s.watches for h in self.hosts.values()):
             from galaxia.core.clients import log as log_client
             path = log_client.socket_of()
@@ -410,14 +489,12 @@ class Hosting:
 
     def _changed(self, change: Dict[str, Any]) -> None:
         if change.get("kind") in ("rows", "revived"):
-            for host in self.hosts.values():
+            for host in [*self.hosts.values(), *self.client_hosts.values()]:
                 host.wake.set()
 
     def close(self) -> None:
         self.closed.set()
         if self.follower is not None:
             self.follower.close()
-        for host in self.hosts.values():
-            host.wake.set()
-            if host.conn is not None:
-                host.conn.close()
+        for host in [*self.hosts.values(), *self.client_hosts.values()]:
+            host.close()

@@ -227,7 +227,7 @@ paths = ["galaxia/agents/service/", "galaxia/agents/service/coordinator.md"]   #
 deps = [
   "agents.context", "agents.context.sources", "agents.harnesses", "agents.knowledge", "agents.model",
   "agents.organization", "agents.protocols", "agents.runtime", "agents.shared", "contract.agent_api", "core",
-  "core.log", "core.services", "utils.processes", "utils.rpc", "utils.terminal",
+  "core.log", "core.machines.kept", "core.services", "utils.processes", "utils.rpc", "utils.terminal",
 ]
 
 # ---------------------------------------------------------------------------------------------------- core, utils, command

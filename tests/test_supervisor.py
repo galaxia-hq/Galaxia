@@ -544,8 +544,39 @@ CLIENT_CODE = ("import json, os, sys\nsys.path.insert(0, sys.argv[1])\nfrom gala
                "print(json.dumps(said), flush=True)\nimport time; time.sleep(30)\n")
 
 
+#: (32.3d2) A client that may connect -- as the agent service may -- starting a process of its own the way it starts
+#: its agents' (a client, its spec saying nothing of `connect`): that one's `connect` is refused.
+PARENT_CODE = ("import json, os, sys\nsys.path.insert(0, sys.argv[1])\nfrom galaxia.core.clients import supervisor as sv\n"
+               "sock, token = sv.supervised()\nc = sv.Client(sock, token)\n"
+               "c.start({'name': 'its-agent', 'argv': [sys.executable, '-c', sys.argv[3], sys.argv[1], sys.argv[2]], "
+               "'env': {'PYTHONPATH': sys.argv[1]}, 'cwd': '/', 'client': True, 'output': 'ring'})\n"
+               "print('started', flush=True)\nimport time; time.sleep(30)\n")
+CHILD_CODE = ("import json, sys\nsys.path.insert(0, sys.argv[1])\nfrom galaxia.core.clients import supervisor as sv\n"
+              "sock, token = sv.supervised()\nc = sv.Client(sock, token)\nsaid = {}\n"
+              "try:\n    c.connect(port=int(sys.argv[2])); said['connected'] = True\n"
+              "except sv.Refused as exc:\n    said['refused'] = str(exc)\n"
+              "print(json.dumps(said), flush=True)\nimport time; time.sleep(30)\n")
+
+
 class ConnectTest(Base):
     """`connect` (step 23): a connection turned into a stream to a port or a Unix socket on the supervisor's machine."""
+
+    def test_what_a_client_that_may_connect_starts_may_not(self):
+        """(32.3d2) The agent service may connect (its spec's `connect`); the processes it starts -- its agents', their
+        relays', its context sources' -- are given no `connect` by their specs, so a connect from one is refused."""
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        server = EchoServer()
+        try:
+            self.client.start({"name": "agent-service", "argv": [PY, "-c", PARENT_CODE, root, str(server.where),
+                                                                 CHILD_CODE],
+                               "env": ENV, "cwd": self.home, "client": True, "output": "ring", "connect": True})
+            self.read_until("agent-service", b"started")
+            out, _ = self.read_until("its-agent", b"}")
+            said = json.loads(out)
+            self.assertNotIn("connected", said)
+            self.assertIn("may not connect", said["refused"])
+        finally:
+            server.close()
 
     def test_the_owner_connects_to_a_port_and_a_unix_socket(self):
         tcp, unix = EchoServer(), EchoServer(os.path.join(self.tmp, "e.sock"))

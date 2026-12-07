@@ -12270,6 +12270,45 @@ it. The hover card's executor row: "Runs on <client> · <folder>" for a run on a
 moved elsewhere named after it). The home read carries `session.machine` and the machines' `client` (the hand-kept
 home types).
 
+##### 32.3d2: the context sources beside a run on a client (as built, 2026-12-08)
+
+**Why.** A context source that finds files on disk -- File activity: which files a call read and changed, and the
+notices before each model call of files changed since -- looks at the disk of the machine it runs on. One copy ran, on
+the home, so an agent run on a client (32.3c2) had its files looked for on the server's disk: none found, or the wrong
+ones. Now each source runs a copy on each client with a live run, beside its runs, and the home's copy takes only the
+home's agents.
+
+**Who runs it.** The agent service hosts every copy, the home's as before (sources/hosting.py) and each client's
+(sources/clients.py's ClientSource): it reads the agents placed on clients (their sessions' `machine`, and whether a run
+of each is live), and every few seconds starts a copy for each client with a live run that the home lists, and stops
+one -- its process there, its record and splice here -- once that client has none or is listed no more. A copy's
+process is worked out on the client (sources/there.py, run there by name through runtime/on_machine.py's There, as
+launch_there is): the client's own Python and checkout, its socket, data and log under the node folder. The agent
+service starts that spec on the client's supervisor itself, so it owns it there as it owns the home's copy, and a copy
+already running from before is taken back with the token its record kept.
+
+**What it is handed and asked.** Each copy is handed the watched events of its own agents only (the home's, of the
+agents on no client). The context workers ask before each call through a splice the agent service serves here --
+run/sources/<name>@<machine>.sock, 0600 in a 0700 folder (core/home.py's `source_socket`; where that path is too long,
+a 0700 folder of its own in the temporary folder) -- each connection to it carried to the copy's socket through the
+client's supervisor. Its record, run/source-<name>@<machine>.json (0600), names the agents it serves; asking.py asks it
+for theirs, and never the home's copy instead.
+
+**A client not reached.** Its copy's record says it is off, and why; asks for its agents skip it, as for a source that
+is off; it is tried again every 10 s, quietly: one line in the agent service's log as it goes off, one as it comes
+back, none per try.
+
+**Who may `connect`, and why (the user's trust model, 32.3c1).** A supervisor's `connect` -- a stream to a socket or a
+port on its machine, or, through the machines service, on a machine it reaches -- is given by a process's spec. Since
+32.3d2 three hold it: the platform (its window and apps' ports), a client's own endpoints and window processes
+(32.2a), and the agent service (agents/service/process.py's `declared`: `more={"connect": True}`), which needs it to reach each
+client copy's socket. It is within the same-user boundary the user chose for the link: the agent service already
+starts and holds every agent's process, on the home and on clients. It is not spread wider: the processes it starts --
+agents, their executors and relays, the copies themselves -- get no `connect` from their specs, and the supervisor
+refuses a connect from one (tests/test_supervisor.py ConnectTest). The context workers, which ask the copies, do not
+hold it either: they ask through the splice. Come back to it with 32.3c1's note, if a client is ever less trusted than
+the user's own machine.
+
 #### Step 33: `galaxia_exec` -- an agent's tool calls as a program, part of routing, the plan
 
 **The user's, 2026-12-06.** Design only; each phase is brought to the coordinator before it starts.

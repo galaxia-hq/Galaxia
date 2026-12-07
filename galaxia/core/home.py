@@ -40,8 +40,9 @@ what the platform keeps in the home is its own (galaxia/platform/src/shared/home
     platform_running(home)  what that file says while the process it names runs; else None
     hook_records(home)      run/hook_servers/: a record of each hook server running ({pid, port, upstream})
     runs_dir(home, harness) run/runs/<harness>/: what a harness's runs keep while they run
-    source_socket(home, n), source_record(home, n), source_records(home)
-                            a context source's socket, and what its host says of it while it runs (step 20)
+    source_socket(home, n, machine=None), source_record(home, n, machine=None), source_records(home)
+                            a context source's socket, and what its host says of it while it runs (step 20); with a
+                            machine (32.3d2), its copy on that client: the splice to it, and its record
     log_db(home)            the log, <home>/log.db
     context_db(home)        the context side's database, <home>/agents/context.db
     is_copy(home)           whether the home is marked as a copy of another (COPY_MARK): no real harness starts there
@@ -252,15 +253,29 @@ def runs_dir(home: str, harness: str) -> str:
     return os.path.join(home, RUN, RUNS, harness)
 
 
-def source_socket(home: str, name: str) -> str:
-    """Context source `name`'s socket (step 20): run/source-<name>.sock, or a temporary file where too long."""
-    return socket_path(home, f"source-{name}.sock")
+SOURCES_RUN = "sources"            # (32.3d2) run/sources/: the splices to the copies of the context sources on clients
 
 
-def source_record(home: str, name: str) -> str:
+def source_socket(home: str, name: str, machine: Optional[str] = None) -> str:
+    """Context source `name`'s socket (step 20): run/source-<name>.sock, or a temporary file where too long. (32.3d2)
+    With `machine`, a client of the home: the splice to its copy there (the agent service serves it, the context
+    workers ask through it) -- run/sources/<name>@<machine>.sock, 0600 in a 0700 folder; where that path is too long
+    for a socket, in a 0700 folder of its own in the temporary folder, named by a hash of the home's real path."""
+    if not machine:
+        return socket_path(home, f"source-{name}.sock")
+    sock = os.path.join(home, RUN, SOURCES_RUN, f"{name}@{machine}.sock")
+    real = os.path.join(os.path.realpath(home), RUN, SOURCES_RUN, f"{name}@{machine}.sock")
+    if len(os.fsencode(real)) >= SOCKET_MAX or len(os.fsencode(sock)) >= SOCKET_MAX:
+        key = hashlib.sha256(os.fsencode(os.path.realpath(home))).hexdigest()[:16]
+        return os.path.join(tempfile.gettempdir(), f"galaxia-{key}-sources", f"{name}@{machine}.sock")
+    return sock
+
+
+def source_record(home: str, name: str, machine: Optional[str] = None) -> str:
     """What its host says of context source `name` while it runs (run/source-<name>.json, 0600): its socket, its
-    token, whether it is off."""
-    return os.path.join(home, RUN, f"source-{name}.json")
+    token, whether it is off. (32.3d2) With `machine`: its copy on that client's, run/source-<name>@<machine>.json --
+    its socket the splice, the agents it serves there."""
+    return os.path.join(home, RUN, f"source-{name}@{machine}.json" if machine else f"source-{name}.json")
 
 
 def source_records(home: str) -> List[str]:

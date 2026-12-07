@@ -31,6 +31,7 @@ from galaxia.core.machines import store
 
 LOCAL = store.LOCAL
 HELPER = "galaxia.agents.execution.runtime.launch_there"
+SOURCE_HELPER = "galaxia.agents.context.sources.there"      # (32.3d2: the context layer's own, run there by name)
 LATER = "galaxia.agents.execution.runtime.drivers.later"
 SCRIPT = os.path.join("run", "bin", "galaxia-python")       # (core/machines/client.py's PYTHON_SCRIPT, on the client)
 HELPER_WAIT = 120.0                                         # how long a probe or a launch there may take
@@ -98,11 +99,13 @@ class There:
         _clients[self.machine] = made
         return made
 
-    def _helper(self, mode: str, asked: Dict[str, Any], wait: float = HELPER_WAIT) -> Dict[str, Any]:
-        """launch_there's `mode` run there, `asked` its input -> its answer; SessionError: it did not answer."""
+    def _helper(self, mode: str, asked: Dict[str, Any], wait: float = HELPER_WAIT, module: str = HELPER
+                ) -> Dict[str, Any]:
+        """launch_there's `mode` run there (or another helper `module`'s: SOURCE_HELPER), `asked` its input -> its
+        answer; SessionError: it did not answer."""
         c = self.client()
         name = f"launch-there-{uuid.uuid4().hex[:12]}"
-        spec = {"name": name, "argv": [self.script, "-P", "-m", HELPER, mode], "env": {"GALAXIA_HOME": self.node},
+        spec = {"name": name, "argv": [self.script, "-P", "-m", module, mode], "env": {"GALAXIA_HOME": self.node},
                 "cwd": self.node, "stdin": "pipe", "output": "ring", "client": True,
                 "labels": {"kind": "launch_there", "machine": self.machine}}
         try:
@@ -144,6 +147,11 @@ class There:
         """drivers/later.py there, waiting for its launch at its socket -- worked out there, for `name` (core/home.py's
         `launch_socket`: the client's own temporary folder where its node folder's path is too long) -> (argv, env)."""
         return [self.script, "-P", "-m", LATER, "--launch", self.node, name], {"GALAXIA_HOME": self.node}
+
+    def source_spec(self, name: str, token: str) -> Dict[str, Any]:
+        """(32.3d2) Context source `name`'s copy for this client, worked out there (launch_there's `source`) -> {spec,
+        socket}; SessionError: why not."""
+        return self._helper("source", {"name": name, "token": token}, 60.0, module=SOURCE_HELPER)
 
     def launch(self, run: Dict[str, Any]) -> Dict[str, Any]:
         """launch_there's `launch` there for `run` -> what it said; SessionError: why it was not launched."""

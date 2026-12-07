@@ -90,11 +90,40 @@ MISSING = object()
 def declared(live_updates: bool = True) -> Service:
     """The agent service as core/services runs it (module doc): one process -- it holds runners and terminals --
     on run/galaxia.sock, needing the log service, restarted always, a client of the supervisor's (its agents' terminals
-    are held there), stopped before the others (stop_order)."""
+    are held there), stopped before the others (stop_order). (32.3d2) It may `connect` -- a stream to a socket or port
+    on the supervisor's machine, or a client's through its link: a context source's copy there (sources/clients.py) --
+    as the platform may; what it starts does not (their specs say no `connect`: DESIGN.md 32.3d2)."""
     return Service(NAME, "galaxia.agents.service", SOCKET, needs=("log",), restart="always", stop_wait=STOP_WAIT,
                    log=LOG, labels={"kind": "agent_service", "live_updates": live_updates},
                    args=() if live_updates else ("--no-live-updates",),
-                   start_wait=START_WAIT, stop_order=-1, client=True)
+                   start_wait=START_WAIT, stop_order=-1, client=True, more={"connect": True})
+
+
+class _Clients:
+    """(32.3d2) What the context sources' hosting is told of the clients (sources/clients.py's Clients), from this
+    layer, which may read the runtime: each agent run on a client and whether a run of it is live, the machines the
+    home lists, a client's supervisor (on_machine.py's There: this process's client of it), a source's spec worked out
+    there."""
+    LIVE = ("starting", "running", "idle", "terminal")
+
+    def __init__(self, home: str):
+        self.home = home
+
+    def placed(self) -> Dict[str, Tuple[str, bool]]:
+        from galaxia.agents.execution.runtime import agents
+        return {a.id: (a.machine, str(a.status) in self.LIVE) for a in agents.every() if a.machine}
+
+    def listed(self) -> Set[str]:
+        from galaxia.core.machines import store
+        return {str(e["name"]) for e in store.load(self.home)}
+
+    def supervisor(self, machine: str) -> Any:
+        from galaxia.agents.execution.runtime import on_machine
+        return on_machine.There(machine).client()
+
+    def source_spec(self, machine: str, name: str, token: str) -> Dict[str, Any]:
+        from galaxia.agents.execution.runtime import on_machine
+        return on_machine.There(machine).source_spec(name, token)
 
 
 class Lost(Exception):
@@ -296,7 +325,8 @@ class Daemon:
         from galaxia.agents.knowledge.history.watched import Feed
         from galaxia.core.clients import supervisor as sv
         try:
-            self.sources = Hosting(self.home, Feed(self.home), say=say, env=lambda: sv.without_own(dict(os.environ)))
+            self.sources = Hosting(self.home, Feed(self.home), say=say, env=lambda: sv.without_own(dict(os.environ)),
+                                   clients=_Clients(self.home))
             self.sources.start()
         except Exception as exc:  # noqa: BLE001 - never in the way of the agents
             say(f"context sources not hosted: {exc!r}")
