@@ -147,7 +147,11 @@ describe("sandbox.ts: what a program can't reach", () => {
     try {
       const got = await run(
         [
-          "import json, os, socket, subprocess, threading",
+          "import json, os, socket, subprocess, threading, warnings",
+          // Python 3.12 on warns of os.fork() in a process with threads (the library's own two) even when the fork
+          // is refused, on stderr -- part of the answer, as it should be: silenced here alone, so the answer is the
+          // JSON and nothing else (anything more, the sandbox's or the watcher's, still fails the parse below)
+          "warnings.filterwarnings('ignore', 'This process .* is multi-threaded', DeprecationWarning)",
           "out = {}",
           "def tried(name, f):",
           "    try:",
