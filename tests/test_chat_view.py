@@ -219,10 +219,11 @@ class PastedHeldTest(unittest.TestCase):
 
 
 class DeliveredMidTurnTest(unittest.TestCase):
-    """A message another actor or a coordinator agent sent while the agent's turn ran (heads.ts's `givenAsRow`: a
-    "received" row of that turn, not a turn of its own), delivered, stored and linked to its send (`chat_stored`): its
-    send is no longer pending -- not waiting as the turn works, no turn opening once it is over -- read fresh, or from a
-    view kept before received rows said which message they were (a restart, no FORMAT read again)."""
+    """A message another actor or a coordinator agent sent the agent (heads.ts's `givenAsRow`: a "received" row of the
+    latest turn, not a turn of its own -- written while the turn ran, or given once it was over, starting the agent working
+    again), delivered, stored and linked to its send (`chat_stored`): its send is no longer pending -- not waiting as the
+    turn works, no turn opening once it is over -- read fresh, or from a view kept before received rows said which
+    message they were (a restart, no FORMAT read again)."""
 
     WORKING = {"code": "running", "turn_over": False, "as_of": 0, "sent": [], "queued": []}
     OVER = {"code": "idle", "turn_over": True, "as_of": 0, "sent": [], "queued": []}
@@ -242,13 +243,15 @@ class DeliveredMidTurnTest(unittest.TestCase):
             (stamp, f"{kind}:{at}", json.dumps(payload), text, channel, cols["p_kind"], cols["p_words"], kind))
         return cur.lastrowid
 
-    def deliver(self, conn, channel, cid, words, at, mid_turn=True):
+    def deliver(self, conn, channel, cid, words, at, mid_turn=True, own=False):
         """`words` sent through Galaxia at `at` (cid `cid`) and stored a moment after -- written as the turn ran
-        (`mid_turn`), wrapped as Claude Code gives it, else a turn's first message: its row."""
+        (`mid_turn`), wrapped as Claude Code gives it, else given as the agent's next prompt: its row. The
+        coordinator's, or (`own`) the user's own, from Chat."""
         sent = {"at": at, "cid": cid, "text": words}
         self.put(conn, channel, "chat_sending", sent, at)
         self.put(conn, channel, "chat_sent", sent, at)
-        self.put(conn, channel, "delivered", dict(sent, sender=dict(self.SENDER, text=words)), at)
+        if not own:
+            self.put(conn, channel, "delivered", dict(sent, sender=dict(self.SENDER, text=words)), at)
         queued = f"{at}.0a0b"
         if mid_turn:
             self.put(conn, channel, "message_queued", {"at": at + 0.2, "queued": queued, "text": words,
@@ -285,26 +288,32 @@ class DeliveredMidTurnTest(unittest.TestCase):
             self.assert_none_pending(v, state)
             self.assertEqual([(r.get("row_id"), r.get("message")) for r in self.received(v)], [(row, self.WORDS)])
 
-    def test_a_turn_it_started_and_one_written_as_it_ran_each_their_own_send(self):
-        """(9ba688f0) a turn another agent started is headed by it, its message the turn's first row (Chat's panel):
-        that message is the turn's own, linked as any turn's; the one written as it ran a received row of it."""
+    def test_one_given_once_the_turn_was_over_and_one_written_as_it_ran_rows_of_the_user_s_turn_each_its_own_send(self):
+        """One given once the user's turn was over starts no turn: a received row of it (`anew`), linked as any row by
+        the message stored (as one written as it ran is), never pending; the turn at work since it was sent."""
         channel, conn, at = self.run_at_end()
+        before = chat_backend.view(conn, channel, None)["turns"]
+        user = before[-1]
         first = self.deliver(conn, channel, "chat:c1", "Start on (1).", at + 60.0, mid_turn=False)
         second = self.deliver(conn, channel, "chat:c2", self.WORDS, at + 70.0)
         for now, state in ((self.WORKING, "working"), (self.OVER, "done")):
             v = self.view(conn, channel, at + 90.0, now)
             last = v["turns"][-1]
             self.assert_none_pending(v, state)
-            self.assertEqual((last["row_id"], last["cid"], last["sender"]["from"]), (first, "chat:c1", "coordinator"))
-            self.assertEqual([r.get("row_id") for r in self.received(v)], [second])
+            self.assertEqual((len(v["turns"]), last["row_id"], last.get("sender")),
+                             (len(before), user["row_id"], None))                  # no turn of their own
+            self.assertEqual([(r.get("row_id"), r.get("anew")) for r in self.received(v)],
+                             [(first, True), (second, None)])
+            self.assertEqual(last["began"], at + 60.0)                  # at work since the message that started it again
 
     def test_a_view_kept_before_its_received_rows_said_their_message_none_pending_after_a_restart(self):
         """What Chat's backend kept at FORMAT 6 before this (a received row: who it is from alone), read back as a
         restart does: the latest turns are read again (heads.ts's TAIL_TURNS), so no FORMAT is read again for it."""
         channel, conn, at = self.run_at_end()
         self.deliver(conn, channel, "chat:c8", self.WORDS, at + 5.0)                 # in a turn kept (carried)
-        self.deliver(conn, channel, "chat:c1", "Start on (1).", at + 60.0, mid_turn=False)
-        self.deliver(conn, channel, "chat:c9", "And (2).", at + 70.0)                 # in the latest, read again
+        self.deliver(conn, channel, "chat:c7", "Then (2).", at + 30.0, mid_turn=False)  # once it was over: a row too
+        self.deliver(conn, channel, "chat:c1", "Start on (3).", at + 60.0, mid_turn=False, own=True)  # the user's turn
+        self.deliver(conn, channel, "chat:c9", "And (4).", at + 70.0)                 # in the latest, read again
         b = chat_backend.backend()
         b.request(conn, channel, {"op": "steps", "tail": 1, "step": 1})    # what is kept moved on every turn
         try:
@@ -321,7 +330,7 @@ class DeliveredMidTurnTest(unittest.TestCase):
                             old += 1
                             for key in ("row_id", "at", "message"):
                                 r.pop(key, None)
-                self.assertEqual(old, 1)                                     # the earlier turn's, carried
+                self.assertEqual(old, 2)                                     # the earlier turn's, carried
                 with open(path, "w") as fh:
                     json.dump(kept, fh)
                 for mode in ("back", "restart"):

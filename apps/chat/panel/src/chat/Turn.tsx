@@ -6,11 +6,11 @@
 // the pointer is on it, its files button: what its files hold, a click showing them in the panel at the left (a turn
 // folded opened with them), again closing the panel alone. Before the latest, its replies are shown or folded as
 // "Collapse all" or "Expand all" last said, else as the setting "Chat's earlier turns" has them -- a click on its message
-// the other way. A turn a message not the user's started (another agent's, an app's notice, a watch's news): at its head,
-// where the user's message goes, a line saying who started it -- folded, that line alone -- and the message itself its
-// first row, as another's message given as a turn ran is (Reply.tsx's RECEIVED), shown or left out by its switch. The
-// agent's persistent messages (laid.ts) are whole where they came, in its place of "its last message"; folded with their
-// turn.
+// the other way. A message not the user's (another agent's, an app's notice, a watch's news) is a row among the latest
+// turn's replies (Reply.tsx's RECEIVED), written as it ran or starting the agent working again -- the session's first
+// message alone, with no turn before it, starting one: drawn as the user's, its message in a bubble with who it is from.
+// The agent's persistent messages (laid.ts) are whole where they came, in its place of "its last message"; folded
+// with their turn.
 import { Fragment, useState } from "react";
 import { plural } from "@galaxia/ui/format";
 import { appSenderOf, bashOutput, Bubble, envelopeOf, SentBubble } from "./Bubble";
@@ -18,7 +18,7 @@ import { useChat } from "./context";
 import { Pending, seenKey, useGrowing, waiting } from "./Pending";
 import { laid } from "./laid";
 import { keepTurn } from "./pull";
-import { drawn, fromOther, LastCall, RECEIVED, Reply } from "./Reply";
+import { drawn, fromOther, LastCall, Reply } from "./Reply";
 import { cmdKind, msgKind, senderShown, useShown } from "./shown";
 import { foldsOf } from "./store";
 import { CommandStep, FilesButton, stepsOf, useTurnFiles, type Step } from "./TurnFiles";
@@ -29,8 +29,6 @@ import { Finished, StoppedLine, Working } from "./Working";
 
 /** The earlier messages shown before the latest of a turn's; more fold behind its +. */
 const MINOR_SHOWN = 2;
-/** The message a turn not the user's began with, as its first row: its index among the turn's replies, before them all. */
-const STARTER = -1;
 
 /** Where a turn is in the conversation, as the turn list reads it for each. */
 export interface TurnPlace {
@@ -74,16 +72,9 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
   // its sender's switch; an app's its kind says the app draws in place, none
   const inline = (r: ReplyData) =>
     fromOther(r) && r.sender?.from === "app" && host.appMessage(appSenderOf(envelopeOf(r.sender)!)).shape === "inline";
-  // a turn a message not the user's started -- another actor's or a coordinator agent's, an app's notice, a watch's news
-  // (an app carrying the user's own words aside: theirs): at its head who started it (Bubble.tsx's StartedBy), folded as
-  // the user's, a click on it showing or folding it; the message its first row, as one given as it ran
-  const env = envelopeOf(t.sender),
-    other = !!env && !(env.from === "app" && host.appMessage(appSenderOf(env)).shape === "yours");
-  const starter: [ReplyData, number][] = other ? [[{ kind: RECEIVED, sender: t.sender!, after: 0 }, STARTER]] : [];
-  const all: [ReplyData, number][] = [
-    ...starter,
-    ...(t.replies || []).map((r, i): [ReplyData, number] => [r, i]),
-  ].filter(([r]) => drawn(r) && !inline(r));
+  const all: [ReplyData, number][] = (t.replies || [])
+    .map((r, i): [ReplyData, number] => [r, i])
+    .filter(([r]) => drawn(r) && !inline(r));
   const said = all.filter(([r]) =>
     fromOther(r)
       ? given(r.sender)
@@ -98,6 +89,13 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
   // as the turns move on (flips), until it puts it back
   const earlier = !latest,
     atFirst = !earlier || (folds.all ? folds.all === "expanded" : t.n >= place.folds || feed.earlierTurns === "whole");
+  // a turn a message not the user's started -- the session's first, with none of the user's before it (@galaxia/turns'
+  // givenAsRow): another actor's or a coordinator agent's, an app's notice (a Settings Diagnose brief), a watch's news
+  // (an app carrying the user's own words aside: theirs) -- as a turn of the user's: its message in a bubble as the
+  // user's is, who it is from beside it (Bubble.tsx's OtherWords), its files button, folded as the user's, a click on
+  // it showing or folding it
+  const env = envelopeOf(t.sender),
+    other = !!env && !(env.from === "app" && host.appMessage(appSenderOf(env)).shape === "yours");
   const whole = folds.flips.has(t.n) ? folds.flips.get(t.n)! : atFirst;
   // its files shown in the panel at the left (ChatMain.tsx draws it); its commands, fetched once shown among its replies
   const filesOn = folds.filesAt === t.n;
@@ -115,8 +113,8 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
     t.last && !(cmds && d && cmds.length >= (t.calls || 0)) && !(shown.commands && hiddenCmds.has(cmdKind(t.last)))
       ? t.last
       : null;
-  // its head always drawn, whatever the switches: the user's message, or who started it (the switches leave out messages
-  // not the user's among its rows alone -- the one it began with too)
+  // its message -- the user's, another agent's, a notice -- always drawn, whatever the switches: the message the turn
+  // began with (the switches leave out messages not the user's among its rows alone)
   const more = (t.more || []).filter((m) => given(m.sender));
   const from = live ? (place.began ?? null) : null; // when it began: its message sent
   // its files button, at its message's right while the pointer is on it (or its files show): their summary -- fetched
@@ -202,7 +200,7 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
           kind={t.kind}
           sender={t.sender}
           head
-          title={!earlier ? "" : !whole ? "Show this turn" : other ? "Fold this turn" : "Fold this turn to its message"}
+          title={!earlier ? "" : whole ? "Fold this turn to its message" : "Show this turn"}
           button={earlier}
           expanded={whole}
           onClick={earlier ? flip : undefined}

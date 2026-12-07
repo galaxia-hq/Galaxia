@@ -2210,11 +2210,13 @@ export interface components {
       /** @description an artifact's (kind "artifact": a page it published, its card where its call came back) */
       artifact?: components["schemas"]["Artifact"];
       /** @description (step 30) an app's note given as the agent worked (kind "app_note"), or another agent's message or a
-       *     notice written while the turn ran (kind "received"): who it is from */
+       *     notice written while the turn ran or starting the agent working again after it (kind "received"): who it is from */
       sender?: components["schemas"]["Sender"];
       /** @description an agent's message's (kind "text"): the type it gave it -- persistent_message (always shown) or
        *     progress_update (folded once past); none where it gave none (message_types.py) */
       message_type?: string | null;
+      /** @description a message not the user's (`received`) that started the agent working again after the turn, not written as it ran */
+      anew?: boolean;
       /** @description how many of the turn's calls came before it */
       after: number;
     };

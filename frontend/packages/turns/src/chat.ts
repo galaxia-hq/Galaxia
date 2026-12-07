@@ -139,8 +139,8 @@ export function took(
   return again && !newer;
 }
 
-/** The messages stored in `turns`: each turn's own, those stacked on it (`more`), and another's given as it ran (a
- * "received" row, heads.ts's givenAsRow) -- each [row, words, when], which the sends shown pending are matched to. */
+/** The messages stored in `turns`: each turn's own, those stacked on it (`more`), and those not the user's given in it
+ * (a "received" row, heads.ts's givenAsRow: as it ran, or starting the agent working again) -- each [row, words, when], which the sends shown pending are matched to. */
 function messages(turns: Head[]): Message[] {
   const out: Message[] = [];
   for (const t of turns) {
@@ -364,6 +364,14 @@ export function view(s: Store, allTurns: Head[], ask: ViewAsk): Obj {
     }
     t.cid = x ? x.cid : null;
     t.began = x ? x.at : again !== null ? again : (t.at ?? null);
+    // a message not the user's that started the agent working again (heads.ts's `anew` row): the turn at work since it
+    // was sent (or stored)
+    const anew = ((t.replies as Obj[]) || []).filter((r) => r.kind === RECEIVED && r.anew).pop();
+    if (anew) {
+      const y = links.get((anew.row_id as number | null) ?? null);
+      const since = y ? y.at : ((anew.at as number | null) ?? null);
+      if (since !== null && (t.began === null || since > (t.began as number))) t.began = since;
+    }
     t.more = ((t.more as Obj[]) || []).map((m) => ({
       ...m,
       cid: links.get((m.row_id as number | null) ?? null)?.cid ?? null,

@@ -129,7 +129,7 @@ describe("Bubble", () => {
     expect(row.querySelector(".md")).toBeNull(); // (an app's words never markdown)
   });
 
-  it("heads a turn an app's own message, or a watch's news, began with by who started it: in a bubble, the notices' mark, \"X started a turn\" -- the message its first row, its line and words plain", () => {
+  it("draws an app's own message, or a watch's news, a turn began with as the user's is: in a bubble, the notices' mark, who it is from and its line, its words plain", () => {
     const note = 'Background command "make" completed (exit code 0, after 3 s).';
     const sender = {
       from: "app",
@@ -143,19 +143,20 @@ describe("Bubble", () => {
     const bubble = node.querySelector(".fl-head > .fl-user")!;
     expect(bubble.className).toBe("fl-user other notice");
     expect(bubble.querySelector(":scope > .dot")).not.toBeNull(); // its app's mark, else the notices' square
-    expect(bubble.querySelector(".other-said")!.textContent).toBe("Executor started a turn");
-    expect(bubble.querySelector("details")).toBeNull(); // (its words not in it: the turn's first row)
-    const row = node.querySelector<HTMLDetailsElement>("#fl-r-0--1.actor-msg.notice")!;
-    expect(row.querySelector("summary .first")!.textContent).toBe("Finished: <b>make</b> **all** · exit 0 after 3 s");
-    expect(row.querySelectorAll("summary b")).toHaveLength(0); // a field is text, never markup
-    expect(row.querySelector(".said")!.textContent).toBe(note); // the words the agent was given, as they were
+    const from = bubble.querySelector(".other-from")!;
+    expect(from.textContent).toBe("Executor · Finished: <b>make</b> **all** · exit 0 after 3 s");
+    expect(from.querySelectorAll("b")).toHaveLength(0); // a field is text, never markup
+    expect(bubble.querySelector(".other-words")!.textContent).toBe(note);
+    expect(bubble.querySelector("details")).toBeNull(); // (no row: the turn's own message)
     const told = { from: "update", id: "abc12345-6789", name: null, how: "its turn is over", watch: 3, text: "" };
     const news = page("Update (watch 3): done.", { sender: told }, [ACTOR, HELPER]).page.draw();
     const watch = news.querySelector(".fl-head > .fl-user")!;
     expect(watch.className).toBe("fl-user other notice");
     expect(watch.querySelector(":scope > .dot")!.textContent).toBe("■");
-    expect(watch.querySelector(".other-said")!.textContent).toBe("Galaxia (watch 3) started a turn");
-    expect(news.querySelector("#fl-r-0--1 summary .first")!.textContent).toBe("Fixer is done · its turn is over");
+    expect(watch.querySelector(".other-from")!.textContent).toBe(
+      "Galaxia (watch 3) · Fixer is done · its turn is over",
+    );
+    expect(watch.querySelector(".other-words")).toBeNull(); // (nothing more said)
   });
 
   it("(1.10) draws an app's message of no kind it declares by its words' first line, past who it is from", () => {
@@ -173,7 +174,7 @@ describe("Bubble", () => {
     expect(row.querySelector("summary .first")!.textContent).toBe("Run the tests."); // (its marks taken off)
   });
 
-  it("heads a turn another agent started by who started it: in a bubble, its sender's avatar, \"X started a turn\" -- its words the turn's first row, in markdown", () => {
+  it("draws a message another agent started a turn with as the user's is: in a bubble, its sender's avatar and name, its words as written", () => {
     const text = "Message from the gatherer agent:\n\nRun **the** tests.";
     const sender = { from: "coordinator", id: "zz-1", name: null, text: "Run **the** tests." };
     const t = page(text, { sender }, [ACTOR, COORDINATOR]);
@@ -183,21 +184,18 @@ describe("Bubble", () => {
     const bubble = node.querySelector<HTMLElement>("#fl-turn-0 .fl-head > .fl-user")!;
     expect(bubble.className).toBe("fl-user other agent");
     expect(bubble.querySelector(".dot.face img")!.getAttribute("src")).toContain("koala");
-    expect(bubble.querySelector(".other-said")!.textContent).toBe("Coordinator agent started a turn");
-    const row = node.querySelector<HTMLDetailsElement>("#fl-turn-0 #fl-r-0--1.actor-msg")!;
-    expect(row.querySelector("summary .first")!.textContent).toBe("Run the tests."); // (its marks taken off)
-    expect(row.querySelector(".md strong")!.textContent).toBe("the");
+    expect(bubble.querySelector(".other-from")!.textContent).toBe("Coordinator agent");
+    expect(bubble.querySelector(".other-words")!.textContent).toBe("Run **the** tests."); // (plain, as the user's)
     // an earlier turn's: a box taking clicks, its words still for selecting -- a click ending a selection, none
     expect([bubble.tagName, bubble.getAttribute("role")]).toEqual(["DIV", "button"]);
     const sel = window.getSelection()!;
-    sel.selectAllChildren(bubble.querySelector(".other-said")!);
+    sel.selectAllChildren(bubble.querySelector(".other-words")!);
     expect(node.querySelector("#fl-turn-0")!.className).toBe("fl-turn"); // (of the latest two answered: whole)
     act(() => bubble.click());
     expect(node.querySelector("#fl-turn-0")!.className).toBe("fl-turn");
     sel.removeAllRanges();
     act(() => bubble.click());
     expect(node.querySelector("#fl-turn-0")!.className).toBe("fl-turn folded");
-    expect(node.querySelector("#fl-r-0--1")).toBeNull(); // folded: its head alone
   });
 
   it("draws a message an app wrote with its block as the app draws it", () => {
@@ -219,7 +217,7 @@ describe("Bubble", () => {
       given(sender, agents).page.draw().querySelector("#fl-r-0-0 .msg-route b")!.textContent;
     expect(said([ACTOR, named])).toBe("Figures coordinator");
     expect(said([ACTOR])).toBe("Figures coordinator"); // not listed here: by its folder
-    // a turn it started: who started it named so too
+    // a turn it started: its bubble named so too
     const head = page(text, { sender }, [ACTOR]).page.draw().querySelector(".fl-user.other .other-from")!;
     expect(head.textContent).toBe("Figures coordinator");
     const sent = [sentMessageOf("Please settle it.", { kind: "send", to: "ff-1", to_name: "Figures coordinator" })];

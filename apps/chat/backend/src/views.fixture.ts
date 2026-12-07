@@ -33,6 +33,13 @@ export class Log {
       properties: { kind: "user", words: text },
     });
   }
+  /** A message a coordinator agent sent the agent, stored as it was given it (its first part saying who it is from). */
+  given(text: string): Event {
+    const sender = { from: "coordinator", id: "c-1", name: null, text };
+    return this.add("user_message", [{ kind: "text", role: "user", text, sender }], {
+      properties: { kind: "user", words: text },
+    });
+  }
   page(a: PageAsk): Page {
     this.asked.push(a);
     const newest = this.events.length;

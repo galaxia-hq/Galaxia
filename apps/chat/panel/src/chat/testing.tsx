@@ -46,6 +46,12 @@ export const TEST_APPS: NoticeApp[] = [
     mark: null,
     messages: [{ kind: "page_error", shape: "inline", line: "Page error: {error}" }],
   },
+  {
+    name: "settings",
+    label: "Settings",
+    mark: null,
+    messages: [{ kind: "diagnose", shape: "notice", line: "Diagnose {machine}" }],
+  },
 ];
 
 // jsdom lays nothing out: the turn list (react-virtuoso) takes its box as tall as a few hundred turns, each 40px, and

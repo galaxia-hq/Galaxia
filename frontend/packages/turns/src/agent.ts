@@ -47,8 +47,9 @@ export const MOST = 20000;
  * ran a turn of its own, step 30 -- the turns kept before had it stacked on the turn's message; 5: an app's
  * note given as the agent worked a reply where it came, step 30's part 2; 6: another agent's message or a notice written
  * while a turn ran a row of that turn, not a turn of its own; 7: an agent's message with the type it gave it,
- * persistent_message or progress_update, its marker taken off). */
-export const FORMAT = 7;
+ * persistent_message or progress_update, its marker taken off; 8: one not the user's that started the agent working
+ * again a row of the latest turn too, the session's first message alone starting a turn whoever wrote it). */
+export const FORMAT = 8;
 
 /** What is kept no longer holds: the session's events are to be read again from its start (`refill`). */
 export class NeedsRefill extends Error {}
@@ -254,17 +255,14 @@ export class AgentView {
    * (`fromStart`) and taken in (`takeFromStart`). So a long session's latest turns are shown before its whole length
    * is read (a view kept of an older FORMAT read again); a window from the first row has read them all already. */
   async window(source: Source): Promise<void> {
-    this.reset();
-    let ask: PageAsk = { turns: WINDOW + MORE_TURNS, skip: SKIP_FIRST, limit: LIMIT, reads_after: -1 };
+    // the messages the log counts as opening a turn (its `turns`) are more than the view's: another's message given once
+    // a turn was over opens none here (heads.ts's givenAsRow) -- so a window that holds none of the view's turns is read
+    // again from further back, till it holds the latest whole or begins at the session's first row (the turns before
+    // its latest are read once its messages from the session's start are: #bare's gap)
     let start: number | null = null;
-    for (;;) {
-      const page = await source.events(ask);
-      await this.apply(page, source);
-      if (start === null) start = page.first;
-      this.next = page.next;
-      this.readsNext = page.reads_next;
-      if (!(page.more || page.reads_more)) break;
-      ask = { after: page.next, skip: SKIP_FIRST, limit: LIMIT, reads_after: page.reads_next };
+    for (let turns = WINDOW + MORE_TURNS; ; turns *= 4) {
+      start = await this.#latest(source, turns);
+      if ((start ?? 1) <= 1 || this.#starts() > 0) break;
     }
     for (let from = this.lastConv; from < this.next;) {
       // the answer's pieces and the model calls after the conversation's newest event
@@ -275,8 +273,35 @@ export class AgentView {
     }
     this.opened = true;
     if ((start ?? 1) > 1) this.counting = { start: start!, conv: this.conv }; // (from the first row: every one read)
-    await this.#bare(source, start ?? 1);
+    await this.#bare(source, start ?? 1, (start ?? 1) > 1);
     this.changed++;
+  }
+
+  /** The window's events read afresh (`window`): from the `turns`-th newest message the log counts as opening a turn;
+   * where it began. */
+  async #latest(source: Source, turns: number): Promise<number | null> {
+    this.reset();
+    let ask: PageAsk = { turns, skip: SKIP_FIRST, limit: LIMIT, reads_after: -1 };
+    let start: number | null = null;
+    for (;;) {
+      const page = await source.events(ask);
+      await this.apply(page, source);
+      if (start === null) start = page.first;
+      this.next = page.next;
+      this.readsNext = page.reads_next;
+      if (!(page.more || page.reads_more)) break;
+      ask = { after: page.next, skip: SKIP_FIRST, limit: LIMIT, reads_after: page.reads_next };
+    }
+    return start;
+  }
+
+  /** How many of the view's turns the events read open (heads.ts's turnStarts, a turn before them). */
+  #starts(): number {
+    return turnStarts(
+      this.conv.filter((e) => e.type === "user_message"),
+      [],
+      true,
+    ).starts.length;
   }
 
   /** A first read's records and its user's messages from the session's start (module doc: cheap at any length, yet the
@@ -318,8 +343,9 @@ export class AgentView {
   }
 
   /** The turns before the first read's by their messages alone (Carry.bare): from the first turn whose message the read
-   * holds on, the read's events. */
-  async #bare(source: Source, first: number): Promise<void> {
+   * holds on, the read's events. `opened`: the messages known begin after the session's first (a window's alone): a
+   * turn before them, so that one not the user's among them opens none (heads.ts's givenAsRow). */
+  async #bare(source: Source, first: number, opened = false): Promise<void> {
     const ctx = this.#context();
     const kept = this.#kept(ctx.leftOut);
     const users: Ev[] = this.store.users
@@ -336,7 +362,7 @@ export class AgentView {
         })),
         stored: u.kind && u.words !== null ? [u.kind, u.words] : null,
       }));
-    const { starts } = turnStarts(users, [...ctx.held]);
+    const { starts } = turnStarts(users, [...ctx.held], opened);
     const want = starts[Math.max(0, starts.length - (WINDOW + MORE_TURNS))];
     if (want && want.row !== null && want.row < first) {
       // its latest messages that open a turn opened fewer (many written as a turn ran): the rows before them read too
@@ -357,6 +383,7 @@ export class AgentView {
       users.filter((u) => u.row! < row),
       null,
       false,
+      opened,
     );
     this.carry = { ...carried(null, left, row, []), bare: true };
     this.conv = this.conv.filter((e) => e.row! >= row);
@@ -522,11 +549,12 @@ export class AgentView {
   #move(pc: Parameters<typeof pass>[0], evs: Ev[], leftOut: Set<number>): void {
     if (this.carry?.bare) return;
     const used = new Set(this.carry ? this.carry.used : []);
+    const first = this.carry ? this.carry.heads.length : 0;
     const { starts } = turnStarts(
       evs,
       pc.held.filter((q) => !used.has(heldKey(q))),
+      first > 0, // (a message not the user's after a kept turn: a row of the latest, givenAsRow)
     );
-    const first = this.carry ? this.carry.heads.length : 0;
     const j = boundary(evs, starts, first, first + starts.length);
     if (j === null) return;
     const row = evs[j].row!;

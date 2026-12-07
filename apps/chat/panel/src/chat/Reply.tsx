@@ -33,8 +33,9 @@ export const ARTIFACT = "artifact";
 
 /** (step 30) an app's message given to the agent as a note as it worked (@galaxia/turns' heads.ts `appNoteSender`) */
 export const APP_NOTE = "app_note";
-/** another actor's or a coordinator agent's message, an app's notice or a watch's news, written while the turn ran and
- * given to the agent in it (@galaxia/turns' heads.ts `givenAsRow`): a row of the turn, not a turn of its own */
+/** another actor's or a coordinator agent's message, an app's notice or a watch's news, written while the turn ran or
+ * starting the agent working again after it (@galaxia/turns' heads.ts `givenAsRow`): a row of the latest turn, not a
+ * turn of its own */
 export const RECEIVED = "received";
 
 /** A row a message not the user's makes among a turn's (an app's note, a message received as it ran): by its sender's

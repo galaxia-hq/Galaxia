@@ -425,6 +425,40 @@ describe("Chat's backend's views of agents", () => {
     );
   });
 
+  it("draws a first read's latest turn whole where its latest messages are another agent's, none a turn of its own", async () => {
+    // the log counts each as opening a turn (its `turns`); the view, none (heads.ts's givenAsRow): its window read
+    // again from further back, till it holds the latest turn whole -- no message of the coordinator's a turn's head
+    for (let k = 0; k < 40; k++) log.user(`Question ${k}.`);
+    log.user("Coordinate them.");
+    for (let k = 0; k < 30; k++) {
+      log.given(`Go on with ${k}.`);
+      log.add("agent_message", [{ kind: "text", role: "assistant", text: `Done ${k}.` }]);
+    }
+    let release!: () => void;
+    const held = new Promise<void>((ok) => (release = ok));
+    events = (a) => (a.after === 0 && a.types?.includes("user_message") ? held.then(() => log.page(a)) : log.page(a));
+    const fake = await start();
+    const shown = await Promise.race([view(fake), new Promise<null>((ok) => setTimeout(() => ok(null), 3000))]);
+    release();
+    assert.ok(shown, "its view shown while its records and messages from the start are being read");
+    const last = shown.turns[shown.turns.length - 1] as { text: string; sender?: unknown; replies: { kind: string }[] };
+    assert.deepEqual(
+      [last.text, last.sender, last.replies.filter((r) => r.kind === "received").length],
+      ["Coordinate them.", undefined, 30],
+    );
+    assert.ok(
+      log.asked.some((a) => (a.turns ?? 0) > 24),
+      "its window read from further back",
+    );
+    let got = shown;
+    for (const until = Date.now() + 5000; got.turns_count !== 43 && Date.now() < until;) got = await view(fake);
+    assert.equal(got.turns_count, 43); // Hello, List the files, 40 questions, Coordinate them
+    assert.ok(
+      got.turns.every((t) => !t.sender),
+      "no turn headed by a message not the user's",
+    );
+  });
+
   it("reads back as it starts the latest views kept, one at a time, a pane's ask first -- none of another FORMAT", async () => {
     // after an update that changed what is kept, its views kept are each a first read from the session's start:
     // none read back as it starts (every one at once kept the agent service from the page's first reads), each read

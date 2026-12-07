@@ -678,6 +678,25 @@ class FilesTest(unittest.TestCase):
         for t in turns:
             self.assertEqual(t["calls"], len(chat_backend.files("g", "c1", t["n"], cwd="/w")["commands"]))
 
+    def test_a_message_not_the_user_s_that_started_the_agent_again_is_the_user_s_turn_s_and_its_files_too(self):
+        """A coordinator agent's message given once the user's turn was over (not mid-turn): no turn of its own -- a row
+        of the user's turn (heads.ts's givenAsRow, `anew`), and the work it started that turn's: its files, its commands."""
+        self.add(asked("fix c.py"),
+                 call("e3", "Edit", {"file_path": "/w/c.py", "old_string": "c = 1", "new_string": "c = 2"}), result("e3", "ok"),
+                 said("Fixed c."),
+                 asked('Message from the coordinator agent over "g":\n\nAlso fix d.py.'),
+                 call("e4", "Edit", {"file_path": "/w/d.py", "old_string": "d = 1", "new_string": "d = 2"}), result("e4", "ok"),
+                 said("Fixed d."))
+        got = chat_backend.files("g", "c1", cwd="/w")
+        self.assertEqual([t["text"] for t in got["turns"]], ["look at a.py", "change g", "fix c.py"])
+        last = got["turns"][-1]
+        self.assertNotIn("sender", last)                                    # the user's turn
+        self.assertEqual([(r["kind"], (r.get("sender") or {}).get("from"), r.get("anew")) for r in last["replies"]],
+                         [("text", None, None), ("received", "coordinator", True), ("text", None, None)])
+        self.assertEqual(last["calls"], 2)
+        self.assertEqual([f["path"] for f in got["files"]], ["/w/c.py", "/w/d.py"])  # the turn's files: both
+        self.assertEqual(len(got["commands"]), 2)
+
     def test_another_session_s_message_shows_among_the_messages_by_its_sender(self):
         peer = ('Another Claude session sent a message:\n<cross-session-message from="uds:/tmp/cc-socks/81007.sock" '
                 'from-name="ucbepic-actor-gatherer-6c" from-mode="prompting">\nYour branch predates #108.\n\nMerge main.\n'

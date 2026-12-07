@@ -11492,6 +11492,30 @@ break with no message to show for it while "Other agents" is off.
   message is a box taking clicks, not a button: its words can still be selected, and a click that ends a selection,
   or lands on a link of its own, does nothing.
 
+**Messages not the user's never start a turn after the first (the user's, 2026-12-06):** "revert back the bordered
+bubbles from anything but users ... treat the messages just like any other message (irrespective of whether they
+started a turn or not)". 9ba688f0 had headed a turn another agent started with "X started a turn"; 881d2e60 before it,
+with the message in a bordered bubble.
+- Another actor's or a coordinator agent's message, an app's notice or a watch's news is a "received" row of the latest
+  turn, whether written while it ran or given once it was over, starting the agent working again (@galaxia/turns
+  heads.ts `givenAsRow(sender, opened)`: once a turn is there; the row says `anew` where it started the agent again).
+  The turn goes on with it: its stop before cleared, its work after -- calls, files, the files button's counts --
+  the turn's. Chat's view says the turn at work since such a row's message was sent (chat.ts `began`).
+- The session's first message alone, with no turn before it, starts a turn whoever wrote it: an actor another started,
+  a Settings Diagnose brief's. It alone is drawn in a bordered bubble not the user's (Bubble.tsx `OtherWords`, as
+  881d2e60 drew it). Its messages after, till the user's first, are its rows.
+- A first read's window (agent.ts `window`) asks the log for its latest turns by the messages events.py's `openings`
+  counts, which still counts these (the actor list's latest turn, listing.py, keeps them so); a window holding none of
+  the view's turns is read again from further back, till it holds the latest whole. The turns before it come in once
+  the messages from the session's start are read (`#bare`'s gap), as for mid-turn rows before. The view kept on disk is
+  read again (FORMAT 8).
+- The cost: a long latest turn takes longer to complete after a restart, as it holds more events. The coordinator's
+  latest 20 turns now hold about 290 of the old ones' events: on a copy of the home, after Chat's and the Monitor's
+  backends restarted on the bump, its latest turn showed in 0.5-2.1 s and its latest 20 of 114 in 1.3-3.6 s (main, as
+  the test driver times it: its 20 latest in about 0.4-0.7 s); another actor's within about a second; the page's home
+  unaffected (0.06-0.23 s). Follow-up, not built: a long turn's latest part shown first, its earlier rows read after
+  (a window by events within the latest turn, not by whole turns).
+
 **Part 2: apps say what their messages are (app protocol 1.11, AgentAPI 10.15):**
 - agents.send's `kind` and `fields`: one of the sending app's [[messages]] kinds and its data; the platform keeps the
   message as the app's whichever way it reaches the agent (`said` {kind, fields, by_user}, by_user as the manifest

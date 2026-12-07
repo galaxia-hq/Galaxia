@@ -124,25 +124,26 @@
 .files .fl-reply.actor-msg.notice > summary .dot, .files .fl-reply.actor-msg.notice[open] > summary .dot { color: var(--k-notice); }
 .files .fl-reply.actor-msg > .said { margin: 0 0 6px var(--mark-in); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
 .files .fl-reply.actor-msg > .msg-route a { color: inherit; }
-/* a turn a message not the user's started (Bubble.tsx's StartedBy) -- another actor's or a coordinator agent's, an
-   app's notice, a watch's news: at its head, where the user's message goes, one line saying who started it, in a
-   bordered bubble -- in the other agents' pink or the notices' amber, not the user's violet -- its mark at its left (an
-   agent's avatar, an app's mark, else the notices' square); the message itself the turn's first row; folded and shown
-   as the user's (a click on it, before the latest) */
-.files .fl-user.other { --by: var(--k-agent); align-items: center; padding: 2px 12px 2px 6px;
-  background: color-mix(in srgb, var(--by) 8%, var(--surface)); border-color: color-mix(in srgb, var(--by) 38%, transparent); }
+/* a turn a message not the user's started (Bubble.tsx's OtherWords) -- another actor's or a coordinator agent's, an
+   app's notice, a watch's news: its message drawn as the user's is, in a bordered bubble -- in the other agents' pink
+   or the notices' amber, not the user's violet -- who it is from at its left (an agent's avatar, an app's mark, else
+   the notices' square), named over its words; folded and shown as the user's (a click on it, before the latest) */
+.files .fl-user.other { --by: var(--k-agent); background: color-mix(in srgb, var(--by) 8%, var(--surface));
+  border-color: color-mix(in srgb, var(--by) 38%, transparent); padding-left: 8px; }
 .files .fl-user.other.notice { --by: var(--k-notice); }
 .files .fl-user.other[role="button"]:hover { background: color-mix(in srgb, var(--by) 13%, var(--surface));
   border-color: color-mix(in srgb, var(--by) 60%, transparent); }
 /* (its mark a box of its own, not the page's 7px status dot) */
-.files .fl-user.other > .dot { flex: none; display: flex; align-items: center; justify-content: center; width: 18px;
-  height: 18px; margin: 0; padding: 0; border-radius: 0; background: none; color: var(--by); font-size: 11px; }
-.files .fl-user.other > .dot.face img { width: 18px; height: 18px; display: block;
+.files .fl-user.other > .dot { flex: none; display: flex; align-items: center; justify-content: center; width: 22px;
+  height: 22px; margin: 1px 0 0; padding: 0; border-radius: 0; background: none; color: var(--by); font-size: 12px; }
+.files .fl-user.other > .dot.face img { width: 22px; height: 22px; display: block;
   filter: drop-shadow(0 0 .6px var(--buddy-edge, rgba(0, 0, 0, .45))); }
-.files .fl-user.other > .dot.face.app img { width: 14px; height: 14px; filter: none; }
-.files .fl-user .tx.other-said { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-2); }
-.files .other-from { font-weight: 600; color: var(--ink); }
+.files .fl-user.other > .dot.face.app img { width: 16px; height: 16px; filter: none; }
+.files .fl-user .tx.other-said { display: flex; flex-direction: column; gap: 1px; -webkit-line-clamp: unset; }
+.files .other-from { font-size: var(--fs-meta); font-weight: 600; color: var(--ink-2); }
 .files .other-from a { color: inherit; }
+.files .other-words { white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+.files .fl-turn.on .fl-user .other-words, .files .fl-turn.shown .fl-user .other-words, .files .fl-turn.opened .fl-user .other-words { -webkit-line-clamp: unset; }
 .files .crew-face { width: 26px; height: 26px; flex: none; }
 .files .crew-face.none { display: grid; place-items: center; color: var(--muted); background: var(--wash); border-radius: 50%; }
 .files .crew-body { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
