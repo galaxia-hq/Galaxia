@@ -68,6 +68,7 @@ class TerminalCallsTest(TerminalBase):
 
     def test_what_is_typed_and_its_size_reach_it_and_what_it_prints_is_read_by_where_it_ends(self):
         agent = self.opened(100, 30)
+        self.ready(agent)                                   # its harness started: Esc before is not typed (`at_start`)
         _, at, _, _ = self.api.output_after(agent, -1)
         self.api.type(agent, b"\x1b")                                       # Esc, as typed
         self.until(lambda: "[got ESC]" in self.screen(agent))

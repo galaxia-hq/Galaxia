@@ -585,6 +585,8 @@ class PlatformTest(HomeBase):
                 self.terminal_text(sid, "fake terminal", seen)
                 self.value("agents.send", {"channel": channel, "text": "do the thing", "cid": f"k-{channel}"})
                 self.assertTrue(until(lambda: self.page_chat(channel)["current"]["state"] == "opening"))
+                self.terminal_text(sid, "do the thing", seen)          # gone in once its harness started: before,
+                #                                                        Esc takes it back, and is not typed
                 self.assertIsNone(self.value("agents.interrupt", {"channel": channel}))
                 self.terminal_text(sid, "[got ESC]", seen)                            # Esc, as Chat's is typed
                 self.cancel(sid)

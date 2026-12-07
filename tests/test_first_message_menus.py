@@ -351,6 +351,15 @@ class HeldTest(SessionsBase):
         self.s.type(sid, "\x1b")                             # once started: typed, as before
         self.until(lambda: self.typed() == "\x1b")
 
+    def test_esc_typed_once_it_has_started_quiet_at_its_box_since(self):
+        """Its box drawn READY_SECONDS ago, nothing printed since -- as a harness idle at its box -- so nothing it
+        printed has read it started: the Esc reads it again (`at_start`), and goes in."""
+        sid = self.opened()
+        time.sleep(terminal.READY_SECONDS + 0.2)
+        self.assertFalse(self.term(sid).ready)               # (not read since it drew its box)
+        self.s.type(sid, "\x1b")
+        self.until(lambda: self.typed() == "\x1b")
+
     def test_esc_takes_back_its_first_message_while_it_waits(self):
         given = FakeContributions(Contributions(tools=[ToolServer("fake-tools", self.AT)]))
         self.s.contributions = given

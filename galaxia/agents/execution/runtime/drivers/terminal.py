@@ -498,11 +498,16 @@ class Terminal(ptys.Pty):
         READY_SECONDS (`ready`), no turn begun since its terminal started (`began`) -- so at a screen it shows as it
         starts, where Esc answers it: Claude Code's folder trust quits on it, Codex's update menu skips. Not typed then,
         noted: that screen is answered from its Chat card (or other keys); the platform's own Esc (Chat's) means "stop",
-        and once its harness has started it goes in as before."""
-        if data != ESC or not self.reads_box() or self.ready or self.began(self.since):
+        and once its harness has started it goes in as before. Whether it has is read again now (`watch_ready`): a
+        harness quiet at its message box since it drew it -- as it is, idle -- prints nothing that would read it."""
+        if data != ESC or not self.reads_box():
             return False
-        self.note("Esc typed from the page before its harness started: not typed -- at the screen it shows as it starts, "
-                  "Esc may answer it (Claude Code's folder trust: it quits); that is answered from its Chat card")
+        if not self.ready:
+            self.watch_ready()
+        if self.ready or self.began(self.since):
+            return False
+        self.note("Esc typed from the page before its harness started: not typed -- at a screen it shows as it starts "
+                  "(a menu, a question), Esc may answer it, even quit it; that is answered from its Chat card")
         return True
 
     def unsent(self) -> bool:

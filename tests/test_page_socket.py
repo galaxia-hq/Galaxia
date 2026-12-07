@@ -155,6 +155,7 @@ class PageSocketTest(HomeBase):
         self.text(sid, "fake terminal", seen)
         self.value("agents.send", {"channel": agent, "text": "do the thing", "cid": "k-1"})
         self.assertTrue(until(lambda: self.chat(agent)["current"]["state"] == "opening"))
+        self.text(sid, "do the thing", seen)            # gone in once its harness started: before, Esc takes it back
         self.assertIsNone(self.value("agents.interrupt", {"channel": agent}))
         self.text(sid, "[got ESC]", seen)
 
