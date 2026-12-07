@@ -22,7 +22,7 @@ the program, the tools the agent may call -- and, on Linux, the run puts on the 
 (the kernel's to hold, once on) before the program's first line. Its stdout carries {"id", "tool", "args"}, a call -- answered on its stdin by {"id", "result": {content,
 isError}} (or {"id", "error"}): the platform calls it as the agent whose galaxia_exec call this is, as that agent's own
 -- and {"print": text}, what the program printed (its fds 1 and 2 a pipe of the run's). Standard library only, Python
-3.8 on.
+3.9 on (sandbox.ts's OLDEST).
 """
 
 import base64

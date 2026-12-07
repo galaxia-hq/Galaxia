@@ -12314,6 +12314,15 @@ In the apps' instructions (told.ts), in place of PYTHON for an agent given the t
   the library's threads stopped, its functions patched, its rlimits raised where it can). Only the filter that refuses
   a new process on Linux is the library's, put on before the program's first line: the kernel holds it once it is on.
 - **Limits are constants** (exec.ts's LIMITS) until a setting has them: `[exec]` would go through AgentAPI's `config`.
+- **Which Python a program gets:** Galaxia's own, the one `galaxia start` runs on and names to the platform
+  (GALAXIA_PLATFORM_PYTHON): 3.11 or newer, as pyproject.toml's requires-python says. Only a platform started without
+  it (by hand, or a test's `node --test`) runs the python3 the PATH finds, which may be older (macOS's own is 3.9) or
+  newer (a venv's) depending on who started it. The library and the watcher are standard library only and keep to
+  Python 3.9 (sandbox.ts's OLDEST). Their tests pass on macOS with 3.9 and 3.13 and on Linux with 3.11 (CI); 3.8,
+  which no machine here has, is not claimed. Older than OLDEST, every call is refused, saying the version found and to
+  start the platform with `galaxia start` or set GALAXIA_PLATFORM_PYTHON. A program's output may differ by version:
+  3.12 on warns of `os.fork()` in a process with threads (the library's two), even a refused one, on stderr, which is
+  part of the answer.
 
 **The parts.** agents/exec.ts (the call: its limits, the job, the line, the answer), agents/sandbox.ts (whether this
 machine can make one -- asked once, as jobs: Galaxia's Python where it is, the sandbox made empty -- and the command:
@@ -12337,7 +12346,7 @@ agent's and its results parsed; a refusal raised as galaxia.ToolError, a program
 help; the sandbox (no ~/.ssh or home listed, no file of another folder read or written, no socket -- the platform's
 port, a server the test opens -- no process, no fork, no GALAXIA_* or token in its environment, its folder gone after);
 its time, output, calls, programs at once; its memory held while it stops its threads and patches the library;
-Esc; no sandbox and no supervisor, refused saying so; tools.ts's routing (a program's call routed as its agent's, and
+Esc; no sandbox, no supervisor and a Python older than OLDEST, refused saying so; tools.ts's routing (a program's call routed as its agent's, and
 refused in the very words of its direct call). The gateway part of the conformance re-recorded (the new tool, the new
 words). CI installs bubblewrap for the platform's tests, so the Linux sandbox is tested there.
 

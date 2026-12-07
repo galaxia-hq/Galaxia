@@ -12,7 +12,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, describe, it } from "node:test";
 import { EXEC, Programs, type Caller, type ProgramTool } from "../src/agents/exec.ts";
-import { bwrapArgs, Sandboxes, seatbelt } from "../src/agents/sandbox.ts";
+import { bwrapArgs, OLDEST, Sandboxes, seatbelt } from "../src/agents/sandbox.ts";
 import { AgentTools } from "../src/agents/tools.ts";
 import { AG_TOOL_NAMES, CLI, PROGRAMS, PYTHON } from "../src/agents/told.ts";
 import type { ToolResult } from "../src/interfaces/apps.ts";
@@ -203,6 +203,23 @@ describe("sandbox.ts: what a program can't reach", () => {
       `${EXEC}: this machine can't run a program in a sandbox: no sandbox for a program on win32: only macOS and ` +
         "Linux have one",
     );
+  });
+
+  it("is refused, saying which Python it found, where Galaxia's Python is older than OLDEST", { skip }, async () => {
+    // a python3 that answers the platform's question as 3.8 would (its version under OLDEST)
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "galaxia-exec-old-"));
+    const old = path.join(folder, "python3");
+    fs.writeFileSync(old, `#!/bin/sh\necho '["${old}", "${folder}", false, "3.8.10"]'\n`, { mode: 0o755 });
+    try {
+      const refused = await new Sandboxes({ jobs, python: old }).made();
+      assert.deepEqual(refused, {
+        why:
+          `Galaxia's Python (${old}) is 3.8.10, and a program needs ${OLDEST.join(".")} or newer: start the platform ` +
+          "with `galaxia start`, or set GALAXIA_PLATFORM_PYTHON to a newer Python",
+      });
+    } finally {
+      fs.rmSync(folder, { recursive: true, force: true });
+    }
   });
 
   it("gives seatbelt and bwrap their interpreter, library and folder alone", () => {

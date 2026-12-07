@@ -18,7 +18,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { NO_SUPERVISOR, type Jobs, type Ran } from "../interfaces/services.ts";
-import { galaxiaPython } from "../shared/app_python.ts";
+import { galaxiaPython, PYTHON_ENV } from "../shared/app_python.ts";
 
 /** Galaxia's Python as a sandbox runs it: its executable (links resolved) and its prefix (sys.base_prefix's). */
 export interface Python {
@@ -40,6 +40,10 @@ export interface Command {
 
 /** Python's flags: isolated (no user site, no PYTHON* variables), no site-packages, no .pyc written, UTF-8. */
 export const FLAGS = ["-I", "-S", "-B", "-X", "utf8"];
+/** The oldest Python a program runs on (the library's and the watcher's: exec/galaxia.py, exec/watch.py). Galaxia's own
+ * (`galaxia start` names it: GALAXIA_PLATFORM_PYTHON) is newer (pyproject.toml's requires-python); this is for a
+ * platform started without it, on the python3 the PATH finds -- macOS's own is 3.9. */
+export const OLDEST: readonly [number, number] = [3, 9];
 /** Homebrew's libraries, which a Homebrew Python's own modules link (sqlite3, ssl, ...): read, where it is one. */
 const BREWS = ["/opt/homebrew", "/usr/local"];
 /** Where a Linux sandbox has the library (exec/). */
@@ -144,15 +148,20 @@ export class Sandboxes {
       ...FLAGS,
       "-c",
       "import json,os,sys;print(json.dumps([os.path.realpath(sys.executable),os.path.realpath(sys.base_prefix)," +
-        "sys.version_info>=(3,8)]))",
+        `sys.version_info>=(${OLDEST.join(",")}),sys.version.split()[0]]))`,
     ]);
-    let py: [string, string, boolean];
+    let py: [string, string, boolean, string];
     try {
-      py = JSON.parse(said.stdout.trim()) as [string, string, boolean];
+      py = JSON.parse(said.stdout.trim()) as [string, string, boolean, string];
     } catch {
       return { why: `Galaxia's Python (${this.python}) did not answer: ${said.stderr.trim() || "no output"}` };
     }
-    if (!py[2]) return { why: `Galaxia's Python (${this.python}) is older than 3.8` };
+    if (!py[2])
+      return {
+        why:
+          `Galaxia's Python (${this.python}) is ${py[3]}, and a program needs ${OLDEST.join(".")} or newer: ` +
+          `start the platform with \`galaxia start\`, or set ${PYTHON_ENV} to a newer Python`,
+      };
     const python = { executable: py[0], prefix: py[1] };
     const tried =
       kind === "seatbelt"

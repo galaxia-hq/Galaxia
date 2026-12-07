@@ -15,7 +15,7 @@ nothing the program does reaches it.
 Its stdin and stdout are the program's (inherited): it writes nothing there. Its child is given its environment less
 any GALAXIA_* variable (the supervisor marks its processes so). It ends with its child: its exit code, or
 128 + the signal that ended it. The supervisor's stop (exec.ts's: past its time, or Esc) kills its process group, this
-watcher and the sandbox with it. Standard library only, Python 3.8 on.
+watcher and the sandbox with it. Standard library only, Python 3.9 on (sandbox.ts's OLDEST).
 """
 
 import json
