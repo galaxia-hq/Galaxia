@@ -86,6 +86,76 @@ class WordsTest(unittest.TestCase):
         self.assertEqual(cli._split(["vm"]), (["vm"], []))
 
 
+class StaleTest(unittest.TestCase):
+    """(32.2c) What an update restarts in a client (core's `stale`), by the same map of parts as a home's services:
+    the machines service and the endpoints where their code changed, the window whatever changed, the whole client
+    where the supervisor's own code did or its commit is not known -- a log service there left alone."""
+
+    def setUp(self):
+        from galaxia.core import restarts as R
+        self.target = C.commit_of(ROOT)
+        self.parts = R.parts_at(ROOT, self.target)
+        self.got = {"server": "vm", "as": "mac1", "commit": "a" * 40}
+        self.ran = os.path.realpath(ROOT)
+        self.files = ["galaxia/core/machines/service.py"]
+
+        class Owner:
+            def list(self):
+                return [{"name": n} for n in ("window-vm", "log", "endpoints-vm", "machines")]
+
+            def close(self):
+                pass
+        for patched in (unittest.mock.patch.object(C, "mark", lambda folder: dict(self.got)),
+                        unittest.mock.patch.object(C, "checkout_of", lambda folder: self.ran),
+                        unittest.mock.patch.object(C, "_changed", lambda repo, a, b: self.files),
+                        unittest.mock.patch.object(sv, "connect", lambda folder: Owner())):
+            patched.start()
+            self.addCleanup(patched.stop)
+
+    def stale(self):
+        return C.stale("/c/vm", ROOT, self.target, self.parts)
+
+    def test_the_machines_service_s_code_restarts_it_its_endpoints_and_its_window(self):
+        got = self.stale()
+        self.assertEqual((got["server"], got["restarts"], got["full"], got["why"]),
+                         ("vm", ["machines", "endpoints-vm", "window-vm"], "", "galaxia/core/machines/service.py"))
+        self.assertIn("its link to vm reconnects", got["closes"])
+        self.assertIn("vm keeps listing this machine", got["closes"])
+
+    def test_any_other_change_its_window_alone(self):
+        self.files = ["frontend/compositor/src/app/Update.tsx"]
+        got = self.stale()
+        self.assertEqual((got["restarts"], got["full"]), (["window-vm"], ""))
+        self.assertNotIn("link", got["closes"])
+
+    def test_the_supervisor_s_code_restarts_the_whole_client(self):
+        self.files = ["galaxia/core/supervisor/supervisor.py"]
+        got = self.stale()
+        self.assertEqual((got["restarts"], got["full"]), (["machines", "endpoints-vm", "window-vm"], self.files[0]))
+        self.assertTrue(got["closes"].startswith("Its supervisor starts again"))
+
+    def test_a_commit_not_known_restarts_the_whole_client(self):
+        del self.got["commit"]
+        got = self.stale()
+        self.assertIn("is not known", got["full"])
+        self.assertEqual(got["restarts"], ["machines", "endpoints-vm", "window-vm"])
+        self.got["commit"] = "b" * 40
+        self.files = None                                   # (a commit this checkout doesn't have)
+        self.assertIn("is not in", self.stale()["full"])
+
+    def test_nothing_where_it_runs_the_target_changed_nothing_or_runs_from_elsewhere(self):
+        self.got["commit"] = self.target
+        self.assertIsNone(self.stale())
+        self.got["commit"] = "a" * 40
+        self.files = []
+        self.assertIsNone(self.stale())
+        self.files = ["galaxia/core/machines/service.py"]
+        self.ran = "/another/checkout"
+        self.assertIsNone(self.stale())
+        self.ran = None                                      # (its supervisor doesn't run)
+        self.assertIsNone(self.stale())
+
+
 #: ssh as it is to the other machine: its words but the host's joined, and run by a shell there (here)
 FAKE_SSH = "#!/bin/sh\nshift\nexec /bin/sh -c \"$*\"\n"
 
@@ -260,6 +330,86 @@ class EndToEndTest(Home):
         self.assertFalse(C.mark(folder)["endpoints"])
         self.assertEqual(endpoints.said(os.path.join(folder, "windows", "srv", "node")), {})
         self.assertEqual([p["name"] for p in sv.connect(folder).list()], ["machines"])
+
+    def test_a_client_restarted_stays_listed_by_its_server_and_its_links_come_back(self):
+        # (32.2c) `galaxia client restart`, as an update runs it: what changed alone, then the whole client -- never
+        # left nor taken back: the server lists this machine throughout; both links reconnect; the endpoints carry
+        # again; what the server runs here (its supervisor for it) keeps running
+        import threading
+        from galaxia.core.machines import endpoints
+        self.echo(homes.context_socket(self.home))
+        self.echo(homes.agents_socket(self.home))
+        code = cli.connect("srv", [self.ssh, "srv", "python3"], "mac1", self.home, None, self.far, window=False,
+                           endpoints=True)
+        self.assertEqual(code, 0)
+        folder = os.path.join(self.clients, "srv")
+        node = os.path.join(folder, "windows", "srv", "node")
+        head = C.commit_of(ROOT)
+        self.assertEqual(C.mark(folder)["commit"], head, "its commit kept as it started")
+        self.assertEqual(C.checkout_of(folder), os.path.realpath(ROOT))
+        srv = self.server()
+        self.assertTrue(until(lambda: srv.state("mac1")[0]["state"] == "reachable", 60), srv.state("mac1"))
+        self.assertTrue(until(lambda: set(endpoints.said(node)) == {"context", "agents"}, 20))
+        node_pid = sv.running(node)
+        self.assertIsNotNone(node_pid)
+        listed, watching = [], threading.Event()
+
+        def watch():
+            seen = machines_client.connect(homes.machines_socket(self.home))
+            try:
+                while not watching.is_set():
+                    listed.append(any(e["name"] == "mac1" for e in seen.list()))
+                    time.sleep(0.05)
+            finally:
+                seen.rpc.close()
+        watcher = threading.Thread(target=watch, daemon=True)
+        watcher.start()
+        self.addCleanup(watching.set)
+
+        def pids():
+            owner = sv.connect(folder)
+            try:
+                return {p["name"]: p["pid"] for p in owner.list()}
+            finally:
+                owner.close()
+
+        def reconnected():
+            self.assertTrue(until(lambda: srv.state("mac1")[0]["state"] == "reachable", 60), srv.state("mac1"))
+            here = machines_client.connect(homes.machines_socket(folder))
+            try:
+                self.assertEqual(here.state("srv")[0]["state"], "reachable")
+                self.assertEqual(next(dict(s) for s in here.servers() if s["machine"] == "srv")["lent"], "mac1",
+                                 "still lent")
+            finally:
+                here.rpc.close()
+            self.assertTrue(until(lambda: set(endpoints.said(node)) == {"context", "agents"}, 20))
+            again, got = self.ask(endpoints.said(node)["agents"], b"again")
+            again.close()
+            self.assertEqual(got, b"again", "its endpoints carry again")
+            self.assertEqual(C.mark(folder)["commit"], head)
+            self.assertEqual(sv.running(node), node_pid, "what the server runs here kept running")
+
+        # what changed alone: a change of the machines service's code -- it and the endpoints, its supervisor kept
+        before, sup = pids(), sv.running(folder)
+        C.mark_commit(folder, "0" * 40)
+        with unittest.mock.patch.object(C, "_changed", lambda repo, a, b: ["galaxia/core/machines/service.py"]):
+            self.assertEqual(cli.restart(["srv"], True), 0)
+        after = pids()
+        self.assertEqual(sv.running(folder), sup)
+        self.assertNotEqual(after["machines"], before["machines"])
+        self.assertNotEqual(after["endpoints-srv"], before["endpoints-srv"])
+        reconnected()
+        self.assertEqual(cli.restart(["srv"], True), 0, "nothing changed since: nothing restarts")
+        self.assertEqual(pids(), after)
+        # a client connected before its commit was kept: started again whole, its supervisor too
+        C.mark_commit(folder, None)
+        self.assertEqual(cli.restart([], True), 0)
+        self.assertNotEqual(sv.running(folder), sup)
+        reconnected()
+        watching.set()
+        watcher.join(5)
+        self.assertGreater(len(listed), 20)
+        self.assertTrue(all(listed), "the server listed this machine throughout")
 
     def test_a_name_the_server_lists_for_another_machine_is_refused(self):
         self.server().add("mac1", ["ssh", "mac1", "python3"], "~/.galaxia-node")

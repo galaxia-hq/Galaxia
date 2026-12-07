@@ -36,6 +36,13 @@ stream to it ends, and it attaches to the new process. A backend running for an 
 (<home>/apps, GALAXIA_APPS_PATH) is stopped. An installed app's backend is `galaxia apps update`'s. A full restart
 starts every backend again.
 
+THIS MACHINE'S CLIENTS (`clients_plan`; DESIGN.md, "Step 32", 32.2c): each client here running from this checkout whose
+own processes run code of before (galaxia/core/machines/client.py's `stale`, by the same map of parts): its machines
+service and endpoints where their code changed, its window whatever changed, the whole client where its supervisor's
+code did -- restarted by `galaxia client restart --changed`, never left nor taken back. NO HOME here (`homeless`: none
+at the home's place -- a machine of clients alone): nothing of a home restarts, nothing is made there (`--plan`
+included), the update keeps its own files in the clients' folder (`own_folder`), and apps are refused (a home's).
+
 HOW IT RUNS (`work`, in a session of its own, so that it outlives every restart it makes -- the supervisor's, in a full
 restart, too): the go-live check first (the target's tests/selection `golive`: the tests the range can affect, run on
 the target in the worktree <checkout>-worktrees/golive, never in the checkout; --force skips it); in a full restart,
@@ -47,10 +54,11 @@ before -- then the apps' backends restarted and stopped, so the page the platfor
 at once; then the hook servers' restart (`galaxia restart --hooks`, where they need it) started and not waited for:
 each lets the replies streaming through it finish before it stops (up to its stop wait), and neither the update's end
 nor the page's reload (once it ends) waits for that -- its step said once they are back, after the end where it runs
-on (`_hooks`); then the desktop app built again where the commits change what it runs and it is used on this machine
-(DESKTOP: it relaunches itself once its build has changed), then the apps asked for updated (`galaxia apps update`).
-Galaxia up to date: the backends and the apps alone. A failure before anything restarted puts the checkout back as it
-was, and
+on (`_hooks`); then this machine's clients' restart, started the same way and not waited for (`_clients`: each
+waits for its link to come back); then the desktop app built again where the commits change what it runs and it is
+used on this machine (DESKTOP: it relaunches itself once its build has changed), then the apps asked for updated
+(`galaxia apps update`). Galaxia up to date: the backends, the clients and the apps alone. A failure before anything
+restarted puts the checkout back as it was, and
 builds it again (and, in a full restart, starts Galaxia again on it). Each step is kept in <home>/run/update.json as it
 goes, what each command says in <home>/logs/update-<time>.log; one update at a time (<home>/run/update.lock).
 """
@@ -82,6 +90,10 @@ from galaxia.core.app_backends import (  # noqa: F401 - this module's names, as 
 LOCKFILE = "pnpm-lock.yaml"
 #: the hook servers' service (core's SERVICES): restarted last, its replies' wait not the update's (`_hooks`)
 HOOKS = "hooks"
+#: (32.2c) the clients on this machine restarted, as the hook servers are: not waited for (`_clients`)
+CLIENTS = "clients"
+#: an update's own folder where this machine has no home: in the clients' folder (`own_folder`)
+CLIENTS_OWN = ".update"
 NODE_LEAST = (22, 13)
 #: the go-live check's rough length, in minutes, with every test selected (Dec 2026, on the user's Mac)
 CHECK_MINUTES = 30
@@ -129,14 +141,30 @@ def checkout() -> str:
     return os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
-def progress_file(home: str) -> str:
-    from galaxia.core import home as homes
-    return os.path.join(homes.run(home, make=True), "update.json")
+def homeless(home: str) -> bool:
+    """Whether this machine has no home at `home` -- none made: a machine of clients alone (DESIGN.md, "Step 32"), or
+    none yet. Its update then restarts its clients alone, and keeps its own files in the clients' folder (`own_folder`):
+    nothing is made at `home`."""
+    return not os.path.isdir(home)
 
 
-def lock_file(home: str) -> str:
+def own_folder(home: str) -> str:
+    """Where an update keeps its own files -- its progress, its lock, its log: the home, else (`homeless`) the clients'
+    folder's .update/ (no server's name begins with a dot)."""
+    if not homeless(home):
+        return home
+    from galaxia.core.machines import client as clients
+    return os.path.join(clients.root(), CLIENTS_OWN)
+
+
+def progress_file(home: str, make: bool = True) -> str:
     from galaxia.core import home as homes
-    return os.path.join(homes.run(home, make=True), "update.lock")
+    return os.path.join(homes.run(own_folder(home), make=make), "update.json")
+
+
+def lock_file(home: str, make: bool = True) -> str:
+    from galaxia.core import home as homes
+    return os.path.join(homes.run(own_folder(home), make=make), "update.lock")
 
 
 def git(repo: str, *args: str, check: bool = True) -> str:
@@ -209,9 +237,12 @@ def node_version() -> Tuple[Optional[str], bool]:
 
 
 def running(home: str) -> Optional[dict]:
-    """The update under way -- its progress -- where its lock is held; else None."""
+    """The update under way -- its progress -- where its lock is held; else None. Makes nothing."""
+    path = lock_file(home, make=False)
+    if not os.path.exists(path):
+        return None
     try:
-        fh = open(lock_file(home), "a+")
+        fh = open(path, "a+")
     except OSError:
         return None
     try:
@@ -235,9 +266,10 @@ def plan(home: str, repo: Optional[str] = None, to: Optional[str] = None, fetch:
     process, pid}] (a running backend whose app is no more: stopped), install {python, packages}, node, check
     (--tests: check_plan's) and running (an update under way: its progress)."""
     repo = repo or checkout()
-    out: Dict[str, Any] = {"checkout": repo, "home": home, "can": False, "why_not": None, "up_to_date": False,
-                           "live": None, "target": None, "upstream": None, "changes": [], "more": 0, "files": 0,
-                           "restarts": [], "full": None, "desktop": None, "backends": [], "stops": [],
+    out: Dict[str, Any] = {"checkout": repo, "home": home, "homeless": homeless(home), "can": False, "why_not": None,
+                           "up_to_date": False, "live": None, "target": None, "upstream": None, "changes": [],
+                           "more": 0, "files": 0, "restarts": [], "full": None, "desktop": None, "backends": [],
+                           "stops": [], "clients": [],
                            "install": {"python": False, "packages": False},
                            "node": None, "check": None, "running": running(home)}
     try:
@@ -264,7 +296,10 @@ def plan(home: str, repo: Optional[str] = None, to: Optional[str] = None, fetch:
             raise UpdateError(f"{sha[:8]} is not on {upstream}")
         if out["live"]["commit"] == sha:
             out["up_to_date"] = True
-            _backends_into(out, home, repo, sha, sha, _parts(repo, sha))
+            parts = _parts(repo, sha)
+            if not out["homeless"]:
+                _backends_into(out, home, repo, sha, sha, parts)
+            out["clients"] = clients_plan(repo, sha, parts)
             return out
         if not _is_ancestor(repo, "HEAD", sha):
             raise UpdateError(f"{repo} has commits of its own that {upstream} hasn't: it can't fast-forward")
@@ -280,14 +315,16 @@ def plan(home: str, repo: Optional[str] = None, to: Optional[str] = None, fetch:
         listed = {n: {"name": n, "label": labels[n][0], "closes": labels[n][1], "why": r["why"][n]}
                   for n in r["services"]}
         listed[WEB[0]] = {"name": WEB[0], "label": WEB[1], "closes": WEB[2], "why": ""}
-        out["restarts"] = [listed[n] for n in in_order(listed)]      # (as `galaxia restart` takes them: ORDER)
-        if r["full"]:
-            out["full"] = {"why": r["full"], "closes": FULL}
+        if not out["homeless"]:                          # (no home here: nothing of one restarts)
+            out["restarts"] = [listed[n] for n in in_order(listed)]  # (as `galaxia restart` takes them: ORDER)
+            if r["full"]:
+                out["full"] = {"why": r["full"], "closes": FULL}
         desktop = desktop_change(files)
         if desktop and desktop_used(repo):
             out["desktop"] = {"label": DESKTOP_LABEL, "closes": DESKTOP_CLOSES, "why": desktop}
-        if not r["full"]:                                # (a full restart: every backend starts again)
+        if not r["full"] and not out["homeless"]:        # (a full restart: every backend starts again)
             _backends_into(out, home, repo, out["live"]["commit"], sha, parts)
+        out["clients"] = clients_plan(repo, sha, parts)
         out["install"] = {"python": any(f in INSTALLED for f in files),
                           "packages": LOCKFILE in files or not os.path.isdir(os.path.join(repo, "node_modules"))}
         node, new_enough = node_version()
@@ -303,6 +340,24 @@ def plan(home: str, repo: Optional[str] = None, to: Optional[str] = None, fetch:
             out["check"] = check_plan(repo, out["live"]["commit"], sha)
     except UpdateError as exc:
         out["why_not"] = str(exc)
+    return out
+
+
+def clients_plan(repo: str, target: str, parts: Optional[Parts]) -> List[Dict[str, Any]]:
+    """(32.2c) The clients on this machine running from checkout `repo` that an update to `target` restarts, and what
+    in each (core's machines/client.py `stale`): [{server, as, folder, restarts, full, why, closes}]. One whose
+    supervisor doesn't answer is left out."""
+    from galaxia.core.machines import client as clients
+    out = []
+    for c in clients.clients():
+        if not c["running"]:
+            continue
+        try:
+            got = clients.stale(c["folder"], repo, target, parts)
+        except Exception:  # noqa: BLE001 - its supervisor didn't answer: nothing to restart there now
+            continue
+        if got:
+            out.append(got)
     return out
 
 
@@ -378,7 +433,7 @@ def check_said(text: str) -> Dict[str, Any]:
 
 def progress(home: str) -> Optional[dict]:
     try:
-        with open(progress_file(home), encoding="utf-8") as fh:
+        with open(progress_file(home, make=False), encoding="utf-8") as fh:
             got = json.load(fh)
         return got if isinstance(got, dict) else None
     except (OSError, ValueError):
@@ -441,18 +496,26 @@ def steps_of(p: Dict[str, Any], force: bool, apps: List[str]) -> List[Dict[str, 
         out.append(("build", "Building the page and the platform"))
         if full:
             out.append(("start", "Starting Galaxia again"))
-        else:
+        elif not p.get("homeless"):
             out.append(("restart", "Restarting " + ", ".join(r["label"] for r in restarted_first(p))))
     if p.get("backends") or p.get("stops"):
         out.append(("backends", backends_said(p)))
     hooks = hooks_of(p)
     if hooks:
         out.append(("hooks", f"Restarting {hooks['label']}: the replies streaming through them finish first"))
+    if p.get("clients"):
+        out.append((CLIENTS, clients_said(p)))
     if not p.get("up_to_date") and p.get("desktop"):
         out.append(("desktop", "Building the desktop app (it relaunches)"))
     if apps:
         out.append(("apps", "Updating " + ", ".join(apps)))
     return [{"name": n, "label": label, "state": "waiting", "said": "", "at": None} for n, label in out]
+
+
+def clients_said(p: Dict[str, Any]) -> str:
+    """The clients step, said: "Restarting the clients here of gcpt, srv32"."""
+    servers = [c["server"] for c in p.get("clients") or []]
+    return f"Restarting the client{'s' if len(servers) != 1 else ''} here of {', '.join(servers)}"
 
 
 def hooks_of(p: Dict[str, Any]) -> Optional[Dict[str, Any]]:
@@ -490,8 +553,9 @@ def start(home: str, to: str, force: bool = False, apps: Optional[List[str]] = N
     if under:
         return {"started": False, "why": "an update is running already", "progress": under}
     from galaxia.core import home as homes
-    os.makedirs(homes.logs(home), exist_ok=True)
-    log = os.path.join(homes.logs(home), f"update-{datetime.datetime.now():%Y%m%d-%H%M%S}.log")
+    logs = homes.logs(own_folder(home))
+    os.makedirs(logs, exist_ok=True)
+    log = os.path.join(logs, f"update-{datetime.datetime.now():%Y%m%d-%H%M%S}.log")
     argv = [sys.executable, "-m", "galaxia.cli.update", "--work", "--home", home, "--repo", repo, "--to", to,
             "--log", log]
     if force:
@@ -580,7 +644,8 @@ def work(home: str, repo: str, to: str, log: str, force: bool, apps: List[str]) 
                 "log": log, "from": p.get("live"), "to": p.get("target"), "full": bool(p.get("full")),
                 "force": force, "apps": apps, "steps": steps_of(p, force, apps) if ready else [], "step": None}
         prog = Progress(home, data)
-        if p.get("up_to_date") and not apps and not p.get("backends") and not p.get("stops"):
+        if p.get("up_to_date") and not apps and not p.get("backends") and not p.get("stops") \
+                and not p.get("clients"):
             prog.end("done", "Galaxia is up to date")
             return 0
         if not ready:
@@ -611,6 +676,8 @@ def _work(run: Run, p: Dict[str, Any], labels: Dict[str, Any], force: bool, apps
         if rc != 0:
             return rc
     hooks = _hooks(run, p)               # (its replies' wait the update's own: neither its end nor the page waits)
+    clients = _clients(run, p)           # (the same: their links' reconnecting the update's own)
+    going = [name for name, proc in ((HOOKS, hooks), (CLIENTS, clients)) if proc is not None]
     try:
         if not p.get("up_to_date") and p.get("desktop"):
             _desktop(run)                # (after the backends: the page the restart reloaded waits for none of it)
@@ -620,17 +687,19 @@ def _work(run: Run, p: Dict[str, Any], labels: Dict[str, Any], force: bool, apps
             if failed:
                 prog.step("apps", "failed", "not updated: " + ", ".join(failed))
                 prog.end("failed", ("Galaxia is updated, but not every app: " if not p.get("up_to_date") else
-                                    "not updated: ") + ", ".join(failed), going=["hooks"] if hooks else [])
+                                    "not updated: ") + ", ".join(failed), going=going)
                 return 1
             prog.step("apps", "done")
         prog.end("done", f"Galaxia is updated to {sha[:8]}" if not p.get("up_to_date") else
-                 f"Updated {', '.join(apps)}" if apps else backends_said(p, done=True),
-                 going=["hooks"] if hooks else [])
+                 f"Updated {', '.join(apps)}" if apps else backends_said(p, done=True) or clients_said(p),
+                 going=going)
         run.say("Done")
         return 0
     finally:
         if hooks is not None:
             _hooks_ended(run, hooks)
+        if clients is not None:
+            _clients_ended(run, clients)
 
 
 def _hooks(run: Run, p: Dict[str, Any]) -> Optional[subprocess.Popen]:
@@ -652,6 +721,28 @@ def _hooks_ended(run: Run, proc: subprocess.Popen) -> None:
     else:
         run.prog.step("hooks", "failed", "a hook server didn't restart: the log says which (`galaxia restart --hooks` "
                       "starts it again)")
+
+
+def _clients(run: Run, p: Dict[str, Any]) -> Optional[subprocess.Popen]:
+    """(32.2c) The clients on this machine restarted where the plan has them (`clients_plan`) -- `galaxia client
+    restart --changed`, on the code now on disk -- started and not waited for, as the hook servers' restart is (each
+    waits for its link to its server to be back); its step said once it ends (`_clients_ended`). None: none."""
+    if not p.get("clients"):
+        return None
+    run.prog.step(CLIENTS, "running")
+    argv = [*run.galaxia, "client", "restart", "--changed", *[c["server"] for c in p["clients"]]]
+    print("$ " + " ".join(argv), flush=True)
+    return subprocess.Popen(argv, cwd=run.repo, env=run.env, stdin=subprocess.DEVNULL, stdout=sys.stdout,
+                            stderr=subprocess.STDOUT)
+
+
+def _clients_ended(run: Run, proc: subprocess.Popen) -> None:
+    """The clients' restart waited for -- after the update's end, where it ran on -- and its step said."""
+    if proc.wait() == 0:
+        run.prog.step(CLIENTS, "done")
+    else:
+        run.prog.step(CLIENTS, "failed", "a client didn't restart, or its link isn't back: the log says which "
+                      "(`galaxia client restart --changed` tries again)")
 
 
 #: seconds a backend restarted has to come back as a new process
@@ -714,6 +805,8 @@ def _galaxia(run: Run, p: Dict[str, Any], labels: Dict[str, Any], force: bool) -
     if run.cmd(["node", "build.mjs"]) != 0:
         return _failed_before_restart(run, frm, full, labels, "build", "the build failed")
     prog.step("build", "done")
+    if p.get("homeless"):
+        return 0                                         # (no home here: its clients alone restart, after)
     if full:
         prog.step("start", "running")
         if run.gx("start", *start_options(labels)) != 0:
@@ -765,7 +858,7 @@ def _failed_before_restart(run: Run, frm: str, full: bool, labels: Dict[str, Any
 def said(p: Dict[str, Any]) -> str:
     """A plan, for a terminal."""
     if p.get("up_to_date"):
-        return "\n".join([f"Galaxia is up to date ({p['live']['short']})."] + _backends_lines(p))
+        return "\n".join([f"Galaxia is up to date ({p['live']['short']})."] + _backends_lines(p) + _clients_lines(p))
     if p.get("why_not") and not p.get("target"):
         return f"Can't update: {p['why_not']}"
     n = len(p["changes"]) + p["more"]
@@ -774,7 +867,9 @@ def said(p: Dict[str, Any]) -> str:
     out += [f"  {c['short']} {c['subject'][:100]}" for c in p["changes"][:12]]
     if len(p["changes"]) + p["more"] > 12:
         out.append(f"  ... and {len(p['changes']) + p['more'] - 12} more")
-    if p.get("full"):
+    if p.get("homeless"):
+        out.append(f"No home here ({p['home']}): nothing of one restarts")
+    elif p.get("full"):
         out.append(f"A FULL RESTART ({p['full']['why']} is the supervisor's code): {p['full']['closes']}")
     else:
         out.append("Restarts:")
@@ -783,6 +878,7 @@ def said(p: Dict[str, Any]) -> str:
     hooks = hooks_of(p)
     if hooks:
         out.append(f"  {hooks['label']}, last: {hooks['closes']}")
+    out += _clients_lines(p)
     if p.get("desktop"):
         out.append(f"  {p['desktop']['label']} is built again ({p['desktop']['why']}): {p['desktop']['closes']}")
     if p["install"]["python"]:
@@ -802,6 +898,11 @@ def said(p: Dict[str, Any]) -> str:
 def _backends_lines(p: Dict[str, Any]) -> List[str]:
     return ([f"  {backend_of(b['label'])} restarts ({b['why']}): {b['closes']}" for b in p.get("backends") or []]
             + [f"  {backend_of(b['label'])} stops: {b['closes']}" for b in p.get("stops") or []])
+
+
+def _clients_lines(p: Dict[str, Any]) -> List[str]:
+    return [f"  the client here of {c['server']}" + (f" (whole: {c['full']})" if c.get("full") else "")
+            + f": {c['closes']}" for c in p.get("clients") or []]
 
 
 def public(p: Dict[str, Any]) -> Dict[str, Any]:
@@ -865,6 +966,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 0
     if not p.get("can") or p.get("running"):
         return 1
+    if apps and p.get("homeless"):
+        print(f"No home here ({home}): apps are a home's to update", file=sys.stderr)
+        return 1
     if not a.yes:
         try:
             if input("Update? [y/N] ").strip().lower() not in ("y", "yes"):
@@ -885,9 +989,20 @@ def main(argv: Optional[List[str]] = None) -> int:
         if now != last:
             print(now, flush=True)
             last = now
-        if g.get("state") in ("done", "failed"):
+        if g.get("state") in ("done", "failed") and not _going_on(g):
             return 0 if g["state"] == "done" else 1
         time.sleep(2)
+
+
+def _going_on(g: Dict[str, Any]) -> bool:
+    """Whether a step of an ended update goes on after it (the hook servers', the clients': `going`), its run alive."""
+    if not any(s.get("state") == "running" for s in g.get("steps") or []):
+        return False
+    try:
+        os.kill(int(g.get("pid") or 0), 0)
+    except (OSError, ValueError):
+        return False
+    return bool(g.get("pid"))
 
 
 if __name__ == "__main__":

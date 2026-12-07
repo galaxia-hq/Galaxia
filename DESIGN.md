@@ -11690,9 +11690,8 @@ The machines, servers, link, window and lending suites pass unchanged.
 - **The desktop app, on a client's alone,** opens its clients' windows as it starts. The windows a relaunch kept
   (items, tabs) come back only with a home's window, as before.
 - **No "Galaxias" menu** in the desktop app.
-- **An update doesn't restart a client's own services.** A client keeps running the code it started with until it
-  is restarted (`galaxia --home <its folder> restart --machines`, or `galaxia client stop` then `connect`). Found
-  live in 32.2a: a client's machines service from before an update ran the old join.
+- ~~**An update doesn't restart a client's own services.**~~ Found live in 32.2a (a client's machines service from
+  before an update ran the old join); built in 32.2c, below.
 
 ##### 32.2a: the server's services at endpoints on a client (built 2026-12-06)
 
@@ -11820,6 +11819,58 @@ its token).
 by a process of its own, launches' environments and MCP args, every caller carrying it, redaction);
 galaxia/platform/test/run_tokens.test.ts (each of the four routes: none or another run's refused, its own answered, a
 run given none answered as before; the platform's keeping of answers).
+
+##### 32.2c: an update restarts this machine's clients (as built, 2026-12-07)
+
+**The gap:** a client's own processes -- its supervisor, its machines service, its endpoints, its window onto its
+server -- run from the same checkout as a home on that machine, but `galaxia update` restarted only the home's. A
+client ran the code it started with until restarted by hand; and on a machine with no home, the update ran `galaxia
+restart` on a home that wasn't there (and `--plan` made <home>/run/ for its lock).
+
+**What a client keeps:** its mark (client.json) keeps `commit`, the one its processes started from: `galaxia client
+connect` writes this checkout's where it starts the client's supervisor (with them all), else keeps the one it had. Its
+checkout is read from its running supervisor's pid file (its `script`), so a client connected before `commit` was kept
+is found too.
+
+**What restarts in a client** (core/machines/client.py's `stale`), by the same map of parts as a home's services
+(core/restarts.py): the files changed between its commit and the target; the machines service and the endpoints
+process where they touch core.machines' closure (the endpoints process is in that part); the window whatever changed,
+as the platform (it runs the platform's bundle, which the update builds again); the whole client -- its supervisor
+stopped and started again, then its machines service, endpoints and window -- where the supervisor's own code changed,
+or its commit is not known or not in the checkout. A log service `galaxia restart` once started in a client's folder
+is left alone (a client runs none). In order: the machines service first (the link the others connect through), then
+the endpoints, then the window; its commit kept; its link to its server waited for (connect's REACH_WAIT).
+
+**Never left, nor taken back.** Restarting never unjoins or unlends: servers.json keeps `joined` and `lent`, so the
+machines service, started again, reaches its server and answers its way back again. The server's machines.json lists
+this machine throughout; its link to it reconnects with its link's own retries. What the server runs here -- its node
+supervisor in windows/<server>/node, and what that runs -- keeps running: it outlives the way back's runner, as a
+machine's supervisor outlives its link (step 23).
+
+**`galaxia client restart [SERVER...] [--changed]`** does it by hand: none named, every client of this checkout that
+runs; `--changed`, only what changed since its commit (as an update), else the whole client.
+
+**In `galaxia update`:** the plan lists `clients` [{server, as, folder, restarts, full, why, closes}] (each running
+client of this checkout that `stale` restarts, up to date or not: a client left on code of before is restarted by an
+update that changes nothing else, as a backend is). The run starts `galaxia client restart --changed <servers>` after
+the hook servers' restart and leaves it running, as theirs (b870123d's order kept: restart, backends, hook servers,
+clients, desktop, apps, then 'done' at once): neither the update's end nor the page's reload waits for a client's link
+to come back. Its step is said done or failed once it ends. A terminal's `galaxia update` follows it to its end. The
+Update card lists each client after the hook servers, before the desktop app, with what restarting it closes; with
+Galaxia up to date, it offers to restart them alone ("Restart 1 client").
+
+**A machine with no home** (no folder at the home's place: a machine of clients alone, as the desktop app's
+`clientsOnly`) makes nothing there, `--plan` included: the plan restarts nothing of a home (a supervisor's change is no
+full restart there), and the update keeps its lock, progress and log in the clients' folder's .update/ (no server's
+name begins with a dot). Its steps: the go-live check, code, build, its clients, the desktop app. Apps are a home's
+to update: refused there. Read-only calls (the plan's `running`, `--progress`) make nothing anywhere.
+
+**Tests:** tests/test_machines_client.py (what `stale` restarts for each kind of change, a commit not known, and nothing
+where it runs the target or another checkout; end to end, a client restarted -- what changed alone, then whole --
+its server listing this machine throughout, both links back, its endpoints carrying again, the server's node
+supervisor kept); tests/test_galaxia_update.py (a plan and the command's plan with no home making nothing, an update
+run with no home, apps refused there; the clients in the plan; the clients step left running after the hook servers,
+said done or failed after the end, and a terminal following it); Settings' Update card (Update.test.tsx).
 
 ### Apps: the contract (protocol 1.3)
 

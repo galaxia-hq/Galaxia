@@ -5,12 +5,13 @@
 - the window onto that home's page (27.2).
 Its folder is laid out as a home's (run/, logs/, machines.json, servers.json, windows/<server>/), with nothing else of
 a home started: no log, agent or context service, no platform, no databases. Clients live in ~/.galaxia-clients/
-<server>/ (GALAXIA_CLIENTS, else there), each marked by its client.json: {server, as, started}. `galaxia client`
-(galaxia/cli/client.py) starts and stops one; the desktop app finds them here. Standard library and galaxia.core alone.
+<server>/ (GALAXIA_CLIENTS, else there), each marked by its client.json: {server, as, started, endpoints, commit} --
+`commit` the one of its checkout its processes started from. `galaxia client` (galaxia/cli/client.py) starts, stops
+and restarts one; the desktop app finds them here. Standard library and galaxia.core alone.
 
     root()                        where clients live
     folder_of(server, root)       a client's folder
-    mark(folder) / put_mark(...)  its client.json read (None: not a client), written
+    mark(folder) / put_mark(...)  its client.json read (None: not a client), written; mark_commit(...): its commit
     clients(root)                 each client here: {server, as, folder, started, running, page}
     page_of(folder, server)       its window's address -- the client's page -- or None
     there_of(as_name)             its Galaxia folder on its server's machine, where none is said: one of its own
@@ -23,11 +24,19 @@ a home started: no log, agent or context service, no platform, no databases. Cli
                                   (32.2a) the server's services at endpoints here (galaxia/core/machines/endpoints.py),
                                   a process of the client's supervisor that may connect -- off unless asked
                                   (`--endpoints`, kept in its mark) until 32.2b's run tokens check who calls
+    checkout_of(folder)           (32.2c) the checkout its supervisor runs from (its pid file's script), or None
+    stale(folder, repo, target, parts)
+                                  (32.2c) what an update of checkout `repo` to `target` restarts in it, by the same map
+                                  of parts as a home's services (core/restarts.py): the machines service and the
+                                  endpoints where their code changed, the window whatever changed (as the platform),
+                                  the whole client where the supervisor's own code did -- or its commit is not known.
+                                  `galaxia client restart` does it; `galaxia update` runs that after the home's restart
 """
 
 import json
 import os
 import shutil
+import subprocess
 import sys
 import time
 from typing import Any, Dict, List, Optional, Sequence
@@ -65,13 +74,32 @@ def mark(folder: str) -> Optional[Dict[str, Any]]:
     return got if isinstance(got, dict) and got.get("server") else None
 
 
-def put_mark(folder: str, server: str, as_name: str, endpoints: bool = False) -> Dict[str, Any]:
-    made = {"server": server, "as": as_name, "started": time.time(), "endpoints": bool(endpoints)}
+def put_mark(folder: str, server: str, as_name: str, endpoints: bool = False,
+             commit: Optional[str] = None) -> Dict[str, Any]:
+    """Its client.json written: {server, as, started, endpoints, commit} -- `commit` the one its processes started
+    from (left out: not known, as a client's from before it was kept)."""
+    made = {"server": server, "as": as_name, "started": time.time(), "endpoints": bool(endpoints),
+            **({"commit": commit} if commit else {})}
+    return _write_mark(folder, made)
+
+
+def _write_mark(folder: str, made: Dict[str, Any]) -> Dict[str, Any]:
     path = os.path.join(folder, MARK)
     with open(path + ".new", "w", encoding="utf-8") as fh:
         json.dump(made, fh, indent=1)
     os.replace(path + ".new", path)
     return made
+
+
+def mark_commit(folder: str, commit: Optional[str]) -> None:
+    """Its mark's `commit` set (None: left out -- not known), the rest kept."""
+    got = mark(folder)
+    if got is None:
+        return
+    got.pop("commit", None)
+    if commit:
+        got["commit"] = commit
+    _write_mark(folder, got)
 
 
 def window_folder(folder: str, server: str) -> str:
@@ -166,5 +194,119 @@ def wait_page(folder: str, server: str, wait: float = WINDOW_WAIT) -> Optional[s
     return page_of(folder, server)
 
 
-__all__ = ["root", "folder_of", "there_of", "mark", "put_mark", "clients", "page_of", "window", "wait_page",
-           "window_folder", "WINDOW_JOB", "MARK", "ENV", "endpoints", "ENDPOINTS_JOB"]
+# -- what an update restarts in it (DESIGN.md "Step 32", 32.2c)
+
+#: where a supervisor's script is in its checkout: its pid file names the script it runs
+SUPERVISOR_SCRIPT = os.path.join("galaxia", "core", "supervisor", "supervisor.py")
+
+
+def checkout_of(folder: str) -> Optional[str]:
+    """The checkout the client's supervisor runs from -- its pid file names its script, <checkout>/galaxia/core/
+    supervisor/supervisor.py -- or None: no supervisor runs there."""
+    from galaxia.core.clients import supervisor as sv
+    if sv.running(folder) is None:
+        return None
+    try:
+        with open(homes.supervisor_pid(folder), encoding="utf-8") as fh:
+            script = json.load(fh).get("script")
+    except (OSError, ValueError, AttributeError):
+        return None
+    if not isinstance(script, str) or not script.endswith(SUPERVISOR_SCRIPT):
+        return None
+    return os.path.realpath(script[:-len(SUPERVISOR_SCRIPT)])
+
+
+def commit_of(repo: str) -> Optional[str]:
+    """The commit checkout `repo` is at; None: no git checkout."""
+    done = subprocess.run(["git", "-C", repo, "rev-parse", "-q", "--verify", "HEAD^{commit}"], capture_output=True,
+                          text=True, stdin=subprocess.DEVNULL)
+    return done.stdout.strip() or None if done.returncode == 0 else None
+
+
+def _changed(repo: str, frm: str, to: str) -> Optional[List[str]]:
+    """The files that differ between commits `frm` and `to` of `repo`; None: `frm` is no commit there."""
+    done = subprocess.run(["git", "-C", repo, "diff", "--name-only", "-z", "--no-renames", frm, to, "--"],
+                          capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    return sorted(f for f in done.stdout.split("\0") if f) if done.returncode == 0 else None
+
+
+def runs_as(name: str) -> Optional[str]:
+    """What process `name` of a client's supervisor runs, for what an update restarts: the home's service whose parts
+    its code is (core/restarts.py's SERVICES) -- the machines service's, and the endpoints process's, which is in its
+    part -- or "web": the window runs the platform's bundle, which an update builds again whatever changes. None: a
+    process of none of these (a log service `galaxia restart` started there), left alone."""
+    if name == "machines" or name.startswith(ENDPOINTS_JOB.format("")):
+        return "machines"
+    if name.startswith(WINDOW_JOB.format("")):
+        return "web"
+    return None
+
+
+def _order(name: str) -> int:
+    """The order a client's processes start again in: the machines service first -- its link, which the others
+    connect through -- then the endpoints, then the window."""
+    return 0 if name == "machines" else 1 if name.startswith(ENDPOINTS_JOB.format("")) else 2
+
+
+def in_order(names: List[str]) -> List[str]:
+    """`names`, a client's processes, in the order they start again (`_order`)."""
+    return sorted(names, key=lambda n: (_order(n), n))
+
+
+def stale(folder: str, repo: str, target: str, parts: Any) -> Optional[Dict[str, Any]]:
+    """What checkout `repo` at commit `target` restarts in the client in `folder` (`parts`: the map of parts at
+    `target`, core/restarts.py's Parts, or None) -- None where nothing: no supervisor runs there, it runs from another
+    checkout, its processes run `target` already, or what changed is in none of them -- else {server, as, folder,
+    restarts [its processes, in the order they start again], full (a file of the supervisor's own code that changed,
+    or why its commit is not known: its supervisor started again too, and every process with it; "": not), why (a file
+    that makes it), closes (what that closes, in plain words)}. A client whose commit is not kept (connected before
+    it was) is started again whole. Never left, nor taken back: its server lists this machine throughout."""
+    from galaxia.core import restarts as R
+    from galaxia.core.clients import supervisor as sv
+    got = mark(folder)
+    if got is None or checkout_of(folder) != os.path.realpath(repo):
+        return None
+    commit = got.get("commit")
+    if commit == target:
+        return None
+    files = _changed(repo, commit, target) if commit else None
+    owner = sv.connect(folder)
+    try:
+        names = in_order([p["name"] for p in owner.list() if runs_as(p["name"])])
+    finally:
+        owner.close()
+    if files is None:
+        full = (f"the commit it runs ({commit[:8]}) is not in {repo}" if commit else
+                "the commit it runs is not known: it was connected before that was kept")
+        why, restarting = full, names
+    elif not files:
+        return None
+    else:
+        r = R.restarts(files, parts)
+        full = r["full"]
+        restarting = [n for n in names if full or runs_as(n) == "web" or runs_as(n) in r["services"]]
+        why = full or r["why"].get("machines") or files[0]
+    if not restarting:
+        return None
+    server = str(got["server"])
+    return {"server": server, "as": got.get("as"), "folder": folder, "restarts": restarting, "full": full,
+            "why": why, "closes": closes(server, restarting, bool(full))}
+
+
+def closes(server: str, restarting: List[str], full: bool) -> str:
+    """What restarting a client's processes closes, in plain words."""
+    said = []
+    if full:
+        said.append("its supervisor starts again")
+    if any(runs_as(n) == "web" for n in restarting):
+        said.append(f"its window onto {server}'s page reloads")
+    if full or "machines" in restarting:
+        said.append(f"its link to {server} reconnects in a few seconds")
+    text = ", ".join(said[:-1]) + (" and " if len(said) > 1 else "") + said[-1] if said else "nothing"
+    return (text[0].upper() + text[1:] + f". {server} keeps listing this machine, and what it runs here keeps "
+            "running.")
+
+
+__all__ = ["root", "folder_of", "there_of", "mark", "put_mark", "mark_commit", "clients", "page_of", "window",
+           "wait_page", "window_folder", "WINDOW_JOB", "MARK", "ENV", "endpoints", "ENDPOINTS_JOB", "checkout_of",
+           "commit_of", "runs_as", "in_order", "stale", "closes"]

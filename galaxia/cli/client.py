@@ -18,6 +18,12 @@ is shown here through a window.
                                    until run tokens (32.2b) check who calls, any process of yours here may use them
     galaxia client stop SERVER     the window stopped, this machine taken back from the home there (it lists it no
                                    more; what it ran here ends), the client's supervisor stopped; its folder kept
+    galaxia client restart [SERVER...] [--changed]
+                                   (32.2c) each client named -- none: every one here that runs from this checkout --
+                                   started again on the code on disk, whole (its supervisor too); --changed: only
+                                   what changed since the commit it runs, by the same map of parts as a home's
+                                   services, as `galaxia update` does after it restarts the home. Never left, nor
+                                   taken back: its server lists this machine throughout, and its link reconnects
 
 Its trust, until step 32.2's tokens: the client comes only over the link the user's own login opens (ssh, gcloud):
 joining and lending run on the server's machine as that user, through the server's own `galaxia`; the home there
@@ -28,7 +34,7 @@ import argparse
 import os
 import sys
 import time
-from typing import Any, List, Optional
+from typing import Any, Dict, List, Optional
 
 from galaxia.core.machines import client as C
 
@@ -115,9 +121,13 @@ def connect(server: str, reach: List[str], as_name: Optional[str], home: Optiona
         return 1
     os.makedirs(folder, mode=0o700, exist_ok=True)
     named: str = as_name or str((had or {}).get("as") or "") or servers.own_name(folder)
+    # the commit its processes run (its mark's): this checkout's where its supervisor starts here, with them all; else
+    # the one kept (its machines service may run code of before: `galaxia client restart --changed` brings it on)
+    commit = (had or {}).get("commit")
     if sv.running(folder) is None:
         print(f"Starting the client's supervisor in {folder}", flush=True)
         sv.start(folder, env=supervised._env(folder))
+        commit = C.commit_of(C.CHECKOUT)
     mc = machines.service(folder)                       # (its machines service started where it does not run)
     if mc is None:
         say(f"the client's supervisor did not start in {folder}")
@@ -162,7 +172,7 @@ def connect(server: str, reach: List[str], as_name: Optional[str], home: Optiona
         record = next(dict(s) for s in mc.servers() if s["machine"] == server)
     finally:
         mc.rpc.close()
-    C.put_mark(folder, server, named, carry)
+    C.put_mark(folder, server, named, carry, commit)
     if carry:
         if not _sockets(folder, server):
             say(f"the Galaxia home on {server} did not say where its services are (too old a Galaxia there?): "
@@ -243,6 +253,128 @@ def stop(server: str, under: Optional[str] = None) -> int:
     return code
 
 
+def restart(names: List[str], changed: bool, under: Optional[str] = None) -> int:
+    """Each client named started again on the code on disk -- none named: every one here that runs from this checkout
+    -- `changed`: only what changed since the commit it runs, as `galaxia update` does (core's `stale`); else the whole
+    client, its supervisor too. Never left, nor taken back: its server lists this machine throughout, and its link
+    reconnects."""
+    from galaxia.core import restarts as R
+    repo = os.path.realpath(C.CHECKOUT)
+    target = C.commit_of(repo)
+    if target is None:
+        say(f"{repo} is no git checkout")
+        return 1
+    parts = R.parts_at(repo, target) if changed else None
+    chosen = names or [c["server"] for c in C.clients(under) if c["running"]]
+    if not chosen:
+        print("no client runs here", flush=True)
+        return 0
+    code = 0
+    for server in chosen:
+        folder = C.folder_of(server, under)
+        if C.mark(folder) is None:
+            say(f"no client of {server} here")
+            code = 1
+            continue
+        ran = C.checkout_of(folder)
+        if ran is None:
+            if names:
+                print(f"the client of {server} is stopped: `galaxia client connect {server}` starts it on this code",
+                      flush=True)
+            continue
+        if ran != repo:
+            if names:
+                say(f"the client of {server} runs from {ran}: `galaxia client restart` there restarts it")
+                code = 1
+            continue
+        plan = C.stale(folder, repo, target, parts) if changed else _whole(folder, server)
+        if plan is None:
+            C.mark_commit(folder, target)
+            print(f"the client of {server}: nothing it runs changed", flush=True)
+            continue
+        code = _restarted(folder, plan, target) or code
+    return code
+
+
+def _whole(folder: str, server: str) -> Dict[str, Any]:
+    """A client restarted whole, as asked: its supervisor, and each process it runs that it starts again."""
+    from galaxia.core.clients import supervisor as sv
+    owner = sv.connect(folder)
+    try:
+        names = C.in_order([p["name"] for p in owner.list() if C.runs_as(p["name"])])
+    finally:
+        owner.close()
+    return {"server": server, "folder": folder, "restarts": names, "full": "asked", "why": "asked",
+            "closes": C.closes(server, names, True)}
+
+
+def _restarted(folder: str, plan: Dict[str, Any], target: str) -> int:
+    """`plan` (core's `stale`, or `_whole`) done: the client's supervisor started again where it is `full` -- every
+    process of it stopped with it -- then each of its processes it names, in its order; its commit kept; its link to
+    its server waited for (REACH_WAIT)."""
+    from galaxia.core import services
+    from galaxia.core.clients import supervisor as sv
+    from galaxia.core.machines import servers, service as machines_service
+    from . import machines, supervised
+    server = plan["server"]
+    print(f"Restarting the client of {server} ({plan['why']}): " + ", ".join(
+        (["its supervisor"] if plan["full"] else []) + plan["restarts"]), flush=True)
+    if plan["full"]:
+        owner = sv.connect(folder)
+        try:
+            owner.shutdown()
+        finally:
+            owner.close()
+        end = time.time() + 15
+        while sv.running(folder) is not None and time.time() < end:
+            time.sleep(0.2)
+        if sv.running(folder) is not None:
+            say(f"the client of {server}'s supervisor did not stop")
+            return 1
+        sv.start(folder, env=supervised._env(folder))
+        mc = machines.service(folder)                    # (its machines service: the link the others connect through)
+        if mc is None:
+            say(f"the client of {server}'s supervisor did not start again in {folder}")
+            return 1
+        mc.rpc.close()
+    for name in plan["restarts"]:
+        if name == "machines":
+            if plan["full"]:
+                continue                                 # (started with its supervisor, above)
+            owner = sv.connect(folder)
+            try:
+                got = services.restart(machines_service.declared(), folder, owner, supervised._env(folder))
+            finally:
+                owner.close()
+            if not got.answers:
+                say(f"the client of {server}'s machines service did not answer again: {got.said}")
+                return 1
+        elif C.runs_as(name) == "machines":
+            _restart(folder, C.endpoints(folder, server))
+        else:
+            record = servers.Kept(folder).read().get(server) or {}
+            _restart(folder, C.window(folder, server, int(record.get("port") or servers.DEFAULT_PORT)))
+            if C.wait_page(folder, server) is None:
+                say(f"the window onto {server}'s page did not start again: its log "
+                    f"{os.path.join(C.window_folder(folder, server), 'window.log')}")
+                return 1
+    C.mark_commit(folder, target)
+    mc = machines.service(folder, start=False)
+    if mc is None:
+        say(f"the client of {server}'s supervisor has stopped")
+        return 1
+    try:
+        why = _reached(mc, server)
+    finally:
+        mc.rpc.close()
+    if why is not None:
+        say(f"the client of {server} runs {target[:8]}'s code, but {why}")
+        return 1
+    page = C.page_of(folder, server)
+    print(f"the client of {server} runs {target[:8]}'s code" + (f": its page {page}/" if page else ""), flush=True)
+    return 0
+
+
 def main(argv: List[str]) -> int:
     words = list(argv) or ["list"]
     if words[0] == "connect" and len(words) > 1 and not words[1].startswith("-"):
@@ -270,9 +402,16 @@ def main(argv: List[str]) -> int:
     sub.add_parser("connect", help="this machine a client of the home on SERVER: connect SERVER [options] REACH...")
     stopped = sub.add_parser("stop", help="a client stopped, this machine taken back from its server")
     stopped.add_argument("server")
+    again = sub.add_parser("restart", help="clients started again on the code here (none named: every one of this "
+                           "checkout)")
+    again.add_argument("servers", nargs="*")
+    again.add_argument("--changed", action="store_true", help="only what changed since the commit each runs, as "
+                       "`galaxia update` does")
     args = ap.parse_args(words)
     if args.command == "stop":
         return stop(args.server)
+    if args.command == "restart":
+        return restart(args.servers, args.changed)
     if args.command == "connect":
         say("connect SERVER [--as NAME] [--home DIR] [--code DIR] [--there DIR] REACH...")
         return 1
@@ -304,4 +443,4 @@ def _split(words: List[str]) -> "tuple[List[str], List[str]]":
     return mine, words[i:]
 
 
-__all__ = ["main", "connect", "stop", "listed"]
+__all__ = ["main", "connect", "stop", "restart", "listed"]

@@ -545,5 +545,190 @@ class CommandTest(unittest.TestCase):
             self.assertTrue(json.loads(out.stdout)["up_to_date"])
 
 
+@unittest.mock.patch.object(update, "node_version", lambda: ("v22.20.0", True))
+class NoHomeTest(unittest.TestCase):
+    """(32.2c) A machine with no home -- a machine of clients alone: its update makes nothing at the home's place,
+    `--plan` included, restarts nothing of a home (a supervisor's change is no full restart there), keeps its own files
+    in the clients' folder, and runs code, build, then its clients."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.base = os.path.realpath(self.tmp.name)
+        self.home = os.path.join(self.base, "nohome")
+        self.clients = os.path.join(self.base, "clients")
+        self.r = Repos(self.base)
+        self.r.clone()
+        self.r.write("galaxia/core/supervisor/supervisor.py", "# the supervisor's own code\n")
+        self.r.write("galaxia/core/machines/service.py", "# 2\n")
+        self.second = self.r.commit("the supervisor and the machines service")
+        sh(self.r.checkout, "git", "fetch", "-q")
+        patched = unittest.mock.patch.dict(os.environ, {"GALAXIA_CLIENTS": self.clients})
+        patched.start()
+        self.addCleanup(patched.stop)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def made_nothing(self):
+        self.assertFalse(os.path.exists(self.home), "nothing made at the home's place")
+
+    def test_its_plan_makes_nothing_and_restarts_nothing_of_a_home(self):
+        p = update.plan(self.home, self.r.checkout, fetch=False)
+        self.assertTrue(p["homeless"])
+        self.assertTrue(p["can"], p["why_not"])
+        self.assertEqual((p["restarts"], p["full"], p["backends"], p["clients"]), ([], None, [], []))
+        self.assertIsNone(update.running(self.home))
+        self.assertIsNone(update.progress(self.home))
+        self.assertIn("No home here", update.said(p))
+        self.made_nothing()
+        self.assertFalse(os.path.exists(self.clients), "nor in the clients' folder, for a plan")
+
+    def test_the_command_s_plan_makes_nothing(self):
+        out = subprocess.run([sys.executable, "-m", "galaxia.cli", "--home", self.home, "update", "--plan", "--json",
+                              "--repo", self.r.checkout, "--no-fetch"],
+                             env={**ENV, "PYTHONPATH": REPO, "GALAXIA_CLIENTS": self.clients}, capture_output=True,
+                             text=True)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        got = json.loads(out.stdout)
+        self.assertTrue(got["homeless"])
+        self.assertEqual(got["target"]["commit"], self.second)
+        self.made_nothing()
+        self.assertFalse(os.path.exists(self.clients))
+
+    def test_apps_are_a_home_s_to_update(self):
+        with unittest.mock.patch("sys.stdout"):
+            code = update.main(["--home", self.home, "--repo", self.r.checkout, "--no-fetch", "--force", "--yes",
+                                "--apps", "notes"])
+        self.assertEqual(code, 1)
+        self.made_nothing()
+
+    def test_its_steps_code_build_then_its_clients(self):
+        p = update.plan(self.home, self.r.checkout, fetch=False)
+        p["clients"] = [{"server": "vm"}, {"server": "gcpt"}]
+        steps = update.steps_of(p, True, [])
+        self.assertEqual([s["name"] for s in steps], ["code", "build", "clients"])
+        self.assertEqual(steps[2]["label"], "Restarting the clients here of vm, gcpt")
+
+    def test_an_update_run_with_no_home(self):
+        log = os.path.join(self.base, "update.log")
+        with open(log, "w") as out:
+            rc = subprocess.run([sys.executable, "-m", "galaxia.cli.update", "--work", "--home", self.home, "--repo",
+                                 self.r.checkout, "--to", self.second, "--log", log, "--force"],
+                                env={**ENV, "PYTHONPATH": REPO, "GALAXIA_CLIENTS": self.clients}, stdout=out,
+                                stderr=subprocess.STDOUT).returncode
+        with open(log) as fh:
+            said = fh.read()
+        self.assertEqual(rc, 0, said)
+        self.assertNotIn("galaxia --home", said, "no `galaxia` command run on a home")
+        got = update.progress(self.home)
+        self.assertEqual((got["state"], got["full"]), ("done", False), said)
+        self.assertEqual([(s["name"], s["state"]) for s in got["steps"]], [("code", "done"), ("build", "done")])
+        self.assertTrue(os.path.isfile(os.path.join(self.clients, update.CLIENTS_OWN, "run", "update.json")))
+        self.assertEqual(sh(self.r.checkout, "git", "rev-parse", "HEAD"), self.second)
+        self.made_nothing()
+
+
+@unittest.mock.patch.object(update, "node_version", lambda: ("v22.20.0", True))
+class ClientsTest(unittest.TestCase):
+    """(32.2c) The clients on this machine in an update: in its plan (core's `stale` for each running one), its step
+    after the hook servers' -- started and not waited for, as theirs: neither the update's end nor the page's reload
+    waits for a client's link to come back -- then said done or failed."""
+
+    def test_the_plan_lists_the_clients_running_older_code_up_to_date_or_not(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = os.path.realpath(tmp)
+            home = os.path.join(base, "home")
+            os.makedirs(home)
+            r = Repos(base)
+            r.clone()
+            seen = []
+            listed = [{"server": "vm", "folder": "/c/vm", "running": True},
+                      {"server": "off", "folder": "/c/off", "running": False}]
+
+            def stale(folder, repo, target, parts):
+                seen.append((folder, repo, target))
+                return {"server": "vm", "restarts": ["window-vm"], "full": "", "closes": "It reloads."}
+            from galaxia.core.machines import client as C
+            with unittest.mock.patch.object(C, "clients", lambda: listed), \
+                    unittest.mock.patch.object(C, "stale", stale):
+                p = update.plan(home, r.checkout, fetch=False)
+                self.assertTrue(p["up_to_date"])
+                self.assertEqual([c["server"] for c in p["clients"]], ["vm"])
+                self.assertEqual(seen, [("/c/vm", r.checkout, r.first)], "a stopped client isn't asked")
+                self.assertIn("the client here of vm: It reloads.", update.said(p))
+                self.assertEqual([s["name"] for s in update.steps_of(p, False, [])], ["clients"])
+                r.write("galaxia/core/machines/service.py", "# 2\n")
+                second = r.commit("second")
+                sh(r.checkout, "git", "fetch", "-q")
+                p = update.plan(home, r.checkout, fetch=False)
+                self.assertFalse(p["up_to_date"])
+                self.assertEqual(seen[-1], ("/c/vm", r.checkout, second))
+                self.assertEqual([c["server"] for c in p["clients"]], ["vm"])
+
+    def run_work(self, clients_code):
+        restarts = [{"name": n, "label": f"the {n}", "closes": "c"} for n in ("web", "hooks")]
+        p = {"target": {"commit": "x" * 40, "short": "x"}, "full": None, "restarts": restarts, "up_to_date": False,
+             "desktop": {"label": "d"}, "backends": [], "stops": [],
+             "clients": [{"server": "vm"}, {"server": "gcpt"}]}
+        self.assertEqual([s["name"] for s in update.steps_of(p, True, [])],
+                         ["code", "build", "restart", "hooks", "clients", "desktop"])
+        done = []
+
+        class Prog:
+            def step(self, name, state, *a):
+                done.append((name, state))
+
+            def end(self, state, said="", going=()):
+                done.append(("end", state, list(going)))
+
+        class Proc:
+            def __init__(self, argv):
+                self.name = "clients" if "client" in argv else "hooks"
+
+            def wait(self):
+                done.append(f"{self.name} ended")
+                return clients_code if self.name == "clients" else 0
+
+        run = type("Run", (), {"prog": Prog(), "say": lambda self, *a: None, "galaxia": ["galaxia"], "home": "/h",
+                               "repo": "/r", "cwd": "/", "env": {}})()
+        started = []
+        with unittest.mock.patch.object(update, "_galaxia", lambda *a: done.append("restart") or 0), \
+                unittest.mock.patch.object(update, "_desktop", lambda *a: done.append("desktop")), \
+                unittest.mock.patch.object(update.subprocess, "Popen",
+                                           lambda argv, **k: started.append(argv) or Proc(argv)):
+            self.assertEqual(update._work(run, p, {}, True, []), 0)
+        self.assertEqual(started, [["galaxia", "--home", "/h", "restart", "--hooks"],
+                                   ["galaxia", "client", "restart", "--changed", "vm", "gcpt"]])
+        return done
+
+    def test_the_clients_restart_after_the_hook_servers_and_the_update_ends_without_waiting(self):
+        self.assertEqual(self.run_work(0), [
+            "restart", ("hooks", "running"), ("clients", "running"), "desktop",
+            ("end", "done", ["hooks", "clients"]), "hooks ended", ("hooks", "done"), "clients ended",
+            ("clients", "done")])
+
+    def test_a_client_that_didn_t_restart_said_failed_after_the_end(self):
+        done = self.run_work(1)
+        self.assertEqual(done[4], ("end", "done", ["hooks", "clients"]))
+        self.assertEqual(done[-1], ("clients", "failed"))
+
+    def test_the_end_leaves_the_clients_step_going_and_a_terminal_follows_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = os.path.realpath(tmp)
+            p = {"target": {"commit": "y" * 40, "short": "y"}, "live": {"commit": "x" * 40}, "full": None,
+                 "restarts": [{"name": "web", "label": "the platform"}], "clients": [{"server": "vm"}]}
+            prog = update.Progress(home, {"state": "running", "steps": update.steps_of(p, True, []),
+                                          "pid": os.getpid()})
+            prog.step("restart", "running")
+            prog.step("clients", "running")
+            prog.end("done", "updated", going=["clients"])
+            got = update.progress(home)
+            self.assertEqual({s["name"]: s["state"] for s in got["steps"]}["clients"], "running")
+            self.assertTrue(update._going_on(got), "a terminal follows the update while its clients restart")
+            self.assertFalse(update._going_on({**got, "pid": 2 ** 22 + 7}), "its run gone: not")
+            prog.step("clients", "done")
+            self.assertFalse(update._going_on(update.progress(home)))
+
+
 if __name__ == "__main__":
     unittest.main()
