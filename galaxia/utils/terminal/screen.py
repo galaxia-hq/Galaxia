@@ -11,6 +11,7 @@ Standard library only.
 
 import codecs
 import re
+import time
 import unicodedata
 from dataclasses import dataclass
 from typing import List, Optional, Tuple
@@ -65,6 +66,9 @@ class Screen:
         self.autowrap = True
         self.cursor_shown = True         # the cursor shown (DECTCEM): a program hides it while it draws, and where it
                                          # has no place to type in
+        self.synced: Optional[float] = None  # when the synchronized update it is in began (mode 2026, time.monotonic):
+        #                                  a frame drawn whole before a terminal shows it -- what it leaves meanwhile (a
+        #                                  screen cleared, half drawn) no one sees (`drawing`); None: in none
         self.top, self.bottom = 0, self.rows - 1
         self.style = PLAIN
         self.saved: Tuple[int, int, Style] = (0, 0, PLAIN)
@@ -81,6 +85,11 @@ class Screen:
 
     def text(self) -> str:
         return "\n".join(self.lines()).rstrip("\n")
+
+    def drawing(self, most: float = 1.0) -> bool:
+        """Whether it is in a synchronized update begun less than `most` seconds ago: a frame half drawn, which a
+        terminal does not show until it ends (one left open longer, it shows, as terminals time one out)."""
+        return self.synced is not None and time.monotonic() - self.synced < most
 
     # ---- what the program prints
 
@@ -313,6 +322,8 @@ class Screen:
                 self.autowrap = on
             elif mode == 25:
                 self.cursor_shown = on
+            elif mode == 2026:
+                self.synced = (self.synced or time.monotonic()) if on else None
             elif mode in (47, 1047, 1049):
                 if mode == 1049 and on:
                     self.saved = (self.x, self.y, self.style)

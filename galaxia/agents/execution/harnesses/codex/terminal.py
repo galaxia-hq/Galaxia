@@ -57,6 +57,9 @@ APPROVAL_FOOT = "Press enter to confirm or esc to cancel"
 #: "Folder access" in a git repository it does not trust yet (1. "Trust and continue", 2. "Quit"; "enter continue · esc
 #: quit"): numbered, "›" before the one the cursor is on. "Update now" ends it: the update runs in its terminal, then
 #: it exits, its message not sent. A digit picks at once; Esc skips the update, and quits at the folder's trust.
+#: Between two of them, and before the first, it draws its empty composer for a moment (0.2 s, 3 ms as recorded in
+#: tests/menus/codex-*.json): not its start (the terminal's `ready`). Not read as one: its sign-in screen ("> 1. Sign in
+#: with ChatGPT", "Press enter to continue"), where it is not signed in (harnesses/DESIGN.md's open questions).
 MENU_MARK = "›"
 
 

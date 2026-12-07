@@ -50,7 +50,9 @@ READY_SECONDS = 1.0                # a terminal's message box with the keys this
 CLEARED = b"\x1b[2J"               # a full screen clearing it, to draw it all again (Claude Code's, at its start and each resize)
 REDRAW_WAIT = 1.0                  # a full screen made a row shorter (`redraw`): how long it is given to draw, before it is put back
 BOX_SETTLE = 0.5                   # a terminal's message box not shown empty: how long its screen is watched for it to be (a
-                                   # program hides its cursor while it draws), before a message for it is refused (`at_box`)
+                                   # program hides its cursor while it draws, clears its screen first, or draws in a
+                                   # synchronized update), before a message for it is refused (`at_box`)
+SYNC_MOST = 1.0                    # a synchronized update (its screen's `drawing`) open this long: shown, as terminals time one out
 REDRAWN_WAIT = 3.0                 # a terminal taken back after the agent service restarted (`redraw_whole`): how long what
                                    # the platform types waits for its screen to be drawn whole again, before it is refused
 QUIET = 0.15                       # ... its harness drawn: no more output this long after it began to
@@ -107,6 +109,7 @@ class Terminal(ptys.Pty):
         self.shown: Optional[Dict[str, Any]] = None    # the permission dialog its screen shows (`watch_shown`), and `since` --
         #                                      or, as it starts, a menu of its harness's (`menu`)
         self.ready = False              # its message box seen with the keys READY_SECONDS on end: started (`watch_ready`)
+        self.ready_lock = threading.Lock()
         self.box_seen = 0.0             # since when its message box has had the keys, until then; 0: it has not now
         self.prompt: Optional[str] = None    # the message it was started with
         self.restart = False            # started again once it ends, as its harness ends to update itself (a pick's)
@@ -162,8 +165,10 @@ class Terminal(ptys.Pty):
             if self.screen is not None:
                 try:
                     self.screen.feed(chunk)
-                except Exception:  # noqa: BLE001 - a screen that cannot be read is not looked at again
+                except Exception as exc:  # noqa: BLE001 - a screen that cannot be read is not looked at again
                     self.screen = None
+                    self.note(f"its screen could not be read ({exc!r}): no message is typed into it from now on "
+                              f"(`at_box`), only what is typed in its terminal")
         self.watch_shown()
         if self.stopped and time.time() - self.stopped < HOLD_MAX:
             box = self.box()
@@ -339,33 +344,40 @@ class Terminal(ptys.Pty):
 
     def watch_ready(self) -> None:
         """Whether its harness has started (`ready`): its message box seen with the keys READY_SECONDS on end, as what
-        it drew since shows -- its menus as it starts (an update it offers, a folder to trust) behind it."""
-        now = time.time()
-        if self.box_seen and now - self.box_seen >= READY_SECONDS:
-            self.ready = True
-            return
-        box = self.box()
-        self.box_seen = (self.box_seen or now) if box in (Box.EMPTY, Box.HOLDS) else 0.0
+        it drew since shows -- its menus as it starts (an update it offers, a folder to trust) behind it, and what it
+        draws for a moment between two of them (Codex's empty composer) not counted. Read after each piece it prints
+        (`watch_shown`), and by what waits on it (runner.py's `_first_message`); a frame half drawn (`drawing`) not
+        read. One at a time, its screen read before `ready` is said."""
+        with self.ready_lock:
+            if self.ready or self.drawing():
+                return
+            now = time.time()
+            box = self.box()
+            self.box_seen = (self.box_seen or now) if box in (Box.EMPTY, Box.HOLDS) else 0.0
+            self.ready = bool(self.box_seen) and now - self.box_seen >= READY_SECONDS
 
     def at_box(self, s: Agent) -> Optional[bool]:
         """Whether a message typed into it now goes into its message box, as `paste` types it in -- so not into a dialog,
         a menu, a question or a permission the harness asks, where its Enter would pick and the message be lost, nor
         onto what the reader typed in the box and has not sent. `s`: the session's row. The box may hold a message Claude
         Code put back there (sessions.py's `took_back`): True, the box to be emptied first (`paste`'s `clear`); False,
-        it is empty; None, its screen does not say. Raises NotAtBox where it does not. The platform's own keys going in
-        (a message, an answer) are waited for first, while it runs; a screen caught mid-draw (a program hides its cursor
-        while it draws) is watched for up to BOX_SETTLE."""
+        it is empty; None, its harness has no rule for its box (`reads_box`), so its screen cannot say. Raises NotAtBox
+        where it does not -- and where its screen shows nothing yet, or cannot be read (`undrawn`): never typed blind.
+        The platform's own keys going in (a message, an answer) are waited for first, while it runs; a screen caught
+        mid-draw -- its cursor hidden as a program draws, its screen cleared to draw it all again (Codex, each time its
+        size changes), a synchronized update not ended (`drawing`) -- is watched for up to BOX_SETTLE."""
         if not self.redrawn.wait(REDRAWN_WAIT):
             raise NotAtBox("The terminal is being drawn again after the agent service restarted. Try again in a "
                            "moment.", Box.AWAY)
         end = time.time() + HOLD_MAX
         while (self.answering or self.keying > time.time()) and self.exited is None and time.time() < end:
             time.sleep(0.05)
+        if not self.reads_box():
+            return None
         end = time.time() + BOX_SETTLE
         while True:
-            box = self.box()
-            if box is None:
-                return None
+            drawing = self.drawing()
+            box = None if drawing else self.box()
             if box == Box.EMPTY:
                 return False
             if box == Box.HOLDS and sessions.takes_back(s.harness) \
@@ -376,6 +388,15 @@ class Terminal(ptys.Pty):
             time.sleep(0.05)
         h = harnesses.get(s.harness)
         name = h.label if h is not None and h.label else s.harness
+        if box is None and not drawing:
+            with self.screen_lock:
+                unread = self.screen is None
+            if unread:
+                raise NotAtBox(f"{name}'s screen could not be read, so the platform cannot tell what a message would "
+                               f"go into. Type it in its terminal.", Box.AWAY)
+            raise NotAtBox(f"{name}'s terminal has not drawn its message box yet. Try again in a moment.", Box.AWAY)
+        if box is None:
+            raise NotAtBox(f"{name}'s terminal is being drawn. Try again in a moment.", Box.AWAY)
         if box == Box.HOLDS:
             raise NotAtBox(f"{name}'s message box in the terminal has unsent text. "
                            f"Send or clear it there, then try again.", box)
@@ -395,14 +416,26 @@ class Terminal(ptys.Pty):
             return False                         # its harness not drawn yet -- still being launched: not its box yet
         return box in (None, Box.EMPTY)
 
-    def undrawn(self) -> bool:
-        """Whether its harness reads its message box from its screen (its class's `box`) and its screen has nothing on
-        it yet: its process not launched, or not drawn -- what is typed then may be lost as it takes its terminal."""
+    def reads_box(self) -> bool:
+        """Whether its harness reads its message box from its screen (its class's `box`): if not, nothing says what a
+        message typed into it would go into (`at_box`'s None)."""
         h = harnesses.get(self.harness)
-        if h is None or type(h).box is harnesses.Harness.box:
+        return h is not None and type(h).box is not harnesses.Harness.box
+
+    def undrawn(self) -> bool:
+        """Whether its harness reads its message box from its screen (`reads_box`) and its screen has nothing on it
+        yet, or cannot be read: its process not launched, or not drawn -- what is typed then may be lost as it takes its
+        terminal, or go into a menu it draws next."""
+        if not self.reads_box():
             return False
         with self.screen_lock:
             return self.screen is None or not any(line.strip() for line in self.screen.lines())
+
+    def drawing(self) -> bool:
+        """Whether its screen is in a synchronized update (Screen's `drawing`, SYNC_MOST at most): a frame half drawn,
+        what a message would go into not known until it is whole."""
+        with self.screen_lock:
+            return self.screen is not None and self.screen.drawing(SYNC_MOST)
 
     # -- what is typed into it
 

@@ -48,7 +48,8 @@ from galaxia.agents import db as store
 IDLE_SECONDS = 30.0                # a runner's thread with no command this long ends; the next command starts another
 CLOSING = "the platform is closing"   # what a command refused at the platform's end says
 TOOLS_WAIT = 10.0                  # a terminal's first message waits for its MCP servers to list their tools at most this
-                                   # long after its message box first shows (`_first_message`), then goes without them
+                                   # long after its message box has the keys, its harness started (`_first_message`), then
+                                   # goes without them
 TOOLS_TAKEN = 0.2                  # once they have: how long the harness is given to take the list in
 BOX_POLL = 0.25                    # how often a first message looks again for its terminal's message box, while a dialog has it
 
@@ -441,10 +442,10 @@ class Runner:
                 t = self._start_terminal(row, cols, rows, fullscreen, prompt, typed_later=bool(tools))
                 if tools:                            # typed in once its tools are there, not on its command line
                     threading.Thread(target=self._first_message, args=(t, prompt, tools), daemon=True).start()
-            else:                                    # open already (opened meanwhile): the prompt typed into it
-                self.resize(cols, rows)
+            else:                                    # open already (opened meanwhile): the prompt typed into it, once
+                self.resize(cols, rows)              # its message box has the keys, as a first message is
                 if prompt:
-                    self.terminal.paste(prompt)
+                    threading.Thread(target=self._first_message, args=(self.terminal, prompt, []), daemon=True).start()
             return self.listed()
 
     def type(self, data: str) -> None:
@@ -696,27 +697,45 @@ class Runner:
 
     def _first_message(self, t: Terminal, text: str, tools: List[ToolServer]) -> None:
         """`text`, the first message of the terminal `t` just started, typed into it once the harness has its tools:
-        into its message box (`at_box`) -- waited for while a dialog has the keys (a new folder's trust prompt), as a
-        harness keeps a message from its command line behind one -- once each of the application's tool servers it was
-        given as MCP servers (`tools`: the apps' gateway, launch.py's `taken_tools`) has listed them (its contributions'
-        `listed`) since the terminal started, TOOLS_TAKEN before; or TOOLS_WAIT after its box first showed (Claude Code
-        connects its servers only once its folder is trusted). Claude Code and codex start a turn without waiting for
-        their MCP servers, and keep the tools a turn starts with to its end: a message on the command line goes before
-        the application's servers have listed theirs, and its turn runs without them (job_apps 2026-11-03: a Browser's
-        actor restarted for a message from Chat had none of its browser tools). On a thread of its own, not a command:
-        what is typed into the terminal meanwhile (a dialog answered) goes in."""
+        into its message box (`at_box`), once its harness has started (its terminal's `ready`: its box with the keys
+        READY_SECONDS on end) -- waited for while a dialog, a menu or nothing yet has the keys (a new folder's trust
+        prompt, the update Codex offers, and the empty composer Codex draws for a moment between two of them), as a
+        harness keeps a message from its command line behind one, and never typed where its screen is blank or cannot
+        be read (codex 2026-12-07: its screen cleared to draw its update menu again at a new size, the message's Enter
+        picked "Update now") -- once each of the application's tool servers it was given as MCP servers (`tools`: the
+        apps' gateway, launch.py's `taken_tools`) has listed them (its contributions' `listed`) since the terminal
+        started, TOOLS_TAKEN before; or TOOLS_WAIT after its box has the keys (Claude Code connects its servers only
+        once its folder is trusted). Claude Code and codex start a turn without waiting for their MCP servers, and keep
+        the tools a turn starts with to its end: a message on the command line goes before the application's servers
+        have listed theirs, and its turn runs without them (job_apps 2026-11-03: a Browser's actor restarted for a
+        message from Chat had none of its browser tools). A harness with no rule for its box (its terminal's
+        `reads_box`): as soon as its tools are there. On a thread of its own, not a command: what is typed into the
+        terminal meanwhile (a dialog answered) goes in; what it waits on noted in its log, once each."""
         def late(s: Agent) -> List[str]:              # its servers not listed since its start, or only just
             now = time.time()
             return [server.url for server in tools
                     if not t.since <= (self.registry.contributions.listed(s.session(), server) or 0) <= now - TOOLS_TAKEN]
-        shown = None                                 # when its box first showed
+        reads = t.reads_box()
+        shown = None                                 # when its box first had the keys, its harness started
+        noted = None                                 # the dialog or menu it was last noted waiting on
+        clear: Optional[bool] = None                 # (at its box: True, the box to be emptied first)
         while True:
             s = self.row()
             if s is None or t.exited is not None or self.terminal is not t:
                 return                               # closed meanwhile, or another terminal has it
-            try:
-                clear = t.at_box(s)
-            except NotAtBox:
+            if reads and not t.ready:
+                t.watch_ready()                      # (its screen may have gone quiet once its box was drawn)
+            waits = reads and not t.ready            # its harness not started: what it shows not its box yet
+            if not waits:
+                try:
+                    clear = t.at_box(s)
+                except NotAtBox:
+                    waits = True
+            if waits:
+                on = (t.shown or {}).get("title")
+                if on and on != noted:
+                    noted = on
+                    t.note(f"its first message waits: its terminal shows {on!r}")
                 time.sleep(BOX_POLL)
                 continue
             shown = shown or time.time()
@@ -730,7 +749,8 @@ class Runner:
             t.paste(text, clear=bool(clear))
         t.note(f"its tools not listed {TOOLS_WAIT:g}s after its message box showed ({', '.join(missing)}): the "
                f"message sent without them" if missing else
-               f"its tools listed {time.time() - t.since:.2f}s after its start: the message sent")
+               f"its tools listed {time.time() - t.since:.2f}s after its start: the message sent" if tools else
+               "its message box had the keys: the message sent")
 
     def _follow_terminal(self, t: Terminal) -> None:
         """Its terminal's reader: what it prints, until it exits (its driver's `follow`); then its end recorded. Not

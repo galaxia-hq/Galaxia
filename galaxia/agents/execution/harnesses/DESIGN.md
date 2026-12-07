@@ -458,3 +458,8 @@ change is a fact of the harness to move here, read by the platform through a fie
   last call is recorded as a hang-up (499) and the run shows as interrupted rather than over.
 - Pi and OpenCode: their plugins record each call and answer (step 6), none of the facts the Python hooks derive
   or follow -- their asks and tasks are not known.
+- Codex's sign-in screen, which it shows where its CODEX_HOME is not signed in ("Welcome to Codex, ...", "> 1. Sign
+  in with ChatGPT", "Press enter to continue"; recorded in `codex/tests/menus/codex-skip-next.json`), is not read as a
+  menu: its marker is ">", not MENU_MARK's "›", and its foot is no MENU_FOOT. Its cursor is hidden, so it is never
+  taken for the composer (`box`: AWAY) and a first message waits behind it (runner.py's `_first_message`), but Chat
+  gets no card for it: nothing tells the user why the message waits until they open the terminal. (2026-12-07)
