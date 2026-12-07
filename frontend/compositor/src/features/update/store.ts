@@ -74,6 +74,19 @@ export interface PlanClient {
   why: string;
   closes: string;
 }
+/** (step 32.3a) a run still on the old rule -- answered as it says with no run token -- or not started again with one
+ * (AgentAPI's `old_rule`, named by the platform) */
+export interface OldRuleRun {
+  agent: string;
+  name: string | null;
+  group: string;
+  /** waiting: started again with a token once its turn is over; kept: started outside the agent service, until it
+   * ends; failed: its terminal didn't start again; starting: started again, not ready yet; asking: started again, at
+   * a menu or a dialog in its terminal (waiting on the user) */
+  state: string;
+  why: string;
+  since: string;
+}
 /** update.plan's answer (galaxia/cli/update.py's `plan`, the platform's additions) */
 export interface Plan {
   can: boolean;
@@ -98,6 +111,8 @@ export interface Plan {
   clients?: PlanClient[];
   /** no home on this machine: its clients alone restart (a plan read through a client's window is its server's) */
   homeless?: boolean;
+  /** (step 32.3a) the runs still on the old rule, or not started again with a run token (none: an older platform's) */
+  old_rule?: OldRuleRun[];
   install: { python: boolean; packages: boolean };
   running: Progress | null;
   agents: PlanAgent[];

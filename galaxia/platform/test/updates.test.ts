@@ -1,5 +1,6 @@
-// updates/ on fake jobs: update.plan runs `galaxia update --plan --json` and adds the home's open agents and the apps
-// with a newer commit (labels and windows open from the catalog), asked anew each time; update.start runs `--start`
+// updates/ on fake jobs: update.plan runs `galaxia update --plan --json` and adds the home's open agents, the apps
+// with a newer commit (labels and windows open from the catalog) and the runs still on the old rule (step 32.3a: the
+// agent service's `old_rule`, named; none from one of before that answers it not), asked anew each time; update.start runs `--start`
 // with what was asked, refusing what is no commit or no app's name; update.progress reads <home>/run/update.json.
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -12,7 +13,15 @@ import { Updates } from "../src/updates/updates.ts";
 
 const PLAN = { can: true, why_not: null, up_to_date: false, target: { commit: "abcdef0123456789" }, restarts: [] };
 
-function made(answer: (argv: readonly string[]) => Partial<Ran> = () => ({ stdout: JSON.stringify(PLAN) })) {
+const OLD_RULE = [
+  { agent: "a2", group: "g", state: "waiting", why: "", since: "2026-12-07T00:00:00+00:00" },
+  { agent: "c9", group: "g", state: "kept", why: "started outside", since: "2026-12-07T00:00:00+00:00" },
+];
+
+function made(
+  answer: (argv: readonly string[]) => Partial<Ran> = () => ({ stdout: JSON.stringify(PLAN) }),
+  oldRule: () => unknown = () => OLD_RULE,
+) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "updates-"));
   const ran: { argv: readonly string[]; o: JobOptions }[] = [];
   const jobs: Jobs = {
@@ -38,6 +47,7 @@ function made(answer: (argv: readonly string[]) => Partial<Ran> = () => ({ stdou
     },
     agents: {
       call: async (op) => {
+        if (op === "old_rule") return oldRule();
         assert.equal(op, "agents");
         return [
           { agent: "a1", name: "one", group: "g", status: "running" },
@@ -67,6 +77,18 @@ describe("updates", () => {
       { name: "notes", label: "Notes", commit: "c0ffee", open: 3 },
       { name: "slack", label: "Slack", commit: "beef", open: 0 },
     ]);
+  });
+
+  it("adds the runs still on the old rule, named, and none where the agent service answers no such call", async () => {
+    const got = (await made().answers["update.plan"](C, {})) as Record<string, unknown>;
+    assert.deepEqual(got.old_rule, [
+      { ...OLD_RULE[0], name: null },
+      { ...OLD_RULE[1], name: null },
+    ]);
+    const older = made(undefined, () => {
+      throw new Error("no op old_rule");
+    });
+    assert.deepEqual(((await older.answers["update.plan"](C, {})) as Record<string, unknown>).old_rule, []);
   });
 
   it("asks the command anew each time: the tests' plan only where asked", async () => {

@@ -6,8 +6,10 @@
 //
 //     update.plan {tests?}            the command's plan (`--plan --json`: its repository fetched first; `tests`, the
 //                                     go-live check's plan too -- slower, it readies the check's worktree) with the
-//                                     home's open `agents` [{agent, name, group, status}] and the `apps` from git with
-//                                     a newer commit [{name, label, commit, open}]. Asked anew each time (Settings
+//                                     home's open `agents` [{agent, name, group, status}], the `apps` from git with
+//                                     a newer commit [{name, label, commit, open}], and (step 32.3a) the runs still
+//                                     on the old rule, or not started again with a run token, `old_rule` [{agent,
+//                                     name, group, state, why, since}] (AgentAPI's). Asked anew each time (Settings
 //                                     asks as its Update is pressed): never an answer of before, which a push since
 //                                     would make wrong.
 //     update.start {to, force?, apps?}   the update to commit `to` started (`--start`: in a session of its own, so it
@@ -75,14 +77,32 @@ export class Updates {
     }
   }
 
-  /** The plan (module doc): the command's, then the home's agents and the apps with a newer commit. */
+  /** The plan (module doc): the command's, then the home's agents, the apps with a newer commit, and the runs still
+   * on the old rule (step 32.3a). */
   async plan(tests: boolean): Promise<Row> {
-    const [plan, agents, apps] = await Promise.all([
+    const [plan, agents, apps, oldRule] = await Promise.all([
       this.command(["--plan", ...(tests ? ["--tests"] : [])], tests ? WAIT.tests : WAIT.plan),
       this.agentsNow(),
       this.appsNewer(),
+      this.oldRuleNow(),
     ]);
-    return { ...plan, agents, apps };
+    const named = new Map(agents.map((a) => [String(a.agent), a.name]));
+    return {
+      ...plan,
+      agents,
+      apps,
+      old_rule: oldRule.map((r) => ({ ...r, name: named.get(String(r.agent)) ?? null })),
+    };
+  }
+
+  /** (step 32.3a) The runs still on the old rule, and those not started again with a run token (AgentAPI's
+   * `old_rule`); none where the agent service doesn't answer it (one of before 10.19). */
+  private async oldRuleNow(): Promise<Row[]> {
+    try {
+      return ((await this.p.agents.call("old_rule", {})) ?? []) as Row[];
+    } catch {
+      return [];
+    }
   }
 
   private async agentsNow(): Promise<Row[]> {

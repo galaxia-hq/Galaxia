@@ -344,6 +344,45 @@ describe("Settings' Update, in the logo's menu", () => {
     expect(q<HTMLButtonElement>("#update-go")!.disabled).toBe(true);
   });
 
+  it("lists the agents without a run token, each with what that means and why, and nothing where there are none", async () => {
+    const since = "2026-12-07T00:00:00+00:00";
+    let oldRule = [
+      { agent: "a1aaaaaaaaaa", name: "Writer", group: "g", state: "waiting", why: "", since },
+      { agent: "c9cccccccccc", name: null, group: "g", state: "kept", why: "started outside Galaxia", since },
+      { agent: "f0ffffffffff", name: "Tests", group: "g", state: "failed", why: "claude is not installed", since },
+      {
+        agent: "d1dddddddddd",
+        name: "Codex",
+        group: "g",
+        state: "asking",
+        why: "waiting on you in its terminal: Update available",
+        since,
+      },
+    ];
+    fakeGalaxia({
+      answers: {
+        "update.progress": () => null,
+        "update.plan": () => planOf({ up_to_date: true, apps: [], backends: [], stops: [], old_rule: oldRule }),
+      },
+    });
+    draw();
+    act(() => q<HTMLButtonElement>("#update-btn")!.click());
+    await flush();
+    expect(q("[data-old-rule] h4")!.textContent).toBe("Agents from before run tokens");
+    expect([...q("[data-old-rule]")!.querySelectorAll("li")].map((li) => li.textContent)).toEqual([
+      "Writer. Starts again with a run token once its turn is over, its conversation kept.",
+      "c9cccccc. Keeps the old rule until it ends. Started outside Galaxia.",
+      "Tests. Its terminal didn't start again with a run token. Claude is not installed.",
+      "Codex. Started again with a run token. Waiting on you in its terminal: Update available.",
+    ]);
+    act(() => q<HTMLButtonElement>("#update-btn")!.click()); // (closed)
+    resetUpdate();
+    oldRule = [];
+    act(() => q<HTMLButtonElement>("#update-btn")!.click());
+    await flush();
+    expect(q("[data-old-rule]")).toBeNull();
+  });
+
   it("says why Galaxia can't update", async () => {
     fakeGalaxia({
       answers: {

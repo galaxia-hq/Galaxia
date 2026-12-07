@@ -89,6 +89,7 @@ function Planned() {
         </div>
       ) : null}
       <Apps plan={plan} ticked={ticked} />
+      <OldRuleSaid plan={plan} />
       {error ? <p className="cfg-note err">{error}</p> : null}
       <div className="upd-go">
         {galaxiaToo ? (
@@ -153,6 +154,36 @@ function ClientsSaid({ plan }: { plan: Plan }) {
         </li>
       ))}
     </>
+  );
+}
+
+/** What each state of a run on the old rule means (step 32.3a), for the user to act on. */
+const OLD_RULE_SAID: Record<string, string> = {
+  waiting: "starts again with a run token once its turn is over, its conversation kept",
+  kept: "keeps the old rule until it ends",
+  failed: "its terminal didn't start again with a run token",
+  starting: "started again with a run token, coming up in its terminal",
+  asking: "started again with a run token",
+};
+
+/** (step 32.3a) The runs from before run tokens: those that still run without one, those started again with one and
+ * not ready yet (at a menu or a dialog: waiting on the user), and those that could not be started again -- each named,
+ * with what it means and why. */
+function OldRuleSaid({ plan }: { plan: Plan }) {
+  const runs = plan.old_rule ?? [];
+  if (!runs.length) return null;
+  return (
+    <div className="upd-closes" data-old-rule="">
+      <h4>Agents from before run tokens</h4>
+      <ul>
+        {runs.map((r) => (
+          <li key={r.agent} data-old-rule-agent={r.agent} data-state={r.state}>
+            <b>{r.name || r.agent.slice(0, 8)}.</b> {upper(OLD_RULE_SAID[r.state] ?? r.state)}.
+            {r.why ? <> {upper(r.why)}.</> : null}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

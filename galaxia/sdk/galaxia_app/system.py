@@ -954,7 +954,12 @@ class SystemUpdate(parts.Part):
         everything}, null where it can't tell), running (an update under way: its progress)} -- and, of the home,
         `agents` [{agent, name, group, status}] (each open agent: those a full restart ends; those running, whose
         reply a hook server's restart may cut) and `apps` [{name, label, commit, open}] (each app from git with a
-        newer commit, and how many of its windows are open) (capability `manage_apps`)"""
+        newer commit, and how many of its windows are open) -- and (step 32.3a) `old_rule` [{agent, name, group,
+        state, why, since}] (the runs still on the old rule, answered as they say with no run token: waiting,
+        started again with one once their turn is over; kept, started outside the agent service, until they end;
+        starting, started again with one and not ready yet; asking, started again and at a menu or a dialog in its
+        terminal, waiting on the user; and failed, not started again: AgentAPI's `old_rule`) (capability
+        `manage_apps`)"""
         return self._call("update.plan", {"tests": tests})
 
     def start(self, to: str, force: Optional[bool] = None, apps: Optional[List[Any]] = None) -> Dict[str, Any]:
