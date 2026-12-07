@@ -433,13 +433,15 @@ def headless_command(s: Agent, resume: bool, own: Callable[[Agent], str], extra:
 
 def terminal_command(s: Agent, resume: bool, fullscreen: bool, prompt: Optional[str], typed_later: bool,
                      own: Callable[[Agent], str], extra: Callable[[Agent], List[str]], told: Optional[str] = None,
-                     token: Optional[str] = None
+                     token: Optional[str] = None, there: bool = False
                      ) -> Tuple[List[str], Dict[str, str], List[str], Optional[str], Optional[str]]:
     """What its harness's class launches the agent `s` in a terminal with, its own interactive UI: in its
     classic screen, or with `fullscreen` the screen its settings choose; resuming it (`resume`); `prompt` its first
     message on its command line, unless it is typed in later (`typed_later`); its folder trusted ahead where the config
     says (`trusts_folders`); what its role tells it (`told`: `instructions`); its run's token in its environment
-    (`token`: `actor_env`). -> (its arguments, the environment, the
+    (`token`: `actor_env`). `there` (32.3c2): a run on a client, whose folder is trusted there, by the launch made
+    there (launch_there.py's `launch`) -- its harness's settings file is that machine's -- never here. -> (its
+    arguments, the environment, the
     part of them that is its first message, what its role tells it, why its folder could not be trusted ahead). SessionError for a harness there is no class for."""
     h = harnesses.get(s.harness)               # its own options: the harness's (its class's `command`)
     if h is None:
@@ -450,7 +452,7 @@ def terminal_command(s: Agent, resume: bool, fullscreen: bool, prompt: Optional[
               if k not in ptys.OUTER_TERMINAL and k not in screen},
            "TERM": "xterm-256color", "COLORTERM": "truecolor", **{k: v for k, v in screen.items() if v is not None}}
     trusted, untrusted = [], None                # its folder trusted: no question first, holding back its message
-    if trusts_folders():
+    if trusts_folders() and not there:
         try:
             trusted = h.trust(s.cwd, env)
         except (harnesses.TrustError, OSError) as exc:

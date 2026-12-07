@@ -32,7 +32,7 @@ def written(facts):
 
 class ContractTest(unittest.TestCase):
     def test_every_harness_has_a_driver_and_only_those_with_a_protocol_steer_and_interrupt(self):
-        self.assertEqual(contract.VERSION, "8")
+        self.assertEqual(contract.VERSION, "9")
         for name, kind, more in (("claude", "StreamDriver", True), ("codex", "AppServerDriver", True),
                                  ("antigravity", "Driver", False)):
             with self.subTest(name):

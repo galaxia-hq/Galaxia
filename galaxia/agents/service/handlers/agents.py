@@ -106,11 +106,15 @@ class AgentsCalls:
                 made = self.parts.coordination.start(spec.group, spec.cwd or None, harness, spec.model,
                                                      alone=spec.alone)
             elif spec.alone:
+                if spec.machine:
+                    raise Refused("an agent on its own is started on the home: start it in a group to place it on "
+                                  "a client (32.3c2)")
                 made = self.parts.organization.start_alone(started, spec.group, spec.cwd, harness, spec.permission_mode,
                                                            spec.model)
             else:
+                there: Dict[str, Any] = {"machine": spec.machine} if spec.machine else {}   # (10.21) none: the home
                 made = started.create(spec.group, spec.cwd, spec.permission_mode, harness=harness, model=spec.model,
-                                      role=spec.role)
+                                      role=spec.role, **there)
         rules = harnesses.get(made.harness)
         return Started(agent=made.id, v=self._version(), machine=rules is not None and bool(rules.machine_route))
 

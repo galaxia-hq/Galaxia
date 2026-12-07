@@ -104,6 +104,35 @@ class CarriedTest(unittest.TestCase):
                           "never another node's")
 
 
+class PythonScriptTest(unittest.TestCase):
+    """(32.3c2) The script a client's server starts an agent's run there by: this client's Python, its checkout."""
+
+    def test_it_runs_this_checkout_s_python_with_nothing_of_the_caller_s_path(self):
+        tmp = tempfile.mkdtemp(prefix="gx-pyscript-")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        path = C.write_python(tmp, "srv")
+        self.assertEqual(path, os.path.join(C.node_folder(tmp, "srv"), "run", "bin", "galaxia-python"))
+        self.assertEqual(os.stat(path).st_mode & 0o777, 0o700)
+        got = subprocess.run([path, "-c", "import galaxia, os, sys; print(os.path.dirname(os.path.dirname("
+                              "os.path.abspath(galaxia.__file__)))); print(sys.executable)"],
+                             capture_output=True, text=True, env={"PATH": "/usr/bin:/bin", "PYTHONPATH": "/elsewhere"},
+                             timeout=60)
+        self.assertEqual(got.returncode, 0, got.stderr)
+        self.assertEqual(got.stdout.split("\n")[:2], [C.CHECKOUT, sys.executable])
+        command = os.path.join(os.path.dirname(path), "galaxia")
+        self.assertEqual(os.stat(command).st_mode & 0o777, 0o755, "`galaxia` beside it, for a run here")
+        got = subprocess.run([command, "--help"], capture_output=True, text=True, env={"PATH": "/usr/bin:/bin"},
+                             timeout=60)
+        self.assertEqual(got.returncode, 0, got.stderr)
+
+    def test_a_python_without_the_agent_layer_s_packages_is_said(self):
+        self.assertIsNone(C.agent_layer_missing(), "this checkout's own venv has them")
+        with unittest.mock.patch.object(C, "AGENT_NEEDS", ("galaxia_no_such_module",)):
+            why = C.agent_layer_missing()
+        self.assertIn("galaxia_no_such_module", why or "")
+        self.assertIn("pip install -e .", why or "")
+
+
 class DialedTest(unittest.TestCase):
     def test_a_machine_reached_the_way_back_is_a_client_that_dialed_in(self):
         back = {"name": "mac1", "reach": ["/g/.venv/bin/python", "-m", "galaxia.core.link.back", "/s", "python3"],

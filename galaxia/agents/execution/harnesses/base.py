@@ -704,6 +704,11 @@ class LauncherBase:
     #: The environment variables its launch points at its hook server (its API's base URL): one a process's own
     #: environment has pointing at a hook server is a session's of it, not passed on to an agent the platform starts.
     hooked_env: Tuple[str, ...] = ()
+    #: (contract 9, step 32.3c2) Whether a run of it can be placed on a client -- launched there by the client's own
+    #: Galaxia (runtime/launch_there.py), its relay there, its machine tools at that relay's route: only a harness
+    #: whose launch was made to work there says so. Read through the runtime's on_machine.py, never by its name.
+    on_clients: bool = False
+
     def launch(self, run: "Run", settings: Dict[str, Any], home: str) -> "Launch":
         """The command and environment that run it once (launching.py's `Run` -> `Launch`), with what it is told
         to start first (its hook server) started; launching.LaunchError where it cannot be set up. A harness this has

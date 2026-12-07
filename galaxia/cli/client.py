@@ -176,6 +176,10 @@ def connect(server: str, reach: List[str], as_name: Optional[str], home: Optiona
     finally:
         mc.rpc.close()
     C.put_mark(folder, server, named, carry, commit, endpoints_said=chosen)
+    C.write_python(folder, server)                  # (32.3c2: what its server runs an agent's run here by)
+    missing = C.agent_layer_missing()
+    if missing and carry:
+        print(f"No agent can run here yet: {missing}", flush=True)
     if carry:
         if not _sockets(folder, server):
             say(f"the Galaxia home on {server} did not say where its services are (too old a Galaxia there?): "
@@ -291,6 +295,7 @@ def restart(names: List[str], changed: bool, under: Optional[str] = None) -> int
                 say(f"the client of {server} runs from {ran}: `galaxia client restart` there restarts it")
                 code = 1
             continue
+        C.write_python(folder, server)              # (32.3c2: this checkout's, as it runs from now on)
         plan = C.stale(folder, repo, target, parts) if changed else _whole(folder, server)
         if plan is None:
             C.mark_commit(folder, target)

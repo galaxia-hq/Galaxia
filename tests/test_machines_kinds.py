@@ -527,6 +527,29 @@ class CopyingTest(unittest.TestCase):
         with self.assertRaises(rpc.Invalid):
             copying.copy_in(run.Runner(), K.HERE, self.folder, "relative/dest")
 
+    def test_a_copy_says_the_commit_it_was_copied_from(self):
+        """(32.3c2) A copy `serve` makes is no git checkout: the commit its source was at goes with it, so that its
+        clients' commits can be checked against it (client.py's commit_of); a folder with neither says none."""
+        from galaxia.core.machines import client
+        self.write("a.py", "print(1)\n")
+        subprocess.run(["git", "init", "-q", self.folder], check=True)
+        subprocess.run(["git", "-C", self.folder, "add", "a.py"], check=True)
+        subprocess.run(["git", "-C", self.folder, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "a"],
+                       check=True)
+        made = client.commit_of(self.folder)
+        self.assertRegex(made or "", r"^[0-9a-f]{40}$")
+        dest = tempfile.mkdtemp(prefix="gx-mk-dest-")
+        self.addCleanup(shutil.rmtree, dest, True)
+        got = copying.copy_in(run.Runner(), K.HERE, self.folder, os.path.join(dest, "in"),
+                              extra={client.COMMIT_FILE: (made + "\n").encode()})
+        self.assertEqual((got["how"], got["files"]), ("git", 2))
+        self.assertFalse(os.path.exists(os.path.join(dest, "in", ".git")))
+        self.assertEqual(client.commit_of(os.path.join(dest, "in")), made)
+        self.assertIsNone(client.commit_of(dest))                               # (neither git nor the file)
+        with open(os.path.join(dest, client.COMMIT_FILE), "w") as fh:
+            fh.write("not a commit\n")
+        self.assertIsNone(client.commit_of(dest))
+
 
 class ProbeTest(unittest.TestCase):
     def test_python_here_tested_for_real(self):

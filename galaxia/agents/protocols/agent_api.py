@@ -1,4 +1,4 @@
-"""agent_api 10.20's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
+"""agent_api 10.21's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -22,7 +22,7 @@ from galaxia.utils import rpc
 from galaxia.agents.model.plain import Base, new_dict, new_list, plain, typed
 
 INTERFACE = "agent_api"
-VERSION = "10.20"
+VERSION = "10.21"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -415,6 +415,10 @@ class StartSpec(Base):
     platform's to record, no role here"""
     alone: bool = False
     """in a group of its own from its start, run under `group`"""
+    machine: Optional[str] = None
+    """(10.21, step 32.3c2) the client its runs run on -- a machine machines.list names, with a window and its
+    endpoints, on the server's commit -- its `cwd` a path there; none (or "local"): the home, as before. Claude Code and
+    Codex alone; refused, in plain words, where it can't run there"""
     contributions: Optional[Contributions] = None
 
 
@@ -879,6 +883,8 @@ class SessionRow(TypedDict):
     """the agent layer's own role of it: "coordinator", or none (an app's own agent is the platform's to record: its app
     host's)"""
     harness_id: Optional[str]
+    machine: Optional[str]
+    """(10.21, step 32.3c2) the client its runs run on; none: the home"""
     queued: NotRequired[List[str]]
     """the runtime's: its messages waiting for its turn's end"""
     terminal: NotRequired[bool]

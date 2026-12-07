@@ -5,11 +5,20 @@ for before the agent's terminal is there (galaxia/agents/execution/harnesses/lau
 harness's: what is typed in meanwhile waits there for it.
 
     python -I -S later.py <fd>
+    python -m galaxia.agents.execution.runtime.drivers.later --socket <path>     (32.3c2: a run on a client)
+    python -m galaxia.agents.execution.runtime.drivers.later --launch <node> <name>
+                                         (the same, at core/home.py's `launch_socket`: worked out on the client)
 
 It reads the launch from `fd` -- JSON, {"argv", "env"}, or {"error"} -- to its end, then execs `argv` in `env` (the
 same process: its pid is the harness's), or, given an error, says it ("ag: <error>", on its stderr: its terminal, or
 its agent's log) and exits 1. Nothing to read (the platform gone before the launch was done): it exits 0. Standard
-library only, and no site: it is the first thing of the harness's process."""
+library only, and no site: it is the first thing of the harness's process.
+
+ON A CLIENT (DESIGN.md, 32.3c2) no pipe crosses the link, so it listens on `path` instead -- a Unix socket, 0600, in a
+0700 folder of the client's node folder (run/launch/) -- and reads the launch from the one connection it takes there:
+the launch helper's on that machine (harnesses/on_machine.py), which made the launch there. The socket is removed once
+taken. Nothing in SOCKET_WAIT seconds (the server gone before the launch was done): it exits 0, as with nothing to
+read."""
 
 import json
 import os
@@ -18,9 +27,42 @@ import time
 from typing import Any, Dict, List
 
 SAID = 0.2                               # how long a launch that failed waits, once it has said why, before it ends
+SOCKET_WAIT = 600.0                      # (on a client) how long it waits for its launch to come to its socket
+
+
+def taken(path: str, wait: float = SOCKET_WAIT) -> int:
+    """(32.3c2) The one connection made to `path` -- a socket made here, 0600 in a 0700 folder -- as a file descriptor
+    to read the launch from; -1: none came within `wait` seconds. The socket is removed either way."""
+    import socket
+    os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+    try:
+        os.unlink(path)
+    except FileNotFoundError:
+        pass
+    server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    old = os.umask(0o177)
+    try:
+        server.bind(path)
+    finally:
+        os.umask(old)
+    server.listen(1)
+    server.settimeout(wait)
+    try:
+        conn, _ = server.accept()
+    except (socket.timeout, OSError):
+        return -1
+    finally:
+        server.close()
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+    return conn.detach()
 
 
 def main(fd: int) -> int:
+    if fd < 0:                           # (no launch came to its socket)
+        return 0
     chunks: List[bytes] = []
     while True:
         try:
@@ -104,4 +146,9 @@ class Later:
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--socket"]:
+        sys.exit(main(taken(sys.argv[2])))
+    if sys.argv[1:2] == ["--launch"]:                    # (32.3c2: NODE NAME -- its socket worked out here)
+        from galaxia.core import home as homes
+        sys.exit(main(taken(homes.launch_socket(sys.argv[2], sys.argv[3]))))
     sys.exit(main(int(sys.argv[1])))

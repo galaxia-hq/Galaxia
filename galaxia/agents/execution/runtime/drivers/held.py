@@ -19,10 +19,19 @@ the drivers hold them themselves, as before (the runtime's ptys, subprocess).
                               restart goes on where the last left off
     Detached                  the supervisor's connection ended under a reader: the agent service stopping (its agents
                               go on in the supervisor), or the supervisor gone -- what the process did is not recorded
+
+ON A CLIENT (DESIGN.md, 32.3c2): each of these takes `machine` -- the client a run runs on (Agent's `machine`) -- and
+then goes to that machine's supervisor, through the machines service's socket for it (runtime/on_machine.py's There:
+this process's own token, so it reaches what it started there). A Held there whose connection ends -- the link down,
+not this process stopping -- is not let go: its reader waits for the link (`AWAY`, backing off to AWAY_MOST) and goes
+on from where it had read, the process having run on there meanwhile; what is typed meanwhile is refused, in plain
+words (the machine is not reachable now), never lost unsaid.
 """
 
+import dataclasses
 import errno
 import subprocess
+import time
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, Iterator, List, Optional, Self, Tuple
 
@@ -32,6 +41,7 @@ from galaxia.utils.terminal import ptys
 from .terminal import Terminal
 
 WAIT = 30.0                       # a read of a ring waits this long for output, then asks again
+AWAY, AWAY_MOST = 1.0, 15.0       # (a run on a client) its link down: tried again after this, doubling to that
 KINDS = TERMINAL, HEADLESS = ("terminal", "headless")
 
 
@@ -49,6 +59,7 @@ class Listing:
     since: Optional[float] = None  # when its agent began having it
     read: int = 0
     headless: str = ""             # a headless agent's way (sessions.py's `headless_of`): a process a session, or a turn
+    machine: Optional[str] = None  # (32.3c2) the client whose supervisor holds it; None: the home's
 
     @classmethod
     def of(cls, listed: Dict[str, Any]) -> "Listing":
@@ -66,8 +77,17 @@ class Detached(Exception):
     """The supervisor's connection ended: this process lets go of its agents, which go on (module doc)."""
 
 
-def client() -> Optional[sv.Client]:
-    return sv.current()
+def client(machine: Optional[str] = None) -> Optional[sv.Client]:
+    """The supervisor that holds this process's agents on `machine` (None: the home's own); None where none can be
+    reached now (on a client: the link down, or no supervisor here to reach it by)."""
+    if not machine:
+        return sv.current()
+    from galaxia.agents.execution.runtime import on_machine
+    from galaxia.agents.execution.runtime.errors import SessionError
+    try:
+        return on_machine.There(machine).client()
+    except SessionError:
+        return None
 
 
 def active() -> bool:
@@ -75,12 +95,14 @@ def active() -> bool:
 
 
 def spawn(argv: List[str], env: Dict[str, str], cwd: str, labels: Dict[str, Any], size: Optional[Tuple[int, int]] = None,
-          log: Optional[str] = None, keep_fd: Optional[int] = None) -> Dict[str, Any]:
+          log: Optional[str] = None, keep_fd: Optional[int] = None, machine: Optional[str] = None) -> Dict[str, Any]:
     """The supervisor's process for `argv` -> its listing {name, pid, seq}: a terminal of `size` (cols, rows), or pipes
-    (its stdin held, its stdout a ring, its stderr appended to `log`). OSError where it cannot be started."""
-    c = client()
+    (its stdin held, its stdout a ring, its stderr appended to `log`) -- on `machine` (module doc; None: the home's).
+    OSError where it cannot be started."""
+    c = client(machine)
     if c is None:
-        raise OSError(errno.ENOTCONN, "no supervisor holds this process's agents")
+        raise OSError(errno.ENOTCONN, f"{machine} is not reachable now" if machine else
+                      "no supervisor holds this process's agents")
     spec: Dict[str, Any] = {"argv": list(argv), "env": sv.without_own(dict(env)), "cwd": cwd, "labels": dict(labels)}
     if size is not None:
         spec["terminal"] = {"cols": int(size[0]), "rows": int(size[1])}
@@ -94,9 +116,10 @@ def spawn(argv: List[str], env: Dict[str, str], cwd: str, labels: Dict[str, Any]
         raise OSError(errno.EIO, f"the supervisor did not start it: {exc}") from None
 
 
-def held() -> Dict[str, List[Listing]]:
-    """The agents' processes the supervisor holds for this process, by session: each its Listing, the newest last."""
-    c = client()
+def held(machine: Optional[str] = None) -> Dict[str, List[Listing]]:
+    """The agents' processes the supervisor holds for this process, by session: each its Listing, the newest last --
+    on `machine` (None: the home's)."""
+    c = client(machine)
     if c is None:
         return {}
     out: Dict[str, List[Listing]] = {}
@@ -106,13 +129,13 @@ def held() -> Dict[str, List[Listing]]:
         return {}
     for p in sorted(map(Listing.of, listed), key=lambda p: p.started):
         if p.kind in KINDS and p.session:
-            out.setdefault(p.session, []).append(p)
+            out.setdefault(p.session, []).append(dataclasses.replace(p, machine=machine or None))
     return out
 
 
-def let_go(name: str) -> None:
+def let_go(name: str, machine: Optional[str] = None) -> None:
     """A process held for no session now: stopped, and forgotten once it has ended."""
-    c = client()
+    c = client(machine)
     if c is None:
         return
     try:
@@ -123,16 +146,29 @@ def let_go(name: str) -> None:
         pass
 
 
-def _call(do: Callable[[sv.Client], Any]) -> Any:
-    c = client()
+def _call(do: Callable[[sv.Client], Any], machine: Optional[str] = None) -> Any:
+    c = client(machine)
     if c is None:
+        if machine:
+            raise OSError(errno.EHOSTUNREACH, f"{machine} is not reachable now: try again once its link is back "
+                                              f"(Settings -> Machines)")
         raise OSError(errno.EBADF, "the terminal is gone: no supervisor")
     try:
         return do(c)
     except sv.Gone as exc:
+        if machine:
+            _lost(machine)
+            raise OSError(errno.EHOSTUNREACH, f"{machine} is not reachable now ({exc}): try again once its link is "
+                                              f"back (Settings -> Machines)") from None
         raise OSError(errno.EBADF, f"the terminal is gone: {exc}") from None
     except sv.Refused as exc:
         raise OSError(errno.EBADF, str(exc)) from None
+
+
+def _lost(machine: str) -> None:
+    """`machine`'s supervisor client let go of: made again at its next use (its link back)."""
+    from galaxia.agents.execution.runtime import on_machine
+    on_machine.forget(machine)
 
 
 class Held(ptys.Pty):
@@ -141,11 +177,12 @@ class Held(ptys.Pty):
 
     held_name = ""
     held_seq = 0
+    held_machine: Optional[str] = None  # (32.3c2) the client it runs on; None: the home
     held_code: Optional[int] = None     # its exit code, once read to its end
     held_after: Optional[int] = None    # its exit code, told with the last bytes it printed: said at the next read
 
-    def bind(self, name: str, seq: int = 0) -> Self:
-        self.held_name, self.held_seq = name, seq
+    def bind(self, name: str, seq: int = 0, machine: Optional[str] = None) -> Self:
+        self.held_name, self.held_seq, self.held_machine = name, seq, machine or None
         return self
 
     def use_fd(self, act: Callable[[int], Any]) -> Any:
@@ -154,17 +191,17 @@ class Held(ptys.Pty):
     def write(self, data: bytes) -> None:
         if self.closed:
             raise OSError(errno.EBADF, "the terminal is gone")
-        _call(lambda c: c.input(self.held_name, bytes(data)))
+        _call(lambda c: c.input(self.held_name, bytes(data)), self.held_machine)
 
     def size(self) -> Tuple[int, int]:
-        return _call(lambda c: c.size(self.held_name))
+        return _call(lambda c: c.size(self.held_name), self.held_machine)
 
     def set_size(self, cols: int, rows: int) -> None:
-        _call(lambda c: c.resize(self.held_name, cols, rows))
+        _call(lambda c: c.resize(self.held_name, cols, rows), self.held_machine)
 
     def _signal(self, sig: str) -> None:
         try:
-            _call(lambda c: c.signal(self.held_name, sig))
+            _call(lambda c: c.signal(self.held_name, sig), self.held_machine)
         except OSError:
             pass
 
@@ -179,6 +216,8 @@ class Held(ptys.Pty):
         """What it printed next, after `held_seq`, waiting up to `wait`; b"" with `held_code` set once it has ended.
         Detached: the connection ended. Where what was after `held_seq` is gone (a reader that starts at the ring's
         start, or fell behind it), what is kept here starts over there."""
+        if self.held_machine:
+            return self._take_there(wait)
         c = client()
         if c is None:
             raise Detached("no supervisor")
@@ -189,6 +228,31 @@ class Held(ptys.Pty):
         except sv.Refused:                              # not held there now (collected): over
             self.held_code = -1 if self.held_code is None else self.held_code
             return b""
+        return self._taken(data, start, end, code)
+
+    def _take_there(self, wait: float) -> bytes:
+        """`_take` for a run on a client (module doc): its link down, waited for -- backing off from AWAY to
+        AWAY_MOST -- and gone on from where it had read; Detached only where this process lets go of its agents."""
+        machine = str(self.held_machine)
+        away = AWAY
+        while True:
+            c = client(machine)
+            if c is not None:
+                try:
+                    data, start, end, _reset, code = c.output(self.held_name, self.held_seq, wait=wait)
+                    return self._taken(data, start, end, code)
+                except sv.Gone:
+                    _lost(machine)
+                except sv.Refused:                     # not held there now (collected): over
+                    self.held_code = -1 if self.held_code is None else self.held_code
+                    return b""
+            if sv.current() is None:
+                raise Detached("this process's supervisor is gone")
+            time.sleep(away)
+            away = min(away * 2, AWAY_MOST)
+
+    def _taken(self, data: bytes, start: int, end: int, code: Optional[int]) -> bytes:
+        """What `output` answered, kept (`_take`'s rest)."""
         if start != self.held_seq:
             with self.changed:
                 self.out.clear()
@@ -218,7 +282,7 @@ class Held(ptys.Pty):
     def finish(self) -> int:
         """Its end, once all it printed is read: its exit code, as the supervisor kept it, and it forgotten there."""
         code = self.held_code
-        c = client()
+        c = client(self.held_machine)
         if c is not None:
             try:
                 if code is None:
@@ -264,7 +328,7 @@ class _Input:
     def flush(self) -> None:
         if self.buf:
             data, self.buf = "".join(self.buf).encode("utf-8"), []
-            _call(lambda c: c.input(self.proc.name, data))
+            _call(lambda c: c.input(self.proc.name, data), self.proc.machine)
 
     def close(self) -> None:
         if self.closed:
@@ -274,7 +338,7 @@ class _Input:
         finally:
             self.closed = True
             try:
-                _call(lambda c: c.close_input(self.proc.name))
+                _call(lambda c: c.close_input(self.proc.name), self.proc.machine)
             except OSError:
                 pass
 
@@ -287,7 +351,7 @@ class _Lines:
         self.proc, self.seq = proc, seq
 
     def __iter__(self) -> Iterator[str]:
-        held = Held(self.proc.pid, -1).bind(self.proc.name, self.seq)
+        held = Held(self.proc.pid, -1).bind(self.proc.name, self.seq, self.proc.machine)
         buf: bytes = b""
         while True:
             data = held.read()
@@ -299,7 +363,7 @@ class _Lines:
                 self.seq = held.held_seq - len(buf)
                 yield line.decode("utf-8", "replace") + "\n"
                 try:
-                    _call(lambda c: c.label(self.proc.name, {"read": self.seq}))
+                    _call(lambda c: c.label(self.proc.name, {"read": self.seq}), self.proc.machine)
                 except OSError:
                     pass
         if buf:
@@ -313,8 +377,8 @@ class _Lines:
 class HeldProc:
     """A headless agent's process the supervisor holds: what the headless driver uses of a Popen (module doc)."""
 
-    def __init__(self, name: str, pid: int, read: int = 0):
-        self.name, self.pid = name, pid
+    def __init__(self, name: str, pid: int, read: int = 0, machine: Optional[str] = None):
+        self.name, self.pid, self.machine = name, pid, machine or None
         self.returncode: Optional[int] = None
         self.stdin = _Input(self)
         self.stdout = _Lines(self, read)
@@ -324,7 +388,7 @@ class HeldProc:
 
     def wait(self, timeout: Optional[float] = None) -> int:
         if self.returncode is None:
-            c = client()
+            c = client(self.machine)
             code = None
             if c is not None:
                 try:
@@ -336,7 +400,7 @@ class HeldProc:
                     raise subprocess.TimeoutExpired(self.name, timeout)
                 code = -1
             self.returncode = code
-        c = client()
+        c = client(self.machine)
         if c is not None:
             try:
                 c.collect(self.name)
@@ -346,7 +410,7 @@ class HeldProc:
 
     def _signal(self, sig: str) -> None:
         try:
-            _call(lambda c: c.signal(self.name, sig, group=False))
+            _call(lambda c: c.signal(self.name, sig, group=False), self.machine)
         except OSError:
             pass
 

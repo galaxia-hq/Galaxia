@@ -143,7 +143,8 @@ paths = ["galaxia/agents/execution/__init__.py", "galaxia/agents/execution/runti
 deps = [
   "agents.context", "agents.context.sources", "agents.context.store", "agents.harness.stub", "agents.harnesses",
   "agents.knowledge", "agents.model", "agents.organization", "agents.protocols", "agents.settings", "agents.shared",
-  "agents.context_client", "core", "core.log", "utils", "utils.processes", "utils.rpc", "utils.terminal",
+  "agents.context_client", "core", "core.log", "core.machines.kept", "utils", "utils.processes", "utils.rpc",
+  "utils.terminal",
 ]
 
 [parts."agents.model_calls"]
@@ -255,7 +256,17 @@ paths = ["galaxia/core/link/"]
 # the machines, their links kept up, and the bundle a machine is sent -- the supervisor, its terminal library and the
 # link's far end, read as files (not imported): a change to them is the bundle's
 paths = ["galaxia/core/machines/"]
-deps = ["contract.machines", "core", "core.link", "core.services", "core.supervisor", "utils.rpc", "utils.terminal"]
+deps = [
+  "contract.machines", "core", "core.link", "core.machines.kept", "core.services", "core.supervisor", "utils.rpc",
+  "utils.terminal",
+]
+
+[parts."core.machines.kept"]
+# (32.3c2) what is kept on disk of the machines listed (machines.json) and of this machine's clients (their folders
+# and marks): read by the agent runtime too, to place a run on a client -- apart, so that a change to the machines
+# service restarts no agent service
+paths = ["galaxia/core/machines/store.py", "galaxia/core/machines/client.py"]
+deps = ["core"]
 
 [parts."utils"]
 paths = ["galaxia/utils/"]
@@ -276,8 +287,8 @@ paths = ["galaxia/utils/terminal/"]
 paths = ["galaxia/cli/"]
 deps = [
   "agents.context", "agents.harnesses", "agents.model", "agents.model_calls", "agents.protocols", "agents.service",
-  "agents.settings", "core", "core.link", "core.log", "core.machines", "core.services", "utils", "utils.processes",
-  "utils.rpc",
+  "agents.settings", "core", "core.link", "core.log", "core.machines", "core.machines.kept", "core.services", "utils",
+  "utils.processes", "utils.rpc",
 ]
 
 # ---------------------------------------------------------------------------------------------------- the platform (TypeScript)

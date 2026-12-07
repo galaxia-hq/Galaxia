@@ -12,7 +12,9 @@ shown the tools' own descriptions -- Codex's code mode -- so that the agent laye
 by that name, launch.py's `told_of_tools`: a harness written to 6 is told nothing more, as before; 8: the launcher's
 `named_session`, the arguments a run started outside the platform (`galaxia <harness>`) is given to open a new session
 of an id named for it, so its run's token is minted for that session at launch -- step 32.3a: a harness written to 7
-is still run, a new session of it started from a shell given no token).
+is still run, a new session of it started from a shell given no token; 9: the launcher's `on_clients`, whether a run of
+it can be placed on a client, launched there by the client's own Galaxia -- step 32.3c2: a harness written to 8 is
+not placed on one).
 
     launcher    how it is started: its arguments, its environment, its models, its settings      (the runtime)
     terminal    its screen and keys: its box, menus, permission prompts, answers, its rename command, headless
@@ -47,7 +49,7 @@ if TYPE_CHECKING:
     from .driver import Driver
     from .launching import Launch, Run
 
-VERSION = "8"
+VERSION = "9"
 
 
 class Launcher(Protocol):
@@ -56,6 +58,7 @@ class Launcher(Protocol):
     environment: Tuple[Tuple[str, str, str], ...]   # the variables it reads, their defaults and what each does
     hooked_env: Tuple[str, ...]
     session_env: Tuple[str, ...]
+    on_clients: bool                          # (9) a run of it can be placed on a client
 
     def command(self, session: str, resume: bool = False, model: Optional[str] = None, **kw) -> List[str]: ...
     def first_prompt(self, text: str) -> List[str]: ...

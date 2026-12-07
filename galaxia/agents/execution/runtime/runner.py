@@ -26,7 +26,9 @@ import contextlib
 import os
 import shlex
 import subprocess
+import sys
 import threading
+import uuid
 import time
 from typing import Any, Callable, Dict, List, Optional, TextIO, Tuple, TypeVar, cast
 
@@ -35,7 +37,8 @@ from galaxia.agents.execution.harnesses import driver as drive
 from galaxia.agents.model.agent import Agent, Answered, GroupId, HarnessName, Listed, RunPhase, SentMessage
 from galaxia.agents.model.ask import Asked, Choice
 from galaxia.agents.model.ports import ToolServer
-from galaxia.agents.execution.runtime import actions, answers, facts, launch, run_tokens, sessions
+from galaxia.agents.execution.runtime import actions, answers, facts, launch, on_machine, run_tokens, sessions
+from galaxia.core import home
 from galaxia.agents.execution.runtime.drivers import held
 from galaxia.agents.execution.runtime.drivers.headless import HeadlessAgent
 from galaxia.agents.execution.runtime.drivers.later import Later
@@ -437,6 +440,8 @@ class Runner:
                 a.proc.terminate()
             if a.reader is not None:
                 a.reader.join(timeout=5)
+        if s.machine and self.terminal is None:     # (32.3c2) its process there from before, taken back: never a second
+            self._take_back_there(s.machine)
         with self.lock:
             if self.terminal is None:
                 held = sessions.holder(s.group, sid)
@@ -621,13 +626,16 @@ class Runner:
         token = self._token(fresh=True)
         args, env, first, told, untrusted = launch.terminal_command(
             s, resume, fullscreen, prompt, typed_later, self.registry._own,
-            lambda a: self.registry.extra_args(a, token), self.registry.told(s), token)
+            lambda a: self.registry.extra_args(a, token), self.registry.told(s), token, there=bool(s.machine))
         log = self._log()
         log.write(f"--- {sessions.timestamp()} terminal{' (full screen)' if fullscreen else ''} {s.harness} "
                   f"{shlex.join(launch.unsaid(args[:len(args) - len(first)], told))}"
                   f"{' -- <the message sent>' if first else ''}\n")       # the message not logged: a line of it is no line of ag's
         if untrusted:
             log.write(f"--- its folder not trusted ahead ({untrusted}): it may ask in its terminal first\n")
+        if s.machine:                                # (32.3c2) a run on a client: there, through its supervisor
+            return self._start_terminal_there(s, cols, rows, fullscreen, prompt, typed_later, args, env, first, told,
+                                              resume, log)
         later = Later()                              # its process first, its launch after: the terminal there at once
         supervised = held.active()
         got: Dict[str, Any] = {}
@@ -666,6 +674,67 @@ class Runner:
         threading.Thread(target=self._launch, args=(dataclasses.replace(s), args, env, pid, later, log, told, len(first)),
                          name="ag-launch", daemon=True).start()
         return t
+
+    def _start_terminal_there(self, s: Agent, cols: int, rows: int, fullscreen: bool, prompt: Optional[str],
+                              typed_later: bool, args: List[str], env: Dict[str, str], first: List[str],
+                              told: Optional[str], resume: bool, log: TextIO) -> Terminal:
+        """(32.3c2) `_start_terminal` for a run on a client (`s.machine`; runtime/on_machine.py): the machine asked
+        whether it can be launched there (its commit, its Galaxia, its window and endpoints, its folder), refused in
+        plain words else; drivers/later.py started there in a terminal of that machine's supervisor, waiting at a
+        socket of its node folder; its launch made there (launch_there.py) on a thread of its own."""
+        try:
+            there = on_machine.There(str(s.machine))
+            cwd, _page = there.probe(s.cwd, on_machine.commit())
+            name = f"{self.session_id[:8]}-{uuid.uuid4().hex[:8]}"
+            argv, later_env = there.later(name)
+            got = held.spawn(argv, later_env, cwd, dict(self._labels(held.TERMINAL, s, fullscreen), machine=s.machine),
+                             size=(cols, rows), machine=s.machine)
+        except (SessionError, OSError) as exc:
+            log.close()
+            self._set(status=RunPhase.FAILED, last_error=str(exc))
+            raise SessionError(str(exc)) from None
+        t = held.HeldTerminal(got["pid"], -1, log, fullscreen, cols, rows).bind(got["name"], got.get("seq") or 0,
+                                                                              s.machine)
+        self._wire(t, s)
+        t.prompt = prompt
+        if prompt:
+            t.typed = time.time()
+            if not typed_later:
+                t.prompted = t.typed
+        self.terminal = t
+        if resume and not s.turns:
+            self._set(turns=1)
+        self._set(status=RunPhase.TERMINAL, last_error=None, kept=0)
+        t.reader = threading.Thread(target=self._follow_terminal, args=(t,), name="ag-terminal", daemon=True)
+        t.reader.start()
+        threading.Thread(target=self._launch_there, args=(dataclasses.replace(s), there, args, env, got["pid"], name,
+                                                          log, told, len(first)),
+                         name="ag-launch-there", daemon=True).start()
+        return t
+
+    def _launch_there(self, s: Agent, there: "on_machine.There", args: List[str], env: Dict[str, str], pid: int,
+                      name: str, log: TextIO, told: Optional[str], first: int) -> None:
+        """(32.3c2) `_launch` for a run on a client: made there (launch_there.py), which hands it to the run's later.py
+        itself; its notes logged here. Where it was not made there, its later.py told why, through that machine's
+        supervisor, so its terminal says it and ends."""
+        from galaxia.agents.execution.harnesses import launching
+        machine = self.registry.machine(s)
+        run = {"harness": s.harness, "args": list(args), "extra": on_machine.extra_env(env),
+               "group": launch.launch_group(s), "cwd": s.cwd, "channel": launch.channel_of(s), "pid": pid,
+               "machine": machine.as_dict() if machine is not None else None,
+               "entry": (launching.entries(home.HOME) or {}).get(s.harness), "name": name,
+               "platform": launch.PLATFORM or env.get("GALAXIA_PLATFORM") or "", "commit": on_machine.commit(),
+               "trust": launch.trusts_folders()}           # (its folder trusted there, as the home's config says)
+        try:
+            out = there.launch(run)
+        except SessionError as exc:                  # said here first, then its terminal told (which then ends)
+            _write(log, "".join(f"ag: {line}\n" for line in str(exc).splitlines()))
+            print(f"agent {self.session_id[:8]} on {s.machine}: not launched: {exc}", file=sys.stderr, flush=True)
+            there.tell_later(name, str(exc))
+            return
+        _write(log, "".join(f"--- {line}\n" for line in (*out.get("warnings", []), *out.get("notes", []))) +
+               f"--- {sessions.timestamp()} launched on {s.machine}, in {out.get('cwd')}"
+               f"{' -- <the message sent>' if first else ''}\n")
 
     def _labels(self, kind: str, s: Agent, fullscreen: bool = False) -> Dict[str, Any]:
         """What the supervisor keeps of a process it holds for this session (drivers/held.py), to take it back by
@@ -935,6 +1004,9 @@ class Runner:
         started first (drivers/later.py), so the launch knows its id -- the lock held; given its run's token (`_token`:
         a new one, `fresh`, else the one its earlier turns had). SessionError where it cannot be started, or launched
         (the launch's words, in its log too)."""
+        if s.machine:                                # (32.3c2) a run on a client runs in a terminal, for now
+            raise SessionError(f"an agent on {s.machine} runs in a terminal: open its terminal (its Chat's terminal "
+                               f"mode), or start it here to run it headless")
         told = self.registry.told(s)
         token = self._token(fresh)
         args = launch.headless_command(s, sessions.resumes(s), self.registry._own,
@@ -1165,6 +1237,20 @@ class Runner:
 
     # -- taken back after a restart (the supervisor held its process meanwhile: drivers/held.py)
 
+    def _take_back_there(self, machine: str) -> None:
+        """(32.3c2) A process the client `machine` holds for this session -- one an agent service from before started
+        there, not reached as this one started (registry.py's `unreached`) -- taken back (`reattach`), the newest
+        running one; the others let go of. Nothing where none runs there, or the client is not reached now (its
+        launch there is refused then, plainly)."""
+        listings = held.held(machine).get(self.session_id) or []
+        running = sorted((p for p in listings if p.state == "running"), key=lambda p: p.started)
+        if not running:
+            return
+        *older, newest = running
+        for listing in older:
+            held.let_go(listing.name, machine)
+        self.reattach(newest)
+
     def reattach(self, listing: held.Listing) -> None:
         """The process the supervisor held for this session while no agent service was there (`listing`, held.py's
         `held`) taken back: its terminal -- what its ring keeps read now, its screen drawn from it, then drawn whole by
@@ -1174,10 +1260,10 @@ class Runner:
         s = self.row()
         log = self._log()
         log.write(f"--- {sessions.timestamp()} taken back after the agent service restarted (pid {listing.pid}, "
-                  f"{listing.state})\n")
+                  f"{listing.state}{f', on {listing.machine}' if listing.machine else ''})\n")
         with self.lock:
             if listing.kind == held.TERMINAL:
-                c = held.client()
+                c = held.client(listing.machine)
                 try:
                     if c is None:
                         raise OSError("no supervisor")
@@ -1185,7 +1271,7 @@ class Runner:
                 except Exception:  # noqa: BLE001 - its terminal gone: its end read below
                     cols, rows = 120, 32
                 t = held.HeldTerminal(listing.pid, -1, log, listing.fullscreen, cols, rows)
-                t.bind(listing.name, 0)
+                t.bind(listing.name, 0, listing.machine)
                 self._wire(t, self._agent_now())
                 t.since, t.ready = listing.since or time.time(), True
                 t.redrawn.clear()

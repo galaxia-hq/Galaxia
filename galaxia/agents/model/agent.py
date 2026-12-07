@@ -85,6 +85,8 @@ class Agent:
     role: Optional[Role] = None    # COORDINATOR or None
     harness_id: Optional[str] = None   # the harness's own id for it, where that is not `id`
     started_in: GroupId = ""       # the group it was started in (module doc)
+    machine: Optional[str] = None  # (32.3c2) the client its runs run on, fixed at its start (its `cwd` a path
+                                   # there); None: the home
 
     @property
     def coordinator(self) -> bool:
@@ -102,7 +104,7 @@ class Agent:
                    turns=s.get("turns") or 0, status=RunPhase(s.get("status") or RunPhase.STOPPED),
                    last_error=s.get("last_error"), kept=s.get("kept") or 0, model=s.get("model"),
                    started_as=s.get("started_as"), ended=s.get("ended") or 0, role=role,
-                   harness_id=s.get("harness_id"), started_in=group)
+                   harness_id=s.get("harness_id"), started_in=group, machine=s.get("machine") or None)
 
     def session(self) -> Dict[str, Any]:
         """The agent as AgentAPI's `session` gives it (module doc): its enums their words."""
@@ -111,7 +113,7 @@ class Agent:
                 "status": self.status.value, "last_error": self.last_error, "kept": self.kept, "model": self.model,
                 "started_as": self.started_as, "ended": self.ended,
                 "role": self.role.value if self.role is not None else None,
-                "harness_id": self.harness_id}
+                "harness_id": self.harness_id, **({"machine": self.machine} if self.machine else {})}
 
     def ids(self) -> List[str]:
         """The ids it goes by: its own, and the one it was started under (where its harness keeps it under another)."""

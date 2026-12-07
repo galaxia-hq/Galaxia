@@ -523,6 +523,7 @@ class CodexLauncher(LauncherBase):
         return [x for setting in SUBAGENTS_OFF for x in ("-c", setting)]
 
     hooked_env = ("CODEX_OSS_BASE_URL",)      # (an OSS provider's: the others' base_url is a `-c` of its command line)
+    on_clients = True                         # (contract 9) a run of it can be placed on a client (step 32.3c2)
     defaults = {"command": ["codex"], "provider": "", "port": 4013, "log_dir": "", "env": {}}
     setting_notes = {
         "command": "the command that runs the harness",

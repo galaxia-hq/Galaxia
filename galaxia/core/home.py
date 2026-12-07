@@ -30,7 +30,7 @@ what the platform keeps in the home is its own (galaxia/platform/src/shared/home
                             another machine's supervisor as the home reaches it, through its link:
                             run/machines/<name>/supervisor.sock, or a temporary file where too long
     agents_socket(home)     AgentAPI's, the agent service's: run/galaxia.sock, or a temporary file where too long
-    carried_socket(node, name), carried(node), agents_reached(home)
+    carried_socket(node, name), carried(node), agents_reached(home), launch_socket(node, name)
                             (32.2a, 32.3c2) a client's node folder: where its server's service `name` is carried
                             (run/server/<name>.sock, or a temporary folder's where too long), whether its endpoints
                             serve there, and the agent service an agent's own `galaxia actors` reaches from `home` --
@@ -134,6 +134,17 @@ def carried_socket(node: str, name: str) -> str:
     if len(os.fsencode(os.path.realpath(sock))) >= SOCKET_MAX:
         key = hashlib.sha256(os.fsencode(os.path.realpath(node))).hexdigest()[:16]
         return os.path.join(tempfile.gettempdir(), f"galaxia-{key}-server", f"{name}.sock")
+    return sock
+
+
+def launch_socket(node: str, name: str) -> str:
+    """(32.3c2) Where a run's drivers/later.py waits for its launch on a client: <node>/run/launch/<name>.sock, or --
+    where that path is too long for a socket -- in a 0700 folder of its own in the temporary folder, named by a hash of
+    the node's real path. Worked out on the client (its own temporary folder), by later.py and its launch helper both."""
+    sock = os.path.join(node, RUN, "launch", f"{name}.sock")
+    if len(os.fsencode(os.path.realpath(os.path.dirname(sock)))) + len(os.fsencode(name)) + 7 >= SOCKET_MAX:
+        key = hashlib.sha256(os.fsencode(os.path.realpath(node))).hexdigest()[:16]
+        return os.path.join(tempfile.gettempdir(), f"galaxia-{key}-launch", f"{name}.sock")
     return sock
 
 

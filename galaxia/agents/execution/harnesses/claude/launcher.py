@@ -612,6 +612,7 @@ class ClaudeLauncher(LauncherBase):
     #: the variables its launch points at its hook server: one the platform's own environment has, pointing at a hook
     #: server, is its session's, not to be passed on (galaxia/agents/execution/runtime/launch.py's `agent_env`)
     hooked_env = ("ANTHROPIC_BASE_URL",)
+    on_clients = True                # (contract 9) a run of it can be placed on a client (step 32.3c2)
     defaults = {"command": ["claude"], "upstream": "", "port": 4113, "log_dir": "", "trace_root": "",
                 "system_messages": "", "env": {}, "permission_hook": True}
     setting_notes = {

@@ -66,7 +66,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from galaxia.core import app_backends as A, restarts as R
 from galaxia.utils import rpc
 
-from . import copying, kinds as K, runner as run
+from . import client, copying, kinds as K, runner as run
 
 FILE = "servers.json"
 #: Galaxia's home there, where none is said: the standard one, as a main's
@@ -480,7 +480,9 @@ class Servers:
         if dest is None:
             raise rpc.Invalid("Galaxia was not copied there, so there is nothing to start")
         job.step("Copying Galaxia there")
-        copied = copying.copy_in(self.runner, transport, source, dest)
+        made = commit_of(source)                            # (32.3c2) the copy says which commit it is, for its clients
+        copied = copying.copy_in(self.runner, transport, source, dest,
+                                 extra={client.COMMIT_FILE: (made + "\n").encode()} if made else None)
         job.said(f"{copied['files']} files to {dest}")
         job.step("Installing it there (a few minutes)")
         ran = self._there(transport, INSTALL, [dest], INSTALL_WAIT)

@@ -1,11 +1,11 @@
-// agent_api 10.20's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
+// agent_api 10.21's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "agent_api";
-export const VERSION = "10.20";
+export const VERSION = "10.21";
 
 /** an agent's id: the session id its harness keeps it under (ag's channel) */
 export type AgentId = string;
@@ -225,6 +225,11 @@ export interface StartSpec {
 	role: string | null;
 	/** in a group of its own from its start, run under `group` */
 	alone: boolean;
+	/** (10.21, step 32.3c2) the client its runs run on -- a machine machines.list names, with a window and its endpoints,
+	 * on the server's commit -- its `cwd` a path there; none (or "local"): the home, as before. Claude Code and Codex
+	 * alone; refused, in plain words, where it can't run there
+	 */
+	machine: string | null;
 	contributions: Contributions | null;
 }
 
@@ -741,6 +746,8 @@ export interface SessionRow {
 	 */
 	role: string | null;
 	harness_id: string | null;
+	/** (10.21, step 32.3c2) the client its runs run on; none: the home */
+	machine: string | null;
 	/** the runtime's: its messages waiting for its turn's end */
 	queued?: string[];
 	/** a terminal runs it */

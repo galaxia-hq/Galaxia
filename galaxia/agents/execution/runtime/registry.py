@@ -26,7 +26,8 @@ from galaxia.agents.model.agent import (NOTHING_RUNNING, Agent, RunPhase, Answer
                                          Running, SentMessage)
 from galaxia.agents.model.ask import Asked, Choice
 from galaxia.agents.execution.harnesses.executor import Machine
-from galaxia.agents.execution.runtime import actions, facts, launch, sessions
+from galaxia.agents.execution.runtime import actions, facts, launch, on_machine, sessions
+from galaxia.agents.execution.runtime.on_machine import LOCAL
 from galaxia.agents.execution.runtime.drivers import held
 from galaxia.agents.execution.runtime.drivers.terminal import STOP_KEYS
 from galaxia.agents.execution.runtime.errors import SessionError
@@ -62,12 +63,22 @@ class Sessions:
         # what the supervisor held for this process's sessions while none was there (drivers/held.py): taken back
         # (`reattach`), each its newest; the rest let go of
         self.held = held.held()
+        # (32.3c2) and each client's, for the agents a process from before left running there: a client not reached
+        # now keeps its agents as they are (not stopped), each taken back once it is (runner.py's `open_terminal`)
+        there = agents.placed_running()
+        unreached: List[str] = []
+        for machine in sorted(set(there.values())):
+            if held.client(machine) is None:
+                unreached += [sid for sid, m in there.items() if m == machine]
+                continue
+            for sid, listings in held.held(machine).items():
+                self.held.setdefault(sid, []).extend(listings)
         # a process from before is gone: what it was running stopped, and kept -- but what the supervisor held
         # meanwhile, taken back
-        self.stopped_at_start, known = agents.left_running(self.held)
+        self.stopped_at_start, known = agents.left_running([*self.held, *unreached])
         for sid in [sid for sid in self.held if sid not in known]:
             for listing in self.held.pop(sid):           # no session of the table: nothing to take back
-                held.let_go(listing.name)
+                held.let_go(listing.name, listing.machine)
         # this Python's own ag, asked once (a process of its own, about 0.25 s): ahead of what needs it first -- an
         # agent's environment, its start -- not on it
         threading.Thread(target=launch.own_ag, name="own-ag", daemon=True).start()
@@ -243,18 +254,25 @@ class Sessions:
     # -- sessions made
 
     def create(self, group: GroupId, cwd: str, permission_mode: str = "auto", *, harness: HarnessName,
-               model: Optional[str] = None, role: Optional[str] = None, alone: bool = False) -> Agent:
+               model: Optional[str] = None, role: Optional[str] = None, alone: bool = False,
+               machine: Optional[str] = None) -> Agent:
         """A new session of `harness` in `gatherer` (a new group if none has the name), to run in `cwd`
         on `model` (None: the harness's default), for `role` (roles.py's `parse`: a role of the agent layer's own;
         None: an actor like any other -- an app's own agent among them, the platform's to record). Its agent starts
         with its first message. `alone`: listed on its own, its row's group its group of one (`self:<its id>`), run under
-        `gatherer` -- its `group` record is the caller's to write (groups.py's `start_alone`)."""
+        `gatherer` -- its `group` record is the caller's to write (groups.py's `start_alone`). `machine` (32.3c2): the
+        client its runs run on, `cwd` a path there (checked there, as its launch goes: on_machine.py); None: the home's."""
         group = (group or "").strip()
         if not GROUP_NAME.fullmatch(group):
             raise SessionError("a gatherer name can only contain letters, digits, '.', '_' and '-'")
-        cwd = os.path.abspath(os.path.expanduser((cwd or "").strip() or "."))
-        if not os.path.isdir(cwd):
-            raise SessionError(f"no directory {cwd}")
+        machine = (machine or "").strip() or None
+        if machine in (None, LOCAL):
+            machine = None
+            cwd = os.path.abspath(os.path.expanduser((cwd or "").strip() or "."))
+            if not os.path.isdir(cwd):
+                raise SessionError(f"no directory {cwd}")
+        else:
+            cwd = on_machine.placeable(machine, harness, cwd)       # (SessionError, in plain words: why not)
         if permission_mode not in PERMISSION_MODES:
             raise SessionError(f"permission mode {permission_mode!r}: one of {', '.join(PERMISSION_MODES)}")
         if harness not in sessions.HARNESSES:
@@ -270,7 +288,7 @@ class Sessions:
         its_group = ALONE + session_id if alone else group
         made = agents.add(Agent(id=session_id, group=its_group, started_in=its_group, harness=harness, cwd=cwd,
                                 permission_mode=permission_mode, created_at=sessions.timestamp(), status=RunPhase.STOPPED,
-                                model=model, role=own))
+                                model=model, role=own, machine=machine))
         facts.made(made.group, session_id, made)
         self._changed(its_group, session_id)
         return made
@@ -477,14 +495,14 @@ class Sessions:
         for sid, listings in list(self.held.items()):
             newest, *older = sorted(listings, key=lambda p: (p.state == "running", p.started), reverse=True)
             for listing in older:
-                held.let_go(listing.name)
+                held.let_go(listing.name, listing.machine)
             try:
                 self._runner(sid).reattach(newest)
                 taken.append(sid)
             except Exception as exc:  # noqa: BLE001 - one not taken back is let go of; the rest go on
                 print(f"agent service: session {sid} not taken back ({exc!r}): its process let go of", file=sys.stderr,
                       flush=True)
-                held.let_go(newest.name)
+                held.let_go(newest.name, newest.machine)
         self.held = {}
         return taken
 

@@ -35,6 +35,8 @@ and restarts one; the desktop app finds them here. Standard library and galaxia.
 
 import json
 import os
+import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -105,6 +107,67 @@ def mark_commit(folder: str, commit: Optional[str]) -> None:
 
 def window_folder(folder: str, server: str) -> str:
     return os.path.join(folder, WINDOWS, server)
+
+
+def node_folder(folder: str, server: str) -> str:
+    """(32.1) Where its server places things on this client (core/machines/servers.py's `lend`): its node folder."""
+    return os.path.join(window_folder(folder, server), "node")
+
+
+#: (32.3c2) The script, in a client's node folder, that runs this client's own Python with its own checkout first on
+#: its path: what its server starts an agent's run there by (an agent's launch and its relay need the whole agent
+#: layer, which the SDK copied beside a placed app's backend is not)
+PYTHON_SCRIPT = os.path.join("run", "bin", "galaxia-python")
+#: what of the agent layer a run there imports that the standard library has not (pyproject.toml's dependencies a run's
+#: launch and relay use)
+AGENT_NEEDS = ("aiohttp", "tiktoken")
+#: what of the user's environment at connect the script gives what it runs: a run there finds its harness on the user's
+#: PATH, its login in the user's HOME (the supervisor that runs it there gives a process its environment whole, and its
+#: server does not know this machine's)
+USER_ENV = ("HOME", "PATH", "USER", "LOGNAME", "SHELL", "LANG", "LC_ALL", "LC_CTYPE", "TMPDIR")
+
+
+def write_python(folder: str, server: str, python: Optional[str] = None, checkout: Optional[str] = None,
+                 env: Optional[Dict[str, str]] = None) -> str:
+    """(32.3c2) <node>/run/bin/galaxia-python written (0700), anew at each connect: this client's Python (`python`,
+    this process's) with its checkout (`checkout`, this one) first on its path, nothing of the caller's PYTHONPATH, and
+    the user's USER_ENV as `env` (this process's) has it -> its path. Beside it, `galaxia` (0755): this client's own
+    command, which a run here finds first on its PATH (its `galaxia actors`, on its node folder: the carried agent
+    service)."""
+    path = os.path.join(node_folder(folder, server), PYTHON_SCRIPT)
+    os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+    given = os.environ if env is None else env
+    exported = "".join(f"export {k}={shlex.quote(given[k])}\n" for k in USER_ENV if given.get(k))
+    text = ("#!/bin/sh\n# Written by `galaxia client connect` (DESIGN.md, 32.3c2): this client's own Galaxia, for what its "
+            "server runs here.\n" + exported +
+            f"PYTHONPATH={shlex.quote(checkout or CHECKOUT)} exec {shlex.quote(python or sys.executable)} \"$@\"\n")
+    command = ("#!/bin/sh\n# Written by `galaxia client connect` (DESIGN.md, 32.3c2): `galaxia` for the agents its server runs "
+               "here, first on their PATH.\n"
+               f"PYTHONPATH={shlex.quote(checkout or CHECKOUT)} exec {shlex.quote(python or sys.executable)} -P -m galaxia.cli "
+               "\"$@\"\n")
+    for at, said, mode in ((path, text, 0o700), (os.path.join(os.path.dirname(path), "galaxia"), command, 0o755)):
+        with open(at + ".new", "w", encoding="utf-8") as fh:
+            fh.write(said)
+        os.chmod(at + ".new", mode)
+        os.replace(at + ".new", at)
+    return path
+
+
+def agent_layer_missing(python: Optional[str] = None) -> Optional[str]:
+    """(32.3c2) Why an agent's run can't run on this client -- what of the agent layer its Python (`python`, this
+    process's) can't import -- or None: it can."""
+    probe = ("import importlib.util, sys; "
+             "sys.stdout.write(' '.join(m for m in sys.argv[1:] if not importlib.util.find_spec(m)))")
+    try:
+        got = subprocess.run([python or sys.executable, "-c", probe, *AGENT_NEEDS], capture_output=True, text=True,
+                             timeout=60)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return f"its Python ({python or sys.executable}) does not run: {exc}"
+    missing = got.stdout.split()
+    if got.returncode != 0 or missing:
+        return (f"its Python ({python or sys.executable}) lacks {', '.join(missing) or 'what the agent layer needs'}: "
+                f"install Galaxia's dependencies in this checkout ({CHECKOUT}: `pip install -e .`)")
+    return None
 
 
 def page_of(folder: str, server: str) -> Optional[str]:
@@ -229,11 +292,27 @@ def checkout_of(folder: str) -> Optional[str]:
     return os.path.realpath(script[:-len(SUPERVISOR_SCRIPT)])
 
 
+#: (32.3c2) in a copy of Galaxia that is no git checkout -- one `galaxia machines serve` made on a server
+#: (core/machines/servers.py, copying.py's `extra`) -- the commit it was copied from
+COMMIT_FILE = ".galaxia-commit"
+
+
 def commit_of(repo: str) -> Optional[str]:
-    """The commit checkout `repo` is at; None: no git checkout."""
-    done = subprocess.run(["git", "-C", repo, "rev-parse", "-q", "--verify", "HEAD^{commit}"], capture_output=True,
-                          text=True, stdin=subprocess.DEVNULL)
-    return done.stdout.strip() or None if done.returncode == 0 else None
+    """The commit checkout `repo` is at -- or, a copy of one (no git there), the commit it was copied from (its
+    COMMIT_FILE); None: neither known."""
+    try:
+        done = subprocess.run(["git", "-C", repo, "rev-parse", "-q", "--verify", "HEAD^{commit}"],
+                              capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        done = None
+    if done is not None and done.returncode == 0 and done.stdout.strip():
+        return done.stdout.strip()
+    try:
+        with open(os.path.join(repo, COMMIT_FILE), encoding="utf-8") as fh:
+            said = fh.read().strip()
+    except OSError:
+        return None
+    return said if re.fullmatch(r"[0-9a-f]{7,64}", said) else None
 
 
 def _changed(repo: str, frm: str, to: str) -> Optional[List[str]]:
@@ -322,4 +401,4 @@ def closes(server: str, restarting: List[str], full: bool) -> str:
 
 __all__ = ["root", "folder_of", "there_of", "mark", "put_mark", "mark_commit", "clients", "page_of", "window",
            "wait_page", "window_folder", "WINDOW_JOB", "MARK", "ENV", "endpoints", "ENDPOINTS_JOB", "checkout_of",
-           "commit_of", "runs_as", "in_order", "stale", "closes"]
+           "commit_of", "COMMIT_FILE", "runs_as", "in_order", "stale", "closes"]

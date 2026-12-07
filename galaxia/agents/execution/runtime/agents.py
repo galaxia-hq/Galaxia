@@ -45,12 +45,14 @@ SCHEMA = """CREATE TABLE IF NOT EXISTS sessions (
     started_as      TEXT,
     ended           REAL NOT NULL DEFAULT 0,
     role            TEXT,
-    harness_id      TEXT
+    harness_id      TEXT,
+    machine         TEXT
 )"""
 COLUMNS = ("session_id", "group_name", "harness", "cwd", "permission_mode", "created_at", "turns", "status",
-           "last_error", "kept", "model", "started_as", "ended", "role", "harness_id")
+           "last_error", "kept", "model", "started_as", "ended", "role", "harness_id", "machine")
 ADDED = (("kept", "REAL NOT NULL DEFAULT 0"), ("model", "TEXT"), ("started_as", "TEXT"),
-         ("ended", "REAL NOT NULL DEFAULT 0"), ("role", "TEXT"), ("harness_id", "TEXT"))   # what one from before lacks
+         ("ended", "REAL NOT NULL DEFAULT 0"), ("role", "TEXT"), ("harness_id", "TEXT"),
+         ("machine", "TEXT"))   # what one from before lacks (32.3c2's `machine`: none, every run on the home)
 #: The model's names for the fields the table names otherwise
 NAMES = {"id": "session_id", "started_in": "group_name"}
 #: What a change may set (`change`): the runtime's facts of what it did, and what an agent is
@@ -79,7 +81,7 @@ def _agent(row: sqlite3.Row, recorded: Dict[str, Optional[str]]) -> Agent:
                  turns=r["turns"], status=RunPhase(r["status"]), last_error=r["last_error"], kept=r.get("kept") or 0,
                  model=r.get("model"), started_as=r.get("started_as"), ended=r.get("ended") or 0,
                  role=kept(r.get("role")),
-                 harness_id=r.get("harness_id"), started_in=started_in)
+                 harness_id=r.get("harness_id"), started_in=started_in, machine=r.get("machine") or None)
 
 
 def _recorded() -> Dict[str, Optional[str]]:
@@ -100,7 +102,8 @@ def add(agent: Agent) -> Agent:
            "cwd": agent.cwd, "permission_mode": agent.permission_mode, "created_at": agent.created_at,
            "turns": agent.turns, "status": agent.status.value, "last_error": agent.last_error, "kept": agent.kept,
            "model": agent.model, "started_as": agent.started_as, "ended": agent.ended,
-           "role": agent.role.value if agent.role is not None else None, "harness_id": agent.harness_id}
+           "role": agent.role.value if agent.role is not None else None, "harness_id": agent.harness_id,
+           "machine": agent.machine or None}
     conn = _db()
     try:
         conn.execute(f"INSERT INTO sessions ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})",
@@ -167,6 +170,19 @@ def left_running(held: Iterable[str], at: Optional[float] = None) -> Tuple[List[
     finally:
         conn.close()
     return stopped, known
+
+
+def placed_running() -> Dict[str, str]:
+    """(32.3c2) The agents a process from before left running on a client: {id: its machine} -- what `left_running`
+    is told of where that machine is reached (its runs there taken back) or not (left as they are, taken back once it
+    is: runner.py's `open_terminal`), never stopped for not being held on the home."""
+    conn = _db()
+    try:
+        return {r[0]: r[1] for r in conn.execute(
+            "SELECT session_id, machine FROM sessions WHERE machine IS NOT NULL AND machine != '' "
+            "AND status IN ('starting', 'running', 'idle', 'terminal')")}
+    finally:
+        conn.close()
 
 
 def discard(conn: sqlite3.Connection, agent: Agent) -> None:

@@ -8,11 +8,16 @@ tracked but not ignored either (`git ls-files --cached --others --exclude-standa
 copied as a link. Owners are zeroed, and nothing of the Mac's own metadata goes (Python's tarfile writes none).
 
     files_of(folder)                          -> ("git" | "folder", [paths, relative to it])
-    copy_in(runner, transport, folder, dest)  -> {from, to, how, files, bytes}; rpc.Invalid: what went wrong"""
+    copy_in(runner, transport, folder, dest, extra)
+                                              -> {from, to, how, files, bytes}; rpc.Invalid: what went wrong --
+                                              `extra` files made for the copy alone, {path: bytes}, added to it (a
+                                              copy's commit, 32.3c2: client.py's COMMIT_FILE)"""
+import io
 import os
 import subprocess
 import tarfile
-from typing import Any, Dict, List, Sequence, Tuple
+import time
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from galaxia.utils import rpc
 
@@ -42,9 +47,17 @@ def files_of(folder: str) -> Tuple[str, List[str]]:
     return "folder", sorted(out)
 
 
-def _tar(paths: Sequence[str], folder: str, sink: Any, counted: Dict[str, int]) -> None:
-    """The tar of `paths` (of `folder`) written to `sink` as it is made: regular files, folders and links alone."""
+def _tar(paths: Sequence[str], folder: str, sink: Any, counted: Dict[str, int],
+         extra: Optional[Dict[str, bytes]] = None) -> None:
+    """The tar of `paths` (of `folder`) written to `sink` as it is made: regular files, folders and links alone; then
+    each of `extra`, a regular file of those bytes."""
     with tarfile.open(fileobj=sink, mode="w|", format=tarfile.PAX_FORMAT) as tar:
+        for rel, data in sorted((extra or {}).items()):
+            made = tarfile.TarInfo(rel)
+            made.size, made.mode, made.mtime = len(data), 0o644, int(time.time())
+            tar.addfile(made, io.BytesIO(data))
+            counted["bytes"] += made.size
+            counted["files"] += 1
         for rel in paths:
             full = os.path.join(folder, rel)
             try:
@@ -64,9 +77,10 @@ def _tar(paths: Sequence[str], folder: str, sink: Any, counted: Dict[str, int]) 
             counted["files"] += 1
 
 
-def copy_in(runner: Any, transport: Transport, folder: str, dest: str, timeout: float = COPY_WAIT) -> Dict[str, Any]:
-    """`folder` (the home's machine's) copied to `dest` (an absolute path there) over `transport` -> what was
-    copied."""
+def copy_in(runner: Any, transport: Transport, folder: str, dest: str, timeout: float = COPY_WAIT,
+            extra: Optional[Dict[str, bytes]] = None) -> Dict[str, Any]:
+    """`folder` (the home's machine's) copied to `dest` (an absolute path there) over `transport`, with `extra`'s
+    files made for it -> what was copied."""
     folder = os.path.abspath(os.path.expanduser(folder))
     if not os.path.isdir(folder):
         raise rpc.Invalid(f"{folder}: no such folder here")
@@ -76,7 +90,7 @@ def copy_in(runner: Any, transport: Transport, folder: str, dest: str, timeout: 
     counted = {"files": 0, "bytes": 0}
     q = dest.replace("'", "'\\''")
     argv = there(transport, ["sh", "-c", f"mkdir -p '{q}' && tar -x -C '{q}'"])
-    ran = runner.stream(argv, lambda sink: _tar(paths, folder, sink, counted), timeout)
+    ran = runner.stream(argv, lambda sink: _tar(paths, folder, sink, counted, extra), timeout)
     if not ran.ok:
         raise rpc.Invalid(f"the copy of {folder} failed: {ran.said()}")
     return {"from": folder, "to": dest, "how": how, **counted}

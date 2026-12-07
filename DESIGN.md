@@ -12110,6 +12110,84 @@ session, which is what a claim keeps. So a relay on a client claims nothing (32.
 sockets, moved where too long; a relay on a node takes its carried context service, never another node's), its
 end-to-end endpoints test (on by default; none, once said, kept).
 
+##### 32.3c2b: an agent's run on a client (as built, 2026-12-07)
+
+**Where a run runs.** An agent's row names the client its runs run on (Agent's `machine`, sessions' `machine` column,
+AgentAPI 10.21: StartSpec's and SessionRow's `machine`), fixed at its start; its `cwd` a path there. A row from before
+has none -- the home -- with nothing for the user to run (the table gains the column as it is read); a start that names
+none runs on the home, as before; `local` is the home. Refused at its start, in plain words: a harness whose launcher
+does not say it can run on a client ("Antigravity can't run on another machine yet: Claude Code and Codex can"), a
+machine the home does not list, a folder not a full path or ~/ there, an agent on its own (start it in a group). Only
+through AgentAPI today: agents.create passes it in 32.3d. Which harnesses can is each one's own rule (harness contract
+9: the launcher's `on_clients`, True for Claude Code's and Codex's; a harness written to 8 is not placed on a client),
+read by on_machine.py's `on_clients` -- the agent runtime names no harness (tests/test_harness_untouched.py).
+
+**Held there.** Its terminal is that client's supervisor's (runtime/on_machine.py's There): the agent service reaches
+it through the machines service's socket for it (run/machines/<M>/supervisor.sock) with its own supervisor token, so
+it reaches what it started there; drivers/held.py binds each Held to its machine. A run there runs in a terminal; a
+headless one is refused, plainly, for now. **Taken back** when the agent service starts again (every update): the
+registry lists, besides the home's supervisor, each client a live agent's row names (agents.py's `placed_running`)
+and takes back what it holds there, bound to that client; a client not reached then (its link coming back up)
+keeps its agents as they are -- not stopped -- and the runner takes back a process there before launching one
+(runner.py's `_take_back_there`), so a session never has two. Found by the gcloud live check: the one-Mac check
+restarted the platform and the client, never the agent service. Its **executor's commands** are given the run's
+PATH there (the client's `galaxia` first, then the user's own), as its GALAXIA_HOME: an executor placed on a client
+starts with the platform's few variables alone, so `galaxia` was not found there. Both take its executor to be on the
+run's client; one elsewhere is left to 32.3d, which places them together.
+
+**Launched there, by the client's own Galaxia.** At each connect and restart a client writes <node>/run/bin/galaxia-
+python: its own Python, its own checkout first on the path, the user's environment then (HOME, PATH, LANG, TMPDIR...:
+core/machines/client.py's USER_ENV) -- what a run there needs that the server cannot know. The agent service:
+1. asks the client whether it can run it (runtime/launch_there.py's `probe`, run there by that script): refused, in
+   plain words, where the client runs another commit than its server's ("update this client: `galaxia update` there,
+   or `galaxia client restart`") or either's is not known -- a home `serve` copied onto a server is no git checkout,
+   so the copy carries the commit it was made from (.galaxia-commit: core/machines/client.py's COMMIT_FILE, added by
+   copying.py's `extra`; the live check found a served VM home saying none, which skipped the check) --, its Python
+   lacks the agent layer's packages (also said at connect), it has no window (its tools reach the server through it)
+   or no endpoints (its context does), or the folder is not there;
+2. starts drivers/later.py there in that supervisor's terminal, waiting at a socket it works out itself (core/home.py's
+   `launch_socket`: <node>/run/launch/<name>.sock, in the client's temporary folder where too long -- the first local
+   run found a node folder's path too long for one);
+3. has the launch made there (launch_there's `launch`): launching.launch on the client -- its probes, its settings and
+   login read there, its relay declared on the client's supervisor with the node folder its home -- in an environment
+   made the client's: the user's own, what the server's launch added, GALAXIA_HOME the node folder,
+   GALAXIA_CONTEXT_SOCKET the carried context service, and the client's window wherever the server's platform's
+   address was (its MCP servers' URLs, GALAXIA_PLATFORM). The launch is handed to later.py there; a refusal is said
+   in the agent's log and Chat first, then its terminal told, which says it and ends.
+
+**What it writes on the client.** Claude Code: its folder's trust entry in ~/.claude.json (`projects[<the run's
+folder>]`), as on the home; its instructions on its command line (--append-system-prompt). Codex: nothing -- its folder
+trusted and its instructions by -c on its command line; its auth.json read, never written. Galaxia: in the node folder
+alone -- the script, the relay's record and logs, an executor's registration, later.py's socket while it waits. Never
+the client's own ~/.galaxia. The harnesses' own transcripts are on the client (~/.claude/projects, ~/.codex/sessions).
+
+**Its token through the window.** /mcp/<actor> and /api/apps/* reach the server's platform through the client's window
+as they are, the Authorization header with them: checked locally, the run's own token answered (its 23 tools), none or
+another run's refused there in 32.2b's words.
+
+**The link dropping, the platform restarting.** The run goes on there (its supervisor holds it). Its terminal's reader
+here waits for the link (drivers/held.py: from 1 s, doubling to 15 s) and goes on from where it read; what is typed
+meanwhile is refused plainly ("<M> is not reachable now: try again once its link is back"), never lost unsaid. Its
+relay's calls of the context service fail while the link is down, and pass the harness's own messages through, as on
+the home with its context service down. Checked locally: a 45 s command through a dropped and returned link, and
+through the server's platform restarting -- each turn ended there, the server's home showing it idle with its events,
+and the next message worked.
+
+**Its user resuming it by hand there** (`claude --resume <id>` in their own terminal): nothing stops it and nothing
+warns them -- as on the home on a Mac (claims can't tell a process there; 32.3c2a) -- and Claude Code's own check
+covers its background sessions only. Checked: the hand-run turn went to Anthropic directly, and both processes wrote
+the session's transcript. A follow-up: the relay's follower of the session file (which reads its new lines) could say
+in the agent's Chat that a turn came from elsewhere.
+
+**Version skew, live:** after the scratch server moved to a new commit, the client's next run was refused with the
+words above; `galaxia client restart` there, then it launched and resumed its conversation.
+
+**Tests:** tests/test_runs_on_clients.py (the row's machine: from before, none named, a client kept, `local`; what is
+refused; later.py's socket, its path moved where too long, nothing within its wait; the probe's refusals; the launch's
+environment and addresses made the client's; a Held whose link is down refusing what is typed, and its reader going
+on from where it read once the link is back); test_machines_client.py (the client's script: its Python and checkout,
+none of the caller's path; a Python lacking the agent layer's packages said).
+
 #### Step 33: `galaxia_exec` -- an agent's tool calls as a program, part of routing, the plan
 
 **The user's, 2026-12-06.** Design only; each phase is brought to the coordinator before it starts.
