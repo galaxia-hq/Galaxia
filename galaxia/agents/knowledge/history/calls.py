@@ -141,7 +141,8 @@ def opened(rules: Optional[Harness], part: Dict[str, Any], result: Optional[Dict
     output; any other call as it is. A call of the platform's chat_say in it is none of them: the agent's message
     (parts.py, which leaves it out of the script's `calls`, in their order -- so each other's view is still its own).
     A command's result that is the script's whole output, not its own (shell.py's `own_output`), says so (`own`:
-    false): what it read of a file is somewhere in it, not known where (readings.py's `_found`)."""
+    false): what it read of a file is somewhere in it, not known where (readings.py's `_found`). A script's call of
+    galaxia_exec whose run is recorded (`programs`: events.py's `_programs_in`) is its program's calls, in its place."""
     inner: List[Tuple[Any, ...]]
     printed: Optional[str]
     if part.get("ran") is not None:                  # a program's, recorded: what it printed its last call's output --
@@ -153,6 +154,9 @@ def opened(rules: Optional[Harness], part: Dict[str, Any], result: Optional[Dict
                                                                            bool(result.get("error")))) \
             if part.get("calls") and rules is not None else ([], "")
     inner = [x for x in inner if message_types.said(x[1], x[2]) is None]
+    for k, ran, _ in sorted(part.get("programs") or [], key=lambda x: -x[0]):   # a script's programs (a Codex agent's
+        if 0 <= k < len(inner):                                                  # galaxia_exec calls): each in place of
+            inner[k:k + 1] = [tuple(x) for x in ran]                             # its call, its calls (events.py)
     if not inner:
         return [(part, result)]
     views: List[Any] = list(part.get("calls") or [])

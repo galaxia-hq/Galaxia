@@ -87,6 +87,36 @@ class ProgramsTest(unittest.TestCase):
         self.assertEqual(got["commands"][0]["files"], ["/w/a.py"])
         self.assertEqual([b["t"] for f in got["files"] for s in f["sources"] for b in s["blocks"]], ["lines", "lines"])
 
+    def test_a_program_a_codex_script_runs_is_its_calls_there(self):
+        # a Codex agent calls galaxia_exec from its code-mode script (its own commands refused under the switch): the
+        # program's calls in the galaxia_exec call's place among the script's, each its own row, its galaxia.say the
+        # agent's message, the executor's record of a call paired with its row by `<run>:<n>`
+        source = ("await tools.mcp__ag_apps__chat_say({text:\"Counting.\", type:\"progress_update\"});\n"
+                  f"const r = await tools.mcp__ag_apps__galaxia_exec({{code: {json.dumps(CODE)}}});\ntext(r);\n")
+        printed = json.dumps({"content": [{"type": "text", "text": "2\n"}], "isError": False})
+        self.add(("model_call", {"kind": "turn", "harness": "codex"}), files_test.asked("count the TODOs"),
+                 *run_records("r1", CODE, [say("Two to find.", PERSISTENT_MESSAGE), grep(), notes()]),
+                 ("tool_call", {"type": "custom_tool_call", "call_id": "x1", "name": "exec", "input": source}),
+                 ("file_touched", {"call": "r1:2", "path": "/w/a.py", "how": "read", "checked": True, "named": True,
+                                   "detail": {"lines": [[3, ["# TODO one"]]]}}),
+                 ("tool_output", {"type": "custom_tool_call_output", "call_id": "x1", "output": [
+                     {"type": "input_text", "text": "Script completed\nWall time 0.4 seconds\nOutput:\n"},
+                     {"type": "input_text", "text": printed}]}),
+                 files_test.said("Two."), channel="p9")
+        page = self.page("p9")
+        call = next(p for e in page for p in e["parts"] if p["kind"] == "call")
+        self.assertEqual([c["name"] for c in call["calls"]], ["executor_run", "notes_add"])   # counted as commands
+        inner = self.result_part("p9", "x1")["files"]["inner"]
+        self.assertEqual([(q["id"], q["name"], q["result"]["text"], q["result"]["printed"]) for q in inner],
+                         [("r1:2", "executor_run", "2\n", "2\n"),
+                          ("r1:3", "notes_add", "added", printed)])         # (the last: what the script printed)
+        said = [(p.get("text"), p.get("message_type")) for e in page for p in e["parts"]
+                if p["kind"] == "text" and p.get("message_type")]
+        self.assertEqual(said, [("Counting.", PROGRESS_UPDATE), ("Two to find.", PERSISTENT_MESSAGE)])
+        got = chat_backend.files("g", "p9", cwd="/w")
+        self.assertEqual([(c["text"], c["files"]) for c in got["commands"]],
+                         [("grep -c TODO a.py", ["/w/a.py"]), ("notes_add", [])])
+
     def test_a_cut_output_is_not_its_call_s_whole(self):
         cut = {**grep(), "output": '{"output": "2\\n' + "x" * 10 + '\n... [9000 characters cut] ...'}
         self.assertEqual(programs.cut(cut), True)

@@ -12722,9 +12722,15 @@ MCP but Claude Code; a Codex program call is in its exec script).
   1-2, checked), `<run>:4` b.txt modified at unknown lines, `<run>:5` the executor's read of b.txt; Chat's Files
   view showed each under its row. Before, on the same program: the executor's records under `executor-<hex>`, no
   row's; the cat's read missing; the sed's b.txt "created", put down to the command unnamed.
-- **To come:** a Codex agent calls galaxia_exec from its exec script, and Chat splits only a top-level galaxia_exec
-  call into its program's rows (events.py): its calls' records have no row in Chat until a script's inner galaxia_exec
-  call is paired with its run too.
+- **A Codex agent's programs** (its own commands refused under the switch, it calls galaxia_exec from its exec
+  script): Chat splits a script's inner galaxia_exec call whose run is recorded into its program's calls, in that
+  call's place among the script's (events.py's `_programs_in`, the script's `calls` and its kept call's `programs`;
+  calls.py's `opened` puts the run's rows where that call's result was), each its own row and its `<run>:<n>` id, so
+  the executor's records and File activity's pair with it; the program's galaxia.say the agent's messages at the
+  script's result. Live (Codex 0.174.0, gpt-6-luna, started as the page starts one, its executor opened): a script
+  calling galaxia_exec with the program above showed its five calls as Chat's commands -- executor_write a.txt, cat
+  a.txt (read at lines 1-2), the sed (b.txt changed at unknown lines), executor_read b.txt -- and "Editing the
+  notes." as the agent's; before, one row (`mcp__ag_apps__galaxia_exec`), no file.
 
 ##### As built (33.3, 2026-12-07): the comparison
 
