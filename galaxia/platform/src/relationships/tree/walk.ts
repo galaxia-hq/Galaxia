@@ -27,6 +27,9 @@
 // the groups placed there. Each lists, besides, the coordinator agents over the nodes under it that none of its groups
 // holds, and its own coordinator agent where none of them holds it: so a scope includes the scopes of the nodes under
 // it, and two nodes' never come out equal -- the smaller the nearer, as the tree's deeper is. Its label is the node's.
+// A scope lists agents only: an app window filed in a folder (`app:<id>`) is in no group, so the agent layer would
+// never find it covered by the scope over the folder's group, and that coordinator agent would no longer be over the
+// folder's (nor reachable from it).
 //
 // A coordinator agent over a group, or a folder in one, is a member of that group, private as before (the agent
 // layer's role record): it is shown the group's work. One above groups -- over a folder of groups, or everything -- is
@@ -336,7 +339,7 @@ export class Tree {
       agents.push(
         ...sortedStrings(
           Object.entries(tree.filed ?? {})
-            .filter(([, f]) => ids.has(f))
+            .filter(([c, f]) => ids.has(f) && !c.startsWith(WINDOW)) // agents only (module doc)
             .map(([c]) => c),
         ),
       );

@@ -358,6 +358,7 @@ describe("the list's tree", () => {
     const paper = places.inGroups.make("g", "Paper");
     const figs = places.inGroups.make("g", "Figures", paper);
     places.inGroups.file("g", ["c1"], figs);
+    places.inGroups.file("g", ["app:w1"], paper); // an app window filed there: not an agent, so in no scope
     const t = new Tree(places.inGroups, places.ofGroups, ["g", "h", "self:c9"], {});
     const crews = { boss: "group:g", fig: `folder:${figs}`, pap: `folder:${paper}` };
     const member = { boss: "g", fig: "g", pap: "g" };
@@ -367,6 +368,7 @@ describe("the list's tree", () => {
       agents: ["c1", "fig", "pap"], // its actors; the coordinators under it, and its own (none of its groups holds them)
       label: "g/Paper",
     });
+    assert.deepEqual(t.scope(`folder:${figs}`, crews, member, "fig").agents, ["c1", "fig"]);
     assert.deepEqual(t.scope("group:g", crews, member, "boss").groups, ["g"]);
     assert.deepEqual(t.scope("all", crews, member).all, true);
     assert.deepEqual(t.place("g", "c1"), ["all", "group:g", `folder:${paper}`, `folder:${figs}`]);

@@ -511,6 +511,20 @@ class SetRoleTest(CoordinationBase):
         self.api.set_role(crew, None)                                    # a repeat: nothing
         self.assertEqual(len([r for r in self.records_of(crew) if r == {"role": None}]), 1)
 
+    def test_a_lead_and_its_group_s_coordinator_agent_reach_each_other(self):
+        from galaxia.agents.model.scope import Scope
+        crew = self.start_crew("g")["session_id"]                        # over the group g (its scope never set)
+        self.api.set_role(self.a, "coordinator")                         # A leads B in a folder of g, as the platform
+        self.coordination.set_scope(self.a, Scope(agents=[self.a, self.b], label="g/Fix the editor"))  # sets it
+        self.assertEqual([x["id"] for x in view_actors.coordinators_of(self.coordination, self.a)["over"]], [crew])
+        self.assertEqual(self.coordination.send(self.a, "coordinator", "Ready: may I push?")["to"]["id"], crew)
+        self.assertEqual(self.coordination.send(self.a, crew[:8], "Pushed.")["to"]["id"], crew)   # by its id too
+        self.assertEqual(self.coordination.send(crew, self.a, "Yes, push.")["to"]["id"], self.a)  # and back
+        # one in no group among a scope's agents (an app's window, `app:<id>`): the group's no longer includes it, and
+        # the lead reaches no one over it -- why the platform's scopes name agents only (tree/walk.ts's `scope`)
+        self.coordination.set_scope(self.a, Scope(agents=["app:w1", self.a, self.b], label="g/Fix the editor"))
+        self.assertEqual(view_actors.coordinators_of(self.coordination, self.a)["over"], [])
+
     def test_another_role_or_agent_is_refused(self):
         from galaxia.agents.model.errors import Invalid, NotFound
         with self.assertRaises(Invalid):
