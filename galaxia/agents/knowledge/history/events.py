@@ -294,7 +294,8 @@ def _read(typ: str, parts: List[Dict[str, Any]], properties: Dict[str, Any], tex
                 run = programs.run_of(calls.conn, calls.channel, row, started.get("input"))
                 if run is not None:
                     ran, views, said = programs.split(run, p["id"])
-                    started = {**started, "calls": views, "ran": ran}
+                    started = dict(started)                      # (the kept call left as it was)
+                    started["calls"], started["ran"] = views, ran
                     if said:                                     # (no call's id: no call of the agent's own said it)
                         programs_said[id(p)] = [{"kind": "text", "role": "assistant", "text": words,
                                                  "message_type": typed} for typed, words in said]

@@ -22,7 +22,7 @@ is never read.
 import hashlib
 import json
 import sqlite3
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple, cast
 
 from galaxia.agents import log as agent_log
 from galaxia.agents.execution.harnesses import Shape
@@ -47,7 +47,7 @@ def code_of(given: Any) -> Optional[str]:
             given = json.loads(given)
         except ValueError:
             return None
-    code = given.get("code") if isinstance(given, dict) else None
+    code: Any = cast(Dict[str, Any], given).get("code") if isinstance(given, dict) else None
     return code if isinstance(code, str) else None
 
 
@@ -83,14 +83,21 @@ def run_of(conn: sqlite3.Connection, channel: str, row: int, given: Any) -> Opti
                  if p.get("run") == run]
     except sqlite3.Error:
         return None
-    calls.sort(key=lambda p: p.get("n") if isinstance(p.get("n"), int) else 0)
+    calls.sort(key=_place)
     return {"run": run, "ended": ended[1], "calls": calls}
+
+
+def _place(call: Dict[str, Any]) -> int:
+    """An exec_call's place among its run's calls (its `n`; 0: none)."""
+    n = call.get("n")
+    return n if isinstance(n, int) else 0
 
 
 def view(call: Dict[str, Any]) -> Dict[str, Any]:
     """An exec_call's view, as a harness's own tool's is (harness_kit's Shape): a machine call's by its tool -- a
     command, a file read, written or edited, a search; any other, its tool's name alone."""
-    short, given = call.get("short"), call.get("input") if isinstance(call.get("input"), dict) else {}
+    short: Any = call.get("short")
+    given: Dict[str, Any] = cast(Dict[str, Any], call["input"]) if isinstance(call.get("input"), dict) else {}
     title = str(call.get("tool") or "")
     if call.get("kind") != "machine":
         return {"title": title}
@@ -126,7 +133,8 @@ def split(run: Dict[str, Any], call_id: Any) -> Tuple[List[Tuple[Any, ...]], Lis
     ran: List[Tuple[Any, ...]] = []
     views: List[Dict[str, Any]] = []
     said: List[Tuple[str, str]] = []
-    for c in run.get("calls") or []:
+    calls: List[Dict[str, Any]] = run.get("calls") or []
+    for c in calls:
         name, given = str(c.get("tool") or ""), c.get("input")
         spoken = message_types.said(name, given)
         if spoken is not None:
