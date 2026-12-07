@@ -9,6 +9,7 @@ import { randomBytes } from "node:crypto";
 import path from "node:path";
 import { AppError } from "../../interfaces/dispatch.ts";
 import { appFolderOn, SDK_THERE, type MachinesOffered } from "../../interfaces/machines.ts";
+import { folderThere } from "../../shared/folders_there.ts";
 import type { SupervisorCalls } from "../../interfaces/services.ts";
 import type { Serve } from "./connection.ts";
 import { Log, PYTHONS } from "./process.ts";
@@ -55,6 +56,11 @@ export class DataThere {
 
   constructor(machines: () => MachinesOffered | null) {
     this.machines = machines;
+  }
+
+  /** (32.4c) Folder `folder` resolved and made on machine `machine` (shared/folders_there.ts's `folderThere`). */
+  folder(machine: string, folder: string): Promise<{ folder: string; made: boolean }> {
+    return folderThere(this.machines(), machine, folder);
   }
 
   async of(name: string, machine: string): Promise<string> {

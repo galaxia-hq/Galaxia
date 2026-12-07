@@ -30,10 +30,18 @@ export function onMachine(opening: AppOpening): { machine?: string } {
   return there ? { machine: there } : {};
 }
 
-/** The folder an app opens in: a folder of the home's, here; none on another machine, where the home's folders are
- * not. */
-export function folderOn(folder: string | null, opening: AppOpening): string | null {
-  return elsewhere(opening) ? null : folder;
+/** The folder an app opens in: a folder of the home's, here. On another machine, where the home's folders are not:
+ * (32.4c) for an app with a panel that works in a folder (it asks `docs`, or its instances are "per-folder"), on a full
+ * client, the folder an agent started there would work in -- `~/<the folder's last part>`, the platform's
+ * shared/folders_there.ts's `lastPartOn`, made there by the platform: the user's "same as an agent"; else none. */
+export function folderOn(folder: string | null, opening: AppOpening, app?: AppManifest): string | null {
+  const there = elsewhere(opening);
+  if (!there) return folder;
+  const client = (state.home?.machines ?? []).some((m) => m.name === there && m.client === true);
+  const inFolder = !!app?.panel && (!!app.capabilities?.docs || app.instances === "per-folder");
+  if (!client || !inFolder) return null;
+  const name = (folder ?? "").replace(/\/+$/, "").split("/").pop() || "";
+  return name ? `~/${name}` : "~";
 }
 
 /** What a start box's head says of where the app starts: " · on <machine>", or nothing for the home's own. */

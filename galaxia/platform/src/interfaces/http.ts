@@ -68,6 +68,13 @@ export const OURS = {
 
 /** A window's own route, the server's way to a file on its machine for a page elsewhere (32.4b). */
 export const FILE_ROUTE = "/_galaxia/file";
+/** (32.4c) A window's own route for the shared files' reads of an instance on its machine: these ops alone. */
+export const DOCS_ROUTE = "/_galaxia/docs";
+export const DOCS_OPS = ["listing", "about", "create", "files"] as const;
+export type DocsOp = (typeof DOCS_OPS)[number];
+/** What a window answers a DOCS_ROUTE op with, on its machine's disk (files/there.ts's `docsHere`, handed to it by
+ * main.ts): `top`, the instance's folder there, every path held under it. */
+export type DocsHere = (op: DocsOp, args: Record<string, unknown>, top: string) => Promise<unknown>;
 
 /** `headers` less any of OURS: a backend's answer, or a page's request, says none of them. */
 export function withoutOurs<T>(headers: Record<string, T>): Record<string, T> {

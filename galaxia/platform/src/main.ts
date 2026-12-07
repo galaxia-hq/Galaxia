@@ -53,6 +53,7 @@ import { addRoutes as addAppRoutes, appApi, listedApps } from "./apps/routes.ts"
 import { scheduleHostOf, Schedules } from "./apps/schedules.ts";
 import { linksDefault, listedWithOnTask, shownSettings } from "./apps/settings.ts";
 import { Files } from "./files/files.ts";
+import { docsHere } from "./files/there.ts";
 import { writeOut } from "./connections/http/page_files.ts";
 import { Http } from "./connections/http/http.ts";
 import { windowMain } from "./connections/http/window.ts";
@@ -310,7 +311,7 @@ export async function build(o: {
 
   // files/: a folder's files read for an app's panel, the edit guard -- a service no part imports, what it needs of
   // apps/ handed in
-  const docs = new Files({ apps, agents, now: () => clock.now(), jobs });
+  const docs = new Files({ apps, agents, now: () => clock.now(), jobs, there: front.docsThere }); // (32.4c: there's)
   // agents/: what apps ask of agents -- an agent's pane, the public agents.* calls, starts, ag's settings
   const agentsPart = new Agents({
     agents,
@@ -440,8 +441,13 @@ function liveStart(parts: Awaited<ReturnType<typeof build>>, say: (line: string)
   };
 }
 
+/** (a window: step 27.2) (32.4c) The shared files' reads of an instance on its machine, made by the window there: git
+ * a job of its own supervisor's (main.ts alone imports files/). */
+const windowDocs = (own = supervisorFrom(process.env)) => docsHere(jobsOf(own && new Supervisor(own)));
+
 export async function main(argv = process.argv.slice(2)): Promise<number> {
-  if (argv[0] === "--window") return windowMain(argv.slice(1), (at) => new Supervisor(at)); // (a window: step 27.2)
+  if (argv[0] === "--window") return windowMain(argv.slice(1), (at) => new Supervisor(at), undefined, windowDocs());
+
   const { values: a } = parseArgs({
     args: argv,
     options: {

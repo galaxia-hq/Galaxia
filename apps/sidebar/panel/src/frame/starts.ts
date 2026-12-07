@@ -241,7 +241,7 @@ async function startWithApp(
 async function openAppTab(gname: string, name: string, folder: string | null, opening: AppOpening = {}): Promise<void> {
   const app = appNamed(name);
   if (!app || snap()) return;
-  const at = folderOn(folder, opening),
+  const at = folderOn(folder, opening, app),
     alone = !!opening.alone;
   let inst: { id: string; gatherer: string };
   try {

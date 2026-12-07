@@ -21,7 +21,7 @@ import { setListPage } from "../list/link";
 import { takeApps } from "./apps";
 import { newForm } from "./starts";
 import { agentItems } from "./agent-line";
-import { machinePicks } from "./app-machines";
+import { folderOn, machinePicks } from "./app-machines";
 import type { AppManifest } from "../list/types";
 
 describe("the list's form for a new actor", () => {
@@ -88,5 +88,25 @@ describe("the list's form for a new actor", () => {
     state.home = { ...state.home, machines: [state.home!.machines![0], state.home!.machines![2]] } as typeof state.home;
     expect(machinePicks(browser)).toEqual({}); // (none but this server: nothing to pick)
     expect(machinePicks(executor).picks?.machines.map((m) => m.value)).toEqual(["local", "vm"]);
+  });
+
+  it("(32.4c) opens an app that works in a folder on a full client in the folder an agent there would work in", () => {
+    const at = { reach: [], home: "~/.g", state: "reachable", since: null, why: null, there: "/r" };
+    state.home = {
+      gatherers: [{ name: "test", agents: [] }],
+      machines: [
+        { ...at, name: "local", label: "This Mac" },
+        { ...at, name: "mac-client", label: "mac-client", client: true },
+        { ...at, name: "vm", label: "vm" },
+      ],
+    } as unknown as typeof state.home;
+    const files = { name: "files", panel: "http://x", capabilities: { docs: true }, instances: "many" } as never;
+    const memo = { name: "memo", panel: "http://x", capabilities: {}, instances: "per-folder" } as never;
+    const browser = { name: "browser", panel: "http://x", capabilities: {}, instances: "many" } as never;
+    expect(folderOn("/work/demo", {}, files)).toBe("/work/demo"); // (here: the home's folder, as before)
+    expect(folderOn("/work/demo/", { machine: "mac-client" }, files)).toBe("~/demo");
+    expect(folderOn("/work/demo", { machine: "mac-client" }, memo)).toBe("~/demo");
+    expect(folderOn("/work/demo", { machine: "mac-client" }, browser)).toBeNull(); // (works in no folder)
+    expect(folderOn("/work/demo", { machine: "vm" }, files)).toBeNull(); // (a backend-only client)
   });
 });

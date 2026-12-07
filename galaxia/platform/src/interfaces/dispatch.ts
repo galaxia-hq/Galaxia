@@ -21,6 +21,8 @@ export interface Bound {
   app: string;
   gatherer: string;
   folder?: string | null;
+  /** (step 23) the machine its backend runs on, where not the home's: its folder a path there (32.4c) */
+  machine?: string;
 }
 
 /** What an answer is given of the call it answers. */

@@ -23,8 +23,10 @@
 import { AppError, type Answer, type CallContext } from "../interfaces/dispatch.ts";
 import type { AgentCalls } from "../interfaces/services.ts";
 import type { DocsNeeds } from "../interfaces/files.ts";
+import type { DocsOp } from "../interfaces/http.ts";
 import { about } from "./file_kinds.ts";
-import { listing } from "./listing.ts";
+import { listing, withWriters, type Entries } from "./listing.ts";
+import { thereOf } from "./there.ts";
 import { FileError, FileRefused } from "./paths.ts";
 import { create, fileList, MAX_BYTES } from "./reads.ts";
 
@@ -137,13 +139,30 @@ export function answers(needs: DocsNeeds, agents: AgentCalls | null, now: () => 
       }
     };
   const s = (v: unknown): string => v as string;
+  /** (32.4c) Op `op` of an instance on another machine, asked there (files/there.ts) -- never read here. */
+  const ask = (there: { machine: string; top: string }, op: DocsOp, a: Record<string, unknown>): Promise<unknown> => {
+    if (!needs.there) throw new AppError(`this platform reaches no other machine's files (${there.machine})`, 503);
+    return needs.there(there.machine, op, a, there.top);
+  };
+  /** The same, for the call's instance where it is on another machine; null: the home's, read here. */
+  const at = (c: CallContext, op: DocsOp, a: Record<string, unknown>): Promise<unknown> | null => {
+    const there = thereOf(c.instance);
+    return there ? ask(there, op, a) : null;
+  };
   return {
-    "docs.listing": wrap(
-      (c, a) => (use(c), listing(s(a.dir), s(a.root), (a.since as number | undefined) ?? null, agents, now)),
-    ),
-    "docs.about": wrap((c, a) => (use(c), about(s(a.path), s(a.root), MAX_BYTES))),
-    "docs.create": wrap((c, a) => (use(c), create(s(a.path), s(a.root), !!a.folder))),
-    "docs.files": wrap((c, a) => (use(c), fileList(s(a.dir), s(a.root), needs.jobs))),
+    "docs.listing": wrap(async (c, a) => {
+      use(c);
+      const since = (a.since as number | undefined) ?? null;
+      const there = thereOf(c.instance);
+      if (!there) return listing(s(a.dir), s(a.root), since, agents, now);
+      const got = (await ask(there, "listing", a)) as Entries; // (its entries there; their writers added here)
+      if (!got || !Array.isArray(got.entries))
+        throw new AppError(`docs.listing: ${there.machine} answered no entries`, 502);
+      return withWriters(s(a.dir), got, since, agents, now);
+    }),
+    "docs.about": wrap((c, a) => (use(c), at(c, "about", a) ?? about(s(a.path), s(a.root), MAX_BYTES))),
+    "docs.create": wrap((c, a) => (use(c), at(c, "create", a) ?? create(s(a.path), s(a.root), !!a.folder))),
+    "docs.files": wrap((c, a) => (use(c), at(c, "files", a) ?? fileList(s(a.dir), s(a.root), needs.jobs))),
     ...Object.fromEntries(LIVE_CALLS.map((name) => [name, notHere])),
     "docs.branches": () => [], // agent branches were removed: none (definition.py)
     "docs.approve": noBranch,

@@ -39,6 +39,7 @@ import crypto from "node:crypto";
 import { ALONE_APP, type AppInstances } from "../interfaces/apps.ts";
 import type { AgentCalls } from "../interfaces/services.ts";
 import type { AppSeen, AppsHost, Instance, InstanceHooks } from "../interfaces/relationships.ts";
+import type { Manifest } from "@galaxia/protocol";
 import { AppError } from "../interfaces/dispatch.ts";
 import { folderOf, instanceDict, instanceKey, instanceOf, LOCAL } from "./instance_keys.ts";
 import { cut, oneLine } from "../shared/text.ts";
@@ -186,7 +187,8 @@ export class Instances implements AppInstances {
         403,
       );
     await this.load(group);
-    const where = on ? folder : folderOf(folder);
+    const there = on ? await this.folderOn(m, on, folder) : null; // (32.4c: one that works in a folder, made there)
+    const where = on ? (there?.folder ?? folder) : folderOf(folder);
     const keyOf = (f: string | null) => (on ? f : instanceKey(m.instances, f));
     if (m.instances !== "many") {
       const key = keyOf(where);
@@ -211,7 +213,11 @@ export class Instances implements AppInstances {
     }
     this.byId.set(made.id, made);
     if (!this.attached.has(made.id)) this.attached.set(made.id, new Set());
-    this.record(made, "app_opened", { instance: instanceDict(made), by });
+    this.record(made, "app_opened", {
+      instance: instanceDict(made),
+      by,
+      ...(there?.made ? { made: there.folder } : {}),
+    });
     this.ring(made);
     await this.changed(group);
     return made;
@@ -294,6 +300,22 @@ export class Instances implements AppInstances {
     await this.changed(group);
     await this.changed(to);
     return i;
+  }
+
+  /** (32.4c, DESIGN.md "Step 32") The folder on machine `machine` of an app with a panel that works in a folder (its
+   * manifest asks `docs`, or its instances are "per-folder"): the one named -- the "+" names the one an agent started
+   * there would work in: shared/folders_there.ts's `lastPartOn`, the user's "same as an agent" -- resolved and made
+   * there; none named: refused, saying to name one. Any other app's: as named (null: kept as given). Its making said
+   * in the instance's `app_opened` (`made`). AppError (409) where it can't be made: never opened with no folder. */
+  private async folderOn(
+    m: Manifest,
+    machine: string,
+    folder: string | null,
+  ): Promise<{ folder: string; made: boolean } | null> {
+    if (!m.panel || !(m.capabilities?.docs || m.instances === "per-folder") || !this.apps.dataThere) return null;
+    if (!folder)
+      throw new AppError(`${m.label} works in a folder: name one on ${machine} (a full path there, ~/...)`, 400);
+    return this.apps.dataThere.folder(machine, folder);
   }
 
   /** (step 23) The instance run on machine `machine` from now on (`app_machine`): its backend there -> it. Its

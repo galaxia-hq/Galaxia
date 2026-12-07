@@ -43,12 +43,13 @@ test("the + menu's app lines (step 27.3): the machine picked beside each where t
   // on This Mac, as before: no machine named
   await line.getByRole("menuitem").click();
   await expect.poll(() => asked).toEqual([{ app: "notepad", group: GATHERER, folder: "/work/demo" }]);
-  // on mac: no folder, the home's are not there
+  // on mac, a full client: (32.4c) Notepad works in a folder (per-folder), so the one an agent there would -- ~/<its
+  // last part>, made there by the platform -- never the home's
   await row.hover();
   await row.locator("button.new-actor").click();
   await where.selectOption("mac");
   await line.getByRole("menuitem").click();
-  await expect.poll(() => asked.at(-1)).toEqual({ app: "notepad", group: GATHERER, machine: "mac" });
+  await expect.poll(() => asked.at(-1)).toEqual({ app: "notepad", group: GATHERER, folder: "~/demo", machine: "mac" });
   // an app with an agent of its own: the machine picked on its line, then its box -- the app there, its agent here
   await row.hover();
   await row.locator("button.new-actor").click();
@@ -94,8 +95,10 @@ test("the list head's + app lines (step 31) keep the machine picked beside each:
   await expect(where.locator("option")).toHaveText(["This Mac", "mac"]); // as a group's "+" has it
   await where.selectOption("mac");
   await line.getByRole("menuitem").click();
-  // on its own, on mac: no folder there
-  await expect.poll(() => asked.at(-1)).toEqual({ app: "notepad", group: GATHERER, machine: "mac", alone: true });
+  // on its own, on mac: (32.4c) the folder an agent there would work in
+  await expect
+    .poll(() => asked.at(-1))
+    .toEqual({ app: "notepad", group: GATHERER, folder: "~/demo", machine: "mac", alone: true });
   await plus.click();
   const scribe = sideMenu(page).getByRole("group", { name: "Scribe…", exact: true });
   await scribe.getByRole("combobox", { name: "Scribe's machine", exact: true }).selectOption("mac");

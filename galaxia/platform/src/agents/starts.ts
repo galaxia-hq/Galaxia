@@ -30,6 +30,7 @@ import { EXECUTOR, fullPath } from "./executors.ts";
 import { LOCAL } from "../interfaces/machines.ts";
 import { asText } from "../shared/text.ts";
 import { ArgumentError, textOrNone, truthy } from "../shared/arguments.ts";
+import { lastPartOn } from "../shared/folders_there.ts";
 
 type Row = Record<string, unknown>;
 
@@ -84,12 +85,6 @@ export async function start(parts: AgentsParts, body: Row): Promise<unknown> {
   }
   return session;
 }
-
-/** On another machine, a folder here by its last part under the home there: `~/<name>`. */
-const lastPartOn = (cwd: string): string => {
-  const name = cwd.replace(/\/+$/, "").split("/").pop() || "";
-  return name ? `~/${name}` : "~";
-};
 
 /** The new agent of `session` given its own executor on `machine` (another than this one) at `folder` there: the
  * executor placed on that machine first where it is not yet (hosted.ts's 409), as agents.executor does

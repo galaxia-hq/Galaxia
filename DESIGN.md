@@ -12366,6 +12366,32 @@ them from what it passes), nor does a backend (`withoutOurs` drops them from eve
 only what passes `fileUnder` over the folders the server named, and only a file the server's answer names for its own
 client's name. Its ports stay 127.0.0.1.
 
+##### 32.4c: the shared files' reads made on the app's machine (as built, 2026-12-07)
+
+**The folder (the user's decision, 2026-12-07: "same as an agent").** An app with a panel that works in a folder --
+its manifest asks `docs` (Files, LaTeX, Shelf) or its instances are "per-folder" -- opened on a full client works in the
+folder an agent started there would: the one named, else `~/<the group's folder's last part>` (shared/
+folders_there.ts's `lastPartOn`, which agents/starts.ts uses too). The Sidebar's "+" names that one for such an app on
+a full client (frame/app-machines.ts's `folderOn`); apps/instances.ts's `open` has it made there -- by a job of that
+machine's supervisor (`folderThere`: `~` from the user database, for a job's environment has no HOME; made where it is
+not; its real path) -- and keeps that real path as the instance's folder, the making said in its `app_opened`
+(`made`). None named: refused, saying to name one; it can't be made: refused, saying why -- never opened with no
+folder. Any other app on another machine keeps its folder as given (the executor's `~/...`, as before). An app with
+an agent of its own started there (own_agents.ts) still names none, so such an app that works in a folder is refused
+there until it names one -- none does today.
+
+**The reads (files/there.ts).** docs.listing, about, create and files of an instance on machine M (its Bound's
+`machine`) are asked of M's window (`needs.there`: connections/http/files_there.ts's FilesThere.docs, a supervisor
+`connect` to its port through M's link) on its own route, `/_galaxia/docs`, with the same files token as 32.4b's
+route (constant time, never logged): `{op, args, top}`, `top` the instance's folder there. The window answers with
+files/' own code, handed it by main.ts (only main imports parts: `docsHere`): the four ops alone, their arguments
+checked by type, the root an op names held under `top` and every path under that root by reads.ts's `resolve` --
+reads and a create alike, links and `..` followed. Stricter than at home, where a panel's root is taken as it names it:
+on another machine the instance's folder bounds what it reads. A listing's entries come from M; their writers are added
+on the server from the agent service by the paths there (listing.ts's `entriesOf` / `withWriters`), so nothing of the
+agent service's is sent to M. Go to file's list is git as a job of M's own supervisor. M's window not reached: 502,
+saying so -- never this disk. docs.changes and docs.writers stay the agent layer's.
+
 #### Step 33: `galaxia_exec` -- an agent's tool calls as a program, part of routing, the plan
 
 **The user's, 2026-12-06.** Design only; each phase is brought to the coordinator before it starts.

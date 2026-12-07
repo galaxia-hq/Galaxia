@@ -25,6 +25,7 @@ import http from "node:http";
 import path from "node:path";
 import type { Duplex } from "node:stream";
 import { WebSocket, WebSocketServer, type RawData } from "ws";
+import type { DocsHere } from "../../interfaces/http.ts";
 import type { SupervisorCalls } from "../../interfaces/services.ts";
 import { writeJson } from "../../shared/home_folder.ts";
 import { Ports } from "./app_ports.ts";
@@ -45,6 +46,16 @@ export interface WindowSpec {
 }
 
 export const SPEC = "window.json";
+
+/** What a window is made of: its folder, its spec, its supervisor (the main's machine's, through the link), its lines
+ * said -- and (32.4c) the shared files' reads of an instance here (files/there.ts's `docsHere`, from main.ts). */
+export interface WindowOptions {
+  folder: string;
+  spec: WindowSpec;
+  sup: SupervisorCalls;
+  say: (line: string) => void;
+  docs?: DocsHere | null;
+}
 /** seconds between two reads of the main's apps (an app installed there gets its port here) */
 export const APPS_AGAIN = 15;
 /** seconds a port a main's text names that is no app's is not looked for again */
@@ -109,13 +120,13 @@ export class Window {
   private reading: Promise<void> | null = null;
   private timer: NodeJS.Timeout | null = null;
   private token: Promise<string> | null = null;
-  readonly o: { folder: string; spec: WindowSpec; sup: SupervisorCalls; say: (line: string) => void };
+  readonly o: WindowOptions;
   url = "";
 
-  constructor(o: { folder: string; spec: WindowSpec; sup: SupervisorCalls; say: (line: string) => void }) {
+  constructor(o: WindowOptions) {
     this.o = o;
     this.ports = new Ports(path.join(o.folder, "app_ports.json"));
-    this.files = new FilesHere(o.folder, o.spec.as);
+    this.files = new FilesHere(o.folder, o.spec.as, o.docs ?? null);
     const up = async (port: number) => {
       try {
         return await o.sup.connect({ port });
@@ -471,6 +482,7 @@ export async function windowMain(
   argv: string[],
   supervisorOf: (at: { socket: string; token: string }) => SupervisorCalls,
   say: (line: string) => void = (line) => process.stderr.write(`${line}\n`),
+  docs: DocsHere | null = null,
 ): Promise<number> {
   const folder = path.resolve(argv[0] || ".");
   const token = process.env.GALAXIA_SUPERVISOR_TOKEN;
@@ -485,7 +497,7 @@ export async function windowMain(
     say("galaxia window: run by the home's supervisor alone (machines.connect starts it): no token");
     return 2;
   }
-  const w = new Window({ folder, spec, sup: supervisorOf({ socket: spec.socket, token }), say });
+  const w = new Window({ folder, spec, sup: supervisorOf({ socket: spec.socket, token }), say, docs });
   const url = await w.start();
   say(`window onto ${spec.machine}'s Galaxia (its page on port ${spec.port} there): ${url}/`);
   const stop = () => void w.close().then(() => process.exit(0));

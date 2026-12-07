@@ -16,7 +16,7 @@ import type { Duplex } from "node:stream";
 import type { Manifest } from "@galaxia/protocol";
 import { WebSocketServer, type WebSocket } from "ws";
 import type { Bound, Instances, Sockets } from "../../interfaces/dispatch.ts";
-import type { AppApiRequest, Req, Res, Routes } from "../../interfaces/http.ts";
+import type { AppApiRequest, DocsOp, Req, Res, Routes } from "../../interfaces/http.ts";
 import type { InstalledApps } from "../../interfaces/installer.ts";
 import type { MachinesOffered } from "../../interfaces/machines.ts";
 import type { Built } from "../../shared/build_paths.ts";
@@ -92,6 +92,10 @@ export class Http implements Routes {
     this.filesThere = new FilesThere(() => o.machines);
     addPageFiles(this.router, o.built, o.installed);
   }
+
+  /** (32.4c) An op of the shared files of an instance on machine `machine`, asked of its window (files_there.ts). */
+  readonly docsThere = (machine: string, op: DocsOp, args: Record<string, unknown>, top: string): Promise<unknown> =>
+    this.filesThere.docs(machine, op, args, top);
 
   /** A part's route on the platform's own origin (module doc). */
   add(

@@ -34,6 +34,16 @@ function latest(found: Writer[]): Writer[] {
     .map((p) => p.w);
 }
 
+/** A directory's entries on this machine's disk, without their writers (32.4c: read on the instance's machine, its
+ * writers added where the agent service is): its real path, its entries, whether there are more, whose they are. */
+export interface Entries {
+  real: string;
+  entries: Record<string, unknown>[];
+  more: boolean;
+  user: string;
+  home: string;
+}
+
 /** The directory's entries (module doc), the actors that changed each since `since` (none without agents; no
  * `since`: in the last RECENT seconds) -- a folder's, of the files in it, all the way down. */
 export async function listing(
@@ -43,6 +53,11 @@ export async function listing(
   agents: AgentCalls | null,
   now: () => number,
 ): Promise<Record<string, unknown>> {
+  return withWriters(directory, entriesOf(directory, root), since, agents, now);
+}
+
+/** Directory `directory`'s entries on this machine's disk, held under `root` (module doc), without writers. */
+export function entriesOf(directory: string, root: string): Entries {
   const real = resolve(directory, root);
   const entries: Record<string, unknown>[] = [];
   let more = false;
@@ -80,6 +95,20 @@ export async function listing(
       pending: 0,
     });
   }
+  return { real, entries, more, user: userName(), home: homeFolder() };
+}
+
+/** `got`'s entries (entriesOf's: here, or on the instance's machine), each with the actors that changed it since
+ * `since`, from the agent service by their paths -- nothing of it sent where they were read -- and sorted: the
+ * listing (module doc). */
+export async function withWriters(
+  directory: string,
+  got: Entries,
+  since: number | null,
+  agents: AgentCalls | null,
+  now: () => number,
+): Promise<Record<string, unknown>> {
+  const { real, entries, more } = got;
   const byEntry = new Map<string, Writer[]>(); // by entry: its own writers, or those of what is in it
   const changed: Record<string, Writer[]> = agents
     ? ((await agents.call("writers", {
@@ -101,5 +130,5 @@ export async function listing(
     .map((e) => ({ e, k: [!e.dir, (e.name as string).toLowerCase()] }))
     .sort((p, q) => compareKeys(p.k, q.k))
     .map((p) => p.e);
-  return { dir: directory, entries: sorted, more, now: now(), user: userName(), home: homeFolder() };
+  return { dir: directory, entries: sorted, more, now: now(), user: got.user, home: got.home };
 }
