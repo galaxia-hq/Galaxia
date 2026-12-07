@@ -48,6 +48,13 @@ describe("directories", () => {
     expect(startCwd(g)).toBe("/w/c");
     expect(startCwd({ agents: [] })).toBe("");
   });
+  it("(32.3d1) never an actor's on a client: its directory is a path there", () => {
+    const there = { ...actor("m", "/Users/u/work", 9), session: sessionOf({ cwd: "/Users/u/work", machine: "mac1" }) };
+    const g = { agents: [actor("a", "/h/a", 5), there] };
+    expect(startCwd(g)).toBe("/h/a");
+    expect(foldersOf(g, "/h")).toEqual(["~/a"]);
+    expect(startCwd({ agents: [there] })).toBe(""); // (none here: the form asks)
+  });
   it("the folders its actors work in, newest first, each once, from the home folder; up to five a click away", () => {
     const g = { agents: [actor("a", "/h/x", 1), actor("b", "/h/y", 3), actor("c", "/h/x", 2)] };
     expect(foldersOf(g, "/h")).toEqual(["~/y", "~/x"]);

@@ -9,7 +9,9 @@ alone.
     load(home)                  the machines listed, in the order they were added ([] for no file)
     add(home, name, reach, there) -> the machine listed; ValueError: not one, or its name taken
     remove(home, name)          whether it was listed (it is not now)
-    dialed(entry)               (step 32.1) whether it is a client that dialed in: reached back over its own link
+    dialed(entry)               (step 32.1) whether it dialed in: reached back over its own link (a client, or a
+                                machine lent: 27.3)
+    client(entry)               (1.6, 32.3d1) whether it is a client of this home: it joined it, listed so (`client`)
                                 (galaxia/core/link/back.py's client is its reach), not one this home reaches itself
 """
 
@@ -29,7 +31,7 @@ DEFAULT_HOME = "~/.galaxia-node"
 Entry = Dict[str, Any]
 
 
-def check(name: Any, reach: Any, there: Any = DEFAULT_HOME) -> Entry:
+def check(name: Any, reach: Any, there: Any = DEFAULT_HOME, client: bool = False) -> Entry:
     if not isinstance(name, str) or not NAME.match(name) or name == LOCAL:
         raise ValueError(f"a machine's name: letters, digits, '.', '_' and '-', not '{LOCAL}' (not {name!r})")
     if not isinstance(reach, (list, tuple)) or not reach or not all(isinstance(a, str) and a for a in reach) \
@@ -38,7 +40,7 @@ def check(name: Any, reach: Any, there: Any = DEFAULT_HOME) -> Entry:
                          f"(['ssh', 'vm', 'python3']), not {reach!r}")
     if not isinstance(there, str) or not there.strip():
         raise ValueError(f"a machine's home: its Galaxia folder there, not {there!r}")
-    return {"name": name, "reach": [str(a) for a in reach], "home": there}
+    return {"name": name, "reach": [str(a) for a in reach], "home": there, **({"client": True} if client else {})}
 
 
 @contextmanager
@@ -68,7 +70,8 @@ def _read(home: str) -> List[Entry]:
     for entry in listed:
         if isinstance(entry, dict):
             try:
-                out.append(check(entry.get("name"), entry.get("reach"), entry.get("home", DEFAULT_HOME)))
+                out.append(check(entry.get("name"), entry.get("reach"), entry.get("home", DEFAULT_HOME),
+                                 entry.get("client") is True))
             except ValueError:
                 continue                                 # (one not right is passed over, the rest kept)
     return out
@@ -89,8 +92,8 @@ def load(home: str) -> List[Entry]:
         return _read(home)
 
 
-def add(home: str, name: str, reach: Sequence[str], there: str = DEFAULT_HOME) -> Entry:
-    entry = check(name, list(reach), there)
+def add(home: str, name: str, reach: Sequence[str], there: str = DEFAULT_HOME, client: bool = False) -> Entry:
+    entry = check(name, list(reach), there, client)
     with _locked(home):
         entries = _read(home)
         if any(e["name"] == name for e in entries):
@@ -105,6 +108,12 @@ WAY_BACK = "galaxia.core.link.back"
 
 def dialed(entry: Entry) -> bool:
     return WAY_BACK in (entry.get("reach") or [])
+
+
+def client(entry: Entry) -> bool:
+    """(1.6, step 32.3d1) Whether it is a client of this home -- one that joined it (`galaxia client connect`), listed
+    so as it joined -- where an agent's run can be placed: a machine lent (27.3) is dialed too, but no client."""
+    return entry.get("client") is True
 
 
 def remove(home: str, name: str) -> bool:

@@ -328,7 +328,7 @@ export async function build(o: {
     now: () => clock.now(),
     say: o.say ?? say,
     ...places.readerMarks(), // every actor saved (put_away.ts); the reader's touch of an agent (step 26)
-    ...executorParts(places, installer), // (step 25: an agent's own executor opened as it starts, and moved)
+    ...executorParts(places, installer, machines), // (step 25: its own executor as it starts; 32.3d1: a client's run)
     // (an agent's files as its Chat shows them, read through its executor: agent_files.ts)
     executorFor: (row) => places.executorFor(row),
     callTool: async (inst, tool, args) =>

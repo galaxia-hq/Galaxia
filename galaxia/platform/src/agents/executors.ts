@@ -14,7 +14,7 @@
 import { AppError, type Answer } from "../interfaces/dispatch.ts";
 import type { AgentsParts, Row } from "../interfaces/agents.ts";
 import { instanceDict, type Instance } from "../interfaces/apps.ts";
-import { LOCAL } from "../interfaces/machines.ts";
+import { LOCAL, type MachinesOffered } from "../interfaces/machines.ts";
 import { textOf } from "../shared/text.ts";
 import { AGENT_STATUS, agentError } from "./errors.ts";
 
@@ -51,18 +51,21 @@ export async function moveExecutor(parts: AgentsParts, a: Row): Promise<Row> {
 type Where = { machine?: string | null; folder?: string | null };
 
 /** What agents/ is handed for an agent's own executor (main.ts, in one line): relationships/' opening one as an agent
- * starts and moving one (`places`), the installer's placing an app on a machine. */
+ * starts and moving one (`places`), the installer's placing an app on a machine, and (32.3d1) which machines are
+ * clients, where a new agent's run goes with its executor (`machines`: machines/' list, its `client`). */
 export function executorParts(
   places: {
     ownExecutor(row: Row, where?: Where): Promise<unknown>;
     moveOwn(row: Row, where: Where & { folder: string }): Promise<Instance>;
   },
   installer: { place(app: string, machine: string): Promise<unknown> },
-): Pick<AgentsParts, "ownExecutor" | "moveExecutor" | "place"> {
+  machines?: Pick<MachinesOffered, "list"> | null,
+): Pick<AgentsParts, "ownExecutor" | "moveExecutor" | "place" | "isClient"> {
   return {
     ownExecutor: (session, where) => places.ownExecutor(session, where),
     moveExecutor: async (session, where) => instanceDict(await places.moveOwn(session, where)),
     place: (app, machine) => installer.place(app, machine),
+    isClient: (name) => !!machines && machines.list().some((m) => m.name === name && m.client === true),
   };
 }
 

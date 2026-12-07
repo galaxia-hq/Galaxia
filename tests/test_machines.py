@@ -81,6 +81,36 @@ def files_past_select_limit(test):
         held.append(os.open(os.devnull, os.O_RDONLY))
 
 
+class ClientMarkTest(unittest.TestCase):
+    """(machines 1.6, step 32.3d1) A client of this home -- one that joined it -- listed so (`client`), kept through a
+    read: a machine lent to it (27.3) is dialed too, but no client. `galaxia machines add --client` lists one so."""
+
+    def test_kept_as_listed_and_read_back_only_as_true(self):
+        home = tempfile.mkdtemp(prefix="gx-mclient-")
+        self.addCleanup(shutil.rmtree, home, True)
+        back = ["/srv/py", "-m", store.WAY_BACK, "/r/back.sock", "python3"]
+        store.add(home, "mac-client", back, "/n/client", client=True)
+        store.add(home, "lent", back, "/n/lent")
+        got = {e["name"]: e for e in store.load(home)}
+        self.assertEqual([(n, store.dialed(e), store.client(e)) for n, e in sorted(got.items())],
+                         [("lent", True, False), ("mac-client", True, True)])
+        self.assertNotIn("client", got["lent"], "none written for one that isn't")
+        with open(homes.machines_file(home)) as fh:
+            said = json.load(fh)
+        said["machines"][1]["client"] = "yes"                     # (only `true` counts)
+        with open(homes.machines_file(home), "w") as fh:
+            json.dump(said, fh)
+        self.assertFalse(store.client({e["name"]: e for e in store.load(home)}["lent"]))
+
+    def test_galaxia_machines_add_takes_client_before_its_reach(self):
+        from galaxia.cli import machines as cli
+        self.assertEqual(cli._add_args(["m1", "--home", "/n", "--client", "--", "ssh", "m1", "python3"]),
+                         ("m1", "/n", ["ssh", "m1", "python3"], True))
+        self.assertEqual(cli._add_args(["m1", "ssh", "m1", "--client"]), ("m1", store.DEFAULT_HOME,
+                                                                          ["ssh", "m1", "--client"], False),
+                         "a reach's own words are its own")
+
+
 class BundlePipesTest(unittest.TestCase):
     """The bundle's sending and its answer's lines over pipes numbered past 1024 (a process of many files: the machines
     service with many connections, a whole run of the suite), which select() refuses."""

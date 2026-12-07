@@ -112,25 +112,25 @@ def listed(home: str, as_json: bool = False) -> int:
     return 0
 
 
-def add(home: str, name: str, reach: List[str], there: str) -> int:
+def add(home: str, name: str, reach: List[str], there: str, as_client: bool = False) -> int:
     from galaxia.core.machines import store
     from galaxia.utils import rpc
     try:
-        store.check(name, reach, there)
+        store.check(name, reach, there, as_client)
     except ValueError as exc:
         say(str(exc))
         return 1
     client = service(home)
     if client is None:
         try:
-            store.add(home, name, reach, there)
+            store.add(home, name, reach, there, as_client)
         except ValueError as exc:
             say(str(exc))
             return 1
         say(f"{name} listed in {homes.machines_file(home)}: its link is made once the home runs (galaxia start)")
         return 0
     try:
-        client.add(name, reach, there)
+        client.add(name, reach, there, as_client)
         end = time.time() + 30.0
         state = client.state(name)[0]
         while state["state"] == "connecting" and time.time() < end:
@@ -210,7 +210,7 @@ def watch(home: str) -> int:
     return 0
 
 
-ADD_USAGE = "galaxia machines add NAME [--home DIR] [--] REACH..."
+ADD_USAGE = "galaxia machines add NAME [--home DIR] [--client] [--] REACH..."
 
 
 def job(here: str, op: str, **args: Any) -> int:
@@ -275,14 +275,17 @@ def servers(home: str) -> int:
     return 0
 
 
-def _add_args(words: List[str]) -> Tuple[str, str, List[str]]:
-    """(NAME, DIR, REACH) of `galaxia machines add`'s words: its own options before the reach, whose words are its own
-    (`docker exec -i ...`). ValueError: not so."""
+def _add_args(words: List[str]) -> Tuple[str, str, List[str], bool]:
+    """(NAME, DIR, REACH, CLIENT) of `galaxia machines add`'s words: its own options before the reach, whose words are
+    its own (`docker exec -i ...`); `--client` (1.6): listed as a client of this home, as a client's join lists it.
+    ValueError: not so."""
     if not words or words[0].startswith("-"):
         raise ValueError(f"usage: {ADD_USAGE}")
-    name, there, rest = words[0], store.DEFAULT_HOME, words[1:]
-    while rest and (rest[0] == "--home" or rest[0].startswith("--home=")):
-        if rest[0] == "--home":
+    name, there, rest, as_client = words[0], store.DEFAULT_HOME, words[1:], False
+    while rest and (rest[0] in ("--home", "--client") or rest[0].startswith("--home=")):
+        if rest[0] == "--client":
+            as_client, rest = True, rest[1:]
+        elif rest[0] == "--home":
             if len(rest) < 2:
                 raise ValueError("--home: its Galaxia folder there")
             there, rest = rest[1], rest[2:]
@@ -292,7 +295,7 @@ def _add_args(words: List[str]) -> Tuple[str, str, List[str]]:
         rest = rest[1:]
     if not rest:
         raise ValueError(f"usage: {ADD_USAGE} (REACH: the command that runs a Python 3 there, as ssh vm python3)")
-    return name, there, rest
+    return name, there, rest, as_client
 
 
 def main(argv: List[str]) -> int:
@@ -300,8 +303,8 @@ def main(argv: List[str]) -> int:
     home = _home()
     try:
         if words[0] == "add" and not any(w in ("-h", "--help") for w in words[1:2]):
-            name, there, reach = _add_args(words[1:])
-            return add(home, name, reach, there)
+            name, there, reach, as_client = _add_args(words[1:])
+            return add(home, name, reach, there, as_client)
         ap = argparse.ArgumentParser(prog="galaxia machines", description="The machines other than this one, each "
                                      "reached through a link (DESIGN.md, Step 23).")
         sub = ap.add_subparsers(dest="command")

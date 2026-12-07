@@ -61,6 +61,10 @@ export interface AgentsParts {
   moveExecutor?(session: Row, where: { machine: string | null; folder: string }): Promise<Row>;
   /** installer/: app `app` placed on machine `machine` (apps.place's, the caller asked no `manage_apps`) */
   place?(app: string, machine: string): Promise<unknown>;
+  /** machines/: (32.3d1) whether machine `name` is a client of this home -- one that joined it (machines.list's
+   * `client`, 1.6), a Galaxia of its own an agent's run can be placed on -- not a machine lent to it (27.3), nor a
+   * plain one (ssh, container) */
+  isClient?(name: string): boolean;
   /** relationships/: the window that runs the machine tools of the agent of `session` now, by the executor rule
    * (serving.ts's heldExecutor: its own, else its task's, else its Local one open at its folder); null: none open --
    * agent_files.ts reads the agent's files there */

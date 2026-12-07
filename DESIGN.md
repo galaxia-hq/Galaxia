@@ -12188,6 +12188,37 @@ environment and addresses made the client's; a Held whose link is down refusing 
 on from where it read once the link is back); test_machines_client.py (the client's script: its Python and checkout,
 none of the caller's path; a Python lacking the agent layer's packages said).
 
+##### 32.3d1: a new agent's pick of a client places its run there (as built, 2026-12-07)
+
+**The pick.** The start line of a "+" (the Sidebar's) already picks a machine for a new agent's executor (step 25).
+Picking a **client of this home** now places the agent's run there too: agents.create (platform agents/starts.ts)
+sends AgentAPI's StartSpec `machine` (10.21), its `cwd` the folder there (the one named, else `~/<its folder's last
+part>`, as the executor's), and opens its executor at the folder the client resolved -- one pick, the run and its
+executor together. Any other machine keeps its meaning: the run on the home, its executor there. `local` or none:
+unchanged. The line says which a pick does: "mac-client (runs there)", "vm (its commands there)".
+
+**Which machines are clients.** Not `dialed` (32.1): a machine lent to this home (27.3) is reached back over its own
+link too, and is no client -- it runs a supervisor, no window, no endpoints. A client's join lists it as one: its lend
+runs `galaxia machines add --client` there (servers.py's LEND, its record `joined`), machines.json keeps `client:
+true`, and machines.list says it (machines interface 1.6; a client joined before keeps no mark until it connects
+again). The platform reads it (machines/' list, AgentsParts' `isClient`).
+
+**Refused at the start, not at the first message.** registry.create asks the client then, as create's last check
+(on_machine.py's `probe`, launch_there.py's, with `make`): another harness than its launcher allows (contract 9's
+`on_clients`), no window, no endpoints, another commit, unreachable, or a folder it can't make -- each said in its
+words and passed on as it is by the platform, so the Sidebar shows it; never a start on the home instead. The folder is
+made there where it is not, as the executor makes its own; nothing is made there for a start refused before.
+
+**Where a new one starts.** A "+" starts a new agent in its group's latest agent's folder: now its latest ON THE HOME
+(@galaxia/ui's start-rules `onHome`) -- a client's agent's folder is a path there, which a pick of the home or a plain
+machine can't use (the live check's plain pick was refused "no directory /Users/..."); a client pick takes that
+folder's last part under its home, as before.
+
+**Shown.** Chat's details: a "Runs on" row (its session's `machine`; none: this machine), with what is wrong reaching
+it. The hover card's executor row: "Runs on <client> · <folder>" for a run on a client (its executor with it; one
+moved elsewhere named after it). The home read carries `session.machine` and the machines' `client` (the hand-kept
+home types).
+
 #### Step 33: `galaxia_exec` -- an agent's tool calls as a program, part of routing, the plan
 
 **The user's, 2026-12-06.** Design only; each phase is brought to the coordinator before it starts.

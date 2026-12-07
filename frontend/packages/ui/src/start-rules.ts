@@ -24,17 +24,21 @@ export const APP_START = "app:";
 
 /** An actor's directory: its own, else (a session started here, before any call names one) its session's. */
 export const cwdOf = (a: StartActor): string => a.cwd || a.session?.cwd || "";
-/** Where a gatherer's new actor starts: the directory of its most recently active actor that has one ("": none). */
+/** (32.3d1) Whether an actor runs on the home -- its directory one here -- not on a client of it (its session's
+ * `machine`), whose directory is a path there. */
+export const onHome = (a: StartActor): boolean => !a.session?.machine;
+/** Where a gatherer's new actor starts: the directory of its most recently active actor that has one here ("": none) --
+ * a client's actor's is a path there (a pick of that client takes its last part: @galaxia/ui's folderNamedOn). */
 export const startCwd = (g: { agents: StartActor[] }): string => {
-  const a = g.agents.filter(cwdOf).sort((x, y) => (y.last || 0) - (x.last || 0))[0];
+  const a = g.agents.filter((x) => cwdOf(x) && onHome(x)).sort((x, y) => (y.last || 0) - (x.last || 0))[0];
   return a ? cwdOf(a) : "";
 };
-/** The directories `g`'s actors work in, newest first, each once, from the home folder `home`. */
+/** The directories `g`'s actors work in here, newest first, each once, from the home folder `home`. */
 export function foldersOf(g: { agents: StartActor[] }, home: string | undefined): string[] {
   const seen = new Set<string>(),
     out: string[] = [];
   for (const a of [...g.agents].sort((x, y) => (y.last || 0) - (x.last || 0))) {
-    const d = cwdOf(a);
+    const d = onHome(a) ? cwdOf(a) : "";
     if (d && !seen.has(d)) {
       seen.add(d);
       out.push(tildePath(d, home));

@@ -179,6 +179,22 @@ describe("the hover card", () => {
     );
     expect(box.querySelector(".c-exec .nm")?.textContent).toBe("Executor · This Mac · …026/the-parser/checkouts/main");
     expect(box.querySelector(".c-exec")?.getAttribute("title")).toContain(deep);
+    // (32.3d1) an agent run on a client: said first, its executor there with it; one moved elsewhere named after it
+    const onClient = { ...a1, session: { ...(a1.session ?? {}), machine: "vm" } } as typeof a1;
+    drawCard(
+      boxOf(),
+      { what: { kind: "actor", g, a: onClient, shown: false }, edit: null },
+      hostOf<CardHost>({ ctx: ctxOf({ ...home, machines }), ...far }),
+    );
+    expect(box.querySelector(".c-exec .nm")?.textContent).toBe("Runs on vm · ~/csv");
+    expect((box.querySelector(".c-exec") as HTMLElement).dataset.runsOn).toBe("vm");
+    expect(box.querySelector(".c-exec .trouble")?.textContent).toBe("unreachable since 1m ago");
+    drawCard(
+      boxOf(),
+      { what: { kind: "actor", g, a: onClient, shown: false }, edit: null },
+      hostOf<CardHost>({ ctx: ctxOf({ ...home, machines }), ...parts, tilde: (p: string) => `~${p}` }),
+    );
+    expect(box.querySelector(".c-exec .nm")?.textContent).toBe("Runs on vm · Executor · This Mac · ~/w/csv");
   });
 
   it("a task's: each agent's executor on a small line under its row, a click its picker; an app none (25.5)", () => {

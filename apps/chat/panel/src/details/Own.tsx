@@ -137,6 +137,9 @@ export function AgentSection({ feed, host }: { feed: DetailsFeed; host: DetailsH
   const got = feed.agent && !failed(feed.agent) ? feed.agent : null;
   const harness = harnessLabel(home, info.harness || got?.harness || null);
   const apps = own ? own.apps : [];
+  // (32.3d1) the machine its runs run on: a client of the home's, else this one (its row's `machine` none)
+  const runsOn = info.session?.machine || LOCAL;
+  const machines = { machines: own?.machines };
   return (
     <section className="agent-own" aria-label="Agent">
       <h4>
@@ -149,6 +152,21 @@ export function AgentSection({ feed, host }: { feed: DetailsFeed; host: DetailsH
           <span className="nm">{harness}</span>
         </div>
       ) : null}
+      <div
+        className="own-row runs-on"
+        data-machine={runsOn}
+        title={
+          runsOn === LOCAL
+            ? "Its harness runs on the home's own machine"
+            : `Its harness, its terminal and its relay run on ${runsOn}, a client of this home: it stays there`
+        }
+      >
+        <span className="lbl">Runs on</span>
+        <span className="nm">{machineLabel(machines, runsOn)}</span>
+        {runsOn !== LOCAL && machineTrouble(machines, runsOn, ago) ? (
+          <span className="trouble">{machineTrouble(machines, runsOn, ago)}</span>
+        ) : null}
+      </div>
       {own ? <ExecutorRow feed={feed} host={host} own={own} /> : null}
       {apps.length ? (
         <div className="own-apps" role="group" aria-label="Apps given to it">

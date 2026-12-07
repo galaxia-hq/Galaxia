@@ -375,10 +375,13 @@ class SystemAgents(parts.Part):
         own from its start, run under `group`; its own executor (where its harness has a machine part) on
         `machine` (none or `local`: the home's own, This Mac; else one machines.list names) at `folder` there (a
         full path, `~/...` from its user's home there; none: `cwd` on This Mac, else `~/<cwd's last part>`),
-        placed on that machine first where it is not yet -> its session ({session_id, gatherer, harness, cwd,
-        status, ...}), which agents.send messages. Refused, the new actor forgotten: a machine named for a harness
-        with no machine part, or its executor not opened there (the machine unreachable or not listed: gone), a
-        folder that is not a full path (invalid) (capability `organize`)"""
+        placed on that machine first where it is not yet; (32.3d1) `machine` a client of this home (one that
+        joined it: machines.list's `client`): its run there too, in that folder (made there where it is not),
+        Claude Code and Codex alone -> its session ({session_id, gatherer, harness, cwd, status, ...}), which
+        agents.send messages. Refused, nothing started there instead: a client that can't take it (another
+        harness, no window, another commit, unreachable), in its words. Refused, the new actor forgotten: a
+        machine named for a harness with no machine part, or its executor not opened there (the machine
+        unreachable or not listed: gone), a folder that is not a full path (invalid) (capability `organize`)"""
         return self._call("agents.create", {
             "group": group,
             "cwd": cwd,

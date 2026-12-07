@@ -201,14 +201,15 @@ else:
     print("free")
 """
 #: (27.3) lending this machine to the home there: listed there as $3, its Galaxia folder here $4, reached the way back
-#: through its link's far end's socket $5 -- one listed so before replaced, another machine of that name refused (3)
+#: through its link's far end's socket $5 -- one listed so before replaced, another machine of that name refused (3);
+#: $6 "client" (32.3d1): listed as a client of that home (`machines add --client`), as a client's join lends it
 LEND = r"""cd "$1" || exit 1
 h=$(eval echo "$2")
 was=$(.venv/bin/galaxia --home "$h" machines list --json | python3 -c """ + shlex.quote(LISTED) + r""" "$3") || exit 1
 [ "$was" = taken ] && { echo "the home there lists another machine named $3"; exit 3; }
 [ "$was" = ours ] && .venv/bin/galaxia --home "$h" machines remove "$3" >/dev/null 2>&1
-.venv/bin/galaxia --home "$h" machines add "$3" --home "$4" -- "$1/.venv/bin/python" -m galaxia.core.link.back "$5" \
-  python3 2>&1 | tail -n 5
+.venv/bin/galaxia --home "$h" machines add "$3" --home "$4" ${6:+--client} -- "$1/.venv/bin/python" \
+  -m galaxia.core.link.back "$5" python3 2>&1 | tail -n 5
 """
 #: (27.3) the state there of the machine listed as $3 (LISTED --state)
 LENT = r"""cd "$1" || exit 1
@@ -650,8 +651,8 @@ class Servers:
     def _lend(self, job: Any, name: str, transport: K.Transport, record: Dict[str, Any], sock: str) -> None:
         lent = record["lent"]
         job.step(f"Listing this machine there as {lent['as']}")
-        ran = self._there(transport, LEND, [str(record["code"]), str(record["home"]), lent["as"], lent["node"], sock],
-                          run.PROBE_WAIT)
+        ran = self._there(transport, LEND, [str(record["code"]), str(record["home"]), lent["as"], lent["node"], sock,
+                                            "client" if record.get("joined") else ""], run.PROBE_WAIT)
         if not ran.ok:
             self._drop_lent(name)
             raise rpc.Invalid(f"the home there did not list this machine: {_said(ran)}")

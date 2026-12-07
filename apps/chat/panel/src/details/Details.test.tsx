@@ -12,6 +12,7 @@ import {
   homeOf,
   itemOf,
   readOf,
+  sessionOf,
   usageOf,
 } from "../core/api/testing";
 import { useShown } from "../core/model/items";
@@ -207,17 +208,21 @@ describe("the agent's own section (step 25.4)", () => {
     apps: [],
     ...over,
   });
-  const ownFeed = (o: AgentOwn | null) =>
+  const ownFeed = (o: AgentOwn | null, runsOn: string | null = null) =>
     feed({
       own: o,
-      info: actorOf("c1", { harness: "claude", cwd: "/Users/me/work/parser" }),
+      info: actorOf("c1", {
+        harness: "claude",
+        cwd: "/Users/me/work/parser",
+        ...(runsOn ? { session: sessionOf({ machine: runsOn }) } : {}),
+      }),
       home: homeOf({
         home_dir: "/Users/me",
         harness_info: { claude: harnessInfoOf({ label: "Claude Code", runs: true }) },
       }),
     });
-  const drawnOwn = (o: AgentOwn | null, host: Partial<DetailsHost> = {}) => {
-    const f = ownFeed(o);
+  const drawnOwn = (o: AgentOwn | null, host: Partial<DetailsHost> = {}, runsOn: string | null = null) => {
+    const f = ownFeed(o, runsOn);
     detailsShown([f.key]);
     const node = drawDetails(f, { showView: vi.fn(), ...host });
     document.body.append(node);
@@ -225,15 +230,17 @@ describe("the agent's own section (step 25.4)", () => {
   };
   const section = (node: HTMLElement) => node.querySelector<HTMLElement>(".agent-own")!;
 
-  it("shows its harness and its executor: the machine, the folder there (This Mac's as ~/...), Change...", () => {
+  it("shows its harness, where it runs, and its executor: the machine, the folder there (This Mac's as ~/...), Change...", () => {
     const node = drawnOwn(own(), { moveExecutor: vi.fn() });
     const rows = [...section(node).querySelectorAll(".own-row")];
     expect(rows.map((r) => r.querySelector(".nm")!.textContent)).toEqual([
       "Claude Code",
+      "This Mac", // (32.3d1: its row's `machine` none, the home's)
       "Executor · This Mac · ~/work/parser",
     ]);
-    expect(rows[1].getAttribute("title")).toContain("/Users/me/work/parser");
-    expect(rows[1].querySelector("button.change")!.textContent).toBe("Change…");
+    expect(rows[1].querySelector(".lbl")!.textContent).toBe("Runs on");
+    expect(rows[2].getAttribute("title")).toContain("/Users/me/work/parser");
+    expect(rows[2].querySelector("button.change")!.textContent).toBe("Change…");
     expect(section(node).querySelector(".executor-box")).toBeNull(); // (the picker shut till asked)
   });
 
@@ -272,7 +279,20 @@ describe("the agent's own section (step 25.4)", () => {
     }
     // its own: no word of whose
     expect(section(drawnOwn(own())).querySelector(".own-row.exec .via")).toBeNull();
-    expect(section(drawnOwn(null)).querySelectorAll(".own-row")).toHaveLength(1); // (the page said none: the harness)
+    expect(section(drawnOwn(null)).querySelectorAll(".own-row")).toHaveLength(2); // (the page said none: harness, where)
+  });
+
+  it("(32.3d1) says the client an agent runs on, and what is wrong with reaching it", () => {
+    const node = drawnOwn(own({ executor: { id: "x1", machine: "box", folder: "/r/parser", via: "own" } }), {}, "box");
+    const row = section(node).querySelector<HTMLElement>(".own-row.runs-on")!;
+    expect(row.querySelector(".nm")!.textContent).toBe("box");
+    expect(row.dataset.machine).toBe("box");
+    expect(row.getAttribute("title")).toContain("run on box, a client of this home");
+    expect(row.querySelector(".trouble")).toBeNull();
+    node.remove();
+    const far = section(drawnOwn(own(), {}, "vm")).querySelector<HTMLElement>(".own-row.runs-on")!;
+    expect(far.querySelector(".nm")!.textContent).toBe("vm");
+    expect(far.querySelector(".trouble")!.textContent).toMatch(/^unreachable since/); // (as the executor row says it)
   });
 
   it("Change... opens the picker: a move asked of the host, the picker shut once it is made", async () => {

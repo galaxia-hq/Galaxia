@@ -1,4 +1,4 @@
-"""machines 1.5's clients and types: GENERATED from galaxia/core/machines/machines.json by `python -m
+"""machines 1.6's clients and types: GENERATED from galaxia/core/machines/machines.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -18,7 +18,7 @@ from galaxia.utils import rpc
 from galaxia.utils.rpc import aio
 
 INTERFACE = "machines"
-VERSION = "1.5"
+VERSION = "1.6"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -41,6 +41,10 @@ class Machine(TypedDict):
     """(1.5) whether it is a client that dialed in -- reached the way back over its own link
     (galaxia/core/link/back.py), as `galaxia client connect` lists it -- not one this home reaches itself (as `list`
     says it)"""
+    client: Optional[bool]
+    """(1.6) whether it is a client of this home: one that joined it (`galaxia client connect`: a Galaxia of its own
+    there, with its window and endpoints), where an agent's run can be placed (step 32.3d1) -- not a machine lent to it
+    (step 27.3), nor one it reaches itself, though both may be dialed"""
 
 
 class State(TypedDict):
@@ -182,7 +186,7 @@ ERRORS: Dict[str, Type[rpc.Error]] = {}
 class Handlers(Protocol):
     """What a server of machines implements: each op, its arguments by name."""
 
-    def add(self, name: str, reach: Sequence[str], home: str = "~/.galaxia-node") -> Machine:
+    def add(self, name: str, reach: Sequence[str], home: str = "~/.galaxia-node", client: bool = False) -> Machine:
         """A machine listed and a link kept up to it from now on. Refused: a name not one, or taken, or a reach not a
         command."""
         ...
@@ -291,11 +295,12 @@ class Client:
     def __init__(self, link: rpc.Client) -> None:
         self.rpc = link
 
-    def add(self, name: str, reach: Sequence[str], home: str = "~/.galaxia-node", *, timeout: Optional[float] = None
-            ) -> Machine:
+    def add(self, name: str, reach: Sequence[str], home: str = "~/.galaxia-node", client: bool = False, *,
+            timeout: Optional[float] = None) -> Machine:
         """A machine listed and a link kept up to it from now on. Refused: a name not one, or taken, or a reach not a
         command."""
-        return cast(Machine, self.rpc.call("add", {"name": name, "reach": reach, "home": home}, timeout=timeout))
+        return cast(Machine, self.rpc.call("add", {"name": name, "reach": reach, "home": home, "client": client},
+                                                  timeout=timeout))
 
     def remove(self, name: str, *, timeout: Optional[float] = None) -> bool:
         """A machine no longer listed: its link closed, its socket on the home removed. What runs in its supervisor
@@ -404,11 +409,12 @@ class AsyncClient:
     def __init__(self, link: aio.AsyncClient) -> None:
         self.rpc = link
 
-    async def add(self, name: str, reach: Sequence[str], home: str = "~/.galaxia-node", *,
+    async def add(self, name: str, reach: Sequence[str], home: str = "~/.galaxia-node", client: bool = False, *,
                   timeout: Optional[float] = None) -> Machine:
         """A machine listed and a link kept up to it from now on. Refused: a name not one, or taken, or a reach not a
         command."""
-        return cast(Machine, await self.rpc.call("add", {"name": name, "reach": reach, "home": home}, timeout=timeout))
+        return cast(Machine, await self.rpc.call("add", {"name": name, "reach": reach, "home": home, "client": client},
+                                                        timeout=timeout))
 
     async def remove(self, name: str, *, timeout: Optional[float] = None) -> bool:
         """A machine no longer listed: its link closed, its socket on the home removed. What runs in its supervisor

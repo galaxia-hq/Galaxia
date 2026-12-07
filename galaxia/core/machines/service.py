@@ -434,9 +434,10 @@ class Machines:
 
     # -- the ops (machines.json)
 
-    def add(self, name: str, reach: Sequence[str], home: str = store.DEFAULT_HOME) -> store.Entry:
+    def add(self, name: str, reach: Sequence[str], home: str = store.DEFAULT_HOME, client: bool = False
+            ) -> store.Entry:
         try:
-            entry = store.add(self.home, name, list(reach), home)
+            entry = store.add(self.home, name, list(reach), home, client)
         except ValueError as exc:
             raise rpc.Refused(str(exc)) from None
         try:

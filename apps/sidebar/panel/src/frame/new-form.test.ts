@@ -20,6 +20,7 @@ import { state } from "../page/state";
 import { setListPage } from "../list/link";
 import { takeApps } from "./apps";
 import { newForm } from "./starts";
+import { agentItems } from "./agent-line";
 import type { AppManifest } from "../list/types";
 
 describe("the list's form for a new actor", () => {
@@ -46,5 +47,25 @@ describe("the list's form for a new actor", () => {
     expect(form.querySelector(".app-mark")).toBeNull();
     expect(form.querySelector<HTMLButtonElement>("button.primary")?.value).toBe("claude");
     expect(form.querySelector(".desc")?.textContent).toBe("New actor in test · on gcpt");
+  });
+
+  it("(32.3d1) says what each machine picked does: a client takes the agent itself, another its commands alone", () => {
+    setListPage({ page: { state, SNAPSHOT: false, PANE: false } } as never);
+    const at = { reach: [], home: "~/.g", state: "reachable", since: null, why: null, there: "/r" };
+    state.home = {
+      gatherers: [{ name: "test", agents: [] }],
+      machines: [
+        { ...at, name: "local", label: "This Mac" },
+        { ...at, name: "mac-client", label: "mac-client", dialed: true, client: true },
+        { ...at, name: "vm", label: "vm", dialed: true }, // (one lent, 27.3: dialed, but no client)
+      ],
+    } as unknown as typeof state.home;
+    const [line] = agentItems(["claude"]);
+    expect(line.picks.machines.map((m) => m.label)).toEqual([
+      "This Mac",
+      "mac-client (runs there)",
+      "vm (its commands there)",
+    ]);
+    expect(line.picks.machineTitle).toContain("on a client of this home, the agent itself");
   });
 });

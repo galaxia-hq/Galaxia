@@ -1,7 +1,8 @@
 // A NEW AGENT'S LINE of a "+" (step 25): what it offers -- "Agent", with two drop-downs beside it (list/AgentLine.tsx
 // draws them): the harness it runs on, the default picked to begin with (Settings -> General's), and the machine it runs
 // its commands on, This Mac picked to begin with (Settings -> Machines', as the executor picker lists them: @galaxia/ui's
-// machinesOffered) -- and what was picked on it as it was chosen. The list's "+", the hover card's "+ actor" and a task's
+// machinesOffered; 32.3d1: each said by what picking it does -- a client of this home takes the agent itself, "runs
+// there", any other machine its commands alone, "its commands there") -- and what was picked on it as it was chosen. The list's "+", the hover card's "+ actor" and a task's
 // "+" each offer it (frame/starts.ts, list/task-acts.ts). Its face: the avatar the next actor of its group is given (the
 // home's `next_avatar`), the picked harness's badge at its corner -- as the list draws an actor -- else the harness's
 // mark. And the coordinator agent's line of a group's or a folder's "+" (crewItems): the harness's drop-down alone, the
@@ -37,9 +38,12 @@ export function agentItems(
   const [first] = hs;
   if (!first) return [];
   const machines = state.home ? machinesOffered(state.home, ago) : [{ name: LOCAL, label: THIS_MAC, trouble: "" }];
+  const clients = new Set((state.home?.machines ?? []).filter((m) => m.client === true).map((m) => m.name));
+  const does = (name: string) => (name === LOCAL ? "" : clients.has(name) ? " (runs there)" : " (its commands there)");
   const picks: AgentPicks = {
     harnesses: hs.map((h) => ({ value: h, label: harnessName(h), html: htmlOf(harnessBadge(h)) })),
-    machines: machines.map((m) => ({ value: m.name, label: m.label, trouble: m.trouble })),
+    machines: machines.map((m) => ({ value: m.name, label: m.label + does(m.name), trouble: m.trouble })),
+    machineTitle: "Where it runs: on a client of this home, the agent itself; on another machine, its commands alone",
     harness: first,
     machine: LOCAL,
     ...(face ? { face } : {}),

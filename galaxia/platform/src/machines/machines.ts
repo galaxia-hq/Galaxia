@@ -206,6 +206,7 @@ export class Machines implements MachinesOffered {
           why: s && typeof s.why === "string" ? s.why : null,
           there: s && typeof s.there === "string" ? s.there : null,
           ...(m.dialed === true ? { dialed: true as const } : {}),
+          ...(m.client === true ? { client: true as const } : {}), // (1.6: one that joined this home -- 32.3d1)
         };
       }),
     ];

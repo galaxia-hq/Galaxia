@@ -8,7 +8,10 @@
 //                                         `machine`) with its own executor (step 25), opened -- on `machine` (none:
 //                                         this one) at `folder` (none: its folder here; on another machine `~/<its
 //                                         last part>`) -- in its task, before it answers; not opened on the machine
-//                                         named, the new actor forgotten and the start refused
+//                                         named, the new actor forgotten and the start refused. (32.3d1) `machine` a
+//                                         client (machines.list's `client`): its run there too, in that folder there
+//                                         (the agent layer asks the client then: its refusal said as it is); a plain
+//                                         machine (ssh, container): its executor alone there, its run here
 //     agents.coordinator                  {over | gatherer, cwd?, harness?}: the coordinator agent over a node of the
 //                                         list, started (with no message yet) if it has none (relationships/' coordinators)
 //                                         -> its session
@@ -36,16 +39,21 @@ type Row = Record<string, unknown>;
  * first message, which launches it, finds it there -- on `machine` (none, or `local`: this one) at `folder` (a full
  * path there; none: its folder here, `~/<its last part>` on another machine). One that can't be on the machine named (a
  * harness with no machine part, the machine unreachable or not listed): the new actor forgotten -- it never started --
- * and the start refused, why said. */
+ * and the start refused, why said. (32.3d1) A client named (`isClient`: one that joined this home) takes its run too, in that
+ * folder there: the StartSpec's `machine`, the agent layer asking the client then (its window, its commit, the folder,
+ * made where it is not) and refusing in plain words -- passed on as it is, never a start on this machine instead; its
+ * executor opened at the folder the client resolved. A plain machine keeps its run here, its executor there. */
 export async function start(parts: AgentsParts, body: Row): Promise<unknown> {
   const named = truthy(body.machine) ? asText(body.machine).trim() : "";
   const machine = named && named !== LOCAL ? named : null;
   const folder = truthy(body.folder) ? asText(body.folder).trim() : null;
   if (folder !== null && !fullPath(folder))
     throw new ArgumentError(`${folder}: a full path there, please (/... or ~/...)`);
+  const here = truthy(body.cwd) ? asText(body.cwd) : "";
+  const client = machine !== null && !!parts.isClient?.(machine); // (its run there too)
   const spec = {
     group: truthy(body.gatherer) ? asText(body.gatherer) : "",
-    cwd: truthy(body.cwd) ? asText(body.cwd) : "",
+    cwd: client ? (folder ?? lastPartOn(here)) : here,
     harness: truthy(body.harness) ? asText(body.harness) : "", // (none named: the home's default)
     model: textOrNone(body, "model"),
     name: null,
@@ -55,6 +63,7 @@ export async function start(parts: AgentsParts, body: Row): Promise<unknown> {
     role: null,
     alone: truthy(body.alone),
     contributions: null,
+    ...(client ? { machine } : {}),
   };
   const started = (await parts.agents.call("start", { spec })) as Row;
   const session = await parts.agents.call("session", { agent: started.agent });
@@ -67,7 +76,7 @@ export async function start(parts: AgentsParts, body: Row): Promise<unknown> {
   try {
     if (started.machine !== true)
       throw new ArgumentError(`${asText(row.harness) || "its harness"} runs its commands on this machine only`);
-    await openThere(parts, row, machine, folder ?? lastPartOn(asText(row.cwd)));
+    await openThere(parts, row, machine, client ? asText(row.cwd) : (folder ?? lastPartOn(asText(row.cwd))));
   } catch (err) {
     await parts.agents.call("discard", { agent: started.agent }).catch(() => {}); // (never started: nothing kept)
     throw err;

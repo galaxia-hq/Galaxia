@@ -572,8 +572,8 @@ class LendTest(Case):
         lend = self.ran(servers.LEND)[0]
         node = os.path.join(self.home, "windows", "vm", "node")
         self.assertEqual(lend[:2], ["ssh", "vm"])
-        self.assertEqual(lend[-5:], ["/home/me/galaxia", shlex.quote("~/.galaxia"), "mac1", node,
-                                     "/root/.galaxia-node/run/back.sock"])
+        self.assertEqual(lend[-6:], ["/home/me/galaxia", shlex.quote("~/.galaxia"), "mac1", node,
+                                     "/root/.galaxia-node/run/back.sock", "''"])   # (lent, 27.3: no client)
         self.assertEqual(job["result"], {"machine": "vm", "as": "mac1", "node": node})
         self.assertEqual([x["lent"] for x in s.servers()], ["mac1"])
 
@@ -662,7 +662,9 @@ class JoinTest(Case):
         self.addCleanup(setattr, servers, "stop_node", had)
         job = finished(self.jobs, s.lend("vm", "mac1"))
         self.assertEqual(job["state"], "done", job)
-        self.assertEqual(self.ran(servers.LEND)[0][-5:-2], ["/srv/galaxia", shlex.quote("~/.galaxia-livetest"), "mac1"])
+        lend = self.ran(servers.LEND)[0]
+        self.assertEqual(lend[-6:-3], ["/srv/galaxia", shlex.quote("~/.galaxia-livetest"), "mac1"])
+        self.assertEqual(lend[-1], "client", "(1.6, 32.3d1) a client's join lists it as a client there")
         job = finished(self.jobs, s.join("vm", "~/.galaxia-livetest"))       # (again: still lent)
         self.assertEqual(job["state"], "done", job)
         self.assertEqual(s.record("vm")["lent"]["as"], "mac1")
@@ -742,7 +744,7 @@ class InterfaceTest(unittest.TestCase):
     def test_the_interface_has_the_calls_and_its_clients_are_current(self):
         ops = {op for op in dir(machines_client.Client) if not op.startswith("_")}
         self.assertTrue({"serve", "unserve", "servers", "lend", "unlend", "retry", "join"} <= ops)
-        self.assertEqual(machines_client.VERSION, "1.5")
+        self.assertEqual(machines_client.VERSION, "1.6")
 
 
 if __name__ == "__main__":

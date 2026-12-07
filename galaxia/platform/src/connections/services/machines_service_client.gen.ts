@@ -1,11 +1,11 @@
-// machines 1.5's client and types: GENERATED from galaxia/core/machines/machines.json by
+// machines 1.6's client and types: GENERATED from galaxia/core/machines/machines.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "machines";
-export const VERSION = "1.5";
+export const VERSION = "1.6";
 
 /** a machine, as machines.json lists it */
 export interface Machine {
@@ -21,6 +21,11 @@ export interface Machine {
 	 * as `galaxia client connect` lists it -- not one this home reaches itself (as `list` says it)
 	 */
 	dialed: boolean | null;
+	/** (1.6) whether it is a client of this home: one that joined it (`galaxia client connect`: a Galaxia of its own there,
+	 * with its window and endpoints), where an agent's run can be placed (step 32.3d1) -- not a machine lent to it (step
+	 * 27.3), nor one it reaches itself, though both may be dialed
+	 */
+	client: boolean | null;
 }
 
 /** how a machine is reached now */
@@ -166,6 +171,8 @@ export interface AddArgs {
 	name: string;
 	reach: string[];
 	home?: string;
+	/** (1.6) listed as a client of this home (Machine's `client`): as a client's join lists it */
+	client?: boolean;
 }
 
 /** remove's arguments. */

@@ -2313,6 +2313,8 @@ export interface components {
       since?: number | null;
       sent?: components["schemas"]["SentShown"][];
       over?: string | null;
+      /** @description (32.3c2, AgentAPI 10.21) the client its runs run on; none: the home's */
+      machine?: string | null;
     };
     /**
      * Shown

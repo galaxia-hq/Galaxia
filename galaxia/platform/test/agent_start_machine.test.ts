@@ -80,4 +80,63 @@ describe("agents.create on a machine picked", () => {
     });
     assert.deepEqual(forgotten(), ["new1", "new1"]);
   });
+
+  it("(32.3d1) a client picked takes the run too, at the folder it resolved; a plain machine keeps it here", async () => {
+    const { p, asked, where } = parts(() => true);
+    let refusal: string | null = null;
+    const layer = p.agents.call;
+    p.agents.call = async (op: string, args: Row = {}) => {
+      if (op === "start" && refusal !== null) {
+        asked.push([op, args]);
+        throw Object.assign(new Error(refusal), { name: "RpcError", kind: "invalid" });
+      }
+      if (op === "session" && asked.some(([o, a]) => o === "start" && (a.spec as Row).machine === "mac1"))
+        return { session_id: args.agent, gatherer: "g", cwd: "/Users/u/proj", harness: "claude", machine: "mac1" };
+      return layer(op, args);
+    };
+    p.isClient = (name) => name === "mac1";
+    p.place = async () => undefined;
+    p.ownExecutor = async (_row: Row, at?: { machine?: string | null; folder?: string | null }) => {
+      where.push(at);
+      return { id: "x1" };
+    };
+    const create = (a: Row) =>
+      Promise.resolve(answers(p)["agents.create"]({} as CallContext, { group: "g", cwd: "/w/proj", ...a }));
+    const specs = () => asked.filter(([op]) => op === "start").map(([, a]) => a.spec as Row);
+    // a client: the StartSpec's machine, its cwd the folder there (its last part under the home there, or the one
+    // named); its executor at the folder the client resolved
+    await create({ machine: "mac1" });
+    await create({ machine: "mac1", folder: "~/elsewhere" });
+    assert.deepEqual(
+      specs().map((s) => [s.machine, s.cwd]),
+      [
+        ["mac1", "~/proj"],
+        ["mac1", "~/elsewhere"],
+      ],
+    );
+    assert.deepEqual(where.slice(-2), [
+      { machine: "mac1", folder: "/Users/u/proj" },
+      { machine: "mac1", folder: "/Users/u/proj" },
+    ]);
+    // a plain machine (not dialed in): its run here, in its folder here, as before; only its executor there
+    await create({ machine: "vm" });
+    assert.deepEqual([specs().at(-1)?.machine, specs().at(-1)?.cwd], [undefined, "/w/proj"]);
+    assert.deepEqual(where.at(-1), { machine: "vm", folder: "~/proj" });
+    // the client's refusals -- a harness that can't run there, a client with no window -- said as they are: no
+    // executor opened, and never a start on this machine instead
+    const opened = where.length;
+    for (const why of [
+      "Antigravity can't run on another machine yet: Claude Code and Codex can. Start it here, or on mac1 with one " +
+        "of those",
+      "mac1 has no window onto its server (a client started with --no-window, or its window stopped): an agent's " +
+        "tools reach the server through it",
+    ]) {
+      refusal = why;
+      const n = specs().length;
+      await assert.rejects(create({ machine: "mac1", harness: "antigravity" }), { status: 400, message: why });
+      assert.equal(specs().length, n + 1, "one start, the client's: none here after it");
+      assert.equal(specs().at(-1)?.machine, "mac1");
+    }
+    assert.equal(where.length, opened);
+  });
 });

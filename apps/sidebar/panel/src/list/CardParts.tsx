@@ -142,15 +142,21 @@ export const tail = (t: string, n: number) => (t.length > n ? "…" + t.slice(-(
 /** (step 25.3) An agent's executor, a row of its card and of its task's: where its commands and edits run -- "Executor ·
  * <machine> · <folder>", This Mac's folder as ~/..., a long one cut at its start (whole in its title), what is wrong with
  * reaching that machine -- a click on it the picker of another machine and folder (the host's executorPress). `under`:
- * a second line under the agent's own row (a task's card), smaller. */
+ * a second line under the agent's own row (a task's card), smaller. (32.3d1) An agent whose run is on a client says so
+ * first -- "Runs on <client> · <folder>", its executor there with it; one moved elsewhere named after it. */
 export function ExecutorRow({ host, g, a, under = false }: { host: CardHost; g: Gatherer; a: Actor; under?: boolean }) {
   const x = host.executor(g, a);
-  const trouble = machineTrouble(host.ctx.home, x.machine, host.ago);
+  const runsOn = a.session?.machine || null;
+  const trouble = machineTrouble(host.ctx.home, runsOn ?? x.machine, host.ago);
   const folder = x.folder ? (x.machine === LOCAL ? host.tilde(x.folder) : x.folder) : "";
   // (a long folder cut at its start, where one folder is told from another: shorter on a line under an agent's row)
-  const where = ["Executor", machineLabel(host.ctx.home, x.machine), folder ? tail(folder, under ? 20 : 30) : ""]
-    .filter(Boolean)
-    .join(" · ");
+  const head = runsOn
+    ? [
+        `Runs on ${machineLabel(host.ctx.home, runsOn)}`,
+        ...(x.machine === runsOn ? [] : ["Executor", machineLabel(host.ctx.home, x.machine)]),
+      ]
+    : ["Executor", machineLabel(host.ctx.home, x.machine)];
+  const where = [...head, folder ? tail(folder, under ? 20 : 30) : ""].filter(Boolean).join(" · ");
   const via =
     x.via === "task"
       ? " (its task's executor)"
@@ -162,7 +168,8 @@ export function ExecutorRow({ host, g, a, under = false }: { host: CardHost; g: 
       className={"c-row c-exec" + (under ? " c-under" : "")}
       type="button"
       data-machine={x.machine}
-      title={`Where its commands and edits run${folder ? `: ${folder}` : ""}${via} · click to move it to another machine or folder`}
+      data-runs-on={runsOn ?? undefined}
+      title={`${runsOn ? `It runs on ${runsOn}, a client of this home; its commands and edits` : "Where its commands and edits run"}${folder ? `: ${folder}` : ""}${via} · click to move it to another machine or folder`}
       onClick={() => host.executorPress(g, a)}
     >
       <Html node={host.icon("terminal", under ? 12 : 14)} />

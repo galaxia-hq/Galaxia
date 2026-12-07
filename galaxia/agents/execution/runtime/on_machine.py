@@ -132,10 +132,12 @@ class There:
             raise SessionError(str(out["refused"]))
         return out
 
-    def probe(self, cwd: str, commit: str) -> Tuple[str, str]:
+    def probe(self, cwd: str, commit: str, make: bool = False) -> Tuple[str, str]:
         """Whether a run can be launched there (launch_there's `probe`) -> (its folder there, the window's address);
-        SessionError: why not, in plain words."""
-        out = self._helper("probe", {"cwd": cwd, "commit": commit, "machine": self.machine}, 60.0)
+        SessionError: why not, in plain words. `make` (32.3d1, a new agent's): its folder made there where it is not,
+        as its executor makes its own."""
+        out = self._helper("probe", {"cwd": cwd, "commit": commit, "machine": self.machine,
+                                     **({"make": True} if make else {})}, 60.0)
         return str(out["cwd"]), str(out["platform"])
 
     def later(self, name: str) -> Tuple[List[str], Dict[str, str]]:

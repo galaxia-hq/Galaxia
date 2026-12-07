@@ -58,8 +58,11 @@ class RowTest(HomeBase):
         made = self.registry().create("g", self.tmp.name, harness="claude")
         self.assertIsNone(agents.get(made.id).machine)
         store.add(self.tmp.name, "mac1", ["python3"], "/Users/u/.galaxia-clients/srv/windows/srv/node")
-        made = self.registry().create("g", "~/work", harness="codex", machine="mac1")
-        self.assertEqual((agents.get(made.id).machine, agents.get(made.id).cwd), ("mac1", "~/work"))
+        with mock.patch.object(on_machine.There, "probe", return_value=("/Users/u/work", "http://127.0.0.1:9")) as asked:
+            made = self.registry().create("g", "~/work", harness="codex", machine="mac1")
+        asked.assert_called_once_with("~/work", mock.ANY, make=True)    # (32.3d1: asked there at its start)
+        self.assertEqual((agents.get(made.id).machine, agents.get(made.id).cwd), ("mac1", "/Users/u/work"),
+                         "its folder as the client resolved it")
         made = self.registry().create("g", self.tmp.name, harness="claude", machine="local")
         self.assertIsNone(agents.get(made.id).machine, "`local`: the home")
 
@@ -72,6 +75,21 @@ class RowTest(HomeBase):
             self.registry().create("g", "~/w", harness="claude", machine="vm2")
         with self.assertRaisesRegex(SessionError, "a full path, or ~/"):
             self.registry().create("g", "work", harness="claude", machine="mac1")
+
+    def test_a_client_that_can_t_take_it_is_refused_at_its_start_and_nothing_is_kept(self):
+        """(32.3d1) A client asked at the start -- not at the first message -- whose probe refuses (no window, another
+        commit, unreachable): refused then, in its words, no row made and nothing asked there for a start refused
+        before (a permission mode not known)."""
+        store.add(self.tmp.name, "mac1", ["python3"], "/n")
+        before = {a.id for a in agents.every()}
+        why = "mac1 has no window onto its server (a client started with --no-window, or its window stopped)"
+        with mock.patch.object(on_machine.There, "probe", side_effect=SessionError(why)) as asked:
+            with self.assertRaisesRegex(SessionError, "has no window onto its server"):
+                self.registry().create("g", "~/w", harness="claude", machine="mac1")
+            with self.assertRaisesRegex(SessionError, "permission mode"):
+                self.registry().create("g", "~/w", "nonsense", harness="claude", machine="mac1")
+        self.assertEqual(asked.call_count, 1, "the refused permission mode asked nothing there")
+        self.assertEqual({a.id for a in agents.every()}, before, "no row kept")
 
 
 class TakeBackTest(HomeBase):
@@ -225,6 +243,20 @@ class ProbeTest(unittest.TestCase):
         with mock.patch.object(C, "agent_layer_missing", return_value="its Python lacks aiohttp"):
             said = self.probe(Node(os.path.join(self.tmp, "p")))["refused"]
         self.assertIn("no agent can run on mac1: its Python lacks aiohttp", said)
+
+
+class ProbeMakesTest(unittest.TestCase):
+    def test_a_new_agent_s_folder_is_made_there_and_only_when_asked(self):
+        tmp = tempfile.mkdtemp(prefix="gx-probe-make-")
+        self.addCleanup(__import__("shutil").rmtree, tmp, True)
+        n, new = Node(tmp), os.path.join(tmp, "new", "work")
+        with mock.patch.dict(os.environ, {"GALAXIA_HOME": n.node}):
+            said = launch_there.probe({"commit": "c" * 40, "cwd": new, "machine": "mac1"})
+            self.assertEqual(said["refused"], f"no folder {new} on mac1")
+            self.assertFalse(os.path.exists(new), "not made unless asked")
+            said = launch_there.probe({"commit": "c" * 40, "cwd": new, "machine": "mac1", "make": True})
+        self.assertEqual(said, {"ok": True, "cwd": os.path.realpath(new), "platform": "http://127.0.0.1:61234"})
+        self.assertTrue(os.path.isdir(new))
 
 
 class LaunchTest(unittest.TestCase):

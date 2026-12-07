@@ -634,6 +634,8 @@ export interface components {
       since: number | null;
       why: string | null;
       there: string | null;
+      /** @description (machines 1.6) a client of this home -- one that joined it: an agent's run can be placed on it (32.3d1) */
+      client?: true;
     };
     /**
      * Place
@@ -750,6 +752,8 @@ export interface components {
       since?: number | null;
       sent?: components["schemas"]["SentShown"][];
       over?: string | null;
+      /** @description (32.3c2, AgentAPI 10.21) the client its runs run on; none: the home's */
+      machine?: string | null;
     };
     /**
      * Shown

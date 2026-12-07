@@ -261,7 +261,9 @@ class Sessions:
         None: an actor like any other -- an app's own agent among them, the platform's to record). Its agent starts
         with its first message. `alone`: listed on its own, its row's group its group of one (`self:<its id>`), run under
         `gatherer` -- its `group` record is the caller's to write (groups.py's `start_alone`). `machine` (32.3c2): the
-        client its runs run on, `cwd` a path there (checked there, as its launch goes: on_machine.py); None: the home's."""
+        client its runs run on, `cwd` a path there; None: the home's. (32.3d1) That client is asked now whether it can
+        run it -- its commit, its window and endpoints, the folder, made there where it is not -- so a start it can't
+        take is refused at once, in plain words, never left to its first message: on_machine.py's `probe`."""
         group = (group or "").strip()
         if not GROUP_NAME.fullmatch(group):
             raise SessionError("a gatherer name can only contain letters, digits, '.', '_' and '-'")
@@ -284,6 +286,8 @@ class Sessions:
             own = roles.parse(role)
         except ValueError as exc:
             raise SessionError(str(exc)) from None
+        if machine is not None:                      # (32.3d1) asked there last: nothing made there for a start refused
+            cwd, _window = on_machine.There(machine).probe(cwd, on_machine.commit(), make=True)
         session_id = str(uuid.uuid4())
         its_group = ALONE + session_id if alone else group
         made = agents.add(Agent(id=session_id, group=its_group, started_in=its_group, harness=harness, cwd=cwd,

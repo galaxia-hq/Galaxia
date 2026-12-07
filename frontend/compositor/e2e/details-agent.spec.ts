@@ -93,7 +93,11 @@ test("Details starts with the agent: its harness, its executor moved from there,
   await chat(page).locator("#controls .details-btn").last().click();
   const section = chat(page).locator(".drawer .agent-own");
   await expect(section).toBeVisible();
-  await expect(section.locator(".own-row .nm")).toHaveText(["Claude Code", `Executor · This Mac · ${CWD}`]);
+  await expect(section.locator(".own-row .nm")).toHaveText([
+    "Claude Code",
+    "This Mac", // (32.3d1: where it runs -- the home's own machine)
+    `Executor · This Mac · ${CWD}`,
+  ]);
   await expect(section.locator(".own-apps .own-app .nm")).toHaveText([/^Notepad/, "File activity"]);
   await expect(section.locator(".own-app.none .what")).toHaveText("no panel");
 

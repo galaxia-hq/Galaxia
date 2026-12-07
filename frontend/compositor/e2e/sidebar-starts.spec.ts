@@ -153,7 +153,12 @@ test("the + menu's Agent line: its harness drop-down on the home's default -- Se
   await expect(pick(page, "Harness")).toHaveValue("codex"); // (the default first)
   await expect(options(page, "Harness")).toHaveText(["Codex", "Claude Code"]);
   await expect(pick(page, "Machine")).toHaveValue("local");
-  await expect(options(page, "Machine")).toHaveText(["This Mac", "vm", "box · unreachable"]);
+  // (32.3d1) each said by what picking it does: neither is a client of this home, so its commands alone go there
+  await expect(options(page, "Machine")).toHaveText([
+    "This Mac",
+    "vm (its commands there)",
+    "box (its commands there) · unreachable",
+  ]);
   // the default: Codex, on This Mac -- no machine named
   await menuItem(page, "Agent").click();
   await expect.poll(() => asked).toEqual([{ group: GATHERER, cwd: "/work/demo", harness: "codex" }]);

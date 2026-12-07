@@ -31,6 +31,9 @@ export interface MachineSeen {
   /** (step 32.1) a client that dialed in -- reached back over its own link, as the machines service says (1.5) --
    * not one this home reaches itself; absent for the rest */
   dialed?: true;
+  /** (machines 1.6, step 32.3d1) a client of this home -- one that joined it, a Galaxia of its own there -- where an
+   * agent's run can be placed; a machine lent (27.3) is dialed too, but no client */
+  client?: true;
 }
 
 export interface MachinesOffered {

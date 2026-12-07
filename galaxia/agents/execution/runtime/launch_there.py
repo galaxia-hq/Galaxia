@@ -3,7 +3,8 @@ folder's run/bin/galaxia-python, its own checkout and Python -- as a process its
 that machine's supervisor, given what it needs on its standard input as JSON, answering one line of JSON.
 
     galaxia-python -P -m galaxia.agents.execution.runtime.launch_there probe
-        stdin {commit, cwd, machine}  ->  {"ok": true, "cwd": <its folder here>, "platform": <the window's address>}
+        stdin {commit, cwd, machine, make?}  ->  {"ok": true, "cwd": <its folder here>, "platform": <the window's address>}
+                                  (`make`: the folder made where it is not -- a new agent's, 32.3d1)
                                           or {"refused": why, in plain words}
     galaxia-python -P -m galaxia.agents.execution.runtime.launch_there launch
         stdin the run: {harness, args, extra, group, cwd, channel, pid, machine, entry, name, platform, commit}
@@ -95,6 +96,11 @@ def probe(asked: Dict[str, Any]) -> Dict[str, Any]:
                            f"agent's context reaches the server through them. Connect it with endpoints "
                            f"(`galaxia client connect {server_of(at)} --endpoints` there)"}
     cwd = os.path.expanduser(str(asked.get("cwd") or "~"))
+    if asked.get("make") and os.path.isabs(cwd) and not os.path.exists(cwd):
+        try:                                                  # (32.3d1: a new agent's, as its executor makes its own)
+            os.makedirs(cwd, exist_ok=True)
+        except OSError as exc:
+            return {"refused": f"no folder {cwd} on {machine}, and it could not be made ({exc.strerror or exc})"}
     if not os.path.isabs(cwd) or not os.path.isdir(cwd):
         return {"refused": f"no folder {cwd} on {machine}"}
     return {"ok": True, "cwd": os.path.realpath(cwd), "platform": page}

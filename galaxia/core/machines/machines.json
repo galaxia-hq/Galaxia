@@ -1,6 +1,6 @@
 {
  "interface": "machines",
- "version": "1.5",
+ "version": "1.6",
  "doc": "The machines service (galaxia/core/machines/service.py): the machines other than the home, as <home>/machines.json lists them, and a link kept up to each (DESIGN.md, \"Step 23\", 5). A machine's supervisor is reached at run/machines/<name>/supervisor.sock (core's home.py's `machine_socket`), through its link, as the client one is of the home's supervisor. The home itself is `local`, never listed. Machines added and removed by kind (1.1; DESIGN.md, \"Step 25\", 1): a server over SSH, a gcloud VM, a container, any command that runs Python there -- each add and remove a job of steps a caller follows (`jobs`) and answers where it asks (`answer`); what it made kept in <home>/machines_made.json (jobs.py, made.py). A Galaxia home started on a machine listed (1.2; DESIGN.md, \"Step 27\", 1): serve, unserve, servers -- each kept in <home>/servers.json (servers.py). This machine lent to such a home, and taken back (1.3; \"Step 27\", 27.3): lend, unlend -- the home there reaching it the way back, over its link (galaxia/core/link/back.py), and running commands here as this machine's user. A machine's trouble said (1.4; DESIGN.md, \"Step 25\", 1, \"Trouble\"): its State's `said`, `hint` and `next`, and `retry`, its link tried again at once. Clients (1.5; DESIGN.md, \"Step 32\", 32.1): a home running on a machine joined (`join`), for this machine to be its client; each machine listed said to be a client that dialed in or not (`dialed`).",
  "types": {
   "Machine": {
@@ -9,7 +9,8 @@
     {"name": "name", "type": "string", "doc": "its name: letters, digits, '.', '_', '-' (not 'local')"},
     {"name": "reach", "type": {"list": "string"}, "doc": "the command that runs a Python 3 on it, its program to follow: [\"ssh\", \"vm\", \"python3\"], [\"ssh\", \"vm\", \"docker\", \"exec\", \"-i\", \"sbx-7\", \"python3\"] (a trailing \"-\" dropped)"},
     {"name": "home", "type": "string", "doc": "its Galaxia folder there (~ its user's home): the bundle, its supervisor's run/ and logs/"},
-    {"name": "dialed", "type": {"optional": "boolean"}, "doc": "(1.5) whether it is a client that dialed in -- reached the way back over its own link (galaxia/core/link/back.py), as `galaxia client connect` lists it -- not one this home reaches itself (as `list` says it)"}
+    {"name": "dialed", "type": {"optional": "boolean"}, "doc": "(1.5) whether it is a client that dialed in -- reached the way back over its own link (galaxia/core/link/back.py), as `galaxia client connect` lists it -- not one this home reaches itself (as `list` says it)"},
+    {"name": "client", "type": {"optional": "boolean"}, "doc": "(1.6) whether it is a client of this home: one that joined it (`galaxia client connect`: a Galaxia of its own there, with its window and endpoints), where an agent's run can be placed (step 32.3d1) -- not a machine lent to it (step 27.3), nor one it reaches itself, though both may be dialed"}
    ]
   },
   "Reach": {
@@ -112,7 +113,8 @@
    "params": [
     {"name": "name", "type": "string"},
     {"name": "reach", "type": {"list": "string"}},
-    {"name": "home", "type": "string", "default": "~/.galaxia-node"}
+    {"name": "home", "type": "string", "default": "~/.galaxia-node"},
+    {"name": "client", "type": "boolean", "default": false, "doc": "(1.6) listed as a client of this home (Machine's `client`): as a client's join lists it"}
    ],
    "returns": "Machine",
    "errors": ["refused"]
