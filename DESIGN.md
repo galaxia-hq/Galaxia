@@ -12534,6 +12534,88 @@ under this one is stored after its run, so its calls are on it the first time it
   latest run, so the first shows the second's calls. A harness sends results of one reply together; pairing by order
   among them would fix it, if it is ever seen.
 
+##### As built (33.3, 2026-12-07): the comparison
+
+**How it ran.** Step 23.0's three tasks, their prompts and checks as there (bugfix: two bugs a failing test shows;
+rename: a function across files and the README; feature: a `--top N` option with its test and its documentation). Each
+run a fresh git copy of the task, its agent started in a group of its own (no run sees another as parallel work), sent
+the prompt as one message, its folder checked once its turn was over. Three setups, on two scratch homes (their own
+ports and folders; never the user's home):
+- **A, both:** main as it was (613bd610): the harness's own tools and `galaxia_exec`.
+- **B, `galaxia_exec` alone** (Claude Code only): A, with a deny rule in the run folder's `.claude/settings.json` for
+  the stand-ins (`mcp__machine__*`), Glob and Grep. A denied tool is not in what its model is given at all (checked
+  first, outside Galaxia).
+- **C, the harness's own tools alone:** A with a local patch, never pushed: `galaxia_exec` left out of AG_TOOLS, and
+  agents told PYTHON in PROGRAMS' place (Galaxia without 33.1).
+
+Codex has no B: 0.174.0 has no option that drops its own `exec_command` and `apply_patch`, or hides one MCP tool. So
+whether Codex's tools can go is answered: not with its options. Each task twice under each setup: 30 runs, in two
+rounds, each round every task under every setup once (so the time of day, rate limits and the caches fell evenly).
+Claude Code 2.1.337 on its default model, Codex 0.174.0 on its default (`check_for_update_on_startup=false`); the
+models each used, from their transcripts: claude-opus-5-5 in every Claude Code run, gpt-6-luna in every Codex run.
+Measured: passed (the check); time, from the send to the harness's own last event (Codex's task_complete, Claude
+Code's last message); tokens from the harness's own transcript (sent: the input, cached included); tool calls from
+the transcript; programs and the calls in them from the platform's records (exec_call, exec_ended); Claude Code's cost
+from its usage, at most (cache writes priced at the one-hour rate). Claude Code's spend: $5.78 at most, the three
+trial runs included.
+
+**Two runs a cell is a small sample.** Read a difference of a few seconds, or of tens of thousands of tokens, as noise
+unless every run of one setup is on the same side of every run of the other.
+
+Totals (the three tasks, twice each):
+
+| | Passed | Time, median / sum (s) | Sent, sum (k) | Output, sum (k) | Tool calls | Programs (calls in them) | Own machine tools | Failed programs | Cost ($, at most) |
+|---|---|---|---|---|---|---|---|---|---|
+| Claude Code A, both | 6/6 | 19.3 / 125 | 1,315 | 11.6 | 38 | 0 | 38 | 0 | 1.60 |
+| Claude Code B, `galaxia_exec` alone | 6/6 | 28.8 / 187 | 1,262 | 15.3 | 25 | 22 (79) | 0 | 1 | 1.80 |
+| Claude Code C, own tools alone | 6/6 | 18.9 / 155 | 1,484 | 14.5 | 47 | 0 | 45 | 0 | 1.80 |
+| Codex A, both | 6/6 | 25.2 / 156 | 593 | 4.6 | 29 | 0 | 29 | 0 | - |
+| Codex C, own tools alone | 6/6 | 21.9 / 139 | 566 | 3.3 | 29 | 0 | 29 | 0 | - |
+
+Each task (round 1 / round 2, the median in brackets; Codex's tool calls are its code mode's `exec`):
+
+| | Task | Time (s) | Sent (k) | Output (k) | Tool calls | Programs (calls in them) | Cost ($) |
+|---|---|---|---|---|---|---|---|
+| Claude Code A | bugfix | 14.2 / 12.6 (13.4) | 174 / 219 (197) | 1.2 / 1.1 | 6 / 6 | 0 / 0 | 0.24 / 0.25 |
+| | rename | 24.4 / 13.4 (18.9) | 263 / 172 (218) | 1.7 / 1.1 | 5 / 3 | 0 / 0 | 0.27 / 0.23 |
+| | feature | 30.5 / 30.0 (30.2) | 221 / 266 (244) | 3.3 / 3.2 | 9 / 9 | 0 / 0 | 0.32 / 0.32 |
+| Claude Code B | bugfix | 20.2 / 23.0 (21.6) | 120 / 201 (161) | 1.6 / 1.5 | 2 / 4 | 2 (5) / 4 (11) | 0.24 / 0.26 |
+| | rename | 28.9 / 28.6 (28.8) | 204 / 204 (204) | 2.0 / 2.1 | 4 / 4 | 4 (13) / 4 (19) | 0.28 / 0.29 |
+| | feature | 52.3 / 34.4 (43.3) | 326 / 207 (267) | 4.7 / 3.4 | 7 / 4 | 4 (18) / 4 (13) | 0.37 / 0.32 |
+| Claude Code C | bugfix | 17.7 / 14.0 (15.8) | 215 / 172 (194) | 1.2 / 1.2 | 6 / 6 | 0 / 0 | 0.25 / 0.24 |
+| | rename | 18.4 / 19.3 (18.9) | 213 / 259 (236) | 1.1 / 1.7 | 4 / 5 | 0 / 0 | 0.24 / 0.27 |
+| | feature | 43.2 / 42.0 (42.6) | 312 / 313 (313) | 4.4 / 4.9 | 13 / 13 | 0 / 0 | 0.37 / 0.38 |
+| Codex A | bugfix | 22.9 / 18.3 (20.6) | 99 / 99 (99) | 0.5 / 0.4 | 5 / 5 | 0 / 0 | - |
+| | rename | 25.9 / 24.5 (25.2) | 66 / 111 (89) | 0.8 / 0.7 | 3 / 5 | 0 / 0 | - |
+| | feature | 36.8 / 27.7 (32.2) | 119 / 99 (109) | 1.3 / 0.9 | 6 / 5 | 0 / 0 | - |
+| Codex C | bugfix | 21.4 / 21.3 (21.4) | 99 / 100 (100) | 0.5 / 0.7 | 5 / 5 | 0 / 0 | - |
+| | rename | 22.3 / 22.4 (22.4) | 97 / 98 (98) | 0.5 / 0.5 | 5 / 5 | 0 / 0 | - |
+| | feature | 31.7 / 19.5 (25.6) | 91 / 81 (86) | 0.5 / 0.6 | 5 / 4 | 0 / 0 | - |
+
+**What it says:**
+- **Given both, neither harness chose `galaxia_exec` once** in 12 runs: every machine step went through its own tools
+  (Claude Code's stand-ins, Codex's code mode). Offering it cost nothing measurable: A and C are within the runs'
+  spread for both harnesses. Codex's A sent about 5% more, as its description on every request would, but inside the
+  spread too.
+- **`galaxia_exec` alone holds up on success** (Claude Code B: 6/6) **and is slower:** every B run took longer than
+  both A runs of its task, median 28.8 s against 19.3 s, +50% in all. It took a third fewer turns (25 tool calls
+  against 38) and sent about the same (-4%), but wrote a third more (the programs: output +32%), which is slow, and
+  priced higher: about +12% in cost. Its 22 programs made 79 calls, about 3.6 each.
+- **Its one failed program** was `galaxia.machine.list(cwd)`: a required argument alone went by position, and `list`'s
+  path is optional. The agent wrote it by name next and went on.
+- **These are small coding edits in one repository,** the harness's own tools' ground. They do not exercise what
+  `galaxia_exec` is for: loops over app tools, results filtered before they come back. A task that does (asked of the
+  user; not run) would measure that.
+
+**Decided** (the coordinator's word): no setting that takes Claude Code's own machine tools away. `galaxia_exec`
+stays offered beside them; the harness picks.
+
+**Measurement note.** One Codex C feature run first checked failing: the runner took its turn as over at 21 s, its
+`turn_stopped` was at 31.7 s, and its folder passes the check. The runner read the agent's state as over, nothing
+running, on two reads 3 s apart during a 10 s model call (16.8 to 26.9 s). Whether Galaxia's state says a Codex turn is
+over mid-turn, which would show Done in Chat too early, is looked into apart. Counted as passed above, its time its
+own transcript's.
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
