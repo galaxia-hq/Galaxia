@@ -49,8 +49,9 @@ def main(argv=None) -> int:
     except OSError:
         cwd = None
     try:
+        token = os.environ.get("GALAXIA_RUN_TOKEN")     # (its run's, step 32.3b1: the relay keeps none)
         conn.request("POST", url.path, json.dumps({"command": script, "cwd": cwd}),
-                     {"Content-Type": "application/json"})
+                     {"Content-Type": "application/json", **({"Authorization": f"Bearer {token}"} if token else {})})
         answer = conn.getresponse()
     except OSError as exc:
         say(f"this agent's executor could not be reached ({exc}): the command did not run")

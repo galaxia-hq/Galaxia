@@ -72,6 +72,9 @@ from urllib.parse import quote, unquote, urlsplit
 from ..base import MachineBase
 from ..executor import ExecutorError, Machine, Moved, Where, again, route
 
+#: A run's token in its environment, and where its exec-server url carries it (galaxia/utils/run_token.py's VAR and
+#: QUERY: the harness kit imports none of Galaxia's own)
+RUN_TOKEN, RUN_TOKEN_QUERY = "GALAXIA_RUN_TOKEN", "run_token"
 #: The Codex versions whose exec-server protocol this was checked against (its version is told the executor's).
 CHECKED_WITH = ("0.169.1",)
 #: How long a pump's `output` waits for more (s), and the most bytes one `process/read` gives.
@@ -89,13 +92,18 @@ class CodexMachine(MachineBase):
     machine_route = "exec"
 
     def machine_launch(self, run, relay: str) -> Tuple[List[str], Dict[str, str], List[str]]:
-        """CODEX_EXEC_SERVER_URL at the relay's route for its agent; its version kept for the route to say
-        (`executorVersion`)."""
+        """CODEX_EXEC_SERVER_URL at the relay's route for its agent -- with its run's token in its query, where it has
+        one (step 32.3b1: Codex's exec-server client sends no header of the launch's; the relay keeps no token, and
+        passes on the one each connection carries; the url said here with the token hidden); its version kept for the
+        route to say (`executorVersion`)."""
         url = route(relay, run.machine.agent if run.machine is not None else "", self.machine_route or "exec")
+        token = (run.env or {}).get(RUN_TOKEN)
+        said = f"{url}?{RUN_TOKEN_QUERY}=<run token>" if token else url
+        url = f"{url}?{RUN_TOKEN_QUERY}={quote(token, safe='')}" if token else url
         version = codex_version(list(run.command), run.env)
         if run.machine is not None:
             run.machine.version = version or ""
-        notes = [f"its machine side goes to its executor: CODEX_EXEC_SERVER_URL={url}"]
+        notes = [f"its machine side goes to its executor: CODEX_EXEC_SERVER_URL={said}"]
         if version not in CHECKED_WITH:
             notes.append(f"codex {version or '(its version unknown)'}: its exec-server protocol was checked with "
                          f"{', '.join(CHECKED_WITH)} (experimental, it may differ)")

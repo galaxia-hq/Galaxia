@@ -102,6 +102,8 @@ ENVIRONMENT = (
                                                           "of its own (the platform, a window onto a home on another "
                                                           "machine) asks it with."),
     ("GALAXIA_CONTEXT_SOCKET", "", "set by the agent service", "The home's context service."),
+    ("GALAXIA_RUN_TOKEN", "", "set by the agent service", "The token of the agent run a process belongs to: its "
+                                                   "calls made as that agent carry it, and are refused without it."),
     ("GALAXIA_CLIENTS", "", "~/.galaxia-clients", "Where this machine's clients of Galaxia servers live, a folder "
                                                   "each (galaxia client; DESIGN.md, Step 32)."),
     ("GALAXIA_HOME_INDEX_CHECK", "", "", "1: every answer of the home's index compared with the database's (tests)."),

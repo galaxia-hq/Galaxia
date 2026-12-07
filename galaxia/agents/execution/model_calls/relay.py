@@ -558,7 +558,8 @@ def serve(hook: Callable, port: int = 4013, upstream: str = "http://127.0.0.1:40
           log_dir: Optional[str] = None, trace_root: Optional[str] = None, thread_headers=(), routes=()) -> None:
     """Run the hook server on 127.0.0.1:`port` until interrupted."""
     web.run_app(make_app(upstream, hook, log_dir, trace_root, thread_headers, routes, port), host="127.0.0.1", port=port,
-                print=None)
+                print=None, access_log=None)     # (no request line logged by aiohttp: one may carry a run's token in
+    #                                              its url -- Codex's exec-server route's `?run_token=`, step 32.3b1)
 
 
 def load_hook(spec: str, options: dict, paths=()) -> Callable:

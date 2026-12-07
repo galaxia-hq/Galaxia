@@ -8,8 +8,11 @@ contributions name (the platform's gateway endpoint for that agent), which route
     register(home, m), registered(home, agent), forget(home, agent)
                                 the relay's word of an agent's machine: <home>/run/executors/<agent>.json, written as
                                 the agent is launched, read by the relay's /x/<agent>/ routes on each connection;
-                                taken back as one is launched with no executor, and as it is discarded -- it holds the
-                                run's token (its `env`, step 32.2b), until 32.3 hands it to the relay at launch
+                                taken back as one is launched with no executor, and as it is discarded. Since step
+                                32.3b1 it holds no run token (written without its `env`'s): each call of the routes
+                                carries its run's, and the relay passes that on; one written before (32.2b-32.3a)
+                                holds it, and the relay uses it for a call that carries none (model_calls/
+                                machines.py)
     route(relay, agent, kind)   the relay's address of an agent's translation: <relay>/x/<agent>/<kind> (ws:// for
                                 "exec")
     ExecutorError, result_of(result)
@@ -38,6 +41,9 @@ from typing import Any, Dict, Iterable, List, Optional
 
 #: The folder of the home's run/ the relay reads agents' machines from.
 FOLDER = "executors"
+#: A run's token in an environment (galaxia/utils/run_token.py's VAR, the model's RUN_TOKEN_VAR: this module is the
+#: standard library's alone), never written to an agent's file (step 32.3b1)
+RUN_TOKEN = "GALAXIA_RUN_TOKEN"
 #: An agent's id as the relay's routes take it.
 AGENT = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
 
@@ -79,13 +85,15 @@ def _path(home: str, agent: str) -> str:
 
 def register(home: str, machine: Machine) -> str:
     """The relay told where `machine.agent`'s machine tools go (module doc): its file written anew, whole (a temporary
-    file renamed over it) -> its path."""
+    file renamed over it), with no run token (step 32.3b1: its `env`'s RUN_TOKEN left out) -> its path."""
     path = _path(home, machine.agent)
     os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
     handle, temporary = tempfile.mkstemp(prefix=".machine-", dir=os.path.dirname(path))
+    data = machine.as_dict()
+    data["env"] = {k: v for k, v in (data.get("env") or {}).items() if k != RUN_TOKEN}
     try:
         with os.fdopen(handle, "w", encoding="utf-8") as fh:
-            json.dump(machine.as_dict(), fh)
+            json.dump(data, fh)
         os.replace(temporary, path)
     except BaseException:
         try:

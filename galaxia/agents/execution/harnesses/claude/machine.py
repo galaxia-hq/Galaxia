@@ -140,6 +140,8 @@ MISSING_WAITED_ON = (
     "is meant to keep running after your work is done (a server, a preview or a watcher you start for the user). The "
     "command was not run: run it again with waited_on.</tool_use_error>")
 #: The stand-ins' fields of Galaxia's own, by tool: added to Claude Code's schema as captured (`tool_list`).
+#: A run's token in its environment (galaxia/utils/run_token.py's VAR: the harness kit imports none of Galaxia's own)
+RUN_TOKEN = "GALAXIA_RUN_TOKEN"
 OWN_FIELDS: Dict[str, Dict[str, Any]] = {"Bash": {"waited_on": WAITED_ON}}
 IMAGES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}
 PROTOCOL = "2025-06-18"
@@ -249,7 +251,9 @@ class ClaudeMachine(MachineBase):
         """`--tools` without its machine tools, the stand-ins' server at the relay's route for its agent
         (`--mcp-config`, its tools always loaded and given TIMEOUT), their Read allowed; a command typed with ! sent
         to its executor too, through CLAUDE_CODE_SHELL_PREFIX (module doc; GALAXIA_BANG_NEXT: the user's own prefix,
-        for the rest)."""
+        for the rest). Where its run has a token (step 32.3b1), each call of the stand-ins carries it as a bearer
+        header, `${GALAXIA_RUN_TOKEN}` -- expanded by Claude Code from its own environment, as its ag-apps server's
+        is (launcher.py's `mcp_args`): the relay keeps no token, and passes on the one each call carries."""
         url = route(relay, run.machine.agent if run.machine is not None else "", self.machine_route or "mcp")
         version = installed_version(list(run.command), run.env)
         used, data, said = tools_for(version)
@@ -257,7 +261,9 @@ class ClaudeMachine(MachineBase):
             run.machine.version = used or ""         # the relay's stand-ins: this version's
         named = [*(data.get("builtin") or []), *(n for n in ELSEWHERE if n not in (data.get("builtin") or []))]
         builtin = [n for n in named if n not in MACHINE_TOOLS and n not in AWAY]
-        server = {"type": "http", "url": url, "alwaysLoad": True, "timeout": TIMEOUT}
+        server: Dict[str, Any] = {"type": "http", "url": url, "alwaysLoad": True, "timeout": TIMEOUT}
+        if (run.env or {}).get(RUN_TOKEN):
+            server["headers"] = {"Authorization": f"Bearer ${{{RUN_TOKEN}}}"}
         args = ["--tools", ",".join(builtin), "--mcp-config", json.dumps({"mcpServers": {SERVER: server}}),
                 "--allowedTools", f"mcp__{SERVER}__Read"]
         notes = [f"its machine tools go to its executor: stand-ins at {url} ({said}); its own built-in tools but "

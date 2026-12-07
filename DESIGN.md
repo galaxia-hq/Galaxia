@@ -11813,6 +11813,9 @@ and trace (relay.py) are written with `run_token.redacted`; the platform logs no
   harness its arguments and environment -- and the relay keeps it in memory for that run alone.
 - **Then run/executors/<agent>.json no longer holds the token,** nor is written for a run on a client at all (no
   agent data is kept on a client): `registered` reads what the launch handed. No raw token is on disk anywhere.
+- **As built (32.3b1), more simply:** the relay keeps no token at all. Each call of its /x/ routes carries its run's
+  token, as the harness's calls of the platform's MCP server do, and the relay passes that one on; the file is
+  written without one. See 32.3b1 below.
 
 **Not covered here:** the context service (no caller named today) gets its check in 32.3, with the relay that calls it;
 the platform's `/api/actors/<op>` (save, folders, move: the list's ops `galaxia actors` asks of it) still takes its
@@ -11962,6 +11965,45 @@ away, a failed one listed off the rule, ended ones dropped; the agent service li
 agent and its subagent started again on a real registry with tokens, their conversations resumed, its role kept, one
 at work left; `galaxia <harness>`'s token and its named session; `galaxia status`'s lines as the agent service answers
 them); galaxia/platform/test/updates.test.ts; Settings' Update card (Update.test.tsx).
+
+##### 32.3b1: the relay keeps no run token (as built, 2026-12-07)
+
+**What was left:** the relay's /x/<agent>/ routes (an agent's executor stand-ins: `mcp` for Claude Code, `exec` for
+Codex, `shell` for a command typed with !) took no credential. Each read run/executors/<agent>.json and called the
+executor with the run token written there (32.2b), so any local process could run commands through /x/<agent>/ as that
+agent.
+
+**Now each call carries its run's token, and the relay keeps none:**
+- **Claude Code's stand-ins** in its `--mcp-config` get the header its ag-apps server has, `Authorization: Bearer
+  ${GALAXIA_RUN_TOKEN}`, expanded from its own environment (the token on no command line: claude/machine.py's
+  `machine_launch`);
+- **its ! shell** (claude/bang.py) sends the same header, from its environment;
+- **Codex's** CODEX_EXEC_SERVER_URL carries it as `?run_token=` (its exec-server client sends no header of a launch's),
+  said in the launch's notes with the token hidden.
+
+The relay (model_calls/machines.py's `presented`, `carrying`) serves a call with the token it carries, passing it on to
+the executor (its bearer header) and into the commands' environment; the platform's MCP server checks it, as it checks
+any call made as an agent. A translation is kept per agent and token: a run started again carries a new one, and gets
+a new translation. The registration (executor.py's `register`) is written without the token. The relay logs no request
+line (aiohttp's access log off: a url may carry a token).
+
+**Nothing running breaks at the update.** A run launched before 32.3b1 (32.2b-32.3a) sends no token on these routes,
+and its registration holds one: a call carrying none is served with that one. A run from before run tokens (on the old
+rule) has none stored either: its call goes on with none, and the platform answers by its rule (answered while it is on
+the old rule). Only a run launched under 32.3b1 is refused without its token, by the platform. **That fallback goes in
+32.3c's first commit:** by then each run whose registration still holds a token is started again, as 32.3a started the
+runs with no token.
+
+**Not here (moved to 32.3c, with the relay onto clients):** the context service's token check (the relay's context
+calls are made for many runs over one connection: each run's token comes from its harness's model requests,
+X-Galaxia-Run-Token -- which the relay must take off before forwarding a request to its provider, with a test: the
+token never reaches Anthropic or OpenAI) and claims through the agent API. Nothing calls the context service but the
+relay on the home until then.
+
+**Tests:** tests/test_relay_tokens.py (the registration holds no token; which token a call is served with -- its
+header, its url's query, the registration's, none; a translation per token; what Claude Code's stand-ins, its ! shell
+and Codex's url are launched to send, the token said nowhere); tests/test_run_tokens.py and
+test_machine_translations.py as before.
 
 ### Apps: the contract (protocol 1.3)
 

@@ -15,9 +15,14 @@ executor's tool server, the tools' prefix, the agent's folder).
                        goes (the harness's `machine_shell`)
 
 An agent with no registration, or whose harness has no route of that kind, is answered 404. The executor's tools are
-called through Executor, one an agent, each call carrying the agent's run token (step 32.2b: the Machine's `env` has it,
-as RUN_TOKEN_VAR, its launch's: `Executor.of`) as a bearer header -- the tool server is the agent's own MCP server on
-the platform, which refuses a call made as an agent without its run's token. The relay is given these routes by its command line (`--routes
+called through Executor, each call carrying the agent's run token as a bearer header -- the tool server is the agent's
+own MCP server on the platform, which refuses a call made as an agent without its run's token -- and its commands given
+it in their environment. Which token (step 32.3b1: the relay keeps none): the one the route's call carries (`presented`:
+its bearer header -- Claude Code's stand-ins and its ! shell -- else `?run_token=` in its url -- Codex's
+CODEX_EXEC_SERVER_URL); else, for a run launched before 32.3b1 (its harness sends none on these routes), the one its
+registration was written with (32.2b-32.3a); else none, and the platform answers as its rule says (a run on the old
+rule, until it is started again: answered; any other: refused). That fallback goes once no run launched before 32.3b1
+is live (DESIGN.md, 32.3b1). The relay is given these routes by its command line (`--routes
 galaxia.agents.execution.model_calls.machines:add_routes`, relays.py's ROUTES): it knows HTTP alone."""
 
 import asyncio
@@ -50,8 +55,8 @@ class Executor:
 
     @classmethod
     def of(cls, machine: Machine) -> "Executor":
-        """The executor's tools of `machine` (an agent's registration), called with its run's token (its `env`'s
-        RUN_TOKEN_VAR, where its launch gave it one)."""
+        """The executor's tools of `machine` (an agent's registration, as `carrying` made it for a call), called with
+        the run's token its `env` has (RUN_TOKEN_VAR), where it has one."""
         return cls(machine.url, machine.prefix, token=machine.env.get(RUN_TOKEN_VAR) or None)
 
     async def call(self, tool: str, args: Dict[str, Any]) -> Any:
@@ -88,6 +93,21 @@ class Executor:
             await session.close()
 
 
+def presented(request: web.Request) -> Optional[str]:
+    """The run token a call of the routes carries (module doc): its bearer header, else `?run_token=` in its url."""
+    return run_token.of_header(request.headers.get(run_token.HEADER)) or request.query.get(run_token.QUERY) or None
+
+
+def carrying(machine: Machine, token: Optional[str]) -> Machine:
+    """`machine` as a call of its agent is served (module doc): its `env` given the token the call carries, else the
+    one its registration holds (a run launched before 32.3b1), else none."""
+    env = dict(machine.env)
+    if token:
+        env[RUN_TOKEN_VAR] = token
+    return Machine(machine.agent, machine.url, machine.prefix, machine.cwd, machine.harness, list(machine.other_folders),
+                   env, machine.version)
+
+
 class Machines:
     """The routes' state for the home `home` (the relay's GALAXIA_HOME): each agent's translation and executor."""
 
@@ -100,6 +120,7 @@ class Machines:
         machine = registered(self.home, agent) if AGENT.match(agent) else None
         if machine is None:
             raise web.HTTPNotFound(text=f"no executor for agent {agent}: its launch gave it none")
+        machine = carrying(machine, presented(request))
         from galaxia.agents.execution.harnesses import registry
         h = registry.harness(machine.harness, self.home)
         if h is None or h.machine_route != kind:
@@ -107,7 +128,8 @@ class Machines:
         return machine, h
 
     async def stand_ins(self, request: web.Request) -> Any:
-        """The agent's MCP translation: kept while its registration is the same."""
+        """The agent's MCP translation: kept while its registration, and the token its calls carry, are the same (a
+        run started again carries another: its translation made anew)."""
         machine, h = self._machine(request, "mcp")
         held = self._mcp.get(machine.agent)
         if held is not None and held[0] == machine.as_dict():
@@ -153,6 +175,7 @@ class Machines:
         machine = registered(self.home, agent) if AGENT.match(agent) else None
         if machine is None:
             raise web.HTTPNotFound(text=f"no executor for agent {agent}: its launch gave it none")
+        machine = carrying(machine, presented(request))
         from galaxia.agents.execution.harnesses import registry
         h = registry.harness(machine.harness, self.home)
         if h is None or not hasattr(h, "machine_shell"):
