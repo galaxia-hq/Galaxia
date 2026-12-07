@@ -11420,6 +11420,10 @@ galaxia window as opposed to tab". A link opened today put its app's panel above
   (windows.ts's `handOnStart`, followed with `onShown`, given up after 2 minutes) and keeps that it did in its
   sessionStorage, so loading again hands it no more. The desktop app passes `hand` along as it came (windowSpecOf
   takes any string field; ag:go forwards it, 4000 characters at most).
+- **Settings opened unasked, in the main window alone** (features/apps/settings-app.ts): a home with no model set, or
+  an agent's request to install an app waiting, opens Settings as the page starts -- in a window of its own (any:
+  opened for a link, taken out, kept over a relaunch) it put its tab in front of what that window was opened for. Only
+  the main window opens it now; "No model set" by the logo says it in every window, and a click there opens Settings.
 - **Not done**: a link's window placed by where the link was clicked; a link to an actor (ag://actors/<id>) is shown
   as before, never in a window of its own; New tab opens a tab even for an app of the actor's own task whose panel is
   closed (it is that task's tab: the actor's).
@@ -11473,6 +11477,8 @@ galaxia window as opposed to tab". A link opened today put its app's panel above
   in a window of its own, handed there, and to the window showing it; Notepad here, then chosen a window, then a tab;
   an actor's own Scribe here while shown, in a window once its panel is closed), desktop e2e/windows.spec.ts (a web
   page's link, the Browser's set to a new window: its panel in a second window at that page, its actor staying).
+  Settings unasked in the main window alone: settings-app.ts; desktop e2e/windows.spec.ts (no model set: the main
+  window's Settings tab, none in a window of its own).
 
 #### Step 30: who a message is from, apart from how it reaches the agent
 

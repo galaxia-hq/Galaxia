@@ -9,7 +9,8 @@
 // tab, its Browser's page with it, in a window of its own. (29.3) The windows together: a click on what another holds
 // goes there; a tab over another window's bar, its snapshot out of sight; put there, closed where it came from. (29.4) A
 // link clicked to an app whose links open in a new window: that app's panel in a window of its own, handed the link
-// there. A real platform from this checkout (its harnesses stubbed), the Browser app (e2e/apps.ts), a local test site.
+// there; no model set, Settings is opened in the app's window alone. A real platform from this checkout (its harnesses
+// stubbed), the Browser app (e2e/apps.ts), a local test site.
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -610,6 +611,46 @@ test("a web page's link, the Browser's links set to a new window: its panel in a
     await expect(page.locator("#pane-here")).toBeVisible();
   } finally {
     await ask("/api/apps/settings", { app: "browser", links: "here" }).catch(() => {});
+    await app.close();
+  }
+});
+
+test("no model set: Settings opened in the app's window alone, never in front of what a window of its own shows", async () => {
+  const config = path.join(home, "config.toml");
+  const was = readFileSync(config, "utf8");
+  writeFileSync(config, was.replace('model = "claude-code/haiku"', 'model = ""'));
+  const { app, page } = await launch();
+  try {
+    await expect(page.locator("#cfg-flag")).toBeVisible({ timeout: 30_000 }); // "No model set", by the logo
+    await expect(page.locator(".lay-tabs:visible .lay-tab", { hasText: "Settings" })).toHaveCount(1, { timeout: 30_000 });
+    // a window of its own asked for the actor's pane, as its menu's "Open in new window" asks (whatever the app's
+    // window shows of it now: the tests before leave it as they leave it)
+    const t = await taskOf(agent);
+    const spec = { kind: "item", group: "g", item: agent, task: t === undefined ? `g\u0000${agent}` : `g\u0000t${t}` };
+    expect(
+      await page.evaluate(
+        (s) =>
+          (
+            window as unknown as { agApp: { openWindow: (s: unknown, at: unknown) => Promise<boolean> } }
+          ).agApp.openWindow(s, { x: 40, y: 40, w: 800, h: 600 }),
+        spec,
+      ),
+    ).toBe(true);
+    const other = await ownPage(app);
+    await expect(chat(other).locator("#pane-here > .pane-top")).toBeVisible({ timeout: 30_000 });
+    await expect(other.locator("#cfg-flag")).toBeVisible({ timeout: 30_000 }); // said there too
+    await new Promise((r) => setTimeout(r, 3000)); // (past where it would have opened Settings: its apps read)
+    await expect(other.locator(".lay-tabs:visible .lay-tab")).toHaveCount(1); // what it was opened for alone
+    await expect(chat(other).locator("#pane-here > .pane-top")).toBeVisible();
+    // the app's window's Settings tab closed (Close Tab, the tab shown), so the tests after find what they left
+    await app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()
+        .find((w) => /^http.*\/$/.test(w.webContents.getURL()))
+        ?.webContents.send("ag:key", "closeTab");
+    });
+    await expect(page.locator(".lay-tabs:visible .lay-tab", { hasText: "Settings" })).toHaveCount(0);
+  } finally {
+    writeFileSync(config, was);
     await app.close();
   }
 });
