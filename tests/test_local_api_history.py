@@ -61,6 +61,50 @@ class AgentReadsTest(HomeBase):
         self.assertEqual(kept.detail("c1", group="g")["llm"]["total"]["calls"], 0)
         self.assertNotIn("error", self.agents.detail("c1", group="nope"))   # one log: any group's name reads it
 
+    def test_the_call_log_kept_between_reads_reads_only_the_files_new_or_changed(self):
+        """reads.py's CallLog keeps each file's call between reads: a new file read, one changed read again, one gone
+        let go of, one half written read once whole, the rest not opened again -- each read what a whole read gives."""
+        log = view_reads.CallLog()
+        folder = os.path.join(platform_home.agent_folder(platform_home.HOME), "logs", "llm")
+        call = dict(purpose="summarize", model="m", seconds=1.0, error=None, started="2000-01-01T00:00:00+00:00",
+                    usage={"prompt_tokens": 10, "completion_tokens": 1},
+                    job={"gatherer": "g", "job": "build", "id": 1, "properties": {"channel": "c1"}})
+        opened, counting = [], [False]
+        real = view_reads._call_of
+
+        def call_of(path):
+            if counting[0]:
+                opened.append(os.path.basename(path))
+            return real(path)
+
+        def read():
+            """The call log read again now: [each call's seconds], and the files it opened."""
+            log.changed()                                    # (as a call logged tells it: read again at once)
+            counting[0] = True
+            got = log.get()
+            counting[0] = False
+            self.assertEqual(got, view_reads.llm_calls())   # what a read whole gives
+            seen = sorted(opened)
+            opened.clear()
+            return [c["seconds"] for c in got], seen
+        with unittest.mock.patch.object(view_reads, "_call_of", side_effect=call_of):
+            self.log_call("1-a-1-summarize.json", **call)
+            self.log_call("2-a-2-summarize.json", **{**call, "seconds": 2.0})
+            self.assertEqual(read(), ([1.0, 2.0], ["1-a-1-summarize.json", "2-a-2-summarize.json"]))
+            self.assertEqual(read(), ([1.0, 2.0], []))                                    # nothing changed: none opened
+            self.log_call("3-a-3-summarize.json", **{**call, "seconds": 3.0})            # a new one
+            self.assertEqual(read(), ([1.0, 2.0, 3.0], ["3-a-3-summarize.json"]))
+            self.log_call("2-a-2-summarize.json", **{**call, "seconds": 22.0, "error": "it failed"})   # changed
+            self.assertEqual(read(), ([1.0, 22.0, 3.0], ["2-a-2-summarize.json"]))
+            os.remove(os.path.join(folder, "1-a-1-summarize.json"))                       # gone
+            self.assertEqual(read(), ([22.0, 3.0], []))
+            with open(os.path.join(folder, "4-a-4-summarize.json"), "w") as fh:          # half written: not yet a call
+                fh.write('{"purpose": "summ')
+            self.assertEqual(read(), ([22.0, 3.0], ["4-a-4-summarize.json"]))
+            self.assertEqual(read(), ([22.0, 3.0], []))                                    # (as it was: not again)
+            self.log_call("4-a-4-summarize.json", **{**call, "seconds": 4.0})            # written whole
+            self.assertEqual(read(), ([22.0, 3.0, 4.0], ["4-a-4-summarize.json"]))
+
     def test_a_read_item_by_item_or_by_kind(self):
         last = self.reads[-1]
         self.assertEqual(self.agents.read(last, group="g"), view_reads.context("g", last))

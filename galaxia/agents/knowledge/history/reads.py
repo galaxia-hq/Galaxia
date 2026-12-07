@@ -23,12 +23,11 @@ asks from step 22.4).
 
 
 import sqlite3
-import glob
 import json
 import os
 import threading
 import time
-from typing import Any, Dict, List, Optional, Set
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from galaxia.agents.context import history as context_history
 from galaxia.agents.model.plain import NO_OBJECT, is_object
@@ -257,15 +256,18 @@ LLM_SECONDS = 10.0          # how long the context model's call log is reused be
 
 class CallLog:
     """The context model's call log (`llm_calls`), read at most every LLM_SECONDS: polling reads it often. `changed`: a call
-    was logged (ag's notification), read again next time. One kept by the agent side (service/process.py's `build`)."""
+    was logged (ag's notification), read again next time. One kept by the agent side (service/process.py's `build`).
+    Each file's call kept between reads (`kept`), so a read parses only the files new or changed since: a call log of
+    thousands of files took over a second to read again whole."""
 
     def __init__(self):
         self.lock, self.at, self.calls = threading.Lock(), 0.0, []
+        self.kept: Dict[str, Tuple[Any, Optional[Dict[str, Any]]]] = {}
 
     def get(self):
         with self.lock:
             if time.time() - self.at > LLM_SECONDS:
-                self.calls, self.at = llm_calls(), time.time()
+                self.calls, self.at = llm_calls(self.kept), time.time()
             return self.calls
 
     def changed(self) -> None:
@@ -273,25 +275,57 @@ class CallLog:
             self.at = 0.0
 
 
-def llm_calls() -> List[Dict[str, Any]]:
+def llm_calls(kept: Optional[Dict[str, Tuple[Any, Optional[Dict[str, Any]]]]] = None) -> List[Dict[str, Any]]:
     """The context model calls, as its call log keeps them (<home>/logs/llm): each one's
     purpose, model, start, seconds, tokens in and out, error, and the job it ran for when
-    the worker named it (`job`: group, job, id, properties)."""
+    the worker named it (`job`: group, job, id, properties). `kept` (name -> ((its time, its size), its call, or None:
+    not readable then)): what an earlier read made of each file, used where the file is as it was then -- each new or
+    changed one read, one gone let go of -- and brought up to date here."""
+    if kept is None:
+        kept = {}
     out: List[Dict[str, Any]] = []
-    for path in sorted(glob.glob(os.path.join(paths.llm_log_dir(), "*.json"))):
+    folder = paths.llm_log_dir()
+    try:
+        names = sorted(e.name for e in os.scandir(folder) if e.name.endswith(".json"))
+    except OSError:
+        names = []
+    for gone in set(kept) - set(names):
+        del kept[gone]
+    for name in names:
+        path = os.path.join(folder, name)
         try:
-            with open(path, encoding="utf-8") as fh:
-                rec: Dict[str, Any] = json.load(fh)
-        except (OSError, ValueError):
+            st = os.stat(path)
+        except OSError:
+            kept.pop(name, None)
             continue
-        usage: Dict[str, Any] = rec.get("usage") or {}
-        tin = usage.get("prompt_tokens", usage.get("input_tokens"))
-        tout = usage.get("completion_tokens", usage.get("output_tokens"))
-        out.append({"purpose": rec.get("purpose"), "model": rec.get("model"), "started": agent_log.seconds(rec.get("started")),
-                    "seconds": rec.get("seconds"), "tokens_in": tin if isinstance(tin, int) else 0,
-                    "tokens_out": tout if isinstance(tout, int) else 0, "error": rec.get("error"),
-                    "job": rec.get("job") if is_object(rec.get("job")) else None})
+        key = (st.st_mtime_ns, st.st_size)
+        was = kept.get(name)
+        if was is not None and was[0] == key:
+            call = was[1]
+        else:
+            call = _call_of(path)
+            kept[name] = (key, call)                 # (one not readable now: read again once it changes, written)
+        if call is not None:
+            out.append(call)
     return out
+
+
+def _call_of(path: str) -> Optional[Dict[str, Any]]:
+    """One call's record, as `llm_calls` gives it; None for a file that cannot be read (as JSON)."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            rec: Dict[str, Any] = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    if not is_object(rec):
+        return None
+    usage: Dict[str, Any] = rec.get("usage") or {}
+    tin = usage.get("prompt_tokens", usage.get("input_tokens"))
+    tout = usage.get("completion_tokens", usage.get("output_tokens"))
+    return {"purpose": rec.get("purpose"), "model": rec.get("model"), "started": agent_log.seconds(rec.get("started")),
+            "seconds": rec.get("seconds"), "tokens_in": tin if isinstance(tin, int) else 0,
+            "tokens_out": tout if isinstance(tout, int) else 0, "error": rec.get("error"),
+            "job": rec.get("job") if is_object(rec.get("job")) else None}
 
 
 def _belongs(call: Dict[str, Any], group: GroupId, channel: str, builds: List[Dict[str, Any]], checks: List[Dict[str, Any]]) -> bool:
