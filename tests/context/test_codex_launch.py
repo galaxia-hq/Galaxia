@@ -22,9 +22,8 @@ env_key = "LITELLM_KEY"
 wire_api = "responses"
 [model_providers.azure]
 base_url = "https://example.azure.com/openai/v1"
-[profiles.work]
-model_provider = "azure"
 '''
+WORK = 'model_provider = "azure"\n'               # $CODEX_HOME/work.config.toml: the profile `-p work` lays over it
 
 NO_COMPACTION = ["-c", "model_auto_compact_token_limit=1000000000000000"]     # codex's own compaction off
 
@@ -32,6 +31,13 @@ NO_COMPACTION = ["-c", "model_auto_compact_token_limit=1000000000000000"]     # 
 class Plan(Home):
     def codex_config(self, text: str) -> str:
         path = os.path.join(self.codex_home, "config.toml")
+        with open(path, "w") as fh:
+            fh.write(text)
+        return path
+
+    def profile(self, name: str, text: str) -> str:
+        """$CODEX_HOME/<name>.config.toml, the file `-p <name>` lays over config.toml (codex 0.169.1, 0.174.0)."""
+        path = os.path.join(self.codex_home, name + ".config.toml")
         with open(path, "w") as fh:
             fh.write(text)
         return path
@@ -51,10 +57,67 @@ class Plan(Home):
         env = dict(os.environ)
         self.assertEqual(codex.plan(["-c", "model_provider=azure"], {}, env).provider, "azure")
         self.assertEqual(codex.plan(["--config=model_provider=\"azure\""], {}, env).provider, "azure")
+        self.profile("work", WORK)
         work = codex.plan(["-p", "work", "exec"], {}, env)
         self.assertEqual((work.provider, work.upstream, work.path),
                          ("azure", "https://example.azure.com", "/openai/v1"))
+        self.assertEqual(codex.plan(["--profile=work"], {}, env).provider, "azure")
+        self.assertEqual(codex.plan([], {}, env).provider, "gemini", "the profile only where -p names it")
+        self.assertEqual(codex.plan(["-p", "none-such"], {}, env).provider, "gemini", "no file: nothing laid over")
         self.assertEqual(codex.plan([], {"provider": "azure"}, env).provider, "azure")    # [harnesses.codex]'s
+
+    def test_a_profile_is_laid_over_config_toml_as_codex_lays_it(self):
+        self.codex_config('model = "gpt-a"\nmodel_context_window = 200000\n' + GEMINI)
+        self.profile("work", 'model = "gpt-b"\n[model_providers.gemini]\nbase_url = "http://127.0.0.1:4022/v2"\n')
+        p = codex.plan(["-p", "work"], {}, dict(os.environ))
+        self.assertEqual((p.provider, p.upstream, p.path), ("gemini", "http://127.0.0.1:4022", "/v2"))
+        self.assertEqual((p.model, p.window), ("gpt-b", 200000), "a table key by key, the rest replaced")
+
+    def test_a_profile_in_its_command_is_read_and_no_second_one_is_given(self):
+        # ([harnesses.codex] command = ["codex", "-p", "work"]: codex takes one -p -- "the argument '--profile' cannot
+        # be used multiple times" -- so its MCP servers stay -c there)
+        from galaxia.agents.execution.harnesses.launching import Run
+        self.codex_config(GEMINI)
+        self.profile("work", WORK)
+        self.assertEqual(codex.plan([], {}, dict(os.environ), ["-p", "work"]).provider, "azure")
+        h = harnesses.get("codex")
+
+        class Servers(HookServers):
+            def start(self, *a, **k):
+                return type("Server", (), {"url": "http://127.0.0.1:4013"})()
+
+            def running(self):
+                return []
+        asked = []
+        with mock.patch.object(codex, "HookServers", Servers), \
+                mock.patch.object(codex, "catalog", side_effect=lambda c, e: asked.append(c) or {}):
+            got = codex.launch(h, Run(["-c", 'mcp_servers.a.url="http://x/"', "-m", "gpt-x"], ["codex", "-p", "work"],
+                                      dict(os.environ), "demo", "/w", pid=4321), dict(h.defaults), self.home)
+        self.assertEqual(asked, [["codex"]], "its catalog asked without the profile (`codex debug models` takes none)")
+        self.assertEqual(codex.without_profile(["codex", "-c", "x=1", "--profile=w", "-p", "v", "--no-daemon"]),
+                         ["codex", "-c", "x=1", "--no-daemon"])
+        self.assertEqual(got.argv.count("-p"), 1)
+        self.assertIn('mcp_servers.a.url="http://x/"', got.argv)
+        self.assertFalse(os.path.exists(os.path.join(self.codex_home, "galaxia-4321.config.toml")))
+
+    def test_a_legacy_profile_is_refused_in_codex_s_words(self):
+        env = dict(os.environ)
+        self.codex_config('profile = "work"\n' + GEMINI)
+        with self.assertRaises(LaunchError) as said:
+            codex.plan([], {}, env)
+        self.assertIn('legacy `profile = "work"` config is no longer supported; use `--profile work` with '
+                      '`work.config.toml` instead', str(said.exception))
+        self.codex_config(GEMINI)
+        with self.assertRaises(LaunchError):
+            codex.plan(["-c", 'profile="work"'], {}, env)                       # given as a -c, the same
+        self.codex_config(GEMINI + '[profiles.work]\nmodel_provider = "azure"\n')
+        self.assertEqual(codex.plan([], {}, env).provider, "gemini", "a [profiles.x] table alone: not read, not refused")
+        with self.assertRaises(LaunchError) as said:
+            codex.plan(["-p", "work"], {}, env)
+        self.assertIn("--profile `work` cannot be used while", str(said.exception))
+        with self.assertRaises(LaunchError) as said:
+            codex.plan(["-p", "../work"], {}, env)
+        self.assertIn("invalid --profile value", str(said.exception))
 
     def test_a_base_url_in_the_arguments_is_where_it_relays_and_is_taken_out(self):
         self.codex_config(GEMINI)
@@ -115,7 +178,7 @@ class Plan(Home):
         env = dict(os.environ)
         self.codex_config(GEMINI)
         given = codex.plan(["-c", "model_auto_compact_token_limit=50000", "exec"], {}, env)        # the arguments'
-        self.codex_config(GEMINI.replace('[profiles.work]\n', '[profiles.work]\nmodel_auto_compact_token_limit = 40000\n'))
+        self.profile("work", WORK + "model_auto_compact_token_limit = 40000\n")
         profile = codex.plan(["-p", "work"], {}, env)                                              # the profile's
         self.codex_config("model_auto_compact_token_limit = 30000\n" + GEMINI)
         configured = codex.plan([], {}, env)                                                      # config.toml's

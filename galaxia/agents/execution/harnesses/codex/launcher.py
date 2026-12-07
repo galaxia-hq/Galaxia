@@ -35,9 +35,13 @@ file, not config.toml: one codex saved to is kept, and each launch's notes say w
 
 The provider, as codex resolves it: with `--oss`, `--local-provider`, then `oss_provider` (`-c`, the
 profile's, codex's config.toml's); otherwise `-c model_provider=...` in the arguments, then ag's
-[harnesses.codex] provider, then the profile's (`-p`/`--profile`, or codex's `profile`), then
-codex's `model_provider`, else "openai". Codex's config.toml is $CODEX_HOME/config.toml (CODEX_HOME
-from the harness's `env`, the environment, or ~/.codex); a project's .codex/config.toml is not read.
+[harnesses.codex] provider, then the profile's, then codex's `model_provider`, else "openai". Codex's
+config.toml is $CODEX_HOME/config.toml (CODEX_HOME from the harness's `env`, the environment, or
+~/.codex); a project's .codex/config.toml is not read. Its profile (`-p`/`--profile <name>`, codex
+0.169.1 and 0.174.0) is a file, $CODEX_HOME/<name>.config.toml, laid over config.toml as codex lays it
+(`profile_layer`, `_merged`); the profile's settings below are that file's. A legacy profile -- `profile
+= "<name>"` in config.toml or a `-c`, which codex refuses to start with, or a `[profiles.<name>]` table
+of the name `-p` gives -- is refused in codex's own words.
 
 Where it points, and the setting overridden, depends on the provider:
 
@@ -285,8 +289,38 @@ def _drop(args: List[str], at: int) -> List[str]:
     return args[:at - 1] + args[at + 1:]
 
 
-def plan(args: List[str], settings: Dict[str, Any], env: Dict[str, str]) -> Plan:
-    """Where codex's provider points, and codex's arguments for ag."""
+def _merged(base: Dict[str, Any], over: Dict[str, Any]) -> Dict[str, Any]:
+    """`over` laid over `base` as codex lays one config layer over another: a table into a table, key by key; anything
+    else in its place."""
+    out = dict(base)
+    for key, value in over.items():
+        out[key] = _merged(out[key], value) if isinstance(value, dict) and isinstance(out.get(key), dict) else value
+    return out
+
+
+def profile_layer(codex_home: str, name: str, cfg: Dict[str, Any], cfg_path: str) -> Dict[str, Any]:
+    """The profile `-p <name>` selects (codex 0.169.1, 0.174.0: "Layer $CODEX_HOME/<name>.config.toml on top of the
+    base user config"): that file's settings, {} where there is none. LaunchError, in codex's own words, where codex
+    refuses it: a name not plain, or config.toml selecting or defining a legacy profile of that name."""
+    if not name or not re.fullmatch(r"[A-Za-z0-9_-]+", name):
+        raise LaunchError(f"codex: invalid --profile value `{name}`; pass a plain name such as `work`")
+    path = os.path.join(codex_home, f"{name}.config.toml")
+    if cfg.get("profile") == name or name in (cfg.get("profiles") or {}):
+        raise LaunchError(f"codex: --profile `{name}` cannot be used while {cfg_path} contains legacy `profile = "
+                          f"\"{name}\"` or `[profiles.{name}]` config; move those settings into {path} and remove "
+                          f"the legacy profile selector/table")
+    if not os.path.exists(path):
+        return {}
+    with open(path, "rb") as fh:
+        try:
+            return tomllib.load(fh)
+        except tomllib.TOMLDecodeError as exc:
+            raise LaunchError(f"{path}: {exc}") from exc
+
+
+def plan(args: List[str], settings: Dict[str, Any], env: Dict[str, str], command: Sequence[str] = ()) -> Plan:
+    """Where codex's provider points, and codex's arguments for ag. `command`: the options of the command that runs it
+    ([harnesses.codex] command's, after codex itself), where a profile of the user's own may be given too."""
     codex_home = os.path.abspath(os.path.expanduser(env.get("CODEX_HOME") or "~/.codex"))
     cfg: Dict[str, Any] = {}
     cfg_path = os.path.join(codex_home, "config.toml")
@@ -302,18 +336,21 @@ def plan(args: List[str], settings: Dict[str, Any], env: Dict[str, str]) -> Plan
     def given(key: str) -> Any:
         return (overrides.get(key) or (None, None))[1]
 
-    profile = found.profile or given("profile") or cfg.get("profile")
-    profile_cfg = (cfg.get("profiles") or {}).get(profile) or {} if profile else {}
+    legacy = given("profile") or cfg.get("profile")
+    if legacy:                                             # (codex's own words: it refuses to start)
+        raise LaunchError(f"codex: legacy `profile = \"{legacy}\"` config is no longer supported; use "
+                          f"`--profile {legacy}` with `{legacy}.config.toml` instead")
+    profile = found.profile or scan(list(command)).profile
+    if profile:                                            # its profile: a file over config.toml, as codex layers it
+        cfg = _merged(cfg, profile_layer(codex_home, profile, cfg, cfg_path))   # (no [profiles.<name>] read)
 
     if found.oss:
-        provider = (found.local_provider or given("oss_provider") or profile_cfg.get("oss_provider")
-                    or cfg.get("oss_provider"))
+        provider = found.local_provider or given("oss_provider") or cfg.get("oss_provider")
         if not provider:
             raise LaunchError("--oss names no provider: pass --local-provider=ollama (or lmstudio), "
                               f"or set oss_provider in {cfg_path}")
     else:
-        provider = (given("model_provider") or settings.get("provider")
-                    or profile_cfg.get("model_provider") or cfg.get("model_provider") or "openai")
+        provider = given("model_provider") or settings.get("provider") or cfg.get("model_provider") or "openai"
     provider = str(provider)
     if provider in UNRELAYABLE:
         raise LaunchError(f"codex's provider {provider!r} {UNRELAYABLE[provider]}: ag cannot put the context "
@@ -354,12 +391,12 @@ def plan(args: List[str], settings: Dict[str, Any], env: Dict[str, str]) -> Plan
                      f"(/responses) get the context manager, the rest pass through unchanged")
     if parts.query:
         notes.append(f"the query string of {base_url} is dropped")
-    limit = given(COMPACT_LIMIT) or profile_cfg.get(COMPACT_LIMIT) or cfg.get(COMPACT_LIMIT)
+    limit = given(COMPACT_LIMIT) or cfg.get(COMPACT_LIMIT)
     if limit:
         notes.append(f"codex's own compaction stays on ({COMPACT_LIMIT}={limit} is set): it works against "
                      f"the context manager's")
-    model = found.model or given("model") or profile_cfg.get("model") or cfg.get("model")
-    window = given("model_context_window") or profile_cfg.get("model_context_window") or cfg.get("model_context_window")
+    model = found.model or given("model") or cfg.get("model")
+    window = given("model_context_window") or cfg.get("model_context_window")
     return Plan(provider, f"{parts.scheme}://{parts.netloc}", parts.path.rstrip("/"), args, codex_home, notes,
                 compaction_off=not limit, model=str(model) if model else None,
                 window=window if isinstance(window, int) and window > 0 else None,
@@ -489,15 +526,16 @@ def servers_given(args: List[str]) -> List[Tuple[int, int, str]]:
     return found
 
 
-def servers_file(args: List[str], codex_home: str, pid: Optional[int], dry_run: bool = False
-                 ) -> Tuple[List[str], Optional[str], List[str]]:
+def servers_file(args: List[str], codex_home: str, pid: Optional[int], dry_run: bool = False,
+                 command: Sequence[str] = ()) -> Tuple[List[str], Optional[str], List[str]]:
     """Its MCP servers (`servers_given`, in order, a later one winning as with `-c`) moved to `galaxia-<pid>.config.toml`
     in `codex_home`, written whole (0600, replaced at once), and given as a profile (module doc) -> (its arguments
     without them, the profile's name, notes); `args` as they were and no profile where they stay `-c`. First, the files
-    of runs that have ended pruned (`prune`)."""
+    of runs that have ended pruned (`prune`). `command`: its command's own options, a profile there one of its own."""
     notes: List[str] = [] if dry_run else prune(codex_home, keep=pid)
     given = servers_given(args)
-    if not given or dry_run or not pid or scan(args).profile or "app-server" in args or not os.path.isdir(codex_home):
+    own_profile = scan(args).profile or scan(list(command)).profile    # (codex takes one -p: a second refuses it)
+    if not given or dry_run or not pid or own_profile or "app-server" in args or not os.path.isdir(codex_home):
         return args, None, notes
     if any(RUN_TOKEN_QUERY in raw for _, _, raw in given):
         return args, None, [*notes, "its MCP servers given as -c: one carries a run's token in its url"]
@@ -550,6 +588,21 @@ def takes(command: List[str], env: Dict[str, str], option: str) -> bool:
     return done.returncode == 0 and re.search(rf"(?<![\w-]){re.escape(option)}(?![\w-])", done.stdout) is not None
 
 
+def without_profile(command: List[str]) -> List[str]:
+    """`command` without a `-p`/`--profile` of its own: `codex debug models` takes none (with one, codex reads the
+    rest as a prompt for its terminal: "stdin is not a terminal")."""
+    out: List[str] = []
+    skip = False
+    for a in command:
+        if skip:
+            skip = False
+        elif a in ("-p", "--profile"):
+            skip = True
+        elif not a.startswith("--profile="):
+            out.append(a)
+    return out
+
+
 def catalog(command: List[str], env: Dict[str, str]) -> Dict[str, dict]:
     """Codex's model catalog by slug (`codex debug models`: its refreshed catalog, else the
     one it ships); {} when codex gives none."""
@@ -596,9 +649,9 @@ def harness_limit(p: Plan, models: Callable[[], Dict[str, dict]]) -> Tuple[int, 
 def launch(h, run: Run, settings: Dict[str, Any], home: str) -> Launch:
     """codex, its provider pointed at the hook server -- started if none with its upstream is running (not in a dry
     run)."""
-    p = plan(run.args, settings, run.env)
-    p.limit, how = harness_limit(p, lambda: catalog(list(run.command), {**os.environ, **run.env,
-                                                                        "CODEX_HOME": p.codex_home}))
+    p = plan(run.args, settings, run.env, run.command[1:])
+    p.limit, how = harness_limit(p, lambda: catalog(without_profile(list(run.command)),
+                                                    {**os.environ, **run.env, "CODEX_HOME": p.codex_home}))
     log_dir = os.path.expanduser(str(settings.get("log_dir") or ""))
     port = int(settings["port"])
     options = {"adaptor": run.adaptor} if run.adaptor else {}                  # the hook builds it
@@ -606,7 +659,7 @@ def launch(h, run: Run, settings: Dict[str, Any], home: str) -> Launch:
     p.run = None if run.dry_run or not run.pid else str(run.pid)               # the process codex runs as
     p.actor = run.channel                                                      # its thread's channel, chosen
     p.daemonless = takes(list(run.command), {**os.environ, **run.env}, NO_DAEMON)
-    p.args, p.profile, said = servers_file(p.args, p.codex_home, run.pid, run.dry_run)
+    p.args, p.profile, said = servers_file(p.args, p.codex_home, run.pid, run.dry_run, run.command[1:])
     notes += said
     p.home_set = bool(run.env.get("CODEX_HOME") or os.environ.get("CODEX_HOME"))
     server_url, runs = HookServers(home).serving(
@@ -628,7 +681,7 @@ def launch(h, run: Run, settings: Dict[str, Any], home: str) -> Launch:
 
 def describe(settings: Dict[str, Any], env: Dict[str, str]) -> List[str]:
     try:
-        p = plan([], settings, env)
+        p = plan([], settings, env, [str(c) for c in (settings.get("command") or [])[1:]])
     except LaunchError as exc:
         return [f"provider: {exc}"]
     return [f"provider: {p.provider} ({p.codex_home}) -> {p.upstream}{p.path}"]
