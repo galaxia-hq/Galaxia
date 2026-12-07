@@ -1,7 +1,9 @@
 // A turn's events read for its files (view/files.ts makes them): the notes stored ahead of its message, its own
 // events, the touches of its calls wherever stored, the results that came after its end, the answer's pieces not
 // stored yet -- each from the session's directory (agents.events' `cwd`); and what an agent did to a file since a
-// time, of its turns' files (files.py's `changes`).
+// time, of its turns' files (files.py's `changes`). The latest turn's own events kept, by whose view asks (`owner`),
+// so that its files asked again -- as the turn goes on, every few seconds -- read only the rows after them, not the
+// whole turn again (`ownEvents`).
 import fs from "node:fs";
 import path from "node:path";
 import { touchOf, type CallFiles, type Touch } from "./file-readings.ts";
@@ -41,6 +43,17 @@ interface PageEvent {
   reading?: unknown;
 }
 export type Read = (ask: Obj) => Promise<{ events: PageEvent[]; more: boolean; next: number }>;
+
+/** The latest turn's own events read so far, kept for the next read of its files: the turn's start, the directory they
+ * were read from, the events, oldest first -- of KEPT_TURNS owners at most (keep.ts's: an agent's view), the one used
+ * last kept longest. */
+interface TurnRead {
+  start: number;
+  cwd: string;
+  events: PageEvent[];
+}
+const KEPT_TURNS = 8;
+const turnReads = new Map<object, TurnRead>();
 
 async function all(read: Read, ask: Obj): Promise<PageEvent[]> {
   const out: PageEvent[] = [];
@@ -84,8 +97,58 @@ function pendingOf(replies: PageEvent[]): Ev[] {
   return out;
 }
 
-/** The turn `plan.pick`'s events read (module doc of FilesAsk), from the directory `cwd`, and its files made. */
-export async function turnFiles(read: Read, plan: FilesPlan, cwd: string): Promise<{ files: Obj[]; commands: Obj[] }> {
+/** The turn's own events, from `start` (to the next turn's message `nextRow`, if there is one), read from `cwd`. The
+ * latest turn's: those kept for `owner` and the rows after them -- read from the newest kept, which must be there still
+ * as it was (else the database was made again: the turn read whole) -- then kept for it again. Rows are only ever added
+ * to a session, and a result's reading finds its call in whichever page it is (events.py's `_Calls`), so this is what
+ * a whole read gives. What is kept is the events as they were read, and the pass is given a copy of its own: the files
+ * made of them change what they are made of (a search's hits joined into the rows of the block before), and a pass on
+ * the same events changed would make other files. An earlier turn's read whole, as it is read once: its turn over,
+ * what was kept of it let go of. */
+async function ownEvents(
+  read: Read,
+  start: number,
+  nextRow: number | null,
+  cwd: string,
+  owner?: object,
+): Promise<PageEvent[]> {
+  const ask = { ...(nextRow !== null ? { before: nextRow + 1 } : {}), skip: SKIP, cwd };
+  const had = owner ? turnReads.get(owner) : undefined;
+  if (nextRow !== null) {
+    if (owner && had?.start === start) turnReads.delete(owner);
+    return all(read, { ...ask, after: start - 1 });
+  }
+  let events: PageEvent[] | null = null, // the pass's own
+    kept: PageEvent[] = []; // as they were read
+  const last = had && had.start === start && had.cwd === cwd ? had.events[had.events.length - 1] : undefined;
+  if (last) {
+    const more = await all(read, { ...ask, after: last.row - 1 });
+    if (more.length && more[0].row === last.row && more[0].type === last.type && more[0].at === last.at) {
+      const fresh = more.slice(1);
+      kept = [...had!.events, ...structuredClone(fresh)];
+      events = [...structuredClone(had!.events), ...fresh];
+    }
+  }
+  if (!events) {
+    events = await all(read, { ...ask, after: start - 1 });
+    if (owner) kept = structuredClone(events);
+  }
+  if (owner) {
+    turnReads.delete(owner); // (used last: kept longest)
+    if (kept.length) turnReads.set(owner, { start, cwd, events: kept });
+    for (const old of turnReads.keys()) if (turnReads.size > KEPT_TURNS) turnReads.delete(old);
+  }
+  return events;
+}
+
+/** The turn `plan.pick`'s events read (module doc of FilesAsk), from the directory `cwd`, and its files made; the
+ * latest turn's own events kept for `owner` (keep.ts's: the agent's view), its next read reading only the rows after. */
+export async function turnFiles(
+  read: Read,
+  plan: FilesPlan,
+  cwd: string,
+  owner?: object,
+): Promise<{ files: Obj[]; commands: Obj[] }> {
   const { pick, starts, leftOut, agentsOwn, isRecord } = plan;
   const start = starts[pick];
   if (start === null || start === undefined) return { files: [], commands: [] };
@@ -104,12 +167,7 @@ export async function turnFiles(read: Read, plan: FilesPlan, cwd: string): Promi
     if (k > 0 || after <= floor) break;
     before = after + 1;
   }
-  const main = await all(read, {
-    after: start - 1,
-    ...(nextRow !== null ? { before: nextRow + 1 } : {}),
-    skip: SKIP,
-    cwd,
-  });
+  const main = await ownEvents(read, start, nextRow, cwd, owner);
   const evs: Ev[] = ahead.map(evOf);
   const first = evs.length;
   const touches: Touch[] = [];

@@ -442,7 +442,7 @@ export class Chats {
     const home = os.homedir();
     if (!got.plan) return { turns: [], turn: null, files: [], commands: [], home, turns_from: 0, turns_count: 0 };
     const read: Read = async (ask) => (await this.#agents.events(agent, { group, ...ask } as never)) as never;
-    const made = await turnFiles(read, got.plan, cwd);
+    const made = await turnFiles(read, got.plan, cwd, e.view!); // (its latest turn's events kept with its view)
     return { ...windowed({ turns: got.turns }), turn: got.plan.pick, ...made, home };
   }
 
