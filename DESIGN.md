@@ -12499,16 +12499,21 @@ Section 7 as planned, the Codex script's shape reused whole: no AgentAPI field a
   type the call gave, and no call id). Chat shows it once: where the agent's own chat_say (a call id) then repeats the
   typed message just before it that no call of its own said, the repeat is left out (turns' echo.ts `repeated`).
   The platform answers it "Shown." as before; told.ts says it shows when the program ends.
-- **A required argument by position too** (galaxia.py's `_function`): `galaxia.machine.run("ls")`, `write(path,
-  content)`, in the schema's `required` order, the rest by name -- too many, or one given twice, a TypeError saying
-  so. The live check's agent and a Codex agent on the user's test dashboard both first wrote `run("ls")`, which 33.1
-  refused (its functions took keywords alone, though the description writes `run(command, ...)`).
+- **Arguments as a Python function takes them** (galaxia.py's `_function`): by position or by name, the required
+  ones first, then the rest, each in the schema's order (`galaxia.machine.run("ls")`, `write(path, content)`,
+  `list("src")`, `run("make", "src", None, 60)`) -- too many, or one given twice, a TypeError saying so; help() and
+  `inspect.signature` show the order. The live check's agent and a Codex agent on the user's test dashboard both first
+  wrote `run("ls")`, which 33.1 refused (its functions took keywords alone, though the description writes
+  `run(command, ...)`); 33.2 took the required ones by position; 33.3's one failed program, `list(cwd)`, had the
+  optional one by position too (2026-12-07, the coordinator's word). The description writes each machine tool's first
+  arguments in that order (told.ts's MACHINE_CALLS: `run(command, cwd=, env=, timeout=, background=)`), which
+  exec.test.ts holds to apps/executor/app.toml.
 
 **Tests:** exec.test.ts (the records, their channel and group, their fields; the answer only after the slow writer's
-flush; another agent's program in its own channel; a required argument by position); tests/test_history_programs.py
-(the calls with their results in Chat's commands; a retry's own run; another channel's run of the same code never
-attached; galaxia.say once, at the result, the agent's repeat left out, its other messages kept; a call with no run);
-turns' echo.test.ts.
+flush; another agent's program in its own channel; arguments by position or by name, required ones first; the
+description's machine calls in their functions' order); tests/test_history_programs.py (the calls with their results in
+Chat's commands; a retry's own run; another channel's run of the same code never attached; galaxia.say once, at the
+result, the agent's repeat left out, its other messages kept; a call with no run); turns' echo.test.ts.
 
 **Live** (2026-12-07, a scratch home on 9d10fc50, real Claude Code on haiku, one message): its first program failed on
 `run("find ...")` (by position: the change above) after its galaxia.say -- one exec_call and its exec_ended, the
@@ -12602,7 +12607,8 @@ Each task (round 1 / round 2, the median in brackets; Codex's tool calls are its
   against 38) and sent about the same (-4%), but wrote a third more (the programs: output +32%), which is slow, and
   priced higher: about +12% in cost. Its 22 programs made 79 calls, about 3.6 each.
 - **Its one failed program** was `galaxia.machine.list(cwd)`: a required argument alone went by position, and `list`'s
-  path is optional. The agent wrote it by name next and went on.
+  path is optional. The agent wrote it by name next and went on. A program's functions take any argument by position
+  since (33.2's "Arguments as a Python function takes them").
 - **These are small coding edits in one repository,** the harness's own tools' ground. They do not exercise what
   `galaxia_exec` is for: loops over app tools, results filtered before they come back. A task that does (asked of the
   user; not run) would measure that.

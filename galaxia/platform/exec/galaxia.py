@@ -155,15 +155,17 @@ def _result(name: str, result: Dict[str, Any]) -> Any:
 # ------------------------------------------------------------------ the tools, as functions
 
 def _function(listed: Dict[str, Any], short: str) -> Callable[..., Any]:
-    """The tool `listed` as a function named `short`, its help its description and schema's: its required arguments
-    by position too, in the schema's order (galaxia.machine.run("ls"), write(path, content)), the rest by keyword."""
+    """The tool `listed` as a function named `short`, its help its description and schema's, taking its arguments
+    as an ordinary Python signature: its required ones first, then the rest, each in the schema's order, by position
+    or by name (galaxia.machine.run("ls"), write(path, content), list("src"), grep("TODO", "src")); too many, or one
+    given twice, a TypeError."""
     name = listed["name"]
     schema = listed.get("inputSchema") or {}
     props: Dict[str, Any] = schema.get("properties") or {}
     hidden = {"at", "call"} if listed.get("kind") == MACHINE else set()     # the executor's own bookkeeping
     named = [k for k in props if k.isidentifier() and not keyword.iskeyword(k) and k not in hidden]
-    order = [k for k in (schema.get("required") or []) if k in named]   # (as the schema lists them)
     required = set(schema.get("required") or [])
+    order = [k for k in named if k in required] + [k for k in named if k not in required]
 
     def tool(*given: Any, **args: Any) -> Any:
         if len(given) > len(order):
@@ -178,8 +180,8 @@ def _function(listed: Dict[str, Any], short: str) -> Callable[..., Any]:
             raise TypeError("{}() needs {}".format(tool.__name__, ", ".join(missing)))
         return call(name, {k: v for k, v in args.items() if v is not None})
 
-    params = [inspect.Parameter(k, inspect.Parameter.POSITIONAL_OR_KEYWORD) for k in order] + \
-        [inspect.Parameter(k, inspect.Parameter.KEYWORD_ONLY, default=None) for k in sorted(named) if k not in order]
+    params = [inspect.Parameter(k, inspect.Parameter.POSITIONAL_OR_KEYWORD,
+                                default=inspect.Parameter.empty if k in required else None) for k in order]
     lines = [listed.get("description") or name, ""]
     for k in (p.name for p in params):
         about = props.get(k) or {}

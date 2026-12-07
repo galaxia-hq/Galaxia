@@ -46,7 +46,12 @@ const TOOLS: ProgramTool[] = [
   tool("notes_fail", "app", { app: "notes", tool: "fail" }),
   tool("executor_run", "machine", {
     tool: "run",
-    inputSchema: { type: "object", required: ["command"], properties: { command: { type: "string" } } },
+    // (an optional argument listed before the required one: the function takes the required one first)
+    inputSchema: {
+      type: "object",
+      required: ["command"],
+      properties: { cwd: { type: "string" }, command: { type: "string" }, timeout: { type: "number" } },
+    },
   }),
   tool("actors_list", "agent"),
   tool("chat_say", "platform"),
@@ -89,9 +94,15 @@ describe("exec.ts: a program's calls, what it prints", () => {
         "galaxia.actors.list()",
         'galaxia.say("checking", "progress_update")',
         "print(len(rows), [f for f in files if f.endswith('.py')])",
-        // a required argument by position, as agents write it (33.2's live check: run("ls")); too many, or twice, refused
+        // its arguments as a Python function's (33.2's live check: run("ls"); 33.3's: list(cwd)): by position, the
+        // required ones first, then the rest, or by name; too many, or one given twice, refused
         'galaxia.machine.run("ls -a")',
-        "for f in (lambda: galaxia.machine.run('a', 'b'), lambda: galaxia.machine.run('a', command='b')):",
+        'galaxia.machine.run("ls", "src", 5)',
+        'galaxia.machine.run("ls", timeout=5)',
+        "import inspect",
+        "print(inspect.signature(galaxia.machine.run))",
+        "for f in (lambda: galaxia.machine.run('a', 'b', 1, 2), lambda: galaxia.machine.run('a', command='b'),",
+        "          lambda: galaxia.machine.run('a', 'b', cwd='c'), lambda: galaxia.machine.run(cwd='c')):",
         "    try:",
         "        f()",
         "    except TypeError as e:",
@@ -101,7 +112,9 @@ describe("exec.ts: a program's calls, what it prints", () => {
     );
     assert.equal(
       text(got),
-      "4 ['x.py']\nrun() takes 1 positional argument (command), 2 given\nrun() got 'command' twice\n",
+      "4 ['x.py']\n(command, cwd=None, timeout=None)\n" +
+        "run() takes 3 positional arguments (command, cwd, timeout), 4 given\nrun() got 'command' twice\n" +
+        "run() got 'cwd' twice\nrun() needs command\n",
     );
     assert.equal(got.isError, false);
     assert.deepEqual(calls, [
@@ -111,6 +124,8 @@ describe("exec.ts: a program's calls, what it prints", () => {
       ["actors_list", {}],
       ["chat_say", { text: "checking", type: "progress_update" }],
       ["executor_run", { command: "ls -a" }],
+      ["executor_run", { command: "ls", cwd: "src", timeout: 5 }],
+      ["executor_run", { command: "ls", timeout: 5 }],
     ]);
   });
 
@@ -457,12 +472,28 @@ describe("told.ts: galaxia_exec's description", () => {
     for (const [, tool, args] of named) {
       const schema = schemaOf(tool);
       const required = (/required = \[([^\]]*)\]/.exec(schema)?.[1] ?? "").split(",").map((r) => r.trim());
-      for (const given of args.split(",").map((a) => a.trim())) {
-        const arg = given.replace(/=$/, "");
+      const given = args.split(",").map((a) => a.trim());
+      for (const one of given) {
+        const arg = one.replace(/=$/, "");
         assert.ok(new RegExp(`[{ ]${arg} = \\{`).test(schema), `${tool}'s ${arg} is not in the executor's schema`);
         // (an optional one, "arg=", is not required there; one with no "=" is)
-        assert.equal(required.includes(`"${arg}"`), !given.endsWith("="), `${tool}'s ${arg}: required or not`);
+        assert.equal(required.includes(`"${arg}"`), !one.endsWith("="), `${tool}'s ${arg}: required or not`);
       }
+      // ... and they are its function's first arguments, in its order (galaxia.py's `_function`: the required ones,
+      // then the rest, each in the schema's order; the executor's `at` and `call` not among them), so a program that
+      // gives them by position as written gives each its own
+      const props = [...schema.slice(schema.indexOf("properties = {")).matchAll(/[{,] (\w+) = \{/g)]
+        .map((m) => m[1])
+        .filter((p) => p !== "properties" && p !== "at" && p !== "call");
+      const order = [
+        ...props.filter((p) => required.includes(`"${p}"`)),
+        ...props.filter((p) => !required.includes(`"${p}"`)),
+      ];
+      assert.deepEqual(
+        given.map((a) => a.replace(/=$/, "")),
+        order.slice(0, given.length),
+        `${tool}: its arguments as its function takes them`,
+      );
     }
     const description = AG_TOOLS.find((t) => t.name === EXEC)?.description ?? "";
     assert.ok(description.includes(MACHINE_CALLS) && description.includes("already loaded"));

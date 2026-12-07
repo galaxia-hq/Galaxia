@@ -19,11 +19,13 @@ export const GROUP = "group";
 export const SAY = "chat_say";
 export const SAY_TYPES: readonly string[] = ["persistent_message", "progress_update"];
 /** The executor's tools a galaxia_exec program uses most, with their arguments (its own tool list has none of them by
- * name): each argument one of apps/executor/app.toml's (exec.test.ts checks), an optional one after "=". */
+ * name): each tool's first arguments in the order its function takes them (required, then optional, each in
+ * apps/executor/app.toml's order: exec.test.ts checks), an optional one after "=". */
 export const MACHINE_CALLS =
-  "run(command, cwd=, timeout=, background=) -> {output, code}, read(path, offset=, length=) -> {content, sha256, " +
-  "...}, write(path, content, if_sha256=), replace(path, old, new, all=, if_sha256=), list(path=) -> {entries}, " +
-  "grep(pattern, path=, glob=, files=) -> {matches: [{path, line, text}]}, glob(pattern, path=) -> {files}";
+  "run(command, cwd=, env=, timeout=, background=) -> {output, code}, read(path, offset=, length=) -> {content, " +
+  "sha256, ...}, write(path, content, encoding=, if_sha256=), replace(path, old, new, all=, if_sha256=), " +
+  "list(path=) -> {entries}, grep(pattern, path=, glob=, ignore_case=, files=) -> {matches: [{path, line, text}]}, " +
+  "glob(pattern, path=) -> {files}";
 
 export const ABOUT =
   "The apps of this platform: each a panel the user may have open beside your conversation. What you do in one, " +
@@ -179,7 +181,8 @@ export const AG_TOOLS: readonly ListedTool[] = [
       "round trip to you between calls -- only what it prints comes back. It runs in a sandbox that exists only " +
       "for that run: it can't reach files, the network or commands itself, and nothing is kept between runs. " +
       '`galaxia` is already loaded (import galaxia works too). In it, galaxia.app("<app>").<tool>(...) calls an ' +
-      "app's tool -- your tool <app>_<tool>, its required arguments in order or by name, the rest by name -- " +
+      "app's tool -- your tool <app>_<tool>, its arguments as a Python function's: by position (required ones " +
+      "first, then the rest, as help() lists them) or by name -- " +
       'galaxia.actors.<call>(...) one of your actors_<call> tools, galaxia.call("<tool name>", {...}) any tool by ' +
       "its name, and " +
       `galaxia.machine.<tool>(...) acts on your machine through your executor: ${MACHINE_CALLS}. ` +
