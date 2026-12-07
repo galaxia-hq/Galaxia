@@ -91,7 +91,7 @@ def events_after(conn: sqlite3.Connection, after: int, limit: int,
         f"WHEN t.name = '{event_types.CHAT_STORED}' THEN json_object('cid', json_extract(e.payload_json, '$.cid'), "
         f"'row', json_extract(e.payload_json, '$.row')) "
         f"WHEN t.name IN ('model_call', 'harness') THEN json_object('kind', json_extract(e.payload_json, '$.kind'), "
-        f"'harness', json_extract(e.payload_json, '$.harness')) END, "
+        f"'harness', json_extract(e.payload_json, '$.harness'), 'call', json_extract(e.payload_json, '$.call')) END, "
         f"CASE WHEN t.name = 'user_message' THEN substr({said}, 1, {WORDS_CHARS}) END, "
         f"CASE WHEN t.name = 'user_message' THEN ifnull(e.text, '') LIKE ? END, "
         f"{column('p_read_id')}, {column('p_answer_id')} "

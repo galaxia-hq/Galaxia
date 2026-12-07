@@ -124,6 +124,17 @@ class HookTest(unittest.TestCase):
         reads = [i for i, (op, _) in enumerate(self.server.asked, 1) if op == "rewrite"]   # the read_id each was given
         self.assertEqual([a["end"]["read_id"] for a in self.server.answers()], reads)
 
+    def test_each_answer_s_end_names_the_turn_call_it_answers(self):
+        # (an end may be stored after the harness's next call came in: a reader tells by this whose it is)
+        self.call([ask("count the rows")], sse([CALL], "tool_use"))
+        self.call([ask("count the rows")], sse([TEXT], "end_turn"), answer_id="msg_2")
+        calls = [e["payload"].get("call") for op, body in self.server.asked if op == "insert"
+                 for e in body["events"] if e["type"] == "model_call" and e["payload"].get("kind") == "turn"]
+        ends = [a["end"]["call"] for a in self.server.answers()]
+        self.assertEqual(len(calls), 2)
+        self.assertTrue(all(calls) and calls[0] != calls[1], calls)       # each turn call its own, a request's
+        self.assertEqual(ends, calls)                                     # and its answer's end names it
+
     def stream(self, messages, *parts):
         """A call whose answer streams: the hook's `streamed` for each of `parts` (the bytes so far)."""
         req = SimpleNamespace(method="POST", path="/v1/messages", label="g", limit=None, state={}, upstream=None,

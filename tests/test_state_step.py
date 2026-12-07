@@ -825,5 +825,128 @@ class PureTest(unittest.TestCase):
         self.assertEqual(one.state.to_dict(), two.state.to_dict())
 
 
+class LateAnswerEndTest(unittest.TestCase):
+    """An answer's end stored after the harness's next call came in: Codex and Claude Code send it once they have the
+    whole answer, before its stream's end reaches the hook (2026-12-07: a Codex 0.174.0 turn read IDLE for 9.6 s of a
+    model call). The end names its turn's call (`call`), and one naming an older call than the newest ends nothing --
+    one naming none, as every end stored before, is read as ever."""
+
+    def turn_call(self, c, call=None):
+        """A turn's model_call as the hook records it: as it comes in, before its read (no read id)."""
+        return c.add("model_call", {"kind": "turn", "harness": c.harness, **({"call": call} if call else {})})
+
+    def end(self, c, answer, stop, read, call=None):
+        return c.add("reply_end", {"stop": stop, **({"call": call} if call else {})}, answer_id=answer, read_id=read)
+
+    def codex_turn(self, named=True, late=True):
+        """Codex's turn of the benchmark (channel 24fb0d7a, rows 493-525): call b's answer (a script) streams, call c
+        comes in with what it carried back, b's end comes after -- then c's answer and end. -> (the channel, the
+        status after b's end)."""
+        c = Channel(harness="codex")
+        n = (lambda x: x) if named else (lambda x: None)
+        c.user()
+        self.turn_call(c, n("a"))
+        c.part("resp_a", "tool_call")
+        self.end(c, "resp_a", "completed", 1, n("a"))
+        self.turn_call(c, n("b"))
+        c.stored("tool_call")
+        c.stored("tool_output")
+        c.part("resp_b", "tool_call")
+        if not late:
+            self.end(c, "resp_b", "completed", 2, n("b"))
+        self.turn_call(c, n("c"))
+        c.stored("tool_call")
+        c.stored("tool_output")
+        at_late = self.end(c, "resp_b", "completed", 2, n("b")) if late else c.state
+        return c, at_late
+
+    def test_codex_s_older_call_s_end_after_the_next_call_ends_nothing(self):
+        c, at_late = self.codex_turn()
+        self.assertEqual(at_late.status, StatusCode.RUNNING)                  # its next call is under way
+        self.assertFalse(reducer.over(reducer.memory_of(at_late)))
+        calls = reducer.memory_of(at_late).calls
+        self.assertEqual([(x["call"], x["ended"], x["id"]) for x in calls[-2:]], [("b", True, 2), ("c", False, None)])
+        c.part("resp_c", "agent_message")
+        done = self.end(c, "resp_c", "completed", 3, "c")
+        self.assertEqual(done.status, StatusCode.IDLE)                       # its newest call's end: over
+        newest = reducer.memory_of(done).calls[-1]
+        self.assertEqual((newest["call"], newest["ended"], newest["id"]), ("c", True, 3))   # c's end, c's read
+
+    def test_the_same_in_order_as_ever(self):
+        _, in_order = self.codex_turn(late=False)
+        self.assertEqual(in_order.status, StatusCode.RUNNING)
+
+    def test_an_end_stored_before_calls_were_named_is_read_as_ever(self):
+        _, at_late = self.codex_turn(named=False)
+        self.assertEqual(at_late.status, StatusCode.IDLE)                    # (as it read before: the old misreading,
+                                                                             #  kept for what was stored then)
+
+    def test_claude_code_s_end_turn_after_a_call_a_task_s_notice_started(self):
+        # (c66d4911 rows 711709-711760: its answer's end 14 s after the next call came in)
+        c = Channel()
+        c.user()
+        self.turn_call(c, "a")
+        c.part("msg_a", "agent_message")
+        self.turn_call(c, "b")                                               # a background task's notice: a new call
+        c.stored("agent_message")
+        c.stored("context")
+        late = self.end(c, "msg_a", "end_turn", 1, "a")
+        self.assertEqual(late.status, StatusCode.RUNNING)
+        c.part("msg_b", "agent_message")
+        self.assertEqual(self.end(c, "msg_b", "end_turn", 2, "b").status, StatusCode.IDLE)
+
+    def test_the_newest_call_s_own_end_after_a_context_between_its_parts_ends_the_turn(self):
+        # (what a rule on parts known alone got wrong: a context event clears them, its end is still the turn's)
+        c = Channel()
+        c.user()
+        self.turn_call(c, "a")
+        c.part("msg_a", "agent_message")
+        c.stored("context")
+        self.assertEqual(self.end(c, "msg_a", "end_turn", 1, "a").status, StatusCode.IDLE)
+
+    def test_a_side_call_s_end_between_turn_calls_changes_nothing(self):
+        # (since b7cfe712 Codex's title and /recap calls reach the hook: a side call is no turn call -- its
+        # model_call is not among the turn's calls, and an end naming it, which no hook writes now, ends nothing)
+        def run(side):
+            c = Channel(harness="codex")
+            seen = [c.user()]
+            seen.append(self.turn_call(c, "n"))
+            seen.append(c.part("resp_n", "tool_call"))
+            if side:
+                seen.append(c.add("model_call", {"kind": "thread_title", "harness": "codex", "call": "t"}))
+                seen.append(c.add("model_call", {"kind": "other", "harness": "codex"}))
+                seen.append(self.end(c, "resp_t", "completed", None, "t"))
+            seen.append(self.end(c, "resp_n", "completed", 1, "n"))
+            seen.append(self.turn_call(c, "n2"))
+            seen.append(c.stored("tool_output"))
+            seen.append(c.part("resp_n2", "agent_message"))
+            seen.append(self.end(c, "resp_n2", "completed", 2, "n2"))
+            return [s.status for s in seen], c
+        plain, _ = run(False)
+        with_side, c = run(True)
+        self.assertEqual(with_side[:3] + with_side[6:], plain)
+        self.assertEqual(with_side[3:6], [plain[2]] * 3)                     # nothing it did changed a status
+        self.assertNotIn("t", [x.get("call") for x in reducer.memory_of(c.state).calls])      # turns' calls alone
+
+    def test_a_call_sent_again_after_a_hang_up_is_a_new_call_and_its_end_ends_the_turn(self):
+        c = Channel()
+        c.user()
+        self.turn_call(c, "a")
+        c.failed(agent_records.HUNG_UP, "the harness hung up before the answer was through", read=1, reached="nothing")
+        self.turn_call(c, "a2")                                              # sent again: another request, another id
+        c.part("msg_a2", "agent_message")
+        self.assertEqual(self.end(c, "msg_a2", "end_turn", 2, "a2").status, StatusCode.IDLE)
+
+    def test_a_failed_call_closes_and_ends_its_turn_as_before(self):
+        def run(named):
+            c = Channel()
+            c.user()
+            self.turn_call(c, "a" if named else None)
+            seen = [c.failed(500, "api_error: overloaded", read=1)]
+            seen += [c.tick(reducer.GIVE_UP_SECONDS + 1)]
+            return [(s.status, s.failing is not None, reducer.over(reducer.memory_of(s))) for s in seen]
+        self.assertEqual(run(True), run(False))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -36,6 +36,7 @@ import asyncio
 import os
 import subprocess
 import time
+import uuid
 from typing import Callable, Dict, List, Optional, Set, Tuple
 
 from galaxia.agents.execution.harnesses import Call, Fact, Facts, Harness, Part
@@ -90,6 +91,7 @@ class ProxyHook(Turns):
     """A proxy hook's base (the module doc): what is recorded of each call, and -- Turns -- a turn's context read."""
     harness: Harness
     ANSWERED = "answered"
+    CALL = "turn_call"           # its key in `request.state` for a turn's call's own id (`calling`; its answer's end names it)
     SESSION = "ag_session"           # its key in `request.state`: the call's (gatherer, channel), once known (`following`)
 
     def __init__(self, context, log: Callable[[str, str], None], sessions: Optional[SessionFiles] = ...):
@@ -147,10 +149,13 @@ class ProxyHook(Turns):
         id for it, where that is not the channel (`channel_of`: the platform's, `request.actor`). Awaited, in the session's own
         lane at ag's server: so it is stored before the read begins, and a new group's database is made by one lane,
         not two at once."""
+        turn_call = uuid.uuid4().hex                     # its own id, which its answer's end names (`reply`)
+        if isinstance(getattr(request, "state", None), dict):
+            request.state[self.CALL] = turn_call
         await self.recorded(group, channel, [model_call(call.kind, self.harness.name, call.version, None,
                                                            {"derives": True, "run": getattr(request, "run", None),
                                                             **({"session": call.session} if call.session and
-                                                               call.session != channel else {})})])
+                                                               call.session != channel else {})}, call=turn_call)])
 
     def derive(self, group: str, channel: str, parts: List[Part], history: Optional[list] = None,
                asks: bool = True) -> None:
@@ -285,7 +290,8 @@ class ProxyHook(Turns):
         out = reply_parts(answer_id, events)
         if ended:
             out.append(reply_end(answer_id, answer.get("status"), read_of(request),
-                                 getattr(request, "answer_started", None)))
+                                 getattr(request, "answer_started", None),
+                                 (getattr(request, "state", None) or {}).get(self.CALL)))
         await self.recorded(group, channel, out)
         if ended:                                         # what it asks the user, once the answer is whole
             body = getattr(request, "body", None)

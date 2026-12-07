@@ -154,9 +154,9 @@ declare them, and none is part of an event's identity.
 
 | Type | Properties | Payload | Id |
 |---|---|---|---|
-| `model_call` | `read_id` | kind, harness, version (Codex's side calls: `source`) | new each time |
+| `model_call` | `read_id` | kind, harness, version (Codex's side calls: `source`); a turn's `call` | new each time |
 | `reply_part` | `answer_id` | the conversation event the part will be: type, payload, text, properties | answer id and place |
-| `reply_end` | `answer_id`, `read_id` | stop | answer id |
+| `reply_end` | `answer_id`, `read_id` | stop, `call` (the turn's call it answers) | answer id |
 | `call_failed` | `read_id` | status (499: the harness hung up, #133), error | its read |
 | `recap` | | text | new each time |
 | `name` | | text, by | new each time |
@@ -216,6 +216,17 @@ newest message ag stored (`data.began`) -- a message is stored as a read begins,
 read recorded. Not the answer's end: agy cancels the step an answer makes as the answer ends (Esc pressed as it
 came), while the hook server stores that end, ms apart and either first. The same goes for a hang-up (`since_said`): codex hangs up a call to send a question's reply at
 once, and Claude Code's message taken back on Esc is withdrawn with its read.
+
+An answer's end names the turn's call it answers (`call`, the hook's own id for the call, in its `model_call` too:
+model_calls/hook.py's `calling` and `reply`). Codex and Claude Code send their next call as soon as they have the whole
+answer -- before the end of its stream reaches the hook -- so that end can be stored after the next call came in, and
+after what that call carried back: read as the newest call's answer, it said the turn was over mid-turn (codex 0.174.0,
+2026-12-07: idle for 9.6 s of a model call; a late `end_turn` of Claude Code's the same). The reducer reads an end
+naming an older call than the newest turn call as that call's alone (state/step.py's `_older_end`); one naming none --
+every end stored before, and a hook that names none -- as ever. A side call is no turn call: no hook writes its end, and
+its `model_call` carries no `call`. A turn call the harness sends again (after a hang-up, an error) is a new request: a
+new call, a new id. **Live once ag's hook servers restart** (the next update does it): until then their ends name no
+call, read as before.
 
 **The platform** reads them through `data.Record` (`record_of`: an actor's newest 400 facts) and `typed` /
 `meanwhile` (its message facts): what is asked and settled, a turn stopped, background tasks ended (and, for codex,

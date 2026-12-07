@@ -5,10 +5,14 @@ group beside the conversation's, which no policy groups, so they never reach a c
     model_call    every call the hook sees, side calls included: what it is (`kind`: harness_kit's CallKind), the
                   harness and its version as it says; a turn's recorded as it comes in, before ag reads for it, with
                   `run`, the harness's run it came from as its launcher named it (the URL's /r/: the process a
-                  platform's terminal started), where known; `read_id`, the read a call's context came from, where given
+                  platform's terminal started), where known; `read_id`, the read a call's context came from, where given;
+                  a turn's `call`, the hook's own id for it, which its answer's end names too
     reply_part    one complete part of an answer, as the conversation event it will be once a call carries it back
                   (`answer_id`: the provider's id for the answer); the same part is stored once
-    reply_end     the answer is whole: why it stopped (`stop`: end_turn, tool_use, ...); `answer_id`, `read_id`
+    reply_end     the answer is whole: why it stopped (`stop`: end_turn, tool_use, ...); `answer_id`, `read_id`; `call`,
+                  the turn's call it answers (its model_call's): an end may be written after the harness's next call
+                  came in -- Codex and Claude Code send it once they have the whole answer, before its stream's end
+                  reaches the hook -- so a reader tells it the newest call's or an older one's by this (state/step.py)
     call_failed   a call failed: its endpoint's HTTP status (None: no answer came), and why; `read_id`
     recap         a recap of the session the harness made, in its words: what it did, and what comes next
     name          a name for the session, as `by` gave it (codex's title for its thread; Claude Code's, from its record)
@@ -59,9 +63,10 @@ def _own(**values) -> Dict[str, Any]:
 
 
 def model_call(kind: str, harness: str, version: Optional[str] = None, read_id: Optional[int] = None,
-               detail: Optional[dict] = None) -> dict:
-    """A model call the hook saw: its kind (a CallKind), the harness, the version it says it is."""
-    payload = _own(kind=kind, harness=harness, version=version, **(detail or {}))
+               detail: Optional[dict] = None, call: Optional[str] = None) -> dict:
+    """A model call the hook saw: its kind (a CallKind), the harness, the version it says it is; `call`, a turn's id,
+    which its answer's end names (`reply_end`)."""
+    payload = _own(kind=kind, harness=harness, version=version, call=call, **(detail or {}))
     return {"type": MODEL_CALL, "id": f"call:{uuid.uuid4().hex}", "payload": payload, "properties": _own(read_id=read_id)}
 
 
@@ -73,10 +78,11 @@ def reply_parts(answer_id: str, events: List[dict]) -> List[dict]:
              "properties": {ANSWER_ID: answer_id}} for i, e in enumerate(events) if isinstance(e, dict)]
 
 
-def reply_end(answer_id: str, stop: Optional[str], read_id: Optional[int] = None, began: Optional[float] = None) -> dict:
+def reply_end(answer_id: str, stop: Optional[str], read_id: Optional[int] = None, began: Optional[float] = None,
+              call: Optional[str] = None) -> dict:
     """An answer whole: why it stopped, and when it began to come back (`began`: what the file activity app takes its
-    calls' changes on disk from)."""
-    return {"type": REPLY_END, "id": f"{answer_id}:end", "payload": _own(stop=stop, began=began),
+    calls' changes on disk from); `call`, the turn's call it answers (its model_call's `call`)."""
+    return {"type": REPLY_END, "id": f"{answer_id}:end", "payload": _own(stop=stop, began=began, call=call),
             "properties": _own(answer_id=answer_id, read_id=read_id)}
 
 

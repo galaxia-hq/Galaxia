@@ -19,7 +19,8 @@ What the state remembers between events is its `memory`; what it says -- its sta
 names -- is worked out from that memory at `now`, the latest time it was told (an event's or a tick's), in this order:
 
   1. the turn: over when the answer the hook recorded last says so (its stop: GOES_ON, OVER, else whether it is an
-     agent message) -- and so while the call after it stores it, its reasoning before its words --, else when the
+     agent message) -- and so while the call after it stores it, its reasoning before its words; an end naming an
+     older turn call than the newest (`_older_end`: stored after the next call came in) not --, else when the
      conversation's newest event is the agent's message; not while its harness holds a message for the turn's end
      (`held`), which it goes on with; a turn not over with nothing for STALE_SECONDS counts as over, unless a process
      known to have it still runs -- IDLE, else RUNNING; and CLOSED where the process that made its calls, or held it,
@@ -276,13 +277,17 @@ def _record(m: Memory, kind: str, p: Dict[str, Any], e: Event, at: Optional[floa
             m.calls = _kept_calls(m.calls + [{
                 "id": e.properties.get("read_id"), "at": at, "event": m.event_row, "failed": False, "status": None,
                 "error": None, "failed_at": None, "failed_row": None, "answered": False, "ended": False,
-                "done": False}])
+                "done": False, "call": p.get("call")}])
             if m.turn:
                 m.turn = dict(m.turn, calls=m.turn.get("calls", 0) + 1)
                 if m.turn.get("ended") is None:       # its turn's: one after its answer ended is the next one's (the
                     _active(m, at)                    # call that brings its message is recorded before it is stored)
     elif kind == "harness":
         m.harness = p.get("harness")
+    elif kind == "reply_end" and _older_end(m, p):
+        m.answered = at if m.answered is None or at is None else max(m.answered, at)
+        _active(m, at)
+        _older_ended(m, p, e)
     elif kind in ("reply_part", "reply_end"):
         m.answered = at if m.answered is None or at is None else max(m.answered, at)
         _active(m, at)
@@ -374,6 +379,31 @@ def _kept_calls(calls: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 def _open(call: Dict[str, Any]) -> bool:
     """Whether a call is still to hear of: no read named, neither failed nor answered whole, nor carried back."""
     return call["id"] is None and not call["failed"] and not call["ended"] and not call.get("done")
+
+
+def _older_end(m: Memory, p: Dict[str, Any]) -> bool:
+    """Whether an answer's end is an older turn call's than the newest: it names its call (records.py's `call`, its
+    hook's id for it) and the newest turn call names another. Codex and Claude Code send their next call once they
+    have the whole answer, before its stream's end reaches the hook, so that end may be stored after the next call
+    came in. An end or a newest call that names none (stored before calls were named, or a hook that names none)
+    is read as ever. A side call is no turn call (`calls` keeps turns' alone): its end, which no hook writes now,
+    would name no call of them."""
+    named = p.get("call")
+    newest = m.calls[-1].get("call") if m.calls else None
+    return bool(named) and bool(newest) and named != newest
+
+
+def _older_ended(m: Memory, p: Dict[str, Any], e: Event) -> None:
+    """An older turn call's end (`_older_end`): that call ended, if still kept, and nothing else -- not the newest
+    call's answer, nor the turn's end, nor its answer's (`answer_end`, `answers`: a turn is over by its newest call's
+    answer alone)."""
+    calls = list(m.calls)
+    i = next((i for i, c in enumerate(calls) if c.get("call") == p.get("call")), None)
+    if i is not None and not calls[i]["ended"]:
+        read_id = e.properties.get("read_id")
+        calls[i] = dict(calls[i], answered=True, ended=True,
+                        id=calls[i]["id"] if calls[i]["id"] is not None else read_id)
+        m.calls = _kept_calls(calls)
 
 
 def _call_of(calls: List[Dict[str, Any]], read_id: Any) -> Optional[int]:
