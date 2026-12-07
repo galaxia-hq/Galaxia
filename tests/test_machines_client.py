@@ -199,6 +199,16 @@ class StaleTest(unittest.TestCase):
 
 
 #: ssh as it is to the other machine: its words but the host's joined, and run by a shell there (here)
+def descendants(pid: int) -> list:
+    """Every process under `pid`, its children's children too (pgrep -P, again for each found)."""
+    found, todo = [], [pid]
+    while todo:
+        got = subprocess.run(["pgrep", "-P", str(todo.pop())], capture_output=True, text=True).stdout.split()
+        found += [int(p) for p in got]
+        todo += [int(p) for p in got]
+    return found
+
+
 FAKE_SSH = "#!/bin/sh\nshift\nexec /bin/sh -c \"$*\"\n"
 
 
@@ -220,15 +230,27 @@ class EndToEndTest(Home):
         os.makedirs(os.path.join(self.home, "agents", "bin"))
         with open(os.path.join(self.home, "run", "address.json"), "w") as fh:
             json.dump({"url": "http://127.0.0.1:4999", "pid": os.getpid()}, fh)
-        python = os.path.join(ROOT, ".venv", "bin", os.path.basename(os.path.realpath(sys.executable)))
-        if not os.path.exists(python):
-            python = os.path.join(ROOT, ".venv", "bin", "python")
+        python = self.code_there()
         with open(os.path.join(self.home, "agents", "bin", "galaxia"), "w") as fh:
             fh.write(f"#!/bin/sh\nexec {python} -P -m galaxia.cli \"$@\"\n")
         patched = unittest.mock.patch.dict(os.environ, {C.ENV: self.clients})
         patched.start()
         self.addCleanup(patched.stop)
         self.closing.append(self.stop_all)
+
+    def code_there(self) -> str:
+        """The server's Galaxia, as the join finds it from its home's agents/bin/galaxia (<code>/.venv/bin/python,
+        <code>/.venv/bin/galaxia): a folder of this test's own standing in -- each running this test's Python, with
+        Galaxia as it imports here (a checkout's .venv on a Mac; on CI, the runner's own Python, which has no .venv) ->
+        its python."""
+        code = os.path.join(self.tmp, "code")
+        bin_ = os.path.join(code, ".venv", "bin")
+        os.makedirs(bin_, exist_ok=True)
+        for name, run in (("python", ""), ("galaxia", " -P -m galaxia.cli")):
+            with open(os.path.join(bin_, name), "w") as fh:
+                fh.write(f"#!/bin/sh\nexec {sys.executable}{run} \"$@\"\n")
+            os.chmod(os.path.join(bin_, name), 0o755)
+        return os.path.join(bin_, "python")
 
     def stop_all(self):
         for folder in (os.path.join(self.clients, "srv", "windows", "srv", "node"), os.path.join(self.clients, "srv"),
@@ -344,10 +366,13 @@ class EndToEndTest(Home):
         here_sv = sv.connect(folder)
         self.closing.append(here_sv.close)
         machines_pid = next(p["pid"] for p in here_sv.list() if p["name"] == "machines")
-        reach = subprocess.run(["pgrep", "-P", str(machines_pid)], capture_output=True, text=True).stdout.split()
+        reach = descendants(machines_pid)
         self.assertTrue(reach, "the link's reach runs under the client's machines service")
-        for pid in reach:
-            os.kill(int(pid), signal.SIGKILL)
+        for pid in reach:                   # (all of it: Linux's /bin/sh keeps the reach's shell as its far end's parent)
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
         held.settimeout(15)
         self.assertEqual(held.recv(4096), b"", "the carried connection closed with the link")
         held.close()
