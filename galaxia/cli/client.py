@@ -37,11 +37,22 @@ import argparse
 import os
 import sys
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, TypedDict
 
 from galaxia.core.machines import client as C
 
 REACH_WAIT = 120.0          # seconds its server's machine has to be reachable once listed
+
+
+class _Said(TypedDict):
+    what: str
+    again: str
+
+
+def _ours(server: str) -> _Said:
+    """What a client's machines service is said as, where it runs other code than this command (machines.py's
+    OtherCode): the client of `server`, started again by `galaxia client restart <server>`."""
+    return {"what": f"the client of {server}", "again": f"galaxia client restart {server}"}
 
 
 def say(text: str) -> None:
@@ -131,7 +142,7 @@ def connect(server: str, reach: List[str], as_name: Optional[str], home: Optiona
         print(f"Starting the client's supervisor in {folder}", flush=True)
         sv.start(folder, env=supervised._env(folder))
         commit = C.commit_of(C.CHECKOUT)
-    mc = machines.service(folder)                       # (its machines service started where it does not run)
+    mc = machines.service(folder, **_ours(server))      # (its machines service started where it does not run)
     if mc is None:
         say(f"the client's supervisor did not start in {folder}")
         return 1
@@ -167,7 +178,7 @@ def connect(server: str, reach: List[str], as_name: Optional[str], home: Optiona
         print(f"Letting the Galaxia home on {server} run apps and agents' commands here, as {named}", flush=True)
         if machines.job(folder, "lend", name=server, named=named):
             return _left(server)
-    mc = machines.service(folder)
+    mc = machines.service(folder, **_ours(server))
     if mc is None:
         say(f"the client's supervisor in {folder} has stopped")
         return 1
@@ -238,7 +249,7 @@ def stop(server: str, under: Optional[str] = None) -> int:
             owner.collect(job)
     finally:
         owner.close()
-    mc = machines.service(folder, start=False)
+    mc = machines.service(folder, start=False, **_ours(server))
     lent = False
     if mc is not None:
         try:
@@ -341,7 +352,7 @@ def _restarted(folder: str, plan: Dict[str, Any], target: str) -> int:
             say(f"the client of {server}'s supervisor did not stop")
             return 1
         sv.start(folder, env=supervised._env(folder))
-        mc = machines.service(folder)                    # (its machines service: the link the others connect through)
+        mc = machines.service(folder, **_ours(server))  # (its machines service: the link the others connect through)
         if mc is None:
             say(f"the client of {server}'s supervisor did not start again in {folder}")
             return 1
@@ -368,7 +379,7 @@ def _restarted(folder: str, plan: Dict[str, Any], target: str) -> int:
                     f"{os.path.join(C.window_folder(folder, server), 'window.log')}")
                 return 1
     C.mark_commit(folder, target)
-    mc = machines.service(folder, start=False)
+    mc = machines.service(folder, start=False, **_ours(server))
     if mc is None:
         say(f"the client of {server}'s supervisor has stopped")
         return 1
@@ -385,6 +396,15 @@ def _restarted(folder: str, plan: Dict[str, Any], target: str) -> int:
 
 
 def main(argv: List[str]) -> int:
+    from . import machines
+    try:
+        return _main(argv)
+    except machines.OtherCode as exc:                    # (a client on other code: said so, with what starts it again)
+        say(str(exc))
+        return 1
+
+
+def _main(argv: List[str]) -> int:
     words = list(argv) or ["list"]
     if words[0] == "connect" and len(words) > 1 and not words[1].startswith("-"):
         # (REACH is the rest, as `galaxia machines add`'s: its own words, flags and all)

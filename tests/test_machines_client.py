@@ -157,6 +157,38 @@ class WordsTest(unittest.TestCase):
         self.assertEqual(cli._split(["vm"]), (["vm"], []))
 
 
+class OtherCodeTest(unittest.TestCase):
+    """A client's (or a home's) machines service on other code than the command -- after an update, before it starts
+    it again: said in plain words, with what starts it again, never rpc's Mismatch and its traceback."""
+
+    def test_a_mismatch_is_said_plainly_with_what_starts_it_again(self):
+        from galaxia.cli import machines as cli_machines
+        said = ("the server at /c/srv/run/machines.sock (pid 98006) serves machines 1.5, its client speaks "
+                f"{machines_client.VERSION}: they refuse each other")
+        with unittest.mock.patch.object(sv, "running", return_value={"pid": 1}), \
+                unittest.mock.patch.object(rpc, "ping", return_value={}), \
+                unittest.mock.patch.object(machines_client, "connect", side_effect=rpc.Mismatch(said)):
+            with self.assertRaises(cli_machines.OtherCode) as got:
+                cli_machines.service("/c/srv", start=False, **cli._ours("srv"))
+            self.assertEqual(str(got.exception),
+                             f"the client of srv runs other code than this command (its machines service speaks "
+                             f"machines 1.5, this command {machines_client.VERSION}): `galaxia client restart srv` "
+                             f"starts it again on this code -- an update starts it again too")
+            with self.assertRaises(cli_machines.OtherCode) as got:              # (a home's: its own restart)
+                cli_machines.service("/h", start=False)
+            self.assertIn("the home /h runs other code", str(got.exception))
+            self.assertIn("`galaxia restart --machines`", str(got.exception))
+
+    def test_galaxia_client_says_it_in_one_line(self):
+        from galaxia.cli import machines as cli_machines
+        lines = []
+        with unittest.mock.patch.object(cli, "stop", side_effect=cli_machines.OtherCode("the client of srv runs other "
+                                                                                       "code than this command")), \
+                unittest.mock.patch.object(cli, "say", side_effect=lines.append):
+            self.assertEqual(cli.main(["stop", "srv"]), 1)
+        self.assertEqual(lines, ["the client of srv runs other code than this command"])
+
+
 class StaleTest(unittest.TestCase):
     """(32.2c) What an update restarts in a client (core's `stale`), by the same map of parts as a home's services:
     the machines service and the endpoints where their code changed, the window whatever changed, the whole client

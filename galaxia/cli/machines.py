@@ -40,9 +40,28 @@ def _home() -> str:
     return homes.galaxia_home()                      # (GALAXIA_HOME, as `galaxia --home DIR` sets it; else ~/.galaxia)
 
 
-def service(home: str, start: bool = True) -> Optional[Any]:
+class OtherCode(RuntimeError):
+    """The machines service of a home, or of a client, runs other code than this command -- an update that has not
+    started it again yet (its interface's version not this command's): said in plain words, with what starts it again
+    on this code, never rpc's Mismatch and its traceback."""
+
+
+def other_code(what: str, again: str, said: str = "") -> str:
+    """OtherCode's words: `what` runs other code than this command, `again` starts it again on this code."""
+    import re
+    from galaxia.core.machines import machines_client
+    served = re.search(r"serves machines ([0-9][0-9.]*)", said or "")
+    versions = (f" (its machines service speaks machines {served.group(1)}, this command {machines_client.VERSION})"
+                if served else "")
+    return f"{what} runs other code than this command{versions}: `{again}` starts it again on this code -- an " \
+           f"update starts it again too"
+
+
+def service(home: str, start: bool = True, again: str = "galaxia restart --machines",
+            what: Optional[str] = None) -> Optional[Any]:
     """A client of the home's machines service -- started through the supervisor where it does not run (`start`) --
-    or None: no supervisor runs."""
+    or None: no supervisor runs. OtherCode where it runs other code than this command (`what` it is, `again` what
+    starts it again: a home's by default; a client's, `galaxia client restart <server>`)."""
     from galaxia.core import services
     from galaxia.core.clients import supervisor as sv
     from galaxia.core.machines import machines_client, service as machines
@@ -61,7 +80,10 @@ def service(home: str, start: bool = True) -> Optional[Any]:
             owner.close()
         if not got.answers:
             raise RuntimeError(got.said)
-    return machines_client.connect(path, name="galaxia machines")
+    try:
+        return machines_client.connect(path, name="galaxia machines")
+    except rpc.Mismatch as exc:
+        raise OtherCode(other_code(what or f"the home {home}", again, exc.message)) from None
 
 
 def _when(t: Optional[float]) -> str:
