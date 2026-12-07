@@ -12419,6 +12419,18 @@ their help). The child's environment is the sandbox's, less every GALAXIA_* the 
 PYTHON kept in what a harness given no MCP server is told): each agent's prompt cache misses once, after the platform's
 restart.
 
+**Changed after, 2026-12-07, before it went live (the user's go):**
+- **A program's chat_say is refused** (tools.ts: SAY_IN_PROGRAM, "call chat_say yourself, after the program"), and
+  left out of what a program is given. The platform answers chat_say "Shown." and does nothing else: Chat reads the
+  message from the agent's own call in its conversation (parts.py's `_said`), and a program's call never reaches it,
+  so `galaxia.say` said "Shown." of a message no one saw. 33.2's records lift the refusal.
+- **galaxia_exec's description** says `galaxia` is already loaded, maps a tool to its function (`<app>_<tool>` is
+  `galaxia.app("<app>").<tool>`, `actors_<call>` is `galaxia.actors.<call>`), and lists galaxia.tools() and
+  help(galaxia.app(...)) in place of "help(galaxia) lists them" (it shows the library's overview). It gives the
+  executor's tools a program uses most with their arguments (told.ts's MACHINE_CALLS): no agent's tool list has them by
+  name, and Claude Code's stand-ins take others (Bash's `run_in_background`, not `background`). exec.test.ts checks
+  each is the executor's (apps/executor/app.toml), required or not as it says.
+
 **Tests:** galaxia/platform/test/exec.test.ts, on a real supervisor (test/supervisor.ts): a program's calls made as its
 agent's and its results parsed; a refusal raised as galaxia.ToolError, a program from a program refused, a tool's
 help; the sandbox (no ~/.ssh or home listed, no file of another folder read or written, no socket -- the platform's

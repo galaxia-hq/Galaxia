@@ -3,9 +3,12 @@
     galaxia.app("<app>").<tool>(**args)   an app's tool (`instance=`, where you may use several of its instances)
     galaxia.machine.<tool>(**args)        your machine's, through your executor: run, read, write, replace, grep, ...
     galaxia.actors.<call>(**args)         the other agents: list, send, new, wait, ...
-    galaxia.say(text, type)               chat_say: a message to the user before your reply
     galaxia.call("<name>", {...})         any of them by its MCP name
     galaxia.tools()                       the names of every one you may call
+
+`galaxia` is already loaded in a program (import galaxia works too). help(galaxia.app("notes")) lists an app's tools,
+help(galaxia.machine) your machine's. A message to the user is your own chat_say call, after the program: a program's
+is refused (galaxia.say), since Chat shows only yours.
 
 A result is the tool's text, its JSON parsed where it is JSON, an image a galaxia.Image; several parts, a list of them.
 A call refused or failed raises galaxia.ToolError, in the platform's words. help(galaxia.machine.run) says what a tool
@@ -221,7 +224,8 @@ def app(name: str) -> types.ModuleType:
 
 
 def say(text: str, type: str = "progress_update") -> Any:
-    """chat_say: tell the user `text` in Chat before your reply (`type` persistent_message or progress_update)."""
+    """chat_say from a program: refused, saying to call chat_say yourself -- Chat shows a message from your own call
+    alone (DESIGN.md "Step 33": 33.2 shows a program's)."""
     return call(SAY, {"text": text, "type": type})
 
 

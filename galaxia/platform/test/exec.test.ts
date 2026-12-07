@@ -14,7 +14,16 @@ import { after, describe, it } from "node:test";
 import { EXEC, Programs, type Caller, type ProgramTool } from "../src/agents/exec.ts";
 import { bwrapArgs, OLDEST, Sandboxes, seatbelt } from "../src/agents/sandbox.ts";
 import { AgentTools } from "../src/agents/tools.ts";
-import { AG_TOOL_NAMES, CLI, PROGRAMS, PYTHON } from "../src/agents/told.ts";
+import {
+  AG_TOOL_NAMES,
+  AG_TOOLS,
+  CLI,
+  MACHINE_CALLS,
+  PROGRAMS,
+  PYTHON,
+  SAY,
+  SAY_IN_PROGRAM,
+} from "../src/agents/told.ts";
 import type { ToolResult } from "../src/interfaces/apps.ts";
 import { inst, parts, ROWS, text } from "./agent_tools_parts.ts";
 import { startSupervisor } from "./supervisor.ts";
@@ -365,4 +374,53 @@ describe("tools.ts: galaxia_exec, part of routing", () => {
       assert.equal(text(await g.call(ROWS, "c2", EXEC, { code: program })), text(direct) + "\n");
     },
   );
+
+  it("refuses a program's chat_say, saying to call it yourself, and lists it not", { skip }, async () => {
+    const { p } = parts({ rows: ROWS, usable: { c1: [[inst("b1", "book"), "your task (task:1)"]] } });
+    const g = new AgentTools({ ...p, jobs });
+    assert.ok(!(await g.programTools(ROWS[0])).some((t) => t.name === SAY));
+    const program = [
+      "import galaxia",
+      "for f in (lambda: galaxia.say('hi'), lambda: galaxia.call('chat_say', {'text': 'hi', 'type': 'progress_update'})):",
+      "    try:",
+      "        print(f())",
+      "    except galaxia.ToolError as e:",
+      "        print(e)",
+      "print('chat_say' in galaxia.tools())",
+    ].join("\n");
+    const got = await g.call(ROWS, "c1", EXEC, { code: program });
+    assert.equal(text(got), `${SAY_IN_PROGRAM}\n${SAY_IN_PROGRAM}\nFalse\n`);
+    assert.ok(SAY_IN_PROGRAM.includes(`call ${SAY} yourself`));
+  });
+});
+
+describe("told.ts: galaxia_exec's description", () => {
+  it("names only the executor's own tools and arguments, and no galaxia.say", () => {
+    const manifest = fs.readFileSync(new URL("../../../apps/executor/app.toml", import.meta.url), "utf8");
+    const schemaOf = (tool: string): string => {
+      const at = manifest.indexOf(`\nname = "${tool}"\n`);
+      assert.ok(at >= 0, `the executor has no tool ${tool}`);
+      return (
+        manifest
+          .slice(at)
+          .split("\n")
+          .find((l) => l.startsWith("input_schema = ")) ?? ""
+      );
+    };
+    const named = [...MACHINE_CALLS.matchAll(/(\w+)\(([^)]*)\)/g)];
+    assert.ok(named.length >= 6);
+    for (const [, tool, args] of named) {
+      const schema = schemaOf(tool);
+      const required = (/required = \[([^\]]*)\]/.exec(schema)?.[1] ?? "").split(",").map((r) => r.trim());
+      for (const given of args.split(",").map((a) => a.trim())) {
+        const arg = given.replace(/=$/, "");
+        assert.ok(new RegExp(`[{ ]${arg} = \\{`).test(schema), `${tool}'s ${arg} is not in the executor's schema`);
+        // (an optional one, "arg=", is not required there; one with no "=" is)
+        assert.equal(required.includes(`"${arg}"`), !given.endsWith("="), `${tool}'s ${arg}: required or not`);
+      }
+    }
+    const description = AG_TOOLS.find((t) => t.name === EXEC)?.description ?? "";
+    assert.ok(description.includes(MACHINE_CALLS) && description.includes("already loaded"));
+    assert.ok(!description.includes("galaxia.say") && !description.includes("help(galaxia) lists"));
+  });
 });
