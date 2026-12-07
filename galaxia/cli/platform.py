@@ -249,7 +249,47 @@ def status() -> int:
     running = [p for p in agents if p["state"] == "running"]
     print(f"  {'agents:':<16}{len(running)} running ({len(kinds.get('terminal', []))} terminals, "
           f"{len(kinds.get('headless', []))} headless held)")
+    for line in old_rule_lines(where.home()):
+        print(line)
     return 0 if old else 1
+
+
+#: (32.3a) each state of a run on the old rule, said
+OLD_RULE_SAID = {"waiting": "started again with a run token once its turn is over (answered as it says meanwhile)",
+                 "kept": "keeps the old rule until it ends", "failed": "not started again",
+                 "starting": "started again with a run token, coming up in its terminal",
+                 "asking": "started again with a run token"}
+
+
+def old_rule_lines(home: str) -> List[str]:
+    """(DESIGN.md, "Step 32", 32.3a) The runs still on the old rule -- answered as they say with no run token -- and
+    those that could not be started again with one, a line each, for the user to act on, as the home's agent service
+    answers them (AgentAPI's `old_rule`); [] where there are none, or no agent service answers it (none runs, or one of
+    before 10.19). Never starts one."""
+    from galaxia.agents.protocols import agent_api
+    from galaxia.core import home as homes
+    from galaxia.utils import rpc
+    path = homes.agents_socket(home)
+    if not os.path.exists(path):
+        return []
+    try:
+        link = rpc.Client(path, interface=agent_api.INTERFACE, version=agent_api.VERSION, caller="platform",
+                          timeout=5.0, connect_wait=0.5, reconnect=False, name="galaxia-status")
+    except rpc.Error:
+        return []
+    try:
+        listed = list(link.call("old_rule", {}) or [])
+    except rpc.Error:
+        return []
+    finally:
+        link.close()
+    if not listed:
+        return []
+    out = [f"  {'run tokens:':<16}{len(listed)} run(s) from before run tokens (32.3a):"]
+    for r in listed:
+        out.append(f"    {str(r['agent'])[:8]} ({r.get('group') or 'no group'}): "
+                   f"{OLD_RULE_SAID.get(r['state'], r['state'])}" + (f" -- {r['why']}" if r.get("why") else ""))
+    return out
 
 
 def show_home() -> int:

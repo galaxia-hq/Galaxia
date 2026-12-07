@@ -990,6 +990,10 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(now, flush=True)
             last = now
         if g.get("state") in ("done", "failed") and not _going_on(g):
+            if not homeless(home):                   # (32.3a) the runs left on the old rule, for the user to act on
+                from .platform import old_rule_lines
+                for line in old_rule_lines(home):
+                    print(line, flush=True)
             return 0 if g["state"] == "done" else 1
         time.sleep(2)
 

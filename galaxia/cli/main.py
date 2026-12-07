@@ -102,7 +102,7 @@ def launch(harness: str, args: List[str], opts, settings) -> int:
               pid=None if dry else os.getpid())                  # the harness, once exec'd, runs as this process
     try:
         out = launching.launch(harness, run, config.home(), settings["harnesses"][harness], policy=opts["policy"],
-                               pollers=opts["pollers"], no_pollers=opts["no_pollers"])
+                               pollers=opts["pollers"], no_pollers=opts["no_pollers"], token=True)
     except LaunchError as exc:
         raise AgError(str(exc)) from exc
     for warning in out.warnings:             # its warnings and problems print either way
