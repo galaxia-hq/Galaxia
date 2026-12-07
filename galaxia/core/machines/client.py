@@ -20,7 +20,7 @@ a home started: no log, agent or context service, no platform, no databases. Cli
                                   platform's machines/windows.ts starts one from a home: the same window.json, the
                                   same job (window-<server>), the same spec
     ENDPOINTS_JOB / endpoints(...)
-                                  (32.2a) the server's services at endpoints here (galaxia/core/link/endpoints.py),
+                                  (32.2a) the server's services at endpoints here (galaxia/core/machines/endpoints.py),
                                   a process of the client's supervisor that may connect -- off unless asked
                                   (`--endpoints`, kept in its mark) until 32.2b's run tokens check who calls
 """
@@ -145,9 +145,9 @@ CHECKOUT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.pa
 
 def endpoints(folder: str, server: str) -> Dict[str, Any]:
     """(32.2a) The supervisor spec of the process serving `server`'s services at endpoints on this client
-    (galaxia/core/link/endpoints.py): a client of the client's supervisor that may connect, as the window is."""
+    (galaxia/core/machines/endpoints.py): a client of the client's supervisor that may connect, as the window is."""
     return {"name": ENDPOINTS_JOB.format(server),
-            "argv": [sys.executable, "-m", "galaxia.core.link.endpoints", folder, server,
+            "argv": [sys.executable, "-m", "galaxia.core.machines.endpoints", folder, server,
                      homes.machine_socket(folder, server)],
             "env": {"PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"), "HOME": os.path.expanduser("~"),
                     "PYTHONPATH": CHECKOUT,

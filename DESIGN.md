@@ -11697,7 +11697,7 @@ The machines, servers, link, window and lending suites pass unchanged.
 
 **What it is:** a client can serve, on its own machine, a Unix socket for each of its server's services that an
 agent run there will need, each connection carried to the service's own socket on the server's machine over the
-client's link (galaxia/core/link/endpoints.py). Nothing uses it before 32.3 puts agent runs on clients.
+client's link (galaxia/core/machines/endpoints.py). Nothing uses it before 32.3 puts agent runs on clients.
 
 - **What is carried:**
   - the context service, which an agent's relay calls;

@@ -207,7 +207,7 @@ class EndToEndTest(Home):
 
     def test_endpoints_carry_the_server_s_services_end_with_the_link_and_come_back_with_it(self):
         import stat
-        from galaxia.core.link import endpoints
+        from galaxia.core.machines import endpoints
         self.echo(homes.context_socket(self.home))
         self.echo(homes.agents_socket(self.home))
         code = cli.connect("srv", [self.ssh, "srv", "python3"], "mac1", self.home, None, self.far, window=False,
@@ -253,7 +253,7 @@ class EndToEndTest(Home):
         self.assertFalse(C.mark(folder)["endpoints"])
 
     def test_no_endpoints_unless_asked(self):
-        from galaxia.core.link import endpoints
+        from galaxia.core.machines import endpoints
         code = cli.connect("srv", [self.ssh, "srv", "python3"], "mac1", self.home, None, self.far, window=False)
         self.assertEqual(code, 0)
         folder = os.path.join(self.clients, "srv")

@@ -4,7 +4,7 @@ client connect --endpoints`) until 32.2b's run tokens check who calls -- that se
 for each of its server's services it carries, and splices each connection to that service's own socket on the
 server's machine, through the client's link. Standard library and galaxia.core alone.
 
-    python -m galaxia.core.link.endpoints FOLDER SERVER LINK
+    python -m galaxia.core.machines.endpoints FOLDER SERVER LINK
 
 FOLDER the client's folder, SERVER its server's name, LINK the client's socket for it (run/machines/<server>/
 supervisor.sock, or where core/home.py's machine_socket moves it: told, as the window is told its, since where it is
@@ -187,7 +187,7 @@ def serve(folder: str, server: str, token: str, carried: Optional[Dict[str, str]
 def main(argv: Optional[List[str]] = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if len(args) not in (2, 3):
-        print("usage: python -m galaxia.core.link.endpoints FOLDER SERVER [LINK]", file=sys.stderr)
+        print("usage: python -m galaxia.core.machines.endpoints FOLDER SERVER [LINK]", file=sys.stderr)
         return 2
     folder, server = os.path.abspath(args[0]), args[1]
     link = args[2] if len(args) == 3 else None
