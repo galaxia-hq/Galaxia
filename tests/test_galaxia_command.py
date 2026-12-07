@@ -13,6 +13,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 import urllib.request
 import warnings
@@ -232,6 +233,74 @@ class OnAHomeTest(HomeBase):
         self.assertIn(f"stopped the platform at {url}/; its agents go on running", got.stderr)
         self.assertFalse(self.serves(url + "/"))
         self.assertFalse(os.path.exists(self.address_file()))
+
+
+class Listening:
+    """A stand-in for a home's agent service: its socket (core's home.py's `agents_socket`) listened on, each
+    connection's first words -- AgentAPI's hello, which names the home asked for -- kept, then the connection closed."""
+
+    def __init__(self, home: str):
+        from galaxia.core import home as homes
+        os.makedirs(os.path.join(home, "run"), mode=0o700, exist_ok=True)
+        self.path = homes.agents_socket(home)
+        self.heard = []
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.sock.bind(self.path)
+        self.sock.listen(8)
+        self.sock.settimeout(0.2)
+        self.done = threading.Event()
+        self.thread = threading.Thread(target=self._serve, daemon=True)
+        self.thread.start()
+
+    def _serve(self):
+        while not self.done.is_set():
+            try:
+                conn, _ = self.sock.accept()
+            except OSError:
+                continue
+            with conn:
+                conn.settimeout(2)
+                try:
+                    self.heard.append(conn.recv(65536))
+                except OSError:
+                    self.heard.append(b"")
+
+    def close(self):
+        self.done.set()
+        self.thread.join(5)
+        self.sock.close()
+
+
+class HomeGivenTest(unittest.TestCase):
+    """`galaxia --home B <command>`, the shell's GALAXIA_HOME another home (A): the agent service it reaches is B's,
+    never A's -- `galaxia <harness>` (the stub harness's place: none runs) and `galaxia attach`, which reach it through
+    the agent layer's home (where.home()), read as the command's module is imported, before --home is."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.a, self.b = os.path.join(tmp.name, "a"), os.path.join(tmp.name, "b")
+        self.services = {}
+        for name, home in (("A", self.a), ("B", self.b)):
+            self.services[name] = Listening(home)
+            self.addCleanup(self.services[name].close)
+
+    def run_galaxia(self, *args) -> subprocess.CompletedProcess:
+        """`galaxia <args>` as its console script runs (galaxia.cli.main), GALAXIA_HOME=A."""
+        env = {k: v for k, v in os.environ.items() if k not in ("GALAXIA_PLATFORM", "GALAXIA_AGENT")}
+        env.update(PYTHONPATH=ROOT, GALAXIA_HOME=self.a, GALAXIA_STUB_HARNESS="1")
+        return subprocess.run([sys.executable, "-m", "galaxia.cli", *args], cwd=ROOT, env=env, capture_output=True,
+                              text=True, timeout=120, stdin=subprocess.DEVNULL)
+
+    def test_a_harness_and_attach_reach_the_home_given(self):
+        for args in (("--home", self.b, "claude"), ("--home", self.b, "attach", "X")):
+            with self.subTest(" ".join(args[2:])):
+                before = {name: len(s.heard) for name, s in self.services.items()}
+                ran = self.run_galaxia(*args)
+                heard = {name: s.heard[before[name]:] for name, s in self.services.items()}
+                self.assertEqual(heard["A"], [], ran.stderr[-2000:])                  # the shell's home: never asked
+                self.assertTrue(heard["B"], ran.stderr[-2000:])
+                self.assertTrue(any(os.fsencode(os.path.abspath(self.b)) in said for said in heard["B"]), heard["B"])
 
 
 if __name__ == "__main__":

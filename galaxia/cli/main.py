@@ -288,7 +288,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     if wrong:
         return platform._error(wrong)
     if home:
+        # `--home DIR` decided here, once, before any command reads a home: for what this process starts and reads
+        # GALAXIA_HOME as it goes, and for the agent layer, whose home core's home.py read as this module was imported
+        # -- `galaxia <harness>` and `galaxia attach` reach DIR's agent service (where.home()), not the shell's home's
         os.environ["GALAXIA_HOME"] = os.path.abspath(os.path.expanduser(home))
+        platform._point(home)
     at = _command_at(rest)
     first = rest[at] if at is not None else None
     if not rest or rest[0] in ("-h", "--help", "help"):
