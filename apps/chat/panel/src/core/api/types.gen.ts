@@ -2217,6 +2217,8 @@ export interface components {
       message_type?: string | null;
       /** @description a message not the user's (`received`) that started the agent working again after the turn, not written as it ran */
       anew?: boolean;
+      /** @description a message the agent sent another actor (kind "sent"), where it sent it */
+      sent?: components["schemas"]["SentMessage"];
       /** @description how many of the turn's calls came before it */
       after: number;
     };
@@ -2644,7 +2646,6 @@ export interface components {
       kind: string;
       /** @description what the avatar acts out */
       work: components["schemas"]["Work"];
-      sent?: components["schemas"]["SentMessage"][];
       /** @description a `!` command's output */
       output?: string | null;
       /** @description Chat's view's: the send it is (sent from Chat), and when its message was sent */

@@ -6,7 +6,7 @@
 import { firstLine } from "@galaxia/ui/format";
 import { Markdown } from "@galaxia/ui/Markdown";
 import { unplanned } from "@galaxia/ui/md";
-import { AppNotice, appSenderOf, envelopeOf, FaceDot, faceOf, MessageRow, YoursBubble } from "./Bubble";
+import { AppNotice, appSenderOf, envelopeOf, FaceDot, faceOf, MessageRow, SentBubble, YoursBubble } from "./Bubble";
 import { useChat } from "./context";
 import { Html } from "./Hosted";
 import { CallLabel, CallView } from "./side/CallView";
@@ -37,17 +37,21 @@ export const APP_NOTE = "app_note";
  * starting the agent working again after it (@galaxia/turns' heads.ts `givenAsRow`): a row of the latest turn, not a
  * turn of its own */
 export const RECEIVED = "received";
+/** a message the agent sent another actor (`galaxia actors send`, or a new actor started with it): a row of its turn
+ * where it sent it, by the switch of other agents' messages (@galaxia/turns' heads.ts SENT) */
+export const SENT = "sent";
 
 /** A row a message not the user's makes among a turn's (an app's note, a message received as it ran): by its sender's
  * switch, and an app's as its kind's shape has it (Turn.tsx). */
 export const fromOther = (r: ReplyData): boolean => r.kind === APP_NOTE || r.kind === RECEIVED;
 
-/** Whether a reply is drawn: a message, a note, a subagent, an artifact, an app's note, or thinking with something to
- * read (encrypted thinking has nothing). */
+/** Whether a reply is drawn: a message, a note, a subagent, an artifact, an app's note, a message sent another actor,
+ * or thinking with something to read (encrypted thinking has nothing). */
 export const drawn = (r: ReplyData): boolean =>
   r.kind === "text" ||
   noted(r.kind) ||
   (fromOther(r) && !!r.sender) ||
+  (r.kind === SENT && !!r.sent) ||
   (r.kind === SUBAGENT && !!r.id) ||
   (r.kind === ARTIFACT && !!r.artifact) ||
   (r.kind === "thinking" && (r.texts || []).length > 0);
@@ -61,6 +65,7 @@ export function Reply({ r, i, n, main = false }: { r: ReplyData; i: number; n: n
   if (noted(r.kind)) return <Noted r={r} id={id} />;
   if (r.kind === APP_NOTE || (r.kind === RECEIVED && r.sender?.from === "app")) return <AppNote r={r} id={id} />;
   if (r.kind === RECEIVED) return <MessageRow env={envelopeOf(r.sender)!} id={id} />;
+  if (r.kind === SENT) return <SentBubble m={r.sent!} id={id} />;
   if (r.kind === SUBAGENT) return <Subagent r={r} id={id} latest={latest} />;
   if (r.kind === ARTIFACT) return <ArtifactCard a={r.artifact!} id={id} actor={feed.key} />;
   const thought = r.kind !== "text",

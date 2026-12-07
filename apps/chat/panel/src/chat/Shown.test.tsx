@@ -131,10 +131,10 @@ describe("what a turn shows", () => {
         ],
       }),
       turn(2, {
-        sent: [{ text: "Please check.", kind: "send" } as never],
         replies: [
           replyOf({ kind: "report", name: "helper", text: "ok" }),
           replyOf({ kind: "received", sender: from("actor") }), // given as the turn ran: a row of it
+          replyOf({ kind: "sent", sent: { text: "Please check.", kind: "send" } as never }), // one it sent: a row too
           replyOf({ kind: "text", text: "Done." }),
         ],
       }),
@@ -145,6 +145,7 @@ describe("what a turn shows", () => {
     expect(heads()).toEqual([true, true, true]);
     expect(node.querySelector("#fl-turn-2 .fl-reply.noted.report")).not.toBeNull();
     expect(node.querySelector("#fl-r-2-1.actor-msg")).not.toBeNull();
+    expect(node.querySelector("#fl-r-2-2.actor-msg")).not.toBeNull();
     expect(node.querySelector("#fl-r-1-0.actor-msg.notice")).not.toBeNull();
     act(() => useShown.getState().set("agents", false));
     expect(heads()).toEqual([true, true, true]); // the coordinator's turn: its message the turn's own, as the user's
@@ -153,6 +154,7 @@ describe("what a turn shows", () => {
     expect(node.querySelector("#fl-turn-0 .fl-reply.main .md")!.textContent!.trim()).toBe("On it."); // the reply stays
     expect(node.querySelector("#fl-turn-2 .fl-reply.noted.report")).toBeNull();
     expect(node.querySelector("#fl-r-2-1")).toBeNull(); // the row given as it ran, left out
+    expect(node.querySelector("#fl-r-2-2")).toBeNull(); // and the one it sent
     expect(node.querySelector("#fl-turn-2 .fl-reply.main .md")!.textContent!.trim()).toBe("Done.");
     expect(node.querySelector("#fl-r-1-0.actor-msg.notice")).not.toBeNull(); // (a notice: its own switch)
     act(() => useShown.getState().set("notices", false));

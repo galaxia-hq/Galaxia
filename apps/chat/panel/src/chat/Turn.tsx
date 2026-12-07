@@ -13,7 +13,7 @@
 // with their turn.
 import { Fragment, useState } from "react";
 import { plural } from "@galaxia/ui/format";
-import { appSenderOf, bashOutput, Bubble, envelopeOf, SentBubble } from "./Bubble";
+import { appSenderOf, bashOutput, Bubble, envelopeOf } from "./Bubble";
 import { useChat } from "./context";
 import { Pending, seenKey, useGrowing, waiting } from "./Pending";
 import { LATEST_SHOWN, laid } from "./laid";
@@ -174,7 +174,6 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
       </div>
     );
   };
-  const sent = shown.agents ? (t.sent || []).map((m, i) => <SentBubble key={i} m={m} />) : null;
   return (
     <div
       className={
@@ -216,11 +215,9 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
           {lay.runs.map((run, k) => (
             <Fragment key={`run${k}`}>
               {minor(run.minor, run.shown)}
-              {k === lay.runs.length - 1 ? sent : null}
               {run.main ? whole1(run.main) : null}
             </Fragment>
           ))}
-          {lay.runs.length ? null : sent}
           {minor(lay.after, LATEST_SHOWN)}
           {cmdsOn && !d ? <div className="fl-minor fl-loading">Loading commands…</div> : null}
           {lastCall ? (

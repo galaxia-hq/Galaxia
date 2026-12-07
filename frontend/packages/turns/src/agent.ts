@@ -49,8 +49,9 @@ export const MOST = 20000;
  * note given as the agent worked a reply where it came, step 30's part 2; 6: another agent's message or a notice written
  * while a turn ran a row of that turn, not a turn of its own; 7: an agent's message with the type it gave it,
  * persistent_message or progress_update, its marker taken off; 8: one not the user's that started the agent working
- * again a row of the latest turn too, the session's first message alone starting a turn whoever wrote it). */
-export const FORMAT = 8;
+ * again a row of the latest turn too, the session's first message alone starting a turn whoever wrote it; 9: a message
+ * the agent sent another actor a row of its turn where it sent it, not a list of the turn's). */
+export const FORMAT = 9;
 
 /** What is kept no longer holds: the session's events are to be read again from its start (`refill`). */
 export class NeedsRefill extends Error {}

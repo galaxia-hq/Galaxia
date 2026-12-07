@@ -11508,6 +11508,12 @@ break with no message to show for it while "Other agents" is off.
   heads.ts `givenAsRow`: a reply of kind "received", `sender` who it is from; the turn went on with it), drawn as the
   same message's row is ("Actor message:"/"Notice:", Bubble.tsx `MessageRow`, an app's Reply.tsx `AppNote`), left out
   by its switch, folded behind the turn's + with the rest. The view kept on disk is read again (FORMAT 6).
+- A message the actor sent another (`galaxia actors send`, or a new actor started with it) is a row of its turn too,
+  where it sent it (heads.ts: a reply of kind "sent", `sent` the message; Reply.tsx draws it with Bubble.tsx
+  `SentBubble`), by the "Other agents" switch, folded behind the turn's + with the rest -- not drawn all together
+  before the turn's last message (the user's, 2026-12-07). Like a "received" row, it is placed by row: its record's
+  row among the turn's events, `after` the calls before it -- the pattern for any other row a turn gets from records
+  rather than its conversation's events. The view kept on disk is read again (FORMAT 9).
 - A turn any message not the user's started -- another actor's or a coordinator agent's, an app's notice, a watch's
   news ("anything that starts something gets a bordered bubble") -- is drawn as the user's: its message in a bubble,
   bordered in the other agents' pink or the notices' amber, who it is from at its left (an agent's avatar, Bubble.tsx

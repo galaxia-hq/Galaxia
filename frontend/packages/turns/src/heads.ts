@@ -3,12 +3,13 @@
 // the user's its own turn, one written while a turn ran too; a message not the user's (another agent's, an app's notice,
 // a watch's news) is a row of the latest turn (kind "received", `sender` who it is from: givenAsRow), where it came,
 // whether it came as the turn ran or started the agent working again -- the session's first message alone, with no
-// turn before it, starting one.
-// Each turn's head: {n, row_id, at, text, kind, replies, now, more, last, end, stopped, calls, sent?, ran?, output?,
-// artifacts?, work} -- what the user asked, what the agent said back and thought (each reply with `after`, how many of
-// the turn's calls came before it), what it is doing (`now`), its newest call while nothing readable came after it
-// (`last`), how it stopped short, how many calls it made, what it messaged other actors, what it made for the user to
-// look at (artifacts.ts: a card among its replies for a page it published), and what its calls are doing (work.ts).
+// turn before it, starting one. A message the agent sent another actor is a row of its turn too (kind "sent"), where
+// it sent it.
+// Each turn's head: {n, row_id, at, text, kind, replies, now, more, last, end, stopped, calls, ran?, output?,
+// artifacts?, work} -- what the user asked, what the agent said back and thought and messaged other actors (each reply
+// with `after`, how many of the turn's calls came before it), what it is doing (`now`), its newest call while nothing
+// readable came after it (`last`), how it stopped short, how many calls it made, what it made for the user to look at
+// (artifacts.ts: a card among its replies for a page it published), and what its calls are doing (work.ts).
 //
 // A long session's earlier turns are kept as one pass left them (`Carry`, as files.py's `_Carry`): a pass reads the
 // events from the carry's row on, on top of it -- the same as a pass from the start, but where what came later changed
@@ -123,6 +124,9 @@ export interface Start {
 
 /** The kind of a row another's message given as a turn ran makes among the turn's replies (`givenAsRow`). */
 export const RECEIVED = "received";
+/** The kind of a row a message the agent sent another actor makes among its turn's replies, where it sent it: `sent`
+ * the message ({kind, to, to_name, text, at}: pass-input.ts's `sentOf`). */
+export const SENT = "sent";
 
 /** A message not the user's given as a row of the latest turn (`givenAsRow`): who it is from, and whether it started the
  * agent working again -- it came while the agent was not at work (not Kind.MID_TURN), the turn going on with it. */
@@ -211,7 +215,7 @@ export interface PassContext {
   stops: Stop[];
   held: Held[];
   reports: Record<string, string>;
-  sent: [number, Obj][]; // what it messaged other actors: (row, {kind, to, to_name, text, at})
+  sent: [number, Obj][]; // what it messaged other actors: (row, {kind, to, to_name, text, at}), each a row of its turn
 }
 
 export interface Left {
@@ -258,15 +262,6 @@ export function pass(
     if (starts[n].sender) h.head.sender = starts[n].sender;
   });
   for (const [n, got] of more) heads[n].head.more = got;
-  for (const [row, m] of ctx.sent) {
-    let n: number | null = null;
-    for (let k = starts.length - 1; k >= 0; k--)
-      if (starts[k].row !== null && starts[k].row! <= row) {
-        n = k;
-        break;
-      }
-    if (n !== null) ((heads[n].head.sent ||= []) as Obj[]).push(m);
-  }
   const joined = new Set<unknown>();
   for (const got of more.values()) for (const m of got) joined.add(m.row_id);
   const replyOf = (n: number | null): Obj[] =>
@@ -280,8 +275,17 @@ export function pass(
   for (const [k, v] of Object.entries(carry?.spawned || {})) spawned[k] = { ...v };
   const skills: Record<string, unknown> = { ...(carry?.skills || {}) };
   const results = new Set<string>(); // the calls whose results came: how many, each one's `seq`
+  // what it messaged other actors, by row: each a row of the turn it was sent in, after the calls before it (none
+  // before the pass's first turn: an earlier one's, kept)
+  const sends = [...ctx.sent].sort((a, b) => a[0] - b[0]);
+  let sk = 0;
+  const sentUpTo = (row: number) => {
+    for (; sk < sends.length && sends[sk][0] < row; sk++)
+      if (cur) (cur.head.replies as Obj[]).push({ kind: SENT, sent: sends[sk][1], _o: order.length });
+  };
   for (let i = 0; i < evs.length; i++) {
     const e = evs[i];
+    if (typeof e.row === "number") sentUpTo(e.row);
     cur = begins.get(i) || cur;
     const given = rows.get(i);
     if ((joined.has(e.row) || given) && cur) {
@@ -405,6 +409,7 @@ export function pass(
       }
     });
   }
+  sentUpTo(Infinity);
   if (final && Object.values(spawned).some((x) => !x.given))
     for (const [path, x] of Object.entries(spawned)) {
       const said = !x.given ? ctx.reports[path] : undefined;

@@ -55,7 +55,11 @@ describe("a line's mark", () => {
       replyOf({ kind: "received", sender: from(id, coordinator) as never });
     const node = drawn([
       turn(0, { text: "From the coordinator agent: Hi.", sender: from("zz-1", true) as never }),
-      turn(1, { sent: [sentMessageOf("Please review.", { kind: "send", to: "abc12345-6789" })] }),
+      turn(1, {
+        replies: [
+          replyOf({ kind: "sent", sent: sentMessageOf("Please review.", { kind: "send", to: "abc12345-6789" }) }),
+        ],
+      }),
       turn(2, { replies: [asRow("abc12345-6789"), asRow("zz-1", true), asRow("bbb12345-0000")] }),
     ]);
     // given as a turn ran: rows, each its writer's mark (one with no picture: its dot)
@@ -63,7 +67,7 @@ describe("a line's mark", () => {
     expect(rows.map(mark)).toEqual(["face:owl", "face:koala", "●"]);
     // a turn it started: the same avatar, in its bubble
     expect(node.querySelector("#fl-turn-0 .fl-user.other > .dot.face img")!.getAttribute("src")).toContain("koala");
-    expect(mark(node.querySelector("#fl-turn-1 > details.actor-msg")!)).toBe("face:fox"); // (it wrote it)
+    expect(mark(node.querySelector("#fl-turn-1 details.actor-msg")!)).toBe("face:fox"); // (it wrote it)
   });
 
   it("keeps a notice's square: a watch's news is no actor's words", () => {

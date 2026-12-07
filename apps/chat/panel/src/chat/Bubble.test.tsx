@@ -220,21 +220,32 @@ describe("Bubble", () => {
     // a turn it started: its bubble named so too
     const head = page(text, { sender }, [ACTOR]).page.draw().querySelector(".fl-user.other .other-from")!;
     expect(head.textContent).toBe("Figures coordinator");
-    const sent = [sentMessageOf("Please settle it.", { kind: "send", to: "ff-1", to_name: "Figures coordinator" })];
-    const node = drawn("Ask", { sent }, [ACTOR, named]).node;
-    expect(node.querySelector("#fl-turn-0 > .actor-msg .msg-route")!.textContent).toBe(
+    const sent = sentMessageOf("Please settle it.", { kind: "send", to: "ff-1", to_name: "Figures coordinator" });
+    const node = drawn("Ask", { replies: [replyOf({ kind: "sent", sent })] }, [ACTOR, named]).node;
+    expect(node.querySelector("#fl-turn-0 .actor-msg .msg-route")!.textContent).toBe(
       "From this actor to Figures coordinator",
     );
   });
 
-  it("draws what the actor sent another as an actor message, from it to its receiver", () => {
+  it("draws what the actor sent another as an actor message, from it to its receiver, where it sent it", () => {
     const sent = [
       sentMessageOf("Please review.", { kind: "send", to: "abc12345-6789" }),
       sentMessageOf("Coordinate.", { kind: "send", to: "x", to_name: "Coordinator agent" }),
       sentMessageOf("Start here.", { kind: "new", to: "ffff0000-1" }),
     ];
-    const node = drawn("Ask", { sent }, [ACTOR, HELPER, COORDINATOR]).node;
-    const msgs = [...node.querySelectorAll("#fl-turn-0 > details.actor-msg")];
+    const replies = [
+      replyOf({ kind: "text", text: "Asking.", message_type: "progress_update" }),
+      ...sent.map((m) => replyOf({ kind: "sent", sent: m })),
+      replyOf({ kind: "text", text: "Asked." }),
+    ];
+    const node = drawn("Ask", { replies }, [ACTOR, HELPER, COORDINATOR]).node;
+    // among the steps before the reply, where it sent them: the latest two shown, the rest behind the +
+    expect(node.querySelector("#fl-turn-0 .fl-more")!.textContent).toBe("+2 earlier messages");
+    act(() => node.querySelector<HTMLButtonElement>("#fl-turn-0 .fl-more")!.click());
+    expect([...node.querySelectorAll("#fl-turn-0 .fl-minor > details")].map((d) => d.id)).toEqual(
+      [0, 1, 2, 3].map((i) => `fl-r-0-${i}`),
+    );
+    const msgs = [...node.querySelectorAll("#fl-turn-0 details.actor-msg")];
     expect(msgs.map((b) => b.querySelector(".msg-route")!.textContent)).toEqual([
       "From this actor to Fixer",
       "From this actor to the coordinator agent",

@@ -430,9 +430,9 @@ export function bashOutput(t: Turn) {
   };
 }
 
-/** A message the actor sent another (files.py's `sent`: `galaxia actors send`, or a new actor started with it), in its
- * turn: its own avatar its mark (it wrote it), its receiver named. */
-export function SentBubble({ m }: { m: SentMessage }) {
+/** A message the actor sent another (`galaxia actors send`, or a new actor started with it): a row of its turn where it
+ * sent it (@galaxia/turns' heads.ts SENT), its own avatar its mark (it wrote it), its receiver named. */
+export function SentBubble({ m, id }: { m: SentMessage; id?: string }) {
   const { feed, host } = useChat();
   const crew = crewActor(feed, host, true, String(m.to || "")),
     coordinator = (!!crew && crew.channel.startsWith(String(m.to || "-"))) || m.to_name === COORDINATOR_NAME,
@@ -447,6 +447,7 @@ export function SentBubble({ m }: { m: SentMessage }) {
       from={meOf(feed)}
       to={m.kind === "new" ? `${who} (a new actor, started with it)` : who}
       title={m.kind === "new" ? "A new actor, started with this message" : "Sent with `galaxia actors send`"}
+      id={id}
     />
   );
 }
