@@ -81,7 +81,7 @@ describe("agents.create on a machine picked", () => {
     assert.deepEqual(forgotten(), ["new1", "new1"]);
   });
 
-  it("(32.3d1) a client picked takes the run too, at the folder it resolved; a plain machine keeps it here", async () => {
+  it("(32.3d1) a client picked takes the run too, at the folder it resolved; a backend-only client keeps it here", async () => {
     const { p, asked, where } = parts(() => true);
     let refusal: string | null = null;
     const layer = p.agents.call;
@@ -118,7 +118,7 @@ describe("agents.create on a machine picked", () => {
       { machine: "mac1", folder: "/Users/u/proj" },
       { machine: "mac1", folder: "/Users/u/proj" },
     ]);
-    // a plain machine (not dialed in): its run here, in its folder here, as before; only its executor there
+    // a backend-only client (not dialed in): its run here, in its folder here, as before; only its executor there
     await create({ machine: "vm" });
     assert.deepEqual([specs().at(-1)?.machine, specs().at(-1)?.cwd], [undefined, "/w/proj"]);
     assert.deepEqual(where.at(-1), { machine: "vm", folder: "~/proj" });

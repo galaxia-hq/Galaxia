@@ -234,6 +234,17 @@ export class Machines implements MachinesOffered {
     this.told.push(fn);
   }
 
+  /** (step 23) Where an app is placed on machine `name` (the installer's `machine` part): its supervisor and its
+   * Galaxia folder there, and (32.4a) whether it is a full client of this home (`client`: where an app with a panel may
+   * run); or why not now. */
+  placeAt(name: string): { sup: SupervisorCalls; there: string; client: boolean } | { why: string } {
+    const why = this.unreachable(name);
+    const seen = this.list().find((x) => x.name === name);
+    const sup = this.supervisor(name);
+    if (why === null && seen?.there && sup) return { sup, there: seen.there, client: seen.client === true };
+    return { why: why ?? `machine ${name} has said no folder yet` };
+  }
+
   /** ("Step 25", 1, "Trouble") Machine `name`'s link's trouble, as the service last told it: what its reach wrote
    * during its last failed try (`said`), its cause in plain words (`hint`), when it is tried next (`next`; null while
    * a try is on, or it is reachable), the links tried (`tries`) -- each null where it told none (an older service). */

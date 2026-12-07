@@ -125,6 +125,11 @@ describe("machines/: the machines as the platform sees them", () => {
     assert.equal(m.unreachable("vm"), null);
     assert.equal(m.list()[1].there, home);
     assert.match(String(m.unreachable("nope")), /not one this home reaches/);
+    const placed = m.placeAt("vm"); // (the installer's: 32.4a's `client` with it)
+    assert.ok(!("why" in placed) && placed.there === home && placed.client === false);
+    assert.match(String((m.placeAt("nope") as { why: string }).why), /not one this home reaches/);
+    push({ name: "vm", state: "reachable", since: 2, there: home, client: true });
+    await until(() => (m.placeAt("vm") as { client?: boolean }).client === true);
     const answers = m.answers();
     const c = {} as CallContext;
     await answers["machines.add"](c, { name: "box", reach: ["ssh", "box", "python3"] });

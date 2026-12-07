@@ -21,6 +21,7 @@ import { setListPage } from "../list/link";
 import { takeApps } from "./apps";
 import { newForm } from "./starts";
 import { agentItems } from "./agent-line";
+import { machinePicks } from "./app-machines";
 import type { AppManifest } from "../list/types";
 
 describe("the list's form for a new actor", () => {
@@ -67,5 +68,25 @@ describe("the list's form for a new actor", () => {
       "vm (its commands there)",
     ]);
     expect(line.picks.machineTitle).toContain("on a client of this home, the agent itself");
+  });
+
+  it("(32.4a) offers an app with a panel only where the platform runs: this server and its full clients", () => {
+    setListPage({ page: { state, SNAPSHOT: false, PANE: false } } as never);
+    const at = { reach: [], home: "~/.g", state: "reachable", since: null, why: null, there: "/r" };
+    state.home = {
+      gatherers: [{ name: "test", agents: [] }],
+      machines: [
+        { ...at, name: "local", label: "This Mac" },
+        { ...at, name: "mac-client", label: "mac-client", dialed: true, client: true },
+        { ...at, name: "vm", label: "vm" }, // (a backend-only client: reached by the server, its code sent)
+      ],
+    } as unknown as typeof state.home;
+    const browser = { name: "browser", label: "Browser", panel: "http://127.0.0.1:1" } as unknown as AppManifest;
+    const executor = { name: "executor", label: "Executor", panel: null } as unknown as AppManifest;
+    expect(machinePicks(browser).picks?.machines.map((m) => m.value)).toEqual(["local", "mac-client"]);
+    expect(machinePicks(executor).picks?.machines.map((m) => m.value)).toEqual(["local", "mac-client", "vm"]);
+    state.home = { ...state.home, machines: [state.home!.machines![0], state.home!.machines![2]] } as typeof state.home;
+    expect(machinePicks(browser)).toEqual({}); // (none but this server: nothing to pick)
+    expect(machinePicks(executor).picks?.machines.map((m) => m.value)).toEqual(["local", "vm"]);
   });
 });

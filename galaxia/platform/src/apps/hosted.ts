@@ -14,6 +14,7 @@ import { LOCAL, type MachinesOffered } from "../interfaces/machines.ts";
 import { NO_SUPERVISOR, type SupervisorCalls } from "../interfaces/services.ts";
 import { Backend, type Served } from "./backends/backend.ts";
 import type { Serve } from "./backends/connection.ts";
+import { panelRefusal } from "../shared/panels_there.ts";
 import { machineBackend, placedThere } from "./backends/on_machine.ts";
 import { environment, type BackendProcess } from "./backends/process.ts";
 import { backendProcess } from "./backends/supervised.ts";
@@ -143,7 +144,8 @@ async function placeOnce(h: Hosted, place: NonNullable<Starts["place"]>, machine
 /** (step 23) App `h`'s backend on machine `machine`, started the first time it is needed there. AppError "gone": the
  * machine unreachable now -- saying so -- or not one this home reaches; started again on the next need once it is
  * back, its process there attached again. Not placed there (on_machine.ts's `placedThere`): placed first, where the
- * host can place (placeOnce); else AppError 409. */
+ * host can place (placeOnce); else AppError 409. (32.4a) An app with a panel on a machine it can't run on (a
+ * backend-only client, or a client with no window: shared/panels_there.ts's `panelRefusal`): AppError 403, saying why. */
 async function backendOn(h: Hosted, s: Starts, machine: string): Promise<Backend> {
   const m = h.manifest;
   const name = m.name;
@@ -158,11 +160,14 @@ async function backendOn(h: Hosted, s: Starts, machine: string): Promise<Backend
   if (!seen?.there || sup === null)
     throw new AppError(`${m.label}: machine ${machine} has said no folder yet`, 503, "gone");
   let placed: boolean;
+  let refused: string | null;
   try {
-    placed = await placedThere(sup, seen.there, name);
+    refused = await panelRefusal(m, machine, { client: seen.client === true, there: seen.there, sup });
+    placed = refused === null && (await placedThere(sup, seen.there, name));
   } catch (err) {
     throw new AppError(`${m.label}: machine ${machine}: ${(err as Error)?.message ?? String(err)}`, 503, "gone");
   }
+  if (refused !== null) throw new AppError(refused, 403); // (32.4a: an app with a panel, on a backend-only client)
   if (!placed && s.place) await placeOnce(h, s.place, machine);
   else if (!placed)
     throw new AppError(`${m.label} is not on machine ${machine} yet: place it there first (apps.place)`, 409);

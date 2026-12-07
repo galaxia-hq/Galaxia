@@ -79,8 +79,9 @@ export interface CatalogParts {
   /** apps/: an agent told in its conversation, a message from "Apps", and `record` kept beside it */
   tellAgent(group: string, channel: string, text: string, record: Record<string, unknown>): Promise<void>;
   /** (step 23) machines/: machine `name`'s supervisor and its Galaxia folder there, reachable now (null: not one, or
-   * unreachable -- `why`) */
-  machine?(name: string): { sup: SupervisorCalls; there: string } | { why: string };
+   * unreachable -- `why`); (32.4a) `client`: a full client of this home (machines.list's), where an app with a panel
+   * may run */
+  machine?(name: string): { sup: SupervisorCalls; there: string; client?: boolean } | { why: string };
   /** (step 28) apps/: the apps that connected and no installed app's name is, each its manifest and whether it runs */
   connected?(): { manifest: Manifest; running: boolean }[];
   /** (step 28) apps/: one of those forgotten (`uninstall`'s) -- its windows closed, its manifest dropped, its log (and

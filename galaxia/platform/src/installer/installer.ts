@@ -25,6 +25,7 @@
 //
 // An app installed or uninstalled is found again at once (`refind`): those that follow the apps told (its backend
 // stopped, its port listened on), the page told (the list read again).
+import { panelRefusal } from "../shared/panels_there.ts";
 import { placeOn, sdkFiles, sdkFolders, sdkProtocols } from "./on_machine.ts";
 import type { Manifest } from "@galaxia/protocol";
 import { truthy } from "../shared/arguments.ts";
@@ -229,12 +230,15 @@ export class Installer implements Installed {
 
   /** (step 23) App `name` placed on machine `machine` (on_machine.ts's `placeOn`): apps.place's, and an agent's
    * executor moved there (step 25: agents/starts.ts's `moveExecutor`, which asks no `manage_apps` of its caller) ->
-   * {app, machine, folder}. AppError: no such app (404), the machine unreachable (gone), the copy failed. */
+   * {app, machine, folder}. AppError: no such app (404), the machine unreachable (gone), an app with a panel on a
+   * machine it can't run on (403: shared/panels_there.ts's `panelRefusal`, 32.4a), the copy failed. */
   async place(name: string, machine: string): Promise<Record<string, unknown>> {
     const m = this.finding.found().apps.get(name);
     if (!m || !m.folder) throw new AppError(`${name}: no such app installed`, 404);
     const at = this.parts.machine?.(machine) ?? { why: "this platform reaches no machines" };
     if ("why" in at) throw new AppError(at.why, 503, "gone");
+    const refused = await panelRefusal(m, machine, at); // (32.4a: never copied where it can't run)
+    if (refused !== null) throw new AppError(refused, 403);
     return placeOn({
       app: name,
       folder: m.folder,

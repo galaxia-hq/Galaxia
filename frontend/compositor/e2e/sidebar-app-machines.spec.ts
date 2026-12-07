@@ -2,6 +2,8 @@
 // picked beside it -- This Mac first, then Settings -> Machines' -- where the home lists a machine besides its own, as
 // the Agent line has (sidebar-starts.spec.ts). An app opened alone goes to apps.open with that machine and no folder
 // (the home's are not there); one with an agent of its own carries the pick into its start box and on to apps.start.
+// (32.4a) An app with a panel -- Notepad's, Scribe's -- is offered only where the platform runs: this server and its full
+// clients ("mac", a client of this home), never a backend-only client ("vm", reached by the server).
 import { GATHERER } from "./home";
 import { openSidebar, side, sideBox, sideMenu, sidebarAs } from "./sidebar";
 import { CLAUDE_CHANNEL, machine, pick, startable } from "./sidebar-starts-kit";
@@ -15,7 +17,7 @@ test("the + menu's app lines (step 27.3): the machine picked beside each where t
   const asked: Record<string, unknown>[] = [];
   await sidebarAs(page, {
     home: startable("/work/demo", ["claude"], (home) => {
-      home.machines = [machine("local"), machine("mac")];
+      home.machines = [machine("local"), { ...machine("mac"), client: true }, machine("vm")];
     }),
     answers: {
       "apps.open": (a) => {
@@ -68,7 +70,7 @@ test("the list head's + app lines (step 31) keep the machine picked beside each:
   await sidebarAs(page, {
     home: (h) => ({
       ...startable("/work/demo", ["claude"], (home) => {
-        home.machines = [machine("local"), machine("mac")];
+        home.machines = [machine("local"), { ...machine("mac"), client: true }, machine("vm")];
       })(h),
       merged: true,
     }),

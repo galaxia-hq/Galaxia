@@ -42,7 +42,8 @@ type Row = Record<string, unknown>;
  * and the start refused, why said. (32.3d1) A client named (`isClient`: one that joined this home) takes its run too, in that
  * folder there: the StartSpec's `machine`, the agent layer asking the client then (its window, its commit, the folder,
  * made where it is not) and refusing in plain words -- passed on as it is, never a start on this machine instead; its
- * executor opened at the folder the client resolved. A plain machine keeps its run here, its executor there. */
+ * executor opened at the folder the client resolved. A backend-only client (DESIGN.md "Step 32") keeps its run here,
+ * its executor there. */
 export async function start(parts: AgentsParts, body: Row): Promise<unknown> {
   const named = truthy(body.machine) ? asText(body.machine).trim() : "";
   const machine = named && named !== LOCAL ? named : null;

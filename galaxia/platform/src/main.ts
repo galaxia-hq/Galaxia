@@ -126,7 +126,7 @@ export async function build(o: {
       connected: () => listed.connected.listing(), // (step 28) the apps that connected, and forgetting one
       forget: async (name, data) => (await places.windows(), listed.connected.forget(name, data)),
       tellAgent: async (group, channel, text, record) => apps?.tellAgent(group, channel, text, record),
-      machine: (name) => machineAt(name), // (step 23: an app placed on a machine)
+      machine: (name) => machines.placeAt(name), // (step 23: an app placed on a machine)
     },
   });
   const config = async () => (await agents.call("config", {})) as Record<string, unknown>;
@@ -150,12 +150,6 @@ export async function build(o: {
   gate.answer(MACHINES, machines.answers());
   // updates/: Galaxia's own update (Settings' Update), the `galaxia update` command's work run as jobs
   gate.answer(UPDATES, new Updates({ home: home.folder, jobs, catalog: installer.catalog, agents }).answers());
-  const machineAt = (name: string) => {
-    const why = machines.unreachable(name);
-    const there = machines.list().find((x) => x.name === name)?.there;
-    const sup = machines.supervisor(name);
-    return why === null && there && sup ? { sup, there } : { why: why ?? `machine ${name} has said no folder yet` };
-  };
   // (step 28) the installed apps, and those that connected beside them: what the host, relationships/ and the
   // gate's principals read
   const listed = new Connected(store, home.appsFolder, config).over(installer);

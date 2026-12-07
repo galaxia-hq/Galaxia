@@ -85,7 +85,10 @@ export async function madeThere(sup: SupervisorCalls, folder: string): Promise<v
   });
   try {
     const code = await sup.wait(job, PLACED_WAIT);
-    if (code !== 0) throw new Error(code === null ? `making ${folder} did not end in ${PLACED_WAIT} s` : `${folder} could not be made`);
+    if (code !== 0)
+      throw new Error(
+        code === null ? `making ${folder} did not end in ${PLACED_WAIT} s` : `${folder} could not be made`,
+      );
   } finally {
     await sup.stop(job).catch(() => undefined);
     await sup.collect(job).catch(() => null);

@@ -4,7 +4,7 @@
 // app opened alone goes to apps.open with that machine, and no folder: the home's folders are not there; one with an
 // agent of its own carries the pick into its start box and on to apps.start, its agent running here, in its folder.
 import { ago } from "@galaxia/ui/format";
-import { LOCAL, machineLabel, machinesOf, machinesOffered } from "@galaxia/ui/home/executors";
+import { LOCAL, machineLabel, machinesOffered } from "@galaxia/ui/home/executors";
 import type { AgentPicks } from "../list/card-wire";
 import { htmlOf } from "../list/menu-popup";
 import type { AppManifest } from "../list/types";
@@ -42,14 +42,26 @@ export function onWords(opening: AppOpening): string {
   return there ? ` · on ${machineLabel(state.home, there)}` : "";
 }
 
-/** An app's line, where the home lists a machine besides its own: the machine it opens on, picked beside it -- {picks},
- * else nothing to pick. */
+/** The machines app `a` may run on (32.4a, DESIGN.md "Step 32"): any for an app with no panel; for one with a panel,
+ * where Galaxia's platform runs alone -- this home, and its full clients (machines.list's `client`), never a
+ * backend-only client (the platform refuses it there, saying why: its shared/panels_there.ts's `panelRefusal`). */
+export function machinesFor(a: AppManifest): { name: string; label: string; trouble: string }[] {
+  if (!state.home) return [];
+  const offered = machinesOffered(state.home, ago);
+  if (!a.panel) return offered;
+  const clients = new Set((state.home.machines ?? []).filter((m) => m.client === true).map((m) => m.name));
+  return offered.filter((m) => m.name === LOCAL || clients.has(m.name));
+}
+
+/** An app's line, where it may run on a machine besides the home's own (machinesFor): the machine it opens on, picked
+ * beside it -- {picks}, else nothing to pick. */
 export function machinePicks(a: AppManifest): { picks?: AgentPicks } {
-  if (!state.home || machinesOf(state.home).length < 2) return {};
+  const machines = machinesFor(a);
+  if (machines.length < 2) return {};
   return {
     picks: {
       harnesses: [],
-      machines: machinesOffered(state.home, ago).map((m) => ({ value: m.name, label: m.label, trouble: m.trouble })),
+      machines: machines.map((m) => ({ value: m.name, label: m.label, trouble: m.trouble })),
       harness: "",
       machine: LOCAL,
       mark: a.mark ? htmlOf(appMarkImg(a)) : "",

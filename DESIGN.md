@@ -11658,14 +11658,20 @@ moves into a group (a drag) or a group's moves out; the list's line for it.
 #### Step 32: servers and clients -- where Galaxia's parts run, the plan
 
 **The user's, 2026-12-06** (the design: galaxia-plans/servers-and-clients.md, beside the repo; the data map it rests
-on: galaxia-plans/data-map.md and data-map-details/). Galaxia's parts run on two kinds of host:
+on: galaxia-plans/data-map.md and data-map-details/). There are two kinds of Galaxia instance (the user's, 2026-12-07,
+32.4):
 - **A server** is a home: all the shared data and the services that own it (log, context, agent service, machines,
   platform), together.
-- **A client** has Galaxia and no home. It is listed by its **one** server and runs only what that server places on
-  it: agent runs, executors, app backends, and a window onto the server's page where someone looks at it.
-- **Agents and apps run only on a Galaxia, a server or a client.** So today's machines (the bundle: a supervisor and
-  the link's far end, Python alone) are clients the server starts itself, where it can reach the machine. A laptop
-  behind a router is a client that **dials in**.
+- **A client** has no home. It is listed by its **one** server and runs only what that server places on it. A client
+  is one of two kinds:
+  - **a full client** dials in to its server (a laptop behind a router: `galaxia client connect`), with Galaxia's code
+    of its own -- Python and Node, its platform process (the window onto the server's page): agent runs, executors,
+    app backends, apps with a panel (32.4a). machines.list's `client` mark (machines 1.6, 32.3d1) names one;
+  - **a backend-only client** is a machine its server reaches itself (ssh, into a container: a machine of step 23,
+    Settings -> Machines) and sends its code to -- the bundle: a supervisor and the link's far end, Python alone,
+    nothing installed there before. It runs panel-less apps (the executor) and agents' commands only: an app with a
+    panel is refused there (32.4a).
+- **Agents and apps run only on a Galaxia, a server or a client.**
 - **A machine may host several Galaxias:** a home, and a client per server it joins.
 - **Clients run agent runs too** (phase 3): a harness with its relay and terminal, placed and driven by the server,
   with no agent data on the client. Every service call carries a token per run (phase 2). File activity runs beside
@@ -12308,6 +12314,22 @@ agents, their executors and relays, the copies themselves -- get no `connect` fr
 refuses a connect from one (tests/test_supervisor.py ConnectTest). The context workers, which ask the copies, do not
 hold it either: they ask through the splice. Come back to it with 32.3c1's note, if a client is ever less trusted than
 the user's own machine.
+
+##### 32.4a: an app with a panel runs where the platform runs (as built, 2026-12-07)
+
+**The rule (the user's, 2026-12-07).** An app with a panel (its manifest's `panel`) runs only where Galaxia's platform
+runs: this server, or a full client whose window onto this server runs -- for its panel's files are served from its
+machine's window (32.4b). Never on a backend-only client, which runs panel-less apps (the executor) and agents'
+commands. shared/panels_there.ts's `panelRefusal` says it, asked at both ways an app gets onto a machine: the
+installer's `place` (never copied where it can't run) and hosted.ts's `backendOn` (every start of a backend there).
+Refused, 403, in plain words, with what to do instead: "<app> has a panel, and <machine> is a backend-only client: it
+runs panel-less apps and commands. Instead, open <app> on this server, or on a full client with a window"; for a full
+client whose window doesn't run (connected with --no-window, or its window stopped), to connect it with a window. A
+client's window is looked for there, as `placedThere` looks for an app: its address (run/address.json) in its window's
+folder, the node folder's parent. machines/'s `placeAt` (the installer's `machine` part, moved from main.ts) carries the
+`client` mark. The Sidebar's "+" offers an app with a panel only this server and its full clients
+(frame/app-machines.ts's `machinesFor`); a panel-less app, every machine. No home has placed an app on another machine
+but in tests and the live checks of 27.3, so none is stranded.
 
 #### Step 33: `galaxia_exec` -- an agent's tool calls as a program, part of routing, the plan
 
