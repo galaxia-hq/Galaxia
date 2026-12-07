@@ -273,6 +273,41 @@ class LaunchTest(unittest.TestCase):
         self.assertEqual((m.env["GALAXIA_HOME"], m.env["GALAXIA_PLATFORM"]), (n.node, "http://127.0.0.1:61234"))
         self.assertEqual(m.env["PATH"], r.env["PATH"], "this client's `galaxia` first, then the user's own")
 
+    def test_codex_s_mcp_servers_file_is_written_in_the_client_s_codex_home(self):
+        """Codex's MCP servers' file (codex/launcher.py's `servers_file`) is made by the launch, which runs on the machine
+        codex runs on: on a client, in that user's codex home, for the run's process there (its later.py's pid)."""
+        from galaxia.agents.execution.harnesses.codex import launcher as codex
+        from galaxia.agents.execution.model_calls.relays import HookServers
+        tmp = tempfile.mkdtemp(prefix="gx-codex-there-")
+        self.addCleanup(__import__("shutil").rmtree, tmp, True)
+        n, work, user_home = Node(tmp), os.path.join(tmp, "work"), os.path.join(tmp, "user")
+        os.makedirs(work)
+        os.makedirs(os.path.join(user_home, ".codex"))
+        server_home = os.path.join(tmp, "server-codex")       # (the server's: never written)
+        os.makedirs(server_home)
+
+        class Servers(HookServers):
+            def serving(self, *a, **k):
+                return "http://127.0.0.1:4013", True
+
+        pid = os.getpid()                                    # (the run's process there: alive, so not pruned)
+        run = {"harness": "codex", "commit": "c" * 40, "cwd": work, "group": "g", "channel": "a1", "pid": pid,
+               "args": ["-c", 'mcp_servers.ag-apps.url="http://127.0.0.1:4200/mcp/a1"',
+                        "-c", 'mcp_servers.ag-apps.bearer_token_env_var="GALAXIA_RUN_TOKEN"'],
+               "extra": {}, "platform": "http://127.0.0.1:4200", "name": None}
+        with mock.patch.dict(os.environ, {"GALAXIA_HOME": n.node, "HOME": user_home, "PATH": "/usr/bin",
+                                          "CODEX_HOME": server_home}, clear=True), \
+                mock.patch.object(codex, "HookServers", Servers), mock.patch.object(codex, "catalog", return_value={}), \
+                mock.patch.object(codex, "takes", return_value=True):
+            said = launch_there.launch(run)
+        self.assertNotIn("refused", said)
+        mine = os.path.join(user_home, ".codex", f"galaxia-{pid}.config.toml")
+        self.assertTrue(os.path.exists(mine), os.listdir(os.path.join(user_home, ".codex")))
+        with open(mine) as fh:
+            self.assertIn("http://127.0.0.1:61234/mcp/a1", fh.read(), "the client's window, as the -c had it there")
+        self.assertEqual(os.listdir(server_home), [], "the server's CODEX_HOME is not the client's: nothing there")
+        self.assertTrue(any(mine in note for note in said["notes"]), said["notes"])
+
     def test_its_folder_is_trusted_on_the_client_never_on_the_server(self):
         """(found by the gcloud live check) The folder trust a harness keeps in its settings file is the client's: the
         server makes none for a run on a client (`there`), and the launch there makes it in the client user's file --

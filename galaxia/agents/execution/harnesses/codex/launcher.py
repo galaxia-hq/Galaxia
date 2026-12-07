@@ -14,7 +14,24 @@ a dry run, whose process codex is not.
 
 The hook server relays to the provider's own origin, so <path> -- and everything else about the
 provider (its key, headers, wire API), the model, the codex home, its hooks and auth -- stays as it
-was. Nothing is written to the codex home.
+was. Nothing else is written to the codex home than its MCP servers' file, below.
+
+Its MCP servers (the platform's tool servers, `mcp_args`; any `-c mcp_servers.<...>` of its arguments) are given in a
+file, not as `-c` overrides, where codex takes one (`servers_file`): `galaxia-<pid>.config.toml` in the run's codex home,
+selected with `-p galaxia-<pid>` -- a layer of its config under the `-c` overrides. Its title and /recap threads turn
+every MCP server off by sending thread/start a whole `mcp_servers` table of `{enabled = false}`, which replaces the one
+the `-c` overrides built (codex 0.169.1 and 0.174.0: app-server's config_manager.rs folds a request's overrides in after
+the command line's, and a one-part path is inserted whole): a server given by `-c` alone is then left with no url,
+"invalid transport", and the thread is never started -- no title, no recap reaches the hook. One in a file keeps its
+url, merged under the `{enabled = false}`. Kept as `-c`: in a dry run, for `app-server` (which takes no `-p`, and has no
+such threads), where the arguments name a profile of their own (codex takes one), a value carrying a run's token, or
+one TOML cannot say back as it was. The file holds no secret: codex reads the MCP servers' token from its environment
+(`bearer_token_env_var`). Its pid is the process codex runs as -- drivers/later.py execs the launch, so codex's own,
+or its npm launcher's (node), which lives until codex ends -- on the machine it runs on (launch_there.py makes a
+client's run's launch there). At each launch, a `galaxia-<pid>.config.toml` of that codex home whose process has ended
+is removed, if it still holds exactly what was written (`HASH_MARK`'s line: the hash of its content as parsed). With
+`-p`, codex saves what its reader changes in its terminal (/model's default, its theme, a folder's trust, ...) to that
+file, not config.toml: one codex saved to is kept, and each launch's notes say where those settings are.
 
 The provider, as codex resolves it: with `--oss`, `--local-provider`, then `oss_provider` (`-c`, the
 profile's, codex's config.toml's); otherwise `-c model_provider=...` in the arguments, then ag's
@@ -170,6 +187,7 @@ class Plan:
     actor: Optional[str] = None     # the channel its own thread is kept in (`ag --channel`), stated in the base URL
     daemonless: bool = False        # run without codex's shared background server (`--no-daemon`)
     home_set: bool = False          # CODEX_HOME set for the run: stated in the base URL, where the hook finds rollouts
+    profile: Optional[str] = None   # its MCP servers' file's profile (`-p`, servers_file); None: as `-c`, in its args
 
     @property
     def setting(self) -> str:
@@ -185,6 +203,7 @@ class Plan:
 
     def argv(self, command: List[str], server_url: str, group: Optional[str]) -> List[str]:
         added = [NO_DAEMON] if self.daemonless and NO_DAEMON not in self.args else []   # before any subcommand
+        added += ["-p", self.profile] if self.profile else []
         added += ["-c", f"{COMPACT_LIMIT}={NO_COMPACTION}"] if self.compaction_off else []
         if not self.setting.startswith("$"):
             added += ["-c", f'{self.setting}="{self.base_url(server_url, group)}"']
@@ -347,6 +366,178 @@ def plan(args: List[str], settings: Dict[str, Any], env: Dict[str, str]) -> Plan
                 own_limit=limit if isinstance(limit, int) and limit > 0 else None, session=found.session)
 
 
+#: Its MCP servers' file (module doc): `galaxia-<pid>.config.toml` in the run's codex home, and the line in it that says
+#: what was written -- the hash of its content as parsed (`_hash_of`), so the prune knows one codex has saved to.
+SERVERS_FILE = re.compile(r"^galaxia-(\d+)\.config\.toml$")
+HASH_MARK = "# galaxia: "
+SERVERS = "mcp_servers"
+RUN_TOKEN_QUERY = "run_token="                          # (run_token.py's QUERY: a token in a url keeps it a `-c`)
+
+
+def _hash_of(table: Dict[str, Any]) -> str:
+    import hashlib
+    return hashlib.sha256(json.dumps(table, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
+def _toml_value(value: Any) -> Optional[str]:
+    """`value` as a TOML value, or None where TOML cannot say it back as it was (a datetime, a non-finite number)."""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, int):
+        return str(value)
+    if isinstance(value, float):
+        return repr(value) if value == value and value not in (float("inf"), float("-inf")) else None
+    if isinstance(value, str):
+        return json.dumps(value, ensure_ascii=False)        # (a JSON string's escapes are a TOML basic string's)
+    if isinstance(value, list):
+        items = [_toml_value(v) for v in value]
+        return None if any(i is None for i in items) else "[" + ", ".join(items) + "]"   # type: ignore[arg-type]
+    if isinstance(value, dict):
+        items = [(json.dumps(str(k)), _toml_value(v)) for k, v in value.items()]
+        return None if any(v is None for _, v in items) else "{" + ", ".join(f"{k} = {v}" for k, v in items) + "}"
+    return None
+
+
+def _toml_of(table: Dict[str, Any]) -> Optional[str]:
+    """`table` as TOML, one quoted dotted key a value, read back to check it (None where it does not read the same)."""
+    rows: List[str] = []
+
+    def walk(at: List[str], node: Any) -> bool:
+        if isinstance(node, dict) and node:
+            return all(walk([*at, str(k)], v) for k, v in node.items())
+        said = _toml_value(node)
+        if said is None:
+            return False
+        rows.append(".".join(json.dumps(k, ensure_ascii=False) for k in at) + " = " + said)
+        return True
+    if not walk([], table):
+        return None
+    text = "".join(row + "\n" for row in rows)
+    try:
+        return text if tomllib.loads(text) == table else None
+    except tomllib.TOMLDecodeError:
+        return None
+
+
+def _alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:                                        # (another user's: alive)
+        return True
+    return True
+
+
+def _as_written(path: str) -> bool:
+    """Whether the servers' file `path` still holds exactly what was written: its content, as parsed, hashed as its
+    HASH_MARK line says. False where it has none (codex wrote it again) or cannot be read."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        table = tomllib.loads(text)
+    except (OSError, ValueError):
+        return False
+    marks = [line[len(HASH_MARK):].strip() for line in text.splitlines() if line.startswith(HASH_MARK)]
+    return len(marks) == 1 and marks[0] == _hash_of(table)
+
+
+def prune(codex_home: str, keep: Optional[int] = None) -> List[str]:
+    """The servers' files of `codex_home` whose process has ended removed -- each still as written (`_as_written`); one
+    codex has saved settings to kept, and said -> what to note of those kept. `keep`: a pid whose file is left alone
+    (the one being launched)."""
+    said: List[str] = []
+    try:
+        names = os.listdir(codex_home)
+    except OSError:
+        return said
+    for name in sorted(names):
+        m = SERVERS_FILE.match(name)
+        if m is None or int(m.group(1)) == keep or _alive(int(m.group(1))):
+            continue
+        path = os.path.join(codex_home, name)
+        if _as_written(path):
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+        else:
+            said.append(f"codex saved settings to {path} in an earlier run (its process {m.group(1)} has ended): "
+                        f"they are in that file, not in {os.path.join(codex_home, 'config.toml')} -- move any you "
+                        f"want there, then delete the file")
+    return said
+
+
+def servers_given(args: List[str]) -> List[Tuple[int, int, str]]:
+    """Each `-c mcp_servers.<...>=<value>` (or `--config`, `--config=`) of codex's arguments, in order, up to a `--`:
+    (where it starts, how many arguments it is, its `key=value`)."""
+    found: List[Tuple[int, int, str]] = []
+    i = 0
+    while i < len(args) and args[i] != "--":
+        a = args[i]
+        if a in ("-c", "--config") and i + 1 < len(args):
+            raw, width = args[i + 1], 2
+        elif a.startswith("--config="):
+            raw, width = a[len("--config="):], 1
+        else:
+            i += 1
+            continue
+        key = raw.partition("=")[0].strip()
+        if "=" in raw and (key == SERVERS or key.startswith(SERVERS + ".")):
+            found.append((i, width, raw))
+        i += width
+    return found
+
+
+def servers_file(args: List[str], codex_home: str, pid: Optional[int], dry_run: bool = False
+                 ) -> Tuple[List[str], Optional[str], List[str]]:
+    """Its MCP servers (`servers_given`, in order, a later one winning as with `-c`) moved to `galaxia-<pid>.config.toml`
+    in `codex_home`, written whole (0600, replaced at once), and given as a profile (module doc) -> (its arguments
+    without them, the profile's name, notes); `args` as they were and no profile where they stay `-c`. First, the files
+    of runs that have ended pruned (`prune`)."""
+    notes: List[str] = [] if dry_run else prune(codex_home, keep=pid)
+    given = servers_given(args)
+    if not given or dry_run or not pid or scan(args).profile or "app-server" in args or not os.path.isdir(codex_home):
+        return args, None, notes
+    if any(RUN_TOKEN_QUERY in raw for _, _, raw in given):
+        return args, None, [*notes, "its MCP servers given as -c: one carries a run's token in its url"]
+    table: Dict[str, Any] = {}
+    for _, _, raw in given:                                # each set as codex sets a `-c`: a part not a table made one
+        key, _, value = raw.partition("=")
+        node = table
+        parts = key.strip().split(".")
+        for part in parts[:-1]:
+            if not isinstance(node.get(part), dict):
+                node[part] = {}
+            node = node[part]
+        node[parts[-1]] = _value(value.strip())
+    text = _toml_of(table)
+    if text is None:
+        return args, None, [*notes, "its MCP servers given as -c: TOML cannot say one of them back as it was"]
+    name = f"galaxia-{pid}"
+    path = os.path.join(codex_home, name + ".config.toml")
+    if os.path.exists(path) and not _as_written(path):    # (its pid an earlier run's, codex's saves in it: kept)
+        return args, None, [*notes, f"its MCP servers given as -c: {path} holds settings codex saved, kept"]
+    tmp = f"{path}.{os.getpid()}.tmp"
+    try:
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(f"{HASH_MARK}{_hash_of(table)}\n"
+                     f"# Galaxia's: this run's MCP servers (codex's -p {name}); removed once the run has ended\n{text}")
+        os.replace(tmp, path)
+    except OSError as exc:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        return args, None, [*notes, f"its MCP servers given as -c: {path} could not be written ({exc})"]
+    drop = {i + k for i, width, _ in given for k in range(width)}
+    servers = sorted((table.get(SERVERS) or {}).keys())
+    return ([a for i, a in enumerate(args) if i not in drop], name,
+            [*notes, f"its MCP servers ({', '.join(servers)}) in {path}, its config's profile (-p {name}): codex's "
+                     f"title and recap threads keep them"])
+
+
 def takes(command: List[str], env: Dict[str, str], option: str) -> bool:
     """Whether codex has `option` (its `--help` names it): False when it can't be asked. Asked with a codex
     home of its own, thrown away after: codex writes to its home even for `--help`."""
@@ -415,6 +606,8 @@ def launch(h, run: Run, settings: Dict[str, Any], home: str) -> Launch:
     p.run = None if run.dry_run or not run.pid else str(run.pid)               # the process codex runs as
     p.actor = run.channel                                                      # its thread's channel, chosen
     p.daemonless = takes(list(run.command), {**os.environ, **run.env}, NO_DAEMON)
+    p.args, p.profile, said = servers_file(p.args, p.codex_home, run.pid, run.dry_run)
+    notes += said
     p.home_set = bool(run.env.get("CODEX_HOME") or os.environ.get("CODEX_HOME"))
     server_url, runs = HookServers(home).serving(
         h.hook, p.upstream, port, run.dry_run, f"codex's provider {p.provider!r} already points at a hook server ag "

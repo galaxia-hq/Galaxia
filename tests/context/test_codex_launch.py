@@ -195,6 +195,147 @@ class Plan(Home):
         self.assertIn("[context]", text)                                       # beside the context's settings
 
 
+SERVERS = ["-c", 'mcp_servers.ag-apps.url="http://127.0.0.1:4200/mcp/a1"', "-c", "mcp_servers.ag-apps.tool_timeout_sec=900",
+           "-c", 'mcp_servers.ag-apps.bearer_token_env_var="GALAXIA_RUN_TOKEN"',
+           "-c", 'mcp_servers.ag-apps.tools.actors_list.approval_mode="approve"']
+
+
+def dead_pid() -> int:
+    """A pid no process has now: one that has just ended."""
+    import subprocess
+    p = subprocess.Popen(["true"])
+    p.wait()
+    return p.pid
+
+
+class ServersFile(Home):
+    """Its MCP servers in a file (`servers_file`): codex's title and recap threads replace the `mcp_servers` table its
+    `-c` overrides build with one of `{enabled = false}`, which leaves a server given by `-c` alone with no url (codex
+    0.169.1 and 0.174.0: "invalid transport", no title, no recap); one in a file layer keeps it."""
+
+    def file(self, name):
+        return os.path.join(self.codex_home, name + ".config.toml")
+
+    def test_its_servers_move_to_a_file_given_as_its_profile(self):
+        import stat
+        import tomllib
+        args = [*SERVERS, "-m", "gpt-x", "--config=mcp_servers.other.url=\"http://127.0.0.1:4200/mcp/a1/o\"",
+                "-c", 'developer_instructions="hi"', "resume", "019a0000-0000-7000-8000-000000000000"]
+        out, profile, notes = codex.servers_file(args, self.codex_home, os.getpid())
+        self.assertEqual(profile, f"galaxia-{os.getpid()}")
+        self.assertEqual(out, ["-m", "gpt-x", "-c", 'developer_instructions="hi"', "resume",
+                               "019a0000-0000-7000-8000-000000000000"])
+        path = self.file(profile)
+        self.assertEqual(stat.S_IMODE(os.stat(path).st_mode), 0o600)
+        with open(path, "rb") as fh:
+            got = tomllib.load(fh)
+        self.assertEqual(got, {"mcp_servers": {
+            "ag-apps": {"url": "http://127.0.0.1:4200/mcp/a1", "tool_timeout_sec": 900,
+                        "bearer_token_env_var": "GALAXIA_RUN_TOKEN",
+                        "tools": {"actors_list": {"approval_mode": "approve"}}},
+            "other": {"url": "http://127.0.0.1:4200/mcp/a1/o"}}})
+        self.assertTrue(codex._as_written(path))
+        self.assertTrue(any(path in n and f"-p {profile}" in n for n in notes), notes)
+        self.assertEqual([n for n in os.listdir(self.codex_home)], [profile + ".config.toml"], "nothing else written")
+
+    def test_a_later_override_wins_as_with_c(self):
+        out, profile, _ = codex.servers_file(["-c", 'mcp_servers.a.url="http://x/1"', "-c",
+                                              'mcp_servers.a={url="http://x/2", env_http_headers={X="Y"}}',
+                                              "-c", "mcp_servers.a.tool_timeout_sec=5"], self.codex_home, os.getpid())
+        import tomllib
+        with open(self.file(profile), "rb") as fh:
+            self.assertEqual(tomllib.load(fh), {"mcp_servers": {"a": {"url": "http://x/2", "env_http_headers": {"X": "Y"},
+                                                                      "tool_timeout_sec": 5}}})
+
+    def test_any_string_is_said_back_as_it_was(self):
+        import tomllib
+        tricky = 'a "quoted" \\ back\\slash, a tab\t, é, 🐦'
+        _, profile, _ = codex.servers_file(["-c", "mcp_servers.x-y.url=" + json.dumps(tricky, ensure_ascii=False),
+                                            "-c", 'mcp_servers.x-y.args=["a", 1, true]'], self.codex_home, os.getpid())
+        with open(self.file(profile), "rb") as fh:
+            got = tomllib.load(fh)["mcp_servers"]["x-y"]
+        self.assertEqual((got["url"], got["args"]), (tricky, ["a", 1, True]))
+        _, profile, _ = codex.servers_file(["-c", "mcp_servers.z.url=not toml \\u{d83d}"], self.codex_home, os.getpid())
+        with open(self.file(profile), "rb") as fh:                # (not TOML: the string itself, as codex takes it)
+            self.assertEqual(tomllib.load(fh)["mcp_servers"]["z"]["url"], "not toml \\u{d83d}")
+
+    def test_kept_as_c_where_it_cannot_be_a_file(self):
+        pid = os.getpid()
+        for args, dry, given_pid, why in (
+                ([*SERVERS], True, pid, "a dry run"),
+                ([*SERVERS], False, None, "no process of its own"),
+                ([*SERVERS, "app-server"], False, pid, "app-server takes no -p"),
+                ([*SERVERS, "-p", "work"], False, pid, "a profile of its own"),
+                ([*SERVERS, "--profile=work"], False, pid, "a profile of its own"),
+                (["-c", 'mcp_servers.a.url="http://x/mcp?run_token=s3cret"'], False, pid, "a token in a url")):
+            out, profile, notes = codex.servers_file(args, self.codex_home, given_pid, dry)
+            self.assertEqual((out, profile), (args, None), why)
+            self.assertEqual(os.listdir(self.codex_home), [], why)
+        out, profile, notes = codex.servers_file(["-c", 'model="x"'], self.codex_home, pid)
+        self.assertEqual((out, profile, os.listdir(self.codex_home)), (["-c", 'model="x"'], None, []), "no servers")
+        self.assertFalse(any("s3cret" in n for n in notes))
+
+    def test_files_of_ended_runs_pruned_one_codex_saved_to_kept_and_said(self):
+        mine, gone, edited, alive = os.getpid(), dead_pid(), dead_pid(), os.getppid()
+        for pid in (gone, edited, alive):
+            codex.servers_file([*SERVERS], self.codex_home, pid)
+        with open(self.file(f"galaxia-{edited}"), "a") as fh:     # codex saved its reader's theme to it (-p's file)
+            fh.write('[tui]\ntheme = "dracula"\n')
+        others = ["config.toml", "work.config.toml", "galaxia-x.config.toml", f"galaxia-{gone}.config.toml.bak"]
+        for name in others:
+            with open(os.path.join(self.codex_home, name), "w") as fh:
+                fh.write("")
+        _, profile, notes = codex.servers_file([*SERVERS], self.codex_home, mine)
+        left = sorted(os.listdir(self.codex_home))
+        self.assertNotIn(f"galaxia-{gone}.config.toml", left, "an ended run's, as written: removed")
+        self.assertIn(f"galaxia-{edited}.config.toml", left, "one codex saved settings to: kept")
+        self.assertIn(f"galaxia-{alive}.config.toml", left, "a run still going: kept")
+        self.assertIn(f"galaxia-{mine}.config.toml", left)
+        for name in others:
+            self.assertIn(name, left, "only galaxia-<pid>.config.toml files are ever pruned")
+        said = [n for n in notes if "codex saved settings" in n]
+        self.assertEqual(len(said), 1)
+        self.assertIn(self.file(f"galaxia-{edited}"), said[0])
+        self.assertIn(os.path.join(self.codex_home, "config.toml"), said[0])
+
+    def test_a_file_of_its_pid_codex_saved_to_is_kept(self):
+        pid = os.getpid()
+        codex.servers_file([*SERVERS], self.codex_home, pid)
+        with open(self.file(f"galaxia-{pid}"), "a") as fh:
+            fh.write('model = "gpt-y"\n')
+        before = self.read(self.file(f"galaxia-{pid}"))
+        out, profile, notes = codex.servers_file([*SERVERS], self.codex_home, pid)    # (its pid an earlier run's)
+        self.assertEqual((out, profile), (SERVERS, None))
+        self.assertEqual(self.read(self.file(f"galaxia-{pid}")), before)
+        self.assertTrue(any("holds settings codex saved" in n for n in notes), notes)
+
+    def test_launch_gives_the_profile_and_no_servers_as_c(self):
+        from galaxia.agents.execution.harnesses.launching import Run
+        self.codex_config(GEMINI)
+        h = harnesses.get("codex")
+
+        class Servers(HookServers):
+            def start(self, *a, **k):
+                return type("Server", (), {"url": "http://127.0.0.1:4013"})()
+
+            def running(self):
+                return []
+        with mock.patch.object(codex, "HookServers", Servers):
+            got = codex.launch(h, Run([*SERVERS, "resume", "t"], ["codex"], dict(os.environ), "demo", "/w", pid=4321),
+                               dict(h.defaults), self.home)
+        self.assertEqual(got.argv[got.argv.index("-p") + 1], "galaxia-4321")
+        self.assertLess(got.argv.index("-p"), got.argv.index("resume"), "before its subcommand")
+        self.assertFalse([a for a in got.argv if a.startswith("mcp_servers")])
+        self.assertTrue(os.path.exists(self.file("galaxia-4321")))
+        self.assertTrue(any("galaxia-4321.config.toml" in n for n in got.notes))
+
+    def codex_config(self, text: str) -> str:
+        path = os.path.join(self.codex_home, "config.toml")
+        with open(path, "w") as fh:
+            fh.write(text)
+        return path
+
+
 class Lifecycle(Home):
     def test_one_started_with_another_adaptor_is_not_shared(self):
         port = 46000 + os.getpid() % 1000
