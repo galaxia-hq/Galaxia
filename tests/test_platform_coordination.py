@@ -186,6 +186,9 @@ class InstructionsTest(unittest.TestCase):
         for said in ("actors_new with `subagent` true", "several at once for parallel work", "(actors_wait",
                      "(actors_when)", "A subagent is closed once it has answered (a follow-up opens it again)",
                      "start it with `stay` true to keep it open for your follow-ups", "A subagent need not close itself",
+                     "One you started to stay, or one you stop early, is yours to close: once you are done with it, "
+                     "close it with actors_close -- unless the user has interacted with it (actors_show and "
+                     "actors_list say `touched` true), which leaves it the user's to close",
                      "`galaxia actors new --subagent [--stay]`",
                      "settle their conflicts -- and go on with your own task"):
             self.assertIn(said, guide)                                          # subagents (step 26)
@@ -932,6 +935,30 @@ class SubagentCloseTest(CoordinationBase):
         self.assertEqual(again.subagents, {})                            # nothing in memory: read from the records
         self.assertEqual(again.subagents_due(), [sub])
         self.assertEqual(again.subagents, {sub: (self.a, False), kept: (self.a, True)})
+
+    def test_list_and_show_say_whether_the_user_touched_one_another_agent_started(self):
+        """10.20: an actor another agent started is shown with `touched` -- the application's, by its own channel or
+        the one it was started under -- for its starter to close one started to stay only where the user has not; left
+        out where the application did not answer, and for an actor no agent started."""
+        kept = self.started("Review the parser.", stay=True)
+        shown = lambda: self.api.actors_show(kept, actor=self.a)                         # noqa: E731
+        listed = lambda: {v["id"]: v for v in self.api.actors_list(actor=self.a)["actors"]}  # noqa: E731
+        self.assertIs(shown()["touched"], False)
+        self.assertIs(listed()[kept]["touched"], False)
+        self.assertNotIn("touched", listed()[self.b])                   # started by no agent: not said
+        self.side.marked = {kept}                                        # messaged from Chat, say
+        self.assertIs(shown()["touched"], True)
+        self.assertIs(listed()[kept]["touched"], True)
+        import dataclasses
+        rows = self.s.list
+        renamed = lambda: [Listed(dataclasses.replace(r.agent, started_as="first-name"), r.now)  # noqa: E731
+                           if r.agent.id == kept else r for r in rows()]
+        with unittest.mock.patch.object(self.s, "list", side_effect=renamed):
+            self.side.marked = {"first-name"}                            # kept by the id it was started under
+            self.assertIs(shown()["touched"], True)
+        self.side.fails = True
+        self.assertNotIn("touched", shown())                             # not answered: not said
+        self.assertNotIn("touched", listed()[kept])
 
 
 class CommandTest(CoordinationBase):

@@ -10842,6 +10842,17 @@ stayed one open, then a follow-up to it answered and a follow-up to a closed one
 again 1-2 s after; the stayed one closed by the parent, the folder gone and the parent ordinary 0-3 s after (Claude
 Code: 14 s for the first message; Codex: 20 s). The default is then "actors" (section 4).
 
+**One started to stay, left open (2026-12-07).** A lead started its subagent with `stay` for review rounds, the work
+landed, and it never closed it: the subagent stayed open, and with it its folder and the lead's role. So (the user's)
+**one started to stay is its starter's to close once done with it, unless the user has interacted with it** -- which
+the starter could not see: the platform's `touched` was the agent service's alone. AgentAPI 10.20's ActorShown
+`touched`: for an actor another agent started (`started_by`), whether the user touched it, the same application
+callback the closing asks (handlers/actors.py's `_marked`, each group once, by its own channel or the one it was
+started under; left out where the platform did not answer); `galaxia actors` says "touched by the user". The actor
+guide, the lead's words, the actors_new, actors_close and actors_show tools' words and `galaxia actors --help` say so:
+close it with actors_close once done with it, unless actors_show says `touched` true -- then it is the user's to close.
+(The user's choice: the agent decides from what it is shown, rather than actors_close refusing a touched one.)
+
 ##### 11. After it: the list (the user's, 2026-12-05)
 
 Two things the user saw in the list once subagents ran as actors:

@@ -1,4 +1,4 @@
-"""agent_api 10.19's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
+"""agent_api 10.20's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -22,7 +22,7 @@ from galaxia.utils import rpc
 from galaxia.agents.model.plain import Base, new_dict, new_list, plain, typed
 
 INTERFACE = "agent_api"
-VERSION = "10.19"
+VERSION = "10.20"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -1577,10 +1577,11 @@ class AppShown(TypedDict):
 class ActorShown(TypedDict):
     """An agent as `galaxia actors` shows it (coordination's reach.py `shown`): its id, name, status, harness,
     directory, what it was asked, its recap, when last active, whether it is the asker, a coordinator agent, the agent
-    that started it; where its group's saved ones are read, whether it is saved and its folder (the platform's to fill);
-    an app's own agent's app (and, its older form, `<app>: true`); the group it is in; and as some answers add: a change
-    of a file's (`who`), what it said and was asked in its latest turn (`show`), its row's id and group (`reach`,
-    `find`); the link to it (`link`). (And any other key, a boolean: its older form.)"""
+    that started it and, one started so, whether the user touched it; where its group's saved ones are read, whether it
+    is saved and its folder (the platform's to fill); an app's own agent's app (and, its older form, `<app>: true`); the
+    group it is in; and as some answers add: a change of a file's (`who`), what it said and was asked in its latest turn
+    (`show`), its row's id and group (`reach`, `find`); the link to it (`link`). (And any other key, a boolean: its
+    older form.)"""
     saved: NotRequired[bool]
     folder: NotRequired[Any]
     id: AgentId
@@ -1599,6 +1600,11 @@ class ActorShown(TypedDict):
     gatherer_agent: NotRequired[bool]
     started_by: NotRequired[AgentId]
     """the agent that started it, where one did (`actors_new`)"""
+    touched: NotRequired[bool]
+    """(10.20) for an actor another agent started (`started_by`): whether the user has interacted with it -- messaged,
+    answered, renamed, saved or moved it (the application's `touched`) -- which leaves it the user's to close: the agent
+    service never closes it once it has answered, and its starter leaves it open. Left out where the application did not
+    answer"""
     app: NotRequired[AppShown]
     over: NotRequired[Any]
     group: NotRequired[Optional[str]]

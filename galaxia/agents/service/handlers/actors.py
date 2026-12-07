@@ -14,12 +14,13 @@ which are saved.
                                                                    to it (the list's folders; the platform's alone)
 
 Each answer as `galaxia actors` has always printed it: each actor of `list` and `show` given what the application shows
-of it in the fields left to it (`marks`), and every actor shown that an app started named by its app (`labelled`),
+of it in the fields left to it (`marks`) and, one another agent started, whether the user touched it (`touched`), and
+every actor shown that an app started named by its app (`labelled`),
 where the platform once put them in on its way back.
 """
 
 import contextlib
-from typing import Any, Dict, Generator, List, Optional, Sequence, cast
+from typing import Any, Dict, Generator, List, Optional, Sequence, Set, cast
 
 from galaxia.agents.model.errors import Refused
 from galaxia.agents.organization.errors import CoordinationError
@@ -176,25 +177,40 @@ class ActorsCalls:
 
     def _marked(self, group: str, views: List[Dict[str, Any]]) -> None:
         """Each view of `views` given what the application shows of its agent (its `marks`, of each group once) in the
-        fields the agent layer left it (listing.py's `as_shown`: None there) -- its agent found by its id, or the one it
-        was started under (the platform's table's) -- as `list` and `show` give it."""
+        fields the agent layer left it (listing.py's `as_shown`: None there) -- and, one another agent started (its
+        `started_by`), whether the user touched it (`touched`: the application's, of each group once -- what the agent
+        service never closes as a subagent that has answered, and its starter leaves open; left out where the
+        application did not answer) -- its agent found by its id, or the one it was started under (the platform's
+        table's) -- as `list` and `show` give it."""
         kept: Dict[str, Dict[str, Dict[str, Any]]] = {}
+        touched: Dict[str, Optional[Set[str]]] = {}
         started: Optional[Dict[str, Optional[str]]] = None
         for v in views:
             left = [k for k in v if k in listing.LEFT_TO_APPLICATION]
-            if not left:
+            if not left and not v.get("started_by"):
                 continue
             if started is None:
                 started = {r.agent.id: r.agent.started_as for r in self.parts.execution.list()} \
                     if self.parts.sessions is not None else {}
             g = v.get("group") or group
-            if g not in kept:
-                kept[g] = self._coordination().application.marks(g)
-            marks = kept[g]
             first = started.get(v["id"])
-            mark = marks.get(v["id"]) if v["id"] in marks else marks.get(first) if first and first in marks else None
-            for k in left:
-                v[k] = (mark or {}).get(k)
+            if left:
+                if g not in kept:
+                    kept[g] = self._coordination().application.marks(g)
+                marks = kept[g]
+                mark = marks.get(v["id"]) if v["id"] in marks else \
+                    marks.get(first) if first and first in marks else None
+                for k in left:
+                    v[k] = (mark or {}).get(k)
+            if v.get("started_by"):
+                if g not in touched:
+                    try:
+                        touched[g] = set(self._coordination().application.touched(g) or ())
+                    except Exception:  # noqa: BLE001 - not answered: not said
+                        touched[g] = None
+                users = touched[g]
+                if users is not None:
+                    v["touched"] = v["id"] in users or bool(first and first in users)
 
     def _labelled(self, got: Any) -> Any:
         """`galaxia actors`' answer with each agent an app started named by its app (the application's `app_agents`):

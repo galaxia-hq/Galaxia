@@ -1,11 +1,11 @@
-// agent_api 10.19's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
+// agent_api 10.20's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "agent_api";
-export const VERSION = "10.19";
+export const VERSION = "10.20";
 
 /** an agent's id: the session id its harness keeps it under (ag's channel) */
 export type AgentId = string;
@@ -1577,10 +1577,10 @@ export interface AppShown {
 
 /** An agent as `galaxia actors` shows it (coordination's reach.py `shown`): its id, name, status, harness, directory,
  * what it was asked, its recap, when last active, whether it is the asker, a coordinator agent, the agent that started
- * it; where its group's saved ones are read, whether it is saved and its folder (the platform's to fill); an app's own
- * agent's app (and, its older form, `<app>: true`); the group it is in; and as some answers add: a change of a file's
- * (`who`), what it said and was asked in its latest turn (`show`), its row's id and group (`reach`, `find`); the link
- * to it (`link`).
+ * it and, one started so, whether the user touched it; where its group's saved ones are read, whether it is saved and
+ * its folder (the platform's to fill); an app's own agent's app (and, its older form, `<app>: true`); the group it is
+ * in; and as some answers add: a change of a file's (`who`), what it said and was asked in its latest turn (`show`),
+ * its row's id and group (`reach`, `find`); the link to it (`link`).
  */
 export interface ActorShown {
 	saved?: boolean;
@@ -1602,6 +1602,12 @@ export interface ActorShown {
 	gatherer_agent?: boolean;
 	/** the agent that started it, where one did (`actors_new`) */
 	started_by?: AgentId;
+	/** (10.20) for an actor another agent started (`started_by`): whether the user has interacted with it -- messaged,
+	 * answered, renamed, saved or moved it (the application's `touched`) -- which leaves it the user's to close: the agent
+	 * service never closes it once it has answered, and its starter leaves it open. Left out where the application did not
+	 * answer
+	 */
+	touched?: boolean;
 	app?: AppShown;
 	over?: unknown;
 	group?: string | null;

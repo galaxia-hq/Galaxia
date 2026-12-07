@@ -25,7 +25,8 @@ kinds of caller"); what the platform's list keeps -- its folders, the actors sav
                                         platform, on D. --subagent: a subagent of this actor's, for an independent part
                                         of its task -- where it goes, the platform's to say; made the lead of its
                                         folder, this actor is told so. It is closed once it has answered; --stay: open
-                                        after its answer, for follow-ups, until closed
+                                        after its answer, for follow-ups, until this actor closes it once done with it
+                                        (unless the user touched it: `show` says so; then the user's to close)
     galaxia actors apps                      the apps that start an agent of their own (`new --<app>`): each one's name and
                                         what it is
     galaxia actors when <actor> [--note T]   an update in this actor's conversation once the actor is done (with T, said back)
@@ -34,7 +35,8 @@ kinds of caller"); what the platform's list keeps -- its folders, the actors sav
                                         until each actor is done (as `when` tells it), or N seconds (600): each one's
                                         status and its whole final reply
     galaxia actors close [<actor>]           this actor closed once its turn is over (a subagent need not: it is closed once
-                                        it has answered, unless started with --stay); or an actor it started -- or, a
+                                        it has answered, unless started with --stay); or an actor it started -- one
+                                        started with --stay once done with it, unless the user touched it -- or, a
                                         coordinator agent's, one in its scope -- now
     galaxia actors save <actor> [--folder F | --no-folder]
                                         the actor saved for later, as the bookmark in the platform's list saves one;
@@ -300,7 +302,8 @@ def parser() -> argparse.ArgumentParser:
                           "work); it is closed once it has answered, unless --stay")
     new.add_argument("--stay", action="store_true",
                      help="with --subagent: it stays open once it has answered, for your follow-ups, until you close "
-                          "it (`galaxia actors close <id>`)")
+                          "it (`galaxia actors close <id>`) once done with it -- unless the user touched it "
+                          "(`galaxia actors show <id>` says so): then it is the user's to close")
     new.add_argument("message", nargs="+", help="its first message (- reads it from stdin)")
     when = sub.add_parser("when", help="an update in your conversation once an actor is done")
     when.add_argument("actor")
@@ -418,6 +421,7 @@ def _who(a: dict) -> str:
     marks = [m for m in (_over(a) if a.get("gatherer_agent") else None,
                          f"{app.get('label') or app.get('name')}'s agent" if app else None,
                          "saved" if a.get("saved") else None, 'in "%s"' % a["folder"] if a.get("folder") else None,
+                         "touched by the user" if a.get("touched") else None,
                          "of the group %s" % a["group"] if a.get("group") and a.get("show_group") else None,
                          "you" if a.get("you") else None) if m]
     name = ' "%s"' % a["name"] if a.get("name") else ""

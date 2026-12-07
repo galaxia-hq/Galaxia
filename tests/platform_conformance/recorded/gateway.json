@@ -203,7 +203,7 @@
        },
        {
         "name": "actors_show",
-        "description": "One actor in detail: what it was asked, what it said last, what it is doing now, and the files its latest turn changed. `ref`: its id (or the start of it), its name, or `coordinator` for the coordinator agent over you. Use it to check on an actor before you message it, or on one you started.",
+        "description": "One actor in detail: what it was asked, what it said last, what it is doing now, and the files its latest turn changed; one another agent started says whether the user has interacted with it (`touched`). `ref`: its id (or the start of it), its name, or `coordinator` for the coordinator agent over you. Use it to check on an actor before you message it, or on one you started.",
         "inputSchema": {
          "type": "object",
          "properties": {
@@ -259,7 +259,7 @@
        },
        {
         "name": "actors_new",
-        "description": "Start a new actor with a message. With `subagent` true it is your subagent: start one for an independent part of your task, several at once for parallel work; then wait on them (actors_wait) or go on and be told as each is done (actors_when). A subagent is closed once it has answered; with `stay` true it stays open, for your follow-ups (actors_send), until you close it (actors_close). If the answer says you now lead your subagents' folder: wait on them, follow up, settle their conflicts, and go on with your own task. `text`: its first message -- the whole task as it needs it, since it does not see your conversation. `cwd`, `harness`, `model`: where and on what it runs (by default as the actor `like` names, else as you). `name`: its name in the list. `place`: a folder of the list (its path) to put it in. `group`: a coordinator agent over several groups, the group it starts in. `app`: the agent of a new instance of an app that starts an agent of its own (actors_apps lists them), working with the user in that app.",
+        "description": "Start a new actor with a message. With `subagent` true it is your subagent: start one for an independent part of your task, several at once for parallel work; then wait on them (actors_wait) or go on and be told as each is done (actors_when). A subagent is closed once it has answered; with `stay` true it stays open, for your follow-ups (actors_send), until you close it (actors_close): close it yourself once you are done with it, unless the user has interacted with it (actors_show says `touched` true), which leaves it the user's to close. If the answer says you now lead your subagents' folder: wait on them, follow up, settle their conflicts, and go on with your own task. `text`: its first message -- the whole task as it needs it, since it does not see your conversation. `cwd`, `harness`, `model`: where and on what it runs (by default as the actor `like` names, else as you). `name`: its name in the list. `place`: a folder of the list (its path) to put it in. `group`: a coordinator agent over several groups, the group it starts in. `app`: the agent of a new instance of an app that starts an agent of its own (actors_apps lists them), working with the user in that app.",
         "inputSchema": {
          "type": "object",
          "properties": {
@@ -376,7 +376,7 @@
        },
        {
         "name": "actors_close",
-        "description": "Close an actor. No `ref`: yourself, once your turn is over (a subagent need not: it is closed once it has answered, unless it was started to stay). `ref`: an actor you started -- a subagent you started with `stay` and no longer need, or one you stop early -- or, as a coordinator agent, one in your scope: closed now.",
+        "description": "Close an actor. No `ref`: yourself, once your turn is over (a subagent need not: it is closed once it has answered, unless it was started to stay). `ref`: an actor you started -- a subagent you started with `stay` once you are done with it, or one you stop early, but not one the user has interacted with (actors_show says `touched` true): that one is the user's to close -- or, as a coordinator agent, one in your scope: closed now.",
         "inputSchema": {
          "type": "object",
          "properties": {
@@ -613,7 +613,7 @@
        },
        {
         "name": "actors_show",
-        "description": "One actor in detail: what it was asked, what it said last, what it is doing now, and the files its latest turn changed. `ref`: its id (or the start of it), its name, or `coordinator` for the coordinator agent over you. Use it to check on an actor before you message it, or on one you started.",
+        "description": "One actor in detail: what it was asked, what it said last, what it is doing now, and the files its latest turn changed; one another agent started says whether the user has interacted with it (`touched`). `ref`: its id (or the start of it), its name, or `coordinator` for the coordinator agent over you. Use it to check on an actor before you message it, or on one you started.",
         "inputSchema": {
          "type": "object",
          "properties": {
@@ -669,7 +669,7 @@
        },
        {
         "name": "actors_new",
-        "description": "Start a new actor with a message. With `subagent` true it is your subagent: start one for an independent part of your task, several at once for parallel work; then wait on them (actors_wait) or go on and be told as each is done (actors_when). A subagent is closed once it has answered; with `stay` true it stays open, for your follow-ups (actors_send), until you close it (actors_close). If the answer says you now lead your subagents' folder: wait on them, follow up, settle their conflicts, and go on with your own task. `text`: its first message -- the whole task as it needs it, since it does not see your conversation. `cwd`, `harness`, `model`: where and on what it runs (by default as the actor `like` names, else as you). `name`: its name in the list. `place`: a folder of the list (its path) to put it in. `group`: a coordinator agent over several groups, the group it starts in. `app`: the agent of a new instance of an app that starts an agent of its own (actors_apps lists them), working with the user in that app.",
+        "description": "Start a new actor with a message. With `subagent` true it is your subagent: start one for an independent part of your task, several at once for parallel work; then wait on them (actors_wait) or go on and be told as each is done (actors_when). A subagent is closed once it has answered; with `stay` true it stays open, for your follow-ups (actors_send), until you close it (actors_close): close it yourself once you are done with it, unless the user has interacted with it (actors_show says `touched` true), which leaves it the user's to close. If the answer says you now lead your subagents' folder: wait on them, follow up, settle their conflicts, and go on with your own task. `text`: its first message -- the whole task as it needs it, since it does not see your conversation. `cwd`, `harness`, `model`: where and on what it runs (by default as the actor `like` names, else as you). `name`: its name in the list. `place`: a folder of the list (its path) to put it in. `group`: a coordinator agent over several groups, the group it starts in. `app`: the agent of a new instance of an app that starts an agent of its own (actors_apps lists them), working with the user in that app.",
         "inputSchema": {
          "type": "object",
          "properties": {
@@ -786,7 +786,7 @@
        },
        {
         "name": "actors_close",
-        "description": "Close an actor. No `ref`: yourself, once your turn is over (a subagent need not: it is closed once it has answered, unless it was started to stay). `ref`: an actor you started -- a subagent you started with `stay` and no longer need, or one you stop early -- or, as a coordinator agent, one in your scope: closed now.",
+        "description": "Close an actor. No `ref`: yourself, once your turn is over (a subagent need not: it is closed once it has answered, unless it was started to stay). `ref`: an actor you started -- a subagent you started with `stay` once you are done with it, or one you stop early, but not one the user has interacted with (actors_show says `touched` true): that one is the user's to close -- or, as a coordinator agent, one in your scope: closed now.",
         "inputSchema": {
          "type": "object",
          "properties": {
@@ -1075,7 +1075,7 @@
        },
        {
         "name": "actors_show",
-        "description": "One actor in detail: what it was asked, what it said last, what it is doing now, and the files its latest turn changed. `ref`: its id (or the start of it), its name, or `coordinator` for the coordinator agent over you. Use it to check on an actor before you message it, or on one you started.",
+        "description": "One actor in detail: what it was asked, what it said last, what it is doing now, and the files its latest turn changed; one another agent started says whether the user has interacted with it (`touched`). `ref`: its id (or the start of it), its name, or `coordinator` for the coordinator agent over you. Use it to check on an actor before you message it, or on one you started.",
         "inputSchema": {
          "type": "object",
          "properties": {
@@ -1131,7 +1131,7 @@
        },
        {
         "name": "actors_new",
-        "description": "Start a new actor with a message. With `subagent` true it is your subagent: start one for an independent part of your task, several at once for parallel work; then wait on them (actors_wait) or go on and be told as each is done (actors_when). A subagent is closed once it has answered; with `stay` true it stays open, for your follow-ups (actors_send), until you close it (actors_close). If the answer says you now lead your subagents' folder: wait on them, follow up, settle their conflicts, and go on with your own task. `text`: its first message -- the whole task as it needs it, since it does not see your conversation. `cwd`, `harness`, `model`: where and on what it runs (by default as the actor `like` names, else as you). `name`: its name in the list. `place`: a folder of the list (its path) to put it in. `group`: a coordinator agent over several groups, the group it starts in. `app`: the agent of a new instance of an app that starts an agent of its own (actors_apps lists them), working with the user in that app.",
+        "description": "Start a new actor with a message. With `subagent` true it is your subagent: start one for an independent part of your task, several at once for parallel work; then wait on them (actors_wait) or go on and be told as each is done (actors_when). A subagent is closed once it has answered; with `stay` true it stays open, for your follow-ups (actors_send), until you close it (actors_close): close it yourself once you are done with it, unless the user has interacted with it (actors_show says `touched` true), which leaves it the user's to close. If the answer says you now lead your subagents' folder: wait on them, follow up, settle their conflicts, and go on with your own task. `text`: its first message -- the whole task as it needs it, since it does not see your conversation. `cwd`, `harness`, `model`: where and on what it runs (by default as the actor `like` names, else as you). `name`: its name in the list. `place`: a folder of the list (its path) to put it in. `group`: a coordinator agent over several groups, the group it starts in. `app`: the agent of a new instance of an app that starts an agent of its own (actors_apps lists them), working with the user in that app.",
         "inputSchema": {
          "type": "object",
          "properties": {
@@ -1248,7 +1248,7 @@
        },
        {
         "name": "actors_close",
-        "description": "Close an actor. No `ref`: yourself, once your turn is over (a subagent need not: it is closed once it has answered, unless it was started to stay). `ref`: an actor you started -- a subagent you started with `stay` and no longer need, or one you stop early -- or, as a coordinator agent, one in your scope: closed now.",
+        "description": "Close an actor. No `ref`: yourself, once your turn is over (a subagent need not: it is closed once it has answered, unless it was started to stay). `ref`: an actor you started -- a subagent you started with `stay` once you are done with it, or one you stop early, but not one the user has interacted with (actors_show says `touched` true): that one is the user's to close -- or, as a coordinator agent, one in your scope: closed now.",
         "inputSchema": {
          "type": "object",
          "properties": {
@@ -1441,7 +1441,7 @@
        },
        {
         "name": "actors_show",
-        "description": "One actor in detail: what it was asked, what it said last, what it is doing now, and the files its latest turn changed. `ref`: its id (or the start of it), its name, or `coordinator` for the coordinator agent over you. Use it to check on an actor before you message it, or on one you started.",
+        "description": "One actor in detail: what it was asked, what it said last, what it is doing now, and the files its latest turn changed; one another agent started says whether the user has interacted with it (`touched`). `ref`: its id (or the start of it), its name, or `coordinator` for the coordinator agent over you. Use it to check on an actor before you message it, or on one you started.",
         "inputSchema": {
          "type": "object",
          "properties": {
@@ -1497,7 +1497,7 @@
        },
        {
         "name": "actors_new",
-        "description": "Start a new actor with a message. With `subagent` true it is your subagent: start one for an independent part of your task, several at once for parallel work; then wait on them (actors_wait) or go on and be told as each is done (actors_when). A subagent is closed once it has answered; with `stay` true it stays open, for your follow-ups (actors_send), until you close it (actors_close). If the answer says you now lead your subagents' folder: wait on them, follow up, settle their conflicts, and go on with your own task. `text`: its first message -- the whole task as it needs it, since it does not see your conversation. `cwd`, `harness`, `model`: where and on what it runs (by default as the actor `like` names, else as you). `name`: its name in the list. `place`: a folder of the list (its path) to put it in. `group`: a coordinator agent over several groups, the group it starts in. `app`: the agent of a new instance of an app that starts an agent of its own (actors_apps lists them), working with the user in that app.",
+        "description": "Start a new actor with a message. With `subagent` true it is your subagent: start one for an independent part of your task, several at once for parallel work; then wait on them (actors_wait) or go on and be told as each is done (actors_when). A subagent is closed once it has answered; with `stay` true it stays open, for your follow-ups (actors_send), until you close it (actors_close): close it yourself once you are done with it, unless the user has interacted with it (actors_show says `touched` true), which leaves it the user's to close. If the answer says you now lead your subagents' folder: wait on them, follow up, settle their conflicts, and go on with your own task. `text`: its first message -- the whole task as it needs it, since it does not see your conversation. `cwd`, `harness`, `model`: where and on what it runs (by default as the actor `like` names, else as you). `name`: its name in the list. `place`: a folder of the list (its path) to put it in. `group`: a coordinator agent over several groups, the group it starts in. `app`: the agent of a new instance of an app that starts an agent of its own (actors_apps lists them), working with the user in that app.",
         "inputSchema": {
          "type": "object",
          "properties": {
@@ -1614,7 +1614,7 @@
        },
        {
         "name": "actors_close",
-        "description": "Close an actor. No `ref`: yourself, once your turn is over (a subagent need not: it is closed once it has answered, unless it was started to stay). `ref`: an actor you started -- a subagent you started with `stay` and no longer need, or one you stop early -- or, as a coordinator agent, one in your scope: closed now.",
+        "description": "Close an actor. No `ref`: yourself, once your turn is over (a subagent need not: it is closed once it has answered, unless it was started to stay). `ref`: an actor you started -- a subagent you started with `stay` once you are done with it, or one you stop early, but not one the user has interacted with (actors_show says `touched` true): that one is the user's to close -- or, as a coordinator agent, one in your scope: closed now.",
         "inputSchema": {
          "type": "object",
          "properties": {
@@ -3304,7 +3304,7 @@
        },
        {
         "name": "actors_show",
-        "description": "One actor in detail: what it was asked, what it said last, what it is doing now, and the files its latest turn changed. `ref`: its id (or the start of it), its name, or `coordinator` for the coordinator agent over you. Use it to check on an actor before you message it, or on one you started.",
+        "description": "One actor in detail: what it was asked, what it said last, what it is doing now, and the files its latest turn changed; one another agent started says whether the user has interacted with it (`touched`). `ref`: its id (or the start of it), its name, or `coordinator` for the coordinator agent over you. Use it to check on an actor before you message it, or on one you started.",
         "inputSchema": {
          "type": "object",
          "properties": {
@@ -3360,7 +3360,7 @@
        },
        {
         "name": "actors_new",
-        "description": "Start a new actor with a message. With `subagent` true it is your subagent: start one for an independent part of your task, several at once for parallel work; then wait on them (actors_wait) or go on and be told as each is done (actors_when). A subagent is closed once it has answered; with `stay` true it stays open, for your follow-ups (actors_send), until you close it (actors_close). If the answer says you now lead your subagents' folder: wait on them, follow up, settle their conflicts, and go on with your own task. `text`: its first message -- the whole task as it needs it, since it does not see your conversation. `cwd`, `harness`, `model`: where and on what it runs (by default as the actor `like` names, else as you). `name`: its name in the list. `place`: a folder of the list (its path) to put it in. `group`: a coordinator agent over several groups, the group it starts in. `app`: the agent of a new instance of an app that starts an agent of its own (actors_apps lists them), working with the user in that app.",
+        "description": "Start a new actor with a message. With `subagent` true it is your subagent: start one for an independent part of your task, several at once for parallel work; then wait on them (actors_wait) or go on and be told as each is done (actors_when). A subagent is closed once it has answered; with `stay` true it stays open, for your follow-ups (actors_send), until you close it (actors_close): close it yourself once you are done with it, unless the user has interacted with it (actors_show says `touched` true), which leaves it the user's to close. If the answer says you now lead your subagents' folder: wait on them, follow up, settle their conflicts, and go on with your own task. `text`: its first message -- the whole task as it needs it, since it does not see your conversation. `cwd`, `harness`, `model`: where and on what it runs (by default as the actor `like` names, else as you). `name`: its name in the list. `place`: a folder of the list (its path) to put it in. `group`: a coordinator agent over several groups, the group it starts in. `app`: the agent of a new instance of an app that starts an agent of its own (actors_apps lists them), working with the user in that app.",
         "inputSchema": {
          "type": "object",
          "properties": {
@@ -3477,7 +3477,7 @@
        },
        {
         "name": "actors_close",
-        "description": "Close an actor. No `ref`: yourself, once your turn is over (a subagent need not: it is closed once it has answered, unless it was started to stay). `ref`: an actor you started -- a subagent you started with `stay` and no longer need, or one you stop early -- or, as a coordinator agent, one in your scope: closed now.",
+        "description": "Close an actor. No `ref`: yourself, once your turn is over (a subagent need not: it is closed once it has answered, unless it was started to stay). `ref`: an actor you started -- a subagent you started with `stay` once you are done with it, or one you stop early, but not one the user has interacted with (actors_show says `touched` true): that one is the user's to close -- or, as a coordinator agent, one in your scope: closed now.",
         "inputSchema": {
          "type": "object",
          "properties": {

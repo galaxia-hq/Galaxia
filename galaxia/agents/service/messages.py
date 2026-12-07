@@ -35,7 +35,8 @@ UPDATE_HEAD = "Update (you asked with `galaxia actors when`, watch {n}): actor {
 # What a lead is told as a subagent's start makes it one: no restart, nothing at launch (organization's roles.py `lead`)
 LEAD = ("You now lead your subagents: they are in the folder {folder}, and you are its coordinator agent. Wait on "
         "them, or be told as each is done; follow up with them; settle their conflicts -- and go on with your own "
-        "task. A subagent is closed once it has answered, unless you started it with `stay`.")
+        "task. A subagent is closed once it has answered, unless you started it with `stay`: then close it yourself "
+        "once you are done with it, unless the user has interacted with it (actors_show says `touched` true).")
 
 # What the asker is told where a new actor could not be put where the application said (`unfiled`)
 UNFILED = "It was not put where it was to go ({why}): it was started all the same, at the top of its group."
