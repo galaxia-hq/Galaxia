@@ -2,11 +2,13 @@
 `galaxia`. Each command is on one home, Galaxia's -- GALAXIA_HOME, else ~/.galaxia, or `--home DIR` given before the
 command (or among start's, stop's, restart's, status's and home's own options) -- and ag's in it, its ag/.
 
-    galaxia [start] [--port N] [--open | --no-open] [--home DIR] ...
+    galaxia [start] [browser | desktop] [--port N] [--no-open] [--home DIR] ...
                         the platform: the home's supervisor started (galaxia/core/supervisor/), unless it runs, and through
                         it the agent service and the web server (the TypeScript platform, galaxia/platform/, on Node
-                        22.13 or newer: the options it takes, passed on), each started again if it dies; returns once
-                        the platform answers (galaxia/cli/supervised.py)
+                        22.13 or newer: the options it takes, passed on), each started again if it dies; once the
+                        platform answers (galaxia/cli/supervised.py), shown in this machine's browser (browser, the
+                        default) or in the desktop app (desktop: frontend/desktop, Electron fetched and the app built
+                        first where they are not; galaxia/cli/desktop.py) -- --no-open: shown nowhere
     galaxia stop [--all]
                         the platform stopped; its agents go on running in the supervisor -- with --all, everything
                         stopped: the web server, the agent service, the context service, the hook servers, every agent
@@ -62,14 +64,23 @@ def main(argv: Optional[List[str]] = None) -> int:
     given = ["--home", home] if home else []
     if command == "start":
         from . import supervised
+        show, rest = _shown(rest)
         if supervised.foreground(rest):
+            if show:
+                return _error(f"start {show}: a server run in this process (a test's, --out, --routes) is shown "
+                              "nowhere")
             return foreground(home, given, rest)
         home, rest, wrong = _home_among(rest, home)
         if wrong:
             return _error(wrong)
+        if show == "desktop":
+            from . import desktop
+            problem = desktop.problem()
+            if problem:
+                return _error(problem)
         _point(home)
         from galaxia.agents.service import where
-        return supervised.start(where.home(), rest)
+        return supervised.start(where.home(), rest, show)
     if command == "restart":
         return restart(home, rest, given)
     if command in ("stop", "status", "home"):
@@ -275,6 +286,25 @@ def _home_first(argv: List[str]) -> Tuple[Optional[str], List[str], Optional[str
         else:
             home, argv = argv[0].split("=", 1)[1], argv[1:]
     return home, argv, None
+
+
+#: start's options that take a value (supervised.py's `_options`): the word after one is its value, not where to show.
+_VALUED = ("--home", "--host", "--port", "--agents")
+
+
+def _shown(rest: List[str]) -> Tuple[str, List[str]]:
+    """start's `browser` or `desktop` (supervised.py's SHOWN), wherever it is among its options, taken out -> (it, or
+    "": none, the rest)."""
+    from .supervised import SHOWN
+    i = 0
+    while i < len(rest):
+        if rest[i] in _VALUED:
+            i += 2
+            continue
+        if rest[i] in SHOWN:
+            return rest[i], rest[:i] + rest[i + 1:]
+        i += 1
+    return "", rest
 
 
 def _home_among(rest: List[str], home: Optional[str]) -> Tuple[Optional[str], List[str], Optional[str]]:

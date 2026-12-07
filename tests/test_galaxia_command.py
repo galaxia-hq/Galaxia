@@ -2,14 +2,21 @@
 `galaxia home` names the homes; with no platform running, `status` says so, `stop` has none to stop and ag's commands
 are not run; and a real platform on the test's home, started by `galaxia start` (its supervisor, the agent service and
 the web server), is found by `status`, named where ag finds it (<home>/run/address.json), asked through ag's own
-commands (`galaxia apps list`, `galaxia tasks`), and stopped by `galaxia stop`, its files taken back."""
+commands (`galaxia apps list`, `galaxia tasks`), and stopped by `galaxia stop`, its files taken back. `galaxia start
+[browser | desktop]` shows the platform in the browser (the default) or the desktop app (galaxia/cli/desktop.py: its
+Electron fetched and the app built first where they are not, then run on its own), --no-open nowhere."""
+import io
 import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import unittest
 import urllib.request
+import warnings
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -42,6 +49,111 @@ class HelpTest(unittest.TestCase):
         self.assertIn("platform", galaxia("restart", "--help").stdout)
         got = galaxia("nonesuch")
         self.assertEqual((got.returncode, got.stderr.split(":")[0]), (2, "galaxia"))
+
+
+class ShownTest(unittest.TestCase):
+    """Where `galaxia start` shows the platform: its word among its options, else --open or --no-open, else the
+    browser."""
+
+    def test_the_word_is_taken_wherever_it_is_but_never_as_an_option_s_value(self):
+        from galaxia.cli.platform import _shown
+        self.assertEqual(_shown(["desktop"]), ("desktop", []))
+        self.assertEqual(_shown(["--port", "4300", "browser", "--no-build"]), ("browser", ["--port", "4300",
+                                                                                           "--no-build"]))
+        self.assertEqual(_shown(["--home", "desktop", "--port", "4300"]), ("", ["--home", "desktop", "--port",
+                                                                               "4300"]))
+        self.assertEqual(_shown([]), ("", []))
+
+    def test_the_browser_by_default_no_open_nowhere_and_a_word_with_either_refused(self):
+        from galaxia.cli.supervised import where_shown
+        self.assertEqual([where_shown("", None), where_shown("", True), where_shown("", False)],
+                         ["browser", "browser", ""])
+        self.assertEqual([where_shown("desktop", None), where_shown("browser", None)], ["desktop", "browser"])
+        for opened in (True, False):
+            with self.assertRaises(ValueError):
+                where_shown("desktop", opened)
+
+    def test_start_refuses_a_word_with_no_open_before_starting_anything(self):
+        with tempfile.TemporaryDirectory() as home:
+            got = galaxia("--home", home, "start", "desktop", "--no-open")
+            self.assertEqual(got.returncode, 2, got.stderr)
+            self.assertIn("--no-open", got.stderr)
+            self.assertEqual(os.listdir(home), [])                  # no supervisor, nothing of the home made
+            got = galaxia("--home", home, "start", "desktop", "--out", os.path.join(home, "page.html"))
+            self.assertEqual((got.returncode, "shown nowhere" in got.stderr), (1, True), got.stderr)
+
+
+class DesktopTest(unittest.TestCase):
+    """`galaxia start desktop`'s app (galaxia/cli/desktop.py) on a stand-in for frontend/desktop: what is missing is
+    installed first, the app built, then run on its own with the home and the platform's port; a run that ends at once
+    either showed an open app (0) or failed (its log's end said)."""
+
+    def setUp(self):
+        from galaxia.cli import desktop
+        self.desktop = desktop
+        self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
+        self.app = os.path.join(self.root, "frontend", "desktop")
+        self.home = os.path.join(self.root, "home")
+        os.makedirs(os.path.join(self.app, "scripts"))
+        with open(os.path.join(self.app, "package.json"), "w") as fh:
+            fh.write("{}")
+        self.ran = []
+        for name, value in (("DESKTOP", self.app), ("ROOT", self.root)):
+            patcher = mock.patch.object(desktop, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        patcher = mock.patch.object(desktop, "_pnpm", self.pnpm)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def pnpm(self, args, cwd, quiet):
+        """The stand-in for `corepack pnpm`: said, and what the real one would leave behind made."""
+        self.ran.append((args[0] if args[0] != "run" else args[1], os.path.relpath(cwd, self.root)))
+        package = os.path.join(self.app, "node_modules", "electron")
+        if args[0] == "install":
+            os.makedirs(package, exist_ok=True)
+        elif args[:2] == ["run", "postinstall"]:
+            os.makedirs(os.path.join(package, "dist"), exist_ok=True)
+            with open(os.path.join(package, "path.txt"), "w") as fh:
+                fh.write("electron")
+            with open(os.path.join(package, "dist", "electron"), "w") as fh:
+                fh.write("")
+        return subprocess.CompletedProcess(args, 0, "")
+
+    def launcher(self, body: str) -> str:
+        """scripts/bundle.mjs, the app's launcher, as `body` (Node); what it was given written to argv.json."""
+        said = os.path.join(self.root, "argv.json")
+        with open(os.path.join(self.app, "scripts", "bundle.mjs"), "w") as fh:
+            fh.write(f'import {{ writeFileSync }} from "node:fs";\n'
+                     f'writeFileSync({json.dumps(said)}, JSON.stringify(process.argv.slice(2)));\n{body}\n')
+        return said
+
+    def test_what_is_missing_is_installed_then_built_then_run_with_the_home_and_port(self):
+        said = self.launcher("process.exit(0);")                     # ended at once, 0: an open app shown
+        self.assertEqual(self.desktop.open_on(self.home, "http://127.0.0.1:4731/"), 0)
+        self.assertEqual(self.ran, [("install", "."), ("postinstall", "frontend/desktop"),
+                                    ("build", "frontend/desktop")])
+        with open(said) as fh:
+            self.assertEqual(json.load(fh), ["--home", self.home, "--port", "4731"])
+        with open(os.path.join(self.home, "logs", self.desktop.LOG)) as fh:
+            self.assertIn("galaxia start desktop, port 4731", fh.read())
+        self.ran.clear()                                             # all there now: only built again
+        self.assertEqual(self.desktop.open_on(self.home, "http://127.0.0.1:4731/"), 0)
+        self.assertEqual(self.ran, [("build", "frontend/desktop")])
+
+    def test_an_app_left_running_is_on_its_own_and_one_that_fails_says_why(self):
+        self.launcher("setTimeout(() => {}, 2000);")
+        with mock.patch.object(self.desktop, "SETTLE", 0.5), mock.patch("sys.stderr", io.StringIO()), \
+                warnings.catch_warnings():
+            warnings.simplefilter("ignore", ResourceWarning)        # (left running on purpose: not waited for)
+            self.assertEqual(self.desktop.open_on(self.home, "http://127.0.0.1:4731/"), 0)
+        self.launcher('console.log("no display here"); process.exit(3);')
+        err = io.StringIO()
+        with mock.patch("sys.stderr", err):
+            self.assertEqual(self.desktop.open_on(self.home, "http://127.0.0.1:4731/"), 1)
+        self.assertIn("exit 3", err.getvalue())
+        self.assertIn("no display here", err.getvalue())
 
 
 class OnAHomeTest(HomeBase):

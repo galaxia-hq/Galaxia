@@ -2,8 +2,10 @@
 harness's agent attached to your terminal. Every command is on one home: GALAXIA_HOME, else ~/.galaxia, or
 `--home DIR` given first.
 
-    galaxia [start] [--port N] [--no-open]   the platform: its supervisor, and through it the log service, the agent
-                                           service, the context and hook servers and the web server
+    galaxia [start] [browser | desktop] [--port N] [--no-open]
+                                           the platform: its supervisor, and through it the log service, the agent
+                                           service, the context and hook servers and the web server; then its page
+                                           opened in your browser (the default) or in the desktop app
     galaxia stop [--all]                   the web server stopped (--all: everything, every agent)
     galaxia restart [--log] [--machines] [--agents] [--context] [--hooks] [--web]
                                            what is named started again on the code now on disk, the rest left running

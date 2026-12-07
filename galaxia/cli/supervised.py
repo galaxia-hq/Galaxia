@@ -9,9 +9,12 @@ platform, galaxia/platform/, on Node).
 
     declared(home, ...)  the home's services, as each layer declares them: log; machines; agents and context, each
                          needing log; web, needing agents
-    start(home, args)    the supervisor started if none runs, then the declared services in the order of their `needs`
+    start(home, args, show)
+                         the supervisor started if none runs, then the declared services in the order of their `needs`
                          (core/services' `start_all`: each unless it runs, one of before replaced); returns once the
-                         platform answers (its URL said; --open: the browser opened on it)
+                         platform answers (its URL said), shown where `show` says: "browser" (the default: this
+                         machine's browser opened on it), "desktop" (the desktop app, desktop.py), or -- --no-open --
+                         nowhere
     stop(home, all)      the web server stopped -- its agents go on running in the supervisor -- or, with `all`,
                          everything: every agent ends
     restart(home, ...)   what is named started again on the code now on disk, from its declaration, the rest left
@@ -113,10 +116,14 @@ def foreground(rest: List[str]) -> bool:
     return False
 
 
-def _options(rest: List[str]) -> Tuple[str, int, bool, List[str]]:
-    """(host, port, --open, the rest passed on to the web server) of `galaxia start`'s options (--agents, the web
-    service's own -- `supervised` -- taken out)."""
-    host, port, opened, passed, i = "127.0.0.1", 4200, False, [], 0
+#: Where `galaxia start` shows the platform once it answers (`start`'s `show`): the first is the default.
+SHOWN = ("browser", "desktop")
+
+
+def _options(rest: List[str]) -> Tuple[str, int, Optional[bool], List[str]]:
+    """(host, port, --open or --no-open -- None: neither --, the rest passed on to the web server) of `galaxia start`'s
+    options (--agents, the web service's own -- `supervised` -- taken out)."""
+    host, port, opened, passed, i = "127.0.0.1", 4200, None, [], 0
     while i < len(rest):
         name, eq, value = rest[i].partition("=")
         if name in ("--host", "--port", "--agents", "--home"):
@@ -135,6 +142,18 @@ def _options(rest: List[str]) -> Tuple[str, int, bool, List[str]]:
             passed.append(rest[i])
         i += 1
     return host, port, opened, passed
+
+
+def where_shown(show: str, opened: Optional[bool]) -> str:
+    """Where `galaxia start` shows the platform: `show`, one of SHOWN named -- else as --open (True) or --no-open (False)
+    said, "" for nowhere; neither said: SHOWN's first. ValueError: one named and --open or --no-open too."""
+    if show and opened is not None:
+        where = {"browser": "your browser", "desktop": "the desktop app"}.get(show, show)
+        raise ValueError(f"galaxia start {show} shows the platform in {where}: --open and --no-open are for "
+                         "`galaxia start` alone (--no-open: shown nowhere)")
+    if show:
+        return show
+    return "" if opened is False else SHOWN[0]
 
 
 def _url(host: str, port: int) -> str:
@@ -275,11 +294,18 @@ def _answers(client: Any, url: str, spec: dict, wait: float = START_WAIT) -> boo
     return False
 
 
-def start(home: str, rest: List[str]) -> int:
+def start(home: str, rest: List[str], show: str = "") -> int:
+    """`galaxia start [browser | desktop]`: the platform running (module doc), then shown where `show` says -- SHOWN's,
+    none named: as --open or --no-open says, neither: the browser."""
     from galaxia.agents.service import files as agent_service
     from galaxia.core import services
     from galaxia.core.clients import supervisor as sv
     host, port, opened, passed = _options(rest)
+    try:
+        show = where_shown(show, opened)
+    except ValueError as exc:
+        say(str(exc))
+        return 2
     url = _url(host, port)
     pid = sv.running(home)
     alone = agent_service.running(home)
@@ -326,11 +352,14 @@ def start(home: str, rest: List[str]) -> int:
                 return 1
             print(f"platform: {url}  (home {home}; supervisor pid {sv.running(home)}; its log: {web_made['log']})",
                   file=sys.stderr, flush=True)
-        if opened:
-            webbrowser.open(url)
-        return 0
     finally:
         client.close()
+    if show == "desktop":
+        from . import desktop
+        return desktop.open_on(home, url)
+    if show == "browser":
+        webbrowser.open(url)
+    return 0
 
 
 def stop(home: str, everything: bool = False) -> int:
