@@ -25,7 +25,8 @@ many runs from before is not sent a burst of resumes.
 
 A terminal started again is **starting** until it is ready (its message box shows: drivers/terminal.py's `ready`) --
 not done while it sits at a menu or a dialog its harness shows as it starts (an update it offers, a folder to trust):
-then it is **asking**, "waiting on you in its terminal", what it shows said, until it is answered and ready. One not
+then it is **asking**, "waiting on you: answer it in its Chat or its terminal", what it shows said, until it is answered
+and ready (Chat answers a menu as its terminal does: AgentAPI's `answer`, the ask's `dialog:` id). One not
 ready after START_WAIT is asking too (look at its terminal). Neither is on the old rule (its new run has a token).
 Where its terminal cannot be started again, or ends as it starts, it is **failed**: not on the old rule (no run of it
 is live: its next message or terminal starts one, with a token, or says why it can't). Each is listed, with why, so
@@ -236,7 +237,7 @@ def _coming_up(d: Due, r: Dict[str, Any], now: float, home: Optional[str]) -> No
         return
     asks = run.get("asks")
     if asks:
-        why = f"waiting on you in its terminal: {asks}"
+        why = f"waiting on you: answer it in its Chat or its terminal -- {asks}"
         if r["state"] != ASKING or r["why"] != why:
             mark(agent, ASKING, why, home)
             d.say(f"{agent[:8]}: started again with a run token, {why}")

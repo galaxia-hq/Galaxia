@@ -11921,10 +11921,11 @@ not fire 12 resumes at once.
 **Followed until ready.** A terminal started again is **starting** until its message box shows (drivers/terminal.py's
 `ready`); at a menu or a dialog its harness shows as it starts -- Codex's "Update available" (the user's Codex 0.169.1
 has 0.174.0 recorded, nothing dismissed, so it shows on every resume), Claude Code's folder trust -- it is **asking**,
-"waiting on you in its terminal", the menu's title and choices said, until it is answered and ready; not counted as
-started again meanwhile. Not ready after 2 minutes: asking too (look at its terminal). A terminal that does not start
-again, or ends as it starts, is **failed**: listed with why, off the old rule (no run of it is live; its next message
-or terminal starts one with a token, or says why it can't). Starting and asking runs hold a token: not on the old rule.
+"waiting on you: answer it in its Chat or its terminal", the menu's title and choices said, until it is answered and
+ready (Chat answers it as the terminal does, by the ask's `dialog:` id); not counted as started again meanwhile. Not
+ready after 2 minutes: asking too (look at its terminal). A terminal that does not start again, or ends as it starts,
+is **failed**: listed with why, off the old rule (no run of it is live; its next message or terminal starts one with a
+token, or says why it can't). Starting and asking runs hold a token: not on the old rule.
 A row goes once its agent is started and ready, discarded, or (waiting) has no live run any more.
 
 **Listed for the user:** AgentAPI 10.19's `old_rule` (OldRuleRun: agent, group, state, since, why). `galaxia status`

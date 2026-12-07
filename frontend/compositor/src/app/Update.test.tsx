@@ -355,7 +355,7 @@ describe("Settings' Update, in the logo's menu", () => {
         name: "Codex",
         group: "g",
         state: "asking",
-        why: "waiting on you in its terminal: Update available",
+        why: "waiting on you: answer it in its Chat or its terminal -- Update available",
         since,
       },
     ];
@@ -373,7 +373,7 @@ describe("Settings' Update, in the logo's menu", () => {
       "Writer. Starts again with a run token once its turn is over, its conversation kept.",
       "c9cccccc. Keeps the old rule until it ends. Started outside Galaxia.",
       "Tests. Its terminal didn't start again with a run token. Claude is not installed.",
-      "Codex. Started again with a run token. Waiting on you in its terminal: Update available.",
+      "Codex. Started again with a run token. Waiting on you: answer it in its Chat or its terminal -- Update available.",
     ]);
     act(() => q<HTMLButtonElement>("#update-btn")!.click()); // (closed)
     resetUpdate();

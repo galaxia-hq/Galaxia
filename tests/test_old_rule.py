@@ -184,7 +184,7 @@ class DueTest(HomeBase):
         menu = "Update available! 0.169.1 -> 0.174.0 (its choices: Update now, Skip, Skip until next version)"
         self.t.runs["old"] = self.term(starting=True, ready=False, asks=menu)
         old_rule.due(self.t.due(), now=self.now)
-        self.assertEqual(self.state()["old"], (old_rule.ASKING, f"waiting on you in its terminal: {menu}"))
+        self.assertEqual(self.state()["old"], (old_rule.ASKING, f"waiting on you: answer it in its Chat or its terminal -- {menu}"))
         old_rule.due(self.t.due(), now=self.now)
         self.assertEqual(self.state()["old"][0], old_rule.ASKING, "not counted as started again at the menu")
         self.t.runs["old"] = self.term(ready=True, asks="")
