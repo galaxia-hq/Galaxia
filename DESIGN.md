@@ -2278,6 +2278,20 @@ Measured on a copy of the user's home, every kept view made the FORMAT before, C
 restarted: the coordinator's Chat 4.8-5.6 s before, its latest 30 turns 0.97-1.16 s and all 866 at 1.8-3.2 s after;
 the page's home at most 3.2-3.3 s before, 0.21-0.47 s after; the agent service's CPU over 30 s 16-18 s before, 5-6 s
 after.
+**The agent service under a burst** (2026-12-07; measured on a copy of the user's home, a real 3-minute burst of 561
+events replayed at its pace with the user's layout open, the log's feed checked first; live it was ~250 ms of the
+agent service's CPU an event): agents.watch_events reads its agent's page again only for a change naming it, or none
+(bed0cb32); the fallback rings only what its feeds did not tell (ad2ca836); the context model's call log read on from
+its files new or changed (ffffc1f7); Chat follows an actor's detail only while Details, or a view drawing from it, is
+shown (015e4769); a latest turn's files read on from the newest row read, each pass given its own copy of what is
+kept -- the files made of the events change what they are made of (ab4c329b); the home read's names and starts kept
+till one of theirs is written, an index time's text turned once (c2e1da2e). The agent service's CPU a burst ~38 s
+before, ~14.5 s after; Chat's view of an agent as fresh. A home read (home_agents, ~270 a burst, ~33 ms) now: the
+statuses 12.2 ms (the reducer's `as_read` for ~600 agents 6.5, `with_state`'s own 2.8, the follower's states 1.9),
+each group's agents from its index ~8, the sessions and their answers ~4, the answer made plain ~9. Left, measured
+and not taken: an agent's `as_read` reused while its inputs and the clock (its `due`) leave it so -- ~5 ms a read,
+~9% of a burst, against a status gone stale were one input missed; the home read at most once a second in a burst --
+~30% fewer reads, statuses up to 1 s later in the Sidebar and Chat: the user's trade-off, not made.
 **Measured** on a copy of the user's home (`.backup`, 3.6 GB, deleted after; session c66d4911, 169 turns, its newest
 3,000 rows held back and stored again 150 at a time; Python answering the pages as AgentAPI does, the agent's now
 made apart, as the home's follower keeps it; scratchpad/11b-events/measure3.py, real3.json): the first view, nothing
