@@ -12005,6 +12005,185 @@ header, its url's query, the registration's, none; a translation per token; what
 and Codex's url are launched to send, the token said nowhere); tests/test_run_tokens.py and
 test_machine_translations.py as before.
 
+#### Step 33: `galaxia_exec` -- an agent's tool calls as a program, part of routing, the plan
+
+**The user's, 2026-12-06.** Design only; each phase is brought to the coordinator before it starts.
+
+**What it is.** One more of the platform's own tools, `galaxia_exec(code, timeout)`, offered to every agent beside
+`apps_list`, `platform_ls` and `chat_say`. Its argument is a Python program. The platform runs it in a sandbox that
+exists for that call alone, and the program's only way out is calls of the agent's tools -- the apps', its executor's,
+the agent calls -- each through the `galaxia` library, as the agent. It is not a way to run commands (the agent's
+executor runs those); it is a more expressive way to call tools than one MCP call at a time: loops, conditions,
+filtering, combining results, with no model round trip between calls and no result entering the agent's context unless
+the program prints it. Only what the program prints comes back.
+
+**Part of routing, not beside it.** agents/tools.ts's `call` takes a call by its kind today: a platform tool
+(AG_TOOLS), an agent call (actor_tools.ts), a machine tool (serving.ts's `machine`: the executor rule), an app's tool
+(serving.ts's `resolve`); then apps/tools.ts asks access again (`mayUse`), hands it to the instance's backend or panel
+and records `app_call`. `galaxia_exec` is a fifth kind, taken there (agents/exec.ts, new), and every call its program
+makes enters the same `call` again, as the agent of the `galaxia_exec` call: the same `resolve`, the same executor
+rule, both access checks, the same refusals in the same words, the same `app_call`. Nothing in routing or access
+changes, and nothing outside it calls tools for an agent. An app may not be named `galaxia` (the installer refuses
+it), so `galaxia_exec` is never an app's tool.
+
+Rejected: the program's runner as an app. To route and check, an app would need to call any tool as any agent and to
+mirror the platform's tasks, windows and machines, and the platform would still check every other way in (panels, other
+apps, `galaxia apps`, the executor translations).
+
+##### 1. A call, step by step
+
+1. **The agent calls `galaxia_exec`** over its MCP server, `/mcp/<agent>`, with its run's token (32.2b). The route's
+   `runs.check` proves the agent, as for any call.
+2. **`call` takes it as a program** (exec.ts's `run(row, code, timeout, signal)`). Refused before anything starts: a
+   `galaxia_exec` from inside a program, more programs at once than the limits allow, a machine where the sandbox
+   can't be made (section 4).
+3. **The platform starts the program:** a new process of Galaxia's own Python, isolated (`-I`: no user site, no
+   PYTHONPATH), in the sandbox (section 4), its working folder a temporary folder of its own, its standard output and
+   error read by the platform, and one more pipe (fd 3) for its calls. Its environment holds nothing of the agent's:
+   no `GALAXIA_RUN_TOKEN`, no `GALAXIA_AGENT`, not the user's HOME.
+4. **The library** (`galaxia`, made for this run: section 5) is given what the agent may call as the program starts:
+   what its MCP server lists (`tools(gatherer, channels, head)`), its executor's tools (`executorApp`) and the agent
+   calls, with their schemas, so `help(galaxia)` and `help(galaxia.app("notes").read)` say each one's arguments.
+5. **Each call:** the library writes `{"id": n, "tool": "<name>", "args": {...}}` on the pipe and waits for
+   `{"id": n, "result": {content, isError}}`. The platform takes it as the agent the pipe was opened for --
+   `call(rows, agent, tool, args, signal)` -- and answers. A refusal is the tool's error, raised in the program as
+   `galaxia.ToolError` in the platform's words. Several calls may be in flight (the library's threads); each is
+   answered by its id, in any order.
+6. **The end:** the program exits, passes its timeout, or the agent's call is cancelled (Esc: the MCP request's
+   `signal`). The platform kills its process group and drops the answers still due: an agent call in flight is
+   cancelled with the signal; an app's tool already handed to its backend finishes, its answer dropped (apps/tools.ts
+   takes no signal). It removes the temporary folder and answers the `galaxia_exec` call: what the program printed
+   (standard output and error as one, cut past MAX_OUTPUT as the Bash stand-in's: claude/machine.py), and a line for
+   a non-zero exit, a timeout or a kill. Nothing of the program is kept for the next.
+
+##### 2. Identity
+
+- **A program's calls are the agent's whose `galaxia_exec` call the route proved** (step 1). The pipe is bound to that
+  agent and that run as the process starts, and it alone says who calls. The program holds no token, and no argument
+  of the library names a caller: a call that takes an agent (`actors_send`'s `to`) is made *by* the calling agent to
+  it, as over MCP.
+- **The pipe is the only way to the platform.** The sandbox has no network (section 4), so the program can reach
+  neither the platform's port nor the agent service's socket.
+- An agent run still on the old rule (32.3a, no token) calls `galaxia_exec` as it calls any tool, and its programs act
+  as it, as its MCP calls do.
+
+##### 3. Where it runs
+
+- **On the platform's machine, always:** the home, or the server (32.1). The platform starts it itself; nothing of it
+  is placed.
+- **The agent's run and its executor may be anywhere** (32.3: agent runs placed on a server or a client; steps 23 and
+  25: its executor on a machine). Each call inside the program routes as the agent's own: a machine tool to the
+  agent's executor wherever it is placed (the executor rule), an app's tool to its instance's backend on its machine.
+  So a program on the server runs a command on a client through `galaxia.machine.run`, and only the results cross.
+- **For the program:** data reaches it only through calls. It filters where the data is
+  (`galaxia.machine.run("grep -rn TODO src")`, `galaxia.machine.grep(...)`) and brings back the matches, not whole
+  files.
+- **Step 23's rule** that neither the platform nor the agent layer runs a command keeps one recorded exception: the
+  platform runs this interpreter, sandboxed, whose only effect is calling tools. A command a program wants run is a
+  call of its executor's `run`, on the agent's machine.
+
+##### 4. The sandbox and its limits
+
+**Allowed:** reading Galaxia's Python (its prefix and standard library) and the run's library; reading and writing its
+own temporary folder; its three standard streams and fd 3. **Refused:** every other file, read or written; every
+network connection, the loopback's too; starting a process; the user's environment.
+- **macOS:** `sandbox-exec` with a profile of its own (deny by default; the reads above; writes to its folder; no
+  `network*`; no `process-fork`, and `process-exec` of the interpreter alone), as Codex's seatbelt does.
+- **Linux:** `bwrap` -- every namespace new (`--unshare-all`: no network), the Python prefix and the library read-only,
+  a `tmpfs` as its folder, `--die-with-parent` -- and a seccomp filter refusing `fork`, `clone` of a process and
+  `execve` once Python has started.
+- **No sandbox, no tool:** a machine where neither can be made (no `bwrap` on a Linux server) gives no agent
+  `galaxia_exec`: its agents are not told of it, and the platform's start says why. A program never runs unsandboxed.
+- **Limits** (settings, `[exec]` in the home's config): wall time 120 s by default, `timeout` up to 600 s (Bash's), CPU
+  time the same; memory 1 GB (Linux: RLIMIT_AS; macOS does not enforce it, so the platform watches the process's
+  resident size and kills it past the limit); printed output MAX_OUTPUT; 1,000 calls a program, 8 in flight; 2
+  programs at once an agent, 16 in all. A call past one of these is refused, saying which.
+- **Nothing persists.** Each program is a new process with a new folder, both gone at its end. To keep something, a
+  program writes it to the agent's machine (`galaxia.machine.write`), and a later program reads it back.
+
+##### 5. The library
+
+- **Made per run** from what the agent may call as it starts (section 1, step 4). A tool gained mid-program is not in
+  it; one lost is refused at its call, as access is asked at every call.
+- **Its shape:**
+  - `galaxia.app("<app>").<tool>(**args)`: an app's tool (`instance=` where the agent may use several, as the MCP
+    tools take it);
+  - `galaxia.machine.<tool>(**args)`: its executor's -- `run`, `output`, `input`, `stop`, `read`, `write`, `replace`,
+    `list`, `stat`, `grep`, `remove`, `move`, `mkdir` (not `stop_agent`, which is the agent layer's);
+  - `galaxia.actors.<call>(...)`: the agent calls (`actors_list` as `galaxia.actors.list()`);
+  - `galaxia.say(text, type)`: the platform's `chat_say`;
+  - `galaxia.call("<name>", {...})`: any of them by its MCP name.
+- **Results** as agapps gives them: text; JSON parsed; an image a `galaxia.Image` (its bytes; `.save(path)` writes it
+  to the agent's machine through `galaxia.machine.write`, since the program's folder goes at its end). A refused or
+  failed call raises `galaxia.ToolError`.
+- **agapps stays** for a harness given no MCP server and for scripts already written. An agent given `galaxia_exec` is
+  told of it in place of agapps (told.ts's PYTHON).
+
+##### 6. What the agent is told
+
+In the apps' instructions (told.ts), in place of PYTHON for an agent given the tool:
+
+> `galaxia_exec(code)` runs a Python program in a sandbox that exists only for that run. It is for calling your tools
+> more expressively than one call at a time: loops, conditions, filtering, combining results. In it,
+> `galaxia.app("<app>").<tool>(...)` calls an app's tool, `galaxia.machine.<tool>(...)` acts on your machine (`run`,
+> `read`, `write`, ...) through your executor, and `galaxia.actors` reaches the other agents; `help(galaxia)` lists
+> them. The program cannot reach files, the network or commands itself, and nothing is kept between runs: to keep
+> something, write it to your machine with `galaxia.machine.write`. Only what it prints comes back to you.
+
+##### 7. Chat and history
+
+- **Records** (the platform's, in the agent's channel, as `app_call` is; records, never the conversation: kinds.ts's
+  RECORDS, model/event_types.py): `exec_call` {run, n, tool, input, ok, output (cut), took} for each call a program
+  made, in order, beside the `app_call` routing writes; `exec_ended` {run, code_sha256, ok, exit, took, calls}.
+- **Paired with the harness's call by its code.** The history reader (knowledge/history) pairs a `galaxia_exec` call in
+  the conversation with the first unpaired run after it whose `code_sha256` is its `code`'s. What the model reads
+  carries no run id: the call's result is the program's printout alone.
+- **Drawn as a Codex code-mode script is** (parts.py's `_view`, calls.py's `opened`): one call row, the program, with
+  its calls (`calls`), each with its own result. Here they come from the records, exactly; a Codex script's are read
+  from its text (shell.py's `script_calls`). The program's printout is the row's result.
+- **`galaxia.say` in a program** is the agent's message, before the program's row, as a Codex script's `chat_say` is
+  (parts.py's `_said`); a program that only said shows its messages alone.
+- **Files:** a program's machine calls are its executor's, which records `file_touched` for each (EXECUTOR_TYPES), so
+  the files panel shows what a program changed with no more work.
+- **The agent's own context is unchanged.** What its model saw -- the program and its printout -- is what its context
+  holds. The calls inside are history's to show, and another agent's or a build's reading of its history can read
+  them.
+
+##### 8. Codex
+
+- **Codex's code mode** already runs a script of its own (`exec`: JavaScript, its calls `tools.<name>(...)`), which
+  calls Codex's tools and its MCP servers' -- the apps' too, each an MCP call the platform routes and checks as any
+  (shell.py's CODE_MODE; Chat reads the calls from the script's text).
+- **`galaxia_exec` there** is one more MCP tool: called directly, or from a code-mode script
+  (`tools.mcp__ag_apps__galaxia_exec({code})`: a program inside a script).
+- **Does Codex need it?** Not for expressiveness, which its code mode gives it. It gains its executor's tools by name in
+  a program, results that stay on the platform's side, and Chat showing its calls exactly rather than read from a
+  script's text. It is offered to Codex too, as to every agent (the user's word). Whether Codex agents use it, and
+  whether a harness with a code mode of its own should be left without it, is 33.3's to measure.
+
+##### 9. Phases
+
+| Phase | What |
+|---|---|
+| 33.1 | The runner (exec.ts), the sandbox on macOS and Linux, the pipe, the limits, the library made per run; `galaxia_exec` among the platform's tools and in told.ts; each call into `call` |
+| 33.2 | The records, the history reader's pairing, Chat's program row with its calls, `galaxia.say` as the agent's message |
+| 33.3 | The comparison: step 23.0's three tasks, each twice, with the harness's own tools, with `galaxia_exec` alone, and with both, for Claude Code and Codex: success, tokens, time, calls. Then, if `galaxia_exec` alone holds up, a setting that takes Claude Code's machine tools away (its `--tools`); whether Codex's can go, to check |
+| 33.4 | `galaxia exec` in a shell (the program on stdin, the run's token), for a harness given no MCP server |
+
+**Tests** (33.1, 33.2):
+- **the sandbox:** a program can't read `~/.ssh`, write outside its folder, open a socket (the platform's port
+  included), start a process or find a token in its environment, and its folder is gone after it;
+- **routing:** a program's call refused exactly as the same MCP call is (another task's instance, a group's app, the
+  coordinator's reach); a machine call goes to the agent's executor; a program inside a program is refused;
+- **identity:** the calls are the pipe's agent's, whatever the program says;
+- **limits:** the timeout, memory, output, calls and programs at once;
+- **cancel:** Esc kills the program, and the records say so;
+- **records and Chat:** pairing by the code, the calls exact, `galaxia.say` as a message;
+- the gateway part of the platform's conformance, with a scenario for `galaxia_exec`;
+- live on a scratch home: Claude Code and Codex, each run with a token.
+
+**Open, the user's:** the limits' numbers; whether a program gets anything beyond the standard library.
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
