@@ -1584,7 +1584,8 @@
          "reply_end",
          "tool_call",
          "tool_output",
-         "file_touched"
+         "file_touched",
+         "exec_call"
         ],
         "default": "on"
        },
@@ -1607,7 +1608,8 @@
          "reply_end",
          "tool_call",
          "tool_output",
-         "file_touched"
+         "file_touched",
+         "exec_call"
         ],
         "files": true,
         "commands": false,
@@ -3926,7 +3928,8 @@
          "reply_end",
          "tool_call",
          "tool_output",
-         "file_touched"
+         "file_touched",
+         "exec_call"
         ],
         "default": "on"
        },
@@ -3949,7 +3952,8 @@
          "reply_end",
          "tool_call",
          "tool_output",
-         "file_touched"
+         "file_touched",
+         "exec_call"
         ],
         "files": true,
         "commands": false,

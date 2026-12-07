@@ -82,6 +82,30 @@ const run = (code: string, o: { programs?: Programs; call?: Caller; signal?: Abo
   );
 
 describe("exec.ts: a program's calls, what it prints", () => {
+  it(
+    "makes a machine call with its id, recorded as the program gave it, a `call` of its own overridden",
+    { skip },
+    async () => {
+      const { calls, call } = caller();
+      const recs: Record<string, unknown>[] = [];
+      const recorder = {
+        record: (_kind: string, payload: Record<string, unknown>) => void recs.push(payload),
+        flush: async () => {},
+      };
+      await new Programs({ jobs }).run(
+        "c1",
+        { code: "import galaxia\ngalaxia.call('executor_run', {'command': 'cat a.txt', 'call': 'mine'})" },
+        TOOLS,
+        call,
+        undefined,
+        recorder,
+      );
+      const runId = String(recs[0].run);
+      assert.deepEqual(calls, [["executor_run", { command: "cat a.txt", call: `${runId}:1` }]]);
+      assert.deepEqual([recs[0].n, recs[0].input], [1, { command: "cat a.txt", call: "mine" }]);
+    },
+  );
+
   it("makes its calls as the agent's, its results parsed; what it prints is the answer", { skip }, async () => {
     const { calls, call } = caller();
     const got = await run(
@@ -117,6 +141,14 @@ describe("exec.ts: a program's calls, what it prints", () => {
         "run() got 'cwd' twice\nrun() needs command\n",
     );
     assert.equal(got.isError, false);
+    // a machine call made with its id (`<run>:<n>`: its place among the program's calls), which its executor's records
+    // carry; no other call is given one
+    const ids = calls.map(([, a]) => a.call);
+    const runId = String(ids[2]).split(":")[0];
+    assert.match(runId, /^[0-9a-f-]{36}$/);
+    const at = (n: number) => `${runId}:${n}`;
+    assert.deepEqual(ids, [undefined, undefined, at(3), undefined, undefined, at(6), at(7), at(8)]);
+    for (const [, a] of calls) delete a.call;
     assert.deepEqual(calls, [
       ["notes_read", { page: "Plan" }],
       ["notes_read", { page: "Ideas" }],

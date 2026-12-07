@@ -70,6 +70,30 @@ class ProgramsTest(unittest.TestCase):
         self.assertEqual([(c["text"], c["output"], c["error"]) for c in got],
                          [("grep -c TODO a.py", "2\n", False), ("notes_add", "2\n", False)])  # (the last: its printout)
 
+    def test_its_calls_ids_are_their_run_s_so_their_executor_s_and_file_activity_s_records_pair_with_them(self):
+        # each call's id `<run>:<n>` (exec.ts's CALL_ID): the one the executor's records carry (a machine call is made
+        # with it) and File activity's of a command; chat_say's place counted, as exec.ts counts it
+        self.add(("model_call", {"kind": "turn", "harness": "claude"}), files_test.asked("count the TODOs"),
+                 files_test.call("x1", EXEC, {"code": CODE}),
+                 *run_records("r1", CODE, [say("Counting."), grep(), notes()]),
+                 ("file_touched", {"call": "r1:2", "path": "/w/a.py", "how": "read", "checked": True, "named": True,
+                                   "detail": {"lines": [[3, ["# TODO one"]], [7, ["# TODO two"]]]}}),
+                 files_test.result("x1", "2\n"), files_test.said("Two."), channel="p8")
+        inner = self.result_part("p8", "x1")["files"]["inner"]
+        self.assertEqual([q["id"] for q in inner], ["r1:2", "r1:3"])
+        got = chat_backend.files("g", "p8", cwd="/w")
+        self.assertEqual([(f["path"], [s["via"] for s in f["sources"]]) for f in got["files"]],
+                         [("/w/a.py", ["grep -c TODO a.py"])])
+        self.assertEqual(got["commands"][0]["files"], ["/w/a.py"])
+        self.assertEqual([b["t"] for f in got["files"] for s in f["sources"] for b in s["blocks"]], ["lines", "lines"])
+
+    def test_a_cut_output_is_not_its_call_s_whole(self):
+        cut = {**grep(), "output": '{"output": "2\\n' + "x" * 10 + '\n... [9000 characters cut] ...'}
+        self.assertEqual(programs.cut(cut), True)
+        self.assertEqual(programs.cut(grep()), False)
+        (_, _, _, got), = programs.split({"run": "r1", "calls": [{**cut, "run": "r1", "n": 1}]})[0]
+        self.assertEqual(got[2:], (False,))                       # not its own: what it read of a file, not known where
+
     def test_its_calls_count_as_commands_so_its_messages_and_the_reply_come_after_them(self):
         # Chat places a message after the commands before it (heads.ts: `after`); a program's call carries its calls,
         # as a script's does, so they count each -- not the program as one, its messages put among its calls

@@ -649,6 +649,12 @@ def _python_reads_only(code: str) -> bool:
     return True
 
 
+def in_place(command: str, cwd: str) -> set:
+    """The files a command edits where they are (`sed -i`): there before it ran -- a new file in their place (sed writes
+    one and renames it over the old) is the same file changed, not one made."""
+    return {p for p, how, what in shell_changes(command, cwd)[0] if how == "changed" and str(what).startswith("sed -i")}
+
+
 def shell_changes(command: str, cwd: str):
     """What a shell command changed: [(path, how, what)] -- "write" (what: the whole new text),
     "append" (what: the text added at its end), "pairs" (what: [(old, new)], from a Python script's

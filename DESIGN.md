@@ -12686,6 +12686,46 @@ under this one is stored after its run, so its calls are on it the first time it
   latest run, so the first shows the second's calls. A harness sends results of one reply together; pairing by order
   among them would fix it, if it is ever seen.
 
+##### A program's calls in File activity (2026-12-07)
+
+Before this, File activity saw a program as one galaxia_exec call: its commands' reads and changes were put down to no
+call, and its file tools' records -- the executor's, exact -- carried ids of the executor's own (`executor-<hex>`), no
+row's, since a program's machine calls reached the executor without the `call` a harness's translation gives. Chat's
+program rows were `<galaxia_exec call id>:<n>`, an id the platform never knows (no harness sends its call's id over
+MCP but Claude Code; a Codex program call is in its exec script).
+- **One id, known where the call is made:** `<run>:<n>` (exec.ts's CALL_ID; programs.py's `call_id`). exec.ts makes a
+  machine call with `call` = that id in its arguments (any the program gave overridden; the exec_call's input
+  recorded as the program gave it), so the executor's file_touched and executor.ran carry it; programs.py's `split`
+  gives each row the same. Chat pairs them by it as it pairs any call's.
+- **Its commands, in File activity:** it follows exec_call (app.toml's watches); the feed hands a machine call as its
+  call and result (watched.py's `program_call`). A file tool's call is its executor's to record. A `run` is checked
+  as a shell call is, SETTLE after its record, over its own time (exec_call's at - took .. at): its reads against the
+  file; its changes those the watcher reported in that time and that changed in it (by modification time: a change
+  after it came back is its next calls', and a file an earlier call's executor write changed, not changed since, is
+  that call's). An output cut (KEPT_OUTPUT) is not the command's whole: its reads `unsplit`, shown whole with the
+  caveat, as a script command's whose output is not told apart.
+- **No look before it runs (accepted, the coordinator's word):** a program's calls are known only as each comes back,
+  so nothing of a command's files is looked at before it runs, as File activity does for a harness's calls at its
+  answer's end. A change is told from the lines last seen of the file: a shell edit (`sed -i`) of a file not seen
+  before shows "changed at unknown lines" -- sed writes a new file over the old, born while it ran, and a file a
+  command edits in place is taken as there before whatever its birth time says (shell.py's `in_place`), not as one
+  made. Edits through `galaxia.machine.write`/`replace` are the executor's, with their exact hunks; a file one of
+  them wrote is not seen since (its lines then unknown to File activity).
+- **Clocks:** a command's time is the platform's (exec_call's at and took), its files' times the machine's they are
+  on: taken as the same clock (a client's own File activity: the client's and the server's, NTP-close).
+- **The folder a record's event is in:** the feed's lookup of an agent's folder no longer keeps "none": a program's
+  records come before any watched event of the turn that says its folder (the call is stored with the next request),
+  and that "none" had been kept for the agent, its commands then read from no folder.
+- **Live** (a scratch home, real Claude Code on haiku started as the page starts one, its executor opened): one
+  program -- galaxia.say, machine.write a.txt, run `cat a.txt`, run `sed -i.bak ... b.txt && rm b.txt.bak`,
+  machine.read b.txt -- gave `<run>:2` the executor's created a.txt, `<run>:3` File activity's read of a.txt (lines
+  1-2, checked), `<run>:4` b.txt modified at unknown lines, `<run>:5` the executor's read of b.txt; Chat's Files
+  view showed each under its row. Before, on the same program: the executor's records under `executor-<hex>`, no
+  row's; the cat's read missing; the sed's b.txt "created", put down to the command unnamed.
+- **To come:** a Codex agent calls galaxia_exec from its exec script, and Chat splits only a top-level galaxia_exec
+  call into its program's rows (events.py): its calls' records have no row in Chat until a script's inner galaxia_exec
+  call is paired with its run too.
+
 ##### As built (33.3, 2026-12-07): the comparison
 
 **How it ran.** Step 23.0's three tasks, their prompts and checks as there (bugfix: two bugs a failing test shows;

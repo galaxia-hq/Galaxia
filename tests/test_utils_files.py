@@ -16,7 +16,7 @@ import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, befo
 from galaxia.utils.files import rules, touches as ck, watch  # noqa: E402
 from galaxia.agents.execution.harnesses.claude.transcript import tool_call  # noqa: E402
 from galaxia.utils.files.shell import (  # noqa: E402
-    opened_script, own_output, printed_output, script_calls, script_output, shell_changes, shell_reads, read_only)
+    in_place, opened_script, own_output, printed_output, script_calls, script_output, shell_changes, shell_reads, read_only)
 
 # As codex 0.164 wrote it live: its code-mode script (`exec`), and what the call gave back
 SCRIPT = ("const r = await tools.exec_command({cmd:\"printf 'one\\\\n' > notes.txt && printf 'two\\\\n' > notes.txt "
@@ -162,6 +162,17 @@ class CheckTest(unittest.TestCase):
         self.assertIn(("w", "a.py", "deleted"), got)
         self.assertNotIn(("r", "b.py", "modified"), got)                     # it only names it
         self.assertIs(got["r", "b.py", "read"]["checked"], True)              # as it was before the change
+
+    def test_a_file_sed_edits_in_place_not_looked_at_before_is_changed_not_made(self):
+        # sed -i writes a new file and renames it over the old: born while the call ran, as the watcher tells it, yet
+        # the same file changed (a program's command, not looked at before it ran: File activity's ProgramTest)
+        cmd = "sed -i.bak 's/z = 3/z = 4/' b.py && rm b.py.bak"
+        call = tool_call({"type": "tool_use", "id": "s", "name": "Bash", "input": {"command": cmd}})
+        sh(cmd + " && printf 'new\\n' > c.py", self.d)
+        got = ck.check([("s", call, "", False)], self.d, {}, {self.p("b.py"): "created", self.p("c.py"): "created"})
+        self.assertEqual({(os.path.basename(t["path"]), t["how"], t["named"]): t["detail"] for t in got},
+                         {("b.py", "modified", True): {}, ("c.py", "created", False): {"lines": ["new"]}})
+        self.assertEqual(in_place("sed -i '' -e 1d a.py; printf x > c.py; sed -n 1p b.py", self.d), {self.p("a.py")})
 
     def test_a_file_no_call_names_changed_while_they_ran_is_a_command_s_unnamed(self):
         write(self.p("out.txt"), "made\n")

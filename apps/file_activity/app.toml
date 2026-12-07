@@ -16,12 +16,12 @@ on_task = "no"
 context = true
 transcript = true
 files = true
-reads = ["model_call", "reply_part", "reply_end", "tool_call", "tool_output", "file_touched"]
+reads = ["model_call", "reply_part", "reply_end", "tool_call", "tool_output", "file_touched", "exec_call"]
 
 [context_source]
 entry = "file_activity.source:FileActivity"
 outputs = ["environment_update", "file_touched"]
 before_call = true
 texts = true
-watches = ["model_call", "reply_part", "reply_end", "tool_call", "tool_output", "file_touched"]
+watches = ["model_call", "reply_part", "reply_end", "tool_call", "tool_output", "file_touched", "exec_call"]
 default = "on"

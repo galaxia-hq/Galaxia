@@ -25,7 +25,10 @@
 // it -- records, never the conversation (galaxia/agents/model/event_types.py's EXEC_RECORDS):
 //
 //     exec_call   {run, n, tool, kind, short, input, ok, output (cut past KEPT_OUTPUT), took}: each call it made, as
-//                 it came back (n: its place among the program's calls, from 1)
+//                 it came back (n: its place among the program's calls, from 1). A machine call is made with `call`
+//                 `<run>:<n>` in its arguments (CALL_ID; any the program gave overridden, its input recorded as the
+//                 program gave it): the id its executor's records of it (file_touched, executor.ran) and the history's
+//                 row of it (knowledge/history/programs.py) share, so each is paired with its call
 //     exec_ended  {run, code_sha256, ok, exit, took, calls}: the run, once it ended -- written, and flushed, before its
 //                 answer goes back: the history reader pairs a galaxia_exec call with the latest run of its code
 //                 before its result (knowledge/history/programs.py), so the run is there when the result is
@@ -53,6 +56,8 @@ export const EXEC_TYPES: readonly EventType[] = [EXEC_CALL, EXEC_ENDED].map((nam
 }));
 /** The most of a call's output an exec_call keeps (characters), the rest said cut. */
 export const KEPT_OUTPUT = 20_000;
+/** A program's call's id (module doc: `exec_call`): its run's, and its place in it. */
+export const CALL_ID = (run: string, n: number): string => `${run}:${n}`;
 
 /** Where a run's records go (tools.ts's: its agent's channel and group), and the wait for them to be written. */
 export interface Recorder {
@@ -291,7 +296,7 @@ export class Programs {
       if (inFlight >= limits.inFlight)
         return refused(`${tool}: a program may have ${limits.inFlight} calls in flight at most`);
       inFlight += 1;
-      call(tool, given, calls.signal)
+      call(tool, listed.get(tool)?.kind === "machine" ? { ...given, call: CALL_ID(run, n) } : given, calls.signal)
         .then((result) => {
           recorded(n, tool, given, !result.isError, resultText(result), since);
           send({ id, result });

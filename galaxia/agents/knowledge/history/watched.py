@@ -16,7 +16,11 @@ not the call's own, marked `own: false`: shell.py's `own_output`).
       .read_before(db, group, agent, before, types, limit)   one agent's newest rows before a row (a source's look back)
       .belongs(group, agent)    whether an agent is of a group
 
-Each event: {db, row, type, at, agent, group, cwd, harness, properties, parts, payload (a record's), script?}."""
+A galaxia_exec program's machine call (its `exec_call` record) comes with the call and its result as parts
+(`program`: `program_call`), its id the one its executor's records carry, for File activity to check its command.
+
+Each event: {db, row, type, at, agent, group, cwd, harness, properties, parts, payload (a record's), script?,
+program?}."""
 
 import json
 import os
@@ -35,6 +39,8 @@ from galaxia.agents import log as agent_log
 from galaxia.core import home as paths
 from galaxia.agents.knowledge.agents import placement
 from galaxia.agents.knowledge.history import parts as view_parts
+from galaxia.agents.knowledge.history import programs
+from galaxia.agents.model import event_types
 from galaxia.agents.model.agent import GroupId
 from galaxia.core.log import query
 from galaxia.utils.files.shell import own_output
@@ -56,6 +62,24 @@ def script_of(rules: harnesses.Harness, call: Dict[str, Any],
              "result": None if got is None else {"text": got[0], "error": bool(got[1]),
                                                  **({} if own_output(got) else {"own": False})}}
             for iid, name, inp, got in inner or [] if message_types.said(name, inp) is None], printed
+
+
+def program_call(call: Dict[str, Any], stored: Optional[float]) -> Optional[Dict[str, Any]]:
+    """A galaxia_exec program's machine call (its exec_call record, `call`; `stored`, when the record was) as a reader of
+    plain parts has a call and its result: {call: a call part, result: a result part -- its id `<run>:<n>`, the one its
+    executor's records of it carry (programs.py's `call_id`) --, began, at: from when to when it ran}; a cut output not
+    the call's own (`own`: false). None: no machine call's (an app's tool, the platform's)."""
+    if call.get("kind") != "machine":
+        return None
+    given_at, given_took = call.get("at"), call.get("took")
+    at: Optional[float] = float(given_at) if isinstance(given_at, (int, float)) else stored
+    took = float(given_took) if isinstance(given_took, (int, float)) else 0.0
+    cid = programs.call_id(call)
+    return {"call": {"kind": "call", "id": cid, "name": str(call.get("tool") or ""), "input": call.get("input"),
+                     "action": None, "view": programs.view(call)},
+            "result": {"kind": "result", "id": cid, "text": programs.shown(call), "error": not call.get("ok"),
+                       **({"own": False} if programs.cut(call) else {})},
+            "began": None if at is None else at - took, "at": at}
 
 
 class Feed:
@@ -202,8 +226,9 @@ class Feed:
             r = conn.execute("SELECT p_cwd FROM events WHERE ifnull(p_channel, '') = ? AND p_cwd IS NOT NULL "
                              "ORDER BY row_id DESC LIMIT 1", (channel,)).fetchone()
             got = r[0] if r else None
-        with self.lock:
-            self.cwds[key] = got
+        if got is not None:                    # none yet (its first watched event before any that says its folder --
+            with self.lock:                    # a program's records, before the call stored with the next request):
+                self.cwds[key] = got           # looked for again next time
         return got
 
     def _harness(self, conn: sqlite3.Connection, db: str, channel: str, typ: str, payload: Any) -> Optional[str]:
@@ -232,6 +257,10 @@ class Feed:
         out: Dict[str, Any] = {"db": db, "row": r["row_id"], "type": typ, "at": agent_log.seconds(r["inserted_at"]), "agent": channel,
                "group": group, "cwd": cwd, "harness": harness, "properties": properties, "parts": parts,
                "payload": payload}
+        if typ == event_types.EXEC_CALL and is_object(payload):
+            ran = program_call(payload, out["at"])
+            if ran is not None:
+                out["program"] = ran
         rules = harnesses.get(kept_agents.harness_of(harness))
         for p in parts:
             if p.get("kind") == "call" and p.get("calls") and p.get("id"):

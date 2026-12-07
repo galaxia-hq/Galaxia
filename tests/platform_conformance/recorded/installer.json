@@ -140,7 +140,7 @@
        "tools": [],
        "tokens": "<tokens>",
        "can": [
-        "reading these events of the gatherer: model_call, reply_part, reply_end, tool_call, tool_output, file_touched",
+        "reading these events of the gatherer: model_call, reply_part, reply_end, tool_call, tool_output, file_touched, exec_call",
         "reading files in its agents' folders",
         "reading what the agents attached to it say and do (their transcript, as the platform shows it)",
         "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
@@ -544,7 +544,7 @@
        "tools": [],
        "tokens": "<tokens>",
        "can": [
-        "reading these events of the gatherer: model_call, reply_part, reply_end, tool_call, tool_output, file_touched",
+        "reading these events of the gatherer: model_call, reply_part, reply_end, tool_call, tool_output, file_touched, exec_call",
         "reading files in its agents' folders",
         "reading what the agents attached to it say and do (their transcript, as the platform shows it)",
         "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
@@ -1061,7 +1061,7 @@
        "tools": [],
        "tokens": "<tokens>",
        "can": [
-        "reading these events of the gatherer: model_call, reply_part, reply_end, tool_call, tool_output, file_touched",
+        "reading these events of the gatherer: model_call, reply_part, reply_end, tool_call, tool_output, file_touched, exec_call",
         "reading files in its agents' folders",
         "reading what the agents attached to it say and do (their transcript, as the platform shows it)",
         "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
@@ -1944,7 +1944,7 @@
        "tools": [],
        "tokens": "<tokens>",
        "can": [
-        "reading these events of the gatherer: model_call, reply_part, reply_end, tool_call, tool_output, file_touched",
+        "reading these events of the gatherer: model_call, reply_part, reply_end, tool_call, tool_output, file_touched, exec_call",
         "reading files in its agents' folders",
         "reading what the agents attached to it say and do (their transcript, as the platform shows it)",
         "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
@@ -2592,7 +2592,7 @@
        "tools": [],
        "tokens": "<tokens>",
        "can": [
-        "reading these events of the gatherer: model_call, reply_part, reply_end, tool_call, tool_output, file_touched",
+        "reading these events of the gatherer: model_call, reply_part, reply_end, tool_call, tool_output, file_touched, exec_call",
         "reading files in its agents' folders",
         "reading what the agents attached to it say and do (their transcript, as the platform shows it)",
         "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
@@ -2998,7 +2998,7 @@
        "tools": [],
        "tokens": "<tokens>",
        "can": [
-        "reading these events of the gatherer: model_call, reply_part, reply_end, tool_call, tool_output, file_touched",
+        "reading these events of the gatherer: model_call, reply_part, reply_end, tool_call, tool_output, file_touched, exec_call",
         "reading files in its agents' folders",
         "reading what the agents attached to it say and do (their transcript, as the platform shows it)",
         "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
@@ -3474,7 +3474,7 @@
        "tools": [],
        "tokens": "<tokens>",
        "can": [
-        "reading these events of the gatherer: model_call, reply_part, reply_end, tool_call, tool_output, file_touched",
+        "reading these events of the gatherer: model_call, reply_part, reply_end, tool_call, tool_output, file_touched, exec_call",
         "reading files in its agents' folders",
         "reading what the agents attached to it say and do (their transcript, as the platform shows it)",
         "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
@@ -3955,7 +3955,7 @@
        "tools": [],
        "tokens": "<tokens>",
        "can": [
-        "reading these events of the gatherer: model_call, reply_part, reply_end, tool_call, tool_output, file_touched",
+        "reading these events of the gatherer: model_call, reply_part, reply_end, tool_call, tool_output, file_touched, exec_call",
         "reading files in its agents' folders",
         "reading what the agents attached to it say and do (their transcript, as the platform shows it)",
         "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
@@ -4385,7 +4385,7 @@
        "tools": [],
        "tokens": "<tokens>",
        "can": [
-        "reading these events of the gatherer: model_call, reply_part, reply_end, tool_call, tool_output, file_touched",
+        "reading these events of the gatherer: model_call, reply_part, reply_end, tool_call, tool_output, file_touched, exec_call",
         "reading files in its agents' folders",
         "reading what the agents attached to it say and do (their transcript, as the platform shows it)",
         "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
@@ -4909,7 +4909,7 @@
        "tools": [],
        "tokens": "<tokens>",
        "can": [
-        "reading these events of the gatherer: model_call, reply_part, reply_end, tool_call, tool_output, file_touched",
+        "reading these events of the gatherer: model_call, reply_part, reply_end, tool_call, tool_output, file_touched, exec_call",
         "reading files in its agents' folders",
         "reading what the agents attached to it say and do (their transcript, as the platform shows it)",
         "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
@@ -5533,7 +5533,7 @@
        "tools": [],
        "tokens": "<tokens>",
        "can": [
-        "reading these events of the gatherer: model_call, reply_part, reply_end, tool_call, tool_output, file_touched",
+        "reading these events of the gatherer: model_call, reply_part, reply_end, tool_call, tool_output, file_touched, exec_call",
         "reading files in its agents' folders",
         "reading what the agents attached to it say and do (their transcript, as the platform shows it)",
         "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"

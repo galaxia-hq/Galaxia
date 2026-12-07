@@ -8,10 +8,15 @@ chat_say calls (`galaxia.say`) as the agent's messages, at the result's place.
                                      the run of the galaxia_exec call given `given` (its input) whose result is row
                                      `row`: the latest exec_ended in `channel` before it whose code_sha256 is its code's,
                                      with its exec_call records in their order -- {run, ended, calls}; None where none
-    split(run, call_id)              (ran, views, said): its calls but chat_say as a script's calls ([(id, name, input,
+    split(run)                       (ran, views, said): its calls but chat_say as a script's calls ([(id, name, input,
                                      (its output, failed))], and each one's {name, input, action, view}), and its
                                      chat_say calls as the agent's messages ([(type, words)]), in their order
+    call_id(call)                    an exec_call's id, `<run>:<n>` (exec.ts's CALL_ID): the one its row has here, and
+                                     its executor's records of it (file_touched, executor.ran) -- so each is paired with
+                                     it, whichever harness's agent ran the program, and wherever its call was (a Codex
+                                     script's)
     view(call), shown(call)          an exec_call's view and output as a harness's own tool's (a command, a file)
+    cut(call)                        whether its output was cut (exec.ts's KEPT_OUTPUT): not the call's whole output
 
 The pairing: the platform writes a run's exec_ended -- and flushes it -- before the program's answer goes back to the
 harness, so a call's run is always before its result, in the agent's own channel. Two runs of the same code (a retry):
@@ -21,6 +26,7 @@ is never read.
 
 import hashlib
 import json
+import re
 import sqlite3
 from typing import Any, Dict, List, Optional, Tuple, cast
 
@@ -128,8 +134,22 @@ def shown(call: Dict[str, Any]) -> str:
     return output
 
 
-def split(run: Dict[str, Any], call_id: Any) -> Tuple[List[Tuple[Any, ...]], List[Dict[str, Any]], List[Tuple[str, str]]]:
-    """A run's calls (module doc): (ran, views, said)."""
+def call_id(call: Dict[str, Any]) -> str:
+    """An exec_call's id (module doc): `<run>:<n>`."""
+    return f"{call.get('run')}:{call.get('n')}"
+
+
+#: What exec.ts's `kept` puts after an exec_call's output it cut.
+CUT = re.compile(r"\n\.\.\. \[\d+ characters cut\] \.\.\.$")
+
+
+def cut(call: Dict[str, Any]) -> bool:
+    return bool(CUT.search(str(call.get("output") or "")))
+
+
+def split(run: Dict[str, Any]) -> Tuple[List[Tuple[Any, ...]], List[Dict[str, Any]], List[Tuple[str, str]]]:
+    """A run's calls (module doc): (ran, views, said) -- an output cut (`cut`) said not the call's own, as a script's
+    command's is where it is not told apart (galaxia/utils/files/shell.py's `own_output`)."""
     ran: List[Tuple[Any, ...]] = []
     views: List[Dict[str, Any]] = []
     said: List[Tuple[str, str]] = []
@@ -140,6 +160,6 @@ def split(run: Dict[str, Any], call_id: Any) -> Tuple[List[Tuple[Any, ...]], Lis
         if spoken is not None:
             said.append(spoken)
             continue
-        ran.append((f"{call_id}:{c.get('n')}", name, given, (shown(c), not c.get("ok"))))
+        ran.append((call_id(c), name, given, (shown(c), not c.get("ok")) + ((False,) if cut(c) else ())))
         views.append({"name": name, "input": given, "action": None, "view": view(c)})
     return ran, views, said

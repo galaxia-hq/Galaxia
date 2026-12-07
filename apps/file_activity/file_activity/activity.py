@@ -24,8 +24,20 @@ call of the agent's own that edits files (an edit, a write, a patch: Codex's app
 reach the executor without the call's id) in an answer during which the executor recorded files for it is the
 executor's to record: it is not recorded here too (EDITS) -- here it would be found a second time, or, the executor on
 another machine, as touching nothing.
+
+A galaxia_exec program's calls (DESIGN.md, "Step 33") are the platform's records (`exec_call`), each as it came back,
+with the id its executor's records of it carry, `<run>:<n>` (PROGRAM_CALL; the feed hands each machine call as its call
+and result: `program`). A file tool's (read, write, replace, grep, glob) is its executor's to record, exactly. A command
+(`run`), which its executor does not record, is checked here as a shell call is, over its own time (`program_ran`) --
+with no look at its files before it ran, its calls being known only as each comes back: what it changed is told from
+the watcher and the lines last seen of the file (a file a program's file tool wrote: not seen since), only what changed
+while it ran (`_theirs`: a write of the program's file tool just before it, reported late; `_after`: a change after it
+came back, its next calls'). Its output cut (the record's) is not its whole: its reads unsplit. Its times are the
+platform's (exec_call's at and took), its files' the machine's they are on: the two clocks taken as the same.
 """
+import os
 import queue
+import re
 import threading
 import time
 from collections import OrderedDict
@@ -46,6 +58,9 @@ SWITCH_SPAN, SWITCH_WAIT = 180.0, 2.0   # in its first SWITCH_SPAN seconds, what
                                         # update from the hook to this app): a call they record is not recorded again
 APP = "file_activity"       # this app's name: a `file_touched` another app put in is an executor's (module doc)
 EDITS = (Shape.EDIT, Shape.WRITE, Shape.PATCH)   # the calls an executor's records stand for (module doc)
+CHANGES = ("created", "modified", "deleted")     # a record's `how` that changes its file
+#: A galaxia_exec program's call's id (the platform's exec.ts's CALL_ID): its run's, and its place in it.
+PROGRAM_CALL = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:\d+$")
 
 
 #: What a call did to a file, as the event that records it (`file_touched`): the hook's record, its id the same, so
@@ -83,6 +98,8 @@ class Activity:
         self.recorded = _Kept()                                     # call ids with records already
         self.executed: Dict[str, float] = {}                        # channel -> when an executor last recorded for it
         self.seen: "OrderedDict[str, List[str]]" = OrderedDict()
+        self.ended = _Kept()                                        # a program's call's id -> when it came back
+        self.wrote = _Kept()                                        # a program's call's id -> what its executor wrote
         self.checks: "queue.Queue" = queue.Queue()                  # checks, done one at a time in the order due
         threading.Thread(target=self._checking_in_order, name="files-check", daemon=True).start()
 
@@ -124,6 +141,17 @@ class Activity:
             if props.get("app") and props.get("app") != APP:        # an executor's (module doc)
                 with self.lock:
                     self.executed[channel] = max(self.executed.get(channel, 0.0), e.get("at") or time.time())
+                    path = payload.get("path")
+                    if isinstance(cid, str) and PROGRAM_CALL.match(cid) and payload.get("how") in CHANGES \
+                            and isinstance(path, str):                  # a program's file tool's change: the lines
+                        self.wrote.keep(cid, self.wrote.get(cid, frozenset()) | {path})   # last seen of it, no more
+                        self.seen.pop(path, None)
+        elif typ == "exec_call":
+            ran = e.get("program")
+            if isinstance(ran, dict) and isinstance(ran.get("at"), (int, float)):
+                with self.lock:
+                    self.ended.keep(ran["call"]["id"], ran["at"])
+                self.program_ran(channel, e.get("group"), cwd, ran)
         elif typ == "reply_part":
             answer = str(props.get("answer_id") or "")
             key = (channel, answer)
@@ -161,6 +189,53 @@ class Activity:
             for p in e.get("parts") or []:
                 if p.get("kind") == "call" and p.get("id"):
                     results[channel]["calls"][p["id"]] = p
+
+    # -- a galaxia_exec program's commands
+
+    def program_ran(self, channel: str, group: Optional[str], cwd: Optional[str], ran: dict) -> None:
+        """A program's machine call came back (the feed's `program`: its call and result, from when to when it ran): a
+        command checked SETTLE after, as a shell call is, over its own time -- no look at its files before it ran (its
+        calls are known only as each comes back): what it changed is told from the watcher and the lines last seen. A
+        file tool's call (a read, a write, an edit, a search) is its executor's to record (module doc)."""
+        call = ToolCall.of(ran["call"])
+        if (call.view or {}).get("shape") != Shape.SHELL or not call.id or not isinstance(ran.get("began"), (int, float)):
+            return
+        res = ran.get("result") or {}
+        text = None if res.get("own") is False else str(res.get("text") or "")     # cut: its reads unsplit
+        run, _, n = call.id.rpartition(":")
+        opened = {"at": ran["began"], "was": {}, "run": run, "n": int(n) if n.isdigit() else 0, "ended": ran["at"]}
+        self.checks.put((ran["at"] + SETTLE, (channel, group, cwd, [(call.id, call, text, bool(res.get("error")))],
+                                              opened, ran["at"])))
+
+    def _theirs(self, opened: dict) -> set:
+        """The files an earlier call of the same program had its executor write, not changed since that call came back
+        (by their modification time): not the command's, though the watcher may report them in its time -- a write
+        just before it, reported late."""
+        out = set()
+        with self.lock:
+            wrote = [(self.wrote.get(f"{opened['run']}:{m}"), self.ended.get(f"{opened['run']}:{m}"))
+                     for m in range(1, opened["n"])]
+        for paths, ended in wrote:
+            for path in paths or ():
+                try:
+                    if ended is not None and os.stat(path).st_mtime <= ended + LAG:
+                        out.add(path)
+                except OSError:
+                    continue
+        return out
+
+    @staticmethod
+    def _after(watched: dict, ended: float) -> set:
+        """The files changed after a program's command came back (by their modification time): its next calls',
+        reported in the time its check waits for reports (SETTLE)."""
+        out = set()
+        for path in watched:
+            try:
+                if os.stat(path).st_mtime > ended + LAG:
+                    out.add(path)
+            except OSError:
+                continue
+        return out
 
     # -- an answer's end, and its calls' results
 
@@ -362,6 +437,9 @@ class Activity:
         """What the calls did to files (touches.check), the changes the watcher saw from when the answer began to
         `until` among them; the lines of each file they touched kept, as now seen (the hook's own rules, as were)."""
         watched = self.watcher.between(opened["at"], until) if opened and self.watcher is not None else {}
+        if opened and "run" in opened:                    # a program's command: only what changed while it ran
+            for path in self._theirs(opened) | self._after(watched, opened["ended"]):
+                watched.pop(path, None)
         was = dict(opened["was"]) if opened else {}
         for path, look in list(was.items()):
             if look is None or look.mtime < opened["at"] - LAG:

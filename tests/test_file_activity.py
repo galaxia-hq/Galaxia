@@ -10,6 +10,7 @@ import tempfile
 import threading
 import time
 import unittest
+import uuid
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -432,6 +433,102 @@ class ActivityTest(unittest.TestCase):
         got = run.touches(2)
         self.assertIn(("w", "memory.md", "created"), got)
         self.assertNotIn(("r", "session.jsonl", "modified"), got)
+
+
+class Watched:
+    """A stand-in for the watcher: the changes a test says it reported, at the times it says."""
+
+    def __init__(self):
+        self.changes = []
+
+    def watch(self, cwd):
+        pass
+
+    def between(self, t0, t1):
+        return {p: how for when, p, how in self.changes if t0 <= when <= t1}
+
+    def close(self):
+        pass
+
+
+class ProgramTest(unittest.TestCase):
+    """A galaxia_exec program's calls, as the platform records them (`exec_call`), each with the id its executor's records
+    carry (`<run>:<n>`): its commands checked here, its file tools left to its executor -- on real files."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.d = os.path.realpath(self.tmp.name)
+        self.run_id = str(uuid.uuid4())
+        self.seen = Watched()
+        self.r = Run(self.d, watcher=self.seen)
+
+    def ran(self, n, tool, given, output, took=0.05, kind="machine", short="run", ok=True):
+        """The record of a program's call `n`, as exec.ts writes it once it came back, as the feed hands it."""
+        at = time.time()
+        payload = {"run": self.run_id, "n": n, "tool": tool, "kind": kind, "short": short, "input": given, "ok": ok,
+                   "output": output, "took": took, "at": at}
+        e = self.r.event("exec_call", payload=payload)
+        e["program"] = watched.program_call(payload, at)
+        self.r.a.take([e])
+        return at
+
+    def executor_wrote(self, n, path, how="created"):
+        self.r.a.take([self.r.event("file_touched", payload={"call": f"{self.run_id}:{n}", "path": path, "how": how,
+                                                             "checked": True, "named": True, "detail": {}},
+                                    properties={"app": "executor", "call_id": f"{self.run_id}:{n}"})])
+
+    def records(self, n):
+        until(lambda: len({e["payload"]["call"] for e in self.r.records}) >= n)
+        time.sleep(0.4)
+        return {(e["payload"]["call"].rpartition(":")[2], os.path.basename(e["payload"]["path"] or "-"),
+                 e["payload"]["how"]): (e["payload"]["checked"], e["payload"]["detail"]) for e in self.r.records}
+
+    def test_its_commands_reads_and_changes_by_its_calls_ids_its_file_tools_left_to_its_executor(self):
+        a, b, c = (os.path.join(self.d, f) for f in ("a.txt", "b.txt", "c.txt"))
+        write(b, "one\ntwo\n")
+        write(c, "see\n")
+        self.r.a.seen[b] = ["one", "two"]                                    # b.txt as last seen
+        write(a, "hello\nthere\n")                                          # 1: the executor's write
+        self.executor_wrote(1, a)
+        self.ran(1, "executor_write", {"path": "a.txt", "content": "hello\nthere\n"}, '{"ok": true}', short="write")
+        self.ran(2, "executor_run", {"command": "cat c.txt"}, json.dumps({"output": "see\n", "code": 0}))
+        self.ran(3, "chat_say", {"text": "Editing b.", "type": "progress_update"}, "Shown.", kind="platform", short=None)
+        began = time.time()
+        sh("sed -i.bak 's/two/TWO/' b.txt && rm b.txt.bak", self.d)          # 4: a command that changes b.txt
+        self.seen.changes += [(began + 0.01, a, "created"),                  # (the write, reported late, in its time)
+                              (began + 0.02, b, "modified")]
+        time.sleep(0.05)
+        self.ran(4, "executor_run", {"command": "sed -i.bak 's/two/TWO/' b.txt && rm b.txt.bak"},
+                 json.dumps({"output": "", "code": 0}), took=time.time() - began)
+        time.sleep(0.05)
+        sh("printf 'new\\n' > d.txt", self.d)                               # 5: the next command, right after
+        self.seen.changes.append((time.time(), os.path.join(self.d, "d.txt"), "created"))
+        self.ran(5, "executor_run", {"command": "printf 'new\\n' > d.txt"}, json.dumps({"output": "", "code": 0}))
+        got = self.records(3)
+        self.assertEqual(got[("2", "c.txt", "read")], (True, {"lines": [[1, ["see"]]]}))
+        self.assertEqual(got[("4", "b.txt", "modified")][1]["hunks"][0]["new"], ["TWO"])
+        self.assertIn(("5", "d.txt", "created"), got)
+        self.assertEqual({k for k in got if k[0] in ("1", "3")}, set())     # the executor's and chat_say's: none here
+        self.assertEqual({k for k in got if k[0] == "4"}, {("4", "b.txt", "modified")})   # not the write before it,
+                                                                                         # nor the next command's
+
+    def test_a_sed_edit_of_a_file_not_seen_before_changed_at_unknown_lines(self):
+        b = os.path.join(self.d, "b.txt")
+        write(b, "one\ntwo\n")
+        began = time.time()
+        sh("sed -i.bak 's/two/TWO/' b.txt && rm b.txt.bak", self.d)          # a new file in its place: born now
+        self.seen.changes.append((began + 0.01, b, "created"))
+        time.sleep(0.03)
+        self.ran(1, "executor_run", {"command": "sed -i.bak 's/two/TWO/' b.txt && rm b.txt.bak"},
+                 json.dumps({"output": "", "code": 0}), took=time.time() - began)
+        self.assertEqual(self.records(1), {("1", "b.txt", "modified"): (None, {})})   # no look before it: no lines
+
+    def test_a_command_s_output_cut_is_not_its_whole_its_reads_unsplit(self):
+        a = os.path.join(self.d, "a.txt")
+        write(a, "x" * 30 + "\n")
+        self.ran(1, "executor_run", {"command": "cat a.txt"}, '{"output": "xxxxxxxxxx\n... [40 characters cut] ...')
+        self.assertEqual(self.records(1), {("1", "a.txt", "read"): (None, {"unsplit": True})})
 
 
 class ChangedTest(unittest.TestCase):

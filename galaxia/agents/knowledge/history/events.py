@@ -272,7 +272,7 @@ def _read(typ: str, parts: List[Dict[str, Any]], properties: Dict[str, Any], tex
                 # after it ran): its calls as a script's, so a reader counts them as it counts a script's
                 run = programs.run_of(calls.conn, calls.channel, row, p.get("input"))
                 if run is not None:
-                    ran, views, _ = programs.split(run, p.get("id"))
+                    ran, views, _ = programs.split(run)
                     if views:
                         p["calls"] = views
             p["label"] = readings.label(p, "")
@@ -293,7 +293,7 @@ def _read(typ: str, parts: List[Dict[str, Any]], properties: Dict[str, Any], tex
                 # calls the agent's messages, here at its result (programs.py)
                 run = programs.run_of(calls.conn, calls.channel, row, started.get("input"))
                 if run is not None:
-                    ran, views, said = programs.split(run, p["id"])
+                    ran, views, said = programs.split(run)
                     started = dict(started)                      # (the kept call left as it was)
                     started["calls"], started["ran"] = views, ran
                     if said:                                     # (no call's id: no call of the agent's own said it)

@@ -45,7 +45,7 @@ from typing import Any
 
 from galaxia.utils.files import rules
 from galaxia.utils.files.shell import (GLOB, GREP_PATH_LINE, READ_LINE, _expand, _patch_files, _path, resolve_path, simple_commands,
-                       read_only, shell_changes, shell_reads)
+                       in_place, read_only, shell_changes, shell_reads)
 
 
 class Shape:
@@ -560,12 +560,18 @@ def check(calls: List[Tuple[str, ToolCall, Optional[str], bool]], cwd: Optional[
     says = {cid: _writes(call, cwd) for cid, call, _, _ in calls}
     changes: Dict[str, Tuple[str, dict]] = {}
     watched = {p: "modified" if how == "created" and p in seen else how for p, how in watched.items()}   # seen before
+    edited: set = set()                                     # the files a command edits where they are (sed -i):
+    for _, call, _, _ in calls:                             # there before, whatever their birth says
+        if (call.view or {}).get("shape") == Shape.SHELL:
+            command, here = _shell(call, cwd)
+            edited |= in_place(command, here or "")
     for path in list(was) + [p for p in watched if p not in was]:
         got = None
         if path in was:
             got = created(path) if was[path] is None else change(path, was[path])
         if not got and path in watched:                     # not looked at before -- or after it changed:
-            how = "modified" if was.get(path) is not None and watched[path] == "created" else watched[path]
+            how = "modified" if (was.get(path) is not None or path in edited) and watched[path] == "created" \
+                else watched[path]
             got = change(path, None, seen.get(path), watched=how)   # (a call run as it streamed in): there before,
                                                                      # it was not created
         if got and ags(path) and not any(path in s for s in says.values()):
