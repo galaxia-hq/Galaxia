@@ -243,7 +243,8 @@ export async function closeTaskHere(k: string): Promise<void> {
 }
 /** An item CLOSED FROM THE LIST -- an actor, an app: its row's ×, its rail tile's, its task's card's -- or a whole task
  * (its row's ×: no `item`), task `k`'s: closed in the screen tabs too, before it is closed itself, as there a tab's × or
- * a panel's would. A task of its own (a lone actor, a lone app), or the whole task, out of the tab holding it (tabs.ts's
+ * a panel's would. A task of its own (a lone actor, a lone app), the whole task, or the one item a task shows (an actor
+ * and its own executor, which has no panel: every agent started since step 25), out of the tab holding it (tabs.ts's
  * `closed`): that tab closed if it held nothing else (the tab shown: the next shown; the only one, emptied), else the
  * task out of it -- the tab shown's, its panels closed here, as its card head's × does (closeTaskHere). An actor of a task
  * with others: its pane closed, as its pane's × does (closeHerePane: this page's own), and left out of its task as kept
@@ -251,7 +252,7 @@ export async function closeTaskHere(k: string): Promise<void> {
 export async function closedInTabs(k: string | null, item: string | null = null): Promise<void> {
   if (!workPlacer || !k || snap()) return;
   const { group: g, id } = parseKey(k);
-  if (item === null || id === item) return workPlacer.tabs.closed(k, () => closeTaskHere(k));
+  if (item === null || id === item || onlyShown(g, id, item)) return workPlacer.tabs.closed(k, () => closeTaskHere(k));
   if (H.isAppItem(item)) return;
   for (const p of [...actorPanes()])
     if (isAt([p.g, p.c], g, item)) {
@@ -260,6 +261,15 @@ export async function closedInTabs(k: string | null, item: string | null = null)
     }
   if (isAt(state.selected, g, item) && !isAway()) await closeHerePane();
   forgetActor(k, item);
+}
+/** Whether `item` is all task `id` of `g` shows: none of its other actors open, none of its apps with a panel (an agent's
+ * own executor has none) -- its task closed with it, not left in its tab showing nothing. */
+function onlyShown(g: string, id: string, item: string): boolean {
+  const n = taskNumber(id),
+    gg = gathererNamed(g);
+  if (n === null || !gg) return false;
+  const others = [...H.taskActors(gg, n).map((a) => a.channel), ...H.taskApps(gg, n).map((o) => H.appItem(o.id))];
+  return others.every((x) => x === item);
 }
 /** A new tab, empty ("+" on the tabs' bar): the tasks shown kept as they are (the tab left keeps them), their panes and
  * panels closed, this page's own pane out of sight till a task is opened in it (clearPlan, rendered). */
