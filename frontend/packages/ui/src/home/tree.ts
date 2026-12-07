@@ -90,7 +90,8 @@ export const appsNotified = (ctx: Ctx, g: Group, inside?: number | null): number
       }).length;
 
 /** What a folder holds, its folders' too: how many actors wait on the reader, stopped on an error, run, are idle; how
- * many apps have a notification; how many actors are open, saved (closed), closed. */
+ * many apps have a notification; how many actors are open, saved (closed), closed. The coordinator agents over it and
+ * over its folders are counted too, as the top bar counts them (`totals`): in every state but idle. */
 export interface Tally {
   asking: number;
   error: number;
@@ -112,8 +113,13 @@ export function folderTally(ctx: Ctx, g: Group, id: number | null): Tally {
     saved: 0,
     closed: 0,
   };
-  for (const a of actorsWithin(ctx, g, id)) {
+  const crews = g.agents.filter((a) => {
+    const box = isCoordinator(a) ? crewBox(a) : null;
+    return box !== null && box !== undefined && within(ctx, g.name, box, id);
+  });
+  for (const a of [...actorsWithin(ctx, g, id), ...crews]) {
     const group = groupOf(ctx, g, a);
+    if (group === "Idle" && isCoordinator(a)) continue;
     if (group === "Saved") t.saved++;
     else if (group === "Closed") t.closed++;
     else t.open++;

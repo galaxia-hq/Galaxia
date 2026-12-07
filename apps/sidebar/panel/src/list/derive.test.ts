@@ -176,6 +176,21 @@ describe("folders", () => {
   it("counts what a folder holds, its folders' too", () => {
     expect(folderTally(ctx, g, 1)).toMatchObject({ open: 1, closed: 1, idle: 1, saved: 0 });
   });
+  it("counts the coordinator agents over a folder and its folders, as the top bar does (one at rest not)", () => {
+    const over = (ch: string, at: string, status: string) => actor("g", ch, { role: "coordinator", over: at, status });
+    const crewed = gatherer("g", [
+      a1,
+      over("k1", "folder:1", "running"),
+      over("k2", "folder:2", "asking"),
+      over("k3", "folder:3", "running"), // over another folder
+      actor("g", "k4", { role: "coordinator", status: "running" }), // over the group
+    ]);
+    const c = ctxOf({ ...ctx.home, gatherers: [crewed] });
+    expect(folderTally(c, crewed, 1)).toMatchObject({ open: 3, running: 1, asking: 1, idle: 1 });
+    expect(folderTally(c, crewed, 2)).toMatchObject({ open: 2, running: 0, asking: 1, idle: 1 });
+    const resting = gatherer("g", [a1, over("k1", "folder:1", "idle")]);
+    expect(folderTally(ctxOf({ ...ctx.home, gatherers: [resting] }), resting, 1)).toMatchObject({ open: 1, idle: 1 });
+  });
   it("lists a box's open actors newest first, then its saved and closed ones latest first", () => {
     const top = boxGroups(ctx, g, null);
     expect(top.map(([name, list]) => [name, list.map((x) => x.channel)])).toEqual([
