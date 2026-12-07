@@ -16,6 +16,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 from galaxia.agents.execution.harnesses import AnswerError, Codex  # noqa: E402
 import typed_asks  # noqa: E402
 from galaxia.agents.execution.harnesses.claude import ClaudeCode  # noqa: E402

@@ -15,6 +15,7 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 import galaxia  # noqa: E402,F401 - this checkout's galaxia_app first (galaxia/sdk)
 from galaxia_app import (Caller, GalaxiaError, Gone, Instance, Invalid, NotFound, Refused, Response, Stream,  # noqa: E402
                          ToolResult, definition)

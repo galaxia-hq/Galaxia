@@ -7,6 +7,7 @@ import json
 import os
 import random
 import sqlite3
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 from joined import joined  # noqa: E402
 import sys
 import tempfile

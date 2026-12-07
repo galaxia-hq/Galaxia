@@ -9,6 +9,7 @@ from types import SimpleNamespace
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, REPO)
 
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 from context_lines import Requests, Typed  # noqa: E402
 from galaxia.agents.execution.model_calls.hook import ProxyHook  # noqa: E402
 

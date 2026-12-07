@@ -471,6 +471,10 @@ paths = ["tests/web_home.py", "tests/apps/", "tests/_suite_home/"]
 tests = ["pw:frontend/compositor/e2e/*.spec.ts"]               # the browser tests' home, its test apps
 
 [[support]]
+paths = ["tests/__init__.py"]
+tests = ["py:test_suite_home"]                                 # a test module run by name from the root: its guard
+
+[[support]]
 paths = ["tests/platform_apps/", "tests/first_party_apps/"]
 tests = ["pw:frontend/compositor/e2e/platform-*.spec.ts"]       # the platform project's home (playwright.config.ts)
 

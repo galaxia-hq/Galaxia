@@ -21,6 +21,7 @@ from contextlib import redirect_stderr, redirect_stdout
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 from galaxia.agents.execution import harnesses  # noqa: E402
 from galaxia.agents.execution.harnesses.base import Box  # noqa: E402
 from galaxia.cli import actors as cli  # noqa: E402

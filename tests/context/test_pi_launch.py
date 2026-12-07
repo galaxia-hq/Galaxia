@@ -5,6 +5,7 @@ import json
 import os
 import unittest
 
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 from galaxia.agents.execution.harnesses.pi import launcher as pi
 from cli_home import Home
 

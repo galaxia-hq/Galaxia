@@ -15,6 +15,7 @@ import tempfile
 import unittest
 from unittest import mock
 
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 from galaxia.cli import config, main
 from galaxia.agents.execution import harnesses
 from galaxia.agents.execution.harnesses import launching

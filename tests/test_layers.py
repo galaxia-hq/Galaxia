@@ -59,6 +59,7 @@ kept to what is still true and only shrinks.
 import ast
 import os
 import unittest
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WIRE = "galaxia.agents.protocols.agent_api"     # AgentAPI's wire types, generated: knowledge, the service map to them

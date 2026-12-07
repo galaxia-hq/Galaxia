@@ -12,6 +12,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 from galaxia.agents.context.policies.toolkit import segmentation, summarize
 from galaxia.agents.context.policies.toolkit.history import Entry, Turn
 from galaxia.agents.knowledge.history.parts import parts

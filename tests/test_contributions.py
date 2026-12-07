@@ -11,6 +11,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 from galaxia.agents.execution import harnesses  # noqa: E402
 from galaxia.agents.protocols.agent_api import Contributions, Hook, ToolServer  # noqa: E402
 from galaxia.agents.service import handlers as agent_side  # noqa: E402

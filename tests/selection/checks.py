@@ -1,12 +1,15 @@
 """The map's own checks (tests/test_selection.py runs them; `python -m tests.selection check` says them): what is
-wrong with parts.toml against the repository as it is."""
+wrong with parts.toml against the repository as it is -- and with the test modules the map runs: each must import the
+suite's guard first."""
 
+import ast
 import fnmatch
 import os
+import sys
 from typing import Dict, List
 
 from .model import Map, matches_any
-from .found import SPEC_DIRS, untagged
+from .found import SPEC_DIRS, python_modules, untagged
 from .plan import Selector
 from . import quarantine
 
@@ -97,6 +100,54 @@ def tests_run_by_nothing(m: Map) -> List[str]:
     return wrong
 
 
+#: The suite's guard (tests/_suite_home): what moves a test process off the user's own home.
+GUARD = "_suite_home"
+_STD = set(sys.stdlib_module_names) | {"__future__"}
+
+
+def _imported(stmt: ast.stmt) -> List[str]:
+    """The top-level names a module-level statement imports as the module is imported: its own, or those of the
+    statements a try, if, with or loop of the module's top holds (not a function's or class's)."""
+    if isinstance(stmt, ast.Import):
+        return [a.name.split(".")[0] for a in stmt.names]
+    if isinstance(stmt, ast.ImportFrom):
+        return [(stmt.module or "").split(".")[0]] if stmt.level == 0 else ["."]
+    out: List[str] = []
+    if isinstance(stmt, (ast.If, ast.Try, ast.TryStar, ast.With, ast.For, ast.While)):
+        inner = [s for f in ("body", "orelse", "finalbody") for s in getattr(stmt, f, [])]
+        inner += [s for h in getattr(stmt, "handlers", []) for s in h.body]
+        for s in inner:
+            out += _imported(s)
+    return out
+
+
+def unguarded(path: str) -> str:
+    """Why the test module at `path` would run unguarded ("" if it would not): the suite's guard must be imported at
+    its top, before anything outside the standard library -- Galaxia's code, a helper of tests/, a package -- since
+    run on its own (by name, as a script) nothing else of the suite runs before it."""
+    with open(path, encoding="utf-8") as fh:
+        tree = ast.parse(fh.read(), path)
+    for stmt in tree.body:
+        names = _imported(stmt)
+        if isinstance(stmt, (ast.Import, ast.ImportFrom)) and GUARD in names:
+            return ""
+        others = [n for n in names if n not in _STD]
+        if others:
+            return f"line {stmt.lineno} imports {others[0]} before {GUARD}"
+    return f"imports no {GUARD} at its top"
+
+
+def unguarded_test_modules(m: Map) -> List[str]:
+    """Python test modules (tests/, tests/context/) that do not import the suite's guard first: run on their own, they
+    would read and write the default home -- the user's."""
+    wrong = []
+    for f in python_modules(m):
+        why = unguarded(os.path.join(m.root, f))
+        if why:
+            wrong.append(f"{f}: {why} (add `import {GUARD}  # noqa: E402,F401` above it)")
+    return wrong
+
+
 def problems(m: Map) -> Dict[str, List[str]]:
     """Every check's findings, by check (empty lists: all is well)."""
     tests = m.tests()
@@ -109,4 +160,5 @@ def problems(m: Map) -> Dict[str, List[str]]:
         "tests with no part": untagged(tests, m.data.get("always", {}).get("tests", [])),
         "tests run by nothing": tests_run_by_nothing(m),
         "quarantine": quarantine.problems(tests),
+        "unguarded test modules": unguarded_test_modules(m),
     }

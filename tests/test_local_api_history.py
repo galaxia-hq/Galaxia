@@ -15,6 +15,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 from galaxia.agents.execution.runtime import builds  # noqa: E402
 from galaxia.agents.knowledge.history import events as view_events
 from galaxia.agents.knowledge.history import reads as view_reads

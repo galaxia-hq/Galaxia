@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 import json
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 from joined import joined  # noqa: E402
 import tempfile
 import unittest

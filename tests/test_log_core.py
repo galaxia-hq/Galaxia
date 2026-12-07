@@ -17,6 +17,7 @@ from unittest import mock
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 from galaxia.core import home as homes  # noqa: E402
 from galaxia.core.clients import log as log_client  # noqa: E402
 from galaxia.core.log import query, schema as log_schema, service as log_service  # noqa: E402

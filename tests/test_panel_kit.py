@@ -16,6 +16,7 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "galaxia", "sdk"))   # this checkout's interface, not another's
 
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 from galaxia_interface import definition  # noqa: E402
 
 KIT = os.path.join(ROOT, "frontend", "packages", "kit")

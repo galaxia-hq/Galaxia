@@ -20,6 +20,7 @@ import zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 import galaxia  # noqa: E402,F401 - this checkout's galaxia_app first (galaxia/sdk)
 import galaxia_app  # noqa: E402
 import galaxia_interface  # noqa: E402

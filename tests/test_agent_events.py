@@ -16,6 +16,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "probe"))
 
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 from joined import joined  # noqa: E402
 from galaxia.agents.protocols.agent_api import AgentNow, ContextSize, EventPage, StatusCode  # noqa: E402
 from galaxia.agents.model import status as status_words

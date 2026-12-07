@@ -17,6 +17,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "galaxia", "sdk"))
 
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 from galaxia.agents.context.interface import Event, EventType  # noqa: E402
 from galaxia.agents.context.manager import Manager  # noqa: E402
 from galaxia.agents.context.store import operations as store  # noqa: E402

@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 from galaxia.agents import db as store  # noqa: E402
 from galaxia.agents.execution.runtime import agents as agents_table  # noqa: E402
 from galaxia.agents.knowledge.agents.home_reads import HolderRead  # noqa: E402

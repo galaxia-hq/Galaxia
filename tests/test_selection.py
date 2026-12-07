@@ -15,6 +15,7 @@ from contextlib import redirect_stdout
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 from selection import checks, quarantine  # noqa: E402
 from selection.model import Map  # noqa: E402
 from selection.plan import Selector  # noqa: E402
@@ -52,6 +53,9 @@ class MapTest(unittest.TestCase):
 
     def test_every_quarantined_test_is_there(self):
         self.check("quarantine")
+
+    def test_every_test_module_imports_the_suite_s_guard_first(self):
+        self.check("unguarded test modules")
 
     def test_the_python_suite_is_what_unittest_discovers(self):
         """The plan's Python tests are the modules `python -m unittest discover -s .` (from tests/) runs."""
@@ -368,6 +372,56 @@ class SuiteGuardTest(unittest.TestCase):
         self.assertEqual(ran.stderr.count(f"GALAXIA_HOME ({self.user}) is not a temporary folder"), 1)
         home = next(line[5:] for line in ran.stdout.splitlines() + ran.stderr.splitlines() if line.startswith("HOME="))
         self.assertNotEqual(os.path.realpath(home), os.path.realpath(self.user))
+
+
+class UnguardedTest(unittest.TestCase):
+    """The check that every test module imports the suite's guard (tests/_suite_home) at its top, before anything outside
+    the standard library: run on its own, nothing else of the suite runs before it."""
+
+    GUARDED = """
+        \"\"\"A test.\"\"\"
+        from __future__ import annotations
+        import os
+        import sys
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import _suite_home  # noqa: E402,F401
+        from galaxia.core import home  # noqa: E402
+        import channels  # noqa: E402
+
+        def later():
+            import galaxia.cli
+        """
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+
+    def why(self, text):
+        _write(self.tmp, {"tests/test_m.py": text})
+        return checks.unguarded(os.path.join(self.tmp, "tests", "test_m.py"))
+
+    def test_guarded_first_it_passes(self):
+        self.assertEqual(self.why(self.GUARDED), "")
+        self.assertEqual(self.why("import unittest\nimport _suite_home\n"), "")   # nothing else at all
+
+    def test_unguarded_or_guarded_late_it_is_found(self):
+        self.assertEqual(self.why("import os\nfrom galaxia.core import home\n"), "line 2 imports galaxia before _suite_home")
+        self.assertEqual(self.why("import unittest\n"), "imports no _suite_home at its top")
+        self.assertEqual(self.why("import channels\nimport _suite_home\n"),          # a helper of tests/ first
+                         "line 1 imports channels before _suite_home")
+        self.assertEqual(self.why("try:\n    import aiohttp\nexcept ImportError:\n    pass\nimport _suite_home\n"),
+                         "line 1 imports aiohttp before _suite_home")              # in a try at the top: as imported
+        self.assertEqual(self.why("import unittest\ndef f():\n    import _suite_home\n"),   # in a function: too late
+                         "imports no _suite_home at its top")
+
+    def test_the_map_s_check_names_the_module_and_the_line_to_add(self):
+        _write(self.tmp, {"tests/test_good.py": self.GUARDED, "tests/test_bad.py": "import galaxia\n",
+                          "tests/helper.py": "import galaxia\n"})                   # no test module: not checked
+        m = Map(root=self.tmp, data={}, files=["tests/helper.py", "tests/test_bad.py", "tests/test_good.py"])
+        found = checks.unguarded_test_modules(m)
+        self.assertEqual(len(found), 1, found)
+        self.assertTrue(found[0].startswith("tests/test_bad.py: line 1 imports galaxia before _suite_home"), found)
+        self.assertIn("import _suite_home  # noqa: E402,F401", found[0])
 
 
 class GoliveTest(unittest.TestCase):

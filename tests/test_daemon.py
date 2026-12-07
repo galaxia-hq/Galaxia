@@ -22,6 +22,7 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 from galaxia.agents.service import process as agent_daemon  # noqa: E402
 from galaxia.agents.model.errors import AgentAPIError, NotFound, Refused
 from galaxia.agents.protocols.agent_api import Contributions, Ring, ToolServer

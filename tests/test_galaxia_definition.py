@@ -11,6 +11,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "galaxia", "sdk"))   # this checkout's library, not another's
 sys.path.insert(0, ROOT)
 
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 from galaxia_app import calls, generate  # noqa: E402
 from galaxia_interface import definition, manifest  # noqa: E402
 

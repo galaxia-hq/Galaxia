@@ -8,6 +8,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 from galaxia.testing import Platform, HomeBase, Panel  # noqa: E402
 
 SHELF = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tests", "apps", "shelf")

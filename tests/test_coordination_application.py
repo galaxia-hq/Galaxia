@@ -13,6 +13,7 @@ import unittest.mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 from galaxia.agents.model.errors import Refused
 from galaxia.agents.model.ports import (AgentsMoved, App, AppAgent, Application, AppInstance, GroupMade,
                                               GroupMerged, NoApplication)

@@ -23,6 +23,7 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(TESTS)
 sys.path.insert(0, ROOT)
 
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 from joined import joined  # noqa: E402
 from galaxia.testing.home import add_group, build  # noqa: E402
 from galaxia.agents.context import service  # noqa: E402

@@ -17,6 +17,7 @@ import re
 import typing
 import unittest
 
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 from galaxia.agents.model import errors as api_errors
 from galaxia.agents.protocols import agent_api as wire
 from galaxia.agents.protocols import declared

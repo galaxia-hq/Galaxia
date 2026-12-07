@@ -17,6 +17,7 @@ import urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 from galaxia.testing import Platform, HomeBase, installed, until  # noqa: E402
 from galaxia.testing import e2e_path, home as homes  # noqa: E402
 

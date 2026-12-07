@@ -12,6 +12,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 from galaxia.utils.files import rules, touches as ck, watch  # noqa: E402
 from galaxia.agents.execution.harnesses.claude.transcript import tool_call  # noqa: E402
 from galaxia.utils.files.shell import (  # noqa: E402

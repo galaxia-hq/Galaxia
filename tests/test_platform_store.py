@@ -11,6 +11,7 @@ import unittest
 import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 from galaxia.agents.organization import kept_scopes as scopes  # noqa: E402
 from galaxia.agents.organization import merged as merges  # noqa: E402
 from galaxia.agents import db as store  # noqa: E402

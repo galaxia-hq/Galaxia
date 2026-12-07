@@ -6,10 +6,15 @@ GALAXIA and the context side's paths.HOME, read as they are imported; the agent 
 unset or names a folder that is not a temporary one, it is set to a fresh home in the temporary folder, removed as the
 process exits, and said so once; a temporary one (`mktemp -d`) is kept as it is.
 
-It runs first: `python -m unittest discover` in tests/ -- CI's command, and the usual one, with `-t .` or without --
+It runs first, however a test module is run: every one imports it before anything outside the standard library
+(tests/selection/checks.py, "unguarded test modules", checks it), so a module run on its own -- by name from tests/
+or from the repository's root (tests/__init__.py puts tests/ on the path there), or as a script -- is guarded as the
+whole suite is. `python -m unittest discover` in tests/ -- CI's command, and the usual one, with `-t .` or without --
 imports this folder's packages and test modules in sorted order, packages whatever their name, and `_` sorts before
 them all (test_suite_home.py checks that nothing comes before it); tests/context/ imports it first when it runs alone.
-So it is set before any module that reads a home is imported, and every process the tests start inherits it.
+So it is set before any module that reads a home is imported, and every process the tests start inherits it. (A
+tests/context/ module run as a script, or by name from that folder, has no tests/ on its path: it stops at that
+import, before anything reads a home.)
 
 `NOT_TEMPORARY`: folders (os.pathsep apart) the guard takes for the user's own home though they are in the temporary
 folder -- for a test of the guard, which runs tests on a stand-in for the user's home and checks it is left as it

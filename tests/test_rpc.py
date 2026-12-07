@@ -22,6 +22,7 @@ ROOT = os.path.dirname(TESTS)
 sys.path.insert(0, ROOT)
 sys.path.insert(0, TESTS)
 
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 from galaxia.utils import rpc  # noqa: E402
 from galaxia.utils.rpc import aio, frames  # noqa: E402
 from galaxia.utils.rpc.server import HeaderLanes, Request  # noqa: E402

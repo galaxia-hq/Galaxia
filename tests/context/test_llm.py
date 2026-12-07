@@ -16,6 +16,7 @@ import contextlib  # noqa: E402
 import io  # noqa: E402
 import tomllib  # noqa: E402
 
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 from galaxia.agents.context.building import ConfigError, Home, set_keys  # noqa: E402
 from galaxia.cli.config import main as home_cli  # noqa: E402
 from galaxia.agents.context.models import CLIClient, LiteLLMClient  # noqa: E402

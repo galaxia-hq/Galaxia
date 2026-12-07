@@ -9,6 +9,7 @@ import tomllib
 import unittest
 import unittest.mock
 
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 from galaxia.agents.execution.runtime import config
 from galaxia.agents.knowledge import feed
 from galaxia.core import home

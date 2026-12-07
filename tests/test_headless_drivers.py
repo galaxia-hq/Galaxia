@@ -10,6 +10,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 from galaxia.agents.execution import harnesses  # noqa: E402
 from galaxia.agents.execution.harnesses import contract  # noqa: E402
 from galaxia.agents.execution.harnesses import driver as drive  # noqa: E402

@@ -15,6 +15,7 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 from galaxia.agents.execution import harnesses  # noqa: E402
 
 #: Where stage 3 moved part of the platform's code: the agent layer's packages, and the home's kit both layers use.

@@ -11,6 +11,7 @@ import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 from galaxia.utils import processes  # noqa: E402
 from galaxia.utils.processes import recorded  # noqa: E402
 

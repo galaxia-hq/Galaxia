@@ -12,6 +12,7 @@ from unittest import mock
 from types import SimpleNamespace
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 from galaxia.agents.execution.harnesses.claude import adaptor as claude  # noqa: E402
 from galaxia.agents.execution import harnesses  # noqa: E402
 from galaxia.agents.execution.model_calls.relays import HookServers  # noqa: E402

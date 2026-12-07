@@ -28,6 +28,7 @@ import os
 import re
 import tokenize
 import unittest
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 AG_SIDE = ("ag_harness", "ag_interface", "ag_tools", "ag_policies")   # the context manager's packages (its pollers

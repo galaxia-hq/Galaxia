@@ -536,6 +536,10 @@ generated files, the builds), 81 browser test files of the page, 6 of the deskto
   harness (galaxia.testing) starts a platform: `@stack` besides its imports.
 - **Always**: the whole repository's rules (tests/test_layers.py, tests/context/test_layout.py, test_agent_parts, the
   map's own test) run on any change but docs.
+- **Every test module on a home of its own**: each imports the suite's guard (tests/_suite_home) at its top, before
+  anything outside the standard library, since a module run alone -- by name from tests/ or the root, as a script --
+  runs nothing of the suite before it; the map's own test holds every module to it ("unguarded test modules",
+  checks.py), and tests/__init__.py puts tests/ on the path of a module run by name from the root.
 
 ### What a change selects
 

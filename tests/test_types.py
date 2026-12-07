@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tomllib
 import unittest
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 

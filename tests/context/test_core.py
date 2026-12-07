@@ -11,6 +11,7 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 import galaxia.agents.context.manager  # noqa: E402
 import codex_items as codex  # noqa: E402
 from galaxia.agents.context.interface import LLM  # noqa: E402

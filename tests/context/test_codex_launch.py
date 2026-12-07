@@ -7,6 +7,7 @@ import os
 import unittest
 from unittest import mock
 
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 from galaxia.agents.execution import harnesses
 from galaxia.agents.execution.harnesses.codex import launcher as codex
 from galaxia.agents.execution.model_calls.relays import HookServers, _listening, config_part

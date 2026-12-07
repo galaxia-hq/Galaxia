@@ -4,6 +4,7 @@ into any OPENCODE_CONFIG_CONTENT given."""
 import json
 import unittest
 
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 from galaxia.agents.execution.harnesses.launching import LaunchError
 from galaxia.agents.execution.harnesses.opencode import launcher as opencode
 from cli_home import Home

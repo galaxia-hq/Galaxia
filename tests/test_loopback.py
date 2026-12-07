@@ -13,6 +13,7 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 from galaxia.agents.protocols.agent_api import Handlers as AgentAPI, Ring, Scope, Sent, StartSpec, Started
 from galaxia.agents.model.errors import AgentAPIError, Invalid, NotFound, Refused
 from galaxia.agents.protocols import loopback

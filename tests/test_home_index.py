@@ -19,6 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(HERE, "probe"))
 
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 import big_home  # noqa: E402
 from galaxia.agents.knowledge.agents import placement
 from galaxia.agents.knowledge.agents import agents as view_agents

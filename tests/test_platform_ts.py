@@ -21,6 +21,7 @@ ROOT = os.path.dirname(TESTS)
 sys.path.insert(0, ROOT)
 sys.path.insert(0, TESTS)
 
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 from test_rpc_ts import node  # noqa: E402
 
 PLATFORM = os.path.join(ROOT, "galaxia", "platform")

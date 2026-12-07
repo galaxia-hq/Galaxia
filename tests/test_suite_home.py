@@ -2,7 +2,9 @@
 GALAXIA_HOME naming a stand-in for the user's real ~/.galaxia, the tests that wrote into the default home before leave it
 byte for byte as it was -- the recorded runs' replays (chat_replay.py), whose views
 kept what git did in the home's database (the platform's then, the agent layer's now), and the state follower's, whose
-thread kept its states on in the home its test had put back; and the guard runs before any test module is imported."""
+thread kept its states on in the home its test had put back; and the guard runs before any test module is imported.
+Run on its own -- by name from the repository's root or from tests/, as a script -- a test module is guarded the same
+(each imports the guard first: tests/selection/checks.py checks it)."""
 
 import ast
 import hashlib
@@ -89,9 +91,9 @@ class GuardTest(unittest.TestCase):
             self.assertEqual(ran.stderr.count(f"GALAXIA_HOME ({galaxia}) is not a temporary folder"), 1)   # said once
         self.assertEqual(contents(galaxia), before)
 
-    def test_run_alone_with_no_guard_they_keep_to_a_home_of_their_own(self):
-        """By their names, not discovered: no guard runs. GALAXIA_HOME a home of the test's, which they leave as it
-        was."""
+    def test_run_by_name_on_a_temporary_home_they_keep_to_it(self):
+        """By their names, not discovered: GALAXIA_HOME a temporary home of the test's, which the guard keeps as it is
+        (saying nothing) and they leave as it was."""
         galaxia = galaxia_stand_in(os.path.join(self.tmp.name, "galaxia"))
         before = contents(galaxia)
         ran = unittest_run(dict(os.environ, GALAXIA_HOME=galaxia), *WROTE_THE_HOME)
@@ -133,6 +135,73 @@ class GuardTest(unittest.TestCase):
                      or (name.startswith("test") and name.endswith(".py")))
         self.assertEqual(first, "_suite_home")
 
+
+
+#: A module of the ones that wrote the default home which puts only the root on its path -- run from the root, it finds
+#: the guard by tests/__init__.py -- and one of tests/context/'s, which does the same.
+ALONE = "test_state_follow"
+ALONE_CONTEXT = "context.test_home"
+
+
+def python_run(env: dict, cwd: str, *args: str) -> subprocess.CompletedProcess:
+    """`python <args>` in `cwd`, on `env` (the root on PYTHONPATH, as an editable install has it; tests/ not)."""
+    env = dict(env, PYTHONPATH=os.pathsep.join(p for p in (ROOT, env.get("PYTHONPATH")) if p))
+    for name in ("GALAXIA_PLATFORM", "GALAXIA_AGENT"):
+        env.pop(name, None)
+    return subprocess.run([sys.executable, *args], cwd=cwd, env=env, capture_output=True, text=True, timeout=600)
+
+
+class RunAloneTest(unittest.TestCase):
+    """One test module run on its own, each way an agent runs one: guarded as the suite is."""
+
+    WAYS = (("by name from the root", ROOT, ("-m", "unittest", "tests." + ALONE)),
+            ("by name from tests/", TESTS, ("-m", "unittest", ALONE)),
+            ("as a script", ROOT, (os.path.join("tests", ALONE + ".py"),)),
+            ("a context module by name from the root", ROOT, ("-m", "unittest", "tests." + ALONE_CONTEXT)),
+            ("a context module by name from tests/", TESTS, ("-m", "unittest", ALONE_CONTEXT)))
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def test_on_the_user_s_home_it_runs_on_one_of_its_own(self):
+        """GALAXIA_HOME the user's (a stand-in): the guard says once that it moved the run, which leaves the user's
+        home byte for byte as it was."""
+        galaxia = galaxia_stand_in(os.path.join(self.tmp.name, "user", ".galaxia"))
+        before = contents(galaxia)
+        env = dict(os.environ, GALAXIA_HOME=galaxia, **{_suite_home.NOT_TEMPORARY: galaxia})
+        for way, cwd, args in self.WAYS:
+            with self.subTest(way):
+                ran = python_run(env, cwd, *args)
+                self.assertEqual(ran.returncode, 0, ran.stderr[-3000:])
+                self.assertRegex(ran.stderr, r"Ran [1-9]\d* tests")
+                self.assertEqual(ran.stderr.count(f"GALAXIA_HOME ({galaxia}) is not a temporary folder"), 1)
+        self.assertEqual(contents(galaxia), before)
+
+    def test_unset_the_default_home_is_never_made(self):
+        """GALAXIA_HOME unset, HOME a stand-in for the user's: no ~/.galaxia is made there."""
+        user = os.path.join(self.tmp.name, "user")
+        os.makedirs(user)
+        env = {k: v for k, v in os.environ.items() if k != "GALAXIA_HOME"}
+        env["HOME"] = user
+        for way, cwd, args in self.WAYS:
+            with self.subTest(way):
+                ran = python_run(env, cwd, *args)
+                self.assertEqual(ran.returncode, 0, ran.stderr[-3000:])
+                self.assertEqual(ran.stderr.count("tests: GALAXIA_HOME is not set"), 1)
+        self.assertFalse(os.path.exists(os.path.join(user, ".galaxia")))
+
+    def test_a_context_module_run_as_a_script_stops_before_reading_a_home(self):
+        """No tests/ on its path: it stops at the guard's import, the first of anything outside the standard
+        library, so nothing has read the default home."""
+        user = os.path.join(self.tmp.name, "user")
+        os.makedirs(user)
+        env = {k: v for k, v in os.environ.items() if k != "GALAXIA_HOME"}
+        env["HOME"] = user
+        ran = python_run(env, ROOT, os.path.join("tests", *ALONE_CONTEXT.split(".")) + ".py")
+        self.assertNotEqual(ran.returncode, 0)
+        self.assertIn("No module named '_suite_home'", ran.stderr)
+        self.assertFalse(os.path.exists(os.path.join(user, ".galaxia")))
 
 
 #: Galaxia's code: where none may read the user's own ag's home (AG_HOME, ~/.ag), which Galaxia has nothing of since
