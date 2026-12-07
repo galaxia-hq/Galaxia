@@ -47,7 +47,6 @@ coding agent you are signed in to: Claude Code, Codex, Antigravity (with `GEMINI
 ```bash
 git clone https://github.com/galaxia-hq/Galaxia && cd Galaxia
 python3 -m venv .venv && .venv/bin/pip install -e .      # installs Galaxia
-node build.mjs                                           # builds the page (else the first start does)
 source .venv/bin/activate                                # puts `galaxia` on your PATH
 ```
 
@@ -77,7 +76,7 @@ model**.
 Start Galaxia:
 
 ```bash
-galaxia start                                            # http://127.0.0.1:4200, opened in your browser
+galaxia start                                            # opens http://127.0.0.1:4200; slower the first time
 galaxia start desktop                                    # or in the desktop app
 ```
 
