@@ -14,7 +14,7 @@ import { viewOf } from "../chat/data";
 import { drawDetails } from "../details/mount";
 import { useNotes } from "../transcript/TranscriptView";
 import { chatMin } from "./mini";
-import { mainSignature } from "./data";
+import { agentLoading, loadAgent, mainSignature, render } from "./data";
 import { patch } from "./patch";
 import { keepingPlace } from "./place";
 import { allPanes, drawingIn, paneAt, paneInfo, paneKey, forChat } from "./pane";
@@ -65,10 +65,25 @@ export const drawPanes = (): void => {
 /** The pane's Details opened or closed; `part` (actor, context, gatherer): opened at that part of it. */
 export function setDetails(p: Pane, open: boolean, part?: string): void {
   p.details = open;
+  // its actor's calls followed only while wanted (frame/data.ts's wantsDetail): waited for from now, "Loading…" till
+  // they come, then drawn again with them
+  const loaded = open && !p.agent ? loadAgent(p) : null;
   drawPane(p);
-  const body = open && part && p.main.querySelector<HTMLElement>(".drawer-body"),
-    at = body && body.querySelector<HTMLElement>(`#details-${part}`);
-  if (body && at) body.scrollTop = at.offsetTop - body.offsetTop;
+  const toPart = () => {
+    const body = p.details && part && p.main.querySelector<HTMLElement>(".drawer-body"),
+      at = body && body.querySelector<HTMLElement>(`#details-${part}`);
+    if (body && at) body.scrollTop = at.offsetTop - body.offsetTop;
+  };
+  toPart();
+  // (the part asked for there once they came: Context, Gatherer, drawn with them)
+  if (loaded)
+    void loaded.then(
+      () => {
+        render();
+        toPart();
+      },
+      () => render(),
+    );
 }
 // The platform's own commands, typed in the message box: done here, not sent to the agent. Any other "/" goes to the
 // agent as written.
@@ -134,6 +149,7 @@ function detailsPanel(p: Pane, info: PageActor | Record<string, never>): HTMLEle
       info,
       own: ownOf(p),
       agent: p.agent,
+      loading: agentLoading(p),
       home: frameState.home(),
       snapshot: false,
       views,

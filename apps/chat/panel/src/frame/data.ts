@@ -21,13 +21,31 @@ import { allPanes, paneInfo, paneKey, paneSel, forChat } from "./pane";
 import { frameState } from "./ui";
 
 /** What ag recorded of the pane's actor's calls, as Chat's stream brings it (its detail): its first waited for, at most
- * FIRST_MS, as the page waited for Details' follow. */
+ * FIRST_MS, as the page waited for Details' follow. Followed only while it is wanted (`wantsDetail`, chat/watch.ts): a
+ * read of the agent service's each time the agent changes. */
 const FIRST_MS = 1500;
 const details = new Map<string, AgentCalls>();
 const waiting = new Map<string, ((got: AgentCalls | null) => void)[]>();
+/** The panes whose actor's detail is waited for now (by its load's number): Details says "Loading…" meanwhile. */
+const loading = new WeakMap<Pane, number>();
 
-/** The actor's detail come (Chat's stream: agents.view's {detail}): kept, given to its pane, drawn. */
-export function detailCame(actor: string, got: AgentCalls): void {
+/** The views that draw nothing from the actor's detail: Chat's, the Transcript, the terminal. */
+const NO_DETAIL = new Set(["files", "transcript", "terminal"]);
+/** Whether the actor's detail is wanted: a pane of it shows Details, or a view that may draw from it (Messages, a
+ * reader's own view). */
+export const wantsDetail = (actor: string): boolean =>
+  allPanes().some((p) => paneKey(p) === actor && (p.details || !NO_DETAIL.has(chatView(forChat(p)).id)));
+/** Whether the pane's actor's detail is waited for, none yet. */
+export const agentLoading = (p: Pane): boolean => !p.agent && loading.has(p);
+
+/** The actor's detail come (Chat's stream: agents.view's {detail}): kept, given to its pane, drawn. Null: let go of, no
+ * longer kept up to date -- forgotten, so that none is drawn stale once it is wanted again. */
+export function detailCame(actor: string, got: AgentCalls | null): void {
+  if (!got) {
+    details.delete(actor);
+    if (!wantsDetail(actor)) for (const p of allPanes()) if (paneKey(p) === actor) p.agent = null;
+    return;
+  }
   details.set(actor, got);
   for (const w of waiting.get(actor)?.splice(0) || []) w(got);
   const p = allPanes().find((q) => paneKey(q) === actor);
@@ -55,14 +73,22 @@ function detailOf(actor: string): Promise<AgentCalls | null> {
   });
 }
 
-/** What ag recorded of the calls of the pane's actor, loaded: the newest of Chat's stream's, its first waited for. */
+/** What ag recorded of the calls of the pane's actor, loaded: the newest of Chat's stream's, its first waited for --
+ * none while it is not wanted (not followed then). Marked as waited for at once, before its first await: a draw of the
+ * pane right after says "Loading…" in Details, not that there is none. */
 export async function loadAgent(p: Pane): Promise<void> {
   const sel = paneSel(p);
-  if (!sel) return;
+  if (!sel || !wantsDetail(paneKey(p) as string)) return;
   const [g, c] = sel;
-  const got = await detailOf(paneKey(p) as string);
-  if (p.g !== g || p.c !== c) return; // another given it meanwhile: not it
-  await takeAgent(got, p);
+  const n = (loading.get(p) || 0) + 1;
+  loading.set(p, n);
+  try {
+    const got = await detailOf(paneKey(p) as string);
+    if (p.g !== g || p.c !== c) return; // another given it meanwhile: not it
+    await takeAgent(got, p);
+  } finally {
+    if (loading.get(p) === n) loading.delete(p);
+  }
 }
 /** The pane's actor's calls: their counts, and the context of the call Details shows (the latest's, unless one is
  * picked), fetched before it is drawn. */

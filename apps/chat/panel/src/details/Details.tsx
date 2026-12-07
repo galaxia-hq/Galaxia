@@ -332,8 +332,10 @@ export function DetailsPanel({ feed, host }: { feed: DetailsFeed; host: DetailsH
         ) : null}
         {!a || !a.reads ? (
           <div className="empty">
-            {(got && failed(got) && got.error) ||
-              (feed.info.session ? "No calls yet. Send the agent a message." : "No data for this actor.")}
+            {feed.loading
+              ? "Loading…"
+              : (got && failed(got) && got.error) ||
+                (feed.info.session ? "No calls yet. Send the agent a message." : "No data for this actor.")}
           </div>
         ) : (
           <>

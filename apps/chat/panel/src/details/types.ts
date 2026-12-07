@@ -55,6 +55,8 @@ export interface DetailsFeed {
   own?: AgentOwn | null;
   /** what ag recorded of its calls, as the page has it (null: not loaded; {error}: there was none to give) */
   agent: Agent | api.Failed | null;
+  /** its calls waited for now, none yet: said so, not that there are none */
+  loading?: boolean;
   home: Home | null;
   snapshot: boolean;
   /** the history's other views, and the one shown */

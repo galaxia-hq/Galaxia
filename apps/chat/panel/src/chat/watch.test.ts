@@ -15,7 +15,7 @@ import type { Actor, ChatView } from "./types";
 import { withRecord } from "./provide";
 import { upload } from "./upload";
 import type { FeedDef } from "./views";
-import { AGAIN_MS, follow, followedNow, onDetail, onHarnesses, readOnce, settle } from "./watch";
+import { AGAIN_MS, detailWhen, follow, followedNow, onDetail, onHarnesses, readOnce, settle } from "./watch";
 
 const A = "g\u0000a",
   B = "g\u0000b";
@@ -31,13 +31,15 @@ const view = (n: number): ChatView => ({
 const pushView = (fake: FakeGalaxia, v: ChatView) => fake.push("stream", { head: { view: v }, data: null });
 const HARNESSES = { info: { claude: harnessInfoOf({ label: "Claude Code", runs: true }) }, default: "claude" };
 
-let fake: FakeGalaxia, live: boolean, shown: string[], redrawn: number;
+let fake: FakeGalaxia, live: boolean, shown: string[], redrawn: number, wanted: Set<string>;
 
 beforeEach(() => {
   fake = fakeGalaxia();
   live = true;
   shown = [];
   redrawn = 0;
+  wanted = new Set(); // (the frame's: whose detail Details, or a view drawing from it, shows)
+  detailWhen((actor) => wanted.has(actor));
   useChatData.setState({ views: new Map(), records: new Map(), harnesses: null, harnessesSeq: 0 });
   setChatHost({
     live: () => live,
@@ -51,6 +53,8 @@ beforeEach(() => {
 afterEach(() => {
   shown = [];
   settle();
+  onDetail(() => {});
+  detailWhen(() => true);
   vi.useRealTimers();
 });
 
@@ -58,15 +62,17 @@ afterEach(() => {
 const settled = () => new Promise((r) => setTimeout(r, 0));
 
 describe("Chat's own streams", () => {
-  it("hands on the agent's detail and the harnesses' facts as they come: one stream for Chat and Details", async () => {
+  it("hands on the agent's detail and the harnesses' facts as they come: Chat's and Details' streams", async () => {
     const details: [string, unknown][] = [],
       facts: unknown[] = [];
     onDetail((actor, d) => details.push([actor, d]));
     onHarnesses((h) => facts.push(h));
+    wanted.add(A);
     shown = [A];
     follow(A);
-    fake.push("agents.view", { detail: { reads: [1] } });
-    fake.push("agents.view", { harnesses: { ...HARNESSES, terminals: false } });
+    const [own, detail] = fake.streams("agents.view");
+    detail.push({ detail: { reads: [1] } });
+    own.push({ harnesses: { ...HARNESSES, terminals: false } });
     await settled();
     expect(details).toEqual([[A, { reads: [1] }]]);
     expect(facts).toEqual([{ ...HARNESSES, terminals: false }]);
@@ -79,12 +85,7 @@ describe("Chat's own streams", () => {
     follow(A);
     follow(A); // once
     expect(fake.streams("agents.view")).toHaveLength(1);
-    expect(fake.stream("agents.view").args).toEqual({
-      channel: "a",
-      group: "g",
-      actor: true,
-      detail: true,
-    });
+    expect(fake.stream("agents.view").args).toEqual({ channel: "a", group: "g", actor: true }); // (its detail not wanted)
     expect(fake.stream("stream").args).toEqual({ path: "chat/a/watch", query: { group: "g" } });
     const record = actorOf("a", { status: "running", session: sessionOf({ session_id: "a", terminal: true }) });
     pushView(fake, view(1));
@@ -170,6 +171,75 @@ describe("Chat's own streams", () => {
     await settled();
     expect(viewOf(A)).toBeNull();
     expect(followedNow()).toEqual([]);
+  });
+
+  it("follows an actor's detail in a stream of its own only while it is wanted, what came let go of with it", async () => {
+    const details: [string, unknown][] = [];
+    onDetail((actor, d) => details.push([actor, d]));
+    shown = [A];
+    follow(A);
+    await settled();
+    expect(fake.streams("agents.view").map((s) => s.args)).toEqual([{ channel: "a", group: "g", actor: true }]);
+    wanted.add(A); // Details opened: the pane drawn again
+    follow(A);
+    await settled();
+    const detail = fake.streams("agents.view")[1];
+    expect(detail.args).toEqual({ channel: "a", group: "g", detail: true });
+    detail.push({ detail: { reads: [1] } });
+    await settled();
+    expect(details).toEqual([[A, { reads: [1] }]]);
+    wanted.delete(A); // Details closed, Chat's view shown
+    follow(A);
+    await settled();
+    expect(detail.closed).toBe(true);
+    expect(fake.streams("agents.view")[0].closed).toBe(false); // the actor still followed
+    expect(details).toEqual([
+      [A, { reads: [1] }],
+      [A, null], // what came of it kept up to date no more: forgotten, drawn stale never
+    ]);
+    // wanted again (Details, or Messages, shown again), then another actor shown in the pane, it open
+    wanted.add(A).add(B);
+    follow(A);
+    await settled();
+    expect(fake.streams("agents.view")).toHaveLength(3);
+    shown = [B];
+    follow(B);
+    await settled();
+    expect(fake.streams("agents.view")[2].closed).toBe(true);
+    expect(details.at(-1)).toEqual([A, null]);
+    expect(
+      fake
+        .streams("agents.view")
+        .filter((s) => !s.closed)
+        .map((s) => s.args),
+    ).toEqual([
+      { channel: "b", group: "g", actor: true },
+      { channel: "b", group: "g", detail: true },
+    ]);
+  });
+
+  it("follows the actor, its detail too, again a second after the platform ends its detail's stream", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    const details: [string, unknown][] = [];
+    onDetail((actor, d) => details.push([actor, d]));
+    wanted.add(A);
+    shown = [A];
+    follow(A);
+    await vi.advanceTimersByTimeAsync(0);
+    fake.streams("agents.view")[1].end(failure("gone", "the platform restarted"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fake.streams("agents.view").every((s) => s.closed)).toBe(true); // the actor let go of, all of it
+    await vi.advanceTimersByTimeAsync(AGAIN_MS + 10);
+    expect(
+      fake
+        .streams("agents.view")
+        .filter((s) => !s.closed)
+        .map((s) => s.args),
+    ).toEqual([
+      { channel: "a", group: "g", actor: true },
+      { channel: "a", group: "g", detail: true },
+    ]);
+    expect(details).toEqual([]); // (what came kept meanwhile: drawn as it was till it comes again)
   });
 
   it("follows an actor again a second after the platform ends its stream, not one refused", async () => {

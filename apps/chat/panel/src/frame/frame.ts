@@ -9,9 +9,9 @@ import { showKept } from "../chat/files-view";
 import { clearFlips } from "../chat/store";
 import { chatToEnd } from "../chat/views";
 import { eachTerm, xtermTheme } from "../terminal/term";
-import { onDetail, onHarnesses } from "../chat/watch";
+import { detailWhen, onDetail, onHarnesses } from "../chat/watch";
 import type { AgentCalls } from "../core/page/types";
-import { detailCame, loadAgent, loadChat, render } from "./data";
+import { detailCame, loadAgent, loadChat, render, wantsDetail } from "./data";
 import { drawWho, start as startHead } from "./head";
 import { drawPane, renderPane, start as startMainView } from "./main-view";
 import { chatMin, start as startMini, tellHeight } from "./mini";
@@ -46,17 +46,16 @@ async function paneGiven(p: Pane): Promise<void> {
     chatSend: async () => false,
   });
   p.drawn.who = null;
+  // its calls waited for from now, if wanted (Details open): drawn meanwhile as being loaded, not as none
+  const agent = loadAgent(p).catch(() => {
+    p.agent = null;
+  });
   // shown before: drawn at once as it was (its turn's files and its view, kept), then brought up to date as they come
   if (p.g && p.c) showKept(p.g, p.c, forChat(p));
   drawPane(p);
   drawWho(p);
   const at = [p.g, p.c] as const;
-  await Promise.all([
-    loadAgent(p).catch(() => {
-      p.agent = null;
-    }),
-    loadChat(p),
-  ]);
+  await Promise.all([agent, loadChat(p)]);
   if (p.g === at[0] && p.c === at[1]) drawPane(p, true);
 }
 
@@ -84,7 +83,8 @@ function placed(now: PaneSaid | null): void {
 /** The pane made, its parts' listeners started, and what the page tells followed: -> the pane. */
 export function start(): Pane {
   Object.defineProperty(state, "home", { get: () => frameState.home(), enumerable: true }); // (the frame's)
-  onDetail((actor, detail) => detailCame(actor, detail as AgentCalls));
+  onDetail((actor, detail) => detailCame(actor, detail as AgentCalls | null));
+  detailWhen(wantsDetail);
   onHarnesses((h) => {
     frameState.terminals = h.terminals;
   });

@@ -5,6 +5,7 @@ import { CLAUDE, CODEX, NOW, masks, open, openActor } from "./home";
 import { side } from "./sidebar";
 
 const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
+const CODEX_CHANNEL = "019a1f2b-3c4d-7e5f-8a9b-0c1d2e3f4a5b";
 const beside = process.platform === "darwin" ? "Meta" : "Control";
 
 test("the Terminal view of a session with no terminal says so", async ({ page }) => {
@@ -173,4 +174,50 @@ test("an item opened in the Context panel stays open as the context grows", asyn
   await expect(items.last()).toContainText("a message stored after the latest call");
   await expect(items.nth(1)).toHaveJSProperty("open", true);
   await expect(items.nth(1).locator("pre")).toBeVisible();
+});
+
+test("the actor's detail followed only while Details or Messages shows it: Details never said empty, nor another's", async ({
+  page,
+}) => {
+  // each agents.view asking for an actor's detail (its own stream: chat/watch.ts), by the actor
+  const r = await galaxiaRouted(page);
+  const followed = (channel: string) =>
+    (r.made["agents.view"] || []).filter((a) => a.channel === channel && a.detail).length;
+  await openActor(page, CLAUDE);
+  const details = chat(page).locator("#controls .details-btn").last();
+  await expect(details).toBeVisible();
+  expect(followed(CLAUDE_CHANNEL)).toBe(0); // Chat's view, Details closed: not followed
+  // what Details says in place of the calls, each time it draws it: never that there are none, while they load
+  await chat(page)
+    .locator("body")
+    .evaluate(() => {
+      const said: string[] = [];
+      (window as unknown as { said: string[] }).said = said;
+      new MutationObserver(() => {
+        for (const n of document.querySelectorAll(".drawer-body > .empty")) said.push(n.textContent || "");
+      }).observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
+  const said = () =>
+    chat(page)
+      .locator("body")
+      .evaluate(() => [...new Set((window as unknown as { said: string[] }).said)]);
+  const parts = chat(page).locator(".drawer .drawer-part > h4");
+  await details.click();
+  await expect(parts).toContainText(["Actor", "Context", "Gatherer"]);
+  expect(followed(CLAUDE_CHANNEL)).toBe(1);
+  await details.click(); // closed: let go of, what came with it
+  await expect(chat(page).locator(".drawer")).toHaveCount(0);
+  await details.click(); // opened again: followed again
+  await expect(parts).toContainText(["Actor", "Context", "Gatherer"]);
+  expect(followed(CLAUDE_CHANNEL)).toBe(2);
+  expect((await said()).filter((t) => t !== "Loading\u2026")).toEqual([]);
+  // another actor shown in the pane, Details open: its own detail followed and drawn, never the last one's
+  await side(page).locator("#agents .agent", { hasText: CODEX }).click();
+  await expect(chat(page).locator(".drawer .agent-own")).toContainText("Codex");
+  expect(followed(CODEX_CHANNEL)).toBe(1);
+  // the Messages view, picked in Details: shown, Details closed, its rows drawn
+  await chat(page).locator(".drawer .more-views button", { hasText: "Messages" }).click();
+  await expect(chat(page).locator(".drawer")).toHaveCount(0);
+  await expect(chat(page).locator(".chat-frame.ctx .run strong")).toHaveText("Messages");
+  expect(followed(CODEX_CHANNEL)).toBeGreaterThanOrEqual(1);
 });

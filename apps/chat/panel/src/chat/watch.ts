@@ -7,7 +7,9 @@
 // its view comes (ChatMain.tsx); the rest of the card is drawn with the pane (the host's `redraw`).
 //
 // The streams are opened as Chat is drawn for an actor (`follow`, from the card: chat.ts) and let go of once no pane
-// shows the actor (`settle`, after the draw); none while the page is not live (paused: its streams closed, as the
+// shows the actor (`settle`, after the draw); its `detail` -- a read of the agent service's each time the agent changes
+// -- in a stream of its own, open only while the frame wants it (`detailWhen`: Details, or a view drawing from it,
+// shown), and what came of it let go of with it (`onDetail`'s null), so none is drawn stale once it is wanted again; none while the page is not live (paused: its streams closed, as the
 // page's are; or a snapshot, no server). One the platform ends (restarting: the connection gone) is opened again a
 // second later, as the Terminal's is, from all of it: a new stream starts with the whole view.
 import type { GalaxiaStream } from "@galaxia/protocol";
@@ -26,14 +28,21 @@ export interface ViewItem {
   chat?: unknown;
   actor?: Actor | null;
   harnesses?: { info?: Harnesses["harness_info"]; default?: Harnesses["harness_default"]; terminals?: boolean };
-  /** what ag recorded of the agent (agents.detail's): Details' and the Messages view's -- one stream for both */
+  /** what ag recorded of the agent (agents.detail's): Details' and the views' drawing from it -- its own stream's */
   detail?: unknown;
 }
 
-/** Where an actor's detail goes as it comes (the frame's: frame/data.ts's detailCame). */
+/** Where an actor's detail goes as it comes (the frame's: frame/data.ts's detailCame); null: let go of -- what came is
+ * kept up to date no more. */
 let detailTo: (actor: string, detail: unknown) => void = () => {};
 export function onDetail(fn: (actor: string, detail: unknown) => void): void {
   detailTo = fn;
+}
+/** Whether an actor's detail is wanted now (the frame's: Details, or a view drawing from it, shown); asked as each pane
+ * of it is drawn. Till a host says, always. */
+let detailWanted: (actor: string) => boolean = () => true;
+export function detailWhen(fn: (actor: string) => boolean): void {
+  detailWanted = fn;
 }
 /** Where the harnesses' facts go as they come, beside Chat's own copy (the frame's: whether terminals run here). */
 let harnessesTo: (h: NonNullable<ViewItem["harnesses"]>) => void = () => {};
@@ -47,10 +56,16 @@ interface GalaxiaFrame {
   data: Uint8Array | null;
 }
 
-/** An actor followed: its agents.view stream, and its view's from Chat's backend. */
+/** An actor followed: its agents.view stream, its view's from Chat's backend, and its detail's while it is wanted. */
 interface Followed {
   actor: GalaxiaStream<ViewItem>;
   chat: GalaxiaStream<GalaxiaFrame>;
+  /** agents.view, its `detail` alone: open while the frame wants it (`detailWhen`), else null */
+  detail: GalaxiaStream<ViewItem> | null;
+  /** an item of any of them come: kept and drawn, if the actor is still shown */
+  take: (item: ViewItem) => void;
+  /** one of them ended: all let go of, followed again a second later if the platform ended it */
+  ended: (error: unknown) => void;
 }
 const followed = new Map<string, Followed>();
 const enc = encodeURIComponent;
@@ -105,35 +120,68 @@ export function follow(actor: string): void {
 
 function open(actor: string): void {
   const { group, id } = parse(actor);
-  // (its detail too: Details' and the Messages view's, one stream for both)
   const f: Followed = {
-    actor: galaxia.system.agents.view(id, { group, actor: true, detail: true }) as GalaxiaStream<ViewItem>,
+    actor: galaxia.system.agents.view(id, { group, actor: true }) as GalaxiaStream<ViewItem>,
     chat: chatStream(group, id),
+    detail: null,
+    take: (item) => {
+      if (followed.get(actor) !== f) return;
+      // the page paused since, or no pane shows the actor now (its panes closed, no draw since): let go of, not drawn
+      if (!P().live() || !P().shownActors().includes(actor)) settle();
+      else takeItem(actor, item);
+    },
+    ended: (error) => {
+      if (followed.get(actor) !== f) return; // let go of here
+      followed.delete(actor);
+      closeAll(f); // (its detail kept as it came till it comes again: drawn as it was meanwhile)
+      // ended by the platform (gone: restarting), not refused: followed again, if it is still shown
+      if (!error || (error as { kind?: string }).kind === "gone")
+        setTimeout(() => {
+          if (followed.has(actor)) return;
+          if (P().live() && P().shownActors().includes(actor)) open(actor);
+          else detailTo(actor, null);
+        }, AGAIN_MS);
+      else detailTo(actor, null);
+    },
   };
   followed.set(actor, f);
-  const take = (item: ViewItem) => {
-    if (followed.get(actor) !== f) return;
-    // the page paused since, or no pane shows the actor now (its panes closed, no draw since): let go of, not drawn
-    if (!P().live() || !P().shownActors().includes(actor)) settle();
-    else takeItem(actor, item);
-  };
-  f.actor.on(take);
+  f.actor.on(f.take);
   f.chat.on((frame) => {
-    if (frame.head && "view" in frame.head) take({ chat: frame.head.view });
+    if (frame.head && "view" in frame.head) f.take({ chat: frame.head.view });
   });
-  const ended = (error: unknown) => {
-    if (followed.get(actor) !== f) return; // let go of here
-    followed.delete(actor);
-    f.actor.close();
-    f.chat.close();
-    // ended by the platform (gone: restarting), not refused: followed again, if it is still shown
-    if (!error || (error as { kind?: string }).kind === "gone")
-      setTimeout(() => {
-        if (!followed.has(actor) && P().live() && P().shownActors().includes(actor)) open(actor);
-      }, AGAIN_MS);
-  };
-  void f.actor.done.then(ended);
-  void f.chat.done.then(ended);
+  void f.actor.done.then(f.ended);
+  void f.chat.done.then(f.ended);
+  detailFollowed(actor, f);
+}
+
+/** The actor's detail followed if the frame wants it now, and let go of -- what came of it with it -- if it does not. */
+function detailFollowed(actor: string, f: Followed): void {
+  const want = detailWanted(actor);
+  if (want && !f.detail) {
+    const { group, id } = parse(actor);
+    const s = galaxia.system.agents.view(id, { group, detail: true }) as GalaxiaStream<ViewItem>;
+    f.detail = s;
+    s.on((item) => {
+      if (f.detail === s) f.take(item);
+    });
+    void s.done.then((error) => {
+      if (f.detail === s) f.ended(error);
+    });
+  } else if (!want && f.detail) {
+    const s = f.detail;
+    f.detail = null; // (first: its end is not the actor's)
+    s.close();
+    detailTo(actor, null);
+  }
+}
+
+/** Each of the actor's streams closed. */
+function closeAll(f: Followed): void {
+  const d = f.detail;
+  f.detail = null;
+  f.actor.close();
+  f.chat.close();
+  d?.close();
 }
 
 /** The actors no pane shows let go of (every one, the page not live): after the draw that showed the others. */
@@ -146,15 +194,17 @@ function settleSoon(): void {
   });
 }
 
+/** The actors no pane shows let go of, and what came of their detail; of the rest, each one's detail followed or let go
+ * of as the frame wants it now. */
 export function settle(): void {
   const page = P(),
     shown = new Set(page.live() ? page.shownActors() : []);
   for (const [actor, f] of followed)
     if (!shown.has(actor)) {
       followed.delete(actor);
-      f.actor.close();
-      f.chat.close();
-    }
+      closeAll(f);
+      detailTo(actor, null);
+    } else detailFollowed(actor, f);
 }
 
 /** The actor read once now, the page not live (paused): its view and record as they are, after the reader's own action
