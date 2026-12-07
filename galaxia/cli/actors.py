@@ -53,8 +53,10 @@ platform's list: an actor shares the group's context whatever folder it is in.
 
 An actor is named by its id (or its first characters), its name, or `coordinator` for the nearest coordinator agent
 over this one. Who asks is the
-session the command runs in, as its harness says (CLAUDE_CODE_SESSION_ID, CODEX_THREAD_ID), else GALAXIA_AGENT (which the
-platform sets in the sessions it starts), else `--as <id>`: the agent service answers it as that agent (its hello's
+agent the command's session was started as (GALAXIA_AGENT, which the platform sets in every session it starts: the id
+every part of Galaxia knows the agent by), else that session as its harness says (CLAUDE_CODE_SESSION_ID,
+CODEX_THREAD_ID: a harness the platform did not start -- a codex thread's id is not the agent's), else `--as <id>`: the
+agent service answers it as that agent (its hello's
 `agent:<id>`), and only with the agents it reaches -- where the run it asks from carries that agent's run token
 (GALAXIA_RUN_TOKEN, which the agent service gives each run it launches: its hello's `token`, and a bearer header on the
 platform's ops; step 32.2b), else not as one whose run was given one. Its socket is the home's (run/galaxia.sock: core's home.py
@@ -75,7 +77,7 @@ from typing import List, Optional
 from galaxia.agents.execution import harnesses
 from . import config
 
-ACTOR_VARS = ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "GALAXIA_AGENT")   # the asker's id: its harness's, else the platform's
+ACTOR_VARS = ("GALAXIA_AGENT", "CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID")   # the asker's id: the platform's, else its harness's
 PLATFORM_VAR = "GALAXIA_PLATFORM"
 RUN_TOKEN_VAR = "GALAXIA_RUN_TOKEN"       # its run's token (galaxia/utils/run_token.py's VAR): what shows who asks
 NO_PLATFORM = "no platform serves this home ({home}: none named in its platform.json)"

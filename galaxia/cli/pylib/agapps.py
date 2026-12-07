@@ -17,8 +17,9 @@ when it is in your task -- or, for an app every agent of your group shares, alwa
 What a call returns: its text; a JSON object or list, parsed, when its text is one; a picture as an `Image` (`.save`
 it to look at it); several parts, a list of them. A refusal or a failed call raises `AppError`, its text the reason.
 
-Who calls is the session the script runs in, as its harness says (CLAUDE_CODE_SESSION_ID, CODEX_THREAD_ID), else
-GALAXIA_AGENT (which the platform sets in the sessions it starts), shown by its run's token (GALAXIA_RUN_TOKEN, which
+Who calls is the agent the script's session was started as (GALAXIA_AGENT, which the platform sets in every session it
+starts), else that session as its harness says (CLAUDE_CODE_SESSION_ID, CODEX_THREAD_ID: a harness the platform did not
+start), shown by its run's token (GALAXIA_RUN_TOKEN, which
 Galaxia gives each run it launches: sent as a bearer header). The platform is GALAXIA_PLATFORM's, else the one
 serving the home, as it names itself there (<home>/run/address.json). Galaxia puts this file's folder on PYTHONPATH in
 every session it starts.
@@ -35,8 +36,8 @@ from typing import Any, Dict, Optional
 
 __all__ = ["AppError", "Image", "App", "app", "call", "mine", "installed", "about", "tasks"]
 
-#: The asker's id: its harness's session, else the one the platform started it under (galaxia/cli/actors.py's).
-ACTOR_VARS = ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "GALAXIA_AGENT")
+#: The asker's id: the one the platform started it under, else its harness's session (galaxia/cli/actors.py's).
+ACTOR_VARS = ("GALAXIA_AGENT", "CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID")
 PLATFORM_VAR = "GALAXIA_PLATFORM"
 #: Its run's token (galaxia/utils/run_token.py's VAR: this file imports nothing of Galaxia's), each call's bearer header
 RUN_TOKEN_VAR = "GALAXIA_RUN_TOKEN"
@@ -94,8 +95,8 @@ def call(tool: str, args: Optional[Dict[str, Any]] = None, /, *, instance: Optio
     `instance`, `raw` and `timeout` are this function's own: a tool's argument of one of those names goes in `args`."""
     who, url = actor(), platform()
     if not who:
-        raise AppError("not run by an actor: agapps calls the apps as the session it runs in "
-                       "({}, or GALAXIA_AGENT)".format(", ".join(ACTOR_VARS[:2])))
+        raise AppError("not run by an agent: agapps calls the apps as the agent it runs in "
+                       "({}, or its harness's {})".format(ACTOR_VARS[0], ", ".join(ACTOR_VARS[1:])))
     if not url:
         raise AppError("no platform serves this home (none named in its platform.json): the apps are the platform's")
     sent = dict(args or {}, **kwargs)

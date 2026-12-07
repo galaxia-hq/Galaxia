@@ -86,7 +86,8 @@ ENVIRONMENT = (
     ("GALAXIA_BANG_PYTHON", "", "set by Galaxia", "The Python that sends such a command there."),
     ("GALAXIA_BANG_NEXT", "", "set by Galaxia", "The user's own CLAUDE_CODE_SHELL_PREFIX, for what Galaxia's does not "
                                            "send (hooks)."),
-    ("GALAXIA_AGENT", "", "set by the platform", "The actor `galaxia actors` asks as, where its harness does not say "
+    ("GALAXIA_AGENT", "", "set by the platform", "The agent `galaxia actors`, `galaxia apps` and agapps ask as. Where it "
+                                             "is unset (a harness the platform did not start), its harness's session "
                                              "(CLAUDE_CODE_SESSION_ID, CODEX_THREAD_ID)."),
     ("GALAXIA_PLATFORM", "", "set by the platform", "The platform `galaxia actors`, `galaxia apps`, `galaxia tasks` and `galaxia groups` "
                                                 "ask: the one that runs the actor, else the one serving the home "

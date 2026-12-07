@@ -952,9 +952,10 @@ class CommandTest(CoordinationBase):
     def run_cli(self, *args, env=None):
         out, err = io.StringIO(), io.StringIO()
         base = {"GALAXIA_PLATFORM": self.url, "CLAUDE_CODE_SESSION_ID": self.a, "GALAXIA_HOME": home.HOME}
-        with unittest.mock.patch.dict(os.environ, {**base, **(env or {})}), redirect_stdout(out), redirect_stderr(err):
-            for v in ("CODEX_THREAD_ID", "GALAXIA_AGENT"):
+        with unittest.mock.patch.dict(os.environ, base), redirect_stdout(out), redirect_stderr(err):
+            for v in ("CODEX_THREAD_ID", "GALAXIA_AGENT", "GALAXIA_RUN_TOKEN"):
                 os.environ.pop(v, None)
+            os.environ.update(env or {})
             code = cli.main(list(args))
         return code, out.getvalue(), err.getvalue()
 
@@ -1076,11 +1077,44 @@ class CommandTest(CoordinationBase):
         self.assertIn('sandbox_permissions "require_escalated"', err)
         self.assertLess(time.monotonic() - started, cli.CONNECT_WAIT)   # said at once: no waiting for a restart
 
-    def test_the_session_the_command_runs_in_is_found_by_its_harness_else_by_the_platform(self):
-        self.assertEqual(cli.actor_id({"CODEX_THREAD_ID": "t", "GALAXIA_AGENT": "x"}), "t")
-        self.assertEqual(cli.actor_id({"GALAXIA_AGENT": "x"}), "x")
+    def test_the_agent_the_command_runs_in_is_the_platform_s_else_its_harness_s(self):
+        """GALAXIA_AGENT first: the id every part of Galaxia knows the agent by. A codex thread's id is not the agent's
+        (it is kept as its `harness_id` only once the agent is reopened); its harness's id is asked as only where the
+        platform did not start the harness."""
+        self.assertEqual(cli.actor_id({"CODEX_THREAD_ID": "t", "GALAXIA_AGENT": "x"}), "x")
+        self.assertEqual(cli.actor_id({"CLAUDE_CODE_SESSION_ID": "c", "GALAXIA_AGENT": "x"}), "x")
+        self.assertEqual(cli.actor_id({"CODEX_THREAD_ID": "t"}), "t")
         self.assertEqual(cli.actor_id({"GALAXIA_AGENT": "x"}, given="me"), "me")
         self.assertIsNone(cli.actor_id({}))
+        from galaxia.cli.pylib import agapps                              # agapps asks as the same, by the same list
+        self.assertEqual(agapps.ACTOR_VARS, cli.ACTOR_VARS)
+        with unittest.mock.patch.dict(os.environ, {"CODEX_THREAD_ID": "t", "GALAXIA_AGENT": "x"}):
+            self.assertEqual(agapps.actor(), "x")
+
+    def test_a_codex_agent_never_reopened_asks_from_its_shell_with_its_run_s_token_or_none(self):
+        """A codex agent the platform started, in a terminal and never reopened: its row has no `harness_id`, so its
+        thread's id names no agent. Its shell's `galaxia actors` asks as GALAXIA_AGENT, and is answered as it -- a run
+        from before run tokens (none), and one given a token."""
+        from galaxia.agents import db
+        from galaxia.agents.execution.runtime import run_tokens
+        codex = self.s.create("g", self.work, harness="codex").id
+        self.names[codex] = "Port the parser"
+        with db.transaction(run_tokens.TABLE) as conn:                  # a run from before run tokens: no row
+            run_tokens.forget(conn, codex)
+        thread = "01a24e2c-8557-7342-8455-310d72c9d75d"
+        shell = {"CLAUDE_CODE_SESSION_ID": "", "CODEX_THREAD_ID": thread, "GALAXIA_AGENT": codex}
+        for given in (False, True):                                     # (its run given a token only then)
+            with self.subTest(token=given):
+                env = {**shell, **({"GALAXIA_RUN_TOKEN": run_tokens.mint(codex)} if given else {})}
+                code, out, err = self.run_cli("--json", "list", env=env)
+                self.assertEqual((code, err), (0, ""))
+                self.assertEqual(json.loads(out)["you"], codex)
+                code, out, err = self.run_cli("send", self.b[:8], "from", "codex", env=env)
+                self.assertEqual((code, err), (0, ""))
+                self.assertIn(f'Sent to actor {self.b} ("Write the docs")', out)
+        code, _, err = self.run_cli("list", env={**shell, "GALAXIA_AGENT": ""})    # its thread's id: no agent's
+        self.assertEqual(code, 1)
+        self.assertIn(f"no actor {thread}", err)
 
 
 class RealGathererTest(unittest.TestCase):

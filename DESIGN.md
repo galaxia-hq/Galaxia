@@ -10789,7 +10789,8 @@ Found live and fixed: actors_wait answered a subagent done with no reply when it
 call (its `actors_close`) -- a reply part no next call carries back; the latest turn's reader (service/listing.py's
 `latest`) now reads the answer not yet carried back. `galaxia actors` from a Codex actor the platform started was
 refused as no actor: its thread id (CODEX_THREAD_ID, which the command asks as) is the agent's `harness_id`, now matched
-whole by model/agent.py's `named`. The subagent's note says to call actors_close just before the final reply, and that
+whole by model/agent.py's `named`. (That held only once the agent was reopened, which is when `harness_id` is recorded;
+the command asks as GALAXIA_AGENT first since 32.2b's "Who a command asks as".) The subagent's note says to call actors_close just before the final reply, and that
 the final reply is the answer (Codex subagents also sent it as a message, as the envelope invites).
 
 The checks (a scratch home, Claude Code on sonnet, Codex on its default gpt-6-luna at low effort, 2026-12-04): (1) a
@@ -11799,6 +11800,21 @@ and trace (relay.py) are written with `run_token.redacted`; the platform logs no
 **Not covered here:** the context service (no caller named today) gets its check in 32.3, with the relay that calls it;
 the platform's `/api/actors/<op>` (save, folders, move: the list's ops `galaxia actors` asks of it) still takes its
 `actor` as said.
+
+**Who a command asks as (fixed after, 2026-12-07).** `galaxia actors`, `galaxia apps` and agapps ask as GALAXIA_AGENT
+first, the id the agent was started under (launch.py's `actor_env`: `started_as or id`), and as the harness's own
+session (CLAUDE_CODE_SESSION_ID, CODEX_THREAD_ID) only where it is unset: a harness the platform did not start
+(cli/actors.py's and agapps.py's ACTOR_VARS). The harness's id came first before. A Codex agent's shell then asked as
+its thread, which the agent's row names (`harness_id`) only once the agent is reopened (registry.py's `_own`), so a
+Codex agent started in a terminal and never reopened was refused as "no actor <thread>", with or without its token:
+the hello's check found the thread through the log (`own_id`), but the connection kept the thread as its agent and
+reach.py's asker matched it to none. The platform's routes match no thread at all (agents/tools.ts finds a session by
+its id or the id it was started under), so `galaxia apps` and agapps failed the same way. The agent's own id is what
+every part matches, and its run's token is that id's. A harness started by hand inside an agent's shell inherits
+GALAXIA_AGENT and GALAXIA_RUN_TOKEN, so it now asks as that agent. Before, it was refused (another run's token) or
+not found. It already held that agent's token, so this grants nothing new. Test:
+test_platform_coordination.py's CommandTest (a codex agent with no `harness_id`, from its shell, with and without
+its token).
 
 **Tests:** tests/test_run_tokens.py (the rule, the hello and `run_of` as served, the token outliving a restart and read
 by a process of its own, launches' environments and MCP args, every caller carrying it, redaction);
