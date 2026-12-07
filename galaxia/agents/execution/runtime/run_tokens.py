@@ -20,11 +20,12 @@ THE RULE, the one place it is read (service/callers.py's hello, AgentAPI's `run_
   started under, its harness's own id for it (as `named`, the model's one rule for matching an agent by its id, finds
   it, a unique start included), or that harness's own id as its group's log names it before its row does (a codex
   thread, `own_id`). Answered as that agent.
-- **no token** is answered as said, as before 32.2b -- unless `said` names, whole or as an id's start, an agent whose
-  latest run was given one: that run must present it, so a caller without it is not answered as it.
+- **no token** is refused (32.3a) -- unless `said` names, whole or as an id's start, an agent still on the old rule
+  (old_rule.py: a run live when this rule began, with no token, which is started again with one once its turn is over,
+  or one started outside the agent service, until it ends): that one is answered as said.
 
-So a run started before the update, with no row here, keeps today's rule until it is launched again (its next run is
-given a token); when that rule goes is DESIGN.md's (32.2b, "The old rule").
+Until the agent service has listed the runs on the old rule (old_rule.py's `take`, as it first starts on this code),
+no token is answered as said, as before 32.2b, unless `said` names an agent whose latest run was given one.
 """
 
 import sqlite3
@@ -32,6 +33,7 @@ from datetime import datetime, timezone
 from typing import Iterable, List, Optional, Set
 
 from galaxia.agents import db
+from galaxia.agents.execution.runtime import old_rule
 from galaxia.agents.model.agent import Agent, named
 from galaxia.agents.model.errors import Refused
 from galaxia.utils import run_token
@@ -48,6 +50,10 @@ NONE = ("{said}'s commands carry {said}'s own run token ({var}, which Galaxia gi
 ANOTHERS = ("this command runs in {agent}'s shell, and its run token is {agent}'s, so it is refused as {said}: an "
             "agent's commands act only as that agent. To have {said} do something, message it "
             "(`galaxia actors send {said} ...`).")
+OLD = ("{said} has no run token: no run of it that Galaxia's agent service started since run tokens began is live, "
+       "and it isn't one of the runs from before that keep the old rule, so a call made as {said} with none is refused. "
+       "Its next message or terminal starts it again with one (start it from Galaxia: `galaxia <harness>` in a shell "
+       "gives its run one too); then run the command in its own shell.")
 STALE = ("this command's run token belongs to no agent's current run: the run it was given to has ended, or its agent "
          "was started again since, with a new token. Run the command again in the agent's shell as it is now.")
 db.table(TABLE, """CREATE TABLE IF NOT EXISTS run_tokens (
@@ -64,6 +70,7 @@ def mint(agent: str, home: Optional[str] = None) -> str:
     with db.transaction(TABLE, root=home) as conn:
         conn.execute("INSERT OR REPLACE INTO run_tokens (agent, hash, minted_at) VALUES (?, ?, ?)",
                      (agent, run_token.hashed(token), datetime.now(timezone.utc).isoformat()))
+        old_rule.drop(agent, conn=conn)              # (32.3a) its run has one now: off the old rule
     return token
 
 
@@ -115,9 +122,9 @@ def _names_it(said: str, agent: str, rows: List[Agent]) -> bool:
 def check(said: str, token: Optional[str], rows: Optional[List[Agent]] = None) -> Optional[str]:
     """The rule (module doc) for a caller saying it is the agent `said`, presenting `token` (None or "": none):
     the agent whose run the token is -- the caller answered as `said`, which names it -- or None: no token, answered
-    as said (a run from before 32.2b, or one the agent service did not launch). Refused: a token that is no agent's
-    run now, or another's than `said`'s; no token, where `said` names an agent whose run was given one. `rows`: the
-    agents the runtime keeps (its table, read here where not given)."""
+    as said (a run on the old rule: old_rule.py; before it was listed, any). Refused: a token that is no agent's run
+    now, or another's than `said`'s; no token, where `said` names an agent whose run was given one, or none on the old
+    rule. `rows`: the agents the runtime keeps (its table, read here where not given)."""
     said = (said or "").strip()
     if rows is None:
         from galaxia.agents.execution.runtime import agents
@@ -139,7 +146,13 @@ def check(said: str, token: Optional[str], rows: Optional[List[Agent]] = None) -
         held = {a.id for a in rows if a.id in held and _own_id(a) == said}
     if held:
         raise Refused(NONE.format(said=said, var=run_token.VAR))
-    return None
+    if not old_rule.taken():                # (the runs on the old rule not listed yet: every one keeps it)
+        return None
+    kept = old_rule.exempt()
+    if any(a == said or a.startswith(said) for a in kept) or named_by & kept or \
+            (not named_by and any(_own_id(a) == said for a in rows if a.id in kept)):
+        return None                         # a run on the old rule (old_rule.py): answered as said until it ends
+    raise Refused(OLD.format(said=said))
 
 
 def _own_id(a: Agent) -> Optional[str]:

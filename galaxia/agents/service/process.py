@@ -306,6 +306,62 @@ class Daemon:
             say(f"the supervisor's connection ended ({why}): its agents are gone with it; stopping")
             self.stopping.set()
 
+    # -- the runs still on the old rule (32.3a: galaxia/agents/execution/runtime/old_rule.py)
+
+    def _old_rule(self) -> None:
+        """The runs live now with no run token listed, once (old_rule.py's `take`): those this service holds, waiting
+        to be started again once their turn is over; those the home shows open that it did not start, kept. Never in
+        the way of the agents: a failure is said, and the rule of before stays for every run until a start lists them."""
+        from galaxia.agents.execution.runtime import agents as started, old_rule, run_tokens
+        local = self.local
+        if local is None:
+            return
+        try:
+            if old_rule.taken():
+                return
+            parts = local.parts
+            live = parts.execution.live() if parts.sessions is not None else []
+            rows = {a.id: a for a in started.every()}
+            home: Dict[str, Any] = local.home_agents()
+            groups: List[Dict[str, Any]] = list(home.get("gatherers") or [])
+            listed: List[Dict[str, Any]] = [{**cast(Dict[str, Any], a), "group": g["name"]}
+                                            for g in groups for a in cast(List[Any], g.get("agents") or [])]
+            ids = set(live) | {str(a.get("channel") or "") for a in listed}
+            tokened = run_tokens.tokened(ids)
+            waiting = {a: (rows[a].group if a in rows else "") for a in old_rule.live_tokenless(live, tokened)}
+            kept = old_rule.outside(listed, set(rows), tokened, time.time())
+            if old_rule.take(waiting, kept):
+                say(f"run tokens: {len(waiting)} run(s) from before are started again with one once their turn is over"
+                    + (f"; {len(kept)} started outside the agent service keep the old rule until they end" if kept
+                       else "") + " (`galaxia status` lists them)")
+        except Exception as exc:  # noqa: BLE001 - said; nothing listed: every run keeps the rule of before meanwhile
+            say(f"run tokens: the runs from before not listed ({exc!r}): every run keeps the old rule meanwhile")
+
+    def _old_rule_due(self) -> None:
+        """Every TICK seconds, the waiting runs whose turn is over started again with a token, and those that ended
+        dropped (old_rule.py's `due`)."""
+        from galaxia.agents.execution.runtime import old_rule, run_tokens
+        local = self.local
+        if local is None or local.parts.sessions is None:
+            return
+        execution = local.parts.execution
+
+        def status(group: str, agent: str) -> Optional[Dict[str, Any]]:
+            try:
+                got = local.home_records(group, [agent]) if group else []
+            except Exception:  # noqa: BLE001 - not read now: the next look
+                return None
+            return dict(got[0]) if got else None
+        due = old_rule.Due(held=execution.run_now, status=status, put_away=execution.put_away,
+                           terminal=lambda agent, cols, rows, full: execution.terminal(agent, cols, rows, full),
+                           tokened=run_tokens.tokened, say=lambda text: say(f"run tokens: {text}"))
+        while not self.stopping.wait(old_rule.TICK):
+            try:
+                if old_rule.rows():
+                    old_rule.due(due)
+            except Exception as exc:  # noqa: BLE001 - said; the next look tries again
+                say(f"run tokens: the runs on the old rule not looked at ({exc!r})")
+
     # -- its life
 
     def run(self) -> None:
@@ -320,11 +376,13 @@ class Daemon:
             if taken:
                 say(f"took back {len(taken)} agent(s) the supervisor held: {', '.join(t[:8] for t in taken)}")
         self.local.start_watching()
+        self._old_rule()                            # (32.3a) once, before any call is answered: runs from before listed
         self._sources()
         self._listen()                              # served once it is built: a client waits for its socket
         say(f"serving {self.where['socket']} for {self.home} (agent_api {self._interface().version}; live updates: "
             f"{self.live_updates}; the log followed by {self.local.listening()})")
         threading.Thread(target=self._watch_socket, name="agent-daemon-socket", daemon=True).start()
+        threading.Thread(target=self._old_rule_due, name="agent-daemon-old-rule", daemon=True).start()
         try:
             while not self.stopping.wait(1.0):
                 pass

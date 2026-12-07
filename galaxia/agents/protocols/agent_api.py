@@ -1,4 +1,4 @@
-"""agent_api 10.18's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
+"""agent_api 10.19's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -22,7 +22,7 @@ from galaxia.utils import rpc
 from galaxia.agents.model.plain import Base, new_dict, new_list, plain, typed
 
 INTERFACE = "agent_api"
-VERSION = "10.18"
+VERSION = "10.19"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -457,8 +457,30 @@ class RunOf(Base):
     agent: AgentId
     """the agent the call is made as: the actor it named"""
     proven: bool
-    """whether its run's token showed it that agent's run (false: no token, taken as said -- a run started before 10.18,
-    which keeps the rule of before until it is launched again)"""
+    """whether its run's token showed it that agent's run (false: no token, taken as said -- a run on the old rule:
+    since 10.19, one live when the agent service first started on 10.19's code, until it is started again with a token
+    or ends; `old_rule` lists them)"""
+
+
+@dataclass
+class OldRuleRun(Base):
+    """(10.19, step 32.3a) A run still on the old rule, or listed because it could not be started again with a token
+    (execution/runtime/old_rule.py): what `old_rule` answers, for the user to act on."""
+    agent: AgentId
+    """the agent: its session's id (a run outside the agent service: its harness's own id)"""
+    group: str
+    """its group, as the home listed it then"""
+    state: str
+    """waiting: its run is started again with a token once its turn is over (answered as said meanwhile); kept: a run
+    the agent service did not start, which keeps the old rule until it ends; failed: put away to be given a token, but
+    its terminal did not start again, or ended as it started (no run of it is live: its next message or terminal starts
+    one, with a token, or says why it can't); starting: its terminal started again with a token, not ready yet; asking:
+    started again with a token, at a menu or a dialog its harness shows as it starts (waiting on the user in its
+    terminal: `why` says what it shows), or not ready long after it started"""
+    since: str
+    """when it was listed, or its state last changed (UTC, ISO)"""
+    why: str = ""
+    """why, in plain words (kept, failed): what the user can do"""
 
 
 @dataclass
@@ -2209,6 +2231,14 @@ class Handlers(Protocol):
         """
         ...
 
+    def old_rule(self) -> List[OldRuleRun]:
+        """(10.19, step 32.3a) The runs still on the old rule -- answered as they say with no run token -- and those
+        that could not be started again with one: each with its state and why (OldRuleRun). Listed once, as the agent
+        service first started on 10.19's code: the runs live then with no token. A waiting one is started again with a
+        token once its turn is over, its conversation kept; a kept one (started outside the agent service) until it
+        ends. Empty once every run has a token."""
+        ...
+
     def sessions(self) -> List[SessionRow]:
         """Every session started from the platform, newest first, as its table has it (sessions.py's `list`)."""
         ...
@@ -2899,6 +2929,14 @@ class Client:
         `actor`'s; none where `actor`'s run was given one. The platform keeps an answer a while (shared/run_tokens.ts).
         """
         return typed(RunOf, self.rpc.call("run_of", plain({"actor": actor, "token": token}), timeout=timeout))
+
+    def old_rule(self, *, timeout: Optional[float] = None) -> List[OldRuleRun]:
+        """(10.19, step 32.3a) The runs still on the old rule -- answered as they say with no run token -- and those
+        that could not be started again with one: each with its state and why (OldRuleRun). Listed once, as the agent
+        service first started on 10.19's code: the runs live then with no token. A waiting one is started again with a
+        token once its turn is over, its conversation kept; a kept one (started outside the agent service) until it
+        ends. Empty once every run has a token."""
+        return typed(List[OldRuleRun], self.rpc.call("old_rule", {}, timeout=timeout))
 
     def sessions(self, *, timeout: Optional[float] = None) -> List[SessionRow]:
         """Every session started from the platform, newest first, as its table has it (sessions.py's `list`)."""

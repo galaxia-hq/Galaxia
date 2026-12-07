@@ -114,6 +114,14 @@ class Execution(Started, Protocol):
         """What the supervisor held for this process's agents, taken back -> their ids."""
         ...
 
+    def live(self) -> List[str]:
+        """(32.3a) The agents whose process it holds, alive now."""
+        ...
+
+    def run_now(self, session_id: str) -> Optional[Dict[str, Any]]:
+        """(32.3a) Its live process as the old rule's restart reads it; None: none live here."""
+        ...
+
     def detach(self) -> None:
         """Its agents let go of, none ended: the supervisor holds them on."""
         ...

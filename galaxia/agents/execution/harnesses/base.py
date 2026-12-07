@@ -755,6 +755,13 @@ class LauncherBase:
         (launch.py's `told_of_tools`); None where its model is shown each tool, its description with it (the contract's
         7)."""
         return None
+    def named_session(self, args: List[str], session: str, env: Dict[str, str], cwd: str) -> Optional[List[str]]:
+        """(contract 8, step 32.3a) Its arguments `args`, given by whoever starts it outside the platform (`galaxia
+        <harness>` in a shell), made to start a new session with the id `session`, where they open a new one of an id
+        it picks itself -- so the run's token is minted for its session at launch. None: they name a session already,
+        open one it can't be told the id of (a fork), or it takes no id to start with (by default: a harness that picks
+        its id at its first call, `picks_session_id`, is kept under a channel of the run's instead)."""
+        return None
     def own_subagents_off(self) -> List[str]:
         """Its own options that leave its own subagent tool out of one run, so that its agent starts a subagent as an
         actor, with the platform's tools (DESIGN.md, "Step 26", 4: `[agents] subagents = "actors"`); [] where it has

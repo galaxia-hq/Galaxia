@@ -336,7 +336,7 @@ def scenario_groups_and_an_instance_named_as_numbers(s):
                                {"actor": me, "tool": "platform_ls", "args": {"path": "/"}}),
                               ("platform_ls 10", "/api/apps/agent/call",
                                {"actor": me, "tool": "platform_ls", "args": {"path": "10"}})):
-        status, got, _ = s.d.ask("POST", path, body)
+        status, got, _ = s.d.ask("POST", path, body, headers=s.carried(path, body))   # (an agent's: its run's token)
         if isinstance(got, dict) and isinstance(got.get("said"), list):     # (an actor's id, its first 8 letters)
             got = {**got, "said": [re.sub(r"^- [0-9a-f]{8} -- ", "- <actor> -- ", line) for line in got["said"]]}
         s.saw(label, [status, _ordered(got)])

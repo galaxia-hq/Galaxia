@@ -246,9 +246,10 @@ def newest_session(env: Dict[str, str], cwd: str) -> Optional[str]:
 
 def session_args(args: List[str], env: Dict[str, str], cwd: str) -> Tuple[List[str], Optional[str]]:
     """(the arguments to run Claude Code with, the session they open: None for a new one with no id
-    given). `--continue` becomes `--resume <the newest session>`. Raises LaunchError for `--resume`
-    with no session id (the picker, or a search for one)."""
-    out, session, forks, i = [], None, False, 0
+    given). `--continue` becomes `--resume <the newest session>`. A fork (`--fork-session`) opens a new
+    session: the one `--session-id` names (Claude Code 2.1.337 keeps the fork under it), else None.
+    Raises LaunchError for `--resume` with no session id (the picker, or a search for one)."""
+    out, session, forks, named, i = [], None, False, None, 0
     while i < len(args):
         a = args[i]
         if a == "--":
@@ -276,13 +277,13 @@ def session_args(args: List[str], env: Dict[str, str], cwd: str) -> Tuple[List[s
         elif name == "--session-id":
             if not given and i + 1 < len(args):
                 value, i = args[i + 1], i + 1
-            session = value or None
+            session = named = value or None
             out += ["--session-id", value] if value else [a]
         else:
             forks = forks or a == "--fork-session"
             out.append(a)
         i += 1
-    return out, None if forks else session
+    return out, named if forks else session
 
 
 def _settings_of(value: str) -> Optional[Dict[str, Any]]:
@@ -537,6 +538,16 @@ class ClaudeLauncher(LauncherBase):
         return [*(["--permission-mode", permission_mode] if permission_mode else []), *(["--model", model] if model else []),
                 *(self.instruction_args(instructions) if instructions else []),
                 *(["--resume", session] if resume else ["--session-id", session])]
+
+    def named_session(self, args: List[str], session: str, env: Dict[str, str], cwd: str) -> Optional[List[str]]:
+        """`--session-id <session>` before `args`, where they start a new session of no id named (`session_args` finds
+        none: a new one, or a fork -- Claude Code keeps a fork under the id `--session-id` gives it); None otherwise,
+        and for `--resume` with no id, which the launch refuses anyway."""
+        try:
+            _, named = session_args(args, env, cwd)
+        except LaunchError:
+            return None
+        return None if named else ["--session-id", session, *args]
 
     def trust(self, cwd: str, env: Optional[Dict[str, str]] = None) -> List[str]:
         """Its settings file (`settings_file`) made to trust the folder, as its dialog's "Yes, I trust this folder" saves

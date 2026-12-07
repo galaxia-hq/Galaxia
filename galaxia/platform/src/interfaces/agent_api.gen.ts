@@ -1,4 +1,4 @@
-// agent_api 10.18's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
+// agent_api 10.19's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
 // by `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 // Each record an interface of its fields: one that may be left out optional (`?`), one that may be null
 // `| null`; an enum its values; a union of records its members, each naming itself by its `tag`.
@@ -260,10 +260,33 @@ export interface Renamed {
 export interface RunOf {
   /** the agent the call is made as: the actor it named */
   agent: AgentId;
-  /** whether its run's token showed it that agent's run (false: no token, taken as said -- a run started before 10.18,
-   * which keeps the rule of before until it is launched again)
+  /** whether its run's token showed it that agent's run (false: no token, taken as said -- a run on the old rule: since
+   * 10.19, one live when the agent service first started on 10.19's code, until it is started again with a token or
+   * ends; `old_rule` lists them)
    */
   proven: boolean;
+}
+
+/** (10.19, step 32.3a) A run still on the old rule, or listed because it could not be started again with a token
+ * (execution/runtime/old_rule.py): what `old_rule` answers, for the user to act on.
+ */
+export interface OldRuleRun {
+  /** the agent: its session's id (a run outside the agent service: its harness's own id) */
+  agent: AgentId;
+  /** its group, as the home listed it then */
+  group: string;
+  /** waiting: its run is started again with a token once its turn is over (answered as said meanwhile); kept: a run the
+   * agent service did not start, which keeps the old rule until it ends; failed: put away to be given a token, but its
+   * terminal did not start again, or ended as it started (no run of it is live: its next message or terminal starts
+   * one, with a token, or says why it can't); starting: its terminal started again with a token, not ready yet; asking:
+   * started again with a token, at a menu or a dialog its harness shows as it starts (waiting on the user in its
+   * terminal: `why` says what it shows), or not ready long after it started
+   */
+  state: string;
+  /** when it was listed, or its state last changed (UTC, ISO) */
+  since: string;
+  /** why, in plain words (kept, failed): what the user can do */
+  why: string;
 }
 
 /** What `set_model` answers: the version, and what ag says the model now runs on. */

@@ -9,7 +9,8 @@ Transitional calls (DESIGN.md's table), what today's routes and modules read unt
     put_away(agent, unused_since)      the platform's process for an agent left unused ended, kept to resume (stage 5)
 
 `run_of(actor, token)` -- as whom a call the platform carries for an agent is answered, by its run's token (step
-32.2b) -- is callers.py's rule, asked of the platform.
+32.2b) -- is callers.py's rule, asked of the platform. `old_rule()` -- the runs still on the old rule, and those that
+could not be started again with a token (32.3a) -- is execution's (runtime/old_rule.py).
 
 What an agent's `galaxia actors <op>` asks is actors.py's, each its own call (step 22.4b: `actors_op` gone).
 """
@@ -23,8 +24,8 @@ from galaxia.agents.execution import harnesses
 
 from galaxia.agents.model.errors import Invalid, Refused
 from galaxia.agents.model.event_types import CONTEXT_STREAM
-from galaxia.agents.protocols.agent_api import (AgentId, Harness, Renamed, RunOf, Said, Sent, StartSpec, Started,
-                                                Version)
+from galaxia.agents.protocols.agent_api import (AgentId, Harness, OldRuleRun, Renamed, RunOf, Said, Sent, StartSpec,
+                                                Started, Version)
 from galaxia.agents.model.agent import COORDINATOR, GroupId
 from galaxia.agents.model import sender as senders
 from galaxia.agents.model.ask import PLAN, Asked, Choice
@@ -282,6 +283,12 @@ class AgentsCalls:
         hello is held to (service/callers.py's `run_of`; DESIGN.md, "Step 32", 32.2b)."""
         from galaxia.agents.service import callers
         return callers.run_of(actor, token)
+
+    def old_rule(self) -> List[OldRuleRun]:
+        """The runs still on the old rule, and those that could not be started again with a token (DESIGN.md, "Step
+        32", 32.3a: execution/runtime/old_rule.py)."""
+        from galaxia.agents.execution.runtime import old_rule
+        return [OldRuleRun(**r) for r in old_rule.rows()]
 
     def home_records(self, group: GroupId, agents: Sequence[AgentId]) -> List[Dict[str, Any]]:
         """Those agents of the group as the home lists them (the view's agents.home_records)."""

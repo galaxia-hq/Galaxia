@@ -210,7 +210,8 @@ class ToldTest(unittest.TestCase):
     """What an agent is told of chat_say at launch where its model is not shown the tool (the harness contract's 7)."""
 
     def test_codex_is_told_the_rule_by_the_name_its_scripts_call_it_claude_code_nothing(self):
-        self.assertEqual(contract.VERSION, "7")
+        self.assertGreaterEqual(int(contract.VERSION), 7)          # (its `model_tool_name`: 7's; the pin is
+                                                                    # test_headless_drivers.py's)
         codex, claude = harnesses.get("codex"), harnesses.get("claude")
         self.assertEqual(codex.model_tool_name("ag-apps", "chat_say"), "tools.mcp__ag_apps__chat_say")
         self.assertIsNone(claude.model_tool_name("ag-apps", "chat_say"))

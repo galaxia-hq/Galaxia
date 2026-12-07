@@ -47,6 +47,7 @@ let port = 0;
 let site = "";
 let key = "";
 let agent = ""; // the Browser's actor: its tools called as it calls them
+let token = ""; // a run token of the agent's, as its run's environment has one (DESIGN.md, "Step 32", 32.2b, 32.3a)
 let platform: ChildProcess | null = null;
 let siteServer: http.Server | null = null;
 
@@ -74,7 +75,7 @@ async function originOf(app: string): Promise<URL> {
 }
 /** A request to the platform, as its own page makes one: its JSON answer. `app`: to that app's own origin, as its panel
  * makes one (the Browser's routes, /api/w/<gatherer>/<instance>/...). */
-async function ask(route: string, body?: unknown, app?: string): Promise<Record<string, unknown>> {
+async function ask(route: string, body?: unknown, app?: string, headers: Record<string, string> = {}): Promise<Record<string, unknown>> {
   const at = app ? Number((await originOf(app)).port) : port;
   return new Promise((resolve, reject) => {
     const data = body === undefined ? undefined : JSON.stringify(body);
@@ -85,7 +86,7 @@ async function ask(route: string, body?: unknown, app?: string): Promise<Record<
         port: at,
         path: route,
         method: data === undefined ? "GET" : "POST",
-        headers: { "content-type": "application/json", origin: `http://${host}`, host },
+        headers: { "content-type": "application/json", origin: `http://${host}`, host, ...headers },
       },
       (res) => {
         let text = "";
@@ -106,7 +107,8 @@ async function ask(route: string, body?: unknown, app?: string): Promise<Record<
 
 /** One of the agent's tools, as its harness calls it (the tool gateway's browser_<tool>): the tool's text. */
 async function tool(name: string, args: Record<string, unknown>): Promise<{ text: string; error: boolean }> {
-  const got = (await ask("/api/apps/agent/call", { actor: agent, tool: `browser_${name}`, args: { ...args, instance: key } })) as {
+  const got = (await ask("/api/apps/agent/call", { actor: agent, tool: `browser_${name}`, args: { ...args, instance: key } }, undefined,
+    { authorization: `Bearer ${token}` })) as {
     content: { text: string }[];
     isError?: boolean;
   };
@@ -241,6 +243,10 @@ test.beforeAll(async () => {
   const made = systemCall(PYTHON, REPO, stubbed, port, "apps.start", { app: "browser", group: "g", cwd: root, harness: "claude" });
   key = String((made.instance as { id: string }).id);
   agent = String((made.session as { session_id: string }).session_id);
+  // its run's token, as the agent service gives each run it launches one: a call made as it carries it (32.3a: none is
+  // refused), minted in the test's home as the conformance suite's session mints one (run_tokens.py's `mint`)
+  token = execFileSync(PYTHON, ["-c", "import sys; from galaxia.agents.execution.runtime import run_tokens; "
+    + "print(run_tokens.mint(sys.argv[1], home=sys.argv[2]))", agent, home], { cwd: REPO, env: stubbed }).toString().trim();
   await originOf("browser");
 });
 

@@ -208,7 +208,7 @@ calls go as JSON lines over `~/.ag/agent.sock`.
 
 | Group | Calls |
 |---|---|
-| Agents | `start`, `send`, `stop`, `answer`, `close`, `reopen`, `discard`, `rename`; `agents`, `state`, `agent_now`, `detail`, `harnesses`, `models`; `run_of` (32.2b: whose run a call's token is) |
+| Agents | `start`, `send`, `stop`, `answer`, `close`, `reopen`, `discard`, `rename`; `agents`, `state`, `agent_now`, `detail`, `harnesses`, `models`; `run_of` (32.2b: whose run a call's token is); `old_rule` (32.3a: the runs still on the old rule) |
 | An agent's terminal | `open_terminal`, `type`, `resize`, `output` |
 | What agents ask of one another | `actors_list`, `actors_coordinators`, `actors_show`, `actors_who`, `actors_send`, `actors_new`, `actors_apps`, `actors_when`, `actors_watches`, `actors_unwatch`, `actors_wait`, `actors_close`; the platform's alone, `actors_reach`, `actors_find` -- an agent's galaxia actors, straight to the agent service, each answered as its asker (step 22.4b: actors_op gone) |
 | Organization | `make_group`, `rename_group`, `merge_groups`, `split_group`, `move`; `set_scope`, `scopes`, `covering`, `set_role`. A coordinator is `start` with `role="coordinator"`, then whom it coordinates `set_scope` (step 19b, phase 4: the list's folders are the platform's); a running agent made one, or ordinary again, `set_role` (step 26). |
@@ -11792,6 +11792,10 @@ commit: from then a hello or a route call with no token is refused as any agent.
 - 32.3's update relaunches (resumed) every run still without a row, as its agent service first starts;
 - `galaxia <harness>` from a shell gets its token from the agent service at launch (the claims call 32.3 adds for it).
 
+As built in 32.3a (below): the runs without a row are listed once and started again once their turn is over; a shell's
+`galaxia <harness>` mints its token itself at launch, as it writes its claim (the agent API's claims call is 32.3b's,
+with the relay's).
+
 **Secrets.** Only the hash is stored. The token is on no command line (header from the environment), and no line that
 is logged carries it: a run's command line in its log (launch.py's `unsaid`) and the relay's request lines, NNNN.json
 and trace (relay.py) are written with `run_token.redacted`; the platform logs no request line or url.
@@ -11885,6 +11889,78 @@ its server listing this machine throughout, both links back, its endpoints carry
 supervisor kept); tests/test_galaxia_update.py (a plan and the command's plan with no home making nothing, an update
 run with no home, apps refused there; the clients in the plan; the clients step left running after the hook servers,
 said done or failed after the end, and a terminal following it); Settings' Update card (Update.test.tsx).
+
+##### 32.3a: the old no-token rule gone (as built, 2026-12-07)
+
+**The rule** (execution/runtime/run_tokens.py's `check`, read by service/callers.py's hello and AgentAPI's `run_of`):
+a call made as an agent with no run token is refused -- in plain words: the agent has no run token, its next message or
+terminal starts it again with one, then run the command in its own shell (OLD) -- **unless the agent is still on the
+old rule**. A token presented is checked as in 32.2b.
+
+**The runs still on the old rule** (execution/runtime/old_rule.py, agents.db's `old_rule`). Listed **once**, as the
+agent service first starts on this code, before it answers any call (process.py's `_old_rule`; `old_rule_taken` says
+it was): every run live then with no token.
+- **waiting:** a run the agent service holds (its registry's `live`: a terminal, or a headless process, those taken
+  back after the update's restart among them). Answered as said until it is started again with a token.
+- **kept:** a run the home shows open that the agent service did not start (`galaxia <harness>` in a shell before
+  32.3a, another tool): at work, or idle and active within a day (macOS can't tell a process of another's: no claims
+  there). It can't be started again from here, so it keeps the old rule until it ends: the home shows it closed, or
+  nothing of it for a day, or it is started with a token.
+- No run started later is listed: from then every run is given a token at its launch.
+
+**Started again, never cutting a turn** (old_rule.py's `due`, every 2 s in the agent service). A waiting run whose turn
+is over -- the home says it idle or in error, not running, not asking (a permission, a question), not in the background
+(a command it waits on); nothing queued; its process not starting; nothing typed into its terminal for 30 s and no
+draft in its box (runner.py's `run_now`: `drafted`) -- is put away (registry.py's `put_away`, as the platform puts away
+a run left unused), and a terminal is started again at once at its size and screen, resuming its conversation with a
+token (sessions.py's `resumes`). A headless run's next message starts it again. Its role and its records are untouched:
+a coordinator agent stays one, and a subagent's `started_by` record (by its channel) still names its lead. **Two at a
+time** (AT_ONCE), one more each look: the user's home had 12 live runs from before (2026-12-07), so one update must
+not fire 12 resumes at once.
+
+**Followed until ready.** A terminal started again is **starting** until its message box shows (drivers/terminal.py's
+`ready`); at a menu or a dialog its harness shows as it starts -- Codex's "Update available" (the user's Codex 0.169.1
+has 0.174.0 recorded, nothing dismissed, so it shows on every resume), Claude Code's folder trust -- it is **asking**,
+"waiting on you in its terminal", the menu's title and choices said, until it is answered and ready; not counted as
+started again meanwhile. Not ready after 2 minutes: asking too (look at its terminal). A terminal that does not start
+again, or ends as it starts, is **failed**: listed with why, off the old rule (no run of it is live; its next message
+or terminal starts one with a token, or says why it can't). Starting and asking runs hold a token: not on the old rule.
+A row goes once its agent is started and ready, discarded, or (waiting) has no live run any more.
+
+**Listed for the user:** AgentAPI 10.19's `old_rule` (OldRuleRun: agent, group, state, since, why). `galaxia status`
+says them (asking the agent service; nothing where none runs), and a terminal's `galaxia update` once it ends; the
+platform adds them to update.plan (`old_rule`, named), and the Update card lists them ("Agents without a run token":
+what each state means, and why).
+
+**A harness run outside the platform.** `galaxia <harness>` in a shell starts its agent through the platform and
+attaches to it (cli/attach.py): its run is the runtime's, given a token like any other. The one launch in a terminal of
+its own (cli/main.py's `run_here`: the tests', `galaxia config`'s) is given one at launch (launching.py's `_tokened`,
+`launch(token=True)`): minted for the id its session is kept under, put in its environment with GALAXIA_AGENT; where its
+arguments name no session, one is named first, as the platform names its runs -- a harness that picks its id at its
+first call (Codex, Antigravity) kept under a new channel, another told a new session's id (harness contract 8: the
+launcher's `named_session`, Claude Code's `--session-id`, a fork too: Claude Code 2.1.337 keeps `--resume X
+--fork-session --session-id Y` under Y). A harness that can be told no id runs with no token, and says so.
+
+**Left over:** a command a run from before left running in the background (a server, a watcher) has no token: its
+`galaxia actors` is refused once its run is started again. The context service still names no callers (32.3b).
+
+**Checked live (2026-12-07)** on a scratch home started on the code before run tokens (ab4c329b), with real Claude Code
+(Haiku) and Codex, then updated to 32.3a: two idle agents (Claude, Codex) and a coordinator agent holding a watch were
+started again with tokens as the agent service came up, the coordinator and the Claude one ready in about 12 s, the
+Codex one listed "waiting on you in its terminal: Update available ..." until Skip was picked, then ready; a Claude
+agent waiting on a 4-minute background command was left alone, its turn ending with its command, and started again 30 s
+later. After: each remembered what it had been told; its Notes tool, `galaxia actors` (to the coordinator) and a Chat
+send worked; the restarted coordinator's new watch fired at its agent's next turn's end; `galaxia status` and the
+Update card listed each as it waited; a `galaxia claude` from a shell got a token, and its `galaxia actors` was
+answered as it.
+
+**Tests:** tests/test_old_rule.py (the rule before and after the runs are listed; who is kept; `due` never cutting a
+turn -- running, asking, background, starting, queued, typed, a draft -- a terminal started again as it was and
+followed until ready, one at a menu waiting on the user, one not ready or ended said, two at a time, a headless one put
+away, a failed one listed off the rule, ended ones dropped; the agent service listing them once; a coordinator
+agent and its subagent started again on a real registry with tokens, their conversations resumed, its role kept, one
+at work left; `galaxia <harness>`'s token and its named session; `galaxia status`'s lines as the agent service answers
+them); galaxia/platform/test/updates.test.ts; Settings' Update card (Update.test.tsx).
 
 ### Apps: the contract (protocol 1.3)
 

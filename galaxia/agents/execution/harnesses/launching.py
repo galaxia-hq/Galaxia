@@ -383,12 +383,15 @@ def claim(home: str, group: str, session: str, pid: int) -> Optional[str]:
 
 
 def launch(name: str, run: Run, home: str, entry: Optional[Dict[str, Any]] = None, *, check: bool = True,
-           policy: Optional[str] = None, pollers: Sequence[str] = (), no_pollers: bool = False) -> Launch:
+           policy: Optional[str] = None, pollers: Sequence[str] = (), no_pollers: bool = False,
+           token: bool = False) -> Launch:
     """The harness `name` started for `run` (module doc): its class and settings, the contract checked (`check`; with
     the policy and pollers a new group is made with, where given), the environment it runs in (its settings' `env`, the
     home, the agent's own Python modules), the class's launch -- again in the channel a platform keeps its session in,
     where it resumes one so kept -- and the session claimed for `run.pid` (not in a dry run). `entry`: its section of
-    config.toml, else read from the home's. LaunchError where it cannot be started; the notes say what was set up."""
+    config.toml, else read from the home's. `token` (a run started outside the platform: `galaxia <harness>`, step
+    32.3a): its run given a token (`_tokened`). LaunchError where it cannot be started; the notes say what was set
+    up."""
     path = config_path(home)
     from . import stub
     if os.environ.get(STAND_IN_BEFORE) and not stub.on():
@@ -437,6 +440,8 @@ def launch(name: str, run: Run, home: str, entry: Optional[Dict[str, Any]] = Non
         if kept and kept != out.session:                             # resumed here: kept there still
             run.channel = kept
             out = h.launch(run, section, home)
+    if token and not run.dry_run:
+        out = _tokened(h, run, section, home, out)
     out.notes = [*notes, *out.notes]
     out.warnings = [*warnings, *out.warnings]
     own = run.channel or out.session                     # the channel the run's session is kept in, where known
@@ -444,6 +449,40 @@ def launch(name: str, run: Run, home: str, entry: Optional[Dict[str, Any]] = Non
         said = claim(home, run.group or own, own, run.pid)
         if said:
             out.notes.append(said)
+    return out
+
+
+def _tokened(h: Harness, run: Run, section: Dict[str, Any], home: str, out: Launch) -> Launch:
+    """(step 32.3a) A run started outside the platform (`galaxia <harness>`) given its run's token, as the runtime gives
+    every run it starts one: minted for the id its session is kept under (the run's channel, else its session) and put
+    in its environment (GALAXIA_RUN_TOKEN) with that id (GALAXIA_AGENT, as the platform's runs have it), so its
+    commands' `galaxia actors` are answered as it. Where its arguments name no session, one is named for it first, as
+    the platform names its runs': a harness that picks its id at its first call kept under a new channel of the run's
+    (`--channel`), another told a new session's id (its launcher's `named_session`: Claude Code's `--session-id`),
+    and launched again so (a fork too: Claude Code keeps it under the id it is given). A harness that can be told no id
+    (none of `picks_session_id` and no `named_session`) runs with no token: said, and its `galaxia actors` refused
+    as it, saying why."""
+    import uuid
+    from galaxia.utils import run_token
+    if not (run.channel or out.session):
+        new = str(uuid.uuid4())
+        if h.picks_session_id:
+            run.channel = new
+            out = h.launch(run, section, home)
+        else:
+            named = getattr(h, "named_session", lambda *a: None)(list(run.args), new, run.env, run.cwd)
+            if named is not None:
+                run.args = named
+                out = h.launch(run, section, home)
+    own = run.channel or out.session
+    if not own:
+        out.warnings.append(f"its session's id isn't known at launch ({h.label or 'this harness'} can't be told one), "
+                            "so its run has no run token: `galaxia actors` in it is refused as it -- start it from "
+                            "Galaxia, or give it `--channel <a name>`, for one")
+        return out
+    import galaxia.agents.execution.runtime.run_tokens as run_tokens      # (execution's, in agents.db, as its claim)
+    out.env = {**out.env, run_token.VAR: run_tokens.mint(own, home), "GALAXIA_AGENT": own}
+    out.notes.append(f"its run token given (GALAXIA_RUN_TOKEN), for {own}")
     return out
 
 

@@ -195,6 +195,18 @@ class Sessions:
         """The session as `list` has it."""
         return next(x for x in self.list() if x.agent.id == session_id)
 
+    def live(self) -> List[str]:
+        """(32.3a) The sessions whose process this registry holds, alive now: a terminal, or a headless agent's
+        process -- those taken back after a restart among them (old_rule.py's `take`)."""
+        with self.lock:
+            runners = dict(self.runners)
+        return sorted(sid for sid, runner in runners.items() if runner.run_now() is not None)
+
+    def run_now(self, session_id: str) -> Optional[Dict[str, Any]]:
+        """(32.3a) Its live process as old_rule.py's `due` reads it (runner.py's `run_now`); None: none live here."""
+        runner = self._runner(session_id, make=False)
+        return runner.run_now() if runner is not None else None
+
     @staticmethod
     def _listed(s: Agent, runner: Optional[Runner]) -> Listed:
         if runner is None:                       # (most: no command came for it since the platform started)

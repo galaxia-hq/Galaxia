@@ -9,7 +9,10 @@ artifacts.py's; 6: the launcher's `mcp_args` takes `token_env`, the variable hol
 the server carries as a bearer header -- step 32.2b: a harness written to 5 is still run, its token in the server's
 url's query instead; 7: the launcher's `model_tool_name`, how its model calls an MCP server's tool where it is not
 shown the tools' own descriptions -- Codex's code mode -- so that the agent layer tells it of the platform's chat_say
-by that name, launch.py's `told_of_tools`: a harness written to 6 is told nothing more, as before).
+by that name, launch.py's `told_of_tools`: a harness written to 6 is told nothing more, as before; 8: the launcher's
+`named_session`, the arguments a run started outside the platform (`galaxia <harness>`) is given to open a new session
+of an id named for it, so its run's token is minted for that session at launch -- step 32.3a: a harness written to 7
+is still run, a new session of it started from a shell given no token).
 
     launcher    how it is started: its arguments, its environment, its models, its settings      (the runtime)
     terminal    its screen and keys: its box, menus, permission prompts, answers, its rename command, headless
@@ -44,7 +47,7 @@ if TYPE_CHECKING:
     from .driver import Driver
     from .launching import Launch, Run
 
-VERSION = "7"
+VERSION = "8"
 
 
 class Launcher(Protocol):
@@ -62,6 +65,7 @@ class Launcher(Protocol):
     def mcp_args(self, name: str, url: str, token_env: Optional[str] = None) -> Optional[List[str]]: ...
     def unasked_args(self, server: str, tools: Sequence[str]) -> List[str]: ...
     def model_tool_name(self, server: str, tool: str) -> Optional[str]: ...
+    def named_session(self, args: List[str], session: str, env: Dict[str, str], cwd: str) -> Optional[List[str]]: ...
     def own_subagents_off(self) -> List[str]: ...
     def screen_env(self, fullscreen: bool) -> Dict[str, Optional[str]]: ...
     def headless_args(self, session: str, resume: bool = False, model: Optional[str] = None, **kw) -> List[str]: ...

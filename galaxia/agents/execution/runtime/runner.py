@@ -219,6 +219,29 @@ class Runner:
         """The session as the registry's `list` has it: what a command answers."""
         return self.registry.listed(self.session_id)
 
+    def run_now(self) -> Optional[Dict[str, Any]]:
+        """Its live process, as old_rule.py's `due` reads it (32.3a) -- {terminal, cols, rows, fullscreen, starting,
+        queued, typed, ready, asks} -- or None: none live. Read without the lock, each field as it is then (as
+        `listed`). A draft typed into its terminal's box and not sent counts as typed now: starting it again would lose
+        it. `ready`: its harness has started, its message box shown; `asks`: what a menu or dialog its terminal shows
+        says (its title, its choices), "" none."""
+        t, a = self.terminal, self.agent
+        starting = self._now("status") == RunPhase.STARTING
+        if t is not None:
+            size = (t.screen.cols, t.screen.rows) if t.screen is not None else (120, 32)
+            shown = t.shown or {}
+            asks = str(shown.get("title") or shown.get("question") or ("a menu" if shown else ""))
+            if shown.get("options"):
+                asks += f" (its choices: {', '.join(str(o) for o in shown['options'])})"
+            return {"terminal": True, "cols": size[0], "rows": size[1], "fullscreen": t.fullscreen,
+                    "starting": starting or not t.ready, "queued": 0,
+                    "typed": time.time() if t.drafted or t.answering else (t.typed or None),
+                    "ready": bool(t.ready) and not shown, "asks": asks}
+        if a is not None and a.running():
+            return {"terminal": False, "starting": starting, "queued": len(a.queue) + (1 if a.busy else 0),
+                    "typed": None}
+        return None
+
     def _set(self, **values: Any) -> None:
         self.registry.set_fields(self.session_id, **values)
 

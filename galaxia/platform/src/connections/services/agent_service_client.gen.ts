@@ -1,11 +1,11 @@
-// agent_api 10.18's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
+// agent_api 10.19's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "agent_api";
-export const VERSION = "10.18";
+export const VERSION = "10.19";
 
 /** an agent's id: the session id its harness keeps it under (ag's channel) */
 export type AgentId = string;
@@ -264,10 +264,33 @@ export interface Renamed {
 export interface RunOf {
 	/** the agent the call is made as: the actor it named */
 	agent: AgentId;
-	/** whether its run's token showed it that agent's run (false: no token, taken as said -- a run started before 10.18,
-	 * which keeps the rule of before until it is launched again)
+	/** whether its run's token showed it that agent's run (false: no token, taken as said -- a run on the old rule: since
+	 * 10.19, one live when the agent service first started on 10.19's code, until it is started again with a token or
+	 * ends; `old_rule` lists them)
 	 */
 	proven: boolean;
+}
+
+/** (10.19, step 32.3a) A run still on the old rule, or listed because it could not be started again with a token
+ * (execution/runtime/old_rule.py): what `old_rule` answers, for the user to act on.
+ */
+export interface OldRuleRun {
+	/** the agent: its session's id (a run outside the agent service: its harness's own id) */
+	agent: AgentId;
+	/** its group, as the home listed it then */
+	group: string;
+	/** waiting: its run is started again with a token once its turn is over (answered as said meanwhile); kept: a run the
+	 * agent service did not start, which keeps the old rule until it ends; failed: put away to be given a token, but its
+	 * terminal did not start again, or ended as it started (no run of it is live: its next message or terminal starts one,
+	 * with a token, or says why it can't); starting: its terminal started again with a token, not ready yet; asking:
+	 * started again with a token, at a menu or a dialog its harness shows as it starts (waiting on the user in its
+	 * terminal: `why` says what it shows), or not ready long after it started
+	 */
+	state: string;
+	/** when it was listed, or its state last changed (UTC, ISO) */
+	since: string;
+	/** why, in plain words (kept, failed): what the user can do */
+	why: string;
 }
 
 /** What `set_model` answers: the version, and what ag says the model now runs on. */
@@ -2277,6 +2300,10 @@ export interface RunOfArgs {
 	token?: string | null;
 }
 
+/** old_rule's arguments. */
+export interface OldRuleArgs {
+}
+
 /** sessions's arguments. */
 export interface SessionsArgs {
 }
@@ -2928,6 +2955,16 @@ export class AgentApiClient {
 	 */
 	run_of(args: RunOfArgs, options: CallOptions = {}): Promise<RunOf> {
 		return this.rpc.call("run_of", args, options) as Promise<RunOf>;
+	}
+
+	/** (10.19, step 32.3a) The runs still on the old rule -- answered as they say with no run token -- and those that could
+	 * not be started again with one: each with its state and why (OldRuleRun). Listed once, as the agent service first
+	 * started on 10.19's code: the runs live then with no token. A waiting one is started again with a token once its turn
+	 * is over, its conversation kept; a kept one (started outside the agent service) until it ends. Empty once every run
+	 * has a token.
+	 */
+	old_rule(args: OldRuleArgs = {}, options: CallOptions = {}): Promise<OldRuleRun[]> {
+		return this.rpc.call("old_rule", args, options) as Promise<OldRuleRun[]>;
 	}
 
 	/** Every session started from the platform, newest first, as its table has it (sessions.py's `list`). */

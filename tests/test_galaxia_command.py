@@ -224,7 +224,8 @@ class OnAHomeTest(HomeBase):
         self.assertEqual(got.returncode, 0, got.stderr)
         self.assertIn("Settings", got.stdout)
         got = galaxia("tasks", "--as", "c1")                       # `galaxia tasks`, as an actor of the home: the platform
-        self.assertIn("c1: not an actor this", got.stdout + got.stderr)  # asked, which runs none of them (it answers)
+        self.assertIn("c1 has no run token", got.stdout + got.stderr)    # asked, which answers: a call made as an
+        #                                                                  actor with no run token is refused (32.3a)
         got = galaxia("stop")
         self.assertEqual(got.returncode, 0, got.stderr)
         self.assertIn(f"stopped the platform at {url}/; its agents go on running", got.stderr)
