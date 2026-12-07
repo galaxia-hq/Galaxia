@@ -1,11 +1,12 @@
 // What an agent said, by its type (laid.ts): every persistent message it gave whole where it came, its progress updates
-// and steps between them folded; a turn with none (no types given, a malformed marker: no `message_type`) its last
-// message whole, as before. A turn folded -- an earlier one, every one under Collapse all -- folds them with it.
+// and steps between them folded -- all of them behind a + but the turn's latest few, at its end; a turn with none (no
+// types given, a malformed marker: no `message_type`) its last message whole, as before. A turn folded -- an earlier
+// one, every one under Collapse all -- folds them with it.
 import { act, fireEvent } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { replyOf } from "../core/api/testing";
 import { loadVendored } from "@galaxia/ui/testing";
-import { laid } from "./laid";
+import { LATEST_SHOWN, laid } from "./laid";
 import { useShown } from "./shown";
 import { foldsOf } from "./store";
 import { AT, showEveryKind, testPage, turn } from "./testing";
@@ -46,6 +47,8 @@ describe("a turn laid out by its messages' types", () => {
       [["b", "c"], "Y"],
     ]);
     expect(got.after.map((s) => ("r" in s ? s.r.text : ""))).toEqual(["d"]);
+    // the turn's end is after the last: no run keeps any shown outside its +
+    expect(got.runs.map((r) => r.shown)).toEqual([0, 0]);
   });
   it("shows the last message whole where none is persistent and it gave no type: no types, a malformed marker", () => {
     for (const replies of [
@@ -72,6 +75,8 @@ describe("a turn laid out by its messages' types", () => {
       [["b", "c"], "Done."],
     ]);
     expect(got.after).toEqual([]);
+    // the steps before the reply keep the latest few shown, at the turn's end; those before the persistent one none
+    expect(got.runs.map((r) => r.shown)).toEqual([0, LATEST_SHOWN]);
   });
   it("keeps the type of a turn's last message where it gave one: a progress update last folds", () => {
     const got = laid(steps(kept("X"), update("b")));
@@ -79,7 +84,7 @@ describe("a turn laid out by its messages' types", () => {
     expect(got.after.map((s) => ("r" in s ? s.r.text : ""))).toEqual(["b"]);
     const alone = laid(steps(update("a"), update("b")));
     expect(alone.kept).toBe(false);
-    expect(alone.runs.map((r) => [r.minor.length, r.main])).toEqual([[2, null]]);
+    expect(alone.runs.map((r) => [r.minor.length, r.main, r.shown])).toEqual([[2, null, LATEST_SHOWN]]);
   });
 });
 
@@ -99,11 +104,42 @@ describe("Turns, by their messages' types", () => {
     expect(
       [...node.querySelectorAll<HTMLDetailsElement>("#fl-turn-0 > details.fl-reply.main")].map((d) => d.open),
     ).toEqual([true, true]);
-    // the four updates before the first: the latest two shown, two behind its +; the one between them shown
-    expect(node.querySelector("#fl-turn-0 .fl-more")!.textContent).toBe("+2 earlier messages");
-    expect(minorIn(node, 0)).toEqual(["fl-r-0-2", "fl-r-0-3", "fl-r-0-5"]);
+    // the four updates before the first all behind its +; the one before the last, at the turn's end, shown
+    expect(node.querySelector("#fl-turn-0 .fl-more")!.textContent).toBe("+4 earlier messages");
+    expect(minorIn(node, 0)).toEqual(["fl-r-0-5"]);
     act(() => node.querySelector<HTMLButtonElement>("#fl-turn-0 .fl-more")!.click());
     expect(minorIn(node, 0)).toEqual(["fl-r-0-0", "fl-r-0-1", "fl-r-0-2", "fl-r-0-3", "fl-r-0-5"]);
+  });
+  it("keeps the latest few shown at the turn's end alone: before its reply, or after its last persistent message", () => {
+    // done: the steps before the reply, the latest two shown and the rest behind a +; those before "Found it." all
+    const done = [
+      update("u0"),
+      kept("Found it."),
+      update("u2"),
+      update("u3"),
+      update("u4"),
+      update("u5"),
+      plain("Done."),
+    ];
+    let node = testPage([turn(0, { replies: done })]).page.draw();
+    expect(wholeIn(node, 0)).toEqual(["Found it.", "Done."]);
+    expect([...node.querySelectorAll("#fl-turn-0 .fl-more")].map((b) => b.textContent)).toEqual([
+      "+1 earlier message",
+      "+2 earlier messages",
+    ]);
+    expect(minorIn(node, 0)).toEqual(["fl-r-0-4", "fl-r-0-5"]);
+    document.body.replaceChildren();
+    // at work after "Found it.": its updates since, the latest two shown and the rest behind a +
+    const working = [update("u0"), update("u1"), kept("Found it."), ...[3, 4, 5, 6].map((k) => update(`u${k}`))];
+    node = testPage([turn(0, { replies: working })]).page.draw();
+    expect(wholeIn(node, 0)).toEqual(["Found it."]);
+    expect([...node.querySelectorAll("#fl-turn-0 .fl-more")].map((b) => b.textContent)).toEqual([
+      "+2 earlier messages",
+      "+2 earlier messages",
+    ]);
+    expect(minorIn(node, 0)).toEqual(["fl-r-0-5", "fl-r-0-6"]);
+    act(() => node.querySelector<HTMLButtonElement>("#fl-turn-0 .fl-more")!.click());
+    expect(minorIn(node, 0)).toEqual(["fl-r-0-0", "fl-r-0-1", "fl-r-0-3", "fl-r-0-4", "fl-r-0-5", "fl-r-0-6"]);
   });
   it("folds them with their turn: an earlier turn folded, and every turn under Collapse all, shows its message alone", () => {
     const { page } = testPage([
@@ -128,6 +164,7 @@ describe("Turns, by their messages' types", () => {
   it("shows only the types ticked in Messages' list, the box partly ticked while some are left out; kept so", () => {
     const { page } = testPage([turn(0, { replies: [update("Looking."), kept("Found it."), plain("Old words.")] })]);
     const node = page.draw();
+    act(() => node.querySelector<HTMLButtonElement>("#fl-turn-0 .fl-more")!.click()); // (the update before "Found it.")
     const bar = document.querySelector<HTMLElement>(".fl-tools")!;
     const box = bar.querySelector<HTMLInputElement>("[data-shown=messages] .fl-show input")!;
     const caret = bar.querySelector<HTMLElement>("[data-shown=messages] .fl-caret")!;

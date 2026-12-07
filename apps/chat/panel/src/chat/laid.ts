@@ -4,20 +4,28 @@
 // its work; a chat_say call's, or a marker's of old) is shown whole where it came, while its turn is, and so is its last
 // message where that gave no type: its reply, which is persistent. Its progress updates, any other message that gave no
 // type (an agent that wrote it plain, or one started before chat_say), thoughts and commands fold between them; a turn
-// whose last message is a progress update (a chat_say call with no reply after it) folds that too. A turn folded (by
-// itself, a click, "Collapse all") is folded whole, these with it.
+// whose last message is a progress update (a chat_say call with no reply after it) folds that too. Only the turn's end
+// keeps its latest few steps shown outside the + -- those before its last message shown whole, or those after it (still
+// at work, or a progress update last); the steps before any earlier persistent message all fold behind its +. A turn
+// folded (by itself, a click, "Collapse all") is folded whole, these with it.
 import { PERSISTENT_MESSAGE } from "@galaxia/ui/message-types";
 import type { Step } from "./TurnFiles";
 
+/** The steps a turn keeps shown at its end, outside its +. */
+export const LATEST_SHOWN = 2;
+
 /** One message shown whole (`main`), after the steps since the one before it (`minor`: folded behind a + but the
- * latest few); `main` null: a turn with no message shown whole, its steps all folded so. */
+ * latest `shown`); `main` null: a turn with no message shown whole, its steps all folded so. */
 export interface Run {
   minor: Step[];
   main: Step | null;
+  /** of `minor`, the latest kept shown outside the +: LATEST_SHOWN at the turn's end (nothing after it), else none */
+  shown: number;
 }
 
-/** A turn's steps laid out: its runs, the steps after the last message shown whole (`after`), and whether it gave any
- * persistent message (`kept`) -- else what shows whole is its last message alone, or nothing. */
+/** A turn's steps laid out: its runs, the steps after the last message shown whole (`after`: the turn's end, its
+ * latest LATEST_SHOWN shown outside its +), and whether it gave any persistent message (`kept`) -- else what shows whole
+ * is its last message alone, or nothing. */
 export interface Laid {
   runs: Run[];
   after: Step[];
@@ -35,12 +43,15 @@ export function laid(steps: Step[]): Laid {
     (k) => typeOf(steps[k]) === PERSISTENT_MESSAGE || (k === last && typeOf(steps[k]) === null),
   );
   const kept = mains.some((k) => typeOf(steps[k]) === PERSISTENT_MESSAGE);
-  if (!mains.length) return { runs: steps.length ? [{ minor: steps, main: null }] : [], after: [], kept };
+  if (!mains.length)
+    return { runs: steps.length ? [{ minor: steps, main: null, shown: LATEST_SHOWN }] : [], after: [], kept };
   const runs: Run[] = [];
   let from = 0;
   for (const m of mains) {
-    runs.push({ minor: steps.slice(from, m), main: steps[m] });
+    runs.push({ minor: steps.slice(from, m), main: steps[m], shown: 0 });
     from = m + 1;
   }
-  return { runs, after: steps.slice(from), kept };
+  const after = steps.slice(from);
+  if (!after.length) runs[runs.length - 1].shown = LATEST_SHOWN;
+  return { runs, after, kept };
 }

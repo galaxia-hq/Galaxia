@@ -1,7 +1,7 @@
 // A turn: the user's message, at the right, and under it the agent's -- as the switches on top of the conversation have
 // them (shown.ts): its messages, its thinking, its commands among them in the order they came (TurnFiles.tsx) -- its last
-// message whole (a click folds it to its first line), the steps before it each folded to a line, the latest few shown and
-// the earlier behind a + (a − folds them again); its latest call while nothing followed it and its commands are not
+// message and persistent messages whole (a click folds one to its first line), the steps before each folded to a line
+// behind a + (a − folds them again), but the turn's latest few shown (laid.ts); its latest call while nothing followed it and its commands are not
 // shown; the line under it while it runs, or how it stopped; what waits to reach the agent. At its message's right, while
 // the pointer is on it, its files button: what its files hold, a click showing them in the panel at the left (a turn
 // folded opened with them), again closing the panel alone. Before the latest, its replies are shown or folded as
@@ -16,7 +16,7 @@ import { plural } from "@galaxia/ui/format";
 import { appSenderOf, bashOutput, Bubble, envelopeOf, SentBubble } from "./Bubble";
 import { useChat } from "./context";
 import { Pending, seenKey, useGrowing, waiting } from "./Pending";
-import { laid } from "./laid";
+import { LATEST_SHOWN, laid } from "./laid";
 import { keepTurn } from "./pull";
 import { drawn, fromOther, LastCall, Reply } from "./Reply";
 import { cmdKind, msgKind, senderShown, useShown } from "./shown";
@@ -26,9 +26,6 @@ import type { Reply as ReplyData, Stopped, Turn as TurnData } from "./types";
 import { pickedOf, turnsOf } from "./view";
 import { Todos } from "./Todos";
 import { Finished, StoppedLine, Working } from "./Working";
-
-/** The earlier messages shown before the latest of a turn's; more fold behind its +. */
-const MINOR_SHOWN = 2;
 
 /** Where a turn is in the conversation, as the turn list reads it for each. */
 export interface TurnPlace {
@@ -104,7 +101,7 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
   const d = got.d && got.d.turn === t.n ? got.d : null; // (the latest's, until fetched again for a turn come since)
   const cmds = cmdsOn ? (d ? d.commands : null) : shown.commands ? [] : null;
   // its steps in order, laid out (laid.ts): its persistent messages whole where they came (it gave none: its last
-  // message), the steps before each folded behind a + but the latest few
+  // message), the steps before each folded behind a + -- but, at the turn's end, the latest few
   const steps = stepsOf(said, cmds, (c) => !hiddenCmds.has(cmdKind(c)));
   const lay = laid(steps);
   const allShown = folds.opened.has(t.n) !== (folds.all === "expanded");
@@ -142,11 +139,12 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
     ) : (
       <Reply key={`r${x.i}`} r={x.r} i={x.i} n={t.n} />
     );
-  // a message shown whole; the steps before it, each folded to a line, the earlier behind a + (a − folds them again)
+  // a message shown whole; the steps before it, each folded to a line, behind a + but the latest `shown` (a − folds
+  // them again) -- not a + for one step alone where some are shown
   const whole1 = (x: Step) => ("r" in x ? <Reply key={`m${x.i}`} r={x.r} i={x.i} n={t.n} main /> : step(x));
-  const minor = (run: Step[]) => {
+  const minor = (run: Step[], shown: number) => {
     if (!run.length) return null;
-    const extra = run.length <= MINOR_SHOWN + 1 ? 0 : run.length - MINOR_SHOWN; // behind the +, or under the −
+    const extra = shown && run.length <= shown + 1 ? 0 : Math.max(0, run.length - shown); // behind the +, or under the −
     const hidden = allShown ? 0 : extra;
     const extraCmds = run.slice(0, extra).filter((x) => "c" in x).length,
       extraSaid = extra - extraCmds;
@@ -217,13 +215,13 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
         <>
           {lay.runs.map((run, k) => (
             <Fragment key={`run${k}`}>
-              {minor(run.minor)}
+              {minor(run.minor, run.shown)}
               {k === lay.runs.length - 1 ? sent : null}
               {run.main ? whole1(run.main) : null}
             </Fragment>
           ))}
           {lay.runs.length ? null : sent}
-          {lay.after.length ? <div className="fl-minor">{lay.after.map(step)}</div> : null}
+          {minor(lay.after, LATEST_SHOWN)}
           {cmdsOn && !d ? <div className="fl-minor fl-loading">Loading commands…</div> : null}
           {lastCall ? (
             <div className="fl-minor">
