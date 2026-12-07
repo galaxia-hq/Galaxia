@@ -8,7 +8,7 @@ started here and every agent's status, and makes the wire's records of once, at 
                               activity -- or, `started`, one started here with no event yet, of its row alone
     agents_of(conn, now, only)  each agent of the database (`only`: those channels), newest created first
     process_of(conn, channel)   the process of its newest call that named one, or that holds it open now: Process
-    names_of(conn)            each channel's name: NameRead
+    names_of(conn)            each channel's name: NameRead (kept while no name is written: `_kept`)
     starts_of(conn), started(start)
                               each channel's `started_by` record, where an agent started it; who, and whether as a
                               subagent
@@ -22,6 +22,7 @@ Each record a slots dataclass, read by attribute; `wire` the JSON a part of the 
 RecapRead's, HolderRead's: a holder of the platform's own marked `platform`)."""
 
 import sqlite3
+import threading
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Set, Tuple, cast
 
@@ -275,10 +276,43 @@ def _holders(channel: Optional[str] = None) -> Dict[str, Process]:
             for ch, pid, started, by, opened in claimed(channel) if _alive(pid, started) is not False}
 
 
+#: What `names_of` and `starts_of` read of each database, kept while none of their records is written: {(the
+#: database's file, the records' type): (its key -- `_kept`'s --, what was read)}. Each reads every record of its type,
+#: on every read of the home that lists a session started here with no message yet.
+_KEPT: Dict[Tuple[str, str], Tuple[Tuple[Any, ...], Dict[str, Any]]] = {}
+_KEPT_LOCK = threading.Lock()
+
+
+def _kept(conn: sqlite3.Connection, kind: str, read: Any) -> Dict[str, Any]:
+    """What `read(conn)` makes of the database's records of type `kind`, as read the last time, while none of that type
+    was written since nor the database made again: its records' count and lowest, highest and summed row ids, by the
+    type's index, the same. The key read first, then the records: one written between the two is read again next time.
+    A copy of what is kept: the caller's to change."""
+    try:
+        key = tuple(conn.execute("SELECT count(*), min(row_id), max(row_id), total(row_id) FROM events WHERE "
+                                 "event_type_id = (SELECT event_type_id FROM event_types WHERE name = ?)",
+                                 (kind,)).fetchone())
+    except sqlite3.Error:                    # (no log yet: read as it is)
+        return read(conn)
+    where = (agent_log.file_of(conn), kind)
+    with _KEPT_LOCK:
+        had = _KEPT.get(where)
+    if had is None or had[0] != key:
+        had = (key, read(conn))
+        with _KEPT_LOCK:
+            _KEPT[where] = had
+    return dict(had[1])
+
+
 def names_of(conn: sqlite3.Connection) -> Dict[str, NameRead]:
     """Each channel's name: the reader's newest (`by` "user", given in the platform: naming.py), else the newest another
     gave (codex's title for its thread, Claude Code's for its session) -- from the `name` records. A reader's "" takes
-    theirs back."""
+    theirs back. Read again only once a name is written (`_kept`)."""
+    return cast(Dict[str, NameRead], _kept(conn, "name", _names_of))
+
+
+def _names_of(conn: sqlite3.Connection) -> Dict[str, NameRead]:
+    """`names_of`, read now."""
     given: List[Tuple[Any, Any, Any, Any]] = []
     for ch, at, raw in conn.execute(f"SELECT e.{agent_log.CHANNEL}, e.inserted_at, e.payload_json FROM events e JOIN event_types t "
                                     f"ON t.event_type_id = e.event_type_id WHERE t.name = 'name' ORDER BY e.row_id"):
@@ -294,7 +328,13 @@ def names_of(conn: sqlite3.Connection) -> Dict[str, NameRead]:
 
 def starts_of(conn: sqlite3.Connection) -> Dict[str, Dict[str, Any]]:
     """{channel: its newest `started_by` record's payload} -- {by, subagent, stay} (step 26) -- of the channels an agent
-    started (`galaxia actors new`). None in a database with no log yet."""
+    started (`galaxia actors new`). None in a database with no log yet. Read again only once one is written
+    (`_kept`)."""
+    return _kept(conn, event_types.STARTED_BY, _starts_of)
+
+
+def _starts_of(conn: sqlite3.Connection) -> Dict[str, Dict[str, Any]]:
+    """`starts_of`, read now."""
     out: Dict[str, Dict[str, Any]] = {}
     if agent_log.CHANNEL not in agent_log.columns(conn, "events"):
         return out

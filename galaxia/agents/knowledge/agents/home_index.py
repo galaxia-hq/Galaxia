@@ -97,6 +97,25 @@ def _key(path: str) -> Optional[Tuple[Any, ...]]:
     return os.path.realpath(path), st.st_dev, st.st_ino
 
 
+#: The index's times as agent_log.seconds makes them of their text, by the text: every read of the home turns each
+#: agent's same few times into seconds again (`_seconds`). Let go of whole past SECONDS_KEPT.
+_SECONDS: Dict[str, Optional[float]] = {}
+SECONDS_KEPT = 65536
+_NOT_YET = object()
+
+
+def _seconds(value: Any) -> Optional[float]:
+    """agent_log.seconds of `value`, its text's turned once (one look: another thread may let go of them meanwhile)."""
+    if not isinstance(value, str):
+        return agent_log.seconds(value)
+    got = _SECONDS.get(value, _NOT_YET)
+    if got is _NOT_YET:
+        if len(_SECONDS) >= SECONDS_KEPT:
+            _SECONDS.clear()
+        got = _SECONDS[value] = agent_log.seconds(value)
+    return cast(Optional[float], got)
+
+
 def of(conn: sqlite3.Connection) -> "Index":
     """The index of `conn`'s database (module doc)."""
     path = _file_of(conn)
@@ -444,12 +463,12 @@ class Index:
     def _agent(self, conn: sqlite3.Connection, ch: str, c: Dict[str, Any]) -> AgentRead:
         if c["read"] and c["sent"] is None:          # its newest read's sizes, read once for it
             self._sizes(conn, c)
-        a = AgentRead(channel=ch, events=c["n"], created=agent_log.seconds(c["first"]),
-                      last_event=agent_log.seconds(c["last"]))
+        a = AgentRead(channel=ch, events=c["n"], created=_seconds(c["first"]),
+                      last_event=_seconds(c["last"]))
         watch = None
         if self.reads_by_channel:
             if c["reads"]:
-                a.reads, a.last_read = c["reads"], agent_log.seconds(c["read_at"])
+                a.reads, a.last_read = c["reads"], _seconds(c["read_at"])
             if c["read"]:
                 for k, v in c["sizes"].items():
                     setattr(a, k, v)
@@ -458,13 +477,13 @@ class Index:
                 since = next((f[2] for f in c["firsts"] if f[0] == c["pid"] and f[1] == c["pstart"]), None)
                 alive = self._alive(c["pid"], c["pstart"])
                 a.took(Process(pid=c["pid"], alive=alive, called=True,
-                               since=agent_log.seconds(since) if c["pstart"] is not None else None))
+                               since=_seconds(since) if c["pstart"] is not None else None))
                 if alive:
                     watch = (c["pid"], c["pstart"])
         held = self.holders.get(ch)
         if held is not None:
             pid, started, by, opened, alive = held
-            a.took(Process(pid=pid, alive=True, since=agent_log.seconds(opened), holder=HolderRead(pid=pid, by=by)))
+            a.took(Process(pid=pid, alive=True, since=_seconds(opened), holder=HolderRead(pid=pid, by=by)))
             watch = (pid, started) if alive else None
         if ch in self.tasks:
             a.tasks = self.tasks[ch]
@@ -472,12 +491,12 @@ class Index:
         a.harness = harness
         said, said_at, a.last_user_by = self._said(conn, ch, c, harness)
         a.last_user_message = said
-        a.recap = RecapRead(text=" ".join((c["recap"][1] or "").split())[:600], at=agent_log.seconds(c["recap"][2])) \
+        a.recap = RecapRead(text=" ".join((c["recap"][1] or "").split())[:600], at=_seconds(c["recap"][2])) \
             if c["recap"] else None
         user, other = c["uname"], c["oname"]
         a.name = NameRead(text=user[2], by=user[3]) if user and user[2] else \
             (NameRead(text=other[2], by=other[3]) if other else None)
-        answered = agent_log.seconds(c["ans"]) or None if c["ans"] else None
+        answered = _seconds(c["ans"]) or None if c["ans"] else None
         a.last = max(a.last_read or 0, answered or 0) or (None if a.reads else a.last_event)
         a.building = ch in self.building
         a.said_at = said_at

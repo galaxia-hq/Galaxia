@@ -59,9 +59,10 @@ class BigHomeTest(unittest.TestCase):
         cls.tmp.cleanup()
 
     def setUp(self):
-        fresh = unittest.mock.patch.dict(home_index._indexes, clear=True)   # each test's index made anew
-        fresh.start()
-        self.addCleanup(fresh.stop)
+        for kept in (home_index._indexes, home_reads._KEPT, home_index._SECONDS):   # each test's index made anew,
+            fresh = unittest.mock.patch.dict(kept, clear=True)                     # nothing kept of another's
+            fresh.start()
+            self.addCleanup(fresh.stop)
 
     def read(self, only=None):
         """(the index's agents of the big group, the SQL read's, how many events the index folded in)."""
@@ -76,21 +77,22 @@ class BigHomeTest(unittest.TestCase):
         finally:
             conn.close()
 
-    def write(self, rnd, n):
-        """`n` events stored as ag's hooks store them, each of a random actor of the big group: a message, an answer, a
-        user's message, a recap or a name, now and then a model call -- or who started it (`started_by`, the agent
-        layer's record)."""
+    def write(self, rnd, n, among=None, tag=""):
+        """`n` events stored as ag's hooks store them, each of a random actor of the big group (of `among`, if given): a
+        message, an answer, a user's message, a recap or a name, now and then a model call -- or who started it
+        (`started_by`, the agent layer's record). `tag` in what names them: an answer's id is its record's, and one
+        written again is not stored again."""
         from galaxia.agents.execution.harnesses import records
         asks = []
         for i in range(n):
-            channel = rnd.choice(self.made["channels"])
+            channel = rnd.choice(among or self.made["channels"])
             kind = rnd.choice(["agent_message", "user_message", "recap", "name", "reply", "started_by"])
             if kind == "recap":
                 events = [records.recap(f"recap {i}")]
             elif kind == "name":
                 events = [records.name(f"name {i}", rnd.choice(["user", "claude"]))]
             elif kind == "reply":
-                events = [records.reply_end(f"answer-{i}", "end_turn")]
+                events = [records.reply_end(f"answer-{tag}{i}", "end_turn")]
             elif kind == "started_by":
                 events = [started_by(f"lead-{i}", f"w{i}-{time.time()}", rnd.choice([None, False, True]))]
             else:
@@ -170,6 +172,90 @@ class BigHomeTest(unittest.TestCase):
             view_home.home([], kept)
         self.assertEqual((once, reset.call_count), ([1], 0))
         self.assertEqual(self.read()[2], 0)                # and nothing left to fold in
+
+    def test_names_and_starts_are_read_again_only_once_one_of_theirs_is_written(self):
+        """names_of and starts_of (home_reads.py's `_kept`) read their records again only once one is written, or one
+        goes (the database made again): each what a read now gives, a copy of its own to its caller."""
+        from galaxia.agents.execution.harnesses import records
+        from galaxia.agents import log as agent_log
+        conn = store.group_db(self.made["group"])
+        self.addCleanup(conn.close)
+        one = self.made["channels"][5]                          # (not the first two: another test's)
+
+        def read(db=conn):
+            """(names read now, starts read now, names, starts) -- each what a read of the records now gives."""
+            with unittest.mock.patch.object(home_reads, "_names_of", side_effect=home_reads._names_of) as names, \
+                    unittest.mock.patch.object(home_reads, "_starts_of", side_effect=home_reads._starts_of) as starts:
+                got = home_reads.names_of(db), home_reads.starts_of(db)
+            self.assertEqual(got, (home_reads._names_of(db), home_reads._starts_of(db)))
+            return names.call_count, starts.call_count, *got
+        self.assertEqual(read()[:2], (1, 1))
+        self.assertEqual(read()[:2], (0, 0))                   # nothing written
+        self.serve([{"op": "insert", "id": 1, "gatherer": self.made["group"], "properties": {"channel": one},
+                     "events": [{"type": "agent_message", "id": f"m-{time.time()}", "payload": {}, "text": "hi"}]}])
+        self.assertEqual(read()[:2], (0, 0))                   # nor a record of theirs
+        self.serve([{"op": "insert", "id": 2, "gatherer": self.made["group"], "properties": {"channel": one},
+                     "events": [records.name("renamed here", "user")]}])
+        n, s, names, _ = read()
+        self.assertEqual((n, s, names[one].text), (1, 0, "renamed here"))
+        self.serve([{"op": "insert", "id": 3, "gatherer": self.made["group"], "properties": {"channel": one},
+                     "events": [started_by("lead-9", f"s-{time.time()}", True)]}])
+        n, s, _, starts = read()
+        self.assertEqual((n, s, starts[one]["by"]), (0, 1, "lead-9"))
+        names.clear()                                          # (the caller's own: what is kept stays whole)
+        self.assertEqual(read()[:2], (0, 0))
+        import sqlite3                                         # a name gone -- as from a database made again: read
+        w = sqlite3.connect(agent_log.file_of(conn), isolation_level=None)   # again (taken back after)
+        self.addCleanup(w.close)
+        w.execute("BEGIN")
+        try:
+            w.execute("DELETE FROM events WHERE row_id = (SELECT max(row_id) FROM events WHERE event_type_id = "
+                      "(SELECT event_type_id FROM event_types WHERE name = 'name'))")
+            n, _, names, _ = read(w)
+            self.assertEqual(n, 1)
+            self.assertNotEqual(getattr(names.get(one), "text", None), "renamed here")
+        finally:
+            w.rollback()
+
+    def test_a_home_read_with_its_names_starts_and_times_kept_is_one_made_now(self):
+        """A read of the home, rounds of writes apart (names, starts, messages, recaps among them), is the same read
+        made at that moment with nothing of names_of's, starts_of's or the index's times kept -- one of its sessions
+        with no message yet named and started by another, so that its names and starts are read."""
+        from galaxia.agents.execution.harnesses import records
+        from galaxia.agents import log as agent_log
+        from galaxia.agents.model.agent import Agent, Listed
+        fresh = Listed(agent=Agent(id="fresh-k", group=self.made["group"], harness="claude", cwd="/w",
+                                   permission_mode="auto", created_at="2026-12-04T00:00:00+00:00"))
+        kept, rnd, at = view_home.Kept(), random.Random(11), time.time()
+        for n in range(4):
+            self.write(rnd, 12, among=self.made["channels"][2:], tag=f"k{n}-")   # (not another test's channels, ids)
+            self.serve([{"op": "insert", "id": 1, "gatherer": self.made["group"], "properties": {"channel": "fresh-k"},
+                         "events": [records.name(f"fresh {n}", "user"), started_by(f"lead-{n}", f"f{n}-{at}", None)]}])
+            with unittest.mock.patch.object(view_home.time, "time", return_value=at + n):   # (one moment, both reads)
+                got = view_home.home([fresh], kept)
+                with unittest.mock.patch.object(home_reads, "names_of", home_reads._names_of), \
+                        unittest.mock.patch.object(home_reads, "starts_of", home_reads._starts_of), \
+                        unittest.mock.patch.object(home_index, "_seconds", agent_log.seconds):
+                    made_now = view_home.home([fresh], kept)
+            self.assertEqual(got, made_now)
+            mine = {a["channel"]: a for g in got["gatherers"] for a in g["agents"]}
+            fresh_k = mine["fresh-k"]
+            self.assertEqual((fresh_k["name"]["text"], fresh_k["started_by"]), (f"fresh {n}", f"lead-{n}"))
+
+    def test_the_index_s_times_are_turned_once_as_the_log_turns_them(self):
+        from galaxia.agents import log as agent_log
+        texts = ["2026-12-06T20:43:00.123456+00:00", "2026-12-06T20:43:00Z", "2026-12-06T20:43:00", "not a time", ""]
+        for v in texts * 2 + [None, 3.5, 7]:
+            self.assertEqual(home_index._seconds(v), agent_log.seconds(v))
+        with unittest.mock.patch.object(agent_log, "seconds", side_effect=agent_log.seconds) as turned:
+            for v in texts + [None, 3.5]:
+                home_index._seconds(v)
+        self.assertEqual(turned.call_count, 2)                 # the texts turned before, once: kept
+        with unittest.mock.patch.object(home_index, "SECONDS_KEPT", 2), \
+                unittest.mock.patch.dict(home_index._SECONDS, clear=True):
+            for v in texts:
+                self.assertEqual(home_index._seconds(v), agent_log.seconds(v))
+            self.assertLessEqual(len(home_index._SECONDS), 2)   # let go of past SECONDS_KEPT
 
 
 if __name__ == "__main__":
