@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from galaxia.agents.context.manager import Manager  # noqa: E402
-from galaxia.agents.context.store import paths  # noqa: E402
+from galaxia.agents.context.store import connection, paths  # noqa: E402
 from galaxia.agents.context.policies.proactive_context_manager import ProactiveContextManager  # noqa: E402
 from galaxia.agents.knowledge.agents import home as view_home
 from galaxia.agents.knowledge.history import files, group as group_view, tasks as view_tasks  # noqa: E402
@@ -71,6 +71,7 @@ class MergedHomeTest(unittest.TestCase):
                 items.insert(gatherer, item, channel_id=channel)
 
     def tearDown(self):
+        connection.release()                            # this thread's connections to the home: its files closed
         paths.TRACE_DIR, paths.HOME = self.saved
         platform_home.point_at(self.saved_home)
         self.tmp.cleanup()
@@ -252,7 +253,9 @@ class FirstGroupTest(scripted.ServerHome):
         self.put("b", "c2", scripted.DEV, scripted.user("q", 1))
         self.put("a", "c1", scripted.user("more", 2))
         self.assertEqual(self.groups(), [("c1", "a"), ("c2", "b")])
-        ids = [e for (e,) in joined(paths.home_db()).execute(
+        conn = joined(paths.home_db())
+        self.addCleanup(conn.close)
+        ids = [e for (e,) in conn.execute(
             "SELECT e.event_id FROM events e JOIN event_types t ON t.event_type_id = e.event_type_id WHERE t.name = 'group'")]
         self.assertEqual(len(set(ids)), 2)              # one id each: a read returns an id once, whatever its channel
         self.assertEqual(next(t for _, c, t, _ in self.stored() if c == "c1"), "group")     # before its first event

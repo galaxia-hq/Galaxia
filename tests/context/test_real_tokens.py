@@ -10,6 +10,7 @@ import json
 import os
 import sqlite3
 import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
+from galaxia.agents.context.store import connection  # noqa: E402
 from joined import joined  # noqa: E402
 import sys
 import tempfile
@@ -60,6 +61,7 @@ def sse(input_tokens):
 
 class HomeBase(unittest.TestCase):
     def setUp(self):
+        self.addCleanup(connection.release)      # this thread's connections to the test's homes: their files closed
         self.tmp = tempfile.TemporaryDirectory()
         self.root = self.tmp.name
         self.saved = paths.TRACE_DIR, paths.HOME
@@ -87,6 +89,7 @@ class HomeBase(unittest.TestCase):
 
 class ReadLogTest(unittest.TestCase):
     def setUp(self):
+        self.addCleanup(connection.release)      # this thread's connections to the test's homes: their files closed
         self.tmp = tempfile.TemporaryDirectory()
         self.conn = sqlite3.connect(os.path.join(self.tmp.name, "g.db"))
         schema.create(self.conn)
@@ -147,6 +150,7 @@ class MeasuredOverTest(unittest.TestCase):
     build, as one over by the policy's own count does -- once per build."""
 
     def setUp(self):
+        self.addCleanup(connection.release)      # this thread's connections to the test's homes: their files closed
         self.tmp = tempfile.TemporaryDirectory()
         self.saved = paths.TRACE_DIR
         paths.TRACE_DIR = os.path.join(self.tmp.name, "traces")
@@ -222,6 +226,7 @@ class ProxyTest(unittest.IsolatedAsyncioTestCase):
     it: the call's input tokens, from the answer, end up on the read its context came from."""
 
     async def asyncSetUp(self):
+        self.addCleanup(connection.release)      # this thread's connections to the test's homes: their files closed
         self.tmp = tempfile.TemporaryDirectory()
         self.saved = os.environ.get("GALAXIA_HOME")
         os.environ["GALAXIA_HOME"] = self.home = os.path.join(self.tmp.name, "ag")

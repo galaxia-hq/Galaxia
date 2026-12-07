@@ -67,3 +67,6 @@ _guard()
 # Every read of the home's index (galaxia/agents/knowledge/agents/home_index.py) checked against the SQL read of the
 # same agents, in the suite and every process it starts: the two differing fails the read.
 os.environ.setdefault("GALAXIA_HOME_INDEX_CHECK", "1")
+# Each module's files left open counted as its tests end, a module leaving too many failing (files.py): a run in one
+# process holds what every module leaves.
+from . import files  # noqa: E402,F401

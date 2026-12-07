@@ -37,6 +37,7 @@ class SendLinkTest(unittest.TestCase):
         self.n = 0
 
     def tearDown(self):
+        connection.release()                            # this thread's connections to the home: its files closed
         paths.TRACE_DIR, paths.HOME = self.saved
         self.tmp.cleanup()
 

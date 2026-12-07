@@ -27,6 +27,7 @@ import os
 import random
 import sqlite3
 import tempfile
+import threading
 import unittest
 import unittest.mock
 from typing import Optional, Sequence, Tuple
@@ -132,20 +133,43 @@ def _store(group: str, actors: Sequence[Actor], cwd: str) -> None:
     def stamp() -> str:                                 # the store's own clock (store/clock.py's `now`)
         return datetime.datetime.fromtimestamp(now(), datetime.timezone.utc).isoformat()
 
-    with unittest.mock.patch("time.time", now), \
-            unittest.mock.patch("galaxia.agents.context.store.clock.now", stamp):
-        for channel, harness, version, name, recap in actors:
-            with open(os.path.join(FIXTURES, harness, version, "conversation.json"), encoding="utf-8") as fh:
-                history = _answered(json.load(fh)["history"])
-            props = {"channel": channel}
-            got = ask({"op": "rewrite", "gatherer": group, "properties": props, "cwd": cwd,
-                       "events": _adaptor(harness).to_events(history)})
-            said = [records.model_call("turn", harness, version, got.get("read_id"))]
-            if recap:
-                said.append(records.recap(recap))
-            if name:
-                said.append(records.name(name, "user"))
-            ask({"op": "insert", "gatherer": group, "properties": props, "events": said})
+    def store() -> None:
+        with unittest.mock.patch("time.time", now), \
+                unittest.mock.patch("galaxia.agents.context.store.clock.now", stamp):
+            for channel, harness, version, name, recap in actors:
+                with open(os.path.join(FIXTURES, harness, version, "conversation.json"), encoding="utf-8") as fh:
+                    history = _answered(json.load(fh)["history"])
+                props = {"channel": channel}
+                got = ask({"op": "rewrite", "gatherer": group, "properties": props, "cwd": cwd,
+                           "events": _adaptor(harness).to_events(history)})
+                said = [records.model_call("turn", harness, version, got.get("read_id"))]
+                if recap:
+                    said.append(records.recap(recap))
+                if name:
+                    said.append(records.name(name, "user"))
+                ask({"op": "insert", "gatherer": group, "properties": props, "events": said})
+    _on_a_thread_of_its_own(store)
+
+
+def _on_a_thread_of_its_own(fn) -> None:
+    """`fn()` on a thread of its own, its connections to the home's database closed as it ends (the context side keeps
+    one per thread until the thread ends: on the test's own thread, which never does, each home built would hold
+    its files open for the rest of the run) -> what it raised, raised here."""
+    from galaxia.agents.context.store import connection
+    failed = []
+
+    def run():
+        try:
+            fn()
+        except BaseException as exc:  # noqa: BLE001 - raised on the caller's thread
+            failed.append(exc)
+        finally:
+            connection.release()
+    t = threading.Thread(target=run, name="test-home-store")
+    t.start()
+    t.join()
+    if failed:
+        raise failed[0]
 
 
 #: The actors' pictures, as the page's build puts them beside the page (build.mjs's `places`: static/avatars/), each
@@ -231,7 +255,8 @@ def _avatars() -> None:
 
 def conn(group: str) -> sqlite3.Connection:
     """The context side's database of the home pointed at, the log attached (every group's), open: for a test to read
-    the events (`events`, `event_types`) and the read log."""
+    the events (`events`, `event_types`) and the read log. This thread's, kept open until `connection.release()`:
+    HomeBase's tearDown releases it; another test's own."""
     from galaxia.agents.context.store import connection
     return connection.connection(group)
 
@@ -262,7 +287,8 @@ class HomeBase(unittest.TestCase):
         # Before the home goes: what writes in it stopped -- a platform the test serves, its apps' backends with it.
         for stop in reversed(self.stops):
             stop()
-        from galaxia.agents.context.store import paths
+        from galaxia.agents.context.store import connection, paths
+        connection.release()                # this thread's connections to the home (`conn`): its files closed
         from galaxia.agents.service import where
         paths.TRACE_DIR, paths.HOME, home = self.saved
         where.point_at(home)

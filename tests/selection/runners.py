@@ -98,6 +98,28 @@ def suite_guard() -> None:
     if os.path.isfile(os.path.join(os.getcwd(), "_suite_home", "__init__.py")):
         import importlib
         importlib.import_module("_suite_home")
+    more_files()
+
+
+#: The open files a process running tests may have (its soft limit raised to it, never past its hard one).
+FILES = 10240
+
+
+def more_files() -> None:
+    """This process's limit of open files raised to FILES where it is lower (a Mac's is 2,560 by default): a backstop.
+    Each module's tests close what they open (tests/_suite_home/files.py fails one leaving more than a few), so a
+    whole run in one process stays far under either."""
+    try:
+        import resource
+    except ImportError:                                     # (not on Windows)
+        return
+    soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+    want = FILES if hard == resource.RLIM_INFINITY else min(FILES, hard)
+    if soft != resource.RLIM_INFINITY and soft < want:
+        try:
+            resource.setrlimit(resource.RLIMIT_NOFILE, (want, hard))
+        except (ValueError, OSError):
+            pass
 
 
 def pyrun(names: List[str], failfast: bool = False, title: str = "Python tests",

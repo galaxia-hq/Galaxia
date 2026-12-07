@@ -10,6 +10,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
+from galaxia.agents.context.store import connection  # noqa: E402
 from galaxia.agents.context.manager import Manager  # noqa: E402
 from galaxia.agents.context.store import operations as store  # noqa: E402
 from galaxia.agents.context.store import paths  # noqa: E402
@@ -22,6 +23,7 @@ import codex_items  # noqa: E402
 
 class WholeContextTest(unittest.TestCase):
     def setUp(self):
+        self.addCleanup(connection.release)      # this thread's connections to the test's homes: their files closed
         self.tmp = tempfile.TemporaryDirectory()
         self.saved = paths.TRACE_DIR
         paths.TRACE_DIR = os.path.join(self.tmp.name, "traces")

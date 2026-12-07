@@ -540,6 +540,11 @@ generated files, the builds), 81 browser test files of the page, 6 of the deskto
   anything outside the standard library, since a module run alone -- by name from tests/ or the root, as a script --
   runs nothing of the suite before it; the map's own test holds every module to it ("unguarded test modules",
   checks.py), and tests/__init__.py puts tests/ on the path of a module run by name from the root.
+- **Every test module closes what it opens**: the guard counts the files each module leaves open as its tests end, and
+  fails one leaving more than 8 (tests/_suite_home/files.py) -- a whole run in one process holds what every module
+  leaves, and stopped at a Mac's 2,560 when each test home's connections stayed open on the test's thread (2,776 over
+  the suite: `connection.release()` in tearDown, as galaxia/testing's HomeBase does). The `pyrun` command raises its
+  own limit to 10,240 besides, as a backstop.
 
 ### What a change selects
 

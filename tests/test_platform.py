@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.agents.context.manager import Manager  # noqa: E402
 from galaxia.agents.context.store import operations as store  # noqa: E402
-from galaxia.agents.context.store import paths  # noqa: E402
+from galaxia.agents.context.store import connection, paths  # noqa: E402
 from galaxia.agents.context.policies.proactive_context_manager import ProactiveContextManager  # noqa: E402
 from galaxia.agents.context.policies.proactive_context_manager import tables  # noqa: E402
 from galaxia.agents.service import actors as coordination
@@ -81,6 +81,7 @@ class HomeBase(unittest.TestCase):
             stop()
         for h in getattr(self, "hosts", []):              # apps' hosts (app_host.py): written, and their backends
             h.close()                                     # stopped (once: a server's close closes its own too)
+        connection.release()                              # this thread's connections to the home: its files closed
         paths.TRACE_DIR, paths.HOME = self.saved
         platform_home.point_at(self.saved_home)
         self.tmp.cleanup()

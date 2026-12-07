@@ -22,7 +22,7 @@ import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, befo
 from galaxia.agents.context.interface import Event, EventType  # noqa: E402
 from galaxia.agents.context.manager import Manager  # noqa: E402
 from galaxia.agents.context.store import operations as store  # noqa: E402
-from galaxia.agents.context.store import paths  # noqa: E402
+from galaxia.agents.context.store import connection, paths  # noqa: E402
 from galaxia.agents.context.interface import Property  # noqa: E402
 from galaxia.agents.context.interface.policy import Context, Policy  # noqa: E402
 from galaxia.agents.context.sources import asking, found, marks  # noqa: E402
@@ -156,6 +156,7 @@ class Hosted(unittest.TestCase):
     def tearDown(self):
         self.src.stop()
         self.asker.close()                              # its late answers' thread, and that thread's connections
+        connection.release()                            # this thread's connections to the home: its files closed
         paths.TRACE_DIR = self.saved[0]
         for k, v in ((found.FIRST_PARTY_ENV, self.saved[1]), (found.PATH_ENV, self.saved[2])):
             if v is None:

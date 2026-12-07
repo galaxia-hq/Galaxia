@@ -9,6 +9,7 @@ import json
 import os
 import sqlite3
 import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
+from galaxia.agents.context.store import connection  # noqa: E402
 from joined import joined  # noqa: E402
 import sys
 import tempfile
@@ -55,6 +56,7 @@ class WithinLimitTest(unittest.TestCase):
 
 class PolicyBase(unittest.TestCase):
     def setUp(self):
+        self.addCleanup(connection.release)      # this thread's connections to the test's homes: their files closed
         self.tmp = tempfile.TemporaryDirectory()
         self.saved = paths.TRACE_DIR
         paths.TRACE_DIR = os.path.join(self.tmp.name, "traces")
@@ -113,6 +115,7 @@ class PolicyLimitTest(PolicyBase):
 
 class ServerLimitTest(unittest.TestCase):
     def setUp(self):
+        self.addCleanup(connection.release)      # this thread's connections to the test's homes: their files closed
         self.tmp = tempfile.TemporaryDirectory()
         self.saved = paths.TRACE_DIR, paths.HOME
         root = os.path.join(self.tmp.name, "ag")

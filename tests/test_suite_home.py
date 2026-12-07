@@ -13,6 +13,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import textwrap
 import unittest
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
@@ -21,6 +22,7 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, TESTS)
 
 import _suite_home  # noqa: E402
+from _suite_home import files  # noqa: E402
 
 #: The test modules that wrote into the default home.
 WROTE_THE_HOME = ("test_chat_runs", "test_chat_view", "test_state_follow")
@@ -202,6 +204,111 @@ class RunAloneTest(unittest.TestCase):
         self.assertNotEqual(ran.returncode, 0)
         self.assertIn("No module named '_suite_home'", ran.stderr)
         self.assertFalse(os.path.exists(os.path.join(user, ".galaxia")))
+
+
+#: Test modules of a folder of the test's (FilesLeftTest), each importing the guard as every module of the suite does.
+LEAVING = {
+    "test_leaves_twenty": """
+        import _suite_home  # noqa: F401
+        import os, unittest
+        KEPT = []
+        class T(unittest.TestCase):
+            def test_it(self):
+                KEPT.extend(open(os.devnull) for _ in range(20))
+        """,
+    "test_leaves_two": """
+        import _suite_home  # noqa: F401
+        import os, unittest
+        KEPT = []
+        def setUpModule():
+            KEPT.append(open(os.devnull))
+        class T(unittest.TestCase):
+            def test_it(self):
+                KEPT.append(open(os.devnull))
+            def test_closed(self):
+                with open(os.devnull):
+                    pass
+        """,
+    "test_set_up_closed": """
+        import _suite_home  # noqa: F401
+        import os, unittest
+        KEPT = []
+        def setUpModule():
+            KEPT.extend(open(os.devnull) for _ in range(30))
+        def tearDownModule():
+            for f in KEPT:
+                f.close()
+        class T(unittest.TestCase):
+            def test_it(self):
+                pass
+        """,
+    "test_set_up_kept": """
+        import _suite_home  # noqa: F401
+        import os, unittest
+        KEPT = []
+        def setUpModule():
+            KEPT.extend(open(os.devnull) for _ in range(30))
+        class T(unittest.TestCase):
+            def test_it(self):
+                pass
+        """,
+}
+
+
+class FilesLeftTest(unittest.TestCase):
+    """The files each module leaves open, counted as its tests end (tests/_suite_home/files.py): a module leaving more
+    than FILES_LEFT fails, whichever way the tests run; and on this Python's unittest the count is on, never off."""
+
+    def test_this_python_s_unittest_has_the_check_on(self):
+        self.assertEqual(files.NOT_COUNTED, "")
+        self.assertTrue(getattr(unittest.suite.TestSuite, "_galaxia_files_counted", False))
+
+    def test_on_a_python_without_unittest_s_names_it_says_so_and_this_test_fails(self):
+        """A unittest without TestSuite's module fixtures (a later Python's, say): nothing is counted, said as the guard
+        is imported, and the test above fails -- the check never goes off quietly."""
+        code = ("import sys, unittest, unittest.suite\n"         # a TestSuite with no module fixtures of its own
+                "unittest.suite.TestSuite = type('TestSuite', (unittest.suite.BaseTestSuite,), {})\n"
+                "import _suite_home\n"
+                "from _suite_home import files\n"
+                "print(repr(files.NOT_COUNTED))\n"
+                "import test_suite_home\n"
+                "ran = unittest.TextTestRunner(stream=sys.stdout).run(unittest.defaultTestLoader.loadTestsFromName("
+                "'test_suite_home.FilesLeftTest.test_this_python_s_unittest_has_the_check_on'))\n"
+                "sys.exit(0 if ran.failures else 3)\n")
+        env = {k: v for k, v in os.environ.items() if k != "GALAXIA_HOME"}
+        with tempfile.TemporaryDirectory() as folder:
+            env.update(GALAXIA_HOME=os.path.join(folder, "home"),
+                       PYTHONPATH=os.pathsep.join(p for p in (TESTS, ROOT, env.get("PYTHONPATH")) if p))
+            ran = subprocess.run([sys.executable, "-c", code], cwd=TESTS, env=env, capture_output=True, text=True,
+                                 timeout=300)
+        self.assertEqual(ran.returncode, 0, ran.stdout[-2000:] + ran.stderr[-2000:])      # the test failed
+        self.assertIn("has no TestSuite._handleModuleFixture, TestSuite._handleModuleTearDown, "
+                      "TestSuite._get_previous_module, TestSuite._createClassOrModuleLevelException: the files a module "
+                      "leaves open are not counted", ran.stderr)
+
+    def run_them(self, *args) -> subprocess.CompletedProcess:
+        with tempfile.TemporaryDirectory() as folder:
+            for name, text in LEAVING.items():
+                with open(os.path.join(folder, name + ".py"), "w") as fh:
+                    fh.write(textwrap.dedent(text))
+            env = {k: v for k, v in os.environ.items() if k != "GALAXIA_HOME"}
+            env.update(GALAXIA_HOME=os.path.join(folder, "home"),
+                       PYTHONPATH=os.pathsep.join(p for p in (TESTS, ROOT, env.get("PYTHONPATH")) if p))
+            return subprocess.run([sys.executable, "-m", "unittest", *args], cwd=folder, env=env, capture_output=True,
+                                  text=True, timeout=300)
+
+    def test_a_module_leaving_too_many_fails_and_says_what_it_left(self):
+        for way in (("by name", sorted(LEAVING)), ("discovered", ["discover", "-s", "."])):
+            with self.subTest(way[0]):
+                ran = self.run_them(*way[1])
+                self.assertIn("Ran 5 tests", ran.stderr)
+                failed = sorted(line.split("(")[1].rstrip(")") for line in ran.stderr.splitlines()
+                                if line.startswith("ERROR: tearDownModule"))
+                self.assertEqual(failed, ["test_leaves_twenty", "test_set_up_kept"], ran.stderr[-3000:])
+                self.assertIn(f"test_leaves_twenty left 20 files open (a module may leave {files.FILES_LEFT})",
+                              ran.stderr)
+                self.assertIn("/dev/null", ran.stderr)                                     # what it left, named
+                self.assertIn("test_set_up_kept left 30 files open", ran.stderr)
 
 
 #: Galaxia's code: where none may read the user's own ag's home (AG_HOME, ~/.ag), which Galaxia has nothing of since

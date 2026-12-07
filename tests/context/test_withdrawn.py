@@ -17,6 +17,7 @@ from types import SimpleNamespace
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
+from galaxia.agents.context.store import connection  # noqa: E402
 from galaxia.agents.context import building as ag_home  # noqa: E402
 from context_lines import server_for, Typed  # noqa: E402
 from galaxia.agents.context.store import operations as store  # noqa: E402
@@ -30,6 +31,7 @@ from galaxia.agents.execution.model_calls.hook import process_ended  # noqa: E40
 
 class StoreTest(unittest.TestCase):
     def setUp(self):
+        self.addCleanup(connection.release)      # this thread's connections to the test's homes: their files closed
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.conn = sqlite3.connect(os.path.join(self.tmp.name, "g.db"))
@@ -75,6 +77,7 @@ class HookTest(unittest.TestCase):
     """The Claude hook, the real context manager server behind it, on a throwaway home."""
 
     def setUp(self):
+        self.addCleanup(connection.release)      # this thread's connections to the test's homes: their files closed
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         saved = paths.TRACE_DIR, paths.HOME

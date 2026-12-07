@@ -16,6 +16,7 @@ from types import SimpleNamespace
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
+from galaxia.agents.context.store import connection  # noqa: E402
 from galaxia.agents.context.manager import Manager  # noqa: E402
 from galaxia.agents.context import building as ag_home  # noqa: E402
 from context_lines import serve, Typed  # noqa: E402
@@ -49,6 +50,7 @@ class ReadOnlyTest(unittest.TestCase):
     """The manager's context_only: the context, and the gatherer's state as it was."""
 
     def setUp(self):
+        self.addCleanup(connection.release)      # this thread's connections to the test's homes: their files closed
         self.tmp = tempfile.TemporaryDirectory()
         self.saved = paths.TRACE_DIR
         paths.TRACE_DIR = os.path.join(self.tmp.name, "traces")
@@ -84,6 +86,7 @@ class ReadOnlyTest(unittest.TestCase):
 
 class ServerTest(unittest.TestCase):
     def setUp(self):
+        self.addCleanup(connection.release)      # this thread's connections to the test's homes: their files closed
         self.tmp = tempfile.TemporaryDirectory()
         self.saved = paths.TRACE_DIR, paths.HOME
         paths.HOME = self.tmp.name
