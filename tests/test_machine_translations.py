@@ -956,6 +956,26 @@ class LaunchTest(unittest.TestCase):
         self.assertEqual((args, env), ([], {"CODEX_EXEC_SERVER_URL": f"ws://127.0.0.1:47393/x/{AGENT}/exec"}))
         self.assertEqual(run.machine.version, "0.169.1")
 
+    def test_codex_s_version_asked_again_once_its_file_changes(self):
+        # (`npm install -g` puts a new Codex in the old one's place: the same path, another file)
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        codex = os.path.join(folder, "codex")
+
+        def install(version, when):
+            with open(codex, "w") as fh:
+                fh.write(f"#!/bin/sh\necho 'codex-cli {version}'\n")
+            os.chmod(codex, 0o755)
+            os.utime(codex, (when, when))
+        with mock.patch.dict(codex_machine._VERSIONS, clear=True):
+            install("0.169.1", 1_000_000)
+            self.assertEqual(codex_machine.codex_version([codex], {"PATH": "/usr/bin:/bin"}), "0.169.1")
+            install("0.169.1", 1_000_000)                           # the same file: asked once
+            with mock.patch.object(codex_machine.subprocess, "run", side_effect=AssertionError("asked again")):
+                self.assertEqual(codex_machine.codex_version([codex], {"PATH": "/usr/bin:/bin"}), "0.169.1")
+            install("0.174.0", 2_000_000)                           # updated in its place
+            self.assertEqual(codex_machine.codex_version([codex], {"PATH": "/usr/bin:/bin"}), "0.174.0")
+
     def test_every_hook_server_is_given_the_routes(self):
         argv = relays.arguments("m:H", "http://up", 47394)
         self.assertEqual(argv[argv.index("--routes") + 1], "galaxia.agents.execution.model_calls.machines:add_routes")

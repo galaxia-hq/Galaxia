@@ -463,3 +463,13 @@ change is a fact of the harness to move here, read by the platform through a fie
   menu: its marker is ">", not MENU_MARK's "›", and its foot is no MENU_FOOT. Its cursor is hidden, so it is never
   taken for the composer (`box`: AWAY) and a first message waits behind it (runner.py's `_first_message`), but Chat
   gets no card for it: nothing tells the user why the message waits until they open the terminal. (2026-12-07)
+- Codex 0.174.0's folder trust, option 2 "Back to Agent Command Center" (0.169.1's "Quit"; recorded in
+  `codex/tests/menus/codex-0174-trust.json`), does not quit: it opens its Agent Command Center, a list of the user's
+  Codex threads, which Galaxia does not know -- not its composer, not a menu -- so a first message waits there
+  until the user leaves it in the terminal (runner.py's `_at_started_box` notes the wait in the agent's log, with
+  the screen's last rows, after UNSEEN_NOTE). (2026-12-07)
+- Codex's app server (`codex/driver.py`): its `turn/completed` is taken as the end of the turn under way, whatever
+  turn it names (`params.turn.id`), so a late end of an older turn would end the newer one and settle its asks.
+  The driver holds messages until a turn ends, so it cannot start one while another ends; a turn Codex starts by
+  itself could. 0.174.0's own server matches each end to its turn (`finishes_latest_turn`); the driver could
+  pass over an end whose id is known and not its turn's. (2026-12-07)

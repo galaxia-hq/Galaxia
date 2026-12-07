@@ -100,8 +100,9 @@ NO_COMPACTION = 10 ** 15                                # a limit no context rea
 FALLBACK_WINDOW = 272_000                               # the window codex gives a model it does not know
 NO_DAEMON = "--no-daemon"                               # codex without its shared background server
 #: Its features run headless, on where it runs off: its question tool (request_user_input) outside Plan mode, which a
-#: client cannot switch a thread to -- under development in 0.169 (its warning each run, a `warning` notification the
-#: driver passes over); without it a headless codex asks no clarifying question. Its terminal is left as it is.
+#: client cannot switch a thread to -- under development in 0.169 and 0.174.0 (its warning each run, a `warning`
+#: notification the driver passes over); without it a headless codex asks no clarifying question. Its terminal is left
+#: as it is.
 HEADLESS_FEATURES = ("--enable", "default_mode_request_user_input")
 WINDOW_SHARE = 0.9                                      # codex compacts past this share of the window, whatever the limit
 #: Its spawn_agent family off (`own_subagents_off`, DESIGN.md "Step 26", 4), as 0.169 has two: the feature `multi_agent`
@@ -443,7 +444,7 @@ def describe(settings: Dict[str, Any], env: Dict[str, str]) -> List[str]:
 class CodexLauncher(LauncherBase):
     """Codex's launcher part (its harness class's members of it)."""
 
-    # What it sets for each command it runs (checked in 0.169.1's binary): its thread and call, and, under its sandbox,
+    # What it sets for each command it runs (checked in 0.169.1's and 0.174.0's binaries): its thread and call, and, under its sandbox,
     # the sandbox's kind and that the network is off -- none of it to reach another session, or a shell an app opens
     session_env = ("CODEX_THREAD_ID", "CODEX_TOOL_CALL_ID", "CODEX_SANDBOX", "CODEX_SANDBOX_NETWORK_DISABLED")
 

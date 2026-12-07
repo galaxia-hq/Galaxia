@@ -76,7 +76,7 @@ from ..executor import ExecutorError, Machine, Moved, Where, again, route
 #: QUERY: the harness kit imports none of Galaxia's own)
 RUN_TOKEN, RUN_TOKEN_QUERY = "GALAXIA_RUN_TOKEN", "run_token"
 #: The Codex versions whose exec-server protocol this was checked against (its version is told the executor's).
-CHECKED_WITH = ("0.169.1",)
+CHECKED_WITH = ("0.169.1", "0.174.0")
 #: How long a pump's `output` waits for more (s), and the most bytes one `process/read` gives.
 PUMP_WAIT, READ_MOST = 20.0, 1 << 20
 NOT_FOUND, INVALID, INTERNAL, NO_METHOD, BAD_PARAMS = -32004, -32600, -32603, -32601, -32602
@@ -113,13 +113,20 @@ class CodexMachine(MachineBase):
         return ExecServer(executor, machine)
 
 
-_VERSIONS: Dict[str, Optional[str]] = {}
+_VERSIONS: Dict[Tuple[str, int, int], Optional[str]] = {}
 
 
 def codex_version(command: List[str], env: Optional[Dict[str, str]] = None) -> Optional[str]:
-    """What `<command> --version` says ("codex-cli 0.169.1" -> "0.169.1"), once a command; None where it cannot."""
+    """What `<command> --version` says ("codex-cli 0.169.1" -> "0.169.1"), once a command as its file is: asked again
+    once that file changes (its size or time) -- `npm install -g` puts a new Codex in the old one's place, its path the
+    same, and a process that started codex before goes on starting the new one; None where it cannot."""
     env = dict(os.environ if env is None else env)
-    key = os.path.realpath(shutil.which(command[0], path=env.get("PATH")) or command[0]) if command else ""
+    path = os.path.realpath(shutil.which(command[0], path=env.get("PATH")) or command[0]) if command else ""
+    try:
+        st = os.stat(path)
+        key = (path, st.st_mtime_ns, st.st_size)
+    except OSError:
+        key = (path, 0, 0)
     if key in _VERSIONS:
         return _VERSIONS[key]
     try:

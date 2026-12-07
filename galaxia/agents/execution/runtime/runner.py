@@ -55,6 +55,9 @@ TOOLS_WAIT = 10.0                  # a terminal's first message waits for its MC
                                    # goes without them
 TOOLS_TAKEN = 0.2                  # once they have: how long the harness is given to take the list in
 BOX_POLL = 0.25                    # how often a first message looks again for its terminal's message box, while a dialog has it
+UNSEEN_NOTE = 15.0                 # a message waiting on a screen with neither a menu nor a box its harness's rules know,
+                                   # its harness not started: noted in its log once after this long (`_at_started_box`)
+SHOWN_ROWS, SHOWN_WIDTH = 4, 120   # what that note says of its screen: its last rows that are not blank, each cut to this
 
 
 def _rules(harness: Optional[HarnessName]) -> harnesses.Harness:
@@ -827,13 +830,16 @@ class Runner:
                f"its tools listed {time.time() - t.since:.2f}s after its start: the message sent")
         self._type_held(t)                           # then what was sent meanwhile, in order
 
-    def _at_started_box(self, t: Terminal, s: Agent, noted: List[Optional[str]], what: str
+    def _at_started_box(self, t: Terminal, s: Agent, noted: List[Any], what: str
                         ) -> Tuple[bool, Optional[bool]]:
         """One look for a message the platform types once its harness has started (`_first_message`, `_type_held`):
         (True, `at_box`'s answer) where its harness has started (its terminal's `ready`, watched here too: its screen
         may have gone quiet once its box was drawn) and its message box has the keys; else (False, None) -- a dialog or
-        a menu it shows noted in its log once each (`noted`: the last one; `what`: what waits on it). A harness with no
-        rule for its box (`reads_box`): at once, `at_box` saying nothing (None)."""
+        a menu it shows noted in its log once each (`noted`: the last one; `what`: what waits on it), and a screen that
+        shows neither a menu nor a box its harness's rules know, not started UNSEEN_NOTE on end, noted once with its
+        last rows (`noted[1]`: since when; None once noted) -- a harness whose version draws its box otherwise no longer
+        holds its message back unseen (codex 0.174.0, 2026-12-07). A harness with no rule for its box (`reads_box`): at
+        once, `at_box` saying nothing (None)."""
         reads = t.reads_box()
         if reads and not t.ready:
             t.watch_ready()
@@ -843,9 +849,22 @@ class Runner:
             except NotAtBox:
                 pass
         on = (t.shown or {}).get("title")
-        if on and on != noted[0]:
-            noted[0] = on
-            t.note(f"{what} waits: its terminal shows {on!r}")
+        if on:
+            del noted[1:]                            # (its wait unseen counted again once the menu is gone)
+            if on != noted[0]:
+                noted[0] = on
+                t.note(f"{what} waits: its terminal shows {on!r}")
+        elif not t.ready:
+            if len(noted) < 2:
+                noted.append(time.time())
+            elif noted[1] is not None and time.time() - noted[1] >= UNSEEN_NOTE:
+                noted[1] = None
+                with t.screen_lock:
+                    lines = t.screen.lines() if t.screen is not None else []
+                rows = [line.strip()[:SHOWN_WIDTH] for line in lines if line.strip()][-SHOWN_ROWS:]
+                t.note(f"{what} waits: its terminal shows no message box its harness's rules know, nor a menu, "
+                       f"{UNSEEN_NOTE:g}s on -- " + (f"its last rows: {' | '.join(rows)}" if rows else
+                                                     "its screen is blank"))
         return False, None
 
     def _holds_messages(self, t: Terminal) -> bool:

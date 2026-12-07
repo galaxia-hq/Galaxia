@@ -3,7 +3,9 @@
 held then (`_hold_message`) -- on harnesses' starts as recorded live: Codex 0.169.1
 offering its update, its screen cleared to draw the menu again when its terminal's size changed (codex 2026-12-07: the
 message's Enter, typed then, picked "Update now" and updated the user's Codex), and the empty composer it draws for a
-moment between two of its screens; Claude Code 2.1.337's folder-trust question, drawn again at each size."""
+moment between two of its screens; Claude Code 2.1.337's folder-trust question, drawn again at each size; Codex
+0.174.0's composer, drawn between two gray rules where its terminal does not say its background's colour (2026-12-07:
+read as a dialog, its first message never typed), and filled where it does."""
 
 import io
 import json
@@ -180,6 +182,54 @@ class AtBoxTest(unittest.TestCase):
         self.assertEqual(t.shown["options"], ["No, exit", "Yes, I trust this folder"])
 
 
+    def test_codex_0174_s_composer_between_its_rules(self):
+        t = term("codex")
+        events = recorded("codex-0174-idle-resize")
+        cut = next(i for i, e in enumerate(events) if e[0] == "size" and e[1] > 0)
+        play(t, events[:cut])
+        with t.screen_lock:
+            rows = [line for line in t.screen.lines() if line.strip()]
+        at = next(i for i, line in enumerate(rows) if line.startswith("› Ask Codex"))
+        self.assertTrue(rows[at - 1].startswith("────") and rows[at + 1].startswith("────"))   # a rule over and under it
+        self.assertEqual(t.box(), Box.EMPTY)
+        self.assertIs(at_box(t, "codex"), False)                 # nothing typed in it to clear
+        play(t, events[cut:])                                    # made 140x40: cleared, drawn again
+        self.assertEqual(t.box(), Box.EMPTY)
+
+    def test_codex_0174_s_composer_with_words_typed_in_it(self):
+        t = term("codex")
+        play(t, recorded("codex-0174-typed"))                    # two rows of words, its rule under them
+        self.assertEqual(t.box(), Box.HOLDS)
+        got = at_box(t, "codex")
+        self.assertIsInstance(got, NotAtBox)
+        self.assertIn("unsent text", str(got))
+
+    def test_codex_0174_s_composer_filled_where_its_terminal_says_its_colours(self):
+        t = term("codex")
+        events = recorded("codex-0174-background")
+        keys = next(e[1] for e in events if e[0] == "keys")
+        boxes = play(t, [e for e in events if e[1] < keys])
+        with t.screen_lock:
+            self.assertFalse(any(line.strip().startswith("────") for line in t.screen.lines()))   # no rules: a blank row
+        self.assertEqual(boxes[-1], Box.EMPTY)                   #   under it, as 0.169.1's
+        play(t, [e for e in events if e[1] >= keys])
+        self.assertEqual(t.box(), Box.HOLDS)
+
+    def test_codex_0174_s_update_menu_drawn_again_at_a_new_size(self):
+        t = term("codex")
+        events = recorded("codex-0174-update-resize")
+        seen = []
+        for e in events:
+            play(t, [e])
+            if e[0] == "out" and t.shown is not None:
+                seen.append(at_box(t, "codex"))
+        self.assertEqual(t.shown["title"], "Update available · 0.174.0 → 0.175.0")
+        self.assertEqual(t.shown["restarts"], [0])
+        self.assertTrue(seen)
+        for got in seen:
+            self.assertIsInstance(got, NotAtBox)
+
+
 class ReadyTest(unittest.TestCase):
     """`watch_ready`: its box counted from when it was seen, read before it is said."""
 
@@ -250,6 +300,59 @@ class FirstMessageTest(unittest.TestCase):
         play(t, events[3:], gap=0.1)
         time.sleep(0.5)
         self.assertEqual(w.pasted, [])
+
+    def test_typed_once_codex_0174_s_composer_stays(self):
+        t, w = self.waiting("codex")
+        events = recorded("codex-0174-idle-resize")
+        play(t, [e for e in events if e[1] < 3])                 # its composer between its rules, staying
+        deadline = time.time() + 5
+        while not w.pasted and time.time() < deadline:
+            time.sleep(0.02)
+        self.assertEqual(w.pasted, [("hello", False)])
+        self.assertTrue(t.ready)
+
+    def test_not_into_codex_0174_s_update_menu_drawn_again(self):
+        t, w = self.waiting("codex")
+        events = recorded("codex-0174-update-resize")
+        cut = next(i for i, e in enumerate(events) if e[0] == "size" and e[1] > 0)
+        play(t, events[:cut])
+        time.sleep(0.8)
+        play(t, events[cut:], gap=0.15)
+        time.sleep(0.5)
+        self.assertEqual(w.pasted, [])
+
+    def noted(self, t):
+        return [line for line in t.log.getvalue().splitlines() if "no message box its harness's rules know" in line]
+
+    def test_a_screen_with_neither_a_box_nor_a_menu_it_knows_noted_once(self):
+        with mock.patch.object(runner, "UNSEEN_NOTE", 0.4):
+            t, w = self.waiting("codex")
+            play(t, recorded("codex-skip-next"))                 # to its sign-in screen, which is no menu of its rules
+            time.sleep(1.2)
+        self.assertEqual(w.pasted, [])
+        noted = self.noted(t)
+        self.assertEqual(len(noted), 1)
+        self.assertIn("its first message waits", noted[0])
+        self.assertIn("Use an API key or another provider | Press enter to continue", noted[0])   # its last rows
+
+    def test_a_screen_still_blank_noted_so(self):
+        with mock.patch.object(runner, "UNSEEN_NOTE", 0.3):
+            t, w = self.waiting("codex")
+            time.sleep(0.8)
+        self.assertEqual(w.pasted, [])
+        noted = self.noted(t)
+        self.assertEqual(len(noted), 1)
+        self.assertIn("its screen is blank", noted[0])
+
+    def test_a_menu_noted_as_before_not_as_unknown(self):
+        with mock.patch.object(runner, "UNSEEN_NOTE", 0.3):
+            t, w = self.waiting("codex")
+            play(t, recorded("codex-0174-update-resize"))
+            time.sleep(0.8)
+        self.assertEqual(w.pasted, [])
+        self.assertEqual(self.noted(t), [])
+        self.assertIn("its first message waits: its terminal shows 'Update available · 0.174.0 → 0.175.0'",
+                      t.log.getvalue())
 
     def test_a_harness_with_no_rule_for_its_box_as_before(self):
         t, w = self.waiting("pi")                                # its screen says nothing: typed once its tools are

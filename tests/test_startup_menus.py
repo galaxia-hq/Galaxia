@@ -2,6 +2,7 @@
 trust, a project's MCP server): read off its screen (harness_kit's `menu_shown`), shown in Chat as an ask, picked from
 the page (sessions.py's `_pick`), and the harness started again after one it ends on to update itself."""
 
+import json
 import os
 import sys
 import time
@@ -45,6 +46,22 @@ def screen_of(name, cursor_shown=False):
     return screen
 
 
+def played(name):
+    """A recorded start (<harness>/tests/menus/<name>.json: each event ["size", t, cols, rows], ["out", t, what it
+    printed, latin-1]), drawn as its terminal drew it, at each size."""
+    harness = {"agy": "agy", "claude": "claude", "codex": "codex"}[name.split("-")[0]]
+    with open(os.path.join(FIXTURES, harness, "tests", "menus", name + ".json"), encoding="utf-8") as fh:
+        events = json.load(fh)["events"]
+    screen = None
+    for kind, _at, *rest in events:
+        if kind == "size":
+            screen = Screen(*rest) if screen is None else screen
+            screen.resize(*rest)
+        elif kind == "out" and screen is not None:
+            screen.feed(rest[0].encode("latin-1"))
+    return screen
+
+
 def menu(cursor=0, **extra):
     """Codex's update offer as its screen shows it (menu_shown's), marked a menu (sessions.py's `_shown`)."""
     return {"title": "Update available · 0.164.0 → 0.169.0", "question": "",
@@ -67,6 +84,18 @@ class ReadTest(unittest.TestCase):
         self.assertEqual(got["lines"][0], "/tmp/w/cx")
         self.assertTrue(got["lines"][1].startswith("Trust this folder? Codex can read") and
                         got["lines"][1].endswith("Your trust decision will be saved."))    # its wrapped rows joined
+
+    def test_codex_0174_s_folder_trust_its_keys_in_three_parts(self):
+        got = harnesses.get("codex").menu_shown(played("codex-0174-trust"))    # "enter continue · esc back · ⌃c quit"
+        self.assertEqual((got["title"], got["options"], got["cursor"], got["restarts"]),
+                         ("Folder access", ["Trust and continue", "Back to Agent Command Center"], 0, []))
+        self.assertTrue(got["lines"][0].startswith("/tmp/recorded/gitwork-"))
+
+    def test_codex_0174_s_update_offer(self):
+        got = harnesses.get("codex").menu_shown(played("codex-0174-update-resize"))
+        self.assertEqual((got["title"], got["options"], got["restarts"]),
+                         ("Update available · 0.174.0 → 0.175.0",
+                          ["Update now (runs `npm install -g @openai/codex`)", "Skip", "Skip until next version"], [0]))
 
     def test_claude_code_s_folder_trust_and_mcp_server(self):
         got = self.shown("claude", "claude-trust")

@@ -7,7 +7,7 @@ from typing import List, Optional
 from ..base import (Action, AnswerError, Box, Call, CallKind, Fact, Facts, Follower, Harness, Kind, Part, RenameError,
                    Shape, ToolCall, ToolResult, ask_arg, menu_of, one_line, other_view, output_of, picked, seconds,
                    typed_in)
-from ..base import TerminalBase
+from ..base import TerminalBase, rule
 
 
 #: Answering what it asks in its terminal (`answer_keys`), its keys as 0.164 takes them -- in three ways:
@@ -55,15 +55,17 @@ APPROVAL_FOOT = "Press enter to confirm or esc to cancel"
 #: A menu it shows as it starts (0.164), before its composer: "Update available · 0.164.0 → 0.169.0" (1. "Update now
 #: (runs `npm install -g @openai/codex`)", 2. "Skip", 3. "Skip until next version"; "enter continue · esc skip"), and
 #: "Folder access" in a git repository it does not trust yet (1. "Trust and continue", 2. "Quit"; "enter continue · esc
-#: quit"): numbered, "›" before the one the cursor is on. "Update now" ends it: the update runs in its terminal, then
-#: it exits, its message not sent. A digit picks at once; Esc skips the update, and quits at the folder's trust.
+#: quit"; 0.174.0's: 2. "Back to Agent Command Center", "enter continue · esc back · ⌃c quit", the last part where it
+#: fits, tests/menus/codex-0174-trust.json): numbered, "›" before the one the cursor is on. "Update now" ends it: the
+#: update runs in its terminal, then it exits, its message not sent. A digit picks at once; Esc skips the update, and
+#: quits (goes back) at the folder's trust.
 #: Between two of them, and before the first, it draws its empty composer for a moment (0.2 s, 3 ms as recorded in
 #: tests/menus/codex-*.json): not its start (the terminal's `ready`). Not read as one: its sign-in screen ("> 1. Sign in
 #: with ChatGPT", "Press enter to continue"), where it is not signed in (harnesses/DESIGN.md's open questions).
 MENU_MARK = "›"
 
 
-MENU_FOOT = re.compile(r"^enter \w+ · esc \w+$")
+MENU_FOOT = re.compile(r"^enter \w+ · esc \w+( · \S+ \w+)?$")
 
 
 UPDATES = ("Update now",)
@@ -133,7 +135,9 @@ class CodexTerminal(TerminalBase):
     def box(self, screen) -> Optional[str]:
         """Its composer: a "›" row and the rows of what is typed under it (each two columns in), the cursor shown in it
         while it has the keys; under it a blank row, then only its status line and its hints, at the foot of the screen.
-        A popup (/model), an approval it asks, takes the keys and hides the cursor."""
+        0.174.0 draws a gray rule ("─" across) in that blank row's place, and one over the "›" row, where its terminal
+        does not answer its question of the background's colour (OSC 11), as the platform's do not
+        (tests/menus/codex-0174-*.json). A popup (/model), an approval it asks, takes the keys and hides the cursor."""
         if not screen.cursor_shown:
             return Box.AWAY
         lines = screen.lines()
@@ -147,7 +151,7 @@ class CodexTerminal(TerminalBase):
         end = screen.y                                   # what is typed may go on below the cursor, up to a blank row
         while end + 1 < len(lines) and lines[end + 1].startswith("  ") and lines[end + 1].strip():
             end += 1
-        below = [r for r in range(end + 1, len(lines)) if lines[r].strip()]
+        below = [r for r in range(end + 1, len(lines)) if lines[r].strip() and not (r == end + 1 and rule(lines[r]))]
         if below and (below != list(range(end + 2, end + 2 + len(below))) or len(below) > FOOT_ROWS):
             return Box.AWAY
         return Box.HOLDS if typed_in(screen, first, end, 1).strip() else Box.EMPTY

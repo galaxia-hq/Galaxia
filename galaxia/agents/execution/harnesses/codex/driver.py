@@ -6,7 +6,8 @@ drives it.
     THREAD_PERMISSIONS  the session's permission mode, as its app server takes it for a thread
     APPROVALS, QUESTIONS, ELICITATION   the requests it makes of its client
 
-What it says (codex 0.169.1, checked against the running one: tests/test_headless_drivers.py's lines are its own):
+What it says (codex 0.169.1 and 0.174.0, checked against the running ones: tests/test_headless_drivers.py's lines
+are 0.169.1's own):
 
     - Opening: `initialize` (experimental API on, for request_user_input), `initialized`, then `thread/start` (cwd,
       model, THREAD_PERMISSIONS) or `thread/resume` (the session's thread). The answer names the thread: a new one has
