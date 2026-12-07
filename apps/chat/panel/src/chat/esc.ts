@@ -6,6 +6,7 @@
 // is in the harness's own -- once.
 import { galaxia } from "../core/features";
 import { change, chatOf, viewAtWork } from "./actors";
+import { askOf } from "./asking/ask";
 import { viewOf } from "./data";
 import { drafts, keepDraft } from "./drafts";
 import type { Actor } from "./types";
@@ -31,18 +32,29 @@ export function canInterrupt(actor: string, info: Actor | null | undefined): boo
 }
 
 /** Esc typed into the actor's terminal (agents.interrupt), if it would interrupt it and none was sent within the
- * second: true if sent.
+ * second: true if sent. "Interrupting…" shown meanwhile -- not where its card is a menu its harness shows as it starts
+ * (`startingMenu`): there the platform does not type the Esc, it only takes back what waits to be typed.
  * `say`: a word on the page, the key not taken. */
 export function interrupt(actor: string, info: Actor | null | undefined, say: (text: string) => void): boolean {
   const was = chatOf(actor).interrupting;
   if (!canInterrupt(actor, info) || (was !== null && Date.now() - was < 1000)) return false;
-  change(actor, () => ({ interrupting: Date.now() }));
+  if (!startingMenu(info)) change(actor, () => ({ interrupting: Date.now() }));
   galaxia.system.agents.interrupt(info!.channel).catch((err: Error) => {
     change(actor, () => ({ interrupting: null }));
     say(`Not interrupted: ${err.message}`);
   });
   return true;
 }
+
+/** Whether the actor asks from a menu its harness shows as it starts (its card a dialog with `menu`: an update, a
+ * folder to trust): its harness not started, an Esc from the page is not typed into its terminal -- there it would
+ * answer the menu (Claude Code's folder trust quits on it) -- and stops no turn (the runtime's drivers/terminal.py,
+ * `at_start`). The runtime reads such menus only until its harness has started (`watch_shown`'s `menus`), so a card
+ * asked after that -- a dialog, a menu the reader opened in the terminal -- has no `menu`. */
+export const startingMenu = (info: Actor | null | undefined): boolean => {
+  const ask = askOf(info);
+  return !!ask && ask.kind === "dialog" && !!ask.menu;
+};
 
 /** Whether an Esc sent for the actor is still taken to be stopping it: until it is over, or for INTERRUPTING_MS. */
 export function isInterrupting(actor: string, at = chatOf(actor).interrupting): boolean {

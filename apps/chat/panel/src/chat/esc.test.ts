@@ -5,11 +5,11 @@
 import type { FakeGalaxia } from "@galaxia/kit/testing";
 import { failure } from "@galaxia/protocol";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { actorOf, currentOf, fakeGalaxia, openingOf, sessionOf } from "../core/api/testing";
+import { actorOf, askOf, currentOf, fakeGalaxia, openingOf, sessionOf } from "../core/api/testing";
 import { change, chatOf, useActors } from "./actors";
 import { useChatData } from "./data";
 import { drafts, keepDraft } from "./drafts";
-import { canInterrupt, interrupt, refill, untouched } from "./esc";
+import { canInterrupt, interrupt, refill, startingMenu, untouched } from "./esc";
 import { chatView } from "./testing";
 import type { Actor } from "./types";
 
@@ -100,6 +100,29 @@ describe("Esc", () => {
     await Promise.resolve();
     expect(say).not.toHaveBeenCalled();
     expect(fake.refused).toEqual([]); // the page's to make: the compositor's, any agent of the home
+  });
+
+  it("shows nothing stopping where its card is a menu its harness shows as it starts: that Esc is not typed", async () => {
+    const at = (menu: boolean) =>
+      ({ ...actor("asking"), asking: askOf({ kind: "dialog", menu, title: "Update available" }) }) as Actor;
+    const say = vi.fn();
+    expect([startingMenu(at(true)), startingMenu(at(false)), startingMenu(actor("asking"))]).toEqual([
+      true,
+      false,
+      false,
+    ]);
+    expect(interrupt(A, at(true), say)).toBe(true); // still sent: it takes back what waits to be typed
+    expect(fake.made("agents.interrupt")).toEqual([{ channel: "s" }]);
+    expect(chatOf(A).interrupting).toBeNull(); // no "Interrupting…"
+    await Promise.resolve();
+    expect(say).not.toHaveBeenCalled();
+    // a dialog asked once it has started (no `menu`: a permission, a menu the reader opened in its terminal) --
+    // or a question -- shows it as before
+    expect(interrupt(A, at(false), say)).toBe(true);
+    expect(chatOf(A).interrupting).not.toBeNull();
+    change(A, () => ({ interrupting: null }));
+    expect(interrupt(A, actor("asking"), say)).toBe(true);
+    expect(chatOf(A).interrupting).not.toBeNull();
   });
 
   it("says why, where Galaxia refuses it, and may be sent again at once", async () => {
