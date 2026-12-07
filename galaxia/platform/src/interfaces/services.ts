@@ -114,6 +114,16 @@ export interface Jobs {
   run(argv: readonly string[], o: JobOptions): Promise<Ran>;
   /** `argv` run, its stdout read as it prints (`stdout`, ending with it) -> that, and `done`: how it ended */
   stream(argv: readonly string[], o: JobOptions): Promise<{ stdout: Readable; done: Promise<JobEnd> }>;
+  /** (step 33) `argv` run, talked with: its stdin and stdout one stream (`io`), `done` how it ended, `stop()` killing
+   * it at once -- a galaxia_exec program's (agents/exec.ts). None: jobs that talk with no program. */
+  talk?(argv: readonly string[], o: JobOptions): Promise<Talk>;
+}
+
+/** A job talked with (Jobs' `talk`): what is written to `io` goes to its stdin, what it prints comes from it. */
+export interface Talk {
+  io: Duplex;
+  done: Promise<JobEnd>;
+  stop(): Promise<void>;
 }
 
 /** Why a platform with no supervisor (one started on its own) runs no program and starts no app's backend. */

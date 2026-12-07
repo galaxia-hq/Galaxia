@@ -1,0 +1,388 @@
+"""Your tools, from a galaxia_exec program (DESIGN.md, "Step 33").
+
+    galaxia.app("<app>").<tool>(**args)   an app's tool (`instance=`, where you may use several of its instances)
+    galaxia.machine.<tool>(**args)        your machine's, through your executor: run, read, write, replace, grep, ...
+    galaxia.actors.<call>(**args)         the other agents: list, send, new, wait, ...
+    galaxia.say(text, type)               chat_say: a message to the user before your reply
+    galaxia.call("<name>", {...})         any of them by its MCP name
+    galaxia.tools()                       the names of every one you may call
+
+A result is the tool's text, its JSON parsed where it is JSON, an image a galaxia.Image; several parts, a list of them.
+A call refused or failed raises galaxia.ToolError, in the platform's words. help(galaxia.machine.run) says what a tool
+takes.
+
+The program runs in a sandbox that exists only for this run: it reaches no file, network or command itself, and nothing
+it makes is kept. To keep something for a later run, write it to your machine (galaxia.machine.write). Only what it
+prints comes back.
+
+How it runs (the platform's agents/exec.ts starts it, a job of the supervisor; agents/sandbox.ts makes its sandbox):
+this file is Python's main module, isolated (-I -S -B: the standard library alone), its stdin and stdout the platform's
+line protocol, under the watcher (watch.py) that holds its limits from outside. The start comes first on its stdin --
+the program, the tools the agent may call -- and, on Linux, the run puts on the filter that refuses starting a process
+(the kernel's to hold, once on) before the program's first line. Its stdout carries {"id", "tool", "args"}, a call -- answered on its stdin by {"id", "result": {content,
+isError}} (or {"id", "error"}): the platform calls it as the agent whose galaxia_exec call this is, as that agent's own
+-- and {"print": text}, what the program printed (its fds 1 and 2 a pipe of the run's). Standard library only, Python
+3.8 on.
+"""
+
+import base64
+import inspect
+import itertools
+import json
+import keyword
+import linecache
+import os
+import sys
+import threading
+import traceback
+import types
+from typing import Any, Callable, Dict, List, Optional
+
+__all__ = ["ToolError", "Image", "app", "machine", "actors", "say", "call", "tools"]
+
+#: Where the platform's answers come (stdin), and where the run's messages go: its stdout as it started (the run's
+#: `_main` puts the program's own fds 1 and 2 on a pipe of its own).
+ANSWERS = 0
+_out: List[int] = [1]
+#: Calls in flight at once (the platform refuses more: exec.ts's MOST_IN_FLIGHT).
+MOST_IN_FLIGHT = 8
+#: The kinds of tool the start lists (tools.ts's `programTools`).
+APP, MACHINE, AGENT, PLATFORM = "app", "machine", "agent", "platform"
+#: chat_say's name, and the prefix of the agent calls' names.
+SAY, ACTORS = "chat_say", "actors_"
+
+
+class ToolError(Exception):
+    """A call refused or failed: the platform's words, or the tool's."""
+
+
+class Image:
+    """An image a tool gave: its type (`mime`) and its bytes (`data`)."""
+
+    def __init__(self, mime: str, data: bytes) -> None:
+        self.mime, self.data = mime, data
+
+    def save(self, path: str) -> Any:
+        """Write it to your machine at `path` (through your executor: this program's own folder is gone at its end)."""
+        return call(machine_tool("write"), {"path": path, "content": base64.b64encode(self.data).decode(),
+                                            "encoding": "base64"})
+
+    def __repr__(self) -> str:
+        return "<galaxia.Image {}, {} bytes>".format(self.mime, len(self.data))
+
+
+# ------------------------------------------------------------------ the calls
+
+_listed: Dict[str, Dict[str, Any]] = {}       # each tool the agent may call, by its MCP name, as the start lists it
+_waiting: Dict[int, List[Any]] = {}            # a call's id -> [its Event, its answer]
+_lock = threading.Lock()
+_slots = threading.BoundedSemaphore(MOST_IN_FLIGHT)
+_ids = itertools.count(1)
+_closed: List[str] = []                        # why the platform stopped answering, once it has
+
+
+def _send(message: Dict[str, Any]) -> None:
+    data = memoryview((json.dumps(message) + "\n").encode("utf-8"))
+    with _lock:
+        while data:
+            data = data[os.write(_out[0], data):]
+
+
+def _answers(pipe: Any) -> None:
+    """Each answer to the call waiting on it; at the pipe's end, every call still waiting woken empty."""
+    for line in pipe:
+        try:
+            got = json.loads(line)
+        except ValueError:
+            continue
+        waiting = _waiting.pop(got.get("id"), None) if isinstance(got, dict) else None
+        if waiting is not None:
+            waiting[1] = got
+            waiting[0].set()
+    _closed.append("the platform stopped answering this program's calls")
+    for waiting in list(_waiting.values()):
+        waiting[0].set()
+
+
+def call(name: str, args: Optional[Dict[str, Any]] = None, **more: Any) -> Any:
+    """Call the tool `name` (its MCP name: notes_read, executor_run, actors_list, ...) with `args` (and `more`), as
+    you: what it answers (module doc), or ToolError."""
+    given = dict(args or {})
+    given.update(more)
+    with _slots:
+        if _closed:
+            raise ToolError("{}: {}".format(name, _closed[0]))
+        n = next(_ids)
+        waiting: List[Any] = [threading.Event(), None]
+        _waiting[n] = waiting
+        _send({"id": n, "tool": name, "args": given})
+        waiting[0].wait()
+    got = waiting[1]
+    if got is None:
+        raise ToolError("{}: {}".format(name, _closed[0] if _closed else "no answer"))
+    if "error" in got:
+        raise ToolError(str(got["error"]))
+    return _result(name, got.get("result") or {})
+
+
+def _part(p: Dict[str, Any]) -> Any:
+    if p.get("type") == "text":
+        text = p.get("text") or ""
+        if text[:1] in "{[":
+            try:
+                return json.loads(text)
+            except ValueError:
+                pass
+        return text
+    if p.get("type") == "image":
+        return Image(p.get("mimeType") or "image/png", base64.b64decode(p.get("data") or ""))
+    return p
+
+
+def _result(name: str, result: Dict[str, Any]) -> Any:
+    content = [p for p in result.get("content") or [] if isinstance(p, dict)]
+    if result.get("isError"):
+        said = "\n".join(p.get("text") or "" for p in content if p.get("type") == "text").strip()
+        raise ToolError(said or "{}: failed".format(name))
+    parts = [_part(p) for p in content]
+    return parts[0] if len(parts) == 1 else (parts or None)
+
+
+# ------------------------------------------------------------------ the tools, as functions
+
+def _function(listed: Dict[str, Any], short: str) -> Callable[..., Any]:
+    """The tool `listed` as a function named `short`, its arguments keywords, its help its description and schema's."""
+    name = listed["name"]
+    schema = listed.get("inputSchema") or {}
+    props: Dict[str, Any] = schema.get("properties") or {}
+    required = set(schema.get("required") or [])
+    hidden = {"at", "call"} if listed.get("kind") == MACHINE else set()     # the executor's own bookkeeping
+
+    def tool(**args: Any) -> Any:
+        missing = sorted(k for k in required if args.get(k) is None)
+        if missing:
+            raise TypeError("{}() needs {}".format(tool.__name__, ", ".join(missing)))
+        return call(name, {k: v for k, v in args.items() if v is not None})
+
+    params = [inspect.Parameter(k, inspect.Parameter.KEYWORD_ONLY,
+                                default=inspect.Parameter.empty if k in required else None)
+              for k in sorted(props, key=lambda k: (k not in required, k))
+              if k.isidentifier() and not keyword.iskeyword(k) and k not in hidden]
+    lines = [listed.get("description") or name, ""]
+    for k in (p.name for p in params):
+        about = props.get(k) or {}
+        kind = about.get("type") or "any"
+        lines.append("  {} ({}{}){}".format(k, kind, ", required" if k in required else "",
+                                            ": " + about["description"] if about.get("description") else ""))
+    lines.append("\n(the tool {})".format(name))
+    setattr(tool, "__signature__", inspect.Signature(params))
+    tool.__name__ = tool.__qualname__ = short if short.isidentifier() else name
+    tool.__doc__ = "\n".join(lines)
+    return tool
+
+
+def _space(title: str, doc: str, fns: Dict[str, Callable[..., Any]], missing: str) -> types.ModuleType:
+    """A set of tools as a module (help() lists each with what it takes); a name not one of them, AttributeError
+    saying which are."""
+    space = types.ModuleType(title, doc)
+    for short, fn in fns.items():
+        fn.__module__ = title
+        setattr(space, short, fn)
+    setattr(space, "__all__", sorted(fns))                 # (what help() lists of it)
+
+    def unknown(attr: str) -> Any:
+        raise AttributeError("{} has no {!r} ({}): {}".format(title, attr, missing,
+                                                              ", ".join(sorted(fns)) or "none you may call now"))
+    setattr(space, "__getattr__", unknown)
+    setattr(space, "__dir__", lambda: sorted(fns))
+    return space
+
+
+machine: types.ModuleType = _space("galaxia.machine", "Your machine's tools, through your executor.", {}, "no start yet")
+actors: types.ModuleType = _space("galaxia.actors", "The other agents.", {}, "no start yet")
+_apps: Dict[str, types.ModuleType] = {}
+
+
+def machine_tool(short: str) -> str:
+    """The MCP name of your executor's tool `short` (run, read, ...); ToolError: you have none such."""
+    for name, listed in _listed.items():
+        if listed.get("kind") == MACHINE and listed.get("tool") == short:
+            return name
+    raise ToolError("your machine has no tool {!r}".format(short))
+
+
+def app(name: str) -> types.ModuleType:
+    """The app `name`'s tools you may call now, each a function: galaxia.app("notes").read(page="To dos")."""
+    if name not in _apps:
+        known = sorted(_apps)
+        raise ToolError("no app {!r} among those whose tools you may call now: {}".format(name, ", ".join(known) or
+                                                                                         "none"))
+    return _apps[name]
+
+
+def say(text: str, type: str = "progress_update") -> Any:
+    """chat_say: tell the user `text` in Chat before your reply (`type` persistent_message or progress_update)."""
+    return call(SAY, {"text": text, "type": type})
+
+
+def tools() -> List[str]:
+    """The MCP names of every tool you may call from this program."""
+    return sorted(_listed)
+
+
+def _given(listed_tools: List[Dict[str, Any]]) -> None:
+    """The tools the start lists, as galaxia.app(...), galaxia.machine and galaxia.actors."""
+    global machine, actors
+    by_app: Dict[str, Dict[str, Callable[..., Any]]] = {}
+    mine: Dict[str, Callable[..., Any]] = {}
+    theirs: Dict[str, Callable[..., Any]] = {}
+    for listed in listed_tools:
+        name = listed.get("name")
+        if not isinstance(name, str):
+            continue
+        _listed[name] = listed
+        kind = listed.get("kind")
+        if kind == APP and listed.get("app"):
+            short = str(listed.get("tool") or name)
+            by_app.setdefault(str(listed["app"]), {})[short] = _function(listed, short)
+        elif kind == MACHINE and listed.get("tool"):
+            mine[str(listed["tool"])] = _function(listed, str(listed["tool"]))
+        elif kind == AGENT and name.startswith(ACTORS):
+            theirs[name[len(ACTORS):]] = _function(listed, name[len(ACTORS):])
+    for name, fns in by_app.items():
+        _apps[name] = _space("galaxia.app({!r})".format(name), "The tools of the app {}.".format(name), fns, "not its tool")
+    machine = _space("galaxia.machine", "Your machine's tools, through your executor.", mine,
+                     "not your executor's tool" if mine else "you have no executor")
+    actors = _space("galaxia.actors", "The other agents (the actors_* tools).", theirs, "not an agent call")
+
+
+# ------------------------------------------------------------------ the run
+
+#: The filter's syscalls, by machine: (its audit arch, the calls that start a process, clone, clone3).
+_SYSCALLS = {
+    "x86_64": (0xC000003E, (57, 58, 59, 322), 56, 435),        # fork, vfork, execve, execveat
+    "aarch64": (0xC00000B7, (221, 281), 220, 435),             # execve, execveat (no fork, no vfork)
+}
+
+
+def _no_processes() -> None:
+    """Linux: a seccomp filter refusing every new process (fork, vfork, execve, execveat, and a clone that is not a
+    thread's) -- a thread still starts (clone3 refused ENOSYS, so the C library falls back to clone, which a thread's
+    CLONE_THREAD lets through). Every other machine's calls killed. Not Linux: nothing here (seatbelt refuses them)."""
+    if not sys.platform.startswith("linux"):
+        return
+    import ctypes
+    import platform
+    machine_name = {"amd64": "x86_64", "arm64": "aarch64"}.get(platform.machine(), platform.machine())
+    if machine_name not in _SYSCALLS:
+        raise OSError("no filter for starting processes on {}".format(platform.machine()))
+    arch, starts, clone, clone3 = _SYSCALLS[machine_name]
+    ld, jeq, jge, jset, ret = 0x20, 0x15, 0x35, 0x45, 0x06          # BPF_LD|W|ABS, JMP|JEQ|K, JMP|JGE|K, JMP|JSET|K
+    allow, kill, errno_ = 0x7FFF0000, 0x80000000, 0x00050000
+    eperm, enosys, clone_thread = 1, 38, 0x00010000
+    code = [(ld, 0, 0, 4), (jeq, 1, 0, arch), (ret, 0, 0, kill), (ld, 0, 0, 0)]
+    if machine_name == "x86_64":
+        code += [(jge, 0, 1, 0x40000000), (ret, 0, 0, kill)]          # the x32 ABI's calls
+    for nr in starts:
+        code += [(jeq, 0, 1, nr), (ret, 0, 0, errno_ | eperm)]
+    code += [(jeq, 0, 1, clone3), (ret, 0, 0, errno_ | enosys)]
+    code += [(jeq, 0, 3, clone), (ld, 0, 0, 16), (jset, 1, 0, clone_thread), (ret, 0, 0, errno_ | eperm)]
+    code += [(ret, 0, 0, allow)]
+
+    class Filter(ctypes.Structure):
+        _fields_ = [("code", ctypes.c_ushort), ("jt", ctypes.c_ubyte), ("jf", ctypes.c_ubyte), ("k", ctypes.c_uint)]
+
+    class Program(ctypes.Structure):
+        _fields_ = [("len", ctypes.c_ushort), ("filter", ctypes.POINTER(Filter))]
+
+    filters = (Filter * len(code))(*[Filter(*c) for c in code])
+    program = Program(len(code), filters)
+    libc = ctypes.CDLL(None, use_errno=True)
+    libc.prctl.argtypes = [ctypes.c_int, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_ulong]
+    if libc.prctl(38, 1, 0, 0, 0) != 0:                                 # PR_SET_NO_NEW_PRIVS
+        raise OSError(ctypes.get_errno(), "no_new_privs")
+    if libc.prctl(22, 2, ctypes.addressof(program), 0, 0) != 0:         # PR_SET_SECCOMP, SECCOMP_MODE_FILTER
+        raise OSError(ctypes.get_errno(), "seccomp")
+
+
+def _site_builtins() -> None:
+    """help(), exit() and quit(), which `site` gives Python's builtins and -S leaves out."""
+    import builtins
+    import _sitebuiltins
+    setattr(builtins, "help", _sitebuiltins._Helper())
+    setattr(builtins, "exit", _sitebuiltins.Quitter("exit", "Ctrl-D (i.e. EOF)"))
+    setattr(builtins, "quit", _sitebuiltins.Quitter("quit", "Ctrl-D (i.e. EOF)"))
+
+
+def _program_trace(exc: BaseException) -> str:
+    """A failure as the program's traceback: its own lines, not this run's or the library's."""
+    shown = traceback.TracebackException.from_exception(exc)
+    shown.stack = traceback.StackSummary.from_list([f for f in shown.stack if f.filename == "<program>"])
+    return "".join(shown.format())
+
+
+def _prints(read_end: int) -> None:
+    """What the program prints (its fds 1 and 2), sent on as {"print"} messages, as it comes."""
+    import codecs
+    decode = codecs.getincrementaldecoder("utf-8")("replace")
+    while True:
+        chunk = os.read(read_end, 65536)
+        text = decode.decode(chunk, final=not chunk)
+        if text:
+            _send({"print": text})
+        if not chunk:
+            return
+
+
+def _main() -> int:
+    _out[0] = os.dup(1)                               # the platform's line, kept apart from what the program prints
+    answers = open(ANSWERS, "rb", closefd=False)
+    first = answers.readline()
+    try:
+        start = json.loads(first)["start"]
+        _no_processes()
+    except Exception as exc:  # noqa: BLE001 - nothing runs with a process allowed: said, and the run ends
+        _send({"print": "galaxia_exec: the program was not started: {}\n".format(exc)})
+        return 70
+    read_end, write_end = os.pipe()
+    os.dup2(write_end, 1)
+    os.dup2(write_end, 2)
+    os.close(write_end)
+    sys.stdout.reconfigure(line_buffering=True)       # type: ignore[attr-defined] - each line on as it is printed
+    printing = threading.Thread(target=_prints, args=(read_end,), name="galaxia prints", daemon=True)
+    printing.start()
+    threading.Thread(target=_answers, args=(answers,), name="galaxia answers", daemon=True).start()
+    _given(start.get("tools") or [])
+    _site_builtins()
+    code = _run(str(start.get("code") or ""))
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.flush()
+        except (OSError, ValueError):
+            pass
+    os.close(1)
+    os.close(2)
+    printing.join(5)                                  # (all it printed sent on, before the run ends)
+    return code
+
+
+def _run(source: str) -> int:
+    """The program run, its exit code: 1 for its failure, printed as its own traceback."""
+    linecache.cache["<program>"] = (len(source), None, source.splitlines(True), "<program>")
+    space: Dict[str, Any] = {"__name__": "__main__", "__builtins__": __builtins__, "galaxia": sys.modules[__name__]}
+    try:
+        exec(compile(source, "<program>", "exec"), space)
+    except SystemExit as exc:
+        if isinstance(exc.code, str):
+            print(exc.code)
+        return exc.code if isinstance(exc.code, int) else (0 if exc.code is None else 1)
+    except BaseException as exc:  # noqa: BLE001 - the program's failure, as its traceback
+        print(_program_trace(exc), end="")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import galaxia                                    # this file again, as the module `galaxia` the program imports
+    os._exit(galaxia._main())                         # (its fds 1 and 2 closed: no flush at exit to fail on them)

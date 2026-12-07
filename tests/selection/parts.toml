@@ -316,7 +316,8 @@ paths = ["galaxia/platform/src/relationships/"]
 paths = ["galaxia/platform/src/overview/"]
 
 [parts."platform.agents"]
-paths = ["galaxia/platform/src/agents/"]
+# (and what a galaxia_exec program runs: its library and its watcher, step 33)
+paths = ["galaxia/platform/src/agents/", "galaxia/platform/exec/"]
 
 [parts."platform.files"]
 paths = ["galaxia/platform/src/files/"]

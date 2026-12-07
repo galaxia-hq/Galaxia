@@ -22,9 +22,12 @@
 //                                  (Claude Code adds them to its system prompt), and `galaxia apps`'s list. A "task"
 //                                  app's own words are the agent's own instructions (`launchKit`), when it may use one
 //                                  as it starts
-//     call(actor, name, args)      a tool called by an actor: one of AG_TOOLS; an agent call, asked of the agent
-//                                  service as that actor (actor_tools.ts); else an app's, to the instance it may use
-//                                  (`resolve`) -- then as apps/ calls any (asking relationships/' access again)
+//     call(actor, name, args)      a tool called by an actor: one of AG_TOOLS; galaxia_exec, a program whose every
+//                                  call comes back here as the actor's (exec.ts: step 33); an agent call, asked of the
+//                                  agent service as that actor (actor_tools.ts); else an app's, to the instance it may
+//                                  use (`resolve`) -- then as apps/ calls any (asking relationships/' access again)
+//     programTools(row)            what a program of the actor of `row` may call as it starts: `tools`' (but
+//                                  galaxia_exec), and its executor's tools by name (but stop_agent, the agent layer's)
 //     launchKit(session)           what a session's agent is given for them at launch (AgentAPI's Contributions: the
 //                                  agent layer makes its harness's options of it): the MCP server -- and, for a harness
 //                                  that takes none (Antigravity), instructions naming `galaxia apps` instead; the "task"
@@ -37,7 +40,7 @@
 // An EXECUTOR's tools (an app with the [executor] role: DESIGN.md, step 23) are offered to no agent by name -- left
 // out of every list (`on`) -- and called only by the agent layer's translations of a harness's own machine tools, as
 // tools of the agent's (`machine`): each to the window that runs the agent's machine tools, relationships/'
-// serving.ts's executor rule.
+// serving.ts's executor rule -- and by a program of the agent's (galaxia.machine), as its own, the same way.
 //
 // `origin` (where the platform serves) is set by main.ts once it listens.
 import { INSTANCE_ARG, toolMcp, toolName, told, type Manifest } from "@galaxia/protocol";
@@ -59,6 +62,7 @@ import { asText, textOf } from "../shared/text.ts";
 import { truthy } from "../shared/arguments.ts";
 import { AG_TOOL_NAMES, AG_TOOLS, appsHelp, appsList, gone, GROUP, instructions, SAY, say, TASK } from "./told.ts";
 import { argumentsOf, said, toolsOf } from "./actor_tools.ts";
+import { EXEC, Programs, type Caller, type ProgramTool } from "./exec.ts";
 
 /** a Hook's `when`: before each of the harness's own file edits (galaxia/agents/model/ports.py's EDIT) */
 export const EDIT = "edit";
@@ -91,9 +95,12 @@ export class AgentTools implements AgentToolsOffered {
   /** where the platform serves (http://127.0.0.1:<port>): "" until it listens */
   origin = "";
   private p: AgentToolsParts;
+  /** the programs galaxia_exec runs (exec.ts) */
+  readonly programs: Programs;
 
-  constructor(parts: AgentToolsParts) {
+  constructor(parts: AgentToolsParts, programs: Programs = new Programs({ jobs: parts.jobs })) {
     this.p = parts;
+    this.programs = programs;
   }
 
   /** The apps an agent may be told of (apps/' forAgents): every app installed (found), the same for every group,
@@ -161,6 +168,38 @@ export class AgentTools implements AgentToolsOffered {
       .flatMap((m) => m.tools.map((t) => toolMcp(t, m.name, m.label) as ListedTool))
       .filter((t) => !taken.has(t.name));
     return [...platform, ...own];
+  }
+
+  /** What a program of the actor of `row` may call, as it starts (exec.ts's start): its tools as MCP lists them (but
+   * galaxia_exec), each with its kind -- an app's with the app and the tool -- and its executor's tools by name (but
+   * stop_agent), as its translations call them. */
+  async programTools(row: Row): Promise<ProgramTool[]> {
+    const gatherer = textOf(row.gatherer);
+    const platform = AG_TOOLS.filter((t) => t.name !== EXEC).map((t) => ({ ...t, kind: "platform" as const }));
+    const agents = this.actorTools().map((t) => ({ ...t, kind: "agent" as const }));
+    const taken = new Set([...AG_TOOL_NAMES, ...agents.map((t) => t.name)]);
+    const apps = (await this.offered(gatherer, channelsOf(row), coordinatesGroup(row))).flatMap((m) =>
+      m.tools
+        .map((t) => ({
+          ...(toolMcp(t, m.name, m.label) as ListedTool),
+          kind: "app" as const,
+          app: m.name,
+          tool: t.name,
+        }))
+        .filter((t) => !taken.has(t.name)),
+    );
+    const executor = await this.p.executorApp(this.executors(), row);
+    const own = this.executors().find((m) => m.name === executor);
+    const machine = (own === undefined ? [] : own.tools)
+      .filter((t) => t.name !== "stop_agent")
+      .map((t) => ({
+        name: toolName(executor as string, t.name),
+        description: t.description,
+        inputSchema: t.input_schema as ListedTool["inputSchema"],
+        kind: "machine" as const,
+        tool: t.name,
+      }));
+    return [...platform, ...agents, ...apps, ...machine];
   }
 
   /** What every agent is told of the apps (told.ts): `cli`, with `galaxia apps`; `head`, for its coordinator. */
@@ -244,6 +283,11 @@ export class AgentTools implements AgentToolsOffered {
     let resolved: [string, string, Instance, Record<string, unknown>];
     try {
       row = this.rowOf(rows, actor);
+      if (name === EXEC) {
+        // a program: each call it makes comes back here as this actor's, routed and checked as its own
+        const asActor: Caller = (tool, given, cancel) => this.call(rows, actor, tool, given, cancel);
+        return await this.programs.run(actorOf(row), { ...args }, await this.programTools(row), asActor, signal);
+      }
       if (AG_TOOL_NAMES.includes(name)) return await this.agTool(row, name, { ...args });
       const asked = this.agentCall(name);
       if (asked !== undefined) return await this.askAs(row, asked, args, signal);

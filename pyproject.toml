@@ -118,8 +118,9 @@ galaxia_interface = ["data/*.json", "data/vectors/*.json", "data/README.md"]
 # the platform (galaxia/platform/): its bundle, run on Node (dist/platform.mjs, built by build.mjs); the page and the panel
 # kit it serves apps' panels (static/ and panel_kit/, both built from frontend/ by build.mjs), with what the build puts
 # beside the page -- the vendored scripts, its actors' avatars and what they say, its icons as an app and its manifest;
-# and Galaxia's index of apps (index.toml). (The apps' contract as data, protocols/, is built into the bundle; a wheel
-# carries it once, as galaxia_interface's copy, above.)
+# and Galaxia's index of apps (index.toml); and what a galaxia_exec program runs (exec/: its library and its watcher).
+# (The apps' contract as data, protocols/, is built into the bundle; a wheel carries it once, as galaxia_interface's
+# copy, above.)
 "galaxia" = ["platform/dist/platform.mjs", "platform/index.toml", "platform/static/*", "platform/static/assets/*",
              "platform/static/vendor/*", "platform/static/icons/*", "platform/static/avatars/hello.toml",
-             "platform/static/avatars/*/*.svg", "platform/panel_kit/*"]
+             "platform/static/avatars/*/*.svg", "platform/panel_kit/*", "platform/exec/*.py"]

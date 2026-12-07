@@ -196,6 +196,12 @@ jobs:
         run: pip install -e .
       - run: corepack enable
       - run: pnpm install --frozen-lockfile --ignore-scripts # (no Electron download: nothing here runs it)
+      - name: Bubblewrap, the sandbox a galaxia_exec program runs in on Linux (the platform's tests run programs)
+        if: needs.plan.outputs.node != ''
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q bubblewrap
+          # (Ubuntu's AppArmor keeps an unprivileged process from making a user namespace, which bwrap needs)
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
       - name: The selected packages' types, unit tests and formatting
         if: needs.plan.outputs.node != ''
         env:

@@ -12123,8 +12123,9 @@ the program prints it. Only what the program prints comes back.
 and records `app_call`. `galaxia_exec` is a fifth kind, taken there (agents/exec.ts, new), and every call its program
 makes enters the same `call` again, as the agent of the `galaxia_exec` call: the same `resolve`, the same executor
 rule, both access checks, the same refusals in the same words, the same `app_call`. Nothing in routing or access
-changes, and nothing outside it calls tools for an agent. An app may not be named `galaxia` (the installer refuses
-it), so `galaxia_exec` is never an app's tool.
+changes, and nothing outside it calls tools for an agent. An app's tool named `galaxia_exec` is never one: the tools
+an agent is given leave out an app's tool named as one of the platform's (tools.ts's `taken`), and `call` takes the
+platform's first.
 
 Rejected: the program's runner as an app. To route and check, an app would need to call any tool as any agent and to
 mirror the platform's tasks, windows and machines, and the platform would still check every other way in (panels, other
@@ -12282,7 +12283,58 @@ In the apps' instructions (told.ts), in place of PYTHON for an agent given the t
 - the gateway part of the platform's conformance, with a scenario for `galaxia_exec`;
 - live on a scratch home: Claude Code and Codex, each run with a token.
 
-**Open, the user's:** the limits' numbers; whether a program gets anything beyond the standard library.
+**The user's answers, 2026-12-06:** the limits as proposed; a program gets the standard library alone.
+
+##### As built (33.1, 2026-12-06)
+
+**Where it differs from the plan, and why** (each the coordinator's OK):
+- **Listed on every machine.** Where no sandbox can be made, a call is refused saying why ("install bubblewrap", "no
+  supervisor"), rather than the tool going unlisted: the tools and the words every agent is given are the same on
+  every machine (the conformance recordings too), and every agent is given it, as the user said.
+- **A job of the supervisor, its stdin and stdout the line.** Nothing in galaxia/platform/src starts a process (its
+  import rule: test/imports.test.ts, tests/test_layers.py), so a program is started as one: Jobs gained `talk`
+  (connections/services/jobs.ts: `stream`'s job, its gate keeping its stdin, so the supervisor's stream connection is
+  both ways, and a `stop()` for Esc). The protocol is the plan's, carried on the job's stdin and stdout rather than a
+  pipe of its own: the library puts the program's fds 1 and 2 on a pipe of its own and sends what it prints as
+  {"print"} messages; the job's stderr (its log) is added to the answer.
+- **Every limit held outside the program.** Its time, calls and output by the platform; its CPU, a file's size and its
+  memory by the watcher (galaxia/platform/exec/watch.py): the job is the watcher, run by Galaxia's Python outside the
+  sandbox, its one child the sandbox, whose rlimits it sets in the child before it starts, soft and hard alike. Its
+  memory: on Linux RLIMIT_DATA at the limit (what an allocation takes: past it, the program's MemoryError) and
+  RLIMIT_AS at four times it as a backstop (not RLIMIT_AS at the limit: each thread's reserved arenas count there,
+  and a program with its calls in flight on threads would be refused memory it never used); and on both, every 0.1 s,
+  the watcher reads the child's memory -- macOS's footprint (libproc's proc_pid_rusage, else ps), Linux's resident size
+  of it and every process under it (/proc: a shared mapping, which RLIMIT_DATA does not count, too) -- and kills it
+  past the limit, saying so on its stderr. Nothing the program does to its own Python reaches the watcher (its test:
+  the library's threads stopped, its functions patched, its rlimits raised where it can). Only the filter that refuses
+  a new process on Linux is the library's, put on before the program's first line: the kernel holds it once it is on.
+- **Limits are constants** (exec.ts's LIMITS) until a setting has them: `[exec]` would go through AgentAPI's `config`.
+
+**The parts.** agents/exec.ts (the call: its limits, the job, the line, the answer), agents/sandbox.ts (whether this
+machine can make one -- asked once, as jobs: Galaxia's Python where it is, the sandbox made empty -- and the command:
+macOS's profile denies by default, imports the system's (system.sb), reads the interpreter's prefix, Homebrew's
+libraries where it is Homebrew's (sqlite3, ssl), the library and its folder, writes its folder, execs within the
+prefix (a framework build's python3 starts its Python.app); Linux's bwrap has /usr and the system's library folders
+and the interpreter's prefix read-only, the library read-only at /galaxia-exec (at its own path, the folders above a
+checkout in the user's home would show), its folder its own, every namespace new), exec/galaxia.py (the
+library and the run: the start, the filter, the tools as functions whose help says their arguments, help() exit()
+and quit() given back after -S), exec/watch.py. tools.ts's `call` takes galaxia_exec; `programTools` lists what a
+program may call: the tools the agent is given (but galaxia_exec), each with its kind and, for an app's, the app and
+the tool, and its executor's tools by name (but stop_agent; `at` and `call`, the executor's bookkeeping, left out of
+their help). The child's environment is the sandbox's, less every GALAXIA_* the supervisor marks its processes with.
+
+**What every agent is told** changed (told.ts's PROGRAMS in PYTHON's place, galaxia_exec among the platform's tools;
+PYTHON kept in what a harness given no MCP server is told): each agent's prompt cache misses once, after the platform's
+restart.
+
+**Tests:** galaxia/platform/test/exec.test.ts, on a real supervisor (test/supervisor.ts): a program's calls made as its
+agent's and its results parsed; a refusal raised as galaxia.ToolError, a program from a program refused, a tool's
+help; the sandbox (no ~/.ssh or home listed, no file of another folder read or written, no socket -- the platform's
+port, a server the test opens -- no process, no fork, no GALAXIA_* or token in its environment, its folder gone after);
+its time, output, calls, programs at once; its memory held while it stops its threads and patches the library;
+Esc; no sandbox and no supervisor, refused saying so; tools.ts's routing (a program's call routed as its agent's, and
+refused in the very words of its direct call). The gateway part of the conformance re-recorded (the new tool, the new
+words). CI installs bubblewrap for the platform's tests, so the Linux sandbox is tested there.
 
 ### Apps: the contract (protocol 1.3)
 

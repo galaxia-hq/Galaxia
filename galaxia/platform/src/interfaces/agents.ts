@@ -8,7 +8,7 @@ import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import type { Caller, Instance, ToolResult } from "./apps.ts";
 import type { Bound } from "./dispatch.ts";
 import type { HomeView } from "./overview.ts";
-import type { AgentCalls } from "./services.ts";
+import type { AgentCalls, Jobs } from "./services.ts";
 import type { SavedMarks } from "./relationships.ts";
 
 /** A session as the agent layer's table has it (AgentAPI's transitional `sessions`): its row. */
@@ -215,6 +215,8 @@ export interface AgentToolsParts {
   /** (step 26) a session row with what relationships/ keeps of its agent that app access turns on: `LEAD` for a lead
    * (relationships/' `marked`) -- every row the tools decide by goes through it first */
   marked(row: Row): Row;
+  /** (step 33) the jobs a galaxia_exec program runs as (connections/services/jobs.ts); none: no program runs */
+  jobs?: Jobs;
 }
 
 /** What agents/' tools offer connections/mcp/, which carries an agent's calls to them (its MCP server, `galaxia apps`'s

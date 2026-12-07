@@ -82,9 +82,7 @@ import { Home, homeFolder, UPLOADS } from "./shared/home_folder.ts";
 import { lifeline } from "./shared/lifeline.ts";
 import { Store } from "./shared/store.ts";
 
-function say(line: string): void {
-  process.stderr.write(`${line}\n`);
-}
+const say = (line: string): void => void process.stderr.write(`${line}\n`);
 
 /** The parts, built and wired: what `main` serves, and what a test builds alone. */
 export async function build(o: {
@@ -353,6 +351,7 @@ export async function build(o: {
       apps.call(app, instance, tool, args, caller, false, reachesAll),
     agentCalls: () => AGENT_CALLS,
     ask: (op, args, signal) => agents.call(op, args, signal ? { signal } : {}),
+    jobs, // (a galaxia_exec program runs as one: agents/exec.ts)
   });
   const mcp = new AgentRoutes({
     tools: agentTools,

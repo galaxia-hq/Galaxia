@@ -1,7 +1,8 @@
 // What an agent is told of the apps (moved from the tool gateway's tools.ts, DESIGN.md "Step 15b", step 4): the
 // apps' MCP server's instructions (Claude Code adds them to its system prompt), `galaxia apps`'s words for a harness
 // given no MCP server, the platform's own tools (AG_TOOLS: apps_list, apps_help, apps_mine, apps_call, platform_ls for
-// the apps themselves, and chat_say for a message to the user before a turn's last one) and the answers of those that
+// the apps themselves, chat_say for a message to the user before a turn's last one, and galaxia_exec for a program that
+// calls the agent's tools: exec.ts) and the answers of those that
 // only read the apps found or the words given (`say`). Each a function of the apps an agent may be told of (apps/'
 // forAgents); agents/tools.ts gives them to agents. And what an agent is told of a call of the agent layer's cut short
 // (`waitedMost`: agents/actor_tools.ts's long calls) -- the rest of those tools' words are the agent layer's own
@@ -9,6 +10,7 @@
 import { told, toolName, type Manifest } from "@galaxia/protocol";
 import { AppError } from "../interfaces/dispatch.ts";
 import type { ListedTool } from "../interfaces/agents.ts";
+import { EXEC } from "./exec.ts";
 
 export const TASK = "task";
 export const GROUP = "group";
@@ -50,10 +52,19 @@ export const CHAT =
 export const CLI =
   "Run them in your shell, where they reach the platform on this machine: `galaxia apps list`, `galaxia apps help <app>`, " +
   "`galaxia apps mine`, `galaxia apps call <app>_<tool> '<JSON arguments>' [--instance ID]` and `galaxia tasks [path]`.";
+/** How a harness given no MCP server reaches the apps from its own Python (galaxia/cli/pylib/agapps.py). */
 export const PYTHON =
   "From Python -- to loop over an app's tools, or keep what they return out of your context -- `import agapps` " +
   '(on PYTHONPATH in your shell): `agapps.app("<app>").<tool>(...)` calls <app>_<tool>, checked as any call ' +
   "is, and returns its text, or its JSON parsed; `help(agapps)` says the rest.";
+/** (step 33) What an agent given the apps' MCP server is told of galaxia_exec, in PYTHON's place. */
+export const PROGRAMS =
+  "To call several tools in one step -- a loop, a filter, results combined -- write a Python program for " +
+  `${EXEC}. It runs in a sandbox that exists only for that run and reaches nothing but your tools: in it, ` +
+  '`galaxia.app("<app>").<tool>(...)` calls an app\'s tool, `galaxia.machine.<tool>(...)` acts on your machine ' +
+  "(run, read, write, ...) through your executor, and `galaxia.actors` reaches the other agents; `help(galaxia)` " +
+  "lists them. Nothing is kept between runs: to keep something, write it to your machine with " +
+  "`galaxia.machine.write`. Only what the program prints comes back to you.";
 export const LEAD =
   "You coordinate this group: you may use every instance of its apps without being in their tasks. A call goes " +
   "to the one you name with `instance`, when several are open (a refusal lists them), and, none open, to one " +
@@ -146,6 +157,27 @@ export const AG_TOOLS: readonly ListedTool[] = [
       "message's type. Not for your turn's last message, the one after your last tool call: write that as your " +
       "reply, which Chat always shows.",
   },
+  {
+    name: EXEC,
+    inputSchema: {
+      type: "object",
+      required: ["code"],
+      properties: {
+        code: { type: "string", description: "The Python program: the standard library, and `galaxia`." },
+        timeout: { type: "number", description: "Seconds it may run: 120 by default, 600 at most." },
+      },
+    },
+    description:
+      "Run a Python program that calls your tools: loops, conditions, filtering and combining results, with no " +
+      "round trip to you between calls -- only what it prints comes back. It runs in a sandbox that exists only " +
+      "for that run: it can't reach files, the network or commands itself, and nothing is kept between runs. In " +
+      'it, galaxia.app("<app>").<tool>(...) calls an app\'s tool, galaxia.machine.<tool>(...) acts on your ' +
+      "machine through your executor (run, read, write, replace, grep, ...), galaxia.actors.<call>(...) reaches " +
+      'the other agents, galaxia.say(text, type) is chat_say, and galaxia.call("<tool name>", {...}) calls any ' +
+      "tool by its name; help(galaxia) lists them, and help() of one says what it takes. Each call is checked as " +
+      "your own; a refused or failed one raises galaxia.ToolError. To keep something for a later run, write it to " +
+      "your machine with galaxia.machine.write.",
+  },
 ];
 export const AG_TOOL_NAMES: readonly string[] = AG_TOOLS.map((t) => t.name);
 
@@ -182,7 +214,7 @@ export function gone(name: string, apps: readonly Manifest[]): string {
  * `cli`: with how to reach them through `galaxia apps`, for a harness given no MCP server. With no app on yet, how they are
  * used and how Chat shows its replies alone. */
 export function instructions(apps: readonly Manifest[], cli = false, head = false): string {
-  const parts = [ABOUT + (cli ? " " + CLI : "") + " " + PYTHON + (head ? " " + LEAD : ""), CHAT];
+  const parts = [ABOUT + (cli ? " " + CLI + " " + PYTHON : " " + PROGRAMS) + (head ? " " + LEAD : ""), CHAT];
   // no app on yet (a new home's apps still connecting): what Chat shows all the same -- a harness reads it once
   if (!apps.length) return parts.join("\n\n");
   parts.push(

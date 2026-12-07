@@ -20,6 +20,10 @@
 //     stream(argv, {wait, env?, cwd?})  -> {stdout, done}: the same, its stdout read as it prints (`stdout`, ending
 //                                       with it: read it, or the program waits to print), `done` how it ended {code,
 //                                       stderr, timedOut}
+//     talk(argv, {wait, env?, cwd?})    -> {io, done, stop}: the same, talked with -- its gate (TALK_GATE) keeping its
+//                                       stdin, so the stream is both ways: what is written to `io` goes to its stdin,
+//                                       what it prints comes from `io`; `stop()` kills it at once (step 33: a
+//                                       galaxia_exec program, agents/exec.ts)
 //     NO_JOBS                           a platform under no supervisor (one started on its own): every job refused,
 //                                       NO_SUPERVISOR -- it runs no program itself
 //     jobsOf(sup)                       the one or the other
@@ -35,11 +39,14 @@ import {
   type Jobs,
   type Ran,
   type SupervisorCalls,
+  type Talk,
 } from "../../interfaces/services.ts";
 
 /** The gate a job starts behind (module doc): its first line read, then the program run in its place, its stdin none.
  * (Its stdin closed with no line: 125, the program never run.) */
 export const GATE = ["/bin/sh", "-c", 'IFS= read -r _ || exit 125; exec "$@" </dev/null', "galaxia-job"];
+/** A talked-with job's gate (`talk`): the same, its stdin left the stream's. */
+export const TALK_GATE = ["/bin/sh", "-c", 'IFS= read -r _ || exit 125; exec "$@"', "galaxia-job"];
 /** seconds a job killed past its time is waited for to end, and its output for its stream's end once it has */
 export const END_WAIT = 10;
 /** where a program is looked for where the environment it is given names no PATH (as a shell's exec does) */
@@ -86,6 +93,31 @@ export class SupervisorJobs implements Jobs {
   }
 
   async stream(argv: readonly string[], o: JobOptions): Promise<{ stdout: Readable; done: Promise<JobEnd> }> {
+    const stdout = new PassThrough();
+    const job = await this.start(argv, o, GATE, (sock) => sock.pipe(stdout));
+    const done = job.done.finally(() => {
+      if (!stdout.writableEnded) stdout.end();
+    });
+    return { stdout, done };
+  }
+
+  async talk(argv: readonly string[], o: JobOptions): Promise<Talk> {
+    const job = await this.start(argv, o, TALK_GATE, () => undefined);
+    return {
+      io: job.sock,
+      done: job.done,
+      stop: () => this.sup.stop(job.name).catch(() => undefined), // (its stop signal KILL: at once)
+    };
+  }
+
+  /** A job started behind `gate`, `attach` given its stream before the gate opens -> its name, its stream, and how it
+   * ended (its stream closed and the job forgotten then). */
+  private async start(
+    argv: readonly string[],
+    o: JobOptions,
+    gate: readonly string[],
+    attach: (sock: Duplex) => void,
+  ): Promise<{ name: string; sock: Duplex; done: Promise<JobEnd> }> {
     const env = o.env ?? process.env;
     found(argv[0], env);
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "galaxia-job-"));
@@ -98,7 +130,7 @@ export class SupervisorJobs implements Jobs {
     try {
       await this.sup.start({
         name,
-        argv: [...GATE, ...argv],
+        argv: [...gate, ...argv],
         env: specEnv(env),
         cwd: o.cwd ?? process.cwd(),
         output: "stream",
@@ -120,12 +152,11 @@ export class SupervisorJobs implements Jobs {
       await forget();
       throw err;
     }
-    const stdout = new PassThrough();
     const streamEnded = new Promise<void>((resolve) => {
       sock.on("close", () => resolve());
       sock.on("error", () => resolve());
     });
-    sock.pipe(stdout);
+    attach(sock);
     sock.write("\n"); // (the gate opened: the program runs)
     const done = (async (): Promise<JobEnd> => {
       try {
@@ -146,11 +177,10 @@ export class SupervisorJobs implements Jobs {
         return { code: code !== null && code < 0 ? null : code, stderr, timedOut };
       } finally {
         sock.destroy();
-        if (!stdout.writableEnded) stdout.end();
         await forget();
       }
     })();
-    return { stdout, done };
+    return { name, sock, done };
   }
 }
 
@@ -165,6 +195,7 @@ async function within(p: Promise<void>, seconds: number): Promise<void> {
 export const NO_JOBS: Jobs = {
   run: () => Promise.reject(new Error(NO_SUPERVISOR)),
   stream: () => Promise.reject(new Error(NO_SUPERVISOR)),
+  talk: () => Promise.reject(new Error(NO_SUPERVISOR)),
 };
 
 /** The jobs of the home's supervisor `sup`; null (a platform started on its own), NO_JOBS. */
