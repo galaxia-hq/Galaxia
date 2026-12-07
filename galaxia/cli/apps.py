@@ -27,8 +27,9 @@ the platform shows what the app may do, and the command waits for their answer (
 is told in its conversation when they answer). `--yes` skips only the question asked here. Run in the user's own
 terminal, they go ahead once asked here, as the Apps page's do.
 
-Who asks is the session the command runs in, as for `galaxia actors` (--as names another). `--json` prints the answer as
-JSON. Standard library only."""
+Who asks is the session the command runs in, as for `galaxia actors` (--as names another), shown by its run's token
+(GALAXIA_RUN_TOKEN: `actors.ask` sends it as a bearer header; step 32.2b) -- the platform refuses a call made as an
+agent whose run is not the one the token is. `--json` prints the answer as JSON. Standard library only."""
 
 import argparse
 import json

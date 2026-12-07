@@ -18,7 +18,8 @@ What a call returns: its text; a JSON object or list, parsed, when its text is o
 it to look at it); several parts, a list of them. A refusal or a failed call raises `AppError`, its text the reason.
 
 Who calls is the session the script runs in, as its harness says (CLAUDE_CODE_SESSION_ID, CODEX_THREAD_ID), else
-GALAXIA_AGENT (which the platform sets in the sessions it starts). The platform is GALAXIA_PLATFORM's, else the one
+GALAXIA_AGENT (which the platform sets in the sessions it starts), shown by its run's token (GALAXIA_RUN_TOKEN, which
+Galaxia gives each run it launches: sent as a bearer header). The platform is GALAXIA_PLATFORM's, else the one
 serving the home, as it names itself there (<home>/run/address.json). Galaxia puts this file's folder on PYTHONPATH in
 every session it starts.
 
@@ -37,6 +38,8 @@ __all__ = ["AppError", "Image", "App", "app", "call", "mine", "installed", "abou
 #: The asker's id: its harness's session, else the one the platform started it under (galaxia/cli/actors.py's).
 ACTOR_VARS = ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "GALAXIA_AGENT")
 PLATFORM_VAR = "GALAXIA_PLATFORM"
+#: Its run's token (galaxia/utils/run_token.py's VAR: this file imports nothing of Galaxia's), each call's bearer header
+RUN_TOKEN_VAR = "GALAXIA_RUN_TOKEN"
 TIMEOUT = 120.0                 # seconds a call is waited for: a tool its panel answers waits for an open panel
 #: A connection refused by the sandbox the script runs in, not by the platform (macOS's seatbelt and Linux's seccomp,
 #: as Codex runs commands: no network, even to this machine).
@@ -172,8 +175,11 @@ def _part(p: Dict[str, Any]) -> Any:
 
 
 def _post(url: str, body: Dict[str, Any], timeout: float) -> Dict[str, Any]:
-    req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), method="POST",
-                                 headers={"Content-Type": "application/json"})
+    headers = {"Content-Type": "application/json"}
+    token = os.environ.get(RUN_TOKEN_VAR)
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), method="POST", headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.loads(r.read() or b"{}")

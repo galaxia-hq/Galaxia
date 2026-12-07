@@ -275,7 +275,7 @@ paths = ["galaxia/utils/terminal/"]
 paths = ["galaxia/cli/"]
 deps = [
   "agents.context", "agents.harnesses", "agents.model", "agents.model_calls", "agents.protocols", "agents.service",
-  "agents.settings", "core", "core.link", "core.log", "core.machines", "core.services", "utils.processes",
+  "agents.settings", "core", "core.link", "core.log", "core.machines", "core.services", "utils", "utils.processes",
   "utils.rpc",
 ]
 

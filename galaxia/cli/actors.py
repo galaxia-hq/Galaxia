@@ -55,7 +55,9 @@ An actor is named by its id (or its first characters), its name, or `coordinator
 over this one. Who asks is the
 session the command runs in, as its harness says (CLAUDE_CODE_SESSION_ID, CODEX_THREAD_ID), else GALAXIA_AGENT (which the
 platform sets in the sessions it starts), else `--as <id>`: the agent service answers it as that agent (its hello's
-`agent:<id>`), and only with the agents it reaches. Its socket is the home's (run/galaxia.sock: core's home.py
+`agent:<id>`), and only with the agents it reaches -- where the run it asks from carries that agent's run token
+(GALAXIA_RUN_TOKEN, which the agent service gives each run it launches: its hello's `token`, and a bearer header on the
+platform's ops; step 32.2b), else not as one whose run was given one. Its socket is the home's (run/galaxia.sock: core's home.py
 `agents_socket`). The platform is GALAXIA_PLATFORM's (which it sets too), else the platform serving the home
 names itself there (<home>/platform.json: galaxia/agents/context/platform.py). `--json` prints its answer as JSON."""
 
@@ -75,6 +77,7 @@ from . import config
 
 ACTOR_VARS = ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "GALAXIA_AGENT")   # the asker's id: its harness's, else the platform's
 PLATFORM_VAR = "GALAXIA_PLATFORM"
+RUN_TOKEN_VAR = "GALAXIA_RUN_TOKEN"       # its run's token (galaxia/utils/run_token.py's VAR): what shows who asks
 NO_PLATFORM = "no platform serves this home ({home}: none named in its platform.json)"
 TIMEOUT = 120               # a message may open the actor's terminal first
 #: The platform's own: what its list keeps (its folders, the actors saved), asked of it; every other op the agent
@@ -97,6 +100,12 @@ def actor_id(env=None, given: Optional[str] = None) -> Optional[str]:
     return given or next((env[v] for v in ACTOR_VARS if env.get(v)), None)
 
 
+def run_token(env=None) -> Optional[str]:
+    """The run token of the agent run this command runs in (RUN_TOKEN_VAR), None where it has none."""
+    env = os.environ if env is None else env
+    return env.get(RUN_TOKEN_VAR) or None
+
+
 def platform_url(env=None) -> Optional[str]:
     """GALAXIA_PLATFORM's address, else the one the platform serving the home names there (config.py's `platform_file`:
     ag_harness/platform.py's file, read here as the command imports nothing of the harness's side)."""
@@ -111,10 +120,13 @@ def platform_url(env=None) -> Optional[str]:
 
 
 def ask(url: str, op: str, body: dict, api: str = "actors") -> dict:
-    """The platform's answer to `op` (of /api/<api>/: `galaxia actors`'s, or `galaxia apps`'s); ActorsError with its error's
-    text."""
+    """The platform's answer to `op` (of /api/<api>/: `galaxia actors`'s, or `galaxia apps`'s), its run's token (`run_token`)
+    carried as a bearer header; ActorsError with its error's text."""
+    from galaxia.utils import run_token as tokens
+    token = run_token()
     req = urllib.request.Request(f"{url}/api/{api}/{op}", data=json.dumps(body).encode("utf-8"), method="POST",
-                                 headers={"Content-Type": "application/json"})
+                                 headers={"Content-Type": "application/json",
+                                          **({tokens.HEADER: tokens.bearer(token)} if token else {})})
     try:
         with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
             return json.loads(r.read() or b"{}")
@@ -155,9 +167,12 @@ def agent_layer(home: str, me: str, op: str, opts: argparse.Namespace, flagged: 
     from galaxia.utils import rpc
     path = homes.agents_socket(home)
 
+    token = run_token()                          # its run's: the agent service answers it as `me` by it (step 32.2b)
+
     def connected(wait: float) -> "rpc.Client":
         return rpc.Client(path, interface=agent_api.INTERFACE, version=agent_api.VERSION, caller=f"agent:{me}",
-                          timeout=TIMEOUT, connect_wait=wait, reconnect=False, name="galaxia-actors")
+                          hello={"token": token} if token else None, timeout=TIMEOUT, connect_wait=wait,
+                          reconnect=False, name="galaxia-actors")
     try:
         try:
             link = connected(0.0)
@@ -167,6 +182,8 @@ def agent_layer(home: str, me: str, op: str, opts: argparse.Namespace, flagged: 
             link = connected(CONNECT_WAIT)
     except rpc.Mismatch as exc:
         raise ActorsError(exc.message) from None
+    except rpc.Refused as exc:                   # its hello refused: said as the agent service says why (not "none
+        raise ActorsError(exc.message) from None  # answers") -- a run token that does not show it is who it says
     except rpc.Error as exc:
         if _sandboxed(path):
             raise ActorsError(f"a sandbox keeps this command from reaching the agent service at {path} ({exc.message}):"
