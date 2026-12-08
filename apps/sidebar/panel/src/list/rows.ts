@@ -89,6 +89,8 @@ export interface ActorRow {
   tab: TabAt | null;
   /** (step 35) its group's title, said faintly beside it where it differs from what starts where it is (saysGroup) */
   groupSaid?: string;
+  /** (step 34c) the Galaxia instance its run is on, where it is not this one (a client's name) */
+  onInstance?: string;
 }
 export interface TaskRow {
   kind: "task";
@@ -143,6 +145,8 @@ export interface AppRow {
   tab: TabAt | null;
   /** (step 35) its group's title, where it differs from what starts where it is */
   groupSaid?: string;
+  /** (step 34c) the Galaxia instance it is placed on, where it is not this one */
+  onInstance?: string;
 }
 export type Row = ActorRow | TaskRow | AppRow;
 

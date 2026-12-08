@@ -7,6 +7,7 @@ import type { ListHost } from "./host";
 import { buildList } from "./model";
 import { drawList } from "./mount";
 import { actor, app, ctxOf, gatherer, viewOf } from "./testing";
+import type { Actor } from "./types";
 
 const span = (cls: string) => Object.assign(document.createElement("span"), { className: cls });
 /** A host with every call recorded (`calls`), building plain nodes where the page builds its own. */
@@ -135,6 +136,27 @@ describe("the list in React", () => {
     const said = (k: string) => aside.querySelector(`[data-key="${k}"] .row-sub`)?.textContent ?? null;
     expect([said("h/h1"), said("g/a2"), said("g/a1")]).toEqual([null, "g", null]);
     expect(aside.querySelector('[data-key="g/a2"] .row-group svg, [data-key="g/a2"] .row-group .icon')).not.toBeNull();
+  });
+
+  it("(step 34c) leads a row's muted line with the Galaxia instance it runs on, before its group, or alone", () => {
+    const on = (a: Actor) => ({ ...a, session: { ...a.session!, machine: "mac-client" } }) as Actor;
+    const h1 = on(actor("h", "h1", { created: 3 }));
+    const gs = home.gatherers.map((g) =>
+      g.name === "g"
+        ? { ...g, agents: g.agents.map((a) => (a.channel === "a2" || a.channel === "a1" ? on(a) : a)) }
+        : g,
+    );
+    const tree = { folders: [{ id: 1, parent: null, name: "F", group: "h" }], filed: { h1: 1, a2: 1 } };
+    const aside = draw(
+      { ...home, gatherers: [...gs, gatherer("h", [h1], { title: "Lab" })], tree },
+      hostOf(),
+      viewOf({ foldersOpen: new Set(["1"]) }),
+    );
+    const parts = (k: string) =>
+      [...aside.querySelectorAll(`[data-key="${k}"] .row-sub > *`)].map((n) => `${n.className}: ${n.textContent}`);
+    expect(parts("g/a2")).toEqual(["row-on: on mac-client", "row-group: g"]); // (both: the instance first)
+    expect(parts("g/a1")).toEqual(["row-on: on mac-client"]); // (its group its folder's: the instance alone)
+    expect(parts("h/h1")).toEqual(["row-on: on mac-client"]);
   });
 
   it("offers in a task's menu what apps offer at the point `task`, for that task", () => {

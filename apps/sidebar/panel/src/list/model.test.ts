@@ -209,6 +209,26 @@ describe("the list", () => {
     expect(list.top.map((n) => n.key)).not.toContain("g"); // no group box
   });
 
+  it("(step 34c) says the Galaxia instance an agent runs on, or an app is placed on, where it is not this one", () => {
+    const there = actor("g", "a", { created: 3, session: { ...actor("g", "a").session!, machine: "mac-client" } });
+    const here = actor("g", "b", { created: 2 });
+    const ctx = ctxOf(
+      { start_group: "g", gatherers: [gatherer("g", [there, here])] },
+      {
+        apps: {
+          g: [app("g", "p1", { inst: { machine: "mac-client" } }), app("g", "p2", { inst: { machine: "local" } })],
+        },
+      },
+    );
+    const rows = buildList(ctx, viewOf()).top as ActorRow[];
+    expect(rows.map((r) => [r.key, r.onInstance ?? null])).toEqual([
+      ["g/a", "mac-client"],
+      ["g/b", null],
+      ["g/app:p1", "mac-client"],
+      ["g/app:p2", null],
+    ]);
+  });
+
   it("leaves hidden folders out, each in the line of hidden folders, their actors not counted", () => {
     const ctx = ctxOf({
       start_group: "g",

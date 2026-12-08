@@ -190,7 +190,7 @@ export function ActorRowView({ host, r }: { host: ListHost; r: ActorRow }) {
             {r.label.text}
           </div>
         )}
-        {r.groupSaid ? <RowSub group={r.groupSaid} host={host} /> : null}
+        {r.groupSaid || r.onInstance ? <RowSub group={r.groupSaid} on={r.onInstance} host={host} /> : null}
         {bgLines(bg).map((l) => (
           <div
             key={l.left ? "left" : "bg"}
@@ -403,7 +403,7 @@ export function AppRowView({ host, r }: { host: ListHost; r: AppRow }) {
             {r.shownAs}
           </div>
         )}
-        {r.groupSaid ? <RowSub group={r.groupSaid} host={host} /> : null}
+        {r.groupSaid || r.onInstance ? <RowSub group={r.groupSaid} on={r.onInstance} host={host} /> : null}
       </div>
       <span className="a-face">
         <TabMark at={r.tab} />
@@ -465,18 +465,26 @@ export function AppRowView({ host, r }: { host: ListHost; r: AppRow }) {
   );
 }
 
-/** (Step 35) A row's muted line under its name: its group -- the group icon, its title -- where it differs from what
- * starts in the folder it is drawn in (model.ts's groupSaid). */
-function RowSub({ group, host }: { group: string; host: Pick<ListHost, "icon"> }) {
+/** (Step 35) A row's muted line under its name: (step 34c) first the Galaxia instance it runs on, where it is not this
+ * one ("on mac-client": model.ts's onInstance); then its group -- the group icon, its title -- where it differs from
+ * what starts in the folder it is drawn in (model.ts's groupSaid). */
+function RowSub({ group, on, host }: { group?: string; on?: string; host: Pick<ListHost, "icon"> }) {
   return (
     <div className="row-sub">
-      <span
-        className="row-group"
-        title={`In the group ${group}: it shares context with ${group}'s actors, wherever it is filed`}
-      >
-        <Html node={host.icon("group", 11)} />
-        {group}
-      </span>
+      {on ? (
+        <span className="row-on" title={`It runs on ${on}, a client of this Galaxia`}>
+          on {on}
+        </span>
+      ) : null}
+      {group ? (
+        <span
+          className="row-group"
+          title={`In the group ${group}: it shares context with ${group}'s actors, wherever it is filed`}
+        >
+          <Html node={host.icon("group", 11)} />
+          {group}
+        </span>
+      ) : null}
     </div>
   );
 }

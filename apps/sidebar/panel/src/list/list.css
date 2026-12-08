@@ -340,8 +340,12 @@ button:disabled { opacity: .5; cursor: default; }
 .row-sub { display: flex; align-items: center; min-width: 0; color: var(--muted); font-size: var(--fs-label);
   font-weight: 400; white-space: nowrap; overflow: hidden; }
 .row-sub > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.row-sub > * + *::before { content: " · "; }
+.row-sub > * + *::before { content: "·"; margin: 0 .35em; } /* (spaced by margins: a space in content is trimmed where
+   the part is a flex box, as the group's is) */
 .row-group { display: inline-flex; align-items: center; gap: 3px; }
+.row-sub > .row-group::before { margin-right: calc(.35em - 3px); } /* (its gap after the dot too: even on both sides) */
+/* (step 34c) its Galaxia instance, first in the line, where it is not this one: kept whole, the group's title cut first */
+.row-on { flex: none; }
 .row-group svg { flex: none; opacity: .8; }
 .f-group { margin-left: 6px; color: var(--muted); opacity: .75; font-size: var(--fs-label); white-space: nowrap;
   overflow: hidden; text-overflow: ellipsis; min-width: 0; }

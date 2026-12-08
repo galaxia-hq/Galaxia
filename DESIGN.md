@@ -13332,6 +13332,15 @@ apps without a panel).
   client, no window"; a full client offered says under the row "Refused at start if <it>'s window onto this Galaxia
   has stopped" -- a window stopped since its join, refused at start in 32.3d1's words.
 
+##### As built (34c, second part: the list's rows)
+
+- An agent whose run is on a client, and an app instance placed on an instance other than this one, say so in the
+  row's muted line under its name (step 35's `.row-sub`, agreed with its builder): "on mac-client" first, then its
+  group where that is said ("on mac-client · demo"); on a row with no group to say, the instance alone; most rows
+  (everything on this Galaxia) nothing. A task's row says none (its agents may run on several). The list's model
+  gives each row its `onInstance` (model.ts, the run's `session.machine`, an app's instance's `machine`); the
+  instance is kept whole and the group's title cut first where the line is short (`.row-on`).
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --

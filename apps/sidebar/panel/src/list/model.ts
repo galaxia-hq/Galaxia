@@ -7,6 +7,8 @@ import { firstLine } from "@galaxia/ui/format";
 import { appItem, key, taskId } from "@galaxia/ui/home/keys";
 import { askedOf } from "@galaxia/ui/envelope";
 import type { TreeFolder } from "@galaxia/ui/home/list";
+import { LOCAL } from "@galaxia/ui/home/executors";
+import { instanceName } from "@galaxia/ui/home/instances";
 import { groupSaidOf, settingOf, startsIn } from "./folder-groups";
 import { crewAt, crewNode, crewPlace, totals } from "./groups";
 import { appNotices, appStatusOf, closeHow, crewShut, groupOf, isCoordinator, savedAs, statusOf } from "./status";
@@ -64,6 +66,10 @@ export * from "./rows";
 const isAt = (sel: readonly [string, string] | null | undefined, g: string, c: string | null): boolean =>
   !!sel && sel[0] === g && sel[1] === c;
 
+/** (step 34c) Where a row's agent runs, or its app instance is placed, said where it is not this Galaxia: {onInstance}
+ * (the instance's name), else nothing. */
+const onInstanceOf = (machine: string | null | undefined): { onInstance?: string } =>
+  machine && machine !== LOCAL ? { onInstance: instanceName(machine) } : {};
 /** The list, from the home and what is shown. */
 export function buildList(ctx: ListCtx, view: ListView): ListModel {
   return new Builder(ctx, view).list();
@@ -306,6 +312,7 @@ class Builder {
       task,
       tab: view.tab(task),
       ...groupSaidOf(ctx, g, this.drawnIn(a), coordinator),
+      ...onInstanceOf(a.session?.machine),
     };
   }
   taskRow(g: Gatherer, t: Task, group: string): TaskRow {
@@ -366,6 +373,7 @@ class Builder {
       task,
       tab: view.tab(task),
       ...groupSaidOf(ctx, g, appFolder(ctx, o.id)),
+      ...onInstanceOf((o.inst as { machine?: string } | null | undefined)?.machine),
     };
   }
 }
