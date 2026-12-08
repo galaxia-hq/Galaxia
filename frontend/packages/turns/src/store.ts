@@ -67,6 +67,9 @@ export class Store {
   readAts: (number | null)[] = [];
   readRows: (number | null)[] = [];
   withdrawn: Withdrawn[] = [];
+  /** Of each record type read by its newest alone (newest.ts's NEWEST: a first read's), how many were read: a reader
+   * of more, or of all of one (`of`), fails -- it would read short. Null: all were read. */
+  capped: Record<string, number> | null = null;
 
   addFact(f: Fact): void {
     let got = this.facts.get(f.type);
@@ -103,13 +106,18 @@ export class Store {
     }
   }
 
+  /** Every record of `type`, oldest first. */
   of(type: string): Fact[] {
+    if (this.capped && type in this.capped) throw new Error(`only the newest ${this.capped[type]} ${type} were read`);
     return this.facts.get(type) || [];
   }
 
   /** The newest `n` records of `types`, oldest first (data.py's `_facts`, `_newest`). */
   newest(types: readonly string[], n: number): Fact[] {
-    const lists = types.map((t) => this.of(t)).filter((l) => l.length);
+    for (const t of types)
+      if (this.capped && t in this.capped && this.capped[t] < n)
+        throw new Error(`only the newest ${this.capped[t]} ${t} were read, not ${n} (newest.ts)`);
+    const lists = types.map((t) => this.facts.get(t) || []).filter((l) => l.length);
     if (lists.length === 1) return lists[0].slice(Math.max(0, lists[0].length - n));
     const all = lists.flat().sort((a, b) => a.row - b.row);
     return all.slice(Math.max(0, all.length - n));

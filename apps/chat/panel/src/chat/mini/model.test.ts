@@ -109,5 +109,9 @@ describe("a turn's steps", () => {
     expect(latestCommands(files, 2, t)).toEqual([cmd("x")]);
     expect(latestCommands({ ...files, turn: 0 }, 2, t)).toBeNull(); // not that turn yet
     expect(latestCommands(null, 2, turn(1, { calls: 0 }))).toEqual([]);
+    // fetched without the turns (its view has them: step 36's 2b), by how many it says
+    const bare: FilesData = { ...files, turns: [], turns_count: 2 };
+    expect(latestCommands(bare, 2, t)).toEqual([cmd("x")]);
+    expect(latestCommands({ ...bare, turns_count: 1, turn: 0 }, 2, t)).toBeNull();
   });
 });

@@ -33,6 +33,7 @@ import { fileChanges, spanOf, type TurnSpan } from "./turn-files.ts";
 import { WINDOW, windowed } from "./chat.ts";
 import { contextOf } from "./pass-input.ts";
 import { commandsFirst } from "./work.ts";
+import { restored } from "./spans.ts";
 import os from "node:os";
 import type { AgentNow, Obj, Page, PageAsk, Source } from "./types.ts";
 
@@ -62,7 +63,7 @@ function ask(call: string, args: unknown): Promise<unknown> {
 
 const ask_ = (call: string, args: unknown) => ask(call, args);
 const source: Source = commandsFirst({
-  events: (a: PageAsk) => ask("events", a) as Promise<Page>,
+  events: async (a: PageAsk) => restored((await ask("events", { ...a, spans: true })) as Page), // (as keep.ts's)
   body: (row, path) => ask("body", { row, path }),
 });
 

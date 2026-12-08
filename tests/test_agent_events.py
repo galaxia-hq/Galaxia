@@ -150,6 +150,39 @@ class LongSession(unittest.TestCase):
         self.assertTrue(part["more"])
         self.assertEqual(part["next"], part["events"][-1]["row"])
 
+    def test_of_some_types_their_newest_alone(self):
+        """(step 36's 2b) `newest`: of each type named, its newest n up to the page's bound alone -- its rows before
+        them left out, the page's cursor as it was; a type with fewer, all of it -- read page by page the same."""
+        kinds = ["user_message", "tool_call", "tool_output"]
+        everything = self.page(types=kinds, limit=events.MOST)
+        rows = lambda p, t: [e["row"] for e in p["events"] if e["type"] == t]       # noqa: E731
+        got = self.page(types=kinds, newest={"tool_call": 7, "user_message": 10 ** 6}, limit=events.MOST)
+        self.assertEqual(rows(got, "tool_call"), rows(everything, "tool_call")[-7:])
+        self.assertEqual(rows(got, "user_message"), rows(everything, "user_message"))
+        self.assertEqual(rows(got, "tool_output"), rows(everything, "tool_output"))
+        self.assertEqual([e["row"] for e in got["events"]], sorted(e["row"] for e in got["events"]))
+        self.assertEqual((got["next"], got["more"]), (everything["next"], everything["more"]))
+        paged, after = [], 0
+        while True:                                                 # (each page counts its own: the same rows)
+            p = self.page(types=kinds, newest={"tool_call": 7}, after=after, limit=50)
+            paged += [e["row"] for e in p["events"]]
+            if not p["more"]:
+                break
+            after = p["next"]
+        self.assertEqual(paged, [e["row"] for e in got["events"]])
+        b = rows(everything, "tool_call")[len(rows(everything, "tool_call")) // 2]
+        before = self.page(types=kinds, before=b, newest={"tool_call": 3}, limit=events.MOST)
+        self.assertEqual(rows(before, "tool_call"), [r for r in rows(everything, "tool_call") if r < b][-3:])
+
+    def test_each_text_sent_once_and_put_back(self):
+        """(step 36's 2b) `spans`: a page whose texts found in their event's longest are sent once, put back as its
+        reader puts them back (@galaxia/turns' spans.ts), is the page -- through AgentAPI's EventPage and JSON."""
+        whole = self.page(limit=events.MOST, preview=0)
+        once = self.page(limit=events.MOST, preview=0, spans=True)
+        self.assertGreater(len(once["spans"]), 100)
+        self.assertLess(len(json.dumps(wire(once))), len(json.dumps(wire(whole))))
+        self.assertEqual(put_back(wire(once)), wire(whole))
+
     def test_from_the_latest_turns_on(self):
         opens = events.openings(self.conn, self.channel)
         self.assertEqual(len(opens), self.made["turns"])     # each turn's message, no other
@@ -287,6 +320,55 @@ class LongSession(unittest.TestCase):
                      (self.channel,))
         conn.commit()
         return conn
+
+
+def wire(page: dict) -> dict:
+    """A page as AgentAPI sends it: its EventPage, through JSON."""
+    return json.loads(json.dumps(EventPage.from_dict(json.loads(json.dumps(page))).to_dict()))
+
+
+def put_back(page: dict) -> dict:
+    """The page `page` with its texts sent once put back (spans.ts's `restored`, in Python): each from its event's longest,
+    by UTF-16 code units."""
+    at = {e["row"]: e for e in page["events"]}
+    for s in page["spans"]:
+        e = at[s["row"]]
+        b = _at(e, s["within"]).encode("utf-16-le", "surrogatepass")
+        holder = _at(e, s["path"][:-1])
+        assert holder[s["path"][-1]] == "", s
+        holder[s["path"][-1]] = b[2 * s["start"]:2 * s["end"]].decode("utf-16-le", "surrogatepass")
+    page["spans"] = []
+    return page
+
+
+class SpansTest(unittest.TestCase):
+    """(step 36's 2b) An event's texts found in its longest sent once (events.py's `_spanned`)."""
+
+    def test_each_text_found_in_the_longest_sent_once_where_it_was_and_nothing_else_changed(self):
+        words = "Message from actor 79f0 \U0001F600 (answer it with: galaxia actors send 79f0 \"...\"): " + "x" * 80
+        said = words[words.index("(answer"):]
+        sender = {"from": "actor", "id": "79f0", "text": said}                # (another read's, kept: never changed)
+        event = {"row": 3, "type": "user_message", "at": 1.0, "agent": "a", "text": None, "payload": None,
+                 "properties": {"kind": "user", "words": words},
+                 "parts": [{"kind": "text", "role": "user", "text": f"<pasted>\n{words}\n</pasted>", "sender": sender}],
+                 "cut": [], "reading": {}}
+        short = {**event, "row": 4, "properties": {"words": "Message from actor 79f0"}, "parts": []}
+        page = {"events": [event, short], "first": 1, "next": 4, "more": False, "newest": 4, "remade": False,
+                "withdrawn": [], "reads": [], "reads_next": 0, "reads_more": False, "spans": []}
+        before = json.dumps(page)
+        got = events._spanned(page)
+        self.assertEqual(json.dumps(page), before)                       # (copied, not changed in place)
+        self.assertEqual(sender["text"], said)
+        start = len("<pasted>\n")
+        self.assertEqual(got["spans"], [
+            {"row": 3, "path": ["properties", "words"], "within": ["parts", 0, "text"], "start": start,
+             "end": start + len(words) + 1},                                    # (the emoji two UTF-16 units)
+            {"row": 3, "path": ["parts", 0, "sender", "text"], "within": ["parts", 0, "text"],
+             "start": start + words.index(said) + 1, "end": start + len(words) + 1}])
+        self.assertEqual((got["events"][0]["properties"]["words"], got["events"][0]["parts"][0]["sender"]["text"]),
+                         ("", ""))
+        self.assertIs(got["events"][1], short)                                  # (none 64 long: as it was)
+        self.assertEqual(put_back(wire(got)), wire(page))
 
 
 def copied(log: str, folder: str) -> str:

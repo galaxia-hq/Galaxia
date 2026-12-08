@@ -281,7 +281,7 @@ step; "now" what changed.
 | `save_for_harness` | kind, made: dict, target; directory, harness, version | dict: the plan, or what was written | yes | new: what the History view's extracts did with harness_kit's `saves` (application_layer/server/extracts.py's `plan`, `save`), done where the harnesses are known (agent_layer/runtime/saves.py) |
 | `insert` | group, events: [dict]; agent, properties, types: [`EventTypeSpec`] | `v` | yes | gone, step 19: the platform writes apps' events to the log service itself, after its capability check (application_layer/server/events_log.py); before, types as AgentAPI's own `EventTypeSpec` (a name, its `PropertySpec`s: plain data), of which ag makes its EventTypes; the application made ag's types of the manifest's before, importing ag. Step 13b: written with ag's own code in the agent layer's process (`log/writer.py`), not `ag home insert` |
 | `app_events` | group, types; after, agent, agents, properties, limit | [`Event`] | yes | |
-| `events`, `event_body`, `agent_now` | agent, group; after, before, types, skip, turns, limit, preview, stored, reads_after -- or a row and a path | `EventPage`, a value, `AgentNow` | new | step 11b: an agent's events from a cursor, one body of one whole, and what is its own beside them as the home lists it ("Step 11b: the plan") |
+| `events`, `event_body`, `agent_now` | agent, group; after, before, types, skip, turns, limit, preview, stored, reads_after, newest, spans -- or a row and a path | `EventPage`, a value, `AgentNow` | new | step 11b: an agent's events from a cursor, one body of one whole, and what is its own beside them as the home lists it ("Step 11b: the plan"); step 36's 2b: of some types their newest alone, each text sent once ("Step 36") |
 | `turn_files`, `turn_file`, `turn_counts` | agent, group, start; next, floor, late, left_out, cwd, part -- a path; or starts, end | dict | new | step 36: a turn's files and commands as Chat's files panel shows them, read next to the data from ag's hook's touches of its calls -- the list without any file's lines, one file whole as it is opened ("Step 36") |
 | `config`, `set_defaults`, `save_config` | the file's text and version, or defaults | dict | yes | |
 | `set_model` | model; api_base, key_env | `ModelSet` | yes | |
@@ -13886,6 +13886,41 @@ its message alone already).
 Known limit: a turn held so shows its message and what it did counted, not what it said -- never something it did not do.
 A subagent's report whose start was in a turn not read yet shows in the turn it came in, said to be of "a subagent started
 in an earlier turn" (heads.ts's `earlier`), its name once that turn is read (then under it, as a read whole shows it).
+
+**Step 2b, as built: a first read's records and messages, what Chat reads of them.** What step 2a left: the
+session's records and user's messages from its start (agent.ts's `fromStart`), read whole -- bfa7e4ca's 19.4 MB on the
+copy, 4.2-5.8 s to its Chat drawn: user_message 6.6 MB (1,282, of which 1,166 other actors' messages), message_sent 4.5,
+delivered 3.4, chat_sent 2.4, message_queued 1.3, the rest 1.2. Two causes, each answered where the data is:
+- *Records Chat reads the newest of alone.* Every reader of the store takes a type's newest n (Store's `newest`) or all
+  of it (`of`). A first read now asks, of each type only readers of its newest take, the most any of them takes
+  (@galaxia/turns' newest.ts: NEWEST, made of the readers' own constants -- message_queued, _sent, _withdrawn,
+  session_file, ask_settled, task_started, task_ended 400; turn_stopped 1000; delivered, chat_sent 200; call_failed,
+  asked, actor_message, chat_stored whole), and the agent layer reads, of each type named, its newest n alone (AgentAPI
+  10.27's events `newest`: events.py's `_floors`, from the conversations' index alone; an event with no id is not in
+  that index, so not counted: the rows kept are at least those). Exact: a combined read's newest n are among each type's
+  newest n. The store keeps what it was read with (`capped`) and fails a reader of more, so one added without its line in
+  newest.ts fails the tests rather than reading short (newest.test.ts: every reader the same of these as of all, each
+  type past its cap).
+- *Each text sent several times.* A user's message carries its words three times (its part's text, its sender's, its
+  `words`), a message's record twice (`text`, `words`; delivered's `sender`'s). With `spans`, a string of an event of 64
+  characters or more found in its longest string is sent empty, and the page's `spans` (AgentAPI's Span: row, path,
+  within, start, end, in UTF-16 code units) say where; copied along its path, never changed in place (a sender is
+  another read's, kept). Put back as the page comes in, before anything reads it (spans.ts's `restored`, at keep.ts's
+  Source and the driver's): every read Chat's backend makes asks for it. A span that cannot be put back (no such event,
+  path or text, offsets out of range, no empty text there) fails the read with its event's row (SpanError) -- told as
+  the view's error (keep.ts's `#counted`), never drawn as an empty message.
+- *E: the files head without the turns.* The files head repeated the view's latest turns (bfa7e4ca 3.9 MB, 358fffcc 79
+  KB, ea51537e 54 KB). FilesAsk's `turns` (true by default: the Monitor's cards, the tests, the driver as before) false
+  gives how many alone (`turns_count`); Chat's panel asks so once the actor's view has come on its stream (files.ts's
+  fetchFiles), its turns drawn from the view (data.ts's turnsOf), the files current as of that view's turns (their
+  stamp); the minimized card knows the files are its latest turn's by that count.
+
+Measured on the copy: bfa7e4ca's first read 19.4 MB -> 7.1 MB (4,224 events of 6,830), 358fffcc's 1.8 -> 1.4 MB,
+ea51537e's 0.3 -> 0.2 MB; spans cost the agent layer about 0.02 s on bfa7e4ca's. Not done, left for 2c if the browser
+says the messages still weigh: other actors' messages cut to a preview, fetched whole as one is opened -- Chat matches
+messages to the records by their words (turnStarts' held, esc.ts's sentAgain and what Esc took back, sortedOut, meanwhile),
+over records that reach back to the session's start, so a cut text failing a match would show something wrong, not
+less; safe only by a digest the agent layer makes with the same rule as text.ts's said()/strip().
 
 **Next in this series.** The readings Chat no longer asks for (`events`' `cwd` and `calls`: each call's `files`, each
 touch's `reading`) removed from the agent layer and AgentAPI, as the series' last commit. Then step 2: the

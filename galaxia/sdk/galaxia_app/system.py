@@ -151,6 +151,8 @@ class SystemAgents(parts.Part):
         reads_after: Optional[int] = None,
         cwd: Optional[str] = None,
         calls: Optional[List[Any]] = None,
+        newest: Optional[Dict[str, Any]] = None,
+        spans: Optional[bool] = None,
     ) -> Dict[str, Any]:
         """a page of the agent's events (AgentAPI's events: its EventPage) -- after row `after` (its cursor), before
         row `before`, of `types` alone and none of `skip`, `limit` at most (2000), or from its `turns`-th newest
@@ -164,7 +166,9 @@ class SystemAgents(parts.Part):
         (-1: from the one before the page's first row); read in the session's directory `cwd`, each call's reading
         of files too -- a call's and its result's `files` in their parts (what it says it does to files, what its
         result says of them), a file touch's `reading` (what git did then); `calls`: the file touches of these
-        calls alone, wherever they were stored (capability `chat`)"""
+        calls alone, wherever they were stored; `newest` ({type: n}): of each type it names, its newest n alone;
+        `spans`: each text sent once, the page's `spans` saying where the others were, for its reader to put back
+        (AgentAPI's Span) (capability `chat`)"""
         return self._call("agents.events", {
             "channel": channel,
             "group": group,
@@ -179,6 +183,8 @@ class SystemAgents(parts.Part):
             "reads_after": reads_after,
             "cwd": cwd,
             "calls": calls,
+            "newest": newest,
+            "spans": spans,
         })
 
     def watch_events(

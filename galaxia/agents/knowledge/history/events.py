@@ -6,7 +6,8 @@ and its model calls' (the read log's, reads.py's): detail, read, read_by_kind.
     page(conn, channel, ...)       the agent's events after a row (its cursor), before a row, of some types, or from
                                    its latest turns on, `limit` at most, their bodies cut to a preview -- with what ag
                                    keeps of the channel that changes in place (the events it withdrew) and its model
-                                   calls (ag's read log), each from a cursor of its own: a dict, AgentAPI's EventPage
+                                   calls (ag's read log), each from a cursor of its own: a dict, AgentAPI's EventPage;
+                                   of some types their newest alone (`newest`), each text sent once (`spans`)
     body(conn, channel, row, path) one value of an event, whole: what a preview cut (a Cut's path)
     cut(value, limit, path, cuts)  `value` with each body longer than `limit` cut, where it was told in `cuts`
     openings(conn, channel)        the rows of the messages that open the agent's turns, oldest first
@@ -33,6 +34,17 @@ user's and the model's words and the model's thinking (a part of kind "text" in 
 or "assistant", or "thinking"; the text of a user's or the model's message; an actor's final reply a result says,
 `waited`'s), which are never cut. Each cut is told as {path (from the event: ["parts", 3, "text"], ["payload",
 "detail", "lines"]), size (the whole's: its characters, or its items), kept (of them)}.
+
+A page's newest of some types (`newest`: {type: n}): of each type named, the rows from its n-th newest up to the
+page's bound alone (`_floors`) -- a reader that takes a type's newest n (Chat's backend reads its records so: step 36,
+2b) reads the same rows as from them all. Counted by the conversations' index (the events with an id alone: one with
+none is not counted, so the rows kept are at least those), and its type's rows before that one left out of the page,
+its cursor as it was: the page says every other event from `first` to `next`.
+Each text once (`spans`): where a string of an event (but its longest) is 64 characters or more and found in its
+longest, it is sent empty, and the page's `spans` say where it was and where in the longest it is found (`_spanned`) --
+a user's message carries its words three times (its part's text, its sender's, its `words`), a message's record
+twice: its reader puts them back (@galaxia/turns' spans.ts, which fails on one it cannot put back). The offsets count
+UTF-16 code units, as a JavaScript string's.
 
 How a page reads: the rows after its cursor by their own order where few rows of every channel came since (NEAR);
 else by the channel's index -- or, of a few types in a long channel, by the types' (agent_records.py's `by_type`). Each page is
@@ -72,6 +84,8 @@ LIMIT = 2000
 MOST = 20_000
 #: Rows of every channel after a cursor few enough to read by their own order: more, by the channel's index.
 NEAR = 5000
+#: The fewest characters of a string sent as a span of its event's longest (`spans`).
+SPAN_LEAST = 64
 #: The records: what the hook, the harness's record, the platform and the runtime say of a session, and the apps'
 #: records -- each read by its payload, not as the conversation (the store's log.py: RECORDS, APP_RECORDS; an app's own types are
 #: named `<app>.<what>`).
@@ -546,7 +560,8 @@ def reads(conn: sqlite3.Connection, channel: str, after: int, first: int, limit:
 def page(conn: sqlite3.Connection, channel: str, after: int = 0, before: Optional[int] = None, types: Optional[Sequence[str]] = None,
          skip: Optional[Sequence[str]] = None, turns: Optional[int] = None, limit: int = LIMIT,
          preview: Optional[int] = PREVIEW, stored: bool = False, reads_after: Optional[int] = None,
-         cwd: Optional[str] = None, calls: Optional[Sequence[str]] = None) -> Dict[str, Any]:
+         cwd: Optional[str] = None, calls: Optional[Sequence[str]] = None, newest: Optional[Dict[str, int]] = None,
+         spans: bool = False) -> Dict[str, Any]:
     """A page of the channel's events (module doc): those after row `after` and before row `before` (None: to the
     newest), of `types` alone (None: any) and none of `skip`, `limit` at most -- from the `turns`-th newest message
     that opens a turn (`openings`), where that is later; a conversation's event its parts alone, or with its text and
@@ -555,13 +570,14 @@ def page(conn: sqlite3.Connection, channel: str, after: int = 0, before: Optiona
     `more` whether events past `limit` come before `before`; `reads` the channel's model calls after `reads_after`
     (`reads`; None: none read). Read in the session's directory `cwd` (None: not), each call's reading of files too
     (`_read`, `_event`). `calls`: the file touches of these calls alone, wherever they were stored (`_touches`), the
-    page's cursor where it was."""
+    page's cursor where it was. `newest` ({type: n}): of each type named, its newest n alone, up to the page's bound
+    (module doc; `_floors`). `spans`: each text once, the page's `spans` saying where the others were (`_spanned`)."""
     after = max(0, int(after or 0))
     limit = max(1, min(int(limit), MOST))
     preview = None if preview is not None and preview <= 0 else preview      # (0: none cut, as with None)
     top = query.high_water(conn)
     out: Dict[str, Any] = {"events": [], "first": after + 1, "next": after, "more": False, "newest": top, "remade": after > top,
-           "withdrawn": [], "reads": [], "reads_next": max(reads_after or 0, 0), "reads_more": False}
+           "withdrawn": [], "reads": [], "reads_next": max(reads_after or 0, 0), "reads_more": False, "spans": []}
     cols = _Columns(conn)
     if out["remade"] or not cols.ok:
         return out
@@ -580,17 +596,102 @@ def page(conn: sqlite3.Connection, channel: str, after: int = 0, before: Optiona
         harness = agent_harness(conn, channel)
         out.update(events=[_event(r, cols, channel, harness, preview, stored, _Calls(conn, channel, harness, cols), cwd)
                            for r in rows], first=first, withdrawn=withdrawn(conn, channel))
-        return out
+        return _spanned(out) if spans else out
     rows = _rows(conn, cols, channel, first, upper, ids, skipped, limit + 1)
     more = len(rows) > limit
     rows = rows[:limit]
     harness = agent_harness(conn, channel, rows, cols)
     reading = _Calls(conn, channel, harness, cols)
-    out.update(events=[_event(r, cols, channel, harness, preview, stored, reading, cwd) for r in rows], first=first,
+    floors = _floors(conn, cols, channel, first, upper, newest) if newest else {}
+    kept = [r for r in rows if r[1] not in floors or r[0] >= floors[r[1]]]
+    out.update(events=[_event(r, cols, channel, harness, preview, stored, reading, cwd) for r in kept], first=first,
                more=more, next=rows[-1][0] if more else max(after, upper), withdrawn=withdrawn(conn, channel))
     if reads_after is not None:
         out["reads"], out["reads_next"], out["reads_more"] = reads(conn, channel, int(reads_after), first, limit)
+    return _spanned(out) if spans else out
+
+
+def _floors(conn: sqlite3.Connection, cols: _Columns, channel: str, first: int, upper: int,
+            newest: Dict[str, int]) -> Dict[int, int]:
+    """Of each type `newest` names (by id), the row of its n-th newest in the channel from `first` to `upper` -- its rows
+    before that one not among its newest n -- where it has as many there (module doc): from the conversations' index
+    alone (`events_conversation`: each row's type in it), newest first."""
+    wanted = {cols.ids[t]: max(1, int(n)) for t, n in newest.items() if t in cols.ids}
+    if not wanted or upper < first:
+        return {}
+    marks = ", ".join("?" for _ in wanted)
+    seen: Dict[int, int] = collections.Counter()
+    out: Dict[int, int] = {}
+    for row, tid in conn.execute(f"SELECT e.row_id, e.event_type_id FROM events e WHERE ifnull(e.{query.column('channel')}, '') = ? "
+                                 f"AND e.event_id IS NOT NULL AND e.row_id >= ? AND e.row_id <= ? "
+                                 f"AND +e.event_type_id IN ({marks}) ORDER BY e.row_id DESC",
+                                 (channel, first, upper, *wanted)):
+        seen[tid] += 1
+        if seen[tid] == wanted[tid]:
+            out[tid] = row
+            if len(out) == len(wanted):
+                break
     return out
+
+
+def _u16(s: str) -> int:
+    """How long `s` is in UTF-16 code units (a JavaScript string's length)."""
+    return len(s) if s.isascii() else len(s.encode("utf-16-le", "surrogatepass")) // 2
+
+
+def _long_strings(value: Any, path: List[Any], out: List[Tuple[List[Any], str]]) -> None:
+    """Every string of `value` of SPAN_LEAST characters or more, with its path in it, in order."""
+    if isinstance(value, str):
+        if len(value) >= SPAN_LEAST:
+            out.append((path, value))
+    elif is_object(value):
+        for k, v in value.items():
+            _long_strings(v, path + [k], out)
+    elif is_list(value):
+        for i, v in enumerate(value):
+            _long_strings(v, path + [i], out)
+
+
+def _emptied(e: Dict[str, Any], paths: List[List[Any]]) -> Dict[str, Any]:
+    """`e` with the string at each of `paths` made empty: what holds them copied, never changed in place (a sender or a
+    part may be another read's, kept)."""
+    e = dict(e)
+    mine = {id(e)}
+    for path in paths:
+        node: Any = e
+        for step in path[:-1]:
+            child: Any = node[step]
+            if id(child) not in mine:
+                child = dict(child) if is_object(child) else list(child)
+                mine.add(id(child))
+                node[step] = child
+            node = child
+        node[path[-1]] = ""
+    return e
+
+
+def _spanned(out: Dict[str, Any]) -> Dict[str, Any]:
+    """The page `out` with each text sent once (module doc): in each event, a string of SPAN_LEAST characters or more
+    found in its longest string (the first of the longest) made empty, its `spans` {row, path, within (the longest's
+    path), start, end} -- where in the longest it is, in UTF-16 code units."""
+    events: List[Dict[str, Any]] = []
+    spans: List[Dict[str, Any]] = []
+    for e in out["events"]:
+        found: List[Tuple[List[Any], str]] = []
+        _long_strings(e, [], found)
+        mine: List[Dict[str, Any]] = []
+        if len(found) > 1:
+            within, whole = max(found, key=lambda f: len(f[1]))
+            for path, s in found:
+                if path is within:
+                    continue
+                at = whole.find(s)
+                if at >= 0:
+                    start = _u16(whole[:at])
+                    mine.append({"row": e["row"], "path": path, "within": within, "start": start, "end": start + _u16(s)})
+        events.append(_emptied(e, [s["path"] for s in mine]) if mine else e)
+        spans += mine
+    return {**out, "events": events, "spans": spans}
 
 
 class NoSuch(LookupError):
@@ -621,7 +722,8 @@ def body(conn: sqlite3.Connection, channel: str, row: int, path: Sequence[Any]) 
 def empty(after: int = 0, reads_after: Optional[int] = None) -> Dict[str, Any]:
     """The page of a channel with no database yet: nothing in it."""
     return {"events": [], "first": max(0, after) + 1, "next": max(0, after), "more": False, "newest": 0,
-            "remade": False, "withdrawn": [], "reads": [], "reads_next": max(reads_after or 0, 0), "reads_more": False}
+            "remade": False, "withdrawn": [], "reads": [], "reads_next": max(reads_after or 0, 0), "reads_more": False,
+            "spans": []}
 
 
 
@@ -634,7 +736,8 @@ def events(group: GroupId, agent: str, after: int = 0, before: Optional[int] = N
            types: Optional[Sequence[str]] = None, skip: Optional[Sequence[str]] = None, turns: Optional[int] = None,
            limit: int = LIMIT, preview: Optional[int] = PREVIEW, stored: bool = False,
            reads_after: Optional[int] = None, cwd: Optional[str] = None,
-           calls: Optional[Sequence[str]] = None) -> EventPage:
+           calls: Optional[Sequence[str]] = None, newest: Optional[Dict[str, int]] = None,
+           spans: bool = False) -> EventPage:
     """`page` of the group's database (store.py's: in the home's one database, every group's); a group with no
     database yet, an empty page."""
     conn = store.group_db(group)
@@ -642,7 +745,8 @@ def events(group: GroupId, agent: str, after: int = 0, before: Optional[int] = N
         return EventPage.from_dict(empty(after, reads_after))
     try:
         got = page(conn, agent, after=after, before=before, types=types, skip=skip, turns=turns, limit=limit,
-                   preview=preview, stored=stored, reads_after=reads_after, cwd=cwd, calls=calls)
+                   preview=preview, stored=stored, reads_after=reads_after, cwd=cwd, calls=calls, newest=newest,
+                   spans=spans)
     finally:
         conn.close()
     return EventPage.from_dict(got)

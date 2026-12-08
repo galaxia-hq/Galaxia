@@ -19,8 +19,9 @@
 //                                               D: {turns, turn, files, commands, count, home, turns_from, ...}, each file
 //                                               without its calls' lines (the agent layer's turn_files: @galaxia/turns'
 //                                               turn-files.ts) -- or the part P of them the panel draws or opens: head
-//                                               (the turns, the latest 2 commands' lines and those before by their kind
-//                                               alone, no files), lines (&first=F&last=L: those commands' lines), one
+//                                               (the turns -- &turns=0: how many alone, the pane has them from its
+//                                               view's stream --, the latest 2 commands' lines and those before by
+//                                               their kind alone, no files), lines (&first=F&last=L: those commands' lines), one
 //                                               (&index=I: that command whole), files (the files alone)
 //   GET    chat/<agent>/file?group=G&path=P[&turn=n][&cwd=D]   one file of a turn's files, whole: {path, turn,
 //                                               sources} -- each call that touched it with its lines (`blocks`), which
@@ -103,6 +104,7 @@ export function setup(galaxia: Galaxia, o: ChatOptions = {}): void {
     const n = (x: unknown) => (x === undefined || x === null || x === "" ? undefined : Math.trunc(Number(x)));
     return views.files(agent, groupOf(here as never, query), turn(query.turn), String(query.cwd ?? ""), {
       part: part as FilesPart,
+      turns: !(query.turns === "0" || query.turns === "false"),
       first: n(query.first),
       last: n(query.last),
       index: n(query.index),

@@ -11,7 +11,7 @@ backend does, where the agent layer makes no conversation of them.
                                    Sidebar shows, the runtime's queue and terminal (the view's status.agent_now)
 """
 
-from typing import Any, Callable, Optional, Sequence
+from typing import Any, Callable, Dict, Optional, Sequence
 
 from galaxia.agents.protocols.agent_api import AgentId, AgentNow, EventPage
 from galaxia.agents.knowledge.history import events as view_events
@@ -29,11 +29,12 @@ class EventsCalls:
                turns: Optional[int] = None, limit: int = view_events.LIMIT,
                preview: Optional[int] = view_events.PREVIEW, stored: bool = False,
                reads_after: Optional[int] = None, cwd: Optional[str] = None,
-               calls: Optional[Sequence[str]] = None) -> EventPage:
+               calls: Optional[Sequence[str]] = None, newest: Optional[Dict[str, int]] = None,
+               spans: bool = False) -> EventPage:
         """An agent's events, a page from a cursor (the view's events.events)."""
         return self.parts.knowledge.events(group, agent, after=after, before=before, types=types, skip=skip,
                                            turns=turns, limit=limit, preview=preview, stored=stored,
-                                           reads_after=reads_after, cwd=cwd, calls=calls)
+                                           reads_after=reads_after, cwd=cwd, calls=calls, newest=newest, spans=spans)
 
     def event_body(self, agent: AgentId, row: int, path: Sequence[Any], *, group: GroupId) -> Any:
         """One value of an event, whole (the view's events.event_body)."""

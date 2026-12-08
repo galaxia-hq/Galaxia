@@ -108,6 +108,30 @@ describe("a turn's files", () => {
     expect(keptFiles(f)?.turns).toHaveLength(1);
   });
 
+  it("asks for the turns too only where the actor's view has not come: its view has them (step 36's 2b)", async () => {
+    answerFiles(async (args: Record<string, unknown>) => {
+      fetched.push(args);
+      const d = files(served);
+      return args.turns === "0" || args.turns === 0
+        ? { turn: d.turn, files: [], commands: [], home: "/h", turns_count: served.length }
+        : d;
+    });
+    const f = latest();
+    expect((await loadFiles(f)).turns).toHaveLength(1); // (no view yet: with them)
+    expect(fetched[0]).toEqual({ channel: f.channel, group: "g", cwd: "/w", part: "head" });
+    const g = latest();
+    useChatData.getState().take(`g\0${g.channel}`, view([turn(0)]));
+    const got = await loadFiles(g, { stamp: stampOf([turn(0)]) });
+    expect(fetched[1]).toEqual({ channel: g.channel, group: "g", cwd: "/w", part: "head", turns: 0 });
+    expect([got.turns, got.turns_count, got.turn]).toEqual([[], 1, 0]);
+    // current as of the view's turns they were fetched with: not fetched again till the view moves on
+    await loadFiles(g, { stamp: stampOf([turn(0)]) });
+    expect(fetched).toHaveLength(2);
+    served = [turn(0), turn(1)];
+    await loadFiles(g, { stamp: stampOf(served) });
+    expect(fetched).toHaveLength(3);
+  });
+
   it("fetches the latest turn's again once a view says the turns moved on, and only then", async () => {
     const f = latest();
     loadFiles(f);

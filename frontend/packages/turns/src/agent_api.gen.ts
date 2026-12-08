@@ -1,4 +1,4 @@
-// agent_api 10.26's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
+// agent_api 10.27's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
 // by `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 // Each record an interface of its fields: one that may be left out optional (`?`), one that may be null
 // `| null`; an enum its values; a union of records its members, each naming itself by its `tag`.
@@ -366,12 +366,24 @@ export interface Read {
   row: number | null;
 }
 
+/** A text of an event a page sent once (`events`' `spans`): sent empty at its `path` in the event of row `row` (keys and
+ * indexes, as a Cut's), its value the event's longest string's -- at `within` -- from `start` to `end`, in UTF-16 code
+ * units (a JavaScript string's: @galaxia/turns' spans.ts puts it back).
+ */
+export interface Span {
+  row: number;
+  path: Json[];
+  within: Json[];
+  start: number;
+  end: number;
+}
+
 /** A page of an agent's events (`events`): those from row `first` on, oldest first; `next` the cursor -- every event of
  * the agent from `first` to it is in this page -- and `more` whether more came before the page's end (past its limit:
  * read on from `next`); `newest` the database's newest row when it was read, which bounds it; `remade` a database with
  * fewer rows than the cursor (made again: read it from its start). With them what changes in place, whole: the agent's
  * events withdrawn now; and its model calls after the read cursor asked (`reads_next` the cursor on, `reads_more` more
- * past the limit).
+ * past the limit); and, asked for (`spans`), where it sent a text once (each a Span).
  */
 export interface EventPage {
   events: Event[];
@@ -384,6 +396,7 @@ export interface EventPage {
   reads: Read[];
   reads_next: number;
   reads_more: boolean;
+  spans: Span[];
 }
 
 /** A change rung on the agent layer's hub (the `rings` feed): of `group` (None: of any), for `agent` (None: of any of

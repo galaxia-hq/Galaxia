@@ -30,6 +30,10 @@ export interface PageAsk {
   reads_after?: number;
   /** the session's directory: each call's reading of files too (its parts' `files`, a file touch's `reading`) */
   cwd?: string;
+  /** of each type named, its newest n alone (newest.ts's NEWEST) */
+  newest?: Record<string, number>;
+  /** each text sent once, put back as the page comes in (spans.ts) */
+  spans?: boolean;
 }
 
 /** What is the agent's own now (agents.now: AgentAPI's AgentNow, generated -- its fields but its state's version, context
@@ -120,6 +124,9 @@ export const FILES_PARTS: readonly FilesPart[] = ["all", "head", "lines", "one",
 /** What part of a turn's files and commands is asked for, and of which commands (keep.ts's `files`). */
 export interface FilesAsk {
   part?: FilesPart;
+  /** false: the head without the view's turns, but how many (`turns_count`) -- a pane that has them from its view's
+   * stream (step 36's 2b) */
+  turns?: boolean;
   first?: number;
   last?: number;
   index?: number;

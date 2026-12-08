@@ -122,11 +122,17 @@ describe("Chat's backend's files of a turn, as the agent layer reads them", () =
     const head = await get(fake, "files", { part: "head" });
     assert.ok(Array.isArray(head.turns) && head.turn === 0 && head.count === 1);
     assert.equal(of("turn_files")[0].part, "head");
+    // (step 36's 2b) a pane with its view's stream: the head without the turns, but how many
+    const bare = await get(fake, "files", { part: "head", turns: "0" });
+    assert.deepEqual(
+      [bare.turns, bare.turns_from, bare.turns_count, bare.turn, bare.count],
+      [undefined, undefined, 1, 0, 1],
+    );
     const lines = await get(fake, "files", { part: "lines", first: "0", last: "1" });
     assert.deepEqual(lines, { turn: 0, commands: [{ have: "line", text: "Read a.ts" }], first: 0, count: 1 });
-    assert.deepEqual([of("turn_files")[1].first, of("turn_files")[1].last], [0, 1]);
+    assert.deepEqual([of("turn_files")[2].first, of("turn_files")[2].last], [0, 1]);
     assert.equal((await get(fake, "files", {})).files !== undefined, true); // (none named: all of them, as before)
-    assert.equal(of("turn_files")[2].part, "all");
+    assert.equal(of("turn_files")[3].part, "all");
     const [status] = await fake.json(null, "GET", `chat/${AGENT}/files`, undefined, {
       query: { group: "g", cwd: CWD, part: "some" },
     });

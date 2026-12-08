@@ -98,7 +98,9 @@ def page(conn, channel: str, a: dict) -> dict:
                       preview=PREVIEW if preview is None else (max(0, int(preview)) or None),
                       reads_after=int(a["reads_after"]) if a.get("reads_after") is not None else None,
                       cwd=str(a["cwd"]) if a.get("cwd") is not None else None,
-                      calls=[str(x) for x in a["calls"]] if a.get("calls") is not None else None)
+                      calls=[str(x) for x in a["calls"]] if a.get("calls") is not None else None,
+                      newest={str(k): int(v) for k, v in a["newest"].items()} if a.get("newest") is not None else None,
+                      spans=bool(a.get("spans")))
     return EventPage.from_dict(got).to_dict()
 
 

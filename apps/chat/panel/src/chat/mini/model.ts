@@ -199,8 +199,12 @@ export function stepsOf(t: Turn, cmds: readonly Command[], finalAt: number): Ste
   return out;
 }
 
-/** The latest turn's commands, from the files feed -- when it has that turn (its turns as many as the view's); null while
- * they have not come. */
+/** The latest turn's commands, from the files feed -- when it has that turn (its turns as many as the view's: how many
+ * it says, where it came without them); null while they have not come. */
 export function latestCommands(files: FilesData | null, n: number, t: Turn): Command[] | null {
-  return files && files.turns.length === n && files.turn === n - 1 ? files.commands : t.calls ? null : [];
+  return files && (files.turns_count ?? files.turns.length) === n && files.turn === n - 1
+    ? files.commands
+    : t.calls
+      ? null
+      : [];
 }

@@ -348,6 +348,12 @@ export class Pane {
       reads_after: readsAfter,
       cwd: a.cwd !== null && a.cwd !== undefined ? asText(a.cwd) : null,
       calls: a.calls !== null && a.calls !== undefined ? listOf(a.calls).map(asText) : null,
+      // of each type named, its newest n alone; each text sent once (step 36's 2b: Chat's backend's first read)
+      newest:
+        a.newest !== null && a.newest !== undefined
+          ? Object.fromEntries(Object.entries(objectOf(a.newest)).map(([t, n]) => [t, whole(n)]))
+          : null,
+      spans: truthy(a.spans),
     })) as Row;
   }
 

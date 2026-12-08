@@ -55,7 +55,13 @@ export class Log {
         e.row >= first && e.row <= upper && (!a.types || a.types.includes(e.type)) && !(a.skip || []).includes(e.type),
     );
     const more = rows.length > limit;
-    const got = rows.slice(0, limit);
+    // of each type `newest` names, its newest n alone, up to the page's bound (the agent layer's `_floors`)
+    const floors = new Map<string, number>();
+    for (const [type, n] of Object.entries(a.newest || {})) {
+      const of = this.events.filter((e) => e.type === type && e.row >= first && e.row <= upper);
+      if (of.length >= n) floors.set(type, of[of.length - n].row);
+    }
+    const got = rows.slice(0, limit).filter((e) => !floors.has(e.type) || e.row >= floors.get(e.type)!);
     let reads: Read[] = [];
     let readsNext = Math.max(a.reads_after || 0, 0);
     if (a.reads_after !== undefined) {
@@ -67,7 +73,7 @@ export class Log {
     return {
       events: structuredClone(got),
       first,
-      next: more ? got[got.length - 1].row : Math.max(a.after || 0, upper),
+      next: more ? rows[limit - 1].row : Math.max(a.after || 0, upper),
       more,
       newest,
       remade: false,
@@ -75,6 +81,7 @@ export class Log {
       reads,
       reads_next: readsNext,
       reads_more: false,
+      spans: [],
     };
   }
 }

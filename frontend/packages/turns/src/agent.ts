@@ -26,6 +26,7 @@ import {
 } from "./heads.ts";
 import { unstored, view, type ViewAsk } from "./chat.ts";
 import { FACT_TYPES, Store, type Fact, type UserMessage } from "./store.ts";
+import { NEWEST } from "./newest.ts";
 import { strip } from "./text.ts";
 import { doings } from "./work.ts";
 import { lean } from "./lean.ts";
@@ -323,11 +324,14 @@ export class AgentView {
 
   /** The session's records and its user's messages from its start, read into a store of their own (`fromStart`'s) --
    * readable before a first read's window is (keep.ts reads them alongside it: step 36), as they depend on nothing it
-   * reads; taken in with what the window and the pages followed since read (`takeFromStart`). */
+   * reads; taken in with what the window and the pages followed since read (`takeFromStart`). Of the records its
+   * readers take the newest of alone, those (newest.ts's NEWEST; the store's `capped`: step 36's 2b). */
   static async readFromStart(agent: string, source: Source): Promise<Omit<FromStart, "of">> {
     const read = new AgentView(agent); // (its own store: the view's goes on taking pages meanwhile)
+    read.store.capped = NEWEST;
     for (let after = 0; ;) {
-      const page = await source.events({ after, types: [...FACT_TYPES, "user_message"], limit: MOST, preview: 0 });
+      const ask = { after, types: [...FACT_TYPES, "user_message"], limit: MOST, preview: 0, newest: NEWEST };
+      const page = await source.events(ask);
       await read.apply(page, source, false);
       if (!page.more) break;
       after = page.next;
@@ -617,6 +621,7 @@ export class AgentView {
       users: s.users,
       reads: [s.readIds, s.readAts, s.readRows],
       withdrawn: s.withdrawn,
+      capped: s.capped,
       conv: this.conv,
       carry: lighter(this.carry),
       others: this.others,
@@ -641,6 +646,7 @@ export class AgentView {
     v.store.readAts = ats;
     v.store.readRows = rows;
     v.store.withdrawn = (o.withdrawn as Page["withdrawn"]) || [];
+    v.store.capped = (o.capped as Record<string, number> | null) ?? null;
     v.conv = (o.conv as Ev[]) || [];
     v.carry = (o.carry as Carry) || null;
     v.others = (o.others as number[]) || [];

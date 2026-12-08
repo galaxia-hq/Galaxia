@@ -22,9 +22,10 @@ import { AgentView, FORMAT, SKIP_FOLLOW } from "./agent.ts";
 import { WINDOW, windowed } from "./chat.ts";
 import { contextOf } from "./pass-input.ts";
 import { commandsFirst } from "./work.ts";
+import { restored, SpanError } from "./spans.ts";
 import { fileChanges, spanOf, type FilesPlan, type TurnSpan } from "./turn-files.ts";
 import type { AgentNow, Agents, FilesAsk, Obj, Page, Source } from "./types.ts";
-import { keptFormat } from "./disk.ts";
+import { keptFormat, trimKept } from "./disk.ts";
 import { Entry, FOLLOW_AGAIN, letGo } from "./entry.ts";
 
 export type { Agents, Followed } from "./types.ts";
@@ -52,13 +53,9 @@ export interface ChatsOptions {
   idleMs?: number;
   saveMs?: number;
   /** When a first read's earlier turns, known by their messages alone, are read whole (`#fill`): "asked" (the
-   * default, step 36's step 2) only once one of them is asked for -- read forward from it (`#extended`); "soon" once a
-   * view of the latest was made. Was "soon" by default: the backend read a long session's whole history after each
-   * first view.
-   * once a view of the latest was made; "asked" only once one of them is asked for (`view`'s `from`, `changes`) -- the
-   * Monitor's, whose cards are of the latest turn alone. A view read back from disk (`partial`) has its earlier turns
-   * read once asked for either way: read at once as a backend starts, many long sessions' whole histories would keep
-   * the agent service from the page's own first reads. */
+   * default since step 36's step 2: it read a long session's whole history after each first view) once one is asked for
+   * (`view`'s `from`, `changes`), read forward from it (`#extended`); "soon" once a view of the latest was made. One read
+   * back from disk (`partial`) has them read once asked for either way. */
   earlier?: "soon" | "asked";
 }
 
@@ -89,7 +86,8 @@ export class Chats {
   source(agent: string, group: string): Source {
     const agents = this.#agents;
     return commandsFirst({
-      events: async (ask) => (await agents.events(agent, { group, ...ask })) as unknown as Page,
+      // each text sent once, put back as the page comes in (spans.ts: one that cannot be fails the read)
+      events: async (ask) => restored((await agents.events(agent, { group, ...ask, spans: true })) as unknown as Page),
       body: async (row, at) => ((await agents.eventBody(agent, row, at, { group })) as { value?: unknown }).value,
     });
   }
@@ -173,8 +171,9 @@ export class Chats {
         e.changed();
       });
     };
+    e.failed = null;
     e.counting = (asked ? this.#asked(read) : read())
-      .catch(() => {})
+      .catch((err) => void (e.failed = err instanceof SpanError ? err : null)) // (told, not passed over: `#counted`)
       .finally(() => {
         e.counting = null;
         if (e.shown && !e.view?.counting) this.#fill(e);
@@ -186,6 +185,7 @@ export class Chats {
     if (!e.view?.counting) return;
     this.#fromStart(e, true);
     await e.counting;
+    e.toldFailed();
   }
 
   /** The agent's own now (agents.now) followed: each item the view's now (`tookNow`) -- and, its stream ended while the
@@ -302,27 +302,17 @@ export class Chats {
 
   /** The least lately written of what is kept on disk let go of, past ON_DISK. */
   #trim(): void {
-    void this.#folder.then((data) => {
-      const root = path.join(data, FOLDER);
-      const files: [string, number][] = [];
-      for (const g of fs.readdirSync(root, { withFileTypes: true }))
-        if (g.isDirectory())
-          for (const f of fs.readdirSync(path.join(root, g.name)))
-            if (f.endsWith(".json")) {
-              const p = path.join(root, g.name, f);
-              files.push([p, fs.statSync(p).mtimeMs]);
-            }
-      files.sort((a, b) => a[1] - b[1]);
-      for (const [p] of files.slice(0, Math.max(0, files.length - ON_DISK))) fs.rmSync(p, { force: true });
-    });
+    void this.#folder.then((data) => trimKept(path.join(data, FOLDER), ON_DISK));
   }
 
   /** A turn's files and commands (null: the latest), its paths read from `cwd`: {turns (the latest WINDOW), turn, files,
    * commands, count, home, turns_from, turns_count} -- as files.py's `files` gave them, each file without its calls'
    * lines (the agent layer's turn_files: turn-files.ts), those asked for one file at a time (`fileLines`). `ask`: the
    * part of them Chat draws or opens (FilesAsk): "head" leaves the files out and holds each command but the latest by its
-   * kind alone; "lines", "one" and "files" give {turn, ...that part} alone. */
-  async files(agent: string, group: string, turn: number | null, cwd: string, ask: FilesAsk = {}): Promise<Obj> {
+   * kind alone -- and, `turns` false, the view's turns but how many (a pane with its view's stream: step 36's 2b);
+   * "lines", "one" and "files" give {turn, ...that part} alone. */
+  async files(agent: string, group: string, turn: number | null, cwd: string, given: FilesAsk = {}): Promise<Obj> {
+    const { turns: withTurns, ...ask } = given;
     const part = ask.part ?? "all";
     const got = await this.#plan(this.#entry(agent, group), turn);
     const home = os.homedir();
@@ -339,7 +329,9 @@ export class Chats {
       commands: made.commands ?? [],
       count: made.count ?? 0,
     };
-    return { ...windowed({ turns: got.turns }), turn: got.plan.pick, ...out, home };
+    // the view's latest turns with them, unless the asker has them (`turns` false: its view's stream): how many alone
+    const turns = withTurns === false ? { turns_count: got.turns.length } : windowed({ turns: got.turns });
+    return { ...turns, turn: got.plan.pick, ...out, home };
   }
 
   /** One file of a turn's files (null: the latest's), whole: {path, turn, sources} -- each call that touched it with its

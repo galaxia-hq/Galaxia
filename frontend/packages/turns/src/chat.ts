@@ -23,6 +23,8 @@ export const OPENING = "opening",
 export const UNSEEN_SECONDS = 15.0;
 export const SENT_BEFORE = 1.0;
 export const MESSAGES_READ = 200;
+/** The harness's record of the user's messages: held, sent, withdrawn. */
+export const MESSAGE_RECORDS = ["message_queued", "message_sent", "message_withdrawn"];
 /** How many of a session's latest turns the view gives at first (files.py's WINDOW). */
 export const WINDOW = 20;
 
@@ -46,7 +48,7 @@ type Message = [number | null, string, number | null];
 function record(s: Store): [{ text: string; sent: number }[], { text: string; queued: unknown }[]] {
   const prompts: { text: string; sent: number }[] = [];
   const pending = new Map<unknown, { text: string; queued: unknown }>();
-  for (const f of s.newest(["message_queued", "message_sent", "message_withdrawn"], RECORD_READ)) {
+  for (const f of s.newest(MESSAGE_RECORDS, RECORD_READ)) {
     const p = f.payload;
     const q = p.queued ?? null;
     if (f.type === "message_queued" && q)
@@ -64,7 +66,7 @@ function record(s: Store): [{ text: string; sent: number }[], { text: string; qu
 export function meanwhile(s: Store): Held[] {
   const out: Held[] = [];
   const pending = new Map<unknown, Held>();
-  for (const f of s.newest(["message_queued", "message_sent", "message_withdrawn"], MESSAGES_READ)) {
+  for (const f of s.newest(MESSAGE_RECORDS, MESSAGES_READ)) {
     const p = f.payload;
     const q = p.queued ?? null;
     if (f.type === "message_queued" && q)

@@ -1,11 +1,11 @@
-// agent_api 10.26's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
+// agent_api 10.27's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "agent_api";
-export const VERSION = "10.26";
+export const VERSION = "10.27";
 
 /** an agent's id: the session id its harness keeps it under (ag's channel) */
 export type AgentId = string;
@@ -370,12 +370,24 @@ export interface Read {
 	row: number | null;
 }
 
+/** A text of an event a page sent once (`events`' `spans`): sent empty at its `path` in the event of row `row` (keys and
+ * indexes, as a Cut's), its value the event's longest string's -- at `within` -- from `start` to `end`, in UTF-16 code
+ * units (a JavaScript string's: @galaxia/turns' spans.ts puts it back).
+ */
+export interface Span {
+	row: number;
+	path: Json[];
+	within: Json[];
+	start: number;
+	end: number;
+}
+
 /** A page of an agent's events (`events`): those from row `first` on, oldest first; `next` the cursor -- every event of
  * the agent from `first` to it is in this page -- and `more` whether more came before the page's end (past its limit:
  * read on from `next`); `newest` the database's newest row when it was read, which bounds it; `remade` a database with
  * fewer rows than the cursor (made again: read it from its start). With them what changes in place, whole: the agent's
  * events withdrawn now; and its model calls after the read cursor asked (`reads_next` the cursor on, `reads_more` more
- * past the limit).
+ * past the limit); and, asked for (`spans`), where it sent a text once (each a Span).
  */
 export interface EventPage {
 	events: Event[];
@@ -388,6 +400,7 @@ export interface EventPage {
 	reads: Read[];
 	reads_next: number;
 	reads_more: boolean;
+	spans: Span[];
 }
 
 /** A change rung on the agent layer's hub (the `rings` feed): of `group` (None: of any), for `agent` (None: of any of
@@ -2147,6 +2160,8 @@ export interface EventsArgs {
 	reads_after?: number | null;
 	cwd?: string | null;
 	calls?: string[] | null;
+	newest?: Record<string, number> | null;
+	spans?: boolean;
 }
 
 /** event_body's arguments. */
@@ -2832,7 +2847,12 @@ export class AgentApiClient {
 	 * read `reads_after` (-1: from the one before the page's first row; None: none). A message another agent sent, or a
 	 * watch's news: who it is from, as its first part of the user's words' `sender` (a Sender). Read in the session's
 	 * directory `cwd`, each call's reading of files too (`files` in its parts, a file touch's `reading`). `calls`: the
-	 * file touches of these calls alone, wherever they were stored. `group`: as the history calls'.
+	 * file touches of these calls alone, wherever they were stored. `newest` ({type: n}): of each type it names, the
+	 * newest n alone, up to the page's bound -- that type's rows before them left out of the page, its cursor as it was (a
+	 * reader that takes a type's newest n reads the same rows as from them all: Chat's backend's records, step 36).
+	 * `spans`: each text sent once -- in an event, a string of 64 characters or more found in its longest string sent
+	 * empty, the page's `spans` saying where it was and where in the longest it is (in UTF-16 code units), for its reader
+	 * to put back. `group`: as the history calls'.
 	 */
 	events(args: EventsArgs, options: CallOptions = {}): Promise<EventPage> {
 		return this.rpc.call("events", args, options) as Promise<EventPage>;

@@ -7,7 +7,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { galaxia } from "../core/features";
 import { key } from "../core/model/keys";
-import { stampOf } from "./data";
+import { stampOf, viewOf } from "./data";
 import { whole } from "./earlier";
 import type { Source } from "./side/FileView";
 import type { Command, FilesData, TurnFile } from "./types";
@@ -47,7 +47,8 @@ const idOf = (f: FilesOf) => filesKey(f).join("\u0000");
 const NONE: FilesData = { turns: [], turn: null, files: [], commands: [], home: "" };
 
 /** A part of turn `f`'s files and commands (Chat's backend's `chat/<agent>/files?part=`, the agent layer's turn_files):
- * "head" -- the turns, and its commands: the latest 2 by their lines, those before by their kind alone; "lines" -- commands
+ * "head" -- the turns (`turns` 0: how many alone), and its commands: the latest 2 by their lines, those before by their
+ * kind alone; "lines" -- commands
  * `first` to `last` by their lines; "one" -- command `index` whole; "files" -- its files. */
 async function filesPart<T>(f: FilesOf, part: string, more: Record<string, number> = {}): Promise<T | null> {
   const got = await galaxia.request<T | { error: string }>(`chat/${encodeURIComponent(f.channel)}/files`, undefined, {
@@ -79,13 +80,22 @@ function kept(before: readonly Command[] | null, now: Command[]): Command[] {
 }
 
 async function fetchFiles(f: FilesOf): Promise<FilesData> {
-  const got = await filesPart<FilesData>(f, "head");
+  // the turns as well only where the actor's view has not come on its stream: they are its, and drawn from it (data.ts's
+  // turnsOf) -- the coordinator's 3.9 MB a second time, else (step 36's 2b); its stamp then the view's as fetched
+  const k = key(f.gatherer, f.channel),
+    view = viewOf(k);
+  const got = await filesPart<FilesData>(f, "head", view ? { turns: 0 } : {});
   if (!got) return NONE;
   const was = filesClient.getQueryData<FilesData>(filesKey(f));
   const commands = kept(was && was.turn === got.turn ? was.commands : null, (got.commands || []).map(command));
+  stamps.set(idOf(f), got.turns ? null : stampOf(view ? view.turns : []));
   // its latest turns alone: every one by its number, those before as fetched, else stubs (earlier.ts)
-  return { ...got, commands, turns: whole(key(f.gatherer, f.channel), got.turns, got.turns_from) };
+  return { ...got, commands, turns: got.turns ? whole(k, got.turns, got.turns_from) : [] };
 }
+
+/** By each latest turn's files fetched without the turns (`fetchFiles`): the stamp of the view's they were fetched as
+ * of; null, with them (their own). */
+const stamps = new Map<string, string | null>();
 
 /** The kept files of `f` with `put` done to their commands, where they are still of turn `turn`. */
 function putCommands(f: FilesOf, turn: number | null, put: (cmds: Command[]) => Command[]) {
@@ -188,7 +198,7 @@ function fetchNow(f: FilesOf): Promise<FilesData> {
     .then((fetched) => {
       // as kept: the object kept before, if what came is the same (the query's structural sharing)
       const d = filesClient.getQueryData<FilesData>(filesKey(f)) ?? fetched;
-      if (f.turn === null) current.set(id, stampOf(d.turns));
+      if (f.turn === null) current.set(id, stamps.get(id) ?? stampOf(d.turns));
       return d;
     })
     .finally(() => flying.delete(id));

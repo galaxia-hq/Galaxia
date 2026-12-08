@@ -39,3 +39,17 @@ export function keptFormat(file: string): number | null {
     return null;
   }
 }
+
+/** Of the views kept on disk under `root` (<group>/<agent>.json), all but the `most` latest written let go of. */
+export function trimKept(root: string, most: number): void {
+  const files: [string, number][] = [];
+  for (const g of fs.readdirSync(root, { withFileTypes: true }))
+    if (g.isDirectory())
+      for (const f of fs.readdirSync(`${root}/${g.name}`))
+        if (f.endsWith(".json")) {
+          const p = `${root}/${g.name}/${f}`;
+          files.push([p, fs.statSync(p).mtimeMs]);
+        }
+  files.sort((a, b) => a[1] - b[1]);
+  for (const [p] of files.slice(0, Math.max(0, files.length - most))) fs.rmSync(p, { force: true });
+}
