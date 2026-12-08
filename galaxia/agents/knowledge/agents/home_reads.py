@@ -34,6 +34,7 @@ from galaxia.agents.knowledge.agents import agent_records
 from galaxia.agents.knowledge.history import senders
 from galaxia.agents import log as agent_log
 from galaxia.agents.model import event_types
+from galaxia.agents.model import sender as sender_kinds
 from galaxia.utils.processes import recorded
 
 def _alive(pid: Any, started: Any) -> Optional[bool]:
@@ -185,18 +186,32 @@ def agents_of(conn: sqlite3.Connection, now: float, only: Optional[Set[str]] = N
                               f"'reply_end') AND e.{agent_log.CHANNEL} IS NOT NULL{which('e.')} GROUP BY e.{agent_log.CHANNEL}", asked):
         answered[ch] = max(answered.get(ch) or 0, agent_log.seconds(t) or 0) or None
     building = running_builds(conn)
-    last_user: Dict[str, Tuple[Optional[str], Optional[str]]] = {}   # each agent's newest user message: what it was
-    user_at: Dict[str, Optional[float]] = {}         # last asked -- as the user typed it, where it was kept
+    user_at: Dict[str, Optional[float]] = {}         # when each agent's newest user message was stored
     words = "e.p_words" if "p_words" in agent_log.columns(conn, "events") else "NULL"
-    user_row: Dict[str, int] = {}                    # and its row (its delivery's: who it is from)
+    # each agent's newest user messages (USERS_KEPT), newest first: its row, its words as typed or its text, when stored
+    # -- what it was last asked is among them (`asked_of`)
+    candidates: Dict[str, List[Tuple[int, Tuple[Optional[str], Optional[str]], Optional[float]]]] = {}
+    withdrawn = withdrawn_rows(conn)                 # (the home index's way: its newest USERS_KEPT, less those taken back)
     for ch, text, payload, said, stored, row in conn.execute(   # not a background agent's report, which comes as one (HANDBACK)
+            f"SELECT ch, text, payload, said, stored, row FROM (SELECT e.{agent_log.CHANNEL} AS ch, e.text AS text, "
+            f"e.payload_json AS payload, {words} AS said, e.inserted_at AS stored, e.row_id AS row, ROW_NUMBER() OVER "
+            f"(PARTITION BY e.{agent_log.CHANNEL} ORDER BY e.row_id DESC) AS k FROM events e JOIN event_types t ON "
+            f"t.event_type_id = e.event_type_id WHERE t.name = 'user_message' AND ifnull(e.text, '') NOT LIKE "
+            f"'%[Subagent hand-back]%') WHERE k <= {USERS_KEPT} ORDER BY ch, row DESC"):
+        if row in withdrawn:
+            continue
+        typed = (said, None) if said is not None else (None, (text if text else agent_log.readable(payload)) or "")
+        candidates.setdefault(ch, []).append((row, typed, agent_log.seconds(stored)))
+    for ch, text, payload, said, stored, row in conn.execute(   # every one of them taken back: the newest kept
             f"SELECT e.{agent_log.CHANNEL}, e.text, e.payload_json, {words}, e.inserted_at, e.row_id FROM events e JOIN event_types t ON t.event_type_id = e.event_type_id "
             f"WHERE t.name = 'user_message' AND e.row_id IN (SELECT max(e2.row_id) FROM events e2 "
             f"JOIN event_types t2 ON t2.event_type_id = e2.event_type_id WHERE t2.name = 'user_message' "
             f"AND ifnull(e2.text, '') NOT LIKE '%[Subagent hand-back]%'{agent_log.kept(agent_log.tables(conn), 'e2')} GROUP BY e2.{agent_log.CHANNEL})"):
-        last_user[ch] = (said, None) if said is not None else (None, (text if text else agent_log.readable(payload)) or "")
-        user_at[ch] = agent_log.seconds(stored)               # and when ag stored it: as a read began, before its context is built
-        user_row[ch] = row
+        if ch not in candidates:
+            typed = (said, None) if said is not None else (None, (text if text else agent_log.readable(payload)) or "")
+            candidates[ch] = [(row, typed, agent_log.seconds(stored))]
+    for ch, kept_rows in candidates.items():         # the newest: when a message last came (said_at)
+        user_at[ch] = kept_rows[0][2]                # and when ag stored it: as a read began, before its context is built
     recaps: Dict[str, RecapRead] = {}                # each agent's newest recap (Claude Code's, while the user was away)
     found = [(ch, at, (agent_log.parsed(raw) or {}).get("text")) for ch, at, raw in conn.execute(
         f"SELECT e.{agent_log.CHANNEL}, e.inserted_at, e.payload_json FROM events e WHERE e.row_id IN (SELECT max(x.row_id) FROM "
@@ -209,10 +224,8 @@ def agents_of(conn: sqlite3.Connection, now: float, only: Optional[Set[str]] = N
     delivered, by_row = senders.deliveries(conn, list(out)), senders.delivered_rows(conn, list(out))   # (step 30)
     for ch, a in out.items():
         a.harness = agent_records.harness_in(conn, ch)
-        typed, text = last_user.get(ch, (None, ""))
-        said = typed if typed is not None else kinds.words(text or "", a.harness)[1]   # as the user typed it
+        said, a.last_user_by = asked_of(candidates.get(ch, []), a.harness, delivered.get(ch, {}), by_row.get(ch))
         a.last_user_message = " ".join(said.split())[:600] or None
-        a.last_user_by = senders.sender(said, delivered.get(ch, {}), user_row.get(ch), by_row.get(ch)) if said else None
         a.recap = recaps.get(ch)
         a.name = names.get(ch)
         # its latest activity: its newest call or answer, not a side call's events; its newest event only where it has
@@ -281,6 +294,34 @@ def _holders(channel: Optional[str] = None) -> Dict[str, Process]:
 #: on every read of the home that lists a session started here with no message yet.
 _KEPT: Dict[Tuple[str, str], Tuple[Tuple[Any, ...], Dict[str, Any]]] = {}
 _KEPT_LOCK = threading.Lock()
+
+#: A channel's newest user messages looked at for what it was last asked (`asked_of`): the home index keeps as many.
+USERS_KEPT = 8
+
+
+def withdrawn_rows(conn: sqlite3.Connection) -> Set[int]:
+    """The rows ag keeps as taken back (`_withdrawn`: a message its harness put back in its box)."""
+    if "_withdrawn" not in agent_log.tables(conn):
+        return set()
+    return {r for (r,) in conn.execute("SELECT row_id FROM _withdrawn")}
+
+
+def asked_of(candidates: List[Tuple[int, Tuple[Optional[str], Optional[str]], Optional[float]]],
+             harness: Optional[str], delivered: Dict[str, Any],
+             by_row: Optional[Dict[int, Any]]) -> Tuple[str, Optional[Dict[str, Any]]]:
+    """What an agent was last ASKED, as it was typed, and who it is from (its delivery's Sender; None: the user's own),
+    of its newest user messages `candidates` ([(row, (typed, text), stored)], newest first): the newest that is no
+    notice (model/sender.py's `is_notice`: a watch's news, an app's own message, which wake it but ask it nothing);
+    every one a notice, the newest; none, ("", None). The home index's `_said` picks the same."""
+    newest: Optional[Tuple[str, Optional[Dict[str, Any]]]] = None
+    for row, (typed, text), _ in candidates:
+        said = typed if typed is not None else kinds.words(text or "", harness)[1]   # as the user typed it
+        who = senders.sender(said, delivered, row, by_row) if said else None
+        if newest is None:
+            newest = (said, who)
+        if not sender_kinds.is_notice(who):
+            return said, who
+    return newest if newest is not None else ("", None)
 
 
 def _kept(conn: sqlite3.Connection, kind: str, read: Any) -> Dict[str, Any]:

@@ -13114,6 +13114,21 @@ once it answered and again by `actors_close`: nothing said. (Seen on the way: si
 every mode, Claude Code's auto-mode reviewer refused a subagent's server started on its lead's message as "undermining
 oversight" -- the reviewer's call, not changed here.)
 
+**What an agent was last asked, no notice** (2026-12-07; the coordinator's order). An unnamed actor's title -- the
+list's (rail-model.ts `railName`, Card, tasks.ts), Chat's head and its tab -- is the home's `last_user_message`, what
+it was last asked; and `galaxia actors list`'s `asked` is too. It was the newest user message, and a message that
+wakes an agent is one: the executor's note sent to start its next turn ("Executor: Finished: ./slow_tests.sh"), a
+watch's news to a coordinator agent ("(update) actor X is done"). Now it is the newest that is no notice
+(model/sender.py's `is_notice`: a watch's news, an app's own message -- not the user's words an app carries) among
+the newest USERS_KEPT (8): home_index.py's `_said` walks back over the rows it keeps, home_reads.py's full read takes
+the same window (`asked_of`); every one a notice, the newest -- an agent told only news is still listed by something.
+`said_at` stays the newest message's, notices too (a message came). The index's snapshot VERSION 5: one kept before
+holds a newest message's sender, read again. No page change. Tests: test_home_db (a note after the user's ask keeps
+the ask, a Notes line carrying the user's words and a coordinator agent's message are asks; only watch news: the
+newest; read and index alike, GALAXIA_HOME_INDEX_CHECK=1). Live, the scratch home's agents read by this code: the
+five a note had woken (Claude Code and Codex) titled by their notes before, by the user's requests now, index and
+full read alike.
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --

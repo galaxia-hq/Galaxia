@@ -58,16 +58,18 @@ from galaxia.agents.knowledge.agents.home_reads import AgentRead, HolderRead, Na
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 from galaxia.utils.processes import recorded
 from galaxia.agents.model import event_types
+from galaxia.agents.model import sender as sender_kinds
 
 STATE, CHANNELS = "home_index", "home_index_channels"
 store.table(STATE, "CREATE TABLE IF NOT EXISTS home_index (file TEXT PRIMARY KEY, kept TEXT NOT NULL, kept_at REAL NOT NULL)")
 store.table(CHANNELS, "CREATE TABLE IF NOT EXISTS home_index_channels (file TEXT NOT NULL, channel TEXT NOT NULL, "
                       "kept TEXT NOT NULL, PRIMARY KEY (file, channel))")
 
-VERSION = 4                  # what a snapshot was kept by: another's is read again from the start (3: who started each
-#                              agent, its `started_by` record, kept too; 4: and whether as a subagent)
+VERSION = 5                  # what a snapshot was kept by: another's is read again from the start (3: who started each
+#                              agent, its `started_by` record, kept too; 4: and whether as a subagent; 5: what it was
+#                              last asked, no notice -- a message kept as its newest's of before, read again)
 BATCH = 20000                # rows read at once
-USERS_KEPT = 8               # a channel's newest user messages kept: one withdrawn, the one before is there
+USERS_KEPT = home_reads.USERS_KEPT   # a channel's newest user messages kept: one withdrawn, the one before is there; what it was last asked looked for among them
 NEWEST_COUNTED = 20          # "counts" naming nothing: the sizes of the channels of this many newest reads read again
 SAVE_SECONDS = 10.0          # the snapshot kept at most this often
 KEPT = 64                    # the most databases indexed in one process (a test suite's homes): the oldest let go
@@ -517,9 +519,12 @@ class Index:
 
     def _said(self, conn: sqlite3.Connection, ch: str, c: Dict[str, Any],
               harness: Optional[str]) -> Tuple[Optional[str], Optional[float], Optional[Dict[str, Any]]]:
-        """(the newest user message not withdrawn, as the user typed it, clipped; when ag stored it; who it is from --
-        another actor, a coordinator agent, a watch, an app: its delivery's Sender (step 30), None: the user's own),
-        kept by its row: its sender looked up once, as its row is new (its delivery is recorded before it is typed)."""
+        """(what the agent was last ASKED, as it was typed, clipped -- the newest user message not withdrawn that is no
+        notice (model/sender.py's `is_notice`: a watch's news, an app's own message, which wake an agent but ask it
+        nothing), among those kept (USERS_KEPT); every one a notice, the newest; when ag stored the newest of them all,
+        notice or not (`said_at`: a message came); who the one asked is from -- another actor, a coordinator agent, an
+        app carrying the user's words: its delivery's Sender (step 30), None: the user's own), kept by the newest row:
+        its senders looked up once, as it is new (a delivery is recorded before it is typed)."""
         users = [r for r in c["users"] if r not in self.withdrawn]
         if not users and c["users"]:                 # all kept withdrawn: the ones before them
             c["users"] = self._users_before(conn, c["users"][0])
@@ -527,21 +532,37 @@ class Index:
         row = users[-1] if users else 0
         if c["msg"] is not None and len(c["msg"]) == 5 and c["msg"][:2] == [row, harness]:   # (one kept before
             return c["msg"][2], c["msg"][3], c["msg"][4]                                        # its sender: again)
-        typed, text, stored = None, "", None
+        said, stored, by = "", None, None
         if row:
-            words = "p_words" if "p_words" in agent_log.columns(conn, "events") else "NULL"
-            got = conn.execute(f"SELECT text, payload_json, {words}, inserted_at FROM events WHERE row_id = ?",
-                               (row,)).fetchone()
-            if got is not None:
-                typed = got[2]
-                text = "" if typed is not None else ((got[0] if got[0] else agent_log.readable(got[1])) or "")
-                stored = agent_log.seconds(got[3])
-        said = typed if typed is not None else harnesses.words(text, harness)[1]
-        by = senders.sender(said, senders.deliveries(conn, [ch]).get(ch, {}), row,
-                            senders.delivered_rows(conn, [ch]).get(ch)) if row and said else None
+            delivered = senders.deliveries(conn, [ch]).get(ch, {})
+            by_row = senders.delivered_rows(conn, [ch]).get(ch)
+            newest: Optional[Tuple[str, Optional[Dict[str, Any]]]] = None
+            for r in reversed(users):
+                words, at = self._words(conn, r, harness)
+                who = senders.sender(words, delivered, r, by_row) if words else None
+                if newest is None:
+                    newest, stored = (words, who), at
+                if not sender_kinds.is_notice(who):
+                    said, by = words, who
+                    break
+            else:
+                said, by = newest if newest is not None else ("", None)
         msg: List[Any] = [row, harness, " ".join(said.split())[:600] or None, stored, by]
         c["msg"] = msg
         return msg[2], msg[3], msg[4]
+
+    @staticmethod
+    def _words(conn: sqlite3.Connection, row: int, harness: Optional[str]) -> Tuple[str, Optional[float]]:
+        """The user message stored as `row`: its words as the user typed them (its harness's rules read them where
+        none were kept), and when ag stored it."""
+        words = "p_words" if "p_words" in agent_log.columns(conn, "events") else "NULL"
+        got = conn.execute(f"SELECT text, payload_json, {words}, inserted_at FROM events WHERE row_id = ?",
+                           (row,)).fetchone()
+        if got is None:
+            return "", None
+        typed = got[2]
+        text = "" if typed is not None else ((got[0] if got[0] else agent_log.readable(got[1])) or "")
+        return (typed if typed is not None else harnesses.words(text, harness)[1]), agent_log.seconds(got[3])
 
     def _users_before(self, conn: sqlite3.Connection, row: int) -> List[int]:
         ch = next((k for k, v in self.channels.items() if v["users"] and v["users"][0] == row), None)

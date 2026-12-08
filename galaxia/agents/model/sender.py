@@ -58,6 +58,15 @@ def app(name: str, kind: Optional[str], fields: Optional[Dict[str, Any]], text: 
             "by_user": bool(by_user), "text": text.strip()}
 
 
+def is_notice(sender: Optional[Sender]) -> bool:
+    """Whether a message from `sender` tells the agent something rather than asks it anything: a watch's news, or an
+    app's own message (not the user's words it carries) -- which what an agent was last ASKED leaves out (knowledge's
+    home records: `last_user_message`). The user's own (None), another actor's and a coordinator agent's are asks."""
+    if not isinstance(sender, dict):
+        return False
+    return sender.get("from") == UPDATE or (sender.get("from") == APP and sender.get("by_user") is not True)
+
+
 def is_sender(value: Any) -> bool:
     """Whether `value` is a Sender as a record or an answer carries it (JSON's: a dict with a known `from`)."""
     return isinstance(value, dict) and value.get("from") in FROM  # pyright: ignore[reportUnknownMemberType]

@@ -83,24 +83,63 @@ class MergedHomeTest(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(paths.TRACE_DIR, "a", "context.db")))
         self.assertFalse(os.path.exists(os.path.join(paths.TRACE_DIR, "b", "context.db")))
 
+    def told(self, channel, n, text, sender):
+        """A message delivered to `channel` from `sender` -- its delivery's record, then the message as it was stored."""
+        insert(self.m, "a", ch(channel), [
+            {"type": "delivered", "id": f"delivered:{n}", "payload": {"text": text, "sender": sender}},
+            {"type": "user_message", "id": f"user_message:{n}", "payload": {"role": "user", "content": text},
+             "text": text, "properties": {"kind": "user", "words": text}}])
+
     def test_the_home_says_who_an_agent_s_last_message_is_from(self):
-        """Step 30 (AgentAPI 10.15): the home's record of an agent says who its last message is from (`last_user_by`:
-        its delivery's Sender; None, the user's own) -- an app's own message the app's -- so the list's line of what it
-        was asked reads the record, not the words; the same read through the home's index as without it."""
+        """Step 30 (AgentAPI 10.15): the home's record of an agent says what it was last ASKED and who that is from
+        (`last_user_message`, `last_user_by`: its delivery's Sender; None, the user's own), so the list's line of it reads
+        the record, not the words. A notice that woke it -- an app's own message (the executor's note of a command's
+        end) -- asks it nothing: the ask before it stays. An app carrying the user's words (a Notes line) and a
+        coordinator agent's message are asks. The same read through the home's index as without it."""
         def last(kept=None):
             h = view_home.home([], kept) if kept is not None else view_home.home([])
             return next(a for g in h["gatherers"] for a in g["agents"] if a["channel"] == "c1")
         kept = view_home.Kept()
-        self.assertEqual((last()["last_user_by"], last(kept)["last_user_by"]), (None, None))   # the user's own
+
+        def both(key):
+            kept.changed("a", "c1")
+            return last()[key], last(kept)[key]
+        self.assertEqual(both("last_user_by"), (None, None))   # the user's own
+        asked = last()["last_user_message"]
+        said_at = last()["said_at"]
         note = "(From the executor: background command) Background command \"make\" completed (exit code 0)."
-        given = model_sender.app("executor", "command_ended", {"command": "make", "code": 0}, note)
-        insert(self.m, "a", ch("c1"), [
-            {"type": "delivered", "id": "delivered:9", "payload": {"text": note, "sender": given}},
-            {"type": "user_message", "id": "user_message:9", "payload": {"role": "user", "content": note},
-             "text": note, "properties": {"kind": "user", "words": note}}])
-        kept.changed("a", "c1")
-        self.assertEqual(last()["last_user_by"], given)
-        self.assertEqual(last(kept)["last_user_by"], given)
+        self.told("c1", 9, note, model_sender.app("executor", "command_ended", {"command": "make", "code": 0}, note))
+        self.assertEqual(both("last_user_message"), (asked, asked))       # the note asks nothing
+        self.assertEqual(both("last_user_by"), (None, None))
+        self.assertGreaterEqual(last()["said_at"], said_at)              # (yet a message came: said_at its)
+        line = "(From my Notes, page \"Todo\", block ab12) water the plants"
+        given = model_sender.app("notes", "line", {}, line, by_user=True)
+        self.told("c1", 10, line, given)
+        self.assertEqual(both("last_user_by"), (given, given))           # the user's words an app carries: an ask
+        self.told("c1", 11, note + " ", model_sender.app("executor", "command_ended", {}, note + " "))
+        self.assertEqual(both("last_user_by"), (given, given))
+        ask = "Message from the coordinator agent: review the change."
+        boss = model_sender.coordinator("k1", "everything", ask)
+        self.told("c1", 12, ask, boss)
+        self.assertEqual(both("last_user_by"), (boss, boss))             # a coordinator agent's: an ask
+
+    def test_an_actor_told_only_watch_news_still_has_a_title(self):
+        """A coordinator agent woken by watches alone: every message it has is news, which asks nothing -- its
+        newest stays what it was last told, so it is listed by something all the same."""
+        insert(self.m, "a", ch("c9"), [{"type": "group", "id": "group:c9:1", "payload": {"group": "a"}}])
+        items = codex_items.CodexItems(self.m)
+        for item in PREAMBLE:
+            items.insert("a", item, channel_id="c9")
+        first = "Update: actor c1 is done: its turn is over"
+        second = "Update: actor c3 is done: its turn is over"
+        self.told("c9", 20, first, model_sender.news(1, "c1", None, "its turn is over", first))
+        news = model_sender.news(2, "c3", None, "its turn is over", second)
+        self.told("c9", 21, second, news)
+        kept = view_home.Kept()
+        kept.changed("a", "c9")
+        for got in (view_home.home([]), view_home.home([], kept)):
+            a = next(a for g in got["gatherers"] for a in g["agents"] if a["channel"] == "c9")
+            self.assertEqual((a["last_user_message"], a["last_user_by"]), (second, news))
 
     def test_each_gatherer_lists_the_actors_of_its_group(self):
         h = view_home.home([])
