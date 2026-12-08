@@ -85,6 +85,22 @@ describe("the view-model", () => {
     ]);
   });
 
+  it("puts a saved actor filed in another group's folder under that folder's heading, as the list draws it (step 35)", () => {
+    const a = actor("g", "a", { status: "closed" }),
+      b = actor("h", "b", { status: "closed" });
+    const home = homeOf([gatherer("h", [b]), gatherer("g", [a])], {
+      saved: { g: { a: "t" }, h: { b: "t" } },
+      nodes: [{ id: "folder:1", kind: "folder", parent: "group:g", name: "Drafts", hidden: null, closed: null }],
+      items: { a: "folder:1", b: "folder:1" },
+    } as never);
+    const col = buildMonitor(ctxOf(home), none, mv).columns.find((c) => c.name === "Saved")!;
+    expect(col.rows.map((r) => (r.kind === "folder" ? `[${r.text}]` : `${r.g.name}/${r.a.channel}`))).toEqual([
+      "[Drafts · g]",
+      "h/b", // h's, in g's folder: under its heading (not at h's top), its card its own group's
+      "g/a",
+    ]);
+  });
+
   it("marks the actor shown and those open in a pane, and signs each card with all it shows", () => {
     const home = homeOf([gatherer("g", [actor("g", "a"), actor("g", "b"), actor("g", "c")])]);
     const rows = buildMonitor(

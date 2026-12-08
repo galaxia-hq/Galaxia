@@ -2,6 +2,7 @@
 // features/list/status.ts, groups.ts and tree.ts; core/model/session.ts), so a card is put where the list puts its row:
 // an actor's status and the group of the list it is in; whether it is saved, its group hidden, its group's name; the
 // folder it is filed in. Read from the home the Monitor follows (MonCtx), not the page's.
+import { guestsOf } from "@galaxia/ui/home/folder-groups";
 import { listViews } from "@galaxia/ui/home/list";
 import { userTurnLast } from "@galaxia/ui/home/status";
 import type { Actor, Folder, Gatherer, Home, Session, Status, Tree } from "./types";
@@ -154,6 +155,17 @@ export function folderOf(ctx: MonCtx, gname: string, a: Actor): number | null {
         : null;
   const id = at ? filed[at] : null;
   return folderById(ctx, gname, id) ? id : null;
+}
+/** Where the actor is filed, as the list draws it: a folder of its own group's -- or (step 35) filed under another
+ * group's node, a guest there, that group's folder (null: its top). */
+export function filedAt(ctx: MonCtx, g: Gatherer, a: Actor): { group: string; id: number | null } {
+  const id = folderOf(ctx, g.name, a);
+  if (id !== null) return { group: g.name, id };
+  for (const [host, guests] of guestsOf(ctx.home as Parameters<typeof guestsOf>[0]).of)
+    for (const x of guests)
+      if (x.own === g.name && x.item === a.channel)
+        return { group: host, id: folderById(ctx, host, x.folder) ? x.folder : null };
+  return { group: g.name, id: null };
 }
 /** A folder's path from its group's top: its names, `sep` apart. */
 export function folderPath(ctx: MonCtx, gname: string, id: number | null, sep = " / "): string {

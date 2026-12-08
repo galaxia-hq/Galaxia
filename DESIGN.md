@@ -13485,8 +13485,9 @@ list's top, its group kept; a group dropped in another's folder, placed there ke
 is Manage groups' and `galaxia groups merge`'s). An actor regrouped from its group's top is kept there (under its old
 group's node). The Launcher's line has a Group chip beside In: the place's group to begin with, another or on its own
 for this start alone (the store's `group`; the browser's start pick keeps the place, never a group). Settings ->
-General calls `[start] group` "Top-level group". Unchanged: Manage groups (Groups), the Monitor and Chat (each reads an
-actor's own group).
+General calls `[start] group` "Top-level group". Unchanged: Manage groups (Groups) and Chat (it reads an actor's own
+group). **Phase 2c-1:** the Monitor's Saved column puts an actor filed in another group's folder under that folder's
+heading, as the list draws it (rules.ts `filedAt`), its card its own group's.
 
 ## Browser tests in parallel
 

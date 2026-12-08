@@ -6,7 +6,7 @@
 import { plural } from "@galaxia/ui/format";
 import {
   byName,
-  folderOf,
+  filedAt,
   folderPath,
   GROUPS,
   groupOf,
@@ -125,7 +125,8 @@ export function buildMonitor(ctx: MonCtx, view: MonShown, mv: MonitorView): Moni
   };
 }
 
-/** A column's cards in order, Saved's under a heading for each folder (its gatherer's, by path), those in none last. */
+/** A column's cards in order, Saved's under a heading for each folder (its gatherer's, by path), those in none last;
+ * one filed in another group's folder (step 35) under that folder's heading, as the list draws it. */
 function rowsOf(
   ctx: MonCtx,
   n: Group,
@@ -134,24 +135,26 @@ function rowsOf(
 ): (MonFolderRow | { kind: "actor"; g: Gatherer; a: Actor })[] {
   if (n !== "Saved") return list.map(([g, a]) => ({ kind: "actor", g, a }));
   const at = new Map(ctx.home.gatherers.map((g, i) => [g.name, i]));
-  const of = list.map(([g, a]): [Gatherer, Actor, string | null] => {
-    const fid = folderOf(ctx, g.name, a);
-    return [g, a, fid === null ? null : folderPath(ctx, g.name, fid)];
+  // each with the group it is filed in (its host: its own, or another's) and its folder's path there
+  const of = list.map(([g, a]): [Gatherer, Actor, Gatherer, string | null] => {
+    const where = filedAt(ctx, g, a);
+    const host = ctx.home.gatherers.find((x) => x.name === where.group) || g;
+    return [g, a, host, where.id === null ? null : folderPath(ctx, host.name, where.id)];
   });
   of.sort(
-    ([g, , f], [h, , e]) =>
+    ([, , g, f], [, , h, e]) =>
       at.get(g.name)! - at.get(h.name)! || Number(!f) - Number(!e) || byName(String(f || ""), String(e || "")),
   );
   const out: (MonFolderRow | { kind: "actor"; g: Gatherer; a: Actor })[] = [];
   let last: string | null = null;
-  for (const [g, a, f] of of) {
-    const k = f ? `${g.name}\u0000${f}` : `${g.name}\u0000`;
+  for (const [g, a, host, f] of of) {
+    const k = f ? `${host.name}\u0000${f}` : `${host.name}\u0000`;
     // "In no folder" only after some folder
-    if (k !== last && (f || of.some(([h, , e]) => h === g && e)))
+    if (k !== last && (f || of.some(([, , h, e]) => h === host && e)))
       out.push({
         kind: "folder",
         key: k,
-        text: `${f || "In no folder"}${many ? ` · ${titleOf(ctx, g)}` : ""}`,
+        text: `${f || "In no folder"}${many || host !== g ? ` · ${titleOf(ctx, host)}` : ""}`,
         inFolder: !!f,
       });
     last = k;
