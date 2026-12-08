@@ -604,6 +604,25 @@ window.addEventListener(
 );
 
 let connecting = null;
+let drawnTold = false;
+/** The page told, once, that the panel's page is drawn: two frames after it first connected -- the page's theme on it,
+ * what the panel drew as it connected painted -- the page keeping its frame out of sight till then, so none of it is
+ * seen in its own colours first (the platform's features/apps/host.ts: at most a while). A frame never drawn (its
+ * page out of sight): told a little later anyway. */
+function drawnOnce() {
+  if (drawnTold) return;
+  drawnTold = true;
+  let done = false;
+  const tell = () => {
+    if (done) return;
+    done = true;
+    post({ op: "_drawn", args: {} }); // (told, not asked: nothing to answer)
+  };
+  requestAnimationFrame(() => requestAnimationFrame(tell));
+  setTimeout(tell, DRAWN_LATER);
+}
+/** ms after it connected that the page is told the panel is drawn, its frames not drawn by then */
+const DRAWN_LATER = 150;
 /** Connected: to the page around the panel (the instance it shows, the theme, the selection, its agents), and over
  * the panel's own connection -- whose id the page is told, to hand the panel what it asks of it. The two at once: the
  * connection opened as the page is said hello to (each a wait of its own, on a main thread the page and other panels
@@ -644,6 +663,7 @@ function connect() {
       // its own connection: once it is open, ready; refused (an instance the platform doesn't know, a server without
       // WebSockets), the page's calls answered still, and the connection tried again till it opens
       await opening;
+      drawnOnce(); // (what the panel draws as it connects, after this, drawn by then too)
       return galaxia;
     })
     .catch((e) => {

@@ -65,6 +65,7 @@ import {
 import { codeOf, keepReopen, takeReopen, watchCode, type Reopen } from "./relaunch.ts";
 import { DragOut } from "./drag-out.ts";
 import { dragAskOf } from "./drags.ts";
+import { whenDrawn } from "./drawn.ts";
 import { unseen, UNSEEN } from "./unseen.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -137,6 +138,9 @@ interface Shown {
   join?: (() => void) | null;
   staged?: Stage[] | null;
   ready?: boolean;
+  /** (29.5) its page has said it is drawn (ag:window-drawn); and, made out of sight, what shows it then (shownDrawn) */
+  drawn?: boolean;
+  whenDrawn?: (() => void) | null;
 }
 /** What a window is opened for (`openWindow`): this home's Galaxia, the app's main window; another machine's (27.2); or
  * a window of a page's own (29, a whole Galaxia since 29.3), the page `of` shows' platform's, starting with `spec`, at
@@ -289,17 +293,24 @@ function openWindow(what: Showing): Shown | null {
   return openOwn(what.of, what.spec, what.place, what.hidden, what.over);
 }
 
-/** A platform's window: `title`'s, its Browsers' pages in it, their downloads in `folder`'s apps' data folders. */
-function made(title: string, folder: string, server: ServerWindow | null, place: Partial<Bounds>): Shown {
+/** A platform's window: `title`'s, its Browsers' pages in it, their downloads in `folder`'s apps' data folders.
+ * `hidden`: made out of sight, for shownDrawn to show (29.5). */
+function made(
+  title: string,
+  folder: string,
+  server: ServerWindow | null,
+  place: Partial<Bounds>,
+  hidden = false,
+): Shown {
   const w = new BrowserWindow({
     ...place,
-    show: !UNSEEN, // (unseen.ts: made hidden, then shown its way)
+    show: !hidden && !UNSEEN, // (unseen.ts: made hidden, then shown its way)
     title,
     icon: ICON,
     backgroundColor: nativeTheme.shouldUseDarkColors ? "#1b1b1d" : "#fafafa",
     webPreferences: { contextIsolation: true, sandbox: true, preload: path.join(HERE, "preload.cjs") },
   });
-  if (UNSEEN) w.show();
+  if (UNSEEN && !hidden) w.show();
   const pages = new Pages(w, log, (target, url) => !w.isDestroyed() && w.webContents.send("ag:still", { target, url }), {
     pagePreload: path.join(HERE, "page-preload.cjs"),
     downloads: (name: string) => path.join(folder, "apps", name, "data", "downloads"), // its data folder's: it may serve them
@@ -350,7 +361,8 @@ function openHome(): Shown {
 }
 
 /** A window onto a server's Galaxia (module doc): the one open shown, else one made -- its page loaded, its link to that
- * window's platform started with its token. Closing it closes it (its Browsers' pages pause until it is opened again). */
+ * window's platform started with its token; made out of sight, shown once its page is drawn (29.5: shownDrawn). Closing
+ * it closes it (its Browsers' pages pause until it is opened again). */
 function openServer(server: ServerWindow, place: Bounds | Partial<Bounds> = { width: 1440, height: 900 }): Shown {
   const had = [...shown].find((s) => s.kind === "server" && s.server?.machine === server.machine);
   if (had && had.server?.origin === server.origin) {
@@ -358,12 +370,13 @@ function openServer(server: ServerWindow, place: Bounds | Partial<Bounds> = { wi
     return had;
   }
   had?.w.close(); // (one onto that machine's window from before: its address has changed)
-  const s = made(`Galaxia · ${server.machine}`, server.folder, server, place);
+  const s = made(`Galaxia · ${server.machine}`, server.folder, server, place, true);
   s.w.on("page-title-updated", (event) => event.preventDefault()); // (its title names the server)
   wire(s.w, () => server.origin);
   s.link = new Link(s.pages as Pages, `ws://${new URL(server.origin).host}/api/desktop`, () => appToken(server.folder), log);
   s.link.start();
   void s.w.loadURL(`${server.origin}/`).catch((err: Error) => note(s.w, `${server.machine}'s Galaxia: ${err.message}`));
+  void shownDrawn(s);
   return s;
 }
 
@@ -422,32 +435,26 @@ function openOwn(of: Shown, spec: WindowSpec, place: Bounds, hidden = false, ove
   return s;
 }
 
-/** ms an item's window loaded out of sight has, once let go, to be drawn before it is shown anyway */
-const READY_WAIT = 3000;
-/** Window `s`, loaded out of sight (a drag out), shown with its content at `place` -- its Browsers' pages its own from
- * now on, what it holds counted -- once it is drawn (READY_WAIT at most) -> once it is. */
+/** (29.5) Window `s`, made out of sight, shown in front once its page says it is drawn (drawn.ts) -- `first` done just
+ * before -> once it is (or it is gone). */
+function shownDrawn(s: Shown, first?: () => void): Promise<void> {
+  return whenDrawn(s.w, s, () => {
+    first?.();
+    raise(s.w);
+  });
+}
+/** Window `s`, a page's own made out of sight (a drag out, a window asked for: 29.5), shown with its content at `place`
+ * once it is drawn (shownDrawn) -- its Browsers' pages its own from then on, what it holds counted -> once it is. */
 function reveal(s: Shown, place: Bounds): Promise<void> {
   s.w.setContentBounds(place);
-  const join = s.join;
-  s.join = null;
-  if (join) {
+  return shownDrawn(s, () => {
+    const join = s.join;
+    s.join = null;
+    if (!join) return;
     join();
     if (s.staged) s.pages?.place(s.staged, s.w);
     s.staged = null;
     tellElsewhere(s);
-  }
-  return new Promise((resolve) => {
-    let done = false;
-    const go = () => {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      if (!s.w.isDestroyed()) raise(s.w);
-      resolve();
-    };
-    const timer = setTimeout(go, READY_WAIT);
-    if (s.ready) go();
-    else s.w.once("ready-to-show", go);
   });
 }
 
@@ -598,7 +605,7 @@ ipcMain.on("ag:stages", (event, stages: Stage[]) => {
 // A platform's page asking for something of its own in a window of its own (its preload's agApp.openWindow: windows.ts's
 // spec, where the window goes) -> whether one was made. A window of a page's own is its platform's main window's (`of`).
 // One it was dragging out, loaded out of sight: shown where the drag's snapshot is.
-ipcMain.handle("ag:open-window", (event, asked: unknown) => {
+ipcMain.handle("ag:open-window", async (event, asked: unknown) => {
   const from = shownBy(event.sender);
   const a = (asked && typeof asked === "object" ? asked : {}) as { spec?: unknown; at?: unknown };
   const spec = windowSpecOf(a.spec);
@@ -609,7 +616,21 @@ ipcMain.handle("ag:open-window", (event, asked: unknown) => {
     d.up = reveal(d.prepared, d.out.place() ?? ownPlace(from, a.at));
     return true;
   }
-  return openWindow({ kind: "window", of: from.of ?? from, spec, place: ownPlace(from, a.at), over: from.w }) !== null;
+  // (29.5) made out of sight, shown once its page is drawn: answered then, so what it shows is closed where it was as
+  // the window comes (windows.ts's `opened`)
+  const place = ownPlace(from, a.at);
+  const s = openWindow({ kind: "window", of: from.of ?? from, spec, place, over: from.w, hidden: true });
+  if (!s) return false;
+  await reveal(s, place);
+  return true;
+});
+// (29.5) A page saying it is drawn (its preload's agApp.windowDrawn: what it starts with laid out, its panels in sight
+// drawn): its window, made out of sight, shown now (shownDrawn).
+ipcMain.on("ag:window-drawn", (event) => {
+  const s = shownBy(event.sender);
+  if (!s) return;
+  s.drawn = true;
+  s.whenDrawn?.();
 });
 // A page's own window asking to be closed: its last tab closed in it (its ×, Close Tab).
 ipcMain.on("ag:close-window", (event) => {

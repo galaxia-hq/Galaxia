@@ -21,6 +21,11 @@
   border: 0;
   background: var(--surface);
 }
+/* (29.5) not seen till its panel says it is drawn as the page's theme says (host.ts's `drawn`, 1.5 s at most): laid out
+   as ever -- its page laid out to its real size meanwhile -- the pane's surface showing through */
+.app-pane.drawing > .app-frame {
+  opacity: 0;
+}
 /* its frame STRETCHED while a bar beside it is dragged (features/layout/stretch.ts): larger than its panel, which clips
    it -- its page laid out to what shows */
 .app-pane.frames-stretched {

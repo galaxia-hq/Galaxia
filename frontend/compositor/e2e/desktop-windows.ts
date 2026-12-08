@@ -2,7 +2,8 @@
 // has it -- each window asked for kept and made at once, each close of the page's window counted, each drag told kept
 // and each end of one, in order with the rest of what the page says; and (29.3) what the page holds, as it tells it,
 // and the calls the app makes of the page -- what the other windows hold, another's click to show here, which window is
-// in front, a tab of this page's taken by another, the menu's keys -- made by the test (`DesktopWindows`'s).
+// in front, a tab of this page's taken by another, the menu's keys -- made by the test (`DesktopWindows`'s). (29.5) Each
+// time the page says it is drawn, which of its panels in sight were drawn then.
 import type { Page } from "@playwright/test";
 
 export type Place = { x: number; y: number; w: number; h: number };
@@ -23,6 +24,7 @@ type Played = {
   __drags: Drag[];
   __said: string[];
   __holds: Holds[];
+  __drawn: string[];
   __on: Record<string, (...a: unknown[]) => void>;
 };
 
@@ -35,6 +37,7 @@ export async function desktopWindows(page: Page) {
     w.__drags = [];
     w.__said = [];
     w.__holds = [];
+    w.__drawn = [];
     w.__on = {};
     const on = (name: string) => (cb: (...a: unknown[]) => void) => void (w.__on[name] = cb);
     w.agApp = {
@@ -68,6 +71,14 @@ export async function desktopWindows(page: Page) {
       tabOver: (on_: boolean) => void w.__said.push(`over ${on_}`),
       tabIn: (tab: string) => void w.__said.push(`in ${tab}`),
       onTabTaken: on("tabTaken"),
+      // (29.5) each panel in sight then, its app's name -- ":drawing", one not drawn yet
+      windowDrawn: () =>
+        void w.__drawn.push(
+          [...document.querySelectorAll<HTMLElement>(".app-pane")]
+            .filter((p) => p.checkVisibility({ visibilityProperty: true }))
+            .map((p) => `${p.dataset.app}${p.classList.contains("drawing") ? ":drawing" : ""}`)
+            .join(" "),
+        ),
     };
   });
   const call = (name: string, ...args: unknown[]) =>
@@ -80,6 +91,8 @@ export async function desktopWindows(page: Page) {
     closed: () => page.evaluate(() => (window as unknown as Played).__closed),
     drags: () => page.evaluate(() => (window as unknown as Played).__drags),
     said: () => page.evaluate(() => (window as unknown as Played).__said),
+    /** (29.5) each time the page said it is drawn: its panels in sight then */
+    drawn: () => page.evaluate(() => (window as unknown as Played).__drawn),
     /** what the page told it holds, last */
     holds: () => page.evaluate(() => (window as unknown as Played).__holds.at(-1) ?? null),
     /** the menu's key `k` (newTab, closeTab) pressed, as the app hands it the page */

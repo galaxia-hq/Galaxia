@@ -36,6 +36,10 @@
 //   what the panel is to be handed (the link); that window's page hands it once its panel is made (`handOnStart`:
 //   once, not again as the page loads again). A link to something another window shows or holds: that window in
 //   front (`viaWindows`), handed it there.
+// - SHOWN ONCE DRAWN (29.5: `drawnOnStart`): the desktop app makes a window of its own out of sight, and shows it once
+//   its page says it is drawn -- what it starts with laid out, every panel in sight drawn (each panel's frame seen only
+//   once its panel is: apps/host.ts) -- so none of its start is seen, each stage drawn over the last. Every page says
+//   so, the main window's too (no window waits on it).
 // Another kind is a kind of spec more, opened here the same way.
 import { appItem, isApp, parse as parseKey, taskNumber } from "@galaxia/ui/home/keys";
 import {
@@ -53,7 +57,7 @@ import { setFront, TAB_TYPE, windowSpecHere } from "../../core/page/window";
 import * as store from "../../core/store/layout";
 import { closeAppPane, instCache } from "./app-panels";
 import { appActor } from "./app-hooks";
-import { frames, gathererNamed, snap } from "./common";
+import { frames, gathererNamed, snap, state } from "./common";
 import * as H from "./home";
 import { allPanes, appPaneTask, isAway, openActors, taskKey } from "./open";
 import { closeHerePane, closePane } from "./render";
@@ -61,6 +65,7 @@ import { workClosed, workPlacer } from "./work-area";
 import type { AppPanel, Instance, Pane } from "./types";
 import { onShown, shownChanged } from "./shown";
 import * as appHost from "../apps/host";
+import { drawnInSight } from "../apps/drawn";
 
 /** Where a window's content goes, in this page's own pixels (its viewport's): the desktop app puts it on the screen. */
 export interface WindowPlace {
@@ -98,6 +103,8 @@ interface Desktop {
   tabOver?: (on: boolean) => void;
   tabIn?: (tab: string) => void;
   onTabTaken?: (cb: (tab: string) => void) => void;
+  // (29.5)
+  windowDrawn?: () => void;
 }
 const desktop = (): Desktop | null => {
   try {
@@ -494,6 +501,54 @@ function handOnStart(): void {
   tryHand();
 }
 
+/** (29.5) ms a page waits at most for what it starts with to be drawn, before it says it is anyway */
+const DRAWN_LATE = 2500;
+/** (29.5) Whether what this page starts with is laid out: the home read, and -- a window of its own's -- its item shown
+ * (an app's panel, an actor's pane); else something shown. */
+function laidOut(): boolean {
+  if (!state.home) return false;
+  const spec = windowHere;
+  if (spec?.kind === "item") {
+    if (isApp(spec.item)) {
+      const id = spec.item.slice("app:".length);
+      return frames.apps.some((p) => !p.held && p.g === spec.group && p.instance.id === id);
+    }
+    return allPanes().some((p) => p.g === spec.group && p.c === spec.item);
+  }
+  return frames.apps.some((p) => !p.held) || allPanes().some((p) => !!p.c);
+}
+/** (29.5) The desktop app told, once, that this page is drawn: what it starts with laid out and every panel in sight
+ * drawn, two frames on -- DRAWN_LATE at most. A window it made out of sight is shown then (frontend/desktop/src/main.ts's
+ * shownDrawn). */
+function drawnOnStart(d: Desktop): void {
+  if (!d.windowDrawn) return;
+  let told = false,
+    waiting = false;
+  let stop = () => {};
+  const tell = () => {
+    if (told) return;
+    told = true;
+    stop();
+    clearTimeout(late);
+    d.windowDrawn?.();
+  };
+  const late = setTimeout(tell, DRAWN_LATE);
+  const check = () => {
+    if (told || waiting || !laidOut()) return;
+    waiting = true;
+    void Promise.all(drawnInSight()).then(() =>
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          waiting = false;
+          if (laidOut()) tell();
+        }),
+      ),
+    );
+  };
+  stop = onShown(check);
+  check();
+}
+
 /** The page's part in the app's windows (once, as the page starts: app/start.ts) -- a window of its own's marked so
  * (its root's data-window, its spec's kind); in the desktop app, what it holds told as it changes, what the others hold
  * heard, another window's click shown here (`go`: as a click on its row shows it), which window is in front heard, and a
@@ -505,6 +560,7 @@ export function startWindows(go: (group: string, item: string) => Promise<void>)
   const d = desktop();
   if (!d || snap()) return;
   handOnStart();
+  drawnOnStart(d);
   d.onElsewhere?.((h) => {
     others = { tasks: new Set(h?.tasks || []), items: new Set(h?.items || []) };
   });

@@ -142,6 +142,8 @@ contextBridge.exposeInMainWorld("agApp", {
   openWindow: (spec: unknown, at: unknown): Promise<boolean> =>
     ipcRenderer.invoke("ag:open-window", { spec, at }).then((ok) => ok === true, () => false),
   closeWindow: () => ipcRenderer.send("ag:close-window"),
+  // (29.5) the page drawn: what it starts with laid out, its panels in sight drawn (a window made out of sight shown now)
+  windowDrawn: () => ipcRenderer.send("ag:window-drawn"),
   // (29.2) something dragged that may end in a window of its own: its snapshot under the pointer out of the window, the
   // window loaded meanwhile (drag-out.ts) -> whether it is followed; and its drag over, after any window it opened
   dragOut: (spec: unknown, shot: unknown, hold: unknown, size: unknown, around: unknown): Promise<boolean> =>

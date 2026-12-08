@@ -11454,6 +11454,33 @@ galaxia window as opposed to tab". A link opened today put its app's panel above
   as before, never in a window of its own; New tab opens a tab even for an app of the actor's own task whose panel is
   closed (it is that task's tab: the actor's).
 
+##### Drawn before shown (29.5)
+
+**The user's, 2026-12-07**: "When I click on these, there are a bunch of flashes, why?" -- a link's window to Notes,
+to Files. Recorded frame by frame, a new window was shown as it was made and drew its page's start in turn over half a
+second: an empty shell, the tabs' bar ("New tab", then "An app"), the list filled, the app's panel painted in its own
+light colours before its kit had the page's theme, then the panel. Two parts, apart:
+- **An app's panel seen once drawn** (compositor features/apps/drawn.ts, host.ts, apps.css; the panel kit's `_drawn`,
+  @galaxia/protocol's OPS): every app's frame -- Chat's too -- is laid out as ever but not seen (`opacity: 0`, its
+  pane's surface showing) from the moment it is made till its panel says its page is drawn: the kit posts `_drawn`
+  once, two frames after Galaxia.connect() first resolves (the page's theme applied, its connection open, what the app
+  draws as it connects painted; 150 ms at most, frames not drawn). A panel that never says so -- an app that never
+  connects, a kit before 29.5's -- is seen 1.5 s after its frame was made (PANEL_DRAWN_WAIT). Laid out all along, a
+  panel measures its real size meanwhile (Chat's message box among them).
+- **A window shown once drawn** (desktop drawn.ts, main.ts; preload's agApp.windowDrawn; compositor windows.ts's
+  `drawnOnStart`): a window of a page's own asked for (ag:open-window: a link's, one taken out from a menu, a tab's) is
+  made out of sight -- as a drag's prepared window already was -- and shown in front once its page says it is drawn
+  (ag:window-drawn): what it starts with laid out (the home read, its item's panel or pane shown) and every panel in
+  sight drawn, two frames on; the page says so once, 2.5 s at most. ag:open-window answers once it shows, so what was
+  taken out is closed where it was as the window comes. The desktop app shows it anyway 1.2 s after its page first
+  painted (DRAWN_WAIT: a page that never says, as another machine's Galaxia before 29.5), 3 s after it was made at
+  most (READY_WAIT). A drag's window, shown where it was let go, waits on the same word; its Browsers' pages join it,
+  and what it holds is counted, as it shows. A window onto another machine's Galaxia (27.2) is made out of sight and
+  shown so too. Every page says it is drawn, the main window's too: no window waits on that one, shown at once with its
+  notes while its platform starts.
+- **Not done**: the main window's own start is drawn in stages, as before; a window kept over a relaunch is shown as it
+  is made.
+
 ##### Not done
 
 - A task dragged out into a window by its card head (a screen tab of its own there).
@@ -11512,6 +11539,16 @@ galaxia window as opposed to tab". A link opened today put its app's panel above
   played: macOS's own would take the screen -- unable to be in full screen till that window leaves it).
   Settings unasked in the main window alone: settings-app.ts; desktop e2e/windows.spec.ts (no model set: the main
   window's Settings tab, none in a window of its own).
+- 29.5: kit galaxia.js (`drawnOnce`), protocol page.ts (OPS' `_drawn`); compositor features/apps/drawn.ts (`drawing`,
+  `drawnInSight`, PANEL_DRAWN_WAIT), host.ts (`drawing`, `_drawn`), apps.css (.app-pane.drawing), features/layout/
+  windows.ts (`drawnOnStart`); desktop drawn.ts (`whenDrawn`, DRAWN_WAIT, READY_WAIT), main.ts (`shownDrawn`, `reveal`,
+  ag:open-window made out of sight, ag:window-drawn, `made`'s `hidden` for a server's window), preload.cts
+  (`windowDrawn`). Tests: kit galaxia.test.ts (said once, after its hello; not before it connected); desktop
+  drawn.test.ts (shown on the page's word, once; DRAWN_WAIT after its first paint; READY_WAIT never painted; gone, never
+  shown); Chromium e2e/app-drawn.spec.ts (a panel not seen till it says, then at once; one that never says seen 1.5 s
+  on; Chat's frame, its message box whole; a window's page says it is drawn once, its panel drawn; the app played:
+  e2e/desktop-windows.ts's `drawn`); desktop e2e/windows.spec.ts (a web page's link's window first shown with the
+  Browser's panel and the list drawn).
 
 #### Step 30: who a message is from, apart from how it reaches the agent
 

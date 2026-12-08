@@ -611,6 +611,30 @@ const mainFull = (app: ElectronApplication, full: boolean) =>
     if (!f) w.emit("leave-full-screen");
   }, full);
 
+/** (29.5) From now on, each window of a page's own the app makes, as it is first shown: its page's app panels in sight
+ * (the list's, the Browser's...), each ":drawing" if not drawn yet -- "" none laid out yet. */
+async function shownAsMade(app: ElectronApplication): Promise<() => Promise<string[]>> {
+  await app.evaluate(({ app: a }) => {
+    const g = globalThis as unknown as { agShownAs: string[] };
+    g.agShownAs = [];
+    a.on("browser-window-created", (_e, w) => {
+      w.once("show", () => {
+        if (!w.webContents.getURL().includes("?window=")) return;
+        void w.webContents
+          .executeJavaScript(
+            `[...document.querySelectorAll(".app-pane")].filter((p) => p.checkVisibility({ visibilityProperty: true }))
+              .map((p) => p.dataset.app + (p.classList.contains("drawing") ? ":drawing" : "")).join(" ")`,
+          )
+          .then(
+            (v: string) => g.agShownAs.push(v),
+            () => g.agShownAs.push("?"),
+          );
+      });
+    });
+  });
+  return () => app.evaluate(() => (globalThis as unknown as { agShownAs: string[] }).agShownAs);
+}
+
 test("a web page's link, the Browser's links set to a new window: its panel in a window of its own, at that page", async () => {
   expect((await ask("/api/apps/settings", { app: "browser", links: "window" })).links).toBe("window");
   const { app, page } = await launch();
@@ -621,9 +645,15 @@ test("a web page's link, the Browser's links set to a new window: its panel in a
       const area = screen.getDisplayMatching(w.getBounds()).workArea;
       w.setBounds({ x: area.x, y: area.y, width: Math.round(area.width * 0.9), height: Math.round(area.height * 0.9) });
     });
+    const shownAs = await shownAsMade(app);
     await linkClicked(page, `${site}linked`);
     const other = await ownPage(app);
     await expect(other.locator("#top-row .app-pane[data-app=browser]")).toHaveCount(1, { timeout: 30_000 });
+    // (29.5) shown only once drawn: the Browser's panel and the list's laid out and drawn as it first shows
+    await until(async () => (await shownAs()).length > 0, 10_000);
+    const [first] = await shownAs();
+    expect(first.split(" ")).toEqual(expect.arrayContaining(["browser", "sidebar"]));
+    expect(first).not.toContain(":drawing");
     // handed the link there: its page at it, drawn over its panel in that window
     await until(
       async () => !!own(await windowsOf(app))?.pages.some((p) => p.url === `${site}linked` && p.visible),

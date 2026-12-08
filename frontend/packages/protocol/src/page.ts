@@ -19,12 +19,13 @@ import { makeStream, type GalaxiaStream } from "./stream.ts";
 export const MARK = 1;
 
 /** The kit's own calls of the page's: the panel's hello (`_hello`, its instance and what the page serves) and its
- * connection's id told (`_ready`); a key or a press it leaves to the page (`_key`, `_pressed`); a popup's (1.3); a
- * stream of the page's no longer wanted (`_close` {id}); what shows of it laid out to (`_visible` {n}: the push
- * "visible"). */
+ * connection's id told (`_ready`); its page drawn as the page's theme says, once connected (`_drawn`: the page shows
+ * its frame from then on); a key or a press it leaves to the page (`_key`, `_pressed`); a popup's (1.3); a stream of
+ * the page's no longer wanted (`_close` {id}); what shows of it laid out to (`_visible` {n}: the push "visible"). */
 export const OPS = [
   "_hello",
   "_ready",
+  "_drawn",
   "_key",
   "_pressed",
   "_popup_close",

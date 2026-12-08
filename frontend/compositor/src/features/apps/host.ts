@@ -29,6 +29,7 @@ import { ANSWERS, isCall, uiServed } from "./calls";
 import { checked, isShell, openStream, SHELL, shellServed } from "./shell-calls";
 import { groupApps } from "./found";
 import { dragEnd, dragMove, openPanes, type DragItem } from "./drag";
+import { drawing, type Drawing } from "./drawn";
 import { desktop, nativePanes, nativeSoon, type NativePlace } from "./native";
 import { anchorHovered, closeById, closePopupOf, pageKey, panelGone, panelOpened, pressedIn, WithPort } from "./popups";
 import { paneTheme, theme, type AgTheme } from "./theme-vars";
@@ -147,6 +148,8 @@ export class AppPane {
    * panels in sight, before it loads those out of sight (slots.ts's placeLater). */
   readonly started: Promise<void>;
   private connected: () => void = () => {};
+  /** (29.5) Its frame not seen till its panel says it is drawn (drawn.ts). */
+  readonly drawing: Drawing;
 
   /** `app`'s panel for `instance`, made in `place` (the frame host's: kept there, never moved, till it goes), as `look`
    * says. */
@@ -215,6 +218,7 @@ export class AppPane {
     );
     this.node = madeNode(got.node, `${app.label}'s panel`);
     this.frame = madeNode(got.frame, `${app.label}'s frame`);
+    this.drawing = drawing(this.node); // (29.5: marked before the page next draws, so never seen before)
     this.started = Promise.all([
       new Promise<void>((loaded) => this.frame.addEventListener("load", () => loaded(), { once: true })),
       new Promise<void>((open) => (this.connected = open)),
@@ -429,6 +433,8 @@ export class AppPane {
         // corner's: its instance the home's own -- has no word of it to follow, nor a stream to hold)
         if (!this.agentPane && !(this.app.slot && this.app.slot !== "panel")) this.openBase();
         return null;
+      case "_drawn": // (29.5) its page drawn as the page's theme says: its frame seen from now on
+        return this.drawing.now();
       case "_pressed": // (a press on its popup's anchor leaves the popup open)
         pressedIn(this, Number(a.x ?? -1), Number(a.y ?? -1));
         this.hooks.pressed?.();

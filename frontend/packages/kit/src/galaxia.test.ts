@@ -260,6 +260,24 @@ describe("the panel's galaxia object", () => {
     expect(f.sent.find((m) => m.reply === 6)).toBeUndefined();
   });
 
+  it("says the page its page is drawn once it has connected -- once, after its hello (29.5: the page shows its frame then)", async () => {
+    await new Promise((r) => setTimeout(r, 300));
+    expect(calls(f, "_drawn")).toHaveLength(1);
+    const ops = f.posted.map((m) => m.op);
+    expect(ops.indexOf("_drawn")).toBeGreaterThan(ops.indexOf("_hello"));
+    await f.Galaxia.connect(); // (connected again: not said again)
+    await new Promise((r) => setTimeout(r, 300));
+    expect(calls(f, "_drawn")).toHaveLength(1);
+  });
+
+  it("does not say it is drawn before it has connected", async () => {
+    const h = frame();
+    h.answers._hello = () => new Promise(() => {}); // (the page's hello never answered)
+    void h.Galaxia.connect().catch(() => {});
+    await new Promise((r) => setTimeout(r, 300));
+    expect(calls(h, "_drawn")).toHaveLength(0);
+  });
+
   it("opens its connection as it says hello to the page, and is connected once both have answered", async () => {
     const h = frame();
     let answer: () => void = () => {};
