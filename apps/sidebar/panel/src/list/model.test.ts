@@ -229,6 +229,25 @@ describe("the list", () => {
     ]);
   });
 
+  it("(step 35) says, once the list has waited to be made plain folders, which group and where the log is", () => {
+    const base = { start_group: "g", gatherers: [gatherer("g", [actor("g", "a")])] };
+    expect(buildList(ctxOf(base), viewOf()).wait).toBeNull();
+    const said = buildList(
+      ctxOf({
+        ...base,
+        list_update: {
+          state: "waiting",
+          why: "Galaxia could not read the group duckloop (database is locked)",
+          log: "/h/logs/platform.log",
+        },
+      }),
+      viewOf(),
+    ).wait;
+    expect(said).toContain("could not read the group duckloop");
+    expect(said).toContain("moving and filing wait; agents start, work and open apps as ever");
+    expect(said).toContain("/h/logs/platform.log");
+  });
+
   it("leaves hidden folders out, each in the line of hidden folders, their actors not counted", () => {
     const ctx = ctxOf({
       start_group: "g",

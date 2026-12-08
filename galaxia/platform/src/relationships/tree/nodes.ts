@@ -41,11 +41,12 @@
 // the folders of groups) gone, its folders and apps left for groups.ts's `merge` to carry; an actor discarded, gone.
 // After each, a task left with fewer than two items is gone, its last item where the task was (`tidyTasks`).
 import fs from "node:fs";
+import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { columns, has, type Store } from "../../shared/store.ts";
 import { isoUtc } from "../../shared/clock.ts";
 import { FolderError } from "../errors.ts";
-import { type Members, overAfter, untie, type Untied } from "./untie.ts";
+import { type Members, overAfter, pauseForRehearsal, untie, type Untied } from "./untie.ts";
 import { migrate, toUntie, withGroups } from "./migrations.ts";
 
 export const OWNER = "relationships";
@@ -284,6 +285,11 @@ export class Writer {
     return snapshotOf(this.db);
   }
 
+  /** Whether the tree is kept as before the untie still (S2: written so while it waits, `change`'s `evenWaiting`). */
+  tied(): boolean {
+    return has(this.db, "untie_pending") && this.db.prepare("SELECT 1 FROM untie_pending LIMIT 1").get() !== undefined;
+  }
+
   /** The next number of `kind` (never one used before) -> it. */
   next(kind: "folder" | "task"): number {
     const n = Math.max(this.snapshot().last(kind), 0) + 1;
@@ -447,8 +453,9 @@ export class Nodes {
   /** the held clock's seconds */
   now: () => number;
   /** (S2) what the untie is done with -- each group's members, the home's start group -- as last read (relationships.ts's
-   * `untie`); none yet: not known */
-  private waiting: { members: Members; start: string; quiet: ReadonlySet<string> } | null = null;
+   * `untie`); none yet: not known. `complete` false: some group was not read (untie_inputs.ts) -- the tree read with
+   * what was, the untie not done on it */
+  private waiting: { members: Members; start: string; quiet: ReadonlySet<string>; complete: boolean } | null = null;
   /** (S2) why the untie failed as the platform started this time; null: it did not. Not tried again before the next
    * start: the tree is read untied meanwhile (`read`), and changing it refused (`change`). */
   failed: string | null = null;
@@ -510,8 +517,35 @@ export class Nodes {
 
   /** (S2) What the untie is done with, read now: each group's members, the home's start group, the groups the list
    * hides now for being quiet (untie.ts's `quiet`). */
-  know(members: Members, start: string, quiet: ReadonlySet<string> = new Set()): void {
-    this.waiting = { members, start, quiet };
+  know(members: Members, start: string, quiet: ReadonlySet<string> = new Set(), complete = true): void {
+    this.waiting = { members, start, quiet, complete };
+  }
+
+  /** (S2) Once the untie waits past the start's minute of tries -- the agent service not answering, or a group of it not
+   * read -- what the home says of it (in_home.ts's `list_update`): why, and the log that says so. None: not waiting so
+   * (within that minute the list reads as it will be, nothing said, a change asked "in a moment"). */
+  waits(): { state: "waiting"; why: string; log: string } | null {
+    if (this.failed === null || !this.tied()) return null;
+    return {
+      state: "waiting",
+      why: this.failed,
+      log: path.join(path.dirname(this.store.file), "logs", "platform.log"),
+    };
+  }
+
+  /** Whether a change of the tree is refused now (`change` without `evenWaiting`): the untie to be done, and it can't be
+   * yet -- the members not all known, or it failed as the platform started. */
+  refuses(): boolean {
+    return this.tied() && (!this.waiting?.complete || this.failed !== null);
+  }
+
+  /** Why the tree can't be changed now (`change`), the untie waiting. */
+  private waitingWhy(): string {
+    const w = this.waits();
+    return w
+      ? `moving and filing wait until your list is made plain folders, which can't be done yet: ${w.why} ` +
+          `(the platform's log, ${w.log}, says why; it is tried again at the next start)`
+      : "your list is being updated to plain folders: try again in a moment";
   }
 
   /** (S2) {group: the folder the untie made of it} -- done, or as it will be: what the page carries the reader's
@@ -547,7 +581,7 @@ export class Nodes {
    * Error: not done (the members not known yet; the file not copied; the transaction rolled back), the tree as it was. */
   untie(): Untied | null {
     if (!this.tied()) return null;
-    if (!this.waiting) throw new Error("the groups' members are not known yet");
+    if (!this.waiting?.complete) throw new Error("the groups' members are not all known yet");
     const file = this.store.file;
     if (file !== ":memory:") {
       const copy = file + UNTIE_BACKUP;
@@ -591,13 +625,15 @@ export class Nodes {
   }
 
   /** `fn` given a Writer in a transaction of its own, rolled back if it throws -> what it answers. The untie first,
-   * where it is still to be done (`untie`); FolderError where it can't be now (the members not known yet; it failed as
-   * the platform started): nothing changed. */
-  change<T>(fn: (w: Writer) => T, more: readonly string[] = []): T {
+   * where it is still to be done (`untie`); where it can't be now (the members not all known yet; it failed as the
+   * platform started): FolderError, saying why, nothing changed -- but with `evenWaiting` (what keeps the user's work
+   * going: an agent's own executor or an app's agent put in its task, tasks.ts), written as the tree is kept, tied
+   * still, which the untie carries over as any. */
+  change<T>(fn: (w: Writer) => T, more: readonly string[] = [], o: { evenWaiting?: boolean } = {}): T {
     if (this.tied()) {
-      if (!this.waiting || this.failed !== null)
-        throw new FolderError("your list is being updated to plain folders: try again in a moment");
-      this.untie();
+      const waits = this.refuses();
+      if (waits && !o.evenWaiting) throw new FolderError(this.waitingWhy());
+      if (!waits) this.untie();
     }
     return this.store.transaction(OWNER, [...TABLES, ...more], (db) => fn(new Writer(db, this.nowIso())));
   }
@@ -645,11 +681,4 @@ export class Nodes {
     }
     w.tidyTasks();
   }
-}
-
-/** For the untie's rehearsal only: GALAXIA_UNTIE_PAUSE (milliseconds) held inside its transaction, so the platform
- * can be stopped there and the file shown as it was. */
-function pauseForRehearsal(): void {
-  const ms = Number(process.env.GALAXIA_UNTIE_PAUSE || 0);
-  if (ms > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }

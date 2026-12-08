@@ -14,6 +14,11 @@ export function AgentList() {
   return (
     <>
       <Head host={host} model={model} />
+      {model.wait ? (
+        <div className="list-wait" role="status">
+          {model.wait}
+        </div>
+      ) : null}
       {model.adding ? <NewForm host={host} at={host.formAt()} /> : null}
       {model.empty ? <div className="servers">{model.empty}</div> : null}
       {model.top.map((n) => (

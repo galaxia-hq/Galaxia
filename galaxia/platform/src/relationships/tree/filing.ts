@@ -118,6 +118,12 @@ export class Filing {
     return this.kept.read();
   }
 
+  /** Whether filing and folder changes wait now: the list to be made plain folders, and it can't be yet (nodes.ts's
+   * `refuses`) -- an actor an agent starts is then filed nowhere, started all the same (commands/actors.ts). */
+  paused(): boolean {
+    return this.kept.nodes.refuses();
+  }
+
   /** The items (by the channels they are filed as, or would be; app windows "app:<id>") put in folder `to` (null:
    * the list's top) -- an item in a task taking its task there -- and `to` open again. FolderError for no such
    * folder. */

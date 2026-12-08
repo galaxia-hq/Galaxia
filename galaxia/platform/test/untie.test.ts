@@ -12,6 +12,7 @@ import { Store, version } from "../src/shared/store.ts";
 import { nodesOf, Snapshot, UNTIE_BACKUP, type NodeRow } from "../src/relationships/tree/nodes.ts";
 import { untie, type Members } from "../src/relationships/tree/untie.ts";
 import { listOf } from "../src/relationships/tree/list_tree.ts";
+import { Tasks } from "../src/relationships/tasks.ts";
 import { FolderError } from "../src/relationships/errors.ts";
 import { CoordinatorOver } from "../src/relationships/titles.ts";
 import { Kept } from "../src/relationships/tree/storage.ts";
@@ -285,11 +286,65 @@ describe("the untie (S2 of step 35)", () => {
       ring: () => undefined,
     };
     assert.equal(await untieAtStart(r, (l) => said.push(l), 1, 1), false, "one try, g unread: not done");
-    assert.match(said.join("\n"), /could not read g \(database is locked\).*tried again at the next start/);
+    assert.match(said.join("\n"), /could not read the group g \(database is locked\).*tried again at the next start/);
     assert.equal(kept.nodes.tied(), true, "kept as it was");
     kept.nodes.failed = null; // (the next start)
     assert.equal(await untieAtStart(r, (l) => said.push(l), 3, 1), true, "done once g reads whole");
     assert.equal(kept.nodes.kept().items.get("c3")?.node, "folder:8", "g's member with no row: in its folder");
+  });
+
+  it("while it waits on a group it can't read: the list read with what was, tasks still made, filing refused saying why", async () => {
+    const store = home(versionThree);
+    store.upgrade();
+    const kept = new Kept(store, () => 1000);
+    const tasks = new Tasks(store, () => 1000);
+    const said: string[] = [];
+    const agents = {
+      homeAgents: async () => ({
+        gatherers: [...MEMBERS].map(([name, m]) =>
+          name === "h"
+            ? { name, agents: [], last: null, error: "database is locked" }
+            : { name, agents: m.map((k) => ({ channel: k[0] })) },
+        ),
+      }),
+    } as unknown as Agents;
+    const r = {
+      kept,
+      agents,
+      startGroup: async () => "default",
+      instances: { instancesOf: async () => [], groups: () => new Map<string, string>() },
+      marks: { saved: () => ({}) },
+      ring: () => undefined,
+    };
+    const nodes = kept.nodes;
+    assert.equal(nodes.waits(), null, "within the start's minute: nothing said");
+    assert.equal(await untieAtStart(r, (l) => said.push(l), 2, 1), false);
+    const w = nodes.waits();
+    assert.equal(w?.state, "waiting");
+    assert.match(String(w?.why), /could not read the group h \(database is locked\)/);
+    assert.match(String(w?.log), /logs\/platform\.log$/);
+    // the list read with the groups that were: g's member with no row in g's folder, as after the untie
+    assert.equal(nodes.read().items.get("c3")?.node, "folder:8");
+    // a folder made or something filed: refused, saying which group and where the log is
+    assert.throws(
+      () => nodes.change((w2) => w2.put("folder:30", { kind: "folder", parent: null, name: "New" })),
+      (e: Error) =>
+        e instanceof FolderError && /could not read the group h/.test(e.message) && /platform\.log/.test(e.message),
+    );
+    // an agent's own executor put in its task: done all the same, under its group's node (kept tied), its folder read
+    const tid = tasks.add("g", "c3", ["app:x9"]);
+    assert.equal(nodes.kept().tied, true, "still to be done");
+    assert.equal(nodes.kept().nodes.get(`task:${tid}`)?.parent, "group:g");
+    assert.equal(nodes.read().nodes.get(`task:${tid}`)?.parent, "folder:8", "read: in g's folder");
+    // h read whole at the next start: the untie done, the task where it was read
+    agents.homeAgents = async () => ({
+      gatherers: [...MEMBERS].map(([name, m]) => ({ name, agents: m.map((k) => ({ channel: k[0] })) })),
+    });
+    nodes.failed = null;
+    assert.equal(await untieAtStart(r, (l) => said.push(l), 2, 1), true);
+    assert.equal(nodes.waits(), null);
+    assert.equal(nodes.kept().nodes.get(`task:${tid}`)?.parent, "folder:8");
+    assert.equal(nodes.kept().items.get("app:x9")?.node, `task:${tid}`);
   });
 
   it("waits for the agent service at the start, says why when it never answers, and keeps the list as it was", async () => {

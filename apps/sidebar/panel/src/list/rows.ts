@@ -210,6 +210,9 @@ export interface ListModel {
   merged: boolean;
   /** what the list says with nothing to list */
   empty: string | null;
+  /** (step 35) what the list says while it waits to be made plain folders (the home's `list_update`): updating; past
+   * the start's minute, why it can't be yet, where the log says so, and that moving and filing wait meanwhile */
+  wait: string | null;
   /** the list's top: its folders, its rows, its folds -- every group's (step 35) */
   top: Node[];
   /** the form for a new actor open at the list's top */

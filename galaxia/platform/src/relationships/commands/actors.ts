@@ -403,6 +403,8 @@ export class ActorCalls {
    * asker's own place; null: the top}. FolderError for a group the asker may not name. */
   async placeNew(actor: string, folder: string | null, group: string | null): Promise<Row> {
     const sc = await Asker.of(this.d, actor);
+    // (the list waiting to be made plain folders: started all the same, its group as where the asker is, filed nowhere)
+    if (this.d.filing.paused()) return { group: await sc.startGroupFor(sc.ownPlace(), group), folder: null };
     const path = String(folder || "").trim();
     if (!path) {
       const at = sc.ownPlace();
@@ -437,6 +439,8 @@ export class ActorCalls {
   async placeSubagent(actor: string, folder: string | null, group: string | null): Promise<Row> {
     return this.d.whole.run(async () => {
       const sc = await Asker.of(this.d, actor);
+      // (the list waiting to be made plain folders: started all the same, filed nowhere, no folder led)
+      if (this.d.filing.paused()) return { group: await sc.startGroupFor(sc.ownPlace(), group), folder: null };
       const me = String(sc.me.channel);
       let lead: Row | null = null;
       const gone = kind(sc.node) === "folder" && sc.tree.path(sc.node) === null && this.d.leads.isLead(me);

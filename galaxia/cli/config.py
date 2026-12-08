@@ -113,6 +113,9 @@ ENVIRONMENT = (
     ("GALAXIA_STUB_DELAY", "", "0", "Seconds the stub harness waits as it ends a turn."),
     ("GALAXIA_UNTIE_PAUSE", "", "0", "Milliseconds the platform holds the list's untie (step 35) inside its "
                                      "transaction: its rehearsal's, to stop it there; never set otherwise."),
+    ("GALAXIA_UNTIE_UNREADABLE", "", "", "Groups (comma-separated) the platform's untie (step 35) reads as the agent "
+                                         "service could not read them: its rehearsal's, to make it wait; never set "
+                                         "otherwise."),
     ("GALAXIA_PLATFORM_PYTHON", "", "set by `galaxia start`", "Galaxia's Python, told the platform: an app's "
                                                             "backend and environment run on it."),
     ("GALAXIA_TEST_PYTHON", "", "", "The Python the TypeScript platform's own tests run Galaxia's services with "

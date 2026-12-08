@@ -1736,6 +1736,12 @@ export interface components {
       harnesses: string[];
       /** @description (step 35) the group what starts at the list's top gets: [start] group ("default" where none is set; "." one per terminal session) */
       start_group?: string;
+      /** @description (step 35, S2) once the list has waited past the platform start's minute of tries to be made plain folders: "waiting", why (which group could not be read) and the platform's log that says so. None: not waiting */
+      list_update?: {
+        state: "waiting";
+        why?: string;
+        log?: string;
+      };
       home_dir: string;
       app_requests: components["schemas"]["AppRequest"][];
       /** @description one more each time the apps installed change (app_host.py's `version`): the page reads them again */

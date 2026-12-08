@@ -19,7 +19,16 @@ import { DROP, has, type Store } from "../shared/store.ts";
 import { cut, oneLine, quoted, textOf } from "../shared/text.ts";
 import { sortedStrings } from "../shared/order.ts";
 import { TaskError } from "./errors.ts";
-import { kindOf, type Nodes, nodesOf, numberOf, type Snapshot, taskNode, type Writer } from "./tree/nodes.ts";
+import {
+  groupNode,
+  kindOf,
+  type Nodes,
+  nodesOf,
+  numberOf,
+  type Snapshot,
+  taskNode,
+  type Writer,
+} from "./tree/nodes.ts";
 
 export const OWNER = "relationships";
 export const TASK_CHARS = 80; // the longest name a task takes
@@ -97,14 +106,19 @@ export class Tasks {
   }
 
   /** `fn(w)` in a transaction of its own, rolled back if it throws; then the tasks left with fewer than two items gone
-   * (Writer's `tidyTasks`). */
+   * (Writer's `tidyTasks`). While the untie waits too (nodes.ts's `evenWaiting`): an agent's own executor, an app's
+   * agent, put in its task keep the user's work going, and a task is the same tied or not. */
   private change<T>(gatherer: string, fn: (w: Writer) => T): T {
     if (!gatherer) throw new TaskError("which gatherer?");
-    return this.nodes.change((w) => {
-      const got = fn(w);
-      w.tidyTasks();
-      return got;
-    }, TABLES);
+    return this.nodes.change(
+      (w) => {
+        const got = fn(w);
+        w.tidyTasks();
+        return got;
+      },
+      TABLES,
+      { evenWaiting: true },
+    );
   }
 
   /** Task `tid` of `gatherer` in `w`: its node; null for none there. */
@@ -126,7 +140,9 @@ export class Tasks {
    * node. */
   private made(w: Writer, gatherer: string, lead: string, name: string): string {
     const row = w.item(lead);
-    const place = row && kindOf(row.node) === "folder" && w.row(row.node) ? row.node : null;
+    // (kept tied still, the untie waiting: one at its group's top under its group's node, which the untie makes a folder)
+    const top = w.tied() && !gatherer.startsWith("self:") ? groupNode(gatherer) : null;
+    const place = row && ["folder", "group"].includes(kindOf(row.node) ?? "") && w.row(row.node) ? row.node : top;
     const id = taskNode(w.next("task"));
     w.put(id, { kind: "task", parent: place, name, at: w.at, grp: gatherer });
     return id;

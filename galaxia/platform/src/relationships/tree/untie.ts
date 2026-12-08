@@ -198,3 +198,10 @@ export function overAfter(node: string): string {
 export function said(u: Untied): string {
   return [...u.folders].map(([g, f]) => `${g} -> folder ${numberOf(f)}`).join(", ");
 }
+
+/** For the untie's rehearsal only: GALAXIA_UNTIE_PAUSE (milliseconds) held inside its transaction, so the platform
+ * can be stopped there and the file shown as it was. */
+export function pauseForRehearsal(): void {
+  const ms = Number(process.env.GALAXIA_UNTIE_PAUSE || 0);
+  if (ms > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}

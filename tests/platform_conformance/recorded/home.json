@@ -709,7 +709,7 @@
    "then",
    {
     "v": "<version>",
-    "base": 1,
+    "base": 2,
     "changes": [
      {
       "kind": "home",
@@ -6167,11 +6167,11 @@
      "now": "<time>",
      "task": 4,
      "attached": {
-      "<uuid:4>": [
-       "<id:4>"
-      ],
       "<uuid:3>": [
        "<id:5>"
+      ],
+      "<uuid:4>": [
+       "<id:4>"
       ]
      },
      "nodes": [
@@ -6655,11 +6655,11 @@
      "now": "<time>",
      "task": 6,
      "attached": {
-      "<uuid:5>": [
-       "<id:7>"
-      ],
       "<uuid:6>": [
        "<id:6>"
+      ],
+      "<uuid:5>": [
+       "<id:7>"
       ]
      },
      "nodes": [
@@ -8080,12 +8080,12 @@
     "type": "application/json",
     "body": {
      "9": {
-      "<uuid:5>": 100,
-      "<uuid:6>": 200
+      "<uuid:6>": 200,
+      "<uuid:5>": 100
      },
      "10": {
-      "<uuid:4>": 200,
-      "<uuid:3>": 100
+      "<uuid:3>": 100,
+      "<uuid:4>": 200
      },
      "g": {
       "<uuid:2>": 200,

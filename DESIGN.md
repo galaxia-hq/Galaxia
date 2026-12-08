@@ -13767,7 +13767,13 @@ copied beside itself right before (`galaxia.db.untie-backup`), and marked done i
 done every read sees the tree as it will be after (`Nodes.read`: the same function, with the members last read), so
 neither the page nor a scope ever meets a mixed shape, and changing the tree is refused ("your list is being updated").
 Failed -- the agent service not answering, or the transaction rolled back -- the file is as it was, why is said in the
-platform's log, and it is tried again at the next start. After it: tree.* name folders and tasks only ("group:<name>"
+platform's log, and it is tried again at the next start. It is never done on part of the home: a group the agent
+service could not read (its `error`) makes it wait as a service not answering does, the list read meanwhile with the
+groups that were. While it waits only the list's own changes wait -- moving, filing, folders, refused saying which
+group and where the log is, and, past the start's minute, said under the list's head (the home's `list_update`) --
+never the user's work: agents start (one an agent starts filed nowhere then), an agent's own executor and an app's
+agent are put in their tasks (tasks.ts, written as the tree is kept, which the untie carries over), messages and apps
+as ever. After it: tree.* name folders and tasks only ("group:<name>"
 names a group's title for tree.rename, nothing else); tree.set_group is a folder's, its `move` putting everything under
 the folder in the group, whatever group each is in (the user's "make all tasks inside this part of the same group");
 tree.regroup's merge moves nothing in the list (the merged group's coordinator agent over the group becomes the

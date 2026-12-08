@@ -77,8 +77,12 @@ export async function untieAtStart(
       await knowNow(r);
     } catch (err) {
       if (i === tries - 1) {
-        nodes.failed = `the agent service did not answer: ${(err as Error).message}`;
+        nodes.failed =
+          err instanceof Unread
+            ? (err as Error).message
+            : `the agent service did not answer: ${(err as Error).message}`;
         say(`platform: the list not made plain folders yet (${nodes.failed}); it is tried again at the next start`);
+        r.ring(); // (every page told: its list says why, the home's `list_update`)
         return false;
       }
       await new Promise((ok) => setTimeout(ok, wait));
@@ -92,35 +96,48 @@ export async function untieAtStart(
     } catch (err) {
       nodes.failed = (err as Error).message;
       say(`platform: the list not made plain folders (${nodes.failed}): kept as it was; tried again at the next start`);
+      r.ring();
       return false;
     }
   }
   return !nodes.tied();
 }
 
+/** A group the agent service could not read whole: the untie waits (`knowNow`). */
+class Unread extends Error {}
+
 /** What the untie is done with, read now and handed to the tree (nodes.ts's `know`). Error: the agent service not
- * answering, or not reading every group whole -- a group it could not read (its `error`: its log busy, say) is listed
- * with no actors and no `last`, so its members with no row would not be filed in its folder, nor a quiet one hidden:
- * the untie waits, as for an agent service not answering, rather than be done on part of the home. */
+ * answering, or not reading every group whole (Unread) -- a group it could not read (its `error`: its log busy, say)
+ * is listed with no actors and no `last`, so its members with no row would not be filed in its folder, nor a quiet one
+ * hidden: the untie waits, as for an agent service not answering, rather than be done on part of the home. What was
+ * read is known all the same (`complete` false), so the list reads as well as it can meanwhile. */
 async function knowNow(r: AtStart & { now?: () => number }): Promise<void> {
   const home = await r.agents.homeAgents();
-  const unread = ((home.gatherers ?? []) as Row[]).filter((g) => g.error);
-  if (unread.length)
-    throw new Error(
-      `the agent service could not read ${unread.map((g) => String(g.name)).join(", ")} (${String(unread[0].error)})`,
-    );
+  const told = new Set((process.env.GALAXIA_UNTIE_UNREADABLE || "").split(",").filter((g) => g)); // (rehearsal only)
+  const all = ((home.gatherers ?? []) as Row[]).map((g) =>
+    told.has(String(g.name)) ? { ...g, agents: [], last: null, error: "GALAXIA_UNTIE_UNREADABLE" } : g,
+  );
+  const unread = all.filter((g) => g.error);
   const start = await r.startGroup();
-  for (const g of (home.gatherers ?? []) as Row[])
+  for (const g of all)
     try {
       await r.instances.instancesOf(String(g.name));
     } catch {
       continue; // (one group's records unreadable: its windows, where they are filed)
     }
-  const { members, quiet } = untieInputs(home, {
-    raw: r.kept.nodes.kept(),
-    saved: r.marks.saved() as Record<string, Record<string, unknown>>,
-    apps: r.instances.groups(),
-    now: (r.now ?? (() => Date.now() / 1000))(),
-  });
-  r.kept.nodes.know(members, start, quiet);
+  const { members, quiet } = untieInputs(
+    { ...home, gatherers: all.filter((g) => !g.error) },
+    {
+      raw: r.kept.nodes.kept(),
+      saved: r.marks.saved() as Record<string, Record<string, unknown>>,
+      apps: r.instances.groups(),
+      now: (r.now ?? (() => Date.now() / 1000))(),
+    },
+  );
+  r.kept.nodes.know(members, start, quiet, !unread.length);
+  if (unread.length)
+    throw new Unread(
+      `Galaxia could not read the group${unread.length === 1 ? "" : "s"} ` +
+        `${unread.map((g) => String(g.name)).join(", ")} (${String(unread[0].error)})`,
+    );
 }

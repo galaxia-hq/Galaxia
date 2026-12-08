@@ -75,6 +75,18 @@ export function buildList(ctx: ListCtx, view: ListView): ListModel {
   return new Builder(ctx, view).list();
 }
 
+/** (step 35) What the list says once it has waited past the platform start's minute to be made plain folders (the
+ * home's `list_update`, the platform's `waits`): why it can't be yet -- the group Galaxia could not read -- where the
+ * log says so, and that only moving and filing wait (agents start, work and open apps as ever). None: not waiting. */
+export function waitSays(w: { state: string; why?: string; log?: string } | null | undefined): string | null {
+  if (!w || w.state !== "waiting") return null;
+  return (
+    `Your list can't be made plain folders yet: ${w.why || "Galaxia could not read every group"}. ` +
+    "Until it can, moving and filing wait; agents start, work and open apps as ever. " +
+    `Galaxia tries again when it next starts${w.log ? `; its log says more: ${w.log}` : ""}.`
+  );
+}
+
 class Builder {
   /** each task's row drawn once, where its first item comes */
   private tasksDrawn = new Set<number>();
@@ -97,6 +109,7 @@ class Builder {
           : !all.length
             ? "No actors yet. Start one with + above."
             : "Nothing here yet.",
+      wait: waitSays(ctx.home.list_update),
       top,
       adding: !!view.adding && view.adding.folder === null,
       hidden,

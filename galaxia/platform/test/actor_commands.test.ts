@@ -272,6 +272,13 @@ describe("galaxia actors, on one tree (step 35's untie)", () => {
     assert.equal((await p.places.actors.placeNew("ca", "Lab/Sub", null)).group, "h", "the folder's setting");
     assert.equal((await p.places.actors.placeNew("ca", "Lab/Sub/New", null)).group, "h", "a folder still to be made");
     assert.equal((await p.places.actors.placeNew("ca", null, "h")).group, "h");
+    // (step 35) the list waiting to be made plain folders: an agent's new actor and subagent start all the same, their
+    // group as where the asker is, filed nowhere, no folder made or led
+    p.places.filing.paused = () => true;
+    const folders = view(p).folders.length;
+    assert.deepEqual(await p.places.actors.placeNew("a1", "Waiting/Here", null), { group: "g", folder: null });
+    assert.deepEqual(await p.places.actors.placeSubagent("a1", null, null), { group: "g", folder: null });
+    assert.equal(view(p).folders.length, folders, "no folder made, none led");
   });
 
   it("walks the list for platform_ls from the top, its own folder first", async () => {

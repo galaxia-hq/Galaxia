@@ -10,6 +10,9 @@
 //                        `overs`; none: its group's) -- every session's own `over`, null but a coordinator agent's
 //     lead               (step 26) on a coordinator agent that is a lead (leads.ts: an actor made the coordinator
 //                        agent of its subagents' folder): true -- drawn at its folder's top, as any coordinator agent
+//     list_update        (S2) while the untie waits past the start's minute of tries (nodes.ts's `waits`): {state:
+//                        "waiting", why, log} -- which group could not be read, the log that says so -- for the list
+//                        to say; none otherwise
 //     touched            (step 26) on a subagent (the agent layer's `subagent`) the reader touched (marks/touched.ts:
 //                        by its channel, or the one it was started under): true -- the page shows it finished as any
 //                        actor; one not touched never, its replies being its starter's to read
@@ -66,5 +69,6 @@ export function join(
     if (became.has(name)) g = { ...g, became: became.get(name) };
     groups.push(g); // (a group with nothing of the list's: as it was)
   }
-  return { ...home, gatherers: groups, ...listOf(o.kept.read()) };
+  const waits = o.kept.nodes.waits();
+  return { ...home, gatherers: groups, ...listOf(o.kept.read()), ...(waits ? { list_update: waits } : {}) };
 }
