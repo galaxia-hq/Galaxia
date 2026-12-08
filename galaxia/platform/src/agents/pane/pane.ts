@@ -21,7 +21,7 @@
 //     agents.events         a page of its events: AgentAPI's events (what Chat's backend makes its view of)
 //     agents.watch_events   its events as they are stored: AgentAPI's events from a cursor, woken by the hub
 //     agents.event_body     one body of an event, whole: AgentAPI's event_body
-//     agents.turn_files     a turn's files, without their lines, and its commands: AgentAPI's turn_files (Chat's
+//     agents.turn_files     a turn's files, without their lines, and its commands, or a part of them: AgentAPI's turn_files (Chat's
 //                           files panel); agents.turn_file, one file of them with its lines: AgentAPI's turn_file
 //     agents.now            what is its own now and not an event, as the home lists it: its record in overview/'s read
 //                           (home.watch's, the Sidebar's) as AgentAPI's AgentNow says it (`recordNow`); AgentAPI's
@@ -388,9 +388,14 @@ export class Pane {
       cwd: textOrNone(a, "cwd") ?? "",
       left_out: a.left_out === null || a.left_out === undefined ? null : listOf(a.left_out).map((r) => whole(r)),
     };
-    return file
-      ? this.agents.call("turn_file", { ...span, path: asText(a.path) })
-      : this.agents.call("turn_files", span);
+    if (file) return this.agents.call("turn_file", { ...span, path: asText(a.path) });
+    return this.agents.call("turn_files", {
+      ...span,
+      part: textOrNone(a, "part") ?? "all",
+      first: wholeOr(a, "first", 0),
+      last: wholeOrNone(a, "last"),
+      index: wholeOrNone(a, "index"),
+    });
   }
 
   /** Each call's answer (module doc), for the gate. */

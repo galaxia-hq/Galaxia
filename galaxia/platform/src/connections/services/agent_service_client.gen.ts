@@ -1,11 +1,11 @@
-// agent_api 10.24's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
+// agent_api 10.25's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "agent_api";
-export const VERSION = "10.24";
+export const VERSION = "10.25";
 
 /** an agent's id: the session id its harness keeps it under (ag's channel) */
 export type AgentId = string;
@@ -2167,6 +2167,10 @@ export interface TurnFilesArgs {
 	late?: number | null;
 	cwd?: string;
 	left_out?: number[] | null;
+	part?: string;
+	first?: number;
+	last?: number | null;
+	index?: number | null;
 }
 
 /** turn_file's arguments. */
@@ -2838,7 +2842,12 @@ export class AgentApiClient {
 	 * `next` (None: the latest turn), the turn before's `floor` (notes stored ahead of its message are read back to it),
 	 * `late` the row its calls' late results are looked for up to (None: the newest), `left_out` the rows the context
 	 * leaves out (events the harness took back: none read but the agent's own); paths read from the session's directory
-	 * `cwd`. `group`: as the history calls'.
+	 * `cwd`. `group`: as the history calls'. `part`: "all" (the default) -- that, and `count`, how many commands; "head"
+	 * -- what Chat draws first: {commands, count}, the latest 2 commands by their lines and each one before them by its
+	 * kind alone ({have: "kind", shape, loaded}); "lines" -- {commands, first, count}, the commands `first` to `last`
+	 * (None: the end) each by its line alone ({have: "line", text, error, running, changed, exit, took, loaded, call:
+	 * {name, view: {shape, description}}}); "one" -- {command, index, count}, the command `index` whole (null: none);
+	 * "files" -- {files, count}. The turn read once for them, kept until the database has a newer row.
 	 */
 	turn_files(args: TurnFilesArgs, options: CallOptions = {}): Promise<Json> {
 		return this.rpc.call("turn_files", args, options) as Promise<Json>;

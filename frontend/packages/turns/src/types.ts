@@ -98,4 +98,23 @@ export interface TurnFilesOptions {
   left_out?: number[];
   cwd?: string;
   group?: string;
+  /** which part of them (the agent layer's turn_files PARTS): "all" (the default), "head", "lines", "one", "files" */
+  part?: FilesPart;
+  first?: number;
+  last?: number;
+  index?: number;
+}
+
+/** A part of a turn's files and commands, as Chat asks for what it draws (the agent layer's turn_files, step 36):
+ * "head" -- the latest 2 commands by their lines, those before by their kind alone; "lines" -- commands `first` to `last` by
+ * their lines; "one" -- command `index` whole; "files" -- the files; "all" -- every one of them. */
+export type FilesPart = "all" | "head" | "lines" | "one" | "files";
+export const FILES_PARTS: readonly FilesPart[] = ["all", "head", "lines", "one", "files"];
+
+/** What part of a turn's files and commands is asked for, and of which commands (keep.ts's `files`). */
+export interface FilesAsk {
+  part?: FilesPart;
+  first?: number;
+  last?: number;
+  index?: number;
 }

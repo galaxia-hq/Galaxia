@@ -4,7 +4,7 @@ backend does, where the agent layer makes no conversation of them.
 
     events(agent, group=, ...)     a page of its events from a cursor (the view's events.events)
     event_body(agent, row, path)   one body of an event, whole: what a page's preview cut (events.event_body)
-    turn_files(agent, start, ...)  a turn's files, without their lines, and its commands (turn_files.turn_files)
+    turn_files(agent, start, ...)  a turn's files, without their lines, and its commands, or a part of them (turn_files.turn_files)
     turn_file(agent, start, ..., path)   one file of them, its sources with their lines (turn_files.turn_file)
     agent_now(agent, group=)       its record as the home lists it, read for it alone, as an AgentNow: the status the
                                    Sidebar shows, the runtime's queue and terminal (the view's status.agent_now)
@@ -39,9 +39,12 @@ class EventsCalls:
         return self.parts.knowledge.event_body(group, agent, row, path)
 
     def turn_files(self, agent: AgentId, *, group: GroupId, start: int, next: Optional[int] = None, floor: int = 0,
-                   late: Optional[int] = None, cwd: str = "", left_out: Optional[Sequence[int]] = None) -> Any:
-        """A turn's files, without their lines, and its commands (the view's turn_files.turn_files)."""
-        return self.parts.knowledge.turn_files(group, agent, start, next, floor, late, cwd, left_out)
+                   late: Optional[int] = None, cwd: str = "", left_out: Optional[Sequence[int]] = None, part: str = "all",
+                   first: int = 0, last: Optional[int] = None, index: Optional[int] = None) -> Any:
+        """A turn's files, without their lines, and its commands -- or the part of them `part` says (the view's
+        turn_files.turn_files)."""
+        return self.parts.knowledge.turn_files(group, agent, start, next, floor, late, cwd, left_out, part, first, last,
+                                               index)
 
     def turn_file(self, agent: AgentId, *, group: GroupId, start: int, next: Optional[int] = None, floor: int = 0,
                   late: Optional[int] = None, cwd: str = "", left_out: Optional[Sequence[int]] = None,

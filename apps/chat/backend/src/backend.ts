@@ -15,9 +15,13 @@
 //   GET    views/<name>          one's script (text/javascript), 404 for none     loadOwnView (galaxia.url's, a
 //                                                                                 <script src>)
 //   GET    chat/<agent>?group=G[&from=a&to=b]   its view (@galaxia/turns/chat): of its turns a to b, else the latest
-//   GET    chat/<agent>/files?group=G[&turn=n][&cwd=D]   a turn's files and commands, its paths read from D: {turns,
-//                                               turn, files, commands, home, turns_from, ...}, each file without its
-//                                               calls' lines (the agent layer's turn_files: @galaxia/turns' turn-files.ts)
+//   GET    chat/<agent>/files?group=G[&turn=n][&cwd=D][&part=P]   a turn's files and commands, its paths read from
+//                                               D: {turns, turn, files, commands, count, home, turns_from, ...}, each file
+//                                               without its calls' lines (the agent layer's turn_files: @galaxia/turns'
+//                                               turn-files.ts) -- or the part P of them the panel draws or opens: head
+//                                               (the turns, the latest 2 commands' lines and those before by their kind
+//                                               alone, no files), lines (&first=F&last=L: those commands' lines), one
+//                                               (&index=I: that command whole), files (the files alone)
 //   GET    chat/<agent>/file?group=G&path=P[&turn=n][&cwd=D]   one file of a turn's files, whole: {path, turn,
 //                                               sources} -- each call that touched it with its lines (`blocks`), which
 //                                               the list (`files`) leaves out (the agent layer's turn_file)
@@ -43,6 +47,7 @@ import * as history from "./history/history.ts";
 import { Records, type RecordsOptions } from "./records.ts";
 import { Views } from "./views.ts";
 import { Chats, type ChatsOptions } from "@galaxia/turns/keep";
+import { FILES_PARTS, type FilesPart } from "@galaxia/turns/types";
 
 /** The data folder's folders: the records', the views'. */
 export const RECORDS = "records";
@@ -91,9 +96,18 @@ export function setup(galaxia: Galaxia, o: ChatOptions = {}): void {
   galaxia.requests.get("chat/<agent>", async (here, query, { agent }) =>
     views.view(agent, groupOf(here as never, query), turn(query.from), turn(query.to)),
   );
-  galaxia.requests.get("chat/<agent>/files", async (here, query, { agent }) =>
-    views.files(agent, groupOf(here as never, query), turn(query.turn), String(query.cwd ?? "")),
-  );
+  galaxia.requests.get("chat/<agent>/files", async (here, query, { agent }) => {
+    const part = query.part === undefined || query.part === "" ? "all" : String(query.part);
+    if (!(FILES_PARTS as readonly string[]).includes(part))
+      throw new Invalid(`chat/<agent>/files: part is one of ${FILES_PARTS.join(", ")}, not ${part}`);
+    const n = (x: unknown) => (x === undefined || x === null || x === "" ? undefined : Math.trunc(Number(x)));
+    return views.files(agent, groupOf(here as never, query), turn(query.turn), String(query.cwd ?? ""), {
+      part: part as FilesPart,
+      first: n(query.first),
+      last: n(query.last),
+      index: n(query.index),
+    });
+  });
   galaxia.requests.get("chat/<agent>/file", async (here, query, { agent }) =>
     views.fileLines(
       agent,

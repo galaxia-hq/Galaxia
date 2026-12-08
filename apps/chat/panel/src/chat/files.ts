@@ -10,7 +10,7 @@ import { key } from "../core/model/keys";
 import { stampOf } from "./data";
 import { whole } from "./earlier";
 import type { Source } from "./side/FileView";
-import type { FilesData } from "./types";
+import type { Command, FilesData, TurnFile } from "./types";
 
 /** How long files no view reads are kept: an actor shown again a while later is drawn at once from them. */
 export const KEPT_MS = 30 * 60_000;
@@ -46,18 +46,117 @@ const idOf = (f: FilesOf) => filesKey(f).join("\u0000");
 /** A gatherer with no database yet (none before its first call): no turns. */
 const NONE: FilesData = { turns: [], turn: null, files: [], commands: [], home: "" };
 
-async function fetchFiles(f: FilesOf): Promise<FilesData> {
-  const got = await galaxia.request<FilesData | { error: string }>(
-    `chat/${encodeURIComponent(f.channel)}/files`,
-    undefined,
-    {
-      query: { group: f.gatherer, ...(f.turn === null ? {} : { turn: f.turn }), cwd: f.cwd },
-    },
-  );
-  // its latest turns alone: every one by its number, those before as fetched, else stubs (earlier.ts)
-  if (!("error" in got)) return { ...got, turns: whole(key(f.gatherer, f.channel), got.turns, got.turns_from) };
-  if (got.error.startsWith("no database")) return NONE;
+/** A part of turn `f`'s files and commands (Chat's backend's `chat/<agent>/files?part=`, the agent layer's turn_files):
+ * "head" -- the turns, and its commands: the latest 2 by their lines, those before by their kind alone; "lines" -- commands
+ * `first` to `last` by their lines; "one" -- command `index` whole; "files" -- its files. */
+async function filesPart<T>(f: FilesOf, part: string, more: Record<string, number> = {}): Promise<T | null> {
+  const got = await galaxia.request<T | { error: string }>(`chat/${encodeURIComponent(f.channel)}/files`, undefined, {
+    query: { group: f.gatherer, ...(f.turn === null ? {} : { turn: f.turn }), cwd: f.cwd, part, ...more },
+  });
+  if (!(got && typeof got === "object" && "error" in got)) return got as T;
+  if (got.error.startsWith("no database")) return null;
   throw new Error(got.error);
+}
+
+/** How much of a command the list holds (the agent layer's `have`): its kind alone, its folded row, or all of it. */
+const RANK = { kind: 0, line: 1 } as const;
+const rank = (c: Command) => (c.have ? RANK[c.have] : 2);
+
+/** A command as the list sent it, made a Command: what it was not sent left empty, its kind its call's shape. */
+function command(c: Record<string, unknown>): Command {
+  const out = { text: "", call: null, running: false, error: false, output: "", files: [], ...c } as Command;
+  if (c.have === "kind") out.call = { view: { shape: c.shape } };
+  return out;
+}
+
+/** The commands fetched now, with what was fetched before of the same turn's kept where it holds more -- a row or a
+ * command opened, unless it was still running then. */
+function kept(before: readonly Command[] | null, now: Command[]): Command[] {
+  return now.map((c, i) => {
+    const o = before ? before[i] : undefined;
+    return o && rank(o) > rank(c) && !o.running ? o : c;
+  });
+}
+
+async function fetchFiles(f: FilesOf): Promise<FilesData> {
+  const got = await filesPart<FilesData>(f, "head");
+  if (!got) return NONE;
+  const was = filesClient.getQueryData<FilesData>(filesKey(f));
+  const commands = kept(was && was.turn === got.turn ? was.commands : null, (got.commands || []).map(command));
+  // its latest turns alone: every one by its number, those before as fetched, else stubs (earlier.ts)
+  return { ...got, commands, turns: whole(key(f.gatherer, f.channel), got.turns, got.turns_from) };
+}
+
+/** The kept files of `f` with `put` done to their commands, where they are still of turn `turn`. */
+function putCommands(f: FilesOf, turn: number | null, put: (cmds: Command[]) => Command[]) {
+  filesClient.setQueryData<FilesData>(filesKey(f), (d) =>
+    d && d.turn === turn ? { ...d, commands: put(d.commands) } : d,
+  );
+}
+
+const linesDue = new Map<string, { f: FilesOf; at: Set<number> }>();
+const linesAsked = new Set<string>();
+/** Command `i` of `f`'s commands wanted by its line (drawn, its kind alone kept): fetched with the others wanted at the
+ * same moment, as one run of them. */
+export function wantLine(f: FilesOf, i: number) {
+  const id = idOf(f),
+    one = `${id}\u0000${i}`;
+  if (linesAsked.has(one)) return;
+  linesAsked.add(one);
+  let due = linesDue.get(id);
+  if (!due) {
+    linesDue.set(id, (due = { f, at: new Set() }));
+    queueMicrotask(() => {
+      linesDue.delete(id);
+      const at = [...due!.at],
+        first = Math.min(...at),
+        last = Math.max(...at) + 1;
+      filesPart<{ commands: Record<string, unknown>[]; first: number; turn: number | null }>(f, "lines", {
+        first,
+        last,
+      })
+        .then((got) => {
+          if (!got) return;
+          putCommands(f, got.turn, (cmds) =>
+            cmds.map((c, k) => {
+              const n = got.commands[k - got.first];
+              return n && rank(c) < RANK.line ? command(n) : c;
+            }),
+          );
+        })
+        .catch(() => undefined) // (left by their kind: asked for again as they are drawn again)
+        .finally(() => at.forEach((k) => linesAsked.delete(`${id}\u0000${k}`)));
+    });
+  }
+  due.at.add(i);
+}
+
+const wholeAsked = new Map<string, Promise<void>>();
+/** Command `i` of `f`'s commands whole -- its call and its output, the files it touched -- fetched as it is opened. */
+export function wantWhole(f: FilesOf, i: number): Promise<void> {
+  const one = `${idOf(f)}\u0000${i}`;
+  let got = wholeAsked.get(one);
+  if (!got) {
+    got = filesPart<{ command: Record<string, unknown> | null; index: number; turn: number | null }>(f, "one", {
+      index: i,
+    })
+      .then((r) => {
+        if (r && r.command)
+          putCommands(f, r.turn, (cmds) => cmds.map((c, k) => (k === r.index ? command(r.command!) : c)));
+      })
+      .catch(() => undefined) // (its line kept: asked for again as it is opened again)
+      .finally(() => wholeAsked.delete(one));
+    wholeAsked.set(one, got);
+  }
+  return got;
+}
+
+/** Turn `f`'s files, without their lines (the list leaves them out of its head): fetched once the panel or its button
+ * wants them -- the latest turn's again as its head is (`seq`: filesSeq of what is kept). */
+export const fileListKey = (f: FilesOf, seq: number) => [...filesKey(f), "list", f.turn === null ? seq : 0] as const;
+export async function fetchFileList(f: FilesOf): Promise<TurnFile[]> {
+  const got = await filesPart<{ files: TurnFile[] }>(f, "files");
+  return got ? got.files : [];
 }
 
 /** By each latest turn's files: the stamp of the turns they are known to be current for -- what the files fetched had,

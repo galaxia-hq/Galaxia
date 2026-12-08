@@ -105,11 +105,22 @@ export interface GalaxiaSystem {
     watchEvents(channel: string, each: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
     /** one body of the agent's event of row `row`, whole -- the value at `path` in it, a cut's (agents.events'): {value} (capability `chat`) */
     eventBody(channel: string, row: number, path: unknown[], options?: { group?: string }): Promise<JSONObject>;
-    /** a turn's files and commands as Chat's files panel shows them, of what ag's hook recorded: every file its calls touched, without its lines, and every call -- {files, commands}; the turn by its message's row `start`, the next turn's `next` (none: the latest), the turn before's `floor`, `late` where its calls' late results are looked for up to, `left_out` the rows the context leaves out (events the harness took back); paths read from `cwd` (AgentAPI's turn_files) (capability `chat`) */
+    /** a turn's files and commands as Chat's files panel shows them, of what ag's hook recorded: every file its calls touched, without its lines, and every call -- {files, commands, count}; the turn by its message's row `start`, the next turn's `next` (none: the latest), the turn before's `floor`, `late` where its calls' late results are looked for up to, `left_out` the rows the context leaves out (events the harness took back); paths read from `cwd`. `part` the part of them Chat draws or opens: "head" (the latest 2 commands by their lines, each before them by its kind alone), "lines" (commands `first` to `last` by their lines), "one" (command `index` whole), "files" (the files alone); none: all (AgentAPI's turn_files) (capability `chat`) */
     turnFiles(
       channel: string,
       start: number,
-      options?: { next?: number; floor?: number; late?: number; cwd?: string; left_out?: unknown[]; group?: string },
+      options?: {
+        next?: number;
+        floor?: number;
+        late?: number;
+        cwd?: string;
+        left_out?: unknown[];
+        part?: string;
+        first?: number;
+        last?: number;
+        index?: number;
+        group?: string;
+      },
     ): Promise<JSONObject>;
     /** one file of a turn's files (agents.turn_files'), its sources each with its lines: {path, sources} -- sources null where the turn touched no such file (AgentAPI's turn_file) (capability `chat`) */
     turnFile(

@@ -1,4 +1,4 @@
-"""agent_api 10.24's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
+"""agent_api 10.25's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -22,7 +22,7 @@ from galaxia.utils import rpc
 from galaxia.agents.model.plain import Base, new_dict, new_list, plain, typed
 
 INTERFACE = "agent_api"
-VERSION = "10.24"
+VERSION = "10.25"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -2108,7 +2108,8 @@ class Handlers(Protocol):
         ...
 
     def turn_files(self, agent: AgentId, *, group: str, start: int, next: Optional[int] = None, floor: int = 0,
-                   late: Optional[int] = None, cwd: str = "", left_out: Optional[Sequence[int]] = None) -> Json:
+                   late: Optional[int] = None, cwd: str = "", left_out: Optional[Sequence[int]] = None,
+                   part: str = "all", first: int = 0, last: Optional[int] = None, index: Optional[int] = None) -> Json:
         """A turn's files and commands as Chat's files panel shows them
         (galaxia/agents/knowledge/history/turn_files.py): every file the turn's calls touched, as ag's hook recorded
         them, without its lines (each source's `blocks` left out, `created` said), and every call it made -- {files,
@@ -2116,7 +2117,12 @@ class Handlers(Protocol):
         before's `floor` (notes stored ahead of its message are read back to it), `late` the row its calls' late results
         are looked for up to (None: the newest), `left_out` the rows the context leaves out (events the harness took
         back: none read but the agent's own); paths read from the session's directory `cwd`. `group`: as the history
-        calls'."""
+        calls'. `part`: "all" (the default) -- that, and `count`, how many commands; "head" -- what Chat draws first:
+        {commands, count}, the latest 2 commands by their lines and each one before them by its kind alone ({have:
+        "kind", shape, loaded}); "lines" -- {commands, first, count}, the commands `first` to `last` (None: the end)
+        each by its line alone ({have: "line", text, error, running, changed, exit, took, loaded, call: {name, view:
+        {shape, description}}}); "one" -- {command, index, count}, the command `index` whole (null: none); "files" --
+        {files, count}. The turn read once for them, kept until the database has a newer row."""
         ...
 
     def turn_file(self, agent: AgentId, *, group: str, start: int, next: Optional[int] = None, floor: int = 0,
@@ -2832,6 +2838,7 @@ class Client:
 
     def turn_files(self, agent: AgentId, *, group: str, start: int, next: Optional[int] = None, floor: int = 0,
                    late: Optional[int] = None, cwd: str = "", left_out: Optional[Sequence[int]] = None,
+                   part: str = "all", first: int = 0, last: Optional[int] = None, index: Optional[int] = None,
                    timeout: Optional[float] = None) -> Json:
         """A turn's files and commands as Chat's files panel shows them
         (galaxia/agents/knowledge/history/turn_files.py): every file the turn's calls touched, as ag's hook recorded
@@ -2840,8 +2847,13 @@ class Client:
         before's `floor` (notes stored ahead of its message are read back to it), `late` the row its calls' late results
         are looked for up to (None: the newest), `left_out` the rows the context leaves out (events the harness took
         back: none read but the agent's own); paths read from the session's directory `cwd`. `group`: as the history
-        calls'."""
-        return typed(Json, self.rpc.call("turn_files", plain({"agent": agent, "group": group, "start": start, "next": next, "floor": floor, "late": late, "cwd": cwd, "left_out": left_out}),
+        calls'. `part`: "all" (the default) -- that, and `count`, how many commands; "head" -- what Chat draws first:
+        {commands, count}, the latest 2 commands by their lines and each one before them by its kind alone ({have:
+        "kind", shape, loaded}); "lines" -- {commands, first, count}, the commands `first` to `last` (None: the end)
+        each by its line alone ({have: "line", text, error, running, changed, exit, took, loaded, call: {name, view:
+        {shape, description}}}); "one" -- {command, index, count}, the command `index` whole (null: none); "files" --
+        {files, count}. The turn read once for them, kept until the database has a newer row."""
+        return typed(Json, self.rpc.call("turn_files", plain({"agent": agent, "group": group, "start": start, "next": next, "floor": floor, "late": late, "cwd": cwd, "left_out": left_out, "part": part, "first": first, "last": last, "index": index}),
                                                        timeout=timeout))
 
     def turn_file(self, agent: AgentId, *, group: str, start: int, next: Optional[int] = None, floor: int = 0,

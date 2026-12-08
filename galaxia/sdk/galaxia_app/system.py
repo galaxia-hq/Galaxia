@@ -226,13 +226,20 @@ class SystemAgents(parts.Part):
         late: Optional[int] = None,
         cwd: Optional[str] = None,
         left_out: Optional[List[Any]] = None,
+        part: Optional[str] = None,
+        first: Optional[int] = None,
+        last: Optional[int] = None,
+        index: Optional[int] = None,
         group: Optional[str] = None,
     ) -> Dict[str, Any]:
         """a turn's files and commands as Chat's files panel shows them, of what ag's hook recorded: every file its
-        calls touched, without its lines, and every call -- {files, commands}; the turn by its message's row
-        `start`, the next turn's `next` (none: the latest), the turn before's `floor`, `late` where its calls'
+        calls touched, without its lines, and every call -- {files, commands, count}; the turn by its message's
+        row `start`, the next turn's `next` (none: the latest), the turn before's `floor`, `late` where its calls'
         late results are looked for up to, `left_out` the rows the context leaves out (events the harness took
-        back); paths read from `cwd` (AgentAPI's turn_files) (capability `chat`)"""
+        back); paths read from `cwd`. `part` the part of them Chat draws or opens: "head" (the latest 2 commands
+        by their lines, each before them by its kind alone), "lines" (commands `first` to `last` by their lines),
+        "one" (command `index` whole), "files" (the files alone); none: all (AgentAPI's turn_files) (capability
+        `chat`)"""
         return self._call("agents.turn_files", {
             "channel": channel,
             "start": start,
@@ -241,6 +248,10 @@ class SystemAgents(parts.Part):
             "late": late,
             "cwd": cwd,
             "left_out": left_out,
+            "part": part,
+            "first": first,
+            "last": last,
+            "index": index,
             "group": group,
         })
 

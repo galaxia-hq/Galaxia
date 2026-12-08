@@ -6,7 +6,7 @@ import { failure } from "@galaxia/protocol";
 import { beforeEach, describe, expect, it } from "vitest";
 import { backendAnswers, currentOf, fakeGalaxia, turnOf } from "../core/api/testing";
 import { KEPT_ACTORS, stampOf, turnsOf, useChatData, viewOf, viewOrNone, viewSeq } from "./data";
-import { filesClient, filesSeq, keptFiles, loadFiles, type FilesOf } from "./files";
+import { fetchFileList, filesClient, filesSeq, keptFiles, loadFiles, wantLine, wantWhole, type FilesOf } from "./files";
 import type { ChatView, FilesData, Turn } from "./types";
 
 const turn = (n: number, over: Partial<Turn> = {}): Turn =>
@@ -101,7 +101,7 @@ describe("a turn's files", () => {
     await answer();
     expect((await got).turns).toHaveLength(1);
     expect(fetched).toHaveLength(1);
-    expect(fetched[0]).toEqual({ channel: f.channel, group: "g", cwd: "/w" });
+    expect(fetched[0]).toEqual({ channel: f.channel, group: "g", cwd: "/w", part: "head" });
     await loadFiles(f);
     await loadFiles(f, { stamp: stampOf([turn(0)]) }); // the view as the files: nothing moved on
     expect(fetched).toHaveLength(1);
@@ -126,7 +126,7 @@ describe("a turn's files", () => {
     loadFiles(f);
     await answer();
     await loadFiles(f, { stamp: "anything" });
-    expect(fetched).toEqual([{ channel: f.channel, group: "g", turn: 0, cwd: "/w" }]);
+    expect(fetched).toEqual([{ channel: f.channel, group: "g", turn: 0, cwd: "/w", part: "head" }]);
     loadFiles({ ...f, row: 99 }); // another turn at that index now
     await answer();
     expect(fetched).toHaveLength(2);
@@ -179,5 +179,87 @@ describe("a turn's files", () => {
       throw failure("refused", "no such agent");
     });
     await expect(loadFiles(latest())).rejects.toThrow("no such agent");
+  });
+});
+
+describe("a turn's commands, as Chat draws them", () => {
+  /** A command as the agent layer's head, lines and one give it: its kind alone, its line, or whole. */
+  const kind = (i: number) => ({ have: "kind", shape: i % 2 ? "read" : "shell" });
+  const line = (i: number) => ({
+    have: "line",
+    text: `c${i}`,
+    error: false,
+    running: false,
+    call: { name: "Bash", view: { shape: "shell" } },
+  });
+  const whole = (i: number) => ({
+    text: `c${i}`,
+    error: false,
+    running: false,
+    call: { name: "Bash", view: { shape: "shell", command: `c${i}` }, input: {} },
+    output: `out ${i}`,
+    files: [],
+  });
+  let asked: Record<string, unknown>[];
+  beforeEach(() => {
+    asked = [];
+    answerFiles((a: Record<string, unknown>) => {
+      asked.push(a);
+      if (a.part === "head")
+        return {
+          ...files(served),
+          files: undefined,
+          commands: [kind(0), kind(1), kind(2), whole(3), whole(4)],
+          count: 5,
+        };
+      if (a.part === "lines") {
+        const first = Number(a.first),
+          last = Number(a.last);
+        return { turn: 0, first, count: 5, commands: [...Array(last - first).keys()].map((k) => line(first + k)) };
+      }
+      if (a.part === "one") return { turn: 0, index: Number(a.index), count: 5, command: whole(Number(a.index)) };
+      if (a.part === "files")
+        return {
+          turn: 0,
+          count: 5,
+          files: [{ path: "/w/a.py", kinds: ["read"], git: [], created: false, changed: null, sources: [] }],
+        };
+      return null;
+    });
+  });
+
+  it("has the latest whole and those before by their kind, its kind its call's shape", async () => {
+    const d = await loadFiles(latest());
+    expect(d.commands.map((c) => c.have ?? "whole")).toEqual(["kind", "kind", "kind", "whole", "whole"]);
+    expect((d.commands[1].call as { view: { shape: string } }).view.shape).toBe("read");
+    expect(d.files).toBeUndefined(); // (the files: fetched as the panel wants them)
+    expect(asked.map((a) => a.part)).toEqual(["head"]);
+  });
+
+  it("fetches the lines of those drawn at the same moment as one run, and keeps them as the head comes again", async () => {
+    const f = latest();
+    await loadFiles(f);
+    wantLine(f, 1);
+    wantLine(f, 0);
+    wantLine(f, 1); // (asked for already)
+    await new Promise((r) => setTimeout(r, 10));
+    expect(asked.filter((a) => a.part === "lines").map((a) => [a.first, a.last])).toEqual([[0, 2]]);
+    expect(keptFiles(f)!.commands.map((c) => c.have ?? "whole")).toEqual(["line", "line", "kind", "whole", "whole"]);
+    await loadFiles(f, { fresh: true }); // the head again: what was fetched of the same turn kept
+    expect(keptFiles(f)!.commands.map((c) => c.have ?? "whole")).toEqual(["line", "line", "kind", "whole", "whole"]);
+  });
+
+  it("fetches a command whole as it is opened, once at a time", async () => {
+    const f = latest();
+    await loadFiles(f);
+    await Promise.all([wantWhole(f, 2), wantWhole(f, 2)]);
+    expect(asked.filter((a) => a.part === "one")).toHaveLength(1);
+    expect(keptFiles(f)!.commands[2]).toMatchObject({ text: "c2", output: "out 2" });
+    expect(keptFiles(f)!.commands[2].have).toBeUndefined();
+  });
+
+  it("fetches the files alone", async () => {
+    expect((await fetchFileList(latest())).map((x) => x.path)).toEqual(["/w/a.py"]);
+    expect(asked.map((a) => a.part)).toEqual(["files"]);
   });
 });

@@ -1076,11 +1076,11 @@
     },
     "agents.turn_files": {
       "where": "both",
-      "params": {"channel": "string", "start": "integer", "next?": "integer", "floor?": "integer", "late?": "integer", "cwd?": "string", "left_out?": "array", "group?": "string"},
+      "params": {"channel": "string", "start": "integer", "next?": "integer", "floor?": "integer", "late?": "integer", "cwd?": "string", "left_out?": "array", "part?": "string", "first?": "integer", "last?": "integer", "index?": "integer", "group?": "string"},
       "returns": "object",
       "capability": "chat",
       "stream": false,
-      "doc": "a turn's files and commands as Chat's files panel shows them, of what ag's hook recorded: every file its calls touched, without its lines, and every call -- {files, commands}; the turn by its message's row `start`, the next turn's `next` (none: the latest), the turn before's `floor`, `late` where its calls' late results are looked for up to, `left_out` the rows the context leaves out (events the harness took back); paths read from `cwd` (AgentAPI's turn_files)"
+      "doc": "a turn's files and commands as Chat's files panel shows them, of what ag's hook recorded: every file its calls touched, without its lines, and every call -- {files, commands, count}; the turn by its message's row `start`, the next turn's `next` (none: the latest), the turn before's `floor`, `late` where its calls' late results are looked for up to, `left_out` the rows the context leaves out (events the harness took back); paths read from `cwd`. `part` the part of them Chat draws or opens: \"head\" (the latest 2 commands by their lines, each before them by its kind alone), \"lines\" (commands `first` to `last` by their lines), \"one\" (command `index` whole), \"files\" (the files alone); none: all (AgentAPI's turn_files)"
     },
     "agents.turn_file": {
       "where": "both",

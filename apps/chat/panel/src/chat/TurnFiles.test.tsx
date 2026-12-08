@@ -4,7 +4,7 @@
 // opened call by call.
 import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
-import { commandOf, fakeGalaxia, sourceOf, turnFileOf } from "../core/api/testing";
+import { backendAnswers, commandOf, fakeGalaxia, sourceOf, turnFileOf } from "../core/api/testing";
 import { filesClient } from "./files";
 import { Below } from "./Below";
 import { ChatContext, type Chat } from "./context";
@@ -48,7 +48,9 @@ function chat(): Chat {
 const inChat = (node: React.ReactNode) => render(<ChatContext value={chat()}>{node}</ChatContext>);
 
 function files(d: FilesData | null, over: { failed?: boolean; live?: boolean } = {}) {
-  return inChat(<TurnFiles n={0} d={d} failed={!!over.failed} live={!!over.live} />);
+  return inChat(
+    <TurnFiles n={0} d={d} list={d ? (d.files ?? null) : null} failed={!!over.failed} live={!!over.live} />,
+  );
 }
 
 beforeEach(() => {
@@ -147,6 +149,42 @@ describe("a command among a turn's messages", () => {
     fireEvent.click(container.querySelector("#fl-cmd-3-3 .fl-cmd-files button")!);
     expect(foldsOf(KEY).getState().sel).toEqual({ n: 3, path: "/home/u/app/a.ts" });
     expect(cmdCounts([cmd("a", { error: true }), cmd("b")], false)).toEqual({ ok: 1, err: 1, run: 0 });
+  });
+
+  it("drawn by its kind alone, has its line fetched; opened with its line alone, has the rest of it fetched", async () => {
+    const asked: Record<string, unknown>[] = [];
+    backendAnswers(fakeGalaxia(), {
+      files: (_channel, q) => {
+        asked.push(q);
+        return q.part === "one"
+          ? { turn: 3, index: q.index, command: null }
+          : { turn: 3, first: q.first, commands: [] };
+      },
+    });
+    const which = { gatherer: "g", channel: "a", turn: 3, row: 30, cwd: "/home/u/app" };
+    const line = cmd("make", { have: "line", output: "" });
+    const { container } = inChat(
+      <>
+        <CommandStep
+          c={cmd("", { have: "kind", call: { view: { shape: "shell" } } })}
+          ci={4}
+          n={3}
+          running={false}
+          which={which}
+        />
+        <CommandStep c={line} ci={5} n={3} running={false} which={which} />
+      </>,
+    );
+    expect(container.querySelector("#fl-cmd-3-4 summary")!.textContent).toBe("●…"); // (no line yet: a dot and an ellipsis)
+    await waitFor(() => expect(asked.filter((q) => q.part === "lines")).toHaveLength(1));
+    expect(asked[0]).toMatchObject({ part: "lines", first: 4, last: 5, turn: 3 });
+    expect(container.querySelector("#fl-cmd-3-5 .fv-note")!.textContent).toBe("Loading…"); // (its call, its output)
+    fireEvent.click(container.querySelector("#fl-cmd-3-5 summary")!); // (opened: its toggle)
+    await waitFor(() => expect(asked.filter((q) => q.part === "one")).toHaveLength(1));
+    expect(asked.find((q) => q.part === "one")).toMatchObject({ index: 5, turn: 3 });
+    fireEvent.click(container.querySelector("#fl-cmd-3-4 summary")!); // its line not come yet: opened all the same
+    await waitFor(() => expect(asked.filter((q) => q.part === "one")).toHaveLength(2));
+    expect(asked.filter((q) => q.part === "one")[1]).toMatchObject({ index: 4 });
   });
 
   it("comes among the messages after as many commands as each message's `after` says", () => {

@@ -10,10 +10,11 @@ import { create } from "zustand";
 import { inkOf } from "@galaxia/ui/stage/model";
 import type { GalaxiaPopup } from "@galaxia/kit/galaxia";
 import { galaxia } from "../../core/features";
-import { loadFiles } from "../files";
+import { filesClient, keptFiles, loadFiles, wantLine, wantWhole, type FilesOf } from "../files";
 import { harnessName } from "../harnesses";
 import { P, paneActor, type Pane } from "../link";
-import type { Command, Turn } from "../types";
+import type { Command, FilesData, Turn } from "../types";
+import { MINI_STEPS } from "./model";
 import type { CardData } from "./CardBody";
 import { miniOf, openAt, miniData, type KeyedActor } from "./parts";
 
@@ -45,8 +46,36 @@ let timer = 0,
 /** What the reader opened in it (earlier turns, a command, a reply), for the actor it is open for. */
 const opened = new Set<string>();
 /** An earlier turn's commands, as Chat's files and commands have them (files.ts: fetched once, kept by the turn):
- * "<actor> <n>" -> the list, or its fetch under way. */
-const fetched = new Map<string, readonly Command[] | Promise<unknown>>();
+ * "<actor> <n>" -> whose they are once fetched (their lines and the commands opened fetched into what files.ts keeps),
+ * or its fetch under way. */
+const fetched = new Map<string, FilesOf | Promise<unknown>>();
+
+/** The session's directory, as the files of its turns are read from it. */
+const cwdOf = (a: KeyedActor | null) => (a && (a.cwd || (a.session as { cwd?: string } | null)?.cwd)) || "";
+
+/** Commands the card draws, of turn `n` of `which`: the lines of those it has by their kind alone fetched (files.ts's
+ * wantLine), and each one opened in it whole (wantWhole) -- `from` on, the latest turn's last MINI_STEPS, unless opened. */
+function wanted(which: FilesOf, n: number, cmds: readonly Command[], from: number): void {
+  cmds.forEach((c, i) => {
+    if (i >= from && c.have === "kind") wantLine(which, i);
+    if (c.have && opened.has(`c${n}-${i}`)) void wantWhole(which, i);
+  });
+}
+
+/** Drawn again once what files.ts keeps changes -- a command's line or its whole come -- while the card is open. */
+let refill = 0,
+  watching = false;
+function watchKept(): void {
+  if (watching) return;
+  watching = true;
+  filesClient.getQueryCache().subscribe((ev) => {
+    if (ev.type !== "updated" || !isOpen() || refill) return;
+    refill = window.setTimeout(() => {
+      refill = 0;
+      if (isOpen()) fill();
+    }, 40);
+  });
+}
 
 const isOpen = (): boolean => !!popup && !popup.closed;
 const linesIn = (p: Pane): HTMLElement[] => [...p.main.querySelectorAll<HTMLElement>(".chat.mini .mh-row")];
@@ -180,12 +209,12 @@ function drawn(p: Pane, a: KeyedActor): void {
 /** An earlier turn's commands fetched, once: the card drawn again once they come. */
 function fetchTurn(p: Pane, a: KeyedActor, t: Turn, k: string): void {
   if (fetched.has(k)) return;
-  const cwd = (a && (a.cwd || (a.session as { cwd?: string } | null)?.cwd)) || "";
+  const which: FilesOf = { gatherer: p.g!, channel: p.c!, turn: t.n, row: t.row_id ?? null, cwd: cwdOf(a) };
   fetched.set(
     k,
-    loadFiles({ gatherer: p.g!, channel: p.c!, turn: t.n, row: t.row_id ?? null, cwd }).then(
-      (got) => {
-        fetched.set(k, got.commands || []);
+    loadFiles(which).then(
+      () => {
+        fetched.set(k, which);
         if (isOpen()) fill();
       },
       () => fetched.delete(k),
@@ -199,13 +228,31 @@ function fill(): void {
   const p = pane;
   const a: KeyedActor | null = info || (p && paneActor(p));
   if (!popup || !p || !a) return;
+  watchKept();
+  const mini = miniOf(p, a, !!a.running);
+  // the latest turn's commands as files.ts keeps them -- their lines, and those opened, fetched since -- where it has
+  // that turn's; what of them the card draws filled in
+  const latest: FilesOf = { gatherer: p.g!, channel: p.c!, turn: null, cwd: cwdOf(a) };
+  const kept = keptFiles(latest);
+  if (kept && mini.files && kept.turn === mini.files.turn) mini.files = kept as FilesData;
+  if (mini.files && mini.files.turn !== null) {
+    const n = mini.files.turn,
+      cmds = mini.files.commands;
+    wanted(latest, n, cmds, opened.has(`t${n}`) ? 0 : Math.max(0, cmds.length - MINI_STEPS));
+  }
+  const earlier: [string, readonly Command[] | null][] = [...fetched].map(([k, v]) => {
+    if (v instanceof Promise) return [k, null];
+    const cmds = keptFiles(v)?.commands ?? null;
+    if (cmds) wanted(v, v.turn!, cmds, 0);
+    return [k, cmds];
+  });
   const wire: CardWire = {
     actor: P().paneKey(p) || "",
     info: a,
-    mini: miniOf(p, a, !!a.running),
+    mini,
     harnessName: harnessName(a.harness),
     opened: [...opened],
-    fetched: [...fetched].map(([k, v]) => [k, Array.isArray(v) ? (v as readonly Command[]) : null]),
+    fetched: earlier,
     paths: { cwd: paneActor(p)?.cwd || "", home: miniData(p)?.home || "" },
     ink: inkOf(a) || null,
     fresh,

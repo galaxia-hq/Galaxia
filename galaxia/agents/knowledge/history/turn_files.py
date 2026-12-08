@@ -8,8 +8,11 @@ the hook recorded them (2026-10-25) -- is not among them: the gap accepted in st
 
     turn_files(group, agent, start, ...)     `files` of the group's database (AgentAPI's turn_files)
     turn_file(group, agent, start, ..., path)  `file` of it (AgentAPI's turn_file)
-    files(conn, channel, span, cwd)          {files, commands}: every file the turn's calls touched, without its lines
-                                             (each source's `blocks` left out, `created` said), and every call it made
+    files(conn, channel, span, cwd, part)    {files, commands, count}: every file the turn's calls touched, without its
+                                             lines (each source's `blocks` left out, `created` said), and every call it
+                                             made -- or the part of them Chat draws or opens (PARTS: the latest commands'
+                                             lines and the others' kinds first, a run of commands' lines, one command
+                                             whole, the files), of the turn read once (`listed`, kept a while)
     file(conn, channel, span, cwd, path)     {path, sources}: the file's sources, each with its lines (`blocks`), cut as
                                              the turn's files are; sources None where the turn touched no such file
 
@@ -25,6 +28,7 @@ import json
 import os
 import re
 import sqlite3
+import threading
 from dataclasses import dataclass
 from typing import Any, Dict, FrozenSet, List, Optional, Sequence, Set, Tuple, cast
 
@@ -648,9 +652,80 @@ def _made(rec: _Rec, lines: bool) -> Dict[str, Any]:
 
 # ---------------------------------------------------------------- the reads
 
-def files(conn: sqlite3.Connection, channel: str, span: Span, cwd: str) -> Dict[str, Any]:
-    """The turn's files, without their lines, and its commands (module doc)."""
-    return _made(_Pass(conn, channel, cwd).run(span, None), lines=False)
+#: What a turn's read gives (`part`): "all" -- its files and its commands whole; "head" -- what Chat draws first, its
+#: latest HEAD commands by their lines and each one before them by its kind alone (`have` "kind": {shape, loaded}); "lines" --
+#: its commands `first` to `last` each by its line alone (`have` "line": what its folded row shows, no call input, no
+#: output, no files); "one" -- its command `index` whole; "files" -- its files alone.
+PARTS = ("all", "head", "lines", "one", "files")
+#: The commands "head" gives by their lines: the turn's latest, as Chat shows them outside its "+" (laid.ts's
+#: LATEST_SHOWN), folded -- each whole once opened ("one").
+HEAD = 2
+#: How many turns' reads are kept (`listed`), each until the database has a newer row: a "+" or a command opened on a
+#: turn read a moment before reads none of it again.
+KEPT = 8
+_KEPT: "Dict[Tuple[Any, ...], Dict[str, Any]]" = {}
+_KEPT_LOCK = threading.Lock()
+
+
+def listed(conn: sqlite3.Connection, channel: str, span: Span, cwd: str) -> Dict[str, Any]:
+    """The turn's files, without their lines, and its commands (module doc) -- kept (KEPT) while the database has no
+    newer row (and its newest is the same: not a database made again at its path); what it gives is shared: read, never
+    changed."""
+    path = next((r[2] for r in conn.execute("PRAGMA database_list") if r[1] == "main"), "")
+    top = conn.execute("SELECT row_id, inserted_at FROM events ORDER BY row_id DESC LIMIT 1").fetchone()
+    key = (path, channel, span, cwd, tuple(top) if top else None)   # (its newest row, and when: a database made again)
+    with _KEPT_LOCK:
+        got = _KEPT.get(key) if path else None
+    if got is not None:
+        return got
+    got = _made(_Pass(conn, channel, cwd).run(span, None), lines=False)
+    if path:
+        with _KEPT_LOCK:
+            _KEPT[key] = got
+            while len(_KEPT) > KEPT:
+                del _KEPT[next(iter(_KEPT))]
+    return got
+
+
+def _kind(c: Dict[str, Any]) -> Dict[str, Any]:
+    """A command by its kind alone (`have` "kind"): its call's shape, and whether it loaded a skill."""
+    out: Dict[str, Any] = {"have": "kind", "shape": _d(_d(c.get("call")).get("view")).get("shape")}
+    if c.get("loaded"):
+        out["loaded"] = True
+    return out
+
+
+def _line(c: Dict[str, Any]) -> Dict[str, Any]:
+    """A command by its line alone (`have` "line"): what its row shows folded -- its text, how it went, the lines it
+    changed, its call's name and shape (and description) -- not its call's input, its output or its files."""
+    call = _d(c.get("call"))
+    view = _d(call.get("view"))
+    out: Dict[str, Any] = {"have": "line", **{k: c.get(k) for k in ("text", "error", "running", "changed", "exit", "took")},
+                           "call": {"name": call.get("name"),
+                                    "view": {k: view[k] for k in ("shape", "description") if k in view}}}
+    if c.get("loaded"):
+        out["loaded"] = True
+    return out
+
+
+def files(conn: sqlite3.Connection, channel: str, span: Span, cwd: str, part: str = "all", first: int = 0,
+          last: Optional[int] = None, index: Optional[int] = None) -> Dict[str, Any]:
+    """The turn's files and commands, or the part of them `part` says (PARTS), with `count`, how many commands it
+    made."""
+    got = listed(conn, channel, span, cwd)
+    cmds: List[Dict[str, Any]] = got["commands"]
+    n = len(cmds)
+    if part == "head":
+        return {"commands": [_kind(c) for c in cmds[:max(0, n - HEAD)]] + [_line(c) for c in cmds[max(0, n - HEAD):]],
+                "count": n}
+    if part == "lines":
+        lo = max(0, first)
+        return {"commands": [_line(c) for c in cmds[lo:n if last is None else max(lo, last)]], "first": lo, "count": n}
+    if part == "one":
+        return {"command": cmds[index] if index is not None and 0 <= index < n else None, "index": index, "count": n}
+    if part == "files":
+        return {"files": got["files"], "count": n}
+    return {**got, "count": n}
 
 
 def file(conn: sqlite3.Connection, channel: str, span: Span, cwd: str, path: str) -> Dict[str, Any]:
@@ -661,14 +736,17 @@ def file(conn: sqlite3.Connection, channel: str, span: Span, cwd: str, path: str
 
 
 def turn_files(group: GroupId, agent: str, start: int, next: Optional[int] = None, floor: int = 0,
-               late: Optional[int] = None, cwd: str = "", left_out: Optional[Sequence[int]] = None) -> Dict[str, Any]:
+               late: Optional[int] = None, cwd: str = "", left_out: Optional[Sequence[int]] = None, part: str = "all",
+               first: int = 0, last: Optional[int] = None, index: Optional[int] = None) -> Dict[str, Any]:
     """`files` of the group's database (store.py's: in the home's one database, every group's): the agent's turn from
-    row `start` (Span's); a group with no database yet, none."""
+    row `start` (Span's), the part of it `part` says; a group with no database yet, none."""
+    if part not in PARTS:
+        raise ValueError(f"turn_files: part is one of {', '.join(PARTS)}, not {part!r}")
     conn = store.group_db(group)
     if conn is None:
-        return {"files": [], "commands": []}
+        return {"files": [], "commands": [], "count": 0}
     try:
-        return files(conn, agent, Span(start, next, floor, late, frozenset(left_out or ())), cwd)
+        return files(conn, agent, Span(start, next, floor, late, frozenset(left_out or ())), cwd, part, first, last, index)
     finally:
         conn.close()
 

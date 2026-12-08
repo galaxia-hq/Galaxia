@@ -29,7 +29,7 @@ import { NARROW_SIDE, useSideOf, useSide, type SideOf } from "./side/store";
 import { foldsOf, useFoldsOf, useOnPage } from "./store";
 import { Talk } from "./Talk";
 import { Tools } from "./Tools";
-import { filesOfTurn, TurnFiles, useTurnFiles } from "./TurnFiles";
+import { filesOfTurn, TurnFiles, useFileList, useTurnFiles } from "./TurnFiles";
 import type { ChatFeed, FilesData } from "./types";
 import { AT_WORK, currentOf, turnsOf } from "./view";
 
@@ -190,7 +190,13 @@ function Grid({
   // the file picked, among its turn's files (fetched for it if they are not kept: picked from a command, say)
   const picked = folds.sel;
   const of = useTurnFiles(feed, picked ? picked.n : null, !!picked).d;
-  const sel = picked && of ? of.files.find((f) => f.path === picked.path && (showGit || !gitOnly(f))) || null : null;
+  const ofList = useFileList(
+    feed,
+    picked ? picked.n : null,
+    !!picked,
+    of && picked && of.turn === picked.n ? of : null,
+  ).files;
+  const sel = picked && ofList ? ofList.find((f) => f.path === picked.path && (showGit || !gitOnly(f))) || null : null;
   const cwd = (feed.info.cwd || "").replace(/\/$/, ""),
     home = ((of || d).home || "").replace(/\/$/, "");
   const rel = (p: string) =>
@@ -205,6 +211,7 @@ function Grid({
   // the turn whose files show at the left (its message's files button), fetched for it if they are not kept
   const at = folds.filesAt;
   const shown = useTurnFiles(feed, at, at !== null);
+  const shownList = useFileList(feed, at, at !== null, shown.d && shown.d.turn === at ? shown.d : null);
   const latest = at !== null && at === turnsOf(feed).length - 1;
   const panel =
     at === null ? null : (
@@ -212,7 +219,8 @@ function Grid({
         <TurnFiles
           n={at}
           d={shown.d && shown.d.turn === at ? shown.d : null}
-          failed={shown.failed}
+          list={shownList.files}
+          failed={shown.failed || shownList.failed}
           live={latest && feed.running}
         />
       </ChatContext>
@@ -222,12 +230,12 @@ function Grid({
       <div className={"fl-grid" + (panel ? " side" : "") + (sel ? " open" : "") + (side.narrow ? " narrow" : "")}>
         {panel}
         {/* the file view only while a file is picked: the conversation has the page until then */}
-        {sel && picked && of ? (
+        {sel && picked && of && ofList ? (
           <div className="fl-pane" data-keep="files-pane">
             <FileView
               f={sel}
               path={rel(sel.path)}
-              id={`fl-${picked.n}-${of.files.indexOf(sel)}`}
+              id={`fl-${picked.n}-${ofList.indexOf(sel)}`}
               gatherer={feed.gatherer}
               showGit={showGit}
               close={() => foldsOf(feed.key).getState().pick(null)}

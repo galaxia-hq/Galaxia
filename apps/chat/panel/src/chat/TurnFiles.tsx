@@ -9,14 +9,25 @@ import { useQuery } from "@tanstack/react-query";
 import { brief, full, plural } from "@galaxia/ui/format";
 import { StrokeIcon } from "@galaxia/ui/Icon";
 import { useChat } from "./context";
-import { filesClient, filesKey, keptFiles, loadFiles, type FilesOf } from "./files";
+import {
+  fetchFileList,
+  fileListKey,
+  filesClient,
+  filesKey,
+  filesSeq,
+  keptFiles,
+  loadFiles,
+  wantLine,
+  wantWhole,
+  type FilesOf,
+} from "./files";
 import { CallLabel, CallView } from "./side/CallView";
 import { addChanged, Changed, FILE_KINDS, GitMark, KindMark } from "./side/marks";
 import { shownFiles } from "./side/Side";
 import { useSideOf } from "./side/store";
 import { Tree } from "./side/Tree";
 import { foldsOf } from "./store";
-import type { ChatFeed, Command, FilesData, Reply } from "./types";
+import type { ChatFeed, Command, FilesData, Reply, TurnFile } from "./types";
 import { turnsOf } from "./view";
 
 /** Which files are turn `n`'s: the latest's the files feed's (`turn` null), an earlier one's by its number and row. */
@@ -65,11 +76,49 @@ export function useTurnFiles(feed: ChatFeed, n: number | null, on: boolean): { d
   return { d: d ?? page, failed: failed === key };
 }
 
+/** Turn `n`'s files (without their lines), which the head of its files and commands leaves out: fetched once `on` and
+ * its head (`d`) has come -- the latest turn's again as its head is -- the list before kept shown meanwhile; and whether
+ * that fetch failed. Files data that hold them (every part asked for) give them at once. */
+export function useFileList(
+  feed: ChatFeed,
+  n: number | null,
+  on: boolean,
+  d: FilesData | null,
+): { files: TurnFile[] | null; failed: boolean } {
+  const which = n === null ? null : filesOfTurn(feed, n);
+  const key = which ? fileListKey(which, filesSeq(d)) : (["files", "none", "list"] as const);
+  const turnKey = JSON.stringify(key.slice(0, -1));
+  const q = useQuery<TurnFile[]>(
+    {
+      queryKey: key,
+      queryFn: () => fetchFileList(which!),
+      enabled: on && !!which && !!d && !d.files,
+      // (the latest turn's, as its head is fetched again: the list it had, until the new one comes)
+      placeholderData: (prev, was) => (was && JSON.stringify(was.queryKey.slice(0, -1)) === turnKey ? prev : undefined),
+    },
+    filesClient,
+  );
+  return { files: d?.files ?? q.data ?? null, failed: q.isError };
+}
+
 /** A turn's files, in the panel at the left of the conversation (once a click on its message shows them): their count,
  * the files in temporary folders shown or not, a button closing the panel; the session's directory; the files as one
  * tree, one clicked opened beside the conversation (again: closed); under them the kinds of file switched on and off,
  * and git's. No bar is left when it closes. */
-export function TurnFiles({ n, d, failed, live }: { n: number; d: FilesData | null; failed: boolean; live: boolean }) {
+export function TurnFiles({
+  n,
+  d,
+  list,
+  failed,
+  live,
+}: {
+  n: number;
+  d: FilesData | null;
+  /** its files (useFileList): null until they come */
+  list: TurnFile[] | null;
+  failed: boolean;
+  live: boolean;
+}) {
   const { feed, folds, host } = useChat();
   const side = useSideOf(feed.key);
   const { hiddenKinds, showTmp, showGit, switchKind, setTmp, setGit } = side;
@@ -84,7 +133,7 @@ export function TurnFiles({ n, d, failed, live }: { n: number; d: FilesData | nu
       <StrokeIcon d={host.icons.x} size={14} />
     </button>
   );
-  if (!d)
+  if (!d || !list)
     return (
       <div className="fl-side" data-turn={n}>
         <section className="fl-sec files-sec">
@@ -98,7 +147,7 @@ export function TurnFiles({ n, d, failed, live }: { n: number; d: FilesData | nu
     );
   const cwd = (feed.info.cwd || "").replace(/\/$/, ""),
     home = (d.home || "").replace(/\/$/, "");
-  const { files, kindHidden, gitHidden, tmpFiles, gitFiles } = shownFiles(d.files, hiddenKinds, showTmp, showGit);
+  const { files, kindHidden, gitHidden, tmpFiles, gitFiles } = shownFiles(list, hiddenKinds, showTmp, showGit);
   const sel = folds.sel && folds.sel.n === n ? (files.find((f) => f.path === folds.sel!.path) ?? null) : null;
   const pick = (path: string | null) =>
     foldsOf(feed.key)
@@ -153,7 +202,7 @@ export function TurnFiles({ n, d, failed, live }: { n: number; d: FilesData | nu
           )}
         </div>
         {/* the kinds' switches, for files to switch: none for a turn that touched none */}
-        {d.files.length ? (
+        {list.length ? (
           <div className="fl-legend fl-kinds">
             {Object.entries(FILE_KINDS).map(([k, [name]]) => {
               const on = !hiddenKinds.has(k);
@@ -195,10 +244,10 @@ export function TurnFiles({ n, d, failed, live }: { n: number; d: FilesData | nu
  * or before they are fetched; in its title, in full, the files of each kind (a file of two kinds counted in both; the
  * kinds switched off, temporary folders' and git's left out, as the panel has them) and the lines. A click opens the
  * turn's files in the panel at the left, or closes it. */
-export function FilesButton({ d, on, open }: { d: FilesData | null; on: boolean; open: () => void }) {
+export function FilesButton({ list, on, open }: { list: TurnFile[] | null; on: boolean; open: () => void }) {
   const { feed, host } = useChat();
   const { hiddenKinds, showTmp, showGit } = useSideOf(feed.key);
-  const files = d ? shownFiles(d.files, hiddenKinds, showTmp, showGit).files : null;
+  const files = list ? shownFiles(list, hiddenKinds, showTmp, showGit).files : null;
   const kinds = Object.entries(FILE_KINDS)
     .map(([k, [name]]) => [files ? files.filter((f) => f.kinds.includes(k)).length : 0, k, name] as const)
     .filter(([c]) => c);
@@ -258,22 +307,55 @@ export function stepsOf(
 
 /** A command among a turn's messages: how it went and what it was, as the turn's latest call is drawn (Reply.tsx's
  * LastCall); opened, the files it touched (a click opens one beside the conversation), its call and its output. */
-export function CommandStep({ c, ci, n, running }: { c: Command; ci: number; n: number; running: boolean }) {
+export function CommandStep({
+  c,
+  ci,
+  n,
+  running,
+  which,
+}: {
+  c: Command;
+  ci: number;
+  n: number;
+  running: boolean;
+  /** whose turn's commands they are: where what the list left out of it is fetched (files.ts's wantLine, wantWhole) */
+  which?: FilesOf | null;
+}) {
   const { feed } = useChat();
   const { showGit } = useSideOf(feed.key);
+  const whichKey = which ? filesKey(which).join("\u0000") : "";
+  // drawn with its kind alone: its line fetched (with the others drawn at the same moment)
+  useEffect(() => {
+    if (which && c.have === "kind") wantLine(which, ci);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [whichKey, ci, c.have]);
   const [cls, word] = c.error ? ["err", "Failed:"] : c.running && running ? ["run", "Running:"] : ["ok", "Ran:"];
   // the files it touched -- those only git changed as it ran, when shown
   const touched = (c.files || []).filter((f) => showGit || (c.did || {})[f] || !(c.git || {})[f]);
   const cwd = (feed.info.cwd || "").replace(/\/$/, "");
   const rel = (p: string) => (cwd && p.startsWith(cwd + "/") ? p.slice(cwd.length + 1) : p);
   return (
-    <details className="fl-reply call fl-step" id={`fl-cmd-${n}-${ci}`}>
+    <details
+      className="fl-reply call fl-step"
+      id={`fl-cmd-${n}-${ci}`}
+      onToggle={(ev) => {
+        // opened with its line alone: the rest of it -- its call, its output, its files -- fetched
+        if (ev.currentTarget.open && c.have && which) void wantWhole(which, ci);
+      }}
+    >
       <summary title="Show or fold the command, the files it touched and its output">
-        <span className={"dot " + cls}>●</span>
-        <span className={"lbl " + cls}>{word}</span>
-        <span className="first">
-          <CallLabel c={c} n={200} />
-        </span>
+        <span className={"dot " + (c.have === "kind" ? "" : cls)}>●</span>
+        {c.have === "kind" ? (
+          // (its line on its way: openable all the same, its whole fetched)
+          <span className="first fl-loading">…</span>
+        ) : (
+          <>
+            <span className={"lbl " + cls}>{word}</span>
+            <span className="first">
+              <CallLabel c={c} n={200} />
+            </span>
+          </>
+        )}
         <Changed ch={c.changed} />
       </summary>
       {touched.length ? (
@@ -289,7 +371,7 @@ export function CommandStep({ c, ci, n, running }: { c: Command; ci: number; n: 
           ))}
         </div>
       ) : null}
-      <CallView call={c.call} ran={c} />
+      {c.have ? <div className="fv-note">Loading…</div> : <CallView call={c.call} ran={c} />}
     </details>
   );
 }

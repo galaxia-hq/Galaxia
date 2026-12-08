@@ -292,6 +292,39 @@ class FilesTest(unittest.TestCase):
         self.assertEqual(wrapped[-1]["output"], json.dumps(result, separators=(",", ":")))       # what the script printed
         self.assertEqual(whole[-1]["output"], "two\n\nexit_code=0")
 
+    def test_a_turn_s_parts_as_chat_draws_them(self):
+        """The head (the latest commands whole, the others by their kind), a run of commands' lines, one command whole,
+        the files alone -- each what the whole turn holds of it -- read once, until a newer row."""
+        from galaxia.agents.knowledge.history import turn_files
+        self.hook()
+        start = chat_backend.files("g", "c1", 1, cwd="/w")["turns"][1]["row_id"]
+        conn = sqlite3.connect(self.db)
+        self.addCleanup(conn.close)
+        part = lambda p, **kw: turn_files.files(conn, "c1", turn_files.Span(start), "/w", p, **kw)
+        everything = part("all")
+        cmds, n = everything["commands"], everything["count"]
+        self.assertEqual(n, len(cmds))
+        head = part("head")
+        self.assertNotIn("files", head)
+        latest = head["commands"][-turn_files.HEAD:]                                             # the latest, by their lines
+        self.assertEqual([(c["have"], c["text"], c["error"]) for c in latest],
+                         [("line", c["text"], c["error"]) for c in cmds[-turn_files.HEAD:]])
+        self.assertEqual(head["commands"][:-turn_files.HEAD],                                     # the others' kinds
+                         [{"have": "kind", "shape": c["call"]["view"]["shape"]} for c in cmds[:-turn_files.HEAD]])
+        lines = part("lines", first=1, last=3)
+        self.assertEqual((lines["first"], [c["text"] for c in lines["commands"]]), (1, [c["text"] for c in cmds[1:3]]))
+        self.assertEqual({k for c in lines["commands"] for k in c} & {"output", "files", "did"}, set())  # its line alone
+        self.assertEqual([c["call"]["view"]["shape"] for c in lines["commands"]], [c["call"]["view"]["shape"] for c in cmds[1:3]])
+        self.assertEqual(part("one", index=2)["command"], cmds[2])
+        self.assertIsNone(part("one", index=n)["command"])
+        self.assertEqual(part("files")["files"], everything["files"])
+        self.assertIs(turn_files.listed(conn, "c1", turn_files.Span(start), "/w"), turn_files.listed(conn, "c1", turn_files.Span(start), "/w"))
+        was = turn_files.listed(conn, "c1", turn_files.Span(start), "/w")
+        self.add(said("And more."))                                     # a newer row: read again
+        self.assertIsNot(turn_files.listed(conn, "c1", turn_files.Span(start), "/w"), was)
+        with self.assertRaises(ValueError):
+            turn_files.turn_files("g", "c1", start, part="some")
+
     def test_the_turns_and_the_latest_by_default(self):
         self.hook()
         got = chat_backend.files("g", "c1", cwd="/w")

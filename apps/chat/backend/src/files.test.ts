@@ -58,7 +58,8 @@ describe("Chat's backend's files of a turn, as the agent layer reads them", () =
     answers["agents.now"] = () => ({ now: NOW });
     answers["agents.turn_files"] = (a: Ask) => {
       asked.push({ op: "turn_files", a });
-      return LISTED;
+      if (a.part === "lines") return { commands: [{ have: "line", text: "Read a.ts" }], first: a.first, count: 1 };
+      return { ...LISTED, count: 1 };
     };
     answers["agents.turn_file"] = (a: Ask) => {
       asked.push({ op: "turn_file", a });
@@ -114,5 +115,21 @@ describe("Chat's backend's files of a turn, as the agent layer reads them", () =
     const [a] = of("turn_file");
     assert.deepEqual([a.start, a.path, a.cwd], [latest, `${CWD}/a.ts`, CWD]);
     assert.equal((await get(fake, "file", { path: `${CWD}/none.ts` })).sources, null); // the turn touched no such file
+  });
+  it("asks for the part of them the panel draws or opens: the head with the turns, a part alone without them", async () => {
+    log.user("Read a.");
+    const fake = await start("parts");
+    const head = await get(fake, "files", { part: "head" });
+    assert.ok(Array.isArray(head.turns) && head.turn === 0 && head.count === 1);
+    assert.equal(of("turn_files")[0].part, "head");
+    const lines = await get(fake, "files", { part: "lines", first: "0", last: "1" });
+    assert.deepEqual(lines, { turn: 0, commands: [{ have: "line", text: "Read a.ts" }], first: 0, count: 1 });
+    assert.deepEqual([of("turn_files")[1].first, of("turn_files")[1].last], [0, 1]);
+    assert.equal((await get(fake, "files", {})).files !== undefined, true); // (none named: all of them, as before)
+    assert.equal(of("turn_files")[2].part, "all");
+    const [status] = await fake.json(null, "GET", `chat/${AGENT}/files`, undefined, {
+      query: { group: "g", cwd: CWD, part: "some" },
+    });
+    assert.equal(status, 400);
   });
 });

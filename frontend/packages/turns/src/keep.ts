@@ -22,7 +22,7 @@ import { AgentView, FORMAT, SKIP_FOLLOW } from "./agent.ts";
 import { windowed } from "./chat.ts";
 import { commandsFirst } from "./work.ts";
 import { fileChanges, spanOf, type FilesPlan, type TurnSpan } from "./turn-files.ts";
-import type { AgentNow, Agents, Followed, Obj, Page, Source } from "./types.ts";
+import type { AgentNow, Agents, FilesAsk, Followed, Obj, Page, Source } from "./types.ts";
 import { keptFormat } from "./disk.ts";
 
 export type { Agents, Followed } from "./types.ts";
@@ -396,17 +396,27 @@ export class Chats {
   }
 
   /** A turn's files and commands (null: the latest), its paths read from `cwd`: {turns (the latest WINDOW), turn, files,
-   * commands, home, turns_from, turns_count} -- as files.py's `files` gave them, each file without its calls' lines (the
-   * agent layer's turn_files: turn-files.ts), those asked for one file at a time (`fileLines`). */
-  async files(agent: string, group: string, turn: number | null, cwd: string): Promise<Obj> {
+   * commands, count, home, turns_from, turns_count} -- as files.py's `files` gave them, each file without its calls'
+   * lines (the agent layer's turn_files: turn-files.ts), those asked for one file at a time (`fileLines`). `ask`: the
+   * part of them Chat draws or opens (FilesAsk): "head" leaves the files out and holds each command but the latest by its
+   * kind alone; "lines", "one" and "files" give {turn, ...that part} alone. */
+  async files(agent: string, group: string, turn: number | null, cwd: string, ask: FilesAsk = {}): Promise<Obj> {
+    const part = ask.part ?? "all";
     const got = await this.#plan(this.#entry(agent, group), turn);
     const home = os.homedir();
-    if (!got.plan) return { turns: [], turn: null, files: [], commands: [], home, turns_from: 0, turns_count: 0 };
+    if (!got.plan)
+      return { turns: [], turn: null, files: [], commands: [], count: 0, home, turns_from: 0, turns_count: 0 };
     const span = spanOf(got.plan);
     const made = (
-      span ? await this.#agents.turnFiles(agent, span.start, { ...this.#options(span, group, cwd) }) : {}
+      span ? await this.#agents.turnFiles(agent, span.start, { ...this.#options(span, group, cwd), ...ask, part }) : {}
     ) as Obj;
-    const out = { files: made.files ?? [], commands: made.commands ?? [] };
+    // a part of them alone (lines, one, the files): its turn and what the agent layer gave, not the turns again
+    if (part !== "all" && part !== "head") return { turn: got.plan.pick, ...made };
+    const out = {
+      ...(part === "all" ? { files: made.files ?? [] } : {}),
+      commands: made.commands ?? [],
+      count: made.count ?? 0,
+    };
     return { ...windowed({ turns: got.turns }), turn: got.plan.pick, ...out, home };
   }
 

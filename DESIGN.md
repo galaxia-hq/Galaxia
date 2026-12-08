@@ -13760,6 +13760,26 @@ clipped to 4,000 characters, and their outputs, which a command shows opened); o
 in the list before, 0.38 s as it is opened. The agent layer's own read of the list: 0.7 s, its two filtered queries
 about 0.45 s of it.
 
+**Then what Chat draws, part by part** (the user's: "I'd imagine only a few kb of data is being shown on the first
+load"). Of the list's 5.3 MB for that turn, a first load draws the turn's latest 2 steps and a "+" over the rest: the
+commands' calls (1.9 MB) and outputs (1.7 MB) show only once a command is opened, the files' sources (0.6 MB) once a
+file is (and its fetch has them), the 1,063 earlier commands' lines (0.75 MB) once the "+" is, the file list (0.18 MB)
+once the panel is. So turn_files takes `part` (AgentAPI 10.25; the platform's agents.turn_files and Chat's backend's
+route the same): "head" -- the latest 2 commands by their lines (`have` "line": text, how it went, the lines changed,
+the call's name, shape and description), each before them by its kind alone (`have` "kind": shape, a skill's
+`loaded`), no files -- what the panel asks first (files.ts); "lines" (`first`, `last`) -- those commands' lines, fetched
+as they are drawn (a "+" opened, a Show switch leaving older ones the latest shown), those drawn at one moment as one
+run (wantLine); "one" (`index`) -- a command whole, as it is opened (wantWhole); "files" -- the files, as the panel
+opens or its button is hovered (useFileList); "all", the default, every reader before (the Monitor, the tests). What is
+fetched of a turn's commands is kept as its head comes again (the latest's, as the turns move on), unless it was still
+running. The minimized pane's card fills what it draws the same way. The agent layer reads the turn once for all of
+these and keeps it (`listed`, 8 turns) until the database has a newer row -- a "+" or a command opened on a turn read a
+moment before reads none of it again. Measured on the copy (load average ~29, the agent service warm), ea51537e's turn
+5: the head first 0.90 s, 199 KB -- 165 KB of it the conversation's latest turns (step 2's), 34 KB the commands' kinds
+-- (all of it: 0.95-1.06 s, 5.3 MB); again 7 ms; "+" over the whole turn 17 ms, 290 KB; a command opened 2 ms, 3 KB; the
+file list 39 ms, 808 KB. The first read of a turn still costs its pass (0.9 s here): a head read apart from it, of the
+calls alone, would have to number the commands exactly as the pass does (programs' calls, skills loaded) -- not done.
+
 **Next in this series.** The readings Chat no longer asks for (`events`' `cwd` and `calls`: each call's `files`, each
 touch's `reading`) removed from the agent layer and AgentAPI, as the series' last commit. Then step 2: the
 conversation's first read -- the open turn's events in full, the others by their messages with counts (agents.counts).

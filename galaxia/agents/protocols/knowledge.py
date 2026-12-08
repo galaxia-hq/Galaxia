@@ -92,8 +92,10 @@ class Knowledge(Protocol):
         ...
 
     def turn_files(self, group: GroupId, agent: str, start: int, next: Optional[int] = ..., floor: int = ...,
-                   late: Optional[int] = ..., cwd: str = ..., left_out: Optional[Sequence[int]] = ...) -> Dict[str, Any]:
-        """A turn's files, without their lines, and its commands (history/turn_files.py's)."""
+                   late: Optional[int] = ..., cwd: str = ..., left_out: Optional[Sequence[int]] = ..., part: str = ...,
+                   first: int = ..., last: Optional[int] = ..., index: Optional[int] = ...) -> Dict[str, Any]:
+        """A turn's files, without their lines, and its commands, or the part of them `part` says
+        (history/turn_files.py's)."""
         ...
 
     def turn_file(self, group: GroupId, agent: str, start: int, next: Optional[int] = ..., floor: int = ...,

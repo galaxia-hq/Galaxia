@@ -21,7 +21,7 @@ import { keepTurn } from "./pull";
 import { drawn, fromOther, LastCall, Reply } from "./Reply";
 import { cmdKind, msgKind, senderShown, useShown } from "./shown";
 import { foldsOf } from "./store";
-import { CommandStep, FilesButton, stepsOf, useTurnFiles, type Step } from "./TurnFiles";
+import { CommandStep, FilesButton, filesOfTurn, stepsOf, useFileList, useTurnFiles, type Step } from "./TurnFiles";
 import type { Reply as ReplyData, Stopped, Turn as TurnData } from "./types";
 import { pickedOf, turnsOf } from "./view";
 import { Todos } from "./Todos";
@@ -119,6 +119,7 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
   // if it is folded; again, the panel closed alone
   const [near, setNear] = useState(false);
   const files = useTurnFiles(feed, t.n, near || filesOn).d;
+  const list = useFileList(feed, t.n, near || filesOn, files && files.turn === t.n ? files : null).files;
   // a click on its message, before the latest: the turn shown whole, or folded to its message -- kept so, until the setting
   // or "Collapse all"/"Expand all" puts every turn back
   const flip = () => keepTurn(feed.key, t.n, () => foldsOf(feed.key).getState().flip(t.n, whole, atFirst));
@@ -135,7 +136,14 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
   const grow = useGrowing(latest ? seenKey(feed, t.cid, t.text) : "");
   const step = (x: Step) =>
     "c" in x ? (
-      <CommandStep key={`c${x.ci}`} c={x.c} ci={x.ci} n={t.n} running={feed.running && latest} />
+      <CommandStep
+        key={`c${x.ci}`}
+        c={x.c}
+        ci={x.ci}
+        n={t.n}
+        running={feed.running && latest}
+        which={filesOfTurn(feed, t.n)}
+      />
     ) : (
       <Reply key={`r${x.i}`} r={x.r} i={x.i} n={t.n} />
     );
@@ -204,7 +212,7 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
           wrap={bashOutput(t)}
         />
         <span className="fl-btns">
-          <FilesButton d={files && files.turn === t.n ? files : null} on={filesOn} open={openFiles} />
+          <FilesButton list={files && files.turn === t.n ? list : null} on={filesOn} open={openFiles} />
         </span>
       </div>
       {more.map((m, i) => (

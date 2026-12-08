@@ -1469,6 +1469,10 @@ export interface components {
         [key: string]: string[];
       };
       changed?: [number, number] | null;
+      /** @description how much of it the list holds (the agent layer's turn_files, step 36): its kind alone (`shape`), its
+       *     folded row, or -- left out -- all of it */
+      have?: "kind" | "line";
+      shape?: string | null;
     };
     /**
      * CommandListed
@@ -1592,8 +1596,11 @@ export interface components {
       turns_from?: number;
       turns_count?: number;
       turn: number | null;
-      files: components["schemas"]["TurnFile"][];
+      /** @description its files: the head Chat asks for first leaves them out (fetched as the panel wants them) */
+      files?: components["schemas"]["TurnFile"][];
       commands: components["schemas"]["Command"][];
+      /** @description how many commands the turn made */
+      count?: number;
       home: string;
     };
     /**

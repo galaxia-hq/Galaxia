@@ -87,6 +87,7 @@ function StepView({ s, t, current, d }: { s: Step; t: Turn; current: boolean; d:
   const c = s.c,
     k = `c${t.n}-${s.i}`,
     open = d.opened.has(k);
+
   const cls = c.running && current ? "run" : c.error ? "err" : c.running ? "stop" : "ok";
   return (
     <div className={"mh-cmd" + (open ? " open" : "")}>
@@ -98,7 +99,8 @@ function StepView({ s, t, current, d }: { s: Step; t: Turn; current: boolean; d:
       >
         <i className={"dotc " + cls} />
         <span className="tx">
-          <CallLine c={c} n={200} />
+          {/* known by its kind alone: its line on its way (card.ts's `wanted`), openable all the same */}
+          {c.have === "kind" ? "…" : <CallLine c={c} n={200} />}
         </span>
         {c.changed && (c.changed[0] || c.changed[1]) ? (
           <span className="chg">
@@ -111,7 +113,13 @@ function StepView({ s, t, current, d }: { s: Step; t: Turn; current: boolean; d:
           <span className="mh-side">running</span>
         ) : null}
       </button>
-      {open ? <CallOpened call={c.call} ran={c} paths={d.paths} /> : null}
+      {open ? (
+        c.have ? (
+          <div className="mh-wait">Loading…</div>
+        ) : (
+          <CallOpened call={c.call} ran={c} paths={d.paths} />
+        )
+      ) : null}
     </div>
   );
 }
