@@ -195,6 +195,13 @@ export const queryOf = (spec: WindowSpec): string =>
 /** Whether `spec` is of an app's panel (else an actor's pane, a tab or a window kept). */
 export const isAppItem = (spec: WindowSpec): boolean => spec.kind === "item" && spec.item.startsWith(APP);
 
+/** Whether what a page opens on by itself as it loads (its first actor) stands for the tasks its tab keeps, when it
+ * shows the same ones -- the tab not entered again (tabs.ts's start): in the app's main window (`spec` none), and in a
+ * window of an actor's own, which opens on that actor. Never in an app's own (29.4): its task is entered as kept, its
+ * actor out of sight (`shut`) -- else the actor the page picked by itself, of the same task, stays in sight under the
+ * panel. Nor in a tab's window, nor a window kept. */
+export const openedOnStands = (spec: WindowSpec | null): boolean => !spec || (spec.kind === "item" && !isAppItem(spec));
+
 /** The layout a window of its own starts from: one screen tab showing the item's task -- with that item alone open
  * in it, as a task left so is opened again (remember.ts, facts.ts): an actor's pane, the page's own (in the view it
  * showed); or an app's panel, its task's actor out of sight (`shut`: its pane closed by the reader, its apps alone).

@@ -7,6 +7,7 @@ import {
   isAppItem,
   keptLayout,
   MAX_LAYOUT,
+  openedOnStands,
   queryOf,
   specIn,
   specOf,
@@ -71,6 +72,14 @@ describe("a window's spec", () => {
     expect(specOf({ ...app, hand: "not json" })).toEqual(app);
     expect(handSaid({ intent: "link", data: { href: "x".repeat(3000) } })).toBeNull(); // (more than a field holds)
     expect(windowLayout(handing, 5)).toEqual(windowLayout(app, 5)); // (the layout the same)
+  });
+
+  it("(29.4) what the page opens on by itself stands for its tab in the main window and an actor's, never an app's", () => {
+    expect(openedOnStands(null)).toBe(true); // (the app's main window)
+    expect(openedOnStands(actor)).toBe(true); // (it opens on that actor)
+    expect(openedOnStands(app)).toBe(false); // (its task entered as kept: its actor out of sight)
+    const l = windowLayout(actor, 5);
+    expect(openedOnStands(tabSpec(l, l.tabs[0]))).toBe(false); // (a tab's window: its tasks as they were left)
   });
 });
 

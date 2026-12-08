@@ -10,6 +10,7 @@ import { followHome, type HomeFollow, type Watching } from "@galaxia/kit/home";
 import { galaxia } from "../../core/features";
 import { HomeCopies } from "../../core/store";
 import { SNAPSHOT, state } from "../../core/page/state";
+import { appWindowHere } from "../../core/page/window";
 import type { PageHome } from "../../core/page/types";
 import { firstHome, render, setLive } from "./page-data";
 import { home as homeCalls, layout } from "./provide";
@@ -68,8 +69,8 @@ function take(home: PageHome): void {
       return;
     }
     homeCalls.takeHome(home);
-    if (!state.selected) {
-      // the first agent to appear: shown
+    if (!state.selected && !appWindowHere) {
+      // the first agent to appear: shown (not in an app's window of its own: core/page/window.ts)
       const g = home.gatherers.find((x) => x.agents.length);
       if (g) {
         state.selected = [g.name, homeCalls.firstAgent(g)!.channel];

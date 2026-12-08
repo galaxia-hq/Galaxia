@@ -36,6 +36,7 @@ import { MARKS, PAGES, pressing, tabLook, type State, type TabLook } from "./tab
 import * as M from "../../core/model/layout";
 import * as store from "../../core/store/layout";
 import { closeThisWindow, TAB_TYPE, windowSpecHere } from "../../core/page/window";
+import { openedOnStands } from "../../core/model/layout-window";
 
 /** A screen tab: the layout model's (core/model/layout.ts). */
 export type Tab = M.Tab;
@@ -277,9 +278,10 @@ export class Tabs {
       return true;
     }
     // (a screen tab's own window, 29.2: its tasks opened as they were left, whatever the page showed by itself first --
-    // an actor of one of them, its task's apps not with it)
+    // an actor of one of them, its task's apps not with it; an app's own window, 29.4, its task so too: its actor out
+    // of sight, not the one the page picked by itself in sight under the panel -- openedOnStands)
     const same = kept.length === shown.length && kept.every((k) => shown.includes(k));
-    if (!kept.length || (same && (!windowSpecHere || windowSpecHere.kind === "item"))) return false;
+    if (!kept.length || (same && openedOnStands(windowSpecHere))) return false;
     const focus = tab.focus && this.hooks.canon ? this.hooks.canon(tab.focus) : tab.focus;
     this.hooks.setScreen(tab.screen);
     await this.switch(() => this.hooks.enter(kept, focus));

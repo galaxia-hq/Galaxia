@@ -2,7 +2,7 @@
 // `?window=<spec>`; core/model/layout-window.ts): read once, as the page loads -- the layout's store keeps its layout
 // in that window's own storage, from the layout the spec makes. Since 29.3 such a window is a whole Galaxia, as the
 // app's main window is; it only keeps its own tabs, and closes once its last one does (`closeThisWindow`).
-import { specIn, type WindowSpec } from "../model/layout-window";
+import { isAppItem, specIn, type WindowSpec } from "../model/layout-window";
 
 export const windowSpecHere: WindowSpec | null = (() => {
   try {
@@ -11,6 +11,11 @@ export const windowSpecHere: WindowSpec | null = (() => {
     return null;
   }
 })();
+
+/** Whether this is an app's window of its own (29.4: a link's, one taken out): the page opens on no actor by itself
+ * (features/layout/page-data.ts, page-stream.ts) -- its task is entered as it was left (tabs.ts's start), its actor out
+ * of sight; one picked by the page, its task's when it is the first, would stay in sight under the panel. */
+export const appWindowHere: boolean = windowSpecHere !== null && isAppItem(windowSpecHere);
 
 /** Which of the app's windows of this platform is in front (29.3, as the desktop app tells it: features/layout/
  * windows.ts): this one, another, or none (`here` and `other` both false: another app's). In a browser: this one,

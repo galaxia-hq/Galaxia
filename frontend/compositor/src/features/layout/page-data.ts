@@ -6,6 +6,7 @@
 // changed (render), and the page's state said in the settings panel (setLive). What it draws is the features' (./link.ts).
 import { galaxia } from "../../core/features";
 import { SNAPSHOT, state } from "../../core/page/state";
+import { appWindowHere } from "../../core/page/window";
 import { useChrome } from "../../core/store/chrome";
 import { layoutState } from "../../core/store/layout";
 import { clock } from "@galaxia/ui/format";
@@ -72,7 +73,7 @@ export function firstHome(home: PageHome): void {
 function shown(userAction: boolean): void {
   const home = state.home as PageHome;
   if (!layoutState().checked) layout.restorePanes();
-  if (!state.selected) {
+  if (!state.selected && !appWindowHere) {
     const first =
       home.gatherers.find((g) => g.agents.length && !homeCalls.isHidden(g)) ||
       home.gatherers.find((g) => g.agents.length);

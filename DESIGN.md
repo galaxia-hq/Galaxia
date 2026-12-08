@@ -11440,6 +11440,16 @@ galaxia window as opposed to tab". A link opened today put its app's panel above
   And any window of a page's own opened from a window in full screen (a link's, one taken out from a menu, one dragged
   out: main.ts's `openOwn` given `over`, the window it is opened from) is made unable to be in full screen, so macOS
   opens it over that window, in its Space; able again once that window leaves full screen.
+- **An app's window, its actor out of sight** (found 2026-12-07 in the live check of the above: a Browser's link window
+  showed its actor's Chat under the panel). The window's layout had the app's task left with its actor `shut`, but
+  on its first home the page, nothing selected in it, opened on the first actor of the first group by itself
+  (page-data.ts's `shown`) -- the Browser's own actor when that is the first; the tab then showing the same task, its
+  start took that for the tab (tabs.ts's `start`, as for an actor's window), and the task was never entered as kept.
+  Now an app's window opens on no actor by itself (core/page/window.ts's `appWindowHere`: page-data.ts's `shown`,
+  page-stream.ts's first agent to appear), and only the main window and an actor's window take what the page opened
+  on for the tab (layout-window.ts's `openedOnStands`): an app's window enters its task as it was left, its actor out
+  of sight, its panel in focus. (Its actor the page's own pick, the task entered would keep that pane as it is:
+  plan.ts's `keep`, the main window's rule for the actor it opens on.)
 - **Not done**: a link's window placed by where the link was clicked; a link to an actor (ag://actors/<id>) is shown
   as before, never in a window of its own; New tab opens a tab even for an app of the actor's own task whose panel is
   closed (it is that task's tab: the actor's).
@@ -11493,6 +11503,9 @@ galaxia window as opposed to tab". A link opened today put its app's panel above
   in a window of its own, handed there, and to the window showing it; Notepad here, then chosen a window, then a tab;
   an actor's own Scribe here while shown, in a window once its panel is closed), desktop e2e/windows.spec.ts (a web
   page's link, the Browser's set to a new window: its panel in a second window at that page, its actor staying).
+  An app's window, its actor out of sight: core/page/window.ts (`appWindowHere`), page-data.ts, page-stream.ts,
+  layout-window.ts (`openedOnStands`), tabs.ts (`start`); tests layout-window.test.ts, desktop e2e/windows.spec.ts (a web page's link: in its
+  window, the Browser's panel alone, its actor -- the page's first -- out of sight; an actor's window opens on it).
   A link's window in front: compositor windows.ts (`linkPlace`), desktop main.ts (`openOwn`'s `over`); Chromium
   e2e/link-windows.spec.ts (what the window shows 65% by 80% of the work area, centred over it); desktop
   e2e/windows.spec.ts (a link's window smaller than the app's window, over it; clicked in a window in full screen --

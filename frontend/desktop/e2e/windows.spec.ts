@@ -634,6 +634,9 @@ test("a web page's link, the Browser's links set to a new window: its panel in a
     });
     await expect(page.locator("#top-row .app-pane[data-app=browser]")).toHaveCount(0); // not in the app's window
     await expect(page.locator("#pane-here")).toBeVisible(); // where its actor stays
+    // in its own window, the panel alone: its actor -- of its task, the page's first -- out of sight there (`shut`)
+    await expect(other.locator("#pane-here")).toBeHidden();
+    await expect(other.locator("#top-row .app-pane[data-app=browser]")).toBeVisible();
     // smaller than the app's window, over it; able to be in full screen, as any window
     const got = await ownWindow(app),
       at = await mainContent(app);
