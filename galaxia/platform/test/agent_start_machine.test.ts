@@ -139,4 +139,51 @@ describe("agents.create on a machine picked", () => {
     }
     assert.equal(where.length, opened);
   });
+
+  it("(34b) its commands on another instance than where it runs: its executor there, its run where `machine` says", async () => {
+    const { p, asked, where } = parts(() => true);
+    const layer = p.agents.call;
+    p.agents.call = async (op: string, args: Row = {}) => {
+      if (op === "session" && asked.some(([o, a]) => o === "start" && (a.spec as Row).machine === "mac1"))
+        return { session_id: args.agent, gatherer: "g", cwd: "/Users/u/proj", harness: "claude", machine: "mac1" };
+      return layer(op, args);
+    };
+    p.isClient = (name) => name === "mac1";
+    p.place = async () => undefined;
+    p.ownExecutor = async (_row: Row, at?: { machine?: string | null; folder?: string | null }) => {
+      where.push(at);
+      return { id: "x1" };
+    };
+    const create = (a: Row) =>
+      Promise.resolve(answers(p)["agents.create"]({} as CallContext, { group: "g", cwd: "/w/proj", ...a }));
+    const specs = () => asked.filter(([op]) => op === "start").map(([, a]) => a.spec as Row);
+    const ran = () => [specs().at(-1)?.machine, specs().at(-1)?.cwd];
+    // its run here, its commands on a full client or a backend-only one: its executor there, at its folder's last part
+    await create({ commands_on: "mac1" });
+    assert.deepEqual(ran(), [undefined, "/w/proj"]);
+    assert.deepEqual(where.at(-1), { machine: "mac1", folder: "~/proj" });
+    await create({ commands_on: "vm" });
+    assert.deepEqual(ran(), [undefined, "/w/proj"]);
+    assert.deepEqual(where.at(-1), { machine: "vm", folder: "~/proj" });
+    // here named for both: as none named
+    await create({ machine: "local", commands_on: "local" });
+    assert.deepEqual(where.at(-1), { machine: null, folder: null });
+    // its run on a client, its commands here (at its folder here, not the client's) or on another instance
+    await create({ machine: "mac1", commands_on: "local" });
+    assert.deepEqual(ran(), ["mac1", "~/proj"]);
+    assert.deepEqual(where.at(-1), { machine: null, folder: "/w/proj" });
+    await create({ machine: "mac1", commands_on: "vm" });
+    assert.deepEqual(ran(), ["mac1", "~/proj"]);
+    assert.deepEqual(where.at(-1), { machine: "vm", folder: "~/proj" });
+    // the same client named for both: as `machine` alone (the folder the client resolved)
+    await create({ machine: "mac1", commands_on: "mac1" });
+    assert.deepEqual(where.at(-1), { machine: "mac1", folder: "/Users/u/proj" });
+    // beside a plain machine (where its commands run already): refused before anything starts, saying why
+    const n = specs().length;
+    await assert.rejects(create({ machine: "vm", commands_on: "mac1" }), {
+      status: 400,
+      message: /vm is a backend-only client: an agent runs on this Galaxia or a full client/,
+    });
+    assert.equal(specs().length, n);
+  });
 });

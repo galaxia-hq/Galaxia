@@ -4,6 +4,7 @@
 // app/start.ts), each a module's namespace, so a value one of them changes later (the work area, the actor being
 // dragged's task) is read as it is now; what the list reads of each is typed here, and nothing else (checked there).
 import type { AppPane as CoreAppPane, Pane } from "../page/types";
+import type { StartWhere } from "../frame/start-where";
 import type { AgentPicks } from "./card-wire";
 import type { AnyEvent, MenuItem, StartMenu } from "./host";
 import type { HungFrom } from "./menu-popup";
@@ -121,7 +122,7 @@ export interface PanesPart {
     cwd: string,
     error: string,
     alone: boolean,
-    machine?: string,
+    where?: StartWhere,
   ): object;
   rememberTask(k: string): void;
   /** what is open: its button's key, and what it is (nothing: none) */
@@ -137,7 +138,7 @@ export interface PanesPart {
     cwd: string,
     harness: string,
     join: (s: { session_id: string }) => Promise<void>,
-    machine?: string,
+    where?: StartWhere,
   ): Promise<unknown>;
   startable(): string[];
   /** "Agent" of a "+", its harness and machine drop-downs beside it (frame/starts.ts's `agentItems`) */

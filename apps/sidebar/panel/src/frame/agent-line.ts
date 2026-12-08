@@ -1,16 +1,17 @@
-// A NEW AGENT'S LINE of a "+" (step 25): what it offers -- "Agent", with two drop-downs beside it (list/AgentLine.tsx
-// draws them): the harness it runs on, the default picked to begin with (Settings -> General's), and the machine it runs
-// its commands on, This Mac picked to begin with (Settings -> Machines', as the executor picker lists them: @galaxia/ui's
-// machinesOffered; 32.3d1: each said by what picking it does -- a client of this home takes the agent itself, "runs
-// there", any other machine its commands alone, "its commands there") -- and what was picked on it as it was chosen. The list's "+", the hover card's "+ actor" and a task's
+// A NEW AGENT'S LINE of a "+" (step 25): what it offers -- "Agent", with the harness it runs on beside it (list/
+// AgentLine.tsx draws it), the default picked to begin with (Settings -> General's), and (step 34b) in its "…" form the
+// Galaxia instance it runs on (This Galaxia to begin with, then this home's full clients: @galaxia/ui's runsOnOffered)
+// and the one its commands run on (where it runs to begin with, then every instance this home uses: instancesOffered),
+// each by instance -- and what was picked on it as it was chosen. The list's "+", the hover card's "+ actor" and a task's
 // "+" each offer it (frame/starts.ts, list/task-acts.ts). Its face: the avatar the next actor of its group is given (the
 // home's `next_avatar`), the picked harness's badge at its corner -- as the list draws an actor -- else the harness's
 // mark. And the coordinator agent's line of a group's or a folder's "+" (crewItems): the harness's drop-down alone, the
 // next avatar in a coordinator agent's hexagon.
 import { ago } from "@galaxia/ui/format";
 import { avatarSrc as pictureOf } from "@galaxia/ui/stage/model";
-import { LOCAL, machinesOf, machinesOffered, THIS_MAC } from "@galaxia/ui/home/executors";
-import type { AgentPicked, AgentPicks } from "../list/card-wire";
+import { LOCAL } from "@galaxia/ui/home/executors";
+import { instancesOffered, runsOnOffered, THIS_GALAXIA, type InstanceOffered } from "@galaxia/ui/home/instances";
+import type { AgentPicked, AgentPicks, InstancePick } from "../list/card-wire";
 import type { MenuItem } from "../list/host";
 import { L, snap } from "../list/link";
 import { crewAt, crewFace, CTX, titleOf as titleOfGroup } from "../list/list";
@@ -37,13 +38,11 @@ export function agentItems(
 ): { h: string; mark: SVGSVGElement; text: string; note?: string; picks: AgentPicks }[] {
   const [first] = hs;
   if (!first) return [];
-  const machines = state.home ? machinesOffered(state.home, ago) : [{ name: LOCAL, label: THIS_MAC, trouble: "" }];
-  const clients = new Set((state.home?.machines ?? []).filter((m) => m.client === true).map((m) => m.name));
-  const does = (name: string) => (name === LOCAL ? "" : clients.has(name) ? " (runs there)" : " (its commands there)");
+  const here: InstanceOffered[] = [{ name: LOCAL, label: THIS_GALAXIA, trouble: "", kind: "server" }];
   const picks: AgentPicks = {
     harnesses: hs.map((h) => ({ value: h, label: harnessName(h), html: htmlOf(harnessBadge(h)) })),
-    machines: machines.map((m) => ({ value: m.name, label: m.label + does(m.name), trouble: m.trouble })),
-    machineTitle: "Where it runs: on a client of this home, the agent itself; on another machine, its commands alone",
+    machines: (state.home ? runsOnOffered(state.home, ago) : here).map(instancePick),
+    commands: (state.home ? instancesOffered(state.home, ago) : here).map(instancePick),
     harness: first,
     machine: LOCAL,
     ...(face ? { face } : {}),
@@ -51,14 +50,28 @@ export function agentItems(
   return [{ h: first, mark: harnessBadge(first), text: "Agent", ...(note ? { note } : {}), picks }];
 }
 
-/** What the line said as it was chosen, or, said nothing: harness `h`, on This Mac. */
+/** (step 34b) An instance as a "…" form's row offers it -- a full client's note: where it runs, an agent's tools reach
+ * the server through its window (32.3d1 refuses one with none, at start). */
+export function instancePick(i: InstanceOffered): InstancePick {
+  return {
+    value: i.name,
+    label: i.label,
+    trouble: i.trouble,
+    ...(i.kind === "full client" ? { note: `Refused at start if ${i.name} has no window onto this Galaxia` } : {}),
+  };
+}
+
+/** What the line said as it was chosen, or, said nothing: harness `h`, on This Galaxia, its commands there. */
 export const pickedOr = (h: string, picked?: AgentPicked): AgentPicked => ({
   harness: picked?.harness || h,
   machine: picked?.machine || LOCAL,
+  ...(picked?.commands ? { commands: picked.commands } : {}),
 });
 
-/** Whether a new agent has something to pick on its line: more than one harness, or a machine besides This Mac. */
-export const choices = (hs: string[]): boolean => hs.length > 1 || (!!state.home && machinesOf(state.home).length > 1);
+/** Whether a new agent has something to pick on its line: more than one harness, or (34b) an instance besides this
+ * home to run, or run its commands, on. */
+export const choices = (hs: string[]): boolean =>
+  hs.length > 1 || (!!state.home && instancesOffered(state.home).length > 1);
 
 /** The "+" menu's line for the coordinator agent over `node` (a group's top, a folder; everything, `g` none: the list
  * head's "+"), while the node has none open:
@@ -82,7 +95,7 @@ export function crewItems(g: Gatherer | null, node: string, hs: string[]): MenuI
   return agentItems(hs, null, nextFace(g, true)).map(({ h, picks, ...it }) => ({
     ...it,
     text: "Coordinator agent",
-    picks: { ...picks, machines: [], harnessLabel: "Coordinator agent's harness" },
+    picks: { ...picks, machines: [], commands: [], harnessLabel: "Coordinator agent's harness" },
     run: (_b: HTMLElement, picked?: AgentPicked) => L.panes.openCoordinator(g, node, picked?.harness || h),
   }));
 }

@@ -13273,6 +13273,30 @@ apps without a panel).
   platform's system tier `machines.instances`, `.use`, `.unuse`, `.folders`, `.starting`, `.start`, and the page's
   `layout.open_galaxia` (no protocol bump, as `machines.retry`).
 
+##### As built (34b)
+
+- **The "+" by instance.** A new agent's line keeps one click (the line's defaults: This Galaxia, its commands there)
+  and its harness's drop-down; the machine drop-down it had moved into step 35's "…" form (list/StartMore.tsx), after
+  its Group row: **Runs on** -- This Galaxia first, then this server's full clients (@galaxia/ui's home/instances.ts,
+  `runsOnOffered`) -- and **Its commands on** -- "Same as it runs on" first, then every instance this server uses,
+  backend-only clients too (`instancesOffered`). An app's line has Runs on alone (32.4a's rule: an app with a panel,
+  the server and full clients; without one, any). Each choice said by its instance and its kind ("This Galaxia",
+  "mac-client · a full client", "box · a backend-only client"): the home read has no host name for a machine (only
+  those added by kind have one, in `machines.details`), so "on <host>" would show for some rows and not others. A row
+  with nothing to choose is not drawn, and the "…" only where its form has a row.
+- **A full client with no window** (one started `--no-window`) is offered all the same -- the home read does not say
+  whether a client's window runs -- and the row says what picking it may come to ("Refused at start if mac-client has
+  no window onto this Galaxia"); the agent layer refuses it at start in 32.3d1's words. Whether the home read can carry
+  the window cheaply is 34c's to propose.
+- **agents.create's `commands_on`** (system tier, optional; no protocol bump, as `machine` and `alone` were added): the
+  instance an agent's own executor opens on when it is not where the agent runs (`local`: this server's own, at `cwd`;
+  another: `~/<cwd's last part>` there, placed first). Its run stays where `machine` says (a full client), else here.
+  None: where it runs, and a plain `machine` alone keeps its meaning from before 34b (its commands there, its run
+  here). Beside a `machine` that is no full client, refused before anything starts. The Sidebar sends only what
+  differs from the defaults (frame/start-where.ts): `machine` (with its folder) for a full client, `commands_on` where
+  the commands run elsewhere -- every start path alike (a group's or a folder's "+", a card's "+ actor", a task's "+",
+  the list head's "+", the group row's form).
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --

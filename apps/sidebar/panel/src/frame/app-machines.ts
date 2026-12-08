@@ -1,10 +1,11 @@
 // WHERE AN APP OPENS (step 27.3), picked in the "+": an app's line of the menu (frame/starts.ts's moreStarts) has the
-// machine it opens on picked beside it, as a new agent's line has (list/AgentLine.tsx draws both) -- This Mac first,
-// then Settings -> Machines', as the executor picker lists them -- where the home lists a machine besides its own. An
+// Galaxia instance it opens on picked in its "…" form's Runs on, as a new agent's line has (list/AgentLine.tsx draws
+// both; step 34b: by instance) -- This Galaxia first, then the instances it may run on -- where there is one besides. An
 // app opened alone goes to apps.open with that machine, and no folder: the home's folders are not there; one with an
 // agent of its own carries the pick into its start box and on to apps.start, its agent running here, in its folder.
 import { ago } from "@galaxia/ui/format";
-import { LOCAL, machineLabel, machinesOffered } from "@galaxia/ui/home/executors";
+import { LOCAL } from "@galaxia/ui/home/executors";
+import { instanceName, instancesOffered, runsOnOffered, type InstanceOffered } from "@galaxia/ui/home/instances";
 import type { AgentPicks } from "../list/card-wire";
 import { htmlOf } from "../list/menu-popup";
 import type { AppManifest } from "../list/types";
@@ -44,25 +45,23 @@ export function folderOn(folder: string | null, opening: AppOpening, app?: AppMa
   return name ? `~/${name}` : "~";
 }
 
-/** What a start box's head says of where the app starts: " · on <machine>", or nothing for the home's own. */
+/** What a start box's head says of where the app starts: " · on <instance>", or nothing for the home's own. */
 export function onWords(opening: AppOpening): string {
   const there = elsewhere(opening);
-  return there ? ` · on ${machineLabel(state.home, there)}` : "";
+  return there ? ` · on ${instanceName(there)}` : "";
 }
 
-/** The machines app `a` may run on (32.4a, DESIGN.md "Step 32"): any for an app with no panel; for one with a panel,
- * where Galaxia's platform runs alone -- this home, and its full clients (machines.list's `client`), never a
- * backend-only client (the platform refuses it there, saying why: its shared/panels_there.ts's `panelRefusal`). */
-export function machinesFor(a: AppManifest): { name: string; label: string; trouble: string }[] {
+/** The instances app `a` may run on (32.4a, DESIGN.md "Step 32"; 34b: by instance): any this home uses for an app with
+ * no panel; for one with a panel, where Galaxia's platform runs alone -- this home, and its full clients (machines.list's
+ * `client`), never a backend-only client (the platform refuses it there, saying why: its shared/panels_there.ts's
+ * `panelRefusal`). */
+export function machinesFor(a: AppManifest): InstanceOffered[] {
   if (!state.home) return [];
-  const offered = machinesOffered(state.home, ago);
-  if (!a.panel) return offered;
-  const clients = new Set((state.home.machines ?? []).filter((m) => m.client === true).map((m) => m.name));
-  return offered.filter((m) => m.name === LOCAL || clients.has(m.name));
+  return a.panel ? runsOnOffered(state.home, ago) : instancesOffered(state.home, ago);
 }
 
-/** An app's line, where it may run on a machine besides the home's own (machinesFor): the machine it opens on, picked
- * beside it -- {picks}, else nothing to pick. */
+/** An app's line, where it may run on an instance besides the home's own (machinesFor): the instance it opens on, in
+ * its "…" form's Runs on -- {picks}, else nothing to pick. */
 export function machinePicks(a: AppManifest): { picks?: AgentPicks } {
   const machines = machinesFor(a);
   if (machines.length < 2) return {};
@@ -73,8 +72,6 @@ export function machinePicks(a: AppManifest): { picks?: AgentPicks } {
       harness: "",
       machine: LOCAL,
       mark: a.mark ? htmlOf(appMarkImg(a)) : "",
-      machineLabel: `${a.label}'s machine`,
-      machineTitle: "The machine it runs on",
     },
   };
 }

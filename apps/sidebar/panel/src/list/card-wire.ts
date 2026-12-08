@@ -18,29 +18,44 @@ export type WhatWire =
 /** The two drop-downs on a new agent's line of a "+" (list/AgentLine.tsx): the harness it runs on -- each its value,
  * its name and its mark as the panel drew it -- and the machine it runs its commands on -- each its name, as said ("This
  * Mac" first), and what is wrong with reaching it ("" none) -- with the one of each picked to begin with. */
+/** (step 34b) An instance a "…" form's row offers: its name (calls' `machine`), how it is said (its kind after it), what
+ * is wrong with reaching it ("" none), and what picking it may come to (`note`: a full client's "refused if it has no
+ * window"). */
+export interface InstancePick {
+  value: string;
+  label: string;
+  trouble: string;
+  note?: string;
+}
 export interface AgentPicks {
   harnesses: { value: string; label: string; html: string }[];
-  machines: { value: string; label: string; trouble: string }[];
+  /** (step 34b) where it runs, its "…" form's "Runs on": this home first (`machine`, picked to begin with), then the
+   * instances it may run on -- an agent's, this home's full clients; an app's, as machinesFor says (none, or this home
+   * alone: no row) */
+  machines: InstancePick[];
   harness: string;
   machine: string;
+  /** (step 34b) a new agent's "Its commands on": every instance this home uses (none: no row); picked to begin with,
+   * "same as it runs on" */
+  commands?: InstancePick[];
   /** what its harness's drop-down is called (none: "Harness"): a line other than a new agent's says whose it is */
   harnessLabel?: string;
   /** the avatar it shows, the picked harness's badge at its corner (none: the harness's mark alone) */
   face?: string;
-  /** (step 27.3) a line with no harness to pick -- an app's, its machine alone -- its mark, as HTML */
+  /** (step 27.3) a line with no harness to pick -- an app's, its "Runs on" alone -- its mark, as HTML */
   mark?: string;
-  /** what its machine's drop-down is called and says it picks (none: "Machine", where an agent runs its commands) */
-  machineLabel?: string;
-  machineTitle?: string;
   /** (step 35) the groups its "…" form offers -- each its name ("self:" on its own, "new:" a new one) and title -- and
-   * the one picked to begin with, its place's (none: no "…") */
+   * the one picked to begin with, its place's (none: no Group row) */
   groups?: { value: string; label: string }[];
   group?: string;
 }
 /** What was picked on that line as it was chosen. */
 export interface AgentPicked {
   harness: string;
+  /** (step 34b) the instance it runs on */
   machine: string;
+  /** (step 34b) the instance its commands run on, where not where it runs; none: there */
+  commands?: string;
   /** (step 35) the group it starts in ("self:" on its own, "new:" a new one named `newGroup`); none: its place's */
   group?: string;
   newGroup?: string;

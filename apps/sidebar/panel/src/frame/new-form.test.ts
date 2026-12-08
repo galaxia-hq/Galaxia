@@ -50,7 +50,7 @@ describe("the list's form for a new actor", () => {
     expect(form.querySelector(".desc")?.textContent).toBe("New actor in test · on gcpt");
   });
 
-  it("(32.3d1) says what each machine picked does: a client takes the agent itself, another its commands alone", () => {
+  it("(34b) offers where it runs (this server, its full clients) apart from where its commands run (any), by instance", () => {
     setListPage({ page: { state, SNAPSHOT: false, PANE: false } } as never);
     const at = { reach: [], home: "~/.g", state: "reachable", since: null, why: null, there: "/r" };
     state.home = {
@@ -62,12 +62,21 @@ describe("the list's form for a new actor", () => {
       ],
     } as unknown as typeof state.home;
     const [line] = agentItems(["claude"]);
-    expect(line.picks.machines.map((m) => m.label)).toEqual([
-      "This Mac",
-      "mac-client (runs there)",
-      "vm (its commands there)",
+    expect(line.picks.machines.map((m) => [m.value, m.label])).toEqual([
+      ["local", "This Galaxia"],
+      ["mac-client", "mac-client · a full client"],
     ]);
-    expect(line.picks.machineTitle).toContain("on a client of this home, the agent itself");
+    // (a full client: what may come of picking it, said under the row)
+    expect(line.picks.machines.map((m) => m.note ?? "")).toEqual([
+      "",
+      "Refused at start if mac-client has no window onto this Galaxia",
+    ]);
+    expect(line.picks.commands?.map((m) => m.label)).toEqual([
+      "This Galaxia",
+      "mac-client · a full client",
+      "vm · a backend-only client", // (one lent, 27.3: its commands alone)
+    ]);
+    expect(line.picks.machine).toBe("local");
   });
 
   it("(32.4a) offers an app with a panel only where the platform runs: this server and its full clients", () => {

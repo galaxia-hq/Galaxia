@@ -4,7 +4,7 @@
 // its own started there with it.
 import { GATHERER } from "./home";
 import { openSidebar, side, sideBox, sideMenu, sidePopup, sidebarAs, sidebarHeld, SIDE } from "./sidebar";
-import { menuItem, options, startable, THIS_MACHINE, type Group, type Home } from "./sidebar-starts-kit";
+import { menuItem, moreOf, options, pick, startable, type Group, type Home } from "./sidebar-starts-kit";
 import { expect, homeAs, oneProcess, test } from "./test";
 
 oneProcess(); // (Esc in a popup of the Sidebar's, which closes it: e2e/test.ts)
@@ -58,7 +58,9 @@ test("on the home's one database, the Sidebar's head + is a group's: its menu's 
     /\/avatars\/[a-z0-9_-]+\/[a-z0-9_-]+\.svg\?frame=hexagon$/,
   );
   await expect(options(page, "Harness")).toHaveText(["Claude Code", "Codex"]);
-  await expect(options(page, "Machine")).toHaveText([THIS_MACHINE]);
+  // (34b) nothing besides this Galaxia to run on, and no group to pick for one on its own: no "…", no row
+  await expect(moreOf(page)).toHaveCount(0);
+  await expect(pick(page, "Runs on")).toHaveCount(0);
   await menuItem(page, "Agent").click(); // the box asks the directory first, as with no directory known
   const box = sideBox(page);
   await expect(box.locator(".head")).toHaveText("New actor on its own");

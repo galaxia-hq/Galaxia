@@ -1,15 +1,15 @@
 // A NEW AGENT'S LINE in a "+" menu: "Agent" -- what starts it, the mark of the harness picked beside it -- and, on the
-// same line, two drop-downs: the harness it runs on (the default first: Settings -> General's) and the machine it runs
-// its commands on (Settings -> Machines': This Mac first), each showing the one picked to begin with. Choosing "Agent"
-// starts it on what they say. Drawn alike in the menu's popup page (popup/menu.tsx) and in place in a card (Menus.tsx).
-// A line with no machine to pick (a coordinator agent's: it runs here) has the harness's drop-down alone; one with no
-// harness to pick (step 27.3: an app's, opened on a machine) its own mark and the machine's drop-down alone.
-// A machine with something wrong in reaching it says so beside its name, as in the executor picker (@galaxia/ui's
-// ExecutorPicker); the platform says why, if it can't be used.
+// same line, the harness it runs on (the default first: Settings -> General's), showing the one picked to begin with,
+// and a "…" opening its form (StartMore.tsx: its group, (step 34b) the Galaxia instance it runs on and the one its
+// commands run on), where the form has anything to pick. Choosing "Agent" (or the form's Start) starts it on what they
+// say; untouched, as the line's defaults. Drawn alike in the menu's popup page (popup/menu.tsx) and in place in a card
+// (Menus.tsx). A line with no harness to pick (step 27.3: an app's) has its own mark and its "…" alone. An instance with
+// something wrong in reaching it says so beside its name, as in the executor picker (@galaxia/ui's ExecutorPicker);
+// the platform says why, if it can't be used.
 import type { ButtonHTMLAttributes } from "react";
 import { useState } from "react";
 import type { AgentPicked, AgentPicks } from "./card-wire";
-import { NEW_GROUP, StartMore } from "./StartMore";
+import { hasMore, NEW_GROUP, SAME, StartMore } from "./StartMore";
 
 export function AgentLine({
   picks,
@@ -27,12 +27,14 @@ export function AgentLine({
 }) {
   const [harness, setHarness] = useState(picks.harness);
   const [machine, setMachine] = useState(picks.machine);
+  const [commands, setCommands] = useState(SAME); // (step 34b) its commands where it runs, to begin with
   const [more, setMore] = useState(false); // (step 35) its "…" form open
   const [group, setGroup] = useState(picks.group ?? "");
   const [newName, setNewName] = useState("");
   const picked = (): AgentPicked => ({
     harness,
     machine,
+    ...(commands !== SAME && commands !== machine ? { commands } : {}),
     ...(picks.group !== undefined && group !== picks.group
       ? { group, ...(group === NEW_GROUP ? { newGroup: newName.trim() } : {}) }
       : {}),
@@ -40,7 +42,7 @@ export function AgentLine({
   const mark = picks.harnesses.length
     ? (picks.harnesses.find((h) => h.value === harness) || picks.harnesses[0])?.html || ""
     : picks.mark || "";
-  const one = !picks.harnesses.length || !picks.machines.length;
+  const one = !picks.harnesses.length; // (its "…" alone beside it: an app's)
   // the avatar the new agent is given, the harness picked at its corner (as the list draws an actor); else its mark
   const face = picks.face ? (
     <span className="mk nx">
@@ -71,28 +73,19 @@ export function AgentLine({
           ))}
         </select>
       ) : null}
-      {picks.machines.length ? (
-        <select
-          className="pick machine-pick"
-          aria-label={picks.machineLabel || "Machine"}
-          title={picks.machineTitle || "The machine it runs its commands on"}
-          value={machine}
-          onChange={(ev) => setMachine(ev.target.value)}
-        >
-          {picks.machines.map((m) => (
-            <option key={m.value} value={m.value}>
-              {m.trouble ? `${m.label} · ${m.trouble}` : m.label}
-            </option>
-          ))}
-        </select>
-      ) : null}
-      {picks.groups?.length ? (
+      {hasMore(picks) ? (
         <button
           type="button"
           className="more-pick"
-          aria-label="More: its group"
+          aria-label="More: where it starts"
           aria-expanded={more ? "true" : "false"}
-          title="More: the group it starts in"
+          title={`More: ${[
+            picks.groups?.length ? "its group" : "",
+            picks.machines.length > 1 ? "where it runs" : "",
+            (picks.commands?.length ?? 0) > 1 ? "where its commands run" : "",
+          ]
+            .filter(Boolean)
+            .join(", ")}`}
           onClick={() => setMore(!more)}
         >
           …
@@ -106,6 +99,10 @@ export function AgentLine({
           setGroup={setGroup}
           newName={newName}
           setNewName={setNewName}
+          machine={machine}
+          setMachine={setMachine}
+          commands={commands}
+          setCommands={setCommands}
           go={() => go(picked())}
         />
       ) : null}

@@ -11,6 +11,7 @@ import { sys } from "./calls";
 import { keysOf } from "../frame/page";
 import { pressed as pressedItem } from "../frame/shown";
 import { cardDraw, hover } from "./hover-card";
+import type { StartWhere } from "../frame/start-where";
 import type { AgentPicked } from "./card-wire";
 import { fileItems, folderOf, folderPost } from "./folders";
 import type { AddItem, AnyEvent } from "./host";
@@ -167,7 +168,7 @@ export function addItems(g: Gatherer, k: string): { where: string; items: AddIte
     items: [
       ...L.panes.agentItems(hs, "a new agent in the same directory", L.panes.nextFace(g)).map(({ h: hn, ...it }) => ({
         ...it,
-        run: (picked?: AgentPicked) => void addToTask(g.name, k, picked?.harness || hn, picked?.machine),
+        run: (picked?: AgentPicked) => void addToTask(g.name, k, picked?.harness || hn, picked),
       })),
       ...apps.map((app) =>
         LK.onTask(app) === "folder"
@@ -206,7 +207,7 @@ const itemOf = (gname: string, k: string) => {
     o = g && !a ? appInfo(gname, k.slice(APP_ITEM.length)) : null;
   return { g, a, o };
 };
-async function addToTask(gname: string, k: string, harness: string, machine?: string): Promise<void> {
+async function addToTask(gname: string, k: string, harness: string, where?: StartWhere): Promise<void> {
   const { g, a, o } = itemOf(gname, k);
   if (!g || (!a && !o)) return;
   const cwd = (a ? L.panes.cwdOf(a) : o!.folder) || L.panes.startCwd(g);
@@ -216,7 +217,7 @@ async function addToTask(gname: string, k: string, harness: string, machine?: st
   await showItemsTask(g, k);
   try {
     // started as any actor is (startSession): listed, shown in Chat -- beside the one it is added to -- its task joined
-    // and its folder taken first; its commands run on the machine picked on its line
+    // and its folder taken first; it runs, and runs its commands, on the instances picked on its line (34b)
     await L.panes.startSession(
       gname,
       cwd,
@@ -229,7 +230,7 @@ async function addToTask(gname: string, k: string, harness: string, machine?: st
           });
         void readApps(gname, true);
       },
-      machine,
+      where,
     );
   } catch (e) {
     L.panes.paneNote(`Add an agent: ${(e as Error).message}`);

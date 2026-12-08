@@ -1,6 +1,6 @@
 // What the Sidebar's start tests share (sidebar-starts.spec.ts, sidebar-head-plus.spec.ts, sidebar-app-machines.spec.ts):
-// a home as they make it startable, the "+" menu's items and drop-downs as they find them, a popup's place, a machine
-// as Settings -> Machines lists it, and what the platform's home read calls this machine.
+// a home as they make it startable, the "+" menu's items, drop-downs and "…" forms as they find them, a popup's place, a
+// machine as Settings -> Machines lists it, and what the platform's home read calls this machine.
 import os from "node:os";
 import type { Page } from "@playwright/test";
 import { GATHERER } from "./home";
@@ -47,11 +47,17 @@ export const menuItem = (page: Page, text: string) =>
   sideMenu(page)
     .getByRole("menuitem")
     .filter({ has: popupPage(page).locator(".nm", { hasText: new RegExp(`^${text}$`) }) });
-/** The drop-down on a new agent's line of a "+" menu: "Harness" or "Machine". */
-export const pick = (page: Page, name: "Harness" | "Machine") =>
-  sideMenu(page).getByRole("combobox", { name, exact: true });
+/** A drop-down of a new agent's line of a "+" menu ("Harness"), or (step 34b) of a line's "…" form: the Galaxia it
+ * runs on ("Runs on"), the one its commands run on ("Its commands on"). */
+export type PickName = "Harness" | "Runs on" | "Its commands on";
+export const pick = (page: Page, name: PickName) => sideMenu(page).getByRole("combobox", { name, exact: true });
 /** A drop-down's options, as said. */
-export const options = (page: Page, name: "Harness" | "Machine") => pick(page, name).locator("option");
+export const options = (page: Page, name: PickName) => pick(page, name).locator("option");
+/** (step 34b) The "…" of a "+" menu's line (`text`: "Agent", an app's label), which opens its form. */
+export const moreOf = (page: Page, text = "Agent") =>
+  sideMenu(page).getByRole("group", { name: text, exact: true }).getByRole("button", { name: "More: where it starts" });
+/** (step 34b) The form a line's "…" opened, and its Start. */
+export const startWith = (page: Page) => sideMenu(page).getByRole("group", { name: "Start with" });
 /** A machine of Settings -> Machines, as the home lists it (machines.list's). */
 export const machine = (name: string, state = "reachable") => ({
   name,

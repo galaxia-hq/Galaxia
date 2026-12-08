@@ -423,6 +423,7 @@ class SystemAgents(parts.Part):
         alone: Optional[bool] = None,
         machine: Optional[str] = None,
         folder: Optional[str] = None,
+        commands_on: Optional[str] = None,
     ) -> Dict[str, Any]:
         """a new actor of `group`, with no message yet -- on `harness` (none: the default), in `cwd`; `alone`: on its
         own from its start, run under `group`; its own executor (where its harness has a machine part) on
@@ -430,11 +431,15 @@ class SystemAgents(parts.Part):
         full path, `~/...` from its user's home there; none: `cwd` on This Mac, else `~/<cwd's last part>`),
         placed on that machine first where it is not yet; (32.3d1) `machine` a client of this home (one that
         joined it: machines.list's `client`): its run there too, in that folder (made there where it is not),
-        Claude Code and Codex alone -> its session ({session_id, gatherer, harness, cwd, status, ...}), which
-        agents.send messages. Refused, nothing started there instead: a client that can't take it (another
-        harness, no window, another commit, unreachable), in its words. Refused, the new actor forgotten: a
-        machine named for a harness with no machine part, or its executor not opened there (the machine
-        unreachable or not listed: gone), a folder that is not a full path (invalid) (capability `organize`)"""
+        Claude Code and Codex alone; (step 34b) `commands_on`: the instance its own executor opens on when not
+        where it runs (`local`: this home's own, at `cwd`; another: at `~/<cwd's last part>` there, placed first)
+        -- beside a `machine` that is a full client, or alone with its run here; none: where it runs (a plain
+        `machine`: that machine, as before) -> its session ({session_id, gatherer, harness, cwd, status, ...}),
+        which agents.send messages. Refused, nothing started there instead: a client that can't take it (another
+        harness, no window, another commit, unreachable), in its words. Refused before any start: `commands_on`
+        beside a `machine` that is no full client (invalid). Refused, the new actor forgotten: a machine named for
+        a harness with no machine part, or its executor not opened there (the machine unreachable or not listed:
+        gone), a folder that is not a full path (invalid) (capability `organize`)"""
         return self._call("agents.create", {
             "group": group,
             "cwd": cwd,
@@ -444,6 +449,7 @@ class SystemAgents(parts.Part):
             "alone": alone,
             "machine": machine,
             "folder": folder,
+            "commands_on": commands_on,
         })
 
     def coordinator(self, over: str, cwd: Optional[str] = None, harness: Optional[str] = None) -> Dict[str, Any]:

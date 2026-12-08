@@ -28,11 +28,12 @@ import {
   hungAlike,
   machine,
   menuItem,
+  moreOf,
   options,
   pick,
   settled,
   startable,
-  THIS_MACHINE,
+  startWith,
   type Group,
 } from "./sidebar-starts-kit";
 import { appOrigin, chat, closePanel, expect, homeAs, oneProcess, panelMenu, PASS, Refusal, test } from "./test";
@@ -87,11 +88,14 @@ test("a folder's + in the Sidebar: its Agent starts one there on the default har
     const menu = (await sidePopup(page).boundingBox())!;
     expect(menu.x + menu.width).toBeGreaterThan(frame.x + frame.width); // past the column's edge: a popup, not cut off
     await expect(sideMenu(page).locator("[role=menuitem] .nm").first()).toHaveText("Agent"); // first, then the apps
-    // on its line, its harness (the default picked) and its machine (This Mac picked) -- no line of its own for either
+    // on its line, its harness (the default picked) -- no line of its own for it; (34b) where it runs in its "…" form,
+    // and no row there with this Galaxia alone to run on
     await expect(pick(page, "Harness")).toHaveValue("claude");
     await expect(options(page, "Harness")).toHaveText(["Claude Code", "Codex"]);
-    await expect(pick(page, "Machine")).toHaveValue("local");
-    await expect(options(page, "Machine")).toHaveText([THIS_MACHINE]);
+    await moreOf(page).click();
+    await expect(startWith(page).getByRole("combobox")).toHaveText([/./]); // (its Group alone)
+    await expect(pick(page, "Runs on")).toHaveCount(0);
+    await expect(pick(page, "Its commands on")).toHaveCount(0);
     await expect(menuItem(page, "on Codex")).toHaveCount(0);
     // its face: the avatar the group's next actor is given (the home's next_avatar), the harness picked at its corner
     const face = menuItem(page, "Agent").locator(".nx img");
@@ -129,14 +133,19 @@ test("a folder's + in the Sidebar: its Agent starts one there on the default har
   }
 });
 
-test("the + menu's Agent line: its harness drop-down on the home's default -- Settings' [start] harness -- its machine on This Mac, or one of Settings' Machines", async ({
+test("the + menu's Agent line: its harness drop-down on the home's default -- Settings' [start] harness -- and (34b) in its '…' where it runs and where its commands run, by instance", async ({
   page,
 }) => {
   const asked: Record<string, unknown>[] = [];
   await sidebarAs(page, {
     home: startable("/work/demo", ["claude", "codex"], (home) => {
       home.start_harness = "codex";
-      home.machines = [machine("local"), machine("vm"), machine("box", "unreachable")];
+      home.machines = [
+        machine("local"),
+        machine("vm"),
+        machine("box", "unreachable"),
+        { ...machine("mac"), client: true, dialed: true },
+      ];
     }),
     answers: {
       "agents.create": (a) => {
@@ -152,27 +161,52 @@ test("the + menu's Agent line: its harness drop-down on the home's default -- Se
   await expect(menuItem(page, "Agent")).toHaveCount(1);
   await expect(pick(page, "Harness")).toHaveValue("codex"); // (the default first)
   await expect(options(page, "Harness")).toHaveText(["Codex", "Claude Code"]);
-  await expect(pick(page, "Machine")).toHaveValue("local");
-  // (32.3d1) each said by what picking it does: neither is a client of this home, so its commands alone go there
-  await expect(options(page, "Machine")).toHaveText([
-    "This Mac",
-    "vm (its commands there)",
-    "box (its commands there) · unreachable",
+  await expect(pick(page, "Runs on")).toHaveCount(0); // (in its "…" form, not on the line)
+  await moreOf(page).click();
+  // where it runs: this Galaxia, or a full client (mac); where its commands run: any instance, backend-only ones too
+  await expect(pick(page, "Runs on")).toHaveValue("local");
+  await expect(options(page, "Runs on")).toHaveText(["This Galaxia", "mac · a full client"]);
+  await expect(pick(page, "Its commands on")).toHaveValue("");
+  await expect(options(page, "Its commands on")).toHaveText([
+    "Same as it runs on",
+    "This Galaxia",
+    "vm · a backend-only client",
+    "box · a backend-only client · unreachable",
+    "mac · a full client",
   ]);
-  // the default: Codex, on This Mac -- no machine named
+  // the default: Codex, on this Galaxia -- no instance named
   await menuItem(page, "Agent").click();
   await expect.poll(() => asked).toEqual([{ group: GATHERER, cwd: "/work/demo", harness: "codex" }]);
-  // both picked: Claude Code, its commands on vm, at its folder's last part under the home there
+  // its run here, its commands on vm: commands_on alone (the platform puts its folder at ~/<its last part> there)
   await row.hover();
   await row.locator("button.new-actor").click();
   await pick(page, "Harness").selectOption("claude");
-  await pick(page, "Machine").selectOption("vm");
-  await expect(sidePopup(page)).toHaveCount(1); // (picking starts nothing: "Agent" does)
+  await moreOf(page).click();
+  await pick(page, "Its commands on").selectOption("vm");
+  await expect(sidePopup(page)).toHaveCount(1); // (picking starts nothing: "Agent", or the form's Start, does)
   expect(asked).toHaveLength(1);
   await menuItem(page, "Agent").click();
   await expect
     .poll(() => asked.at(-1))
-    .toEqual({ group: GATHERER, cwd: "/work/demo", harness: "claude", machine: "vm", folder: "~/demo" });
+    .toEqual({ group: GATHERER, cwd: "/work/demo", harness: "claude", commands_on: "vm" });
+  // run on mac, a full client -- what may come of it said under the row -- its commands here: both named
+  await row.hover();
+  await row.locator("button.new-actor").click();
+  await moreOf(page).click();
+  await pick(page, "Runs on").selectOption("mac");
+  await expect(startWith(page)).toContainText("Refused at start if mac has no window onto this Galaxia");
+  await pick(page, "Its commands on").selectOption("local");
+  await startWith(page).getByRole("button", { name: "Start" }).click();
+  await expect
+    .poll(() => asked.at(-1))
+    .toEqual({
+      group: GATHERER,
+      cwd: "/work/demo",
+      harness: "codex",
+      machine: "mac",
+      folder: "~/demo",
+      commands_on: "local",
+    });
 });
 
 test("the rail's card starts a new actor: its harness picked from a drop-down where the card was, its directory asked in a box there if it fails", async ({

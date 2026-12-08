@@ -30,7 +30,7 @@ export async function startInGroup(g: Gatherer, folder: Folder | null, p: AgentP
       into = made.slice("group:".length);
     }
     const alone = into === "self:";
-    const s = await startSession(alone ? g.name : into, cwd, p.harness, null, alone, p.machine);
+    const s = await startSession(alone ? g.name : into, cwd, p.harness, null, alone, p);
     if (alone) await sys().tree.move(node, { nodes: [`group:${s.gatherer}`] });
     else if (into !== g.name || folder) await sys().tree.move(node, { items: [s.session_id], group: into, keep: true });
     void L.data.loadHome();

@@ -174,7 +174,7 @@ export function aloneMenu(): StartMenu | null {
           P.openPop(
             ALONE_NEW,
             button,
-            P.railNewBox(aloneUnder(), hs, picked?.harness || h, P.startCwd(everyActor()), "", true, picked?.machine),
+            P.railNewBox(aloneUnder(), hs, picked?.harness || h, P.startCwd(everyActor()), "", true, picked),
           ),
       }));
   const under = aloneUnder(),

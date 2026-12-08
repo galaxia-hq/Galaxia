@@ -64,8 +64,16 @@
 .row-menu button.small .nm { font-weight: 400; font-size: var(--fs-meta); color: var(--ink-2); }
 /* a new agent's line (AgentLine.tsx): "Agent", then its harness and its machine drop-downs on the same line, a note under
    them all */
-.row-menu .agent-line { display: grid; grid-template-columns: max-content minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 1px 4px; }
-.row-menu .agent-line.one-pick { grid-template-columns: max-content minmax(0, 1fr); } /* no machine to pick: the harness's takes its room */
+.row-menu .agent-line { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; align-items: center; gap: 1px 4px; }
+.row-menu .agent-line.one-pick > button[role="menuitem"] { grid-column: 1 / 3; } /* no harness to pick (an app's): its "…" alone after it */
+.row-menu .agent-line .more-pick { grid-column: 3; padding: 0 6px; border: 1px solid var(--ring); border-radius: 5px; background: none; color: inherit; cursor: pointer; }
+.row-menu .agent-line .more-pick[aria-expanded="true"] { background: var(--hover, rgba(127, 127, 127, 0.12)); }
+/* (step 35, 34b) its "…" form: a row each -- its label, its drop-down -- under the line */
+.row-menu .agent-line .start-more { grid-column: 1 / -1; display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: 3px 6px; padding: 2px 8px 4px 34px; }
+.row-menu .start-more .sm-row { display: contents; }
+.row-menu .start-more .sm-lbl { color: var(--muted); font-size: var(--fs-meta); }
+.row-menu .start-more .sm-note { grid-column: 2; color: var(--muted); font-size: var(--fs-meta); line-height: 1.35; }
+.row-menu .start-more .sm-go { display: block; grid-column: 1 / -1; justify-self: end; }
 .row-menu .agent-line .at { grid-column: 1 / -1; padding: 0 8px 3px 34px; color: var(--muted); font-size: var(--fs-meta); line-height: 1.35; }
 .row-menu .agent-line .pick { width: 100%; min-width: 0; padding: 2px 4px; border: 1px solid var(--ring); border-radius: 5px;
   background: var(--surface); color: var(--ink); font: inherit; font-size: var(--fs-meta); cursor: pointer; }

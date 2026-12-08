@@ -122,7 +122,7 @@ test('a folder with none starts one over itself from its "+" menu, on the harnes
   const harness = sideMenu(page).getByRole("combobox", { name: "Coordinator agent's harness" });
   await expect(harness.locator("option")).toHaveText(["Claude Code", "Codex"]);
   const line = sideMenu(page).getByRole("group", { name: "Coordinator agent" });
-  await expect(line.locator(".machine-pick")).toHaveCount(0); // it runs here: no machine to pick
+  await expect(line.locator(".more-pick")).toHaveCount(0); // it runs here: no instance to pick (34b: no "…")
   await harness.selectOption("codex");
   await line.getByRole("menuitem").click();
   await expect.poll(() => asked.length).toBe(1);

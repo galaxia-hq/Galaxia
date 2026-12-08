@@ -1,11 +1,23 @@
 // (Step 35) THE "…" FORM of a "+" line (list/AgentLine.tsx): what a start may be told besides its line's picks -- one
 // form, its rows hidden where there is nothing to choose. Group: the group it starts in, its place's to begin with
-// (marked "this folder's"), then every group by its title, "On its own" and "New group…" (a name box). Step 34(b) adds
-// its rows here (Runs on, Its commands on).
-import type { AgentPicks } from "./card-wire";
+// (marked "this folder's"), then every group by its title, "On its own" and "New group…" (a name box). (Step 34b) Runs
+// on: the Galaxia instance it runs on -- This Galaxia to begin with, then what its line offers (a new agent: this home's
+// full clients; an app: machinesFor's), a full client's note under it ("refused if it has no window"). Its commands on
+// (a new agent's alone): "Same as it runs on" to begin with, then every instance this home uses, backend-only ones too.
+import type { AgentPicks, InstancePick } from "./card-wire";
 
 export const ALONE = "self:";
 export const NEW_GROUP = "new:";
+/** (step 34b) "Its commands on"'s first choice: where it runs */
+export const SAME = "";
+
+/** Whether line `picks` has anything for its "…" form: a group to pick, or a second instance to run, or run its
+ * commands, on. */
+export const hasMore = (picks: AgentPicks): boolean =>
+  !!picks.groups?.length || picks.machines.length > 1 || (picks.commands?.length ?? 0) > 1;
+
+/** An instance as its row's drop-down says it: what is wrong with reaching it after it. */
+const said = (i: InstancePick): string => (i.trouble ? `${i.label} · ${i.trouble}` : i.label);
 
 export function StartMore({
   picks,
@@ -13,6 +25,10 @@ export function StartMore({
   setGroup,
   newName,
   setNewName,
+  machine,
+  setMachine,
+  commands,
+  setCommands,
   go,
 }: {
   picks: AgentPicks;
@@ -20,10 +36,18 @@ export function StartMore({
   setGroup: (g: string) => void;
   newName: string;
   setNewName: (n: string) => void;
+  /** (step 34b) the instance it runs on, and the one its commands run on (SAME: there) */
+  machine: string;
+  setMachine: (m: string) => void;
+  commands: string;
+  setCommands: (m: string) => void;
   /** Start, with what the form says */
   go: () => void;
 }) {
   const groups = picks.groups ?? [];
+  const runs = picks.machines.length > 1 ? picks.machines : [];
+  const others = (picks.commands?.length ?? 0) > 1 ? (picks.commands as InstancePick[]) : [];
+  const note = runs.find((i) => i.value === machine)?.note;
   return (
     <div className="start-more" role="group" aria-label="Start with">
       {groups.length ? (
@@ -61,6 +85,44 @@ export function StartMore({
               }
             }}
           />
+        </label>
+      ) : null}
+      {runs.length ? (
+        <label className="sm-row">
+          <span className="sm-lbl">Runs on</span>
+          <select
+            className="pick runs-pick"
+            aria-label="Runs on"
+            title="The Galaxia it runs on: this one, or a full client of it"
+            value={machine}
+            onChange={(ev) => setMachine(ev.target.value)}
+          >
+            {runs.map((i) => (
+              <option key={i.value} value={i.value}>
+                {said(i)}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+      {note ? <span className="sm-note">{note}</span> : null}
+      {others.length ? (
+        <label className="sm-row">
+          <span className="sm-lbl">Its commands on</span>
+          <select
+            className="pick commands-pick"
+            aria-label="Its commands on"
+            title="The Galaxia its commands and edits run on: where it runs, or any Galaxia this one uses"
+            value={commands}
+            onChange={(ev) => setCommands(ev.target.value)}
+          >
+            <option value={SAME}>Same as it runs on</option>
+            {others.map((i) => (
+              <option key={i.value} value={i.value}>
+                {said(i)}
+              </option>
+            ))}
+          </select>
         </label>
       ) : null}
       <div className="sm-row sm-go">
