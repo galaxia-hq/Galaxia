@@ -149,20 +149,34 @@
  ],
  "hidden": [
   [
-   "tree.hide",
+   "tree.make",
    {
     "value": {
+     "made": "folder:2",
      "nodes": [
       {
-       "id": "group:g",
-       "kind": "group",
+       "id": "folder:1",
+       "kind": "folder",
        "parent": null,
-       "name": "",
+       "name": "g",
        "hidden": "hidden",
+       "closed": null,
+       "group": "g",
+       "pos": 1
+      },
+      {
+       "id": "folder:2",
+       "kind": "folder",
+       "parent": null,
+       "name": "Quiet",
+       "hidden": null,
        "closed": null
       }
      ],
-     "items": {},
+     "items": {
+      "c2": "folder:1",
+      "c1": "folder:1"
+     },
      "now": "<time>"
     }
    }
@@ -173,23 +187,68 @@
     "value": {
      "nodes": [
       {
-       "id": "group:g",
-       "kind": "group",
+       "id": "folder:1",
+       "kind": "folder",
+       "parent": null,
+       "name": "g",
+       "hidden": "hidden",
+       "closed": null,
+       "group": "g",
+       "pos": 1
+      },
+      {
+       "id": "folder:2",
+       "kind": "folder",
+       "parent": null,
+       "name": "Quiet",
+       "hidden": "hidden",
+       "closed": null
+      }
+     ],
+     "items": {
+      "c2": "folder:1",
+      "c1": "folder:1"
+     },
+     "now": "<time>"
+    }
+   }
+  ],
+  [
+   "tree.hide",
+   {
+    "value": {
+     "nodes": [
+      {
+       "id": "all",
+       "kind": "all",
        "parent": null,
        "name": "",
-       "hidden": "hidden",
+       "hidden": "shown",
        "closed": null
       },
       {
-       "id": "group:quiet",
-       "kind": "group",
+       "id": "folder:1",
+       "kind": "folder",
        "parent": null,
-       "name": "",
-       "hidden": "shown",
+       "name": "g",
+       "hidden": "hidden",
+       "closed": null,
+       "group": "g",
+       "pos": 1
+      },
+      {
+       "id": "folder:2",
+       "kind": "folder",
+       "parent": null,
+       "name": "Quiet",
+       "hidden": "hidden",
        "closed": null
       }
      ],
-     "items": {},
+     "items": {
+      "c2": "folder:1",
+      "c1": "folder:1"
+     },
      "now": "<time>"
     }
    }
@@ -200,15 +259,36 @@
     "value": {
      "nodes": [
       {
-       "id": "group:quiet",
-       "kind": "group",
+       "id": "all",
+       "kind": "all",
        "parent": null,
        "name": "",
        "hidden": "shown",
        "closed": null
+      },
+      {
+       "id": "folder:1",
+       "kind": "folder",
+       "parent": null,
+       "name": "g",
+       "hidden": "hidden",
+       "closed": null,
+       "group": "g",
+       "pos": 1
+      },
+      {
+       "id": "folder:2",
+       "kind": "folder",
+       "parent": null,
+       "name": "Quiet",
+       "hidden": null,
+       "closed": null
       }
      ],
-     "items": {},
+     "items": {
+      "c2": "folder:1",
+      "c1": "folder:1"
+     },
      "now": "<time>"
     }
    }
@@ -218,6 +298,13 @@
    {
     "error": "invalid",
     "message": "a choice is one of hidden, shown, or empty"
+   }
+  ],
+  [
+   "a group",
+   {
+    "error": "invalid",
+    "message": "\"group:g\": a group is no place in the list (tree.regroup changes groups)"
    }
   ],
   [
@@ -231,12 +318,22 @@
    "the home's hidden marks",
    [
     {
-     "id": "group:quiet",
-     "kind": "group",
+     "id": "all",
+     "kind": "all",
      "parent": null,
      "name": "",
      "hidden": "shown",
      "closed": null
+    },
+    {
+     "id": "folder:1",
+     "kind": "folder",
+     "parent": null,
+     "name": "g",
+     "hidden": "hidden",
+     "closed": null,
+     "group": "g",
+     "pos": 1
     }
    ]
   ]

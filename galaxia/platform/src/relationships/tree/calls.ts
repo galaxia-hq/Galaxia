@@ -1,104 +1,89 @@
-// The list's tree as one set of calls (DESIGN.md, step 15b, 2c): `tree.*`, the system tier's, for the Sidebar, Groups,
-// the Launcher and the page, in place of groups.*, folders.* and tasks.*. Each names NODES as the tree has them
-// ("group:<name>", "folder:<n>", "task:<n>"; none, "" or "all": the list's top) and ITEMS as tasks do (an actor's
-// channel, "app:<instance id>"), and is made by the change it stands for (calls.ts's groupChange, folderChange and
-// groupsFolderChange; relationships.ts's taskChange and title; marks' hide) -- so the coordinator agents' scopes follow
-// and every open page's list is rung as before. Each answers what that change answered (`moved`, `merged`, `made`,
-// `left`, ...) with the list's tree after it, as the home gives it -- {nodes, items, now} (nodes.ts's `listOf`) -- but a
-// plan, which answers the plan alone.
+// The list's tree as one set of calls (DESIGN.md, step 15b, 2c; S2 of step 35's untie): `tree.*`, the system tier's,
+// for the Sidebar, Groups, the Launcher and the page. Each names NODES as the tree has them ("folder:<n>", "task:<n>";
+// none, "" or "all": the list's top -- a group is no node of it since the untie, only "group:<name>" naming a group
+// for its title) and ITEMS as tasks do (an actor's channel, "app:<instance id>"); each change is made whole
+// (calls.ts's `Changing`), so the coordinator agents' scopes follow and every open page's list is rung. Each answers
+// what the change did (`made`, `set`, `regrouped`, `merged`, ...) with the list's tree after it, as the home gives it
+// -- {nodes, items, now} (list_tree.ts's `listOf`) -- but a plan, which answers the plan alone. Filing never changes a
+// group; a group changes only by tree.regroup (or tree.set_group's `move`).
 //
-//     tree.make {name, parent?, kind?}        a folder under `parent` -- a group, or a folder; none: a folder of
-//                                             groups at the top -- or, kind "group", a new group, at the top or in
-//                                             the folder of groups `parent` -> made: its node
-//     tree.rename {node, name}                a folder's or task's name, a group's title ("": its own again)
-//     tree.move {to, items?, group?, nodes?, plan?, keep?}
-//                                             (step 35: refiles only, no one's group changed) items of group `group`
-//                                             put under node `to`, whatever group it is in, each keeping its own (a
-//                                             task's every item: the task with them; some of them: out of it); in a
-//                                             task of their group, joining it. Or one node: a folder anywhere in a
-//                                             group's part of the list (another group's: its setting pinned to the
-//                                             group it gave), a folder of groups among those, a group into a folder
-//                                             of groups or another group's folder keeping its own, or back at the top;
-//                                             a task, its items with it. `plan` and `keep` are taken and change
-//                                             nothing: there is never anything to ask
+//     tree.make {name, parent?, kind?}        a folder under `parent` (a folder; none: the top) -> made: its node;
+//                                             kind "group": a new group, no node of the list -> made: "group:<name>"
+//     tree.rename {node, name}                a folder's or task's name; "group:<name>": a group's title ("": its own)
+//     tree.move {to, items?, group?, nodes?}  items of group `group` put under node `to` -- a folder, a task of their
+//                                             group (joining it), the top -- each keeping its group (a task's every
+//                                             item: the task with them; some of them: out of it); or one node, a
+//                                             folder or a task, put under a folder or the top. `plan` and `keep` are
+//                                             taken and change nothing: there is never anything to ask
 //     tree.task {group, items, name?}         a new task of the items, where the first of them is
 //     tree.remove {node}                      a folder gone, what was in it moved up
-//     tree.close, tree.reopen {node}          a folder's actors closed and it marked closed; open again
-//     tree.hide {node, choice}                a node kept "hidden" or "shown" ("": as its activity has it)
+//     tree.close, tree.reopen {node}          a folder's actors closed, whatever their group, and it marked closed;
+//                                             open again
+//     tree.hide {node, choice}                a folder, a task or the top kept "hidden" or "shown" ("": as it is)
 //     tree.set_group {node, group, move?, plan?}
-//                                             (step 35) a folder's or a group's GROUP SETTING: the group what starts in
-//                                             it from now on gets -- a group's name, "self:" (on its own), or none
-//                                             (unset: a folder's, its parent's; a group's, its own) -> set. `move`: what
-//                                             is under it now in the group it gave before moved to the one it gives
-//                                             now, each kept where it is filed (`plan`: what that would move, nothing
-//                                             set); else what is in it stays in its group
+//                                             (step 35) a folder's GROUP SETTING: the group what starts in it from now
+//                                             on gets -- a group's name, "self:" (on its own), or none (unset: its
+//                                             parent's; the top's, the home's start group) -> set. `move`: everything
+//                                             under it now, whatever its group, put in the group it gives now (the
+//                                             user's "put everything in it in X"), each kept where it is filed
+//                                             (`plan`: what that would move, nothing set)
 //     tree.regroup {items, to, plan?}         (step 35) actors and app windows put in group `to` ("self:": each actor
 //                                             on its own) -- the agent layer's move -- each kept where it is filed ->
 //                                             regrouped; `plan`: what it would move, to ask first. Or {from_group,
-//                                             to}: a whole group into `to` (the merge: it gone, its folder `to`'s)
+//                                             to}: a whole group into `to` (the merge: it gone; nothing in the list
+//                                             moves)
 //
 // Each is the reader's own (the page's, the Sidebar's, the Launcher's, Groups': never an agent's), so what it does to
-// an actor or a group's folder is marked touched as it is done (marks/touched.ts, step 26): a folder renamed or moved,
-// actors moved (into another folder, group or task, or on their own) and the folder they go in -- as a new actor put
-// in the folder it was started in ("+") is.
+// an actor or a folder is marked touched as it is done (marks/touched.ts, step 26): a folder renamed or moved, actors
+// moved and the folder they go in -- as a new actor put in the folder it was started in ("+") is.
 import { quoted, textOf } from "../../shared/text.ts";
 import { FolderError, Mistake } from "../errors.ts";
-import type { FolderCalls } from "../calls.ts";
+import type { Changing } from "../calls.ts";
+import type { Groups } from "../groups.ts";
 import type { Tasks } from "../tasks.ts";
-import {
-  ALL,
-  ALONE,
-  APP_ITEM,
-  GROUP_NODE,
-  folderNode,
-  groupNamed,
-  groupNode,
-  kindOf,
-  markKey,
-  numberOf,
-  type Snapshot,
-} from "./nodes.ts";
+import { ALL, ALONE, APP_ITEM, folderNode, groupNamed, groupNode, kindOf, numberOf, type Snapshot } from "./nodes.ts";
+import { type Filing, within } from "./filing.ts";
 import { folderItem } from "../marks/touched.ts";
 
 type Row = Record<string, unknown>;
 
 export type TreeDeps = {
-  folders: FolderCalls;
+  changing: Changing;
+  filing: Filing;
+  groups: Groups;
   /** relationships.ts's taskChange: {gatherer, do, ...} */
   taskChange: (body: Row) => Promise<Row>;
   /** relationships.ts's title: {gatherer, title} */
   title: (body: Row) => Record<string, string>;
-  /** marks' hide: {gatherer, choice} */
+  /** marks' hide: {gatherer: the node's key, choice} */
   hide: (body: Row) => Record<string, string>;
   tasks: Tasks;
-  /** the tree as galaxia.db has it now */
+  /** the tree now, untied */
   nodes: () => Snapshot;
   /** the list's tree as the home gives it: {nodes, items, now} */
   tree: () => Promise<Row>;
-  /** the reader touched these items of `group` (marks/touched.ts): actors' channels, folders' "folder:<n>" */
+  /** the reader touched these items (marks/touched.ts): actors' channels, folders' "folder:<n>" */
   touch?: (group: string | null, items: string[]) => void;
   /** (step 35) the home's groups, by name (the agent layer's) */
   groupNames: () => Promise<string[]>;
-  /** (step 35) node `node`'s group setting kept as `group` (null: unset) */
+  /** (step 35) folder `node`'s group setting kept as `group` (null: unset) */
   keepGroup: (node: string, group: string | null) => void;
   /** (step 35) the group each of `items` is in now (an actor's, the agent layer's; an app window's, its instance's);
    * one not known: none */
   groupsOf: (items: readonly string[]) => Promise<Map<string, string>>;
-  /** (step 35) the actors and app windows ("app:<id>") of group `group` */
-  membersOf: (group: string) => Promise<string[]>;
   /** (step 35) the home's start group, the list's top's ([start] group) */
   startGroup: () => Promise<string>;
-  /** (step 35) folder `node` put under node `to`, its group setting `group` (nothing else of it changed) */
-  carry: (node: string, to: string, group: string) => void;
-  /** (step 35) each item put back under the node it was under, each task back where it was */
-  refile: (items: ReadonlyMap<string, string>, tasks: ReadonlyMap<string, string | null>) => void;
+  /** folder `node` closed (filing.ts's `close`, with the home and marks read now) -> the actors left open */
+  close: (node: string) => Promise<{ channel: string; why: string }[]>;
 };
 
-/** A node named in a call: its id; null for the list's top. Mistake for what names none. */
+/** A node named in a call: its id; null for the list's top. Mistake for what names none, or a group (no node). */
 export function nodeOf(value: unknown): string | null {
   const t = textOf(value).trim();
   if (!t || t === ALL) return null;
-  if (!kindOf(t)) throw new Mistake(`no node ${quoted(t)}: "group:<name>", "folder:<n>" or "task:<n>"`);
+  const k = kindOf(t);
+  if (!k) throw new Mistake(`no node ${quoted(t)}: "folder:<n>" or "task:<n>"`);
+  if (k === "group") throw new Mistake(`${quoted(t)}: a group is no place in the list (tree.regroup changes groups)`);
   return t;
 }
 
@@ -127,75 +112,61 @@ export class TreeCalls {
     return { ...got, ...extra, ...(await this.d.tree()) };
   }
 
-  /** The actors among `items` moved under `to` (null: none) touched, and the group's folder they went in. */
-  private touchMoved(s: Snapshot, items: readonly string[], to: string | null): void {
-    const into = to === null ? null : s.groupOf(to);
-    const fid = to === null ? null : this.folderAt(s, to);
-    const actors = items.filter((i) => !i.startsWith(APP_ITEM) && kindOf(i) === null);
-    this.d.touch?.(into, [...actors, ...(into !== null && fid !== null ? [folderItem(fid)] : [])]);
-  }
-
-  /** Folder `node` in `s`: [its group (null: a folder of groups), its number]. Mistake for a node not a folder's;
-   * FolderError for none there. */
-  private folder(s: Snapshot, node: string): [string | null, number] {
+  /** Folder `node` in `s`, checked: Mistake for a node not a folder's; FolderError for none there. */
+  private folder(s: Snapshot, node: string): string {
     if (kindOf(node) !== "folder") throw new Mistake(`${quoted(node)} is not a folder`);
-    if (!s.nodes.has(node)) throw new FolderError(`no folder ${quoted(node)}`);
-    return [s.groupOf(node), numberOf(node) as number];
+    if (s.nodes.get(node)?.kind !== "folder") throw new FolderError(`no folder ${quoted(node)}`);
+    return node;
   }
 
-  /** The folder a node in a group sits in: its number, a task's its parent's; null: the group's top. */
-  private folderAt(s: Snapshot, node: string): number | null {
-    const at = kindOf(node) === "task" ? (s.nodes.get(node)?.parent ?? null) : node;
-    return kindOf(at) === "folder" ? numberOf(at) : null;
+  /** Task `node` in `s`: its group; Mistake for none. */
+  private taskGroup(s: Snapshot, node: string): string {
+    const r = s.nodes.get(node);
+    if (kindOf(node) !== "task" || r?.kind !== "task" || !r.grp) throw new Mistake(`no task ${quoted(node)}`);
+    return r.grp;
+  }
+
+  /** The actors of `group` among `items` put under `to` touched, and the folder they went in. */
+  private touchMoved(s: Snapshot, group: string, items: readonly string[], to: string | null): void {
+    const at = to === null ? null : kindOf(to) === "task" ? (s.nodes.get(to)?.parent ?? null) : to;
+    const actors = items.filter((i) => !i.startsWith(APP_ITEM) && kindOf(i) === null);
+    this.d.touch?.(group, actors);
+    if (kindOf(at) === "folder") this.d.touch?.(null, [folderItem(numberOf(at) as number)]);
   }
 
   async make(a: Row): Promise<Row> {
     const kind = textOf(a.kind) || "folder";
     const parent = nodeOf(a.parent);
-    const s = this.d.nodes();
     if (kind === "group") {
-      if (parent !== null && this.folder(s, parent)[0] !== null)
-        throw new Mistake("a new group goes at the top, or in a folder of groups");
-      const got = await this.d.folders.groupChange({
-        do: "new",
-        name: a.name,
-        folder: parent === null ? null : numberOf(parent),
-      });
-      const made = got.made as { group?: string } | undefined;
-      return this.answer(got, { made: made?.group ? groupNode(made.group) : null });
+      if (parent !== null) throw new Mistake("a group is no place in the list: make it with no `parent`");
+      const made = await this.d.changing.made(() => this.d.groups.make(a.name), false);
+      return this.answer({}, { made: made.group ? groupNode(String(made.group)) : null });
     }
     if (kind !== "folder") throw new Mistake(`a node of kind ${quoted(kind)}? "folder" or "group"`);
     if (kindOf(parent) === "task") throw new Mistake("a task holds no folders");
-    const group = parent === null ? null : kindOf(parent) === "group" ? groupNamed(parent) : this.folder(s, parent)[0];
-    const at = parent !== null && kindOf(parent) === "folder" ? numberOf(parent) : null;
-    const got =
-      group === null
-        ? await this.d.folders.groupsFolderChange({ do: "new", name: a.name, parent: at })
-        : await this.d.folders.folderChange({ gatherer: group, do: "new", name: a.name, parent: at });
-    return this.answer(got, { made: typeof got.made === "number" ? folderNode(got.made) : null });
+    const n = await this.d.changing.made(() => this.d.filing.folders.make(a.name, parent), false);
+    return this.answer({}, { made: folderNode(n) });
   }
 
   async rename(a: Row): Promise<Row> {
-    const node = needed(a.node);
-    const s = this.d.nodes();
-    const kind = kindOf(node);
-    if (kind === "group") {
-      this.d.title({ gatherer: groupNamed(node), title: textOf(a.name) });
+    const raw = textOf(a.node).trim();
+    const group = groupNamed(raw);
+    if (group !== null) {
+      this.d.title({ gatherer: group, title: textOf(a.name) });
       return this.answer({});
     }
-    if (kind === "task") {
-      const group = s.groupOf(node);
-      if (group === null || !s.nodes.has(node)) throw new Mistake(`no task ${quoted(node)}`);
+    const node = needed(a.node);
+    const s = this.d.nodes();
+    if (kindOf(node) === "task") {
+      const g = this.taskGroup(s, node);
       return this.answer(
-        await this.d.taskChange({ gatherer: group, do: "rename", id: numberOf(node), to: textOf(a.name) }),
+        await this.d.taskChange({ gatherer: g, do: "rename", id: numberOf(node), to: textOf(a.name) }),
       );
     }
-    const [group, id] = this.folder(s, node);
-    if (group === null)
-      return this.answer(await this.d.folders.groupsFolderChange({ do: "rename", id, to: textOf(a.name) }));
-    const got = await this.d.folders.folderChange({ gatherer: group, do: "rename", id, to: textOf(a.name) });
-    this.d.touch?.(group, [folderItem(id)]);
-    return this.answer(got);
+    this.folder(s, node);
+    await this.d.changing.made(() => this.d.filing.folders.rename(node, a.name)); // (its label, a scope's)
+    this.d.touch?.(null, [folderItem(numberOf(node) as number)]);
+    return this.answer({});
   }
 
   async move(a: Row): Promise<Row> {
@@ -206,131 +177,50 @@ export class TreeCalls {
     if (!items.length && !nodes.length) throw new Mistake("move what? `items` or `nodes`");
     if (items.length && nodes.length) throw new Mistake("`items` or `nodes`, not both at once");
     const s = this.d.nodes();
+    if (to !== null && !s.nodes.has(to)) throw new Mistake(`no node ${quoted(to)}`);
+    if (plan) return {}; // no one's group changes: nothing to ask
     if (items.length) {
-      const got = await this.fileItems(s, textOf(a.group).trim(), items, to, plan); // (step 35: refiled, groups kept)
-      if (!plan) this.touchMoved(s, items, to);
+      const group = textOf(a.group).trim();
+      const got = await this.fileItems(s, group, items, to);
+      this.touchMoved(s, group, items, to);
       return got;
     }
     if (nodes.length > 1) throw new Mistake("one node at a time");
     const node = needed(nodes[0], "which node?");
-    if (kindOf(node) === "folder" && to !== null && s.groupOf(node) !== null && s.groupOf(node) !== s.groupOf(to))
-      return this.carryFolder(s, node, to, plan); // (step 35: another group's place, its actors' groups kept)
-    const got = await this.moveNode(s, node, to, plan);
-    if (!plan && kindOf(node) === "task") this.touchMoved(s, s.itemsIn(node), to);
-    else if (!plan && kindOf(node) === "folder" && s.groupOf(node) !== null)
-      this.d.touch?.(s.groupOf(node), [folderItem(numberOf(node) as number)]);
-    return got;
+    if (to !== null && kindOf(to) === "task") throw new Mistake("a task holds items, not folders or tasks");
+    if (kindOf(node) === "task") {
+      const g = this.taskGroup(s, node);
+      const got = await this.fileItems(s, g, s.itemsIn(node), to);
+      this.touchMoved(s, g, s.itemsIn(node), to);
+      return got;
+    }
+    this.folder(s, node);
+    await this.d.changing.made(() => this.d.filing.folders.move(node, to));
+    this.d.touch?.(null, [folderItem(numberOf(node) as number)]);
+    return this.answer({});
   }
 
-  /** The task item `item` of `group` is in: its id; null for none. */
-  private taskOf(group: string, item: string): number | null {
-    return this.d.tasks.taskOf(group, item);
-  }
-
-  /** (step 35) `keep`: folder `node` put under node `to` of another group, all in it with it, no one's group changed --
-   * the folder keeping the group it gave (its setting set to it where it had none, so what starts in it starts as
-   * before). Nothing to ask. */
-  private async carryFolder(s: Snapshot, node: string, to: string, plan: boolean): Promise<Row> {
-    if (plan) return {};
-    if (kindOf(to) === "task") throw new Mistake("a task holds items, not folders");
-    if (kindOf(to) !== "group" && !s.nodes.has(to)) throw new Mistake(`no node ${quoted(to)}`);
-    for (let at: string | null = to; at; at = s.nodes.get(at)?.parent ?? null)
-      if (at === node) throw new Mistake("a folder goes in another folder, not in itself");
-    const gave = s.nodes.get(node)?.grp ?? s.startGroup(node, await this.d.startGroup());
-    await this.d.folders.made(async () => this.d.carry(node, to, gave), true);
-    return this.answer({ carried: { node, to, group: gave } });
-  }
-
-  /** (step 35) `keep`: items of `group` put under node `to` whatever group it is in, each staying in its own -- the
-   * list's place apart from the group (a whole task with them, one moved without the rest of its task out of it).
-   * Within its own group: as moveItems files them. */
-  private async fileItems(s: Snapshot, group: string, items: string[], to: string | null, plan: boolean): Promise<Row> {
+  /** Items of `group` put under node `to` (null: the top), each keeping its group: into a task of their group,
+   * joining it; else filed there -- a task all of whose items move going with them, an item moved without the rest of
+   * its task out of it first. */
+  private async fileItems(s: Snapshot, group: string, items: string[], to: string | null): Promise<Row> {
     if (!group) throw new Mistake("whose items? `group`");
-    if (to === null) throw new Mistake("put them where? `to`: a folder, a task or a group's top");
-    if (kindOf(to) !== "group" && !s.nodes.has(to)) throw new Mistake(`no node ${quoted(to)}`);
-    if (s.groupOf(to) === group) return this.moveItems(s, group, items, to, plan);
-    if (plan) return {}; // no one's group changes: nothing to ask
-    if (kindOf(to) === "task") throw new Mistake("a task holds one group's items: regroup them first (tree.regroup)");
+    if (items.some((i) => kindOf(i) !== null))
+      throw new Mistake("a folder or task is a node: move it as one of `nodes`");
+    if (to !== null && kindOf(to) === "task") {
+      if (this.taskGroup(s, to) !== group)
+        throw new Mistake("a task holds one group's items: regroup them first (tree.regroup)");
+      const lead = s.itemsIn(to)[0] ?? null;
+      if (lead === null) throw new Mistake(`no task ${quoted(to)}`);
+      return this.answer(await this.d.taskChange({ gatherer: group, do: "add", to: lead, items }));
+    }
     const leaving = items.filter((i) => {
-      const t = this.taskOf(group, i);
+      const t = this.d.tasks.taskOf(group, i);
       return t !== null && !this.d.tasks.members(group, t).every((m) => items.includes(m));
     });
     if (leaving.length) await this.d.taskChange({ gatherer: group, do: "out", items: leaving });
-    const now = this.d.nodes();
-    const where = new Map<string, string>();
-    const tasks = new Map<string, string | null>();
-    for (const i of items) {
-      const n = now.items.get(i)?.node;
-      if (n && kindOf(n) === "task") tasks.set(n, to);
-      else where.set(i, to);
-    }
-    await this.d.folders.made(async () => this.d.refile(where, tasks), false);
+    await this.d.changing.made(() => this.d.filing.file(items, to));
     return this.answer({ filed: { group, items, to } });
-  }
-
-  private async moveItems(s: Snapshot, group: string, items: string[], to: string | null, plan: boolean): Promise<Row> {
-    if (!group) throw new Mistake("whose items? `group`");
-    if (items.some((i) => kindOf(i) === "group")) throw new Mistake("a group is a node: move it as one of `nodes`");
-    if (to === null) throw new Mistake("put them where? `to`: a folder, a task or a group's top");
-    if (kindOf(to) !== "group" && !s.nodes.has(to)) throw new Mistake(`no node ${quoted(to)}`);
-    if (s.groupOf(to) !== group) return this.fileItems(s, group, items, to, plan); // (another group's place: refiled)
-    const folder = this.folderAt(s, to);
-    const lead = kindOf(to) === "task" ? (s.itemsIn(to)[0] ?? null) : null;
-    if (plan) return {}; // no one's group changes: nothing to ask
-    if (lead !== null) return this.answer(await this.d.taskChange({ gatherer: group, do: "add", to: lead, items }));
-    // a task all of whose items move goes with them; an item moved without the rest of its task leaves it
-    const leaving = items.filter((i) => {
-      const t = this.taskOf(group, i);
-      return t !== null && !this.d.tasks.members(group, t).every((m) => items.includes(m));
-    });
-    if (leaving.length) await this.d.taskChange({ gatherer: group, do: "out", items: leaving });
-    return this.answer(await this.d.folders.folderChange({ gatherer: group, do: "file", channels: items, folder }));
-  }
-
-  private async moveNode(s: Snapshot, node: string, to: string | null, plan: boolean): Promise<Row> {
-    const kind = kindOf(node);
-    if (to !== null && kindOf(to) !== "group" && !s.nodes.has(to)) throw new Mistake(`no node ${quoted(to)}`);
-    if (kind === "task") {
-      const group = s.groupOf(node);
-      if (group === null || !s.nodes.has(node)) throw new Mistake(`no task ${quoted(node)}`);
-      return this.moveItems(s, group, s.itemsIn(node), to, plan);
-    }
-    if (to !== null && kindOf(to) === "task") throw new Mistake("a task holds items, not folders or groups");
-    if (kind === "folder") {
-      const [group, id] = this.folder(s, node);
-      const into = to === null ? null : s.groupOf(to);
-      const parent = to !== null && kindOf(to) === "folder" ? numberOf(to) : null;
-      if (group === null) {
-        if (to !== null && (into !== null || kindOf(to) !== "folder"))
-          throw new Mistake("a folder of groups goes at the top, or in another folder of groups");
-        if (plan) return {};
-        return this.answer(await this.d.folders.groupsFolderChange({ do: "move", id, parent }));
-      }
-      if (into === null)
-        throw new Mistake(
-          "a group's folder goes in a folder or at a group's top (tree.set_group's `move` changes a group)",
-        );
-      if (plan) return {}; // no one's group changes: nothing to ask
-      return this.answer(await this.d.folders.folderChange({ gatherer: group, do: "move", id, parent }));
-    }
-    if (kind !== "group") throw new Mistake(`no node ${quoted(node)}`);
-    const name = groupNamed(node) as string;
-    if (plan) return {};
-    if (to === null) {
-      const parent = s.nodes.get(node)?.parent ?? null;
-      if (parent === null) return this.answer({});
-      if (s.groupOf(parent) === null)
-        return this.answer(await this.d.folders.groupsFolderChange({ do: "file", gatherers: [name], folder: null }));
-      return this.answer(await this.d.folders.groupChange({ gatherer: name, do: "place", to: "", into: null }));
-    }
-    const into = s.groupOf(to);
-    if (into === null)
-      return this.answer(
-        await this.d.folders.groupsFolderChange({ do: "file", gatherers: [name], folder: this.folder(s, to)[1] }),
-      );
-    if (into === name) throw new Mistake("a group goes in another group's folder, not in its own");
-    const at = kindOf(to) === "folder" ? numberOf(to) : null;
-    return this.answer(await this.d.folders.groupChange({ gatherer: name, do: "place", to: into, into: at }));
   }
 
   async task(a: Row): Promise<Row> {
@@ -349,91 +239,74 @@ export class TreeCalls {
   }
 
   async remove(a: Row): Promise<Row> {
-    const [group, id] = this.folder(this.d.nodes(), needed(a.node));
-    return this.answer(
-      group === null
-        ? await this.d.folders.groupsFolderChange({ do: "delete", id })
-        : await this.d.folders.folderChange({ gatherer: group, do: "delete", id }),
-    );
+    const node = this.folder(this.d.nodes(), needed(a.node));
+    await this.d.changing.made(() => this.d.filing.folders.delete(node));
+    return this.answer({});
   }
 
-  /** A group's folder closed or open again (`doing`). */
+  /** A folder closed, its actors with it, or open again (`doing`). */
   async shut(a: Row, doing: "close" | "reopen"): Promise<Row> {
-    const [group, id] = this.folder(this.d.nodes(), needed(a.node));
-    if (group === null) throw new Mistake(`tree.${doing}: a group's folder (a folder of groups holds no actors)`);
-    return this.answer(await this.d.folders.folderChange({ gatherer: group, do: doing, id }));
+    const node = this.folder(this.d.nodes(), needed(a.node));
+    if (doing === "reopen") {
+      await this.d.changing.made(() => this.d.filing.folders.mark(node, false), false);
+      return this.answer({});
+    }
+    const left = await this.d.changing.made(() => this.d.close(node));
+    return this.answer(left.length ? { left } : {});
   }
 
   async hide(a: Row): Promise<Row> {
     const t = textOf(a.node).trim();
     const node = t === ALL ? ALL : needed(a.node);
-    this.d.hide({ gatherer: node === ALL ? ALL : markKey(this.d.nodes(), node), choice: textOf(a.choice) });
+    if (node !== ALL && !this.d.nodes().nodes.has(node)) throw new FolderError(`no node ${quoted(node)}`);
+    this.d.hide({ gatherer: node, choice: textOf(a.choice) });
     return this.answer({});
   }
 
-  /** (step 35) {node, group}: the group setting of folder or group `node` -- a group's name, ALONE, or none (null or
-   * "": unset) -- kept, every open page's list rung -> {set: {node, group}} and the tree. A group's own name is its
-   * setting unset. Mistake for a node that is neither, or an actor on its own's; FolderError for no such folder or
-   * group. Nothing is moved: what starts there from now on gets it. */
+  /** (step 35) {node, group}: folder `node`'s group setting -- a group's name, ALONE, or none (null or "": unset) --
+   * kept, every open page's list rung -> {set: {node, group}} and the tree. `move` (module doc): everything under it
+   * put in the group it gives then; `plan`: what that would move. Mistake for a node not a folder; FolderError for no
+   * such folder or group. */
   async setGroup(a: Row): Promise<Row> {
     const node = needed(a.node);
-    const kind = kindOf(node);
-    if (kind !== "folder" && kind !== "group")
-      throw new Mistake(`${quoted(node)} has no group setting: a folder or a group has one`);
-    const own = groupNamed(node);
-    if (own !== null && own.startsWith(ALONE)) throw new Mistake("an actor on its own has no group setting");
+    if (kindOf(node) !== "folder")
+      throw new Mistake(`${quoted(node)} has no group setting: a folder has one (the top's is the home's start group)`);
     const given = a.group === null || a.group === undefined ? "" : textOf(a.group).trim();
-    const group: string | null = given === "" || given === own ? null : given;
+    const group: string | null = given === "" ? null : given;
     if (group !== null && group !== ALONE && group.startsWith(ALONE))
       throw new Mistake(`${quoted(group)}: a group's name, or "${ALONE}" for on its own`);
     if (a.move) {
-      // what is under it now in the group it gives now, to go to the one it gives once set
       const s = this.d.nodes();
-      const top = await this.d.startGroup();
-      const was = s.startGroup(node, top);
-      const after = group ?? (own !== null ? own : s.startGroup(s.nodes.get(node)?.parent ?? null, top));
-      const inside = await this.under(s, node);
+      this.folder(s, node);
+      const after = group ?? s.startGroup(s.nodes.get(node)?.parent ?? null, await this.d.startGroup());
+      const inside = this.under(s, node);
       const groups = await this.d.groupsOf(inside);
-      const moving =
-        after === was
-          ? []
-          : inside.filter((i) => groups.get(i) === was && !(after === ALONE && i.startsWith(APP_ITEM)));
+      const moving = inside.filter(
+        (i) => groups.has(i) && groups.get(i) !== after && !(after === ALONE && i.startsWith(APP_ITEM)),
+      );
       if (a.plan) return moving.length ? this.regroupItems(moving, after, true) : { plans: [] };
-      const got = await this.setting(node, kind, own, group);
+      const got = await this.setting(node, group);
       if (moving.length) await this.regroupItems(moving, after, false);
       return this.answer({ ...got, moved: moving });
     }
-    return this.answer(await this.setting(node, kind, own, group));
+    return this.answer(await this.setting(node, group));
   }
 
-  /** The items under node `node`, at any depth: in it, in its folders, in their tasks; a group's, those at its top too
-   * (no row). */
-  private async under(s: Snapshot, node: string): Promise<string[]> {
-    const nodes = new Set([node]);
-    for (let grew = true; grew;) {
-      grew = false;
-      for (const n of s.nodes.values())
-        if (n.parent && nodes.has(n.parent) && !nodes.has(n.id) && n.kind !== "group") {
-          nodes.add(n.id);
-          grew = true;
-        }
-    }
-    const out = [...s.items.values()].filter((i) => nodes.has(i.node)).map((i) => i.item);
-    if (kindOf(node) === "group") {
-      // a group's own folder: its items with no row too (at its top)
-      const name = groupNamed(node) as string;
-      return [...new Set([...out, ...(await this.d.membersOf(name)).filter((i) => !s.items.has(i))])];
-    }
-    return out;
+  /** The items under folder `node`, at any depth: in it, in its folders, in their tasks. */
+  private under(s: Snapshot, node: string): string[] {
+    return [...s.items.values()]
+      .filter((i) => {
+        const at = kindOf(i.node) === "task" ? (s.nodes.get(i.node)?.parent ?? null) : i.node;
+        return at !== null && within(s, at, node);
+      })
+      .map((i) => i.item);
   }
 
-  /** The setting kept (setGroup's checks of the names first), every open page's list rung -> {set}. */
-  private async setting(node: string, kind: string, own: string | null, group: string | null): Promise<Row> {
-    return this.d.folders.made(async () => {
-      const names = await this.d.groupNames();
-      if (kind === "folder" && !this.d.nodes().nodes.has(node)) throw new FolderError(`no folder ${quoted(node)}`);
-      if (own !== null && !names.includes(own)) throw new FolderError(`no group ${quoted(own)}`);
-      if (group !== null && group !== ALONE && !names.includes(group))
+  /** The setting kept (the names checked first), every open page's list rung -> {set}. */
+  private async setting(node: string, group: string | null): Promise<Row> {
+    return this.d.changing.made(async () => {
+      if (!this.d.nodes().nodes.has(node)) throw new FolderError(`no folder ${quoted(node)}`);
+      if (group !== null && group !== ALONE && !(await this.d.groupNames()).includes(group))
         throw new FolderError(`no group ${quoted(group)}`);
       this.d.keepGroup(node, group);
       return { set: { node, group } };
@@ -441,10 +314,10 @@ export class TreeCalls {
   }
 
   /** (step 35) {items, to, plan?}: actors (channels) and app windows ("app:<id>") put in group `to` -- the agent
-   * layer's move from the group each is in, each kept where it is filed (a task moving whole: where it was) -- or, `to`
-   * "self:", each actor on its own, where it is. `plan`: what it would do, for the page to ask first -> {plans: [each
-   * group's: {from, actors, ...}]}. Else -> {regrouped: {to, actors, apps}} and the tree. Mistake: no items, an item
-   * no group holds, an app to be on its own. */
+   * layer's move from the group each is in, each kept where it is filed -- or, `to` "self:", each actor on its own,
+   * where it is. `plan`: what it would do, for the page to ask first -> {plans: [each group's: {from, actors, ...}]}.
+   * Else -> {regrouped: {to, actors, apps}} and the tree. Mistake: no items, an item no group holds, an app to be on
+   * its own. Or {from_group, to}: the merge (`mergeGroup`). */
   async regroup(a: Row): Promise<Row> {
     const to = textOf(a.to).trim();
     const from = a.from_group === undefined || a.from_group === null ? "" : textOf(a.from_group).trim();
@@ -461,20 +334,16 @@ export class TreeCalls {
   }
 
   /** (step 35) {from_group, to}: every actor and app window of group `from` put in `to` -- the agent layer's merge (its
-   * actors' history kept in the log as it was): `from` then gone from the list, its folder a folder of `to` named after
-   * it with everything in it -- where `from` is placed in a folder of `to`, there; else at `to`'s top. `plan`: what it
-   * would do, to ask first -> {merge: {from, to, into, folder, actors, before, apps}}. Else -> {merged} and the tree.
-   * Mistake: on its own on either side, the same group. */
+   * actors' history kept in the log as it was) -- `from` then gone; nothing in the list moves. `plan`: what it would
+   * do, to ask first -> {merge: {from, to, actors, before, apps, crew?}}. Else -> {merged} and the tree. Mistake: on
+   * its own on either side, the same group. */
   private async mergeGroup(from: string, to: string, plan: boolean): Promise<Row> {
     if (from.startsWith(ALONE) || to.startsWith(ALONE))
       throw new Mistake("an actor on its own is no group to merge: regroup it by its channel (`items`)");
     if (from === to) throw new Mistake("a group merges into another group, not into itself");
-    const s = this.d.nodes();
-    const at = s.nodes.get(groupNode(from))?.parent ?? null;
-    const into = at !== null && kindOf(at) === "folder" && s.groupOf(at) === to ? numberOf(at) : null;
-    const body = { gatherer: from, to, into };
-    if (plan) return { merge: await this.d.folders.groupChange({ ...body, do: "merge_plan" }) };
-    return this.answer(await this.d.folders.groupChange({ ...body, do: "merge" }));
+    if (plan) return { merge: await this.d.groups.mergePlan(from, to) };
+    const merged = await this.d.changing.made(() => this.d.groups.merge(from, to));
+    return this.answer({ merged });
   }
 
   private async regroupItems(items: readonly string[], to: string, plan: boolean): Promise<Row> {
@@ -495,31 +364,19 @@ export class TreeCalls {
       const plans: Row[] = [];
       for (const [g, its] of sources)
         plans.push(
-          to === ALONE
-            ? { from: g, to: ALONE, actors: its }
-            : { from: g, ...(await this.d.folders.groupChange({ gatherer: g, to, do: "plan", channels: its })) },
+          to === ALONE ? { from: g, to: ALONE, actors: its } : { from: g, ...(await this.d.groups.plan(g, to, its)) },
         );
       return { plans };
     }
-    const s = this.d.nodes();
-    const where = new Map<string, string>();
-    const tasks = new Map<string, string | null>();
-    for (const i of items) {
-      const n = s.items.get(i)?.node ?? groupNode(groups.get(i) as string); // (no row: at its group's top, kept there)
-      if (n.startsWith(GROUP_NODE + ALONE)) continue;
-      where.set(i, n);
-      if (kindOf(n) === "task") tasks.set(n, s.nodes.get(n)?.parent ?? null);
-    }
     const actors: string[] = [];
     const apps: string[] = [];
-    for (const [g, its] of sources) {
-      if (to === ALONE) {
-        for (const c of its) await this.d.folders.groupChange({ gatherer: g, do: "alone", channel: c, here: true });
-      } else await this.d.folders.groupChange({ gatherer: g, to, do: "move", channels: its });
-      for (const i of its) (i.startsWith(APP_ITEM) ? apps : actors).push(i);
-    }
-    if (to !== ALONE && (actors.length || apps.length))
-      await this.d.folders.made(async () => this.d.refile(where, tasks), false);
+    await this.d.changing.made(async () => {
+      for (const [g, its] of sources) {
+        if (to === ALONE) for (const c of its) await this.d.groups.alone(g, c);
+        else await this.d.groups.move(g, to, its);
+        for (const i of its) (i.startsWith(APP_ITEM) ? apps : actors).push(i);
+      }
+    });
     this.d.touch?.(to === ALONE ? null : to, actors);
     return this.answer({ regrouped: { to, actors, apps } });
   }

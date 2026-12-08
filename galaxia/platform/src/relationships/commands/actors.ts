@@ -6,34 +6,42 @@
 // of the agents it shows (application.ts: `marks`, `app_agents`) and where a new one goes (`place`, `placed`: here
 // `placeNew`, `fileNew`).
 //
-//     folders   the folders under the asker's node, each with the actors in it and the folders in it, and the actors at
-//               its top
-//     folder    a folder made (`new`), renamed (`rename`), put in another (`move`: of another group, `group`, its
-//               actors then sharing with it), made a group of its own (`split`) or deleted (`delete`: what was in it
-//               moved up into the folder it was in) -- each named by its path (`Harnesses/Codex`)
-//     move      actors put in a folder (made if new), or at the group's top -- or into another group's (`group`)
-//     save      an actor saved for later, as the bookmark in the list saves one (marks/) -- and put in a folder, if
-//               one is named (made if new), or at the group's top (`unfiled`); `unsave`, no longer saved (it stays
-//               where it is)
-//     alone     an actor taken out of every group, its group of one at the list's top
+// Since S2 of step 35's untie the list is one tree of folders, whatever the groups of what is filed in them: a group is
+// no place in it (who shares context with whom: the agent layer's). The asker names a folder by its PATH from its
+// ROOT: a coordinator agent over a folder, from its folder down; everyone else -- an actor, a coordinator agent over a
+// group or over everything -- from the list's top. There is no group in a path.
+//
+//     folders   the folders under the asker's root as one tree, each with the actors in it the asker reaches (open
+//               or saved, the latest first; the closed counted; each saying its group) and the folders in it, and
+//               those at the root's top
+//     folder    a folder made (`new`), renamed (`rename`), put in another (`move`; `group`: then everything in it put
+//               in that group, tree.set_group's `move`), given a group of its own (`split`: a new group named after
+//               it, its setting, everything in it put there) or deleted (`delete`: what was in it moved up) -- each
+//               named by its path (`Harnesses/Codex`)
+//     move      actors, of any groups, put in a folder (made if new), or at the root's top; `group`: also put in that
+//               group (groups.ts's `move`, from each one's), each staying where it is filed
+//     save      an actor saved for later, as the bookmark in the list saves one (marks/, per group) -- and put in a
+//               folder, if one is named (made if new), or at the root's top (`unfiled`); `unsave`, no longer saved
+//     alone     an actor taken out of every group (groups.ts's `alone`): on its own, staying where it is filed
 //     placeNew, fileNew   where a new actor an agent starts goes (`galaxia actors new`, the agent layer's): in the
-//               folder at the path `folder` if given (made if new; from the asker's node down, a coordinator agent's)
-//               -- a coordinator agent over a folder's, in its folder -- in the asker's group, a coordinator agent's
-//               above groups: `group`, or the one its path starts with; then, started, filed there
+//               folder at the path `folder` if given (made if new); else a folder's coordinator agent's folder, an
+//               actor's own (where it is filed), anyone else's the top -- in the asker's group (`startGroupFor`);
+//               then, started, filed there
 //     placeSubagent, fileSubagent   the same for a subagent (`--subagent`, step 26: leads.ts): a coordinator agent's
 //               where any of its actors goes; any other asker made the lead of a folder of its own first, then as a
 //               coordinator agent over that folder -- its subagents there, or in the folder at the path `folder` in it
 //
-// A coordinator agent is over a node of the list (tree.ts): it names a folder by its path from its node down, and
-// moves and files actors under it alone. Each change is made whole (`changing`), the coordinator agents' scopes set
-// after it (coordinators.ts's `follow`), and every open page's list rung (`ring`). A refusal is a FolderError, in the
-// words the command prints.
+// A coordinator agent moves and files only the actors its scope reaches, and only under its root. Each change is made
+// whole (`whole`), the coordinator agents' scopes set after it (coordinators.ts's `follow`), and every open page's
+// list rung (`ring`); a folder's group setting with what is in it moved (`folder split`, `folder move --group`) is
+// tree.set_group's, after the change, outside it (the tree's calls take the hold themselves). A refusal is a
+// FolderError, in the words the command prints.
 //
 //     answer(actor, op, body)    the answer to one `galaxia actors <op>` of the list's folders' (the rest is the
 //                                agent layer's: the command asks the agent service itself)
 //     treeText(actor, where)     platform_ls (the gateway's tool), `galaxia tasks`: one place of the list
-import type { Marks } from "../../interfaces/relationships.ts";
-import { asText, textOf } from "../../shared/text.ts";
+import type { Marks, SavedMarks } from "../../interfaces/relationships.ts";
+import { asText, quoted, textOf } from "../../shared/text.ts";
 import { truthy } from "../../shared/arguments.ts";
 import { folders, treeText } from "./ls.ts";
 import type { Agents, Row } from "../agent_calls.ts";
@@ -42,11 +50,11 @@ import type { Tasks } from "../tasks.ts";
 import type { CoordinatorOver } from "../titles.ts";
 import type { Whole } from "../calls.ts";
 import type { Coordinators } from "../coordinators.ts";
-import type { Groups } from "../groups.ts";
+import { type Groups, isAlone } from "../groups.ts";
 import type { Leads } from "../leads.ts";
-import { folderName, folderPath, type InGroups, pathNames, TOP, trimSlashes } from "../tree/group_folders.ts";
-import type { GroupTree } from "../tree/storage.ts";
-import { aboveGroups, ALONE, kind, nodeOf, type Tree } from "../tree/walk.ts";
+import { type Filing, filedIn, folderName, isTop, lookUp, pathNames, pathOf } from "../tree/filing.ts";
+import { ALONE, folderNode, numberOf, type Snapshot } from "../tree/nodes.ts";
+import { kind, nodeOf, type Tree } from "../tree/walk.ts";
 
 export const OWN = ["folders", "folder", "move", "save", "unsave", "alone"];
 export const CLOSED = "closed";
@@ -72,9 +80,19 @@ export function keptAs(a: Row, keys: Record<string, unknown>): string | null {
   return channel in keys ? channel : started && started in keys ? started : null;
 }
 
+/** The item the actor `a` is filed as in `s` (its channel, else the one it was started under); null: filed nowhere
+ * (at the list's top). */
+export function itemOf(s: Snapshot, a: Row): string | null {
+  const channel = String(a.channel);
+  const started = a.started_as ? String(a.started_as) : null;
+  return s.items.has(channel) ? channel : started && s.items.has(started) ? started : null;
+}
+
 export type Deps = {
   agents: Agents;
-  inGroups: InGroups;
+  filing: Filing;
+  /** the home's start group, the list's top's ([start] group) */
+  startGroup: () => Promise<string>;
   groups: Groups;
   coordinators: Coordinators;
   tasks: Tasks;
@@ -85,6 +103,8 @@ export type Deps = {
   appInstances: (group: string) => AppInstance[];
   /** where subagents go, and how long (leads.ts) */
   leads: Leads;
+  /** tree.set_group (tree/calls.ts): a folder's group setting, `move`: everything in it put in that group */
+  tree: { setGroup(a: Row): Promise<Row>; regroup(a: Row): Promise<Row> };
 };
 
 /** Who asks, and what it can name (the agent layer's `reach`), with the list's tree: its group `g`, itself `me`, the
@@ -116,101 +136,121 @@ export class Asker {
     return sc;
   }
 
-  foldersOf(g: string): GroupTree {
-    return this.tree.foldersOf(g);
+  /** The list's tree now. */
+  read(): Snapshot {
+    return this.d.filing.read();
   }
 
-  // ---- what is kept of a group's actors
+  // ---- folders, as the asker names them: from its root down
 
-  /** [{channel: when saved}, {channel: its folder's path}] of `g`'s actors. */
-  kept(g: string): [Record<string, string>, Record<string, string | null>] {
-    const tree = this.d.inGroups.of(g);
-    const paths: Record<string, string | null> = {};
-    for (const [c, fid] of Object.entries(tree.filed)) paths[c] = folderPath(tree, fid);
-    return [this.d.marks.saved()[g] ?? {}, paths];
+  /** The folder the asker names folders from (module doc): a folder's coordinator agent's, its folder; anyone else's,
+   * the list's top (null). FolderError for a folder no longer there. */
+  root(): string | null {
+    const f = kind(this.node) === "folder" ? this.tree.folderOf(this.node) : null;
+    if (f === null) return null;
+    if (this.read().nodes.get(f)?.kind !== "folder") throw new FolderError("your folder is no longer there");
+    return f;
   }
 
-  /** The agent `a` as `galaxia actors` shows it (the agent layer's view), with -- `keptOf`, its group's (`kept`) --
-   * whether it is saved, and the path of its folder. */
-  view(a: Row, keptOf?: [Record<string, string>, Record<string, string | null>]): Row {
+  /** The folder at the path `where` from the root (TOP: the root itself) -> its node, null for the top; FolderError for
+   * none. */
+  find(where: string): string | null {
+    return this.d.filing.find(String(where || ""), this.root());
+  }
+
+  /** `find`, the folders of the path not there made. */
+  findOrMake(where: string): string | null {
+    return this.d.filing.findOrMake(String(where || ""), this.root());
+  }
+
+  /** The deepest folder of the path `where` from the root that is there now (the root for none): what a folder still
+   * to be made there would start in. */
+  reached(where: string): string | null {
+    const s = this.read();
+    let at = this.root();
+    if (isTop(where)) return at;
+    for (const part of pathNames(where)) {
+      const hit = lookUp(s, part, at);
+      if (hit === undefined || hit === null) break;
+      at = hit;
+    }
+    return at;
+  }
+
+  /** The folder a change names by its path (`folder rename|move|split|delete`): never the root, which no change
+   * names -- a folder's coordinator agent's own folder is the user's to change. */
+  changed(where: string): string {
+    const root = this.root();
+    const node = this.find(where);
+    if (node === null) throw new FolderError("which folder? Give its path, as `galaxia actors folders` lists it");
+    if (node === root) throw new FolderError("that is your own folder: only the user changes it");
+    return node;
+  }
+
+  /** Where the asker itself is: a folder's coordinator agent, its folder; an actor, the folder it is filed in (null:
+   * the top); anyone else, the top. */
+  ownPlace(): string | null {
+    if (kind(this.node) === "folder") return this.root();
+    if (this.node !== null) return null;
+    const s = this.read();
+    return filedIn(s, itemOf(s, this.me));
+  }
+
+  /** Folder `node`'s path as the asker names it: from its root down; null for the root, or the top. One not under its
+   * root (a lead filed outside its folder): its path from the list's top. */
+  shownPath(s: Snapshot, node: string | null): string | null {
+    if (node === null) return null;
+    const root = kind(this.node) === "folder" ? this.tree.folderOf(this.node) : null;
+    const rel = pathOf(s, node, root);
+    return (rel ?? pathOf(s, node)) || null;
+  }
+
+  // ---- groups
+
+  /** The group `ref` names, by its name, else its title (whatever its case). FolderError for none. */
+  groupNamed(ref: string): string {
+    const r = String(ref || "").trim();
+    const names = this.tree.groups;
+    if (names.includes(r)) return r;
+    const low = r.toLowerCase();
+    const found = names.filter((n) => n.toLowerCase() === low || this.tree.title(n).toLowerCase() === low);
+    if (found.length === 1) return found[0];
+    if (found.length > 1) throw new FolderError(`${quoted(r)} names several groups: ${found.join(", ")}`);
+    throw new FolderError(`no group ${quoted(r)}: \`galaxia groups\` lists them`);
+  }
+
+  /** The group a new actor the asker starts at node `at` joins (`given`: the one it names): its own -- which the agent
+   * layer holds every asker to (its `_group_for`) -- but a coordinator agent's on its own (over everything): the one
+   * it names, else what starts at `at` gets (the folder's group setting, the home's start group at the top).
+   * FolderError for another group named, or none to be had. */
+  async startGroupFor(at: string | null, given: string | null): Promise<string> {
+    const named = String(given || "").trim();
+    if (this.node === null || !isAlone(this.g)) {
+      if (named && named !== this.g && this.groupNamed(named) !== this.g)
+        throw new FolderError(`${named} is not your group: an actor you start joins yours, ${this.g}`);
+      return this.g;
+    }
+    let g = named ? this.groupNamed(named) : this.read().startGroup(at, "");
+    if (!named && !g) g = await this.d.startGroup().catch(() => "");
+    if (!g || g === ALONE || !this.tree.groups.includes(g))
+      throw new FolderError(
+        "which group? You are over several: give one (`--group`, or a folder whose group setting names one) -- " +
+          (this.tree.groups.join(", ") || "none"),
+      );
+    return g;
+  }
+
+  // ---- what is shown of an actor
+
+  /** The agent `a` as `galaxia actors` shows it (the agent layer's view), with its group, whether it is saved (in its
+   * group's marks, `saved`: read now if not given) and the path of its folder as the asker names it (`s`). */
+  view(a: Row, s: Snapshot, saved?: SavedMarks): Row {
     const v: Row = {};
     for (const [k, x] of Object.entries(a)) if (k !== "started_as" && k !== "coordinator") v[k] = x;
-    if (!keptOf) return v;
-    const filed = keptAs(a, keptOf[1]);
-    return { saved: keptAs(a, keptOf[0]) !== null, folder: filed ? keptOf[1][filed] : null, ...v };
-  }
-
-  // ---- folders, as a coordinator agent names them: from its node down
-
-  /** [the group, the folder's path in it from its top; "" its top] that `path` names: an actor's, and a group's
-   * coordinator agent's, from the group's top; a folder's coordinator agent's, from its folder down ("" or `top`: its
-   * folder); one above groups', starting with the group's name (or in `group`). */
-  where(path: string, group: string | null = null): [string, string] {
-    const p = trimSlashes(String(path || "").trim());
-    const top = TOP.includes(p.toLowerCase());
-    const k = kind(this.node);
-    if (this.node === null || k === "group") {
-      const g = (this.node ? this.tree.groupOf(this.node) : null) || this.g;
-      if (group && group !== g) throw new FolderError(`${group} is not your group: name a folder of ${g}`);
-      return [g, top ? "" : p];
-    }
-    if (k === "folder") {
-      const g = this.tree.groupOf(this.node);
-      if (g === null) throw new FolderError("your folder is no longer there");
-      if (group && group !== g)
-        throw new FolderError(`${group} is not the group of your folder: name a folder inside yours`);
-      const base = folderPath(this.foldersOf(g), this.tree.folderId(this.node)) ?? "";
-      return [g, top ? base : `${base}/${p}`];
-    }
-    const reads = this.tree.reads(this.node);
-    let g: string;
-    let rest: string;
-    if (group) [g, rest] = [group, p];
-    else {
-      const at = p.indexOf("/");
-      [g, rest] = at < 0 ? [p, ""] : [p.slice(0, at), p.slice(at + 1)];
-    }
-    if (!reads.includes(g))
-      throw new FolderError(
-        "which group? Above groups a folder's path starts with its group's name: one of " +
-          (reads.join(", ") || "none"),
-      );
-    return [g, TOP.includes(rest.replace(/^\/+|\/+$/g, "").toLowerCase()) ? "" : rest];
-  }
-
-  /** A folder's path in `g` as the asker names it (`where`'s reverse); null for its top. */
-  shownPath(g: string, path: string | null | undefined): string | null {
-    if (!path) return aboveGroups(this.node) ? g : null;
-    const k = kind(this.node);
-    if (k === "folder") {
-      const base = folderPath(this.foldersOf(g), this.tree.folderId(this.node as string)) ?? "";
-      if (path.toLowerCase().startsWith(`${base.toLowerCase()}/`)) return path.slice(base.length + 1) || null;
-      return path === base ? null : path;
-    }
-    if (aboveGroups(this.node)) return `${g}/${path}`;
-    return path;
-  }
-
-  /** [its group, the folder's id] of the folder at the path `where`, as the asker names it -- never its own folder,
-   * nor a group's top, which no change names. */
-  folderAtScope(where: string): [string, number] {
-    const [g, path] = this.where(where);
-    if (kind(this.node) === "folder" && path === this.where("")[1])
-      throw new FolderError("that is your own folder: only the user changes it");
-    return [g, this.folderAt(g, path)];
-  }
-
-  /** The folder at the path `where` -- not the top, which no change names. */
-  folderAt(group: string, where: string): number {
-    const fid = this.d.inGroups.find(group, where);
-    if (fid === null) throw new FolderError("which folder? Give its path, as `galaxia actors folders` lists it");
-    return fid;
-  }
-
-  shown(a: Row, g: string): Row {
-    const v = this.view(a, this.kept(g));
-    if (this.node && v.folder) v.folder = this.shownPath(g, v.folder as string);
-    return v;
+    const g = String(a.group || this.g);
+    const marks = (saved ?? this.d.marks.saved())[g] ?? {};
+    const filed = filedIn(s, itemOf(s, a));
+    return { saved: keptAs(a, marks) !== null, folder: this.shownPath(s, filed), ...v, group: g };
   }
 }
 
@@ -220,42 +260,37 @@ export class ActorCalls {
     this.d = d;
   }
 
-  private filed(group: string): Record<string, number> {
-    return this.d.inGroups.of(group).filed;
-  }
-
   /** The agent `ref` names for the asker, never a coordinator agent (the agent layer's `actors_find`). */
   private find(actor: string, ref: string): Promise<Row> {
     return this.d.agents.actorsFind(ref, true, actor || null);
   }
 
-  /** The actor `ref` saved for later -- put in `folder` too if one is named (made if new), at the top of the asker's
-   * node if `unfiled`, else left where it is. */
+  /** The item to file the actor `a` as: the one it is filed as, else its channel. */
+  private item(a: Row): string {
+    return itemOf(this.d.filing.read(), a) || String(a.channel);
+  }
+
+  /** The actor `ref` saved for later -- put in `folder` too if one is named (made if new), at the asker's root's top
+   * if `unfiled`, else left where it is. */
   async save(sc: Asker, actor: string, ref: string, folder: string | null = null, unfiled = false): Promise<Row> {
     const a = await this.find(actor, ref);
-    const g = (a.group as string) || sc.g;
-    let target: number | null = null;
-    if (folder || unfiled) {
-      const [fg, where] = sc.where(folder || "", aboveGroups(sc.node) && !folder ? g : null);
-      if (fg !== g) throw new FolderError(`${folder} is a folder of ${fg}, not of ${g}: move it there first`);
-      target = where ? this.d.inGroups.findOrMake(g, where) : null;
-    }
+    const g = String(a.group || sc.g);
+    const target = folder ? sc.findOrMake(folder) : unfiled ? sc.root() : undefined;
     this.d.marks.choose(g, keptAs(a, this.d.marks.saved()[g] ?? {}) || String(a.channel), true);
-    if (folder || unfiled) this.d.inGroups.file(g, [keptAs(a, this.filed(g)) || String(a.channel)], target);
-    return { actor: sc.shown(a, g) };
+    if (target !== undefined) this.d.filing.file([this.item(a)], target);
+    return { actor: sc.view(a, this.d.filing.read()) };
   }
 
   async unsave(sc: Asker, actor: string, ref: string): Promise<Row> {
     const a = await this.find(actor, ref);
-    const g = (a.group as string) || sc.g;
+    const g = String(a.group || sc.g);
     this.d.marks.choose(g, keptAs(a, this.d.marks.saved()[g] ?? {}) || String(a.channel), false);
-    return { actor: sc.shown(a, g) };
+    return { actor: sc.view(a, this.d.filing.read()) };
   }
 
-  /** The actors `refs` put in the folder at the path `folder` (made if new), or at the top (none, or TOP) -> {actors,
-   * folder (its path; null: the top)}. `group`, another group: into its folder, the actors then sharing with it
-   * (groups.ts's `move`, each one's task with it) -> {..., group}. A coordinator agent names the folder from its node
-   * down, and moves actors under it alone, to a folder under it. */
+  /** The actors `refs`, of any groups, put in the folder at the path `folder` (made if new), or at the root's top
+   * (none, or TOP) -> {actors, folder (its path; null: the top)}. `group`: each then put in that group too (groups.ts's
+   * `move`, from each one's own; its task with it), staying where it is filed -> {..., group}. */
   async move(
     sc: Asker,
     actor: string,
@@ -270,146 +305,135 @@ export class ActorCalls {
       byChannel.set(String(a.channel), a);
     }
     const found = [...byChannel.values()];
-    const froms = new Set(found.map((a) => (a.group as string) || sc.g));
-    if (froms.size > 1) throw new FolderError("those actors are in different groups: move each group's apart");
-    const g = [...froms][0];
-    let to: string;
-    let where: string;
-    if (group && group !== g && !aboveGroups(sc.node))
-      [to, where] = [group, folder || ""]; // into another group:
-    //                                                                                           only when the user asks
-    else [to, where] = sc.where(folder || "", aboveGroups(sc.node) ? group : null);
-    const { inGroups } = this.d;
-    if (to !== g) {
-      const target = (await this.d.agents.groupNames()).includes(to) && where ? inGroups.findOrMake(to, where) : null;
-      const moved = await this.d.groups.move(
-        g,
-        to,
-        found.map((a) => String(a.channel)),
-        null,
-        target,
-      );
-      const keptOf = sc.kept(to);
-      const movedActors = (moved.actors ?? []) as string[];
-      const views = found.filter((a) => movedActors.includes(String(a.channel))).map((a) => sc.view(a, keptOf));
-      return { actors: views, folder: sc.shownPath(to, folderPath(inGroups.of(to), target)), group: to };
-    }
-    const target = where ? inGroups.findOrMake(g, where) : null;
-    const filed = this.filed(g);
-    inGroups.file(
-      g,
-      found.map((a) => keptAs(a, filed) || String(a.channel)),
+    const to = group ? sc.groupNamed(group) : null; // (checked before anything is changed)
+    const target = sc.findOrMake(folder || "");
+    this.d.filing.file(
+      found.map((a) => this.item(a)),
       target,
     );
-    const keptOf = sc.kept(g);
+    const moved = new Set<string>();
+    if (to !== null) {
+      const from = new Map<string, string[]>();
+      for (const a of found) {
+        const g = String(a.group || sc.g);
+        if (g !== to) from.set(g, [...(from.get(g) ?? []), String(a.channel)]);
+      }
+      for (const [g, channels] of [...from.entries()].sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0))) {
+        const got = await this.d.groups.move(g, to, channels);
+        for (const c of (got.actors ?? []) as unknown[]) moved.add(String(c));
+      }
+    }
+    const s = this.d.filing.read();
+    const saved = this.d.marks.saved();
     return {
-      actors: found.map((a) => sc.view(a, keptOf)),
-      folder: sc.shownPath(g, folderPath(inGroups.of(g), target)),
+      actors: found.map((a) => sc.view(moved.has(String(a.channel)) ? { ...a, group: to } : a, s, saved)),
+      folder: sc.shownPath(s, target),
+      ...(to !== null ? { group: to } : {}),
     };
   }
 
   /** The actor `ref` taken out of every group (groups.ts's `alone`): it works on its own, sharing context with no one,
-   * and no one with it -> {actor, group}. */
+   * and no one with it, staying where it is filed -> {actor, group}. */
   async alone(sc: Asker, actor: string, ref: string): Promise<Row> {
     const a = await this.find(actor, ref);
-    const g = (a.group as string) || sc.g;
+    const g = String(a.group || sc.g);
     const made = await this.d.groups.alone(g, String(a.channel));
-    return { actor: sc.view(a, sc.kept(g)), group: made.group };
+    return { actor: sc.view({ ...a, group: made.group ?? g }, this.d.filing.read()), group: made.group };
   }
 
-  /** The folders under the asker's node as a tree (ls.ts's `folders`). */
+  /** The folders under the asker's root as a tree (ls.ts's `folders`). */
   folders(sc: Asker): Row {
     return folders(this.d, sc);
   }
 
-  /** A folder, by its path (from the asker's node down), made (`new`: the folders of its path not there made too),
-   * renamed (`rename`: `to` its new name), put in another (`move`: `to` the other's path; none, or TOP: the top -- of
-   * `group`, another group, the folder's actors then sharing with it), made a group of its own (`split`) or deleted
-   * (`delete`) -> what `folders` says, after, and what was done. */
+  /** A folder, by its path from the asker's root, made (`new`: the folders of its path not there made too), renamed
+   * (`rename`: `to` its new name), put in another (`move`: `to` the other's path; none, or TOP: the root's top),
+   * given a group of its own (`split`) or deleted (`delete`) -> [what was done, and -- `split`, and `move` with
+   * `group` -- the group setting to give it then, everything in it put there (tree.set_group's `move`, outside this
+   * change)]. */
   async folder(
     sc: Asker,
-    actor: string,
     doing: string,
     name: string,
     to = "",
     group: string | null = null,
-  ): Promise<Row> {
+  ): Promise<[Row, { node: string; group: string } | null]> {
     if (!["new", "rename", "move", "split", "delete"].includes(doing))
       throw new FolderError("`galaxia actors folder` new, rename, move, split or delete?");
+    if (isTop(name)) throw new FolderError("which folder? Give its path, as `galaxia actors folders` lists it");
     const shownName = pathNames(name).join("/");
-    const { inGroups, groups } = this.d;
-    if (doing === "new") {
-      const [g, where] = sc.where(name);
-      inGroups.findOrMake(g, where);
-      return { ...this.folders(await Asker.of(this.d, actor)), done: doing, name: shownName };
-    }
-    const [g, fid] = sc.folderAtScope(name);
-    const across = doing === "split" || (doing === "move" && group && group !== g);
-    if (across) {
-      let done: Row;
-      if (doing === "split") {
-        const made = await groups.split(g, fid);
-        done = { done: doing, name: shownName, group: made.group };
-      } else {
-        const target =
-          (await this.d.agents.groupNames()).includes(group as string) && !TOP.includes((to || "").trim().toLowerCase())
-            ? inGroups.findOrMake(group as string, to || "")
-            : null;
-        await groups.move(g, group as string, [], fid, target);
-        done = {
-          done: doing,
-          name: shownName,
-          group,
-          to: folderPath(inGroups.of(group as string), target),
-        };
-      }
-      return { ...this.folders(await Asker.of(this.d, actor)), ...done };
-    }
+    const { filing, groups } = this.d;
     const done: Row = { done: doing, name: shownName };
+    if (doing === "new") {
+      sc.findOrMake(name);
+      return [done, null];
+    }
+    const node = sc.changed(name);
     if (doing === "rename") {
-      inGroups.rename(g, fid, to);
+      filing.folders.rename(node, to);
       done.to = folderName(to);
-    } else if (doing === "move") {
-      const [tg, where] = sc.where(to || "");
-      if (tg !== g) throw new FolderError(`${to} is in ${tg}: --group ${tg} moves a folder into another group`);
-      const dest = where ? inGroups.find(g, where) : null;
-      inGroups.move(g, fid, dest);
-      done.to = sc.shownPath(g, folderPath(inGroups.of(g), dest));
-    } else inGroups.delete(g, fid);
-    return { ...this.folders(await Asker.of(this.d, actor)), ...done };
+      return [done, null];
+    }
+    if (doing === "delete") {
+      filing.folders.delete(node);
+      return [done, null];
+    }
+    if (doing === "split") {
+      const made = await groups.make(filing.read().nodes.get(node)?.name ?? shownName);
+      const g = String(made.group);
+      return [
+        { ...done, group: g },
+        { node, group: g },
+      ];
+    }
+    const into = group ? sc.groupNamed(group) : null; // (checked before anything is changed)
+    const dest = sc.find(to || "");
+    filing.folders.move(node, dest);
+    done.to = sc.shownPath(filing.read(), dest);
+    return into === null
+      ? [done, null]
+      : [
+          { ...done, group: into },
+          { node, group: into },
+        ];
   }
 
   /** Where a new actor the agent `actor` starts goes (module doc; the agent layer's `actors_new` asks it, as the
-   * application's `place`): {group, folder: the id of the folder at the path `folder` (made if new), or the asker's
-   * own a folder's coordinator agent's; null: none}. FolderError for a folder or group the asker may not name. */
+   * application's `place`): {group, folder: the number of the folder at the path `folder` (made if new), else of the
+   * asker's own place; null: the top}. FolderError for a group the asker may not name. */
   async placeNew(actor: string, folder: string | null, group: string | null): Promise<Row> {
     const sc = await Asker.of(this.d, actor);
-    const [g, where] = sc.where(String(folder || ""), String(group || "") || null);
-    if (!where) return { group: g, folder: null };
-    return this.d.whole.run(() => ({ group: g, folder: this.d.inGroups.findOrMake(g, where) }));
+    const path = String(folder || "").trim();
+    if (!path) {
+      const at = sc.ownPlace();
+      return { group: await sc.startGroupFor(at, group), folder: numberOf(at) };
+    }
+    const g = await sc.startGroupFor(sc.reached(path), group); // (before any folder is made)
+    return this.d.whole.run(() => ({ group: g, folder: numberOf(sc.findOrMake(path)) }));
   }
 
   /** The new actor `channel` the agent `actor` started filed in the folder `target` (`placeNew`'s), the coordinator
    * agents' scopes following, every open page told -> {saved, folder: its path as the asker names it}. */
   async fileNew(actor: string, group: string, target: number, channel: string): Promise<Row> {
     await this.d.whole.run(async () => {
-      this.d.inGroups.file(group, [channel], target);
+      this.d.filing.file([channel], folderNode(target));
       await this.d.coordinators.follow();
     });
     this.d.ring();
     const sc = await Asker.of(this.d, actor);
-    const keptOf = sc.kept(group);
-    let folder = keptOf[1][channel] ?? null;
-    if (folder && sc.node) folder = sc.shownPath(group, folder);
-    return { saved: keptAs({ channel }, keptOf[0]) !== null, folder };
+    const s = this.d.filing.read();
+    return {
+      saved: keptAs({ channel }, this.d.marks.saved()[group] ?? {}) !== null,
+      folder: sc.shownPath(s, filedIn(s, channel)),
+    };
   }
 
-  /** Where a subagent the agent `actor` starts goes (module doc; leads.ts): {group, folder (its id; null: the group's
+  /** Where a subagent the agent `actor` starts goes (module doc; leads.ts): {group, folder (its number; null: the
    * top), lead?: {folder: its path} -- the asker made the lead of that folder now}. A coordinator agent's as any actor
    * it starts (`placeNew`); any other asker, the lead of a folder of its own first (leads.ts's `make`), which a lead
    * whose folder the reader deleted is again -- then as that folder's coordinator agent. The lead's folder held till
-   * the subagent is filed (`fileSubagent`). FolderError: an actor on its own (no folder holds one), or a folder or
-   * group the asker may not name. */
+   * the subagent is filed (`fileSubagent`). FolderError: an actor on its own (it shares its work with no one, so it
+   * leads no folder), or a group the asker may not name. */
   async placeSubagent(actor: string, folder: string | null, group: string | null): Promise<Row> {
     return this.d.whole.run(async () => {
       const sc = await Asker.of(this.d, actor);
@@ -417,9 +441,9 @@ export class ActorCalls {
       let lead: Row | null = null;
       const gone = kind(sc.node) === "folder" && sc.tree.path(sc.node) === null && this.d.leads.isLead(me);
       if (sc.node === null || gone) {
-        if (sc.g.startsWith(ALONE))
+        if (isAlone(sc.g))
           throw new FolderError(
-            "you are an actor on its own, in no group: a subagent goes in a folder of your group -- ask the user " +
+            "you are an actor on its own, in no group: a subagent shares its starter's group -- ask the user " +
               "to put you in one, or start an actor without --subagent",
           );
         const filedAs = [me, ...(sc.me.started_as ? [String(sc.me.started_as)] : [])];
@@ -428,23 +452,23 @@ export class ActorCalls {
         sc.tree = await this.d.coordinators.tree();
         lead = { folder: made.path };
       }
-      const [g, where] = sc.where(String(folder || ""), String(group || "") || null);
-      const fid = where ? this.d.inGroups.findOrMake(g, where) : null;
+      const path = String(folder || "").trim();
+      const g = await sc.startGroupFor(path ? sc.reached(path) : sc.ownPlace(), group);
+      const fid = numberOf(path ? sc.findOrMake(path) : sc.ownPlace());
       const held = this.d.leads.folderOf(me);
       if (held !== null) this.d.leads.hold(held);
       return { group: g, folder: fid, ...(lead ? { lead } : {}) };
     });
   }
 
-  /** The subagent `channel` the agent `actor` started filed in the folder `target` (`placeSubagent`'s; null: its
-   * group's top, nothing filed) and kept as the asker's subagent where the asker leads a folder; the asker's folder
-   * held no longer -> {saved, folder: its path as the asker names it}. */
+  /** The subagent `channel` the agent `actor` started filed in the folder `target` (`placeSubagent`'s; null: the top,
+   * nothing filed) and kept as the asker's subagent where the asker leads a folder; the asker's folder held no longer
+   * -> {saved, folder: its path as the asker names it}. */
   async fileSubagent(actor: string, group: string, target: number | null, channel: string): Promise<Row> {
     try {
       this.d.leads.started(actor, channel);
       if (target !== null) return await this.fileNew(actor, group, target, channel);
-      const sc = await Asker.of(this.d, actor);
-      return { saved: keptAs({ channel }, sc.kept(group)[0]) !== null, folder: null };
+      return { saved: keptAs({ channel }, this.d.marks.saved()[group] ?? {}) !== null, folder: null };
     } finally {
       const held = this.d.leads.folderOf(actor);
       if (held !== null) this.d.leads.unhold(held);
@@ -458,13 +482,14 @@ export class ActorCalls {
     const given = (k: string) => text(k) || null;
     if (op === "folders") return this.folders(await Asker.of(this.d, actor));
     if (OWN.includes(op)) {
+      let then: { node: string; group: string } | null = null;
       const got = await this.d.whole.run(async () => {
         const sc = await Asker.of(this.d, actor);
         let out: Row;
         if (op === "save") out = await this.save(sc, actor, text("ref"), given("folder"), truthy(body.unfiled));
         else if (op === "unsave") out = await this.unsave(sc, actor, text("ref"));
         else if (op === "folder")
-          out = await this.folder(sc, actor, text("do"), text("name"), text("to"), given("group"));
+          [out, then] = await this.folder(sc, text("do"), text("name"), text("to"), given("group"));
         else if (op === "move") {
           const refs = body.refs;
           out = await this.move(sc, actor, Array.isArray(refs) ? refs.map(asText) : [], text("folder"), given("group"));
@@ -473,7 +498,12 @@ export class ActorCalls {
         return out;
       });
       this.d.ring(); // (the change over: what a page reads then is whole)
-      return got;
+      if (then !== null) {
+        const { node, group } = then as { node: string; group: string };
+        const set = await this.d.tree.setGroup({ node, group, move: true }); // (its own change: scopes, pages rung)
+        got.moved = set.moved ?? [];
+      }
+      return op === "folder" ? { ...this.folders(await Asker.of(this.d, actor)), ...got } : got;
     }
     throw new FolderError(
       `no \`galaxia actors ${op}\` here: the platform answers its list's folders' (${OWN.join(", ")}); ` +

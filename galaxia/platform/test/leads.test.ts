@@ -8,13 +8,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 import type { Manifest } from "@galaxia/protocol";
-import { folderPath } from "../src/relationships/tree/group_folders.ts";
+import { fileIn, mk, pathTo, view } from "./list_view.ts";
 import { Refused } from "../src/relationships/errors.ts";
 import type { Instance } from "../src/interfaces/relationships.ts";
 import { manifest, notFound, type Row, withAgents as home } from "./relationships_home.ts";
 
-const folders = (p: ReturnType<typeof home>, g = "g") => p.places.inGroups.of(g);
-const pathOf = (p: ReturnType<typeof home>, fid: number | null, g = "g") => folderPath(folders(p, g), fid);
+const folders = (p: ReturnType<typeof home>) => view(p);
+const pathOf = (p: ReturnType<typeof home>, fid: number | null) => pathTo(p, fid);
 
 describe("where a subagent goes (step 26)", () => {
   it("makes an ordinary actor the lead of a folder of its own, where it is filed, named for it", async () => {
@@ -24,8 +24,8 @@ describe("where a subagent goes (step 26)", () => {
       { session_id: "s2", gatherer: "g", cwd: "" },
     ];
     const p = home(rows);
-    const work = p.places.inGroups.make("g", "Work");
-    p.places.inGroups.file("g", ["p1"], work);
+    const work = mk(p, "Work");
+    fileIn(p, ["p1"], work);
     const got = await p.places.application.place("p1", null, null, true);
     const fid = (got.then as Row).folder as number;
     assert.deepEqual(got, {
@@ -86,7 +86,7 @@ describe("where a subagent goes (step 26)", () => {
 
   it("names an unnamed asker's folder short and clear, beside its namesakes, at its group's top", async () => {
     const p = home([{ session_id: "0123456789abcdef", gatherer: "g", cwd: "" }]);
-    p.places.inGroups.make("g", "Subagents of 01234567");
+    mk(p, "Subagents of 01234567");
     const got = await p.places.application.place("0123456789abcdef", null, null, true);
     assert.equal(got.lead && (got.lead as Row).folder, "Subagents of 01234567 2");
   });
@@ -98,7 +98,7 @@ describe("where a subagent goes (step 26)", () => {
       { session_id: "ca", gatherer: "self:ca", cwd: "", role: "coordinator" },
     ];
     const p = home(rows);
-    const f = p.places.inGroups.make("g", "Team");
+    const f = mk(p, "Team");
     p.places.over.setOver(["cf"], `folder:${f}`);
     p.places.over.setOver(["ca"], "all");
     assert.deepEqual(await p.places.application.place("cf", null, null, true), {
@@ -244,7 +244,7 @@ describe("where a subagent goes (step 26)", () => {
     // its filing refused (its folder deleted meanwhile): refused, and its executor opened all the same
     rows.push({ session_id: "s3", gatherer: "g", cwd: other });
     const late = await p.places.application.place("p1", null, null, true);
-    p.places.inGroups.delete("g", (late.then as Row).folder as number);
+    p.places.filing.folders.delete(`folder:${(late.then as Row).folder as number}`);
     await assert.rejects(p.places.application.placed("p1", "s3", "g", late.then), Refused);
     assert.ok(p.places.instances.heldOf("g").some(([i]) => i.agent === "s3"));
   });
@@ -259,8 +259,8 @@ describe("how long a lead's folder lasts (step 26)", () => {
       { session_id: "s2", gatherer: "g", cwd: "" },
     ];
     const p = home(rows, { status });
-    const work = p.places.inGroups.make("g", "Work");
-    p.places.inGroups.file("g", ["p1"], work);
+    const work = mk(p, "Work");
+    fileIn(p, ["p1"], work);
     for (const s of ["s1", "s2"]) {
       const got = await p.places.application.place("p1", null, null, true);
       await p.places.application.placed("p1", s, "g", got.then);
@@ -320,7 +320,7 @@ describe("how long a lead's folder lasts (step 26)", () => {
 
   it("closes a lead's folder from the list without its lead: a lead closes as any actor, where it is filed", async () => {
     const p = await led();
-    await p.places.folderCalls.folderChange({ gatherer: "g", do: "close", id: p.fid });
+    await p.places.treeCalls.shut({ node: `folder:${p.fid}` }, "close");
     assert.deepEqual(
       p.asked("stop").map((a) => a.agent),
       ["s1", "s2"],
@@ -328,7 +328,7 @@ describe("how long a lead's folder lasts (step 26)", () => {
     );
     assert.equal(p.status.p1, undefined, "the lead left open");
     const q = await led();
-    await q.places.folderCalls.folderChange({ gatherer: "g", do: "close", id: q.work });
+    await q.places.treeCalls.shut({ node: `folder:${q.work}` }, "close");
     assert.deepEqual(
       q
         .asked("stop")

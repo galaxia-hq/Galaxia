@@ -484,8 +484,9 @@ class SystemAgents(parts.Part):
         })
 
     def coordinator(self, over: str, cwd: Optional[str] = None, harness: Optional[str] = None) -> Dict[str, Any]:
-        """the coordinator agent over `over` -- "all", "groups:<folder id>" (a folder of groups), "group:<name>",
-        "folder:<id>" -- started, with no message yet, if it has none -> its session (capability `organize`)"""
+        """the coordinator agent over `over` -- "all", "group:<name>", "folder:<id>" ("groups:<id>", a folder of
+        groups' before step 35's untie, read as that folder) -- started, with no message yet, if it has none ->
+        its session (capability `organize`)"""
         return self._call("agents.coordinator", {"over": over, "cwd": cwd, "harness": harness})
 
     def executor(self, group: str, channel: str, machine: str, folder: str) -> Dict[str, Any]:
@@ -1021,16 +1022,15 @@ class SystemTree(parts.Part):
     _part = "tree"
 
     def make(self, name: str, parent: Optional[str] = None, kind: Optional[str] = None) -> Dict[str, Any]:
-        """a new folder named `name` under node `parent` -- a group ("group:<name>") or a folder ("folder:<n>"); none
-        or "all": a folder of groups at the list's top -- or, `kind` "group", a new group titled `name`, at the
-        top or in the folder of groups `parent` -> what the change answered, with the list's tree after it:
-        {folders, gatherer_folders, places, tasks, titles, hiding, now}, made: its node (capability `organize`)"""
+        """a new folder named `name` under node `parent` -- a folder ("folder:<n>"); none or "all": at the list's top
+        -- or, `kind` "group", a new group titled `name`, no place in the list (step 35's untie: a group is no
+        node) -> what the change answered, with the list's tree after it: {nodes, items, now}, made: its node (a
+        group's "group:<name>") (capability `organize`)"""
         return self._call("tree.make", {"name": name, "parent": parent, "kind": kind})
 
     def rename(self, node: str, name: str) -> Dict[str, Any]:
-        """a folder's or task's name, a group's title ("": its own again) -> what the change answered, with the
-        list's tree after it: {folders, gatherer_folders, places, tasks, titles, hiding, now} (capability
-        `organize`)"""
+        """a folder's or task's name; `node` "group:<name>": that group's title ("": its own again) -> what the
+        change answered, with the list's tree after it: {nodes, items, now} (capability `organize`)"""
         return self._call("tree.rename", {"node": node, "name": name})
 
     def move(
@@ -1043,13 +1043,11 @@ class SystemTree(parts.Part):
         keep: Optional[bool] = None,
     ) -> Dict[str, Any]:
         """(step 35: refiles only, no one's group changed) `items` of group `group` -- actors by their channels, app
-        windows as "app:<id>" -- put under node `to`, whatever group it is in, each keeping its own (a task's
+        windows as "app:<id>" -- put under node `to` (a folder, "all" the top), each keeping its group (a task's
         every item: the task with them; some of them: out of it); in a task of their group ("task:<n>"), joining
-        it. Or one of `nodes`: a folder anywhere in a group's part of the list (another group's: its group setting
-        pinned to the group it gave); a folder of groups among those; a group into a folder of groups, or into
-        another group's folder keeping its own context, or back at the top (`to` "all"); a task, its items with it
-        -> what the change answered, with the list's tree after it: {nodes, items, now}. `plan` and `keep` are
-        taken and change nothing: there is never anything to ask (capability `organize`)"""
+        it. Or one of `nodes`: a folder, into another folder or the top; a task, its items with it -> what the
+        change answered, with the list's tree after it: {nodes, items, now}. `plan` and `keep` are taken and
+        change nothing: there is never anything to ask (capability `organize`)"""
         return self._call("tree.move", {
             "to": to,
             "items": items,
@@ -1062,31 +1060,29 @@ class SystemTree(parts.Part):
     def task(self, group: str, items: List[Any], name: Optional[str] = None) -> Dict[str, Any]:
         """a task made of `items` (two or more) of group `group`, where the first of them is, called `name` (none:
         named by what is in it), each agent attached to its apps -> what the change answered, with the list's tree
-        after it: {folders, gatherer_folders, places, tasks, titles, hiding, now}, task, attached. Refused: the
-        coordinator agent, an app every agent of the group uses (capability `organize`)"""
+        after it: {nodes, items, now}, task, attached. Refused: the coordinator agent, an app every agent of the
+        group uses (capability `organize`)"""
         return self._call("tree.task", {"group": group, "items": items, "name": name})
 
     def remove(self, node: str) -> Dict[str, Any]:
         """the folder `node` gone, what was in it moved up -> what the change answered, with the list's tree after
-        it: {folders, gatherer_folders, places, tasks, titles, hiding, now} (capability `organize`)"""
+        it: {nodes, items, now} (capability `organize`)"""
         return self._call("tree.remove", {"node": node})
 
     def close(self, node: str) -> Dict[str, Any]:
-        """a group's folder closed: every actor in it closed, its bookmark off, its terminals ended, then it marked
-        closed, with the folders in it -> what the change answered, with the list's tree after it: {folders,
-        gatherer_folders, places, tasks, titles, hiding, now}, left (the actors left open), saved (capability
-        `organize`)"""
+        """a folder closed: every actor in it closed, whatever its group, its bookmark off, its terminals ended, then
+        it marked closed, with the folders in it -> what the change answered, with the list's tree after it:
+        {nodes, items, now}, left (the actors left open) (capability `organize`)"""
         return self._call("tree.close", {"node": node})
 
     def reopen(self, node: str) -> Dict[str, Any]:
-        """a closed folder open again -> what the change answered, with the list's tree after it: {folders,
-        gatherer_folders, places, tasks, titles, hiding, now} (capability `organize`)"""
+        """a closed folder open again -> what the change answered, with the list's tree after it: {nodes, items, now}
+        (capability `organize`)"""
         return self._call("tree.reopen", {"node": node})
 
     def hide(self, node: str, choice: str) -> Dict[str, Any]:
-        """node `node` (a group, or the node a coordinator agent is over: a folder, "all") kept "hidden" or "shown"
-        in the list ("": as its activity has it) -> what the change answered, with the list's tree after it:
-        {folders, gatherer_folders, places, tasks, titles, hiding, now} (capability `organize`)"""
+        """node `node` (a folder, a task, or "all") kept "hidden" or "shown" in the list ("": as it is) -> what the
+        change answered, with the list's tree after it: {nodes, items, now} (capability `organize`)"""
         return self._call("tree.hide", {"node": node, "choice": choice})
 
     def set_group(
@@ -1096,11 +1092,11 @@ class SystemTree(parts.Part):
         move: Optional[bool] = None,
         plan: Optional[bool] = None,
     ) -> Dict[str, Any]:
-        """(step 35) folder or group `node`'s group setting: the group what starts in it from now on gets -- a
-        group's name, "self:" (on its own), or none (unset: a folder's, its parent's; a group's, its own; the
-        list's top's, [start] group) -- kept -> {set: {node, group}}, with the list's tree after it: {nodes,
-        items, now}. `move`: what is under it now in the group it gave before moved to the one it gives now, each
-        kept where it is filed (`moved`: those items); with `plan`, what that would move, nothing set: {plans}
+        """(step 35) folder `node`'s group setting: the group what starts in it from now on gets -- a group's name,
+        "self:" (on its own), or none (unset: its parent's; at the top, [start] group) -- kept -> {set: {node,
+        group}}, with the list's tree after it: {nodes, items, now}. `move`: everything under it now, whatever its
+        group, put in the group it gives now (the user's "put everything in this folder in one group"), each kept
+        where it is filed (`moved`: those items); with `plan`, what that would move, nothing set: {plans}
         (capability `organize`)"""
         return self._call("tree.set_group", {"node": node, "group": group, "move": move, "plan": plan})
 
@@ -1115,10 +1111,10 @@ class SystemTree(parts.Part):
         the group each is in, each kept where it is filed -- or, `to` "self:", each actor on its own where it is
         -> {regrouped: {to, actors, apps}}, with the list's tree after it: {nodes, items, now}. `plan`: what it
         would do, to ask first: {plans: [{from, actors, ...}]}. Or `from_group` in place of `items`: every actor
-        and app window of that group put in `to` -- the merge: it gone from the list (its actors' history kept),
-        its folder a folder of `to` named after it with everything in it, where it was placed in one of `to`'s
-        folders, else at `to`'s top -> {merged: {group, folder, name, actors, apps, joined, from}} and the tree;
-        `plan`: {merge: {from, to, into, folder, actors, before, apps}} (capability `organize`)"""
+        and app window of that group put in `to` -- the merge: it gone (its actors' history kept), nothing in the
+        list moved; its coordinator agent over the group `to`'s where `to` has none, else closed -> {merged:
+        {group, actors, apps, joined, from, crew?}} and the tree; `plan`: {merge: {from, to, actors, before, apps,
+        crew?}} (capability `organize`)"""
         return self._call("tree.regroup", {"to": to, "items": items, "plan": plan, "from_group": from_group})
 
 

@@ -1,13 +1,12 @@
-// Which gatherers the reader hid (application_layer/server/hiding.py), kept in the platform's own database
-// (<home>/galaxia.db), so every platform on this home -- another port, a restart, another browser -- hides the same
-// ones: since step 15b's 2c, the `hidden` of a node of the tree (tree/nodes.ts) -- a group's, by its name, or the one a
-// coordinator agent is over ("folder:<n>", "groups:<n>", "all"), as the page names it:
+// What the reader hid in the list (application_layer/server/hiding.py), kept in the platform's own database
+// (<home>/galaxia.db), so every platform on this home -- another port, a restart, another browser -- hides the same:
+// the `hidden` of a node of the tree (tree/nodes.ts) -- since S2 of step 35's untie a folder's, a task's or the top's,
+// by its node ("folder:<n>", "task:<n>", "all"; "groups:<n>", a folder of groups' before, read as its folder):
 //
-//     choice    "hidden": hidden by the reader; "shown": kept in view though it has had nothing for a week (which the
-//               page hides by itself otherwise)
+//     choice    "hidden": hidden by the reader; "shown": kept in view
 //
-// One with none is left to the page: shown, unless it has had nothing for a week. A group merged into another is gone,
-// and so is its choice (nodes.ts's merge rule); a folder's goes with it.
+// A group is no place in the list, so none is hidden: its folder was given its mark by the untie (untie.ts). A
+// folder's goes with it.
 import type { Store } from "../../shared/store.ts";
 import { MarkError } from "../errors.ts";
 import { kindOf, markedNode, markKey, type Nodes, nodesOf } from "../tree/nodes.ts";
@@ -35,7 +34,8 @@ export class Hiding {
     this.nodes.change((w) => {
       const id = markedNode(gatherer);
       const kind = kindOf(id);
-      if (kind !== "group" && kind !== "all" && !w.row(id)) return; // a folder or task no longer there
+      if (kind === "group") throw new MarkError(`${gatherer}: a group is no place in the list -- hide a folder`);
+      if (kind !== "all" && !w.row(id)) return; // a folder or task no longer there
       w.put(id, { hidden: choice || null });
       w.prune(id);
     });

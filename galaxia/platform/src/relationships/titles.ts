@@ -1,38 +1,45 @@
 // The reader's names for gatherers (application_layer/server/titles.py), kept in the platform's own database
-// (<home>/galaxia.db), so every platform on this home shows the same: since step 15b's 2c, each the name of its
-// group's node (tree/nodes.ts) -- "": none, the group's own name shown.
+// (<home>/galaxia.db), so every platform on this home shows the same: since S2 of step 35's untie, the `groups` table's
+// `title` (tree/nodes.ts) -- "": none, the group's own name shown.
 //
 // Only what the page shows: the gatherer itself, its directory and its actors keep its name. A group merged into
-// another is gone: the other keeps its own name (nodes.ts's merge rule).
+// another is gone, its title with it: the other keeps its own name (nodes.ts's `groups` declaration).
 import { has, type Store } from "../shared/store.ts";
-import { groupNamed, groupNode, type Nodes, nodesOf } from "./tree/nodes.ts";
+import { nodesOf, OWNER as TREE } from "./tree/nodes.ts";
 import { cut, oneLine } from "../shared/text.ts";
 import { Mistake } from "./errors.ts";
 
 export const OWNER = "relationships";
 export const TITLE_CHARS = 80;
 export class Titles {
-  private nodes: Nodes;
+  private store: Store;
 
   constructor(store: Store, now?: () => number) {
-    this.nodes = nodesOf(store, now);
+    this.store = store;
+    nodesOf(store, now); // (the `groups` table declared)
   }
 
   stored(): Record<string, string> {
-    const found: Record<string, string> = {};
-    const named = [...this.nodes.read().nodes.values()].filter((n) => n.kind === "group" && n.name);
-    for (const n of named.sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0)))
-      found[groupNamed(n.id) as string] = n.name;
-    return found;
+    return this.store.reading((db) => {
+      const found: Record<string, string> = {};
+      if (!db || !has(db, "groups")) return found;
+      for (const r of db.prepare("SELECT name, title FROM groups WHERE title != '' ORDER BY name").all() as {
+        name: string;
+        title: string;
+      }[])
+        found[r.name] = r.title;
+      return found;
+    });
   }
 
   give(gatherer: string, title: string): Record<string, string> {
     if (!gatherer) throw new Mistake("which gatherer?");
     const named = cut(oneLine(title || ""), TITLE_CHARS).trim();
-    this.nodes.change((w) => {
-      const id = groupNode(gatherer);
-      w.put(id, { kind: "group", name: named && named !== gatherer ? named : "" });
-      w.prune(id);
+    const kept = named && named !== gatherer ? named : "";
+    this.store.transaction(TREE, ["groups"], (db) => {
+      db.prepare(
+        "INSERT INTO groups (name, title) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET title = excluded.title",
+      ).run(gatherer, kept);
     });
     return this.stored();
   }

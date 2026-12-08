@@ -54,7 +54,8 @@ import type { Access } from "./access/access.ts";
 import { GROUP, TASK } from "./access/access.ts";
 import { FolderError, Refused } from "./errors.ts";
 import type { ActorCalls, AppInstance } from "./commands/actors.ts";
-import { folderPath, type InGroups } from "./tree/group_folders.ts";
+import { filedIn, pathOf } from "./tree/filing.ts";
+import type { Snapshot } from "./tree/nodes.ts";
 import type { Host, Instance, OwnAgents } from "./apps_seen.ts";
 import type { TaskLinks } from "./access/task_links.ts";
 import type { Tasks } from "./tasks.ts";
@@ -72,7 +73,8 @@ export type Deps = {
   store: Store;
   titles: Titles;
   tasks: Tasks;
-  inGroups: InGroups;
+  /** the list's tree now, untied */
+  read: () => Snapshot;
   actors: ActorCalls;
   access: Access;
   links: TaskLinks;
@@ -95,10 +97,16 @@ export class Application {
     this.d = d;
   }
 
+  /** {item: {folder: its folder's path from the list's top}} of every item filed in a folder (a task's where its task
+   * is): the agent layer reads its group's actors among them (S2 of step 35's untie: a folder is no group's). */
   marks(group: string): Record<string, Row> {
-    const tree = this.d.inGroups.of(group);
+    void group; // (every group's: the agent layer reads its own among them)
+    const s = this.d.read();
     const out: Record<string, Row> = {};
-    for (const [c, fid] of Object.entries(tree.filed)) out[c] = { folder: folderPath(tree, fid) };
+    for (const i of s.items.values()) {
+      const f = filedIn(s, i.item);
+      if (f !== null) out[i.item] = { folder: pathOf(s, f) };
+    }
     return out;
   }
 

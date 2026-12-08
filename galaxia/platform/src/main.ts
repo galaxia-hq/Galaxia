@@ -513,7 +513,8 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
   parts.store.upgrade();
   parts.homeView.start(); // the agent layer's changes followed: what wakes the home's streams
   parts.agentsPart.putAway.start(); // saved actors' processes put away when left unused
-  parts.places.atStart(); // every coordinator agent's scope set, every lead's folder looked at again (step 26)
+  parts.places.atStart(say); // the untie where it is to be done (S2 of step 35), then every coordinator agent's scope
+  //                            set, every lead's folder looked at again (step 26)
   let url: string;
   try {
     url = await parts.front.start();

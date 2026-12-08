@@ -84,31 +84,37 @@
     "value": {
      "nodes": [
       {
-       "id": "group:g",
-       "kind": "group",
+       "id": "folder:1",
+       "kind": "folder",
        "parent": null,
-       "name": "Lab",
-       "hidden": null,
-       "closed": null
+       "name": "g",
+       "hidden": "hidden",
+       "closed": null,
+       "group": "g",
+       "pos": 1
       },
       {
        "id": "task:1",
        "kind": "task",
-       "parent": "group:g",
+       "parent": null,
        "name": "",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "g"
       },
       {
        "id": "task:2",
        "kind": "task",
-       "parent": "group:g",
+       "parent": null,
        "name": "",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "g"
       }
      ],
      "items": {
+      "c2": "folder:1",
+      "c1": "folder:1",
       "<uuid:1>": "task:1",
       "app:<id:1>": "task:1",
       "<uuid:2>": "task:2",
@@ -136,7 +142,51 @@
     "status": 200,
     "type": "application/json",
     "body": {
-     "folders": [],
+     "folders": [
+      {
+       "name": "g",
+       "path": "g",
+       "actors": [
+        {
+         "saved": true,
+         "folder": "g",
+         "id": "c2",
+         "channel": "c2",
+         "link": "ag://actors/c2",
+         "name": null,
+         "status": "idle",
+         "harness": "claude",
+         "cwd": null,
+         "asked": "/probe-greet Bob",
+         "recap": null,
+         "last": "<time>",
+         "you": false,
+         "gatherer_agent": false,
+         "group": "g"
+        },
+        {
+         "saved": false,
+         "folder": "g",
+         "id": "c1",
+         "channel": "c1",
+         "link": "ag://actors/c1",
+         "name": null,
+         "status": "idle",
+         "harness": "codex",
+         "cwd": null,
+         "asked": "Spawn one subagent with your agent tool to run `echo hi` and report back; wait for it, then reply 'done'.",
+         "recap": null,
+         "last": "<time>",
+         "you": false,
+         "gatherer_agent": false,
+         "group": "g"
+        }
+       ],
+       "closed": 0,
+       "folders": [],
+       "shut": false
+      }
+     ],
      "actors": [
       {
        "saved": false,
@@ -166,40 +216,6 @@
        "harness": "codex",
        "cwd": "<work>",
        "asked": null,
-       "recap": null,
-       "last": "<time>",
-       "you": false,
-       "gatherer_agent": false,
-       "group": "g"
-      },
-      {
-       "saved": true,
-       "folder": null,
-       "id": "c2",
-       "channel": "c2",
-       "link": "ag://actors/c2",
-       "name": null,
-       "status": "idle",
-       "harness": "claude",
-       "cwd": null,
-       "asked": "/probe-greet Bob",
-       "recap": null,
-       "last": "<time>",
-       "you": false,
-       "gatherer_agent": false,
-       "group": "g"
-      },
-      {
-       "saved": false,
-       "folder": null,
-       "id": "c1",
-       "channel": "c1",
-       "link": "ag://actors/c1",
-       "name": null,
-       "status": "idle",
-       "harness": "codex",
-       "cwd": null,
-       "asked": "Spawn one subagent with your agent tool to run `echo hi` and report back; wait for it, then reply 'done'.",
        "recap": null,
        "last": "<time>",
        "you": false,

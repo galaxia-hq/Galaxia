@@ -149,7 +149,7 @@
          "properties": {
           "path": {
            "type": "string",
-           "description": "A folder's path (`Figures/Plots`), `task:<id>`, or `/` for your group's top; none: where you are."
+           "description": "A folder's path from the list's top (`making_ag/Work`; a coordinator agent's over a folder, from its folder down), `task:<id>`, or `/` for the top; none: where you are."
           }
          }
         },
@@ -583,7 +583,7 @@
          "properties": {
           "path": {
            "type": "string",
-           "description": "A folder's path (`Figures/Plots`), `task:<id>`, or `/` for your group's top; none: where you are."
+           "description": "A folder's path from the list's top (`making_ag/Work`; a coordinator agent's over a folder, from its folder down), `task:<id>`, or `/` for the top; none: where you are."
           }
          }
         },
@@ -1069,7 +1069,7 @@
          "properties": {
           "path": {
            "type": "string",
-           "description": "A folder's path (`Figures/Plots`), `task:<id>`, or `/` for your group's top; none: where you are."
+           "description": "A folder's path from the list's top (`making_ag/Work`; a coordinator agent's over a folder, from its folder down), `task:<id>`, or `/` for the top; none: where you are."
           }
          }
         },
@@ -1460,7 +1460,7 @@
          "properties": {
           "path": {
            "type": "string",
-           "description": "A folder's path (`Figures/Plots`), `task:<id>`, or `/` for your group's top; none: where you are."
+           "description": "A folder's path from the list's top (`making_ag/Work`; a coordinator agent's over a folder, from its folder down), `task:<id>`, or `/` for the top; none: where you are."
           }
          }
         },
@@ -1849,24 +1849,18 @@
    }
   ],
   [
-   "mcp tools/call",
-   {
-    "status": 200,
-    "type": "application/json",
-    "body": {
-     "jsonrpc": "2.0",
-     "id": 5,
-     "result": {
-      "content": [
-       {
-        "type": "text",
-        "text": "no folder \"g\" in g"
-       }
-      ],
-      "isError": true
-     }
-    }
-   }
+   "platform_ls g",
+   [
+    "200 /g",
+    "  actor <an actor> -- <status> · claude · <work>",
+    "  actor <an actor> -- <status> · codex · <work>",
+    "  actor <an actor> -- <status> · codex · <work>",
+    "  actor <an actor> -- <status> · codex · <work>",
+    "  actor c1 -- <status> · codex · ? · asked: \"Spawn one subagent with your agent tool to run `echo hi` and report back; wait for it, then reply 'done'.\"",
+    "  actor c2 -- <status> · claude · ? · asked: \"/probe-greet Bob\"",
+    "  task:1 \"\" -- task · 1 actor(s), 1 app(s) · your task",
+    "A folder: platform_ls <its path>. A task: platform_ls task:<id>. The top: platform_ls /."
+   ]
   ]
  ],
  "what_it_refuses": [
@@ -2610,11 +2604,11 @@
   ],
   [
    "platform_ls its task",
-   "200 task:2 \"\" (group g, in /) -- your task\n  actor <uuid:2> (you) -- <status> · codex · <work>\n  actor <uuid:1> -- <status> · codex · <work>\n  app Notepad 'tools' (id <id:2>) in <work>/tools -- used by the agents in its task\n  app Notepad 'sub' (id <id:4>) in <work>/tools/sub -- used by the agents in its task"
+   "200 task:2 \"\" (group g, in /g) -- your task\n  actor <uuid:2> (you) -- <status> · codex · <work>\n  actor <uuid:1> -- <status> · codex · <work>\n  app Notepad 'tools' (id <id:2>) in <work>/tools -- used by the agents in its task\n  app Notepad 'sub' (id <id:4>) in <work>/tools/sub -- used by the agents in its task"
   ],
   [
    "platform_ls none such",
-   "200 (an error) no folder \"nope/deeper\" in g"
+   "200 (an error) no folder \"nope/deeper\""
   ]
  ],
  "galaxia_apps_for_an_agent": [
@@ -2930,7 +2924,7 @@
    "galaxia tasks <its task>",
    {
     "status": 0,
-    "out": "task:4 \"\" (group g, in /) -- your task\n  actor <uuid:3> (you) -- <status> · codex · <work>\n  app Notepad 'shell' (id <id:7>) in <work>/shell -- used by the agents in its task\n",
+    "out": "task:4 \"\" (group g, in /g) -- your task\n  actor <uuid:3> (you) -- <status> · codex · <work>\n  app Notepad 'shell' (id <id:7>) in <work>/shell -- used by the agents in its task\n",
     "err": []
    }
   ],
@@ -2938,7 +2932,7 @@
    "galaxia tasks nope",
    {
     "status": 1,
-    "out": "no folder \"nope\" in g\n",
+    "out": "no folder \"nope\"\n",
     "err": []
    }
   ],
@@ -2946,7 +2940,7 @@
    "agapps",
    {
     "status": 0,
-    "out": "kept: from python\n{'content': [{'type': 'text', 'text': 'kept: raw'}], 'isError': False}\nThe instances you may use now. Every agent of your group may also use the group's apps (Shelf): one is opened for you on first use.\n- Shelf 'work' (id <id:6>) in <work>: your group\n- Notepad 'shell' (id <id:7>) in <work>/shell: your task (task:4)\nApps installed:\n- Beacon (beacon): a beacon on the shared screen: commands, a badge, a status item, drags. Used by the agents in its task. Tools: none.\n- Notepad (notepad): a notepad you and your agents share. Used by the agents in its task. Tools: notepad_add, notepad_picked.\n- Scribe (scribe): a writing desk with an agent of its own. Used by the agents in its task. It can start with an agent of its own. Tools: scribe_write.\n- Shelf (shelf): a folder's files, for every agent of the group. Used by every agent of the group. Tools: shelf_show.\n\napps_help <app> gives one's instructions and its tools.\n# Notepad (notepad)\nUsed by the agents in its task.\n\nNotepad is a notepad the user sees beside your conversation. notepad_add keeps a note there (the user sees\nit at once); notepad_picked says which note the user has picked in it.\n\nLinks: whenever you refer to one of these in a reply (or in another app), link it -- `[its name](ag://notepad/note/<n>)`, in one of these forms -- so the user opens it in Notepad with a click, rather than looking for it:\n- `ag://notepad/note/<n>`: A note: its number, the first 1. Add #<words> for where in it.\nAttached to more than one Notepad, add `?instance=<its id>` before any #.\n\n## Tools\n[\n {\n  \"name\": \"notepad_add\",\n  \"description\": \"Keep a note in the user's notepad.\",\n  \"arguments\": {\n   \"type\": \"object\",\n   \"properties\": {\n    \"text\": {\n     \"type\": \"string\",\n     \"description\": \"the note\"\n    }\n   },\n   \"required\": [\n    \"text\"\n   ]\n  }\n },\n {\n  \"name\": \"notepad_picked\",\n  \"description\": \"The note the user has picked in the notepad, if any.\",\n  \"arguments\": {\n   \"type\": \"object\",\n   \"properties\": {}\n  }\n }\n]\n\nEach also takes `instance`: which one, if you may use more than one. A tool you were not given by name: apps_call with `app`, `tool` and `arguments`.\ntask:4 \"\" (group g, in /) -- your task\n  actor <uuid:3> (you) -- <status> · codex · <work>\n  app Notepad 'shell' (id <id:7>) in <work>/shell -- used by the agents in its task\nrefused: Scribe: you may use none of its instances. One is yours to use once it is in your task: the user puts one in it from the platform (\"+\" on your row, or dragging it onto your row). None is open in your group.\nrefused: notepad_nope: no such tool of the apps installed (beacon, notepad, scribe, shelf)\n",
+    "out": "kept: from python\n{'content': [{'type': 'text', 'text': 'kept: raw'}], 'isError': False}\nThe instances you may use now. Every agent of your group may also use the group's apps (Shelf): one is opened for you on first use.\n- Shelf 'work' (id <id:6>) in <work>: your group\n- Notepad 'shell' (id <id:7>) in <work>/shell: your task (task:4)\nApps installed:\n- Beacon (beacon): a beacon on the shared screen: commands, a badge, a status item, drags. Used by the agents in its task. Tools: none.\n- Notepad (notepad): a notepad you and your agents share. Used by the agents in its task. Tools: notepad_add, notepad_picked.\n- Scribe (scribe): a writing desk with an agent of its own. Used by the agents in its task. It can start with an agent of its own. Tools: scribe_write.\n- Shelf (shelf): a folder's files, for every agent of the group. Used by every agent of the group. Tools: shelf_show.\n\napps_help <app> gives one's instructions and its tools.\n# Notepad (notepad)\nUsed by the agents in its task.\n\nNotepad is a notepad the user sees beside your conversation. notepad_add keeps a note there (the user sees\nit at once); notepad_picked says which note the user has picked in it.\n\nLinks: whenever you refer to one of these in a reply (or in another app), link it -- `[its name](ag://notepad/note/<n>)`, in one of these forms -- so the user opens it in Notepad with a click, rather than looking for it:\n- `ag://notepad/note/<n>`: A note: its number, the first 1. Add #<words> for where in it.\nAttached to more than one Notepad, add `?instance=<its id>` before any #.\n\n## Tools\n[\n {\n  \"name\": \"notepad_add\",\n  \"description\": \"Keep a note in the user's notepad.\",\n  \"arguments\": {\n   \"type\": \"object\",\n   \"properties\": {\n    \"text\": {\n     \"type\": \"string\",\n     \"description\": \"the note\"\n    }\n   },\n   \"required\": [\n    \"text\"\n   ]\n  }\n },\n {\n  \"name\": \"notepad_picked\",\n  \"description\": \"The note the user has picked in the notepad, if any.\",\n  \"arguments\": {\n   \"type\": \"object\",\n   \"properties\": {}\n  }\n }\n]\n\nEach also takes `instance`: which one, if you may use more than one. A tool you were not given by name: apps_call with `app`, `tool` and `arguments`.\ntask:4 \"\" (group g, in /g) -- your task\n  actor <uuid:3> (you) -- <status> · codex · <work>\n  app Notepad 'shell' (id <id:7>) in <work>/shell -- used by the agents in its task\nrefused: Scribe: you may use none of its instances. One is yours to use once it is in your task: the user puts one in it from the platform (\"+\" on your row, or dragging it onto your row). None is open in your group.\nrefused: notepad_nope: no such tool of the apps installed (beacon, notepad, scribe, shelf)\n",
     "err": []
    }
   ]
@@ -3348,7 +3342,7 @@
          "properties": {
           "path": {
            "type": "string",
-           "description": "A folder's path (`Figures/Plots`), `task:<id>`, or `/` for your group's top; none: where you are."
+           "description": "A folder's path from the list's top (`making_ag/Work`; a coordinator agent's over a folder, from its folder down), `task:<id>`, or `/` for the top; none: where you are."
           }
          }
         },

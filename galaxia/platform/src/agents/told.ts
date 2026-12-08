@@ -133,7 +133,8 @@ export const AG_TOOLS: readonly ListedTool[] = [
         path: {
           type: "string",
           description:
-            "A folder's path (`Figures/Plots`), `task:<id>`, or `/` for your " + "group's top; none: where you are.",
+            "A folder's path from the list's top (`making_ag/Work`; a coordinator agent's over a folder, from its " +
+            "folder down), `task:<id>`, or `/` for the top; none: where you are.",
         },
       },
     },

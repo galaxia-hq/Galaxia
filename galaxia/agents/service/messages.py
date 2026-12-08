@@ -39,7 +39,7 @@ LEAD = ("You now lead your subagents: they are in the folder {folder}, and you a
         "once you are done with it, unless the user has interacted with it (actors_show says `touched` true).")
 
 # What the asker is told where a new actor could not be put where the application said (`unfiled`)
-UNFILED = "It was not put where it was to go ({why}): it was started all the same, at the top of its group."
+UNFILED = "It was not put where it was to go ({why}): it was started all the same, at the list's top."
 
 # What a subagent is told under its task, in its first message (`as_subagent`): that it is one, and what it does once
 # it has answered -- the actor guide's "if you are a subagent yourself" (model/actor_guide.py) then knows it
@@ -97,7 +97,7 @@ def as_subagent(text: str, stay: bool = False) -> str:
 
 def unfiled(why: str) -> str:
     """What the asker is told where the application refused to put a new actor where it said it would (its `placed`:
-    a folder deleted meanwhile, say) -- started all the same, at its group's top (UNFILED)."""
+    a folder deleted meanwhile, say) -- started all the same, at the list's top (UNFILED)."""
     return UNFILED.format(why=why.strip() or "refused")
 
 

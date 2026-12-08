@@ -118,13 +118,28 @@
        "last": "<time>",
        "changed": "<time>",
        "created": "<time>",
+       "became": "folder:1",
        "next_avatar": "food/matcha"
       }
      ],
      "hook_servers": [],
      "saved": {},
-     "nodes": [],
-     "items": {},
+     "nodes": [
+      {
+       "id": "folder:1",
+       "kind": "folder",
+       "parent": null,
+       "name": "g",
+       "hidden": "hidden",
+       "closed": null,
+       "group": "g",
+       "pos": 1
+      }
+     ],
+     "items": {
+      "c2": "folder:1",
+      "c1": "folder:1"
+     },
      "seen": null,
      "harness_info": {
       "claude": {
@@ -448,13 +463,28 @@
        "last": "<time>",
        "changed": "<time>",
        "created": "<time>",
+       "became": "folder:1",
        "next_avatar": "food/matcha"
       }
      ],
      "hook_servers": [],
      "saved": {},
-     "nodes": [],
-     "items": {},
+     "nodes": [
+      {
+       "id": "folder:1",
+       "kind": "folder",
+       "parent": null,
+       "name": "g",
+       "hidden": "hidden",
+       "closed": null,
+       "group": "g",
+       "pos": 1
+      }
+     ],
+     "items": {
+      "c2": "folder:1",
+      "c1": "folder:1"
+     },
      "seen": null,
      "harness_info": {
       "claude": {
@@ -685,24 +715,124 @@
       "kind": "home",
       "id": [],
       "set": {
-       "now": "<time>",
-       "nodes": [
-        "group:g"
-       ]
+       "now": "<time>"
       }
      },
      {
-      "kind": "node",
+      "kind": "group",
       "id": [
-       "group:g"
+       "g"
       ],
       "put": {
-       "id": "group:g",
-       "kind": "group",
-       "parent": null,
-       "name": "Lab",
-       "hidden": null,
-       "closed": null
+       "name": "g",
+       "policy": "proactive_context_manager",
+       "agents": [
+        {
+         "channel": "c2",
+         "events": 103,
+         "created": "<time>",
+         "last_event": "<time>",
+         "reads": 1,
+         "last_read": "<time>",
+         "cwd": null,
+         "tasks": 0,
+         "est_tokens": "<tokens>",
+         "real_tokens": null,
+         "limit_tokens": null,
+         "sent_tokens": "<tokens>",
+         "pid": null,
+         "alive": null,
+         "harness": "claude",
+         "last_user_message": "/probe-greet Bob",
+         "last_user_by": null,
+         "recap": null,
+         "name": null,
+         "last": "<time>",
+         "building": false,
+         "said_at": "<time>",
+         "status": "idle",
+         "state": {
+          "code": "idle",
+          "cut_off": null,
+          "cut": null,
+          "stop": null,
+          "takes_back": true,
+          "queue_ends": true,
+          "as_of": 166
+         },
+         "turn_over": true,
+         "stopped": null,
+         "failing": null,
+         "asking": null,
+         "background": [],
+         "todos": [],
+         "todos_at": null,
+         "running": false,
+         "taken_back": null,
+         "chattable": false,
+         "user_turn_last": "<time>",
+         "avatar": "animal/jellyfish-orange",
+         "avatar_hue": "orange",
+         "avatar_motion": "pulse",
+         "avatar_hello": "Drifting on the tide\nsoft and glowing, I await\nguide me where to go"
+        },
+        {
+         "channel": "c1",
+         "events": 59,
+         "created": "<time>",
+         "last_event": "<time>",
+         "reads": 1,
+         "last_read": "<time>",
+         "cwd": null,
+         "tasks": 0,
+         "est_tokens": "<tokens>",
+         "real_tokens": null,
+         "limit_tokens": null,
+         "sent_tokens": "<tokens>",
+         "pid": null,
+         "alive": null,
+         "harness": "codex",
+         "last_user_message": "Spawn one subagent with your agent tool to run `echo hi` and report back; wait for it, then reply 'done'.",
+         "last_user_by": null,
+         "recap": null,
+         "name": null,
+         "last": "<time>",
+         "building": false,
+         "said_at": "<time>",
+         "status": "idle",
+         "state": {
+          "code": "idle",
+          "cut_off": null,
+          "cut": null,
+          "stop": null,
+          "takes_back": false,
+          "queue_ends": false,
+          "as_of": 61
+         },
+         "turn_over": true,
+         "stopped": null,
+         "failing": null,
+         "asking": null,
+         "background": [],
+         "todos": [],
+         "todos_at": null,
+         "running": false,
+         "taken_back": null,
+         "chattable": false,
+         "user_turn_last": "<time>",
+         "avatar": "animal/jellyfish-blue",
+         "avatar_hue": "blue",
+         "avatar_motion": "pulse",
+         "avatar_hello": "Hi, I'm Jellyfish. What should I start on?"
+        }
+       ],
+       "apps": {},
+       "last": "<time>",
+       "changed": "<time>",
+       "created": "<time>",
+       "title": "Lab",
+       "became": "folder:1",
+       "next_avatar": "food/matcha"
       }
      }
     ]
@@ -2530,29 +2660,20 @@
       "id": [],
       "set": {
        "nodes": [
-        "group:g",
-        "folder:1"
+        "folder:1",
+        "folder:2"
        ]
-      }
-     },
-     {
-      "kind": "group",
-      "id": [
-       "g"
-      ],
-      "set": {
-       "changed": "<time>"
       }
      },
      {
       "kind": "node",
       "id": [
-       "folder:1"
+       "folder:2"
       ],
       "put": {
-       "id": "folder:1",
+       "id": "folder:2",
        "kind": "folder",
-       "parent": "group:g",
+       "parent": null,
        "name": "Bench",
        "hidden": null,
        "closed": null
@@ -2599,13 +2720,9 @@
       "id": [],
       "set": {
        "nodes": [
-        "group:g",
         "folder:1",
+        "folder:2",
         "task:1"
-       ],
-       "items": [
-        "c1",
-        "c2"
        ]
       }
      },
@@ -2617,23 +2734,24 @@
       "put": {
        "id": "task:1",
        "kind": "task",
-       "parent": "group:g",
+       "parent": "folder:1",
        "name": "Pair",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "g"
       }
      },
      {
       "kind": "item",
       "id": [
-       "c1"
+       "c2"
       ],
       "put": "task:1"
      },
      {
       "kind": "item",
       "id": [
-       "c2"
+       "c1"
       ],
       "put": "task:1"
      }
@@ -2647,12 +2765,29 @@
     "v later": true,
     "changes": [
      {
+      "kind": "home",
+      "id": [],
+      "set": {
+       "nodes": [
+        "all",
+        "folder:1",
+        "folder:2",
+        "task:1"
+       ]
+      }
+     },
+     {
       "kind": "node",
       "id": [
-       "group:g"
+       "all"
       ],
-      "set": {
-       "hidden": "hidden"
+      "put": {
+       "id": "all",
+       "kind": "all",
+       "parent": null,
+       "name": "",
+       "hidden": "hidden",
+       "closed": null
       }
      }
     ]
@@ -2674,12 +2809,12 @@
       }
      },
      {
-      "kind": "node",
+      "kind": "group",
       "id": [
-       "group:g"
+       "g"
       ],
       "set": {
-       "name": "Desk"
+       "title": "Desk"
       }
      },
      {
@@ -2710,17 +2845,27 @@
     ],
     "nodes": [
      {
-      "id": "group:g",
-      "kind": "group",
+      "id": "all",
+      "kind": "all",
       "parent": null,
-      "name": "Desk",
+      "name": "",
       "hidden": "hidden",
       "closed": null
      },
      {
       "id": "folder:1",
       "kind": "folder",
-      "parent": "group:g",
+      "parent": null,
+      "name": "g",
+      "hidden": "hidden",
+      "closed": null,
+      "group": "g",
+      "pos": 1
+     },
+     {
+      "id": "folder:2",
+      "kind": "folder",
+      "parent": null,
       "name": "Bench",
       "hidden": null,
       "closed": null
@@ -2728,15 +2873,16 @@
      {
       "id": "task:1",
       "kind": "task",
-      "parent": "group:g",
+      "parent": "folder:1",
       "name": "Pair",
       "hidden": null,
-      "closed": null
+      "closed": null,
+      "group": "g"
      }
     ],
     "items": {
-     "c1": "task:1",
-     "c2": "task:1"
+     "c2": "task:1",
+     "c1": "task:1"
     }
    }
   ],
@@ -2746,12 +2892,30 @@
     "base is the first": true,
     "changes": [
      {
+      "kind": "home",
+      "id": [],
+      "set": {
+       "nodes": [
+        "all",
+        "folder:1",
+        "folder:2",
+        "folder:3",
+        "task:1"
+       ]
+      }
+     },
+     {
       "kind": "node",
       "id": [
-       "group:g"
+       "folder:3"
       ],
-      "set": {
-       "name": "Shelf"
+      "put": {
+       "id": "folder:3",
+       "kind": "folder",
+       "parent": null,
+       "name": "Shelf",
+       "hidden": null,
+       "closed": null
       }
      }
     ]
@@ -2764,28 +2928,47 @@
      "now": "<time>",
      "nodes": [
       {
-       "id": "group:g",
-       "kind": "group",
+       "id": "all",
+       "kind": "all",
        "parent": null,
-       "name": "Shelf",
+       "name": "",
        "hidden": "hidden",
        "closed": null
       },
       {
        "id": "folder:1",
        "kind": "folder",
-       "parent": "group:g",
+       "parent": null,
+       "name": "g",
+       "hidden": "hidden",
+       "closed": null,
+       "group": "g",
+       "pos": 1
+      },
+      {
+       "id": "folder:2",
+       "kind": "folder",
+       "parent": null,
        "name": "Bench",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:3",
+       "kind": "folder",
+       "parent": null,
+       "name": "Shelf",
        "hidden": null,
        "closed": null
       },
       {
        "id": "task:1",
        "kind": "task",
-       "parent": "group:g",
+       "parent": "folder:1",
        "name": "Pair",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "g"
       }
      ]
     }
@@ -2917,12 +3100,31 @@
     "base is the v sent": true,
     "changes": [
      {
+      "kind": "home",
+      "id": [],
+      "set": {
+       "nodes": [
+        "all",
+        "folder:1",
+        "folder:2",
+        "folder:3",
+        "folder:4",
+        "task:1"
+       ]
+      }
+     },
+     {
       "kind": "node",
       "id": [
-       "group:g"
+       "folder:4"
       ],
-      "set": {
-       "name": "Desk"
+      "put": {
+       "id": "folder:4",
+       "kind": "folder",
+       "parent": null,
+       "name": "Stream shelf",
+       "hidden": null,
+       "closed": null
       }
      }
     ]
@@ -4868,33 +5070,60 @@
      },
      "nodes": [
       {
-       "id": "group:g",
-       "kind": "group",
+       "id": "all",
+       "kind": "all",
        "parent": null,
-       "name": "Desk",
+       "name": "",
        "hidden": "hidden",
        "closed": null
       },
       {
        "id": "folder:1",
        "kind": "folder",
-       "parent": "group:g",
+       "parent": null,
+       "name": "g",
+       "hidden": "hidden",
+       "closed": null,
+       "group": "g",
+       "pos": 1
+      },
+      {
+       "id": "folder:2",
+       "kind": "folder",
+       "parent": null,
        "name": "Bench",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:3",
+       "kind": "folder",
+       "parent": null,
+       "name": "Shelf",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:4",
+       "kind": "folder",
+       "parent": null,
+       "name": "Stream shelf",
        "hidden": null,
        "closed": null
       },
       {
        "id": "task:1",
        "kind": "task",
-       "parent": "group:g",
+       "parent": "folder:1",
        "name": "Pair",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "g"
       }
      ],
      "items": {
-      "c1": "task:1",
-      "c2": "task:1"
+      "c2": "task:1",
+      "c1": "task:1"
      },
      "now": "<time>"
     }
@@ -4907,42 +5136,62 @@
    {
     "value": {
      "made": "group:10",
-     "titles": {
-      "g": "Desk"
-     },
-     "gatherer_folders": {
-      "folders": [],
-      "filed": {}
-     },
      "nodes": [
       {
-       "id": "group:g",
-       "kind": "group",
+       "id": "all",
+       "kind": "all",
        "parent": null,
-       "name": "Desk",
+       "name": "",
        "hidden": "hidden",
        "closed": null
       },
       {
        "id": "folder:1",
        "kind": "folder",
-       "parent": "group:g",
+       "parent": null,
+       "name": "g",
+       "hidden": "hidden",
+       "closed": null,
+       "group": "g",
+       "pos": 1
+      },
+      {
+       "id": "folder:2",
+       "kind": "folder",
+       "parent": null,
        "name": "Bench",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:3",
+       "kind": "folder",
+       "parent": null,
+       "name": "Shelf",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:4",
+       "kind": "folder",
+       "parent": null,
+       "name": "Stream shelf",
        "hidden": null,
        "closed": null
       },
       {
        "id": "task:1",
        "kind": "task",
-       "parent": "group:g",
+       "parent": "folder:1",
        "name": "Pair",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "g"
       }
      ],
      "items": {
-      "c1": "task:1",
-      "c2": "task:1"
+      "c2": "task:1",
+      "c1": "task:1"
      },
      "now": "<time>"
     }
@@ -4953,42 +5202,62 @@
    {
     "value": {
      "made": "group:9",
-     "titles": {
-      "g": "Desk"
-     },
-     "gatherer_folders": {
-      "folders": [],
-      "filed": {}
-     },
      "nodes": [
       {
-       "id": "group:g",
-       "kind": "group",
+       "id": "all",
+       "kind": "all",
        "parent": null,
-       "name": "Desk",
+       "name": "",
        "hidden": "hidden",
        "closed": null
       },
       {
        "id": "folder:1",
        "kind": "folder",
-       "parent": "group:g",
+       "parent": null,
+       "name": "g",
+       "hidden": "hidden",
+       "closed": null,
+       "group": "g",
+       "pos": 1
+      },
+      {
+       "id": "folder:2",
+       "kind": "folder",
+       "parent": null,
        "name": "Bench",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:3",
+       "kind": "folder",
+       "parent": null,
+       "name": "Shelf",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:4",
+       "kind": "folder",
+       "parent": null,
+       "name": "Stream shelf",
        "hidden": null,
        "closed": null
       },
       {
        "id": "task:1",
        "kind": "task",
-       "parent": "group:g",
+       "parent": "folder:1",
        "name": "Pair",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "g"
       }
      ],
      "items": {
-      "c1": "task:1",
-      "c2": "task:1"
+      "c2": "task:1",
+      "c1": "task:1"
      },
      "now": "<time>"
     }
@@ -5208,111 +5477,125 @@
    "tree.make",
    {
     "value": {
-     "folders": {
-      "g": {
-       "folders": [
-        {
-         "id": 1,
-         "parent": null,
-         "name": "Bench",
-         "closed": null
-        },
-        {
-         "id": 2,
-         "parent": null,
-         "name": "In g",
-         "closed": null
-        }
-       ],
-       "filed": {}
-      }
-     },
-     "made": "folder:2",
+     "made": "folder:5",
      "nodes": [
       {
-       "id": "group:g",
-       "kind": "group",
+       "id": "all",
+       "kind": "all",
        "parent": null,
-       "name": "Desk",
+       "name": "",
        "hidden": "hidden",
        "closed": null
       },
       {
        "id": "folder:1",
        "kind": "folder",
-       "parent": "group:g",
+       "parent": null,
+       "name": "g",
+       "hidden": "hidden",
+       "closed": null,
+       "group": "g",
+       "pos": 1
+      },
+      {
+       "id": "folder:2",
+       "kind": "folder",
+       "parent": null,
        "name": "Bench",
        "hidden": null,
        "closed": null
       },
       {
-       "id": "folder:2",
+       "id": "folder:5",
        "kind": "folder",
-       "parent": "group:g",
+       "parent": null,
        "name": "In g",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:3",
+       "kind": "folder",
+       "parent": null,
+       "name": "Shelf",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:4",
+       "kind": "folder",
+       "parent": null,
+       "name": "Stream shelf",
        "hidden": null,
        "closed": null
       },
       {
        "id": "task:1",
        "kind": "task",
-       "parent": "group:g",
+       "parent": "folder:1",
        "name": "Pair",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "g"
       },
       {
        "id": "task:2",
        "kind": "task",
-       "parent": "group:g",
+       "parent": null,
        "name": "",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "g"
       },
       {
        "id": "task:3",
        "kind": "task",
-       "parent": "group:g",
+       "parent": null,
        "name": "",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "g"
       },
       {
        "id": "task:4",
        "kind": "task",
-       "parent": "group:10",
+       "parent": null,
        "name": "",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "10"
       },
       {
        "id": "task:5",
        "kind": "task",
-       "parent": "group:10",
+       "parent": null,
        "name": "",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "10"
       },
       {
        "id": "task:6",
        "kind": "task",
-       "parent": "group:9",
+       "parent": null,
        "name": "",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "9"
       },
       {
        "id": "task:7",
        "kind": "task",
-       "parent": "group:9",
+       "parent": null,
        "name": "",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "9"
       }
      ],
      "items": {
-      "c1": "task:1",
       "c2": "task:1",
+      "c1": "task:1",
       "<uuid:1>": "task:2",
       "app:<id:2>": "task:2",
       "<uuid:2>": "task:3",
@@ -5383,8 +5666,8 @@
         }
        ],
        "tasked": {
-        "c1": 1,
         "c2": 1,
+        "c1": 1,
         "<uuid:1>": 2,
         "app:<id:2>": 2,
         "<uuid:2>": 2,
@@ -5395,90 +5678,122 @@
      "now": "<time>",
      "task": 2,
      "attached": {
-      "<uuid:1>": [
-       "<id:3>"
-      ],
       "<uuid:2>": [
        "<id:2>"
+      ],
+      "<uuid:1>": [
+       "<id:3>"
       ]
      },
      "nodes": [
       {
-       "id": "group:g",
-       "kind": "group",
+       "id": "all",
+       "kind": "all",
        "parent": null,
-       "name": "Desk",
+       "name": "",
        "hidden": "hidden",
        "closed": null
       },
       {
        "id": "folder:1",
        "kind": "folder",
-       "parent": "group:g",
+       "parent": null,
+       "name": "g",
+       "hidden": "hidden",
+       "closed": null,
+       "group": "g",
+       "pos": 1
+      },
+      {
+       "id": "folder:2",
+       "kind": "folder",
+       "parent": null,
        "name": "Bench",
        "hidden": null,
        "closed": null
       },
       {
-       "id": "folder:2",
+       "id": "folder:5",
        "kind": "folder",
-       "parent": "group:g",
+       "parent": null,
        "name": "In g",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:3",
+       "kind": "folder",
+       "parent": null,
+       "name": "Shelf",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:4",
+       "kind": "folder",
+       "parent": null,
+       "name": "Stream shelf",
        "hidden": null,
        "closed": null
       },
       {
        "id": "task:1",
        "kind": "task",
-       "parent": "group:g",
+       "parent": "folder:1",
        "name": "Pair",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "g"
       },
       {
        "id": "task:2",
        "kind": "task",
-       "parent": "group:g",
+       "parent": null,
        "name": "Task g",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "g"
       },
       {
        "id": "task:4",
        "kind": "task",
-       "parent": "group:10",
+       "parent": null,
        "name": "",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "10"
       },
       {
        "id": "task:5",
        "kind": "task",
-       "parent": "group:10",
+       "parent": null,
        "name": "",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "10"
       },
       {
        "id": "task:6",
        "kind": "task",
-       "parent": "group:9",
+       "parent": null,
        "name": "",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "9"
       },
       {
        "id": "task:7",
        "kind": "task",
-       "parent": "group:9",
+       "parent": null,
        "name": "",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "9"
       }
      ],
      "items": {
-      "c1": "task:1",
       "c2": "task:1",
+      "c1": "task:1",
       "<uuid:1>": "task:2",
       "app:<id:2>": "task:2",
       "<uuid:3>": "task:4",
@@ -5501,81 +5816,113 @@
     "value": {
      "nodes": [
       {
-       "id": "group:g",
-       "kind": "group",
+       "id": "all",
+       "kind": "all",
        "parent": null,
-       "name": "Title g",
+       "name": "",
        "hidden": "hidden",
        "closed": null
       },
       {
        "id": "folder:1",
        "kind": "folder",
-       "parent": "group:g",
+       "parent": null,
+       "name": "g",
+       "hidden": "hidden",
+       "closed": null,
+       "group": "g",
+       "pos": 1
+      },
+      {
+       "id": "folder:2",
+       "kind": "folder",
+       "parent": null,
        "name": "Bench",
        "hidden": null,
        "closed": null
       },
       {
-       "id": "folder:2",
+       "id": "folder:5",
        "kind": "folder",
-       "parent": "group:g",
+       "parent": null,
        "name": "In g",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:3",
+       "kind": "folder",
+       "parent": null,
+       "name": "Shelf",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:4",
+       "kind": "folder",
+       "parent": null,
+       "name": "Stream shelf",
        "hidden": null,
        "closed": null
       },
       {
        "id": "task:1",
        "kind": "task",
-       "parent": "group:g",
+       "parent": "folder:1",
        "name": "Pair",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "g"
       },
       {
        "id": "task:2",
        "kind": "task",
-       "parent": "group:g",
+       "parent": null,
        "name": "Task g",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "g"
       },
       {
        "id": "task:4",
        "kind": "task",
-       "parent": "group:10",
+       "parent": null,
        "name": "",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "10"
       },
       {
        "id": "task:5",
        "kind": "task",
-       "parent": "group:10",
+       "parent": null,
        "name": "",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "10"
       },
       {
        "id": "task:6",
        "kind": "task",
-       "parent": "group:9",
+       "parent": null,
        "name": "",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "9"
       },
       {
        "id": "task:7",
        "kind": "task",
-       "parent": "group:9",
+       "parent": null,
        "name": "",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "9"
       }
      ],
      "items": {
-      "c1": "task:1",
       "c2": "task:1",
+      "c1": "task:1",
       "<uuid:1>": "task:2",
       "app:<id:2>": "task:2",
       "<uuid:3>": "task:4",
@@ -5614,8 +5961,8 @@
     "type": "application/json",
     "body": {
      "g": {
-      "<uuid:1>": 100,
-      "c1": "<time>"
+      "c1": "<time>",
+      "<uuid:1>": 100
      }
     }
    }
@@ -5624,122 +5971,124 @@
    "tree.make",
    {
     "value": {
-     "folders": {
-      "10": {
-       "folders": [
-        {
-         "id": 3,
-         "parent": null,
-         "name": "In 10",
-         "closed": null
-        }
-       ],
-       "filed": {}
-      },
-      "g": {
-       "folders": [
-        {
-         "id": 1,
-         "parent": null,
-         "name": "Bench",
-         "closed": null
-        },
-        {
-         "id": 2,
-         "parent": null,
-         "name": "In g",
-         "closed": null
-        }
-       ],
-       "filed": {}
-      }
-     },
-     "made": "folder:3",
+     "made": "folder:6",
      "nodes": [
       {
-       "id": "group:g",
-       "kind": "group",
+       "id": "all",
+       "kind": "all",
        "parent": null,
-       "name": "Title g",
+       "name": "",
        "hidden": "hidden",
        "closed": null
       },
       {
        "id": "folder:1",
        "kind": "folder",
-       "parent": "group:g",
+       "parent": null,
+       "name": "g",
+       "hidden": "hidden",
+       "closed": null,
+       "group": "g",
+       "pos": 1
+      },
+      {
+       "id": "folder:2",
+       "kind": "folder",
+       "parent": null,
        "name": "Bench",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:6",
+       "kind": "folder",
+       "parent": null,
+       "name": "In 10",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:5",
+       "kind": "folder",
+       "parent": null,
+       "name": "In g",
        "hidden": null,
        "closed": null
       },
       {
        "id": "folder:3",
        "kind": "folder",
-       "parent": "group:10",
-       "name": "In 10",
+       "parent": null,
+       "name": "Shelf",
        "hidden": null,
        "closed": null
       },
       {
-       "id": "folder:2",
+       "id": "folder:4",
        "kind": "folder",
-       "parent": "group:g",
-       "name": "In g",
+       "parent": null,
+       "name": "Stream shelf",
        "hidden": null,
        "closed": null
       },
       {
        "id": "task:1",
        "kind": "task",
-       "parent": "group:g",
+       "parent": "folder:1",
        "name": "Pair",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "g"
       },
       {
        "id": "task:2",
        "kind": "task",
-       "parent": "group:g",
+       "parent": null,
        "name": "Task g",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "g"
       },
       {
        "id": "task:4",
        "kind": "task",
-       "parent": "group:10",
+       "parent": null,
        "name": "",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "10"
       },
       {
        "id": "task:5",
        "kind": "task",
-       "parent": "group:10",
+       "parent": null,
        "name": "",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "10"
       },
       {
        "id": "task:6",
        "kind": "task",
-       "parent": "group:9",
+       "parent": null,
        "name": "",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "9"
       },
       {
        "id": "task:7",
        "kind": "task",
-       "parent": "group:9",
+       "parent": null,
        "name": "",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "9"
       }
      ],
      "items": {
-      "c1": "task:1",
       "c2": "task:1",
+      "c1": "task:1",
       "<uuid:1>": "task:2",
       "app:<id:2>": "task:2",
       "<uuid:3>": "task:4",
@@ -5806,8 +6155,8 @@
         }
        ],
        "tasked": {
-        "c1": 1,
         "c2": 1,
+        "c1": 1,
         "<uuid:1>": 2,
         "app:<id:2>": 2,
         "<uuid:2>": 2,
@@ -5818,90 +6167,121 @@
      "now": "<time>",
      "task": 4,
      "attached": {
-      "<uuid:3>": [
-       "<id:5>"
-      ],
       "<uuid:4>": [
        "<id:4>"
+      ],
+      "<uuid:3>": [
+       "<id:5>"
       ]
      },
      "nodes": [
       {
-       "id": "group:g",
-       "kind": "group",
+       "id": "all",
+       "kind": "all",
        "parent": null,
-       "name": "Title g",
+       "name": "",
        "hidden": "hidden",
        "closed": null
       },
       {
        "id": "folder:1",
        "kind": "folder",
-       "parent": "group:g",
+       "parent": null,
+       "name": "g",
+       "hidden": "hidden",
+       "closed": null,
+       "group": "g",
+       "pos": 1
+      },
+      {
+       "id": "folder:2",
+       "kind": "folder",
+       "parent": null,
        "name": "Bench",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:6",
+       "kind": "folder",
+       "parent": null,
+       "name": "In 10",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:5",
+       "kind": "folder",
+       "parent": null,
+       "name": "In g",
        "hidden": null,
        "closed": null
       },
       {
        "id": "folder:3",
        "kind": "folder",
-       "parent": "group:10",
-       "name": "In 10",
+       "parent": null,
+       "name": "Shelf",
        "hidden": null,
        "closed": null
       },
       {
-       "id": "folder:2",
+       "id": "folder:4",
        "kind": "folder",
-       "parent": "group:g",
-       "name": "In g",
+       "parent": null,
+       "name": "Stream shelf",
        "hidden": null,
        "closed": null
       },
       {
        "id": "task:1",
        "kind": "task",
-       "parent": "group:g",
+       "parent": "folder:1",
        "name": "Pair",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "g"
       },
       {
        "id": "task:2",
        "kind": "task",
-       "parent": "group:g",
+       "parent": null,
        "name": "Task g",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "g"
       },
       {
        "id": "task:4",
        "kind": "task",
-       "parent": "group:10",
+       "parent": null,
        "name": "Task 10",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "10"
       },
       {
        "id": "task:6",
        "kind": "task",
-       "parent": "group:9",
+       "parent": null,
        "name": "",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "9"
       },
       {
        "id": "task:7",
        "kind": "task",
-       "parent": "group:9",
+       "parent": null,
        "name": "",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "9"
       }
      ],
      "items": {
-      "c1": "task:1",
       "c2": "task:1",
+      "c1": "task:1",
       "<uuid:1>": "task:2",
       "app:<id:2>": "task:2",
       "<uuid:3>": "task:4",
@@ -5924,89 +6304,112 @@
     "value": {
      "nodes": [
       {
-       "id": "group:10",
-       "kind": "group",
+       "id": "all",
+       "kind": "all",
        "parent": null,
-       "name": "Title 10",
-       "hidden": null,
-       "closed": null
-      },
-      {
-       "id": "group:g",
-       "kind": "group",
-       "parent": null,
-       "name": "Title g",
+       "name": "",
        "hidden": "hidden",
        "closed": null
       },
       {
        "id": "folder:1",
        "kind": "folder",
-       "parent": "group:g",
+       "parent": null,
+       "name": "g",
+       "hidden": "hidden",
+       "closed": null,
+       "group": "g",
+       "pos": 1
+      },
+      {
+       "id": "folder:2",
+       "kind": "folder",
+       "parent": null,
        "name": "Bench",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:6",
+       "kind": "folder",
+       "parent": null,
+       "name": "In 10",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:5",
+       "kind": "folder",
+       "parent": null,
+       "name": "In g",
        "hidden": null,
        "closed": null
       },
       {
        "id": "folder:3",
        "kind": "folder",
-       "parent": "group:10",
-       "name": "In 10",
+       "parent": null,
+       "name": "Shelf",
        "hidden": null,
        "closed": null
       },
       {
-       "id": "folder:2",
+       "id": "folder:4",
        "kind": "folder",
-       "parent": "group:g",
-       "name": "In g",
+       "parent": null,
+       "name": "Stream shelf",
        "hidden": null,
        "closed": null
       },
       {
        "id": "task:1",
        "kind": "task",
-       "parent": "group:g",
+       "parent": "folder:1",
        "name": "Pair",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "g"
       },
       {
        "id": "task:2",
        "kind": "task",
-       "parent": "group:g",
+       "parent": null,
        "name": "Task g",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "g"
       },
       {
        "id": "task:4",
        "kind": "task",
-       "parent": "group:10",
+       "parent": null,
        "name": "Task 10",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "10"
       },
       {
        "id": "task:6",
        "kind": "task",
-       "parent": "group:9",
+       "parent": null,
        "name": "",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "9"
       },
       {
        "id": "task:7",
        "kind": "task",
-       "parent": "group:9",
+       "parent": null,
        "name": "",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "9"
       }
      ],
      "items": {
-      "c1": "task:1",
       "c2": "task:1",
+      "c1": "task:1",
       "<uuid:1>": "task:2",
       "app:<id:2>": "task:2",
       "<uuid:3>": "task:4",
@@ -6051,8 +6454,8 @@
       "<uuid:3>": 100
      },
      "g": {
-      "<uuid:1>": 100,
-      "c1": "<time>"
+      "c1": "<time>",
+      "<uuid:1>": 100
      }
     }
    }
@@ -6061,141 +6464,123 @@
    "tree.make",
    {
     "value": {
-     "folders": {
-      "9": {
-       "folders": [
-        {
-         "id": 4,
-         "parent": null,
-         "name": "In 9",
-         "closed": null
-        }
-       ],
-       "filed": {}
-      },
-      "10": {
-       "folders": [
-        {
-         "id": 3,
-         "parent": null,
-         "name": "In 10",
-         "closed": null
-        }
-       ],
-       "filed": {}
-      },
-      "g": {
-       "folders": [
-        {
-         "id": 1,
-         "parent": null,
-         "name": "Bench",
-         "closed": null
-        },
-        {
-         "id": 2,
-         "parent": null,
-         "name": "In g",
-         "closed": null
-        }
-       ],
-       "filed": {}
-      }
-     },
-     "made": "folder:4",
+     "made": "folder:7",
      "nodes": [
       {
-       "id": "group:10",
-       "kind": "group",
+       "id": "all",
+       "kind": "all",
        "parent": null,
-       "name": "Title 10",
-       "hidden": null,
-       "closed": null
-      },
-      {
-       "id": "group:g",
-       "kind": "group",
-       "parent": null,
-       "name": "Title g",
+       "name": "",
        "hidden": "hidden",
        "closed": null
       },
       {
        "id": "folder:1",
        "kind": "folder",
-       "parent": "group:g",
+       "parent": null,
+       "name": "g",
+       "hidden": "hidden",
+       "closed": null,
+       "group": "g",
+       "pos": 1
+      },
+      {
+       "id": "folder:2",
+       "kind": "folder",
+       "parent": null,
        "name": "Bench",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:6",
+       "kind": "folder",
+       "parent": null,
+       "name": "In 10",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:7",
+       "kind": "folder",
+       "parent": null,
+       "name": "In 9",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:5",
+       "kind": "folder",
+       "parent": null,
+       "name": "In g",
        "hidden": null,
        "closed": null
       },
       {
        "id": "folder:3",
        "kind": "folder",
-       "parent": "group:10",
-       "name": "In 10",
+       "parent": null,
+       "name": "Shelf",
        "hidden": null,
        "closed": null
       },
       {
        "id": "folder:4",
        "kind": "folder",
-       "parent": "group:9",
-       "name": "In 9",
-       "hidden": null,
-       "closed": null
-      },
-      {
-       "id": "folder:2",
-       "kind": "folder",
-       "parent": "group:g",
-       "name": "In g",
+       "parent": null,
+       "name": "Stream shelf",
        "hidden": null,
        "closed": null
       },
       {
        "id": "task:1",
        "kind": "task",
-       "parent": "group:g",
+       "parent": "folder:1",
        "name": "Pair",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "g"
       },
       {
        "id": "task:2",
        "kind": "task",
-       "parent": "group:g",
+       "parent": null,
        "name": "Task g",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "g"
       },
       {
        "id": "task:4",
        "kind": "task",
-       "parent": "group:10",
+       "parent": null,
        "name": "Task 10",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "10"
       },
       {
        "id": "task:6",
        "kind": "task",
-       "parent": "group:9",
+       "parent": null,
        "name": "",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "9"
       },
       {
        "id": "task:7",
        "kind": "task",
-       "parent": "group:9",
+       "parent": null,
        "name": "",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "9"
       }
      ],
      "items": {
-      "c1": "task:1",
       "c2": "task:1",
+      "c1": "task:1",
       "<uuid:1>": "task:2",
       "app:<id:2>": "task:2",
       "<uuid:3>": "task:4",
@@ -6258,8 +6643,8 @@
         }
        ],
        "tasked": {
-        "c1": 1,
         "c2": 1,
+        "c1": 1,
         "<uuid:1>": 2,
         "app:<id:2>": 2,
         "<uuid:2>": 2,
@@ -6279,89 +6664,111 @@
      },
      "nodes": [
       {
-       "id": "group:10",
-       "kind": "group",
+       "id": "all",
+       "kind": "all",
        "parent": null,
-       "name": "Title 10",
-       "hidden": null,
-       "closed": null
-      },
-      {
-       "id": "group:g",
-       "kind": "group",
-       "parent": null,
-       "name": "Title g",
+       "name": "",
        "hidden": "hidden",
        "closed": null
       },
       {
        "id": "folder:1",
        "kind": "folder",
-       "parent": "group:g",
+       "parent": null,
+       "name": "g",
+       "hidden": "hidden",
+       "closed": null,
+       "group": "g",
+       "pos": 1
+      },
+      {
+       "id": "folder:2",
+       "kind": "folder",
+       "parent": null,
        "name": "Bench",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:6",
+       "kind": "folder",
+       "parent": null,
+       "name": "In 10",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:7",
+       "kind": "folder",
+       "parent": null,
+       "name": "In 9",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:5",
+       "kind": "folder",
+       "parent": null,
+       "name": "In g",
        "hidden": null,
        "closed": null
       },
       {
        "id": "folder:3",
        "kind": "folder",
-       "parent": "group:10",
-       "name": "In 10",
+       "parent": null,
+       "name": "Shelf",
        "hidden": null,
        "closed": null
       },
       {
        "id": "folder:4",
        "kind": "folder",
-       "parent": "group:9",
-       "name": "In 9",
-       "hidden": null,
-       "closed": null
-      },
-      {
-       "id": "folder:2",
-       "kind": "folder",
-       "parent": "group:g",
-       "name": "In g",
+       "parent": null,
+       "name": "Stream shelf",
        "hidden": null,
        "closed": null
       },
       {
        "id": "task:1",
        "kind": "task",
-       "parent": "group:g",
+       "parent": "folder:1",
        "name": "Pair",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "g"
       },
       {
        "id": "task:2",
        "kind": "task",
-       "parent": "group:g",
+       "parent": null,
        "name": "Task g",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "g"
       },
       {
        "id": "task:4",
        "kind": "task",
-       "parent": "group:10",
+       "parent": null,
        "name": "Task 10",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "10"
       },
       {
        "id": "task:6",
        "kind": "task",
-       "parent": "group:9",
+       "parent": null,
        "name": "Task 9",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "9"
       }
      ],
      "items": {
-      "c1": "task:1",
       "c2": "task:1",
+      "c1": "task:1",
       "<uuid:1>": "task:2",
       "app:<id:2>": "task:2",
       "<uuid:3>": "task:4",
@@ -6384,97 +6791,111 @@
     "value": {
      "nodes": [
       {
-       "id": "group:10",
-       "kind": "group",
+       "id": "all",
+       "kind": "all",
        "parent": null,
-       "name": "Title 10",
-       "hidden": null,
-       "closed": null
-      },
-      {
-       "id": "group:9",
-       "kind": "group",
-       "parent": null,
-       "name": "Title 9",
-       "hidden": null,
-       "closed": null
-      },
-      {
-       "id": "group:g",
-       "kind": "group",
-       "parent": null,
-       "name": "Title g",
+       "name": "",
        "hidden": "hidden",
        "closed": null
       },
       {
        "id": "folder:1",
        "kind": "folder",
-       "parent": "group:g",
+       "parent": null,
+       "name": "g",
+       "hidden": "hidden",
+       "closed": null,
+       "group": "g",
+       "pos": 1
+      },
+      {
+       "id": "folder:2",
+       "kind": "folder",
+       "parent": null,
        "name": "Bench",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:6",
+       "kind": "folder",
+       "parent": null,
+       "name": "In 10",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:7",
+       "kind": "folder",
+       "parent": null,
+       "name": "In 9",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:5",
+       "kind": "folder",
+       "parent": null,
+       "name": "In g",
        "hidden": null,
        "closed": null
       },
       {
        "id": "folder:3",
        "kind": "folder",
-       "parent": "group:10",
-       "name": "In 10",
+       "parent": null,
+       "name": "Shelf",
        "hidden": null,
        "closed": null
       },
       {
        "id": "folder:4",
        "kind": "folder",
-       "parent": "group:9",
-       "name": "In 9",
-       "hidden": null,
-       "closed": null
-      },
-      {
-       "id": "folder:2",
-       "kind": "folder",
-       "parent": "group:g",
-       "name": "In g",
+       "parent": null,
+       "name": "Stream shelf",
        "hidden": null,
        "closed": null
       },
       {
        "id": "task:1",
        "kind": "task",
-       "parent": "group:g",
+       "parent": "folder:1",
        "name": "Pair",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "g"
       },
       {
        "id": "task:2",
        "kind": "task",
-       "parent": "group:g",
+       "parent": null,
        "name": "Task g",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "g"
       },
       {
        "id": "task:4",
        "kind": "task",
-       "parent": "group:10",
+       "parent": null,
        "name": "Task 10",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "10"
       },
       {
        "id": "task:6",
        "kind": "task",
-       "parent": "group:9",
+       "parent": null,
        "name": "Task 9",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "9"
       }
      ],
      "items": {
-      "c1": "task:1",
       "c2": "task:1",
+      "c1": "task:1",
       "<uuid:1>": "task:2",
       "app:<id:2>": "task:2",
       "<uuid:3>": "task:4",
@@ -6525,8 +6946,8 @@
       "<uuid:3>": 100
      },
      "g": {
-      "<uuid:1>": 100,
-      "c1": "<time>"
+      "c1": "<time>",
+      "<uuid:1>": 100
      }
     }
    }
@@ -6563,97 +6984,111 @@
     "value": {
      "nodes": [
       {
-       "id": "group:10",
-       "kind": "group",
+       "id": "all",
+       "kind": "all",
        "parent": null,
-       "name": "Title 10",
-       "hidden": null,
-       "closed": null
-      },
-      {
-       "id": "group:9",
-       "kind": "group",
-       "parent": null,
-       "name": "Title 9",
-       "hidden": "hidden",
-       "closed": null
-      },
-      {
-       "id": "group:g",
-       "kind": "group",
-       "parent": null,
-       "name": "Title g",
+       "name": "",
        "hidden": "hidden",
        "closed": null
       },
       {
        "id": "folder:1",
        "kind": "folder",
-       "parent": "group:g",
+       "parent": null,
+       "name": "g",
+       "hidden": "hidden",
+       "closed": null,
+       "group": "g",
+       "pos": 1
+      },
+      {
+       "id": "folder:2",
+       "kind": "folder",
+       "parent": null,
        "name": "Bench",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:6",
+       "kind": "folder",
+       "parent": null,
+       "name": "In 10",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:7",
+       "kind": "folder",
+       "parent": null,
+       "name": "In 9",
+       "hidden": "hidden",
+       "closed": null
+      },
+      {
+       "id": "folder:5",
+       "kind": "folder",
+       "parent": null,
+       "name": "In g",
        "hidden": null,
        "closed": null
       },
       {
        "id": "folder:3",
        "kind": "folder",
-       "parent": "group:10",
-       "name": "In 10",
+       "parent": null,
+       "name": "Shelf",
        "hidden": null,
        "closed": null
       },
       {
        "id": "folder:4",
        "kind": "folder",
-       "parent": "group:9",
-       "name": "In 9",
-       "hidden": null,
-       "closed": null
-      },
-      {
-       "id": "folder:2",
-       "kind": "folder",
-       "parent": "group:g",
-       "name": "In g",
+       "parent": null,
+       "name": "Stream shelf",
        "hidden": null,
        "closed": null
       },
       {
        "id": "task:1",
        "kind": "task",
-       "parent": "group:g",
+       "parent": "folder:1",
        "name": "Pair",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "g"
       },
       {
        "id": "task:2",
        "kind": "task",
-       "parent": "group:g",
+       "parent": null,
        "name": "Task g",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "g"
       },
       {
        "id": "task:4",
        "kind": "task",
-       "parent": "group:10",
+       "parent": null,
        "name": "Task 10",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "10"
       },
       {
        "id": "task:6",
        "kind": "task",
-       "parent": "group:9",
+       "parent": null,
        "name": "Task 9",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "9"
       }
      ],
      "items": {
-      "c1": "task:1",
       "c2": "task:1",
+      "c1": "task:1",
       "<uuid:1>": "task:2",
       "app:<id:2>": "task:2",
       "<uuid:3>": "task:4",
@@ -6677,97 +7112,111 @@
     "value": {
      "nodes": [
       {
-       "id": "group:10",
-       "kind": "group",
+       "id": "all",
+       "kind": "all",
        "parent": null,
-       "name": "Title 10",
-       "hidden": null,
-       "closed": null
-      },
-      {
-       "id": "group:9",
-       "kind": "group",
-       "parent": null,
-       "name": "Title 9",
+       "name": "",
        "hidden": "hidden",
-       "closed": null
-      },
-      {
-       "id": "group:g",
-       "kind": "group",
-       "parent": null,
-       "name": "Title g",
-       "hidden": "shown",
        "closed": null
       },
       {
        "id": "folder:1",
        "kind": "folder",
-       "parent": "group:g",
+       "parent": null,
+       "name": "g",
+       "hidden": "hidden",
+       "closed": null,
+       "group": "g",
+       "pos": 1
+      },
+      {
+       "id": "folder:2",
+       "kind": "folder",
+       "parent": null,
        "name": "Bench",
        "hidden": null,
        "closed": null
       },
       {
+       "id": "folder:6",
+       "kind": "folder",
+       "parent": null,
+       "name": "In 10",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:7",
+       "kind": "folder",
+       "parent": null,
+       "name": "In 9",
+       "hidden": "hidden",
+       "closed": null
+      },
+      {
+       "id": "folder:5",
+       "kind": "folder",
+       "parent": null,
+       "name": "In g",
+       "hidden": "shown",
+       "closed": null
+      },
+      {
        "id": "folder:3",
        "kind": "folder",
-       "parent": "group:10",
-       "name": "In 10",
+       "parent": null,
+       "name": "Shelf",
        "hidden": null,
        "closed": null
       },
       {
        "id": "folder:4",
        "kind": "folder",
-       "parent": "group:9",
-       "name": "In 9",
-       "hidden": null,
-       "closed": null
-      },
-      {
-       "id": "folder:2",
-       "kind": "folder",
-       "parent": "group:g",
-       "name": "In g",
+       "parent": null,
+       "name": "Stream shelf",
        "hidden": null,
        "closed": null
       },
       {
        "id": "task:1",
        "kind": "task",
-       "parent": "group:g",
+       "parent": "folder:1",
        "name": "Pair",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "g"
       },
       {
        "id": "task:2",
        "kind": "task",
-       "parent": "group:g",
+       "parent": null,
        "name": "Task g",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "g"
       },
       {
        "id": "task:4",
        "kind": "task",
-       "parent": "group:10",
+       "parent": null,
        "name": "Task 10",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "10"
       },
       {
        "id": "task:6",
        "kind": "task",
-       "parent": "group:9",
+       "parent": null,
        "name": "Task 9",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "9"
       }
      ],
      "items": {
-      "c1": "task:1",
       "c2": "task:1",
+      "c1": "task:1",
       "<uuid:1>": "task:2",
       "app:<id:2>": "task:2",
       "<uuid:3>": "task:4",
@@ -6786,135 +7235,90 @@
    }
   ],
   [
-   "POST /api/gatherer-folders",
+   "tree.make",
    {
-    "status": 200,
-    "type": "application/json",
-    "body": {
-     "gatherer_folders": {
-      "folders": [
-       {
-        "id": 5,
-        "parent": null,
-        "name": "Shelf"
-       }
-      ],
-      "filed": {}
-     },
-     "made": 5
-    }
+    "error": "refused",
+    "message": "a folder named \"Shelf\" is already there"
    }
   ],
   [
-   "POST /api/gatherer-folders",
+   "tree.move",
    {
-    "status": 200,
-    "type": "application/json",
-    "body": {
-     "gatherer_folders": {
-      "folders": [
-       {
-        "id": 5,
-        "parent": null,
-        "name": "Shelf"
-       }
-      ],
-      "filed": {
-       "9": 5,
-       "10": 5,
-       "g": 5
-      }
-     }
-    }
+    "error": "invalid",
+    "message": "tree.move: to is required"
+   }
+  ],
+  [
+   "tree.move",
+   {
+    "error": "invalid",
+    "message": "tree.move: to is required"
+   }
+  ],
+  [
+   "tree.move",
+   {
+    "error": "invalid",
+    "message": "tree.move: to is required"
    }
   ],
   [
    "tree.move",
    {
     "value": {
-     "placed": {
-      "group": "9",
-      "in": "g",
-      "folder": null
-     },
-     "places": {
-      "9": {
-       "in": "g",
-       "folder": null
-      }
-     },
-     "gatherer_folders": {
-      "folders": [
-       {
-        "id": 5,
-        "parent": null,
-        "name": "Shelf"
-       }
-      ],
-      "filed": {
-       "10": 5,
-       "g": 5
-      }
-     },
      "nodes": [
       {
-       "id": "group:10",
-       "kind": "group",
-       "parent": "folder:5",
-       "name": "Title 10",
-       "hidden": null,
-       "closed": null
-      },
-      {
-       "id": "group:9",
-       "kind": "group",
-       "parent": "group:g",
-       "name": "Title 9",
+       "id": "all",
+       "kind": "all",
+       "parent": null,
+       "name": "",
        "hidden": "hidden",
-       "closed": null
-      },
-      {
-       "id": "group:g",
-       "kind": "group",
-       "parent": "folder:5",
-       "name": "Title g",
-       "hidden": "shown",
        "closed": null
       },
       {
        "id": "folder:1",
        "kind": "folder",
-       "parent": "group:g",
+       "parent": null,
+       "name": "g",
+       "hidden": "hidden",
+       "closed": null,
+       "group": "g",
+       "pos": 1
+      },
+      {
+       "id": "folder:2",
+       "kind": "folder",
+       "parent": null,
        "name": "Bench",
        "hidden": null,
        "closed": null
       },
       {
-       "id": "folder:3",
+       "id": "folder:6",
        "kind": "folder",
-       "parent": "group:10",
+       "parent": null,
        "name": "In 10",
        "hidden": null,
        "closed": null
       },
       {
-       "id": "folder:4",
+       "id": "folder:7",
        "kind": "folder",
-       "parent": "group:9",
+       "parent": "folder:5",
        "name": "In 9",
-       "hidden": null,
-       "closed": null
-      },
-      {
-       "id": "folder:2",
-       "kind": "folder",
-       "parent": "group:g",
-       "name": "In g",
-       "hidden": null,
+       "hidden": "hidden",
        "closed": null
       },
       {
        "id": "folder:5",
+       "kind": "folder",
+       "parent": null,
+       "name": "In g",
+       "hidden": "shown",
+       "closed": null
+      },
+      {
+       "id": "folder:3",
        "kind": "folder",
        "parent": null,
        "name": "Shelf",
@@ -6922,41 +7326,53 @@
        "closed": null
       },
       {
-       "id": "task:1",
-       "kind": "task",
-       "parent": "group:g",
-       "name": "Pair",
+       "id": "folder:4",
+       "kind": "folder",
+       "parent": null,
+       "name": "Stream shelf",
        "hidden": null,
        "closed": null
+      },
+      {
+       "id": "task:1",
+       "kind": "task",
+       "parent": "folder:1",
+       "name": "Pair",
+       "hidden": null,
+       "closed": null,
+       "group": "g"
       },
       {
        "id": "task:2",
        "kind": "task",
-       "parent": "group:g",
+       "parent": null,
        "name": "Task g",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "g"
       },
       {
        "id": "task:4",
        "kind": "task",
-       "parent": "group:10",
+       "parent": null,
        "name": "Task 10",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "10"
       },
       {
        "id": "task:6",
        "kind": "task",
-       "parent": "group:9",
+       "parent": null,
        "name": "Task 9",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "9"
       }
      ],
      "items": {
-      "c1": "task:1",
       "c2": "task:1",
+      "c1": "task:1",
       "<uuid:1>": "task:2",
       "app:<id:2>": "task:2",
       "<uuid:3>": "task:4",
@@ -6978,92 +7394,59 @@
    "tree.move",
    {
     "value": {
-     "placed": {
-      "group": "10",
-      "in": "g",
-      "folder": null
-     },
-     "places": {
-      "9": {
-       "in": "g",
-       "folder": null
-      },
-      "10": {
-       "in": "g",
-       "folder": null
-      }
-     },
-     "gatherer_folders": {
-      "folders": [
-       {
-        "id": 5,
-        "parent": null,
-        "name": "Shelf"
-       }
-      ],
-      "filed": {
-       "g": 5
-      }
-     },
      "nodes": [
       {
-       "id": "group:10",
-       "kind": "group",
-       "parent": "group:g",
-       "name": "Title 10",
-       "hidden": null,
-       "closed": null
-      },
-      {
-       "id": "group:9",
-       "kind": "group",
-       "parent": "group:g",
-       "name": "Title 9",
+       "id": "all",
+       "kind": "all",
+       "parent": null,
+       "name": "",
        "hidden": "hidden",
-       "closed": null
-      },
-      {
-       "id": "group:g",
-       "kind": "group",
-       "parent": "folder:5",
-       "name": "Title g",
-       "hidden": "shown",
        "closed": null
       },
       {
        "id": "folder:1",
        "kind": "folder",
-       "parent": "group:g",
+       "parent": null,
+       "name": "g",
+       "hidden": "hidden",
+       "closed": null,
+       "group": "g",
+       "pos": 1
+      },
+      {
+       "id": "folder:2",
+       "kind": "folder",
+       "parent": null,
        "name": "Bench",
        "hidden": null,
        "closed": null
       },
       {
-       "id": "folder:3",
+       "id": "folder:6",
        "kind": "folder",
-       "parent": "group:10",
+       "parent": "folder:5",
        "name": "In 10",
        "hidden": null,
        "closed": null
       },
       {
-       "id": "folder:4",
+       "id": "folder:7",
        "kind": "folder",
-       "parent": "group:9",
+       "parent": "folder:5",
        "name": "In 9",
-       "hidden": null,
-       "closed": null
-      },
-      {
-       "id": "folder:2",
-       "kind": "folder",
-       "parent": "group:g",
-       "name": "In g",
-       "hidden": null,
+       "hidden": "hidden",
        "closed": null
       },
       {
        "id": "folder:5",
+       "kind": "folder",
+       "parent": null,
+       "name": "In g",
+       "hidden": "shown",
+       "closed": null
+      },
+      {
+       "id": "folder:3",
        "kind": "folder",
        "parent": null,
        "name": "Shelf",
@@ -7071,41 +7454,53 @@
        "closed": null
       },
       {
-       "id": "task:1",
-       "kind": "task",
-       "parent": "group:g",
-       "name": "Pair",
+       "id": "folder:4",
+       "kind": "folder",
+       "parent": null,
+       "name": "Stream shelf",
        "hidden": null,
        "closed": null
+      },
+      {
+       "id": "task:1",
+       "kind": "task",
+       "parent": "folder:1",
+       "name": "Pair",
+       "hidden": null,
+       "closed": null,
+       "group": "g"
       },
       {
        "id": "task:2",
        "kind": "task",
-       "parent": "group:g",
+       "parent": null,
        "name": "Task g",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "g"
       },
       {
        "id": "task:4",
        "kind": "task",
-       "parent": "group:10",
+       "parent": null,
        "name": "Task 10",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "10"
       },
       {
        "id": "task:6",
        "kind": "task",
-       "parent": "group:9",
+       "parent": null,
        "name": "Task 9",
        "hidden": null,
-       "closed": null
+       "closed": null,
+       "group": "9"
       }
      ],
      "items": {
-      "c1": "task:1",
       "c2": "task:1",
+      "c1": "task:1",
       "<uuid:1>": "task:2",
       "app:<id:2>": "task:2",
       "<uuid:3>": "task:4",
@@ -7146,63 +7541,57 @@
     },
     "nodes": [
      {
-      "id": "group:10",
-      "kind": "group",
-      "parent": "group:g",
-      "name": "Title 10",
-      "hidden": null,
-      "closed": null
-     },
-     {
-      "id": "group:9",
-      "kind": "group",
-      "parent": "group:g",
-      "name": "Title 9",
+      "id": "all",
+      "kind": "all",
+      "parent": null,
+      "name": "",
       "hidden": "hidden",
-      "closed": null
-     },
-     {
-      "id": "group:g",
-      "kind": "group",
-      "parent": "folder:5",
-      "name": "Title g",
-      "hidden": "shown",
       "closed": null
      },
      {
       "id": "folder:1",
       "kind": "folder",
-      "parent": "group:g",
+      "parent": null,
+      "name": "g",
+      "hidden": "hidden",
+      "closed": null,
+      "group": "g",
+      "pos": 1
+     },
+     {
+      "id": "folder:2",
+      "kind": "folder",
+      "parent": null,
       "name": "Bench",
       "hidden": null,
       "closed": null
      },
      {
-      "id": "folder:3",
+      "id": "folder:6",
       "kind": "folder",
-      "parent": "group:10",
+      "parent": "folder:5",
       "name": "In 10",
       "hidden": null,
       "closed": null
      },
      {
-      "id": "folder:4",
+      "id": "folder:7",
       "kind": "folder",
-      "parent": "group:9",
+      "parent": "folder:5",
       "name": "In 9",
-      "hidden": null,
-      "closed": null
-     },
-     {
-      "id": "folder:2",
-      "kind": "folder",
-      "parent": "group:g",
-      "name": "In g",
-      "hidden": null,
+      "hidden": "hidden",
       "closed": null
      },
      {
       "id": "folder:5",
+      "kind": "folder",
+      "parent": null,
+      "name": "In g",
+      "hidden": "shown",
+      "closed": null
+     },
+     {
+      "id": "folder:3",
       "kind": "folder",
       "parent": null,
       "name": "Shelf",
@@ -7210,41 +7599,53 @@
       "closed": null
      },
      {
-      "id": "task:1",
-      "kind": "task",
-      "parent": "group:g",
-      "name": "Pair",
+      "id": "folder:4",
+      "kind": "folder",
+      "parent": null,
+      "name": "Stream shelf",
       "hidden": null,
       "closed": null
+     },
+     {
+      "id": "task:1",
+      "kind": "task",
+      "parent": "folder:1",
+      "name": "Pair",
+      "hidden": null,
+      "closed": null,
+      "group": "g"
      },
      {
       "id": "task:2",
       "kind": "task",
-      "parent": "group:g",
+      "parent": null,
       "name": "Task g",
       "hidden": null,
-      "closed": null
+      "closed": null,
+      "group": "g"
      },
      {
       "id": "task:4",
       "kind": "task",
-      "parent": "group:10",
+      "parent": null,
       "name": "Task 10",
       "hidden": null,
-      "closed": null
+      "closed": null,
+      "group": "10"
      },
      {
       "id": "task:6",
       "kind": "task",
-      "parent": "group:9",
+      "parent": null,
       "name": "Task 9",
       "hidden": null,
-      "closed": null
+      "closed": null,
+      "group": "9"
      }
     ],
     "items": {
-     "c1": "task:1",
      "c2": "task:1",
+     "c1": "task:1",
      "<uuid:1>": "task:2",
      "app:<id:2>": "task:2",
      "<uuid:3>": "task:4",
@@ -7266,8 +7667,8 @@
       "<uuid:3>": 100
      },
      "g": {
-      "<uuid:1>": 100,
-      "c1": "<time>"
+      "c1": "<time>",
+      "<uuid:1>": 100
      },
      "(keys in order)": [
       "9",
@@ -7325,63 +7726,57 @@
     },
     "nodes": [
      {
-      "id": "group:10",
-      "kind": "group",
-      "parent": "group:g",
-      "name": "Title 10",
-      "hidden": null,
-      "closed": null
-     },
-     {
-      "id": "group:9",
-      "kind": "group",
-      "parent": "group:g",
-      "name": "Title 9",
+      "id": "all",
+      "kind": "all",
+      "parent": null,
+      "name": "",
       "hidden": "hidden",
-      "closed": null
-     },
-     {
-      "id": "group:g",
-      "kind": "group",
-      "parent": "folder:5",
-      "name": "Title g",
-      "hidden": "shown",
       "closed": null
      },
      {
       "id": "folder:1",
       "kind": "folder",
-      "parent": "group:g",
+      "parent": null,
+      "name": "g",
+      "hidden": "hidden",
+      "closed": null,
+      "group": "g",
+      "pos": 1
+     },
+     {
+      "id": "folder:2",
+      "kind": "folder",
+      "parent": null,
       "name": "Bench",
       "hidden": null,
       "closed": null
      },
      {
-      "id": "folder:3",
+      "id": "folder:6",
       "kind": "folder",
-      "parent": "group:10",
+      "parent": "folder:5",
       "name": "In 10",
       "hidden": null,
       "closed": null
      },
      {
-      "id": "folder:4",
+      "id": "folder:7",
       "kind": "folder",
-      "parent": "group:9",
+      "parent": "folder:5",
       "name": "In 9",
-      "hidden": null,
-      "closed": null
-     },
-     {
-      "id": "folder:2",
-      "kind": "folder",
-      "parent": "group:g",
-      "name": "In g",
-      "hidden": null,
+      "hidden": "hidden",
       "closed": null
      },
      {
       "id": "folder:5",
+      "kind": "folder",
+      "parent": null,
+      "name": "In g",
+      "hidden": "shown",
+      "closed": null
+     },
+     {
+      "id": "folder:3",
       "kind": "folder",
       "parent": null,
       "name": "Shelf",
@@ -7389,41 +7784,53 @@
       "closed": null
      },
      {
-      "id": "task:1",
-      "kind": "task",
-      "parent": "group:g",
-      "name": "Pair",
+      "id": "folder:4",
+      "kind": "folder",
+      "parent": null,
+      "name": "Stream shelf",
       "hidden": null,
       "closed": null
+     },
+     {
+      "id": "task:1",
+      "kind": "task",
+      "parent": "folder:1",
+      "name": "Pair",
+      "hidden": null,
+      "closed": null,
+      "group": "g"
      },
      {
       "id": "task:2",
       "kind": "task",
-      "parent": "group:g",
+      "parent": null,
       "name": "Task g",
       "hidden": null,
-      "closed": null
+      "closed": null,
+      "group": "g"
      },
      {
       "id": "task:4",
       "kind": "task",
-      "parent": "group:10",
+      "parent": null,
       "name": "Task 10",
       "hidden": null,
-      "closed": null
+      "closed": null,
+      "group": "10"
      },
      {
       "id": "task:6",
       "kind": "task",
-      "parent": "group:9",
+      "parent": null,
       "name": "Task 9",
       "hidden": null,
-      "closed": null
+      "closed": null,
+      "group": "9"
      }
     ],
     "items": {
-     "c1": "task:1",
      "c2": "task:1",
+     "c1": "task:1",
      "<uuid:1>": "task:2",
      "app:<id:2>": "task:2",
      "<uuid:3>": "task:4",
@@ -7445,8 +7852,8 @@
       "<uuid:3>": 100
      },
      "g": {
-      "<uuid:1>": 100,
-      "c1": "<time>"
+      "c1": "<time>",
+      "<uuid:1>": 100
      },
      "(keys in order)": [
       "9",
@@ -7504,63 +7911,57 @@
     },
     "nodes": [
      {
-      "id": "group:10",
-      "kind": "group",
-      "parent": "group:g",
-      "name": "Title 10",
-      "hidden": null,
-      "closed": null
-     },
-     {
-      "id": "group:9",
-      "kind": "group",
-      "parent": "group:g",
-      "name": "Title 9",
+      "id": "all",
+      "kind": "all",
+      "parent": null,
+      "name": "",
       "hidden": "hidden",
-      "closed": null
-     },
-     {
-      "id": "group:g",
-      "kind": "group",
-      "parent": "folder:5",
-      "name": "Title g",
-      "hidden": "shown",
       "closed": null
      },
      {
       "id": "folder:1",
       "kind": "folder",
-      "parent": "group:g",
+      "parent": null,
+      "name": "g",
+      "hidden": "hidden",
+      "closed": null,
+      "group": "g",
+      "pos": 1
+     },
+     {
+      "id": "folder:2",
+      "kind": "folder",
+      "parent": null,
       "name": "Bench",
       "hidden": null,
       "closed": null
      },
      {
-      "id": "folder:3",
+      "id": "folder:6",
       "kind": "folder",
-      "parent": "group:10",
+      "parent": "folder:5",
       "name": "In 10",
       "hidden": null,
       "closed": null
      },
      {
-      "id": "folder:4",
+      "id": "folder:7",
       "kind": "folder",
-      "parent": "group:9",
+      "parent": "folder:5",
       "name": "In 9",
-      "hidden": null,
-      "closed": null
-     },
-     {
-      "id": "folder:2",
-      "kind": "folder",
-      "parent": "group:g",
-      "name": "In g",
-      "hidden": null,
+      "hidden": "hidden",
       "closed": null
      },
      {
       "id": "folder:5",
+      "kind": "folder",
+      "parent": null,
+      "name": "In g",
+      "hidden": "shown",
+      "closed": null
+     },
+     {
+      "id": "folder:3",
       "kind": "folder",
       "parent": null,
       "name": "Shelf",
@@ -7568,41 +7969,53 @@
       "closed": null
      },
      {
-      "id": "task:1",
-      "kind": "task",
-      "parent": "group:g",
-      "name": "Pair",
+      "id": "folder:4",
+      "kind": "folder",
+      "parent": null,
+      "name": "Stream shelf",
       "hidden": null,
       "closed": null
+     },
+     {
+      "id": "task:1",
+      "kind": "task",
+      "parent": "folder:1",
+      "name": "Pair",
+      "hidden": null,
+      "closed": null,
+      "group": "g"
      },
      {
       "id": "task:2",
       "kind": "task",
-      "parent": "group:g",
+      "parent": null,
       "name": "Task g",
       "hidden": null,
-      "closed": null
+      "closed": null,
+      "group": "g"
      },
      {
       "id": "task:4",
       "kind": "task",
-      "parent": "group:10",
+      "parent": null,
       "name": "Task 10",
       "hidden": null,
-      "closed": null
+      "closed": null,
+      "group": "10"
      },
      {
       "id": "task:6",
       "kind": "task",
-      "parent": "group:9",
+      "parent": null,
       "name": "Task 9",
       "hidden": null,
-      "closed": null
+      "closed": null,
+      "group": "9"
      }
     ],
     "items": {
-     "c1": "task:1",
      "c2": "task:1",
+     "c1": "task:1",
      "<uuid:1>": "task:2",
      "app:<id:2>": "task:2",
      "<uuid:3>": "task:4",
@@ -7624,8 +8037,8 @@
       "<uuid:3>": 100
      },
      "g": {
-      "<uuid:1>": 100,
-      "c1": "<time>"
+      "c1": "<time>",
+      "<uuid:1>": 100
      },
      "(keys in order)": [
       "9",
@@ -7671,13 +8084,13 @@
       "<uuid:6>": 200
      },
      "10": {
-      "<uuid:3>": 100,
-      "<uuid:4>": 200
+      "<uuid:4>": 200,
+      "<uuid:3>": 100
      },
      "g": {
-      "<uuid:1>": 100,
+      "<uuid:2>": 200,
       "c1": "<time>",
-      "<uuid:2>": 200
+      "<uuid:1>": 100
      }
     }
    }
@@ -7772,63 +8185,57 @@
     },
     "nodes": [
      {
-      "id": "group:10",
-      "kind": "group",
-      "parent": "group:g",
-      "name": "Title 10",
-      "hidden": null,
-      "closed": null
-     },
-     {
-      "id": "group:9",
-      "kind": "group",
-      "parent": "group:g",
-      "name": "Title 9",
+      "id": "all",
+      "kind": "all",
+      "parent": null,
+      "name": "",
       "hidden": "hidden",
-      "closed": null
-     },
-     {
-      "id": "group:g",
-      "kind": "group",
-      "parent": "folder:5",
-      "name": "Title g",
-      "hidden": "shown",
       "closed": null
      },
      {
       "id": "folder:1",
       "kind": "folder",
-      "parent": "group:g",
+      "parent": null,
+      "name": "g",
+      "hidden": "hidden",
+      "closed": null,
+      "group": "g",
+      "pos": 1
+     },
+     {
+      "id": "folder:2",
+      "kind": "folder",
+      "parent": null,
       "name": "Bench",
       "hidden": null,
       "closed": null
      },
      {
-      "id": "folder:3",
+      "id": "folder:6",
       "kind": "folder",
-      "parent": "group:10",
+      "parent": "folder:5",
       "name": "In 10",
       "hidden": null,
       "closed": null
      },
      {
-      "id": "folder:4",
+      "id": "folder:7",
       "kind": "folder",
-      "parent": "group:9",
+      "parent": "folder:5",
       "name": "In 9",
-      "hidden": null,
-      "closed": null
-     },
-     {
-      "id": "folder:2",
-      "kind": "folder",
-      "parent": "group:g",
-      "name": "In g",
-      "hidden": null,
+      "hidden": "hidden",
       "closed": null
      },
      {
       "id": "folder:5",
+      "kind": "folder",
+      "parent": null,
+      "name": "In g",
+      "hidden": "shown",
+      "closed": null
+     },
+     {
+      "id": "folder:3",
       "kind": "folder",
       "parent": null,
       "name": "Shelf",
@@ -7836,41 +8243,53 @@
       "closed": null
      },
      {
-      "id": "task:1",
-      "kind": "task",
-      "parent": "group:g",
-      "name": "Pair",
+      "id": "folder:4",
+      "kind": "folder",
+      "parent": null,
+      "name": "Stream shelf",
       "hidden": null,
       "closed": null
+     },
+     {
+      "id": "task:1",
+      "kind": "task",
+      "parent": "folder:1",
+      "name": "Pair",
+      "hidden": null,
+      "closed": null,
+      "group": "g"
      },
      {
       "id": "task:2",
       "kind": "task",
-      "parent": "group:g",
+      "parent": null,
       "name": "Task g",
       "hidden": null,
-      "closed": null
+      "closed": null,
+      "group": "g"
      },
      {
       "id": "task:4",
       "kind": "task",
-      "parent": "group:10",
+      "parent": null,
       "name": "Task 10",
       "hidden": null,
-      "closed": null
+      "closed": null,
+      "group": "10"
      },
      {
       "id": "task:6",
       "kind": "task",
-      "parent": "group:9",
+      "parent": null,
       "name": "Task 9",
       "hidden": null,
-      "closed": null
+      "closed": null,
+      "group": "9"
      }
     ],
     "items": {
-     "c1": "task:1",
      "c2": "task:1",
+     "c1": "task:1",
      "<uuid:1>": "task:2",
      "app:<id:2>": "task:2",
      "<uuid:3>": "task:4",
@@ -7893,26 +8312,32 @@
     200,
     {
      "said": [
-      "Groups: each shares context within itself only.",
-      "- Title g (g): 4 actors",
-      "  - Title 10 (10), in Title g: 2 actors, a group of its own",
-      "  - Title 9 (9), in Title g: 2 actors, a group of its own"
+      "Groups: each shares context within itself only. A group is no place in the list: its actors are filed wherever the user put them (`galaxia groups show <group>` says where).",
+      "- Title 10 (10): 2 actors, 3 app windows",
+      "- Title 9 (9): 2 actors, 2 app windows",
+      "- Title g (g): 4 actors, 3 app windows"
      ],
      "done": false,
-     "places": {
-      "9": {
-       "in": "g",
-       "folder": null
+     "groups": [
+      {
+       "name": "10",
+       "title": "Title 10",
+       "actors": 2,
+       "apps": 3
       },
-      "10": {
-       "in": "g",
-       "folder": null
+      {
+       "name": "9",
+       "title": "Title 9",
+       "actors": 2,
+       "apps": 2
       },
-      "(keys in order)": [
-       "9",
-       "10"
-      ]
-     }
+      {
+       "name": "g",
+       "title": "Title g",
+       "actors": 4,
+       "apps": 3
+      }
+     ]
     }
    ]
   ],
@@ -7922,10 +8347,12 @@
     200,
     {
      "said": [
-      "Title 10 (10), in Title g: 2 actors, sharing context with each other only.",
-      "- folder Title 10/In 10",
-      "- <actor> -- idle",
-      "- <actor> -- idle"
+      "Title 10 (10): 2 actors, sharing context with each other only. Each is filed where the user put it:",
+      "- <actor> -- idle, at the list's top",
+      "- <actor> -- idle, at the list's top",
+      "- app window <id:4>, at the list's top",
+      "- app window <id:5>, at the list's top",
+      "- app window <id:8>, at the list's top"
      ],
      "done": false,
      "group": "10"
@@ -7939,8 +8366,49 @@
     {
      "folders": [
       {
-       "name": "In 9",
-       "path": "In 9",
+       "name": "Bench",
+       "path": "Bench",
+       "actors": [],
+       "closed": 0,
+       "folders": [],
+       "shut": false
+      },
+      {
+       "name": "In g",
+       "path": "In g",
+       "actors": [],
+       "closed": 0,
+       "folders": [
+        {
+         "name": "In 10",
+         "path": "In g/In 10",
+         "actors": [],
+         "closed": 0,
+         "folders": [],
+         "shut": false
+        },
+        {
+         "name": "In 9",
+         "path": "In g/In 9",
+         "actors": [],
+         "closed": 0,
+         "folders": [],
+         "shut": false
+        }
+       ],
+       "shut": false
+      },
+      {
+       "name": "Shelf",
+       "path": "Shelf",
+       "actors": [],
+       "closed": 0,
+       "folders": [],
+       "shut": false
+      },
+      {
+       "name": "Stream shelf",
+       "path": "Stream shelf",
        "actors": [],
        "closed": 0,
        "folders": [],
@@ -8039,7 +8507,7 @@
      "content": [
       {
        "type": "text",
-       "text": "/ (group 9)\n  In 9/ -- folder\n  task:6 \"Task 9\" -- task · 2 actor(s), 2 app(s) · your task\nA folder: platform_ls <its path>. A task: platform_ls task:<id>. The top: platform_ls /."
+       "text": "/\n  Bench/ -- folder\n  In g/ -- folder\n  Shelf/ -- folder\n  Stream shelf/ -- folder\n  task:6 \"Task 9\" -- task · 2 actor(s), 2 app(s) · your task\nA folder: platform_ls <its path>. A task: platform_ls task:<id>. The top: platform_ls /."
       }
      ],
      "isError": false
@@ -8054,7 +8522,7 @@
      "content": [
       {
        "type": "text",
-       "text": "no folder \"10\" in 9"
+       "text": "no folder \"10\""
       }
      ],
      "isError": true

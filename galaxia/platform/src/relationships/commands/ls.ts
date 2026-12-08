@@ -1,12 +1,16 @@
 // platform_ls (application_layer/server/folders/actors.py's `tree_text`): what is in one place of the list, as text an
-// agent reads -- the gateway's tool (step 15.8), `galaxia tasks`.
+// agent reads -- the gateway's tool (step 15.8), `galaxia tasks` -- and `galaxia actors folders`. Since S2 of step 35's
+// untie the list is one tree, whatever the groups of what is in it: each is walked from the asker's root (a folder's
+// coordinator agent's folder; anyone else's, the list's top), with what the asker reaches of every group.
 import { dumps } from "../../shared/http_answers.ts";
 import { quoted } from "../../shared/text.ts";
+import { sortedBy } from "../../shared/order.ts";
 import { FolderError } from "../errors.ts";
-import { type AppInstance, Asker, CLOSED, type Deps, keptAs } from "./actors.ts";
-import { APP } from "../groups.ts";
-import { folderPath, trimSlashes } from "../tree/group_folders.ts";
-import { aboveGroups } from "../tree/walk.ts";
+import { type AppInstance, Asker, CLOSED, type Deps, itemOf, keptAs } from "./actors.ts";
+import { filedIn, pathOf, trimSlashes } from "../tree/filing.ts";
+import { folderOrder } from "../tree/list_tree.ts";
+import { APP_ITEM, kindOf, numberOf, type Snapshot, taskNode } from "../tree/nodes.ts";
+import { kind } from "../tree/walk.ts";
 
 type Row = Record<string, unknown>;
 
@@ -15,76 +19,112 @@ function json(value: unknown): string {
   return typeof value === "string" ? JSON.stringify(value) : dumps(value);
 }
 
-/** The folders under the asker's node as a tree: {gatherer, folders: [{name, path, actors, closed, folders, shut}],
- * actors, closed} -- at each level the folders in it (by name), the actors in it that are open or saved (the latest
- * first), and how many closed ones; `shut`, whether the folder was closed. An actor's, and a group's coordinator
- * agent's: its group's; a folder's coordinator agent's: its folder's; one above groups': each group a node of it
- * (`group`). */
-export function folders(d: Deps, sc: Asker): Row {
-  if (aboveGroups(sc.node)) {
-    const top: Row = { gatherer: sc.g, node: sc.tree.label(sc.node), folders: [], actors: [], closed: 0 };
-    for (const g of sc.tree.reads(sc.node)) {
-      const part = folderTree(d, sc, g, null);
-      (top.folders as Row[]).push({ ...part, name: g, path: g, shut: false, group: true });
-    }
-    return top;
-  }
-  const [g, path] = sc.where("");
-  const root = path ? d.inGroups.find(g, path) : null;
-  return {
-    ...folderTree(d, sc, g, root),
-    gatherer: g,
-    ...(sc.node ? { node: sc.tree.label(sc.node) } : {}),
-  };
+/** The folders in node `at` (null: the list's top), in the list's order (nodes.ts's `folderOrder`). */
+function foldersIn(s: Snapshot, at: string | null) {
+  return s
+    .inside(at)
+    .filter((n) => n.kind === "folder")
+    .sort(folderOrder);
 }
 
-/** The folders of `g` under the folder `root` (null: its top), and the actors in each, as `folders` gives them. */
-function folderTree(d: Deps, sc: Asker, g: string, root: number | null): Row {
-  const tree = d.inGroups.of(g);
-  const keptOf = sc.kept(g);
-  const inside = new Set<number>(root !== null ? [root] : []);
-  for (;;) {
-    const more = tree.folders.filter(
-      (f) => (f.parent !== null && inside.has(f.parent)) || (root === null && f.parent === null),
-    );
-    const fresh = more.filter((f) => !inside.has(f.id));
-    if (!fresh.length) break;
-    for (const f of fresh) inside.add(f.id);
+/** The items the asker reaches: its agents (by their channels, and those they were started under) and the app windows
+ * of their groups ("app:<id>"). */
+function reachedItems(d: Deps, sc: Asker): Set<string> {
+  const out = new Set<string>();
+  const groups = new Set<string>([sc.g]);
+  for (const a of sc.agents) {
+    for (const k of [a.channel, a.started_as]) if (k) out.add(String(k));
+    groups.add(String(a.group || sc.g));
   }
-  const nodes = new Map<number, Row>();
-  for (const f of tree.folders)
-    if (inside.has(f.id) && f.id !== root)
-      nodes.set(f.id, {
+  for (const g of groups) if (!g.startsWith("self:")) for (const i of d.appInstances(g)) out.add(APP_ITEM + i.id);
+  return out;
+}
+
+/** The folders the asker is shown (null: every one): over everything, or over a folder (from it down), all; anyone
+ * else, those holding something it reaches (`reached`), at any depth, and those holding nothing at all (no one's) --
+ * not other groups' folders. */
+function shownFolders(s: Snapshot, sc: Asker, reached: Set<string>): Set<string> | null {
+  if (kind(sc.node) === "all" || kind(sc.node) === "folder") return null;
+  const out = new Set<string>();
+  const held = new Set<string>();
+  const up = (from: string | null, into: Set<string>) => {
+    const seen = new Set<string>();
+    for (let at = from; at !== null && !seen.has(at); at = s.nodes.get(at)?.parent ?? null) {
+      seen.add(at);
+      if (s.nodes.get(at)?.kind === "folder") into.add(at);
+    }
+  };
+  for (const i of s.items.values()) {
+    const at = filedIn(s, i.item);
+    up(at, held);
+    if (reached.has(i.item)) up(at, out);
+  }
+  for (const n of s.nodes.values()) if (n.kind === "folder" && !held.has(n.id)) out.add(n.id);
+  return out;
+}
+
+/** Two rows as active as each other, in a fixed order: by when each was made, then its harness, name and folder (the
+ * agent layer's own order, where they are equal still). */
+function tie(a: Row, b: Row): number {
+  for (const k of ["created_at", "harness", "name", "cwd"]) {
+    const x = String(a[k] ?? "");
+    const y = String(b[k] ?? "");
+    if (x !== y) return x < y ? -1 : 1;
+  }
+  return 0;
+}
+
+/** Rows `rows` the latest first (`last`), in a fixed order where equal (`tie`). */
+function latestFirst(rows: Row[]): Row[] {
+  return rows
+    .map((a, i) => ({ a, i }))
+    .sort((p, q) => -Number(p.a.last || 0) - -Number(q.a.last || 0) || tie(p.a, q.a) || p.i - q.i)
+    .map((x) => x.a);
+}
+
+/** The folders under the asker's root as one tree: {gatherer, node?, folders: [{name, path, actors, closed, folders,
+ * shut}], actors, closed} -- at each level the folders in it (by name) the asker is shown (`shownFolders`), the actors
+ * in it the asker reaches that are open or saved (the latest first, each saying its group), and how many such are
+ * closed; `shut`, whether the folder was closed. `node`, a folder's coordinator agent's: its folder's path from the
+ * list's top; anyone else's root is the list's top. */
+export function folders(d: Deps, sc: Asker): Row {
+  const s = d.filing.read();
+  const root = sc.root();
+  const shown = shownFolders(s, sc, reachedItems(d, sc));
+  const top: Row = { folders: [], actors: [], closed: 0 };
+  const rows = new Map<string, Row>();
+  const walk = (at: string | null, into: Row): void => {
+    for (const f of foldersIn(s, at)) {
+      if (shown && !shown.has(f.id)) continue;
+      const row: Row = {
         name: f.name,
-        path: sc.shownPath(g, folderPath(tree, f.id)),
+        path: sc.shownPath(s, f.id),
         actors: [],
         closed: 0,
         folders: [],
         shut: !!f.closed,
-      });
-  const top: Row = { folders: [], actors: [], closed: 0 };
-  for (const f of tree.folders) {
-    // by name already
-    const node = nodes.get(f.id);
-    if (node) ((nodes.get(f.parent as number) ?? top).folders as Row[]).push(node);
-  }
-  const mine = sc.agents
-    .filter((a) => ((a.group as string) || sc.g) === g)
-    .map((a, i) => ({ a, i }))
-    .sort((p, q) => -Number(p.a.last || 0) - -Number(q.a.last || 0) || p.i - q.i)
-    .map((x) => x.a);
-  for (const a of mine) {
+      };
+      rows.set(f.id, row);
+      (into.folders as Row[]).push(row);
+      walk(f.id, row);
+    }
+  };
+  walk(root, top);
+  const saved = d.marks.saved();
+  for (const a of latestFirst(sc.agents)) {
     if (a.coordinator) continue;
-    const v = sc.view(a, keptOf);
-    const fid = tree.filed[keptAs(a, tree.filed) || ""];
-    const node =
-      fid !== undefined && nodes.has(fid) ? nodes.get(fid) : (fid ?? null) === root || root === null ? top : undefined;
-    if (!node) continue;
-    v.folder = sc.node ? sc.shownPath(g, v.folder as string) : v.folder;
-    if (a.status === CLOSED && !v.saved) node.closed = (node.closed as number) + 1;
-    else (node.actors as Row[]).push(v);
+    const at = filedIn(s, itemOf(s, a));
+    const row = at === root ? top : at === null ? undefined : rows.get(at);
+    if (!row) continue;
+    const v = sc.view(a, s, saved);
+    if (a.status === CLOSED && !v.saved) row.closed = (row.closed as number) + 1;
+    else (row.actors as Row[]).push(v);
   }
-  return top;
+  return {
+    ...top,
+    gatherer: sc.g,
+    ...(root !== null ? { node: sc.tree.label(sc.node) } : {}),
+  };
 }
 
 function nameOf(a: Row | undefined): string | null {
@@ -94,52 +134,49 @@ function nameOf(a: Row | undefined): string | null {
 
 /** platform_ls (the gateway's tool), `galaxia tasks`: what is in one place of the list, as text an agent reads -- a
  * folder's folders, its tasks, and the actors and app instances in it that are in no task; a task's actors and
- * apps. `where`: a folder's path, `task:<id>`, `/` (the group's top; above groups, the groups), or "" (the asker's
- * own folder). Only what `galaxia actors` reaches (the agent layer's `reach`). Its tasks and apps, the platform's.
- * Read only. FolderError for a place not there. */
+ * apps. `where`: a folder's path from the asker's root, `task:<id>`, `/` (the root: a folder's coordinator agent's
+ * folder; anyone else's, the list's top), or "" (the asker's own place: a folder's coordinator agent's folder, an
+ * actor's folder). Only what `galaxia actors` reaches (the agent layer's `reach`), of every group; app instances of
+ * the groups seen. Read only. FolderError for a place not there. */
 export async function treeText(d: Deps, actor: string, at = ""): Promise<string> {
   const sc = await Asker.of(d, actor);
-  const groupsShown = aboveGroups(sc.node) ? sc.tree.reads(sc.node) : [sc.g];
+  const s = d.filing.read();
+  const root = sc.root();
   const where = (at || "").trim();
-  if ((where === "/" || where === "") && groupsShown.length > 1)
-    return ["/ (the groups you coordinate)", ...groupsShown.map((g) => `  ${g}/   group`)].join("\n");
-  let g = sc.g;
-  let rest = trimSlashes(where);
-  if (groupsShown.length > 1) {
-    const i = rest.indexOf("/");
-    const [first, more] = i < 0 ? [rest, ""] : [rest.slice(0, i), rest.slice(i + 1)];
-    if (!groupsShown.includes(first))
-      throw new FolderError(`${where}: no group of yours named ${quoted(first)} (${groupsShown.join(", ")})`);
-    [g, rest] = [first, more];
-  }
-  const tree = d.inGroups.of(g);
-  const known = d.tasks.of(g);
-  const keptOf = sc.kept(g);
-  const every = sc.agents.filter((a) => ((a.group as string) || sc.g) === g && !a.coordinator);
+  const every = sc.agents.filter((a) => !a.coordinator);
   const byItem = new Map<string, Row>();
   for (const a of every) for (const c of [a.channel, a.started_as]) if (c) byItem.set(String(c), a);
-  const insts = new Map(d.appInstances(g).map((i) => [APP + i.id, i]));
+  const groupOf = (a: Row): string => String(a.group || sc.g);
+  const seen = [...new Set([sc.g, ...every.map(groupOf)])].filter((g) => !g.startsWith("self:"));
+  const insts = new Map<string, AppInstance>();
+  for (const g of seen) for (const i of d.appInstances(g)) insts.set(APP_ITEM + i.id, i);
+  const several = new Set(every.map(groupOf)).size > 1;
+  const saved = d.marks.saved();
   const mine = new Set([sc.me.channel, sc.me.started_as].filter((c) => c).map(String));
-  const myTask = [...mine].map((c) => known.tasked[c]).find((t) => t !== undefined) ?? null;
-
-  const folderOf = (item: string): number | null => {
-    const a = byItem.get(item);
-    return tree.filed[(a ? keptAs(a, tree.filed) : null) || item] ?? null;
+  const taskOf = (item: string): string | null => {
+    const r = s.items.get(item);
+    return r && kindOf(r.node) === "task" ? r.node : null;
   };
-  const taskItems = (tid: number): string[] =>
-    Object.entries(known.tasked)
-      .filter(([x, t]) => t === tid && (byItem.has(x) || insts.has(x)))
-      .map(([x]) => x);
-  const taskName = (tid: number): string => {
-    const name = known.tasks.find((t) => t.id === tid)?.name ?? "";
+  const myTask = [...mine].map(taskOf).find((t) => t !== null) ?? null;
+  const reachable = (x: string): boolean => byItem.has(x) || insts.has(x);
+  const folderOf = (item: string): string | null => {
+    const a = byItem.get(item);
+    return filedIn(s, (a ? itemOf(s, a) : null) || item);
+  };
+  const taskItems = (task: string): string[] => s.itemsIn(task).filter(reachable);
+  const taskName = (task: string): string => {
+    const name = s.nodes.get(task)?.name ?? "";
     if (name) return name;
-    const lead = taskItems(tid).find((x) => byItem.has(x));
-    const app = taskItems(tid).find((x) => insts.has(x));
+    const lead = taskItems(task).find((x) => byItem.has(x));
+    const app = taskItems(task).find((x) => insts.has(x));
     return lead ? (nameOf(byItem.get(lead)) ?? "") : app ? (insts.get(app) as AppInstance).shown : "";
   };
+  const shown = (node: string | null): string =>
+    node === null ? "" : (pathOf(s, node, root) ?? pathOf(s, node) ?? "");
   const actorLine = (a: Row): string => {
-    const v = sc.view(a, keptOf);
+    const v = sc.view(a, s, saved);
     const bits = [v.status || "?", v.harness || "?", v.cwd || "?"].map(String);
+    if (several) bits.push(`group ${String(v.group)}`);
     if (v.asked) bits.push(`asked: ${json(v.asked)}`);
     const name = v.name ? ` ${json(v.name)}` : "";
     return `actor ${String(v.id)}${name}${v.you ? " (you)" : ""} -- ${bits.join(" · ")}`;
@@ -147,68 +184,63 @@ export async function treeText(d: Deps, actor: string, at = ""): Promise<string>
   const appLine = (i: AppInstance): string =>
     `app ${i.shown}${i.directory ? " in " + i.directory : ""} -- used by ${i.used_by}`;
 
+  const rest = trimSlashes(where);
   if (rest.startsWith("task:")) {
-    const tid = Number(rest.slice(5).trim());
     if (!/^\s*[+-]?\d+\s*$/.test(rest.slice(5))) throw new FolderError(`${where}: task:<its number>`);
-    const items = taskItems(tid);
-    if (!items.length) throw new FolderError(`${where}: no task ${rest.slice(5)} in ${g}`);
-    const atPath = folderPath(tree, folderOf(items[0]));
+    const tid = Number(rest.slice(5).trim());
+    const task = taskNode(tid);
+    const items = s.nodes.get(task)?.kind === "task" ? taskItems(task) : [];
+    if (!items.length) throw new FolderError(`${where}: no task ${rest.slice(5)} of yours`);
     const out = [
-      `task:${tid} ${json(taskName(tid))} (group ${g}, in /${atPath || ""})` + (tid === myTask ? " -- your task" : ""),
+      `task:${tid} ${json(taskName(task))} (group ${s.nodes.get(task)?.grp ?? "?"}, in /${shown(folderOf(items[0]))})` +
+        (task === myTask ? " -- your task" : ""),
     ];
     for (const x of items) if (byItem.has(x)) out.push("  " + actorLine(byItem.get(x) as Row));
     for (const x of items) if (insts.has(x)) out.push("  " + appLine(insts.get(x) as AppInstance));
     return out.join("\n");
   }
 
-  const here =
-    where === ""
-      ? ([...mine].map((c) => tree.filed[c]).find((f) => f !== undefined) ?? null)
-      : rest
-        ? d.inGroups.find(g, rest)
-        : null;
-  const out = [`/${folderPath(tree, here) || ""} (group ${g})`];
-  for (const f of tree.folders)
-    if (f.parent === here) {
-      const inside = [...byItem.keys(), ...insts.keys()].filter((x) => folderOf(x) === f.id).length;
-      out.push(
-        `  ${f.name}/ -- folder` +
-          (f.closed ? " · closed" : "") +
-          (inside ? ` · ${inside} item(s) directly in it` : ""),
-      );
-    }
-  const shownTasks = new Set<number>();
-  let closed = 0;
-  for (const [x, tid] of Object.entries(known.tasked)) {
-    if (shownTasks.has(tid) || (!byItem.has(x) && !insts.has(x))) continue;
-    const items = taskItems(tid);
-    if (folderOf(items[0]) !== here) continue;
-    shownTasks.add(tid);
-    const nActors = items.filter((y) => byItem.has(y)).length;
+  const here = where === "" ? sc.ownPlace() : sc.find(rest);
+  const out = [`/${shown(here)}` + (root !== null ? ` (from your folder ${quoted(sc.tree.label(sc.node))})` : "")];
+  const shownHere = shownFolders(s, sc, reachedItems(d, sc));
+  for (const f of foldersIn(s, here)) {
+    if (shownHere && !shownHere.has(f.id)) continue;
+    const inside = [...byItem.keys(), ...insts.keys()].filter((x) => folderOf(x) === f.id).length;
     out.push(
-      `  task:${tid} ${json(taskName(tid))} -- task · ${nActors} actor(s), ${items.length - nActors} app(s)` +
-        (tid === myTask ? " · your task" : ""),
+      `  ${f.name}/ -- folder` + (f.closed ? " · closed" : "") + (inside ? ` · ${inside} item(s) directly in it` : ""),
     );
   }
-  const seen = new Set<string>();
-  const latest = every
-    .map((a, i) => ({ a, i }))
-    .sort((p, q) => -Number(p.a.last || 0) - -Number(q.a.last || 0) || p.i - q.i)
-    .map((x) => x.a);
-  for (const a of latest) {
+  const tasksHere = [...s.nodes.values()].filter(
+    (n) => n.kind === "task" && (n.parent ?? null) === here && taskItems(n.id).length,
+  );
+  for (const t of sortedBy(tasksHere, (n) => [numberOf(n.id) ?? 0])) {
+    const items = taskItems(t.id);
+    const nActors = items.filter((y) => byItem.has(y)).length;
+    out.push(
+      `  task:${numberOf(t.id)} ${json(taskName(t.id))} -- task · ${nActors} actor(s), ${items.length - nActors} app(s)` +
+        (several || t.grp !== sc.g ? ` · group ${t.grp ?? "?"}` : "") +
+        (t.id === myTask ? " · your task" : ""),
+    );
+  }
+  const listed = new Set<string>();
+  let closed = 0;
+  for (const a of latestFirst(every)) {
     const c = String(a.channel);
-    if (seen.has(c) || [a.channel, a.started_as].some((y) => y && String(y) in known.tasked)) continue;
-    seen.add(c);
+    if (listed.has(c) || [a.channel, a.started_as].some((y) => y && taskOf(String(y)) !== null)) continue;
+    listed.add(c);
     if (folderOf(c) !== here) continue;
-    if (a.status === CLOSED && keptAs(a, keptOf[0]) === null && !mine.has(c)) {
+    if (a.status === CLOSED && keptAs(a, saved[groupOf(a)] ?? {}) === null && !mine.has(c)) {
       closed += 1;
       continue;
     }
     out.push("  " + actorLine(a));
   }
-  for (const [item, i] of insts) if (!(item in known.tasked) && folderOf(item) === here) out.push("  " + appLine(i));
+  for (const [item, i] of insts) if (taskOf(item) === null && folderOf(item) === here) out.push("  " + appLine(i));
   if (closed) out.push(`  (${closed} closed actor(s) not listed)`);
   if (out.length === 1) out.push("  (nothing here)");
-  out.push("A folder: platform_ls <its path>. A task: platform_ls task:<id>. The top: platform_ls /.");
+  out.push(
+    "A folder: platform_ls <its path>. A task: platform_ls task:<id>. " +
+      (root !== null ? "Your folder: platform_ls /." : "The top: platform_ls /."),
+  );
   return out.join("\n");
 }

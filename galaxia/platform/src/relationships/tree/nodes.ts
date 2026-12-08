@@ -15,11 +15,17 @@
 //                   grp      (step 35) a folder's or a group's GROUP SETTING, the group what starts in it gets: a
 //                            group's name, or "self:" (on its own); NULL: unset -- a folder's, its parent's; a group's,
 //                            its own (`startGroup`)
+//                   pos      (S2) a folder's KEPT PLACE among the folders beside it: those with one first, by it, then
+//                            those with none by name. The untie gives one to the folders it makes of groups' boxes and
+//                            to those beside them, so the list keeps the boxes' order (untie.ts); never changed after
 //     items         item     an actor, by its channel (or the one the platform started it under), or an app window,
 //                            "app:<instance id>"
 //                   node     the node it is under (none: its group's top)
 //                   at       when it was put there
 //     node_numbers  the highest number each kind has had, gone or not: one is never used again
+//     groups        (S2) name, title (the reader's for a group; "": its own name shown), became (the folder the untie
+//                   made of its box: only for the page to carry the reader's folded folders over, once)
+//     untie_pending (S2) a row while the untie (untie.ts) is still to be done
 //
 // A group is a node whether it has a row or not: "group:<name>" with none is at the list's top, untitled, hidden as its
 // activity has it. (Step 35) What starts in a node gets the nearest group setting at or above it -- a group's own name
@@ -34,16 +40,25 @@
 // out of its folders, its tasks at the other group's top, its own row (title, hidden mark, where it was filed among
 // the folders of groups) gone, its folders and apps left for groups.ts's `merge` to carry; an actor discarded, gone.
 // After each, a task left with fewer than two items is gone, its last item where the task was (`tidyTasks`).
+import fs from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
 import { columns, has, type Store } from "../../shared/store.ts";
 import { isoUtc } from "../../shared/clock.ts";
+import { FolderError } from "../errors.ts";
+import { type Members, overAfter, untie, type Untied } from "./untie.ts";
+import { migrate, toUntie, withGroups } from "./migrations.ts";
 
 export const OWNER = "relationships";
-export const TABLES = ["nodes", "items", "node_numbers"];
+export const TABLES = ["nodes", "items", "node_numbers", "groups", "untie_pending"];
 /** galaxia.db's version with the tree as nodes */
 export const VERSION = 2;
 /** (step 35) galaxia.db's version with the nodes' group settings (`grp`) */
 export const GROUPS_VERSION = 3;
+/** (step 35's untie, S2) galaxia.db's version with the groups' titles in a table of their own (`groups`) and, on a
+ * file from before, the untie still to be done (`untie_pending`: untie.ts) */
+export const UNTIE_VERSION = 4;
+/** the copy of galaxia.db taken right before the untie is done, beside it */
+export const UNTIE_BACKUP = ".untie-backup";
 /** a group setting for on its own: what starts there shares context with no one */
 export const ALONE = "self:";
 
@@ -66,6 +81,8 @@ export type NodeRow = {
   changed: number | null;
   /** (step 35) its group setting: a group's name, ALONE, or null (unset) */
   grp: string | null;
+  /** (S2) a folder's kept place among the folders beside it; none (null, or absent): by name, after those with one */
+  pos?: number | null;
 };
 export type ItemRow = { item: string; node: string; at: string };
 
@@ -79,7 +96,8 @@ export const SCHEMA = [
     closed  TEXT,
     at      TEXT NOT NULL,
     changed REAL,
-    grp     TEXT
+    grp     TEXT,
+    pos     INTEGER
 )`,
   "CREATE INDEX IF NOT EXISTS nodes_parent ON nodes (parent)",
   `CREATE TABLE IF NOT EXISTS items (
@@ -92,6 +110,12 @@ export const SCHEMA = [
     kind TEXT PRIMARY KEY,
     last INTEGER NOT NULL
 )`,
+  `CREATE TABLE IF NOT EXISTS groups (
+    name   TEXT PRIMARY KEY,
+    title  TEXT NOT NULL DEFAULT '',
+    became TEXT
+)`,
+  "CREATE TABLE IF NOT EXISTS untie_pending (since TEXT NOT NULL)",
 ];
 
 export const folderNode = (n: number): string => FOLDER_NODE + n;
@@ -133,6 +157,7 @@ function bare(id: string, at = ""): NodeRow {
     at,
     changed: null,
     grp: null,
+    pos: null,
   };
 }
 
@@ -142,6 +167,10 @@ export class Snapshot {
   /** in the order they were put there */
   readonly items = new Map<string, ItemRow>();
   readonly numbers = new Map<string, number>();
+  /** (S2) the untie still to be done: the tree kept as before it (untie.ts) */
+  tied = false;
+  /** (S2) the groups' titles: {group: title} (the `groups` table; titles.ts) */
+  readonly titles = new Map<string, string>();
   private kids: Map<string, string[]> | null = null;
 
   /** The node `id`: its row; a group's with none, as it is with none; null for no such node. */
@@ -212,17 +241,31 @@ export class Snapshot {
 export function snapshotOf(db: DatabaseSync | null): Snapshot {
   const s = new Snapshot();
   if (!db || !has(db, "nodes")) return s;
-  const grp = columns(db, "nodes").includes("grp") ? "grp" : "NULL AS grp"; // (a file before version 3: none set)
+  const cols = columns(db, "nodes");
+  const grp = cols.includes("grp") ? "grp" : "NULL AS grp"; // (a file before version 3: none set)
+  const pos = cols.includes("pos") ? "pos" : "NULL AS pos"; // (one before version 4: none)
   for (const r of db
-    .prepare(`SELECT id, kind, parent, name, hidden, closed, at, changed, ${grp} FROM nodes ORDER BY rowid`)
+    .prepare(`SELECT id, kind, parent, name, hidden, closed, at, changed, ${grp}, ${pos} FROM nodes ORDER BY rowid`)
     .all() as NodeRow[])
-    s.nodes.set(r.id, { ...r, changed: r.changed === null ? null : Number(r.changed), grp: r.grp ?? null });
+    s.nodes.set(r.id, {
+      ...r,
+      changed: r.changed === null ? null : Number(r.changed),
+      grp: r.grp ?? null,
+      pos: r.pos ?? null,
+    });
   if (has(db, "items"))
     for (const r of db.prepare("SELECT item, node, at FROM items ORDER BY at, rowid").all() as ItemRow[])
       s.items.set(r.item, r);
   if (has(db, "node_numbers"))
     for (const r of db.prepare("SELECT kind, last FROM node_numbers").all() as { kind: string; last: number }[])
       s.numbers.set(r.kind, Number(r.last));
+  s.tied = has(db, "untie_pending") && db.prepare("SELECT 1 FROM untie_pending LIMIT 1").get() !== undefined;
+  if (has(db, "groups"))
+    for (const r of db.prepare("SELECT name, title FROM groups WHERE title != ''").all() as {
+      name: string;
+      title: string;
+    }[])
+      s.titles.set(r.name, r.title);
   return s;
 }
 
@@ -260,9 +303,9 @@ export class Writer {
   /** Node `id`'s row; null for none. */
   row(id: string): NodeRow | null {
     const r = this.db
-      .prepare("SELECT id, kind, parent, name, hidden, closed, at, changed, grp FROM nodes WHERE id = ?")
+      .prepare("SELECT id, kind, parent, name, hidden, closed, at, changed, grp, pos FROM nodes WHERE id = ?")
       .get(id) as NodeRow | undefined;
-    return r ? { ...r, grp: r.grp ?? null } : null;
+    return r ? { ...r, grp: r.grp ?? null, pos: r.pos ?? null } : null;
   }
 
   /** Node `id` kept as `row` says, the rest as it was (a group's with no row: made). */
@@ -271,12 +314,24 @@ export class Writer {
     const n = { ...was, ...row, id };
     this.db
       .prepare(
-        "INSERT INTO nodes (id, kind, parent, name, hidden, closed, at, changed, grp) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) " +
+        "INSERT INTO nodes (id, kind, parent, name, hidden, closed, at, changed, grp, pos) " +
+          "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) " +
           "ON CONFLICT (id) DO UPDATE SET kind = excluded.kind, parent = excluded.parent, name = excluded.name, " +
           "hidden = excluded.hidden, closed = excluded.closed, at = excluded.at, changed = excluded.changed, " +
-          "grp = excluded.grp",
+          "grp = excluded.grp, pos = excluded.pos",
       )
-      .run(n.id, n.kind, n.parent, n.name, n.hidden, n.closed, n.at || this.at, n.changed, n.grp ?? null);
+      .run(
+        n.id,
+        n.kind,
+        n.parent,
+        n.name,
+        n.hidden,
+        n.closed,
+        n.at || this.at,
+        n.changed,
+        n.grp ?? null,
+        n.pos ?? null,
+      );
     const k = kindOf(id);
     if (k === "folder" || k === "task") this.counted(k, numberOf(id) as number);
   }
@@ -338,8 +393,8 @@ export class Writer {
     ).map((r) => r.item);
   }
 
-  /** Task `task` put under node `parent`, everything in it with it. */
-  moveTask(task: string, parent: string): void {
+  /** Task `task` put under node `parent` (null: the list's top), everything in it with it. */
+  moveTask(task: string, parent: string | null): void {
     const r = this.row(task);
     if (r && r.parent !== parent) this.put(task, { parent, at: this.at });
   }
@@ -367,64 +422,12 @@ export function markedNode(key: string): string {
   return groupNode(key);
 }
 
-/** The key node `id` is marked by (`markedNode`'s other way). */
+/** The key node `id` is marked by (`markedNode`'s other way): since the untie (S2), its own id ("folder:<n>",
+ * "task:<n>", "all"). */
 export function markKey(s: Snapshot, id: string): string {
+  void s;
   const name = groupNamed(id);
-  if (name !== null) return name;
-  if (kindOf(id) === "folder" && s.groupOf(id) === null) return `groups:${numberOf(id)}`;
-  return id;
-}
-
-/** A node as the home gives it (`listOf`). */
-export type ListNode = {
-  id: string;
-  kind: Kind;
-  parent: string | null;
-  name: string;
-  hidden: string | null;
-  closed: string | null;
-  /** (step 35) its own group setting, where it has one: a group's name, or ALONE ("self:"); none: unset (its parent's;
-   * a group's, its own) */
-  group?: string;
-};
-/** The list's tree as the home gives it: `nodes` -- every folder (in a group, or of groups: none above it), task, and
- * group or the top ("all") with a place, title or hidden mark; by kind, folders by name, whatever its case, tasks by
- * number -- and `items`, {item: the node it is under} (an item with none: at its group's top), in the order put there. */
-export type ListTree = { nodes: ListNode[]; items: Record<string, string> };
-
-const KIND_ORDER: Record<Kind, number> = { all: 0, group: 1, folder: 2, task: 3 };
-
-/** The list's tree as the home gives it (ListTree), from `s`. */
-export function listOf(s: Snapshot): ListTree {
-  const shown = [...s.nodes.values()].filter(
-    (n) =>
-      (n.kind !== "group" && n.kind !== "all") ||
-      n.parent !== null ||
-      n.name !== "" ||
-      n.hidden !== null ||
-      n.grp !== null,
-  );
-  const byName = (n: NodeRow) => (n.kind === "folder" ? n.name.toLowerCase() : "");
-  shown.sort(
-    (a, b) =>
-      KIND_ORDER[a.kind] - KIND_ORDER[b.kind] ||
-      (byName(a) < byName(b) ? -1 : byName(a) > byName(b) ? 1 : 0) ||
-      (a.name < b.name && a.kind === "folder" ? -1 : a.name > b.name && a.kind === "folder" ? 1 : 0) ||
-      (numberOf(a.id) ?? 0) - (numberOf(b.id) ?? 0) ||
-      (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
-  );
-  const nodes = shown.map((n) => ({
-    id: n.id,
-    kind: n.kind,
-    parent: n.parent,
-    name: n.name,
-    hidden: n.hidden,
-    closed: n.closed,
-    ...(n.grp !== null ? { group: n.grp } : {}),
-  }));
-  const items: Record<string, string> = {};
-  for (const i of s.items.values()) items[i.item] = i.node;
-  return { nodes, items };
+  return name !== null ? name : id;
 }
 
 /** The tree's tables declared (one a store: `nodesOf`), with what the agent layer's moves, merges and discards do to them (module doc), and the
@@ -443,6 +446,12 @@ export class Nodes {
   readonly store: Store;
   /** the held clock's seconds */
   now: () => number;
+  /** (S2) what the untie is done with -- each group's members, the home's start group -- as last read (relationships.ts's
+   * `untie`); none yet: not known */
+  private waiting: { members: Members; start: string; quiet: ReadonlySet<string> } | null = null;
+  /** (S2) why the untie failed as the platform started this time; null: it did not. Not tried again before the next
+   * start: the tree is read untied meanwhile (`read`), and changing it refused (`change`). */
+  failed: string | null = null;
 
   constructor(store: Store, now: () => number) {
     this.store = store;
@@ -465,45 +474,162 @@ export class Nodes {
       },
     });
     store.declare({ name: "node_numbers", owner: OWNER, statements: [SCHEMA[4]] });
+    store.declare({
+      name: "groups",
+      owner: OWNER,
+      statements: [SCHEMA[5]],
+      merged: (db, group) => void db.prepare("DELETE FROM groups WHERE name = ?").run(group), // (its title gone)
+    });
+    store.declare({ name: "untie_pending", owner: OWNER, statements: [SCHEMA[6]] });
     store.migration(VERSION, OWNER, migrate);
     store.migration(GROUPS_VERSION, OWNER, withGroups);
+    store.migration(UNTIE_VERSION, OWNER, toUntie);
   }
 
   nowIso(): string {
     return isoUtc(this.now());
   }
 
-  /** The tree now, read-only (empty while none is kept). */
-  read(): Snapshot {
+  /** The tree as it is kept now, read-only (empty while none is kept): tied still, where the untie is not done. */
+  kept(): Snapshot {
     return this.store.reading((db) => snapshotOf(db));
   }
 
-  /** `fn` given a Writer in a transaction of its own, rolled back if it throws -> what it answers. */
+  /** The tree now, read-only (empty while none is kept): untied always -- one kept as before the untie read as it
+   * will be after it (untie.ts), with the members and start group last known (`know`). */
+  read(): Snapshot {
+    const s = this.kept();
+    return s.tied ? this.untied(s).tree : s;
+  }
+
+  /** `s`, kept as before the untie, as it will be after it. */
+  private untied(s: Snapshot): Untied {
+    const k = this.waiting;
+    return untie(s, { members: k?.members ?? new Map(), start: k?.start ?? "", quiet: k?.quiet, at: this.nowIso() });
+  }
+
+  /** (S2) What the untie is done with, read now: each group's members, the home's start group, the groups the list
+   * hides now for being quiet (untie.ts's `quiet`). */
+  know(members: Members, start: string, quiet: ReadonlySet<string> = new Set()): void {
+    this.waiting = { members, start, quiet };
+  }
+
+  /** (S2) {group: the folder the untie made of it} -- done, or as it will be: what the page carries the reader's
+   * folded folders over by, once (the home's `became`). Nothing else follows from it. */
+  became(): Map<string, string> {
+    const s = this.kept();
+    if (s.tied) return this.untied(s).folders;
+    return this.store.reading((db) => {
+      const out = new Map<string, string>();
+      if (db && has(db, "groups") && columns(db, "groups").includes("became"))
+        for (const r of db.prepare("SELECT name, became FROM groups WHERE became IS NOT NULL").all() as {
+          name: string;
+          became: string;
+        }[])
+          out.set(r.name, r.became);
+      return out;
+    });
+  }
+
+  /** Whether what the untie is done with is known (`know`). */
+  known(): boolean {
+    return this.waiting !== null;
+  }
+
+  /** Whether the untie is still to be done. */
+  tied(): boolean {
+    return this.kept().tied;
+  }
+
+  /** (S2) The untie done (untie.ts), with what `know` was given: the file copied beside itself first (UNTIE_BACKUP,
+   * as it is right before), then the tree, the groups' titles and the coordinator agents over a folder of groups
+   * changed and the untie marked done, in one transaction -- all of it, or nothing -> what it did; null: done already.
+   * Error: not done (the members not known yet; the file not copied; the transaction rolled back), the tree as it was. */
+  untie(): Untied | null {
+    if (!this.tied()) return null;
+    if (!this.waiting) throw new Error("the groups' members are not known yet");
+    const file = this.store.file;
+    if (file !== ":memory:") {
+      const copy = file + UNTIE_BACKUP;
+      fs.rmSync(copy, { force: true });
+      this.store.reading((db) => db?.exec(`VACUUM INTO '${copy.replace(/'/g, "''")}'`));
+    }
+    const more = this.store.tables.has("coordinator_over") ? ["coordinator_over"] : [];
+    return this.store.transaction(OWNER, [...TABLES, ...more], (db) => {
+      const s = snapshotOf(db);
+      if (!s.tied) return null; // (another platform's, meanwhile)
+      const u = this.untied(s);
+      db.exec("DELETE FROM items");
+      db.exec("DELETE FROM nodes");
+      const put = db.prepare(
+        "INSERT INTO nodes (id, kind, parent, name, hidden, closed, at, changed, grp, pos) " +
+          "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      );
+      for (const n of u.tree.nodes.values())
+        put.run(n.id, n.kind, n.parent, n.name, n.hidden, n.closed, n.at, n.changed, n.grp, n.pos ?? null);
+      const item = db.prepare("INSERT INTO items (item, node, at) VALUES (?, ?, ?)");
+      for (const i of u.tree.items.values()) item.run(i.item, i.node, i.at);
+      const w = new Writer(db, this.nowIso());
+      for (const [kind, n] of u.tree.numbers) if (kind === "folder" || kind === "task") w.counted(kind, n);
+      const title = db.prepare("INSERT INTO groups (name, title) VALUES (?, ?) ON CONFLICT (name) DO NOTHING");
+      for (const [g, named] of u.titles) title.run(g, named);
+      const became = db.prepare(
+        "INSERT INTO groups (name, title, became) VALUES (?, '', ?) ON CONFLICT (name) DO UPDATE SET became = excluded.became",
+      );
+      for (const [g, f] of u.folders) became.run(g, f);
+      if (more.length)
+        for (const r of db.prepare("SELECT agent, over FROM coordinator_over").all() as {
+          agent: string;
+          over: string;
+        }[])
+          if (overAfter(r.over) !== r.over)
+            db.prepare("UPDATE coordinator_over SET over = ? WHERE agent = ?").run(overAfter(r.over), r.agent);
+      pauseForRehearsal();
+      db.exec("DELETE FROM untie_pending");
+      return u;
+    });
+  }
+
+  /** `fn` given a Writer in a transaction of its own, rolled back if it throws -> what it answers. The untie first,
+   * where it is still to be done (`untie`); FolderError where it can't be now (the members not known yet; it failed as
+   * the platform started): nothing changed. */
   change<T>(fn: (w: Writer) => T, more: readonly string[] = []): T {
+    if (this.tied()) {
+      if (!this.waiting || this.failed !== null)
+        throw new FolderError("your list is being updated to plain folders: try again in a moment");
+      this.untie();
+    }
     return this.store.transaction(OWNER, [...TABLES, ...more], (db) => fn(new Writer(db, this.nowIso())));
   }
 
-  /** Actors `actors` moved to group `to` by the agent layer (module doc). */
+  /** Actors `actors` (app windows among them, "app:<id>") moved to group `to` by the agent layer: each kept where it
+   * is filed (S2: a group is no place in the list); a task with any of them goes whole -- its group `to` -- the others
+   * in it leaving it for where the task is. */
   private moved(w: Writer, to: string, actors: readonly string[]): void {
     const moving = new Set(actors);
     const tasks = new Set<string>();
     for (const a of actors) {
       const row = w.item(a);
-      if (!row) continue;
-      if (kindOf(row.node) === "task") tasks.add(row.node);
-      else w.dropItem(a);
+      if (row && kindOf(row.node) === "task") tasks.add(row.node);
     }
     for (const t of tasks) {
-      const was = w.row(t)?.parent ?? null;
-      for (const other of w.itemsIn(t)) if (!moving.has(other)) w.leave(other, was);
-      w.moveTask(t, groupNode(to));
+      const r = w.row(t);
+      for (const other of w.itemsIn(t)) if (!moving.has(other)) w.leave(other, r?.parent ?? null);
+      if (r && kindOf(r.parent) !== "group") w.put(t, { grp: to }); // (one tied still: the untie gives its group)
     }
     w.tidyTasks();
   }
 
-  /** Group `group` merged into `to` by the agent layer (module doc). */
+  /** Group `group` merged into `to` by the agent layer: its tasks `to`'s; nothing filed anywhere moves (S2). On a tree
+   * tied still, as before the untie: its actors out of its folders, its tasks at the other group's top, its own row
+   * gone -- what the untie makes of it then. */
   private merged(w: Writer, group: string, to: string): void {
     const s = w.snapshot();
+    if (!s.tied) {
+      for (const n of s.nodes.values()) if (n.kind === "task" && n.grp === group) w.put(n.id, { grp: to });
+      w.tidyTasks();
+      return;
+    }
     for (const i of s.items.values())
       if (!isApp(i.item) && kindOf(i.node) !== "task" && s.groupOf(i.node) === group) w.dropItem(i.item);
     for (const n of s.nodes.values())
@@ -519,132 +645,9 @@ export class Nodes {
   }
 }
 
-type Old = Record<string, unknown>;
-
-function rows(db: DatabaseSync, table: string, sql: string): Old[] {
-  return has(db, table) ? (db.prepare(sql).all() as Old[]) : [];
-}
-
-function sequence(db: DatabaseSync, table: string): number {
-  if (!has(db, "sqlite_sequence")) return 0;
-  const r = db.prepare("SELECT seq FROM sqlite_sequence WHERE name = ?").get(table) as { seq: number } | undefined;
-  return r ? Number(r.seq) : 0;
-}
-
-/** galaxia.db's step to version 2: the tables the tree was kept in before (version 1's) carried into `nodes` and
- * `items`, once, in the store's transaction; they are left as they were, unread (an older platform still starts on
- * them). A folder of groups is numbered after the folders in groups (`groups:<n>` -> folder n + the highest of
- * theirs), and the coordinator agents and hidden marks naming one follow. */
-export function migrate(db: DatabaseSync): void {
-  for (const statement of SCHEMA) db.exec(statement);
-  if ((db.prepare("SELECT count(*) AS n FROM nodes").get() as { n: number }).n) return; // carried over already
-  const w = new Writer(db, isoUtc(Date.now() / 1000));
-  const str = (v: unknown): string => (v === null || v === undefined ? "" : String(v));
-
-  // the folders in groups, their numbers kept
-  const folders = rows(db, "folders", "SELECT id, group_name, parent, name, at, closed FROM folders ORDER BY id");
-  const groupOfFolder = new Map(folders.map((f) => [Number(f.id), str(f.group_name)]));
-  let folderTop = sequence(db, "folders");
-  for (const f of folders) {
-    const id = Number(f.id);
-    folderTop = Math.max(folderTop, id);
-    const parent = f.parent === null ? null : Number(f.parent);
-    const up =
-      parent !== null && groupOfFolder.get(parent) === str(f.group_name)
-        ? folderNode(parent)
-        : groupNode(str(f.group_name));
-    w.put(folderNode(id), {
-      kind: "folder",
-      parent: up,
-      name: str(f.name),
-      closed: f.closed === null || f.closed === undefined ? null : str(f.closed),
-      at: str(f.at) || w.at,
-    });
-  }
-  // the folders of groups, numbered after them
-  const ofGroups = rows(db, "gatherer_folders", "SELECT id, parent, name, at FROM gatherer_folders ORDER BY id");
-  const renumbered = new Map(ofGroups.map((f) => [Number(f.id), folderTop + Number(f.id)]));
-  for (const f of ofGroups)
-    w.put(folderNode(renumbered.get(Number(f.id)) as number), {
-      kind: "folder",
-      parent:
-        f.parent === null || !renumbered.has(Number(f.parent))
-          ? null
-          : folderNode(renumbered.get(Number(f.parent)) as number),
-      name: str(f.name),
-      at: str(f.at) || w.at,
-    });
-  w.counted("folder", folderTop + Math.max(sequence(db, "gatherer_folders"), ...ofGroups.map((f) => Number(f.id)), 0));
-  for (const r of rows(db, "gatherers_filed", "SELECT group_name, folder, at FROM gatherers_filed ORDER BY at")) {
-    const into = renumbered.get(Number(r.folder));
-    if (into !== undefined) w.put(groupNode(str(r.group_name)), { parent: folderNode(into), at: str(r.at) || w.at });
-  }
-  // where each item is: actors filed in their group's folders; app windows and groups placed
-  const inGroup = (group: string, folder: unknown): string =>
-    folder !== null && folder !== undefined && groupOfFolder.get(Number(folder)) === group
-      ? folderNode(Number(folder))
-      : groupNode(group);
-  for (const r of rows(db, "filed", "SELECT group_name, channel, folder, at FROM filed ORDER BY at, rowid")) {
-    const node = inGroup(str(r.group_name), r.folder);
-    if (kindOf(node) === "folder") {
-      w.db
-        .prepare("INSERT OR REPLACE INTO items (item, node, at) VALUES (?, ?, ?)")
-        .run(str(r.channel), node, str(r.at));
-    }
-  }
-  for (const r of rows(db, "placed", "SELECT item, group_name, folder, at FROM placed ORDER BY at, rowid")) {
-    const item = str(r.item);
-    const node = inGroup(str(r.group_name), r.folder);
-    if (item.startsWith(GROUP_NODE)) w.put(item, { kind: "group", parent: node, at: str(r.at) || w.at });
-    else w.db.prepare("INSERT OR REPLACE INTO items (item, node, at) VALUES (?, ?, ?)").run(item, node, str(r.at));
-  }
-  // the tasks, each where the first of its actors is (else its first window), its items in it
-  const tasked = rows(db, "tasked", "SELECT group_name, channel, task, at FROM tasked ORDER BY at, rowid");
-  let taskTop = sequence(db, "tasks");
-  for (const t of rows(db, "tasks", "SELECT id, group_name, name, at FROM tasks ORDER BY id")) {
-    const id = Number(t.id);
-    taskTop = Math.max(taskTop, id);
-    const members = tasked.filter((r) => Number(r.task) === id && str(r.group_name) === str(t.group_name));
-    if (members.length < 2) continue;
-    const first =
-      members.find((m) => !isApp(str(m.channel)) && w.item(str(m.channel))) ??
-      members.find((m) => isApp(str(m.channel)) && w.item(str(m.channel)));
-    const place = first ? (w.item(str(first.channel)) as ItemRow).node : groupNode(str(t.group_name));
-    w.put(taskNode(id), { kind: "task", parent: place, name: str(t.name), at: str(t.at) || w.at });
-    for (const m of members)
-      w.db
-        .prepare("INSERT OR REPLACE INTO items (item, node, at) VALUES (?, ?, ?)")
-        .run(str(m.channel), taskNode(id), str(m.at));
-  }
-  w.counted("task", taskTop);
-  // the groups' titles, the hidden marks, when each group's list changed
-  for (const r of rows(db, "titles", "SELECT group_name, title, at FROM titles"))
-    w.put(groupNode(str(r.group_name)), { name: str(r.title) });
-  for (const r of rows(db, "hiding", "SELECT group_name, choice FROM hiding")) {
-    let key = str(r.group_name);
-    const m = /^groups:(\d+)$/.exec(key);
-    if (m && renumbered.has(Number(m[1]))) key = `groups:${renumbered.get(Number(m[1]))}`;
-    const node = markedNode(key);
-    if (kindOf(node) === "group" || node === ALL) w.put(node, { kind: kindOf(node) as Kind, hidden: str(r.choice) });
-    else if (w.row(node)) w.put(node, { hidden: str(r.choice) });
-  }
-  for (const r of rows(db, "folders_changed", "SELECT group_name, at FROM folders_changed"))
-    w.put(groupNode(str(r.group_name)), { changed: Number(r.at) });
-  // the coordinator agents over a folder of groups (each row once: an old number may be another's new one)
-  for (const r of rows(db, "coordinator_over", "SELECT agent, over FROM coordinator_over")) {
-    const m = /^groups:(\d+)$/.exec(str(r.over));
-    if (m && renumbered.has(Number(m[1])))
-      db.prepare("UPDATE coordinator_over SET over = ? WHERE agent = ?").run(
-        `groups:${renumbered.get(Number(m[1]))}`,
-        str(r.agent),
-      );
-  }
-}
-
-/** (step 35) galaxia.db's step to version 3: the nodes given their group settings (`grp`), every one unset -- a
- * folder's group its parent's, a group's its own, as before. Only a column added: nothing is moved, renamed or
- * renumbered, so the list reads as it did. Again on a file that has the column: nothing. */
-export function withGroups(db: DatabaseSync): void {
-  if (!has(db, "nodes")) return; // (made at the version, with the column: SCHEMA)
-  if (!columns(db, "nodes").includes("grp")) db.exec("ALTER TABLE nodes ADD COLUMN grp TEXT");
+/** For the untie's rehearsal only: GALAXIA_UNTIE_PAUSE (milliseconds) held inside its transaction, so the platform
+ * can be stopped there and the file shown as it was. */
+function pauseForRehearsal(): void {
+  const ms = Number(process.env.GALAXIA_UNTIE_PAUSE || 0);
+  if (ms > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }

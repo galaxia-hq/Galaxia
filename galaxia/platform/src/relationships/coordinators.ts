@@ -6,11 +6,11 @@
 //
 //     nodeOf(row, overs)              a coordinator agent's node (tree.ts's)
 //     byNode(rows)                    {node: its coordinator agent's session}: one a node, the first made
-//     start(node, cwd, harness)       the coordinator agent over `node` ("all", "groups:<id>", "group:<name>" or a
-//                                     group's name, "folder:<id>"), started (with no message yet) if it has none: in
-//                                     its group -- one above groups on its own, run under a group under its node
-//                                     (AgentAPI's `start`, role COORDINATOR, `alone`) -- then its node kept and its
-//                                     scope set
+//     start(node, cwd, harness)       the coordinator agent over `node` ("all", "group:<name>" or a group's name,
+//                                     "folder:<id>"), started (with no message yet) if it has none: in its group --
+//                                     a folder's, the group the folder's "+" starts in (its group setting); one over
+//                                     everything on its own, run under a group (AgentAPI's `start`, role
+//                                     COORDINATOR, `alone`) -- then its node kept and its scope set
 //     follow()                        every coordinator agent's scope worked out from the tree now, and those that
 //                                     changed set (a repeat changes nothing; what the agent layer has asked of it
 //                                     once, then kept as they are set); one whose node is gone (its folder deleted)
@@ -23,7 +23,7 @@ import type { Agents, Row } from "./agent_calls.ts";
 import { agentError, Refused } from "./errors.ts";
 import { Lock } from "./lock.ts";
 import type { CoordinatorOver, Titles } from "./titles.ts";
-import type { InGroups } from "./tree/group_folders.ts";
+import type { Snapshot } from "./tree/nodes.ts";
 import { aboveGroups, ALONE, groupNode, kind, nodeOf, sameScope, type Scope, Tree } from "./tree/walk.ts";
 
 export const COORDINATOR = "coordinator";
@@ -48,25 +48,32 @@ export class Coordinators {
 
   private agents: Agents;
 
-  private inGroups: InGroups;
+  private read: () => Snapshot;
 
   private titles: Titles;
 
   private over: CoordinatorOver;
 
-  constructor(agents: Agents, inGroups: InGroups, titles: Titles, over: CoordinatorOver) {
+  /** the home's start group (the list's top's): what a folder with no group setting starts in */
+  private startGroup: () => Promise<string>;
+
+  constructor(
+    agents: Agents,
+    read: () => Snapshot,
+    titles: Titles,
+    over: CoordinatorOver,
+    startGroup: () => Promise<string> = async () => "default",
+  ) {
     this.agents = agents;
-
-    this.inGroups = inGroups;
-
+    this.read = read;
     this.titles = titles;
-
     this.over = over;
+    this.startGroup = startGroup;
   }
 
   /** The list's tree, read now, with the groups' titles the reader gave. */
   async tree(): Promise<Tree> {
-    return new Tree(this.inGroups.snapshot(), await this.agents.groupNames(), this.titles.stored(), false);
+    return new Tree(this.read(), await this.agents.groupNames(), this.titles.stored(), false);
   }
 
   /** The coordinator agents among the sessions `rows`, the first made first. */
@@ -116,8 +123,13 @@ export class Coordinators {
       if (row !== undefined)
         return { row: this.withOver(row) as Row | undefined, agent: undefined as string | undefined };
       let spec: { group: string; cwd: string; role: string; alone?: boolean; harness?: string };
-      if (!above) spec = { group: t.groupOf(n) ?? "", cwd: cwd ?? "", role: COORDINATOR };
-      else {
+      if (!above) {
+        const folder = t.folderOf(n);
+        const g = folder === null ? (t.groupOf(n) ?? "") : t.s.startGroup(folder, await this.startGroup());
+        spec = g.startsWith(ALONE)
+          ? { group: t.groups[0] ?? "", cwd: cwd ?? "", role: COORDINATOR, alone: true } // (a folder of on-its-own's)
+          : { group: g, cwd: cwd ?? "", role: COORDINATOR };
+      } else {
         const reads = t.reads(n);
         const latest = rows
           .filter((r) => reads.includes(String(r.gatherer)) && r.role !== COORDINATOR)

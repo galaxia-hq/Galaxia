@@ -3,8 +3,7 @@
 /api/saved and /api/seen).
 
 Rules held: an actor saved, and no longer -- every saved one answered; a refusal (no channel, no group) 400; actors
-looked at, each its newest `last` kept, a malformed list refused 400; a group kept hidden, shown, as its activity has
-it again; a bad choice refused; each actor given an avatar once, kept, the line it says with it; the home carrying each
+looked at, each its newest `last` kept, a malformed list refused 400; a folder kept hidden, shown, as it is again; a bad choice refused; each actor given an avatar once, kept, the line it says with it; the home carrying each
 choice."""
 
 
@@ -28,11 +27,14 @@ def scenario_seen(s):
 
 
 def scenario_hidden(s):
-    """tree.hide: hidden, shown, as its activity has it; a bad choice, no node: refused."""
-    s.page("tree.hide", {"node": "group:g", "choice": "hidden"})
-    s.page("tree.hide", {"node": "group:quiet", "choice": "shown"})
-    s.page("tree.hide", {"node": "group:g", "choice": ""})
-    s.page("tree.hide", {"node": "group:g", "choice": "gone"}, label="a bad choice")
+    """tree.hide: a folder hidden, shown, as it is; a bad choice, no node, a group (no place in the list): refused."""
+    made = s.page("tree.make", {"name": "Quiet"})
+    quiet = (made.get("value") or {}).get("made") or "folder:1"
+    s.page("tree.hide", {"node": quiet, "choice": "hidden"})
+    s.page("tree.hide", {"node": "all", "choice": "shown"})
+    s.page("tree.hide", {"node": quiet, "choice": ""})
+    s.page("tree.hide", {"node": quiet, "choice": "gone"}, label="a bad choice")
+    s.page("tree.hide", {"node": "group:g", "choice": "hidden"}, label="a group")
     s.page("tree.hide", {"node": "", "choice": "hidden"}, label="no node")
     s.saw("the home's hidden marks", [n for n in s.d.get("/api/home").get("nodes") or [] if n.get("hidden")])
 

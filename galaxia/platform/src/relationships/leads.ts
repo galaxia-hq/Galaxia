@@ -5,7 +5,7 @@
 // WHERE. A coordinator agent's subagent goes where any actor it starts goes (actors.ts's `where`): over a folder, its
 // folder; over a group, the group's top; above groups, the group it names (refused, saying to name one, where it names
 // none). Any other actor P that starts one LEADS a folder (`make`): the one made for it before, if it is still there,
-// else a new one, made where P is filed -- its group, in P's folder if it is in one -- named for P (its name; else
+// else a new one, made where P is filed -- in P's folder if it is in one, else at the list's top -- named for P (its name; else
 // "Subagents of <its id's start>"). P is made that folder's coordinator agent: its node kept first (CoordinatorOver,
 // so no scope is worked out for it over its group meanwhile) and its record (below: so a row of its saying
 // "coordinator" is always marked a lead's, relationships.ts's `marked`, never taken for its group's coordinator agent),
@@ -46,8 +46,9 @@ import { agentError } from "./errors.ts";
 import { Lock } from "./lock.ts";
 import { folderItem, type Touched } from "./marks/touched.ts";
 import type { CoordinatorOver } from "./titles.ts";
-import { FOLDER_CHARS, folderPath, type InGroups } from "./tree/group_folders.ts";
-import type { GroupTree } from "./tree/storage.ts";
+import { FOLDER_CHARS } from "./tree/folders.ts";
+import { type Filing, filedIn, pathOf, within as under } from "./tree/filing.ts";
+import { folderNode, numberOf, type Snapshot } from "./tree/nodes.ts";
 
 export const OWNER = "relationships";
 /** a coordinator agent's role (AgentAPI's COORDINATOR) */
@@ -183,7 +184,7 @@ export type LeadTiming = { settle: number; most: number; pending: number; startW
 export type LeadDeps = {
   records: LeadRecords;
   agents: Agents;
-  inGroups: InGroups;
+  filing: Filing;
   over: CoordinatorOver;
   coordinators: Coordinators;
   touched: Touched;
@@ -196,28 +197,22 @@ export type LeadDeps = {
 /** One change of the agent layer's, as its `rings` feed gives it (AgentAPI's Ring). */
 type Ring = Record<string, unknown>;
 
-/** The folder `fid` and every folder in it, at any depth, of `tree`. */
-export function within(tree: GroupTree, fid: number): Set<number> {
-  const ids = new Set([fid]);
-  for (;;) {
-    const more = tree.folders.filter((f) => f.parent !== null && ids.has(f.parent) && !ids.has(f.id));
-    if (!more.length) return ids;
-    for (const f of more) ids.add(f.id);
-  }
-}
-
-/** The group whose folders hold `fid`, of `stored` (InGroups' `stored()`); null: none (it is gone). */
-export function groupOfFolder(stored: Record<string, GroupTree>, fid: number): string | null {
-  for (const [g, t] of Object.entries(stored)) if (t.folders.some((f) => f.id === fid)) return g;
-  return null;
+/** Folder `node` and every folder in it, at any depth, of `s`: their nodes. */
+export function within(s: Snapshot, node: string): Set<string> {
+  return new Set([...s.nodes.values()].filter((n) => n.kind === "folder" && under(s, n.id, node)).map((n) => n.id));
 }
 
 /** A name for the folder of P's subagents (module doc): its name, else "Subagents of <its id's start>" -- one no
  * folder beside it has, whatever its case (" 2", " 3", ... after it). */
-export function leadFolderName(tree: GroupTree, parent: number | null, agent: string, name: unknown): string {
+export function leadFolderName(s: Snapshot, parent: string | null, agent: string, name: unknown): string {
   const given = typeof name === "string" ? name.replace(/\//g, "-").replace(/\s+/g, " ").trim() : "";
   const base = (given || `Subagents of ${agent.slice(0, 8)}`).slice(0, FOLDER_CHARS - 4).trim();
-  const taken = new Set(tree.folders.filter((f) => f.parent === parent).map((f) => f.name.toLowerCase()));
+  const taken = new Set(
+    s
+      .inside(parent)
+      .filter((n) => n.kind === "folder")
+      .map((n) => n.name.toLowerCase()),
+  );
   let out = base;
   for (let n = 2; taken.has(out.toLowerCase()); n++) out = `${base} ${n}`;
   return out;
@@ -260,16 +255,16 @@ export class Leads {
     filedAs: readonly string[],
     name: unknown,
   ): Promise<{ folder: number; path: string }> {
-    const { inGroups, records, over, coordinators, agents } = this.d;
-    let tree = inGroups.of(group);
+    const { filing, records, over, coordinators, agents } = this.d;
+    void group; // (its folder is no group's: S2 of step 35's untie)
+    const s = filing.read();
     let fid = records.folderOf(lead);
-    const had = fid !== null && tree.folders.some((f) => f.id === fid);
+    const had = fid !== null && s.nodes.get(folderNode(fid))?.kind === "folder";
     let madeFolder = false;
     if (!had) {
-      const at = filedAs.map((c) => tree.filed[c]).find((f) => f !== undefined) ?? null;
-      fid = inGroups.make(group, leadFolderName(tree, at, lead, name), at);
+      const at = filedAs.map((c) => filedIn(s, c)).find((f) => f !== null) ?? null;
+      fid = filing.folders.make(leadFolderName(s, at, lead, name), at);
       madeFolder = true;
-      tree = inGroups.of(group);
     }
     const folder = fid as number;
     const before = over.overs()[lead] ?? null;
@@ -282,13 +277,13 @@ export class Leads {
       over.setOver([lead], before); // as it was: nothing made
       if (was === null) records.drop(folder);
       else if (was !== folder) records.put(was, lead);
-      if (madeFolder) inGroups.delete(group, folder);
+      if (madeFolder) filing.folders.delete(folderNode(folder));
       throw err;
     }
     coordinators.forget(lead); // (its scope the agent layer's anew: none, till it is set)
     this.any = { kept: true, at: Date.now() };
     await coordinators.follow();
-    return { folder, path: folderPath(tree, folder) ?? "" };
+    return { folder, path: pathOf(filing.read(), folderNode(folder)) ?? "" };
   }
 
   /** Every agent that leads a folder now. */
@@ -415,22 +410,21 @@ export class Leads {
     const gone: number[] = [];
     for (const [fid, lead] of leads) {
       if (this.held(fid)) continue;
-      const stored = this.d.inGroups.stored();
-      const g = groupOfFolder(stored, fid);
-      if (g === null) {
-        await this.release(fid, lead, null);
+      const s = this.d.filing.read();
+      const node = folderNode(fid);
+      if (s.nodes.get(node)?.kind !== "folder") {
+        await this.release(fid, lead, false);
         gone.push(fid);
         continue;
       }
-      const tree = stored[g];
-      const ids = within(tree, fid);
-      const members = Object.entries(tree.filed)
-        .filter(([, f]) => ids.has(f))
-        .map(([c]) => c);
-      const status = new Map<string, string>();
-      for (const c of members) status.set(c, await this.statusOf(c, g, byChannel));
+      const ids = within(s, node);
+      const members = [...s.items.keys()].filter((c) => !c.startsWith("app:") && ids.has(filedIn(s, c) ?? ""));
       const leadRow = byChannel.get(lead);
-      const leadStatus = await this.statusOf(lead, String(leadRow?.gatherer ?? g), byChannel);
+      const g = String(leadRow?.gatherer ?? "");
+      const status = new Map<string, string>();
+      for (const c of members)
+        status.set(c, await this.statusOf(c, String(byChannel.get(c)?.gatherer ?? g), byChannel));
+      const leadStatus = await this.statusOf(lead, g, byChannel);
       const touched = this.d.touched.items();
       const isTouched = (c: string) => channelsOf(byChannel.get(c) ?? { session_id: c }).some((x) => touched.has(x));
       if (leadStatus === CLOSED) {
@@ -448,9 +442,9 @@ export class Leads {
         }
       }
       const open = members.some((c) => status.get(c) !== CLOSED);
-      const kept = [...ids].some((i) => touched.has(folderItem(i))) || members.some(isTouched);
+      const kept = [...ids].some((i) => touched.has(folderItem(numberOf(i) as number))) || members.some(isTouched);
       if (open || kept) continue;
-      if (await this.release(fid, lead, g)) gone.push(fid);
+      if (await this.release(fid, lead, true)) gone.push(fid);
     }
     return gone;
   }
@@ -468,10 +462,10 @@ export class Leads {
     }
   }
 
-  /** The folder `fid` of `group` gone -- unless a placement holds it now -- and its lead ordinary again (module doc);
-   * `group` null: the folder gone already. -> whether it was let go. */
-  private async release(fid: number, lead: string, group: string | null): Promise<boolean> {
-    const { agents, over, coordinators, inGroups, records, touched } = this.d;
+  /** The folder `fid` gone -- unless a placement holds it now -- and its lead ordinary again (module doc); `there`
+   * false: the folder gone already. -> whether it was let go. */
+  private async release(fid: number, lead: string, there: boolean): Promise<boolean> {
+    const { agents, over, coordinators, filing, records, touched } = this.d;
     const done = await this.d.whole.run(async () => {
       if (this.held(fid)) return false;
       try {
@@ -481,7 +475,7 @@ export class Leads {
       }
       if (over.overs()[lead] === `folder:${fid}`) over.setOver([lead], null);
       coordinators.forget(lead);
-      if (group !== null && inGroups.of(group).folders.some((f) => f.id === fid)) inGroups.delete(group, fid);
+      if (there && filing.read().nodes.get(folderNode(fid))?.kind === "folder") filing.folders.delete(folderNode(fid));
       records.drop(fid);
       this.any.at = 0; // (read again at the next change)
       touched.forget([folderItem(fid)]);

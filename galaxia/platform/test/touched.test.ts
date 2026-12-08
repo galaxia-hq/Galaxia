@@ -1,10 +1,11 @@
 // What the reader touched (step 26: relationships/marks/touched.ts), in relationships/ whole (relationships_home.ts's
 // fixture): a folder renamed or moved, actors moved and the folder they went in, an actor saved -- through the page's
-// own calls (tree.*) and routes (/api/folders, /api/saved) -- and nothing an agent's own `galaxia actors` does; and
+// own calls (tree.*) and route (/api/saved) -- and nothing an agent's own `galaxia actors` does; and
 // what agents/' pane marks (its `touched` part): Chat's message, answer and rename, not a terminal opened.
 import assert from "node:assert/strict";
 import os from "node:os";
 import { describe, it } from "node:test";
+import { mk } from "./list_view.ts";
 import { Calls } from "../src/agents/calls.ts";
 import { Pane } from "../src/agents/pane/pane.ts";
 import type { AgentsParts } from "../src/interfaces/agents.ts";
@@ -62,8 +63,8 @@ describe("what the reader touched (step 26)", () => {
       { session_id: "a1", gatherer: "g", cwd: "" },
       { session_id: "a2", gatherer: "g", cwd: "" },
     ]);
-    const f = p.places.inGroups.make("g", "F");
-    const k = p.places.inGroups.make("g", "K");
+    const f = mk(p, "F");
+    const k = mk(p, "K");
     const t = p.places.treeCalls;
     assert.deepEqual(p.reader.touched(), new Set(), "nothing yet");
     await t.rename({ node: `folder:${f}`, name: "Renamed" });
@@ -71,7 +72,7 @@ describe("what the reader touched (step 26)", () => {
     await t.move({ to: `folder:${k}`, items: ["a1"], group: "g" }); // (dragged in, or started there with "+")
     assert.deepEqual(p.reader.touched(), new Set([`folder:${f}`, "a1", `folder:${k}`]));
     await t.move({ to: `folder:${k}`, nodes: [`folder:${f}`] });
-    await t.move({ to: "group:g", items: ["a2"], group: "g", plan: true });
+    await t.move({ to: "all", items: ["a2"], group: "g", plan: true });
     assert.ok(!p.reader.touched().has("a2"), "a plan moves nothing");
     p.reader.save({ gatherer: "g", channel: "a2", saved: true });
     assert.ok(p.reader.touched().has("a2"), "saved");
@@ -82,7 +83,7 @@ describe("what the reader touched (step 26)", () => {
       { session_id: "c", gatherer: "g", cwd: "", role: "coordinator" },
       { session_id: "a1", gatherer: "g", cwd: "" },
     ]);
-    p.places.inGroups.make("g", "F");
+    mk(p, "F");
     await p.places.actors.answer("c", "move", { refs: ["a1"], folder: "F" });
     await p.places.actors.answer("c", "folder", { do: "rename", name: "F", to: "G" });
     assert.deepEqual(p.reader.touched(), new Set());
@@ -106,27 +107,13 @@ describe("what the reader touched (step 26)", () => {
     );
     const touched = answered.touched as (a: Row) => string[];
     assert.deepEqual(touched({ group: "g" }), [], "none yet");
-    const f = p.places.inGroups.make("g", "F");
+    const f = mk(p, "F");
     await p.places.treeCalls.move({ to: `folder:${f}`, items: ["a1"], group: "g" }); // moved: it and its folder
     p.reader.save({ gatherer: "h", channel: "b1", saved: true }); // saved, in its group
     p.reader.touch(null, ["a2"]); // Chat's answer, its group not known
     assert.deepEqual(touched({ group: "g" }), ["a1", "a2"]);
     assert.deepEqual(touched({ group: "h" }), ["a2", "b1"]);
     assert.deepEqual(touched({ group: "elsewhere" }), ["a2"]);
-  });
-
-  it("marks what the page's /api/folders route does", async () => {
-    const p = home([{ session_id: "a1", gatherer: "g", cwd: "" }]);
-    const f = p.places.inGroups.make("g", "F");
-    const routes: [string, string, (req: Row) => Promise<Row>][] = [];
-    p.places.register(
-      { answer: () => undefined } as never,
-      { add: (m: string, at: string, fn: (req: Row) => Promise<Row>) => routes.push([m, at, fn]) } as never,
-      { answer: () => undefined } as never,
-    );
-    const post = routes.find(([, at]) => at === "/api/folders")?.[2] as (req: Row) => Promise<Row>;
-    await post({ body: Buffer.from(JSON.stringify({ gatherer: "g", do: "file", channels: ["a1"], folder: f })) });
-    assert.deepEqual(p.reader.touched(), new Set(["a1", `folder:${f}`]));
   });
 });
 

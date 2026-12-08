@@ -1,7 +1,7 @@
-// Step 35: a folder's or a group's GROUP SETTING (galaxia.db version 3, nodes.ts's `grp`; tree.set_group) and a group
-// changed apart from where things are filed (tree.regroup, set_group's `move`): the column added to a version 2 file,
-// the file copied first, a setting read down the tree (`startGroup`), set and unset and refused; the agent layer's move
-// made, each item put back where it was filed.
+// Step 35: a folder's GROUP SETTING (galaxia.db version 3, nodes.ts's `grp`; tree.set_group) and a group changed apart
+// from where things are filed (tree.regroup, set_group's `move`; S2's untie: a group is no place in the list): the
+// column added to a version 2 file, the file copied first; a setting read down the tree (`startGroup`), set and unset
+// and refused; the agent layer's move and merge made, nothing in the list moved.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { describe, it } from "node:test";
@@ -35,14 +35,14 @@ describe("folders' group settings (step 35)", () => {
     store.upgrade();
     assert.equal(
       store.reading((db) => version(db as DatabaseSync)),
-      3,
+      4, // (and on to the untie, S2)
     );
     const backup = backupOf(store.file, 2);
     const kept = new DatabaseSync(backup, { readOnly: true });
     assert.equal(version(kept), 2, "the copy as the file was");
     assert.equal((kept.prepare("SELECT count(*) AS n FROM nodes").get() as { n: number }).n, 5);
     kept.close();
-    const s = places.kept.nodes.read();
+    const s = places.kept.nodes.kept();
     assert.deepEqual(
       [...s.nodes.values()].map((n) => [n.id, n.parent, n.name, n.grp]),
       [
@@ -53,51 +53,41 @@ describe("folders' group settings (step 35)", () => {
         ["group:h", "folder:3", "", null],
       ],
     );
-    assert.deepEqual(places.inGroups.stored().g.filed, { c1: 2 }, "the old shapes read as before");
     const at = fs.statSync(backup).mtimeMs;
     store.upgrade(); // again: nothing
     assert.equal(fs.statSync(backup).mtimeMs, at, "not copied again");
-    // what starts where, none set: a group's folders its own, a folder of groups and the top the top's
+    // what starts where, none set (as kept before the untie): a group's folders its own, the top the top's
     assert.deepEqual(
       ["folder:2", "folder:1", "group:g", "group:h", "folder:3", null].map((n) => s.startGroup(n, "default")),
       ["g", "g", "g", "h", "default", "default"],
     );
   });
 
-  it("is set on a folder or a group by tree.set_group, unset by none, and read down the tree", async () => {
+  it("is set on a folder by tree.set_group, unset by none, and read down the tree", async () => {
     const { places } = platform();
     const t = places.treeCalls;
     type Node = { id: string; group?: string | null };
     type Got = { nodes: Node[]; set?: Row };
-    const paper = (await t.make({ name: "Paper", parent: "group:g" })).made as string;
+    const paper = (await t.make({ name: "Paper" })).made as string;
     const figs = (await t.make({ name: "Figs", parent: paper })).made as string;
     let got = (await t.setGroup({ node: paper, group: "h" })) as Got;
     assert.deepEqual(got.set, { node: paper, group: "h" });
     assert.equal(got.nodes.find((n) => n.id === paper)?.group, "h");
-    let s = places.kept.nodes.read();
+    let s = places.kept.read();
     assert.deepEqual(
-      [figs, paper, "group:g", null].map((n) => s.startGroup(n, "default")),
-      ["h", "h", "g", "default"],
+      [figs, paper, null].map((n) => s.startGroup(n, "default")),
+      ["h", "h", "default"],
       "a new folder in it unset: its parent's",
     );
     await t.setGroup({ node: figs, group: "self:" });
-    s = places.kept.nodes.read();
+    s = places.kept.read();
     assert.deepEqual([s.startGroup(figs, "x"), s.startGroup(paper, "x")], ["self:", "h"]);
     got = (await t.setGroup({ node: paper, group: "" })) as Got;
     assert.equal(got.nodes.find((n) => n.id === paper)?.group, undefined, "unset: none said");
-    assert.equal(places.kept.nodes.read().startGroup(paper, "x"), "g", "unset: its group's again");
-    got = (await t.setGroup({ node: "group:g", group: "h" })) as Got;
-    assert.equal(got.nodes.find((n) => n.id === "group:g")?.group, "h", "a group's own folder may start in another");
-    got = (await t.setGroup({ node: "group:g", group: "g" })) as Got; // its own name: unset
-    assert.equal(
-      got.nodes.find((n) => n.id === "group:g"),
-      undefined,
-      "a group with nothing else to keep: no row of its own",
-    );
+    assert.equal(places.kept.read().startGroup(paper, "x"), "x", "unset: the top's");
     await assert.rejects(t.setGroup({ node: paper, group: "nope" }), /no group "nope"/);
-    await assert.rejects(t.setGroup({ node: "group:zz", group: "g" }), /no group "zz"/);
+    await assert.rejects(t.setGroup({ node: "group:g", group: "h" }), /no place in the list/);
     await assert.rejects(t.setGroup({ node: "folder:999", group: "g" }), /no folder/);
-    await assert.rejects(t.setGroup({ node: "group:self:c9", group: "g" }), /on its own has no group setting/);
     await assert.rejects(t.setGroup({ node: "all", group: "g" }), /which node/);
     await assert.rejects(t.setGroup({ node: paper, group: "self:x" }), /a group's name, or "self:"/);
   });
@@ -113,9 +103,10 @@ describe("a group changed apart from where things are filed (step 35)", () => {
       rows,
       answer: (op, args) => {
         if (op === "start_options") return { start_group: "default" };
+        if (op === "group_names") return ["g", "h", "k"];
         if (op === "home_agents")
           return {
-            gatherers: ["g", "h"].map((name) => ({
+            gatherers: ["g", "h", "k"].map((name) => ({
               name,
               agents: rows.filter((x) => x.gatherer === name).map((x) => ({ channel: x.session_id })),
             })),
@@ -146,16 +137,16 @@ describe("a group changed apart from where things are filed (step 35)", () => {
   it("tree.regroup moves to another group and keeps each where it is filed; plans first", async () => {
     const { places, moved } = moving(rows);
     const t = places.treeCalls;
-    const paper = (await t.make({ name: "Paper", parent: "group:g" })).made as string;
+    const paper = (await t.make({ name: "Paper" })).made as string;
     await t.move({ to: paper, group: "g", items: ["c1", "c2"] });
     assert.deepEqual(await t.regroup({ items: ["c1"], to: "h", plan: true }), {
-      plans: [{ from: "g", actors: ["c1"], to: "h", folder: null }],
+      plans: [{ from: "g", actors: ["c1"], to: "h" }],
     });
     assert.deepEqual(moved, [], "a plan moves nothing");
     const got = (await t.regroup({ items: ["c1"], to: "h" })) as Row & { items: Record<string, string> };
     assert.deepEqual(got.regrouped, { to: "h", actors: ["c1"], apps: [] });
     assert.deepEqual(moved, [{ agents: ["c1"], group: "h", source: "g" }]);
-    assert.deepEqual(got.items, { c1: paper, c2: paper }, "still in Paper, though the agent layer filed it at h's top");
+    assert.deepEqual(got.items, { c1: paper, c2: paper }, "still in Paper");
     assert.deepEqual((await t.regroup({ items: ["c3"], to: "h" })).regrouped, { to: "h", actors: [], apps: [] });
     await assert.rejects(t.regroup({ items: [], to: "h" }), /regroup what/);
     await assert.rejects(t.regroup({ items: ["zz"], to: "h" }), /in no group: "zz"/);
@@ -163,20 +154,13 @@ describe("a group changed apart from where things are filed (step 35)", () => {
     await assert.rejects(t.regroup({ items: ["c1"], to: "self:x" }), /a group's name, or "self:"/);
   });
 
-  it("tree.regroup's from_group: a whole group into another -- the merge, its folder the other's; plans first", async () => {
+  it("tree.regroup's from_group: a whole group into another -- the merge, nothing in the list moved; plans first", async () => {
     const rs = rows.map((r) => ({ ...r }));
     const asked: string[] = [];
     const { places } = platform({
       rows: rs,
       answer: (op, args) => {
         if (op === "start_options") return { start_group: "default" };
-        if (op === "home_agents")
-          return {
-            gatherers: ["g", "h"].map((name) => ({
-              name,
-              agents: rs.filter((x) => x.gatherer === name).map((x) => ({ channel: x.session_id })),
-            })),
-          };
         if (op === "merge_plan") {
           asked.push(op);
           return { from: args.source, to: args.into, actors: 2, before: { g: 2, h: 1 }, apps: [] };
@@ -188,83 +172,55 @@ describe("a group changed apart from where things are filed (step 35)", () => {
       },
     });
     const t = places.treeCalls;
-    const work = (await t.make({ name: "Work", parent: "group:h" })).made as string;
-    const paper = (await t.make({ name: "Paper", parent: "group:g" })).made as string;
+    const paper = (await t.make({ name: "Paper" })).made as string;
     await t.move({ to: paper, group: "g", items: ["c1"] });
-    await t.move({ to: work, nodes: ["group:g"] }); // g placed in h's Work, its own group still
+    const before = await places.listTree();
     const plan = (await t.regroup({ from_group: "g", to: "h", plan: true })) as Row & { merge: Row };
-    assert.deepEqual(
-      [plan.merge.from, plan.merge.to, plan.merge.into, plan.merge.actors],
-      ["g", "h", Number(work.slice(7)), 2],
-    );
+    assert.deepEqual([plan.merge.from, plan.merge.to, plan.merge.actors], ["g", "h", 2]);
     assert.deepEqual(asked, ["merge_plan"], "a plan merges nothing");
-    type Tree = Row & {
-      merged: Row;
-      nodes: { id: string; parent: string | null; name: string }[];
-      items: Record<string, string>;
-    };
-    const got = (await t.regroup({ from_group: "g", to: "h" })) as Tree;
+    const got = (await t.regroup({ from_group: "g", to: "h" })) as Row & { merged: Row };
     assert.deepEqual([got.merged.group, got.merged.from, got.merged.actors], ["h", "g", ["c1", "c2"]]);
-    const made = got.nodes.find((n) => n.id === `folder:${got.merged.folder}`);
-    assert.deepEqual([made?.parent, made?.name], [work, "g"], "g's folder in h's Work, where g was placed");
-    assert.equal(got.nodes.find((n) => n.id === paper)?.parent, made?.id, "its folders under it");
-    assert.equal(got.items.c1, paper, "each where it was filed");
-    assert.equal(
-      got.nodes.some((n) => n.id === "group:g"),
-      false,
-      "g gone from the list",
-    );
+    assert.deepEqual(places.listTree(), before, "nothing in the list moved");
     await assert.rejects(t.regroup({ from_group: "h", to: "h" }), /not into itself/);
     await assert.rejects(t.regroup({ from_group: "self:c3", to: "h" }), /no group to merge/);
     await assert.rejects(t.regroup({ from_group: "h", items: ["c3"], to: "g" }), /not both/);
   });
 
-  it("tree.set_group's move: what is under it in the group it gave, to the one it gives, each where it is", async () => {
-    const { places, moved } = moving(rows);
+  it("tree.set_group's move: everything under it, whatever its group, to the one it gives, each where it is", async () => {
+    const { places, moved } = moving([...rows, { session_id: "c4", gatherer: "k" }]);
     const t = places.treeCalls;
-    const paper = (await t.make({ name: "Paper", parent: "group:g" })).made as string;
+    const paper = (await t.make({ name: "Paper" })).made as string;
     const figs = (await t.make({ name: "Figs", parent: paper })).made as string;
     await t.move({ to: figs, group: "g", items: ["c2"] });
-    places.kept.nodes.change((w) => w.putItem("c3", paper)); // (one of h's filed in it: stays in h)
+    await t.move({ to: paper, group: "h", items: ["c3"] });
     type Got = Row & { nodes: { id: string; group?: string }[]; items: Record<string, string> };
     const plan = await t.setGroup({ node: paper, group: "h", move: true, plan: true });
-    assert.deepEqual(plan, { plans: [{ from: "g", actors: ["c2"], to: "h", folder: null }] });
-    assert.equal(places.kept.nodes.read().nodes.get(paper)?.grp, null, "a plan sets nothing");
-    const got = (await t.setGroup({ node: paper, group: "h", move: true })) as Got;
-    assert.deepEqual([got.set, got.moved], [{ node: paper, group: "h" }, ["c2"]]);
-    assert.deepEqual(moved, [{ agents: ["c2"], group: "h", source: "g" }]);
+    assert.deepEqual(plan, { plans: [{ from: "g", actors: ["c2"], to: "h" }] }, "c3 is h's already");
+    assert.equal(places.kept.read().nodes.get(paper)?.grp, null, "a plan sets nothing");
+    const got = (await t.setGroup({ node: paper, group: "k", move: true })) as Got;
+    assert.deepEqual([got.set, got.moved], [{ node: paper, group: "k" }, ["c2", "c3"]]);
+    assert.deepEqual(moved, [
+      { agents: ["c2"], group: "k", source: "g" },
+      { agents: ["c3"], group: "k", source: "h" },
+    ]);
     assert.deepEqual(got.items, { c2: figs, c3: paper }, "each where it was filed");
-    assert.equal(got.nodes.find((n) => n.id === paper)?.group, "h");
-    const again = (await t.setGroup({ node: paper, group: "h", move: true })) as Got;
-    assert.deepEqual(again.moved, [], "it gives h already: nothing to move");
+    assert.equal(got.nodes.find((n) => n.id === paper)?.group, "k");
   });
 
-  it("tree.move's keep: filed under another group's folder, its own group kept; a folder carried, its setting pinned", async () => {
+  it("(2c-3, S2) tree.move only refiles: an item keeps its group, a plan asks nothing; the calls gone", async () => {
     const { places, moved } = moving(rows);
     const t = places.treeCalls;
-    type Got = Row & { nodes: { id: string; parent: string | null; group?: string }[]; items: Record<string, string> };
-    const work = (await t.make({ name: "Work", parent: "group:h" })).made as string;
-    const paper = (await t.make({ name: "Paper", parent: "group:g" })).made as string;
-    assert.deepEqual(
-      await t.move({ to: work, group: "g", items: ["c1"], keep: true, plan: true }),
-      {},
-      "nothing to ask",
-    );
-    let got = (await t.move({ to: work, group: "g", items: ["c1"], keep: true })) as Got;
-    assert.deepEqual([got.filed, got.items.c1, moved], [{ group: "g", items: ["c1"], to: work }, work, []]);
-    got = (await t.move({ to: work, nodes: [paper], keep: true })) as Got;
-    const p = got.nodes.find((n) => n.id === paper);
-    assert.deepEqual([p?.parent, p?.group, moved], [work, "g", []], "in h's folder, starting in g as it did");
-    await assert.rejects(t.move({ to: paper, nodes: [paper], keep: true }), /in itself/);
-  });
-
-  it("(2c-3) tree.move only refiles: another group's place keeps an item's group, a plan asks nothing; the calls gone", async () => {
-    const { places, moved } = moving(rows);
-    const t = places.treeCalls;
-    const work = (await t.make({ name: "Work", parent: "group:h" })).made as string;
+    const work = (await t.make({ name: "Work" })).made as string;
+    const paper = (await t.make({ name: "Paper" })).made as string;
     assert.deepEqual(await t.move({ to: work, group: "g", items: ["c1"], plan: true }), {}, "nothing to ask");
-    const got = (await t.move({ to: work, group: "g", items: ["c1"] })) as Row & { items: Record<string, string> };
-    assert.deepEqual([got.items.c1, moved], [work, []], "filed in h's folder, g's still: no keep needed");
+    let got = (await t.move({ to: work, group: "g", items: ["c1"], keep: true })) as Row & {
+      items: Record<string, string>;
+      nodes: { id: string; parent: string | null }[];
+    };
+    assert.deepEqual([got.items.c1, moved], [work, []]);
+    got = (await t.move({ to: work, nodes: [paper] })) as typeof got;
+    assert.equal(got.nodes.find((n) => n.id === paper)?.parent, work);
+    await assert.rejects(t.move({ to: paper, nodes: [work] }), /in itself/);
     const calls = places.treeCalls.calls();
     assert.deepEqual(
       ["tree.merge", "tree.make_group", "tree.alone"].filter((c) => c in calls),
@@ -273,9 +229,9 @@ describe("a group changed apart from where things are filed (step 35)", () => {
     );
   });
 
-  it("tree.regroup keeps one at its group's top there: under its old group's node", async () => {
+  it("tree.regroup keeps one at the top there", async () => {
     const { places } = moving(rows);
     const got = (await places.treeCalls.regroup({ items: ["c2"], to: "h" })) as Row & { items: Record<string, string> };
-    assert.equal(got.items.c2, "group:g", "at g's top, as it was, though in h now");
+    assert.equal(got.items.c2, undefined, "no row: at the top, as it was, though in h now");
   });
 });

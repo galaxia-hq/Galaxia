@@ -122,8 +122,12 @@ def scenario_tools_listed_and_called(s):
           label="tools/call add")
     s.mcp(c2, {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": add, "arguments": {"text": "x"}}},
           label="tools/call add, not its")
-    s.mcp(c1, {"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "platform_ls",
-                                                                                "arguments": {"path": "g"}}})
+    # (S2 of step 35: "g" is the folder group g's box became; its actors listed the latest first, two started at once
+    # in either order -- sorted here)
+    import re
+    listing = [re.sub(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", "<an actor>", line)
+               for line in _call(s, c1, "platform_ls", {"path": "g"}).split("\n")]
+    s.saw("platform_ls g", listing[:1] + sorted(listing[1:]))
 
 
 def scenario_what_it_refuses(s):

@@ -40,18 +40,28 @@ kinds of caller"); what the platform's list keeps -- its folders, the actors sav
                                         coordinator agent's, one in its scope -- now
     galaxia actors save <actor> [--folder F | --no-folder]
                                         the actor saved for later, as the bookmark in the platform's list saves one;
-                                        put in folder F too (made if new), or at the group's top (--no-folder)
+                                        put in folder F too (made if new), or at the top (--no-folder)
     galaxia actors unsave <actor>            no longer saved (it stays in its folder)
-    galaxia actors folders                   the group's folders, as the platform's list has them: the actors in each,
-                                        the folders in each, and the actors at the group's top
-    galaxia actors folder new <F> | rename <F> <name> | move <F> <G|top> | delete <F>
+    galaxia actors folders                   the platform's list as one tree: the folders holding actors this one
+                                        reaches (every folder, for a coordinator agent over everything or over a
+                                        folder), those actors in each (each with its group), and those at the top
+    galaxia actors folder new <F> | rename <F> <name> | move <F> <G|top> [--group <grp>] | split <F> | delete <F>
                                         a folder made (empty), renamed, put in folder G (or at the top), or deleted
-                                        (what was in it moved up into the folder it was in)
-    galaxia actors move <actor>... <F|top>   actors put in folder F (made if new), or at the group's top
+                                        (what was in it moved up into the folder it was in); --group: everything in it
+                                        then put in that group, the folder's group setting that group; split: a new
+                                        group named after it, the same -- these two only when the user asks
+    galaxia actors move <actor>... <F|top> [--group <group>]
+                                        actors, of any groups, put in folder F (made if new), or at the top; --group:
+                                        each then put in that group too, staying where it is filed (only when the user
+                                        asks)
+    galaxia actors alone <actor>             the actor taken out of every group, staying where it is filed (only when
+                                        the user asks)
 
-A folder is named by its path: its name after those of the folders it is in, joined by "/" (`Harnesses/Codex`) -- a
-coordinator agent's, from its folder down (above groups, starting with the group's name). Folders only organise the
-platform's list: an actor shares the group's context whatever folder it is in.
+A folder is named by its path: its name after those of the folders it is in, joined by "/" (`Harnesses/Codex`), from
+the list's top -- a coordinator agent's over a folder, from its folder down; `top` is the top (its folder). A group is
+no folder: folders only organise the platform's list, and an actor shares its group's context whatever folder it is
+in.
+`galaxia groups set <F> <group> --move` puts everything in a folder in one group.
 
 An actor is named by its id (or its first characters), its name, or `coordinator` for the nearest coordinator agent
 over this one. Who asks is the
@@ -320,16 +330,17 @@ def parser() -> argparse.ArgumentParser:
     save.add_argument("actor")
     where = save.add_mutually_exclusive_group()
     where.add_argument("--folder", help="put in this folder (a path, made if new)")
-    where.add_argument("--no-folder", dest="unfiled", action="store_true", help="put at the group's top, in no folder")
+    where.add_argument("--no-folder", dest="unfiled", action="store_true",
+                       help="put at the top (a coordinator agent's over a folder: its folder's), in no folder")
     sub.add_parser("unsave", help="an actor no longer saved for later").add_argument("actor")
-    sub.add_parser("folders", help="the group's folders, and what is in each")
-    move = sub.add_parser("move", help="actors put in a folder (made if new), or at the group's top")
+    sub.add_parser("folders", help="the list's folders holding actors you reach, and what is in each")
+    move = sub.add_parser("move", help="actors, of any groups, put in a folder (made if new), or at the top")
     move.add_argument("actors", nargs="+", help="the actors, then the folder's path (or `top`)")
-    move.add_argument("--group", help="into another group (its folder, or `top`): they share with its actors then, "
-                                      "each with its task; only when the user asks")
-    sub.add_parser("alone", help="an actor taken out of every group: it works on its own, sharing context with no one; "
-                                 "only when the user asks").add_argument("actor")
-    folder = sub.add_parser("folder", help="a folder made, renamed, moved or deleted")
+    move.add_argument("--group", help="each then put in this group too, staying where it is filed: it shares with its "
+                                      "actors then, with its task; only when the user asks")
+    sub.add_parser("alone", help="an actor taken out of every group: it works on its own, sharing context with no one, "
+                                 "staying where it is filed; only when the user asks").add_argument("actor")
+    folder = sub.add_parser("folder", help="a folder made, renamed, moved, given a group of its own, or deleted")
     do = folder.add_subparsers(dest="do", required=True)
     do.add_parser("new", help="a new folder, empty").add_argument("name")
     rename = do.add_parser("rename", help="a folder renamed, what is in it still in it")
@@ -338,10 +349,10 @@ def parser() -> argparse.ArgumentParser:
     moved = do.add_parser("move", help="a folder, and all in it, put in another folder (or at the top)")
     moved.add_argument("name", help="its path")
     moved.add_argument("to", help="the other folder's path, or `top`")
-    moved.add_argument("--group", help="of another group: the folder's actors share with its actors then; only when "
-                                       "the user asks")
-    do.add_parser("split", help="a folder made a group of its own, named after it, what is in it at its top; only "
-                                "when the user asks").add_argument("name")
+    moved.add_argument("--group", help="then everything in it put in this group (its group setting too), each staying "
+                                       "where it is filed; only when the user asks")
+    do.add_parser("split", help="a folder given a group of its own, named after it: everything in it put there, its "
+                                "group setting; it stays a folder; only when the user asks").add_argument("name")
     do.add_parser("delete", help="a folder deleted: what was in it moves up into the folder it was in").add_argument("name")
     return ap
 
@@ -559,47 +570,58 @@ def shown(op: str, got: dict) -> str:
     if op in ("save", "unsave"):
         a = got["actor"]
         who = "Actor %s" % a["id"] + (' ("%s")' % a["name"] if a.get("name") else "")
-        where = 'in the folder "%s"' % a["folder"] if a.get("folder") else "at the group's top"
+        where = 'in the folder "%s"' % a["folder"] if a.get("folder") else "at the top"
         if not a.get("saved"):
             return f"{who} is no longer saved ({where})."
         return f"{who} is saved for later, {where}."
     if op == "move":
-        top = f"at the top of the group {got['group']}" if got.get("group") else "at the group's top"
-        where = 'in the folder "%s"' % got["folder"] if got.get("folder") else top
-        if got.get("group") and got.get("folder"):
-            where += f" of the group {got['group']}"
-        return "\n".join([f"Now {where}:"] + [f"- {_who({**a, 'folder': None})}" for a in got["actors"]])
+        where = 'in the folder "%s"' % got["folder"] if got.get("folder") else "at the top"
+        if got.get("group"):
+            where += f", in the group {got['group']}"
+        several = len({a.get("group") for a in got["actors"] if a.get("group")}) > 1
+        return "\n".join([f"Now {where}:"] + [f"- {_who({**a, 'folder': None, 'show_group': several})}"
+                                                for a in got["actors"]])
     if op == "alone":
-        return (f"{_who({**got['actor'], 'folder': None})} works on its own now: it shares context with no other actor, "
-                "and no other actor with it. Move it into a group (`galaxia actors move ... --group`) to bring it back.")
+        return (f"{_who({**got['actor'], 'folder': None})} works on its own now, where it is filed: it shares context "
+                "with no other actor, and no other actor with it. Put it in a group (`galaxia groups actor <id> "
+                "<group>`) to bring it back.")
     if op in ("folders", "folder"):
         lines = []
         if op == "folder":
-            into = f" of the group {got['group']}" if got.get("group") else ""
+            moved = f", everything in it put in the group {got['group']}" if got.get("group") else ""
             lines.append({"new": 'Folder "{name}" made.', "rename": 'Folder "{name}" renamed "{to}".',
                           "move": ('Folder "{name}" put in "{to}"' if got.get("to") else 'Folder "{name}" put at the top')
-                          + into + ".",
-                          "split": 'Folder "{name}" is a group of its own now: {group}, what was in it at its top.',
+                          + moved + ".",
+                          "split": 'Folder "{name}" has a group of its own now, {group}: everything in it was put '
+                                   'there, and what starts in it joins it. It stays a folder.',
                           "delete": 'Folder "{name}" deleted: what was in it moved up a level.'}[got["done"]].format(**got))
-        where = f"your folder {_quoted(got['node'])}" if got.get("node") else f"the group {got['gatherer']}"
+        where = f"your folder {_quoted(got['node'])}" if got.get("node") else "the list"
+        every: List[dict] = []
+
+        def gather(node: dict) -> None:
+            every.extend(node["actors"])
+            for f in node["folders"]:
+                gather(f)
+        gather(got)
+        several = len({a.get("group") for a in every if a.get("group")}) > 1
         if not got["folders"] and not got["actors"] and not got["closed"]:
-            lines.append(f"{where[0].upper() + where[1:]} has no folders, and no actors but the coordinator agent.")
+            lines.append(f"{where[0].upper() + where[1:]} has no folders, and no actors you reach at its top.")
             return "\n".join(lines)
-        lines.append((f"Folders in {where}:" if got.get("node") else f"Folders of {where}:") if got["folders"]
-                     else f"{where[0].upper() + where[1:]} has no folders.")
+        lines.append(f"Folders in {where}:" if got["folders"] else f"{where[0].upper() + where[1:]} has no folders.")
+
+        def counts(node: dict) -> str:
+            return f" ({node['closed']} closed)" if node.get("closed") else ""
 
         def tree(node: dict, depth: int) -> None:
             pad = "  " * depth
             for f in node["folders"]:
-                closed = f" ({f['closed']} closed)" if f["closed"] else ""
-                lines.append(f'{pad}- {"group" if f.get("group") else "folder"} "{f["path"]}"' + (" -- closed" if f.get("shut") else "")
-                             + ("" if f["actors"] or f["folders"] or f["closed"] else " (empty)") + closed)
-                lines.extend(f"{pad}    {_who({**a, 'folder': None})}" for a in f["actors"])
+                lines.append(f'{pad}- folder "{f["path"]}"' + (" -- closed" if f.get("shut") else "")
+                             + ("" if f["actors"] or f["folders"] or f["closed"] else " (empty)") + counts(f))
+                lines.extend(f"{pad}    {_who({**a, 'folder': None, 'show_group': several})}" for a in f["actors"])
                 tree(f, depth + 1)
         tree(got, 0)
         if got["actors"] or got["closed"]:
-            lines.append(("- at your folder's top" if got.get("node") else "- at the group's top")
-                         + (f" ({got['closed']} closed)" if got["closed"] else ""))
-            lines.extend(f"    {_who({**a, 'folder': None})}" for a in got["actors"])
+            lines.append(("- at your folder's top" if got.get("node") else "- at the top") + counts(got))
+            lines.extend(f"    {_who({**a, 'folder': None, 'show_group': several})}" for a in got["actors"])
         return "\n".join(lines)
     return json.dumps(got, indent=2)

@@ -13735,6 +13735,46 @@ the folder alone, group titles the platform's. In steps, each landable alone:
   the group, every member with no row filed there; titles and `changed` in a table of groups; the rehearsal on a copy.
 - **S3, the page** (no group boxes, a row's group as a chip, a folder's "Put everything in it in…"); **S5**, the checks.
 
+**S2, as built** (galaxia.db version 4; relationships/tree/untie.ts, untie_inputs.ts, nodes.ts, filing.ts). The list's
+tree holds folders, tasks and items alone: no node or item names a group, a folder is no group's, an item with no row
+is at the list's top whatever its group, and a task's group is its node's `grp` (its items'). Version 4's step adds the
+`groups` table (name, the reader's `title`, `became`: the folder the untie made of its box, kept only for the page to
+carry the reader's folded folders over once) with the titles from the group nodes, and -- on a file from before (one of
+version 1 or more), never a new one -- marks the untie pending (`untie_pending`). The UNTIE itself needs each group's
+members, which only the agent layer has, so it runs as the platform starts, once the agent service answers
+(`untieAtStart`, tried for a minute): every group of the home but the start group (whose contents are the list's top
+since 2b) and every group with a node becomes a folder in its place -- named by its title, else its name; its hidden
+mark kept, and a group the page hid for a week's quiet "hidden"; its group setting the group -- what was in its node
+goes into it, and each of its members with no row is filed there; an actor on its own is filed where its node was; a
+coordinator agent over a folder of groups ("groups:<n>") is over that folder. The list keeps the boxes' order (the
+user's decision, 2026-12-07): a folder's new column `pos` is its KEPT PLACE among the folders beside it, and the untie
+gives one to each folder it makes and to those beside it, in the order the list drew them -- a group's own folders by
+name, the groups placed in its box by title, the folders of groups by name, the groups at the top or in a folder of
+groups in the home's group order. Folders beside each other go by kept place, then those with none by name
+(list_tree.ts's `folderOrder`, the page's the same), so a folder made later goes after the converted ones, by name, and
+one moved or renamed keeps its place. At the list's top, its rows (the start group's actors, the actors on their own,
+their folds) are drawn above the folders, as they were above the boxes. It is done in one transaction, the file
+copied beside itself right before (`galaxia.db.untie-backup`), and marked done in the same transaction. Until it is
+done every read sees the tree as it will be after (`Nodes.read`: the same function, with the members last read), so
+neither the page nor a scope ever meets a mixed shape, and changing the tree is refused ("your list is being updated").
+Failed -- the agent service not answering, or the transaction rolled back -- the file is as it was, why is said in the
+platform's log, and it is tried again at the next start. After it: tree.* name folders and tasks only ("group:<name>"
+names a group's title for tree.rename, nothing else); tree.set_group is a folder's, its `move` putting everything under
+the folder in the group, whatever group each is in (the user's "make all tasks inside this part of the same group");
+tree.regroup's merge moves nothing in the list (the merged group's coordinator agent over the group becomes the
+other's where that has none, else is closed); a folder closed closes the actors in it whatever their group; a
+coordinator agent over a folder covers the actors filed under it whatever their group, one over a group its members
+wherever they are filed; the routes /api/folders and /api/gatherer-folders go; the home read gives each group its
+`title` and `became`. `galaxia actors` and `galaxia groups` keep their names: paths start at the list's top (a folder's
+coordinator agent's at its folder), `galaxia actors folders` shows the folders that hold something the asker reaches,
+with those above them, an actor's new actor goes in the folder the asker is filed in, `groups folder ... own` gives a
+folder a new group named after it with everything in it, and `groups folder ... parent` and `merge --folder|--keep`
+are refused, saying why. Rehearsed on a copy of the user's home (2026-12-08: its galaxia.db, agents.db and context.db,
+no log; a scratch platform and agent service with stub harnesses): 1243 checks equal before and after (every actor's
+and app window's place, every folder's path, the tasks, the hidden marks, the groups' members), the coordinators'
+commands listing the same actors; the platform and the agent service killed inside the transaction, the file as it
+was and converted at the next start; a second start changing nothing.
+
 #### Step 36: Chat's files panel from filtered queries, next to the data
 
 **Why.** A Chat pane's first open waited seconds for its files panel (chat/<agent>/files). Step 11b, phase 3, had

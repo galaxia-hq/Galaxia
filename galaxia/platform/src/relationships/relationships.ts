@@ -7,10 +7,9 @@
 // to every part's rows (application.ts). What the reader does through the page's own calls and routes -- a folder
 // renamed or moved, actors moved or put in a folder -- is marked touched as it is done (marks/touched.ts). Its answers:
 //
-//     tree.make, rename, move, task, merge, make_group, alone,     the list's tree, by node ("group:<name>",
-//          remove, close, reopen, hide                             "folder:<n>", "task:<n>"; tree/calls.ts)
-//     POST /api/folders, /api/gatherer-folders, /api/tasks         a group's folders, the folders of groups, a group's
-//                                                                  tasks, by a body {gatherer, do, ...} (calls.ts)
+//     tree.make, rename, move, task, remove, close, reopen,        the list's tree, by node ("folder:<n>",
+//          hide, set_group, regroup                                "task:<n>"; tree/calls.ts)
+//     POST /api/tasks                                              a group's tasks, by a body {gatherer, do, ...}
 //     POST /api/actors/<op>                                        `galaxia actors`' folders (actors.ts)
 //     POST /api/groups/manage                                      `galaxia groups` (manage.ts)
 //     application.*                                                the agent layer's asking (application.ts)
@@ -33,16 +32,16 @@ import { AppPolicy } from "./access/placing.ts";
 import { Application } from "./callbacks.ts";
 import { agentError, FolderError, Mistake, mistaken } from "./errors.ts";
 import { ActorCalls } from "./commands/actors.ts";
-import { FolderCalls, Whole } from "./calls.ts";
+import { Changing, Whole } from "./calls.ts";
 import { Coordinators } from "./coordinators.ts";
 import { Groups } from "./groups.ts";
 import { join } from "./tree/in_home.ts";
 import { TreeCalls } from "./tree/calls.ts";
-import { listOf, type ListTree } from "./tree/nodes.ts";
-import { InGroups } from "./tree/group_folders.ts";
+import { listOf, type ListTree } from "./tree/list_tree.ts";
+import { Filing } from "./tree/filing.ts";
 import { Kept } from "./tree/storage.ts";
 import { Manage } from "./commands/groups.ts";
-import { OfGroups } from "./tree/folders_of_groups.ts";
+import { untieAtStart, untieInputs } from "./tree/untie_inputs.ts";
 import type { OwnAgents } from "./apps_seen.ts";
 import type { AppInstances, Instance } from "../interfaces/apps.ts";
 import { type AgentToolsParts, COORDINATOR, LEAD } from "../interfaces/agents.ts";
@@ -50,7 +49,6 @@ import { LOCAL, type MachinesOffered } from "../interfaces/machines.ts";
 import type { InstanceHooks } from "../interfaces/relationships.ts";
 import { Lock } from "./lock.ts";
 import { LeadRecords, Leads } from "./leads.ts";
-import { folderItem } from "./marks/touched.ts";
 import { Tree } from "./tree/walk.ts";
 import { Marks } from "./marks/marks.ts";
 import { heldExecutor, Serving, type OwnWhere } from "./access/serving.ts";
@@ -68,12 +66,15 @@ export class Relationships implements Offered {
   readonly titlesKept: Titles;
   readonly over: CoordinatorOver;
   readonly tasksKept: Tasks;
-  readonly inGroups: InGroups;
-  readonly ofGroups: OfGroups;
+  /** the list's folders and what is filed in them (tree/filing.ts) */
+  readonly filing: Filing;
   readonly coordinators: Coordinators;
   readonly groups: Groups;
   readonly whole: Whole;
-  readonly folderCalls: FolderCalls;
+  /** one change of the list at a time, the scopes followed, every page rung (calls.ts) */
+  readonly changing: Changing;
+  /** the home's start group, the list's top's ([start] group): the agent layer's `start_options` */
+  readonly startGroup: () => Promise<string>;
   /** the list's tree as the system tier's calls: tree.* (tree/calls.ts) */
   readonly treeCalls: TreeCalls;
   readonly actors: ActorCalls;
@@ -120,16 +121,24 @@ export class Relationships implements Offered {
     this.titlesKept = new Titles(o.store, o.now);
     this.over = new CoordinatorOver(o.store);
     this.kept = new Kept(o.store, o.now);
-    this.inGroups = new InGroups(this.kept);
-    this.ofGroups = new OfGroups(this.kept);
-    this.coordinators = new Coordinators(this.agents, this.inGroups, this.titlesKept, this.over);
-    this.groups = new Groups(this.agents, this.kept, this.inGroups, this.ofGroups, this.over);
+    this.filing = new Filing(this.kept);
+    const deps = groupDeps(this, o.agents); // (step 35)
+    this.startGroup = deps.startGroup;
+    this.coordinators = new Coordinators(
+      this.agents,
+      () => this.kept.read(),
+      this.titlesKept,
+      this.over,
+      deps.startGroup,
+    );
+    this.groups = new Groups(this.agents, this.over);
     this.whole = new Whole(new Lock());
+    this.changing = new Changing({ whole: this.whole, coordinators: this.coordinators, ring });
     this.agents.marked = (row) => this.marked(row); // (every row it reads: a lead, the actor it was -- step 26)
     this.leads = new Leads({
       records: new LeadRecords(o.store),
       agents: this.agents,
-      inGroups: this.inGroups,
+      filing: this.filing,
       over: this.over,
       coordinators: this.coordinators,
       touched: this.marks.touchedMarks,
@@ -161,35 +170,34 @@ export class Relationships implements Offered {
     const hostNow = () => this.instances;
     this.access = new Access(hostNow, this.tasksKept, this.agents, (row, known) => heldExecutor(hostNow(), row, known));
     this.links = new TaskLinks(hostNow, this.tasksKept, this.access, this.policy, this.agents, ring);
-    this.folderCalls = new FolderCalls({
-      agents: this.agents,
-      groups: this.groups,
-      inGroups: this.inGroups,
-      ofGroups: this.ofGroups,
-      coordinators: this.coordinators,
-      titles: this.titlesKept,
-      tasks: this.tasksKept,
-      over: this.over,
-      marks: this.marks,
-      whole: this.whole,
-      ring,
-      leads: () => this.leads.leads(),
-    });
     this.treeCalls = new TreeCalls({
-      folders: this.folderCalls,
+      changing: this.changing,
+      filing: this.filing,
+      groups: this.groups,
       taskChange: (body) => this.taskChange(body),
       title: (body) => this.title(body),
       hide: (body) => this.marks.hide(body),
       tasks: this.tasksKept,
-      nodes: () => this.kept.nodes.read(),
+      nodes: () => this.kept.read(),
       tree: async () => ({ ...this.listTree(), now: this.now() }),
       touch: (group, items) => this.marks.touch(group, items),
       groupNames: () => this.agents.groupNames(),
-      ...groupDeps(this, o.agents), // (step 35)
+      close: async (node) =>
+        this.filing.close(
+          node,
+          o.agents,
+          await this.agents.homeAgents(),
+          this.marks,
+          this.over.overs(),
+          this.leads.leads(),
+        ),
+      ...deps,
     });
     this.actors = new ActorCalls({
       agents: this.agents,
-      inGroups: this.inGroups,
+      filing: this.filing,
+      startGroup: deps.startGroup,
+      tree: this.treeCalls,
       groups: this.groups,
       coordinators: this.coordinators,
       tasks: this.tasksKept,
@@ -202,7 +210,8 @@ export class Relationships implements Offered {
     });
     this.manage = new Manage({
       agents: this.agents,
-      inGroups: this.inGroups,
+      filing: this.filing,
+      startGroup: deps.startGroup,
       groups: this.groups,
       coordinators: this.coordinators,
       tasks: this.tasksKept,
@@ -216,7 +225,7 @@ export class Relationships implements Offered {
       store: o.store,
       titles: this.titlesKept,
       tasks: this.tasksKept,
-      inGroups: this.inGroups,
+      read: () => this.kept.read(),
       actors: this.actors,
       access: this.access,
       links: this.links,
@@ -362,15 +371,24 @@ export class Relationships implements Offered {
   /** What it does as the platform starts, in the background: every coordinator agent's scope set (the folders have it
    * now: coordinators.ts's `followAtStart`), and every lead's folder looked at again (step 26: what closed while it was
    * down, leads.ts's `atStart`). */
-  atStart(): void {
-    this.coordinators.followAtStart();
-    this.leads.atStart();
+  atStart(say: (line: string) => void = (l) => process.stderr.write(`${l}\n`)): void {
+    void this.untieAtStart(say).finally(() => {
+      this.coordinators.followAtStart();
+      this.leads.atStart();
+    });
+  }
+
+  /** (S2 of step 35) The untie where it is still to be done (tree/untie_inputs.ts's `untieAtStart`). */
+  untieAtStart(say: (line: string) => void, tries = 60, wait = 1000): Promise<boolean> {
+    const r = { kept: this.kept, agents: this.agents, startGroup: this.startGroup, instances: this.instances };
+    return untieAtStart({ ...r, marks: this.marks, ring: () => this.ring(), now: this.now }, say, tries, wait);
   }
 
   /** (step 28) App window `id` of `group` filed in its folder at the path `where`, made if new: a connected app's
    * instance where its hello asks (`place`), as it first opens. */
   fileWindow(group: string, id: string, where: string): void {
-    this.inGroups.file(group, [appItem(id)], this.inGroups.findOrMake(group, where));
+    void group; // (its group is its instance's: S2 of step 35's untie, a folder is no group's)
+    this.filing.file([appItem(id)], this.filing.findOrMake(where, null));
     this.ring();
   }
 
@@ -387,10 +405,20 @@ export class Relationships implements Offered {
   }
 
   join(home: Row): Row {
+    const nodes = this.kept.nodes;
+    if (!nodes.known() && nodes.tied()) {
+      // (the untie not done yet, its members not read yet: this home's, so the list is read untied as it will be)
+      const { members, quiet } = untieInputs(home, {
+        raw: nodes.kept(),
+        saved: this.marks.saved() as Record<string, Record<string, unknown>>,
+        apps: this.instances.groups(),
+        now: this.now(),
+      });
+      nodes.know(members, String(home.start_group || "default"), quiet);
+    }
     return join(home, {
       kept: this.kept,
-      inGroups: this.inGroups,
-      ofGroups: this.ofGroups,
+      titles: () => this.titlesKept.stored(),
       over: this.over,
       leads: () => this.leads.leads(),
       touched: () => this.marks.touched(),
@@ -452,7 +480,7 @@ export class Relationships implements Offered {
   /** The list as one tree, read now (tree/walk.ts): everything, the folders of groups, the groups, their folders, the
    * tasks, and the actors and app windows filed in them -- what serving.ts and the coordinators' scopes read. */
   async tree(): Promise<Tree> {
-    return new Tree(this.inGroups.snapshot(), await this.agents.groupNames(), this.titlesKept.stored());
+    return new Tree(this.kept.read(), await this.agents.groupNames(), this.titlesKept.stored());
   }
 
   /** {gatherer, title}: the reader's name for the gatherer ("": none), shown in its place -> every title. */
@@ -536,19 +564,6 @@ export class Relationships implements Offered {
     return held.filter((i) => agents.has(i.agent as string)).map((i) => appItem(i.id));
   }
 
-  /** What a folder change through /api/folders touched (marks/touched.ts): a folder renamed or moved; actors put in a
-   * folder, and the folder. */
-  private touchedBy(body: Row): void {
-    const g = textOf(body.gatherer);
-    const id = Number(body.id);
-    if ((body.do === "rename" || body.do === "move") && Number.isInteger(id)) this.marks.touch(g, [folderItem(id)]);
-    else if (body.do === "file" && Array.isArray(body.channels)) {
-      const into = body.folder === null || body.folder === undefined || body.folder === "" ? NaN : Number(body.folder);
-      const items = body.channels.map(asText).filter((c) => !c.startsWith("app:") && !c.startsWith("group:"));
-      this.marks.touch(g, [...items, ...(Number.isInteger(into) ? [folderItem(into)] : [])]);
-    }
-  }
-
   /** The calls it answers, registered with the gate; its routes, with connections/http/; its calls back, with
    * connections/services/. */
   register(gate: Calls, routes: Routes, callbacks: Callbacks): void {
@@ -556,22 +571,6 @@ export class Relationships implements Offered {
     gate.answer(
       PART,
       Object.fromEntries(Object.entries(this.treeCalls.calls()).map(([name, fn]) => [name, call((a) => fn(a))])),
-    );
-    routes.add(
-      "POST",
-      "/api/folders",
-      route(async (body) => {
-        const got = await this.folderCalls.folderChange(body);
-        this.touchedBy(body); // (the page's own route: the reader's)
-        return got;
-      }),
-      PART,
-    );
-    routes.add(
-      "POST",
-      "/api/gatherer-folders",
-      route((body) => this.folderCalls.groupsFolderChange(body)),
-      PART,
     );
     routes.add(
       "POST",

@@ -19,16 +19,7 @@ import { DROP, has, type Store } from "../shared/store.ts";
 import { cut, oneLine, quoted, textOf } from "../shared/text.ts";
 import { sortedStrings } from "../shared/order.ts";
 import { TaskError } from "./errors.ts";
-import {
-  groupNode,
-  kindOf,
-  type Nodes,
-  nodesOf,
-  numberOf,
-  type Snapshot,
-  taskNode,
-  type Writer,
-} from "./tree/nodes.ts";
+import { kindOf, type Nodes, nodesOf, numberOf, type Snapshot, taskNode, type Writer } from "./tree/nodes.ts";
 
 export const OWNER = "relationships";
 export const TASK_CHARS = 80; // the longest name a task takes
@@ -64,21 +55,22 @@ function channelsOf(channels: Iterable<unknown>): string[] {
   return [...new Set([...channels].map((c) => textOf(c).trim()))].filter((c) => c);
 }
 
-/** {gatherer: {tasks, tasked}} as the tree `s` has them: each task's under the group above it, its items in order. */
+/** {gatherer: {tasks, tasked}} as the tree `s` has them: each task's under its group (its node's `grp`: S2 of step
+ * 35's untie -- a task is of one group, its items', wherever it is filed), its items in order. */
 export function tasksOf(s: Snapshot): Record<string, GroupTasks> {
   const found: Record<string, GroupTasks> = {};
   const tasks = [...s.nodes.values()]
-    .filter((n) => n.kind === "task" && s.groupOf(n.id) !== null)
+    .filter((n) => n.kind === "task" && n.grp)
     .sort((a, b) => (numberOf(a.id) as number) - (numberOf(b.id) as number));
   for (const n of tasks)
-    (found[s.groupOf(n.id) as string] ??= { tasks: [], tasked: {} }).tasks.push({
+    (found[n.grp as string] ??= { tasks: [], tasked: {} }).tasks.push({
       id: numberOf(n.id) as number,
       name: n.name,
     });
   for (const i of s.items.values())
-    if (kindOf(i.node) === "task" && s.nodes.has(i.node)) {
-      const g = s.groupOf(i.node);
-      if (g !== null) (found[g] ??= { tasks: [], tasked: {} }).tasked[i.item] = numberOf(i.node) as number;
+    if (kindOf(i.node) === "task") {
+      const g = s.nodes.get(i.node)?.grp ?? null;
+      if (g) (found[g] ??= { tasks: [], tasked: {} }).tasked[i.item] = numberOf(i.node) as number;
     }
   return found;
 }
@@ -119,7 +111,7 @@ export class Tasks {
   private taskIn(w: Writer, gatherer: string, tid: number): string | null {
     const id = taskNode(tid);
     const r = w.row(id);
-    return r && r.kind === "task" && w.snapshot().groupOf(id) === gatherer ? id : null;
+    return r && r.kind === "task" && r.grp === gatherer ? id : null;
   }
 
   /** The task `item` of `gatherer` is in, in `w`: its node; null for none. */
@@ -130,15 +122,13 @@ export class Tasks {
       : null;
   }
 
-  /** A new task of `gatherer`, named `name`, where `lead` is (its group's top if `lead` is filed in none of its
-   * folders) -> its node. */
+  /** A new task of `gatherer`, named `name`, where `lead` is filed (the list's top where it is in no folder) -> its
+   * node. */
   private made(w: Writer, gatherer: string, lead: string, name: string): string {
     const row = w.item(lead);
-    const s = w.snapshot();
-    const place =
-      row && kindOf(row.node) !== "task" && s.groupOf(row.node) === gatherer ? row.node : groupNode(gatherer);
+    const place = row && kindOf(row.node) === "folder" && w.row(row.node) ? row.node : null;
     const id = taskNode(w.next("task"));
-    w.put(id, { kind: "task", parent: place, name, at: w.at });
+    w.put(id, { kind: "task", parent: place, name, at: w.at, grp: gatherer });
     return id;
   }
 

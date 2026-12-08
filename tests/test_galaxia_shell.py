@@ -290,12 +290,12 @@ class PlatformTest(HomeBase):
         self.value("apps.rename", {"group": "g", "id": self.inst.id, "name": "Mine"})
         got = self.changed(sid, "instance", lambda c: c.get("set", {}).get("name") == "Mine")
         self.assertTrue(all(c["kind"] in ("home", "instance") for c in got), got)   # what is followed alone
-        self.value("tree.rename", {"node": "group:g", "name": "Gee"})
+        folder = self.value("tree.make", {"name": "Gee"})["made"]                    # (step 35's untie: a folder;
         got = self.changed(sid, "node", lambda c: (c.get("put") or c.get("set") or {}).get("name") == "Gee")
-        self.assertTrue(all(c["kind"] in ("home", "node") for c in got), got)       # the group's node, titled
+        self.assertTrue(all(c["kind"] in ("home", "node") for c in got), got)       # a group is no node)
         self.p.say({"cancel": sid})
         whole = self.stream("home.watch")                                           # every field, none named
-        self.assertIn({"id": "group:g", "kind": "group", "parent": None, "name": "Gee", "hidden": None,
+        self.assertIn({"id": folder, "kind": "folder", "parent": None, "name": "Gee", "hidden": None,
                        "closed": None}, self.item(whole)["home"]["nodes"])
         self.p.say({"cancel": whole})
 
@@ -317,20 +317,20 @@ class PlatformTest(HomeBase):
     def test_the_list_s_tree_arranged_by_node(self):
         def node(tree, id):
             return next((n for n in tree["nodes"] if n["id"] == id), None)
-        made = self.value("tree.make", {"name": "Work", "parent": "group:g"})
+        made = self.value("tree.make", {"name": "Work"})                           # (step 35's untie: one tree)
         folder = made["made"]
-        self.assertEqual(node(made, folder)["parent"], "group:g")
+        self.assertEqual(node(made, folder)["parent"], None)
         self.value("tree.rename", {"node": folder, "name": "Play"})
         self.value("tree.move", {"to": folder, "items": ["c1"], "group": "g"})
         home = self.d.get("/api/home")
-        self.assertEqual((node(home, folder)["name"], home["items"]), ("Play", {"c1": folder}))
+        self.assertEqual((node(home, folder)["name"], home["items"].get("c1")), ("Play", folder))
         self.value("tree.remove", {"node": folder})
         home = self.d.get("/api/home")
-        self.assertEqual((node(home, folder), home["items"]), (None, {}))
-        top = self.value("tree.make", {"name": "Groups"})                          # a folder of groups
+        self.assertEqual((node(home, folder), home["items"].get("c1")), (None, None))  # moved up: the top
+        top = self.value("tree.make", {"name": "Shelf"})
         self.assertEqual(node(top, top["made"])["parent"], None)
-        self.assertEqual(self.error("tree.close", {"node": top["made"]})["error"], "invalid")
-        self.assertEqual(node(self.value("tree.hide", {"node": "group:g", "choice": "hidden"}), "group:g")["hidden"],
+        self.assertEqual(self.error("tree.make", {"name": "x", "parent": "group:g"})["error"], "invalid")  # no place
+        self.assertEqual(node(self.value("tree.hide", {"node": top["made"], "choice": "hidden"}), top["made"])["hidden"],
                          "hidden")
         self.assertEqual(self.value("agents.save", {"group": "g", "channel": "c1", "saved": True}).keys(), {"g"})
         got = self.value("tree.task", {"group": "g", "items": ["c1", "c2"], "name": "Pair"})
@@ -338,13 +338,13 @@ class PlatformTest(HomeBase):
         self.assertEqual(got["items"], {"c1": task, "c2": task})
         self.value("tree.rename", {"node": task, "name": "Two"})
         self.assertEqual(node(self.d.get("/api/home"), task)["name"], "Two")
-        left = self.value("tree.move", {"to": "group:g", "items": ["c2"], "group": "g"})  # out: a task of one is none
+        left = self.value("tree.move", {"to": "all", "items": ["c2"], "group": "g"})  # out: a task of one is none
         self.assertEqual((node(left, task), left["items"]), (None, {}))
         self.assertEqual(self.error("tree.task", {"group": "g", "items": ["c1", "app:" + self.inst.id],
                                                   "name": 3})["error"], "invalid")      # (a name is text)
         group = self.value("tree.make", {"name": "Second", "kind": "group"})
-        self.assertIn(group["made"].split(":", 1)[1], [g["name"] for g in self.d.get("/api/home")["gatherers"]] +
-                      [n["id"].split(":", 1)[1] for n in self.d.get("/api/home")["nodes"] if n["kind"] == "group"])
+        self.assertIn(group["made"].split(":", 1)[1], [g["name"] for g in self.d.get("/api/home")["gatherers"]])
+        self.assertFalse([n for n in self.d.get("/api/home")["nodes"] if n["kind"] == "group"], "no group's node")
 
     def test_an_actor_started_with_no_message(self):
         got = self.value("agents.create", {"group": "g", "cwd": self.work, "harness": "claude"})

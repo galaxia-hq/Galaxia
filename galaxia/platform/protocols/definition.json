@@ -1390,7 +1390,7 @@
       "returns": "object",
       "capability": "organize",
       "stream": false,
-      "doc": "the coordinator agent over `over` -- \"all\", \"groups:<folder id>\" (a folder of groups), \"group:<name>\", \"folder:<id>\" -- started, with no message yet, if it has none -> its session"
+      "doc": "the coordinator agent over `over` -- \"all\", \"group:<name>\", \"folder:<id>\" (\"groups:<id>\", a folder of groups' before step 35's untie, read as that folder) -- started, with no message yet, if it has none -> its session"
     },
     "agents.executor": {
       "where": "both",
@@ -1414,7 +1414,7 @@
       "returns": "object",
       "capability": "organize",
       "stream": false,
-      "doc": "a new folder named `name` under node `parent` -- a group (\"group:<name>\") or a folder (\"folder:<n>\"); none or \"all\": a folder of groups at the list's top -- or, `kind` \"group\", a new group titled `name`, at the top or in the folder of groups `parent` -> what the change answered, with the list's tree after it: {folders, gatherer_folders, places, tasks, titles, hiding, now}, made: its node"
+      "doc": "a new folder named `name` under node `parent` -- a folder (\"folder:<n>\"); none or \"all\": at the list's top -- or, `kind` \"group\", a new group titled `name`, no place in the list (step 35's untie: a group is no node) -> what the change answered, with the list's tree after it: {nodes, items, now}, made: its node (a group's \"group:<name>\")"
     },
     "tree.rename": {
       "where": "both",
@@ -1422,7 +1422,7 @@
       "returns": "object",
       "capability": "organize",
       "stream": false,
-      "doc": "a folder's or task's name, a group's title (\"\": its own again) -> what the change answered, with the list's tree after it: {folders, gatherer_folders, places, tasks, titles, hiding, now}"
+      "doc": "a folder's or task's name; `node` \"group:<name>\": that group's title (\"\": its own again) -> what the change answered, with the list's tree after it: {nodes, items, now}"
     },
     "tree.move": {
       "where": "both",
@@ -1430,7 +1430,7 @@
       "returns": "object",
       "capability": "organize",
       "stream": false,
-      "doc": "(step 35: refiles only, no one's group changed) `items` of group `group` -- actors by their channels, app windows as \"app:<id>\" -- put under node `to`, whatever group it is in, each keeping its own (a task's every item: the task with them; some of them: out of it); in a task of their group (\"task:<n>\"), joining it. Or one of `nodes`: a folder anywhere in a group's part of the list (another group's: its group setting pinned to the group it gave); a folder of groups among those; a group into a folder of groups, or into another group's folder keeping its own context, or back at the top (`to` \"all\"); a task, its items with it -> what the change answered, with the list's tree after it: {nodes, items, now}. `plan` and `keep` are taken and change nothing: there is never anything to ask"
+      "doc": "(step 35: refiles only, no one's group changed) `items` of group `group` -- actors by their channels, app windows as \"app:<id>\" -- put under node `to` (a folder, \"all\" the top), each keeping its group (a task's every item: the task with them; some of them: out of it); in a task of their group (\"task:<n>\"), joining it. Or one of `nodes`: a folder, into another folder or the top; a task, its items with it -> what the change answered, with the list's tree after it: {nodes, items, now}. `plan` and `keep` are taken and change nothing: there is never anything to ask"
     },
     "tree.task": {
       "where": "both",
@@ -1438,7 +1438,7 @@
       "returns": "object",
       "capability": "organize",
       "stream": false,
-      "doc": "a task made of `items` (two or more) of group `group`, where the first of them is, called `name` (none: named by what is in it), each agent attached to its apps -> what the change answered, with the list's tree after it: {folders, gatherer_folders, places, tasks, titles, hiding, now}, task, attached. Refused: the coordinator agent, an app every agent of the group uses"
+      "doc": "a task made of `items` (two or more) of group `group`, where the first of them is, called `name` (none: named by what is in it), each agent attached to its apps -> what the change answered, with the list's tree after it: {nodes, items, now}, task, attached. Refused: the coordinator agent, an app every agent of the group uses"
     },
     "tree.remove": {
       "where": "both",
@@ -1446,7 +1446,7 @@
       "returns": "object",
       "capability": "organize",
       "stream": false,
-      "doc": "the folder `node` gone, what was in it moved up -> what the change answered, with the list's tree after it: {folders, gatherer_folders, places, tasks, titles, hiding, now}"
+      "doc": "the folder `node` gone, what was in it moved up -> what the change answered, with the list's tree after it: {nodes, items, now}"
     },
     "tree.close": {
       "where": "both",
@@ -1454,7 +1454,7 @@
       "returns": "object",
       "capability": "organize",
       "stream": false,
-      "doc": "a group's folder closed: every actor in it closed, its bookmark off, its terminals ended, then it marked closed, with the folders in it -> what the change answered, with the list's tree after it: {folders, gatherer_folders, places, tasks, titles, hiding, now}, left (the actors left open), saved"
+      "doc": "a folder closed: every actor in it closed, whatever its group, its bookmark off, its terminals ended, then it marked closed, with the folders in it -> what the change answered, with the list's tree after it: {nodes, items, now}, left (the actors left open)"
     },
     "tree.reopen": {
       "where": "both",
@@ -1462,7 +1462,7 @@
       "returns": "object",
       "capability": "organize",
       "stream": false,
-      "doc": "a closed folder open again -> what the change answered, with the list's tree after it: {folders, gatherer_folders, places, tasks, titles, hiding, now}"
+      "doc": "a closed folder open again -> what the change answered, with the list's tree after it: {nodes, items, now}"
     },
     "tree.hide": {
       "where": "both",
@@ -1470,7 +1470,7 @@
       "returns": "object",
       "capability": "organize",
       "stream": false,
-      "doc": "node `node` (a group, or the node a coordinator agent is over: a folder, \"all\") kept \"hidden\" or \"shown\" in the list (\"\": as its activity has it) -> what the change answered, with the list's tree after it: {folders, gatherer_folders, places, tasks, titles, hiding, now}"
+      "doc": "node `node` (a folder, a task, or \"all\") kept \"hidden\" or \"shown\" in the list (\"\": as it is) -> what the change answered, with the list's tree after it: {nodes, items, now}"
     },
     "tree.set_group": {
       "where": "both",
@@ -1478,7 +1478,7 @@
       "returns": "object",
       "capability": "organize",
       "stream": false,
-      "doc": "(step 35) folder or group `node`'s group setting: the group what starts in it from now on gets -- a group's name, \"self:\" (on its own), or none (unset: a folder's, its parent's; a group's, its own; the list's top's, [start] group) -- kept -> {set: {node, group}}, with the list's tree after it: {nodes, items, now}. `move`: what is under it now in the group it gave before moved to the one it gives now, each kept where it is filed (`moved`: those items); with `plan`, what that would move, nothing set: {plans}"
+      "doc": "(step 35) folder `node`'s group setting: the group what starts in it from now on gets -- a group's name, \"self:\" (on its own), or none (unset: its parent's; at the top, [start] group) -- kept -> {set: {node, group}}, with the list's tree after it: {nodes, items, now}. `move`: everything under it now, whatever its group, put in the group it gives now (the user's \"put everything in this folder in one group\"), each kept where it is filed (`moved`: those items); with `plan`, what that would move, nothing set: {plans}"
     },
     "tree.regroup": {
       "where": "both",
@@ -1486,7 +1486,7 @@
       "returns": "object",
       "capability": "organize",
       "stream": false,
-      "doc": "(step 35) actors (channels) and app windows (\"app:<id>\") put in group `to` -- the agent layer's move from the group each is in, each kept where it is filed -- or, `to` \"self:\", each actor on its own where it is -> {regrouped: {to, actors, apps}}, with the list's tree after it: {nodes, items, now}. `plan`: what it would do, to ask first: {plans: [{from, actors, ...}]}. Or `from_group` in place of `items`: every actor and app window of that group put in `to` -- the merge: it gone from the list (its actors' history kept), its folder a folder of `to` named after it with everything in it, where it was placed in one of `to`'s folders, else at `to`'s top -> {merged: {group, folder, name, actors, apps, joined, from}} and the tree; `plan`: {merge: {from, to, into, folder, actors, before, apps}}"
+      "doc": "(step 35) actors (channels) and app windows (\"app:<id>\") put in group `to` -- the agent layer's move from the group each is in, each kept where it is filed -- or, `to` \"self:\", each actor on its own where it is -> {regrouped: {to, actors, apps}}, with the list's tree after it: {nodes, items, now}. `plan`: what it would do, to ask first: {plans: [{from, actors, ...}]}. Or `from_group` in place of `items`: every actor and app window of that group put in `to` -- the merge: it gone (its actors' history kept), nothing in the list moved; its coordinator agent over the group `to`'s where `to` has none, else closed -> {merged: {group, actors, apps, joined, from, crew?}} and the tree; `plan`: {merge: {from, to, actors, before, apps, crew?}}"
     },
     "apps.open": {
       "where": "both",
@@ -1588,7 +1588,7 @@
       "returns": "object",
       "capability": "layout",
       "stream": true,
-      "doc": "the new tab the panel draws (its app's manifest's [panel] slot \"new_tab\": a tab showing nothing), as the page has it, as it changes, what is now first: {tab, draft, focus, selected, desktop, start} -- the tab's id (null: no new tab in sight), what is typed in it as the tab keeps it (its draft: layout.set_draft), a number that grows each time the page gives the panel the keyboard for it (the tab shown, the new-tab key pressed on it: the panel's box focused), the actor the list has selected ({group, channel}; null: none), whether the keys of the screen's tabs are the desktop app's (\u2318T, \u2318W) rather than the page's, and where this browser starts things: {place, harness}, the place last picked or started in from this browser -- a new tab's page, the list's or the rail's start ({g, folder} a group and a folder of it, or null for its top; {alone: true} on its own; null: none kept) -- and the harness last started on (null: none kept), as kept, whether still there or not (layout.set_start)"
+      "doc": "the new tab the panel draws (its app's manifest's [panel] slot \"new_tab\": a tab showing nothing), as the page has it, as it changes, what is now first: {tab, draft, focus, selected, desktop, start} -- the tab's id (null: no new tab in sight), what is typed in it as the tab keeps it (its draft: layout.set_draft), a number that grows each time the page gives the panel the keyboard for it (the tab shown, the new-tab key pressed on it: the panel's box focused), the actor the list has selected ({group, channel}; null: none), whether the keys of the screen's tabs are the desktop app's (\u2318T, \u2318W) rather than the page's, and where this browser starts things: {place, harness}, the place last picked or started in from this browser -- a new tab's page, the list's or the rail's start ({folder, group?}: a folder, null for the list's top, and a group picked other than the one it gives, \"self:\" on its own -- an old {g, folder} read as its folder, {alone: true} as on its own; null: none kept) -- and the harness last started on (null: none kept), as kept, whether still there or not (layout.set_start)"
     },
     "layout.set_draft": {
       "where": "panel",
@@ -1604,7 +1604,7 @@
       "returns": "null",
       "capability": "layout",
       "stream": false,
-      "doc": "where this browser starts things next, kept by the page for every start box of it (a new tab's page, the list's, the rail's): `place` picked or started in ({g, folder}: a group, and a folder of it or null for its top; {alone: true}: on its own), `harness` started on; either left out: kept as it was. Given back in layout.new_tab's `start`"
+      "doc": "where this browser starts things next, kept by the page for every start box of it (a new tab's page, the list's, the rail's): `place` picked or started in ({folder, group?}: a folder, null for the list's top, and a group picked other than the one it gives, \"self:\" on its own; step 35's untie: a folder is no group's), `harness` started on; either left out: kept as it was. Given back in layout.new_tab's `start`"
     },
     "layout.open_galaxia": {
       "where": "panel",

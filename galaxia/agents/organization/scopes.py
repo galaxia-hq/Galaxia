@@ -140,7 +140,7 @@ def _kind(scope: Scope, group: GroupId) -> str:
 
 
 def _described(scope: Scope, group: GroupId, reads: List[str]) -> str:
-    """A scope at more length, for a coordinator agent's instructions: 'the scope Figures, in the group paper'."""
+    """A scope at more length, for a coordinator agent's instructions: 'the folder paper/Figures'."""
     kind, label = _kind(scope, group), scope.label
     if scope.empty():
         return "a scope that holds no one now"
@@ -150,8 +150,7 @@ def _described(scope: Scope, group: GroupId, reads: List[str]) -> str:
         return f"the scope {label}" + (f", which holds the groups {_and(reads)}" if reads else "")
     if kind == "group":
         return f"the group {label or group}"
-    own = label[len(group) + 1:] if label.startswith(group + "/") else label
-    return f"the scope {own}, in the group {group}"
+    return f"the folder {label}"
 
 
 def coordinator_name(scope: Scope, group: GroupId, titles: Dict[str, str]) -> str:
@@ -187,10 +186,10 @@ def told(group: GroupId, channel: Optional[str] = None) -> Dict[str, str]:
     kind = _kind(scope, group)
     label = scope.label or group
     shown = _home_groups() if scope.all else sorted(dict.fromkeys(scope.groups)) if kind == "groups" else [group]
-    paths = {"all": "with the group's name (`paper/Figures`)",
-             "groups": "with the group's name (`paper/Figures`)",
-             "group": "from the group's top (`Figures/Plots`)",
-             "part": "from your scope down (`Plots`, a folder in it)"}[kind]
+    paths = {"all": "from the list's top (`making_ag/Work`)",
+             "groups": "from the list's top (`making_ag/Work`)",
+             "group": "from the list's top (`making_ag/Work`)",
+             "part": "from your folder down (`Plots`, a folder in it)"}[kind]
     return {"{over}": "everything" if label == "everything" else json.dumps(label),
             "{over_long}": _described(scope, group, shown),
             "{reads}": ("the group " if len(shown) == 1 else "the groups ") + _and(shown) if shown else "no group",
