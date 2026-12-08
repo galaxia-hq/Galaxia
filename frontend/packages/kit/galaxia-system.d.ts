@@ -337,6 +337,8 @@ export interface GalaxiaSystem {
     setDraft(text: string): Promise<void>;
     /** where this browser starts things next, kept by the page for every start box of it (a new tab's page, the list's, the rail's): `place` picked or started in ({g, folder}: a group, and a folder of it or null for its top; {alone: true}: on its own), `harness` started on; either left out: kept as it was. Given back in layout.new_tab's `start` (capability `layout`) */
     setStart(options?: { place?: JSONObject; harness?: string }): Promise<void>;
+    /** (step 34) a Galaxia page this machine serves opened -- `where` "desktop": in a window of the desktop app's own, the one folder `folder` serves (a home's, a client's: its address read there, no other); "browser": in the user's browser (outside the desktop app, `url` in a new tab, a page on 127.0.0.1 alone) -> {opened, why?} (capability `manage_apps`) */
+    openGalaxia(folder: string, where: string, options?: { url?: string }): Promise<JSONObject>;
   };
   readonly config: {
     /** ag's settings, its config.toml as Settings shows it: {path, exists, text, version, error ("": it parses), env, llm, policies, pollers, cli} (capability `config`) */
@@ -358,7 +360,7 @@ export interface GalaxiaSystem {
     create(
       name: string,
       kind: string,
-      options?: { fields?: JSONObject; folder?: string; to?: string; home?: string },
+      options?: { fields?: JSONObject; folder?: string; to?: string; home?: string; folders?: unknown[] },
     ): Promise<JSONObject>;
     /** (step 25) a machine added by kind removed, and what adding it made: its container (only one started for it, still carrying its label), or Galaxia's folder there where adding made it -> its job. Refused: one added otherwise (`galaxia machines remove` takes it off the list) (capability `manage_apps`) */
     delete(name: string): Promise<JSONObject>;
@@ -384,6 +386,26 @@ export interface GalaxiaSystem {
     unlend(name: string): Promise<JSONObject>;
     /** (Step 25's "Trouble") machine `name`'s link tried again now, where it is down and waits out its backoff (its backoff from its first again; one being tried, or up: nothing done) -> its state as the machines service had it when asked: {name, state, since, why, tries, said, hint, next, ...} (capability `manage_apps`) */
     retry(name: string): Promise<JSONObject>;
+    /** (step 34) the Galaxia instances found on each machine, its Galaxia folders looked through, reading only (the machines service's `instances`): [{machine, folders, host, user, found: [{kind: server | client | node, path, running, ...}], said: [{folder, why}], error}] (capability `manage_apps`) */
+    instances(): Promise<unknown[]>;
+    /** (step 34) machine `name` used as a client of this home from now on: agents' commands and apps may be placed there -> it, as the machines service lists it (capability `manage_apps`) */
+    use(name: string): Promise<JSONObject>;
+    /** (step 34) machine `name` no longer used as a client of this home: nothing new is placed there; what runs there runs on -> it (capability `manage_apps`) */
+    unuse(name: string): Promise<JSONObject>;
+    /** (step 34) machine `name`'s Galaxia folders (`local`: this one's): as they are (`folders` not given), or said ([]: the defaults, ~/.galaxia, ~/.galaxia-clients, ~/.galaxia-node*, again) -> them (capability `manage_apps`) */
+    folders(name: string, options?: { folders?: unknown[] }): Promise<unknown[]>;
+    /** (step 34) what starting it would run, running nothing, for the user's confirmation: `what` server (a new one on `machine`, its home `folder`), found (the server found stopped at `path`), client (this machine a client of the server found at `path`, in `folder`) -> {what, machine, folder, port, command} (capability `manage_apps`) */
+    starting(
+      what: string,
+      machine: string,
+      options?: { path?: string; folder?: string; port?: number },
+    ): Promise<JSONObject>;
+    /** (step 34) it started, as machines.starting says it, as a job -- the user's click, once confirmed, alone -> its job (capability `manage_apps`) */
+    start(
+      what: string,
+      machine: string,
+      options?: { path?: string; folder?: string; port?: number },
+    ): Promise<JSONObject>;
   };
   readonly update: {
     /** what updating Galaxia would do (`galaxia update --plan`, its repository fetched first): {can, why_not, up_to_date, live, target ({commit, short, subject, date}), changes [{commit, short, subject}], more, files, restarts [{name, label, closes, why}] (the platform's last), full {why, closes} or null (the supervisor's code: every agent ends), backends [{name, label, closes, why, process, pid}] (a running shipped app's backend whose code changes, or that runs the code of before an earlier update: restarted; none in a full restart), stops [{name, label, closes, process, pid}] (a running backend whose app is no longer shipped or installed: stopped), clients [{server, as, folder, restarts, full, why, closes}] (step 32.2c: each client on this machine whose own processes run older code: restarted after the hook servers, its server listing this machine throughout), homeless (no home on this machine: its clients alone restart), install {python, packages}, check (`tests`: the go-live check's {tests, of, suites, minutes, everything}, null where it can't tell), running (an update under way: its progress)} -- and, of the home, `agents` [{agent, name, group, status}] (each open agent: those a full restart ends; those running, whose reply a hook server's restart may cut) and `apps` [{name, label, commit, open}] (each app from git with a newer commit, and how many of its windows are open) -- and (step 32.3a) `old_rule` [{agent, name, group, state, why, since}] (the runs still on the old rule, answered as they say with no run token: waiting, started again with one once their turn is over; kept, started outside the agent service, until they end; starting, started again with one and not ready yet; asking, started again and at a menu or a dialog in its terminal, waiting on the user; and failed, not started again: AgentAPI's `old_rule`) (capability `manage_apps`) */

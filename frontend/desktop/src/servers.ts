@@ -8,7 +8,7 @@
 // (Step 32.1) And this machine's CLIENTS of Galaxia servers (galaxia/core/machines/client.py): each a folder of its own
 // in ~/.galaxia-clients (GALAXIA_CLIENTS), marked by its client.json, its window onto its server in
 // windows/<server>/ -- laid out as a home's window, so it is opened as one (`clientWindows`).
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -90,4 +90,29 @@ export function serverWindowAt(home: string, url: string, clients?: string): Ser
     if (addressIn(folder) === origin) return { machine, folder, origin };
   }
   return (clients ? clientWindows(clients) : []).find((c) => c.origin === origin) ?? null;
+}
+
+/** A Galaxia page this machine serves: an origin on 127.0.0.1 or localhost. */
+const HERE = /^http:\/\/(127\.0\.0\.1|localhost):\d+$/;
+
+/** (step 34) The Galaxia page folder `folder` serves on this machine, as a window onto it: a client's (its client.json:
+ * its window's address, windows/<server>/run/address.json) or a home's (galaxia.db or log.db beside its own
+ * run/address.json) -- the address read from the folder itself, never handed in -> it; null: the folder holds no
+ * Galaxia, it serves no page now, or its page is not this machine's (an address not 127.0.0.1 or localhost). */
+export function galaxiaAt(folder: string): ServerWindow | null {
+  const real = path.resolve(folder);
+  let server: unknown = null;
+  try {
+    server = (JSON.parse(readFileSync(path.join(real, "client.json"), "utf8")) as { server?: unknown }).server;
+  } catch {
+    server = null; // (not a client's folder)
+  }
+  if (typeof server === "string" && server) {
+    const window = path.join(real, "windows", server);
+    const origin = addressIn(window);
+    return origin && HERE.test(origin) ? { machine: server, folder: window, origin } : null;
+  }
+  if (!existsSync(path.join(real, "galaxia.db")) && !existsSync(path.join(real, "log.db"))) return null;
+  const origin = addressIn(real);
+  return origin && HERE.test(origin) ? { machine: real, folder: real, origin } : null;
 }

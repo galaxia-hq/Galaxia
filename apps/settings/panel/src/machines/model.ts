@@ -4,7 +4,7 @@
 import { agentsOn, inSentence, THIS_MAC } from "@galaxia/ui/home/executors";
 import { actorTitle } from "@galaxia/ui/home/tasks";
 import type { Actor } from "@galaxia/ui/home/types";
-import { LOCAL, type Details, type Job, type Listed, type Machine, type Server } from "./types";
+import { FOLDERS, LOCAL, type Details, type Job, type Listed, type Machine, type Server } from "./types";
 
 /** The machines shown: machines.list's (This Mac first, as it says them), each with what machines.details knows of
  * it, then those added by kind and listed no more (an add cut off: Remove takes away what it made). */
@@ -42,7 +42,8 @@ export const nameOf = (m: Pick<Machine, "name" | "label">): string => m.label ||
 export const homeMachine = (all: readonly Pick<Machine, "name" | "label">[]): string =>
   inSentence(nameOf(all.find((x) => x.name === LOCAL) ?? { name: LOCAL }));
 
-/** What kind of machine it is, in a few words. */
+/** What kind of machine it is, in a few words: "" where Galaxia knows only the command that reaches it (one added as
+ * "Any command", or with galaxia machines add) -- (step 34, the user's) how it was added is said nowhere. */
 export function kindOf(m: Machine, all: Machine[] = []): string {
   if (m.local) return "where Galaxia runs";
   if (m.dialed) return "a client that connected here";
@@ -53,8 +54,7 @@ export function kindOf(m: Machine, all: Machine[] = []): string {
   }
   if (m.kind === "ssh") return "a server over SSH";
   if (m.kind === "gcloud") return "a gcloud VM";
-  if (m.kind === "command") return "reached by a command";
-  return "added with galaxia machines add";
+  return "";
 }
 
 /** Whether it can run commands now. */
@@ -91,14 +91,25 @@ export function nextSaid(m: Pick<Machine, "next" | "tries">, now = Date.now()): 
   return s < 2 ? "Trying again now…" : s < 90 ? `Next try in ${s} s` : `Next try in ${Math.round(s / 60)} min`;
 }
 
-/** What else is known of it, in words: its Python, its image, the folder copied in, Galaxia's folder there. */
-export function factsOf(m: Machine): string[] {
-  const out: string[] = [];
-  if (m.python) out.push(m.hostname ? `Python ${m.python} on ${m.hostname}` : `Python ${m.python}`);
-  if (m.container?.image) out.push(`from ${m.container.image}`);
-  if (m.copied) out.push(`${m.copied.from} copied to ${m.copied.to}`);
-  if (!m.local && m.there) out.push(`Galaxia's folder there: ${m.there}`);
-  if (!m.local && !m.made && !m.dialed && m.reach.length) out.push(m.reach.join(" ")); // (a client's: the way back)
+/** One fact of a machine in its row's Details: its heading, what it says, and a command in it (`code`, shown as code,
+ * after `text`). */
+export interface Detail {
+  head: string;
+  text: string;
+  code?: string;
+}
+/** (step 34, the user's) What else is known of it, each fact under its own heading, in its row's Details (closed to
+ * begin with): its host's name, its Python, the image of its container, the folder copied in, Galaxia's folder there,
+ * the command Galaxia reaches it with, and for a client that connected here how it disconnects. */
+export function detailsOf(m: Machine): Detail[] {
+  const out: Detail[] = [];
+  if (m.hostname) out.push({ head: "Host", text: m.hostname });
+  if (m.python) out.push({ head: "Python", text: m.python });
+  if (m.container?.image) out.push({ head: "Image", text: m.container.image });
+  if (m.copied) out.push({ head: "Folder copied in", text: `${m.copied.from} → ${m.copied.to}` });
+  if (!m.local && m.there) out.push({ head: "Galaxia's folder there", text: m.there });
+  if (!m.local && !m.dialed && m.reach.length) out.push({ head: "Reached with", text: "", code: m.reach.join(" ") });
+  if (m.dialed) out.push({ head: "To disconnect it", text: "on that machine, run ", code: "galaxia client stop" });
   return out;
 }
 
@@ -113,9 +124,10 @@ export function agentsSaid(m: Machine): string {
 /** (step 27) The Galaxia home started on a machine, in words: whether it answers, its home and port there. */
 export function homeSaid(s: Server, now = new Date()): string {
   const where = `${s.home || "~/.galaxia"}, port ${s.port || 4200}`;
-  if (s.state === "running") return `Galaxia's own home runs here (${where})`;
-  if (s.state === "stopped") return `Galaxia's own home here is stopped (${where})`;
-  return `Galaxia's own home here (${where})${s.started ? `, started ${when(s.started, now)}` : ""}: not asked now`;
+  if (s.state === "running") return `A Galaxia server of its own runs here (${where})`;
+  if (s.state === "stopped") return `A Galaxia server of its own here is stopped (${where})`;
+  const started = s.started ? `, started ${when(s.started, now)}` : "";
+  return `A Galaxia server of its own here (${where})${started}: not asked now`;
 }
 
 /** The agents whose own executor runs on each machine, by its name, each as named (@galaxia/ui's `agentsOn`): of the
@@ -141,6 +153,9 @@ export function runningOn(
 /** What removing it does, in words (asked before it is done). */
 export function removing(m: Machine, all: Machine[]): string {
   const goes: string[] = [];
+  // (step 34) one Galaxia did not add by kind: only no longer reached -- nothing of it there taken away
+  if (!m.made) goes.push("Galaxia stops reaching it; nothing on it is removed");
+  if (m.dialed) goes.push("it can connect again from that machine (to leave for good, galaxia client stop there)");
   if (m.agents.length) goes.push(`its agents run their commands on ${homeMachine(all)} again`);
   if (m.container) goes.push("its container is deleted");
   else if (m.copied) goes.push(`${m.copied.to} stays there`);
@@ -195,14 +210,25 @@ export const hostsOf = (all: Machine[]): Machine[] => all.filter((m) => reachabl
 export function createArgs(
   kind: Kind,
   v: Record<string, string>,
-): [string, Kind, { fields: Record<string, string>; folder?: string; to?: string; home?: string }] {
+): [string, Kind, { fields: Record<string, string>; folder?: string; to?: string; home?: string; folders?: string[] }] {
   const fields: Record<string, string> = {};
   for (const f of FIELDS[kind]) if ((v[f.key] || "").trim()) fields[f.key] = v[f.key].trim();
   if (kind === "container") fields.on = (v.on || "").trim() || LOCAL;
-  const options: { fields: Record<string, string>; folder?: string; to?: string; home?: string } = { fields };
+  const options: { fields: Record<string, string>; folder?: string; to?: string; home?: string; folders?: string[] } = {
+    fields,
+  };
   for (const k of ["folder", "to", "home"] as const) if ((v[k] || "").trim()) options[k] = v[k].trim();
+  const folders = foldersOf(v.folders ?? "");
+  if (folders.length && folders.join("\n") !== FOLDERS.join("\n")) options.folders = folders; // (the defaults: unsaid)
   return [(v.name || "").trim(), kind, options];
 }
+
+/** (step 34) Galaxia folders as typed -- one a line, or comma-separated -- each trimmed, none empty. */
+export const foldersOf = (text: string): string[] =>
+  text
+    .split(/[\n,]/)
+    .map((f) => f.trim())
+    .filter(Boolean);
 
 /** The fields a form still needs, by their labels (none: it can be sent). */
 export function missing(kind: Kind, v: Record<string, string>): string[] {

@@ -44,7 +44,8 @@ SHELL = ("home", "organize", "layout", "config", "manage_apps", "notifications")
 CALLS = [c for c in definition.SYSTEM.values() if c.capability in SHELL]
 #: The page's own: what acts on the page in front of the user, answered by the compositor (a panel's alone).
 PAGE = {"layout.watch", "layout.show", "layout.close", "layout.follow", "config.look", "notify.say", "notify.open",
-        "notify.system", "notify.leave", "layout.new_tab", "layout.set_draft", "layout.set_start", "layout.panel_menu"}
+        "notify.system", "notify.leave", "layout.new_tab", "layout.set_draft", "layout.set_start", "layout.panel_menu",
+        "layout.open_galaxia"}
 SAMPLE = {"string": "x", "boolean": True, "integer": 1, "number": 1.0, "object": {}, "array": [], "bytes": b"x"}
 
 TOML = """

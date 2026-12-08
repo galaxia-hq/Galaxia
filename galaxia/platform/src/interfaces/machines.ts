@@ -34,7 +34,17 @@ export interface MachineSeen {
   /** (machines 1.6, step 32.3d1) a client of this home -- one that joined it, a Galaxia of its own there -- where an
    * agent's run can be placed; a machine lent (27.3) is dialed too, but no client */
   client?: true;
+  /** (machines 1.7, step 34) not used by this home as a client of its own: added, and nothing placed there until the
+   * user starts a client there (machines.use); absent for one used -- every one listed before 1.7 */
+  used?: false;
+  /** (machines 1.7) its Galaxia folders, where said (none: the defaults) */
+  folders?: string[];
 }
+
+/** (machines 1.7, step 34) Why nothing new is placed on machine `name`, added and not used by this home as a client
+ * (MachineSeen's `used: false`), in words for a refusal. */
+export const notClient = (name: string): string =>
+  `${name} is no client of this Galaxia: start a client there first (Settings -> Machines, "Start a client here")`;
 
 export interface MachinesOffered {
   /** every machine: the home first, then those listed, by name, as last told */

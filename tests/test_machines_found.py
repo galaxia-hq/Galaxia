@@ -1,0 +1,396 @@
+"""Galaxia instances found on machines, and machines this home uses as clients (DESIGN.md, "Step 34"; machines 1.7;
+galaxia/core/machines/probe.py, found.py, store.py): a machine listed before 1.7 is a client, and a reader before 1.7
+reads a 1.7 file as it did; looking through a machine's Galaxia folders finds each kind of instance, says what it
+couldn't read, and only reads; adding a machine makes no instance (the user's, 2026-12-07) -- its folder there marked
+as this home's and no client -- and `use` / `unuse` mark it so."""
+
+import json
+import os
+import queue
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import unittest
+import unittest.mock
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
+import machines_store_1_6 as older  # noqa: E402
+from galaxia.cli import machines as cli  # noqa: E402
+from galaxia.core import home as homes  # noqa: E402
+from galaxia.core.machines import found, probe, service, store  # noqa: E402
+from test_machines import PY, Home, until  # noqa: E402
+
+
+def _write(path, said):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(said, fh)
+
+
+class StoreTest(unittest.TestCase):
+    def setUp(self):
+        self.home = tempfile.mkdtemp(prefix="gx-st-")
+        self.addCleanup(shutil.rmtree, self.home, True)
+
+    def test_a_machine_listed_before_1_7_is_a_client_with_the_default_folders(self):
+        _write(homes.machines_file(self.home), {"machines": [{"name": "vm", "reach": ["ssh", "vm", "python3"],
+                                                             "home": "~/.galaxia-node"}]})
+        (vm,) = store.load(self.home)
+        self.assertNotIn("used", vm)
+        self.assertTrue(store.used(vm))
+        self.assertEqual(store.folders(self.home, "vm"), store.FOLDERS)
+        self.assertEqual(store.folders(self.home), store.FOLDERS)
+
+    def test_a_reader_before_1_7_reads_a_1_7_file_as_it_did(self):
+        store.add(self.home, "vm", ["ssh", "vm", "python3"], used=False, folders=["~/g"])
+        store.add(self.home, "c1", ["ssh", "c1", "python3"], client=True)
+        store.set_folders(self.home, store.LOCAL, ["~/here"])
+        with open(homes.machines_file(self.home), encoding="utf-8") as fh:
+            said = json.load(fh)
+        self.assertEqual(said["local"], {"folders": ["~/here"]})
+        self.assertEqual(said["machines"][0]["used"], False)
+        got = older.load(self.home)
+        self.assertEqual([(e["name"], e["reach"], e["home"], older.client(e)) for e in got],
+                         [("vm", ["ssh", "vm", "python3"], "~/.galaxia-node", False),
+                          ("c1", ["ssh", "c1", "python3"], "~/.galaxia-node", True)])
+
+    def test_used_and_folders_said_and_kept(self):
+        store.add(self.home, "vm", ["ssh", "vm", "python3"], used=False)
+        self.assertFalse(store.used(store.load(self.home)[0]))
+        self.assertTrue(store.used(store.set_used(self.home, "vm", True)))
+        self.assertEqual(store.set_folders(self.home, "vm", [" ~/a ", "", "/b*"]), ["~/a", "/b*"])
+        self.assertEqual(store.folders(self.home, "vm"), ["~/a", "/b*"])
+        self.assertEqual(store.set_folders(self.home, "vm", []), store.FOLDERS)       # (none: the defaults again)
+        self.assertTrue(store.used(store.load(self.home)[0]), "its folders said, it is still used")
+        with self.assertRaises(KeyError):
+            store.set_used(self.home, "nope", True)
+        lent = store.add(self.home, "mac1", ["py", "-m", store.WAY_BACK, "/s", "python3"], used=False)
+        self.assertTrue(store.used(lent), "one lent is a client however said")
+
+    def test_galaxia_machines_add_is_no_client_until_use(self):
+        self.assertEqual(cli.add(self.home, "vm", ["ssh", "vm", "python3"], store.DEFAULT_HOME), 0)
+        self.assertEqual(cli.add(self.home, "c2", ["ssh", "c2", "python3"], store.DEFAULT_HOME, use=True), 0)
+        self.assertEqual([(e["name"], store.used(e)) for e in store.load(self.home)], [("vm", False), ("c2", True)])
+        self.assertEqual(cli.used(self.home, "vm", True), 0)
+        self.assertTrue(store.used(store.load(self.home)[0]))
+
+
+class ProbeTest(unittest.TestCase):
+    """A machine's Galaxia folders as probe.py finds them: each kind, what it couldn't read, and nothing changed."""
+
+    def setUp(self):
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="gx-pr-"))
+        self.addCleanup(self._clean)
+        t = self.tmp
+        pid = {"pid": os.getpid()}
+        # a home: this test's process its platform
+        os.makedirs(os.path.join(t, "home"))
+        open(os.path.join(t, "home", "log.db"), "w").close()   # (a home as it starts: its log, no machines.json yet)
+        _write(os.path.join(t, "home", "id.json"), {"id": "h1"})
+        _write(os.path.join(t, "home", "run", "address.json"), {"url": "http://127.0.0.1:4999", **pid})
+        # a clients' folder: one client of srv, its window up, lent a node of its own
+        cl = os.path.join(t, "clients", "srv")
+        _write(os.path.join(cl, "client.json"), {"server": "srv", "as": "mac1", "started": 1.0})
+        _write(os.path.join(cl, "run", "supervisor.pid"), pid)
+        _write(os.path.join(cl, "windows", "srv", "run", "address.json"), {"url": "http://127.0.0.1:5000"})
+        _write(os.path.join(cl, "servers.json"), {"servers": {"srv": {"home": "/srv/.galaxia", "id": "s1",
+                                                                       "joined": True}}})
+        os.makedirs(os.path.join(cl, "windows", "srv", "node", "bundle"))           # (the client's own)
+        os.makedirs(os.path.join(t, "home", "windows", "srv", "node", "bundle"))     # (the home's machine lent)
+        # nodes: one marked by its server, one from before node.json (stopped)
+        os.makedirs(os.path.join(t, "node-a", "bundle"))
+        _write(os.path.join(t, "node-a", "node.json"), {"server": {"id": "h1"}, "as": "vm", "client": True})
+        _write(os.path.join(t, "node-a", "run", "supervisor.pid"), pid)
+        os.makedirs(os.path.join(t, "node-b", "bundle"))
+        _write(os.path.join(t, "node-b", "run", "supervisor.pid"), {"pid": 2 ** 22 + 12345})
+        os.makedirs(os.path.join(t, "empty"))
+        os.makedirs(os.path.join(t, "shut", "inner"))
+        os.chmod(os.path.join(t, "shut"), 0)
+        self.folders = [os.path.join(t, "home"), os.path.join(t, "clients"), os.path.join(t, "node-*"),
+                        os.path.join(t, "empty"), os.path.join(t, "shut"), os.path.join(t, "gone")]
+
+    def _clean(self):
+        os.chmod(os.path.join(self.tmp, "shut"), stat.S_IRWXU)
+        shutil.rmtree(self.tmp, True)
+
+    def _tree(self):
+        out = {}
+        for top, dirs, files in os.walk(self.tmp):
+            for n in dirs + files:
+                p = os.path.join(top, n)
+                st = os.lstat(p)
+                out[p] = (st.st_mtime_ns, st.st_size, st.st_mode)
+        out[self.tmp] = os.lstat(self.tmp).st_mtime_ns
+        return out
+
+    def test_each_kind_found_and_what_it_couldn_t_read_said(self):
+        got = probe.look(self.folders)
+        by = {(f["kind"], os.path.relpath(f["path"], self.tmp)): f for f in got["found"]}
+        self.assertEqual(sorted(by), [("client", "clients/srv"), ("node", "home/windows/srv/node"), ("node", "node-a"),
+                                      ("node", "node-b"), ("server", "home")],
+                         "a client's own node part of it; a home's, its machine lent: an instance")
+        server = by[("server", "home")]
+        self.assertEqual((server["id"], server["running"], server["address"]), ("h1", True, "http://127.0.0.1:4999"))
+        client = by[("client", "clients/srv")]
+        self.assertEqual((client["server"], client["as"], client["running"], client["page"], client["server_id"],
+                          client["server_home"]), ("srv", "mac1", True, "http://127.0.0.1:5000", "s1", "/srv/.galaxia"))
+        self.assertEqual(by[("node", "node-a")]["mark"]["server"], {"id": "h1"})
+        self.assertTrue(by[("node", "node-a")]["running"])
+        older_node = by[("node", "node-b")]
+        self.assertIsNone(older_node["mark"], "a node from before node.json: its server not known, never guessed")
+        self.assertFalse(older_node["running"])
+        said = {os.path.relpath(s["folder"], self.tmp): s["why"] for s in got["said"]}
+        self.assertEqual(said["empty"], "no Galaxia found here")
+        self.assertEqual(said["gone"], "not there")
+        if os.getuid() != 0:
+            self.assertTrue(said["shut"].startswith("couldn't be read"), said)
+
+    def test_looking_only_reads(self):
+        before = self._tree()
+        probe.look(self.folders)
+        self.assertEqual(self._tree(), before)
+
+    def test_it_runs_on_a_machine_with_python_alone(self):
+        with open(probe.__file__, encoding="utf-8") as fh:
+            source = fh.read()
+        got = subprocess.run([PY, "-I", "-c", source, json.dumps({"folders": self.folders})], capture_output=True,
+                             text=True, timeout=60, cwd="/", env={"PATH": "/usr/bin:/bin"})
+        self.assertEqual(got.returncode, 0, got.stderr)
+        said = json.loads(got.stdout)
+        self.assertEqual(sorted(f["kind"] for f in said["found"]), ["client", "node", "node", "node", "server"])
+
+
+class FoundTest(Home):
+    """The machines service's handlers here, a machine `vm` whose reach is this Python, added as the user adds one."""
+
+    def setUp(self):
+        super().setUp()
+        # (the stand-in machine is this one: every folder looked through is the test's own, never the user's)
+        patched = unittest.mock.patch.dict(os.environ, {"GALAXIA_CLIENTS": os.path.join(self.tmp, "c")})
+        patched.start()
+        self.closing.append(patched.stop)
+        store.set_folders(self.home, store.LOCAL, [os.path.join(self.tmp, "nothing-here")])
+        self.machines = service.Machines(self.home)
+        self.closing.append(self.machines.close)
+        self.machines.add("vm", [PY, "-"], self.there, used=False, folders=[self.there, os.path.join(self.tmp, "x*")])
+        self.assertTrue(until(lambda: self.machines.state("vm")[0]["state"] == "reachable", 60))
+
+    def mark(self):
+        try:
+            with open(os.path.join(self.there, found.NODE_MARK), encoding="utf-8") as fh:
+                return json.load(fh)
+        except (OSError, ValueError):
+            return None
+
+    def test_adding_a_machine_makes_no_instance(self):
+        self.assertEqual([(e["name"], e["used"]) for e in self.machines.list()], [("vm", False)])
+        self.assertTrue(until(lambda: self.mark() is not None, 30), "its folder there marked as this home's")
+        self.assertEqual((self.mark()["client"], self.mark()["as"], self.mark()["server"]["id"]),
+                         (False, "vm", found.home_id(self.home)))
+        vm = next(f for f in self.machines.instances() if f["machine"] == "vm")
+        self.assertIsNone(vm["error"], vm)
+        self.assertEqual(vm["folders"], [self.there, os.path.join(self.tmp, "x*")])
+        self.assertEqual([f for f in vm["found"] if f.get("kind") != "node" or (f.get("mark") or {}).get("client")],
+                         [], "no server, no client, no node used as a client: no instance made")
+        (node,) = vm["found"]
+        self.assertEqual((os.path.realpath(node["path"]), node["mine"]), (os.path.realpath(self.there), True))
+        self.assertEqual(vm["said"], [{"folder": os.path.join(self.tmp, "x*"), "why": "not there"}])
+
+    def test_use_marks_its_folder_a_client_and_unuse_no_longer(self):
+        self.assertTrue(until(lambda: self.mark() is not None, 30))
+        told = queue.Queue()
+        with self.machines.lock:
+            self.machines.watchers.append(told)
+        self.assertTrue(self.machines.use("vm")["used"])
+        seen = told.get(timeout=5)
+        self.assertEqual((seen["name"], seen["relisted"]), ("vm", True), "its watchers told: the list read again")
+        self.assertTrue(until(lambda: (self.mark() or {}).get("client") is True, 30), self.mark())
+        self.assertEqual(self.machines.folders("vm"), [self.there, os.path.join(self.tmp, "x*")])
+        self.assertEqual(self.machines.folders(store.LOCAL), [os.path.join(self.tmp, "nothing-here")])
+        vm = next(f for f in self.machines.instances() if f["machine"] == "vm")
+        node = next(f for f in vm["found"] if f["kind"] == "node")
+        self.assertEqual((node["mine"], node["running"], node["mark"]["client"]), (True, True, True))
+        self.assertFalse(self.machines.unuse("vm")["used"])
+        self.assertTrue(until(lambda: (self.mark() or {}).get("client") is False, 30), self.mark())
+        from galaxia.utils import rpc
+        with self.assertRaises(rpc.NotFound):
+            self.machines.use("nope")
+        with self.assertRaises(rpc.NotFound):
+            self.machines.folders("nope")
+
+    def test_a_found_client_s_server_is_found_wherever_its_home_is(self):
+        """(the user's) a client found whose server's home is in no folder searched: that home, as its join names it,
+        looked through too -- the server found there, marked `followed`, the folder said; nothing else it holds."""
+        far = os.path.join(self.tmp, "far", "srvhome")
+        os.makedirs(os.path.join(far, "run"))
+        open(os.path.join(far, "galaxia.db"), "w").close()
+        joined = os.path.join(self.tmp, "c", "srvX")
+        os.makedirs(joined)
+        with open(os.path.join(joined, "client.json"), "w") as fh:
+            json.dump({"server": "srvX", "as": "mac"}, fh)
+        with open(os.path.join(joined, "servers.json"), "w") as fh:
+            json.dump({"servers": {"srvX": {"home": far, "port": 4999, "joined": True}}}, fh)
+        here = next(f for f in self.machines.instances() if f["machine"] == store.LOCAL)
+        client = next(o for o in here["found"] if o["kind"] == "client")
+        self.assertEqual((client["server_home"], client["server_port"]), (far, 4999))
+        server = next(o for o in here["found"] if o["kind"] == "server" and o["path"] == far)
+        self.assertEqual((server["followed"], server["running"]), (True, False))
+        self.assertEqual(here["followed"], [far])
+        self.assertNotIn(far, here["folders"], "the machine's own folders as said: the followed one apart")
+        # (its server found, nothing more to follow: one look)
+        self.assertEqual(found.followed([here], found.home_id(self.home)), [])
+
+    def test_one_not_reachable_says_so(self):
+        self.machines.add("down", [PY, "-c", "import sys; sys.exit(3)"], os.path.join(self.tmp, "d"), used=False)
+        down = next(f for f in self.machines.instances() if f["machine"] == "down")
+        self.assertTrue(down["error"].startswith("down is "), down)
+        self.assertEqual(down["found"], [])
+        here = next(f for f in self.machines.instances() if f["machine"] == store.LOCAL)
+        self.assertEqual(here["folders"], [os.path.join(self.tmp, "nothing-here"), self.home,
+                                           os.path.join(self.tmp, "c")])
+
+
+class StartsTest(unittest.TestCase):
+    """(step 34) The starts the user asks for on the Galaxias page (starts.py): what each would run, said first -- the
+    folder and the exact command -- and refused, saying why, where it can't: a folder holding another Galaxia, a port in
+    use here; `galaxia client connect --folder` the same, its client linked where every `galaxia client` finds it; a
+    start here run with none of this home's GALAXIA_* variables."""
+
+    def setUp(self):
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="gx-sa-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.home = os.path.join(self.tmp, "home")
+        os.makedirs(self.home)
+        _write(os.path.join(self.home, "machines.json"), {"machines": []})
+        open(os.path.join(self.home, "galaxia.db"), "w").close()
+        self.client = os.path.join(self.tmp, "cl")
+        _write(os.path.join(self.client, "client.json"), {"server": "srv", "as": "mac1"})
+
+    def free_port(self):
+        import socket
+        s = socket.socket()
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+        s.close()
+        return port
+
+    def test_a_new_server_here_said_first_and_refused_where_it_can_t(self):
+        from galaxia.core.machines import starts
+        port = self.free_port()
+        new = os.path.join(self.tmp, "new")
+        plan = starts.server_here(new, port)
+        self.assertEqual(plan["command"], f"galaxia --home {new} start --port {port} --no-open")
+        self.assertEqual((plan["machine"], plan["folder"], plan["port"]), (store.LOCAL, new, port))
+        self.assertEqual(plan["argv"][-7:], ["galaxia.cli", "--home", new, "start", "--port", str(port), "--no-open"])
+        self.assertFalse(os.path.exists(new), "said, nothing made")
+        for folder, why in ((self.home, "holds a Galaxia home already"),
+                            (self.client, "holds the client of srv already")):
+            with self.assertRaises(ValueError) as said:
+                starts.server_here(folder, port)
+            self.assertIn(why, str(said.exception))
+        import socket
+        held = socket.socket()
+        held.bind(("127.0.0.1", 0))
+        held.listen(1)
+        self.addCleanup(held.close)
+        with self.assertRaises(ValueError) as said:
+            starts.server_here(new, held.getsockname()[1])
+        self.assertIn("is in use here", str(said.exception))
+        with self.assertRaises(ValueError):
+            starts.server_here(new, 80)
+
+    def test_a_client_of_a_server_elsewhere_starts_here_never_there(self):
+        """The client of a server on machine vm runs `galaxia client connect` here (its plan's machine), never a script
+        over vm's reach."""
+        from galaxia.core.machines import starts
+        machines = service.Machines.__new__(service.Machines)
+        machines.home = self.home
+        store.add(self.home, "vm", ["ssh", "vm", "python3"], used=False)
+        ran = []
+        machines.served = unittest.mock.Mock()
+        machines.served._there.side_effect = lambda *a, **k: ran.append(("there", a)) or None
+        machines.work = unittest.mock.Mock()
+        machines.work._job.side_effect = lambda what, on, title, work: (ran.append(("job", on)), work(job))[0]
+        job = unittest.mock.Mock()
+        with unittest.mock.patch.object(starts, "run_here", side_effect=lambda argv, home, wait: (ran.append(
+                ("here", argv[argv.index("connect") - 1:argv.index("connect") + 2])) or (0, "ok"))):
+            machines.start("client", "vm", "/home/u/.galaxia", os.path.join(self.tmp, "c"))
+        self.assertEqual(ran, [("job", store.LOCAL), ("here", ["client", "connect", "vm"])])
+
+    def test_a_client_of_a_server_on_this_machine_refused_saying_why(self):
+        from galaxia.utils import rpc
+        machines = service.Machines.__new__(service.Machines)
+        machines.home = self.home
+        with self.assertRaises(rpc.Invalid) as said:
+            machines.starting("client", store.LOCAL, self.home, os.path.join(self.tmp, "c"))
+        self.assertIn("a client joins a server on another machine", str(said.exception))
+
+    def test_a_found_server_started_by_its_own_galaxia(self):
+        from galaxia.core.machines import starts
+        plan = starts.found_server("vm", "/home/u/.galaxia", 4200)
+        self.assertEqual(plan["command"], "/home/u/.galaxia/agents/bin/galaxia --home /home/u/.galaxia start "
+                                          "--port 4200 --no-open")
+        self.assertIn('"$h/agents/bin/galaxia" --home "$h" start --port "$2"', starts.FOUND)
+
+    def test_a_client_here_in_a_folder_said_first_and_refused_where_it_holds_another(self):
+        from galaxia.core.machines import starts
+        f = os.path.join(self.tmp, "mine")
+        plan = starts.client_here("gcpt", ["ssh", "vm", "python3"], "~/.galaxia-livetest", f)
+        self.assertEqual(plan["command"], f"galaxia client connect gcpt --home '~/.galaxia-livetest' --folder {f} "
+                                          "ssh vm python3")
+        with self.assertRaises(ValueError) as said:
+            starts.client_here("gcpt", ["ssh", "vm", "python3"], "~/.galaxia", self.home)
+        self.assertIn("holds a Galaxia home already", str(said.exception))
+        with self.assertRaises(ValueError) as said:
+            starts.client_here("gcpt", ["ssh", "vm", "python3"], "~/.galaxia", self.client)
+        self.assertIn("holds the client of srv already", str(said.exception))
+        starts.client_here("srv", ["ssh", "srv", "python3"], "~/.galaxia", self.client)   # (its own: connected again)
+
+    def test_client_connect_folder_linked_where_galaxia_client_finds_it_and_refused_where_held(self):
+        from galaxia.core.machines import client as C
+        root = os.path.join(self.tmp, "root")
+        mine = os.path.join(self.tmp, "elsewhere", "gcpt-client")
+        link = C.placed("gcpt", mine, root)
+        self.assertEqual(link, os.path.join(root, "gcpt"))
+        self.assertTrue(os.path.islink(link) and os.path.realpath(link) == os.path.realpath(mine))
+        self.assertEqual(C.placed("gcpt", mine, root), link, "the same folder again: kept")
+        with self.assertRaises(ValueError) as said:
+            C.placed("gcpt", os.path.join(self.tmp, "other"), root)
+        self.assertIn("a client of gcpt is here already", str(said.exception))
+        for folder, why in ((self.home, "a Galaxia home"), (self.client, "the client of srv")):
+            with self.assertRaises(ValueError) as said:
+                C.placed("other", folder, root)
+            self.assertIn(f"holds {why} already", str(said.exception))
+        node = os.path.join(self.tmp, "node")
+        os.makedirs(os.path.join(node, "bundle"))
+        with self.assertRaises(ValueError) as said:
+            C.placed("other", node, root)
+        self.assertIn("holds a Galaxia node", str(said.exception))
+
+    def test_client_connect_takes_folder_as_its_own_not_the_reach_s(self):
+        from galaxia.cli import client as cli
+        self.assertEqual(cli._split(["srv", "--home", "/h", "--folder", "/f", "ssh", "vm", "python3"]),
+                         (["srv", "--home", "/h", "--folder", "/f"], ["ssh", "vm", "python3"]))
+        self.assertEqual(cli._split(["srv", "--folder=/f", "python3"]), (["srv", "--folder=/f"], ["python3"]))
+
+    def test_a_start_here_runs_with_none_of_this_home_s_variables(self):
+        from galaxia.core.machines import starts
+        env = {"GALAXIA_HOME": "/mine", "GALAXIA_SUPERVISOR": "/s.sock", "GALAXIA_CLIENTS": "/clients",
+               "AG_HOME": "/ag", "PYTHONPATH": "/p"}
+        show = "import json, os; print(json.dumps({k: os.environ.get(k) for k in %r}))" % sorted(env)
+        with unittest.mock.patch.dict(os.environ, env):
+            code, tail = starts.run_here([PY, "-c", show], "/new-home", 30)
+        self.assertEqual(code, 0, tail)
+        self.assertEqual(json.loads(tail.splitlines()[-1]),
+                         {"AG_HOME": None, "GALAXIA_CLIENTS": "/clients", "GALAXIA_HOME": "/new-home",
+                          "GALAXIA_SUPERVISOR": None, "PYTHONPATH": None})
+
+
+if __name__ == "__main__":
+    unittest.main()

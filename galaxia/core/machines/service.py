@@ -66,7 +66,8 @@ from galaxia.core.services import Service as Declared
 from galaxia.core.services import process
 from galaxia.utils import rpc
 
-from . import bundle, causes, store
+from . import bundle, causes, found, starts, store
+from . import servers
 from .jobs import Jobs
 from .made import Made
 from .runner import Runner
@@ -132,9 +133,12 @@ class Machine:
 
     def _set(self, **changed: Any) -> None:
         with self.lock:
+            came = changed.get("state") == "reachable" and self.state.get("state") != "reachable"
             self.state.update(changed)
             now = dict(self.state)
         self.owner.changed(now)
+        if came:                                        # (1.7) its folder there marked as this home's, as it is now
+            self.owner.mark_soon(self.name)
 
     def current(self) -> Dict[str, Any]:
         with self.lock:
@@ -434,10 +438,10 @@ class Machines:
 
     # -- the ops (machines.json)
 
-    def add(self, name: str, reach: Sequence[str], home: str = store.DEFAULT_HOME, client: bool = False
-            ) -> store.Entry:
+    def add(self, name: str, reach: Sequence[str], home: str = store.DEFAULT_HOME, client: bool = False,
+            used: Optional[bool] = None, folders: Optional[List[str]] = None) -> store.Entry:
         try:
-            entry = store.add(self.home, name, list(reach), home, client)
+            entry = store.add(self.home, name, list(reach), home, client, used, folders)
         except ValueError as exc:
             raise rpc.Refused(str(exc)) from None
         try:
@@ -460,7 +464,7 @@ class Machines:
         return listed or m is not None
 
     def list(self) -> List[store.Entry]:
-        return [dict(e, dialed=store.dialed(e)) for e in store.load(self.home)]
+        return [dict(e, dialed=store.dialed(e), used=store.used(e)) for e in store.load(self.home)]
 
     def listed(self) -> Dict[str, Dict[str, Any]]:
         """Each machine listed, by name: its entry and its link's state (jobs.py's view of the list)."""
@@ -471,8 +475,9 @@ class Machines:
     # -- by kind, as jobs (jobs.py)
 
     def create(self, name: str, kind: str, fields: Optional[Dict[str, Any]] = None, folder: Optional[str] = None,
-               to: Optional[str] = None, home: str = store.DEFAULT_HOME) -> Dict[str, Any]:
-        return self.work.create(name, kind, fields or {}, folder, to, home)
+               to: Optional[str] = None, home: str = store.DEFAULT_HOME, folders: Optional[List[str]] = None
+               ) -> Dict[str, Any]:
+        return self.work.create(name, kind, fields or {}, folder, to, home, folders)
 
     def delete(self, name: str) -> Dict[str, Any]:
         return self.work.delete(name)
@@ -500,6 +505,171 @@ class Machines:
 
     def join(self, name: str, home: Optional[str] = None, code: Optional[str] = None) -> Dict[str, Any]:
         return self.served.join(name, home, code)
+
+    # -- (1.7, step 34) the instances on each machine, and which this home uses as clients (found.py)
+
+    def _sup(self, name: str) -> sv.Client:
+        token = self.owner_token()
+        if not token:
+            raise RuntimeError("this home's supervisor token can't be read")
+        return sv.Client(homes.machine_socket(self.home, name), token)
+
+    def instances(self) -> List[Dict[str, Any]]:
+        """Each machine's Galaxia folders looked through, reading only: this one's here, each other one reachable
+        over its link, all at once -- one down, or not answering in time, said so. Then (the user's) the home folders
+        the clients found name for their servers, where no server found is theirs, looked through on every machine
+        too (found.followed): a found client's server is found wherever it is."""
+        entries = store.load(self.home)
+        first = self._look(entries, None)
+        wanted = found.followed(first, found.home_id(self.home))
+        if not wanted:
+            return first
+        more = self._look(entries, wanted)
+        return [found.with_followed(a, b, wanted) for a, b in zip(first, more)]
+
+    def _look(self, entries: List[store.Entry], folders: Optional[List[str]]) -> List[Dict[str, Any]]:
+        """One look at each machine: its own Galaxia folders, or `folders` on every one."""
+        out: List[Optional[Dict[str, Any]]] = [None] * (len(entries) + 1)
+
+        def here() -> None:
+            out[0] = found.look_here(self.home, folders)
+
+        def there(i: int, e: store.Entry) -> None:
+            name = e["name"]
+            said = folders if folders is not None else store.folders(self.home, name)
+            with self.lock:
+                m = self.machines.get(name)
+            st = m.current() if m is not None else {"state": "connecting", "why": None}
+            if st.get("state") != "reachable":
+                out[i] = found._found(name, said, error=f"{name} is {st.get('state')}"
+                                      + (f": {st['why']}" if st.get("why") else ""))
+                return
+            try:
+                sup = self._sup(name)
+            except Exception as exc:  # noqa: BLE001
+                out[i] = found._found(name, said, error=f"couldn't reach {name}'s supervisor: {exc}")
+                return
+            try:
+                out[i] = found.look_there(self.home, sup, name, said)
+            finally:
+                sup.close()
+
+        threads = [threading.Thread(target=here, daemon=True)]
+        threads += [threading.Thread(target=there, args=(i + 1, e), daemon=True) for i, e in enumerate(entries)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(found.WAIT + 5)
+        names = [store.LOCAL, *[e["name"] for e in entries]]
+        return [o if o is not None else found._found(n, [], error="no answer in time") for o, n in zip(out, names)]
+
+    def _used(self, name: str, used: bool) -> store.Entry:
+        try:
+            entry = store.set_used(self.home, name, used)
+        except KeyError:
+            raise rpc.NotFound(f"no machine {name} is listed") from None
+        say(f"{name} {'used' if used else 'no longer used'} as a client of this home")
+        with self.lock:
+            m = self.machines.get(name)
+        if m is not None:                               # (its watchers told the list changed: they read it again)
+            self.changed(dict(m.current(), relisted=True))
+        self.mark_soon(name)
+        return dict(entry, dialed=store.dialed(entry), used=store.used(entry))
+
+    def use(self, name: str) -> store.Entry:
+        return self._used(name, True)
+
+    def unuse(self, name: str) -> store.Entry:
+        return self._used(name, False)
+
+    def folders(self, name: str, folders: Optional[List[str]] = None) -> List[str]:
+        """Machine `name`'s Galaxia folders: as they are (`folders` none), or said ([]: the defaults again)."""
+        if name != store.LOCAL and not any(e["name"] == name for e in store.load(self.home)):
+            raise rpc.NotFound(f"no machine {name} is listed")
+        if folders is None:
+            return store.folders(self.home, name)
+        return store.set_folders(self.home, name, folders)
+
+    # -- (1.7, step 34) the starts the user asks for (starts.py): `starting` says what one runs, `start` runs it
+
+    def _plan(self, what: str, machine: str, path: Optional[str], folder: Optional[str],
+              port: Optional[int]) -> Dict[str, Any]:
+        try:
+            if machine != store.LOCAL and not any(e["name"] == machine for e in store.load(self.home)):
+                raise rpc.NotFound(f"no machine {machine} is listed")
+            if what == "server" and machine == store.LOCAL:
+                return starts.server_here(folder or "", port)
+            if what == "server":
+                home = (folder or "").strip() or servers.DEFAULT_HOME
+                p = int(port or servers.DEFAULT_PORT)
+                return {"what": "server", "machine": machine, "folder": home, "port": p, "argv": None,
+                        "command": f"galaxia machines serve {machine} --home {home} --port {p} (this checkout copied "
+                                   f"to ~/galaxia on {machine}, installed, built, and its home started there)"}
+            if not (path or "").strip():
+                raise ValueError("which server: its home's folder, as found")
+            if what == "found":
+                return starts.found_server(machine, str(path), port)
+            if what == "client":
+                if machine == store.LOCAL:          # (a client joins a home on another machine: step 32)
+                    raise ValueError("that server is on this machine: a client joins a server on another machine")
+                entry = next(e for e in store.load(self.home) if e["name"] == machine)
+                return starts.client_here(machine, list(entry["reach"]), str(path), folder or "")
+            raise ValueError(f"what to start: server, found or client, not {what!r}")
+        except ValueError as exc:
+            raise rpc.Invalid(str(exc)) from None
+
+    def starting(self, what: str, machine: str, path: Optional[str] = None, folder: Optional[str] = None,
+                 port: Optional[int] = None) -> Dict[str, Any]:
+        """What starting it would run -- the machine, the folder, the port, the exact command -- running nothing."""
+        plan = self._plan(what, machine, path, folder, port)
+        return {k: plan[k] for k in ("what", "machine", "folder", "port", "command")}
+
+    def start(self, what: str, machine: str, path: Optional[str] = None, folder: Optional[str] = None,
+              port: Optional[int] = None) -> Dict[str, Any]:
+        """It started, as a job (the user's click, once confirmed: never from a look)."""
+        plan = self._plan(what, machine, path, folder, port)
+        if what == "server" and machine != store.LOCAL:
+            return self.served.serve(machine, plan["folder"], plan["port"])
+        titles = {"server": f"Starting a server in {plan['folder']}",
+                  "found": f"Starting the server in {plan['folder']}",
+                  "client": f"Making this machine a client, in {plan['folder']}"}
+
+        def work(job: Any) -> None:
+            job.step(f"Running {plan['command']}")
+            if plan["machine"] == store.LOCAL:              # (a client starts here, whatever its server's machine)
+                code, tail = starts.run_here(plan["argv"], plan["folder"] if what != "client" else None,
+                                             starts.WAIT)
+            else:
+                ran = self.served._there(self.served._transport(machine), starts.FOUND,
+                                         [plan["folder"], str(plan["port"])], starts.WAIT)
+                code = 0 if ran.ok else 1
+                tail = "\n".join(((ran.out or b"") + (ran.err or b"")).decode("utf-8", "replace").strip()
+                                 .splitlines()[-20:])
+            job.said(tail[-600:])
+            if code != 0:
+                raise rpc.Refused(f"it did not start: {tail[-400:] or f'exit {code}'}")
+        return self.work._job("start", str(plan["machine"]), titles[str(plan["what"])], work)
+
+    def mark_soon(self, name: str) -> None:
+        """This home's folder on machine `name` marked (node.json: whose it is, whether it is a client), in the
+        background, where the machine is reachable; a mark that can't be written now is written when it is next."""
+        def write() -> None:
+            with self.lock:
+                m = self.machines.get(name)
+            entry = next((e for e in store.load(self.home) if e["name"] == name), None)
+            st = m.current() if m is not None else {}
+            there = st.get("there")
+            if entry is None or st.get("state") != "reachable" or not isinstance(there, str) or not there:
+                return
+            try:
+                sup = self._sup(name)
+                try:
+                    found.mark(sup, there, found.node_mark(self.home, name, store.used(entry)))
+                finally:
+                    sup.close()
+            except Exception as exc:  # noqa: BLE001 - said; written again when it is next reachable
+                say(f"{name}: its folder there not marked now: {exc}")
+        threading.Thread(target=write, name=f"mark-{name}", daemon=True).start()
 
     # -- this machine lent to a home on a machine (servers.py's LENDING, 27.3)
 

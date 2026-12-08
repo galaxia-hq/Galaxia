@@ -10,7 +10,7 @@ import path from "node:path";
 import type { Manifest } from "@galaxia/protocol";
 import type { HostedApp, Instance } from "../interfaces/apps.ts";
 import { AppError } from "../interfaces/dispatch.ts";
-import { LOCAL, type MachinesOffered } from "../interfaces/machines.ts";
+import { LOCAL, notClient, type MachinesOffered } from "../interfaces/machines.ts";
 import { NO_SUPERVISOR, type SupervisorCalls } from "../interfaces/services.ts";
 import { Backend, type Served } from "./backends/backend.ts";
 import type { Serve } from "./backends/connection.ts";
@@ -156,6 +156,7 @@ async function backendOn(h: Hosted, s: Starts, machine: string): Promise<Backend
   const had = h.on.get(machine);
   if (had) return had;
   const seen = (machines as MachinesOffered).list().find((x) => x.name === machine);
+  if (seen?.used === false) throw new AppError(`${m.label}: ${notClient(machine)}`, 403); // (step 34: what runs runs on)
   const sup = (machines as MachinesOffered).supervisor(machine);
   if (!seen?.there || sup === null)
     throw new AppError(`${m.label}: machine ${machine} has said no folder yet`, 503, "gone");

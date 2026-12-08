@@ -1,17 +1,19 @@
-// SETTINGS, the panel: its three parts, one shown at a time -- General (the page's look; Galaxia's settings: the
-// Gatherer's model, a new group's defaults, the harnesses it runs, config.toml itself), Apps (the app manager) and
-// Machines (the machines Galaxia reaches: machines/) -- picked in its bar, or by a link to a place in it (links.ts:
+// SETTINGS, the panel: its four parts, one shown at a time -- General (the page's look; Galaxia's settings: the
+// Gatherer's model, a new group's defaults, the harnesses it runs, config.toml itself), Apps (the app manager),
+// Machines (the machines Galaxia reaches: machines/) and (step 34) Galaxias (the servers and their clients found on
+// them: machines/GalaxiasPage.tsx) -- picked in its bar, or by a link to a place in it (links.ts:
 // `ag://settings/<where>`), and the app manager's dialogs over them.
 import { useEffect, type ReactNode } from "react";
 import { closeDialog, reload, select, useCatalog } from "./apps/store";
 import { AgSettings } from "./general/AgSettings";
 import { Look } from "./general/Look";
 import { useSettings } from "./general/store";
+import { GalaxiasPage } from "./machines/GalaxiasPage";
 import { MachinesPage } from "./machines/MachinesPage";
-import { again } from "./machines/store";
+import { again, look } from "./machines/store";
 import { create } from "zustand";
 
-export type Part = "general" | "apps" | "machines";
+export type Part = "general" | "apps" | "machines" | "galaxias";
 
 // The app manager (its page and dialogs, and what they are built with) loaded apart: General drawn first, without it --
 // what opening Settings waits on -- then the app manager fetched while the panel is idle, ready for its first showing.
@@ -39,7 +41,10 @@ export function show(part: Part): void {
   useShown.setState({ part });
   if (part === "apps") void reload(true);
   else if (part === "machines") again();
-  else
+  else if (part === "galaxias") {
+    again();
+    void look();
+  } else
     void useSettings
       .getState()
       .load()
@@ -68,6 +73,7 @@ function Bar() {
         {tab("general", "General")}
         {tab("apps", "Apps")}
         {tab("machines", "Machines")}
+        {tab("galaxias", "Galaxias")}
       </div>
     </div>
   );
@@ -119,6 +125,10 @@ export function Settings() {
         ) : part === "machines" ? (
           <div className="st-machines" id="part-machines" role="tabpanel" aria-labelledby="nav-machines">
             <MachinesPage />
+          </div>
+        ) : part === "galaxias" ? (
+          <div className="st-machines" id="part-galaxias" role="tabpanel" aria-labelledby="nav-galaxias">
+            <GalaxiasPage />
           </div>
         ) : (
           <div className="st-apps" id="part-apps" role="tabpanel" aria-labelledby="nav-apps">

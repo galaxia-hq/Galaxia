@@ -111,6 +111,10 @@ afterEach(() => {
   cleanup();
 });
 
+/** A machine row's Details: each heading and what it says. */
+const detailsIn = (row: HTMLElement): string[][] =>
+  [...row.querySelectorAll(".mc-dl dt")].map((dt) => [dt.textContent || "", dt.nextElementSibling?.textContent || ""]);
+
 describe("the rules", () => {
   it("lists This Mac first, then each machine with what is known of it, then one added and listed no more", () => {
     const all = machinesOf(LISTED, DETAILS);
@@ -123,7 +127,7 @@ describe("the rules", () => {
     expect(all.map((m) => kindOf(m, all))).toEqual([
       "where Galaxia runs",
       "a gcloud VM",
-      "added with galaxia machines add",
+      "", // (step 34, the user's: how it was added said nowhere)
       "a container on vm",
     ]);
     expect(stateOf(all[3])).toBe("not added");
@@ -151,8 +155,8 @@ describe("the rules", () => {
 });
 
 describe("the page", () => {
-  it("shows each machine: connected or since when, its Python, Remove only where Galaxia added it", async () => {
-    page();
+  it("shows each machine: connected or since when, its Python, Remove on each but this one's (step 34)", async () => {
+    const fake = page({ "machines.remove": null });
     await settle();
     const rows = [...document.querySelectorAll<HTMLElement>(".mc-row")];
     expect(rows.map((r) => r.dataset.machine)).toEqual(["local", "vm", "box", "c1"]);
@@ -160,44 +164,26 @@ describe("the page", () => {
     expect(within(mac).getByText("This Mac")).toBeTruthy();
     expect(within(mac).queryByRole("button", { name: "Remove" })).toBeNull();
     expect(vm.textContent).toContain("connected since");
-    expect(vm.textContent).toContain("Python 3.11.2 on instance-1");
+    // (step 34) what else is known of it in its Details, closed to begin with, each fact under its own heading
+    const more = vm.querySelector("details.mc-more")!;
+    expect([more.hasAttribute("open"), more.querySelector("summary")!.textContent]).toEqual([false, "Details"]);
+    expect(detailsIn(vm)).toContainEqual(["Host", "instance-1"]);
+    expect(detailsIn(vm)).toContainEqual(["Python", "3.11.2"]);
+    expect(box.querySelector(".mc-kind")).toBeNull(); // (added with galaxia machines add: no kind said)
+    expect(box.textContent).not.toContain("added with");
     expect(within(vm).getByRole("button", { name: "Remove" })).toBeTruthy();
     expect(box.textContent).toContain("Connection refused");
-    expect(box.textContent).toContain("galaxia machines remove box");
-    expect(within(box).queryByRole("button", { name: "Remove" })).toBeNull();
-    expect(c1.textContent).toContain("/work/p copied to /root/p");
+    // (one not added by kind: no longer reached, nothing on it taken away -- asked first)
+    expect(box.textContent).not.toContain("galaxia machines remove");
+    fireEvent.click(within(box).getByRole("button", { name: "Remove" }));
+    const ask = within(box).getByRole("group", { name: "Remove box" });
+    expect(ask.textContent).toContain("Remove box? Galaxia stops reaching it; nothing on it is removed.");
+    fireEvent.click(within(ask).getByRole("button", { name: "Remove" }));
+    await settle();
+    expect([made(fake, "machines.remove"), made(fake, "machines.delete")]).toEqual([[{ name: "box" }], []]);
+    expect(detailsIn(c1)).toContainEqual(["Folder copied in", "/work/p → /root/p"]);
     expect(c1.textContent).toContain("not added");
   });
-
-  it("says the agents running on each: those whose own executor is there (25.3)", async () => {
-    const instances = {
-      x1: { id: "x1", app: "executor", gatherer: "g", folder: "~/p", machine: "vm", agent: "a1" },
-      x2: { id: "x2", app: "executor", gatherer: "g", folder: "/w", agent: "a2" },
-      x3: { id: "x3", app: "executor", gatherer: "g", folder: "~/q", machine: "vm" }, // (the user's: no agent's own)
-      n1: { id: "n1", app: "notes", gatherer: "g", folder: null, machine: "vm", agent: "a3" }, // (no executor)
-    };
-    const gatherers = [
-      { name: "g", agents: [{ channel: "a1", name: { text: "Parser", by: "user" } }, { channel: "a2" }] },
-    ];
-    const fake = page({
-      "home.read": { instances, gatherers },
-      "apps.list": { apps: [{ name: "executor", executor: true }, { name: "notes" }], broken: [] },
-    });
-    await settle();
-    const row = (name: string) => document.querySelector<HTMLElement>(`.mc-row[data-machine="${name}"] .mc-agents`);
-    expect(row("vm")?.textContent).toBe("1 agent runs here: Parser");
-    expect(row("local")?.textContent).toBe("1 agent runs here: No message yet");
-    expect(row("box")?.textContent).toBe("No agent runs here");
-    expect(row("c1")).toBeNull(); // (listed no more)
-    expect(made(fake, "home.read")).toEqual([{ topics: ["instances", "gatherers"] }]);
-    // removing one with agents running there says they run on This Mac again
-    const vm = document.querySelector<HTMLElement>('.mc-row[data-machine="vm"]')!;
-    fireEvent.click(within(vm).getByRole("button", { name: "Remove" }));
-    expect(within(vm).getByRole("group", { name: "Remove vm" }).textContent).toContain(
-      "Remove vm? Its agents run their commands on this Mac again;",
-    );
-  });
-
   it("removes one Galaxia added once asked, saying what goes with it", async () => {
     const fake = page({ "machines.delete": { ...RUNNING, what: "remove", machine: "c1", asking: null } });
     await settle();
@@ -270,152 +256,6 @@ describe("the page", () => {
     await settle();
     expect(made(fake, "machines.answer")).toEqual([{ job: "j1", choice: "other", folder: "/root/p2" }]);
   });
-
-  it("(step 27) starts a Galaxia home on a connected machine once asked, saying what it does", async () => {
-    const fake = page({ "machines.servers": [], "machines.serve": { ...RUNNING, what: "serve", asking: null } });
-    await settle();
-    const vm = document.querySelector<HTMLElement>('.mc-row[data-machine="vm"]')!;
-    const box = document.querySelector<HTMLElement>('.mc-row[data-machine="box"]')!;
-    // not reachable: nothing to start there now; This Mac: its home is the one running
-    expect(within(box).getByRole("button", { name: "Start Galaxia there" }).hasAttribute("disabled")).toBe(true);
-    const here = document.querySelector<HTMLElement>('.mc-row[data-machine="local"]')!;
-    expect(within(here).queryByRole("button", { name: "Start Galaxia there" })).toBeNull();
-    fireEvent.click(within(vm).getByRole("button", { name: "Start Galaxia there" }));
-    const ask = within(vm).getByRole("group", { name: "Start Galaxia on vm" });
-    expect(ask.textContent).toContain("Copies this Galaxia to ~/galaxia on vm");
-    expect(made(fake, "machines.serve")).toEqual([]);
-    fireEvent.click(within(ask).getByRole("button", { name: "Start" }));
-    await settle();
-    expect(made(fake, "machines.serve")).toEqual([{ name: "vm" }]);
-  });
-
-  it("(step 27) shows a home started there, and stops it once asked", async () => {
-    const fake = page({
-      "machines.servers": [
-        {
-          machine: "vm",
-          state: "running",
-          code: "/home/u/galaxia",
-          home: "~/.galaxia",
-          port: 4200,
-          address: "http://127.0.0.1:4200",
-          started: 1_700_000_000,
-          commit: "abc",
-        },
-      ],
-      "machines.unserve": { ...RUNNING, what: "unserve", machine: "vm", asking: null },
-    });
-    await settle();
-    const vm = document.querySelector<HTMLElement>('.mc-row[data-machine="vm"]')!;
-    expect(vm.querySelector(".mc-home")!.textContent).toContain("Galaxia's own home runs here (~/.galaxia, port 4200)");
-    expect(within(vm).queryByRole("button", { name: "Start Galaxia there" })).toBeNull();
-    fireEvent.click(within(vm).getByRole("button", { name: "Stop" }));
-    const ask = within(vm).getByRole("group", { name: "Stop Galaxia on vm" });
-    expect(ask.textContent).toContain("Its folders stay on vm");
-    fireEvent.click(within(ask).getByRole("button", { name: "Stop" }));
-    await settle();
-    expect(made(fake, "machines.unserve")).toEqual([{ name: "vm" }]);
-  });
-
-  it("(step 27.2) connects to a home running there: a window opened, shown as a tab -- or its address, refused", async () => {
-    const server = {
-      machine: "vm",
-      state: "running",
-      code: "/home/u/galaxia",
-      home: "~/.galaxia",
-      port: 4200,
-      address: "http://127.0.0.1:4200",
-      started: 1_700_000_000,
-      commit: "abc",
-    };
-    const fake = page({
-      "machines.servers": [server],
-      "machines.connect": { machine: "vm", url: "http://127.0.0.1:53725", folder: "/h/windows/vm" },
-    });
-    const opened: string[] = [];
-    const had = window.open;
-    window.open = ((url: string) => (opened.push(url), null)) as typeof window.open; // (the browser refuses it)
-    try {
-      await settle();
-      const vm = document.querySelector<HTMLElement>('.mc-row[data-machine="vm"]')!;
-      fireEvent.click(within(vm).getByRole("button", { name: "Connect" }));
-      await settle();
-      expect(made(fake, "machines.connect")).toEqual([{ name: "vm" }]);
-      expect(opened).toEqual(["http://127.0.0.1:53725/"]);
-      expect(screen.getByRole("status").textContent).toContain("The window onto vm's Galaxia is open");
-      expect(screen.getByRole("link", { name: "http://127.0.0.1:53725/" })).toBeTruthy();
-    } finally {
-      window.open = had;
-    }
-  });
-
-  it("(step 27.3) lends this Mac to a home running there only once asked, saying what it grants; takes it back at once", async () => {
-    const server = {
-      machine: "vm",
-      state: "running",
-      code: "/home/u/galaxia",
-      home: "~/.galaxia",
-      port: 4200,
-      address: "http://127.0.0.1:4200",
-      started: 1_700_000_000,
-      commit: "abc",
-    };
-    const fake = page({
-      "machines.servers": [server],
-      "machines.lend": { ...RUNNING, what: "lend", machine: "vm", asking: null },
-    });
-    await settle();
-    const vm = document.querySelector<HTMLElement>('.mc-row[data-machine="vm"]')!;
-    const off = within(vm).getByRole("switch") as HTMLInputElement;
-    expect(off.checked).toBe(false);
-    expect(vm.querySelector(".mc-lend")!.textContent).toContain("Let its agents and apps run programs on this Mac");
-    fireEvent.click(off);
-    const ask = within(vm).getByRole("group", { name: "Lend this Mac to Galaxia on vm" });
-    expect(ask.textContent).toContain("its agents included, can then run programs on this Mac as you");
-    expect(made(fake, "machines.lend")).toEqual([]);
-    fireEvent.click(within(ask).getByRole("button", { name: "Cancel" }));
-    expect(within(vm).queryByRole("group", { name: "Lend this Mac to Galaxia on vm" })).toBeNull();
-    fireEvent.click(within(vm).getByRole("switch"));
-    fireEvent.click(within(vm).getByRole("button", { name: "Allow" }));
-    await settle();
-    expect(made(fake, "machines.lend")).toEqual([{ name: "vm" }]);
-
-    cleanup();
-    const lent = page({
-      "machines.servers": [{ ...server, lent: "seps-mac" }],
-      "machines.unlend": { ...RUNNING, what: "unlend", machine: "vm", asking: null },
-    });
-    await settle();
-    const row = document.querySelector<HTMLElement>('.mc-row[data-machine="vm"]')!;
-    const on = within(row).getByRole("switch") as HTMLInputElement;
-    expect(on.checked).toBe(true);
-    expect(row.querySelector(".mc-lend")!.textContent).toContain("listed there as seps-mac");
-    fireEvent.click(on);
-    await settle();
-    expect(made(lent, "machines.unlend")).toEqual([{ name: "vm" }]);
-  });
-
-  it("(step 27.2) offers no Connect while the home there is stopped", async () => {
-    page({
-      "machines.servers": [
-        {
-          machine: "vm",
-          state: "stopped",
-          code: null,
-          home: "~/.galaxia",
-          port: 4200,
-          address: null,
-          started: null,
-          commit: null,
-        },
-      ],
-    });
-    await settle();
-    const vm = document.querySelector<HTMLElement>('.mc-row[data-machine="vm"]')!;
-    expect(within(vm).queryByRole("button", { name: "Connect" })).toBeNull();
-    expect(within(vm).getByRole("button", { name: "Start it again" })).toBeTruthy();
-  });
-
   it("(step 32.1) shows a client that dialed in as one: no reach, no home to start there, how it leaves", async () => {
     const mac1: Listed = {
       name: "mac1",
@@ -432,10 +272,10 @@ describe("the page", () => {
     const row = document.querySelector<HTMLElement>('.mc-row[data-machine="mac1"]')!;
     expect(row.querySelector(".mc-kind")!.textContent).toBe("a client that connected here");
     expect(row.textContent).not.toContain("galaxia.core.link.back");
-    expect(row.textContent).toContain("It leaves with galaxia client stop on that machine");
-    expect(within(row).queryByRole("button", { name: "Start Galaxia there" })).toBeNull();
-    const vm = document.querySelector<HTMLElement>('.mc-row[data-machine="vm"]')!;
-    expect(within(vm).getByRole("button", { name: "Start Galaxia there" })).toBeTruthy(); // (a machine as before)
+    expect(detailsIn(row)).toContainEqual(["To disconnect it", "on that machine, run galaxia client stop"]);
+    // (step 34) no server or client started on any machine here: Galaxias' (the user's, 2026-12-07)
+    const buttons = [...document.querySelectorAll(".mc-row button")].map((b) => b.textContent || "");
+    expect(buttons.filter((t) => /server|client|galaxia/i.test(t))).toEqual([]);
   });
 
   it("(step 27) a platform without the homes' call shows the machines all the same", async () => {

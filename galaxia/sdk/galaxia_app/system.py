@@ -755,6 +755,7 @@ class SystemMachines(parts.Part):
         folder: Optional[str] = None,
         to: Optional[str] = None,
         home: Optional[str] = None,
+        folders: Optional[List[Any]] = None,
     ) -> Dict[str, Any]:
         """(step 25) a machine added by kind, as the machines service does it (galaxia/core/machines/jobs.py) -> its
         job, followed by machines.jobs: `kind` ssh (`fields` {host, user?, key?, port?}), gcloud ({zone, instance,
@@ -770,6 +771,7 @@ class SystemMachines(parts.Part):
             "folder": folder,
             "to": to,
             "home": home,
+            "folders": folders,
         })
 
     def delete(self, name: str) -> Dict[str, Any]:
@@ -854,6 +856,66 @@ class SystemMachines(parts.Part):
         service had it when asked: {name, state, since, why, tries, said, hint, next, ...} (capability
         `manage_apps`)"""
         return self._call("machines.retry", {"name": name})
+
+    def instances(self) -> List[Any]:
+        """(step 34) the Galaxia instances found on each machine, its Galaxia folders looked through, reading only
+        (the machines service's `instances`): [{machine, folders, host, user, found: [{kind: server | client |
+        node, path, running, ...}], said: [{folder, why}], error}] (capability `manage_apps`)"""
+        return self._call("machines.instances", {})
+
+    def use(self, name: str) -> Dict[str, Any]:
+        """(step 34) machine `name` used as a client of this home from now on: agents' commands and apps may be
+        placed there -> it, as the machines service lists it (capability `manage_apps`)"""
+        return self._call("machines.use", {"name": name})
+
+    def unuse(self, name: str) -> Dict[str, Any]:
+        """(step 34) machine `name` no longer used as a client of this home: nothing new is placed there; what runs
+        there runs on -> it (capability `manage_apps`)"""
+        return self._call("machines.unuse", {"name": name})
+
+    def folders(self, name: str, folders: Optional[List[Any]] = None) -> List[Any]:
+        """(step 34) machine `name`'s Galaxia folders (`local`: this one's): as they are (`folders` not given), or
+        said ([]: the defaults, ~/.galaxia, ~/.galaxia-clients, ~/.galaxia-node*, again) -> them (capability
+        `manage_apps`)"""
+        return self._call("machines.folders", {"name": name, "folders": folders})
+
+    def starting(
+        self,
+        what: str,
+        machine: str,
+        path: Optional[str] = None,
+        folder: Optional[str] = None,
+        port: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """(step 34) what starting it would run, running nothing, for the user's confirmation: `what` server (a new
+        one on `machine`, its home `folder`), found (the server found stopped at `path`), client (this machine a
+        client of the server found at `path`, in `folder`) -> {what, machine, folder, port, command} (capability
+        `manage_apps`)"""
+        return self._call("machines.starting", {
+            "what": what,
+            "machine": machine,
+            "path": path,
+            "folder": folder,
+            "port": port,
+        })
+
+    def start(
+        self,
+        what: str,
+        machine: str,
+        path: Optional[str] = None,
+        folder: Optional[str] = None,
+        port: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """(step 34) it started, as machines.starting says it, as a job -- the user's click, once confirmed, alone ->
+        its job (capability `manage_apps`)"""
+        return self._call("machines.start", {
+            "what": what,
+            "machine": machine,
+            "path": path,
+            "folder": folder,
+            "port": port,
+        })
 
 
 class SystemNotify(parts.Part):

@@ -63,6 +63,39 @@ def folder_of(server: str, under: Optional[str] = None) -> str:
     return os.path.join(under or root(), server)
 
 
+def held(folder: str) -> Optional[str]:
+    """(step 34) What Galaxia folder `folder` holds already, in words (a home, a client, a node); None: none."""
+    if os.path.isfile(os.path.join(folder, "galaxia.db")) or os.path.isfile(os.path.join(folder, "log.db")):
+        return "a Galaxia home"
+    marked = mark(folder)
+    if marked is not None:
+        return f"the client of {marked.get('server')}"
+    if os.path.isdir(os.path.join(folder, "bundle")) or os.path.exists(os.path.join(folder, "run", "supervisor.sock")):
+        return "a Galaxia node (a backend-only client of a server)"
+    return None
+
+
+def placed(server: str, folder: str, under: Optional[str] = None) -> str:
+    """(step 34) The client of `server` in folder `folder` (`galaxia client connect --folder`): that folder made, and
+    linked as its folder under the clients' root (root()/<server>), where every `galaxia client` command finds it ->
+    that link. ValueError, saying why: the folder holds another Galaxia (a home, another server's client, a node), or a
+    client of `server` is here already elsewhere."""
+    real = os.path.abspath(os.path.expanduser(folder))
+    link = folder_of(server, under)
+    if os.path.lexists(link):
+        if os.path.realpath(link) == os.path.realpath(real):
+            return link
+        raise ValueError(f"a client of {server} is here already, in {os.path.realpath(link)}: "
+                         f"`galaxia client stop {server}` first, or connect it there")
+    what = held(real)
+    if what and (mark(real) or {}).get("server") != server:
+        raise ValueError(f"{real} holds {what} already: name an empty folder, or a new one")
+    os.makedirs(real, mode=0o700, exist_ok=True)
+    os.makedirs(os.path.dirname(link), exist_ok=True)
+    os.symlink(real, link)
+    return link
+
+
 def there_of(as_name: str) -> str:
     return f"~/.galaxia-node-{as_name}"
 

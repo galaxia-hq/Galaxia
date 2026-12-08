@@ -1,11 +1,11 @@
-// machines 1.6's client and types: GENERATED from galaxia/core/machines/machines.json by
+// machines 1.7's client and types: GENERATED from galaxia/core/machines/machines.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "machines";
-export const VERSION = "1.6";
+export const VERSION = "1.7";
 
 /** a machine, as machines.json lists it */
 export interface Machine {
@@ -26,6 +26,15 @@ export interface Machine {
 	 * 27.3), nor one it reaches itself, though both may be dialed
 	 */
 	client: boolean | null;
+	/** (1.7) whether this home uses it as a client of its own: places agents' commands and apps there. Absent: yes (a
+	 * machine listed before 1.7, or one that joined or was lent); a machine added by kind or by `galaxia machines add` is
+	 * not until `use`
+	 */
+	used: boolean | null;
+	/** (1.7) its Galaxia folders, looked through for instances (`instances`); absent: ~/.galaxia, ~/.galaxia-clients,
+	 * ~/.galaxia-node*
+	 */
+	folders: string[] | null;
 }
 
 /** how a machine is reached now */
@@ -66,6 +75,8 @@ export interface State {
 	/** (1.4) when its link is tried next (time.time()), waiting out its backoff; none while a try is on, or it is reachable
 	 */
 	next: number | null;
+	/** (1.7) told once its entry changed (`use`, `unuse`): the list read again */
+	relisted: boolean | null;
 }
 
 /** a step of a job */
@@ -166,6 +177,29 @@ export interface Server {
 	joined: boolean | null;
 }
 
+/** (1.7) a machine's Galaxia folders looked through (probe.py, reading only): the instances in them, and each folder it
+ * could not read or found nothing in, and why
+ */
+export interface Found {
+	/** the machine: `local` for this home's own */
+	machine: string;
+	/** the folders looked through */
+	folders: string[];
+	/** its host's name, as it says it */
+	host: string | null;
+	/** the user it was read as */
+	user: string | null;
+	/** each instance: {kind: server | client | node, path, running, ...} (probe.py's); a server this home: `this`; a node
+	 * this home's: `mine`
+	 */
+	found: Record<string, unknown>[];
+	/** each folder it could not read or found nothing in: {folder, why} */
+	said: Record<string, unknown>[];
+	/** why the machine could not be looked at now (unreachable, no python3 there, no answer in time): found and said empty
+	 */
+	error: string | null;
+}
+
 /** add's arguments. */
 export interface AddArgs {
 	name: string;
@@ -173,6 +207,11 @@ export interface AddArgs {
 	home?: string;
 	/** (1.6) listed as a client of this home (Machine's `client`): as a client's join lists it */
 	client?: boolean;
+	/** (1.7) whether this home uses it as a client of its own (Machine's `used`); null: not said -- a client, as before 1.7
+	 */
+	used?: boolean | null;
+	/** (1.7) its Galaxia folders (Machine's `folders`) */
+	folders?: string[] | null;
 }
 
 /** remove's arguments. */
@@ -201,6 +240,10 @@ export interface CreateArgs {
 	folder?: string | null;
 	to?: string | null;
 	home?: string;
+	/** (1.7) its Galaxia folders (Machine's `folders`); it is added as no client of this home (`used` false: the user's,
+	 * 2026-12-07)
+	 */
+	folders?: string[] | null;
 }
 
 /** delete's arguments. */
@@ -256,6 +299,44 @@ export interface JoinArgs {
 /** retry's arguments. */
 export interface RetryArgs {
 	name: string;
+}
+
+/** instances's arguments. */
+export interface InstancesArgs {
+}
+
+/** use's arguments. */
+export interface UseArgs {
+	name: string;
+}
+
+/** unuse's arguments. */
+export interface UnuseArgs {
+	name: string;
+}
+
+/** folders's arguments. */
+export interface FoldersArgs {
+	name: string;
+	folders?: string[] | null;
+}
+
+/** starting's arguments. */
+export interface StartingArgs {
+	what: string;
+	machine: string;
+	path?: string | null;
+	folder?: string | null;
+	port?: number | null;
+}
+
+/** start's arguments. */
+export interface StartArgs {
+	what: string;
+	machine: string;
+	path?: string | null;
+	folder?: string | null;
+	port?: number | null;
 }
 
 /** unlend's arguments. */
@@ -392,6 +473,54 @@ export class MachinesClient {
 	 */
 	retry(args: RetryArgs, options: CallOptions = {}): Promise<State> {
 		return this.rpc.call("retry", args, options) as Promise<State>;
+	}
+
+	/** (1.7) The Galaxia instances on each machine: its Galaxia folders looked through, reading only -- this home's own
+	 * machine here, each other one reachable over its link, a program its supervisor there runs once (python3 there); this
+	 * home's own folders, and its clients' folder, looked through here too. One that can't be looked at now says why
+	 * (Found's `error`).
+	 */
+	instances(args: InstancesArgs = {}, options: CallOptions = {}): Promise<Found[]> {
+		return this.rpc.call("instances", args, options) as Promise<Found[]>;
+	}
+
+	/** (1.7) Machine `name` used by this home as a client of its own from now on (Machine's `used`): the user's 'Start a
+	 * client here'; its folder there marked so (node.json). not_found: it is not listed.
+	 */
+	use(args: UseArgs, options: CallOptions = {}): Promise<Machine> {
+		return this.rpc.call("use", args, options) as Promise<Machine>;
+	}
+
+	/** (1.7) Machine `name` no longer used by this home as a client (what runs there runs on; nothing new is placed there);
+	 * its folder there marked so. not_found: it is not listed.
+	 */
+	unuse(args: UnuseArgs, options: CallOptions = {}): Promise<Machine> {
+		return this.rpc.call("unuse", args, options) as Promise<Machine>;
+	}
+
+	/** (1.7) Machine `name`'s Galaxia folders (`local`: this home's own machine's): as they are (`folders` null), or said
+	 * ([]: the defaults again) -> them. not_found: it is not listed.
+	 */
+	folders(args: FoldersArgs, options: CallOptions = {}): Promise<string[]> {
+		return this.rpc.call("folders", args, options) as Promise<string[]>;
+	}
+
+	/** (1.7, DESIGN.md "Step 34") What starting it would run, running nothing -- for the user's confirmation: {what,
+	 * machine, folder, port, command}. `what`: server (a new server on `machine` -- here, a home at `folder` started from
+	 * this checkout; another, step 27's serve, its home `folder`), found (the server found stopped at `path` on `machine`,
+	 * started by its own galaxia), client (this machine a client of the server found running at `path` on `machine`, in
+	 * `folder`: `galaxia client connect --folder`). Invalid: why it can't (a folder holding another Galaxia, a port in use
+	 * here). not_found: no such machine.
+	 */
+	starting(args: StartingArgs, options: CallOptions = {}): Promise<Record<string, unknown>> {
+		return this.rpc.call("starting", args, options) as Promise<Record<string, unknown>>;
+	}
+
+	/** (1.7) It started (`starting`'s), as a job -- only ever the user's click, once confirmed; never from a look
+	 * (`instances`).
+	 */
+	start(args: StartArgs, options: CallOptions = {}): Promise<Job> {
+		return this.rpc.call("start", args, options) as Promise<Job>;
 	}
 
 	/** (1.3) This machine taken back from the Galaxia home on machine `name`: at once, each command the way back runs here

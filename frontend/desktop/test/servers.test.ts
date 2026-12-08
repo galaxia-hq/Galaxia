@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, describe, test } from "node:test";
-import { clientsRoot, clientWindows, serverWindowAt } from "../src/servers.ts";
+import { clientsRoot, clientWindows, galaxiaAt, serverWindowAt } from "../src/servers.ts";
 
 const home = mkdtempSync(path.join(os.tmpdir(), "ag-desktop-servers-"));
 after(() => rmSync(home, { recursive: true, force: true }));
@@ -71,5 +71,54 @@ describe("this machine's clients, each a window onto its server", () => {
     assert.equal(serverWindowAt(home, "http://127.0.0.1:54001/"), null, "(no clients looked at)");
     // (the home's own window onto a server still found first)
     assert.equal(serverWindowAt(home, "http://127.0.0.1:53725/", root)?.folder, path.join(home, "windows", "vm"));
+  });
+});
+
+describe("(step 34) a Galaxia page this machine serves, by its folder", () => {
+  const at = (name: string) => path.join(home, "found", name);
+  const said = (folder: string, url: string) => {
+    mkdirSync(path.join(folder, "run"), { recursive: true });
+    writeFileSync(path.join(folder, "run", "address.json"), JSON.stringify({ url, pid: 1 }));
+  };
+
+  test("a home's: its own address", () => {
+    const h = at("home");
+    mkdirSync(h, { recursive: true });
+    writeFileSync(path.join(h, "galaxia.db"), "");
+    said(h, "http://127.0.0.1:4934");
+    assert.deepEqual(galaxiaAt(h), { machine: h, folder: h, origin: "http://127.0.0.1:4934" });
+  });
+
+  test("a client's: its window's address", () => {
+    const c = at("client");
+    mkdirSync(c, { recursive: true });
+    writeFileSync(path.join(c, "client.json"), JSON.stringify({ server: "gcpt", as: "mac" }));
+    said(path.join(c, "windows", "gcpt"), "http://127.0.0.1:58698");
+    assert.deepEqual(galaxiaAt(c), {
+      machine: "gcpt",
+      folder: path.join(c, "windows", "gcpt"),
+      origin: "http://127.0.0.1:58698",
+    });
+  });
+
+  test("refused: no Galaxia there, no page now, or a page not this machine's", () => {
+    const plain = at("plain");
+    said(plain, "http://127.0.0.1:5000"); // (an address, but no home or client)
+    assert.equal(galaxiaAt(plain), null);
+    const off = at("off");
+    mkdirSync(off, { recursive: true });
+    writeFileSync(path.join(off, "galaxia.db"), ""); // (a home serving no page now)
+    assert.equal(galaxiaAt(off), null);
+    const far = at("far");
+    mkdirSync(far, { recursive: true });
+    writeFileSync(path.join(far, "log.db"), "");
+    said(far, "http://10.0.0.5:4200"); // (a page elsewhere)
+    assert.equal(galaxiaAt(far), null);
+    const sly = at("sly");
+    mkdirSync(sly, { recursive: true });
+    writeFileSync(path.join(sly, "galaxia.db"), "");
+    said(sly, "https://example.com"); // (not a page here at all)
+    assert.equal(galaxiaAt(sly), null);
+    assert.equal(galaxiaAt(at("none")), null);
   });
 });

@@ -1,0 +1,305 @@
+// Settings' Galaxias (step 34; galaxias.ts, GalaxiasPage.tsx): the servers, each with its clients below it -- this one
+// first, the page's own, with the clients it uses (not one added and not used); then each server found in a machine's
+// Galaxia folders with the clients found whose server it is (a full client's join, a node's node.json); those whose
+// server wasn't found; a node from before node.json as a backend-only client whose server isn't known (never
+// guessed); a node that is only a server's link there, nothing -- each in one line, "on MACHINE · home path · state";
+// what couldn't be looked at, said; Look again asking again.
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { fakeGalaxia } from "../testing";
+import { cards, hereOf, unread } from "./galaxias";
+import { GalaxiasPage } from "./GalaxiasPage";
+import { machinesOf } from "./model";
+import { showing, useMachines } from "./store";
+import type { Details, Found, Listed } from "./types";
+
+const LISTED: Listed[] = [
+  { name: "local", reach: [], home: "/h", state: "reachable", since: null, why: null, there: "/Users/u/.galaxia" },
+  {
+    name: "vm",
+    reach: ["gcloud", "compute", "ssh", "vm", "python3"],
+    home: "~/.galaxia-node",
+    state: "reachable",
+    since: 1_700_000_000,
+    why: null,
+    there: "/home/u/.galaxia-node",
+  },
+  {
+    name: "box",
+    reach: ["ssh", "box", "python3"],
+    home: "~/.galaxia-node",
+    state: "reachable",
+    since: 1_700_000_000,
+    why: null,
+    there: "/home/b/.galaxia-node",
+    used: false,
+  },
+];
+const DETAILS = [{ name: "vm", listed: true, made: true, kind: "gcloud", hostname: "instance-1" }] as Details[];
+const FOUND: Found[] = [
+  {
+    machine: "local",
+    folders: ["~/.galaxia", "/Users/u/.galaxia", "/Users/u/.galaxia-clients"],
+    host: "mac",
+    user: "u",
+    found: [
+      {
+        kind: "server",
+        path: "/Users/u/.galaxia",
+        running: true,
+        id: "me",
+        address: "http://127.0.0.1:4200",
+        this: true,
+      },
+      {
+        kind: "client",
+        path: "/Users/u/.galaxia-clients/gcpvm",
+        running: true,
+        server: "gcpvm",
+        as: "mac-client",
+        page: "http://127.0.0.1:58698",
+        server_id: "vmhome",
+      },
+      { kind: "client", path: "/Users/u/.galaxia-clients/old", running: false, server: "old", as: null },
+    ],
+    said: [{ folder: "/Users/u/.galaxia-clients/x", why: "couldn't be read: Permission denied" }],
+    error: null,
+  },
+  {
+    machine: "vm",
+    folders: ["~/.galaxia", "~/.galaxia-node*"],
+    host: "instance-1",
+    user: "u",
+    found: [
+      { kind: "server", path: "/home/u/.galaxia", running: true, id: "vmhome", address: "http://127.0.0.1:4200" },
+      {
+        kind: "node",
+        path: "/home/u/.galaxia-node",
+        running: true,
+        mark: { server: { id: "me" }, as: "vm", client: true },
+        mine: true,
+      },
+      {
+        kind: "node",
+        path: "/home/u/.galaxia-node-x",
+        running: true,
+        mark: { server: { id: "vmhome" }, as: "x", client: true },
+      },
+      {
+        kind: "node",
+        path: "/home/u/.galaxia-node-link",
+        running: true,
+        mark: { server: { id: "vmhome" }, as: "l", client: false },
+      },
+      { kind: "node", path: "/home/u/.galaxia-node-old", running: false, mark: null },
+    ],
+    said: [],
+    error: null,
+  },
+  { machine: "box", folders: [], host: null, user: null, found: [], said: [], error: "box is unreachable" },
+];
+
+describe("the rules", () => {
+  it("this one first with the clients it uses; each server found with its own; the rest apart", () => {
+    const all = machinesOf(LISTED, DETAILS);
+    const here = hereOf(
+      {
+        gatherers: [{ name: "g", agents: [{ channel: "a1", name: { text: "Parser", by: "user" } } as never] }],
+        instances: { n1: { app: "notes", machine: "vm" } },
+      },
+      [{ name: "notes", label: "Notes", slot: "panel" }],
+    );
+    const got = cards(all, FOUND, here);
+    expect(got.map((c) => [c.head.name, c.mine, c.clients.map((r) => [r.name, r.kind])])).toEqual([
+      ["This Galaxia", true, [["vm", "a backend-only client"]]], // (box: added, not used)
+      [
+        "Server on vm",
+        false,
+        [
+          ["mac-client", "a full client"],
+          ["x", "a backend-only client"],
+        ],
+      ],
+      ["Server old", false, [["old", "a full client"]]],
+      ["Server not known", false, [[".galaxia-node-old", "a backend-only client whose server isn't known"]]],
+    ]);
+    const [mine, vm] = got;
+    expect(mine.head.where).toBe("on this Mac · home path: /Users/u/.galaxia · running");
+    expect(mine.head.lines).toEqual(["Agents running here: Parser"]);
+    expect(mine.clients[0].where).toMatch(/^on instance-1 · home path: \/home\/u\/.galaxia-node · connected since /);
+    expect(mine.clients[0].lines).toEqual(["Apps open here: Notes"]);
+    expect(vm.head.where).toBe("on instance-1 · home path: /home/u/.galaxia · running");
+    expect(vm.clients[0].where).toBe("on this Mac · home path: /Users/u/.galaxia-clients/gcpvm · running");
+    expect(vm.clients[0].page).toBe("http://127.0.0.1:58698"); // (its window, here)
+    expect(vm.head.page).toBeNull(); // (its address is the VM's own: no link from here)
+    expect(unread(FOUND, all)).toEqual([
+      "This Mac: /Users/u/.galaxia-clients/x: couldn't be read: Permission denied",
+      "box: box is unreachable",
+    ]);
+  });
+
+  it("a client of a server with no id (before step 34) under the server its join names: machine and folder, both", () => {
+    const found: Found[] = [
+      {
+        ...FOUND[0],
+        found: [
+          FOUND[0].found[0],
+          {
+            kind: "client",
+            path: "/c/vm",
+            running: true,
+            server: "vm",
+            as: "mac",
+            server_home: "/home/u/.galaxia-livetest",
+          },
+          { kind: "client", path: "/c/vm2", running: true, server: "vm", as: "mac", server_home: "/home/u/.other" },
+        ],
+      },
+      {
+        ...FOUND[1],
+        found: [{ kind: "server", path: "/home/u/.galaxia-livetest", running: true, id: null, port: 4381 }],
+      },
+    ];
+    const got = cards(machinesOf(LISTED, DETAILS), found, {});
+    expect(got.map((c) => [c.head.name, c.clients.map((r) => r.key)])).toEqual([
+      ["This Galaxia", ["vm"]],
+      ["Server on vm", ["local:/c/vm"]],
+      ["Server vm", ["local:/c/vm2"]], // (its join names another folder there: not this one)
+    ]);
+  });
+
+  it("a client under its server's state: Open only where that server isn't stopped; one not found said as joined", () => {
+    const found: Found[] = [
+      {
+        ...FOUND[0],
+        found: [
+          FOUND[0].found[0],
+          { kind: "client", path: "/c/vm", running: true, server: "vm", as: "mac", server_id: "vmhome", page: "x" },
+          {
+            kind: "client",
+            path: "/c/srv",
+            running: true,
+            server: "srv32",
+            as: "mac32",
+            page: "y",
+            server_home: "/s/s32",
+          },
+        ],
+      },
+      { ...FOUND[1], found: [{ kind: "server", path: "/home/u/.galaxia", running: false, id: "vmhome" }] },
+    ];
+    const got = cards(machinesOf(LISTED, DETAILS), found, {});
+    const [, vm, srv] = got;
+    expect([vm.head.running, vm.clients[0].server]).toEqual([false, "stopped"]);
+    // (its home in no folder searched: what its client's join says of it, and how to see it)
+    expect([srv.head.name, srv.head.kind, srv.head.where, srv.note]).toEqual([
+      "Server srv32",
+      "not found in the folders searched",
+      "home path: /s/s32, as its client joined it",
+      "Add its folder to the folders searched to see its state and its other clients",
+    ]);
+    expect(srv.clients[0].server).toBe("unknown");
+  });
+
+  it("a client's server found by following its join: under it by id, else by its home and the port it joined on", () => {
+    const found: Found[] = [
+      {
+        ...FOUND[0],
+        followed: ["/s/s32", "/s/other"],
+        found: [
+          FOUND[0].found[0],
+          {
+            kind: "client",
+            path: "/c/srv32",
+            running: true,
+            server: "srv32",
+            as: "mac32",
+            server_home: "/s/s32",
+            server_port: 4932,
+          },
+          { kind: "server", path: "/s/s32", running: true, id: null, port: 4932, followed: true },
+          { kind: "server", path: "/s/other", running: false, id: null, port: 4000, followed: true }, // (another's)
+        ],
+      },
+    ];
+    const got = cards(machinesOf(LISTED, DETAILS), found, {});
+    expect(got.map((c) => [c.head.name, c.head.where, c.clients.map((r) => [r.name, r.server])])).toEqual([
+      ["This Galaxia", "on this Mac · home path: /Users/u/.galaxia · running", [["vm", undefined]]],
+      ["Server on This Mac", "on this Mac · home path: /s/s32 · running", [["mac32", "running"]]],
+    ]); // (/s/other: a server followed to that no client found is of -- not shown)
+    // found in a folder searched (not followed), on a machine named otherwise ("local", not "srv32"): its port tells
+    const searched = [{ ...found[0], found: found[0].found.map((o) => ({ ...o, followed: undefined })) }];
+    const again = cards(machinesOf(LISTED, DETAILS), searched, {});
+    expect(again.find((c) => c.head.path === "/s/s32")?.clients.map((r) => r.name)).toEqual(["mac32"]);
+    expect(again.map((c) => c.head.name)).not.toContain("Server srv32");
+  });
+
+  it("not looked yet: this one alone, its clients as listed", () => {
+    const got = cards(machinesOf(LISTED, DETAILS), null, {});
+    expect(got.map((c) => c.head.name)).toEqual(["This Galaxia"]);
+  });
+});
+
+function page(answers: Record<string, unknown> = {}) {
+  const fake = fakeGalaxia({
+    "machines.list": LISTED,
+    "machines.details": DETAILS,
+    "machines.jobs": [],
+    "machines.servers": [],
+    "machines.folders": ["~/.galaxia"],
+    "machines.instances": FOUND,
+    ...answers,
+  });
+  render(<GalaxiasPage />);
+  return fake;
+}
+const settle = () => act(async () => new Promise((r) => setTimeout(r, 0)));
+
+beforeEach(() =>
+  useMachines.setState({ machines: null, jobs: [], servers: {}, found: null, looking: false, error: "" }),
+);
+afterEach(() => {
+  showing(false);
+  cleanup();
+});
+
+describe("the page", () => {
+  it("offers no Open on a client whose server was found stopped: its server is started first (the user's)", async () => {
+    const found = FOUND.map((f) =>
+      f.machine === "vm"
+        ? { ...f, found: f.found.map((x) => (x.kind === "server" ? { ...x, running: false } : x)) }
+        : f,
+    );
+    page({ "machines.instances": found });
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "Search again" }));
+    await settle();
+    const client = document.querySelector<HTMLElement>('[data-instance="local:/Users/u/.galaxia-clients/gcpvm"]')!;
+    expect(within(client).queryByRole("button", { name: "Open…" })).toBeNull();
+    expect(client.textContent).toContain("Its server isn't running");
+  });
+
+  it("draws each server with its clients, this one marked; says what couldn't be looked at; looks again", async () => {
+    const fake = page();
+    await settle();
+    await settle();
+    const servers = [...screen.getByLabelText("Servers").querySelectorAll<HTMLElement>(":scope > .mc-server")];
+    expect(servers.map((s) => s.getAttribute("aria-label"))).toEqual([
+      "This Galaxia",
+      "Server on vm",
+      "Server old",
+      "Server not known",
+    ]);
+    expect(servers[0].classList.contains("mc-this")).toBe(true);
+    expect(servers[0].querySelector(".mc-tag")!.textContent).toBe("this page");
+    expect(servers[1].querySelector(".mc-tag")).toBeNull();
+    // (a client on this machine: Open; the server on the VM: a client of it here, no Open -- not this machine's)
+    expect(within(servers[1]).getAllByRole("button", { name: "Open…" }).length).toBe(1);
+    expect(within(servers[1]).getByRole("button", { name: "Add a client here" })).toBeTruthy();
+    expect(screen.getByRole("note", { name: "Not searched" }).textContent).toContain("box: box is unreachable");
+    expect(fake.made("machines.instances").length).toBe(1);
+    fireEvent.click(screen.getByRole("button", { name: "Search again" }));
+    await settle();
+    expect(fake.made("machines.instances").length).toBe(2);
+  });
+});

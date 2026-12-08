@@ -13186,6 +13186,92 @@ newest; read and index alike, GALAXIA_HOME_INDEX_CHECK=1). Live, the scratch hom
 five a note had woken (Claude Code and Codex) titled by their notes before, by the user's requests now, index and
 full read alike.
 
+#### Step 34: Galaxia instances -- found on machines, and decided on by instance
+
+**The user's decisions (2026-12-07).** Every decision about where something runs is made on Galaxia instances, not
+machines; an instance runs on a machine, which shows only as a detail of it. Machines says only the machines and how to
+reach them. Galaxias holds the rest: each machine's Galaxia folders, looked through, and every instance found there --
+servers, each with its clients below it -- with "Start a new server…" at its top. Adding a machine does nothing else.
+On a server that exists, "Add a client here" makes the machine the page is viewed on its client, in a folder named (on
+This Galaxia's own card: a client on another machine). A server or client on this machine opens in the desktop app or
+the browser. A server that isn't running is started first.
+
+**An instance** is a server (a home: all of Galaxia's data) or a client of one -- full (a Galaxia of its own that
+connected itself, step 32) or backend-only (a supervisor its server runs on a machine it reaches: agents' commands and
+apps without a panel).
+
+| Part | What |
+|---|---|
+| 34a | Machines (machines alone) and Galaxias (folders, servers found with their clients, starts, Open); adding a machine makes no client; the "+" and placement only on this server's clients |
+| 34b | The "+" by instance, in step 35's "…" form: an agent's "Runs on" apart from "Its commands on"; an app's "Runs on" |
+| 34c | Rows, hover cards and Chat say "on <instance>" |
+
+##### As built (34a)
+
+- **Machines 1.7.** A machine listed says whether this home uses it as a client (`used`): absent -- every machine
+  listed before 1.7, one that joined, one lent -- is yes, so nothing in use stops being offered. A machine added by
+  kind (Settings) or by `galaxia machines add` is not, until `use` (Galaxias' "Add a client…" on This Galaxia's card;
+  `galaxia machines use`, or `add --use`). The public `machines.add` (apps') adds as before: a client. A reader before
+  1.7 reads a 1.7 machines.json as it did (its new fields passed over; tested against 1.6's store.py, kept in tests/).
+- **Nothing placed on a machine that is no client:** placeAt and a backend's start there are refused ("box is no
+  client of this Galaxia: start a client there first"); what already runs there runs on. The "+" and the executor
+  picker don't offer it (`used: false` on the home read's machines), but the machine something already runs on. `use`
+  and `unuse` read the platform's list again before answering, and tell the service's watchers (`relisted`).
+- **Galaxia folders,** per machine (`folders`, read or set; this home's own machine's kept as machines.json's "local"):
+  none said, `~/.galaxia`, `~/.galaxia-clients`, `~/.galaxia-node*` (and, on this home's own machine, this home and its
+  clients' folder too). Said on Galaxias, beside Look again.
+- **Looking, reading only** (`instances`; probe.py): on this home's machine here, on another over its link, as a
+  program its supervisor runs once there (`python3 -I -c`, standard library alone). It lists folders, reads small
+  files, and asks a process's life with signal 0; it never starts, changes or writes anything there, and says each
+  folder it couldn't read, or found nothing in, and a machine it couldn't look at now and why. It finds servers (a home:
+  galaxia.db or log.db; its id.json; the port its address last said), full clients (client.json;
+  their server's id where their join said it) and nodes (bundle/ or run/supervisor.sock; a home's windows/<server>/node
+  too -- a client's own is part of that client).
+- **node.json,** written by this home in its own folder on each machine it reaches (its id and path; the name it lists
+  the machine by; whether it uses it as a client), when the machine's link comes up and on `use`/`unuse`. A node without
+  one (from before 1.7) is a backend-only client whose server isn't known: never guessed. A node marked no client is
+  only a server's link there: no instance.
+- **Starts** (`starting`: what one would run, running nothing; `start`: it run, as a job -- starts.py), each the user's
+  click, then a confirmation saying the machine, the folder, the port and the exact command, and only Start runs it --
+  never a look or a page's load:
+  - a new server: on this machine, a home at the folder named, from this checkout (`galaxia --home F start --port P
+    --no-open`, refused where F holds another Galaxia or P is in use here); on another, step 27's serve;
+  - a server found stopped: its own `agents/bin/galaxia --home PATH start --port P` -- here, or over the machine's
+    reach -- in the user's login shell's environment (servers.py's LOGIN_ENV);
+  - this machine a client of a server found running: `galaxia client connect SERVER --home PATH --folder F REACH`
+    (`--folder`, new: the client in F, linked as ~/.galaxia-clients/SERVER, where every `galaxia client` command finds
+    it; refused where F holds another home, another server's client or a node).
+  A start here runs with none of this home's GALAXIA_* variables (but GALAXIA_CLIENTS): a new Galaxia under no other's
+  supervisor. Once its job is done, Galaxias looks again.
+- **Add a client here** only on a server found on another machine: a client joins a server on another machine (step
+  32), so a server on this machine is opened, not joined.
+- **Open** (layout.open_galaxia, answered by the page): a server or client found on this machine, running. In the
+  desktop app the page hands it the folder, never an address: the app reads the address there (servers.ts's
+  galaxiaAt: a home's run/address.json, a client's window's), takes it only on 127.0.0.1 or localhost, and opens a
+  window onto it (as onto a server, 27.2) or the user's browser; anything else is refused. In a browser, the address
+  found, on 127.0.0.1 alone, in a new tab.
+- **Galaxias:** this server first, marked "this page", with the clients it uses; then each server found with the clients
+  found whose server it is (by id; a server with none, from before 34: the one the client's join names -- its machine
+  and its home folder there, both); then those whose server wasn't found (its card "not found in the folders
+  searched", with the home path its client joined it at, and how to see it: add its folder); a client's Open only
+  where its server wasn't found stopped (the user's: a server not running is started first). A found client's server
+  is never left unfound for want of a folder (the user's): the home folders the clients and nodes found name for their
+  servers, where no server found is theirs, are searched too, on every machine (machines' found.py `followed`; said
+  once under the folders), and a server found that way shown only once a client of it is; a server with no id (from
+  before 34) is its client's by its home path and its machine as the client names it, or the port the client joined
+  it on; each instance "on MACHINE · home path: PATH ·
+  state", and on this server's own, what runs there (its agents' runs, its agents' commands, the user's apps).
+- **Machines:** as before step 34 -- add, Remove, Trouble -- with Remove on every machine but this one's (the user's:
+  however it was added -- one added by kind, with what adding it made; any other, no longer reached, nothing on it
+  taken away). Each row says what the machine is (a server over SSH, a gcloud VM, a container, a client that connected
+  here), never how it was added (the user's); what else is known of it in a Details closed to begin with, each fact
+  under its own heading: Host, Python, Image, Folder copied in, Galaxia's folder there, Reached with, To disconnect it.
+  No server or client controls: step 27's Start/Connect/
+  Stop/Lend there give way to Galaxias' starts and Open (their calls stay, and `galaxia machines serve/lend`).
+- The calls: machines 1.7 `instances`, `use`, `unuse`, `folders`, `starting`, `start`, `create`'s `folders`; the
+  platform's system tier `machines.instances`, `.use`, `.unuse`, `.folders`, `.starting`, `.start`, and the page's
+  `layout.open_galaxia` (no protocol bump, as `machines.retry`).
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --

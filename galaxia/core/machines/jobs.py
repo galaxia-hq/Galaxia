@@ -198,8 +198,11 @@ class Jobs:
     # -- adding a machine
 
     def create(self, name: str, kind: str, fields: Optional[Mapping[str, Any]] = None, folder: Optional[str] = None,
-               to: Optional[str] = None, home: str = store.DEFAULT_HOME) -> Dict[str, Any]:
-        """A machine added (module doc): what is said checked now (rpc.Invalid), the rest a job."""
+               to: Optional[str] = None, home: str = store.DEFAULT_HOME, folders: Optional[List[str]] = None
+               ) -> Dict[str, Any]:
+        """A machine added (module doc): what is said checked now (rpc.Invalid), the rest a job. (1.7) It is added as
+        no client of this home (`used` false: the user's, 2026-12-07), its Galaxia folders `folders` (none: the
+        defaults)."""
         fields = dict(fields or {})
         listed = self.listed()
         made = self.made.machines()
@@ -230,10 +233,11 @@ class Jobs:
             plan = {"reach": reach, "transport": K.transport_of(reach, kind)}
             title = f"Adding {name}"
         kept = {k: K.text(fields, k) for k in K.FIELDS[kind] if K.text(fields, k)}
-        return self._job("add", name, title, lambda job: self._add(job, name, kind, home, folder, to, kept, plan))
+        return self._job("add", name, title,
+                         lambda job: self._add(job, name, kind, home, folder, to, kept, plan, folders))
 
     def _add(self, job: Job, name: str, kind: str, home: str, folder: str, to: str, fields: Dict[str, str],
-             plan: Dict[str, Any]) -> None:
+             plan: Dict[str, Any], folders: Optional[List[str]] = None) -> None:
         record: Dict[str, Any] = {"kind": kind, "home": home, "added": time.time(), "fields": fields}
         started = False
         try:
@@ -271,7 +275,7 @@ class Jobs:
                              + (", as git sees them" if copied["how"] == "git" else ""))
                     record["copied"] = copied
             job.step("Adding it to Galaxia")
-            self.machines.add(name, reach, home)
+            self.machines.add(name, reach, home, used=False, folders=folders)
             self.made.put(name, record)
             job.result = {"machine": name, "folder": (record.get("copied") or {}).get("to") or info["home_dir"]}
         except BaseException:

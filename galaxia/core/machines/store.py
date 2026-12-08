@@ -13,6 +13,16 @@ alone.
                                 machine lent: 27.3)
     client(entry)               (1.6, 32.3d1) whether it is a client of this home: it joined it, listed so (`client`)
                                 (galaxia/core/link/back.py's client is its reach), not one this home reaches itself
+    used(entry)                 (1.7, step 34) whether this home uses it as a client of its own -- places agents'
+                                commands and apps there: `used` as listed; absent, as on every machine listed before
+                                1.7, and on one that joined or was lent, yes. A machine added by the user is not, until
+                                they say so (the user's, 2026-12-07: adding a machine does nothing else)
+    set_used(home, name, used)  that said of machine `name` -> its entry; KeyError: not listed
+    folders(home, name=LOCAL)   (1.7) the Galaxia folders searched on a machine for instances (`folders` as listed;
+                                none said: FOLDERS); this home's own machine's kept as the file's "local"
+    set_folders(home, name, folders) those said (none: FOLDERS again) -> them; KeyError: not listed
+
+Fields a reader before 1.7 doesn't know (`used`, `folders`, "local") it passes over: it reads each machine as before.
 """
 
 import fcntl
@@ -27,11 +37,15 @@ from galaxia.core import home as homes
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$")
 LOCAL = "local"
 DEFAULT_HOME = "~/.galaxia-node"
+#: (1.7) where a machine's Galaxia folders are looked for, none said: a home, the clients' folder, nodes (each `~` the
+#: user's home there; `*` any characters)
+FOLDERS = ["~/.galaxia", "~/.galaxia-clients", "~/.galaxia-node*"]
 
 Entry = Dict[str, Any]
 
 
-def check(name: Any, reach: Any, there: Any = DEFAULT_HOME, client: bool = False) -> Entry:
+def check(name: Any, reach: Any, there: Any = DEFAULT_HOME, client: bool = False, used: Any = None,
+          folders: Any = None) -> Entry:
     if not isinstance(name, str) or not NAME.match(name) or name == LOCAL:
         raise ValueError(f"a machine's name: letters, digits, '.', '_' and '-', not '{LOCAL}' (not {name!r})")
     if not isinstance(reach, (list, tuple)) or not reach or not all(isinstance(a, str) and a for a in reach) \
@@ -40,7 +54,23 @@ def check(name: Any, reach: Any, there: Any = DEFAULT_HOME, client: bool = False
                          f"(['ssh', 'vm', 'python3']), not {reach!r}")
     if not isinstance(there, str) or not there.strip():
         raise ValueError(f"a machine's home: its Galaxia folder there, not {there!r}")
-    return {"name": name, "reach": [str(a) for a in reach], "home": there, **({"client": True} if client else {})}
+    entry: Entry = {"name": name, "reach": [str(a) for a in reach], "home": there}
+    if client:
+        entry["client"] = True
+    if isinstance(used, bool):
+        entry["used"] = used
+    said = _folders(folders)
+    if said is not None:
+        entry["folders"] = said
+    return entry
+
+
+def _folders(folders: Any) -> Any:
+    """Folders as said: a list of non-empty strings, else None (none said)."""
+    if not isinstance(folders, (list, tuple)):
+        return None
+    out = [f.strip() for f in folders if isinstance(f, str) and f.strip()]
+    return out or None
 
 
 @contextmanager
@@ -53,6 +83,17 @@ def _locked(home: str) -> Iterator[None]:
     finally:
         fcntl.flock(fd, fcntl.LOCK_UN)
         os.close(fd)
+
+
+def _file(home: str) -> Dict[str, Any]:
+    try:
+        with open(homes.machines_file(home), encoding="utf-8") as fh:
+            said = json.load(fh)
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"{homes.machines_file(home)} is not a list of machines: {exc}") from None
+    return said if isinstance(said, dict) else {}
 
 
 def _read(home: str) -> List[Entry]:
@@ -71,18 +112,22 @@ def _read(home: str) -> List[Entry]:
         if isinstance(entry, dict):
             try:
                 out.append(check(entry.get("name"), entry.get("reach"), entry.get("home", DEFAULT_HOME),
-                                 entry.get("client") is True))
+                                 entry.get("client") is True, entry.get("used"), entry.get("folders")))
             except ValueError:
                 continue                                 # (one not right is passed over, the rest kept)
     return out
 
 
-def _write(home: str, entries: Sequence[Entry]) -> None:
+def _write(home: str, entries: Sequence[Entry], local: Any = None) -> None:
+    """The list written (`local`: this home's own machine's, as kept; None: kept as the file has it)."""
     path = homes.machines_file(home)
+    if local is None:
+        local = _file(home).get("local") if os.path.exists(path) else None
     tmp = f"{path}.{os.getpid()}.tmp"
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as fh:
-        json.dump({"machines": list(entries)}, fh, indent=1)
+        json.dump({"machines": list(entries), **({"local": local} if isinstance(local, dict) and local else {})},
+                  fh, indent=1)
         fh.write("\n")
     os.replace(tmp, path)
 
@@ -92,8 +137,10 @@ def load(home: str) -> List[Entry]:
         return _read(home)
 
 
-def add(home: str, name: str, reach: Sequence[str], there: str = DEFAULT_HOME, client: bool = False) -> Entry:
-    entry = check(name, list(reach), there, client)
+def add(home: str, name: str, reach: Sequence[str], there: str = DEFAULT_HOME, client: bool = False,
+        used: Any = None, folders: Any = None) -> Entry:
+    """Machine `name` listed (`used`: whether this home uses it as a client -- None: not said, as before 1.7, so yes)."""
+    entry = check(name, list(reach), there, client, used, folders)
     with _locked(home):
         entries = _read(home)
         if any(e["name"] == name for e in entries):
@@ -124,3 +171,54 @@ def remove(home: str, name: str) -> bool:
             return False
         _write(home, kept)
     return True
+
+
+def used(entry: Entry) -> bool:
+    """(1.7) Whether this home uses it as a client of its own (module doc): `used` as listed; absent, or one that joined
+    or was lent, yes."""
+    if entry.get("client") is True or dialed(entry):
+        return True
+    return entry.get("used") is not False
+
+
+def _change(home: str, name: str, **fields: Any) -> Entry:
+    with _locked(home):
+        entries = _read(home)
+        for i, e in enumerate(entries):
+            if e["name"] == name:
+                changed = {**e, **fields}
+                entries[i] = check(changed["name"], changed["reach"], changed["home"], changed.get("client") is True,
+                                   changed.get("used"), changed.get("folders"))
+                _write(home, entries)
+                return entries[i]
+    raise KeyError(name)
+
+
+def set_used(home: str, name: str, used_: bool) -> Entry:
+    return _change(home, name, used=bool(used_))
+
+
+def folders(home: str, name: str = LOCAL) -> List[str]:
+    """(1.7) The Galaxia folders searched on machine `name` (this home's own: `local`) -- FOLDERS where none is said."""
+    with _locked(home):
+        if name == LOCAL:
+            said = (_file(home).get("local") or {}).get("folders")
+        else:
+            said = next((e.get("folders") for e in _read(home) if e["name"] == name), None)
+    return _folders(said) or list(FOLDERS)
+
+
+def set_folders(home: str, name: str, folders_: Any) -> List[str]:
+    """(1.7) The Galaxia folders searched on machine `name` said (none: FOLDERS again) -> them."""
+    said = _folders(folders_)
+    if name != LOCAL:
+        _change(home, name, folders=said)
+        return said or list(FOLDERS)
+    with _locked(home):
+        local = dict(_file(home).get("local") or {})
+        if said:
+            local["folders"] = said
+        else:
+            local.pop("folders", None)
+        _write(home, _read(home), local)
+    return said or list(FOLDERS)

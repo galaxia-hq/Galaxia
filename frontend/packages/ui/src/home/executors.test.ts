@@ -93,6 +93,10 @@ describe("an agent's executor, as the home says it (step 25)", () => {
       { name: "box", label: "box", trouble: "" },
       { name: "vm", label: "vm", trouble: "unreachable since 1000 s" },
     ]);
+    // (step 34) one added and not used by this home as a client: offered nowhere, but where something runs there now
+    const unused = machines.map((m) => (m.name === "box" ? { ...m, used: false as const } : m));
+    expect(machinesOffered({ machines: unused }, ago).map((m) => m.name)).toEqual([LOCAL, "vm"]);
+    expect(machinesOffered({ machines: unused }, ago, "box").map((m) => m.name)).toEqual([LOCAL, "box", "vm"]);
   });
 
   it("finds the agents whose own executor runs on a machine", () => {

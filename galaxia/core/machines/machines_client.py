@@ -1,4 +1,4 @@
-"""machines 1.6's clients and types: GENERATED from galaxia/core/machines/machines.json by `python -m
+"""machines 1.7's clients and types: GENERATED from galaxia/core/machines/machines.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -18,7 +18,7 @@ from galaxia.utils import rpc
 from galaxia.utils.rpc import aio
 
 INTERFACE = "machines"
-VERSION = "1.6"
+VERSION = "1.7"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -45,6 +45,13 @@ class Machine(TypedDict):
     """(1.6) whether it is a client of this home: one that joined it (`galaxia client connect`: a Galaxia of its own
     there, with its window and endpoints), where an agent's run can be placed (step 32.3d1) -- not a machine lent to it
     (step 27.3), nor one it reaches itself, though both may be dialed"""
+    used: Optional[bool]
+    """(1.7) whether this home uses it as a client of its own: places agents' commands and apps there. Absent: yes (a
+    machine listed before 1.7, or one that joined or was lent); a machine added by kind or by `galaxia machines add` is
+    not until `use`"""
+    folders: Optional[List[str]]
+    """(1.7) its Galaxia folders, looked through for instances (`instances`); absent: ~/.galaxia, ~/.galaxia-clients,
+    ~/.galaxia-node*"""
 
 
 class State(TypedDict):
@@ -80,6 +87,8 @@ class State(TypedDict):
     next: Optional[Number]
     """(1.4) when its link is tried next (time.time()), waiting out its backoff; none while a try is on, or it is
     reachable"""
+    relisted: Optional[bool]
+    """(1.7) told once its entry changed (`use`, `unuse`): the list read again"""
 
 
 class Step(TypedDict):
@@ -180,13 +189,35 @@ class Server(TypedDict):
     """
 
 
+class Found(TypedDict):
+    """(1.7) a machine's Galaxia folders looked through (probe.py, reading only): the instances in them, and each folder
+    it could not read or found nothing in, and why"""
+    machine: str
+    """the machine: `local` for this home's own"""
+    folders: List[str]
+    """the folders looked through"""
+    host: Optional[str]
+    """its host's name, as it says it"""
+    user: Optional[str]
+    """the user it was read as"""
+    found: List[Dict[str, Any]]
+    """each instance: {kind: server | client | node, path, running, ...} (probe.py's); a server this home: `this`; a
+    node this home's: `mine`"""
+    said: List[Dict[str, Any]]
+    """each folder it could not read or found nothing in: {folder, why}"""
+    error: Optional[str]
+    """why the machine could not be looked at now (unreachable, no python3 there, no answer in time): found and said
+    empty"""
+
+
 ERRORS: Dict[str, Type[rpc.Error]] = {}
 
 
 class Handlers(Protocol):
     """What a server of machines implements: each op, its arguments by name."""
 
-    def add(self, name: str, reach: Sequence[str], home: str = "~/.galaxia-node", client: bool = False) -> Machine:
+    def add(self, name: str, reach: Sequence[str], home: str = "~/.galaxia-node", client: bool = False,
+            used: Optional[bool] = None, folders: Optional[Sequence[str]] = None) -> Machine:
         """A machine listed and a link kept up to it from now on. Refused: a name not one, or taken, or a reach not a
         command."""
         ...
@@ -210,7 +241,7 @@ class Handlers(Protocol):
         ...
 
     def create(self, name: str, kind: str, fields: Dict[str, Any] = {}, folder: Optional[str] = None,
-               to: Optional[str] = None, home: str = "~/.galaxia-node") -> Job:
+               to: Optional[str] = None, home: str = "~/.galaxia-node", folders: Optional[Sequence[str]] = None) -> Job:
         """A machine added by kind, as a job: a container started first (kind container, on `fields.on`: local or a
         machine listed), Python tested there (3.9 or newer), the folder `folder` of the home's machine copied in (to
         `to`, else <its home folder there>/<its name>; something there already: the job asks first -- `answer`), then
@@ -281,6 +312,44 @@ class Handlers(Protocol):
         listed."""
         ...
 
+    def instances(self) -> List[Found]:
+        """(1.7) The Galaxia instances on each machine: its Galaxia folders looked through, reading only -- this home's
+        own machine here, each other one reachable over its link, a program its supervisor there runs once (python3
+        there); this home's own folders, and its clients' folder, looked through here too. One that can't be looked at
+        now says why (Found's `error`)."""
+        ...
+
+    def use(self, name: str) -> Machine:
+        """(1.7) Machine `name` used by this home as a client of its own from now on (Machine's `used`): the user's
+        'Start a client here'; its folder there marked so (node.json). not_found: it is not listed."""
+        ...
+
+    def unuse(self, name: str) -> Machine:
+        """(1.7) Machine `name` no longer used by this home as a client (what runs there runs on; nothing new is placed
+        there); its folder there marked so. not_found: it is not listed."""
+        ...
+
+    def folders(self, name: str, folders: Optional[Sequence[str]] = None) -> List[str]:
+        """(1.7) Machine `name`'s Galaxia folders (`local`: this home's own machine's): as they are (`folders` null), or
+        said ([]: the defaults again) -> them. not_found: it is not listed."""
+        ...
+
+    def starting(self, what: str, machine: str, path: Optional[str] = None, folder: Optional[str] = None,
+                 port: Optional[int] = None) -> Dict[str, Any]:
+        """(1.7, DESIGN.md "Step 34") What starting it would run, running nothing -- for the user's confirmation: {what,
+        machine, folder, port, command}. `what`: server (a new server on `machine` -- here, a home at `folder` started
+        from this checkout; another, step 27's serve, its home `folder`), found (the server found stopped at `path` on
+        `machine`, started by its own galaxia), client (this machine a client of the server found running at `path` on
+        `machine`, in `folder`: `galaxia client connect --folder`). Invalid: why it can't (a folder holding another
+        Galaxia, a port in use here). not_found: no such machine."""
+        ...
+
+    def start(self, what: str, machine: str, path: Optional[str] = None, folder: Optional[str] = None,
+              port: Optional[int] = None) -> Job:
+        """(1.7) It started (`starting`'s), as a job -- only ever the user's click, once confirmed; never from a look
+        (`instances`)."""
+        ...
+
     def unlend(self, name: str) -> Job:
         """(1.3) This machine taken back from the Galaxia home on machine `name`: at once, each command the way back
         runs here for it ended and new ones refused; then, as a job, the machine it lists removed there (where lending
@@ -295,11 +364,12 @@ class Client:
     def __init__(self, link: rpc.Client) -> None:
         self.rpc = link
 
-    def add(self, name: str, reach: Sequence[str], home: str = "~/.galaxia-node", client: bool = False, *,
-            timeout: Optional[float] = None) -> Machine:
+    def add(self, name: str, reach: Sequence[str], home: str = "~/.galaxia-node", client: bool = False,
+            used: Optional[bool] = None, folders: Optional[Sequence[str]] = None, *, timeout: Optional[float] = None
+            ) -> Machine:
         """A machine listed and a link kept up to it from now on. Refused: a name not one, or taken, or a reach not a
         command."""
-        return cast(Machine, self.rpc.call("add", {"name": name, "reach": reach, "home": home, "client": client},
+        return cast(Machine, self.rpc.call("add", {"name": name, "reach": reach, "home": home, "client": client, "used": used, "folders": folders},
                                                   timeout=timeout))
 
     def remove(self, name: str, *, timeout: Optional[float] = None) -> bool:
@@ -321,14 +391,15 @@ class Client:
         return self.rpc.feed("watch", {}, timeout=timeout)
 
     def create(self, name: str, kind: str, fields: Dict[str, Any] = {}, folder: Optional[str] = None,
-               to: Optional[str] = None, home: str = "~/.galaxia-node", *, timeout: Optional[float] = None) -> Job:
+               to: Optional[str] = None, home: str = "~/.galaxia-node", folders: Optional[Sequence[str]] = None, *,
+               timeout: Optional[float] = None) -> Job:
         """A machine added by kind, as a job: a container started first (kind container, on `fields.on`: local or a
         machine listed), Python tested there (3.9 or newer), the folder `folder` of the home's machine copied in (to
         `to`, else <its home folder there>/<its name>; something there already: the job asks first -- `answer`), then
         the machine listed and its link watched coming up. `fields`, each kind's: ssh {host, user?, key?, port?}, gcloud
         {zone, instance, project}, container {image?, on?}, command {command}. Invalid: a name taken or not one, a kind
         or field not one, a folder not there."""
-        return cast(Job, self.rpc.call("create", {"name": name, "kind": kind, "fields": fields, "folder": folder, "to": to, "home": home},
+        return cast(Job, self.rpc.call("create", {"name": name, "kind": kind, "fields": fields, "folder": folder, "to": to, "home": home, "folders": folders},
                                                  timeout=timeout))
 
     def delete(self, name: str, *, timeout: Optional[float] = None) -> Job:
@@ -395,6 +466,47 @@ class Client:
         listed."""
         return cast(State, self.rpc.call("retry", {"name": name}, timeout=timeout))
 
+    def instances(self, *, timeout: Optional[float] = None) -> List[Found]:
+        """(1.7) The Galaxia instances on each machine: its Galaxia folders looked through, reading only -- this home's
+        own machine here, each other one reachable over its link, a program its supervisor there runs once (python3
+        there); this home's own folders, and its clients' folder, looked through here too. One that can't be looked at
+        now says why (Found's `error`)."""
+        return cast(List[Found], self.rpc.call("instances", {}, timeout=timeout))
+
+    def use(self, name: str, *, timeout: Optional[float] = None) -> Machine:
+        """(1.7) Machine `name` used by this home as a client of its own from now on (Machine's `used`): the user's
+        'Start a client here'; its folder there marked so (node.json). not_found: it is not listed."""
+        return cast(Machine, self.rpc.call("use", {"name": name}, timeout=timeout))
+
+    def unuse(self, name: str, *, timeout: Optional[float] = None) -> Machine:
+        """(1.7) Machine `name` no longer used by this home as a client (what runs there runs on; nothing new is placed
+        there); its folder there marked so. not_found: it is not listed."""
+        return cast(Machine, self.rpc.call("unuse", {"name": name}, timeout=timeout))
+
+    def folders(self, name: str, folders: Optional[Sequence[str]] = None, *, timeout: Optional[float] = None
+                ) -> List[str]:
+        """(1.7) Machine `name`'s Galaxia folders (`local`: this home's own machine's): as they are (`folders` null), or
+        said ([]: the defaults again) -> them. not_found: it is not listed."""
+        return cast(List[str], self.rpc.call("folders", {"name": name, "folders": folders}, timeout=timeout))
+
+    def starting(self, what: str, machine: str, path: Optional[str] = None, folder: Optional[str] = None,
+                 port: Optional[int] = None, *, timeout: Optional[float] = None) -> Dict[str, Any]:
+        """(1.7, DESIGN.md "Step 34") What starting it would run, running nothing -- for the user's confirmation: {what,
+        machine, folder, port, command}. `what`: server (a new server on `machine` -- here, a home at `folder` started
+        from this checkout; another, step 27's serve, its home `folder`), found (the server found stopped at `path` on
+        `machine`, started by its own galaxia), client (this machine a client of the server found running at `path` on
+        `machine`, in `folder`: `galaxia client connect --folder`). Invalid: why it can't (a folder holding another
+        Galaxia, a port in use here). not_found: no such machine."""
+        return cast(Dict[str, Any], self.rpc.call("starting", {"what": what, "machine": machine, "path": path, "folder": folder, "port": port},
+                                                              timeout=timeout))
+
+    def start(self, what: str, machine: str, path: Optional[str] = None, folder: Optional[str] = None,
+              port: Optional[int] = None, *, timeout: Optional[float] = None) -> Job:
+        """(1.7) It started (`starting`'s), as a job -- only ever the user's click, once confirmed; never from a look
+        (`instances`)."""
+        return cast(Job, self.rpc.call("start", {"what": what, "machine": machine, "path": path, "folder": folder, "port": port},
+                                                timeout=timeout))
+
     def unlend(self, name: str, *, timeout: Optional[float] = None) -> Job:
         """(1.3) This machine taken back from the Galaxia home on machine `name`: at once, each command the way back
         runs here for it ended and new ones refused; then, as a job, the machine it lists removed there (where lending
@@ -409,11 +521,12 @@ class AsyncClient:
     def __init__(self, link: aio.AsyncClient) -> None:
         self.rpc = link
 
-    async def add(self, name: str, reach: Sequence[str], home: str = "~/.galaxia-node", client: bool = False, *,
+    async def add(self, name: str, reach: Sequence[str], home: str = "~/.galaxia-node", client: bool = False,
+                  used: Optional[bool] = None, folders: Optional[Sequence[str]] = None, *,
                   timeout: Optional[float] = None) -> Machine:
         """A machine listed and a link kept up to it from now on. Refused: a name not one, or taken, or a reach not a
         command."""
-        return cast(Machine, await self.rpc.call("add", {"name": name, "reach": reach, "home": home, "client": client},
+        return cast(Machine, await self.rpc.call("add", {"name": name, "reach": reach, "home": home, "client": client, "used": used, "folders": folders},
                                                         timeout=timeout))
 
     async def remove(self, name: str, *, timeout: Optional[float] = None) -> bool:
@@ -435,15 +548,15 @@ class AsyncClient:
         return await self.rpc.feed("watch", {}, timeout=timeout)
 
     async def create(self, name: str, kind: str, fields: Dict[str, Any] = {}, folder: Optional[str] = None,
-                     to: Optional[str] = None, home: str = "~/.galaxia-node", *, timeout: Optional[float] = None
-                     ) -> Job:
+                     to: Optional[str] = None, home: str = "~/.galaxia-node", folders: Optional[Sequence[str]] = None,
+                     *, timeout: Optional[float] = None) -> Job:
         """A machine added by kind, as a job: a container started first (kind container, on `fields.on`: local or a
         machine listed), Python tested there (3.9 or newer), the folder `folder` of the home's machine copied in (to
         `to`, else <its home folder there>/<its name>; something there already: the job asks first -- `answer`), then
         the machine listed and its link watched coming up. `fields`, each kind's: ssh {host, user?, key?, port?}, gcloud
         {zone, instance, project}, container {image?, on?}, command {command}. Invalid: a name taken or not one, a kind
         or field not one, a folder not there."""
-        return cast(Job, await self.rpc.call("create", {"name": name, "kind": kind, "fields": fields, "folder": folder, "to": to, "home": home},
+        return cast(Job, await self.rpc.call("create", {"name": name, "kind": kind, "fields": fields, "folder": folder, "to": to, "home": home, "folders": folders},
                                                        timeout=timeout))
 
     async def delete(self, name: str, *, timeout: Optional[float] = None) -> Job:
@@ -512,6 +625,47 @@ class AsyncClient:
         from its first again; one being tried, or up: nothing done. Its State as it was asked; not_found where it is not
         listed."""
         return cast(State, await self.rpc.call("retry", {"name": name}, timeout=timeout))
+
+    async def instances(self, *, timeout: Optional[float] = None) -> List[Found]:
+        """(1.7) The Galaxia instances on each machine: its Galaxia folders looked through, reading only -- this home's
+        own machine here, each other one reachable over its link, a program its supervisor there runs once (python3
+        there); this home's own folders, and its clients' folder, looked through here too. One that can't be looked at
+        now says why (Found's `error`)."""
+        return cast(List[Found], await self.rpc.call("instances", {}, timeout=timeout))
+
+    async def use(self, name: str, *, timeout: Optional[float] = None) -> Machine:
+        """(1.7) Machine `name` used by this home as a client of its own from now on (Machine's `used`): the user's
+        'Start a client here'; its folder there marked so (node.json). not_found: it is not listed."""
+        return cast(Machine, await self.rpc.call("use", {"name": name}, timeout=timeout))
+
+    async def unuse(self, name: str, *, timeout: Optional[float] = None) -> Machine:
+        """(1.7) Machine `name` no longer used by this home as a client (what runs there runs on; nothing new is placed
+        there); its folder there marked so. not_found: it is not listed."""
+        return cast(Machine, await self.rpc.call("unuse", {"name": name}, timeout=timeout))
+
+    async def folders(self, name: str, folders: Optional[Sequence[str]] = None, *, timeout: Optional[float] = None
+                      ) -> List[str]:
+        """(1.7) Machine `name`'s Galaxia folders (`local`: this home's own machine's): as they are (`folders` null), or
+        said ([]: the defaults again) -> them. not_found: it is not listed."""
+        return cast(List[str], await self.rpc.call("folders", {"name": name, "folders": folders}, timeout=timeout))
+
+    async def starting(self, what: str, machine: str, path: Optional[str] = None, folder: Optional[str] = None,
+                       port: Optional[int] = None, *, timeout: Optional[float] = None) -> Dict[str, Any]:
+        """(1.7, DESIGN.md "Step 34") What starting it would run, running nothing -- for the user's confirmation: {what,
+        machine, folder, port, command}. `what`: server (a new server on `machine` -- here, a home at `folder` started
+        from this checkout; another, step 27's serve, its home `folder`), found (the server found stopped at `path` on
+        `machine`, started by its own galaxia), client (this machine a client of the server found running at `path` on
+        `machine`, in `folder`: `galaxia client connect --folder`). Invalid: why it can't (a folder holding another
+        Galaxia, a port in use here). not_found: no such machine."""
+        return cast(Dict[str, Any], await self.rpc.call("starting", {"what": what, "machine": machine, "path": path, "folder": folder, "port": port},
+                                                                    timeout=timeout))
+
+    async def start(self, what: str, machine: str, path: Optional[str] = None, folder: Optional[str] = None,
+                    port: Optional[int] = None, *, timeout: Optional[float] = None) -> Job:
+        """(1.7) It started (`starting`'s), as a job -- only ever the user's click, once confirmed; never from a look
+        (`instances`)."""
+        return cast(Job, await self.rpc.call("start", {"what": what, "machine": machine, "path": path, "folder": folder, "port": port},
+                                                      timeout=timeout))
 
     async def unlend(self, name: str, *, timeout: Optional[float] = None) -> Job:
         """(1.3) This machine taken back from the Galaxia home on machine `name`: at once, each command the way back

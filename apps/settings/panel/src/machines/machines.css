@@ -37,6 +37,145 @@
   color: var(--muted);
   font-size: var(--fs-meta);
 }
+/* (step 34) the servers, each a card -- its own row, then its clients below it, on a line down their left -- the one
+   whose page this is in the accent colour, tagged "this page" */
+.mc-servers {
+  display: grid;
+  gap: 14px;
+}
+.mc-server {
+  border: 1px solid var(--grid);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.mc-server.mc-this {
+  border-color: var(--s1);
+}
+.mc-server.mc-this > .mc-row {
+  background: color-mix(in srgb, var(--s1) 12%, transparent);
+}
+.mc-tag {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--s1);
+  color: #fff;
+  font-size: var(--fs-meta);
+}
+.mc-clients {
+  margin: 0 12px 10px 17px;
+  border-left: 2px solid var(--grid);
+}
+.mc-clients > .mc-row {
+  border-top: 0;
+  padding-left: 14px;
+}
+.mc-details {
+  margin-left: 18px;
+}
+.mc-details > summary {
+  color: var(--muted);
+  font-size: var(--fs-meta);
+  cursor: pointer;
+  width: max-content;
+}
+.mc-details > .mc-facts {
+  margin-left: 0;
+}
+/* (step 34) a machine's Details, closed to begin with: each fact under its own heading */
+.mc-more {
+  margin-left: 18px;
+}
+.mc-more > summary {
+  color: var(--muted);
+  font-size: var(--fs-meta);
+  cursor: pointer;
+  width: max-content;
+}
+.mc-dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 2px 10px;
+  margin: 4px 0 2px;
+  font-size: var(--fs-meta);
+}
+.mc-dl dt {
+  color: var(--muted);
+}
+.mc-dl dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+/* (step 34) Galaxias' head: Look again beside Start a new server; the folders looked through; each row's actions at its
+   right; a form of a start's fields, and what it runs, said before Start */
+.mc-again {
+  margin-left: 0;
+}
+.mc-head .mc-btn + .mc-again {
+  margin-left: 0;
+}
+.mc-looked-in {
+  display: grid;
+  gap: 2px;
+}
+.mc-looked-in h2 {
+  margin: 0 0 2px;
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  color: var(--muted);
+}
+.mc-looked-in .mc-folders {
+  margin-left: 0;
+}
+.mc-actions {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.mc-field {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.mc-field span {
+  color: var(--muted);
+  font-size: var(--fs-meta);
+}
+.mc-confirm code {
+  overflow-wrap: anywhere;
+}
+.mc-none {
+  padding: 8px 14px;
+}
+.mc-line a.mc-btn {
+  margin-left: auto;
+  text-decoration: none;
+}
+.mc-looked {
+  margin-left: 0;
+}
+.mc-unread {
+  color: var(--ink-2);
+  font-size: var(--fs-meta);
+}
+.mc-unread p,
+.mc-unread ul {
+  margin: 0;
+}
+/* (step 34) on each machine: whether this Galaxia uses it as a client, and its Galaxia folders (OnMachine.tsx) */
+.mc-use,
+.mc-folders {
+  margin-left: 18px;
+}
+.mc-use .mc-facts,
+.mc-folders .mc-facts {
+  margin-left: 0;
+}
+.mc-folders input {
+  flex: 1;
+  min-width: 260px;
+}
 .mc-error {
   padding: 7px 11px;
   border-radius: 8px;

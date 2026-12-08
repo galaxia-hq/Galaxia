@@ -149,7 +149,7 @@ async function machinesHome(page: Page) {
 const machinesPage = (page: Page) => settings(page).locator("#part-machines");
 const row = (page: Page, name: string) => machinesPage(page).locator(`.mc-row[data-machine="${name}"]`);
 
-test("Settings' Machines: This Mac first, each machine connected or since when, Remove only where Galaxia added it", async ({
+test("Settings' Machines: This Mac first, each machine connected or since when, Remove on each but This Mac", async ({
   page,
 }) => {
   await machinesHome(page);
@@ -162,12 +162,14 @@ test("Settings' Machines: This Mac first, each machine connected or since when, 
   await expect(row(page, "local")).toContainText("This Mac");
   await expect(row(page, "vm")).toContainText("a gcloud VM");
   await expect(row(page, "vm")).toContainText(/connected since/);
-  await expect(row(page, "vm")).toContainText("Python 3.11.2 on instance-1");
+  // (step 34) its Details, closed to begin with, each fact under its own heading
+  await row(page, "vm").locator("details.mc-more > summary").click();
+  await expect(row(page, "vm").locator(".mc-dl dt")).toContainText(["Host", "Python"]);
+  await expect(row(page, "vm").locator(".mc-dl dd").first()).toHaveText("instance-1");
   await expect(row(page, "vm").getByRole("button", { name: "Remove" })).toBeVisible();
   await expect(row(page, "box")).toContainText(/unreachable since/);
   await expect(row(page, "box")).toContainText("Connection refused");
-  await expect(row(page, "box")).toContainText("galaxia machines remove box");
-  await expect(row(page, "box").getByRole("button", { name: "Remove" })).toHaveCount(0);
+  await expect(row(page, "box").getByRole("button", { name: "Remove" })).toBeVisible(); // (step 34: on each one)
   await expect(row(page, "local").getByRole("button", { name: "Remove" })).toHaveCount(0);
 });
 
@@ -207,7 +209,7 @@ test("adding a container on a machine with a folder copied in: the job's steps, 
   await expect(job.locator(".mc-state")).toHaveText("done");
   expect(state.asked[1]).toEqual(["machines.answer", { job: "j1", choice: "other", folder: "/root/project-2" }]);
   await expect(row(page, "c2")).toContainText("a container on vm");
-  await expect(row(page, "c2")).toContainText("/work/project copied to /root/project-2");
+  await expect(row(page, "c2").locator(".mc-dl")).toContainText("/work/project → /root/project-2");
 
   // removed, asked first: its container goes with it
   await row(page, "c2").getByRole("button", { name: "Remove" }).click();

@@ -2068,6 +2068,8 @@ export interface components {
       there: string | null;
       /** @description (machines 1.6) a client of this home -- one that joined it: an agent's run can be placed on it (32.3d1) */
       client?: true;
+      /** @description (machines 1.7, step 34) added, and not used by this home as a client: nothing is placed there till the user starts a client there; absent: used */
+      used?: false;
     };
     /**
      * Opening

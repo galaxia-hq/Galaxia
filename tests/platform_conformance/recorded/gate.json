@@ -540,6 +540,10 @@
      "not_found",
      "layout.new_tab: no call a panel makes"
     ],
+    "layout.open_galaxia": [
+     "not_found",
+     "layout.open_galaxia: no call a panel makes"
+    ],
     "layout.panel_menu": [
      "not_found",
      "layout.panel_menu: no call a panel makes"
@@ -584,6 +588,14 @@
      "invalid",
      "machines.disconnect: name is required"
     ],
+    "machines.folders": [
+     "invalid",
+     "machines.folders: name is required"
+    ],
+    "machines.instances": [
+     "gone",
+     "nothing answers at <home>/run/machines.sock: connect ENOENT <home>/run/machines.sock"
+    ],
     "machines.jobs": [
      "gone",
      "nothing answers at <home>/run/machines.sock: connect ENOENT <home>/run/machines.sock"
@@ -604,6 +616,14 @@
      "gone",
      "nothing answers at <home>/run/machines.sock: connect ENOENT <home>/run/machines.sock"
     ],
+    "machines.start": [
+     "invalid",
+     "machines.start: what is required"
+    ],
+    "machines.starting": [
+     "invalid",
+     "machines.starting: what is required"
+    ],
     "machines.unlend": [
      "invalid",
      "machines.unlend: name is required"
@@ -611,6 +631,14 @@
     "machines.unserve": [
      "invalid",
      "machines.unserve: name is required"
+    ],
+    "machines.unuse": [
+     "invalid",
+     "machines.unuse: name is required"
+    ],
+    "machines.use": [
+     "invalid",
+     "machines.use: name is required"
     ],
     "notify.leave": [
      "not_found",

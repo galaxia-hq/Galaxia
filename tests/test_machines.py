@@ -105,10 +105,11 @@ class ClientMarkTest(unittest.TestCase):
     def test_galaxia_machines_add_takes_client_before_its_reach(self):
         from galaxia.cli import machines as cli
         self.assertEqual(cli._add_args(["m1", "--home", "/n", "--client", "--", "ssh", "m1", "python3"]),
-                         ("m1", "/n", ["ssh", "m1", "python3"], True))
+                         ("m1", "/n", ["ssh", "m1", "python3"], True, False))
         self.assertEqual(cli._add_args(["m1", "ssh", "m1", "--client"]), ("m1", store.DEFAULT_HOME,
-                                                                          ["ssh", "m1", "--client"], False),
+                                                                          ["ssh", "m1", "--client"], False, False),
                          "a reach's own words are its own")
+        self.assertEqual(cli._add_args(["m1", "--use", "ssh", "m1", "python3"])[4], True, "(1.7) used at once")
 
 
 class BundlePipesTest(unittest.TestCase):

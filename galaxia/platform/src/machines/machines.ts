@@ -35,6 +35,12 @@
 //     machines.lend {name, named?}    (27.3) this machine lent to that home: it reaches this machine back over the
 //                                     link, and runs apps (and commands) here -> its job
 //     machines.unlend {name}          taken back: what it runs here ended at once -> its job
+//     machines.instances              (step 34) the Galaxia instances found in each machine's Galaxia folders,
+//                                     reading only -> each machine's Found
+//     machines.use / unuse {name}     (step 34) a machine used as a client of this home from now on, or no longer
+//     machines.folders {name, folders?}  (step 34) a machine's Galaxia folders said (`local`: this one's)
+//     machines.starting / start {what, machine, path?, folder?, port?}  (step 34) what a start would run, said for
+//                                     the user's confirmation; it run, as a job
 //
 // What it keeps: the last state the service told of each machine (`watch`, followed again with backoff while the
 // service can't be reached: no machine but the home is reachable then), and the list, read again as a machine comes
@@ -44,7 +50,7 @@ import fs from "node:fs";
 import os from "node:os";
 import type { Answer, Bound } from "../interfaces/dispatch.ts";
 import { AppError } from "../interfaces/dispatch.ts";
-import { LOCAL, type MachineSeen, type MachinesOffered } from "../interfaces/machines.ts";
+import { LOCAL, notClient, type MachineSeen, type MachinesOffered } from "../interfaces/machines.ts";
 import type { MachinesCalls, PortForwarding, SupervisorCalls } from "../interfaces/services.ts";
 import { Home } from "../shared/home_folder.ts";
 import { connect, disconnect, type WindowsParts } from "./windows.ts";
@@ -127,8 +133,9 @@ export class Machines implements MachinesOffered {
           const s = state as Row;
           const name = String(s.name ?? "");
           if (!name) continue;
-          // one not listed yet (added), or listed no more (its last state says so: removed, by a job too): read again
-          if (!this.listed.has(name) || s.why === REMOVED) await this.readList();
+          // one not listed yet (added), or listed no more (its last state says so: removed, by a job too), or (1.7) its
+          // entry changed (used as a client, or no longer): read again
+          if (!this.listed.has(name) || s.why === REMOVED || s.relisted === true) await this.readList();
           if (this.listed.has(name)) this.states.set(name, s);
           this.tell(name);
         }
@@ -207,6 +214,8 @@ export class Machines implements MachinesOffered {
           there: s && typeof s.there === "string" ? s.there : null,
           ...(m.dialed === true ? { dialed: true as const } : {}),
           ...(m.client === true ? { client: true as const } : {}), // (1.6: one that joined this home -- 32.3d1)
+          ...(m.used === false ? { used: false as const } : {}), // (1.7: one added, no client of this home yet)
+          ...(Array.isArray(m.folders) ? { folders: m.folders.map(String) } : {}), // (1.7: its Galaxia folders said)
         };
       }),
     ];
@@ -240,6 +249,7 @@ export class Machines implements MachinesOffered {
   placeAt(name: string): { sup: SupervisorCalls; there: string; client: boolean } | { why: string } {
     const why = this.unreachable(name);
     const seen = this.list().find((x) => x.name === name);
+    if (seen?.used === false) return { why: notClient(name) };
     const sup = this.supervisor(name);
     if (why === null && seen?.there && sup) return { sup, there: seen.there, client: seen.client === true };
     return { why: why ?? `machine ${name} has said no folder yet` };
@@ -304,7 +314,7 @@ export class Machines implements MachinesOffered {
       },
       // the system tier's: the service's own work, passed through (its answers as it says them)
       "machines.create": (_c, a) =>
-        service("create", { name: a.name, kind: a.kind, ...given(a, "fields", "folder", "to", "home") }),
+        service("create", { name: a.name, kind: a.kind, ...given(a, "fields", "folder", "to", "home", "folders") }),
       "machines.delete": (_c, a) => service("delete", { name: a.name }),
       "machines.jobs": () => service("jobs", {}),
       "machines.answer": (_c, a) => service("answer", { job: a.job, choice: a.choice, ...given(a, "folder") }),
@@ -324,7 +334,23 @@ export class Machines implements MachinesOffered {
       "machines.disconnect": async (_c, a) => ({ closed: await disconnect(this.windows(service), String(a.name)) }),
       "machines.lend": (_c, a) => service("lend", { name: a.name, ...given(a, "named") }),
       "machines.unlend": (_c, a) => service("unlend", { name: a.name }),
+      "machines.instances": () => service("instances", {}),
+      "machines.use": async (_c, a) => this.relisted(String(a.name), await service("use", { name: a.name })),
+      "machines.unuse": async (_c, a) => this.relisted(String(a.name), await service("unuse", { name: a.name })),
+      "machines.folders": (_c, a) => service("folders", { name: a.name, ...given(a, "folders") }),
+      "machines.starting": (_c, a) =>
+        service("starting", { what: a.what, machine: a.machine, ...given(a, "path", "folder", "port") }),
+      "machines.start": (_c, a) =>
+        service("start", { what: a.what, machine: a.machine, ...given(a, "path", "folder", "port") }),
     };
+  }
+
+  /** (step 34) The list read again once machine `name`'s entry changed (used as a client, or no longer), and told --
+   * the home read's machines, the "+" -- before `got` is answered. */
+  private async relisted(name: string, got: unknown): Promise<unknown> {
+    await this.readList().catch(() => undefined);
+    this.tell(name);
+    return got;
   }
 
   /** What a window onto a main needs of it (windows.ts). */

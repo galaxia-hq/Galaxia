@@ -144,6 +144,13 @@ contextBridge.exposeInMainWorld("agApp", {
   closeWindow: () => ipcRenderer.send("ag:close-window"),
   // (29.5) the page drawn: what it starts with laid out, its panels in sight drawn (a window made out of sight shown now)
   windowDrawn: () => ipcRenderer.send("ag:window-drawn"),
+  // (step 34) a Galaxia page this machine serves -- the one folder `folder` serves (servers.ts's galaxiaAt): nothing
+  // else -- opened in a window of the app's own ("desktop") or in the user's browser ("browser") -> {opened, why?}
+  openGalaxia: (folder: unknown, where: unknown): Promise<{ opened: boolean; why?: string }> =>
+    ipcRenderer.invoke("ag:open-galaxia", { folder: String(folder ?? ""), where: String(where ?? "") }).then(
+      (got) => (got && typeof got === "object" ? (got as { opened: boolean; why?: string }) : { opened: false }),
+      () => ({ opened: false, why: "the desktop app could not open it" }),
+    ),
   // (29.2) something dragged that may end in a window of its own: its snapshot under the pointer out of the window, the
   // window loaded meanwhile (drag-out.ts) -> whether it is followed; and its drag over, after any window it opened
   dragOut: (spec: unknown, shot: unknown, hold: unknown, size: unknown, around: unknown): Promise<boolean> =>

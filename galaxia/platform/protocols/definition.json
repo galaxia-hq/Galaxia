@@ -1604,6 +1604,14 @@
       "stream": false,
       "doc": "where this browser starts things next, kept by the page for every start box of it (a new tab's page, the list's, the rail's): `place` picked or started in ({g, folder}: a group, and a folder of it or null for its top; {alone: true}: on its own), `harness` started on; either left out: kept as it was. Given back in layout.new_tab's `start`"
     },
+    "layout.open_galaxia": {
+      "where": "panel",
+      "params": {"folder": "string", "where": "string", "url?": "string"},
+      "returns": "object",
+      "capability": "manage_apps",
+      "stream": false,
+      "doc": "(step 34) a Galaxia page this machine serves opened -- `where` \"desktop\": in a window of the desktop app's own, the one folder `folder` serves (a home's, a client's: its address read there, no other); \"browser\": in the user's browser (outside the desktop app, `url` in a new tab, a page on 127.0.0.1 alone) -> {opened, why?}"
+    },
     "apps.watch": {
       "where": "both",
       "params": {"group": "string", "id": "string"},
@@ -1750,7 +1758,7 @@
     },
     "machines.create": {
       "where": "both",
-      "params": {"name": "string", "kind": "string", "fields?": "object", "folder?": "string", "to?": "string", "home?": "string"},
+      "params": {"name": "string", "kind": "string", "fields?": "object", "folder?": "string", "to?": "string", "home?": "string", "folders?": "array"},
       "returns": "object",
       "capability": "manage_apps",
       "stream": false,
@@ -1851,6 +1859,54 @@
       "capability": "manage_apps",
       "stream": false,
       "doc": "(Step 25's \"Trouble\") machine `name`'s link tried again now, where it is down and waits out its backoff (its backoff from its first again; one being tried, or up: nothing done) -> its state as the machines service had it when asked: {name, state, since, why, tries, said, hint, next, ...}"
+    },
+    "machines.instances": {
+      "where": "both",
+      "params": {},
+      "returns": "array",
+      "capability": "manage_apps",
+      "stream": false,
+      "doc": "(step 34) the Galaxia instances found on each machine, its Galaxia folders looked through, reading only (the machines service's `instances`): [{machine, folders, host, user, found: [{kind: server | client | node, path, running, ...}], said: [{folder, why}], error}]"
+    },
+    "machines.use": {
+      "where": "both",
+      "params": {"name": "string"},
+      "returns": "object",
+      "capability": "manage_apps",
+      "stream": false,
+      "doc": "(step 34) machine `name` used as a client of this home from now on: agents' commands and apps may be placed there -> it, as the machines service lists it"
+    },
+    "machines.unuse": {
+      "where": "both",
+      "params": {"name": "string"},
+      "returns": "object",
+      "capability": "manage_apps",
+      "stream": false,
+      "doc": "(step 34) machine `name` no longer used as a client of this home: nothing new is placed there; what runs there runs on -> it"
+    },
+    "machines.folders": {
+      "where": "both",
+      "params": {"name": "string", "folders?": "array"},
+      "returns": "array",
+      "capability": "manage_apps",
+      "stream": false,
+      "doc": "(step 34) machine `name`'s Galaxia folders (`local`: this one's): as they are (`folders` not given), or said ([]: the defaults, ~/.galaxia, ~/.galaxia-clients, ~/.galaxia-node*, again) -> them"
+    },
+    "machines.starting": {
+      "where": "both",
+      "params": {"what": "string", "machine": "string", "path?": "string", "folder?": "string", "port?": "integer"},
+      "returns": "object",
+      "capability": "manage_apps",
+      "stream": false,
+      "doc": "(step 34) what starting it would run, running nothing, for the user's confirmation: `what` server (a new one on `machine`, its home `folder`), found (the server found stopped at `path`), client (this machine a client of the server found at `path`, in `folder`) -> {what, machine, folder, port, command}"
+    },
+    "machines.start": {
+      "where": "both",
+      "params": {"what": "string", "machine": "string", "path?": "string", "folder?": "string", "port?": "integer"},
+      "returns": "object",
+      "capability": "manage_apps",
+      "stream": false,
+      "doc": "(step 34) it started, as machines.starting says it, as a job -- the user's click, once confirmed, alone -> its job"
     },
     "update.plan": {
       "where": "both",

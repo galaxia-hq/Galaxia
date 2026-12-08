@@ -548,7 +548,7 @@ export interface SystemMachines {
   create(
     name: string,
     kind: string,
-    options?: { fields?: JSONObject; folder?: string; to?: string; home?: string },
+    options?: { fields?: JSONObject; folder?: string; to?: string; home?: string; folders?: unknown[] },
   ): Promise<JSONObject>;
   /** (step 25) a machine added by kind removed, and what adding it made: its container (only one started for it, still carrying its label), or Galaxia's folder there where adding made it -> its job. Refused: one added otherwise (`galaxia machines remove` takes it off the list) (capability `manage_apps`) */
   delete(name: string): Promise<JSONObject>;
@@ -574,6 +574,26 @@ export interface SystemMachines {
   unlend(name: string): Promise<JSONObject>;
   /** (Step 25's "Trouble") machine `name`'s link tried again now, where it is down and waits out its backoff (its backoff from its first again; one being tried, or up: nothing done) -> its state as the machines service had it when asked: {name, state, since, why, tries, said, hint, next, ...} (capability `manage_apps`) */
   retry(name: string): Promise<JSONObject>;
+  /** (step 34) the Galaxia instances found on each machine, its Galaxia folders looked through, reading only (the machines service's `instances`): [{machine, folders, host, user, found: [{kind: server | client | node, path, running, ...}], said: [{folder, why}], error}] (capability `manage_apps`) */
+  instances(): Promise<unknown[]>;
+  /** (step 34) machine `name` used as a client of this home from now on: agents' commands and apps may be placed there -> it, as the machines service lists it (capability `manage_apps`) */
+  use(name: string): Promise<JSONObject>;
+  /** (step 34) machine `name` no longer used as a client of this home: nothing new is placed there; what runs there runs on -> it (capability `manage_apps`) */
+  unuse(name: string): Promise<JSONObject>;
+  /** (step 34) machine `name`'s Galaxia folders (`local`: this one's): as they are (`folders` not given), or said ([]: the defaults, ~/.galaxia, ~/.galaxia-clients, ~/.galaxia-node*, again) -> them (capability `manage_apps`) */
+  folders(name: string, options?: { folders?: unknown[] }): Promise<unknown[]>;
+  /** (step 34) what starting it would run, running nothing, for the user's confirmation: `what` server (a new one on `machine`, its home `folder`), found (the server found stopped at `path`), client (this machine a client of the server found at `path`, in `folder`) -> {what, machine, folder, port, command} (capability `manage_apps`) */
+  starting(
+    what: string,
+    machine: string,
+    options?: { path?: string; folder?: string; port?: number },
+  ): Promise<JSONObject>;
+  /** (step 34) it started, as machines.starting says it, as a job -- the user's click, once confirmed, alone -> its job (capability `manage_apps`) */
+  start(
+    what: string,
+    machine: string,
+    options?: { path?: string; folder?: string; port?: number },
+  ): Promise<JSONObject>;
 }
 
 /** The system tier's calls (`system.at(here)`), Galaxia's own apps' alone: `notify.*`. */

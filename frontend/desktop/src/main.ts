@@ -48,6 +48,7 @@ import {
   clientFolders,
   clientsRoot,
   clientWindows,
+  galaxiaAt,
   serverWindowAt as serverWindowIn,
   type ServerWindow,
 } from "./servers.ts";
@@ -631,6 +632,17 @@ ipcMain.on("ag:window-drawn", (event) => {
   if (!s) return;
   s.drawn = true;
   s.whenDrawn?.();
+});
+// (step 34) A page asking for a Galaxia page this machine serves -- the one folder `folder` serves, its address read
+// there (servers.ts's galaxiaAt): no address is taken from the page -- in a window of the app's own ("desktop") or in
+// the user's browser ("browser"). Any other: refused, saying why.
+ipcMain.handle("ag:open-galaxia", (_event, asked: unknown) => {
+  const a = (asked && typeof asked === "object" ? asked : {}) as { folder?: unknown; where?: unknown };
+  const at = typeof a.folder === "string" && a.folder ? galaxiaAt(a.folder) : null;
+  if (!at) return { opened: false, why: "not a Galaxia page this machine serves (no home or client running there)" };
+  if (a.where === "browser") void shell.openExternal(`${at.origin}/`);
+  else openWindow({ kind: "server", server: at });
+  return { opened: true };
 });
 // A page's own window asking to be closed: its last tab closed in it (its ×, Close Tab).
 ipcMain.on("ag:close-window", (event) => {

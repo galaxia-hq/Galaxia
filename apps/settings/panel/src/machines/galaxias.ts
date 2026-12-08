@@ -1,0 +1,296 @@
+// SETTINGS' GALAXIAS, as plain rules (DESIGN.md, step 34; GalaxiasPage.tsx draws them): the servers, each with its
+// clients below it -- this one first, the page's own, with the clients it uses (machines.list: each one `used`, or one
+// that connected itself, or lent); then each server found in a machine's Galaxia folders (machines.instances, read
+// only), with the clients found whose server it is (a full client's join, a node's node.json naming it); then those
+// found whose server wasn't. A node from before node.json is a backend-only client whose server isn't known: never
+// guessed. A node that is only a server's link there (node.json: no client) is no instance. Each instance said in one
+// line -- "on MACHINE · home path: PATH · state" -- and what runs on it (this one's clients: their agents and apps).
+import { actorTitle } from "@galaxia/ui/home/tasks";
+import type { Actor } from "@galaxia/ui/home/types";
+import { homeMachine, nameOf, stateOf } from "./model";
+import { LOCAL, type Found, type FoundOne, type Machine } from "./types";
+
+/** An instance as a row: its name, its kind, where it is, and what runs on it, in lines -- and what its buttons act on:
+ * what it is (this one; a client of this one's; a server, a client or a node found), the machine it was found on, its
+ * folder, whether that machine is this one, the port it last ran on, its page here (on this machine alone). */
+export interface InstanceRow {
+  key: string;
+  name: string;
+  kind: string;
+  where: string;
+  running: boolean;
+  page?: string | null;
+  lines: string[];
+  what: "this" | "client-of-this" | "server" | "client" | "node" | "none";
+  machine: string;
+  path: string | null;
+  here: boolean;
+  port?: number | null;
+  /** (a server's) found only by following a client's join: shown only once a client of it is found */
+  followed?: boolean;
+  /** (a client's) its server's state as found: running, stopped, or not found in the folders searched -- Open only
+   * where it isn't stopped (the user's: a server not running is started first) */
+  server?: "running" | "stopped" | "unknown";
+}
+
+/** A server's card: its row, its clients' rows, and (`note`) what is said below them. */
+export interface ServerCard {
+  key: string;
+  head: InstanceRow;
+  clients: InstanceRow[];
+  note: string;
+  mine: boolean;
+}
+
+/** What runs on an instance of this Galaxia's (its machine's name `local` for this one): the agents whose runs are
+ * there, the agents whose commands run there, the user's app instances open there. */
+export interface Here {
+  runs: string[];
+  commands: string[];
+  apps: string[];
+}
+
+/** What runs on each of this Galaxia's instances, by machine name: of the home's open agents (each run's `machine`: a
+ * client, else this one) and open instances (each its `machine`; an executor's: the agent whose commands run there) --
+ * the user's apps only, Galaxia's own (first-party, or in a slot other than a panel) said nowhere. */
+export function hereOf(
+  home: {
+    instances?: Record<string, { app: string; machine?: string; agent?: string }> | null;
+    gatherers?: { name: string; agents: Actor[] }[];
+  },
+  apps: { name: string; label?: string; executor?: boolean; first_party?: boolean; slot?: string }[],
+): Record<string, Here> {
+  const out: Record<string, Here> = {};
+  const at = (name: string): Here => (out[name] ??= { runs: [], commands: [], apps: [] });
+  const named = new Map<string, string>();
+  for (const g of home.gatherers || [])
+    for (const a of g.agents) {
+      named.set(a.channel, actorTitle(a));
+      if (a.status !== "closed") at(a.session?.machine || LOCAL).runs.push(actorTitle(a));
+    }
+  const known = new Map(apps.map((a) => [a.name, a]));
+  const counts = new Map<string, Map<string, number>>();
+  for (const i of Object.values(home.instances || {})) {
+    const app = known.get(i.app);
+    const where = i.machine || LOCAL;
+    if (app?.executor) {
+      if (i.agent) at(where).commands.push(named.get(i.agent) ?? i.agent);
+      continue;
+    }
+    if (app?.first_party || (app?.slot && app.slot !== "panel")) continue;
+    const per = counts.get(where) ?? new Map<string, number>();
+    counts.set(where, per);
+    const label = app?.label || i.app;
+    per.set(label, (per.get(label) ?? 0) + 1);
+  }
+  for (const [where, per] of counts)
+    at(where).apps = [...per].sort(([x], [y]) => x.localeCompare(y)).map(([l, n]) => (n > 1 ? `${l} ×${n}` : l));
+  return out;
+}
+
+/** Names in a line: three, then how many more. */
+export const named = (names: string[]): string =>
+  names.slice(0, 3).join(", ") + (names.length > 3 ? ` and ${names.length - 3} more` : "");
+
+/** What runs on an instance, in lines -- or that none does. */
+export function hereSaid(h: Here | undefined): string[] {
+  const out: string[] = [];
+  if (h?.runs.length) out.push(`Agents running here: ${named(h.runs)}`);
+  const others = (h?.commands ?? []).filter((a) => !h?.runs.includes(a));
+  if (others.length) out.push(`Runs the commands of: ${named(others)}`);
+  if (h?.apps.length) out.push(`Apps open here: ${named(h.apps)}`);
+  return out.length ? out : ["No agent or app runs here"];
+}
+
+const line = (machine: string, path: string | null | undefined, state: string): string =>
+  [`on ${machine}`, path ? `home path: ${path}` : "", state].filter(Boolean).join(" · ");
+
+/** The machine a found instance is on, by name: this one's as the page calls it, another's host (else its name). */
+function machineOf(f: Found, all: Machine[]): string {
+  if (f.machine === LOCAL) return homeMachine(all);
+  return f.host || f.machine;
+}
+
+/** The kind of a client of this Galaxia's, in a few words. */
+export function clientKind(m: Machine): string {
+  if (m.client) return "a full client";
+  if (m.dialed) return "a backend-only client, lent to this Galaxia";
+  return "a backend-only client";
+}
+
+/** The servers, each with its clients (module doc). `found` null: not looked yet -- this one alone. */
+export function cards(all: Machine[], found: Found[] | null, here: Record<string, Here>): ServerCard[] {
+  const local = all.find((m) => m.local);
+  const me = found?.flatMap((f) => f.found).find((x) => x.kind === "server" && x.this);
+  const myId = me?.id ?? null;
+  const clients = all.filter((m) => !m.local && m.listed && (m.used !== false || m.dialed));
+  const mine: ServerCard = {
+    key: "this",
+    mine: true,
+    head: {
+      key: LOCAL,
+      name: "This Galaxia",
+      kind: "the server",
+      where: line(homeMachine(all), local?.there ?? local?.home, "running"),
+      running: true,
+      lines: hereSaid(here[LOCAL]),
+      what: "this",
+      machine: LOCAL,
+      path: local?.there ?? null,
+      here: true,
+    },
+    clients: clients.map((m) => ({
+      key: m.name,
+      name: m.name,
+      kind: clientKind(m),
+      where: line(m.hostname || (m.dialed ? "its own machine" : m.name), m.there ?? m.home, stateOf(m)),
+      running: m.state === "reachable",
+      lines: hereSaid(here[m.name]),
+      what: m.dialed ? ("none" as const) : ("client-of-this" as const),
+      machine: m.name,
+      path: m.there ?? null,
+      here: false,
+    })),
+    note: clients.length
+      ? ""
+      : "No client yet: start one on a machine in Machines, or connect one from its own machine.",
+  };
+  const out: ServerCard[] = [mine];
+  if (!found) return out;
+  const servers = new Map<string, ServerCard>(); // by id (else its machine and path)
+  const unfound = new Map<string, ServerCard>(); // by what its clients call it
+  const card = (map: Map<string, ServerCard>, key: string, head: InstanceRow, note: string): ServerCard => {
+    let got = map.get(key);
+    if (!got) map.set(key, (got = { key, head, clients: [], note, mine: false }));
+    return got;
+  };
+  for (const f of found)
+    for (const s of f.found)
+      if (s.kind === "server" && !s.this)
+        card(
+          servers,
+          s.id || `${f.machine}:${s.path}`,
+          {
+            key: `${f.machine}:${s.path}`,
+            name: `Server on ${f.machine === LOCAL ? nameOf(local ?? { name: LOCAL }) : f.machine}`,
+            kind: "a server",
+            where: line(machineOf(f, all), s.path, s.running ? "running" : "stopped"),
+            running: s.running,
+            page: s.running && f.machine === LOCAL ? s.address : null, // (an address there: reached only there)
+            lines: [],
+            what: "server",
+            machine: f.machine,
+            path: s.path,
+            here: f.machine === LOCAL,
+            port: s.port ?? null,
+            ...(s.followed ? { followed: true } : {}),
+          },
+          "",
+        );
+  const clientRow = (f: Found, c: FoundOne, kind: string, server: InstanceRow["server"]): InstanceRow => ({
+    key: `${f.machine}:${c.path}`,
+    name: c.as || c.mark?.as || c.path.split("/").pop() || c.path,
+    kind,
+    where: line(machineOf(f, all), c.path, c.running ? "running" : "stopped"),
+    running: c.running,
+    page: f.machine === LOCAL ? (c.page ?? null) : null,
+    lines: [],
+    what: c.kind === "client" ? "client" : "node",
+    machine: f.machine,
+    path: c.path,
+    here: f.machine === LOCAL,
+    server,
+  });
+  /** The card of a server its client names but no folder searched holds: what its client's join says of it. */
+  const unfoundHead = (key: string, name: string, f: Found, home: string | null | undefined): InstanceRow => ({
+    key,
+    name,
+    kind: "not found in the folders searched",
+    where: home ? `home path: ${home}, as its client joined it` : "",
+    running: false,
+    lines: [],
+    what: "none",
+    machine: f.machine,
+    path: null,
+    here: false,
+  });
+  const unfoundNote = "Add its folder to the folders searched to see its state and its other clients";
+  for (const f of found)
+    for (const c of f.found) {
+      if (c.kind === "client") {
+        if (myId && c.server_id === myId) continue; // (this one's: listed above)
+        // its server by id; a server with none (before step 34): the one its join names -- its home folder there, and
+        // its machine by the name this one reaches it by, or the port it joined it on (a machine this one names
+        // otherwise: This Mac's "local")
+        const at =
+          (c.server_id ? servers.get(c.server_id) : undefined) ??
+          [...servers.values()].find(
+            (x) =>
+              !!c.server_home &&
+              x.head.path === c.server_home &&
+              (x.head.machine === c.server || (!!c.server_port && x.head.port === c.server_port)),
+          );
+        const row = clientRow(f, c, "a full client", at ? (at.head.running ? "running" : "stopped") : "unknown");
+        if (at) at.clients.push(row);
+        else
+          card(
+            unfound,
+            `client:${c.server}`,
+            unfoundHead(`unfound:${c.server}`, `Server ${c.server ?? "unnamed"}`, f, c.server_home),
+            unfoundNote,
+          ).clients.push(row);
+      } else if (c.kind === "node") {
+        if (c.mine || (myId && c.mark?.server?.id === myId)) continue; // (this one's: listed above)
+        if (c.mark && c.mark.client !== true) continue; // (only a server's link there: no instance)
+        const id = c.mark?.server?.id;
+        const at = id ? servers.get(id) : undefined;
+        const row = clientRow(
+          f,
+          c,
+          c.mark ? "a backend-only client" : "a backend-only client whose server isn't known",
+          at ? (at.head.running ? "running" : "stopped") : "unknown",
+        );
+        if (at) at.clients.push(row);
+        else if (id)
+          card(
+            unfound,
+            `node:${id}`,
+            unfoundHead(`unfound:${id}`, "A server", f, c.mark?.server?.home),
+            unfoundNote,
+          ).clients.push(row);
+        else
+          card(
+            unfound,
+            "unknown",
+            {
+              key: "unknown",
+              name: "Server not known",
+              kind: "from before Galaxia marked its folders",
+              where: "",
+              running: false,
+              lines: [],
+              what: "none",
+              machine: f.machine,
+              path: null,
+              here: false,
+            },
+            "Their server can't be told from their folders",
+          ).clients.push(row);
+      }
+    }
+  // (a server found only by following a join that turned out another's: not shown)
+  const shown = [...servers.values()].filter((c) => !c.head.followed || c.clients.length);
+  for (const c of shown) if (!c.clients.length) c.note = "No client of it in the folders searched";
+  return [...out, ...shown, ...unfound.values()];
+}
+
+/** What a look couldn't do, in lines: a machine it couldn't look at, and why; a folder it couldn't read. */
+export function unread(found: Found[] | null, all: Machine[]): string[] {
+  const out: string[] = [];
+  for (const f of found || []) {
+    const name = f.machine === LOCAL ? nameOf(all.find((m) => m.local) ?? { name: LOCAL }) : f.machine;
+    if (f.error) out.push(`${name}: ${f.error}`);
+    for (const s of f.said) if (s.why.startsWith("couldn't")) out.push(`${name}: ${s.folder}: ${s.why}`);
+  }
+  return out;
+}

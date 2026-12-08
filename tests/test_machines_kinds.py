@@ -75,8 +75,9 @@ class FakeMachines:
     def listed(self):
         return {n: dict(m) for n, m in self.machines.items()}
 
-    def add(self, name, reach, home):
+    def add(self, name, reach, home, used=None, folders=None):
         self.calls.append(("add", name, list(reach), home))
+        self.used_said = {**getattr(self, "used_said", {}), name: used}   # (1.7: what the add said of `used`)
         self.machines[name] = {"name": name, "reach": list(reach), "home": home, "state": "reachable",
                                "there": f"/root/{home.lstrip('~/')}", "python": [3, 11, 2], "machine": "box"}
         return self.machines[name]
@@ -445,6 +446,8 @@ class FolderThereTest(Case):
         self.assertEqual(job["state"], "done", job)
         self.assertEqual(self.copies(), [f"mkdir -p '{self.dest}' && tar -x -C '{self.dest}'"])
         self.assertFalse([s for s in job["steps"] if s["text"].startswith("Asking")])
+        # (1.7, the user's: adding a machine does nothing else) added by kind as no client of this home
+        self.assertEqual(list(self.machines.used_said.values()), [False])
 
 
 class CarriedOverTest(unittest.TestCase):

@@ -4,7 +4,7 @@ is shown here through a window.
 
     galaxia client [list]          each client on this machine: its server, whether it runs, its page
     galaxia client connect SERVER [--as NAME] [--home DIR] [--code DIR] [--there DIR] [--no-window]
-                          [--endpoints | --no-endpoints] [REACH...]
+                          [--endpoints | --no-endpoints] [--folder DIR] [REACH...]
                                    this machine a client of the Galaxia home running on SERVER: its folder
                                    (~/.galaxia-clients/SERVER) made, its supervisor started with only its machines
                                    service, SERVER listed there with REACH (the command that runs a Python 3 on it, as
@@ -17,6 +17,9 @@ is shown here through a window.
                                    agent API served at endpoints here, carried over the link, for the agents it runs
                                    here -- any process of yours here may use them (the link is trusted as your own
                                    machine is); --no-endpoints: none, and no agent runs here. Kept once chosen
+                                   --folder DIR (step 34): its folder DIR, not ~/.galaxia-clients/SERVER -- refused
+                                   where DIR holds another Galaxia (a home, another server's client, a node) -- linked
+                                   as ~/.galaxia-clients/SERVER, where every `galaxia client` command finds it
     galaxia client stop SERVER     the window stopped, this machine taken back from the home there (it lists it no
                                    more; what it ran here ends), the client's supervisor stopped; its folder kept
     galaxia client restart [SERVER...] [--changed]
@@ -118,7 +121,7 @@ def _stopped(folder: str, name: str) -> None:
 
 def connect(server: str, reach: List[str], as_name: Optional[str], home: Optional[str], code: Optional[str],
             there: Optional[str], under: Optional[str] = None, window: bool = True,
-            endpoints: Optional[bool] = None) -> int:
+            endpoints: Optional[bool] = None, folder_at: Optional[str] = None) -> int:
     from galaxia.core.clients import supervisor as sv
     from galaxia.core.machines import servers, store
     from galaxia.utils import rpc
@@ -129,6 +132,12 @@ def connect(server: str, reach: List[str], as_name: Optional[str], home: Optiona
         say(str(exc))
         return 1
     folder = C.folder_of(server, under)
+    if folder_at:                                       # (step 34: in the folder named, linked where it is looked for)
+        try:
+            folder = C.placed(server, folder_at, under)
+        except (ValueError, OSError) as exc:
+            say(str(exc))
+            return 1
     had = C.mark(folder)
     if os.path.isfile(os.path.join(folder, "log.db")):
         say(f"{folder} is a home, not a client's folder")
@@ -414,6 +423,8 @@ def _main(argv: List[str]) -> int:
         ap.add_argument("--home", default=None, help="the Galaxia home there (~/.galaxia)")
         ap.add_argument("--code", default=None, help="Galaxia's folder there, where its home's own galaxia says none")
         ap.add_argument("--there", default=None, help="this client's Galaxia folder there (~/.galaxia-node-<as>)")
+        ap.add_argument("--folder", default=None, help="(step 34) this client's own folder here (else "
+                        "~/.galaxia-clients/<server>): one holding no other Galaxia; linked there")
         ap.add_argument("--no-window", action="store_true", help="no window onto its page here: only what the "
                         "server places here runs (a client nobody looks at: a container)")
         ap.add_argument("--endpoints", dest="endpoints", action="store_true", default=None,
@@ -424,7 +435,7 @@ def _main(argv: List[str]) -> int:
         mine, reach = _split(words[1:])
         args = ap.parse_args(mine)
         return connect(args.server, reach, args.as_name, args.home, args.code, args.there, window=not args.no_window,
-                       endpoints=args.endpoints)
+                       endpoints=args.endpoints, folder_at=args.folder)
     ap = argparse.ArgumentParser(prog="galaxia client", description="This machine a client of a Galaxia server "
                                  "(DESIGN.md, Step 32).")
     sub = ap.add_subparsers(dest="command")
@@ -443,7 +454,7 @@ def _main(argv: List[str]) -> int:
     if args.command == "restart":
         return restart(args.servers, args.changed)
     if args.command == "connect":
-        say("connect SERVER [--as NAME] [--home DIR] [--code DIR] [--there DIR] REACH...")
+        say("connect SERVER [--as NAME] [--home DIR] [--code DIR] [--there DIR] [--folder DIR] REACH...")
         return 1
     return listed()
 
@@ -459,7 +470,7 @@ def _split(words: List[str]) -> "tuple[List[str], List[str]]":
             mine.append(w)
             i += 1
             continue
-        if name in ("--as", "--home", "--code", "--there"):
+        if name in ("--as", "--home", "--code", "--there", "--folder"):
             if "=" in w:
                 mine.append(w)
                 i += 1

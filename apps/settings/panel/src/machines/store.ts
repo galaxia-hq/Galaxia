@@ -9,14 +9,23 @@
 import { create } from "zustand";
 import { galaxia } from "../galaxia";
 import { brief, DIAGNOSE, fieldsOf, startOf, type HomeRead } from "./diagnose";
+import { hereOf, type Here } from "./galaxias";
 import { createArgs, machinesOf, runningOn, troubled, type Kind } from "./model";
-import type { Details, Job, Listed, Machine, Server } from "./types";
+import type { Details, Found, Job, Listed, Machine, Server } from "./types";
 
 interface MachinesState {
   machines: Machine[] | null;
   jobs: Job[];
   /** (step 27) the Galaxia homes started on machines, by machine: read apart (each asked there), never waited on */
   servers: Record<string, Server>;
+  /** (step 34) the instances found in each machine's Galaxia folders (machines.instances), as last looked; null: not
+   * looked yet, or a platform that can't say; `looking`: a look under way */
+  found: Found[] | null;
+  looking: boolean;
+  /** (step 34) this machine's Galaxia folders, as kept (machines.folders "local"); null: not read */
+  localFolders: string[] | null;
+  /** (step 34) what runs on each of this Galaxia's instances (galaxias.ts's hereOf), as last read */
+  here: Record<string, Here>;
   /** why they couldn't be read, or what was just refused */
   error: string;
   /** the add form shown */
@@ -32,6 +41,10 @@ export const useMachines = create<MachinesState>()(() => ({
   machines: null,
   jobs: [],
   servers: {},
+  found: null,
+  looking: false,
+  localFolders: null,
+  here: {},
   error: "",
   adding: false,
   opened: null,
@@ -55,15 +68,17 @@ const said = (e: unknown): string => String((e as Error)?.message || e);
 export async function load(): Promise<void> {
   const g = galaxia();
   void loadServers();
+  void loadLocalFolders();
   try {
-    const [listed, details, jobs, running] = await Promise.all([
+    const [listed, details, jobs, { running, here }] = await Promise.all([
       g.machines.list() as Promise<unknown> as Promise<Listed[]>,
       g.system.machines.details() as Promise<unknown> as Promise<Details[]>,
       g.system.machines.jobs() as Promise<unknown> as Promise<Job[]>,
       agentsRunning(),
     ]);
     const machines = machinesOf(listed || [], details || [], running);
-    set({ machines, jobs: jobs || [] });
+    set({ machines, jobs: jobs || [], here });
+    startsDone(jobs || []);
     if ((jobs || []).some((j) => j.state === "running")) watch();
     else if (machines.some(troubled)) watch(TROUBLE_WATCH);
   } catch (e) {
@@ -71,19 +86,20 @@ export async function load(): Promise<void> {
   }
 }
 
-/** The agents running on each machine (model.ts's runningOn), read now; none known where they can't be read. */
-async function agentsRunning(): Promise<Record<string, string[]>> {
+/** The agents running on each machine (model.ts's runningOn), and (step 34) what runs on each of this Galaxia's
+ * instances (galaxias.ts's hereOf), read now; none known where they can't be read. */
+async function agentsRunning(): Promise<{ running: Record<string, string[]>; here: Record<string, Here> }> {
   const g = galaxia();
   try {
     const [home, found] = await Promise.all([
       g.system.home.read({ topics: ["instances", "gatherers"] }) as Promise<unknown> as Promise<
-        Parameters<typeof runningOn>[0]
+        Parameters<typeof runningOn>[0] & Parameters<typeof hereOf>[0]
       >,
-      g.system.apps.list() as Promise<unknown> as Promise<{ apps?: Parameters<typeof runningOn>[1] }>,
+      g.system.apps.list() as Promise<unknown> as Promise<{ apps?: Parameters<typeof hereOf>[1] }>,
     ]);
-    return runningOn(home || {}, found?.apps || []);
+    return { running: runningOn(home || {}, found?.apps || []), here: hereOf(home || {}, found?.apps || []) };
   } catch {
-    return {};
+    return { running: {}, here: {} };
   }
 }
 
@@ -195,10 +211,12 @@ export async function add(kind: Kind, values: Record<string, string>): Promise<b
   }
 }
 
-/** A machine Galaxia added removed, with what adding it made: its job started. */
-export async function remove(name: string): Promise<void> {
+/** A machine removed: one Galaxia added by kind, with what adding it made (its job started); (step 34) any other, no
+ * longer reached (machines.remove), nothing on it taken away. */
+export async function remove(name: string, made = true): Promise<void> {
   try {
-    await galaxia().system.machines.delete(name);
+    if (made) await galaxia().system.machines.delete(name);
+    else await galaxia().machines.remove(name);
     set({ error: "" });
   } catch (e) {
     set({ error: `Couldn't remove ${name}: ${said(e)}` });
@@ -273,3 +291,123 @@ export async function diagnose(name: string): Promise<void> {
 
 /** The add form shown, or closed. */
 export const openForm = (on: boolean): void => set({ adding: on, error: "" });
+
+// ---- (step 34) Galaxias: the instances found, and the machines this home uses as clients
+
+/** Each machine's Galaxia folders looked through now (machines.instances: reading only, which may take seconds a
+ * machine); a platform without the call: none shown. */
+export async function look(): Promise<void> {
+  if (useMachines.getState().looking) return;
+  set({ looking: true });
+  try {
+    const got = (await galaxia().system.machines.instances()) as unknown as Found[];
+    set({ found: Array.isArray(got) ? got : null, looking: false });
+  } catch (e) {
+    set({ looking: false, error: `Couldn't look for Galaxias: ${said(e)}` });
+  }
+}
+
+/** Machine `name` used by this home as a client from now on, or no longer (machines.use / unuse). Refused: said. */
+export async function use(name: string, used: boolean): Promise<void> {
+  try {
+    await (used ? galaxia().system.machines.use(name) : galaxia().system.machines.unuse(name));
+    set({ error: "" });
+  } catch (e) {
+    set({ error: `Couldn't ${used ? "start a client on" : "stop the client on"} ${name}: ${said(e)}` });
+  }
+  await load();
+}
+
+/** Machine `name`'s Galaxia folders said (none: the defaults again); `local`: this one's. Refused: said. */
+export async function setFolders(name: string, folders: string[]): Promise<void> {
+  try {
+    await galaxia().system.machines.folders(name, { folders });
+    set({ error: "" });
+  } catch (e) {
+    set({ error: `Couldn't keep ${name}'s Galaxia folders: ${said(e)}` });
+  }
+  await load();
+}
+
+/** This machine's Galaxia folders, as kept, read apart; a platform that can't say: none shown (the defaults). */
+async function loadLocalFolders(): Promise<void> {
+  try {
+    const got = (await galaxia().system.machines.folders("local", {})) as unknown as string[];
+    set({ localFolders: Array.isArray(got) ? got : null });
+  } catch {
+    // (the defaults shown)
+  }
+}
+
+// ---- (step 34) the starts asked on Galaxias: what each runs said first, then started -- only on the user's click
+
+/** A start asked: a new server on `machine` (its home `folder`), the server found stopped at `path`, or this machine a
+ * client of the server found at `path` (in `folder`). */
+export interface StartAsk {
+  what: "server" | "found" | "client";
+  machine: string;
+  path?: string;
+  folder?: string;
+  port?: number;
+}
+/** What it would run, for the confirmation (machines.starting): the machine, the folder, the port, the exact command. */
+export interface Planned {
+  what: string;
+  machine: string;
+  folder: string;
+  port: number | null;
+  command: string;
+}
+
+const startOptions = (a: StartAsk) => ({
+  ...(a.path ? { path: a.path } : {}),
+  ...(a.folder ? { folder: a.folder } : {}),
+  ...(a.port ? { port: a.port } : {}),
+});
+
+/** What starting it would run, running nothing; refused: said, and null. */
+export async function plan(a: StartAsk): Promise<Planned | null> {
+  try {
+    const got = (await galaxia().system.machines.starting(a.what, a.machine, startOptions(a))) as unknown as Planned;
+    set({ error: "" });
+    return got;
+  } catch (e) {
+    set({ error: `Can't start it: ${said(e)}` });
+    return null;
+  }
+}
+
+let started = false;
+/** It started, as planned and confirmed (machines.start): its job followed; once done, the folders looked at again. */
+export async function begin(a: StartAsk): Promise<void> {
+  try {
+    await galaxia().system.machines.start(a.what, a.machine, startOptions(a));
+    set({ error: "" });
+    started = true;
+  } catch (e) {
+    set({ error: `Couldn't start it: ${said(e)}` });
+  }
+  await load();
+}
+
+/** (load's) A start done since it was asked: the folders looked through again, to show what it made. */
+function startsDone(jobs: Job[]): void {
+  if (started && !jobs.some((j) => j.state === "running")) {
+    started = false;
+    void look();
+  }
+}
+
+/** A Galaxia page this machine serves opened (layout.open_galaxia): the one `folder` serves, in the desktop app or the
+ * browser (`url` in a browser's new tab). Refused: said. */
+export async function openGalaxia(folder: string, where: "desktop" | "browser", url: string | null): Promise<void> {
+  try {
+    const got = (await galaxia().system.layout.openGalaxia(folder, where, url ? { url } : {})) as unknown as {
+      opened?: boolean;
+      why?: string;
+    };
+    set({ error: got.opened ? "" : `Couldn't open it: ${got.why || "refused"}` });
+  } catch (e) {
+    set({ error: `Couldn't open it: ${said(e)}` });
+  }
+}

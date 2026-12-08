@@ -19,6 +19,13 @@ export interface Listed {
   /** (step 32.1) a client that dialed in (`galaxia client connect` there), reached back over its own link; absent
    * for a machine this home reaches itself */
   dialed?: boolean;
+  /** (machines 1.6) a full client of this home: one that joined it, a Galaxia of its own there (step 32.3d1) */
+  client?: boolean;
+  /** (machines 1.7, step 34) false: added, and not used by this home as a client -- nothing placed there until the
+   * user starts a client there; absent: used (every one listed before 1.7, one that joined, one lent) */
+  used?: boolean;
+  /** (machines 1.7) its Galaxia folders, looked through for instances (none said: FOLDERS) */
+  folders?: string[];
 }
 
 /** What is known of a machine (machines.details): each one listed, and each added by kind and listed no more. */
@@ -64,7 +71,7 @@ export interface Asking {
 /** An add or a remove -- or (step 27) a Galaxia home started or stopped on a machine -- as it goes. */
 export interface Job {
   id: string;
-  what: "add" | "remove" | "serve" | "unserve";
+  what: "add" | "remove" | "serve" | "unserve" | "start" | "lend" | "unlend" | "join";
   machine: string;
   title: string;
   state: "running" | "done" | "failed";
@@ -107,4 +114,51 @@ export interface Server {
   commit: string | null;
   /** (step 27.3) the name this machine is listed by in that home while it is lent to it; absent or null: not lent */
   lent?: string | null;
+}
+
+/** (step 34) The folders looked through on a machine for instances where none are said (the machines service's). */
+export const FOLDERS = ["~/.galaxia", "~/.galaxia-clients", "~/.galaxia-node*"];
+
+/** (step 34) An instance found in a machine's Galaxia folders (machines.instances; probe.py's, reading only). */
+export interface FoundOne {
+  kind: "server" | "client" | "node";
+  path: string;
+  running: boolean;
+  /** a server's id (its id.json), where it has one */
+  id?: string | null;
+  /** a server's address there, while it runs, and the port it last ran on */
+  address?: string | null;
+  port?: number | null;
+  /** a client's server, as the client names it, the name it is listed by there, its page here while it runs, and its
+   * server's id and home there where its join said them */
+  server?: string | null;
+  as?: string | null;
+  started?: number | null;
+  page?: string | null;
+  server_id?: string | null;
+  server_home?: string | null;
+  /** (a client's) the port its server ran on as it joined -- a server with no id told by it */
+  server_port?: number | null;
+  /** (a server's) found only by looking at the home folder a client found names for its server (the user's) */
+  followed?: boolean;
+  /** a node's node.json, as its server wrote it: whose it is and whether it is a client; null: one from before node.json,
+   * its server not known */
+  mark?: { server?: { id?: string; home?: string }; as?: string; client?: boolean } | null;
+  /** this home itself (a server found here at its folder); this home's own folder on a machine (a node) */
+  this?: boolean;
+  mine?: boolean;
+}
+
+/** (step 34) A machine's Galaxia folders looked through: what was found, what couldn't be read or held nothing, or why it
+ * couldn't be looked at now. */
+export interface Found {
+  machine: string;
+  folders: string[];
+  host: string | null;
+  user: string | null;
+  found: FoundOne[];
+  said: { folder: string; why: string }[];
+  error: string | null;
+  /** (the user's) the home folders found clients name for their servers, looked through here too */
+  followed?: string[];
 }

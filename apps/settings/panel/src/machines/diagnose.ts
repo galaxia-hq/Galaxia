@@ -44,7 +44,7 @@ export function brief(m: Machine, all: Machine[], now = new Date()): string {
   const reach = m.reach.join(" ");
   const log = logOf(m, all);
   const known = [
-    `- What it is: ${kindOf(m, all)}${m.hostname ? ` (${m.hostname})` : ""}.`,
+    `- What it is: ${kindOf(m, all) || "a machine Galaxia reaches by a command"}${m.hostname ? ` (${m.hostname})` : ""}.`,
     reach ? `- How Galaxia reaches it: \`${reach}\` -- a command that runs Python 3 there.` : "",
     `- Its Galaxia folder there: ${m.home || "~/.galaxia-node"}.`,
     `- Unreachable${m.since ? ` since ${when(m.since, now)}` : ""}${m.tries ? ` (${m.tries} tries so far)` : ""}.` +

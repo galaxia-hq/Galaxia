@@ -157,6 +157,43 @@ describe("the page's answers to the system tier's calls of the page's", () => {
     ]);
   });
 
+  it("(step 34) open a Galaxia page this machine serves: through the desktop app, else a loopback page in a tab", async () => {
+    const p = pane(app({ capabilities: { manage_apps: true } }));
+    const opened: unknown[] = [];
+    const open = vi.spyOn(window, "open").mockImplementation((...a: unknown[]) => (opened.push(a), null));
+    try {
+      // in a browser: a page on 127.0.0.1 alone, in a new tab; the desktop app's window asked for, said
+      expect(
+        await SHELL["layout.open_galaxia"](p, { folder: "/g", where: "browser", url: "http://127.0.0.1:4300" }),
+      ).toEqual({ opened: true });
+      expect(opened).toEqual([["http://127.0.0.1:4300", "_blank", "noopener"]]);
+      for (const url of ["http://10.0.0.5:4200", "https://example.com", "javascript:alert(1)", ""])
+        expect(await SHELL["layout.open_galaxia"](p, { folder: "/g", where: "browser", url }), url).toEqual({
+          opened: false,
+          why: "not a Galaxia page this machine serves",
+        });
+      expect(
+        (await SHELL["layout.open_galaxia"](p, { folder: "/g", where: "desktop", url: "http://127.0.0.1:4300" })) as {
+          opened: boolean;
+        },
+      ).toMatchObject({ opened: false });
+      expect(opened).toHaveLength(1);
+      // in the desktop app: the folder handed to it (it reads the address there), nothing opened by the page
+      const asked: unknown[] = [];
+      (window as unknown as { agApp: unknown }).agApp = {
+        openGalaxia: async (f: string, w: string) => (asked.push([f, w]), { opened: true }),
+      };
+      expect(await SHELL["layout.open_galaxia"](p, { folder: "/g", where: "desktop", url: "http://x" })).toEqual({
+        opened: true,
+      });
+      expect(asked).toEqual([["/g", "desktop"]]);
+      expect(opened).toHaveLength(1);
+    } finally {
+      delete (window as unknown as { agApp?: unknown }).agApp;
+      open.mockRestore();
+    }
+  });
+
   it("keep where this browser starts things next, for every start box of the page: a place of either shape", () => {
     const kept: unknown[] = [];
     Object.assign(layout, { setStart: (p: unknown) => void kept.push(p) });

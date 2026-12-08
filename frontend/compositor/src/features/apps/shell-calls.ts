@@ -88,6 +88,19 @@ export const SHELL: Record<string, Answer> = {
     });
     return null;
   },
+  /** (step 34) A Galaxia page this machine serves opened, as Settings' Galaxias asks: in the desktop app, through it
+   * (its preload's openGalaxia: the page `folder` serves, its address read there by the app); in a browser, `url` in
+   * a new tab -- a page on 127.0.0.1 alone. */
+  "layout.open_galaxia": async (_p, a) => {
+    const app = (window as unknown as { agApp?: { openGalaxia?: (f: string, w: string) => Promise<unknown> } }).agApp;
+    if (app?.openGalaxia) return app.openGalaxia(text(a.folder), text(a.where));
+    if (a.where !== "browser") return { opened: false, why: "this page is in a browser, not Galaxia's desktop app" };
+    const url = text(a.url);
+    if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+\/?$/.test(url))
+      return { opened: false, why: "not a Galaxia page this machine serves" };
+    window.open(url, "_blank", "noopener");
+    return { opened: true };
+  },
   /** A short note in the page, for a moment. */
   "notify.say": (_p, a) => {
     layout.paneNote(text(a.text));

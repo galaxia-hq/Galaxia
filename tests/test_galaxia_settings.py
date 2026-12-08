@@ -33,7 +33,7 @@ def shipped_apps() -> list:
 
 
 CONFIG = [c.name for c in definition.SYSTEM.values() if c.capability == "config" and c.where == definition.BOTH]
-MANAGE = [c.name for c in definition.SYSTEM.values() if c.capability == "manage_apps"]
+MANAGE = [c.name for c in definition.SYSTEM.values() if c.capability == "manage_apps" and c.where == definition.BOTH]
 
 TOML = """
 name = "{name}"

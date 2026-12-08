@@ -1,0 +1,267 @@
+// Settings' Galaxias, what can be done (step 34; GalaxiaActions.tsx): every start is the user's click, then what it would
+// run said -- the machine, the folder, the exact command (machines.starting) -- and only Start runs it (machines.start);
+// nothing starts as the page loads or looks. A new server; a server found stopped, started; this machine a client of a
+// server found, in a folder named; a client of this Galaxia's added (machines.use) or removed (machines.unuse); a server
+// or client on this machine opened in the desktop app or the browser (layout.open_galaxia); a stopped server offers
+// neither a client nor Open until started.
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { fakeGalaxia } from "../testing";
+import { GalaxiasPage } from "./GalaxiasPage";
+import { showing, useMachines } from "./store";
+import { FOLDERS, type Found, type Listed } from "./types";
+
+const LISTED: Listed[] = [
+  { name: "local", reach: [], home: "/h", state: "reachable", since: null, why: null, there: "/Users/u/.galaxia" },
+  {
+    name: "box",
+    reach: ["ssh", "box", "python3"],
+    home: "~/.galaxia-node",
+    state: "reachable",
+    since: 1_700_000_000,
+    why: null,
+    there: "/home/b/.galaxia-node",
+    used: false,
+    folders: ["~/g"],
+  },
+  {
+    name: "vm",
+    reach: ["ssh", "vm", "python3"],
+    home: "~/.galaxia-node",
+    state: "reachable",
+    since: 1_700_000_000,
+    why: null,
+    there: "/home/u/.galaxia-node",
+  },
+];
+const FOUND: Found[] = [
+  {
+    machine: "local",
+    folders: ["~/.galaxia"],
+    host: "mac",
+    user: "u",
+    found: [
+      {
+        kind: "server",
+        path: "/Users/u/.galaxia",
+        running: true,
+        id: "me",
+        address: "http://127.0.0.1:4200",
+        this: true,
+      },
+      {
+        kind: "server",
+        path: "/Users/u/.galaxia-2",
+        running: true,
+        id: "two",
+        address: "http://127.0.0.1:4300",
+        port: 4300,
+      },
+      {
+        kind: "client",
+        path: "/Users/u/.galaxia-clients/vm",
+        running: true,
+        server: "vm",
+        as: "mac",
+        page: "http://127.0.0.1:58698",
+        server_id: "vmhome",
+      },
+    ],
+    said: [],
+    error: null,
+  },
+  {
+    machine: "vm",
+    folders: ["~/.galaxia"],
+    host: "instance-1",
+    user: "u",
+    found: [
+      {
+        kind: "server",
+        path: "/home/u/.galaxia",
+        running: true,
+        id: "vmhome",
+        address: "http://127.0.0.1:4200",
+        port: 4200,
+      },
+      { kind: "server", path: "/home/u/.galaxia-old", running: false, id: "old", port: 4210 },
+    ],
+    said: [],
+    error: null,
+  },
+];
+const PLANNED = { what: "x", machine: "vm", folder: "/f", port: 4210, command: "the exact command" };
+
+function page(answers: Record<string, unknown> = {}) {
+  const fake = fakeGalaxia({
+    "machines.list": LISTED,
+    "machines.details": [],
+    "machines.jobs": [],
+    "machines.servers": [],
+    "machines.folders": (a: { name: string; folders?: string[] }) =>
+      a.folders ? (a.folders.length ? a.folders : FOLDERS) : a.name === "local" ? ["~/.galaxia", "/opt/g"] : FOLDERS,
+    "machines.instances": FOUND,
+    "machines.starting": PLANNED,
+    "machines.start": {
+      id: "j1",
+      what: "start",
+      machine: "vm",
+      title: "Starting",
+      state: "running",
+      error: "",
+      steps: [],
+      started: 1,
+      ended: null,
+      result: {},
+      asking: null,
+    },
+    "machines.use": { name: "box", used: true },
+    "machines.unuse": { name: "vm", used: false },
+    "layout.open_galaxia": { opened: true },
+    ...answers,
+  });
+  render(<GalaxiasPage />);
+  return fake;
+}
+const settle = async () => {
+  await act(async () => new Promise((r) => setTimeout(r, 0)));
+  await act(async () => new Promise((r) => setTimeout(r, 0)));
+};
+const card = (name: string) => screen.getByRole("region", { name });
+const row = (key: string) => document.querySelector<HTMLElement>(`.mc-row[data-instance="${key}"]`)!;
+
+beforeEach(() =>
+  useMachines.setState({
+    machines: null,
+    jobs: [],
+    servers: {},
+    found: null,
+    looking: false,
+    error: "",
+    localFolders: null,
+  }),
+);
+afterEach(() => {
+  showing(false);
+  cleanup();
+});
+
+describe("what can be done", () => {
+  it("starts nothing as the page loads or looks again", async () => {
+    const fake = page();
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "Search again" }));
+    await settle();
+    expect(fake.made("machines.starting")).toEqual([]);
+    expect(fake.made("machines.start")).toEqual([]);
+  });
+
+  it("a new server: its machine, folder and port, then what it runs said, then Start", async () => {
+    const fake = page();
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "Start a new server…" }));
+    const form = screen.getByRole("form", { name: "Start a new server" });
+    fireEvent.change(form.querySelector('[name="machine"]')!, { target: { value: "vm" } });
+    fireEvent.change(form.querySelector('[name="folder"]')!, { target: { value: "~/.galaxia-x" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Review" }));
+    await settle();
+    expect(fake.made("machines.starting")).toEqual([
+      { what: "server", machine: "vm", folder: "~/.galaxia-x", port: 4200 },
+    ]);
+    const ask = screen.getByRole("group", { name: "Start it?" });
+    expect(ask.textContent).toContain("On vm, in /f, port 4210, this runs the exact command");
+    expect(fake.made("machines.start")).toEqual([]);
+    fireEvent.click(within(ask).getByRole("button", { name: "Start" }));
+    await settle();
+    expect(fake.made("machines.start")).toEqual([
+      { what: "server", machine: "vm", folder: "~/.galaxia-x", port: 4200 },
+    ]);
+  });
+
+  it("a server found stopped: Start it, on the port it last had -- and no client or Open till then", async () => {
+    const fake = page();
+    await settle();
+    const old = row("vm:/home/u/.galaxia-old");
+    expect(within(old).queryByRole("button", { name: "Add a client here" })).toBeNull();
+    expect(within(old).queryByRole("button", { name: "Open…" })).toBeNull();
+    fireEvent.click(within(old).getByRole("button", { name: "Start it" }));
+    expect((old.querySelector('[name="port"]') as HTMLInputElement).value).toBe("4210");
+    fireEvent.click(within(old).getByRole("button", { name: "Review" }));
+    await settle();
+    expect(fake.made("machines.starting")).toEqual([
+      { what: "found", machine: "vm", path: "/home/u/.galaxia-old", port: 4210 },
+    ]);
+    fireEvent.click(within(screen.getByRole("group", { name: "Start it?" })).getByRole("button", { name: "Cancel" }));
+    expect(fake.made("machines.start")).toEqual([]);
+  });
+
+  it("a server found running: this machine its client, in a folder named, said first", async () => {
+    const fake = page();
+    await settle();
+    const vm = row("vm:/home/u/.galaxia");
+    expect(within(vm).queryByRole("button", { name: "Open…" })).toBeNull(); // (not this machine's)
+    fireEvent.click(within(vm).getByRole("button", { name: "Add a client here" }));
+    expect((vm.querySelector('[name="folder"]') as HTMLInputElement).value).toBe("~/.galaxia-clients/vm");
+    fireEvent.click(within(vm).getByRole("button", { name: "Review" }));
+    await settle();
+    fireEvent.click(within(screen.getByRole("group", { name: "Start it?" })).getByRole("button", { name: "Start" }));
+    await settle();
+    expect(fake.made("machines.start")).toEqual([
+      { what: "client", machine: "vm", path: "/home/u/.galaxia", folder: "~/.galaxia-clients/vm" },
+    ]);
+  });
+
+  it("opens a server or client on this machine, in the desktop app or the browser", async () => {
+    const fake = page();
+    await settle();
+    const two = row("local:/Users/u/.galaxia-2");
+    fireEvent.click(within(two).getByRole("button", { name: "Open…" }));
+    fireEvent.click(within(two).getByRole("button", { name: "In the desktop app" }));
+    await settle();
+    const client = row("local:/Users/u/.galaxia-clients/vm");
+    fireEvent.click(within(client).getByRole("button", { name: "Open…" }));
+    fireEvent.click(within(client).getByRole("button", { name: "In the browser" }));
+    await settle();
+    expect(fake.made("layout.open_galaxia")).toEqual([
+      { folder: "/Users/u/.galaxia-2", where: "desktop", url: "http://127.0.0.1:4300" },
+      { folder: "/Users/u/.galaxia-clients/vm", where: "browser", url: "http://127.0.0.1:58698" },
+    ]);
+  });
+
+  it("a client of this Galaxia's: added on a machine reached, asked first; removed, asked first", async () => {
+    const fake = page();
+    await settle();
+    const mine = card("This Galaxia");
+    fireEvent.click(within(mine).getByRole("button", { name: "Add a client…" }));
+    const ask = within(mine).getByRole("group", { name: "Add a client of this Galaxia" });
+    expect(ask.textContent).toContain("run its agents' commands and apps without a panel on box");
+    expect(fake.made("machines.use")).toEqual([]);
+    fireEvent.click(within(ask).getByRole("button", { name: "Add the client" }));
+    await settle();
+    expect(fake.made("machines.use")).toEqual([{ name: "box" }]);
+    fireEvent.click(within(row("vm")).getByRole("button", { name: "Remove the client" }));
+    fireEvent.click(
+      within(within(row("vm")).getByRole("group", { name: "Remove the client on vm" })).getByRole("button", {
+        name: "Remove the client",
+      }),
+    );
+    await settle();
+    expect(fake.made("machines.unuse")).toEqual([{ name: "vm" }]);
+  });
+
+  it("says why a start was refused", async () => {
+    page({
+      "machines.starting": () => {
+        throw new Error("/Users/u/x holds a Galaxia home already: name an empty folder, or a new one");
+      },
+    });
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "Start a new server…" }));
+    fireEvent.click(
+      within(screen.getByRole("form", { name: "Start a new server" })).getByRole("button", { name: "Review" }),
+    );
+    await settle();
+    expect(screen.getByRole("alert").textContent).toContain("holds a Galaxia home already");
+    expect(screen.queryByRole("group", { name: "Start it?" })).toBeNull();
+  });
+});

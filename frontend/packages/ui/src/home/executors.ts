@@ -105,12 +105,17 @@ export const folderOn = (a: Actor, machine: string): string => folderNamedOn(a.c
 export function machinesOffered(
   home: { machines?: readonly MachineSeen[] | null },
   ago: (t: number | null | undefined) => string = () => "",
+  keep: string | null = null,
 ): { name: string; label: string; trouble: string }[] {
-  return machinesOf(home).map((m) => ({
-    name: m.name,
-    label: machineLabel(home, m.name),
-    trouble: machineTrouble(home, m.name, ago),
-  }));
+  // (step 34) a machine added and not used by this home as a client is offered nowhere -- nothing is placed there --
+  // but the one something already runs on (`keep`)
+  return machinesOf(home)
+    .filter((m) => m.used !== false || m.name === keep)
+    .map((m) => ({
+      name: m.name,
+      label: machineLabel(home, m.name),
+      trouble: machineTrouble(home, m.name, ago),
+    }));
 }
 
 /** What the executor picker offers for an agent's executor (../ExecutorPicker.tsx): its head; the machines, This Mac
@@ -131,7 +136,7 @@ export function executorChoices(
   x: ExecutorAt,
   ago: (t: number | null | undefined) => string = () => "",
 ): ExecutorChoices {
-  const machines = machinesOffered(home, ago).map((m) => ({
+  const machines = machinesOffered(home, ago, x.machine).map((m) => ({
     ...m,
     folder: m.name === x.machine && x.folder ? x.folder : folderOn(a, m.name),
     now: m.name === x.machine,
