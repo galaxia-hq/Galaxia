@@ -183,6 +183,7 @@ test("says so when the port is another home's platform's", async () => {
   }
 });
 
+// (29.6: a web page is handed to the page, for its Browser -- none installed here: sent back, for the user's browser)
 test("links: the platform's own open in the app, others in the user's browser", async () => {
   const home = newHome();
   const port = await ports.platform(3);

@@ -17,6 +17,9 @@
 // app's other windows of its platform hold, sends a click on one of theirs there and hears theirs sent here, hears which
 // window is in front, and hands a tab dragged in from another window over to it.
 //
+// It hands the page the web pages it is asked to open away from it (29.6: onOpenUrl), for its own Browser, never the
+// system's browser -- those the page can't open sent back to go there.
+//
 // And it hands the page the app menu's tab keys (New Tab, Close Tab: keys.ts's appMenu), for its screen tabs; the
 // user's presses on a native page, for it to close what floats over it (a menu, Settings), as a press on it would; and
 // the releases of the mouse's button over one, for a drag of the page's own let go there to end.
@@ -111,6 +114,21 @@ function hear(channel: string, cb: unknown): void {
 }
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 
+// (29.6) A web page the app was asked to open away from the page -- a popup or a navigation (main.ts's `away`: a live
+// HTML block's link, an app panel's link to a tab of its own, a middle click) -- handed to the page, which opens it in
+// an app of its own (onOpenUrl); one it can't, sent back for the system's browser ("ag:outside").
+let openUrl: ((url: string) => boolean) | null = null;
+ipcRenderer.on("ag:open-url", (_event, url: unknown) => {
+  const u = str(url);
+  let taken = false;
+  try {
+    taken = !!openUrl && openUrl(u) === true;
+  } catch {
+    // (the page's own trouble: the system's browser, as before)
+  }
+  if (!taken) ipcRenderer.send("ag:outside", u);
+});
+
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 const WORD_MAX = 100; // characters: longer is no word
 const FIXES = 8; // the spellchecker's guesses given, at most
@@ -176,6 +194,12 @@ contextBridge.exposeInMainWorld("agApp", {
   tabOver: (on: unknown) => ipcRenderer.send("ag:tab-over", on === true),
   tabIn: (tab: unknown) => ipcRenderer.send("ag:tab-in", str(tab)),
   onTabTaken: (cb: unknown) => hear("ag:tab-taken", (v: unknown) => (cb as (tab: string) => void)(str(v))),
+  // (29.6) the web pages the app is asked to open away from the page, handed to `cb` -> whether it took one
+  onOpenUrl: (cb: unknown) => {
+    if (typeof cb !== "function") return;
+    openUrl = cb as (url: string) => boolean;
+    ipcRenderer.send("ag:takes-urls");
+  },
   onKey: (cb: (key: string) => void) => {
     if (typeof cb === "function") tabKeys.add(cb);
   },

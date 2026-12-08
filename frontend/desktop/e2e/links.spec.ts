@@ -1,6 +1,8 @@
 // A link clicked in an actor's pane, in the app (features/layout/panes.js's openLink): opened in a Browser of the actor's task -- a
 // new Browser put in the task of an actor that has none, then new tabs of it -- each page a native one over the
-// Browser's panel, never the user's own browser; a click with ⌘/Ctrl held goes there, as before (main.ts's `outside`).
+// Browser's panel, never the user's own browser: (29.6) a click with ⌘/Ctrl held too, a middle click, and a page a frame
+// in the pane opens as a popup (a live HTML block's link: main.ts's `away`, handed to the page). Only what is no web
+// page (mailto:) and Google's OAuth consent go to the user's own (main.ts's `outside`).
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
@@ -186,10 +188,36 @@ test("a link opens a Browser in the actor's task, then new tabs of it, each a na
     expect((await ask("/api/apps?gatherer=g") as { instances: { app: string }[] }).instances.filter((i) => i.app === "browser")).toHaveLength(1);
     expect(await sent()).toEqual([]);
 
-    // ⌘/Ctrl held: to the user's own browser, as before
+    // (29.6) ⌘/Ctrl held, a middle click, a popup from a frame in the pane: each a new tab of the same Browser, none to
+    // the user's own browser (where it went, not whether it is in sight: what floats over the panel hides it meanwhile)
+    const tabbed = (url: string) =>
+      until(async () => (await pagesOf(app)).some((p) => p.url === url), 30_000).catch(async (e) => {
+        console.log("pages:", JSON.stringify(await pagesOf(app)), "sent:", JSON.stringify(await sent()));
+        throw e;
+      });
     await (await addLink(page, "l3", `${site}three`)).click({ modifiers: [process.platform === "darwin" ? "Meta" : "Control"] });
-    await until(async () => (await sent()).includes(`${site}three`), 10_000);
-    expect((await pagesOf(app)).some((p) => p.url === `${site}three`)).toBe(false);
+    await tabbed(`${site}three`);
+    await (await addLink(page, "l4", `${site}four`)).click({ button: "middle" });
+    await tabbed(`${site}four`);
+    await chat(page).locator("#pane-here").evaluate((_pane, url) => void window.open(url, "_blank"), `${site}five`);
+    await tabbed(`${site}five`);
+    expect((await ask("/api/apps?gatherer=g") as { instances: { app: string }[] }).instances.filter((i) => i.app === "browser")).toHaveLength(1);
+    expect(await sent()).toEqual([]);
+    // what is no web page: the user's own, as before
+    await chat(page).locator("#pane-here").evaluate(() => void window.open("mailto:someone@example.com", "_blank"));
+    await until(async () => (await sent()).includes("mailto:someone@example.com"), 10_000);
+    expect(await sent()).toEqual(["mailto:someone@example.com"]);
+    // Google's OAuth consent (an app's sign-in to Google: Mail's, Calendar's): the user's own, as before -- clicked in
+    // Chat, and opened by an app's panel (window.open: Mail's after galaxia.ui.link refuses it, Calendar's)
+    const consent = "https://accounts.google.com/o/oauth2/auth?client_id=x&redirect_uri=http%3A%2F%2F127.0.0.1%3A1%2F";
+    await (await addLink(page, "l6", consent)).click();
+    await until(async () => (await sent()).includes(consent), 10_000);
+    const fromPanel = "https://accounts.google.com/signin/oauth/consent?authuser=0&part=x";
+    await page.locator("#top-row .app-pane[data-app=browser] iframe").first().contentFrame()
+      .locator("body").evaluate((_b, url) => void window.open(url, "_blank", "noopener"), fromPanel);
+    await until(async () => (await sent()).includes(fromPanel), 10_000);
+    expect(await sent()).toEqual(["mailto:someone@example.com", consent, fromPanel]);
+    expect((await pagesOf(app)).some((p) => p.url.includes("accounts.google.com"))).toBe(false);
   } finally {
     await app.close();
   }

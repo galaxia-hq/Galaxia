@@ -2,16 +2,14 @@
 // (the compositor's features/layout/pane-links.ts) handed to it, as the panel's ui.link: a link to something in an app
 // (`ag://<app>/...`), a file's path (one the agent wrote, data-path: an absolute one as a file:// URL, a relative one as
 // written -- the page opens it from the agent's executor's folder, on that executor's machine, in an app that shows
-// files), a web page (a plain click: in a Browser of the actor's task, else a tab of its own). Any other click on a link
-// is the browser's. And how a message's pictures of files and its paths are read, from the agent's machine (startFiles:
+// files), a web page (29.6: whatever key is held -- in a Browser of the actor's task, else one of no agent's; a tab of
+// its own only where no app takes web pages). Any other click on a link is the browser's. And how a message's pictures of files and its paths are read, from the agent's machine (startFiles:
 // @galaxia/ui's file-refs.ts, through the platform's agents.paths and agents.image_file).
 import { setAgentFiles, type PathSeen } from "@galaxia/ui/file-refs";
 import { galaxia } from "../core/features";
 import { allPanes, paneAt } from "./pane";
 import { say } from "./shim";
 
-const plain = (ev: MouseEvent | null): boolean =>
-  !ev || (!ev.button && !ev.metaKey && !ev.ctrlKey && !ev.shiftKey && !ev.altKey);
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 
 /** A file's path as a file:// URL; a relative one as written (the page's to open from the agent's executor's folder, on
@@ -35,7 +33,7 @@ export function linkOpened(href: string, ev: MouseEvent | null, path = false): b
   let to: string | null = null;
   if (/^ag:\/\//i.test(text)) to = text;
   else if (path || /^file:/i.test(text)) to = fileUrl(text);
-  else if (/^https?:\/\//i.test(text) && plain(ev)) to = text;
+  else if (/^https?:\/\//i.test(text)) to = text; // (29.6: a key held too -- never the system's browser)
   if (!to) return false;
   galaxia.ui.link(to).catch((e: Error) => say(e.message));
   return true;

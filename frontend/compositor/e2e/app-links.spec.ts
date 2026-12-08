@@ -72,6 +72,27 @@ test("a link to an app is never the browser's to open, whatever key is held", as
   await closePanel(page, notepad(page));
 });
 
+test("a panel's link to Google's OAuth consent (galaxia.ui.link) opens in no app: the panel's own to open (29.6)", async ({
+  page,
+}) => {
+  await openActor(page, CLAUDE);
+  await (await says(page, "said-g", "[note 5](ag://notepad/note/5)")).click(); // (Notepad's panel shown)
+  await expect(notepad(page).frameLocator("iframe").locator("#intent")).toHaveText('link note/<n> {"n":"5"}');
+  const pages = page.context().pages().length;
+  const said = await notepadFrame(page).evaluate(
+    (h) =>
+      (window as unknown as { notes: { ui: { link: (h: string) => Promise<unknown> } } }).notes.ui.link(h).then(
+        () => "opened",
+        (e: Error) => `refused: ${e.message}`,
+      ),
+    "https://accounts.google.com/o/oauth2/auth?client_id=x&redirect_uri=http%3A%2F%2F127.0.0.1%3A1%2F",
+  );
+  expect(said).toMatch(/^refused/); // (Mail then opens it itself: window.open, the desktop app's hand-off -- out)
+  await expect(page.locator("#top-row > .app-pane")).toHaveCount(1); // Notepad's alone: nothing opened for it
+  expect(page.context().pages().length).toBe(pages);
+  await closePanel(page, notepad(page));
+});
+
 test("a link to no place an app lists, or to no app, opens nothing and says why", async ({ page }) => {
   await openActor(page, CLAUDE);
   await (await says(page, "said-3", "[x](ag://notepad/nothing/3)")).click();

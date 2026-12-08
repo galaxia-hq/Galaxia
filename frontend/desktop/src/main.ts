@@ -27,6 +27,11 @@
 // out of sight meanwhile (kept from the Browsers' pages till it is shown: `join`); let go out there, that window is shown
 // at once where the snapshot is. Every way the drag ends puts the snapshot away and closes a window loaded for nothing.
 //
+// A WEB PAGE ASKED FOR AWAY FROM A PAGE (29.6) -- a popup or a navigation to another site: a live HTML block's link, an
+// app panel's link to a tab of its own, a middle click -- is handed to that page (its preload's onOpenUrl), which opens
+// it in its own Browser; only one it can't (no app of its takes web pages), and any other link (mailto:), goes to the
+// user's browser. The page's own navigations (its origin, a reload) are left as they are.
+//
 // Every window of the app is opened in one place, `openWindow`, by what it shows: this home's Galaxia, another
 // machine's, or an item or a tab of either's page.
 //
@@ -193,7 +198,7 @@ function keepPlace(w: BrowserWindow): void {
   w.on("close", save);
 }
 
-// ---- links: the platform's own in the app, the rest in the user's browser -----------------------------------------
+// ---- links: the platform's own in the app, a web page in its own Browser (29.6), the rest in the user's browser ---
 
 /** Whether `url` is of origin `own` (null: none yet). */
 function sameOrigin(url: string, own: string | null): boolean {
@@ -208,9 +213,31 @@ function outside(url: string): void {
   if (/^(https?|mailto):/i.test(url)) void shell.openExternal(url);
 }
 
+/** (29.6) The platform's pages that take the web pages asked to be opened away from them (their preload's onOpenUrl),
+ * to open them in a Browser of their own. */
+const takesUrls = new WeakSet<WebContents>();
+const takes = (w: BrowserWindow | null): w is BrowserWindow => !!w && !w.isDestroyed() && takesUrls.has(w.webContents);
+ipcMain.on("ag:takes-urls", (event) => {
+  if (shownBy(event.sender)) takesUrls.add(event.sender);
+});
+// one the page could not open (no app of its takes web pages): the user's browser's, as before
+ipcMain.on("ag:outside", (event, url: unknown) => {
+  if (shownBy(event.sender) && typeof url === "string" && /^https?:/i.test(url)) void shell.openExternal(url);
+});
+/** `url`, asked to be opened away from window `w`'s page -- a popup, a navigation: a web page handed to the page that
+ * takes it (`w`'s, else -- a platform page's window of its own, which has no preload -- the one it was opened from,
+ * `via`'s), opened in its Browser; else, and any other (mailto:), the user's browser's. */
+function away(w: BrowserWindow, url: string, via: () => BrowserWindow | null): void {
+  const to = takes(w) ? w : via();
+  if (!takes(to) || !/^https?:/i.test(url)) return outside(url);
+  if (to !== w) raise(to);
+  to.webContents.send("ag:open-url", url);
+}
+
 /** A window's links: its own platform's pages in the app (`own`: its origin), a window onto a server in a window of
- * its own, the rest in the user's browser. */
-function wire(w: BrowserWindow, own: () => string | null): void {
+ * its own, a web page in its page's Browser (29.6: `away`; `via`, the window it was opened from), the rest in the user's
+ * browser. */
+function wire(w: BrowserWindow, own: () => string | null, via: () => BrowserWindow | null = () => null): void {
   w.webContents.setWindowOpenHandler(({ url }) => {
     const server = serverWindowAt(home, url);
     if (server) {
@@ -221,12 +248,12 @@ function wire(w: BrowserWindow, own: () => string | null): void {
     // shown there streams as in a browser (only a platform's own window holds native pages).
     if (sameOrigin(url, own()))
       return { action: "allow", overrideBrowserWindowOptions: { show: !UNSEEN, webPreferences: { preload: "" } } };
-    outside(url);
+    away(w, url, via);
     return { action: "deny" };
   });
   w.webContents.on("did-create-window", (child) => {
     if (UNSEEN) child.show(); // (made hidden: unseen.ts shows it its way)
-    wire(child, own);
+    wire(child, own, () => (takes(w) ? w : via()));
   });
   // Right-click: a browser's menu (Electron shows none of its own), with the spellchecker's fixes for a misspelled word
   // -- in any text box of the page, its apps' panels' too. Where the page has a menu of its own, it shows that instead.
@@ -240,7 +267,7 @@ function wire(w: BrowserWindow, own: () => string | null): void {
       void show(w);
     } else if (!sameOrigin(url, own()) && !url.startsWith("data:")) {
       event.preventDefault();
-      outside(url);
+      away(w, url, via);
     }
   });
 }

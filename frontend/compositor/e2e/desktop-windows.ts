@@ -3,7 +3,8 @@
 // and each end of one, in order with the rest of what the page says; and (29.3) what the page holds, as it tells it,
 // and the calls the app makes of the page -- what the other windows hold, another's click to show here, which window is
 // in front, a tab of this page's taken by another, the menu's keys -- made by the test (`DesktopWindows`'s). (29.5) Each
-// time the page says it is drawn, which of its panels in sight were drawn then.
+// time the page says it is drawn, which of its panels in sight were drawn then. (29.6) A web page asked to be opened
+// away from the page, handed it.
 import type { Page } from "@playwright/test";
 
 export type Place = { x: number; y: number; w: number; h: number };
@@ -71,6 +72,7 @@ export async function desktopWindows(page: Page) {
       tabOver: (on_: boolean) => void w.__said.push(`over ${on_}`),
       tabIn: (tab: string) => void w.__said.push(`in ${tab}`),
       onTabTaken: on("tabTaken"),
+      onOpenUrl: on("openUrl"), // (29.6)
       // (29.5) each panel in sight then, its app's name -- ":drawing", one not drawn yet
       windowDrawn: () =>
         void w.__drawn.push(
@@ -105,6 +107,8 @@ export async function desktopWindows(page: Page) {
     front: (f: { here: boolean; other: boolean }) => call("front", f),
     /** tab `id` of this page's taken by another window's bar */
     tabTaken: (id: string) => call("tabTaken", id),
+    /** (29.6) a web page asked to be opened away from the page (a popup, a navigation), handed it -> whether it took it */
+    openUrl: (url: string) => call("openUrl", url),
   };
 }
 

@@ -11482,6 +11482,51 @@ light colours before its kit had the page's theme, then the panel. Two parts, ap
 - **Not done**: the main window's own start is drawn in stages, as before; a window kept over a relaunch is shown as it
   is made.
 
+##### A web page always in Galaxia's Browser (29.6)
+
+**The user's, 2026-12-08**: "why are some browser links from chat opening outside of galaxia?" -- then "Can we always do
+galaxia?". A web link went to the system's browser in each case the page left to it: a click with a key held (⌘, Ctrl,
+Shift, ⌥) or a middle click, a coordinator agent's link (no task to put a Browser in), a pane whose actor the page
+didn't know yet, a live HTML block's link (its sandboxed frame opens a popup the page never sees), an app panel's link
+to a tab of its own; the desktop app opened every popup or navigation away from its page with `shell.openExternal`.
+- **A click on a web link, whatever key is held** (Chat's frame/links.ts; features/layout/pane-links.ts's
+  `linkClicked`): taken by the page, as a plain click is -- link-rules.ts's `plainClick` gone. A click with another
+  button stays the browser's (the desktop app's, below).
+- **No actor's task to give it** (pane-links.ts's `linkLoose`: a coordinator agent's pane, an actor not known here, a
+  pane of no actor): opened in one of no agent's of the pane's group -- one whose panel is shown here, else one of no
+  task (a link opened so before, its panel closed since), else a new one, in no task and no folder -- shown where the
+  reader's choice for the app says (29.4), as a link to something in an app opens: openAppLink's way of showing an
+  instance and handing it a link is `shownHanded`, now shared. Links of one group so, one after another.
+- **Asked of the desktop app away from its page** (desktop main.ts's `away`, preload's `onOpenUrl`, ag:open-url and
+  ag:outside; pane-links.ts's `webPageAsked`): a popup or a navigation to an http(s) page of another origin -- a live
+  HTML block's link, an app panel's `target=_blank` or window.open, a middle click -- is handed to the page that takes
+  them (its window's; a platform page's window of its own, which has no preload: the window it was opened from,
+  brought in front). The page opens it as a click on it in the pane whose frame has the focus (the one it came from),
+  else in one of no agent's of the group of the app's panel it came from, else of the pane in focus. Only a page no app
+  takes (none installed takes open-url) is sent back, and the desktop app opens it in the system's browser as before;
+  mailto: and every scheme but http(s) go there at once. The page's own navigations (its origin, a reload, its note's
+  Try again) are left as they were.
+- **Google's OAuth consent stays the system's browser's** (link-rules.ts's `googleConsent`, checked in pane-links.ts's
+  `openLink`, so a click in Chat, a panel's galaxia.ui.link -- refused, as for any web page, the panel opening it itself
+  -- and the desktop app's hand-off of a window.open alike send it to `shell.openExternal`): a page of
+  accounts.google.com at /o/oauth2/... (the consent request), /signin/oauth... (its consent pages), or /signin/... and
+  /v3/signin/... for an OAuth client (a `client_id`). Mail opens its consent page through galaxia.ui.link, then
+  window.open; Calendar through window.open. Why (the Mail and Calendar coordinator's account, the coordinator's
+  decision, 2026-12-08): Google sends the answer to a listener on 127.0.0.1 at a random port that the app's backend runs
+  (the installed-app flow, PKCE), so the page must be on that machine, which Galaxia's Browser's Chrome need not be; in
+  the system's browser the user's Google session is there, consent an account picked and Allow, where Galaxia's
+  Browser would need Google's password and second step; and Google refuses OAuth in a browser an app embeds or drives
+  ("This browser or app may not be secure", disallowed_useragent: ag's own Chrome met it). Checked live (no account
+  typed): the consent request drew Google's email page in Galaxia's Browser (its user agent says Electron and Galaxia),
+  so whether it would finish couldn't be told; and a Chat link to it, through this change, went to the system's browser,
+  no Browser page made. Left in Galaxia's Browser: the Cloud Console links of Mail's and Calendar's setup (either browser
+  does), and "Set it up for me", whose agent drives the Cloud Console in Galaxia's Browser on purpose (its client file
+  taken from the Browser's downloads, then ~/Downloads).
+- **Not done**: a ⌘- or middle-click opens and shows the page as a plain click does -- in a new tab of the Browser,
+  brought in front -- not in a tab left behind (the Browser's `open` has no such choice: the user's call, its own change
+  with the Browser app); in a plain browser tab, a live HTML block's link and a panel's popup are still that
+  browser's.
+
 ##### Not done
 
 - A task dragged out into a window by its card head (a screen tab of its own there).

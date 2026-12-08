@@ -2,10 +2,17 @@
 // open-url intent (galaxia_interface's INTENTS: the first whose manifest [[handles]] it), in that actor's task: the
 // instance attached to the actor -- the one whose panel shows, if several are; with none, a new one in the actor's
 // folder, put in its task (an actor alone made a task with it: task_links.py), told the link. Its panel shown above,
-// selected; the actor's task entered first, if another is shown. Left as they were, the browser's own to open: a link
-// to this platform or to no web page (mailto:, file:), a click with a key held (⌘, Ctrl, Shift, ⌥) or another button,
-// a link where there is no agent to give the app (a terminal of its own, the gatherer agent's), and any link when no
-// app installed takes open-url. A link to something in an app (ag://) or to a file opened in the app there
+// selected; the actor's task entered first, if another is shown. (29.6) A web page is never the system's browser's
+// while an app here takes open-url: a click with a key held (⌘, Ctrl, Shift, ⌥) is opened so too, and where there is no
+// actor's task to give the app -- a coordinator agent's pane, an actor not known here yet, a pane of no actor -- in one
+// of no agent's (linkLoose: one shown, else the group's of no task, else a new one in no task), where the reader's
+// choice for the app says, as a link to something in an app opens (shownHanded); a page the desktop
+// app is asked to open away from this page -- a popup, a navigation: a live HTML block's link, an app panel's link to a
+// tab of its own, a middle click -- handed here (its preload's onOpenUrl: webPageAsked) and opened as a click on it in
+// the pane its frame is in, else in one of no agent's. Left as they were, the browser's own to open: a link to this
+// platform or to no web page (mailto:, file:), a click with another button, Google's OAuth consent (link-rules.ts's
+// googleConsent: an app's sign-in to Google, finished on its backend's machine, in the user's Google session), and any
+// link when no app installed takes open-url. A link to something in an app (ag://) or to a file opened in the app there
 // (openAppLink, openFileLink); a link to an actor (ag://actors/<id>) shows that actor (openActorLink).
 // WHERE AN APP'S PANEL OPENS for a link (step 29.4: `linksOpen`, the reader's choice for the app, Settings' Apps page):
 // shown in this window already (or kept for one of its tabs), there; another window of the desktop app's showing or
@@ -17,7 +24,7 @@ import { galaxia } from "../../core/features";
 import { key } from "../../core/model/keys";
 import { paneNote } from "./heads";
 import { frames, snap, state, gathererNamed } from "./common";
-import { webLink, plainClick } from "./link-rules";
+import { googleConsent, webLink } from "./link-rules";
 import { selectAppPane, selectedTask, taskKey } from "./open";
 import { instOf, showAppPanel } from "./app-panels";
 import { cwdOf } from "@galaxia/ui/start-rules";
@@ -75,8 +82,20 @@ export function linkClicked(href: string, ev: MouseEvent | null, path = false, p
     return true;
   }
   const url = webLink(href, location.href);
-  if (!url || !plainClick(ev) || snap() || !sel.length) return false;
-  return openLink(sel[0], sel[1], url);
+  if (!url || (ev && ev.button) || snap()) return false; // (29.6: a key held too)
+  return openLink(sel[0] || "", sel[1] || null, url);
+}
+/** (29.6) `url`, a web page the desktop app was asked to open away from this page (module doc): opened as a click on it
+ * in the pane whose frame has the focus -- the one it came from -- else in one of no agent's, of the group of the app's
+ * panel it came from (else of the pane in focus) -> whether an app here takes it (false: the desktop app opens it in the
+ * system's browser, as before). */
+function webPageAsked(url: string): boolean {
+  if (!webLink(url, location.href) || snap() || !appHost.handlers(LINK_INTENT).length) return false;
+  const at = document.activeElement,
+    pane = paneView.paneAt(at);
+  if (pane?.g) return openLink(pane.g, pane.c || null, url);
+  const panel = at ? frames.apps.find((q) => q.node.contains(at)) : undefined;
+  return openLink(panel?.instance.gatherer || frames.here.g || "", null, url);
 }
 /** `url` opened for actor `c` of `gname`, if an app that takes web pages can be given it: false, nothing done (a link to
  * something in an app: opened there; a file's path: in an app that shows files). */
@@ -92,13 +111,31 @@ function openLink(gname: string, c: string | null, url: string): boolean {
   const g = gathererNamed(gname);
   const a = g && c ? H.actorOf(g, c) : null;
   const app = appHost.handlers(LINK_INTENT)[0];
-  if (!g || !a || !app || H.isCoordinator(a)) return false;
-  const k = key(gname, a.channel);
+  if (!app || googleConsent(url)) return false; // (29.6: Google's OAuth consent, the system's browser's: link-rules.ts)
+  // (29.6) no actor's task to give the app: in one of no agent's, never the system's browser
+  const loose = !g || !a || H.isCoordinator(a);
+  const into = g?.name || state.home?.gatherers[0]?.name || "";
+  const k = loose ? key(into, "") : key(gname, (a as Actor).channel);
   const next = (linkOpening.get(k) || Promise.resolve())
-    .then(() => linkInApp(g, a, app, url))
+    .then(() => (loose ? linkLoose(into, app, url) : linkInApp(g as Gatherer, a as Actor, app, url)))
     .catch((e: Error) => paneNote(`${app.label}: ${e.message}`));
   linkOpening.set(k, next);
   return true;
+}
+/** (29.6) Web page `url` opened where there is no actor's task to give the app (module doc): in a `app` of group
+ * `gname`'s -- one whose panel is shown, else one of no task (a link opened before, its panel closed since), else a new
+ * one, in no task, no agent attached -- shown where the reader's choice for the app says (shownHanded). */
+async function linkLoose(gname: string, app: AppManifest, url: string): Promise<void> {
+  if (!gname) throw new Error("no group here to open it in");
+  const there = frames.apps.find((q) => !q.held && q.app.name === app.name && q.instance.gatherer === gname);
+  let inst: Instance | null = there?.instance || null;
+  if (!inst) {
+    await H.readApps(gname, true);
+    inst = instOf(H.gathererApps(gname).find((o) => o.app.name === app.name && H.appTaskOf(o.id) === null));
+  }
+  const fresh = !inst;
+  inst ||= await appHost.open(app.name, gname, null);
+  await shownHanded(gname, app, inst, fresh, linksOpen(app), { intent: LINK_INTENT, data: { url } }, false);
 }
 async function linkInApp(g: Gatherer, a: Actor, app: AppManifest, url: string): Promise<void> {
   const where = linksOpen(app);
@@ -215,15 +252,30 @@ export async function openAppLink(
     inst = await appHost.open(app.name, gname, folder, null, false, machine);
     fresh = true;
   }
-  const id = inst.id;
-  let p: AppPanel | null = shown(id) || null;
-  const where = how ?? linksOpen(app);
   const hand = linked ? { intent: "link", data: linked } : null;
+  await shownHanded(gname, app, inst, fresh, how ?? linksOpen(app), hand, elsewhere(inst.id));
+}
+/** Instance `inst` of `app` (of group `gname`; `fresh`, just opened) shown where `where` -- the reader's choice for the
+ * app (29.4) -- says, and handed `hand` (none: shown as it is): its panel here, selected there; else another window's,
+ * or "window", there (openedElsewhere); else -- of another task (`elsewhere`), or "tab" -- as a click on its row shows
+ * it; else its panel above what is shown. */
+async function shownHanded(
+  gname: string,
+  app: AppManifest,
+  inst: Instance,
+  fresh: boolean,
+  where: LinksOpen,
+  hand: Hand | null,
+  elsewhere: boolean,
+): Promise<void> {
+  const id = inst.id;
+  let made = fresh;
+  let p: AppPanel | null = frames.apps.find((q) => !q.held && q.instance.id === id) || null;
   if (!p && (await openedElsewhere(gname, inst, hand, where))) {
-    if (fresh) await H.readApps(gname, true); // (the list's rows, the app now open)
+    if (made) await H.readApps(gname, true); // (the list's rows, the app now open)
     return;
   }
-  if (!p && (elsewhere(id) || where === "tab")) {
+  if (!p && (elsewhere || where === "tab")) {
     // another task's -- or, "tab", any (29.4) -- as a click on its row shows it: its task's tab, else one of its own
     let o = H.appInfo(gname, id);
     if (!o) {
@@ -235,13 +287,13 @@ export async function openAppLink(
     p = frames.apps.find((q) => q.instance.id === id) || null;
     if (!p) throw new Error(`${app.label}: not shown`);
   } else if (!p) {
-    fresh = !frames.apps.some((q) => q.instance.id === id);
+    made = !frames.apps.some((q) => q.instance.id === id);
     p = showAppPanel(app, inst);
     selectAppPane(p);
   } else selectAppPane(p);
   // held by the panel's host until a panel just opened has connected
-  if (linked) p?.panel.intent("link", linked);
-  if (fresh) await H.readApps(gname, true); // the list's rows, the app now open
+  if (hand) p?.panel.intent(hand.intent, hand.data);
+  if (made) await H.readApps(gname, true); // the list's rows, the app now open
 }
 
 // A LINK TO AN ACTOR (`ag://actors/<id>`, @galaxia/protocol's links.ts) -- clicked in a pane, or opened by a panel --
@@ -340,8 +392,11 @@ async function wholeThere(
   return [here?.type === "folder" && here.path ? here.path : folder, file?.path?.startsWith("/") ? file.path : path];
 }
 
-/** Links clicked in the panes opened so from now on: once, as the page starts. */
+/** Links clicked in the panes opened so from now on -- and (29.6) web pages the desktop app is asked to open away from
+ * this page, handed here: once, as the page starts. */
 export function startLinks(): void {
+  const d = (window as { agApp?: { onOpenUrl?: (cb: (url: string) => boolean) => void } }).agApp;
+  d?.onOpenUrl?.(webPageAsked);
   document.addEventListener(
     "click",
     (ev) => {
