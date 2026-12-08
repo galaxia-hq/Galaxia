@@ -14,7 +14,7 @@ import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, befo
 from galaxia.core import home as platform_home  # noqa: E402
 from galaxia.core.log import writer  # noqa: E402
 from galaxia.agents import db as store  # noqa: E402
-from galaxia.agents.knowledge.history import events, senders  # noqa: E402
+from galaxia.agents.knowledge.history import drawn, events, senders  # noqa: E402
 from galaxia.agents.model import sender as model_sender  # noqa: E402
 from galaxia.agents.service import messages  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
@@ -156,11 +156,44 @@ class SendersTest(SessionsBase):
         conn = store.group_db("g")
         try:
             self.assertNotIn("Continue", senders.deliveries(conn).get("b1", {}))
-            self.assertEqual([s for _, s in senders.firings(conn)["b1"]["Continue"]], [fired])
+            self.assertEqual([s for _, s, _ in senders.firings(conn)["b1"]["Continue"]], [fired])
             self.assertIsNone(senders.sender("Continue", {}, fired=senders.firings(conn)["b1"], at=now + 600))
             rows = [e["row"] for e in self.page()]
             self.assertEqual(events.user_openings(conn, "b1")[-1:], [rows[-1]])   # Chat's turns: "Go on" opens one,
             self.assertNotIn(rows[-2], events.user_openings(conn, "b1"))         # the prompt as it fired none
+        finally:
+            conn.close()
+
+    def test_a_prompt_whose_record_holds_its_first_200_characters_alone_is_its_schedule_s_by_their_start(self):
+        """Claude Code's record holds a fired prompt's first 200 characters alone (FIRED_CUT; ag's records of one stored
+        before its facts held it whole): the message stored as it fired whose words start with them is the schedule's --
+        a notice, no turn of the user's, in a page, its turns and Chat's drawn starts -- and one stored at any other
+        time the user's own; a prompt shorter than that is its words alone, never a message's start."""
+        now = time.time()
+        prompt = ("Check the full selection's log and sort its failures, mine from the load's flakes; then report "
+                  "to the coordinator and ask to push. " * 3).strip()
+        cut = prompt[:senders.FIRED_CUT]
+        fired = model_sender.scheduled("7b3175cd", cut)
+        writer.insert(platform_home.galaxia(), "g", [
+            {"type": "delivered", "id": "delivered:12", "payload": {"text": cut, "sender": fired, "at": now}},
+            user(12, prompt),                                             # as it fired: the schedule's
+            {"type": "delivered", "id": "delivered:13", "payload": {"text": "Go on", "sender": model_sender.scheduled(
+                None, "Go on"), "at": now}},
+            user(13, "Go on, and then stop.")], {"channel": "b1"})       # a whole prompt's words and more: the user's
+        got = [next((p.get("sender") for p in e["parts"] if p.get("sender")), None) for e in self.page()]
+        self.assertEqual(got[-2:], [fired, None])
+        conn = store.group_db("g")
+        try:
+            fired_in = senders.firings(conn)["b1"]
+            self.assertEqual([s for _, s in senders.fired_of(fired_in, prompt)], [fired])
+            self.assertEqual(senders.fired_of(fired_in, "Go on, and then stop."), [])
+            self.assertIsNone(senders.sender(prompt, {}, fired=fired_in, at=now + 3600))   # an hour after: the user's
+            rows = [e["row"] for e in self.page()]
+            self.assertNotIn(rows[-2], events.user_openings(conn, "b1"))          # the prompt as it fired: no turn
+            self.assertIn(rows[-1], events.user_openings(conn, "b1"))
+            starts = [r for r, _ in drawn.starts(conn, "b1")]
+            self.assertNotIn(rows[-2], starts)
+            self.assertIn(rows[-1], starts)
         finally:
             conn.close()
 

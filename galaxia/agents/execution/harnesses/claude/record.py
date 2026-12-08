@@ -140,7 +140,8 @@ def permission_asked(report: dict, at: float) -> Optional[Fact]:
 #:         scheduled for itself (its ScheduleWakeup, CronCreate, a /loop's) fired, as the session was idle: queued and
 #:         sent as the user's words are (no note's prefix: QUEUED_NOTES), the user line after it "isMeta", and the model
 #:         given the prompt bare -- so this line alone says it is no one's message: recorded as delivered, from a
-#:         schedule (`_fired`; 2.1.339)
+#:         schedule (`_fired`; 2.1.339). Its `prompt` is the prompt's first 200 characters alone: whole, the message
+#:         its queue just sent
 #:
 #: "isSidechain" lines are a subagent's, not the session's.
 INTERRUPTED = "[Request interrupted by user"
@@ -153,6 +154,9 @@ SETTLE_SECONDS = 1.0       # an asking call's result with nothing after it this 
 
 
 SENT_KEPT = 20             # the newest messages sent as a turn's first, kept to know the user line that records each
+
+
+PROMPT_CUT = 200           # a scheduled prompt's characters (UTF-16's) its firing's line holds, at most (FIRED_CUT)
 
 
 def record_dir(config: Optional[str] = None) -> str:
@@ -344,14 +348,19 @@ class Record(Follower):
         self.title = title
         return [Fact(Facts.NAMED, key, None, {"text": title, "by": "claude"})]
 
-    @staticmethod
-    def _fired(m: dict, key: str, when: Optional[float]) -> List[Fact]:
+    def _fired(self, m: dict, key: str, when: Optional[float]) -> List[Fact]:
         """A prompt the agent scheduled for itself, as it fired: delivered, from a schedule (model/sender.py's
         `scheduled`) -- so a reader of the message it becomes knows it is not the user's, as it knows another agent's
-        by its `delivered` record."""
+        by its `delivered` record. Its line holds the prompt's first PROMPT_CUT characters alone: the prompt whole is
+        the message just sent off its queue -- queued as it fired, before this line -- whose words start with them
+        (none such: the line's, as it is)."""
         text, task = m.get("prompt"), m.get("taskId")
         if not isinstance(text, str) or not text.strip():
             return []
+        if len(text.encode("utf-16-le")) // 2 >= PROMPT_CUT and when is not None:     # (cut, perhaps)
+            cut = " ".join(text.split())
+            text = next((t for t, sent in reversed(self.sent) if sent is not None and abs(when - sent) <= BUSY_SECONDS
+                         and " ".join(t.split()).startswith(cut)), text)
         sender = senders.scheduled(task if isinstance(task, str) else None, text)
         return [Fact(Facts.DELIVERED, key, when, {"text": text, "sender": sender})]
 

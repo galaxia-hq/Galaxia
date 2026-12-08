@@ -481,6 +481,27 @@ class FollowerTest(unittest.TestCase):
         self.assertEqual(Facts.DELIVERED, "delivered")                  # the runtime's record, as another agent's is
         self.assertNotIn(Facts.DELIVERED, Facts.ALL)
 
+    def test_a_prompt_its_firing_s_line_holds_cut_is_recorded_whole_as_its_queue_sent_it(self):
+        """Its `scheduled_task_fire` line holds the prompt's first 200 characters alone (2.1.339): the delivered record
+        has the prompt whole -- the message its queue sent just before, whose words start with them; with none such, the
+        line's words as they are."""
+        prompt, at = ("Check the full selection's log and sort its failures, mine from the load's flakes; then report "
+                      "to the coordinator and ask to push. " * 3).strip(), time.time()
+        cut = prompt[:claude_rules_record.PROMPT_CUT]
+        fire = {"type": "system", "subtype": "scheduled_task_fire", "content": "Claude resuming /loop wakeup",
+                "isMeta": False, "timestamp": stamp(at), "taskId": "7b3175cd", "cron": "37 15 * * *", "prompt": cut,
+                "taskKind": "loop", "cronKind": "loop"}
+        lines = [{"type": "queue-operation", "operation": "enqueue", "timestamp": stamp(at), "content": prompt},
+                 {"type": "queue-operation", "operation": "dequeue", "timestamp": stamp(at)},
+                 fire]
+        record = claude_rules_record.Record()
+        facts = [f for i, line in enumerate(lines) for f in record.take(json.dumps(line).encode(), str(i * 100))]
+        self.assertEqual([f.type for f in facts], [Facts.MESSAGE_QUEUED, Facts.MESSAGE_SENT, Facts.DELIVERED])
+        self.assertEqual(facts[-1].data, {"text": prompt, "sender": {
+            "from": "schedule", "id": "7b3175cd", "name": None, "text": prompt}})
+        [alone] = claude_rules_record.Record().take(json.dumps(fire).encode(), "0")      # (its queue's lines not read)
+        self.assertEqual(alone.data["text"], cut)
+
     def test_claude_code_s_name_for_the_session_each_time_it_changes(self):
         record = ClaudeCode().follower(os.path.join("projects", "-work", f"{SESSION}.jsonl"))
         title = lambda text, session=SESSION: json.dumps(  # noqa: E731 - as Claude Code writes it, with no spaces

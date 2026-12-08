@@ -189,7 +189,7 @@ class _Calls:
         self.key = (path, channel)
         self._delivered: Optional[Dict[str, Dict[str, Any]]] = None
         self._delivered_rows: Optional[Dict[int, Dict[str, Any]]] = None
-        self._fired: Optional[Dict[str, List[Tuple[float, Dict[str, Any]]]]] = None
+        self._fired: Optional[Dict[str, List[Tuple[float, Dict[str, Any], bool]]]] = None
 
     @property
     def delivered_rows(self) -> Dict[int, Dict[str, Any]]:
@@ -214,7 +214,7 @@ class _Calls:
         return self._delivered
 
     @property
-    def fired(self) -> Dict[str, List[Tuple[float, Dict[str, Any]]]]:
+    def fired(self) -> Dict[str, List[Tuple[float, Dict[str, Any], bool]]]:
         """The prompts the agent scheduled for itself, as they fired (senders.py's `firings`): read once a page, at its
         first message of the user's."""
         if self._fired is None:
@@ -547,7 +547,7 @@ def user_openings(conn: sqlite3.Connection, channel: str) -> List[int]:
     out = [opens[0][0]]
     for row, words in opens[1:]:
         at = None
-        if fired and senders.said(words) in fired:        # (its words a scheduled prompt's: when it was stored)
+        if senders.fired_of(fired, words):                # (its words a scheduled prompt's: when it was stored)
             got_at = conn.execute("SELECT inserted_at FROM events WHERE row_id = ?", (row,)).fetchone()
             at = agent_log.seconds(got_at[0]) if got_at else None
         got = senders.sender(words, delivered, row, rows, fired, at)
