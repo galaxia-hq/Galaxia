@@ -11409,9 +11409,9 @@ galaxia window as opposed to tab". A link opened today put its app's panel above
   whatever the choice. Else, this window having it already (a panel of it kept for another tab, or -- an app in no
   task -- a tab holding it: windows.ts's `hasHere`), here. Else another window of the desktop app's showing or holding
   it is brought in front and shows it, its panel handed the link there (`viaWindows`, ag:go's `hand`). Else as chosen:
-  "window", in a window of its own (`openAppInWindow`: as an item taken out is, over the work area, 24 px down and
-  right, as big, with this window's list and bars around it; an app of a task here, its actor kept out of sight there,
-  `shut`, and staying here); "tab", as a click on its row shows it (items.ts's `selectApp`: its task's tab, else a tab
+  "window", in a window of its own (`openAppInWindow`: as an item taken out is, with this window's list and bars
+  around it, but smaller -- `linkPlace` -- and centred over the work area; an app of a task here, its actor kept out of
+  sight there, `shut`, and staying here); "tab", as a click on its row shows it (items.ts's `selectApp`: its task's tab, else a tab
   of its own); "here", above what is shown, as before (of another task, that task shown). In a browser there are no
   windows: "window" is "here". A link dropped on the page (a panel's drag let go there) opens here.
 - **The link handed in the new window**: the item's spec carries what its panel is handed (`hand`: `{intent, data}` as
@@ -11424,6 +11424,14 @@ galaxia window as opposed to tab". A link opened today put its app's panel above
   an agent's request to install an app waiting, opens Settings as the page starts -- in a window of its own (any:
   opened for a link, taken out, kept over a relaunch) it put its tab in front of what that window was opened for. Only
   the main window opens it now; "No model set" by the logo says it in every window, and a click there opens Settings.
+- **A link's window in front of the one it was clicked in** (the user's, 2026-12-07: "Can it not be full screen and
+  open in front of my main screen?"). Opened over the work area and as big, a link's window covered the window it was
+  clicked in; and from a window in macOS's full screen, macOS put it in full screen too, in a Space of its own, the user
+  taken away from where they were. Now a link's window takes 65% of the work area's width and 80% of its height
+  (windows.ts's LINK_SHARE; the desktop app keeps it whole on the display and no smaller than START), centred over it.
+  And any window of a page's own opened from a window in full screen (a link's, one taken out from a menu, one dragged
+  out: main.ts's `openOwn` given `over`, the window it is opened from) is made unable to be in full screen, so macOS
+  opens it over that window, in its Space; able again once that window leaves full screen.
 - **Not done**: a link's window placed by where the link was clicked; a link to an actor (ag://actors/<id>) is shown
   as before, never in a window of its own; New tab opens a tab even for an app of the actor's own task whose panel is
   closed (it is that task's tab: the actor's).
@@ -11477,6 +11485,10 @@ galaxia window as opposed to tab". A link opened today put its app's panel above
   in a window of its own, handed there, and to the window showing it; Notepad here, then chosen a window, then a tab;
   an actor's own Scribe here while shown, in a window once its panel is closed), desktop e2e/windows.spec.ts (a web
   page's link, the Browser's set to a new window: its panel in a second window at that page, its actor staying).
+  A link's window in front: compositor windows.ts (`linkPlace`), desktop main.ts (`openOwn`'s `over`); Chromium
+  e2e/link-windows.spec.ts (what the window shows 65% by 80% of the work area, centred over it); desktop
+  e2e/windows.spec.ts (a link's window smaller than the app's window, over it; clicked in a window in full screen --
+  played: macOS's own would take the screen -- unable to be in full screen till that window leaves it).
   Settings unasked in the main window alone: settings-app.ts; desktop e2e/windows.spec.ts (no model set: the main
   window's Settings tab, none in a window of its own).
 

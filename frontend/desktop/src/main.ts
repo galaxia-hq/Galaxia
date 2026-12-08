@@ -144,7 +144,7 @@ interface Shown {
 type Showing =
   | { kind: "home" }
   | { kind: "server"; server: ServerWindow; place?: Bounds }
-  | { kind: "window"; of: Shown; spec: WindowSpec; place: Bounds; hidden?: boolean };
+  | { kind: "window"; of: Shown; spec: WindowSpec; place: Bounds; hidden?: boolean; over?: BrowserWindow };
 
 let win: BrowserWindow | null = null; // this home's window
 let platform: URL | null = null;
@@ -286,7 +286,7 @@ const originOf = (s: Shown): string | null => (s.of ? originOf(s.of) : s.server 
 function openWindow(what: Showing): Shown | null {
   if (what.kind === "home") return openHome();
   if (what.kind === "server") return openServer(what.server, what.place);
-  return openOwn(what.of, what.spec, what.place, what.hidden);
+  return openOwn(what.of, what.spec, what.place, what.hidden, what.over);
 }
 
 /** A platform's window: `title`'s, its Browsers' pages in it, their downloads in `folder`'s apps' data folders. */
@@ -370,13 +370,18 @@ function openServer(server: ServerWindow, place: Bounds | Partial<Bounds> = { wi
 /** A window of a page's own (module doc), the platform's of main window `of`, at `place`, starting with `spec`: its page
  * at the address the spec makes, the Browsers' pages `of`'s, each drawn in this window while its panel is here. Closed,
  * its pages go back to `of`'s window, kept open; its tabs closed with it. `hidden`: made out of sight, joining the
- * Browsers' pages -- and the windows that hold something -- once shown (`reveal`). */
-function openOwn(of: Shown, spec: WindowSpec, place: Bounds, hidden = false): Shown | null {
+ * Browsers' pages -- and the windows that hold something -- once shown (`reveal`). `over`: the window it is opened
+ * from -- in full screen, it opens over that one, in its Space, never in full screen of its own (`aside`). */
+function openOwn(of: Shown, spec: WindowSpec, place: Bounds, hidden = false, over?: BrowserWindow): Shown | null {
   const origin = originOf(of);
   if (!origin || of.w.isDestroyed()) return null;
+  const aside = !!over && !over.isDestroyed() && over.isFullScreen();
   const w = new BrowserWindow({
     ...place,
     show: !hidden && !UNSEEN, // (unseen.ts: made hidden, then shown its way)
+    // (macOS opens a window that can be in full screen in full screen, in a Space of its own, while the window it is
+    // opened from is: the user taken away from that one. One that can't is opened over it, in its Space)
+    fullscreenable: !aside,
     useContentSize: true,
     minWidth: LEAST.width, // (no smaller: Chat's narrow form whole in it, at the least)
     minHeight: LEAST.height,
@@ -386,6 +391,12 @@ function openOwn(of: Shown, spec: WindowSpec, place: Bounds, hidden = false): Sh
     webPreferences: { contextIsolation: true, sandbox: true, preload: path.join(HERE, "preload.cjs") },
   });
   if (UNSEEN && !hidden) w.show();
+  if (aside && over) {
+    // (that window out of full screen -- its Space gone, this one on the desktop with it: able to be, as any window)
+    const able = () => !w.isDestroyed() && w.setFullScreenable(true);
+    over.once("leave-full-screen", able);
+    w.once("closed", () => !over.isDestroyed() && over.off("leave-full-screen", able));
+  }
   const s: Shown = { w, kind: "window", pages: of.pages, link: of.link, server: of.server, of, spec };
   shown.add(s);
   followPresses(w);
@@ -564,7 +575,7 @@ ipcMain.handle("ag:drag-out", async (event, asked: unknown) => {
     prepare: (place) => {
       const d = dragging;
       if (d?.out !== out || d.prepared) return;
-      d.prepared = openWindow({ kind: "window", of: main, spec: ask.spec, place, hidden: true });
+      d.prepared = openWindow({ kind: "window", of: main, spec: ask.spec, place, hidden: true, over: from.w });
     },
     gone: () => dragging?.out === out && endDrag(),
   });
@@ -598,7 +609,7 @@ ipcMain.handle("ag:open-window", (event, asked: unknown) => {
     d.up = reveal(d.prepared, d.out.place() ?? ownPlace(from, a.at));
     return true;
   }
-  return openWindow({ kind: "window", of: from.of ?? from, spec, place: ownPlace(from, a.at) }) !== null;
+  return openWindow({ kind: "window", of: from.of ?? from, spec, place: ownPlace(from, a.at), over: from.w }) !== null;
 });
 // A page's own window asking to be closed: its last tab closed in it (its ×, Close Tab).
 ipcMain.on("ag:close-window", (event) => {

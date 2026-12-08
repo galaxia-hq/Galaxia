@@ -32,7 +32,7 @@
 //   (tabs.ts's closeShown), the window closes; closed, its tabs close with it (its actors, its apps go on).
 // - A LINK OPENED IN A WINDOW OF ITS OWN (29.4: `openAppInWindow`): a link clicked to something in an app whose links
 //   open in a new window (the reader's choice: pane-links.ts) and whose panel no window shows -- the app's panel in a
-//   window of its own, as one taken out is (over the work area, a little down and right, as big), its spec carrying
+//   window of its own, as one taken out is (but smaller, centred over the work area: `linkPlace`), its spec carrying
 //   what the panel is to be handed (the link); that window's page hands it once its panel is made (`handOnStart`:
 //   once, not again as the page loads again). A link to something another window shows or holds: that window in
 //   front (`viaWindows`), handed it there.
@@ -232,7 +232,7 @@ export function openItemInWindow(g: string, c: string, at: WindowPlace): Promise
 }
 
 /** (29.4) Instance `inst` of group `g` -- one no panel here shows -- in a window of its own, its panel handed `hand`
- * there once it is made (none: nothing): over the work area, a little down and right, as big -> whether it was. */
+ * there once it is made (none: nothing): smaller than the work area, centred over it (`linkPlace`) -> whether it was. */
 export function openAppInWindow(g: string, inst: Instance, hand: Hand | null): Promise<boolean> {
   instCache.set(inst.id, inst);
   const taken = itemTaken(g, appItem(inst.id));
@@ -240,7 +240,20 @@ export function openAppInWindow(g: string, inst: Instance, hand: Hand | null): P
   const said = hand ? handSaid(hand) : null;
   if (hand && !said) return Promise.resolve(false); // (too much to carry: opened here)
   const spec: WindowSpec = said ? { ...taken.spec, hand: said } : taken.spec;
-  return opened({ spec, close: taken.close }, tabPlace());
+  return opened({ spec, close: taken.close }, linkPlace());
+}
+
+/** (29.4) How much of the work area a link's window takes, wide and high. */
+const LINK_SHARE = { w: 0.65, h: 0.8 } as const;
+/** Where a link's window goes: centred over the work area, LINK_SHARE of it -- what it was opened from around it (the
+ * desktop app keeping it whole on the screen, and no smaller than a window of its own starts). */
+function linkPlace(): WindowPlace {
+  const r = document.querySelector(".work")?.getBoundingClientRect();
+  const W = r?.width || window.innerWidth,
+    H = r?.height || window.innerHeight;
+  const w = Math.round(W * LINK_SHARE.w),
+    h = Math.round(H * LINK_SHARE.h);
+  return { x: Math.round((r?.left ?? 0) + (W - w) / 2), y: Math.round((r?.top ?? 0) + (H - h) / 2), w, h };
 }
 
 /** (29.4) Whether this window has app item `item` of group `g` already -- a panel of it, shown or kept for another

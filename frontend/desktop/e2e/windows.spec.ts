@@ -9,7 +9,8 @@
 // tab, its Browser's page with it, in a window of its own. (29.3) The windows together: a click on what another holds
 // goes there; a tab over another window's bar, its snapshot out of sight; put there, closed where it came from. (29.4) A
 // link clicked to an app whose links open in a new window: that app's panel in a window of its own, handed the link
-// there; no model set, Settings is opened in the app's window alone. A real platform from this checkout (its harnesses
+// there, smaller than the app's window and over it -- clicked in a window in full screen, never in full screen of its
+// own; no model set, Settings is opened in the app's window alone. A real platform from this checkout (its harnesses
 // stubbed), the Browser app (e2e/apps.ts), a local test site.
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
@@ -577,26 +578,51 @@ test("a tab over another window's bar: its snapshot out of sight there; put ther
   }
 });
 
+/** A link to `href` in `agent`'s Chat, as Chat draws one, clicked -- its Browser's panel closed first (shown above its
+ * actor: a link would open there). */
+async function linkClicked(page: Page, href: string): Promise<void> {
+  await alone(page, agent);
+  const panel = page.locator("#top-row .app-pane[data-app=browser]");
+  await expect(panel).toHaveCount(1, { timeout: 30_000 });
+  await closePanel(page, panel);
+  await expect(panel).toHaveCount(0);
+  await chat(page)
+    .locator("#pane-here")
+    .evaluate((here, h) => {
+      const ag = (window as unknown as { agChat: { ui: { markdown: (t: string) => HTMLElement } } }).agChat;
+      const box = ag.ui.markdown(`See [the page](${h}).`);
+      box.id = "said-linked";
+      Object.assign(box.style, { position: "absolute", left: "40px", top: "60px", zIndex: "50" });
+      here.append(box);
+    }, href);
+  await chat(page).locator("#said-linked a").click();
+}
+/** The app's window of its own, as the app has it: whether it can be in full screen, and its content's bounds. */
+const ownWindow = (app: ElectronApplication) =>
+  app.evaluate(({ BrowserWindow }) => {
+    const w = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().includes("?window="))!;
+    return { able: w.isFullScreenable(), content: w.getContentBounds() };
+  });
+/** The app's window taken as in full screen, or not (macOS's own can't be had out of sight: its Space would take the
+ * screen): what the app reads, and 'leave-full-screen' as it leaves. */
+const mainFull = (app: ElectronApplication, full: boolean) =>
+  app.evaluate(({ BrowserWindow }, f) => {
+    const w = BrowserWindow.getAllWindows().find((x) => /^http.*\/$/.test(x.webContents.getURL()))!;
+    w.isFullScreen = () => f;
+    if (!f) w.emit("leave-full-screen");
+  }, full);
+
 test("a web page's link, the Browser's links set to a new window: its panel in a window of its own, at that page", async () => {
   expect((await ask("/api/apps/settings", { app: "browser", links: "window" })).links).toBe("window");
   const { app, page } = await launch();
   try {
-    await alone(page, agent);
-    const panel = page.locator("#top-row .app-pane[data-app=browser]");
-    await expect(panel).toHaveCount(1, { timeout: 30_000 });
-    await closePanel(page, panel); // (its panel shown above its actor: a link would open there)
-    await expect(panel).toHaveCount(0);
-    // a link in its actor's Chat, as Chat draws one, clicked
-    await chat(page)
-      .locator("#pane-here")
-      .evaluate((here, href) => {
-        const ag = (window as unknown as { agChat: { ui: { markdown: (t: string) => HTMLElement } } }).agChat;
-        const box = ag.ui.markdown(`See [the page](${href}).`);
-        box.id = "said-linked";
-        Object.assign(box.style, { position: "absolute", left: "40px", top: "60px", zIndex: "50" });
-        here.append(box);
-      }, `${site}linked`);
-    await chat(page).locator("#said-linked a").click();
+    await app.evaluate(({ BrowserWindow, screen }) => {
+      // (as big as most of its display: the tests before may leave it small, a link's window no smaller than START)
+      const w = BrowserWindow.getAllWindows().find((x) => /^http.*\/$/.test(x.webContents.getURL()))!;
+      const area = screen.getDisplayMatching(w.getBounds()).workArea;
+      w.setBounds({ x: area.x, y: area.y, width: Math.round(area.width * 0.9), height: Math.round(area.height * 0.9) });
+    });
+    await linkClicked(page, `${site}linked`);
     const other = await ownPage(app);
     await expect(other.locator("#top-row .app-pane[data-app=browser]")).toHaveCount(1, { timeout: 30_000 });
     // handed the link there: its page at it, drawn over its panel in that window
@@ -607,8 +633,32 @@ test("a web page's link, the Browser's links set to a new window: its panel in a
       console.log("windows:", JSON.stringify(await windowsOf(app)));
       throw e;
     });
-    await expect(panel).toHaveCount(0); // not in the app's window, where its actor stays
-    await expect(page.locator("#pane-here")).toBeVisible();
+    await expect(page.locator("#top-row .app-pane[data-app=browser]")).toHaveCount(0); // not in the app's window
+    await expect(page.locator("#pane-here")).toBeVisible(); // where its actor stays
+    // smaller than the app's window, over it; able to be in full screen, as any window
+    const got = await ownWindow(app),
+      at = await mainContent(app);
+    expect(got.able).toBe(true);
+    expect(got.content.width * got.content.height).toBeLessThan(at.width * at.height);
+    expect(got.content.x).toBeGreaterThanOrEqual(at.x);
+    expect(got.content.x + got.content.width).toBeLessThanOrEqual(at.x + at.width);
+  } finally {
+    await ask("/api/apps/settings", { app: "browser", links: "here" }).catch(() => {});
+    await app.close();
+  }
+});
+
+test("a link clicked in a window in full screen: its window opened over that one, never in full screen of its own", async () => {
+  expect((await ask("/api/apps/settings", { app: "browser", links: "window" })).links).toBe("window");
+  const { app, page } = await launch();
+  try {
+    await mainFull(app, true);
+    await linkClicked(page, `${site}linked`);
+    const other = await ownPage(app);
+    await expect(other.locator("#top-row .app-pane[data-app=browser]")).toHaveCount(1, { timeout: 30_000 });
+    expect((await ownWindow(app)).able).toBe(false); // (macOS: opened in that window's Space, over it)
+    await mainFull(app, false); // that window out of full screen: this one able to be, as any window
+    await until(async () => (await ownWindow(app)).able, 5_000);
   } finally {
     await ask("/api/apps/settings", { app: "browser", links: "here" }).catch(() => {});
     await app.close();

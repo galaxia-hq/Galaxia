@@ -76,8 +76,14 @@ test("in the desktop app, a link to the group's app opens it in a window of its 
       intent: "link",
       data: { form: "file/<path...>", values: { path: file.slice(1) }, part: "L2" },
     });
-    const work = (await page.locator(".work").boundingBox())!;
-    expect(at.w).toBeGreaterThan(work.width); // (as big as the work area, this window's list and bars around it)
+    // what it shows smaller than the work area, centred over it -- this window's list and bars around it
+    const work = (await page.locator(".work").boundingBox())!,
+      view = page.viewportSize()!;
+    const shows = { w: at.w - (view.width - work.width), h: at.h - (view.height - work.height) };
+    expect(Math.abs(shows.w - work.width * 0.65)).toBeLessThanOrEqual(1);
+    expect(Math.abs(shows.h - work.height * 0.8)).toBeLessThanOrEqual(1);
+    expect(Math.abs(at.x + work.x + shows.w / 2 - (work.x + work.width / 2))).toBeLessThanOrEqual(1);
+    expect(Math.abs(at.y + work.y + shows.h / 2 - (work.y + work.height / 2))).toBeLessThanOrEqual(1);
     await expect(appPane(page, "shelf").filter({ visible: true })).toHaveCount(0); // not here
     await expect(page.locator("#pane-here")).toBeVisible();
     // that window's page: the Shelf alone in its one tab, handed the link once its panel is made -- once
