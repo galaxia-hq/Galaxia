@@ -1,7 +1,8 @@
 // WHAT A MERGE SAYS before it is made (Manage groups' "Merge into…" asks it, ask.ts): the group removed, its actors and
 // apps joining the other and sharing context with its actors from their next call -- how many of them are working now
 // -- the apps that go with them, or close for the other group's own, its coordinator agent; nothing moves in the list
-// (step 35's untie: a group has no place in it); worked out
+// (step 35's untie: a group has no place in it), but a folder that starts new actors in it starts them in the other;
+// worked out
 // from the home and the server's plan (tree.regroup's `from_group`, with `plan`).
 import * as H from "./home";
 import type { Actor, Ctx, Gatherer } from "./types";
@@ -70,6 +71,20 @@ export interface MergePlan {
   apps: PlanApp[];
   crew?: "joins" | "closed";
 }
+/** The folders whose group setting is `from` (what starts in them joins it), said as starting in `to` once it is merged:
+ * "The folder Lab starts new actors in Paper from now on." -- named up to three, else counted; none: null. */
+export function settingsLine(w: Words, from: Gatherer, to: Gatherer): string | null {
+  const names = H.treeOf(w.ctx)
+    .folders.filter((f) => f.group === from.name)
+    .map((f) => f.name)
+    .sort((x, y) => x.toLowerCase().localeCompare(y.toLowerCase()));
+  if (!names.length) return null;
+  const one = names.length === 1;
+  if (names.length > 3)
+    return `${names.length} folders that start new actors in ${title(w, from)} start them in ${title(w, to)} from now on.`;
+  const list = one ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  return `The ${one ? "folder" : "folders"} ${list} ${one ? "starts" : "start"} new actors in ${title(w, to)} from now on.`;
+}
 /** What "Merge into…" says of group `from` merged into `to` (`plan`): `from` removed, its actors and apps joining `to`,
  * sharing context with its actors from their next call, who of them rebuilds now; the apps; that nothing moves in the
  * list; its coordinator agent; its history kept. */
@@ -104,6 +119,8 @@ export function mergeIntoLines(w: Words, from: Gatherer, to: Gatherer, plan: Mer
         .replace(/\{to\}/g, title(w, to)),
     );
   lines.push("Nothing moves in the list: each actor and app stays where it is filed.");
+  const settled = settingsLine(w, from, to);
+  if (settled) lines.push(settled);
   if (plan.crew === "joins") lines.push(`Its coordinator agent becomes ${title(w, to)}'s.`);
   else if (plan.crew === "closed") lines.push(`Its coordinator agent is closed: ${title(w, to)}'s covers its actors.`);
   lines.push("Its actors' history stays as it is.");

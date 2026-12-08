@@ -13771,7 +13771,8 @@ platform's log, and it is tried again at the next start. After it: tree.* name f
 names a group's title for tree.rename, nothing else); tree.set_group is a folder's, its `move` putting everything under
 the folder in the group, whatever group each is in (the user's "make all tasks inside this part of the same group");
 tree.regroup's merge moves nothing in the list (the merged group's coordinator agent over the group becomes the
-other's where that has none, else is closed); a folder closed closes the actors in it whatever their group; a
+other's where that has none, else is closed; a folder whose group setting names the merged group names the other, so
+its "+" never starts in a group that is gone -- the merge's question says so, naming the folders); a folder closed closes the actors in it whatever their group; a
 coordinator agent over a folder covers the actors filed under it whatever their group, one over a group its members
 wherever they are filed; the routes /api/folders and /api/gatherer-folders go; the home read gives each group its
 `title` and `became`. `galaxia actors` and `galaxia groups` keep their names: paths start at the list's top (a folder's

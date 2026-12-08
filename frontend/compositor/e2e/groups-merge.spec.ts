@@ -105,6 +105,7 @@ test("Manage groups: a group's Merge into… asks first -- nothing moves in the 
     `${GATHERER} will be removed. Its 2 actors join ${LAB} and share context with its 1 actor from their next call.`,
     "Each rebuilds its context when it next runs.",
     "Nothing moves in the list: each actor and app stays where it is filed.",
+    `The folder ${GATHERER} starts new actors in ${LAB} from now on.`, // (demo's box made a folder: its setting demo)
     "Its actors' history stays as it is.",
   ]); // (no coordinator agent: nothing said of one)
   const names = dialog.locator(".mv-names li"); // who moves, by name
@@ -132,7 +133,8 @@ for (const [crew, said] of [
     await mgRow(page, GATHERER).locator("select.mg-merge").selectOption(LAB);
     const lines = question(page).locator(".mv-line");
     await expect(lines.nth(2)).toHaveText("Nothing moves in the list: each actor and app stays where it is filed.");
-    await expect(lines.nth(3)).toHaveText(said);
+    await expect(lines.nth(3)).toHaveText(`The folder ${GATHERER} starts new actors in ${LAB} from now on.`);
+    await expect(lines.nth(4)).toHaveText(said);
     await expect(lines.last()).toHaveText("Its actors' history stays as it is.");
     await question(page).getByRole("button", { name: "Cancel" }).click(); // asked alone: nothing merged
     await expect(question(page)).toBeHidden();

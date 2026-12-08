@@ -296,8 +296,8 @@ export class Manage {
     return { said: [...said, `Done: ${whom} is on its own.`], done: true, alone: got };
   }
 
-  /** {op: "merge", group, into}: every actor and app window of `group` put in `into`, `group` gone; nothing moves in
-   * the list. */
+  /** {op: "merge", group, into}: every actor and app window of `group` put in `into`, `group` gone, a folder whose
+   * group setting names it naming `into`; nothing moves in the list. */
   private async merge(
     h: Home,
     ref: string,
@@ -320,6 +320,10 @@ export class Manage {
     const apps = ((plan.apps ?? []) as unknown[]).length;
     const one = n + apps === 1;
     const joining = [...(n ? [plural(n, "actor")] : []), ...(apps ? [plural(apps, "app window")] : [])].join(" and ");
+    const settings = sortedBy(
+      [...h.s.nodes.values()].filter((n) => n.kind === "folder" && n.grp === g).map((n) => h.path(n.id)),
+      (p) => [p.toLowerCase()],
+    );
     const said = [
       `${h.title(g)} will be removed.` +
         (joining
@@ -327,6 +331,12 @@ export class Manage {
             `its ${plural(h.actors(to).length, "actor")} from ${one ? "its" : "their"} next call.`
           : ` It has no actors to join ${h.title(to)}.`),
       "Nothing moves in the list: each stays where it is filed.",
+      ...(settings.length
+        ? [
+            `What starts in ${settings.length === 1 ? "the folder" : "the folders"} ${settings.join(", ")} ` +
+              `joins ${h.title(to)} from now on (${settings.length === 1 ? "its" : "their"} group setting).`,
+          ]
+        : []),
       ...(plan.crew === "joins"
         ? [`Its coordinator agent becomes the one over ${h.title(to)}.`]
         : plan.crew === "closed"

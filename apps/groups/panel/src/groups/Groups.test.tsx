@@ -84,6 +84,30 @@ describe("what a merge says first", () => {
     );
     expect(W.mergeIntoLines(w(), g, lab, { apps: [] }).join(" ")).not.toContain("coordinator");
   });
+  it("says the folders that start new actors in the group start them in the other from now on", () => {
+    const set = homeOf({
+      gatherers: [gatherer("g", [a1]), gatherer("lab", [actor("b1")], { title: "Lab" })],
+      ...listFrom({
+        tree: {
+          folders: [
+            { id: 3, parent: null, name: "Work", group: "g" },
+            { id: 4, parent: 3, name: "notes", group: "g" },
+            { id: 5, parent: null, name: "Other", group: "lab" },
+          ],
+          filed: {},
+        },
+      }),
+    });
+    playHost(set);
+    const [g, lab] = set.gatherers;
+    const lines = W.mergeIntoLines(w(), g, lab, { apps: [] });
+    expect(lines[lines.indexOf("Nothing moves in the list: each actor and app stays where it is filed.") + 1]).toBe(
+      "The folders notes and Work start new actors in Lab from now on.",
+    );
+    expect(W.settingsLine(w(), lab, g)).toBe("The folder Other starts new actors in g from now on.");
+    playHost(home);
+    expect(W.settingsLine(w(), home.gatherers[0], home.gatherers[1])).toBeNull(); // none set: nothing said
+  });
   it("names those moving when they are more than one", () => {
     playHost(home);
     expect(W.moveNames(home.gatherers[0], ["a1"])).toBeNull();

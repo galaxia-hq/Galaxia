@@ -324,6 +324,30 @@ describe("galaxia groups, groups no places in the list (step 35's untie)", () =>
     await assert.rejects(manage(p, { op: "folder", path: "Lab", to: "parent" }), /part of no group/);
   });
 
+  it("merges a group a folder's setting names: says so, then the folder starts things in the other group", async () => {
+    const p = home(rows());
+    const f = mk(p, "Lab");
+    await manage(p, { op: "group", path: "Lab", group: "h" });
+    const dry = (await manage(p, { op: "merge", group: "h", into: "g", dry_run: true })).said as string[];
+    assert.ok(dry.includes("What starts in the folder Lab joins g from now on (its group setting)."), dry.join("\n"));
+    await manage(p, { op: "merge", group: "h", into: "g" });
+    // the agent layer tells the platform the merge (callbacks.ts), as it does once it is made
+    await p.places.application.groupsChanged({
+      tag: "group_merged",
+      source: "h",
+      group: "g",
+      agents: ["b1"],
+      apps: [],
+      replaced: {},
+    });
+    assert.equal(p.places.filing.read().nodes.get(folderNode(f))?.grp, "g", "the folder names the group merged into");
+    const shown = (await manage(p, { op: "show", group: "g" })).said as string[];
+    assert.ok(
+      shown.includes("- what starts in the folder Lab joins it (the folder's group setting)"),
+      shown.join("\n"),
+    );
+  });
+
   it("gives a folder a group of its own, everything in it put there; puts an actor in its folder's group", async () => {
     const p = home(rows());
     const paper = mk(p, "Paper");

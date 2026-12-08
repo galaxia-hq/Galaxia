@@ -620,13 +620,15 @@ export class Nodes {
     w.tidyTasks();
   }
 
-  /** Group `group` merged into `to` by the agent layer: its tasks `to`'s; nothing filed anywhere moves (S2). On a tree
-   * tied still, as before the untie: its actors out of its folders, its tasks at the other group's top, its own row
-   * gone -- what the untie makes of it then. */
+  /** Group `group` merged into `to` by the agent layer: its tasks `to`'s, and each folder that starts what starts in
+   * it in `group` (its group setting) starting it in `to` -- `group` is gone; nothing filed anywhere moves (S2). On a
+   * tree tied still, as before the untie: its actors out of its folders, its tasks at the other group's top, its own
+   * row gone -- what the untie makes of it then. */
   private merged(w: Writer, group: string, to: string): void {
     const s = w.snapshot();
     if (!s.tied) {
-      for (const n of s.nodes.values()) if (n.kind === "task" && n.grp === group) w.put(n.id, { grp: to });
+      for (const n of s.nodes.values())
+        if ((n.kind === "task" || n.kind === "folder") && n.grp === group) w.put(n.id, { grp: to });
       w.tidyTasks();
       return;
     }
