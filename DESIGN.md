@@ -9795,7 +9795,9 @@ standard library alone). A hook server running now serves them once declared aga
 Monitor, TaskStop and EnterWorktree/ExitWorktree (a worktree it goes into would not be the stand-ins' shell's) -- the
 names its requests carry, plus those only an interactive session shows (questions, plans, to-dos: `ELSEWHERE`; a name
 it does not have it ignores) -- one more MCP server, `machine`, at the relay's route (`alwaysLoad`, `timeout` 900 s),
-and `--allowedTools mcp__machine__Read`. The stand-ins' names, schemas and descriptions are data a version
+none of the stand-ins allowed unasked (their Read was, until the executor limited no path: then a Read anywhere would
+have gone unchecked, looser than Claude Code's own Read, which asks outside its folder; the user's direction, 2026-12-07:
+the harness's own check). The stand-ins' names, schemas and descriptions are data a version
 (`machine_tools.json`, 2.1.336 captured), `python -m galaxia.agents.execution.harnesses.claude.machine capture
 [--write]` asks the installed one (a stub of the Messages API answering 400; twice, its tool search off and on; no
 model called); a version not captured gets the newest captured, said in its log. Their semantics, Claude Code's

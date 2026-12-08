@@ -972,7 +972,7 @@ class LaunchTest(unittest.TestCase):
             self.assertIn(kept, tools)
         server = json.loads(args[args.index("--mcp-config") + 1])["mcpServers"]["machine"]
         self.assertEqual((server["type"], server["url"], server["alwaysLoad"]), ("http", url, True))
-        self.assertEqual(args[args.index("--allowedTools") + 1], "mcp__machine__Read")
+        self.assertFalse(any(a.startswith("--allowedTools") for a in args))     # each call its own check's
         self.assertEqual(run.machine.version, "2.1.336")
         self.assertEqual(env, {"CLAUDE_CODE_SHELL_PREFIX": claude_machine.BANG_PREFIX,
                                "GALAXIA_BANG_PYTHON": sys.executable,

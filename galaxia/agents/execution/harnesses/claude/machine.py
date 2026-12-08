@@ -4,7 +4,8 @@ touch a machine run by an executor app, through stand-ins in their own names.
 **Launched** for an agent whose machine tools go to an executor (`Run.machine`): `--tools` naming its built-in tools
 but the machine ones (MACHINE_TOOLS: its subagents, skills, tool search, web search and fetch stay its own), and one
 more MCP server, SERVER, over HTTP at the relay's /x/<agent>/mcp -- its tools always loaded, a call given TIMEOUT --
-whose stand-in Read is allowed unasked, as its own Read is in its folder. The model sees `mcp__machine__Bash`, ...
+none of them allowed unasked: its own check takes each call in its permission mode, as it takes galaxia_exec's (the
+executor limits no path). The model sees `mcp__machine__Bash`, ...
 (23.0: renaming them gains nothing).
 
 **The stand-ins** carry Claude Code's own names, schemas and descriptions, as its requests have them: data a version
@@ -249,7 +250,7 @@ class ClaudeMachine(MachineBase):
 
     def machine_launch(self, run, relay: str) -> Tuple[List[str], Dict[str, str], List[str]]:
         """`--tools` without its machine tools, the stand-ins' server at the relay's route for its agent
-        (`--mcp-config`, its tools always loaded and given TIMEOUT), their Read allowed; a command typed with ! sent
+        (`--mcp-config`, its tools always loaded and given TIMEOUT), none allowed unasked; a command typed with ! sent
         to its executor too, through CLAUDE_CODE_SHELL_PREFIX (module doc; GALAXIA_BANG_NEXT: the user's own prefix,
         for the rest). Where its run has a token (step 32.3b1), each call of the stand-ins carries it as a bearer
         header, `${GALAXIA_RUN_TOKEN}` -- expanded by Claude Code from its own environment, as its ag-apps server's
@@ -269,8 +270,7 @@ class ClaudeMachine(MachineBase):
             server: Dict[str, Any] = {"type": "http", "url": url, "alwaysLoad": True, "timeout": TIMEOUT}
             if (run.env or {}).get(RUN_TOKEN):
                 server["headers"] = {"Authorization": f"Bearer ${{{RUN_TOKEN}}}"}
-            args += ["--mcp-config", json.dumps({"mcpServers": {SERVER: server}}), "--allowedTools",
-                     f"mcp__{SERVER}__Read"]
+            args += ["--mcp-config", json.dumps({"mcpServers": {SERVER: server}})]
             notes = [f"its machine tools go to its executor: stand-ins at {url} ({said}); its own built-in tools but "
                      f"those: {', '.join(builtin) or 'none'}"]
         else:
