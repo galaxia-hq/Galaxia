@@ -213,6 +213,11 @@ class Application(Protocol):
         agent layer's are by then."""
         ...
 
+    def agent_closed(self, group: GroupId, agent: str) -> None:
+        """(10.23) An agent of `group` closed (AgentAPI's `stop`, every close alike): the commands it started that still
+        run in its executor -- the application's -- stopped. None left: nothing done, nothing said."""
+        ...
+
 
 class NoApplication:
     """The agent layer with no application (tests, a tool run without the platform): no titles, nothing saved, no
@@ -269,6 +274,9 @@ class NoApplication:
         pass
 
     def agent_discarded(self, group: GroupId, agent: str) -> None:
+        pass
+
+    def agent_closed(self, group: GroupId, agent: str) -> None:
         pass
 
 

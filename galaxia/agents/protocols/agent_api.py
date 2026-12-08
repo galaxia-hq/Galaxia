@@ -1,4 +1,4 @@
-"""agent_api 10.22's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
+"""agent_api 10.23's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -22,7 +22,7 @@ from galaxia.utils import rpc
 from galaxia.agents.model.plain import Base, new_dict, new_list, plain, typed
 
 INTERFACE = "agent_api"
-VERSION = "10.22"
+VERSION = "10.23"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -2466,6 +2466,13 @@ class ApplicationCallbacks(Protocol):
         """An agent of `group` that never started, forgotten (AgentAPI's `discard`, or a folder closed with it in it):
         the application's own records of it gone too -- its saved mark, seen mark, avatar, its place in a task -- as the
         agent layer's are by then."""
+        ...
+
+    def agent_closed(self, group: str, agent: str) -> None:
+        """(10.23) An agent of `group` closed (AgentAPI's `stop`, every close alike: the list's x, a folder closed,
+        `galaxia actors close`, a coordinator agent closing a subagent, one closed once its turn is over as it asked):
+        the commands it started that still run in its executor stopped -- the application's executor, which the agent
+        layer does not reach. Told once its process has ended; none left to stop, nothing done and nothing said."""
         ...
 
     def marks(self, group: str) -> Dict[str, Dict[str, Any]]:

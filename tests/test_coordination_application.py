@@ -101,6 +101,9 @@ class FakeApplication:
     def agent_discarded(self, group, agent):
         self.told.append(("discarded", group, agent))
 
+    def agent_closed(self, group, agent):
+        self.told.append(("closed", group, agent))
+
 
 def instance(iid, app, title="", one_per_group=False, own_agents=()):
     return AppInstance(id=iid, app=app, title=title, directory=None, shown=f"{app.title()} '{title}' (id {iid})",
@@ -113,7 +116,7 @@ class InterfaceTest(unittest.TestCase):
                  if not n.startswith("_")}
         self.assertEqual(set(calls), {"group_titles", "give_title", "saved", "save", "unsave", "tasks", "runs_apps",
                                       "apps", "app_instances", "start_app_agent", "groups_changed",
-                                      "agent_discarded", "marks", "touched", "place", "placed", "app_agents"})
+                                      "agent_discarded", "agent_closed", "marks", "touched", "place", "placed", "app_agents"})
         for side in (NoApplication, FakeApplication):
             for name, signature in calls.items():
                 with self.subTest(side=side.__name__, call=name):

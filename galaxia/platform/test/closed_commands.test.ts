@@ -1,5 +1,7 @@
-// agents/closed_commands.ts: an agent closed for real (the list's x) has the commands it started in its executor stopped
-// -- the executor asked `stop_agent` for its ids alone -- and Esc stops none; a refusal said, never thrown.
+// agents/closed_commands.ts: an agent closed for real has the commands it started in its executor stopped -- the
+// executor asked `stop_agent` for its ids alone -- and Esc stops none; a refusal said, never thrown; none to stop,
+// nothing said. Every close alike: the list's x asks AgentAPI's `stop` alone, and the agent layer's call back
+// (relationships/callbacks.ts's `agent_closed`, 10.23) -- told of that close as of any other -- stops them.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { Calls } from "../src/agents/calls.ts";
@@ -8,6 +10,8 @@ import { Pane } from "../src/agents/pane/pane.ts";
 import type { AgentsParts } from "../src/interfaces/agents.ts";
 import type { Instance, ToolResult } from "../src/interfaces/apps.ts";
 import type { CallContext } from "../src/interfaces/dispatch.ts";
+import { Application, type Deps } from "../src/relationships/callbacks.ts";
+import type { CallbackAnswer } from "../src/interfaces/services.ts";
 
 type Row = Record<string, unknown>;
 
@@ -66,12 +70,31 @@ function ctx(): CallContext {
 }
 
 describe("an agent closed", () => {
-  it("the list's x stops the commands it started in its executor, its own alone; Esc stops none", async () => {
+  it("the list's x asks the agent layer's stop alone; Esc stops nothing", async () => {
+    const stops: Row[] = [];
+    const asked: [string, Row][] = [];
+    const { p } = parts({
+      calls: {
+        session: () => ({ session_id: "a", started_as: "a0", gatherer: "g", cwd: "/w", terminal: true }),
+        state: () => ({ code: "running" }),
+        type: () => undefined,
+        stop: (a) => stops.push(a),
+      },
+    });
+    p.executorFor = async () => ({ id: "ex1" }) as Instance;
+    p.callTool = async (_inst, tool, args) => (asked.push([tool, args]), { content: [], isError: false });
+    const pane = new Pane(p);
+    const calls = new Calls(p, pane).answers();
+    assert.equal(await calls["agents.interrupt"](ctx(), { channel: "a" }), null);
+    assert.equal(await pane.answers()["agents.close"](ctx(), { channel: "a" }), null);
+    assert.deepEqual(stops, [{ agent: "a" }], "the x: AgentAPI's stop, once; Esc none");
+    assert.deepEqual(asked, [], "its commands are the call back's to stop, not the x's");
+  });
+
+  it("stops the commands it started in its executor, its own alone; a refusal said; none to stop, nothing said", async () => {
     const row: Row = { session_id: "a", started_as: "a0", gatherer: "g", cwd: "/w", terminal: true };
     const asked: [string, Row][] = [];
-    const { p, said } = parts({
-      calls: { session: () => row, state: () => ({ code: "running" }), type: () => undefined, stop: () => 1 },
-    });
+    const { p, said } = parts({ calls: { session: () => row } });
     const window: Instance = { id: "ex1", app: "executor", gatherer: "g", folder: "/w", title: "", data: {}, name: "" };
     let answer: ToolResult = {
       content: [{ type: "text", text: '{"stopped": [{"id": "executor-1", "code": -15}]}' }],
@@ -82,24 +105,40 @@ describe("an agent closed", () => {
       asked.push([tool, args]);
       return answer;
     };
-    const pane = new Pane(p);
-    const calls = new Calls(p, pane).answers();
-    const close = pane.answers()["agents.close"];
-    assert.equal(await calls["agents.interrupt"](ctx(), { channel: "a" }), null);
-    assert.deepEqual(asked, [], "Esc: nothing stopped");
-    assert.equal(await close(ctx(), { channel: "a" }), null);
-    assert.deepEqual(
-      asked,
-      [["stop_agent", { agents: ["a", "a0"] }]],
-      "the agent's ids alone: the executor stops no other's",
-    );
     assert.deepEqual(await stopCommandsOf(p, "a"), ["executor-1"]);
+    assert.deepEqual(asked, [["stop_agent", { agents: ["a", "a0"] }]], "the agent's ids alone: no other's stopped");
+    answer = { content: [{ type: "text", text: '{"stopped": []}' }], isError: false };
+    assert.deepEqual(await stopCommandsOf(p, "a"), [], "its commands gone already");
+    assert.deepEqual(said, [], "nothing to stop: nothing said");
     answer = { content: [{ type: "text", text: "the supervisor: gone" }], isError: true };
-    assert.equal(await close(ctx(), { channel: "a" }), null, "a refusal: closed all the same");
+    assert.deepEqual(await stopCommandsOf(p, "a"), [], "a refusal: never thrown");
     assert.match(said.at(-1) ?? "", /a: its commands not stopped as it closed: the supervisor: gone/);
     p.executorFor = async () => null;
     asked.length = 0;
     assert.deepEqual(await stopCommandsOf(p, "a"), [], "no executor open: nothing asked");
     assert.deepEqual(asked, []);
+    const { p: none, said: quiet } = parts({ calls: {} }); // (no session of the platform's: nothing, nothing said)
+    assert.deepEqual(await stopCommandsOf(none, "x"), []);
+    assert.deepEqual(quiet, []);
+  });
+
+  it("is told by the agent layer of every close alike, and stops them out of the call back's way", async () => {
+    const closed: string[] = [];
+    let done: () => void = () => {};
+    const answered = (app: Application) => {
+      let calls: Record<string, CallbackAnswer> = {};
+      app.register({ answer: (_service, given) => void (calls = given) });
+      return calls;
+    };
+    const back = answered(
+      new Application({
+        closed: (agent: string) => (closed.push(agent), new Promise<void>((r) => (done = r))), // (answered first)
+      } as unknown as Deps),
+    );
+    assert.equal(await back.agent_closed({ group: "g", agent: "s1" }), null);
+    assert.deepEqual(closed, ["s1"]);
+    done();
+    const without = answered(new Application({} as unknown as Deps)); // (none set: nothing more)
+    assert.equal(await without.agent_closed({ group: "g", agent: "s1" }), null);
   });
 });

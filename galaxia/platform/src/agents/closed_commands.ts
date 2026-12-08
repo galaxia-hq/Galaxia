@@ -1,6 +1,9 @@
-// AN AGENT CLOSED FOR REAL -- the list's x (agents.close), its folder closed (relationships/' folder close) -- and the
-// commands it started that still run in its executor stopped. Never on an Esc, a turn's end, an idle agent, an agent
-// put away or a restart: only those two closes call it. Claude Code ends its own background commands with its process;
+// AN AGENT CLOSED FOR REAL -- every close alike: the list's x, its folder closed, a lead's subagents, `galaxia actors
+// close`, a coordinator agent's actors_close, one closed once its turn is over as it asked -- and the commands it
+// started that still run in its executor stopped. Each is AgentAPI's `stop`, whose end the agent layer tells the
+// platform (the application's call back `agent_closed`, 10.23: relationships/callbacks.ts), and that alone calls this
+// (main.ts's `agentClosed`). Never on an Esc, a turn's end, an idle agent, an agent put away (`put_away`, not `stop`)
+// or a restart. None to stop -- its commands ended, or no executor open -- nothing done, nothing said. Claude Code ends its own background commands with its process;
 // a stand-in's, which an executor runs, would otherwise run on with nothing showing them (an agent's state lists no
 // task once it is closed).
 //

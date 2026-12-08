@@ -84,6 +84,9 @@ class ApplicationPort:
     def agent_discarded(self, group: GroupId, agent: str) -> None:
         self.application.agent_discarded(group, agent)
 
+    def agent_closed(self, group: GroupId, agent: str) -> None:
+        self.application.agent_closed(group, agent)
+
 
 class ContributionsPort:
     """The launch contributions' provider, what it gives the domain's (module doc)."""

@@ -13087,6 +13087,28 @@ Claude Code and Codex each hit the race -- the note stored during the turn's las
 sent with its cid, reported exit 127; the read log made no note item for it (shown once, as the message). And a note
 that came during a tool call (Claude Code, `sleep 25` in the same turn): carried by the next call, nothing sent.
 
+**Every close stops an agent's commands** (2026-12-07, AgentAPI 10.23; the coordinator's order). A close's stopping of
+the commands an agent left running in its executor (agents/closed_commands.ts, `stop_agent`) was the platform's alone:
+the list's x, a folder's close and a lead's subagents each called AgentAPI's `stop` and then stopped them itself. A
+close in the agent layer -- `actors_close` (a coordinator agent's, an actor's of one it started, an agent's own), a
+subagent closed once it answered, one closed once its turn was over as it asked -- called the runtime's stop and never
+told the platform: the agent closed, its servers ran on (seen live: a server left answering after `actors_close`). Now
+the runtime's `stop` (registry.py) tells the application `agent_closed(group, agent)` -- a call back beside
+`agent_discarded` (agent_api.json's `application`, away: queue) -- once its process has ended, every close alike; the
+platform's handler (relationships/callbacks.ts) runs stopCommandsOf out of the call back's way (it asks the agent
+service again), and the three direct calls are gone (pane.ts's agents.close, agent_calls.ts's `stop`, group_folders.ts's
+close). Nothing to stop -- its commands ended, no executor open, no session -- nothing done and nothing said; what the
+application answers wrong is said, the close done. Tests: closed_commands.test.ts (the x asks `stop` alone; stop_agent
+its ids alone, none to stop nothing said, a refusal said; the call back calls it, answered first), leads.test.ts (a
+lead's subagents and a folder's close: `stop` asked, the commands the call back's), test_platform_sessions (the
+application told once the process ended, not on a refused stop; what it raises said), test_coordination_application
+and test_daemon (the interface). Live (a scratch home): a lead's Codex subagent started `python3 -m http.server`
+(`waited_on=False`); the lead's `actors_close` of it stopped the server in 0.5 s (executor.ran -15); the list's x on
+another agent, through the call back now, stopped its server at once; a Claude Code subagent with no commands, closed
+once it answered and again by `actors_close`: nothing said. (Seen on the way: since a8231bdc reviews galaxia_exec in
+every mode, Claude Code's auto-mode reviewer refused a subagent's server started on its lead's message as "undermining
+oversight" -- the reviewer's call, not changed here.)
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --

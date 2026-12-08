@@ -43,17 +43,21 @@ class Sessions:
     `on_change(gatherer, session_id)` is told each time a session's state changes (the server rings its streams with
     it). `contributions`: what the application gives each agent at its launch (galaxia/agents/model/ports.py), asked
     as it starts; None, nothing. `on_discarded(gatherer, session_id)` is told of a session discarded, once its rows are
-    gone (the application's side, which lets go of its own: galaxia/agents/model/ports.py's `agent_discarded`).
+    gone (the application's side, which lets go of its own: galaxia/agents/model/ports.py's `agent_discarded`);
+    `on_closed(gatherer, session_id)` of each closed (`stop`), once its process has ended (the application's side,
+    which stops the commands its executor still runs for it: ports.py's `agent_closed`).
     `instructions(group, agent)`: what a coordinator agent is told on every run (coordination's scopes.py), handed in
     where the agent layer is wired (service/process.py); None, none."""
 
     def __init__(self, on_change: Optional[Callable[[str, str], None]] = None,
                  contributions: Optional[ContributionsProvider] = None,
                  on_discarded: Optional[Callable[[str, str], None]] = None,
-                 instructions: Optional[Callable[[str, str], str]] = None):
+                 instructions: Optional[Callable[[str, str], str]] = None,
+                 on_closed: Optional[Callable[[str, str], None]] = None):
         self.on_change = on_change
         self.role_instructions = instructions       # what a coordinator agent is told: coordination's (`told`)
         self.on_discarded = on_discarded
+        self.on_closed = on_closed
         self.contributions = contributions or NO_CONTRIBUTIONS
         self.lock = threading.Lock()                # `runners`, the table of them, alone
         self.runners: Dict[str, Runner] = {}       # each session's runner, by its id, once a command came for it
@@ -366,11 +370,20 @@ class Sessions:
         and has no process now (its end recorded now: `ended`), unless a process outside has it open. In the middle
         of a turn, the turn is cut off (its process group terminated) and what waits is dropped. A terminal is closed as a terminal window is: hung up,
         whatever it was doing, and its end recorded before this returns, so the session can be opened
-        again straight away. The session as `list` has it."""
+        again straight away. Then the application told (`on_closed`): every close alike -- the platform's, a
+        coordinator's, an agent's own -- has the commands its executor runs for it stopped, in that one place; what it
+        answers said, the session closed all the same. The session as `list` has it."""
         runner = self._runner_of(session_id)
         if runner is None:
             raise SessionError(f"no session {session_id} started from the platform")
-        return runner.call(runner.stop)
+        got = runner.call(runner.stop)
+        if self.on_closed is not None:
+            try:
+                self.on_closed(got.agent.group, session_id)
+            except Exception as exc:  # noqa: BLE001 - its commands: what went wrong said, the close done
+                print(f"platform: the commands of {session_id} not stopped as it closed: {exc}", file=sys.stderr,
+                      flush=True)
+        return got
 
     def discard(self, session_id: str) -> None:
         """A session that never started, forgotten (module doc): its row deleted, and the agent layer's rows of it as an

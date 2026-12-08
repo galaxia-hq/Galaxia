@@ -2,6 +2,7 @@
 for each through ag -- here a fake ag that answers each message with a result line. No real agent runs. (The
 platform's own routes and calls for them: its TypeScript tests, and the black-box ones on the harness.)"""
 import base64
+import io
 import json
 import os
 import sqlite3
@@ -299,12 +300,16 @@ class AgentTest(SessionsBase):
 
     def test_an_idle_agent_closed_from_the_page_ends_and_the_next_message_resumes_it(self):
         sid = self.s.create("g", self.work, harness="claude").id
+        told = []                                    # (10.23) the application told of each close: its commands stopped
+        self.s.on_closed = lambda group, agent: told.append((group, agent))
         with self.assertRaises(sessions.SessionError):                      # no process yet
             self.s.stop(sid)
+        self.assertEqual(told, [])
         os.environ["FAKE_AG_DELAY"] = "0.4"
         self.s.send(sid, "one")
         self.until(lambda: self.agent(sid) and self.agent(sid).yielding)
         self.s.stop(sid)
+        self.assertEqual(told, [("g", sid)])         # once its process has ended
         self.until(lambda: self.session(sid)["status"] == "stopped" and self.agent(sid) is None)
         self.assertIsNone(self.session(sid)["last_error"])
         self.s.send(sid, "two")
@@ -312,6 +317,13 @@ class AgentTest(SessionsBase):
         runs = [x["argv"] for x in self.logged() if "argv" in x and x["argv"][:1] == ["--group"]]
         self.assertEqual(len(runs), 2)
         self.assertEqual(runs[1][runs[1].index("--resume") + 1], sid)
+
+        def fails(group, agent):
+            raise RuntimeError("the platform is away")
+        self.s.on_closed = fails                     # what the application answers: said, the close done all the same
+        with unittest.mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+            self.assertEqual(self.s.stop(sid).id, sid)
+        self.assertIn(f"the commands of {sid} not stopped as it closed: the platform is away", err.getvalue())
 
     def test_one_that_ran_listed_idle_with_no_process_is_closed_now_unless_a_process_outside_has_it(self):
         """Its process ended long since, but an app's note to it after that lists it Idle (the view): its × closes it,

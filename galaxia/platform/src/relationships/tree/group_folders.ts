@@ -268,7 +268,8 @@ export class InGroups {
    * `home_agents`, read now) has them -- closed through `agents`, its bookmark taken off (`saved`, the marks'); and the
    * coordinator agents over it or a folder in it (`overs`: {agent: its node}) -- but a lead (`leads`: the agents
    * leading their subagents' folder, step 26), closed as any actor, only where it is filed in it; then it, and every
-   * folder in it, marked closed; `closed` told each agent it closed (its commands stopped). -> the actors in it left
+   * folder in it, marked closed (each closed through AgentAPI's `stop`, its commands stopped by the agent layer's call
+   * back: relationships/callbacks.ts's `agent_closed`). -> the actors in it left
    * open, each {channel, why}: one no process of the platform's runs for (a terminal outside it has it, say), or one
    * whose end failed. FolderError for no such folder. */
   async close(
@@ -279,7 +280,6 @@ export class InGroups {
     saved: Marks,
     overs: Record<string, string>,
     leads: ReadonlySet<string> = new Set(),
-    closed: ((agent: string) => Promise<unknown>) | null = null,
   ): Promise<{ channel: string; why: string }[]> {
     const tree = this.of(group);
     let want: number;
@@ -312,8 +312,7 @@ export class InGroups {
       try {
         if (sid && (s.terminal || s.pid || s.kept || s.turns)) {
           // turns: one that ran, its process gone -- AgentAPI's `stop` records its end
-          await agents.call("stop", { agent: sid });
-          if (closed) await closed(sid); // (the commands its executor runs for it stopped: agents/closed_commands.ts)
+          await agents.call("stop", { agent: sid }); // (its commands stopped: callbacks.ts's `agent_closed`)
         } else if (sid && !truthyList(a.events) && !truthyList(a.reads))
           await agents.call("discard", { agent: sid }); // never started: nothing of it kept, as the list's x does
         else left.push({ channel: String(a.channel), why: "the platform isn't running it" });

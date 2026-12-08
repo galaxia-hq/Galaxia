@@ -48,7 +48,6 @@
 import { AppError, type Answer, type Bound, type CallContext, Streamed } from "../../interfaces/dispatch.ts";
 import type { AgentsParts } from "../../interfaces/agents.ts";
 import { printedBy, terminalOutput } from "./details.ts";
-import { stopCommandsOf } from "../closed_commands.ts";
 import { agentError, notFound, refusals } from "../errors.ts";
 import { guessType, saveUpload } from "../uploads.ts";
 import { Views } from "./views.ts";
@@ -405,8 +404,7 @@ export class Pane {
       "agents.rename": (c, a) => this.rename(c, a),
       "agents.close": async (_c, a) => {
         const channel = channelOf(a);
-        await ag.call("stop", { agent: channel });
-        await stopCommandsOf(this.parts, channel); // (closed: the commands its executor runs for it stopped)
+        await ag.call("stop", { agent: channel }); // (its commands stopped: relationships/callbacks.ts's agent_closed)
         return null;
       },
       "agents.reopen": (c, a) => this.reopen(c, a),

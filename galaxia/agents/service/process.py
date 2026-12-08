@@ -794,7 +794,8 @@ def build(live_updates: bool, contributions: Optional["ContributionsProvider"] =
     started = sessions.Sessions(on_change=hub.ring,                   # a session's state: its group's streams
                                 contributions=contributions,
                                 on_discarded=application.agent_discarded,   # the application's own rows of it
-                                instructions=guide.instructions)             # what a coordinator agent is told
+                                instructions=guide.instructions,             # what a coordinator agent is told
+                                on_closed=application.agent_closed)          # the commands its executor runs for it
     parts = AgentParts(sessions=started, hub=hub, known=known, calls=calls, live_updates=live_updates,
                        application=application)
     records = view_actors.Records(parts.given)       # what organization's reacher reads of knowledge

@@ -24,6 +24,11 @@
 // none of its own of them (made before, the rows moved after would have been there twice). An agent moving with the
 // instance of its task, and keeping it, is told nothing of it (access.ts's `moved`).
 //
+// Told an agent was closed (`agent_closed`, 10.23: every close alike -- the list's x, a folder closed, `galaxia actors
+// close`, a coordinator agent closing a subagent, one closed once its turn is over as it asked), the commands it
+// started that still run in its executor are stopped (`closed`: main.ts's, agents/closed_commands.ts) -- the one place
+// a close does that, out of the call back's way (it answers at once: the stop asks the agent service again).
+//
 // Told an agent was discarded (`agent_discarded`: one that never started, forgotten), it lets go of its own rows of it
 // -- its saved mark, seen mark, avatar, its place in a task (shared/store.ts's `discardActor`) -- as the agent layer
 // did of its own, and of its attachments: detached from each instance of its group (its task's executor window, any
@@ -76,6 +81,8 @@ export type Deps = {
   installed: InstalledApps;
   /** (step 26) the subagent `agent` of `asker` given its own executor where its starter's is (relationships.ts's) */
   subagentExecutor?: (asker: string, agent: string) => Promise<unknown>;
+  /** (10.23) an agent closed: the commands its executor runs for it stopped (relationships.ts's `agentClosed`) */
+  closed?: (agent: string) => Promise<unknown>;
 };
 
 export class Application {
@@ -342,6 +349,10 @@ export class Application {
       },
       agent_discarded: async (a) => {
         await this.agentDiscarded(String(a.group), String(a.agent));
+        return null;
+      },
+      agent_closed: (a) => {
+        void this.d.closed?.(String(a.agent))?.catch(() => {}); // (module doc: not awaited)
         return null;
       },
     });

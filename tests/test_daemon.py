@@ -422,6 +422,9 @@ class _Application:
     def agent_discarded(self, group, agent):
         self.told.append(("agent_discarded", group, agent))
 
+    def agent_closed(self, group, agent):
+        self.told.append(("agent_closed", group, agent))
+
 
 class ModeTest(unittest.TestCase):
     def test_the_variable_over_the_default(self):
