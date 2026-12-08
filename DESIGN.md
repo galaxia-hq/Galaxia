@@ -9562,7 +9562,7 @@ capabilities. The edit guard is asked by the executor before a write (section 4)
   files (CLAUDE.md, skills), read on the home (for a Claude Code agent whose executor is elsewhere, its repository's
   instruction files are mirrored to a local folder: 23.7; Codex reads AGENTS.md through its exec-server, 23.0); its
   automatic memory too, read and written on the home (Claude Code's stand-ins serve a Read, Edit or Write in its
-  memory folders themselves, not through the executor, whose folders never hold them: claude/machine.py's OwnFiles); its
+  memory folders themselves, not through the executor, whose machine may be another: claude/machine.py's OwnFiles); its
   own stdio MCP servers and hooks, run on the home unless a server is marked to run through the executor (a stand-in
   passing its stdio on).
 
@@ -9584,12 +9584,18 @@ its own: started `client: true`, its token in its environment) and `context` (it
 | `grep {pattern, path, glob?, ...}`, `glob {pattern, path}` | ripgrep where installed, else Python's |
 | `port {port}` | a port on its machine, reachable from the home (through `machines/`) |
 
-- **Its folders**: an instance is a folder (and the folders its agents may also use, and the temporary folder); a path
-  outside them is refused.
+- **Its folders**: an instance is a folder: its commands run there by default, and a relative path starts there. A path
+  anywhere else is reached as well (the user's, 2026-12-07: no control in the executor, so none in `galaxia_exec`, whose
+  machine calls are the executor's): what an agent may reach is its harness's to check, in its permission mode -- Claude
+  Code's auto-mode classifier or the user's prompts (manual, acceptEdits, plan), Codex's reviewer (`--approve-for-me`)
+  or its approvals and sandbox; in a bypass, nothing checks. Its own folders -- its folder, those it was opened with,
+  the temporary folder -- it never removes or moves; a path in its folder once that folder is gone is refused, saying
+  so. Until then, a path outside them was refused: a guard the shell went round (a program's `galaxia.machine.run`, a
+  stand-in's Bash), and which kept agents from writing where the user had asked them to.
 - **What it records**: `file_touched` (what each call read or changed, exactly: no reading of the disk after the fact)
   and `executor.ran` (a command, its code, how long).
-- **The edit guard**: before a write, it asks the platform (`edits.check {path, caller}`, answered by `live_docs/`);
-  a refusal comes back to the agent as today's does.
+- **The edit guard**: before a write, it asks the platform (`edits.check {path, caller}`, answered by `live_docs/`),
+  wherever the path leads; a refusal comes back to the agent as today's does.
 - **A dropped link, a restarted backend**: commands are supervisor processes, so they run on, their output kept in
   their ring until collected.
 

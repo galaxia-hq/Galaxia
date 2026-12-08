@@ -1,12 +1,14 @@
-"""Where the executor may reach (DESIGN.md, "Step 23", 4, "Its folders"): an instance's folder, the folders its agents
-may also use (the instance's data `folders`, as the platform opens it with them: `open {folders}`), and the temporary
-folder (the system's, and /tmp). A path outside them is refused -- where it leads counts, so a link out of them is
-outside too.
+"""Where a path leads (DESIGN.md, "Step 23", 4, "Its folders"). An instance is a folder: a relative path starts there.
+A path anywhere else is reached as well -- what an agent may reach is its harness's to check (Claude Code's auto-mode
+check or its user's prompts, Codex's approvals and sandbox), not the executor's. Its own folders -- its folder, the
+folders it was opened with (`open {folders}`), the temporary folder (the system's, and /tmp) -- it never removes or
+moves (files.py).
 
     Place                    a path asked for: `path` as asked (absolute, normalized: what answers and records
                              name), `real` where it leads (what is read and written)
-    place(here, path, base)  `path` (relative: from `base`, else the instance's folder) as a Place; Refused outside
-    roots(here)              the folders, as their real paths
+    place(here, path, base)  `path` (relative: from `base`, else the instance's folder) as a Place; Refused where it is
+                             in the instance's folder and that folder is gone
+    roots(here)              its own folders, as their real paths
     folder_of(here)          the instance's folder as a path of this machine: `~` its user's home here (the platform
                              keeps another machine's folder as it was given), None for none
     as_asked(here, args)     Refused where a call was made for the executor at another folder (its `at`): its caller
@@ -48,7 +50,8 @@ def as_asked(here, args: dict) -> None:
 
 
 def roots(here) -> List[str]:
-    """The instance's folders, then the temporary folder's: each real, each once, those that are there."""
+    """Its own folders: the instance's folder, those it was opened with, then the temporary folder's -- each real, each
+    once, those that are there."""
     inst = here.instance
     own = folder_of(here)
     given = [own] if own else []
@@ -70,20 +73,17 @@ def inside(real: str, folders: List[str]) -> bool:
 
 def place(here, path: object, base: Optional[str] = None, what: str = "path") -> Place:
     """`path` as a Place: `~` its user's home, a relative one from `base` (else the instance's folder). Invalid: no
-    path given; Refused: outside the folders the executor may use."""
+    path given; Refused: a path in the instance's folder where that folder is gone."""
     if not isinstance(path, str) or not path.strip():
         raise Invalid(f"{what}: a path, please")
     p = os.path.expanduser(path)
+    own = folder_of(here)
     if not os.path.isabs(p):
-        start = base or folder_of(here)
+        start = base or own
         if not start:
             raise Invalid(f"{path}: a relative path, and this executor has no folder to start it from")
         p = os.path.join(start, p)
     p = os.path.normpath(p)
-    real = os.path.realpath(p)
-    folders = roots(here)
-    if not inside(real, folders):
-        own = folder_of(here)
-        gone = f"; its own, {own}, is not there" if own and not os.path.isdir(own) else ""
-        raise Refused(f"{path}: outside the folders this executor may use ({', '.join(folders) or 'none'}{gone})")
-    return Place(p, real)
+    if own and not os.path.isdir(own) and inside(p, [os.path.normpath(own)]):
+        raise Refused(f"{path}: this executor's folder is gone (its own, {own}, is not there)")
+    return Place(p, os.path.realpath(p))

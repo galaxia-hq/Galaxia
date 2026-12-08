@@ -48,7 +48,7 @@ other machine tools, and Bash in the background with Read does its work).
 
 **Its own memory** (its automatic memory's folders: <its folder>/projects/<key>/memory, files.py's `memory_folders`)
 is Claude Code's, as its settings and instruction files are, read and written on the home -- where Claude Code reads
-it, whichever machine its executor is on, and outside every executor's folders. So a Read, Edit, Write or NotebookEdit
+it, whichever machine its executor is on. So a Read, Edit, Write or NotebookEdit
 there is served by the stand-ins themselves (OwnFiles), not the executor: the same answers and refusals, the same
 sha256 checks; the executor records none of it.
 

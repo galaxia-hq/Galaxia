@@ -305,7 +305,7 @@ class StandInsTest(Supervised):
         # (its task sent to another machine: the platform routes its next call to the new executor window)
         os.makedirs(self.path("sub"))
         self.assertEqual(await self.tool("Bash", command="cd sub && pwd"), (self.path("sub"), False))
-        text, err = await self.tool("Write", file_path="/etc/outside-galaxia-test", content="no")
+        text, err = await self.tool("Read", file_path="/no-such-root/x.txt")
         self.assertTrue(err)
         self.assertEqual(self.asked.count("stat"), 1, "a refusal of its own: its folder not learned again")
         inst, other = self.another_window()
@@ -390,8 +390,10 @@ class StandInsTest(Supervised):
                          (f"File created successfully at: {self.path('h.txt')}", False))
         self.assertEqual(await self.tool("Edit", file_path=p, old_string="x", new_string="x"),
                          (claude_machine.NO_CHANGE, True))
-        text, err = await self.tool("Write", file_path="/etc/outside-galaxia-test", content="no")
-        self.assertTrue(err)
+        away = os.path.realpath(tempfile.mkdtemp(prefix="gx-mt-away-"))     # outside its folders: its harness's to check
+        self.addCleanup(shutil.rmtree, away, True)
+        self.assertEqual(await self.tool("Write", file_path=os.path.join(away, "o.txt"), content="o\n"),
+                         (f"File created successfully at: {os.path.join(away, 'o.txt')}", False))
 
     async def test_a_notebook_read_as_cells_and_a_cell_replaced(self):
         nb = {"cells": [{"cell_type": "code", "id": "c1", "metadata": {}, "source": ["print(1)"], "outputs": [],
@@ -435,19 +437,19 @@ class StandInsTest(Supervised):
         text, err = await self.tool("Read", file_path=memory)
         self.assertEqual((text, err), (f"EISDIR: illegal operation on a directory, read '{memory}'", True))
         self.assertFalse({"read", "write", "replace"} & set(self.asked))  # none of it the executor's
-        # another project's memory is not its own: the executor's, which refuses it
+        # another project's memory is not its own: the executor's, wherever its machine is
         other = os.path.join(self.config, "projects", "-somewhere-else", "memory", "x.md")
-        text, err = await self.tool("Write", file_path=other, content="no\n")
-        self.assertTrue(err)
-        self.assertIn("outside the folders this executor may use", text)
-        self.assertFalse(os.path.exists(other))
-        # a link out of its memory folder leads outside it
+        self.assertFalse((await self.tool("Write", file_path=other, content="other\n"))[1])
+        self.assertEqual(self.asked[-1], "write")
+        self.assertEqual(content(other), "other\n")
+        # a link out of its memory folder leads outside it: the executor's too
         away = os.path.realpath(tempfile.mkdtemp(prefix="gx-mt-away-"))
         self.addCleanup(shutil.rmtree, away, True)
         os.symlink(away, os.path.join(memory, "away"))
-        text, err = await self.tool("Write", file_path=os.path.join(memory, "away", "x.md"), content="no\n")
-        self.assertTrue(err)
-        self.assertFalse(os.path.exists(os.path.join(away, "x.md")))
+        self.asked.clear()
+        self.assertFalse((await self.tool("Write", file_path=os.path.join(memory, "away", "x.md"), content="x\n"))[1])
+        self.assertIn("write", self.asked)
+        self.assertEqual(content(os.path.join(away, "x.md")), "x\n")
 
     async def test_its_own_memory_stays_on_the_home_where_its_executor_s_folder_is_another(self):
         # (Claude Code started in a folder of the home -- its own folder inside it, as ~/.claude is in ~ -- and its
@@ -920,8 +922,8 @@ class RelayRoutesTest(Supervised):
         e = Executor(str(self.gateway.make_url(f"/mcp/{AGENT}")), "executor_")
         try:
             with self.assertRaises(ExecutorError) as said:
-                await e.call("read", {"path": "/etc/hosts"})
-            self.assertIn("outside", str(said.exception))
+                await e.call("remove", {"path": self.folder, "recursive": True})
+            self.assertIn("one of this executor's own folders", str(said.exception))
             self.assertTrue((await e.call("stat", {"path": self.folder}))["exists"])
         finally:
             await e.close()

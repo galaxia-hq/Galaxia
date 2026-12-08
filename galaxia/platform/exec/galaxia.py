@@ -257,8 +257,8 @@ def _image_type(data: bytes) -> Optional[str]:
 
 def show(image: Any, mime: Optional[str] = None) -> None:
     """Show yourself an image (PNG, JPEG, GIF or WebP): it comes back to you with what the program printed, as an image
-    you see. `image` a path on your machine -- read through galaxia.machine.read, so only where your executor may read
-    -- its bytes, or a galaxia.Image (a tool's). The platform holds how many and how big (an image past them is said in
+    you see. `image` a path on your machine -- read through galaxia.machine.read -- its bytes, or a galaxia.Image (a
+    tool's). The platform holds how many and how big (an image past them is said in
     what comes back instead); not an image of those types, a ValueError; a read refused, a galaxia.ToolError."""
     if isinstance(image, Image):
         data, kind = image.data, mime or image.mime

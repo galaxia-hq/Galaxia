@@ -1,5 +1,6 @@
 """The executor (apps/executor/; DESIGN.md, "Step 23", 4): the machine tools as an app's tools. Its files -- atomic
-writes, sha256 preconditions, {size, mtime, sha256} -- its search, its folders (a path outside refused) and its records
+writes, sha256 preconditions, {size, mtime, sha256} -- its search, its folders (a relative path from its own, any
+other reached, its own never removed) and its records
 (file_touched in file activity's shape, executor.ran), on the fake Galaxia; its commands against a real supervisor on a
 scratch home, the backend its client: run in the foreground and the background, their output read back (after the
 backend restarts too: the command runs on in the supervisor), input, stop. And that no home finds it before phase
@@ -66,7 +67,7 @@ class Case(unittest.TestCase):
         self.folder = os.path.realpath(tempfile.mkdtemp(prefix="gx-ex-folder-"))
         self.addCleanup(shutil.rmtree, self.folder, True)
         self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="gx-ex-tmp-"))      # the temporary folder, as it sees it:
-        self.addCleanup(shutil.rmtree, self.tmp, True)                         # any other is outside its folders
+        self.addCleanup(shutil.rmtree, self.tmp, True)                         # one of its own folders
         patches = [mock.patch.object(places, "TEMPORARY", (self.tmp,))]
         for patch in patches:
             patch.start()
@@ -179,14 +180,19 @@ class FilesTest(Case):
             self.call("read", {"path": self.folder})
 
     def test_stat_of_many_paths_at_once(self):
-        """`paths`: each answered in their order, as one `stat` of it would be; one outside its folders said refused
-        in its place, the rest answered all the same."""
+        """`paths`: each answered in their order, as one `stat` of it would be -- one outside its folders too; one
+        refused (in its folder, once that is gone) said refused in its place, the rest answered all the same."""
         self.call("write", {"path": "f.txt", "content": "f"})
         got = self.call("stat", {"paths": ["f.txt", "nothing", "/no-such-root/.git"]})["stats"]
         self.assertEqual(got[0], self.call("stat", {"path": "f.txt"}))
         self.assertEqual(got[1], {"path": os.path.join(self.folder, "nothing"), "exists": False})
-        self.assertEqual(got[2]["path"], "/no-such-root/.git")
-        self.assertIn("outside the folders this executor may use", got[2]["refused"])
+        self.assertEqual(got[2], {"path": "/no-such-root/.git", "exists": False})
+        gone = os.path.realpath(tempfile.mkdtemp(prefix="gx-ex-gone-"))
+        fake, inst = self.make(folder=gone)
+        os.rmdir(gone)
+        got = self.call("stat", {"paths": ["a", self.folder]}, inst=inst, fake=fake)["stats"]
+        self.assertIn("is not there", got[0]["refused"])
+        self.assertEqual(got[1]["type"], "folder")
         with self.assertRaises(Invalid):
             self.call("stat", {"paths": ["a"] * 65})                     # 64 at most
         with self.assertRaises(Invalid):
@@ -222,26 +228,36 @@ class FilesTest(Case):
         hows = [(h, os.path.basename(p), c) for h, p, _, c in self.touched() if c in ("m1", "d1")]
         self.assertEqual(hows, [("deleted", "x.txt", "m1"), ("created", "y.txt", "m1"), ("deleted", "z.txt", "d1")])
 
-    def test_a_path_outside_its_folders_is_refused(self):
+    def test_a_path_outside_its_folders_is_reached_its_own_never_removed(self):
+        """What an agent may reach is its harness's to check, not the executor's (DESIGN.md, "Step 23", 4): a path
+        anywhere -- outside its folder, through a link out of it, above it -- is read, written, listed, searched and
+        moved to, each recorded as any other; its own folders (its folder, those it was opened with, the temporary
+        folder) are never removed or moved."""
         elsewhere = os.path.realpath(tempfile.mkdtemp(prefix="gx-ex-outside-"))
         self.addCleanup(shutil.rmtree, elsewhere, True)
         with open(os.path.join(elsewhere, "secret"), "w") as fh:
-            fh.write("no")
-        os.symlink(elsewhere, os.path.join(self.folder, "out"))    # a link out: where it leads counts
-        for tool, args in (("read", {"path": os.path.join(elsewhere, "secret")}),
-                           ("read", {"path": "out/secret"}),
-                           ("read", {"path": "../../../../../../../etc/hosts"}),
-                           ("write", {"path": os.path.join(elsewhere, "x"), "content": "x"}),
-                           ("list", {"path": elsewhere}),
-                           ("grep", {"pattern": "no", "path": elsewhere}),
-                           ("move", {"path": "a", "to": os.path.join(elsewhere, "a")})):
-            with self.assertRaises(Refused, msg=(tool, args)):
-                self.call(tool, args)
-        self.assertEqual(os.listdir(elsewhere), ["secret"])
-        self.call("write", {"path": os.path.join(self.tmp, "t"), "content": "t"})   # the temporary folder: its too
-        fake, inst = self.make(args={"folders": [elsewhere]})     # a folder its agents may also use
-        self.assertEqual(self.call("read", {"path": os.path.join(elsewhere, "secret")}, inst=inst,
-                                   fake=fake)["content"], "no")
+            fh.write("yes")
+        os.symlink(elsewhere, os.path.join(self.folder, "out"))    # a link out
+        self.assertEqual(self.call("read", {"path": os.path.join(elsewhere, "secret")})["content"], "yes")
+        self.assertEqual(self.call("read", {"path": "out/secret"})["content"], "yes")
+        up = os.path.relpath(os.path.join(elsewhere, "secret"), self.folder)               # ../gx-ex-outside-.../secret
+        self.assertEqual(self.call("read", {"path": up})["content"], "yes")
+        self.call("write", {"path": os.path.join(elsewhere, "x"), "content": "x", "call": "w1"})
+        self.assertEqual([e["name"] for e in self.call("list", {"path": elsewhere})["entries"]], ["secret", "x"])
+        self.assertEqual(self.call("grep", {"pattern": "yes", "path": elsewhere})["matches"][0]["text"], "yes")
+        self.call("write", {"path": "a", "content": "a"})
+        self.call("move", {"path": "a", "to": os.path.join(elsewhere, "a")})
+        self.assertEqual(sorted(os.listdir(elsewhere)), ["a", "secret", "x"])
+        self.assertIn(("created", os.path.join(elsewhere, "x"), "w1"), [(h, p, c) for h, p, _, c in self.touched()])
+        for own in (self.folder, self.tmp):
+            with self.assertRaises(Refused, msg=own):
+                self.call("remove", {"path": own, "recursive": True})
+            with self.assertRaises(Refused, msg=own):
+                self.call("move", {"path": own, "to": own + "-moved"})
+        fake, inst = self.make(args={"folders": [elsewhere]})     # a folder it was opened with: one of its own
+        with self.assertRaises(Refused):
+            self.call("remove", {"path": elsewhere, "recursive": True}, inst=inst, fake=fake)
+        self.assertTrue(os.path.isdir(elsewhere))
 
     def test_its_folder_from_its_user_s_home_and_made_as_it_is_opened(self):
         home = os.path.realpath(tempfile.mkdtemp(prefix="gx-ex-home-"))
@@ -278,6 +294,28 @@ class FilesTest(Case):
         self.assertFalse(os.path.exists(path))
         self.assertIn("edits.check", [c for c, _ in self.fake.calls])
         self.call("write", {"path": os.path.join(self.folder, "free.tex"), "content": "x"})   # (another: let be)
+
+    def test_the_edit_guard_holds_a_write_outside_its_folders_too(self):
+        """The edit guard is asked wherever the path leads (Review, Hands off: a file open in an editor app) -- a write,
+        a replacement, a removal or a move outside the executor's folders held as one in them is."""
+        elsewhere = os.path.realpath(tempfile.mkdtemp(prefix="gx-ex-held-"))
+        self.addCleanup(shutil.rmtree, elsewhere, True)
+        held = os.path.join(elsewhere, "paper.tex")
+        with open(held, "w") as fh:
+            fh.write("v1")
+        self.fake, self.inst = self.make()
+        self.fake.guarded[held] = "LaTeX has paper.tex open in Hands off: leave it to the user"
+        for tool, args in (("write", {"path": held, "content": "x"}),
+                           ("replace", {"path": held, "old": "v1", "new": "v2"}),
+                           ("remove", {"path": held}),
+                           ("move", {"path": held, "to": os.path.join(elsewhere, "moved.tex")})):
+            with self.assertRaises(Refused, msg=tool) as ctx:
+                self.call(tool, args)
+            self.assertIn("Hands off", str(ctx.exception))
+        with open(held) as fh:
+            self.assertEqual(fh.read(), "v1")
+        self.assertEqual(sorted(os.listdir(elsewhere)), ["paper.tex"])
+        self.call("write", {"path": os.path.join(elsewhere, "free.tex"), "content": "x"})   # (another: let be)
 
     def test_port_is_not_yet_and_a_command_needs_its_supervisor(self):
         with self.assertRaises(Refused) as ctx:
@@ -442,8 +480,7 @@ class CommandsTest(Case):
         self.assertEqual(self.touched(), [])                       # a command's files: file activity's to find
         env = self.call("run", {"command": "echo $GALAXIA_SUPERVISOR_TOKEN-$MINE-${HOME}", "env": {"MINE": "m"}})
         self.assertEqual(env["output"], f"-m-{self.home}\n")      # the supervisor's word to the backend: not passed on
-        with self.assertRaises(Refused):
-            self.call("run", {"command": "true", "cwd": "/"})
+        self.assertEqual(self.call("run", {"command": "pwd", "cwd": "/"})["output"], "/\n")   # anywhere: its harness's
 
     def test_a_call_asked_again_answers_the_command_it_started(self):
         # (a translation's call cut off with its machine's link, the command running on there: asked again)

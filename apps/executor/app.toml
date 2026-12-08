@@ -16,8 +16,9 @@ description = "runs agents' commands and file tools on its machine, in its folde
 instances = "per-folder"
 access = "task"
 galaxia = "1.10"
-instructions = """The executor runs commands and reads, writes and searches files in its folder, on its machine. Paths
-outside its folder (and the temporary folder) are refused."""
+instructions = """The executor runs commands and reads, writes and searches files on its machine, starting from its
+folder: a relative path starts there, and any other path is reached too. What an agent may do there is its harness's to
+check (its permission mode: Claude Code's auto-mode check or the user's prompts, Codex's approvals and sandbox)."""
 
 [backend]
 command = ["python", "-m", "executor.backend"]

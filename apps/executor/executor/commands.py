@@ -5,7 +5,7 @@ its output kept in its ring until read, its exit until collected; the backend ke
 supervisor does not (each command's labels say what it was started as).
 
     run {command, cwd?, env?, timeout?, background?, stdin?, shown?, followed?, call?}
-        `bash -lc <command>`, in `cwd` (the instance's folder by default; inside its folders), its environment the
+        `bash -lc <command>`, in `cwd` (the instance's folder by default; a relative one from it), its environment the
         backend's own (less the supervisor's word to it) with `env` over it (a null: unset), its own process group,
         its output (stdout and stderr) a ring; its stdin a pipe `input` writes to (`stdin`; by default a background
         command's), else none; `shown`, the command as the agent gave it where `command` wraps it (a translation's

@@ -1252,7 +1252,7 @@
        "instances": "per-folder",
        "access": "task",
        "on_task": "join",
-       "instructions": "The executor runs commands and reads, writes and searches files in its folder, on its machine. Paths\noutside its folder (and the temporary folder) are refused.",
+       "instructions": "The executor runs commands and reads, writes and searches files on its machine, starting from its\nfolder: a relative path starts there, and any other path is reached too. What an agent may do there is its harness's to\ncheck (its permission mode: Claude Code's auto-mode check or the user's prompts, Codex's approvals and sandbox).",
        "agent": {
         "offered": false,
         "name": "{app} · {folder}"
@@ -3043,7 +3043,7 @@
        "instances": "per-folder",
        "access": "task",
        "on_task": "join",
-       "instructions": "The executor runs commands and reads, writes and searches files in its folder, on its machine. Paths\noutside its folder (and the temporary folder) are refused.",
+       "instructions": "The executor runs commands and reads, writes and searches files on its machine, starting from its\nfolder: a relative path starts there, and any other path is reached too. What an agent may do there is its harness's to\ncheck (its permission mode: Claude Code's auto-mode check or the user's prompts, Codex's approvals and sandbox).",
        "agent": {
         "offered": false,
         "name": "{app} · {folder}"

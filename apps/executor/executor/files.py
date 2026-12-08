@@ -1,5 +1,5 @@
-"""The executor's files (DESIGN.md, "Step 23", 4): each path inside the instance's folders (places.py), each call
-recorded as what it read or changed (records.py), each change asked of the edit guard first.
+"""The executor's files (DESIGN.md, "Step 23", 4): each path where it leads, a relative one from the instance's folder
+(places.py), each call recorded as what it read or changed (records.py), each change asked of the edit guard first.
 
     read {path, offset?, length?, call?}
         -> {path, size, mtime, sha256, offset, length, encoding, content, cut?}: bytes `offset` to `offset + length`
@@ -260,8 +260,8 @@ MOST_STATS = 64
 
 def stat(here, args: dict, caller) -> dict:
     """What is at `path` -- or at each of `paths`, in one answer ({stats: [...]}, in their order; a path refused, as
-    outside this executor's folders, {path, refused: why}): a caller that asks of many at once, as Codex's search of
-    each folder above for its `.git`, asks once."""
+    one in this executor's folder once that folder is gone, {path, refused: why}): a caller that asks of many at once,
+    as Codex's search of each folder above for its `.git`, asks once."""
     paths = args.get("paths")
     if paths is None:
         return _stat(here, args.get("path"))
