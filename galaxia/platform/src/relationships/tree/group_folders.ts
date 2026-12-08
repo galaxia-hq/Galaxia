@@ -27,25 +27,19 @@
 // one there, reopens it, and the closed folders it is in.
 import type { AgentCalls } from "../../interfaces/services.ts";
 import type { Marks } from "../../interfaces/relationships.ts";
-import { cut, oneLine, quoted, textOf } from "../../shared/text.ts";
+import { quoted, textOf } from "../../shared/text.ts";
 import { agentError, FolderError } from "../errors.ts";
 import { sortedBy } from "../../shared/order.ts";
-import { folderNode, groupNode, kindOf, numberOf, type Snapshot, type Writer } from "./nodes.ts";
+import { folderNode, groupNode, kindOf, type Snapshot, type Writer } from "./nodes.ts";
 import { APP, type GroupTree, type Kept, PLACED, place } from "./storage.ts";
+import { FOLDER_CHARS, Folders, folderName } from "./folders.ts";
 
-export const FOLDER_CHARS = 60; // the longest name a folder takes
 export const TOP = ["", "/", "top"]; // what names the group's top level, where a folder is asked for by path
 export { APP, PLACED };
 const CLOSED = "closed"; // an agent closed (AgentAPI's StatusCode)
 const COORDINATOR = "coordinator";
 
-/** A folder's name as given, its spaces made one and its ends trimmed; FolderError for none, or one with "/". */
-export function folderName(text: unknown): string {
-  const name = cut(oneLine(textOf(text)), FOLDER_CHARS).trim();
-  if (!name) throw new FolderError("a folder needs a name");
-  if (name.includes("/")) throw new FolderError(`"${name}": folder names can't contain "/"`);
-  return name;
-}
+export { FOLDER_CHARS, folderName };
 
 /** A folder's id as a caller gives it: an integer (Python's int()), else FolderError "no folder <repr>". */
 function asId(fid: unknown): number {
@@ -59,8 +53,10 @@ export type Place = { in: string; folder: number | null };
 
 export class InGroups {
   private kept: Kept;
+  private folders: Folders;
   constructor(kept: Kept) {
     this.kept = kept;
+    this.folders = new Folders(kept);
   }
 
   /** {group: {folders: [{id, parent, name, closed}] (by name, whatever its case), filed: {channel: folder id}}}, of
@@ -121,17 +117,6 @@ export class InGroups {
     return [node, row.parent ?? groupNode(group), row.name];
   }
 
-  /** The name of a folder of `group` in `parent` (a folder's node, or the group's own: its top) already named `name`,
-   * whatever its case, but `but`. */
-  private beside(w: Writer, group: string, parent: string, name: string, but: string | null = null): string | null {
-    const s = w.snapshot();
-    const low = name.toLowerCase();
-    for (const n of s.inside(parent))
-      if (n.kind === "folder" && n.id !== but && s.groupOf(n.id) === group && n.name.toLowerCase() === low)
-        return n.name;
-    return null;
-  }
-
   /** The folder `node`, something put in it, open -- and the folders it is in (up to its group's top). */
   private opened(w: Writer, group: string, node: string, touched: Set<string>): void {
     const seen = new Set<string>();
@@ -157,92 +142,49 @@ export class InGroups {
     return at !== null && kindOf(at) === "folder" && w.row(at) && w.snapshot().groupOf(at) === group ? at : null;
   }
 
+  /** Folder `fid` of `group`'s node, checked; FolderError for none. */
+  private node(group: string, fid: unknown): string {
+    const id = asId(fid);
+    const node = folderNode(id);
+    const s = this.kept.nodes.read();
+    if (s.nodes.get(node)?.kind !== "folder" || s.groupOf(node) !== group)
+      throw new FolderError(`no folder ${id} in ${group}`);
+    return node;
+  }
+
+  /** Where folder `fid` of `group` is put: its node -- the group's own node for none (its top). */
+  private within(group: string, fid: unknown): string {
+    return fid === null || fid === undefined ? groupNode(group) : this.node(group, fid);
+  }
+
   /** A new folder, empty, in `parent` (null: the group's top) -> its id. FolderError for no such parent, or one
    * beside it already named so. */
   make(group: string, name: unknown, parent: unknown = null): number {
-    const named = folderName(name);
-    return this.change(group, (w, touched) => {
-      let up = groupNode(group);
-      if (parent !== null && parent !== undefined) {
-        up = this.folder(w, group, parent)[0];
-        this.opened(w, group, up, touched);
-      }
-      const other = this.beside(w, group, up, named);
-      if (other !== null) throw new FolderError(`a folder named "${other}" is already there`);
-      const n = w.next("folder");
-      w.put(folderNode(n), { kind: "folder", parent: up, name: named, at: this.kept.nowIso(), closed: null });
-      touched.add(group);
-      return n;
-    });
+    if (!group) throw new FolderError("which gatherer?");
+    folderName(name);
+    return this.folders.make(name, this.within(group, parent));
   }
 
   /** The folder named `to`, what is in it still in it. FolderError for no such folder, or one beside it named so. */
   rename(group: string, fid: unknown, to: unknown): void {
-    const named = folderName(to);
-    this.change(group, (w, touched) => {
-      const [id, parent, was] = this.folder(w, group, fid);
-      const other = this.beside(w, group, parent, named, id);
-      if (other !== null) throw new FolderError(`a folder named "${other}" is already there`);
-      if (named === was) return;
-      w.put(id, { name: named });
-      touched.add(group);
-    });
+    if (!group) throw new FolderError("which gatherer?");
+    folderName(to);
+    this.folders.rename(this.node(group, fid), to);
   }
 
   /** The folder, and all in it, put in `parent` (null: the group's top). FolderError for no such folder, a folder put
    * in itself or in one of its own, or one there named as it is. */
   move(group: string, fid: unknown, parent: unknown): void {
-    this.change(group, (w, touched) => {
-      const [id, was, name] = this.folder(w, group, fid);
-      let into = groupNode(group);
-      if (parent !== null && parent !== undefined) {
-        into = this.folder(w, group, parent)[0];
-        let up: string | null = into;
-        while (up !== null && kindOf(up) === "folder") {
-          // its own folders, up to the top
-          if (up === id) throw new FolderError(`"${name}" can't go in itself or in one of its own folders`);
-          up = w.row(up)?.parent ?? null;
-        }
-      }
-      const other = this.beside(w, group, into, name, id);
-      if (other !== null) throw new FolderError(`a folder named "${other}" is already there`);
-      if (into !== was) {
-        w.put(id, { parent: into });
-        touched.add(group);
-      }
-      if (kindOf(into) === "folder") this.opened(w, group, into, touched);
-    });
+    if (!group) throw new FolderError("which gatherer?");
+    const node = this.node(group, fid);
+    this.folders.move(node, this.within(group, parent));
   }
 
-  /** The folder gone, what was in it -- its actors, its folders -- moved up into the one it was in. A folder moved
-   * up next to one of its name keeps its own, with " 2" (" 3", ...) after it. */
+  /** The folder gone, what was in it -- its actors, its folders, the groups placed in it -- moved up into the one it
+   * was in. A folder moved up next to one of its name keeps its own, with " 2" (" 3", ...) after it. */
   delete(group: string, fid: unknown): void {
-    this.change(group, (w, touched) => {
-      const [id, parent] = this.folder(w, group, fid);
-      const kids = w
-        .snapshot()
-        .inside(id)
-        .filter((k) => k.kind === "folder")
-        .sort((a, b) => (numberOf(a.id) as number) - (numberOf(b.id) as number));
-      for (const c of kids) {
-        let name = c.name;
-        let n = 1;
-        while (this.beside(w, group, parent, name, c.id) !== null) {
-          n += 1;
-          name = `${c.name} ${n}`;
-        }
-        w.put(c.id, { parent, name });
-      }
-      // what was filed in it (a task's items where their task is), where it was: each moved up
-      const s = w.snapshot();
-      const filed = sortedBy(
-        [...s.items.values()].filter((i) => this.filedIn(w, group, i.item) === id),
-        (i) => [i.item],
-      );
-      for (const i of filed) place(w, i.item, parent);
-      w.drop(id);
-      touched.add(group);
-    });
+    if (!group) throw new FolderError("which gatherer?");
+    this.folders.delete(this.node(group, fid));
   }
 
   /** The actors (by the channels they are filed as, or would be) put in `folder` (null: the group's top). FolderError
@@ -276,30 +218,8 @@ export class InGroups {
   /** The folder and every folder in it marked closed now (`closed`) or open -> their ids. FolderError for no such
    * folder. Its actors are `close`'s. */
   mark(group: string, fid: unknown, closed: boolean): number[] {
-    return this.change(group, (w, touched) => {
-      const id = this.folder(w, group, fid)[0];
-      const s = w.snapshot();
-      const out: string[] = [];
-      const todo = [id];
-      while (todo.length) {
-        // every folder in it, at any depth (the folders of a group placed in it are that group's)
-        const f = todo.pop() as string;
-        if (out.includes(f)) continue;
-        out.push(f);
-        for (const k of s
-          .inside(f)
-          .filter((x) => x.kind === "folder")
-          .sort((a, b) => (numberOf(a.id) as number) - (numberOf(b.id) as number)))
-          todo.push(k.id);
-      }
-      const at = closed ? this.kept.nowIso() : null;
-      for (const f of out)
-        if ((w.row(f)?.closed ?? null) !== at) {
-          w.put(f, { closed: at });
-          touched.add(group);
-        }
-      return out.map((f) => numberOf(f) as number);
-    });
+    if (!group) throw new FolderError("which gatherer?");
+    return this.folders.mark(this.node(group, fid), closed);
   }
 
   /** The folder open again, and the folders in it: its actors as they are. */
