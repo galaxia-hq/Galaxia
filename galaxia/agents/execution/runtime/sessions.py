@@ -381,8 +381,8 @@ def start_group() -> str:
 
 def first_group() -> Optional[str]:
     """(Step 35) A home with no group at all -- no group's settings file, merged away ones too -- given its start group
-    (`new_group`) and the home's log with it (the context side's `connect`: what an actor or an app on its own is run
-    under), so a new user's first actor, app, or actor on its own starts at once, each in that one group unless they
+    (`new_group`) and the home's log with it (core's log's `make_log`: what a group's first record, an actor or an app on
+    its own run under it, is put in), so a new user's first actor, app, or actor on its own starts at once, each in that one group unless they
     choose another -> the group made. None where the home has a group, or the start group is "." (one per terminal
     session). SessionError where it could not be made."""
     name = start_group()
@@ -392,9 +392,8 @@ def first_group() -> Optional[str]:
     if os.path.isdir(folder) and any(n.endswith(".toml") for n in os.listdir(folder)):
         return None
     new_group(name)
-    from galaxia.agents.context.store import connection, paths
-    with paths.at(home.HOME):
-        connection.connect(name).close()
+    from galaxia.core.log.writes import Writes
+    Writes(home.HOME).make_log()                    # (core's log, the home's one: no part of the context side's)
     return name
 
 

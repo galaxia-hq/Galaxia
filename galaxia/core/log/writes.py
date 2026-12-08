@@ -11,7 +11,7 @@ none), written here by the log's own code (store.py), the doorbell rung after (d
 Standard library and galaxia.core alone.
 
     Writes(home)          .insert(group, events, properties, types, tag) -> rows   (NoLog, NotWritten, ValueError)
-                          .has_log(group), .one_log()
+                          .has_log(group), .one_log(), .make_log() (step 35: the home's log made where it is not)
     plain_type(t)         an event type as plain data: {"name", "properties": [{"name", "required", "identifies"}]}
 """
 
@@ -57,6 +57,31 @@ class Writes:
 
     def has_log(self, group: str) -> bool:
         return os.path.exists(homes.log_db(self.home, group))
+
+    def make_log(self) -> bool:
+        """The home's log (core's home `log_db`) made where it is not yet -- by the log service where the home runs one
+        (its `open`, `create`), else here, its schema made -- so a group's first record can be put in before any
+        agent's first call (step 35: a new home's start group, an actor on its own run under it) -> whether it was
+        made now."""
+        db = homes.log_db(self.home)
+        if os.path.isfile(db):
+            return False
+        path = self.socket()
+        if path is not None:
+            log_client.shared(path).call("open", db=db, create=True)
+            return True
+        os.makedirs(os.path.dirname(db), exist_ok=True)
+        from galaxia.core.log import schema
+        conn = sqlite3.connect(db, timeout=8, isolation_level=None)
+        try:
+            conn.execute("PRAGMA busy_timeout=8000")
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("BEGIN IMMEDIATE")
+            schema.create(conn)
+            conn.execute("COMMIT")
+        finally:
+            conn.close()
+        return True
 
     def socket(self) -> Optional[str]:
         path = homes.log_socket(self.home)

@@ -13394,8 +13394,8 @@ two scopes ("everything"; Mail and calendar apps with AI) the same; again, nothi
 known to the agent layer, or `self:`; nothing moved; every page's list rung) -> {set} and the tree; the home's
 `nodes` say `group` where one is set. AgentAPI 10.22: StartOptions' `start_group` ([start] group as written: the runtime's
 `start_group`), in the home read. The agent service's start (service/process.py `first_group`, the runtime's:
-sessions.py): on a home with no group at all, its start group made (sessions' `new_group`) and its log with it (the context side's
-`connect`), so an actor or an app on its own runs at once; none where the home has a group, or where `[start] group`
+sessions.py): on a home with no group at all, its start group made (sessions' `new_group`) and its log with it (core's log's
+`make_log`: the runtime imports no part of the context side), so an actor or an app on its own runs at once; none where the home has a group, or where `[start] group`
 is ".".
 
 ## Browser tests in parallel

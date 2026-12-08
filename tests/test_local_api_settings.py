@@ -163,7 +163,6 @@ class FirstGroupTest(CallsBase):
         self.assertEqual(process.first_group(self.api.parts), "default")
         self.assertEqual(members.group_names(), ["default"])
         self.assertTrue(os.path.exists(os.path.join(self.home, "log.db")), "its log made")
-        self.assertTrue(os.path.exists(os.path.join(self.home, "agents", "context.db")))
         self.assertIsNone(process.first_group(self.api.parts), "a home with a group: none again")
         self.assertEqual(members.group_names(), ["default"])
 
