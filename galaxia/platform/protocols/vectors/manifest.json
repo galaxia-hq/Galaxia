@@ -182,13 +182,17 @@
             "name": "add",
             "description": "Add a note.",
             "input_schema": {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]},
-            "handled_by": "backend"
+            "handled_by": "backend",
+            "respond": true,
+            "reply": "Done."
           },
           {
             "name": "pick",
             "description": "Pick in the panel.",
             "input_schema": {"type": "object", "properties": {}},
-            "handled_by": "panel"
+            "handled_by": "panel",
+            "respond": true,
+            "reply": "Done."
           }
         ],
         "events": [
@@ -1182,7 +1186,9 @@
             "name": "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
             "description": "d",
             "input_schema": {"type": "object", "properties": {}},
-            "handled_by": "backend"
+            "handled_by": "backend",
+            "respond": true,
+            "reply": "Done."
           }
         ],
         "events": [],
@@ -1242,7 +1248,7 @@
     },
     {
       "about": "access not one of its kinds",
-      "toml": ["name = \"probe\"", "access = \"all\""],
+      "toml": ["name = \"probe\"", "access = \"everyone\""],
       "refused": "access",
       "by": "schema"
     },
@@ -2377,6 +2383,292 @@
       ],
       "refused": "messages[0].wakes",
       "by": "schema"
+    },
+    {
+      "about": "(1.13) a tool with no response: no [backend] needed, its reply its own",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.13\"",
+        "[[tools]]",
+        "name = \"say\"",
+        "description = \"Say it.\"",
+        "respond = false",
+        "reply = \"Shown.\""
+      ],
+      "accepted": {
+        "name": "probe",
+        "label": "probe",
+        "version": "0",
+        "description": "",
+        "instances": "one",
+        "access": "task",
+        "on_task": "join",
+        "instructions": "",
+        "agent": {
+          "offered": false,
+          "name": "{app} \u00b7 {folder}"
+        },
+        "asked": {
+          "when": "",
+          "pattern": "",
+          "otherwise": ""
+        },
+        "messages": [],
+        "mark": false,
+        "backend": {
+          "python": null,
+          "command": []
+        },
+        "panel": null,
+        "compact": false,
+        "popups": [],
+        "tools": [
+          {
+            "name": "say",
+            "description": "Say it.",
+            "input_schema": {
+              "type": "object",
+              "properties": {}
+            },
+            "handled_by": "backend",
+            "respond": false,
+            "reply": "Shown."
+          }
+        ],
+        "events": [],
+        "pollers": [],
+        "handles": [],
+        "links": [],
+        "replaces": [],
+        "folded": "",
+        "schedules": [],
+        "settings": [],
+        "slot": "panel",
+        "commands": [],
+        "menus": [],
+        "badges": [],
+        "status": [],
+        "capabilities": {
+          "native_view": false,
+          "reads": [],
+          "files": false,
+          "commands": false,
+          "message_agents": false,
+          "transcript": false,
+          "edit_guard": false,
+          "docs": false,
+          "actors": false,
+          "notify": false,
+          "message_actors": false,
+          "context": false,
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false,
+          "contributions": false
+        }
+      }
+    },
+    {
+      "about": "(1.13) a tool with no response and no reply: the platform's",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.13\"",
+        "[[tools]]",
+        "name = \"say\"",
+        "description = \"Say it.\"",
+        "respond = false"
+      ],
+      "accepted": {
+        "name": "probe",
+        "label": "probe",
+        "version": "0",
+        "description": "",
+        "instances": "one",
+        "access": "task",
+        "on_task": "join",
+        "instructions": "",
+        "agent": {
+          "offered": false,
+          "name": "{app} \u00b7 {folder}"
+        },
+        "asked": {
+          "when": "",
+          "pattern": "",
+          "otherwise": ""
+        },
+        "messages": [],
+        "mark": false,
+        "backend": {
+          "python": null,
+          "command": []
+        },
+        "panel": null,
+        "compact": false,
+        "popups": [],
+        "tools": [
+          {
+            "name": "say",
+            "description": "Say it.",
+            "input_schema": {
+              "type": "object",
+              "properties": {}
+            },
+            "handled_by": "backend",
+            "respond": false,
+            "reply": "Done."
+          }
+        ],
+        "events": [],
+        "pollers": [],
+        "handles": [],
+        "links": [],
+        "replaces": [],
+        "folded": "",
+        "schedules": [],
+        "settings": [],
+        "slot": "panel",
+        "commands": [],
+        "menus": [],
+        "badges": [],
+        "status": [],
+        "capabilities": {
+          "native_view": false,
+          "reads": [],
+          "files": false,
+          "commands": false,
+          "message_agents": false,
+          "transcript": false,
+          "edit_guard": false,
+          "docs": false,
+          "actors": false,
+          "notify": false,
+          "message_actors": false,
+          "context": false,
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false,
+          "contributions": false
+        }
+      }
+    },
+    {
+      "about": "(1.13) a reply on a tool an app answers",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.13\"",
+        "[backend]",
+        "command = [\"python\", \"-m\", \"probe\"]",
+        "[[tools]]",
+        "name = \"say\"",
+        "description = \"Say it.\"",
+        "reply = \"Shown.\""
+      ],
+      "refused": "tools[0].reply",
+      "by": "rule"
+    },
+    {
+      "about": "(1.13) respond not true or false",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.13\"",
+        "[[tools]]",
+        "name = \"say\"",
+        "description = \"Say it.\"",
+        "respond = \"no\""
+      ],
+      "refused": "tools[0].respond",
+      "by": "schema"
+    },
+    {
+      "about": "(1.13) an app for every agent: in no task",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.13\"",
+        "access = \"all\""
+      ],
+      "accepted": {
+        "name": "probe",
+        "label": "probe",
+        "version": "0",
+        "description": "",
+        "instances": "one",
+        "access": "all",
+        "on_task": "no",
+        "instructions": "",
+        "agent": {
+          "offered": false,
+          "name": "{app} \u00b7 {folder}"
+        },
+        "asked": {
+          "when": "",
+          "pattern": "",
+          "otherwise": ""
+        },
+        "messages": [],
+        "mark": false,
+        "backend": {
+          "python": null,
+          "command": []
+        },
+        "panel": null,
+        "compact": false,
+        "popups": [],
+        "tools": [],
+        "events": [],
+        "pollers": [],
+        "handles": [],
+        "links": [],
+        "replaces": [],
+        "folded": "",
+        "schedules": [],
+        "settings": [],
+        "slot": "panel",
+        "commands": [],
+        "menus": [],
+        "badges": [],
+        "status": [],
+        "capabilities": {
+          "native_view": false,
+          "reads": [],
+          "files": false,
+          "commands": false,
+          "message_agents": false,
+          "transcript": false,
+          "edit_guard": false,
+          "docs": false,
+          "actors": false,
+          "notify": false,
+          "message_actors": false,
+          "context": false,
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false,
+          "contributions": false
+        }
+      }
+    },
+    {
+      "about": "(1.13) an app for every agent never joins a task",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.13\"",
+        "access = \"all\"",
+        "on_task = \"join\""
+      ],
+      "refused": "on_task",
+      "by": "rule"
     }
   ]
 }

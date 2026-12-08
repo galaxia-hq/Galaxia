@@ -42,7 +42,7 @@ AgentAPI's wire say: step 21's harness type cleanup).
 | **context job** / **model job** | The worker's background work / a `complete` call to the group's context model. | job (alone) |
 | **task** | The platform's: agents and app instances worked on together. | — |
 | **background task** | Work a harness started and went on without: work the agent waits on (a test run), or something it left running once its work was done (a server: `waited_on` false), which leaves it idle, not Background. | Task (AgentAPI's `types.Task`), Background |
-| **message type** | What an agent says a message of its is: a persistent message (`persistent_message`: what the user needs even if they didn't care how it did its work -- Chat shows it whole where it came, folding it only with its turn) or a progress update (`progress_update`: what they would want only while watching it work -- folded once past). A message before its turn's last one goes through the platform's tool `chat_say` ({text, type}), its type an argument: a model may give back words written between tool calls only as a summary of them (Claude Opus 5.5's progress updates), a tool call's input always whole. Codex in its code mode is shown an MCP server only as a namespace of its `exec` tool, not each tool with its description, so it is told the rule in its developer instructions, by the name its scripts call the tool (`tools.mcp__ag_apps__chat_say`: the harness's `model_tool_name`, contract 7; launch.py's `told_of_tools`); a chat_say a script makes is the agent's message before the script's command, which no longer lists it; and where Codex also writes the same words as a message just before, Chat keeps the typed copy alone (turns' echo.ts) -- in a turn passed since: views kept at FORMAT 8 are not passed again, so a duplicate already kept stays until its view is read again (none before this, as Codex was not told of chat_say until then). Live, Codex calls it in some turns and writes plain updates in others (whole: they fold as untyped). The turn's last message is its reply: persistent unless it says otherwise; a message before it with no type folds. Read by the agent layer: a `chat_say` call is the agent's message (its result left out), and the marker of old (`[type=...]` at a message's start: asked of agents before `chat_say`, still written by sessions told so) taken off its words. The relay's marker strip and restore (execution/model_calls/message_markers.py) stays for those sessions; it can go once none started before `chat_say` is left (its restore keeps their histories as their model wrote them). | `message_type` (AgentAPI's `Part`), model/message_types.py, platform agents/told.ts |
+| **message type** | What an agent says a message of its is: a persistent message (`persistent_message`: what the user needs even if they didn't care how it did its work -- Chat shows it whole where it came, folding it only with its turn) or a progress update (`progress_update`: what they would want only while watching it work -- folded once past). A message before its turn's last one goes through Chat's tool `chat_say` ({text, type}; a tool with no response, which the platform answers itself: step 37.1), its type an argument: a model may give back words written between tool calls only as a summary of them (Claude Opus 5.5's progress updates), a tool call's input always whole. Codex in its code mode is shown an MCP server only as a namespace of its `exec` tool, not each tool with its description, so it is told the rule in its developer instructions, by the name its scripts call the tool (`tools.mcp__ag_apps__chat_say`: the harness's `model_tool_name`, contract 7; launch.py's `told_of_tools`); a chat_say a script makes is the agent's message before the script's command, which no longer lists it; and where Codex also writes the same words as a message just before, Chat keeps the typed copy alone (turns' echo.ts) -- in a turn passed since: views kept at FORMAT 8 are not passed again, so a duplicate already kept stays until its view is read again (none before this, as Codex was not told of chat_say until then). Live, Codex calls it in some turns and writes plain updates in others (whole: they fold as untyped). The turn's last message is its reply: persistent unless it says otherwise; a message before it with no type folds. Read by the agent layer: a `chat_say` call is the agent's message (its result left out), and the marker of old (`[type=...]` at a message's start: asked of agents before `chat_say`, still written by sessions told so) taken off its words. The relay's marker strip and restore (execution/model_calls/message_markers.py) stays for those sessions; it can go once none started before `chat_say` is left (its restore keeps their histories as their model wrote them). | `message_type` (AgentAPI's `Part`), model/message_types.py, apps/chat/app.toml |
 | **harness** (`HarnessName`, its name) | A kind of agent program Galaxia runs (Claude Code, Codex, Antigravity, pi, opencode): one plugin, its info and its parts (step 20c). An agent's is never empty: the store gives the default (`DEFAULT_HARNESS`, Claude Code) to one nothing recorded a harness for, and StartSpec to a start that names none. | harness_kit, rules, kinds, facts |
 | **hook** | A harness's proxy hook in a hook server. | context manager (as a hook: its class names stay until step 21, which hook servers are started by) |
 | **policy** | A context-management plugin (`ag_interface`, `context/interface/` from step 21). | context manager (as a policy) |
@@ -11740,10 +11740,10 @@ with the message in a bordered bubble.
   an app gave the agent as it worked a reply where it came (@galaxia/turns' `appNoteSender`, kind "app_note": the
   notices' square, under the Notices switch; an inline one none); a message with `by_user` counts with the user's.
 - Left: the apps' own repositories (Notes, Paper news, the Browser, DocWriter) declaring their kinds (galaxia = "1.11").
-- Next small protocol step (1.13, not built; 1.12 went to part 3's `wakes`): agents.start's `kind` and `fields`, as
-  agents.send's. An app's first message to an agent it starts (Notes' line to a new actor, Paper news' first ask)
-  can't say what it is in 1.12, so it reads as the user's -- its app's [asked] still says where it came from; the apps
-  keep [asked] for it until then.
+- Next small protocol step (1.14, not built; 1.12 went to part 3's `wakes`, 1.13 to step 37's tools with no response):
+  agents.start's `kind` and `fields`, as agents.send's. An app's first message to an agent it starts (Notes' line to a
+  new actor, Paper news' first ask) can't say what it is before then, so it reads as the user's -- its app's [asked]
+  still says where it came from; the apps keep [asked] for it until then.
 
 **Part 3: an app's notes that wake its agent (app protocol 1.12):**
 - Only an executor's notes woke an agent (1.6: apps.ts `insert` handed them to note_follow.ts's `woken`, by
@@ -14082,6 +14082,68 @@ s, a switch back too) -- 3b's and the stored view's to take away.
 **Next in this series.** The readings Chat no longer asks for (`events`' `cwd` and `calls`: each call's `files`, each
 touch's `reading`) removed from the agent layer and AgentAPI, as the series' last commit. Then step 2: the
 conversation's first read -- the open turn's events in full, the others by their messages with counts (agents.counts).
+
+#### Step 37: Galaxia's agent tools in a system app, and tools with no response, the plan
+
+**The user's, 2026-12-08.** The tools Galaxia gives agents are split three ways:
+- **`galaxia_exec` stays in the platform**: its programs' calls are the gateway's busiest path.
+- **`chat_say` moves to Chat**, as a tool with no response: the platform lists it, checks its arguments and answers it,
+  and no backend is asked -- Chat learns of each call from the agent's records, as it always has.
+- **Everything else becomes one first-party system app** (`apps/galaxia`): coordination (`actors_send`, `new`, `when`,
+  `watches`, `unwatch`, `wait`, `close`, and the reads `list`, `show`, `who`, `coordinators`), the list's ops (save,
+  unsave, folders, folder, move, alone), `galaxia groups`, and `apps_list`, `apps_help`, `apps_mine`, `apps_call`,
+  `platform_ls`. The tools keep their names (a shipped app may give its tools' whole names), so sessions running
+  through the change keep their lists. Watches move from agents.db into the app's own records, once. The agent service
+  keeps delivering messages (and the records Chat and the policies read of them) and the coordination reads.
+
+Why: the server should be the data and the services that own it; logic over the data, coordination's included, is an
+app, placed on any Galaxia instance like any other.
+
+| Part | What | Protocols |
+|---|---|---|
+| 37.1 | Tools with no response; access "all"; chat_say into Chat | apps 1.13 |
+| 37.2 | What the system app asks: the system capability `coordinate` (agents.send `from`, agents.create's first message and `started_by`, the actors reads as an agent, tools.call as an agent, access.of); whole tool names for shipped apps; long tools (actors_wait) | apps 1.14 (or the next free), AgentAPI 10.x additive: send's full Sender, its `actor_message` record, delivery only at the box; StartSpec's `started_by` |
+| 37.3 | The app with the platform's own tools (apps_*, platform_ls, the list's ops, groups); `galaxia actors <list ops>`, `galaxia groups|apps|tasks` call its tools; /api/actors/<op>, /api/groups/manage go (Chat's Group row and Manage groups kept working) | -- |
+| 37.4 | Coordination into the app; the watches moved; `galaxia actors` reaches no agent service socket | AgentAPI 11.0: actors' write ops and the `agent` caller gone |
+
+**Required before each lands (the coordinator, 2026-12-08):** `coordinate` and access "all" for shipped apps alone, a
+third party manifest asking either refused (tested); 37.4's watch move rehearsed on a copy of a live agents.db holding
+open watches -- each kept exactly once, none fired twice, one set during the update kept; live-update rehearsals (37.2,
+37.4) with an agent mid-turn calling actors_send and an actors_wait pending across the update, both coming through, and
+a coordinator agent's tools working by the same names; for AgentAPI 11.0, what an older client breaks on -- a server
+on another machine (a VM's test Galaxia) among them -- and how it is told to update.
+
+##### As built (37.1)
+
+- **A tool with no response** (apps 1.13, the manifest's `[[tools]]` `respond = false`, its `reply`, default
+  "Done."): the gateway (agents/tools.ts's `noResponse`, `answerItself`) answers it before any app is asked -- the
+  caller refused where it may use none of a "task" app's instances, as the app's own tools refuse it; its arguments
+  checked against the tool's schema (@galaxia/protocol's input.ts `inputRefusal`: the JSON Schema words tools use, any
+  other passed over), refused naming where (`chat_say: type: required`); else the reply. No instance is opened and the
+  tool takes no `instance` (toolMcp leaves it out). Both readers: `respond`, `reply` (a reply on a tool that answers
+  itself refused), no [backend] or [panel] needed for one; the SDK's fake Galaxia answers its reply, and an app's
+  conformance check calls only the tools its backend answers.
+- **Access "all"** (apps 1.13): an app for every agent, whatever its group or task -- offered to every agent
+  (serving.ts's `offered`), its instructions told to every agent (told.ts's `instructions`), told even where the page
+  draws it (for_agents.ts: a system slot's app is left out only where it is for no agent), "every agent" as why it may
+  be used (access.ts), on_task "no" and never "join" (both readers, apps/settings.ts, placing.ts), Settings saying
+  "every agent". Installing an app that is not first party and asks for it is refused (`installRefusal`, both
+  languages; vectors/capabilities.json's install cases). An app for every agent with a backend tool is served as a
+  group's for now (serving.ts's `resolve`); where its instance lives is 37.3's.
+- **Chat** (apps/chat/app.toml, galaxia = "1.13"): access "all"; its instructions are how Chat shows an agent's replies
+  and the chat_say rule (told.ts's CHAT, moved); its tool `say` -- agents see `chat_say` -- with no response, its reply
+  "Shown.", its schema the two types and words that are not blank (`pattern = "\\S"`). The platform's own chat_say,
+  SAY and `say` are gone (told.ts). Nothing in the agent layer changed: a chat_say call is the agent's message by its
+  name, as before.
+- **Protocol 1.13**: definition.json's `added`, tests/galaxia_schema/1.13.json recorded (the calls as 1.12's), the
+  schema, both readers, the vectors (125: a tool with no response, its reply and the platform's, a reply refused,
+  respond not a flag, an app for every agent and its on_task; the install refusals), the generated files, the tests
+  pinning the version, README; conformance re-recorded (respond and reply on every tool listed; Chat's access, words and
+  tool; 1.13 in hellos and the installer's words), 0 differences on all 11 parts.
+- **Tests**: input.test.ts; agent_tools.test.ts on Chat's own manifest (chat_say answered with no app called and no
+  instance opened, its refusals, listed with no `instance`; an app for every agent told and offered though the page
+  draws it; a task app's tool with no response refused outside its task); exec_routing.test.ts (a program's
+  galaxia.say, an app's call now); the protocol's vectors in both languages.
 
 ## Browser tests in parallel
 

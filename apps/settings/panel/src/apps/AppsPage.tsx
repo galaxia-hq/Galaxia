@@ -10,7 +10,7 @@ import { useRef, type KeyboardEvent, type ReactNode } from "react";
 import { GlyphIcon } from "@galaxia/ui/Icon";
 import { Meta, Mark, Tokens } from "./Parts";
 import { Choice, Setting } from "./Choice";
-import { connected, kb, said, shipped, whoGets, windows } from "./said";
+import { connected, kb, said, shipped, who, whoGets, windows } from "./said";
 import {
   busy,
   chooseLinks,
@@ -418,7 +418,7 @@ function Details({ app: a }: { app: CatalogApp }) {
       <h3>What agents get</h3>
       <div className="ap-kv">
         <span>Who</span>
-        <span>{a.access === "group" ? "every agent of the group" : "only the agents in its task"}</span>
+        <span>{who(a)}</span>
         <span>Tools</span>
         <span>
           {`${(a.tools || []).length}, `}

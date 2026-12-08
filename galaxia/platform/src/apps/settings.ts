@@ -36,7 +36,7 @@
 // when it is installed again.
 import fs from "node:fs";
 import path from "node:path";
-import { ON_TASK, settingOf, settingValue, type Manifest } from "@galaxia/protocol";
+import { NO_TASK, ON_TASK, settingOf, settingValue, type Manifest } from "@galaxia/protocol";
 import { parse as parseToml } from "smol-toml";
 import { fileJson } from "../shared/home_folder.ts";
 
@@ -209,9 +209,10 @@ export function shownSettings(m: Manifest, values: Record<string, unknown>): Rec
 export const ON_TASK_KEY = "on_task";
 
 const allowedFor = (access: unknown, value: unknown): boolean =>
-  (ON_TASK as readonly unknown[]).includes(value) && !(value === "join" && access === "group");
+  (ON_TASK as readonly unknown[]).includes(value) && !(value === "join" && NO_TASK.includes(String(access)));
 
-/** Whether app `m` may be given `value`: one of ON_TASK, and not "join" for an app in no task (a group app). */
+/** Whether app `m` may be given `value`: one of ON_TASK, and not "join" for an app in no task (a group app, or one for
+ * every agent). */
 export const allowed = (m: Manifest, value: unknown): boolean => allowedFor(m.access, value);
 
 /** The user's choices, {app: value}. */

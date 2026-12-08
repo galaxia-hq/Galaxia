@@ -315,13 +315,20 @@ no schema says:
 - Names given twice are refused: tools, event types, an event's properties, pollers, link forms, schedules, settings.
 - A tool its backend answers (`handled_by = "backend"`, the default) needs a `[backend]`; one its panel answers, a
   `[panel]`.
+- (1.13) A tool with no response (`respond = false`) is answered by no app: the platform checks a call's arguments
+  against its `input_schema` -- `type`, `enum`, `const`, `required`, `properties`, `additionalProperties` false,
+  `items`, `minLength`, `maxLength`, `pattern`, `minimum`, `maximum`; any other keyword passed over -- and answers its
+  `reply` (default `"Done."`) itself, or, the arguments not what the schema says, an error naming where. The app learns
+  of each call from the caller's records, as any tool call is recorded. It needs no `[backend]` or `[panel]`, and is
+  listed with no `instance` argument; a `reply` on a tool that does respond is refused (`tools[i].reply`).
 - `asked.pattern` is a regular expression; a link form's `<name>` comes once; `every` is one minute at least;
   `timezone` names a zone; `replaces` never names the app itself; a setting's `default` is one its type takes (a
   choice's, one of its `choices`).
 - Read from its folder: the files it names -- `panel.entry`, `mark`, `instructions_file`, `tools_file`, a poller's
   `file` -- are in the folder (a path never leaves it) and exist; `instructions_file`'s text is its instructions;
   `tools_file`'s tools (a JSON list of `[[tools]]` tables) follow those listed.
-- Defaults that depend on another key: `label` its name; `on_task` `"join"` for access `"task"`, `"no"` for `"group"`;
+- Defaults that depend on another key: `label` its name; `on_task` `"join"` for access `"task"`, `"no"` for `"group"`
+  and `"all"` -- an app in no task, which `"join"` is refused for;
   the older keys `offer` (`always`: access `group`; `attached`: `task`) and `agent.start` (`agent.offered`) read as the
   new ones; a setting's `default`: `""`, false, or a choice's first.
 - `galaxia`, the protocol version it needs: a Galaxia of another major, or of an older minor, can't run it (refused at
@@ -330,6 +337,9 @@ no schema says:
   only a first party app may ask one (installing refuses any other); so with a `[panel] slot` of the screen's own (1.4:
   anything but `panel`) -- among them `agent`, every agent's pane: a panel for each, bound to no instance, its agent
   told by the page (`ui.pane`), which one app has.
+- (1.13) Access `"all"`: an app for every agent, whatever its group or task -- its tools offered to, and its
+  instructions told to, every agent (Chat: how it shows an agent's replies, and `chat_say`). Only a first party app may
+  be one: installing refuses any other.
 - (1.4) Contributions: commands, badges and status items each named once; a `[[menus]]` entry's `command`, and a status
   item's, one of its `[[commands]]`, a command offered at one point once; a `when` that is one ("Contributions" below),
   testing only facts its point has; `[[commands]]` need a `[backend]` (the handler runs there).

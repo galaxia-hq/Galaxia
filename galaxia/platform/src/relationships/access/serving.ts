@@ -15,7 +15,7 @@
 // its task (a task of the two where it is in none). No record of its own: read off the windows held and the tasks.
 import fs from "node:fs";
 import path from "node:path";
-import { INSTANCE_ARG, splitToolName, toolOf, type Manifest } from "@galaxia/protocol";
+import { ALL, INSTANCE_ARG, splitToolName, toolOf, type Manifest } from "@galaxia/protocol";
 import type { Instance } from "../../interfaces/apps.ts";
 import { AppError } from "../../interfaces/dispatch.ts";
 import { LOCAL } from "../../interfaces/machines.ts";
@@ -129,8 +129,9 @@ export class Serving {
     this.p = parts;
   }
 
-  /** The apps whose tools an agent of `gatherer` (any of `channels`) is given by name: each "group" app, and each
-   * "task" app it may use an instance of now. `head`, the gatherer's own agent (`coordinatesGroup`): every one on. */
+  /** The apps whose tools an agent of `gatherer` (any of `channels`) is given by name: each "group" app and each app
+   * for every agent ("all", 1.13), and each "task" app it may use an instance of now. `head`, the gatherer's own agent
+   * (`coordinatesGroup`): every one on. */
   async offered(on: Manifest[], gatherer: string, channels: readonly string[] = [], head = false): Promise<Manifest[]> {
     if (head) return on;
     const mine = new Set<string>();
@@ -138,7 +139,7 @@ export class Serving {
       const row: Row = { gatherer, session_id: channels[0] ?? "", started_as: channels[1] ?? null };
       for (const [i] of await this.p.usable(row)) mine.add(i.app);
     }
-    return on.filter((m) => m.access === GROUP || mine.has(m.name));
+    return on.filter((m) => m.access === GROUP || m.access === ALL || mine.has(m.name));
   }
 
   private instanceLine(i: Instance, why: string | null = null): string {
@@ -184,7 +185,8 @@ export class Serving {
       return [app, tool, inst, args];
     }
     const through = mine.filter(([, w]) => w !== GROUP_WHY).map(([i]) => i);
-    if (m.access === GROUP && !head)
+    // (an app for every agent, 1.13: as a group's, until it has an instance of its own -- Chat's tool needs none)
+    if ((m.access === GROUP || m.access === ALL) && !head)
       return [app, tool, through.length === 1 ? through[0] : await this.groupS(row, m, mine), args];
     if (mine.length === 1) return [app, tool, mine[0][0], args];
     if (mine.length) throw new AppError(this.several(m, mine));

@@ -11,7 +11,12 @@ name = "chat"
 label = "Chat"
 version = "1"
 description = "every agent's pane: its conversation, its terminal, its history and what Galaxia did for it"
-galaxia = "1.11"
+galaxia = "1.13"
+# For every agent (1.13): how Chat shows an agent's replies, and its tool chat_say, told to and given every agent.
+access = "all"
+instructions = '''
+The user reads your replies in Chat, which draws their markdown -- and a ```mermaid block as the diagram it says: for a flowchart, a sequence of calls or a state machine, write Mermaid rather than drawing it in text. A ```html block it draws as a live page of its own (its scripts run, it may load from the internet, and its <html> says data-theme="light" or "dark"): use one for a plot, a visualization or anything shown more easily in HTML than in text, and give it a <title> naming it in a few words: Chat lists it by that name under the conversation. To show HTML as code instead, write ```html source. Your turn's last message, after your last tool call, is your reply: Chat always shows it. To tell the user anything before then, while you still have tool calls to make, call chat_say with your words and their type, together with your next tool call, rather than writing them as a message: words written between tool calls may reach the user only as a short summary. Its type is persistent_message for what the user needs to know even if they didn't care how you did it or what you were doing at any point in time -- Chat always shows it -- or progress_update for what they would only want to know while waiting and watching you work -- Chat folds it once it is past.
+'''
 
 # Its own message to an agent (1.10): a page in the agent's latest reply that failed (panel/src/chat/page-errors.ts) --
 # told as a note its next model call carries, never typed, never waking it; Chat draws the error under the page, and
@@ -20,6 +25,29 @@ galaxia = "1.11"
 kind = "page_error"
 shape = "inline"
 line = "Page error: {error}"
+
+# chat_say (1.13: a tool with no response): an agent's message to the user before its turn's last one. No backend
+# answers it: the platform checks its arguments and says "Shown."; the call itself is the agent's message, read from its
+# records (galaxia/agents/model/message_types.py's `said`), which Chat draws whole or folded by its type.
+[[tools]]
+name = "say"
+description = "Tell the user something in Chat before your turn's last message: use it for every message you have for the user while you still have tool calls to make, rather than writing it as text between tool calls -- that text may reach the user only as a short summary, while these words are shown whole, as your message. Call it together with your next tool call, in the same response, so that it costs no step of its own, and give the message's type. Not for your turn's last message, the one after your last tool call: write that as your reply, which Chat always shows."
+respond = false
+reply = "Shown."
+
+[tools.input_schema]
+type = "object"
+required = ["text", "type"]
+
+[tools.input_schema.properties.text]
+type = "string"
+pattern = "\\S"
+description = "Your message to the user, in markdown, as you would write it."
+
+[tools.input_schema.properties.type]
+type = "string"
+enum = ["persistent_message", "progress_update"]
+description = "persistent_message: what the user needs to know even if they didn't care how you did it or what you were doing at any point in time (Chat always shows it). progress_update: what they would only want to know while waiting and watching you work (Chat folds it once it is past)."
 
 [panel]
 entry = "panel/dist/index.html"

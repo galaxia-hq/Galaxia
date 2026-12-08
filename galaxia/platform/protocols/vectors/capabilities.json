@@ -1344,6 +1344,24 @@
       "manifest": {"name": "probe", "label": "Probe", "capabilities": {"contributions": true}},
       "first_party": false,
       "result": "refused"
+    },
+    {
+      "about": "(1.13) an app for every agent, not first party",
+      "manifest": {"name": "probe", "label": "Probe", "access": "all"},
+      "first_party": false,
+      "result": "refused"
+    },
+    {
+      "about": "(1.13) an app for every agent, first party",
+      "manifest": {"name": "probe", "label": "Probe", "access": "all"},
+      "first_party": true,
+      "result": "allowed"
+    },
+    {
+      "about": "(1.13) an app every agent of its group may use, not first party",
+      "manifest": {"name": "probe", "label": "Probe", "access": "group"},
+      "first_party": false,
+      "result": "allowed"
     }
   ]
 }

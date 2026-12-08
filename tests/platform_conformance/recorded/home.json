@@ -1008,9 +1008,9 @@
        "version": "<version>",
        "description": "every agent's pane: its conversation, its terminal, its history and what Galaxia did for it",
        "instances": "one",
-       "access": "task",
-       "on_task": "join",
-       "instructions": "",
+       "access": "all",
+       "on_task": "no",
+       "instructions": "The user reads your replies in Chat, which draws their markdown -- and a ```mermaid block as the diagram it says: for a flowchart, a sequence of calls or a state machine, write Mermaid rather than drawing it in text. A ```html block it draws as a live page of its own (its scripts run, it may load from the internet, and its <html> says data-theme=\"light\" or \"dark\"): use one for a plot, a visualization or anything shown more easily in HTML than in text, and give it a <title> naming it in a few words: Chat lists it by that name under the conversation. To show HTML as code instead, write ```html source. Your turn's last message, after your last tool call, is your reply: Chat always shows it. To tell the user anything before then, while you still have tool calls to make, call chat_say with your words and their type, together with your next tool call, rather than writing them as a message: words written between tool calls may reach the user only as a short summary. Its type is persistent_message for what the user needs to know even if they didn't care how you did it or what you were doing at any point in time -- Chat always shows it -- or progress_update for what they would only want to know while waiting and watching you work -- Chat folds it once it is past.\n",
        "agent": {
         "offered": false,
         "name": "{app} · {folder}"
@@ -1043,7 +1043,37 @@
        "popups": [
         "lines"
        ],
-       "tools": [],
+       "tools": [
+        {
+         "name": "say",
+         "description": "Tell the user something in Chat before your turn's last message: use it for every message you have for the user while you still have tool calls to make, rather than writing it as text between tool calls -- that text may reach the user only as a short summary, while these words are shown whole, as your message. Call it together with your next tool call, in the same response, so that it costs no step of its own, and give the message's type. Not for your turn's last message, the one after your last tool call: write that as your reply, which Chat always shows.",
+         "input_schema": {
+          "type": "object",
+          "required": [
+           "text",
+           "type"
+          ],
+          "properties": {
+           "text": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "Your message to the user, in markdown, as you would write it."
+           },
+           "type": {
+            "type": "string",
+            "enum": [
+             "persistent_message",
+             "progress_update"
+            ],
+            "description": "persistent_message: what the user needs to know even if they didn't care how you did it or what you were doing at any point in time (Chat always shows it). progress_update: what they would only want to know while waiting and watching you work (Chat folds it once it is past)."
+           }
+          }
+         },
+         "handled_by": "backend",
+         "respond": false,
+         "reply": "Shown."
+        }
+       ],
        "events": [],
        "pollers": [],
        "handles": [],
@@ -1189,7 +1219,9 @@
            }
           }
          },
-         "handled_by": "backend"
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
         },
         {
          "name": "output",
@@ -1218,7 +1250,9 @@
            }
           }
          },
-         "handled_by": "backend"
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
         },
         {
          "name": "input",
@@ -1247,7 +1281,9 @@
            }
           }
          },
-         "handled_by": "backend"
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
         },
         {
          "name": "stop",
@@ -1270,7 +1306,9 @@
            }
           }
          },
-         "handled_by": "backend"
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
         },
         {
          "name": "stop_agent",
@@ -1297,7 +1335,9 @@
            }
           }
          },
-         "handled_by": "backend"
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
         },
         {
          "name": "read",
@@ -1326,7 +1366,9 @@
            }
           }
          },
-         "handled_by": "backend"
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
         },
         {
          "name": "write",
@@ -1363,7 +1405,9 @@
            }
           }
          },
-         "handled_by": "backend"
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
         },
         {
          "name": "replace",
@@ -1400,7 +1444,9 @@
            }
           }
          },
-         "handled_by": "backend"
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
         },
         {
          "name": "list",
@@ -1420,7 +1466,9 @@
            }
           }
          },
-         "handled_by": "backend"
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
         },
         {
          "name": "stat",
@@ -1447,7 +1495,9 @@
            }
           }
          },
-         "handled_by": "backend"
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
         },
         {
          "name": "remove",
@@ -1473,7 +1523,9 @@
            }
           }
          },
-         "handled_by": "backend"
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
         },
         {
          "name": "move",
@@ -1503,7 +1555,9 @@
            }
           }
          },
-         "handled_by": "backend"
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
         },
         {
          "name": "mkdir",
@@ -1526,7 +1580,9 @@
            }
           }
          },
-         "handled_by": "backend"
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
         },
         {
          "name": "grep",
@@ -1564,7 +1620,9 @@
            }
           }
          },
-         "handled_by": "backend"
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
         },
         {
          "name": "glob",
@@ -1593,7 +1651,9 @@
            }
           }
          },
-         "handled_by": "backend"
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
         },
         {
          "name": "port",
@@ -1616,7 +1676,9 @@
            }
           }
          },
-         "handled_by": "backend"
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
         }
        ],
        "events": [
@@ -2033,7 +2095,9 @@
            "text"
           ]
          },
-         "handled_by": "backend"
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
         },
         {
          "name": "picked",
@@ -2042,7 +2106,9 @@
           "type": "object",
           "properties": {}
          },
-         "handled_by": "panel"
+         "handled_by": "panel",
+         "respond": true,
+         "reply": "Done."
         }
        ],
        "events": [
@@ -2269,7 +2335,9 @@
            "text"
           ]
          },
-         "handled_by": "backend"
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
         }
        ],
        "events": [
@@ -2497,7 +2565,9 @@
            "path"
           ]
          },
-         "handled_by": "backend"
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
         }
        ],
        "events": [],
@@ -3427,9 +3497,9 @@
        "version": "<version>",
        "description": "every agent's pane: its conversation, its terminal, its history and what Galaxia did for it",
        "instances": "one",
-       "access": "task",
-       "on_task": "join",
-       "instructions": "",
+       "access": "all",
+       "on_task": "no",
+       "instructions": "The user reads your replies in Chat, which draws their markdown -- and a ```mermaid block as the diagram it says: for a flowchart, a sequence of calls or a state machine, write Mermaid rather than drawing it in text. A ```html block it draws as a live page of its own (its scripts run, it may load from the internet, and its <html> says data-theme=\"light\" or \"dark\"): use one for a plot, a visualization or anything shown more easily in HTML than in text, and give it a <title> naming it in a few words: Chat lists it by that name under the conversation. To show HTML as code instead, write ```html source. Your turn's last message, after your last tool call, is your reply: Chat always shows it. To tell the user anything before then, while you still have tool calls to make, call chat_say with your words and their type, together with your next tool call, rather than writing them as a message: words written between tool calls may reach the user only as a short summary. Its type is persistent_message for what the user needs to know even if they didn't care how you did it or what you were doing at any point in time -- Chat always shows it -- or progress_update for what they would only want to know while waiting and watching you work -- Chat folds it once it is past.\n",
        "agent": {
         "offered": false,
         "name": "{app} · {folder}"
@@ -3462,7 +3532,37 @@
        "popups": [
         "lines"
        ],
-       "tools": [],
+       "tools": [
+        {
+         "name": "say",
+         "description": "Tell the user something in Chat before your turn's last message: use it for every message you have for the user while you still have tool calls to make, rather than writing it as text between tool calls -- that text may reach the user only as a short summary, while these words are shown whole, as your message. Call it together with your next tool call, in the same response, so that it costs no step of its own, and give the message's type. Not for your turn's last message, the one after your last tool call: write that as your reply, which Chat always shows.",
+         "input_schema": {
+          "type": "object",
+          "required": [
+           "text",
+           "type"
+          ],
+          "properties": {
+           "text": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "Your message to the user, in markdown, as you would write it."
+           },
+           "type": {
+            "type": "string",
+            "enum": [
+             "persistent_message",
+             "progress_update"
+            ],
+            "description": "persistent_message: what the user needs to know even if they didn't care how you did it or what you were doing at any point in time (Chat always shows it). progress_update: what they would only want to know while waiting and watching you work (Chat folds it once it is past)."
+           }
+          }
+         },
+         "handled_by": "backend",
+         "respond": false,
+         "reply": "Shown."
+        }
+       ],
        "events": [],
        "pollers": [],
        "handles": [],
@@ -3608,7 +3708,9 @@
            }
           }
          },
-         "handled_by": "backend"
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
         },
         {
          "name": "output",
@@ -3637,7 +3739,9 @@
            }
           }
          },
-         "handled_by": "backend"
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
         },
         {
          "name": "input",
@@ -3666,7 +3770,9 @@
            }
           }
          },
-         "handled_by": "backend"
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
         },
         {
          "name": "stop",
@@ -3689,7 +3795,9 @@
            }
           }
          },
-         "handled_by": "backend"
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
         },
         {
          "name": "stop_agent",
@@ -3716,7 +3824,9 @@
            }
           }
          },
-         "handled_by": "backend"
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
         },
         {
          "name": "read",
@@ -3745,7 +3855,9 @@
            }
           }
          },
-         "handled_by": "backend"
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
         },
         {
          "name": "write",
@@ -3782,7 +3894,9 @@
            }
           }
          },
-         "handled_by": "backend"
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
         },
         {
          "name": "replace",
@@ -3819,7 +3933,9 @@
            }
           }
          },
-         "handled_by": "backend"
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
         },
         {
          "name": "list",
@@ -3839,7 +3955,9 @@
            }
           }
          },
-         "handled_by": "backend"
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
         },
         {
          "name": "stat",
@@ -3866,7 +3984,9 @@
            }
           }
          },
-         "handled_by": "backend"
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
         },
         {
          "name": "remove",
@@ -3892,7 +4012,9 @@
            }
           }
          },
-         "handled_by": "backend"
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
         },
         {
          "name": "move",
@@ -3922,7 +4044,9 @@
            }
           }
          },
-         "handled_by": "backend"
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
         },
         {
          "name": "mkdir",
@@ -3945,7 +4069,9 @@
            }
           }
          },
-         "handled_by": "backend"
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
         },
         {
          "name": "grep",
@@ -3983,7 +4109,9 @@
            }
           }
          },
-         "handled_by": "backend"
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
         },
         {
          "name": "glob",
@@ -4012,7 +4140,9 @@
            }
           }
          },
-         "handled_by": "backend"
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
         },
         {
          "name": "port",
@@ -4035,7 +4165,9 @@
            }
           }
          },
-         "handled_by": "backend"
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
         }
        ],
        "events": [
@@ -4452,7 +4584,9 @@
            "text"
           ]
          },
-         "handled_by": "backend"
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
         },
         {
          "name": "picked",
@@ -4461,7 +4595,9 @@
           "type": "object",
           "properties": {}
          },
-         "handled_by": "panel"
+         "handled_by": "panel",
+         "respond": true,
+         "reply": "Done."
         }
        ],
        "events": [
@@ -4688,7 +4824,9 @@
            "text"
           ]
          },
-         "handled_by": "backend"
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
         }
        ],
        "events": [
@@ -4916,7 +5054,9 @@
            "path"
           ]
          },
-         "handled_by": "backend"
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
         }
        ],
        "events": [],
@@ -8462,9 +8602,43 @@
     200,
     {
      "gatherer": "9",
-     "instructions": "The apps of this platform: each a panel the user may have open beside your conversation. What you do in one, the user sees there; what the user does there, you are told as a message from its stream. You may use an app's instance when it is in your task -- or, for an app every agent of your group shares, always -- and each call is checked when you make it. An app's tools are named <app>_<tool>; give `instance` when you may use more than one of its instances. For the apps themselves: apps_list (every app installed, and who may use it), apps_help (an app's instructions and tools), apps_mine (the instances you may use now, and why), apps_call (a tool of an app you may use but were not given by name: one put in your task after you started) and platform_ls (the platform's folders, tasks, actors and apps, walked like a directory). Your harness may show these tools, and the apps', with a prefix for this server (mcp__ag-apps__apps_list). Run them in your shell, where they reach the platform on this machine: `galaxia apps list`, `galaxia apps help <app>`, `galaxia apps mine`, `galaxia apps call <app>_<tool> '<JSON arguments>' [--instance ID]` and `galaxia tasks [path]`. From Python -- to loop over an app's tools, or keep what they return out of your context -- `import agapps` (on PYTHONPATH in your shell): `agapps.app(\"<app>\").<tool>(...)` calls <app>_<tool>, checked as any call is, and returns its text, or its JSON parsed; `help(agapps)` says the rest.\n\nThe user reads your replies in Chat, which draws their markdown -- and a ```mermaid block as the diagram it says: for a flowchart, a sequence of calls or a state machine, write Mermaid rather than drawing it in text. A ```html block it draws as a live page of its own (its scripts run, it may load from the internet, and its <html> says data-theme=\"light\" or \"dark\"): use one for a plot, a visualization or anything shown more easily in HTML than in text, and give it a <title> naming it in a few words: Chat lists it by that name under the conversation. To show HTML as code instead, write ```html source. Your turn's last message, after your last tool call, is your reply: Chat always shows it. To tell the user anything before then, while you still have tool calls to make, call chat_say with your words and their type, together with your next tool call, rather than writing them as a message: words written between tool calls may reach the user only as a short summary. Its type is persistent_message for what the user needs to know even if they didn't care how you did it or what you were doing at any point in time -- Chat always shows it -- or progress_update for what they would only want to know while waiting and watching you work -- Chat folds it once it is past.\n\nInstalled:\n- Beacon (beacon): a beacon on the shared screen: commands, a badge, a status item, drags -- used by the agents in its task\n- Notepad (notepad): a notepad you and your agents share -- used by the agents in its task\n- Scribe (scribe): a writing desk with an agent of its own -- used by the agents in its task\n- Shelf (shelf): a folder's files, for every agent of the group -- used by every agent of the group\n\n## Shelf (shelf)\nShelf shows the user a folder's files. shelf_show points them at a file, at a line.\n\nLinks: whenever you refer to one of these in a reply (or in another app), link it -- `[its name](ag://shelf/file/<path...>)`, in one of these forms -- so the user opens it in Shelf with a click, rather than looking for it:\n- `ag://shelf/file/<path...>`: A file: its absolute path after file/. Add #L<line> for a line.\n- `ag://shelf/folder/<path...>`: A folder: its absolute path after folder/.\nAttached to more than one Shelf, add `?instance=<its id>` before any #.",
-     "installed": "Apps installed:\n- Beacon (beacon): a beacon on the shared screen: commands, a badge, a status item, drags. Used by the agents in its task. Tools: none.\n- Notepad (notepad): a notepad you and your agents share. Used by the agents in its task. Tools: notepad_add, notepad_picked.\n- Scribe (scribe): a writing desk with an agent of its own. Used by the agents in its task. It can start with an agent of its own. Tools: scribe_write.\n- Shelf (shelf): a folder's files, for every agent of the group. Used by every agent of the group. Tools: shelf_show.\n\napps_help <app> gives one's instructions and its tools.",
+     "instructions": "The apps of this platform: each a panel the user may have open beside your conversation. What you do in one, the user sees there; what the user does there, you are told as a message from its stream. You may use an app's instance when it is in your task -- or, for an app every agent of your group shares, always -- and each call is checked when you make it. An app's tools are named <app>_<tool>; give `instance` when you may use more than one of its instances. For the apps themselves: apps_list (every app installed, and who may use it), apps_help (an app's instructions and tools), apps_mine (the instances you may use now, and why), apps_call (a tool of an app you may use but were not given by name: one put in your task after you started) and platform_ls (the platform's folders, tasks, actors and apps, walked like a directory). Your harness may show these tools, and the apps', with a prefix for this server (mcp__ag-apps__apps_list). Run them in your shell, where they reach the platform on this machine: `galaxia apps list`, `galaxia apps help <app>`, `galaxia apps mine`, `galaxia apps call <app>_<tool> '<JSON arguments>' [--instance ID]` and `galaxia tasks [path]`. From Python -- to loop over an app's tools, or keep what they return out of your context -- `import agapps` (on PYTHONPATH in your shell): `agapps.app(\"<app>\").<tool>(...)` calls <app>_<tool>, checked as any call is, and returns its text, or its JSON parsed; `help(agapps)` says the rest.\n\nInstalled:\n- Beacon (beacon): a beacon on the shared screen: commands, a badge, a status item, drags -- used by the agents in its task\n- Chat (chat): every agent's pane: its conversation, its terminal, its history and what Galaxia did for it -- used by every agent\n- Notepad (notepad): a notepad you and your agents share -- used by the agents in its task\n- Scribe (scribe): a writing desk with an agent of its own -- used by the agents in its task\n- Shelf (shelf): a folder's files, for every agent of the group -- used by every agent of the group\n\n## Chat (chat)\nThe user reads your replies in Chat, which draws their markdown -- and a ```mermaid block as the diagram it says: for a flowchart, a sequence of calls or a state machine, write Mermaid rather than drawing it in text. A ```html block it draws as a live page of its own (its scripts run, it may load from the internet, and its <html> says data-theme=\"light\" or \"dark\"): use one for a plot, a visualization or anything shown more easily in HTML than in text, and give it a <title> naming it in a few words: Chat lists it by that name under the conversation. To show HTML as code instead, write ```html source. Your turn's last message, after your last tool call, is your reply: Chat always shows it. To tell the user anything before then, while you still have tool calls to make, call chat_say with your words and their type, together with your next tool call, rather than writing them as a message: words written between tool calls may reach the user only as a short summary. Its type is persistent_message for what the user needs to know even if they didn't care how you did it or what you were doing at any point in time -- Chat always shows it -- or progress_update for what they would only want to know while waiting and watching you work -- Chat folds it once it is past.\n\n## Shelf (shelf)\nShelf shows the user a folder's files. shelf_show points them at a file, at a line.\n\nLinks: whenever you refer to one of these in a reply (or in another app), link it -- `[its name](ag://shelf/file/<path...>)`, in one of these forms -- so the user opens it in Shelf with a click, rather than looking for it:\n- `ag://shelf/file/<path...>`: A file: its absolute path after file/. Add #L<line> for a line.\n- `ag://shelf/folder/<path...>`: A folder: its absolute path after folder/.\nAttached to more than one Shelf, add `?instance=<its id>` before any #.",
+     "installed": "Apps installed:\n- Beacon (beacon): a beacon on the shared screen: commands, a badge, a status item, drags. Used by the agents in its task. Tools: none.\n- Chat (chat): every agent's pane: its conversation, its terminal, its history and what Galaxia did for it. Used by every agent. Tools: chat_say.\n- Notepad (notepad): a notepad you and your agents share. Used by the agents in its task. Tools: notepad_add, notepad_picked.\n- Scribe (scribe): a writing desk with an agent of its own. Used by the agents in its task. It can start with an agent of its own. Tools: scribe_write.\n- Shelf (shelf): a folder's files, for every agent of the group. Used by every agent of the group. Tools: shelf_show.\n\napps_help <app> gives one's instructions and its tools.",
      "apps": [
+      {
+       "name": "chat",
+       "label": "Chat",
+       "access": "all",
+       "tools": [
+        {
+         "name": "chat_say",
+         "inputSchema": {
+          "type": "object",
+          "required": [
+           "text",
+           "type"
+          ],
+          "properties": {
+           "text": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "Your message to the user, in markdown, as you would write it."
+           },
+           "type": {
+            "type": "string",
+            "enum": [
+             "persistent_message",
+             "progress_update"
+            ],
+            "description": "persistent_message: what the user needs to know even if they didn't care how you did it or what you were doing at any point in time (Chat always shows it). progress_update: what they would only want to know while waiting and watching you work (Chat folds it once it is past)."
+           }
+          }
+         },
+         "description": "Tell the user something in Chat before your turn's last message: use it for every message you have for the user while you still have tool calls to make, rather than writing it as text between tool calls -- that text may reach the user only as a short summary, while these words are shown whole, as your message. Call it together with your next tool call, in the same response, so that it costs no step of its own, and give the message's type. Not for your turn's last message, the one after your last tool call: write that as your reply, which Chat always shows."
+        }
+       ],
+       "usable": []
+      },
       {
        "name": "shelf",
        "label": "Shelf",

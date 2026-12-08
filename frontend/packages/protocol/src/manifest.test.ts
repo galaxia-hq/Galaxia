@@ -57,7 +57,7 @@ function refusal(text: string): string {
 
 describe("the manifest's vectors", () => {
   it("accepts each as what it says, as the host answers it, or refuses it at its key", () => {
-    assert.equal(vectors.cases.length, 119);
+    assert.equal(vectors.cases.length, 125);
     for (const c of vectors.cases) {
       const text = c.toml.join("\n") + "\n";
       for (const numbers of ["bigint", "number"] as const) {
@@ -244,11 +244,16 @@ describe("the manifest's helpers", () => {
       description: "Add.",
       input_schema: { type: "object", properties: { x: {} } },
       handled_by: "backend",
+      respond: true,
+      reply: "Done.",
     };
     const listed = toolMcp(t, "notes", "Notes");
     assert.equal(listed.name, "notes_add");
     assert.equal(listed.description, "Notes: Add.");
     assert.deepEqual(Object.keys((listed.inputSchema as { properties: object }).properties), ["x", "instance"]);
+    // (1.13) a tool with no response: no instance answers it, so none is asked
+    const quiet = toolMcp({ ...t, respond: false }, "notes", "Notes");
+    assert.deepEqual(Object.keys((quiet.inputSchema as { properties: object }).properties), ["x"]);
   });
 
   it("takes an intent of the media types it says, a link of its forms, and tells agents how to link", () => {

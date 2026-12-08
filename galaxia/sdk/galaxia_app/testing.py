@@ -350,6 +350,8 @@ class FakePlatform:
             t = self.manifest.tool(tool)
             if t is None:
                 raise NotFound(f"{tool}: not a tool of {self.manifest.label}")
+            if not t.respond:
+                return {"content": [{"type": "text", "text": t.reply}], "isError": False}   # (1.13: no app answers it)
             if t.handled_by == "panel":
                 raise Refused(f"{tool}: its panel answers it, and the fake Galaxia has no panel")
         return self.ask("tool", {"instance": inst.to_dict(), "tool": tool, "args": dict(args.get("args") or {}),

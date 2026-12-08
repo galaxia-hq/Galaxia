@@ -14,6 +14,7 @@ import {
   keysOf,
   NAME,
   OFFERS,
+  NO_TASK,
   ON_TASK,
   onTaskDefault,
   RESERVED,
@@ -111,8 +112,12 @@ export function parseManifest(data: unknown, folder: string | null = null, optio
   }
   const onTask = r.string(data, "on_task", onTaskDefault(access));
   if (!ON_TASK.includes(onTask)) r.fail("on_task", `${strRepr(onTask)}: one of ${ON_TASK.join(", ")}`);
-  if (onTask === "join" && access === "group")
-    r.fail("on_task", '"join": an app every agent of its group may use (access "group") is in no task -- folder or no');
+  if (onTask === "join" && NO_TASK.includes(access))
+    r.fail(
+      "on_task",
+      `"join": an app every agent ${access === "group" ? "of its group " : ""}may use (access "${access}") is in no ` +
+        "task -- folder or no",
+    );
   const agentData = get(data, "agent", {});
   known(r, agentData, "agent.", keysOf(TOP.agent));
   if (has(agentData, "offered") && has(agentData, "start"))
@@ -160,9 +165,9 @@ export function parseManifest(data: unknown, folder: string | null = null, optio
   for (const [i, t] of tools.entries()) {
     if (seen.has(t.name)) r.fail(`tools[${i}].name`, `${strRepr(t.name)} twice`);
     seen.add(t.name);
-    if (t.handled_by === "backend" && !hasBackend(backend))
+    if (t.respond && t.handled_by === "backend" && !hasBackend(backend))
       r.fail(`tools[${i}].handled_by`, '"backend", but the app has no [backend]');
-    if (t.handled_by === "panel" && panel === null)
+    if (t.respond && t.handled_by === "panel" && panel === null)
       r.fail(`tools[${i}].handled_by`, '"panel", but the app has no [panel]');
   }
   const events = r.tables(data, "events").map((e, i) => readEvent(r, name, i, e));

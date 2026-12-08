@@ -86,6 +86,13 @@ export const ON_TASK: readonly string[] = TOP.on_task.enum;
 export const RESERVED: readonly string[] = TOP.name.not.enum;
 /** Who answers a tool's calls: the app's backend, or its open panel (the call waits for one to be open). */
 export const HANDLED_BY: readonly string[] = DEFS.tool.properties.handled_by.enum;
+/** (1.13) What the platform answers a call of a tool with no response, where its manifest gives no `reply`. */
+export const DEFAULT_REPLY: string = DEFS.tool.properties.reply.default;
+/** (1.13) The access of an app for every agent: its tools offered to, and its instructions told to, every agent -- an
+ * app that comes with Galaxia's alone (capabilities.ts's installRefusal). */
+export const ALL = "all";
+/** The accesses whose app is in no task: every agent of a group may use it ("group"), or every agent ("all"). */
+export const NO_TASK: readonly string[] = ["group", ALL];
 /** The properties the host puts on every app event itself, which an app's event type does not declare: the app's
  * name, the instance's id, and the agent's channel -- identifying, as on every type of ag's that carries it.
  * [name, required, identifies] */
@@ -176,28 +183,34 @@ export interface EventDef {
 }
 
 /** A tool agents call, as MCP describes one: its own `name` (agents see `<app>_<name>`), what it does, and the JSON
- * Schema of its arguments. `handled_by` the backend, or the open panel. */
+ * Schema of its arguments. `handled_by` the backend, or the open panel. (1.13) `respond` false: no app answers it --
+ * the platform checks a call's arguments against its schema and answers `reply` itself. */
 export interface Tool {
   readonly name: string;
   readonly description: string;
   readonly input_schema: Readonly<Record<string, unknown>>;
   readonly handled_by: string;
+  readonly respond: boolean;
+  readonly reply: string;
 }
 
 /** The tool as an MCP server lists it (`tools/list`): its schema with the host's `instance` argument added, its
  * description saying whose it is (`label`). (Tool.mcp) */
 export function toolMcp(t: Tool, app: string, label = ""): { name: string; inputSchema: object; description: string } {
   const props = (t.input_schema.properties as Record<string, unknown> | undefined) || {};
-  const schema = {
-    ...t.input_schema,
-    properties: {
-      ...props,
-      [INSTANCE_ARG]: {
-        type: "string",
-        description: "Which one, if you are attached to more than one (its id); else leave out.",
-      },
-    },
-  };
+  const schema =
+    t.respond === false
+      ? { ...t.input_schema } // (no instance answers a tool with no response)
+      : {
+          ...t.input_schema,
+          properties: {
+            ...props,
+            [INSTANCE_ARG]: {
+              type: "string",
+              description: "Which one, if you are attached to more than one (its id); else leave out.",
+            },
+          },
+        };
   return {
     name: toolName(app, t.name),
     inputSchema: schema,
@@ -580,6 +593,8 @@ export function toDict(m: Manifest): Record<string, unknown> {
       description: t.description,
       input_schema: t.input_schema,
       handled_by: t.handled_by,
+      respond: t.respond,
+      reply: t.reply,
     })),
     events: m.events.map((e) => ({
       name: e.name,
@@ -647,7 +662,7 @@ export function tooNew(m: Pick<Manifest, "galaxia" | "label">, protocol: string 
 
 /** What adding an app to an actor or a task does when its manifest doesn't say (ON_TASK): a "task" app joins the task;
  * a "group" app, in no task, isn't added. */
-export const onTaskDefault = (access: string): string => (access === "group" ? "no" : "join");
+export const onTaskDefault = (access: string): string => (NO_TASK.includes(access) ? "no" : "join");
 
 /** A tool's name as agents see it. */
 export const toolName = (app: string, tool: string): string => `${app}_${tool}`;

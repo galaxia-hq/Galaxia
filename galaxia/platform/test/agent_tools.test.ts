@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { endpoint, AgentRoutes } from "../src/connections/mcp/agent_routes.ts";
 import { AgentTools, urlencode } from "../src/agents/tools.ts";
-import { AG_TOOL_NAMES, CHAT, LEAD } from "../src/agents/told.ts";
+import { AG_TOOL_NAMES, LEAD } from "../src/agents/told.ts";
 import { AGENT_CALLS } from "../src/connections/services/agent_service.ts";
 import type { Instance } from "../src/interfaces/apps.ts";
 import { AppError } from "../src/interfaces/dispatch.ts";
@@ -19,7 +19,7 @@ import { GROUP_WHY, LEAD_WHY } from "../src/relationships/access/access.ts";
 function posted(m: string | readonly string[], path: string, routes: Map<string, unknown>): boolean {
   return !routes.has(path) || (typeof m === "string" ? [m] : m).includes("POST");
 }
-import { app, inst, OPEN_RUNS, parts, req, ROWS, text } from "./agent_tools_parts.ts";
+import { app, CHAT_APP, inst, OPEN_RUNS, parts, req, ROWS, text } from "./agent_tools_parts.ts";
 
 describe("tools.ts: the apps' tools for an agent", () => {
   it("lists every app but the page's own and Galaxia's that give agents nothing; a coordinator agent every one", async () => {
@@ -52,12 +52,29 @@ describe("tools.ts: the apps' tools for an agent", () => {
     assert.equal((await g.tools("g")).find((t) => t.name === "notes_add")?.description, "Notes: Add.");
     const said = g.instructions(true, true);
     assert.ok(said.includes(LEAD) && said.includes("## Book (book)\nUse book.") && said.includes("galaxia apps call"));
-    assert.ok(said.includes("\n\n" + CHAT + "\n\n")); // how its replies are shown: Chat, and Mermaid drawn
-    assert.ok(CHAT.includes("```html block") && CHAT.includes("```html source")); // a live page, or HTML as code
     assert.ok(!g.instructions().includes("## Book (book)")); // a task's app: told to its task's agents alone
-    // no app on yet (a new home's apps still connecting): how its replies are shown all the same, no apps listed
+    // no app on yet (a new home's apps still connecting): how they are used, no apps listed
     const bare = new AgentTools(parts({ apps: [] }).p).instructions();
-    assert.ok(bare.endsWith("\n\n" + CHAT) && !bare.includes("Installed:"));
+    assert.ok(!bare.includes("Installed:") && !bare.includes("chat_say"));
+  });
+
+  it("(1.13) tells and gives every agent an app for every agent -- Chat's words and chat_say -- though the page draws it", async () => {
+    const { p } = parts({ apps: [app("book"), CHAT_APP] });
+    const g = new AgentTools(p);
+    assert.deepEqual(
+      g.on().map((m) => m.name),
+      ["book", "chat"],
+    );
+    assert.deepEqual(
+      (await g.offered("g", [])).map((m) => m.name),
+      ["chat"],
+    );
+    const said = g.instructions();
+    assert.ok(said.includes("- Chat (chat): every agent's pane") && said.includes("-- used by every agent"));
+    const words = said.slice(said.indexOf("## Chat (chat)\n"));
+    assert.ok(words.includes("```mermaid block") && words.includes("```html source")); // how its replies are shown
+    assert.match(words, /call chat_say with your words and their type/);
+    assert.doesNotMatch(words, /\[type=/, "no marker asked any more");
   });
 
   it("gives at launch the apps' server, a task's app's words and its edit guard; nothing without an origin", async () => {
@@ -278,8 +295,8 @@ describe("tools.ts: the apps' tools for an agent", () => {
     assert.equal(text(await g.call(ROWS, "tmp-2", "platform_ls", { path: "nope" })), 'no folder "nope"');
   });
 
-  it("answers chat_say, a message before a turn's last one, Shown. -- refusing one with no words or no type of two", async () => {
-    const { p, calls } = parts({});
+  it("answers chat_say, Chat's tool with no response, Shown. itself -- refusing one with no words or no type of two", async () => {
+    const { p, calls, opened } = parts({ apps: [app("book"), CHAT_APP] });
     const g = new AgentTools(p);
     const said = { text: "Found it.", type: "persistent_message" };
     assert.deepEqual(await g.call(ROWS, "c1", "chat_say", said), {
@@ -287,20 +304,43 @@ describe("tools.ts: the apps' tools for an agent", () => {
       isError: false,
     });
     assert.equal(text(await g.call(ROWS, "c1", "chat_say", { ...said, type: "progress_update" })), "Shown.");
+    assert.equal(text(await g.call(ROWS, "c1", "chat_say", { ...said, instance: "x" })), "Shown."); // (no one's)
     for (const [given, why] of [
-      [{ ...said, text: " " }, "chat_say: `text`, your message to the user"],
-      [{ text: "x" }, "chat_say: `type` is persistent_message or progress_update, not null"],
-      [{ ...said, type: "final" }, 'chat_say: `type` is persistent_message or progress_update, not "final"'],
+      [{ ...said, text: " " }, 'chat_say: text: " " is not of the form /\\S/ (empty)'],
+      [{ text: "x" }, "chat_say: type: required"],
+      [{ ...said, type: "final" }, 'chat_say: type: one of "persistent_message", "progress_update", not "final"'],
     ] as const) {
       const got = await g.call(ROWS, "c1", "chat_say", given);
       assert.deepEqual([got.isError, text(got)], [true, why]);
     }
-    assert.equal(calls.length, 0, "no app called");
+    assert.deepEqual([calls.length, opened.length], [0, 0], "no app called, no instance opened");
     const tool = (await g.tools("g")).find((t) => t.name === "chat_say");
     assert.deepEqual(tool?.inputSchema.required, ["text", "type"]);
-    assert.match(tool?.description ?? "", /before your turn's last message/);
-    assert.match(CHAT, /call chat_say with your words and their type/);
-    assert.doesNotMatch(CHAT, /\[type=/, "no marker asked any more");
+    assert.deepEqual(Object.keys((tool?.inputSchema as { properties: object }).properties), ["text", "type"]);
+    assert.match(tool?.description ?? "", /^Chat: Tell the user something in Chat before your turn's last message/);
+  });
+
+  it("(1.13) refuses a task's app's tool with no response to an agent not in its task, as its own tools are", async () => {
+    const quiet = {
+      name: "mark",
+      description: "Mark.",
+      input_schema: { type: "object", properties: {} },
+      handled_by: "backend",
+      respond: false,
+      reply: "Marked.",
+    };
+    const { p, calls } = parts({
+      apps: [app("book", { tools: [quiet] })],
+      usable: { c1: [[inst("b1", "book"), "your task (task:1)"]] },
+    });
+    const g = new AgentTools(p);
+    assert.equal(text(await g.call(ROWS, "c1", "book_mark", {})), "Marked.");
+    const other = await g.call(ROWS, "tmp-2", "book_mark", {});
+    assert.deepEqual(
+      [other.isError, text(other)],
+      [true, "book_mark: Book's, which only the agents in its task may use -- none is in yours"],
+    );
+    assert.equal(calls.length, 0);
   });
 
   it("lists for `galaxia apps` what an agent is given and may use", async () => {

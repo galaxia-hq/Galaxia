@@ -10,9 +10,11 @@ import type { CatalogApp } from "./types";
 
 export function ItCan({ app: a }: { app: CatalogApp }) {
   const who =
-    a.access === "group"
-      ? "Every agent of the group, when it next starts"
-      : "Only the agents in its task, when they next start";
+    a.access === "all"
+      ? "Every agent, when it next starts"
+      : a.access === "group"
+        ? "Every agent of the group, when it next starts"
+        : "Only the agents in its task, when they next start";
   return (
     <>
       <h3>It can</h3>

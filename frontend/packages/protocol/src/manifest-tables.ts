@@ -6,6 +6,7 @@ import { linkForm, type Link } from "./links.ts";
 import {
   CAPABILITIES,
   CONFIG_KEY,
+  DEFAULT_REPLY,
   HANDLED_BY,
   HOST_PROPERTY_NAMES,
   ICON,
@@ -110,11 +111,17 @@ export function readTool(r: Reader, app: string, i: number, d: Dict): Tool {
   const handledBy = r.string(d, "handled_by", "backend", at);
   if (!HANDLED_BY.includes(handledBy))
     r.fail(at + "handled_by", `${strRepr(handledBy)}: one of ${HANDLED_BY.join(", ")}`);
+  const respond = r.flagDefault(d, "respond", true, at);
+  const reply = r.string(d, "reply", DEFAULT_REPLY, at);
+  if (respond && has(d, "reply"))
+    r.fail(at + "reply", "a tool's reply is the platform's, for a tool with no response (respond = false)");
   return {
     name,
     description: r.string(d, "description", null, at),
     input_schema: plain(schema) as Dict,
     handled_by: handledBy,
+    respond,
+    reply,
   };
 }
 

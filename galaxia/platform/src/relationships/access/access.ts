@@ -26,8 +26,9 @@
 // use through its task, kept per group since last settled; each one gained or lost, or renamed, told to the agent in
 // its conversation -- a message from "Apps" it reads before its next call -- and kept as an `app_access` record in its
 // channel. A group's app is never told: every agent of the group may use it, always; nor is an agent that has had no
-// model call yet (`started`), which is given what it may use as it starts. The first settle of a group after the
+// model call yet (`started`), which is given what it may use as it starts -- nor an app for every agent (access "all"). The first settle of a group after the
 // platform starts only takes note.
+import { ALL, NO_TASK } from "@galaxia/protocol";
 import { sortedStrings } from "../../shared/order.ts";
 import { channelsOf, coordinatesGroup } from "../../interfaces/agents.ts";
 import type { Agents, Row } from "../agent_calls.ts";
@@ -38,6 +39,8 @@ export const GROUP = "group";
 export const TASK = "task";
 export const LEAD_WHY = "you coordinate this group";
 export const GROUP_WHY = "your group";
+/** (1.13) Why an agent may use an app for every agent (access "all"): it is one. */
+export const ALL_WHY = "every agent";
 /** Why an agent may use the window that runs its machine tools (serving.ts's executor rule), where nothing else lets
  * it: its own executor or its Local executor, in no task of its. */
 export const EXECUTOR_WHY = "your executor";
@@ -102,6 +105,7 @@ export class Access {
       .find((t) => t !== undefined);
     if (mine !== undefined && got.tasked[appItem(instance.id)] === mine) return this.yourTask(g, mine, got);
     if (m.access === GROUP) return GROUP_WHY;
+    if (m.access === ALL) return ALL_WHY;
     if (m.executor && this.executorOf(row, got)?.id === instance.id) return EXECUTOR_WHY;
     return null;
   }
@@ -171,7 +175,7 @@ export class Access {
     for (const i of await host.instancesOf(gatherer)) {
       const m = this.manifest(i.app);
       const tid = known.tasked[appItem(i.id)];
-      if (m === null || m.access === GROUP || m.executor || tid === undefined) continue; // (an executor: never told)
+      if (m === null || NO_TASK.includes(m.access) || m.executor || tid === undefined) continue; // (an executor: never told)
       for (const c of byTask.get(tid) ?? []) (out.get(c) as Told).set(i.id, [i.app, i.name, this.shown(i)]);
     }
     return out;

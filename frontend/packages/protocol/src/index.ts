@@ -93,6 +93,9 @@ export {
   FILE as MANIFEST_FILE,
   GALAXIA_VERSION,
   HANDLED_BY,
+  DEFAULT_REPLY,
+  ALL,
+  NO_TASK,
   HOST_PROPERTIES,
   HOST_PROPERTY_NAMES,
   ICON,
@@ -154,5 +157,6 @@ export {
   type Tool,
 } from "./manifest.ts";
 export { parseManifest, type Files, type ParseOptions } from "./manifest-parse.ts";
+export { inputRefusal } from "./input.ts";
 export { CAPABILITIES_DATA, CONTRIBUTIONS_DATA, MANIFEST_SCHEMA } from "./interface.gen.ts";
 export { pyRepr, pyStrip, pyTruthy, pyType, strRepr, type Numbers } from "./py.ts";

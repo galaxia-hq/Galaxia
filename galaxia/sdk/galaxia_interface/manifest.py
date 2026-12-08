@@ -96,6 +96,13 @@ ON_TASK: Tuple[str, ...] = tuple(_TOP["on_task"]["enum"])
 RESERVED: Tuple[str, ...] = tuple(_TOP["name"]["not"]["enum"])
 #: Who answers a tool's calls: the app's backend, or its open panel (the call waits for one to be open).
 HANDLED_BY: Tuple[str, ...] = tuple(_DEFS["tool"]["properties"]["handled_by"]["enum"])
+#: (1.13) What the platform answers a call of a tool with no response, where its manifest gives no `reply`.
+DEFAULT_REPLY: str = _DEFS["tool"]["properties"]["reply"]["default"]
+#: (1.13) The access of an app for every agent: its tools offered to, and its instructions told to, every agent --
+#: an app that comes with Galaxia's alone (capabilities.py's install refusal).
+ALL = "all"
+#: The accesses whose app is in no task: every agent of a group may use it ("group"), or every agent ("all").
+NO_TASK: Tuple[str, ...] = ("group", ALL)
 #: The properties the host puts on every app event itself, which an app's event type does not declare: the app's name,
 #: the instance's id, and the agent's channel -- identifying, as on every type of ag's that carries it.
 HOST_PROPERTIES = (("app", True, False), ("instance", False, False), ("channel", False, True))   # (name, required,
@@ -190,18 +197,23 @@ class EventDef:
 @dataclass(frozen=True)
 class Tool:
     """A tool agents call, as MCP describes one: its own `name` (agents see `<app>_<name>`), what it does, and the
-    JSON Schema of its arguments. `handled_by` the backend, or the open panel."""
+    JSON Schema of its arguments. `handled_by` the backend, or the open panel. (1.13) `respond` False: no app answers
+    it -- the platform checks a call's arguments against its schema and answers `reply` itself."""
     name: str
     description: str
     input_schema: Dict[str, Any]
     handled_by: str = "backend"
+    respond: bool = True
+    reply: str = DEFAULT_REPLY
 
     def mcp(self, app: str, label: str = "") -> dict:
-        """The tool as an MCP server lists it (`tools/list`): its schema with the host's `instance` argument added,
-        its description saying whose it is (`label`)."""
+        """The tool as an MCP server lists it (`tools/list`): its schema with the host's `instance` argument added --
+        but to a tool with no response, which no instance answers --, its description saying whose it is (`label`)."""
         schema = dict(self.input_schema)
-        schema["properties"] = {**(schema.get("properties") or {}), INSTANCE_ARG: {
-            "type": "string", "description": "Which one, if you are attached to more than one (its id); else leave out."}}
+        if self.respond:
+            schema["properties"] = {**(schema.get("properties") or {}), INSTANCE_ARG: {
+                "type": "string",
+                "description": "Which one, if you are attached to more than one (its id); else leave out."}}
         return {"name": tool_name(app, self.name), "inputSchema": schema,
                 "description": f"{label}: {self.description}" if label else self.description}
 
@@ -589,7 +601,7 @@ class Manifest:
             "compact": self.compact,
             "popups": list(self.popups),
             "tools": [{"name": t.name, "description": t.description, "input_schema": t.input_schema,
-                       "handled_by": t.handled_by} for t in self.tools],
+                       "handled_by": t.handled_by, "respond": t.respond, "reply": t.reply} for t in self.tools],
             "events": [{"name": e.name, "properties": [{"name": p.name, "required": p.required,
                                                           "identifies": p.identifies} for p in e.properties]}
                        for e in self.events],
@@ -653,7 +665,7 @@ def too_new(m: "Manifest", protocol: Tuple[int, int] = PROTOCOL) -> Optional[str
 def on_task_default(access: str) -> str:
     """What adding an app to an actor or a task does when its manifest doesn't say (ON_TASK): a "task" app joins the
     task; a "group" app, in no task, isn't added."""
-    return "no" if access == "group" else "join"
+    return "no" if access in NO_TASK else "join"
 
 
 def tool_name(app: str, tool: str) -> str:
@@ -726,8 +738,9 @@ def parse(data: Dict[str, Any], folder: Optional[str] = None, where: str = FILE)
     on_task = r.string(data, "on_task", on_task_default(access))
     if on_task not in ON_TASK:
         r.fail("on_task", f"{on_task!r}: one of {', '.join(ON_TASK)}")
-    if on_task == "join" and access == "group":
-        r.fail("on_task", '"join": an app every agent of its group may use (access "group") is in no task -- folder or no')
+    if on_task == "join" and access in NO_TASK:
+        r.fail("on_task", f'"join": an app every agent {"of its group " if access == "group" else ""}may use '
+                          f'(access "{access}") is in no task -- folder or no')
     agent_d = data.get("agent", {})
     _known(r, agent_d, "agent.", _keys(_TOP["agent"]))
     if "offered" in agent_d and "start" in agent_d:
@@ -773,9 +786,9 @@ def parse(data: Dict[str, Any], folder: Optional[str] = None, where: str = FILE)
         if t.name in seen:
             r.fail(f"tools[{i}].name", f"{t.name!r} twice")
         seen.add(t.name)
-        if t.handled_by == "backend" and not (backend.python or backend.command):
+        if t.respond and t.handled_by == "backend" and not (backend.python or backend.command):
             r.fail(f"tools[{i}].handled_by", "\"backend\", but the app has no [backend]")
-        if t.handled_by == "panel" and panel is None:
+        if t.respond and t.handled_by == "panel" and panel is None:
             r.fail(f"tools[{i}].handled_by", "\"panel\", but the app has no [panel]")
     events = tuple(_event(r, name, i, e) for i, e in enumerate(r.tables(data, "events")))
     if len({e.name for e in events}) != len(events):
@@ -946,7 +959,12 @@ def _tool(r: _Reader, app: str, i: int, d: dict) -> Tool:
     handled_by = r.string(d, "handled_by", "backend", at=at)
     if handled_by not in HANDLED_BY:
         r.fail(at + "handled_by", f"{handled_by!r}: one of {', '.join(HANDLED_BY)}")
-    return Tool(name=name, description=r.string(d, "description", at=at), input_schema=schema, handled_by=handled_by)
+    respond = r.flag_default(d, "respond", True, at=at)
+    reply = r.string(d, "reply", DEFAULT_REPLY, at=at)
+    if respond and "reply" in d:
+        r.fail(at + "reply", "a tool's reply is the platform's, for a tool with no response (respond = false)")
+    return Tool(name=name, description=r.string(d, "description", at=at), input_schema=schema, handled_by=handled_by,
+                respond=respond, reply=reply)
 
 
 def _event(r: _Reader, app: str, i: int, d: dict) -> EventDef:
@@ -1221,7 +1239,7 @@ def _capabilities(r: _Reader, d: Any) -> Capabilities:
 
 
 __all__ = ["FILE", "NAME", "PART", "PROPERTY_NAME", "GALAXIA_VERSION", "TOOL_NAME_MAX", "INSTANCE_ARG", "INSTANCES",
-           "ACCESS", "OFFERS", "ON_TASK", "RESERVED", "HANDLED_BY", "HOST_PROPERTIES", "HOST_PROPERTY_NAMES",
+           "ACCESS", "ALL", "NO_TASK", "OFFERS", "ON_TASK", "RESERVED", "HANDLED_BY", "DEFAULT_REPLY", "HOST_PROPERTIES", "HOST_PROPERTY_NAMES",
            "CONTEXT_TYPES", "EXECUTOR_TYPES", "NEWER_FLAGS", "HOST_RECORDS", "NOTICE_TYPES", "SHOWS", "NOTICE_TITLE_CHARS", "NOTICE_TEXT_CHARS",
            "NOTICE_KEY_CHARS", "NOTICE_WHERE_BYTES", "INTENTS", "CAPABILITIES", "ManifestError", "PropertyDef",
            "EventDef", "Tool", "Handles", "PollerDef", "Backend", "Capabilities", "Asked", "Message", "Agent", "Manifest",

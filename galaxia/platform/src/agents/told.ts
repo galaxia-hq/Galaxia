@@ -1,23 +1,19 @@
 // What an agent is told of the apps (moved from the tool gateway's tools.ts, DESIGN.md "Step 15b", step 4): the
 // apps' MCP server's instructions (Claude Code adds them to its system prompt), `galaxia apps`'s words for a harness
 // given no MCP server, the platform's own tools (AG_TOOLS: apps_list, apps_help, apps_mine, apps_call, platform_ls for
-// the apps themselves, chat_say for a message to the user before a turn's last one, and galaxia_exec for a program that
-// calls the agent's tools: exec.ts) and the answers of those that
-// only read the apps found or the words given (`say`). Each a function of the apps an agent may be told of (apps/'
+// the apps themselves, and galaxia_exec for a program that calls the agent's tools: exec.ts) and the answers of those
+// that only read the apps found. How Chat shows an agent's replies, and chat_say for a message to the user before a
+// turn's last one, are Chat's own (apps/chat/app.toml: its instructions, and its tool with no response, 1.13). Each a function of the apps an agent may be told of (apps/'
 // forAgents); agents/tools.ts gives them to agents. And what an agent is told of a call of the agent layer's cut short
 // (`waitedMost`: agents/actor_tools.ts's long calls) -- the rest of those tools' words are the agent layer's own
 // (agent_api.json's `for_agents`).
-import { told, toolName, type Manifest } from "@galaxia/protocol";
+import { ALL, told, toolName, type Manifest } from "@galaxia/protocol";
 import { AppError } from "../interfaces/dispatch.ts";
 import type { ListedTool } from "../interfaces/agents.ts";
 import { EXEC } from "./exec.ts";
 
 export const TASK = "task";
 export const GROUP = "group";
-/** The platform's tool for a message to the user before a turn's last one (galaxia/agents/model/message_types.py's
- * SAY), and the types it takes (its TYPES). */
-export const SAY = "chat_say";
-export const SAY_TYPES: readonly string[] = ["persistent_message", "progress_update"];
 /** The executor's tools a galaxia_exec program uses most, with their arguments (its own tool list has none of them by
  * name): each tool's first arguments in the order its function takes them (required, then optional, each in
  * apps/executor/app.toml's order: exec.test.ts checks), an optional one after "=". */
@@ -37,26 +33,6 @@ export const ABOUT =
   "apps_call (a tool of an app you may use but were not given by name: one put in your task after you started) " +
   "and platform_ls (the platform's folders, tasks, actors and apps, walked like a directory). Your harness " +
   "may show these tools, and the apps', with a prefix for this server (mcp__ag-apps__apps_list).";
-/** What every agent is told of how its replies are shown: Chat draws their markdown, and a Mermaid diagram as one
- * (@galaxia/ui's diagrams.ts) -- which a diagram drawn in text, wrapped in a narrow pane, is not; a live page named by
- * its <title> among what it made for the user (knowledge/history/artifacts.py); and each message's type
- * (galaxia/agents/model/message_types.py): its turn's last message is its reply, always shown, and one before that goes
- * through chat_say, its type an argument -- words a model writes between tool calls may come back only as a summary of
- * them (Claude Opus 5.5's progress updates), a tool call's input always whole. A persistent message always shown, a
- * progress update folded. */
-export const CHAT =
-  "The user reads your replies in Chat, which draws their markdown -- and a ```mermaid block as the diagram it " +
-  "says: for a flowchart, a sequence of calls or a state machine, write Mermaid rather than drawing it in text. A " +
-  "```html block it draws as a live page of its own (its scripts run, it may load from the internet, and its <html> " +
-  'says data-theme="light" or "dark"): use one for a plot, a visualization or anything shown more easily in HTML ' +
-  "than in text, and give it a <title> naming it in a few words: Chat lists it by that name under the " +
-  "conversation. To show HTML as code instead, write ```html source. Your turn's last message, after your last tool " +
-  "call, is your reply: Chat always shows it. To tell the user anything before then, while you still have tool " +
-  "calls to make, call chat_say with your words and their type, together with your next tool call, rather than " +
-  "writing them as a message: words written between tool calls may reach the user only as a short summary. Its " +
-  "type is persistent_message for what the user needs to know even if they didn't care how you did it or what you " +
-  "were doing at any point in time -- Chat always shows it -- or progress_update for what they would only want to " +
-  "know while waiting and watching you work -- Chat folds it once it is past.";
 export const CLI =
   "Run them in your shell, where they reach the platform on this machine: `galaxia apps list`, `galaxia apps help <app>`, " +
   "`galaxia apps mine`, `galaxia apps call <app>_<tool> '<JSON arguments>' [--instance ID]` and `galaxia tasks [path]`.";
@@ -81,6 +57,7 @@ export const LEAD =
 export const WHO: Readonly<Record<string, string>> = {
   [TASK]: "the agents in its task",
   [GROUP]: "every agent of the group",
+  [ALL]: "every agent",
 };
 
 /** The tools for the apps themselves. */
@@ -143,31 +120,6 @@ export const AG_TOOLS: readonly ListedTool[] = [
       "folder or a task, with each actor's status and each app instance's id. Read only.",
   },
   {
-    name: SAY,
-    inputSchema: {
-      type: "object",
-      required: ["text", "type"],
-      properties: {
-        text: { type: "string", description: "Your message to the user, in markdown, as you would write it." },
-        type: {
-          type: "string",
-          enum: [...SAY_TYPES],
-          description:
-            "persistent_message: what the user needs to know even if they didn't care how you did it or what you " +
-            "were doing at any point in time (Chat always shows it). progress_update: what they would only want to " +
-            "know while waiting and watching you work (Chat folds it once it is past).",
-        },
-      },
-    },
-    description:
-      "Tell the user something in Chat before your turn's last message: use it for every message you have for the " +
-      "user while you still have tool calls to make, rather than writing it as text between tool calls -- that text " +
-      "may reach the user only as a short summary, while these words are shown whole, as your message. Call it " +
-      "together with your next tool call, in the same response, so that it costs no step of its own, and give the " +
-      "message's type. Not for your turn's last message, the one after your last tool call: write that as your " +
-      "reply, which Chat always shows.",
-  },
-  {
     name: EXEC,
     inputSchema: {
       type: "object",
@@ -211,17 +163,6 @@ export const AG_TOOLS: readonly ListedTool[] = [
 ];
 export const AG_TOOL_NAMES: readonly string[] = AG_TOOLS.map((t) => t.name);
 
-/** chat_say's answer to a call given `args`: "Shown." -- the words are the agent's message as its call says them
- * (galaxia/agents/model/message_types.py's `said`), nothing the platform keeps; an AppError for an empty text or a
- * type not one of SAY_TYPES. */
-export function say(args: Record<string, unknown>): string {
-  const words = typeof args.text === "string" ? args.text : "";
-  if (!words.trim()) throw new AppError(`${SAY}: \`text\`, your message to the user`);
-  if (!SAY_TYPES.includes(String(args.type)))
-    throw new AppError(`${SAY}: \`type\` is ${SAY_TYPES.join(" or ")}, not ${JSON.stringify(args.type ?? null)}`);
-  return "Shown.";
-}
-
 /** What an agent is told after a long call's answer (`name`: actors_wait) where one tool call of it waited the most
  * one waits (`most` seconds) and an actor is not done yet. */
 export function waitedMost(name: string, most: number): string {
@@ -240,19 +181,18 @@ export function gone(name: string, apps: readonly Manifest[]): string {
 }
 
 /** What every agent is told of the apps (`apps`: apps/' forAgents): how they are used, every app installed and who may
- * use it, and the "group" apps' own words, each under its name -- for `head`, the gatherer's own agent, every app's.
- * `cli`: with how to reach them through `galaxia apps`, for a harness given no MCP server. With no app on yet, how they are
- * used and how Chat shows its replies alone. */
+ * use it, and the own words of the "group" apps and of those for every agent ("all": Chat's, how it shows the agent's
+ * replies and its chat_say), each under its name -- for `head`, the gatherer's own agent, every app's. `cli`: with how
+ * to reach them through `galaxia apps`, for a harness given no MCP server. With no app on yet, how they are used alone. */
 export function instructions(apps: readonly Manifest[], cli = false, head = false): string {
-  const parts = [ABOUT + (cli ? " " + CLI + " " + PYTHON : " " + PROGRAMS) + (head ? " " + LEAD : ""), CHAT];
-  // no app on yet (a new home's apps still connecting): what Chat shows all the same -- a harness reads it once
+  const parts = [ABOUT + (cli ? " " + CLI + " " + PYTHON : " " + PROGRAMS) + (head ? " " + LEAD : "")];
   if (!apps.length) return parts.join("\n\n");
   parts.push(
     "Installed:\n" +
       apps.map((m) => `- ${m.label} (${m.name}): ${m.description || m.label} -- used by ${WHO[m.access]}`).join("\n"),
   );
   for (const m of apps)
-    if (m.access === GROUP || head) {
+    if (m.access === GROUP || m.access === ALL || head) {
       const about = (told(m) || m.description).trim();
       parts.push(about ? `## ${m.label} (${m.name})\n${about}` : `## ${m.label} (${m.name})`);
     }
@@ -289,7 +229,9 @@ export function appsHelp(apps: readonly Manifest[], name: string): string {
   return (
     `# ${m.label} (${m.name})\nUsed by ${WHO[m.access]}.\n\n${about}\n\n## Tools\n` +
     JSON.stringify(tools, null, 1) +
-    "\n\nEach also takes `instance`: which one, if you may use more than one. A tool you were not given by " +
-    "name: apps_call with `app`, `tool` and `arguments`."
+    (m.tools.some((t) => t.respond !== false)
+      ? "\n\nEach also takes `instance`: which one, if you may use more than one."
+      : "") +
+    "\n\nA tool you were not given by name: apps_call with `app`, `tool` and `arguments`."
   );
 }

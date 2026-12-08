@@ -235,7 +235,7 @@ describe("the sockets", () => {
     const got = await socket(ws, base);
     assert.ok(typeof got !== "string");
     const hello = got.first.hello as { calls: string[]; protocol: string };
-    assert.equal(hello.protocol, "1.12");
+    assert.equal(hello.protocol, "1.13");
     assert.ok(hello.calls.includes("home.read"));
     got.ws.send(JSON.stringify({ id: 1, call: "agents.harnesses", args: {} }));
     assert.deepEqual(await new Promise((ok) => got.ws.once("message", (d) => ok(JSON.parse(String(d))))), {

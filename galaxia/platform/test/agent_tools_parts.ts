@@ -1,7 +1,11 @@
 // The fake parts of the tools agents are given (agents/tools.ts), shared by agent_tools.test.ts (the apps' tools,
 // connections/mcp/agent_routes.ts) and actor_tools.test.ts (what agents ask of one another): apps, their instances,
 // the sessions, relationships/' serving.ts on fakes, an app's tool called and an agent call asked, each kept.
-import type { Manifest } from "@galaxia/protocol";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseManifest, type Manifest } from "@galaxia/protocol";
+import { parse as parseToml } from "smol-toml";
 import { executorsOf, forAgents, isExecutorTool } from "../src/apps/for_agents.ts";
 import { AGENT_CALLS } from "../src/connections/services/agent_service.ts";
 import { Serving, type ServingParts } from "../src/relationships/access/serving.ts";
@@ -10,6 +14,13 @@ import type { AgentCallsDefined, AgentToolsParts, Row, RunCheck } from "../src/i
 import type { Req } from "../src/interfaces/http.ts";
 
 export const json = (v: unknown) => Buffer.from(JSON.stringify(v));
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+/** (1.13) Chat's manifest as Galaxia ships it: an app for every agent, its words how Chat shows an agent's replies, and
+ * chat_say, a tool with no response. */
+export const CHAT_APP = parseManifest(
+  parseToml(fs.readFileSync(path.join(ROOT, "apps", "chat", "app.toml"), "utf8")) as Record<string, unknown>,
+);
 
 export const app = (name: string, more: Record<string, unknown> = {}) =>
   ({
@@ -20,7 +31,14 @@ export const app = (name: string, more: Record<string, unknown> = {}) =>
     access: "task",
     slot: "panel",
     tools: [
-      { name: "add", description: "Add.", input_schema: { type: "object", properties: {} }, handled_by: "backend" },
+      {
+        name: "add",
+        description: "Add.",
+        input_schema: { type: "object", properties: {} },
+        handled_by: "backend",
+        respond: true,
+        reply: "Done.",
+      },
     ],
     agent: { offered: false, name: "" },
     capabilities: { edit_guard: false },

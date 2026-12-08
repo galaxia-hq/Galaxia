@@ -31,8 +31,8 @@ export const MANIFEST_SCHEMA = {
     },
     access: {
       description:
-        "Who may use an instance: the agents in its task, or every agent of its group (a coordinator agent: every instance of the groups it is over, either way)",
-      enum: ["task", "group"],
+        'Who may use an instance: the agents in its task, or every agent of its group (a coordinator agent: every instance of the groups it is over, either way); (1.13) "all": every agent, whatever its group or task -- its tools offered to and its instructions told to every agent -- an app that comes with Galaxia\'s alone',
+      enum: ["task", "group", "all"],
       default: "task",
     },
     offer: {
@@ -246,6 +246,17 @@ export const MANIFEST_SCHEMA = {
           default: { type: "object", properties: {} },
         },
         handled_by: { enum: ["backend", "panel"], default: "backend" },
+        respond: {
+          description:
+            "(1.13) false: a tool no app answers -- the platform checks a call's arguments against its input_schema and answers `reply` itself, and the app learns of each call from the caller's records. It needs no [backend] or [panel] and takes no `instance`",
+          type: "boolean",
+          default: true,
+        },
+        reply: {
+          description: "(1.13) What the platform answers a call of a tool with no response (`respond` false)",
+          type: "string",
+          default: "Done.",
+        },
       },
     },
     event: {

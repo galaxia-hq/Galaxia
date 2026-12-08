@@ -105,7 +105,7 @@ class DataTest(unittest.TestCase):
         self.assertEqual(manifest.INSTANCES, tuple(top["instances"]["enum"]))
         self.assertEqual(manifest.ON_TASK, tuple(top["on_task"]["enum"]))
         self.assertEqual(set(manifest.OFFERS), set(top["offer"]["enum"]))
-        self.assertEqual(set(manifest.OFFERS.values()), set(manifest.ACCESS))
+        self.assertEqual(set(manifest.OFFERS.values()) | {manifest.ALL}, set(manifest.ACCESS))   # (1.13: "all", no older name)
         self.assertEqual(set(manifest.HOST_PROPERTY_NAMES),
                          set(manifest.SCHEMA["$defs"]["event_property_name"]["allOf"][1]["not"]["enum"]))
         self.assertIn("open-file", manifest.INTENTS)

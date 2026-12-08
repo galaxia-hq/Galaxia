@@ -7,6 +7,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import {
   ACCESS,
+  ALL,
   CAPABILITIES,
   CAPABILITIES_DATA,
   CONTRIBUTIONS_DATA,
@@ -39,7 +40,8 @@ describe("the interface's data", () => {
   });
 
   it("has the manifest's tables as the Python's", () => {
-    assert.deepEqual(new Set(Object.values(OFFERS)), new Set(ACCESS));
+    // (1.13) every access but "all" has an older name
+    assert.deepEqual(new Set([...Object.values(OFFERS), ALL]), new Set(ACCESS));
     assert.deepEqual(
       new Set(HOST_PROPERTY_NAMES),
       new Set(MANIFEST_SCHEMA.$defs.event_property_name.allOf[1].not.enum),

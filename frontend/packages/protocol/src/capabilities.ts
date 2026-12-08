@@ -28,7 +28,11 @@ export interface CheckedManifest {
   executor?: unknown;
   /** (1.11) Its [[messages]]: the kinds agents.send's `kind` may name, each whether its words are the user's. */
   messages?: readonly { kind: string; by_user?: boolean }[];
+  /** (1.13) Who may use it: "all", every agent, a first party app's alone. */
+  access?: string;
 }
+/** (1.13) The access of an app for every agent (manifest.ts's ALL), a first party app's alone. */
+const FOR_EVERY_AGENT = "all";
 /** (1.4) The longest a badge's value, a status item's text, and either's tip may be (manifest.py's). */
 export const LIMITS = { badge: 16, status: 40, tip: 200 } as const;
 /** (1.4) The screen's own places a panel may draw in, a first party app's alone ([panel] slot: manifest.py's). */
@@ -236,6 +240,7 @@ export function installRefusal(m: CheckedManifest, firstParty: boolean): string 
   const slot = m.panel && m.panel.slot;
   if (slot && (SYSTEM_SLOTS as readonly string[]).includes(slot))
     asked.push(`the screen's ${slot} slot ([panel] slot)`);
+  if (m.access === FOR_EVERY_AGENT) asked.push('access "all" (every agent)'); // (1.13)
   if (firstParty || !asked.length) return null;
   return `${labelOf(m)} asks for ${asked.join(", ")}, which only an app that comes with Galaxia may have`;
 }

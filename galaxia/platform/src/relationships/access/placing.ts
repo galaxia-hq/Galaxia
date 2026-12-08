@@ -10,6 +10,7 @@
 // Kept as the app's "on_task" beside its other choices on the Apps page, in <home>/app_settings.json (apps/' file:
 // read here, written by apps/, which keeps the user's choices -- `choose` is apps/', step 15.5).
 import fs from "node:fs";
+import { NO_TASK } from "@galaxia/protocol";
 import type { AppSeen, Host } from "../apps_seen.ts";
 import { appOf } from "../tasks.ts";
 
@@ -17,7 +18,7 @@ export const KEY = "on_task"; // its key among an app's choices
 export const ON_TASK = ["join", "folder", "no"];
 
 function allowed(access: string | null | undefined, value: unknown): boolean {
-  return typeof value === "string" && ON_TASK.includes(value) && !(value === "join" && access === "group");
+  return typeof value === "string" && ON_TASK.includes(value) && !(value === "join" && NO_TASK.includes(access ?? ""));
 }
 
 export class AppPolicy {

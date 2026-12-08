@@ -123,7 +123,7 @@ def check(command: Sequence[str], folder: Optional[str] = None, timeout: float =
             ok("open", False, f"{exc.kind}: {exc}")
             return results
 
-        tools = [t for t in (manifest.tools if manifest else ()) if t.handled_by == "backend"]
+        tools = [t for t in (manifest.tools if manifest else ()) if t.handled_by == "backend" and t.respond]   # (1.13)
         if not tools:
             ok("tool", True, "no tool its backend answers")
         for tool in tools:

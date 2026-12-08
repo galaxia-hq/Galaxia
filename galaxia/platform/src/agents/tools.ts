@@ -11,21 +11,25 @@
 //
 //     on()                         the apps an agent may be told of: every app installed (found), in every group alike
 //                                  (apps/' forAgents)
-//     offered(gatherer, channels)  those whose tools an agent is given by name when it starts: each "group" app, and
-//                                  each "task" app it may use an instance of then (every one, for a coordinator agent)
+//     offered(gatherer, channels)  those whose tools an agent is given by name when it starts: each "group" app and
+//                                  each app for every agent ("all", 1.13), and each "task" app it may use an instance
+//                                  of then (every one, for a coordinator agent)
 //     tools(gatherer, channels)    the tools for the apps themselves (told.ts's AG_TOOLS: apps_list, apps_help,
 //                                  apps_mine, apps_call, platform_ls), what agents ask of one another (actor_tools.ts:
 //                                  each AgentAPI call an agent may make -- actors_list, actors_new, actors_wait, ...),
 //                                  and the offered apps' own, as MCP lists them: `<app>_<tool>`, each with the host's
-//                                  `instance` argument (one named as a tool of the platform's left out)
+//                                  `instance` argument but a tool with no response (one named as a tool of the
+//                                  platform's left out)
 //     instructions(cli, head)     what every agent is told of the apps (told.ts): the MCP server's `instructions`
 //                                  (Claude Code adds them to its system prompt), and `galaxia apps`'s list. A "task"
 //                                  app's own words are the agent's own instructions (`launchKit`), when it may use one
 //                                  as it starts
 //     call(actor, name, args)      a tool called by an actor: one of AG_TOOLS; galaxia_exec, a program whose every
-//                                  call comes back here as the actor's (exec.ts: step 33); an agent call, asked of the
-//                                  agent service as that actor (actor_tools.ts); else an app's, to the instance it may
-//                                  use (`resolve`) -- then as apps/ calls any (asking relationships/' access again)
+//                                  call comes back here as the actor's (exec.ts: step 33); a tool with no response
+//                                  (1.13: Chat's chat_say), its arguments checked against its schema and answered
+//                                  here, no app asked (`answerItself`); an agent call, asked of the agent service as
+//                                  that actor (actor_tools.ts); else an app's, to the instance it may use (`resolve`)
+//                                  -- then as apps/ calls any (asking relationships/' access again)
 //     programTools(row)            what a program of the actor of `row` may call as it starts: `tools`' (but
 //                                  galaxia_exec), and its executor's tools by name (but stop_agent, the agent layer's)
 //     launchKit(session)           what a session's agent is given for them at launch (AgentAPI's Contributions: the
@@ -43,7 +47,18 @@
 // serving.ts's executor rule -- and by a program of the agent's (galaxia.machine), as its own, the same way.
 //
 // `origin` (where the platform serves) is set by main.ts once it listens.
-import { INSTANCE_ARG, toolMcp, toolName, told, type Manifest } from "@galaxia/protocol";
+import {
+  ALL,
+  INSTANCE_ARG,
+  inputRefusal,
+  splitToolName,
+  toolMcp,
+  toolName,
+  toolOf,
+  told,
+  type Manifest,
+  type Tool,
+} from "@galaxia/protocol";
 import {
   actorOf,
   APPS_SERVER,
@@ -60,7 +75,7 @@ import type { Instance, ToolResult } from "../interfaces/apps.ts";
 import { AppError } from "../interfaces/dispatch.ts";
 import { asText, textOf } from "../shared/text.ts";
 import { truthy } from "../shared/arguments.ts";
-import { AG_TOOL_NAMES, AG_TOOLS, appsHelp, appsList, gone, GROUP, instructions, SAY, say, TASK } from "./told.ts";
+import { AG_TOOL_NAMES, AG_TOOLS, appsHelp, appsList, gone, GROUP, instructions, TASK } from "./told.ts";
 import { argumentsOf, said, toolsOf } from "./actor_tools.ts";
 import { described, EXEC, Programs, type Caller, type ProgramTool, type Recorder } from "./exec.ts";
 import { EXECUTOR } from "./executors.ts";
@@ -310,6 +325,8 @@ export class AgentTools implements AgentToolsOffered {
         return await this.programs.run(actorOf(row), { ...args }, tools, asActor, signal, recorder);
       }
       if (AG_TOOL_NAMES.includes(name)) return await this.agTool(row, name, { ...args });
+      const quiet = this.noResponse(name);
+      if (quiet !== null) return await this.answerItself(row, name, ...quiet, args);
       const asked = this.agentCall(name);
       if (asked !== undefined) return await this.askAs(row, asked, args, signal);
       resolved = this.isMachine(name)
@@ -359,9 +376,43 @@ export class AgentTools implements AgentToolsOffered {
     return text(said(call, answer, cut));
   }
 
+  /** (1.13) [the app, the tool] of `name` where it is a tool with no response (its manifest's `respond` false), of an
+   * app agents are told of; else null. */
+  noResponse(name: string): [Manifest, Tool] | null {
+    const on = this.on();
+    const split = splitToolName(
+      name,
+      on.map((m) => m.name),
+    );
+    if (split === null) return null;
+    const m = on.find((x) => x.name === split[0]) as Manifest;
+    const t = toolOf(m, split[1]);
+    return t !== null && t.respond === false ? [m, t] : null;
+  }
+
+  /** (1.13) A call of a tool with no response by the actor of `row`, answered here: no app's backend or panel answers
+   * it -- the app learns of the call from the actor's records (Chat: a chat_say call is the agent's message). Refused,
+   * as a call of the app's own would be, where the actor may not use the app (a "task" app none of whose instances is
+   * its now); refused, in a few words, where its arguments are not what the tool's schema says; else the tool's reply.
+   * The host's `instance`, if given, is no one's to read. */
+  private async answerItself(
+    row: Row,
+    name: string,
+    m: Manifest,
+    t: Tool,
+    given: Record<string, unknown>,
+  ): Promise<ToolResult> {
+    const everyone = m.access === GROUP || m.access === ALL || coordinatesGroup(row);
+    if (!everyone && !(await this.offered(textOf(row.gatherer), channelsOf(row))).some((x) => x.name === m.name))
+      throw new AppError(`${name}: ${m.label}'s, which only the agents in its task may use -- none is in yours`, 403);
+    const args = { ...given };
+    delete args[INSTANCE_ARG];
+    const wrong = inputRefusal(t.input_schema, args);
+    return wrong === null ? text(t.reply) : failed(`${name}: ${wrong}`);
+  }
+
   /** One of AG_TOOLS, for the actor of `row`. */
   private async agTool(row: Row, name: string, args: Record<string, unknown>): Promise<ToolResult> {
-    if (name === SAY) return text(say(args));
     if (name === "apps_list") return text(this.appsList());
     if (name === "apps_help") return text(this.appsHelp(textOf(args.app)));
     if (name === "apps_mine") return text(await this.appsMine(row));

@@ -24,9 +24,12 @@ import { Sandboxes } from "../src/agents/sandbox.ts";
 import { AgentTools } from "../src/agents/tools.ts";
 import { coordinatesGroup, type Row } from "../src/interfaces/agents.ts";
 import { LEAD_WHY } from "../src/relationships/access/access.ts";
-import { AG_TOOL_NAMES, AG_TOOLS, CLI, PROGRAMS, PYTHON, SAY } from "../src/agents/told.ts";
+import { AG_TOOL_NAMES, AG_TOOLS, CLI, PROGRAMS, PYTHON } from "../src/agents/told.ts";
 import type { Jobs } from "../src/interfaces/services.ts";
-import { app, inst, parts, ROWS, text } from "./agent_tools_parts.ts";
+import { app, CHAT_APP, inst, parts, ROWS, text } from "./agent_tools_parts.ts";
+
+/** Chat's tool with no response (1.13), as programs call it: galaxia.say */
+const SAY = "chat_say";
 import { startSupervisor } from "./supervisor.ts";
 
 const sup = await startSupervisor("gx-routing-");
@@ -97,7 +100,11 @@ describe("tools.ts: galaxia_exec, part of routing", () => {
     "records each call a program makes and its end, in its agent's channel, the end written before it answers",
     { skip },
     async () => {
-      const { p } = parts({ rows: ROWS, usable: { c1: [[inst("b1", "book"), "your task (task:1)"]] } });
+      const { p } = parts({
+        rows: ROWS,
+        apps: [app("book"), app("notes", { access: "group" }), CHAT_APP],
+        usable: { c1: [[inst("b1", "book"), "your task (task:1)"]] },
+      });
       const recs: { group: string; channel: string; kind: string; payload: Record<string, unknown> }[] = [];
       let flushed = 0;
       const g = new AgentTools({
@@ -136,7 +143,7 @@ describe("tools.ts: galaxia_exec, part of routing", () => {
       assert.deepEqual(
         calls.map((c) => [c.n, c.tool, c.kind, c.ok, c.output]),
         [
-          [1, SAY, "platform", true, "Shown."],
+          [1, SAY, "app", true, "Shown."],
           [2, "book_add", "app", true, "book_add on b1"],
           [3, EXEC, null, false, "galaxia_exec: a program can't run another program"],
         ],

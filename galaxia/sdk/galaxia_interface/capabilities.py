@@ -57,7 +57,7 @@ from typing import Any, Collection, Dict, Iterable, Optional
 
 from . import definition
 from .errors import Invalid, NotFound, Refused
-from .manifest import BADGE_CHARS, CONTEXT_TYPES, EXECUTOR_TYPES, STATUS_CHARS, SYSTEM_SLOTS, TIP_CHARS
+from .manifest import ALL, BADGE_CHARS, CONTEXT_TYPES, EXECUTOR_TYPES, STATUS_CHARS, SYSTEM_SLOTS, TIP_CHARS
 
 _JSON = {
     "string": (str,),
@@ -109,11 +109,19 @@ def _first_party_only(manifest: Any) -> str:
     slot = _system_slot(manifest)
     if slot:
         asked.append(f"the screen's {slot} slot ([panel] slot)")
+    if _for_every_agent(manifest):
+        asked.append('access "all" (every agent)')
     return f"{manifest.label} asks for {', '.join(asked)}, which only an app that comes with Galaxia may have"
 
 
+def _for_every_agent(manifest: Any) -> bool:
+    """(1.13) Whether the app is for every agent (access "all"), which only an app that comes with Galaxia may be."""
+    return getattr(manifest, "access", None) == ALL
+
+
 def _asks_first_party(manifest: Any) -> bool:
-    return any(_has(manifest, c) for c in FIRST_PARTY_ONLY) or _system_slot(manifest) is not None
+    return (any(_has(manifest, c) for c in FIRST_PARTY_ONLY) or _system_slot(manifest) is not None
+            or _for_every_agent(manifest))
 
 
 def _system_refusal(manifest: Any, call: str, system: "definition.Call", first_party: bool) -> str:
