@@ -100,7 +100,8 @@ def page(conn, channel: str, a: dict) -> dict:
                       cwd=str(a["cwd"]) if a.get("cwd") is not None else None,
                       calls=[str(x) for x in a["calls"]] if a.get("calls") is not None else None,
                       newest={str(k): int(v) for k, v in a["newest"].items()} if a.get("newest") is not None else None,
-                      spans=bool(a.get("spans")))
+                      spans=bool(a.get("spans")), user_turns=bool(a.get("user_turns")),
+                      uncut=[str(x) for x in a["uncut"]] if a.get("uncut") is not None else None)
     return EventPage.from_dict(got).to_dict()
 
 

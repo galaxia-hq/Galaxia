@@ -30,11 +30,12 @@ class EventsCalls:
                preview: Optional[int] = view_events.PREVIEW, stored: bool = False,
                reads_after: Optional[int] = None, cwd: Optional[str] = None,
                calls: Optional[Sequence[str]] = None, newest: Optional[Dict[str, int]] = None,
-               spans: bool = False) -> EventPage:
+               spans: bool = False, user_turns: bool = False, uncut: Optional[Sequence[str]] = None) -> EventPage:
         """An agent's events, a page from a cursor (the view's events.events)."""
         return self.parts.knowledge.events(group, agent, after=after, before=before, types=types, skip=skip,
                                            turns=turns, limit=limit, preview=preview, stored=stored,
-                                           reads_after=reads_after, cwd=cwd, calls=calls, newest=newest, spans=spans)
+                                           reads_after=reads_after, cwd=cwd, calls=calls, newest=newest, spans=spans,
+                                           user_turns=user_turns, uncut=uncut)
 
     def event_body(self, agent: AgentId, row: int, path: Sequence[Any], *, group: GroupId) -> Any:
         """One value of an event, whole (the view's events.event_body)."""

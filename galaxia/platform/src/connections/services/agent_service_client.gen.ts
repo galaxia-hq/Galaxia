@@ -1,11 +1,11 @@
-// agent_api 10.27's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
+// agent_api 10.28's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "agent_api";
-export const VERSION = "10.27";
+export const VERSION = "10.28";
 
 /** an agent's id: the session id its harness keeps it under (ag's channel) */
 export type AgentId = string;
@@ -2162,6 +2162,8 @@ export interface EventsArgs {
 	calls?: string[] | null;
 	newest?: Record<string, number> | null;
 	spans?: boolean;
+	user_turns?: boolean;
+	uncut?: string[] | null;
 }
 
 /** event_body's arguments. */
@@ -2852,7 +2854,9 @@ export class AgentApiClient {
 	 * reader that takes a type's newest n reads the same rows as from them all: Chat's backend's records, step 36).
 	 * `spans`: each text sent once -- in an event, a string of 64 characters or more found in its longest string sent
 	 * empty, the page's `spans` saying where it was and where in the longest it is (in UTF-16 code units), for its reader
-	 * to put back. `group`: as the history calls'.
+	 * to put back. `user_turns`: `turns` counted over the user's own messages alone, beside the session's first -- the
+	 * turns as Chat's view counts them, a message another agent sent a row of the turn it came in (step 36's 2c). `uncut`:
+	 * of these types, no body cut (records a reader reads whole). `group`: as the history calls'.
 	 */
 	events(args: EventsArgs, options: CallOptions = {}): Promise<EventPage> {
 		return this.rpc.call("events", args, options) as Promise<EventPage>;

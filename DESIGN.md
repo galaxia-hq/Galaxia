@@ -281,7 +281,7 @@ step; "now" what changed.
 | `save_for_harness` | kind, made: dict, target; directory, harness, version | dict: the plan, or what was written | yes | new: what the History view's extracts did with harness_kit's `saves` (application_layer/server/extracts.py's `plan`, `save`), done where the harnesses are known (agent_layer/runtime/saves.py) |
 | `insert` | group, events: [dict]; agent, properties, types: [`EventTypeSpec`] | `v` | yes | gone, step 19: the platform writes apps' events to the log service itself, after its capability check (application_layer/server/events_log.py); before, types as AgentAPI's own `EventTypeSpec` (a name, its `PropertySpec`s: plain data), of which ag makes its EventTypes; the application made ag's types of the manifest's before, importing ag. Step 13b: written with ag's own code in the agent layer's process (`log/writer.py`), not `ag home insert` |
 | `app_events` | group, types; after, agent, agents, properties, limit | [`Event`] | yes | |
-| `events`, `event_body`, `agent_now` | agent, group; after, before, types, skip, turns, limit, preview, stored, reads_after, newest, spans -- or a row and a path | `EventPage`, a value, `AgentNow` | new | step 11b: an agent's events from a cursor, one body of one whole, and what is its own beside them as the home lists it ("Step 11b: the plan"); step 36's 2b: of some types their newest alone, each text sent once ("Step 36") |
+| `events`, `event_body`, `agent_now` | agent, group; after, before, types, skip, turns, limit, preview, stored, reads_after, newest, spans, user_turns, uncut -- or a row and a path | `EventPage`, a value, `AgentNow` | new | step 11b: an agent's events from a cursor, one body of one whole, and what is its own beside them as the home lists it ("Step 11b: the plan"); step 36's 2b: of some types their newest alone, each text sent once; 2c: the turns counted as the user's, some types never cut ("Step 36") |
 | `turn_files`, `turn_file`, `turn_counts` | agent, group, start; next, floor, late, left_out, cwd, part -- a path; or starts, end | dict | new | step 36: a turn's files and commands as Chat's files panel shows them, read next to the data from ag's hook's touches of its calls -- the list without any file's lines, one file whole as it is opened ("Step 36") |
 | `config`, `set_defaults`, `save_config` | the file's text and version, or defaults | dict | yes | |
 | `set_model` | model; api_base, key_env | `ModelSet` | yes | |
@@ -13945,6 +13945,29 @@ says the messages still weigh: other actors' messages cut to a preview, fetched 
 messages to the records by their words (turnStarts' held, esc.ts's sentAgain and what Esc took back, sortedOut, meanwhile),
 over records that reach back to the session's start, so a cut text failing a match would show something wrong, not
 less; safe only by a digest the agent layer makes with the same rule as text.ts's said()/strip().
+
+**What 2b moved, and what it did not.** In the browser on the copy, no first open got faster: bfa7e4ca's first read made
+277 asks before its first draw, 2.4 s of its 2.7 s in the driver waiting on them -- its window read 8 times (`turns` 4, 8,
+... 512, then 2 pages more: 35 MB), since the log counts each message another actor sent as opening a turn and the view
+none (its latest turn, since the user's last own message, is 376 of the log's openings, 7,150 events), and 262 records'
+payloads fetched whole one at a time (agent.ts's `#fact`: chat_sent, delivered, message_sent cut at the 4,000 preview).
+The bytes 2b cut were not the cost. E did move one thing: switching back to bfa7e4ca, 0.72 s -> 0.1 s (its files head
+fetched again as its counts came, 3.9 MB then).
+
+**Step 2c, as built: the window counted as the view counts its turns, and the records read whole sent whole.**
+- *The user's turns.* AgentAPI 10.28's events `user_turns`: `turns` counted over the user's own messages alone, beside
+  the session's first (events.py's `user_openings`: whose a message is as `_read` says it, senders.py's `sender` -- none,
+  or an app that carried the user's words, `by_user` -- heads.ts's theUsers). The view starts a turn at a message written
+  as a turn ran too, which the log does not count: these are at most its turns, so `turns` of them hold at least its
+  latest `turns`. The window asks so (agent.ts's `#latest`), read again from further back only where the latest are not
+  answered yet or a source counts otherwise (chat.test.ts runs it both ways).
+- *Uncut.* events' `uncut` (and watch_events', through the same page): of these types no body cut. Chat asks for its
+  records (agent.ts's UNCUT: FACT_TYPES but turn_stopped, whose error the view clips itself) on its window, its
+  catch-up and its follow: `#fact` fetches none whole after.
+Measured through the driver on the copy (2b -> 2c, first read): bfa7e4ca 277 asks, 44.5 MB, 3.6 s -> 7 asks, 20.6 MB,
+1.4 s; 358fffcc 5 asks, 6.8 MB -> 4, 4.5 MB. Views read whole (fresh, and asked from the middle) equal for 5 sessions; a
+first read's differ only in which turns at the window's edge are held by their messages (read once opened) and which
+read whole -- the same messages.
 
 **Next in this series.** The readings Chat no longer asks for (`events`' `cwd` and `calls`: each call's `files`, each
 touch's `reading`) removed from the agent layer and AgentAPI, as the series' last commit. Then step 2: the

@@ -18,7 +18,7 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 
-import { AgentView, FORMAT, SKIP_FOLLOW } from "./agent.ts";
+import { AgentView, FORMAT, SKIP_FOLLOW, UNCUT } from "./agent.ts";
 import { WINDOW, windowed } from "./chat.ts";
 import { contextOf } from "./pass-input.ts";
 import { commandsFirst } from "./work.ts";
@@ -217,7 +217,7 @@ export class Chats {
     const v = e.view!;
     const events = (e.events = this.#agents.watchEvents(
       e.agent,
-      { group: e.group, after: v.next, skip: SKIP_FOLLOW, reads_after: v.readsNext },
+      { group: e.group, after: v.next, skip: SKIP_FOLLOW, reads_after: v.readsNext, uncut: UNCUT },
       (item) => {
         const page = (item as { page?: Page }).page;
         if (!page) return;

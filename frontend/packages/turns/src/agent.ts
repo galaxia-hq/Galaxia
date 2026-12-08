@@ -48,6 +48,9 @@ export const MORE_TURNS = 4;
  * (`extend`) -- step 36's step 2. */
 export const WHOLE = 2;
 export const LIMIT = 5000;
+/** The records a page sends whole (AgentAPI's events `uncut`): those the view keeps, read whole -- none fetched one by one
+ * after (`#fact`: bfa7e4ca's first read fetched 262 so, step 36's 2c) -- but turn_stopped, whose error it clips itself. */
+export const UNCUT = FACT_TYPES.filter((t) => t !== "turn_stopped");
 export const MOST = 20000;
 /** What is kept on disk changes in a way nothing else would tell (3: a message's sender, step 22.4b -- what was kept
  * before is read again, so that every message another agent sent says who it is from; 4: a message written while a turn
@@ -238,6 +241,7 @@ export class AgentView {
         skip: SKIP_FOLLOW,
         limit: LIMIT,
         reads_after: this.readsNext,
+        uncut: UNCUT,
       });
       if (page.remade) return this.first(source);
       await this.follow(page, source);
@@ -269,10 +273,10 @@ export class AgentView {
    * (`fromStart`) and taken in (`takeFromStart`). So a long session's latest turns are shown before its whole length
    * is read (a view kept of an older FORMAT read again); a window from the first row has read them all already. */
   async window(source: Source): Promise<void> {
-    // the messages the log counts as opening a turn (its `turns`) are more than the view's: another's message given once
-    // a turn was over opens none here (heads.ts's givenAsRow) -- so a window that holds none of the view's turns is read
-    // again from further back, till it holds the latest whole or begins at the session's first row (the turns before
-    // its latest are read once its messages from the session's start are: #bare's gap)
+    // its turns counted as the view counts them (the agent layer's `user_turns`: step 36's 2c), at most as many as its
+    // -- one read; where a source counts otherwise, or the latest are not answered yet, read again from further back,
+    // till it holds the latest whole or begins at the session's first row (the turns before its latest are read once its
+    // messages from the session's start are: #bare's gap)
     // (step 36's step 2) its latest turns read till they hold the WHOLE latest the agent answered -- what Chat draws
     // whole at first -- beside the window's first turn, which a held message or a note ahead could make part of the one
     // before; or begin at the session's first row
@@ -294,11 +298,12 @@ export class AgentView {
     this.changed++;
   }
 
-  /** The window's events read afresh (`window`): from the `turns`-th newest message the log counts as opening a turn;
-   * where it began. */
+  /** The window's events read afresh (`window`): from the `turns`-th newest message of the user's own (the agent
+   * layer's `user_turns`: the turns as the view counts them, step 36's 2c -- the log counts every message another agent
+   * sent as opening one, bfa7e4ca's latest turn 376 of them); where it began. */
   async #latest(source: Source, turns: number): Promise<number | null> {
     this.reset();
-    let ask: PageAsk = { turns, skip: SKIP_FIRST, limit: LIMIT, reads_after: -1 };
+    let ask: PageAsk = { turns, user_turns: true, skip: SKIP_FIRST, limit: LIMIT, reads_after: -1, uncut: UNCUT };
     let start: number | null = null;
     for (;;) {
       const page = await source.events(ask);
@@ -307,7 +312,7 @@ export class AgentView {
       this.next = page.next;
       this.readsNext = page.reads_next;
       if (!(page.more || page.reads_more)) break;
-      ask = { after: page.next, skip: SKIP_FIRST, limit: LIMIT, reads_after: page.reads_next };
+      ask = { after: page.next, skip: SKIP_FIRST, limit: LIMIT, reads_after: page.reads_next, uncut: UNCUT };
     }
     return start;
   }

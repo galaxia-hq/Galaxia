@@ -174,6 +174,18 @@ class LongSession(unittest.TestCase):
         before = self.page(types=kinds, before=b, newest={"tool_call": 3}, limit=events.MOST)
         self.assertEqual(rows(before, "tool_call"), [r for r in rows(everything, "tool_call") if r < b][-3:])
 
+    def test_some_types_never_cut(self):
+        """(step 36's 2c) `uncut`: of the types named, no body cut -- as read with no preview, nothing to fetch whole
+        (`event_body`) after; every other type cut as before."""
+        cut = self.page(preview=40, limit=events.MOST)
+        kinds = sorted({e["type"] for e in cut["events"] if e["cut"]})
+        self.assertGreaterEqual(len(kinds), 2, kinds)
+        whole = self.page(preview=0, limit=events.MOST)
+        got = self.page(preview=40, limit=events.MOST, uncut=[kinds[0]])
+        for a, b, c in zip(got["events"], whole["events"], cut["events"]):
+            self.assertEqual(a, b if a["type"] == kinds[0] else c)
+        self.assertTrue(any(e["cut"] for e in got["events"] if e["type"] == kinds[1]))
+
     def test_each_text_sent_once_and_put_back(self):
         """(step 36's 2b) `spans`: a page whose texts found in their event's longest are sent once, put back as its
         reader puts them back (@galaxia/turns' spans.ts), is the page -- through AgentAPI's EventPage and JSON."""

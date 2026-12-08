@@ -354,6 +354,9 @@ export class Pane {
           ? Object.fromEntries(Object.entries(objectOf(a.newest)).map(([t, n]) => [t, whole(n)]))
           : null,
       spans: truthy(a.spans),
+      // the turns counted as the user's, as Chat's view counts them; some types never cut (step 36's 2c)
+      user_turns: truthy(a.user_turns),
+      uncut: a.uncut !== null && a.uncut !== undefined ? listOf(a.uncut).map(asText) : null,
     })) as Row;
   }
 

@@ -7,10 +7,13 @@ and its model calls' (the read log's, reads.py's): detail, read, read_by_kind.
                                    its latest turns on, `limit` at most, their bodies cut to a preview -- with what ag
                                    keeps of the channel that changes in place (the events it withdrew) and its model
                                    calls (ag's read log), each from a cursor of its own: a dict, AgentAPI's EventPage;
-                                   of some types their newest alone (`newest`), each text sent once (`spans`)
+                                   of some types their newest alone (`newest`), each text sent once (`spans`), the
+                                   turns counted as the user's (`user_turns`), some types never cut (`uncut`)
     body(conn, channel, row, path) one value of an event, whole: what a preview cut (a Cut's path)
     cut(value, limit, path, cuts)  `value` with each body longer than `limit` cut, where it was told in `cuts`
     openings(conn, channel)        the rows of the messages that open the agent's turns, oldest first
+    user_openings(conn, channel)   those of them the user's own, beside the session's first: the turns as Chat's view
+                                   counts them
 
 An event, as a dict of AgentAPI's Event: {row, type, at (seconds), agent, text, payload (parsed), properties (ag's
 p_<name> columns it has, but the channel), parts, cut}. `parts`: a conversation's event (not a record of the hook's,
@@ -507,11 +510,36 @@ def openings(conn: sqlite3.Connection, channel: str) -> List[int]:
     stored (their `kind`) or as its harness's rules read their text -- not one written as a turn ran (MID_TURN), an
     answer to what it asked (ASK_REPLY), nor a subagent's report handed back. By the type's index where that reads
     fewer rows than the channel's (`_by_type`): a long session's every row is not read for its few messages."""
+    return [row for row, _ in _opening_words(conn, channel)]
+
+
+def user_openings(conn: sqlite3.Connection, channel: str) -> List[int]:
+    """`openings` of the user's own messages alone, beside the session's first: the turns as Chat's view counts them
+    (heads.ts's givenAsRow) -- one another agent sent, an app's notice, a watch's news, a row of the turn it came in once
+    a turn is there. Whose a message is, as `_read` says it (senders.py's `sender`: by its delivery's row, its words,
+    else its envelope): none, or an app that carried the user's words (`by_user`). The view starts turns at more (a
+    message written as a turn ran): these are at most its, so `turns` of them read at least its latest `turns`."""
+    opens = _opening_words(conn, channel)
+    if len(opens) <= 1:
+        return [row for row, _ in opens]
+    rows = senders.delivered_rows(conn, [channel]).get(channel, {})
+    delivered = senders.deliveries(conn, [channel]).get(channel, {})
+    out = [opens[0][0]]
+    for row, words in opens[1:]:
+        got = senders.sender(words, delivered, row, rows)
+        if got is None or (got.get("from") == "app" and got.get("by_user") is True):
+            out.append(row)
+    return out
+
+
+def _opening_words(conn: sqlite3.Connection, channel: str) -> List[Tuple[int, str]]:
+    """`openings`, each with its words as its harness's rules read them (its `words`, as stored, else read)."""
     tid = query.type_ids(conn, ["user_message"]).get("user_message")
     if tid is None:
         return []
     cols = agent_log.columns(conn, "events")
     kind = "e.p_kind" if "p_kind" in cols else "NULL"
+    said = "e.p_words" if "p_words" in cols else "NULL"
     if _by_type(conn, channel, [tid]):
         where = f"e.event_type_id = ? AND ifnull(+e.{agent_log.CHANNEL}, '') = ?"
         args: Tuple[Any, ...] = (tid, channel)
@@ -519,13 +547,15 @@ def openings(conn: sqlite3.Connection, channel: str) -> List[int]:
         where = f"ifnull(e.{agent_log.CHANNEL}, '') = ? AND +e.event_type_id = ?"
         args = (channel, tid)
     harness = None
-    out: List[int] = []
-    for row, stored, text in conn.execute(f"SELECT e.row_id, {kind}, e.text FROM events e WHERE {where} "
-                                          f"ORDER BY e.row_id", args):
-        if not stored:
+    out: List[Tuple[int, str]] = []
+    for row, stored, words, text in conn.execute(f"SELECT e.row_id, {kind}, {said}, e.text FROM events e WHERE {where} "
+                                                 f"ORDER BY e.row_id", args):
+        if not stored or words is None:
             harness = harness or agent_harness(conn, channel) or ""
-        if (stored or harnesses.words(text or "", harness or None)[0]) in OPENS:
-            out.append(row)
+            read_kind, read_words = harnesses.words(text or "", harness or None)
+            stored, words = stored or read_kind, words if words is not None else read_words
+        if stored in OPENS:
+            out.append((row, words))
     return out
 
 
@@ -561,7 +591,7 @@ def page(conn: sqlite3.Connection, channel: str, after: int = 0, before: Optiona
          skip: Optional[Sequence[str]] = None, turns: Optional[int] = None, limit: int = LIMIT,
          preview: Optional[int] = PREVIEW, stored: bool = False, reads_after: Optional[int] = None,
          cwd: Optional[str] = None, calls: Optional[Sequence[str]] = None, newest: Optional[Dict[str, int]] = None,
-         spans: bool = False) -> Dict[str, Any]:
+         spans: bool = False, user_turns: bool = False, uncut: Optional[Sequence[str]] = None) -> Dict[str, Any]:
     """A page of the channel's events (module doc): those after row `after` and before row `before` (None: to the
     newest), of `types` alone (None: any) and none of `skip`, `limit` at most -- from the `turns`-th newest message
     that opens a turn (`openings`), where that is later; a conversation's event its parts alone, or with its text and
@@ -571,7 +601,10 @@ def page(conn: sqlite3.Connection, channel: str, after: int = 0, before: Optiona
     (`reads`; None: none read). Read in the session's directory `cwd` (None: not), each call's reading of files too
     (`_read`, `_event`). `calls`: the file touches of these calls alone, wherever they were stored (`_touches`), the
     page's cursor where it was. `newest` ({type: n}): of each type named, its newest n alone, up to the page's bound
-    (module doc; `_floors`). `spans`: each text once, the page's `spans` saying where the others were (`_spanned`)."""
+    (module doc; `_floors`). `spans`: each text once, the page's `spans` saying where the others were (`_spanned`).
+    `user_turns`: `turns` counted over the user's own messages alone (`user_openings`: Chat's view's turns, a message
+    another agent sent a row of one -- step 36's 2c). `uncut`: of these types, no body cut (records a reader reads whole:
+    no event_body asked for each)."""
     after = max(0, int(after or 0))
     limit = max(1, min(int(limit), MOST))
     preview = None if preview is not None and preview <= 0 else preview      # (0: none cut, as with None)
@@ -583,7 +616,7 @@ def page(conn: sqlite3.Connection, channel: str, after: int = 0, before: Optiona
         return out
     first = after + 1
     if turns is not None:
-        opens = openings(conn, channel)
+        opens = user_openings(conn, channel) if user_turns else openings(conn, channel)
         if turns <= 0:
             first = top + 1
         elif len(opens) >= turns:
@@ -591,11 +624,16 @@ def page(conn: sqlite3.Connection, channel: str, after: int = 0, before: Optiona
     upper = top if before is None else min(top, int(before) - 1)
     ids = None if types is None else [cols.ids[t] for t in types if t in cols.ids]
     skipped = [cols.ids[t] for t in skip or () if t in cols.ids]
+    whole = {cols.ids[t] for t in uncut or () if t in cols.ids}
+
+    def cut_to(r: Sequence[Any]) -> Optional[int]:
+        return None if r[1] in whole else preview
+
     if calls is not None:
         rows = _touches(conn, cols, channel, calls, top)
         harness = agent_harness(conn, channel)
-        out.update(events=[_event(r, cols, channel, harness, preview, stored, _Calls(conn, channel, harness, cols), cwd)
-                           for r in rows], first=first, withdrawn=withdrawn(conn, channel))
+        out.update(events=[_event(r, cols, channel, harness, cut_to(r), stored, _Calls(conn, channel, harness, cols),
+                                  cwd) for r in rows], first=first, withdrawn=withdrawn(conn, channel))
         return _spanned(out) if spans else out
     rows = _rows(conn, cols, channel, first, upper, ids, skipped, limit + 1)
     more = len(rows) > limit
@@ -604,7 +642,7 @@ def page(conn: sqlite3.Connection, channel: str, after: int = 0, before: Optiona
     reading = _Calls(conn, channel, harness, cols)
     floors = _floors(conn, cols, channel, first, upper, newest) if newest else {}
     kept = [r for r in rows if r[1] not in floors or r[0] >= floors[r[1]]]
-    out.update(events=[_event(r, cols, channel, harness, preview, stored, reading, cwd) for r in kept], first=first,
+    out.update(events=[_event(r, cols, channel, harness, cut_to(r), stored, reading, cwd) for r in kept], first=first,
                more=more, next=rows[-1][0] if more else max(after, upper), withdrawn=withdrawn(conn, channel))
     if reads_after is not None:
         out["reads"], out["reads_next"], out["reads_more"] = reads(conn, channel, int(reads_after), first, limit)
@@ -737,7 +775,7 @@ def events(group: GroupId, agent: str, after: int = 0, before: Optional[int] = N
            limit: int = LIMIT, preview: Optional[int] = PREVIEW, stored: bool = False,
            reads_after: Optional[int] = None, cwd: Optional[str] = None,
            calls: Optional[Sequence[str]] = None, newest: Optional[Dict[str, int]] = None,
-           spans: bool = False) -> EventPage:
+           spans: bool = False, user_turns: bool = False, uncut: Optional[Sequence[str]] = None) -> EventPage:
     """`page` of the group's database (store.py's: in the home's one database, every group's); a group with no
     database yet, an empty page."""
     conn = store.group_db(group)
@@ -746,7 +784,7 @@ def events(group: GroupId, agent: str, after: int = 0, before: Optional[int] = N
     try:
         got = page(conn, agent, after=after, before=before, types=types, skip=skip, turns=turns, limit=limit,
                    preview=preview, stored=stored, reads_after=reads_after, cwd=cwd, calls=calls, newest=newest,
-                   spans=spans)
+                   spans=spans, user_turns=user_turns, uncut=uncut)
     finally:
         conn.close()
     return EventPage.from_dict(got)

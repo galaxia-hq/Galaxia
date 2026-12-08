@@ -34,6 +34,10 @@ export interface PageAsk {
   newest?: Record<string, number>;
   /** each text sent once, put back as the page comes in (spans.ts) */
   spans?: boolean;
+  /** `turns` counted over the user's own messages, as the view counts its turns (step 36's 2c) */
+  user_turns?: boolean;
+  /** of these types, no body cut (UNCUT: the records read whole) */
+  uncut?: string[];
 }
 
 /** What is the agent's own now (agents.now: AgentAPI's AgentNow, generated -- its fields but its state's version, context

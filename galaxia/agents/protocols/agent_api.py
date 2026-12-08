@@ -1,4 +1,4 @@
-"""agent_api 10.27's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
+"""agent_api 10.28's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -22,7 +22,7 @@ from galaxia.utils import rpc
 from galaxia.agents.model.plain import Base, new_dict, new_list, plain, typed
 
 INTERFACE = "agent_api"
-VERSION = "10.27"
+VERSION = "10.28"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -2101,7 +2101,8 @@ class Handlers(Protocol):
                types: Optional[Sequence[str]] = None, skip: Optional[Sequence[str]] = None, turns: Optional[int] = None,
                limit: int = 2000, preview: Optional[int] = 4000, stored: bool = False,
                reads_after: Optional[int] = None, cwd: Optional[str] = None, calls: Optional[Sequence[str]] = None,
-               newest: Optional[Dict[str, int]] = None, spans: bool = False) -> EventPage:
+               newest: Optional[Dict[str, int]] = None, spans: bool = False, user_turns: bool = False,
+               uncut: Optional[Sequence[str]] = None) -> EventPage:
         """A page of the agent's events (`EventPage`; galaxia/agents/knowledge/history/events.py): after row `after`
         (its cursor) and before row `before` (None: to the newest), of `types` alone (None: any) and none of `skip`,
         `limit` at most -- or from the `turns`-th newest message that opens a turn (a long session's first read: its
@@ -2116,7 +2117,10 @@ class Handlers(Protocol):
         left out of the page, its cursor as it was (a reader that takes a type's newest n reads the same rows as from
         them all: Chat's backend's records, step 36). `spans`: each text sent once -- in an event, a string of 64
         characters or more found in its longest string sent empty, the page's `spans` saying where it was and where in
-        the longest it is (in UTF-16 code units), for its reader to put back. `group`: as the history calls'."""
+        the longest it is (in UTF-16 code units), for its reader to put back. `user_turns`: `turns` counted over the
+        user's own messages alone, beside the session's first -- the turns as Chat's view counts them, a message another
+        agent sent a row of the turn it came in (step 36's 2c). `uncut`: of these types, no body cut (records a reader
+        reads whole). `group`: as the history calls'."""
         ...
 
     def event_body(self, agent: AgentId, row: int, path: Sequence[Any], *, group: str) -> Json:
@@ -2840,8 +2844,8 @@ class Client:
                types: Optional[Sequence[str]] = None, skip: Optional[Sequence[str]] = None, turns: Optional[int] = None,
                limit: int = 2000, preview: Optional[int] = 4000, stored: bool = False,
                reads_after: Optional[int] = None, cwd: Optional[str] = None, calls: Optional[Sequence[str]] = None,
-               newest: Optional[Dict[str, int]] = None, spans: bool = False, timeout: Optional[float] = None
-               ) -> EventPage:
+               newest: Optional[Dict[str, int]] = None, spans: bool = False, user_turns: bool = False,
+               uncut: Optional[Sequence[str]] = None, timeout: Optional[float] = None) -> EventPage:
         """A page of the agent's events (`EventPage`; galaxia/agents/knowledge/history/events.py): after row `after`
         (its cursor) and before row `before` (None: to the newest), of `types` alone (None: any) and none of `skip`,
         `limit` at most -- or from the `turns`-th newest message that opens a turn (a long session's first read: its
@@ -2856,8 +2860,11 @@ class Client:
         left out of the page, its cursor as it was (a reader that takes a type's newest n reads the same rows as from
         them all: Chat's backend's records, step 36). `spans`: each text sent once -- in an event, a string of 64
         characters or more found in its longest string sent empty, the page's `spans` saying where it was and where in
-        the longest it is (in UTF-16 code units), for its reader to put back. `group`: as the history calls'."""
-        return typed(EventPage, self.rpc.call("events", plain({"agent": agent, "group": group, "after": after, "before": before, "types": types, "skip": skip, "turns": turns, "limit": limit, "preview": preview, "stored": stored, "reads_after": reads_after, "cwd": cwd, "calls": calls, "newest": newest, "spans": spans}),
+        the longest it is (in UTF-16 code units), for its reader to put back. `user_turns`: `turns` counted over the
+        user's own messages alone, beside the session's first -- the turns as Chat's view counts them, a message another
+        agent sent a row of the turn it came in (step 36's 2c). `uncut`: of these types, no body cut (records a reader
+        reads whole). `group`: as the history calls'."""
+        return typed(EventPage, self.rpc.call("events", plain({"agent": agent, "group": group, "after": after, "before": before, "types": types, "skip": skip, "turns": turns, "limit": limit, "preview": preview, "stored": stored, "reads_after": reads_after, "cwd": cwd, "calls": calls, "newest": newest, "spans": spans, "user_turns": user_turns, "uncut": uncut}),
                                                         timeout=timeout))
 
     def event_body(self, agent: AgentId, row: int, path: Sequence[Any], *, group: str, timeout: Optional[float] = None

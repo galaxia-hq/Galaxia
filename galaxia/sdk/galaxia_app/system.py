@@ -153,6 +153,8 @@ class SystemAgents(parts.Part):
         calls: Optional[List[Any]] = None,
         newest: Optional[Dict[str, Any]] = None,
         spans: Optional[bool] = None,
+        user_turns: Optional[bool] = None,
+        uncut: Optional[List[Any]] = None,
     ) -> Dict[str, Any]:
         """a page of the agent's events (AgentAPI's events: its EventPage) -- after row `after` (its cursor), before
         row `before`, of `types` alone and none of `skip`, `limit` at most (2000), or from its `turns`-th newest
@@ -168,7 +170,8 @@ class SystemAgents(parts.Part):
         result says of them), a file touch's `reading` (what git did then); `calls`: the file touches of these
         calls alone, wherever they were stored; `newest` ({type: n}): of each type it names, its newest n alone;
         `spans`: each text sent once, the page's `spans` saying where the others were, for its reader to put back
-        (AgentAPI's Span) (capability `chat`)"""
+        (AgentAPI's Span); `user_turns`: `turns` counted over the user's own messages, as Chat's view counts its
+        turns; `uncut`: of these types, no body cut (capability `chat`)"""
         return self._call("agents.events", {
             "channel": channel,
             "group": group,
@@ -185,6 +188,8 @@ class SystemAgents(parts.Part):
             "calls": calls,
             "newest": newest,
             "spans": spans,
+            "user_turns": user_turns,
+            "uncut": uncut,
         })
 
     def watch_events(
@@ -199,12 +204,13 @@ class SystemAgents(parts.Part):
         preview: Optional[int] = None,
         stored: Optional[bool] = None,
         reads_after: Optional[int] = None,
+        uncut: Optional[List[Any]] = None,
     ) -> Stream:
         """the agent's events as they are stored: items {page} -- agents.events' pages from the cursor `after`, or
         from its latest `turns`, to the newest, at once (the first even when empty), then a page each time more
         are stored or its withdrawn events change, read on from the page before's `next` (and `reads_next`, its
-        reads asked); after a page `remade` (its database made again) read again from the start (capability
-        `chat`)"""
+        reads asked); after a page `remade` (its database made again) read again from the start; `uncut`, as
+        agents.events' (capability `chat`)"""
         return self._call("agents.watch_events", {
             "channel": channel,
             "group": group,
@@ -216,6 +222,7 @@ class SystemAgents(parts.Part):
             "preview": preview,
             "stored": stored,
             "reads_after": reads_after,
+            "uncut": uncut,
         })
 
     def event_body(self, channel: str, row: int, path: List[Any], group: Optional[str] = None) -> Dict[str, Any]:

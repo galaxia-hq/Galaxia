@@ -112,6 +112,30 @@ class SendersTest(SessionsBase):
         self.assertEqual(senders.senders_of("g", {"b1": note})["b1"], given)
         self.assertEqual(messages.unwrapped(note, given), f"(from the executor app) {note}")
 
+    def test_the_turns_as_the_user_s_own_messages_open_them(self):
+        """Step 36's 2c: `user_openings` -- the turns as Chat's view counts them: the session's first message whoever wrote
+        it, then the user's own alone (and an app's that carried the user's words) -- another actor's, a coordinator
+        agent's, a watch's news and an app's own a row of the turn they came in; a page's `turns` counted over them."""
+        words = "Make the chart wider."
+        carried = model_sender.app("notes", "line", {"words": words}, words, by_user=True)
+        note = "(From the executor: background command) Background command \"make\" completed (exit code 0)."
+        given = model_sender.app("executor", "command_ended", {"command": "make", "code": 0}, note)
+        writer.insert(platform_home.galaxia(), "g", [
+            {"type": "delivered", "id": "delivered:7", "payload": {"text": words, "sender": carried}},
+            {"type": "delivered", "id": "delivered:8", "payload": {"text": note, "sender": given}},
+            user(7, words), user(8, note), user(9, self.news)], {"channel": "b1"})
+        rows = [e["row"] for e in self.page()]
+        conn = store.group_db("g")
+        try:
+            self.assertEqual(events.openings(conn, "b1"), rows)
+            own = events.user_openings(conn, "b1")
+            self.assertEqual(own, [rows[0], rows[3], rows[4]])     # the first; the user's own; the user's, an app's
+            self.assertEqual(events.page(conn, "b1", turns=1, user_turns=True)["first"], rows[4])
+            self.assertEqual(events.page(conn, "b1", turns=2, user_turns=True)["first"], rows[3])
+            self.assertEqual(events.page(conn, "b1", turns=2)["first"], rows[-2])      # (every message counted)
+        finally:
+            conn.close()
+
     def test_a_database_with_no_record_of_any_reads_envelopes_alone(self):
         conn = sqlite3.connect(":memory:")
         conn.execute("CREATE TABLE event_types (event_type_id INTEGER PRIMARY KEY, name TEXT)")
