@@ -190,7 +190,11 @@ export const AG_TOOLS: readonly ListedTool[] = [
       "takes. Each call is checked as your own; a refused or failed one raises galaxia.ToolError. A result is the " +
       "tool's text, parsed where it is JSON. To keep something for a later run, write it to your machine with " +
       "galaxia.machine.write. Give each galaxia.machine.run a description= for the user, a few words in the active " +
-      "voice ('Run the tests'): Chat shows it as the command's line. " +
+      "voice ('Run the tests'): Chat shows it as the command's line. A command run with background=True, or one " +
+      "still running when its timeout passes, runs on and answers its id: give it waited_on=True if you need its " +
+      "result (tests, a build), even if you end your turn meanwhile, False only if it is meant to keep running " +
+      "after your work is done (a server, a watcher). You are told in your conversation when it ends, so don't poll " +
+      "for it; galaxia.machine.output(id) reads what it printed. " +
       "galaxia.show(path) shows you an image (PNG, JPEG, GIF, WebP) on your machine: it " +
       "comes back with what the program printed. galaxia.say(text, type) is chat_say: the user sees its message in " +
       "Chat when the program ends, beside the program's calls -- don't repeat it yourself.",

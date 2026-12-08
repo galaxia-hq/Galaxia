@@ -177,7 +177,8 @@ export class AgentTools implements AgentToolsOffered {
    * stop_agent), as its translations call them: the executor rule as a translation's call takes it (serving.ts's
    * `machine`) -- its own or its task's executor window, else the Local executor, opened at its folder on its first
    * call -- so a program reaches the executor its harness's translations would, one held or not yet. Its `run` takes a
-   * `description` too, the platform's, for the user (exec.ts's DESCRIBED), never the executor's. */
+   * `description` and a `waited_on` too, the platform's (exec.ts's OWN_ARGS: a command's line for the user, and
+   * whether its agent waits on one it leaves running), never the executor's. */
   async programTools(row: Row): Promise<ProgramTool[]> {
     const gatherer = textOf(row.gatherer);
     const platform = AG_TOOLS.filter((t) => t.name !== EXEC).map((t) => ({ ...t, kind: "platform" as const }));

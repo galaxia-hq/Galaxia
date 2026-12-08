@@ -13032,6 +13032,35 @@ command one -- Chat's rows "List project files", "Run the tests", "Run the tests
 their own lines -- and Codex's, from its scripts, "Inspect inventory and tests", "Run requested unittest suite"; both
 passed.
 
+**A program's background commands** (2026-12-07, the user's: listed as the agent's background tasks, with its two
+kinds). With `galaxia_exec` alone, a command a program left running -- `background=True`, or past its wait -- was told
+to its agent as it ended (the executor's note) but never listed: Chat's background list and the agent's Background
+status come of `task_started`/`task_ended`, which only a harness's own record wrote, and agents, never told a note was
+coming, polled (one made 9 polling calls over a 17-minute test run). Now exec.ts records `task_started` in the agent's
+channel, beside the exec_call, for each `run` answered `running`: `task` the executor's id, `kind` "command", `label` its
+description (else its command, on one line, 160 characters), `call` its CALL_ID (`<run>:<n>`), `waited_on` where the
+program gave it -- declared as the harnesses' record of one is. Nothing new reads it: its end is the executor's
+`executor.ran` of that call, which `_ran` (knowledge/state/step.py) already takes as a stand-in's task's end -- its
+agent's close too (`stop_agent`), and an end stored before its start. The two kinds: `waited_on=`, the platform's own
+argument of `run` beside `description` (exec.ts's OWN_ARGS: added last, taken off before the executor gets the call,
+kept in the exec_call's input), True for a result the agent waits on (tests, a build), False for one left running once
+its work is done (a server, a watcher: Chat's "left running once its work was done", the agent idle beside it); not
+required -- one not given is shown as waited on, as before -- where the stand-in Bash refuses a background command
+without it. galaxia_exec's description says so -- True for a result it needs even if it ends its turn meanwhile -- and
+that the agent is told as it ends, so not to poll, `galaxia.machine.output(id)` reading what it printed; MACHINE_TOLD is
+unchanged. Codex's programs, from its scripts, take the same path. Tests: exec_routing.test.ts (the answer that left one
+running; its task's fields; its declaration; in a program: background and past-its-wait runs recorded with their calls'
+ids, an ended, a failed and an app's call not; neither argument reaches the executor). Gateway conformance re-recorded
+(the description). Live (a scratch home; a 90 s test script, a preview server, a docstring): Claude Code gave the tests
+`waited_on=True`, the server False; Chat listed "1 background task running" and "1 left running", its status Background
+after its turn; it made no call while the tests ran, the note woke it, it read their output and reported, the server
+alone left listed. Codex the same kinds, but it waited in its turn (one blocking wait call, 73 s) and took the note
+mid-turn. Asked to end its turn on a 40 s job, Codex first gave it `waited_on=False` and, woken by the note, did not know
+how to read its output -- the description then said neither; with the words above it gave True, was woken by the note,
+read it with `output` and reported it. Seen too, as before this: a note stored while the turn's last model call runs is
+kept as a note for a next call that never comes -- the agent at work when it came (Messenger's `wake` refuses), idle a
+moment later, never told (a background command that failed at once, Codex); not fixed here.
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --

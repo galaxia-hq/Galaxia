@@ -37,6 +37,13 @@
 //     exec_ended  {run, code_sha256, ok, exit, took, calls}: the run, once it ended -- written, and flushed, before its
 //                 answer goes back: the history reader pairs a galaxia_exec call with the latest run of its code
 //                 before its result (knowledge/history/programs.py), so the run is there when the result is
+//     task_started {task, kind "command", how "started", label, call, waited_on?}: a command its executor's `run` left
+//                 running -- in the background, or past its wait (its answer `running`) -- its agent's background task
+//                 from then on, as a harness's own record says one of its own (harnesses/base.py's Facts): `task` the
+//                 executor's id of it, `label` its description (else its command), `call` its CALL_ID, which the
+//                 executor's executor.ran of its end carries and which ends it (knowledge/state/step.py's `_ran`);
+//                 `waited_on` as the program gave it (WAITED_ON), not given where it gave none. So Chat lists it
+//                 among the agent's background tasks, and its status says it, until it ends
 //
 // The limits (the user's, 2026-12-06; constants until a setting has them): LIMITS -- each held outside the program:
 // its time, calls and output here, its memory, CPU and files by the watcher.
@@ -59,6 +66,15 @@ export const EXEC_TYPES: readonly EventType[] = [EXEC_CALL, EXEC_ENDED].map((nam
   name,
   properties: [{ name: "channel", required: true, identifies: true }],
 }));
+/** A command a program left running, its agent's background task (module doc): the harnesses' own record of one
+ * (galaxia/agents/model/event_types.py's TASK_STARTED), declared as they have it. */
+export const TASK_STARTED = "task_started";
+const RECORD_TYPES: readonly EventType[] = [
+  ...EXEC_TYPES,
+  { name: TASK_STARTED, properties: [{ name: "channel", required: false, identifies: false }] },
+];
+/** The most of a command a task's label keeps (characters): a harness's own label's (claude/transcript.py's). */
+const LABEL_CHARS = 160;
 /** The most of a call's output an exec_call keeps (characters), the rest said cut. */
 export const KEPT_OUTPUT = 20_000;
 /** A program's call's id (module doc: `exec_call`): its run's, and its place in it. */
@@ -90,7 +106,7 @@ export function programRecords(apps: Writes, now: () => number) {
         group,
         { channel },
         [{ type: kind, payload: { ...payload, at: now() } }],
-        EXEC_TYPES.filter((t) => t.name === kind),
+        RECORD_TYPES.filter((t) => t.name === kind),
       ),
     flushRecords: () => apps.flush(),
   };
@@ -123,8 +139,8 @@ export interface ProgramTool extends ListedTool {
   kind: "app" | "machine" | "agent" | "platform";
   app?: string;
   tool?: string;
-  /** Its `description` argument the platform's own (DESCRIBED: a command's, for the user), never the tool's: taken
-   * off before the call is made (`machineArgs`). */
+  /** The executor's `run`, its arguments DESCRIBED and WAITED_ON the platform's own (OWN_ARGS), never the tool's:
+   * taken off before the call is made (`machineArgs`). */
   described?: boolean;
 }
 
@@ -140,22 +156,65 @@ const DESCRIBED_ARG = {
     "the command's line. Never sent to the executor.",
 };
 
-/** `schema` with DESCRIBED among its properties, last (a program's positions of the rest unchanged). */
+/** The argument a program gives a command it leaves running (WAITED_ON_ARG: the stand-in Bash's `waited_on`, the
+ * user's two kinds, 2026-12-07): whether its agent waits on its result -- tests, a build -- or leaves it running once its
+ * work is done -- a server, a watcher (Chat's "left running once its work was done"). The platform's, as DESCRIBED is:
+ * recorded with its task (task_started) and the exec_call's input, never sent to the executor. Not required. */
+export const WAITED_ON = "waited_on";
+const WAITED_ON_ARG = {
+  type: "boolean",
+  description:
+    "With background=True: True if you need its result (tests, a build, a script whose output you need), even if " +
+    "you end your turn while it runs; False only if it is meant to keep running after your work is done (a server, " +
+    "a preview, a watcher you start for the user). Chat lists it as one or the other while it runs; you are told in " +
+    "your conversation when it ends. Never sent to the executor.",
+};
+/** The executor's `run`'s arguments the platform's own, as a program is given it (`described`), in their order. */
+const OWN_ARGS: readonly [string, object][] = [
+  [DESCRIBED, DESCRIBED_ARG],
+  [WAITED_ON, WAITED_ON_ARG],
+];
+
+/** `schema` with OWN_ARGS among its properties, last (a program's positions of the rest unchanged). */
 export function described(schema: unknown): ListedTool["inputSchema"] {
   const s = (schema && typeof schema === "object" ? schema : { type: "object" }) as Record<string, unknown>;
   const properties = (s.properties && typeof s.properties === "object" ? s.properties : {}) as Record<string, unknown>;
-  const out = { type: "object", ...s, properties: { ...properties, [DESCRIBED]: DESCRIBED_ARG } };
+  const out = { type: "object", ...s, properties: { ...properties, ...Object.fromEntries(OWN_ARGS) } };
   return out as unknown as ListedTool["inputSchema"];
 }
 
-/** The arguments a machine call is made with: the program's, its DESCRIBED taken off where the platform gave the tool
- * it (`described`: the user's, never the executor's -- with it or without, the same arguments), and `call` its
- * CALL_ID. */
+/** The arguments a machine call is made with: the program's, OWN_ARGS taken off where the platform gave the tool them
+ * (`described`: never the executor's -- with them or without, the same arguments), and `call` its CALL_ID. */
 function machineArgs(given: Record<string, unknown>, tool: ProgramTool, id: string): Record<string, unknown> {
   const out = { ...given };
-  if (tool.described) delete out[DESCRIBED];
+  if (tool.described) for (const [name] of OWN_ARGS) delete out[name];
   out.call = id;
   return out;
+}
+
+/** The executor's id of the command a `run` answered still running (its answer `{id, running: true, ...}`: in the
+ * background, or past its wait); null for one that ended, or an answer not the executor's. */
+export function leftRunning(answer: string): string | null {
+  try {
+    const got = JSON.parse(answer) as { id?: unknown; running?: unknown };
+    return got && got.running === true && typeof got.id === "string" && got.id ? got.id : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A command's background task as a program left it running (module doc: task_started), `call` its CALL_ID. */
+export function commandTask(task: string, given: Record<string, unknown>, call: string): Record<string, unknown> {
+  const said = [given[DESCRIBED], given.command].find((t) => typeof t === "string" && t.trim()) as string | undefined;
+  const waited = given[WAITED_ON];
+  return {
+    task,
+    kind: "command",
+    how: "started",
+    label: (said ?? "").split(/\s+/).filter(Boolean).join(" ").slice(0, LABEL_CHARS),
+    call,
+    ...(typeof waited === "boolean" ? { waited_on: waited } : {}),
+  };
 }
 
 /** A call a program makes, made as its agent's (tools.ts's `call`). */
@@ -384,7 +443,10 @@ export class Programs {
       const its = listed.get(tool);
       call(tool, its?.kind === "machine" ? machineArgs(given, its, CALL_ID(run, n)) : given, calls.signal)
         .then((result) => {
-          recorded(n, tool, given, !result.isError, resultText(result), since);
+          const text = resultText(result);
+          recorded(n, tool, given, !result.isError, text, since);
+          const task = its?.described && !result.isError ? leftRunning(text) : null;
+          if (task !== null) recorder?.record(TASK_STARTED, commandTask(task, given, CALL_ID(run, n)));
           send({ id, result });
         })
         .catch((err: unknown) => refused(`${tool}: ${(err as Error)?.message ?? String(err)}`))
