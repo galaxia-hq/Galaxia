@@ -106,6 +106,10 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
   const got = useTurnFiles(feed, t.n, cmdsOn);
   const d = got.d && got.d.turn === t.n ? got.d : null; // (the latest's, until fetched again for a turn come since)
   const cmds = cmdsOn ? (d ? d.commands : null) : shown.commands ? [] : null;
+  // its commands to be shown among its replies, not come yet (its files fetched: the latest's at first, step 36): its
+  // steps wait for them -- drawn once, with them, not drawn and then moved by them coming in between -- unless they
+  // could not be fetched (its replies then, without them)
+  const cmdsDue = cmdsOn && !d && !got.failed;
   // its steps in order, laid out (laid.ts): its persistent messages whole where they came (it gave none: its last
   // message), the steps before each folded behind a + -- but, at the turn's end, the latest few
   const steps = stepsOf(said, cmds, (c) => !hiddenCmds.has(cmdKind(c)));
@@ -229,14 +233,19 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
         <div className="fl-minor fl-loading fl-reading">{readingWords(feed.view?.reading, t.n)}</div>
       ) : (
         <>
-          {lay.runs.map((run, k) => (
-            <Fragment key={`run${k}`}>
-              {minor(run.minor, run.shown)}
-              {run.main ? whole1(run.main) : null}
-            </Fragment>
-          ))}
-          {minor(lay.after, LATEST_SHOWN)}
-          {cmdsOn && !d ? <div className="fl-minor fl-loading">Loading commands…</div> : null}
+          {cmdsDue ? (
+            <div className="fl-minor fl-loading">Loading commands…</div>
+          ) : (
+            <>
+              {lay.runs.map((run, k) => (
+                <Fragment key={`run${k}`}>
+                  {minor(run.minor, run.shown)}
+                  {run.main ? whole1(run.main) : null}
+                </Fragment>
+              ))}
+              {minor(lay.after, LATEST_SHOWN)}
+            </>
+          )}
           {lastCall ? (
             <div className="fl-minor">
               <LastCall t={t} live={live} />

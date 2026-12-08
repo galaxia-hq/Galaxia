@@ -14065,6 +14065,20 @@ Found on the way, not Chat's: the Sidebar reads each group's apps (apps.list, ~9
 drawn (apps/sidebar/panel/src/list/apps.ts's readApps, at most every 2 s a group) -- 13 groups, ~1.3 MB at each change of
 the home.
 
+**Drawn as its view comes, its files after.** Timed stage by stage (the backend's reads, each hop, the view made, the
+frame to the page, the draw), a Chat's open waited 1.0-1.7 s more after its view had come: its frame (ChatMain.tsx) drew
+nothing until the latest turn's files had come too -- their head, whose first fetch works out the latest turn's files
+and commands (358fffcc after a restart: the view at 0.46 s, the conversation at 1.97 s). Now the frame is drawn once the
+view is there (the page paused: once its files are, the turns theirs then), and what is drawn of the files fills in as
+they come, never moving the turns' own drawing: its paths shown from the home of the files last fetched (files.ts's
+knownHome, kept in this browser: Chat's backend's machine's); a turn whose commands show among its replies (Commands
+on) holds its steps, "Loading commands…", until they come, then draws them with them -- never its replies first and
+its commands put in between after (one that could not be fetched: its replies alone, as before); its files button
+says nothing of its files until they come (never "No files" then). FilesLater.test.tsx.
+The rest of the open, from that timing (bfa7e4ca, load 8-16): its first read moves ~24 MB of events from the agent
+service through the platform to Chat's backend (3.3 s, ~0.6 s of it the reads), and its 3.8 MB view to the page (~0.75
+s, a switch back too) -- 3b's and the stored view's to take away.
+
 **Next in this series.** The readings Chat no longer asks for (`events`' `cwd` and `calls`: each call's `files`, each
 touch's `reading`) removed from the agent layer and AgentAPI, as the series' last commit. Then step 2: the
 conversation's first read -- the open turn's events in full, the others by their messages with counts (agents.counts).

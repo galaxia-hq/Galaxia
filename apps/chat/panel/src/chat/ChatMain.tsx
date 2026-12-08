@@ -4,7 +4,9 @@
 // artifacts/ArtifactList.tsx); a turn's files at its left once its message's files
 // button shows them (TurnFiles.tsx: nothing there until then, nothing once closed), a file picked between them
 // (side/FileView.tsx), over the conversation in a narrow pane; before the first turn is stored, the actor waving hello;
-// before the files and the stream's view of the conversation have come, "Loading…". What the agent waits on the user
+// before the stream's view of the conversation has come (the page paused: its files, the turns then theirs), "Loading…"
+// -- not waiting for its files once the view is there (step 36: their first fetch took 1-1.7 s more), what of the
+// conversation is drawn from them filling in as they come, never moving its text (Turn.tsx). What the agent waits on the user
 // for, or the call it stopped on, under the conversation (asking/). It draws again by itself when what it shows
 // changes -- the stream's view of the conversation (data.ts), the turn's files (files.ts), a fold, a file picked -- and as
 // the page draws, with what the page hands it (its feed). A frame kept drawn while another actor's is on the page stays
@@ -19,7 +21,7 @@ import { useActorChat } from "./actors";
 import { useChatData } from "./data";
 import { INTERRUPTING_MS, interruptOver, isInterrupting } from "./esc";
 import { feedOf } from "./feed";
-import { filesClient, filesKey, type FilesOf } from "./files";
+import { filesClient, filesKey, knownHome, type FilesOf } from "./files";
 import { drawn as pulled } from "./pull";
 import { Paths } from "./side/CallView";
 import { FileView } from "./side/FileView";
@@ -132,9 +134,11 @@ function FrameView({ chat, side, d, interrupting }: FrameProps) {
   const { feed, host } = chat;
   const talk = useRef<HTMLDivElement>(null);
   const turns = turnsOf({ ...feed, data: d ?? feed.data });
-  // drawn once both the files and -- the page's stream live -- its view have come: not the turns first and what they
-  // are at a moment later (the actor done under the latest popping in, the conversation moved under the reader)
-  const waits = !d || (!feed.view && feed.streaming);
+  // drawn once -- the page's stream live -- its view has come: the turns with what they are at, not the turns first and
+  // that a moment later (the actor done under the latest popping in, the conversation moved under the reader); its files
+  // not waited for (what is drawn of them fills in as they come: Turn.tsx's commands, the home its paths are shown from,
+  // knownHome). The page paused, its files: the turns theirs then.
+  const waits = feed.streaming ? !feed.view : !d;
   const hello = !waits && !turns.length && !feed.view?.opening && !feed.mine.length;
   // what the agent waits on the user for, or the call it stopped on: after the conversation, at the right of the grid,
   // else in the frame
@@ -169,7 +173,7 @@ function FrameView({ chat, side, d, interrupting }: FrameProps) {
         {cards}
       </>
     );
-  return <Grid chat={chat} side={side} d={d!} conversation={conversation} cards={cards} />;
+  return <Grid chat={chat} side={side} d={d} conversation={conversation} cards={cards} />;
 }
 
 function Grid({
@@ -181,7 +185,8 @@ function Grid({
 }: {
   chat: Chat;
   side: SideOf;
-  d: FilesData;
+  /** the latest turn's files: none yet, at first (their home the one known before: knownHome) */
+  d: FilesData | null;
   conversation: ReactNode;
   cards: ReactNode;
 }) {
@@ -198,7 +203,7 @@ function Grid({
   ).files;
   const sel = picked && ofList ? ofList.find((f) => f.path === picked.path && (showGit || !gitOnly(f))) || null : null;
   const cwd = (feed.info.cwd || "").replace(/\/$/, ""),
-    home = ((of || d).home || "").replace(/\/$/, "");
+    home = ((of || d)?.home || knownHome()).replace(/\/$/, "");
   const rel = (p: string) =>
     cwd && p.startsWith(cwd + "/")
       ? p.slice(cwd.length + 1)
@@ -226,7 +231,7 @@ function Grid({
       </ChatContext>
     );
   return (
-    <Paths value={{ cwd: feed.info.cwd || "", home: (of || d).home || "" }}>
+    <Paths value={{ cwd: feed.info.cwd || "", home: (of || d)?.home || knownHome() }}>
       <div className={"fl-grid" + (panel ? " side" : "") + (sel ? " open" : "") + (side.narrow ? " narrow" : "")}>
         {panel}
         {/* the file view only while a file is picked: the conversation has the page until then */}

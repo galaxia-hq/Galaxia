@@ -6,6 +6,7 @@
 // one shown again is drawn at once.
 import { QueryClient } from "@tanstack/react-query";
 import { galaxia } from "../core/features";
+import * as prefs from "../core/prefs";
 import { key } from "../core/model/keys";
 import { stampOf, viewOf } from "./data";
 import { whole } from "./earlier";
@@ -79,6 +80,13 @@ function kept(before: readonly Command[] | null, now: Command[]): Command[] {
   });
 }
 
+/** Where the home folder Chat's backend's paths are shown from (a `~/...`) is kept in this browser. */
+const HOME_KEY = "ag-platform-chat-home";
+/** The home folder of the last files fetched (their `home`: Chat's backend's machine's), kept: what a conversation drawn
+ * before its own files come shows its paths from (ChatMain.tsx) -- as it will once they come, not moved then. "": none
+ * fetched yet in this browser. */
+export const knownHome = (): string => prefs.text(HOME_KEY) || "";
+
 async function fetchFiles(f: FilesOf): Promise<FilesData> {
   // the turns as well only where the actor's view has not come on its stream: they are its, and drawn from it (data.ts's
   // turnsOf) -- the coordinator's 3.9 MB a second time, else (step 36's 2b); its stamp then the view's as fetched
@@ -86,6 +94,7 @@ async function fetchFiles(f: FilesOf): Promise<FilesData> {
     view = viewOf(k);
   const got = await filesPart<FilesData>(f, "head", view ? { turns: 0 } : {});
   if (!got) return NONE;
+  if (got.home && got.home !== knownHome()) prefs.setText(HOME_KEY, got.home);
   const was = filesClient.getQueryData<FilesData>(filesKey(f));
   const commands = kept(was && was.turn === got.turn ? was.commands : null, (got.commands || []).map(command));
   stamps.set(idOf(f), got.turns ? null : stampOf(view ? view.turns : []));

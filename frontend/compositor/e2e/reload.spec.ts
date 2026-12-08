@@ -58,18 +58,20 @@ test("a reload says Loading… till the home has come, then the actor it showed 
   expect(failed).toEqual([]);
 });
 
-test("an actor shown for the first time says Loading… till its files have come, not that its view failed", async ({
+test("an actor shown for the first time is drawn as its view comes, its files still to come -- never that its view failed", async ({
   page,
 }) => {
   let slow = false; // (the page's connection routed as it opens: before the page is)
-  await galaxiaHeld(page, (call) => slow && call === "agents.files" && 1500);
+  await galaxiaHeld(page, (call) => slow && call === "agents.files" && 30_000); // (its files held past the test)
   await open(page); // a fresh page shows Codex by itself: its files loaded
   await expect(chat(page).locator("#panes .fl-grid")).toBeVisible();
   slow = true;
   await (await chatDocument(page)).evaluate(WATCH); // (its frame aimed at the actor clicked: the same frame)
   await row(page, CLAUDE).click(); // not shown on this page before
-  await expect(chat(page).locator("#panes .chat-frame.files")).toContainText("Loading…");
-  await expect(chat(page).locator("#panes .fl-grid")).toBeVisible({ timeout: 10_000 });
+  // its conversation drawn from its view, its files not come (step 36: not waited for, 1-1.7 s more on an open)
+  await expect(chat(page).locator("#panes .fl-grid")).toBeVisible();
+  await expect(chat(page).locator("#panes .chat-frame.files")).toContainText("Reply with just: ok");
+  await expect(chat(page).locator("#panes .chat-frame.files")).not.toContainText("Loading…");
   expect(await said(page)).not.toContain("view failed");
 });
 
