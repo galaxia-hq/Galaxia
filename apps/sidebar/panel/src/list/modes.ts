@@ -5,7 +5,7 @@
 // Hidden, sliding out, every actor full screen: the page's, around the frame.
 import { galaxia } from "../frame/features";
 import * as prefs from "../page/prefs";
-import { cardDraw, cardHide, hover, start as startCard } from "./hover-card";
+import { cardDraw, cardHide, cardsDrawn, hover, start as startCard } from "./hover-card";
 import { listDrag, markDragged } from "./drag";
 import { isOpenFolder, toggleFolder } from "./folders";
 import type { ListButtonsInfo } from "./host";
@@ -136,6 +136,7 @@ function renderRail() {
     keepBusyFolded();
   }
   drawRail(rail, m, RAIL_HOST());
+  cardsDrawn(); // (a pointer at rest over it: no card for what is under it now, till it moves)
   const list = rail.querySelector(".r-actors");
   if (railMoved && list) {
     list.scrollTop = 0;

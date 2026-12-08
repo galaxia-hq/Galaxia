@@ -8,7 +8,7 @@ import { contributions } from "../frame/features";
 import * as prefs from "../page/prefs";
 import { readApps, gathererApps } from "./apps";
 import { as, sys } from "./calls";
-import { cardDraw, hover } from "./hover-card";
+import { cardDraw, cardsDrawn, hover } from "./hover-card";
 import { markDragged } from "./drag";
 import { carryOver } from "./carry-over";
 import { askRefocus, folderBox, folderClosing, foldersOpen, setFolderClosing } from "./folders";
@@ -198,6 +198,7 @@ export function renderAgents(): void {
   const aside = document.getElementById("agents")!;
   const was = listPlaces(aside);
   drawList(aside, model, LIST_HOST); // (mount.tsx: drawn by now)
+  cardsDrawn(); // (a pointer at rest over it: no card for what is under it now, till it moves)
   slideList(aside, was);
   if (hover.from === "agents") cardDraw(); // its card, said again from the new data
   nameBox.dropIfGone(); // its row folded away

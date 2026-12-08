@@ -5,8 +5,9 @@
 // the list's column), beside the rail or the list, level with the actor. It waits a moment the first time
 // (HOVER_WAIT), then follows the pointer from actor to actor at once; none over an actor's own buttons, which say what
 // they do. Kept by where it came from and the actor's key (data-card): the rail or the list drawn again under it, the
-// card is said again from the new data, at the actor's new place. Where there is no hovering (a touch screen), the
-// actor's title says it instead.
+// card is said again from the new data, at the actor's new place. A pointer at rest brings up no card for what was drawn
+// under it since (`pointer`: a task an app joined, its row in the actor's place) until it moves. Where there is no
+// hovering (a touch screen), the actor's title says it instead.
 import { parse as parseKey } from "@galaxia/ui/home/keys";
 import { appInfo } from "./apps";
 import { cardShut, cardShown, cardState, showCard } from "./card-popup";
@@ -48,6 +49,17 @@ export const hover = {
   timer: undefined as ReturnType<typeof setTimeout> | undefined,
   keys: false,
 };
+// A POINTER AT REST, the list or the rail drawn again under it: the element now under it -- a task's row where its actor's
+// was, an app having joined the task -- is told so (Chromium's pointerover with no move), and would bring up a live card
+// over what was just opened (the app's panel, its native page hidden under the card), held there by a pointer that never
+// moved -- or never left as the frame saw it (the desktop app's tests, its window out of sight: no pointerleave). So a card
+// for another item than the one shown waits for the pointer to move in the box (`held`), as no card comes back over what
+// a click opened till it does; the pointer moving there since the last draw (`moved`), shown as ever.
+const pointer = { moved: false, held: null as { from: From; key: string } | null };
+/** The list or the rail drawn again (list.ts, modes.ts): the pointer at rest over it, till it moves. */
+export function cardsDrawn(): void {
+  pointer.moved = false;
+}
 const HOVER_FROM: Record<From, () => boolean> = {
   rail: () => listMode === "folded",
   agents: () => listMode === "list",
@@ -288,9 +300,27 @@ export function start(): void {
       hover.keys = false;
       const t = ev.target as Element;
       const at = t.closest<HTMLElement>("[data-card]");
-      hoverTo(from, at && !t.closest(".save-btn, .close-btn, .f-acts, .pick") ? at.dataset.card! : null);
+      const k = at && !t.closest(".save-btn, .close-btn, .f-acts, .pick") ? at.dataset.card! : null;
+      pointer.held = null;
+      if (k && !pointer.moved && !(k === hover.key && from === hover.from)) {
+        pointer.held = { from, key: k }; // (drawn under a pointer at rest: its card once the pointer moves)
+        return;
+      }
+      hoverTo(from, k);
     });
-    box.addEventListener("pointerleave", () => hoverTo(from, null));
+    box.addEventListener("pointermove", (ev) => {
+      if (ev.pointerType === "touch") return;
+      pointer.moved = true;
+      const h = pointer.held;
+      if (!h || h.from !== from) return;
+      pointer.held = null;
+      hover.keys = false;
+      hoverTo(from, h.key);
+    });
+    box.addEventListener("pointerleave", () => {
+      pointer.held = null;
+      hoverTo(from, null);
+    });
     box.addEventListener("focusin", (ev) => {
       // a row's or a tile's main button, or a name, in focus from the keys
       const t = ev.target as HTMLElement;
