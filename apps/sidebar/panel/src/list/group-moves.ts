@@ -1,6 +1,6 @@
 // THE LIST HEAD'S "+" (step 35's untie: the list's top starts things in the home's start group), and what a change of
-// groups made elsewhere said to show open. No drop in the list changes anyone's group: groups change with "Group…"
-// (group-menus.ts) and in Manage groups (Groups).
+// groups made elsewhere said to show open. No drop in the list changes anyone's group: an agent's changes in its Chat's
+// Details (its Group row), a folder's setting and a group's merge in Manage groups (Groups).
 import { aimStart, folderById, showFolder } from "./folders";
 import type { AgentPicked } from "./card-wire";
 import { ALONE_NEW } from "./Head";

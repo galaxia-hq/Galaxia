@@ -141,8 +141,9 @@ INTENTS: Dict[str, str] = {o["const"]: o["description"] for o in _DEFS["handles"
 #: What an app may ask of the host beyond its own events, tools and panel; each shown to the user before it is granted
 #: (data/capabilities.json: its words for each; `chat`, the system tier's, a first party app's alone).
 CAPABILITIES: Dict[str, str] = {k: c["says"] for k, c in read_data("capabilities.json")["capabilities"].items()}
-#: The system tier's capabilities after `chat` (step 5: the shell's apps'), each a flag of Capabilities.
-SYSTEM_TIER_LATER = ("home", "organize", "layout", "config", "manage_apps", "notifications")
+#: The system tier's capabilities after `chat` (step 5: the shell's apps'; `regroup`, step 35: tree.regroup alone, split
+#: from `organize` for Chat's Details), each a flag of Capabilities, in its JSON whether asked or not.
+SYSTEM_TIER_LATER = ("home", "organize", "regroup", "layout", "config", "manage_apps", "notifications")
 #: (1.6) The capabilities after `context`, each a flag of Capabilities: in the manifest's JSON (to_dict) only where
 #: asked, so an app's JSON from before says what it said.
 NEWER_FLAGS = ("processes", "machines", "agent_files")
@@ -299,6 +300,7 @@ class Capabilities:
                                                 # any agent of the home -- a first party app's alone (first_party)
     home: bool = False                          # the system tier's too (SYSTEM_TIER_LATER): the whole home read
     organize: bool = False                      # the home arranged: groups, folders, tasks, actors started, apps opened
+    regroup: bool = False                       # (step 35) actors and app windows moved between groups, groups merged
     layout: bool = False                        # what the page shows, seen and changed
     config: bool = False                        # ag's settings (config.toml) and the page's look
     manage_apps: bool = False                   # the apps installed: the app manager
@@ -316,8 +318,8 @@ class Capabilities:
         if self.files:
             said.append(CAPABILITIES["files"])
         for k in ("commands", "message_agents", "transcript", "edit_guard", "docs", "actors", "notify", "message_actors",
-                  "context", "processes", "machines", "agent_files", "chat", "home", "organize", "layout", "config",
-                  "manage_apps", "notifications", "contributions"):
+                  "context", "processes", "machines", "agent_files", "chat", "home", "organize", "regroup", "layout",
+                  "config", "manage_apps", "notifications", "contributions"):
             if getattr(self, k):
                 said.append(CAPABILITIES[k])
         return said

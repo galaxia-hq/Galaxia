@@ -358,7 +358,7 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
   "tree.regroup": {
     where: "both",
     params: ["to", "items?", "plan?", "from_group?"],
-    capability: "organize",
+    capability: "regroup",
     stream: false,
   },
   "apps.open": {
@@ -1384,7 +1384,7 @@ export const TYPED: Readonly<{
       where: "both",
       params: { to: "string", "items?": "array", "plan?": "boolean", "from_group?": "string" },
       returns: "object",
-      capability: "organize",
+      capability: "regroup",
       stream: false,
     },
     "apps.open": {
@@ -1773,5 +1773,15 @@ export const TYPED: Readonly<{
       stream: false,
     },
   },
-  systemCapabilities: ["chat", "home", "organize", "layout", "config", "manage_apps", "notifications", "contributions"],
+  systemCapabilities: [
+    "chat",
+    "home",
+    "organize",
+    "regroup",
+    "layout",
+    "config",
+    "manage_apps",
+    "notifications",
+    "contributions",
+  ],
 };

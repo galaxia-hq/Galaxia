@@ -155,6 +155,15 @@ export function check(
     checkArguments(call, system, args); // the system tier's own arguments: refused, not invalid
     throw failure("refused", systemRefusal(m, call, system, firstParty));
   }
+  // (step 35) a group merged whole into another: `organize`'s too, not `regroup`'s alone (Chat's: an agent's own)
+  if (
+    tier &&
+    call === "tree.regroup" &&
+    args.from_group !== undefined &&
+    args.from_group !== null &&
+    !has(m, "organize")
+  )
+    throw failure("refused", `${call}: a group merged into another (from_group) -- ${asks(m, "organize")}`);
   if (tier) return; // any agent of the home: its system capability is all
   const channel = args.channel as string | undefined;
   const mine = channel !== undefined && attached.includes(channel);

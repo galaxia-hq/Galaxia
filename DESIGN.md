@@ -13877,6 +13877,19 @@ the platform's page loads is compared with its own, and another one holds the la
 (core/store/layout.ts's holdWrites) and opens the logo's menu on the update card, asking to reload -- never reloading
 by itself.
 
+**After the untie: "Group…" moved** (2026-12-08, the user's words: "remove the group button from the app in the panel.
+Instead, put under the i button in chat, for each agent, you can specify/change its group. Also, remove this button
+from the folders. The user can also change groups for folders in the manage groups button"). The list no longer
+changes groups: its rows' group button and a folder's "Group…" line are gone; what it shows stays (a row's group under
+its name where it differs from its folder's, a folder's setting faintly after its name). An agent's group is changed in
+its Chat's Details, the agent section's Group row (details/Group.tsx): its group and who else is in it, Change…
+offering every other group and on its own, each saying what changes and when; one picked asks once, then tree.regroup.
+Chat holds a capability for that call alone, `regroup` (system tier: tree.regroup -- an actor's or app window's move,
+and a merge), not `organize`, since it draws agents' content; Groups holds it too (its merge). A folder's group
+setting, and "Put everything in it in…" (asked first: who joins which group, from which, nothing moving in the list),
+are Manage groups' Folders part (apps/groups model/folders.ts), each folder in the list's order; the list's top's, the
+home's start group, read only there.
+
 #### Step 36: Chat's files panel from filtered queries, next to the data
 
 **Why.** A Chat pane's first open waited seconds for its files panel (chat/<agent>/files). Step 11b, phase 3, had

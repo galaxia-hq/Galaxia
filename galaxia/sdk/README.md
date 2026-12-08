@@ -530,14 +530,16 @@ shows them to the user before installing:
 | `docs` | `docs.*`, and serving a file under a root it names |
 | `edit_guard` | refuse its agents' own edit tools on files it holds (`edits.guard`) |
 | `native_view` | a native web view over its panel in the desktop app (`ui.native_*`, `native.on_link`) |
-| `chat`, `home`, `organize`, `layout`, `config`, `manage_apps`, `notifications`, `contributions` | the system tier's (below): an app that comes with Galaxia alone |
+| `chat`, `home`, `organize`, `regroup`, `layout`, `config`, `manage_apps`, `notifications`, `contributions` | the system tier's (below): an app that comes with Galaxia alone |
 
 ## The system tier
 
 Besides this contract, Galaxia has a system tier: calls only its own apps may make -- first party, shipped with
 Galaxia in its repository's `apps/` (Chat, the Sidebar, Settings, ...) -- with capabilities of their own (`chat`, `home`,
-`organize`, `layout`, `config`, `manage_apps`, `notifications`; `contributions`: drawing other apps' contributions at
-its places, and running a command picked there). A first party app may also draw in one of the screen's own places,
+`organize`, `regroup`, `layout`, `config`, `manage_apps`, `notifications`; `contributions`: drawing other apps'
+contributions at its places, and running a command picked there). `regroup` is `tree.regroup` alone -- actors and app
+windows moved between groups, a group merged into another -- split from `organize` (every other change of the list)
+so an app that needs only that, Chat's Details, is given nothing more. A first party app may also draw in one of the screen's own places,
 `[panel] slot`: `side`, `overlay`, `corner`, `new_tab` (the interface's README, "Slots and dragging"). It is
 versioned with Galaxia itself and changes without notice, in any commit: its only callers are built and tested with
 it, in the same repository. It is not part of the protocol: none of it is in a version's schema, in `calls.py`, or in

@@ -187,6 +187,9 @@ def check(manifest: Any, call: str, args: Dict[str, Any], attached: Collection[s
             raise
         arguments(system, args)                              # the system tier's own arguments: refused, not invalid
         raise Refused(_system_refusal(manifest, call, system, first_party)) from None
+    if tier and call == "tree.regroup" and args.get("from_group") is not None and not _has(manifest, "organize"):
+        # (step 35) a group merged whole into another: `organize`'s too, not `regroup`'s alone (Chat's: an agent's own)
+        raise Refused(f"{call}: a group merged into another (from_group) -- {_asks(manifest, 'organize')}")
     if tier:                                                 # any agent of the home: its system capability is all
         return
     channel = args.get("channel")

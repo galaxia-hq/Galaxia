@@ -398,6 +398,7 @@ export function readCapabilities(r: Reader, d: unknown): Capabilities {
     // the system tier's after `chat` (SYSTEM_TIER_LATER)
     home: flag("home"),
     organize: flag("organize"),
+    regroup: flag("regroup"),
     layout: flag("layout"),
     config: flag("config"),
     manage_apps: flag("manage_apps"),

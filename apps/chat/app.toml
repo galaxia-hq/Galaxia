@@ -74,3 +74,5 @@ chat = true            # (an agent's pane: agents.*, history.*, ui.pane ...; age
                        # section moves where the agent runs its commands, step 25.4)
 notifications = true   # (notify.say: a short note in the page, what was not done and why)
 contributions = true   # (1.4: what apps offer in an agent's pane's menu, the point actor.pane, which Chat draws)
+regroup = true         # (Details' Group row moves the agent to another group, tree.regroup: step 35 -- that alone of
+                       # the list's changes, not `organize`)

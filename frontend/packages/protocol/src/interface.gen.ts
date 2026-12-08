@@ -401,7 +401,7 @@ export const MANIFEST_SCHEMA = {
     time_of_day: { type: "string", pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
     capabilities: {
       description:
-        "What it may ask of the host beyond its own events, tools and panel, each shown to the user before it is granted (capabilities.json: their words; `chat`, `home`, `organize`, `layout`, `config`, `manage_apps` and `notifications`, the system tier's, a first party app's alone)",
+        "What it may ask of the host beyond its own events, tools and panel, each shown to the user before it is granted (capabilities.json: their words; `chat`, `home`, `organize`, `regroup`, `layout`, `config`, `manage_apps`, `notifications` and `contributions`, the system tier's, a first party app's alone)",
       type: "object",
       additionalProperties: false,
       properties: {
@@ -423,6 +423,7 @@ export const MANIFEST_SCHEMA = {
         chat: { type: "boolean", default: false },
         home: { type: "boolean", default: false },
         organize: { type: "boolean", default: false },
+        regroup: { type: "boolean", default: false },
         layout: { type: "boolean", default: false },
         config: { type: "boolean", default: false },
         manage_apps: { type: "boolean", default: false },
@@ -667,7 +668,12 @@ export const CAPABILITIES_DATA = {
     organize: {
       value: "boolean",
       tier: "system",
-      says: "arranging the home as you do in the platform's list -- starting actors and coordinators, saving them; making, naming, moving, merging and closing groups, folders and tasks, moving actors between groups; opening, naming and closing apps -- as you (only an app that comes with Galaxia may ask it)",
+      says: "arranging the home as you do in the platform's list -- starting actors and coordinators, saving them; making, naming, moving and closing folders and tasks; making and naming groups, and setting the group a folder gives what starts in it (and, asked, what is in it now); opening, naming and closing apps -- as you (only an app that comes with Galaxia may ask it)",
+    },
+    regroup: {
+      value: "boolean",
+      tier: "system",
+      says: "moving actors and app windows from one group to another -- who shares context with whom -- as you do in an agent's Details (merging a whole group into another also needs `organize`) -- as you (only an app that comes with Galaxia may ask it)",
     },
     layout: {
       value: "boolean",

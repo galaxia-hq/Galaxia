@@ -260,13 +260,7 @@ export function ActorRowView({ host, r }: { host: ListHost; r: ActorRow }) {
       >
         {kids}
       </button>
-      {acts(
-        offeredButton(host, g, a, cls),
-        addButton(host, g, a.channel),
-        r.coordinator || host.snapshot ? null : <GroupMenu key="group" host={host} g={g} a={a} />,
-        actorSave(host, g, a, r.saved),
-        close,
-      )}
+      {acts(offeredButton(host, g, a, cls), addButton(host, g, a.channel), actorSave(host, g, a, r.saved), close)}
       {check}
     </div>
   );
@@ -486,23 +480,5 @@ function RowSub({ group, on, host }: { group?: string; on?: string; host: Pick<L
         </span>
       ) : null}
     </div>
-  );
-}
-
-/** (Step 35) An actor's "Group…" (group-menus.ts): the groups it may go into, each saying what changes and when. */
-function GroupMenu({ host, g, a }: { host: ListHost; g: Gatherer; a: Actor }) {
-  return (
-    <PageMenu
-      host={host}
-      trigger={{
-        className: "regroup-btn",
-        "data-pop": `group:${g.name}:${a.channel}`,
-        title: "Group…",
-        "aria-label": "Group…",
-      }}
-      menu={() => host.actorGroupMenu(g, a)}
-    >
-      <Html node={host.icon("group", 13)} />
-    </PageMenu>
   );
 }

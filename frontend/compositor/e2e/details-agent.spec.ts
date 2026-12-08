@@ -3,7 +3,9 @@
 // there, then Move: agents.executor, here answered by the test; a refusal said in the picker, which stays), the row
 // following the home once moved; and the other apps given to it -- one with no panel only listed, one with a panel
 // shown by a click (a link naming its instance: the page shows it, as it is). And (25.5) an agent with no executor of
-// its own: the row says where its commands run now and that it is not its own, Change... giving it its own.
+// its own: the row says where its commands run now and that it is not its own, Change... giving it its own. (Step 35)
+// Its group -- who it shares context with -- and Change…: the other groups and on its own, each saying what changes,
+// one picked asked once, then tree.regroup (Chat's capability `regroup`), here answered by the test.
 import type { Page } from "@playwright/test";
 import { chat, closePanel, expect, galaxiaAs, homeAs, test, type Args } from "./test";
 import { CLAUDE, GATHERER, NOW, openActor } from "./home";
@@ -97,12 +99,13 @@ test("Details starts with the agent: its harness, its executor moved from there,
     "Claude Code",
     "This Galaxia", // (32.3d1: where it runs -- the home's own; 34c: by instance)
     `Its commands on This Galaxia · ${CWD}`,
+    GATHERER, // (step 35: its group)
   ]);
   await expect(section.locator(".own-apps .own-app .nm")).toHaveText([/^Notepad/, "File activity"]);
   await expect(section.locator(".own-app.none .what")).toHaveText("no panel");
 
   // Change...: the picker under the row, its folder box given the keys
-  await section.getByRole("button", { name: "Change…" }).click();
+  await section.locator(".own-row.exec").getByRole("button", { name: "Change…" }).click();
   const box = section.locator(".executor-box");
   await expect(box.locator(".head")).toContainText(`now This Galaxia · ${CWD}`);
   const radios = box.getByRole("radio");
@@ -172,4 +175,41 @@ test("Details of an agent with no executor of its own says where its commands ru
   await box.getByRole("button", { name: "Move" }).click();
   await expect(box).toHaveCount(0);
   expect(moved).toEqual([{ group: GATHERER, channel: CLAUDE_CHANNEL, machine: "local", folder: CWD }]);
+});
+
+test("(step 35) Details' Group row: its group; Change… offers the others and on its own, asks once, then regroups", async ({
+  page,
+}) => {
+  await homeAs(page, (home: Home) => {
+    const groups = home.gatherers as Group[];
+    const demo = groups.find((g) => g.name === GATHERER)!;
+    const other = demo.agents.find((a) => a.channel !== CLAUDE_CHANNEL)!;
+    groups.push({ ...demo, name: "lab", agents: [{ ...other, channel: "1ab00000-0000-4000-8000-0000000000a1" }] });
+    return home;
+  });
+  const asked: Args[] = [];
+  await galaxiaAs(page, {
+    "tree.regroup": (args) => {
+      asked.push(args);
+      return { regrouped: { to: args.to, actors: args.items, apps: [] } };
+    },
+  });
+  await openActor(page, CLAUDE);
+  await chat(page).locator("#controls .details-btn").last().click();
+  const section = chat(page).locator(".drawer .agent-own");
+  const row = section.locator(".own-row.group");
+  await expect(row.locator(".lbl")).toHaveText("Group");
+  await expect(row.locator(".nm")).toHaveText(GATHERER);
+  await row.getByRole("button", { name: "Change…" }).click();
+  const box = section.locator(".group-box");
+  await expect(box.locator("button[data-to]")).toHaveText(["lab1 actor", "On its ownno one"]);
+  await box.locator('button[data-to="lab"]').click();
+  await expect(box.locator(".head")).toHaveText(/ in lab\?$/);
+  await expect(box.locator(".said")).toHaveText(
+    /^It shares context with lab's 1 actor, no longer demo's, from its next call/,
+  );
+  expect(asked).toEqual([]); // (asked first)
+  await box.getByRole("button", { name: "Put it in lab" }).click();
+  await expect(box).toHaveCount(0);
+  expect(asked).toEqual([{ to: "lab", items: [CLAUDE_CHANNEL] }]);
 });

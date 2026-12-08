@@ -130,8 +130,17 @@ export const INTENTS: Readonly<Record<string, string>> = /* @__PURE__ */ Object.
 export const CAPABILITIES: Readonly<Record<string, string>> = /* @__PURE__ */ Object.fromEntries(
   Object.entries(CAPABILITIES_DATA.capabilities).map(([k, c]) => [k, c.says]),
 );
-/** The system tier's capabilities after `chat` (step 5: the shell's apps'), each a flag of Capabilities. */
-export const SYSTEM_TIER_LATER = ["home", "organize", "layout", "config", "manage_apps", "notifications"] as const;
+/** The system tier's capabilities after `chat` (step 5: the shell's apps'; `regroup`, step 35: tree.regroup alone, split
+ * from `organize` for Chat's Details), each a flag of Capabilities, in its JSON whether asked or not. */
+export const SYSTEM_TIER_LATER = [
+  "home",
+  "organize",
+  "regroup",
+  "layout",
+  "config",
+  "manage_apps",
+  "notifications",
+] as const;
 /** (1.6) The capabilities after `context`, each a flag of Capabilities: in the manifest's JSON (`toDict`) only where
  * asked, so an app's JSON from before says what it said (manifest.py's NEWER_FLAGS). */
 export const NEWER_FLAGS = ["processes", "machines", "agent_files"] as const;
@@ -273,7 +282,8 @@ export interface Backend {
 /** What it asks (data/capabilities.json's, each a flag but `reads`: the event types it reads). `context` (1.2): its
  * events of the context types, what agents are told. `chat`: the system tier's (definition.json's
  * system_capabilities) -- an agent's pane, any agent of the home -- a first party app's alone; `home` (the whole home
- * read), `organize` (groups, folders, tasks, actors started, apps opened), `layout` (what the page shows, seen and
+ * read), `organize` (groups, folders, tasks, actors started, apps opened), `regroup` (step 35: actors and app windows
+ * moved between groups, groups merged: tree.regroup alone), `layout` (what the page shows, seen and
  * changed), `config` (ag's settings and the page's look), `manage_apps` (the apps installed), `notifications` (the
  * platform's, said and settled): the system tier's too (SYSTEM_TIER_LATER); `contributions`, the system tier's:
  * drawing other apps' contributions at its places, and running a command the user picks there. */
@@ -299,6 +309,7 @@ export type Capabilities = {
   readonly chat: boolean;
   readonly home: boolean;
   readonly organize: boolean;
+  readonly regroup: boolean;
   readonly layout: boolean;
   readonly config: boolean;
   readonly manage_apps: boolean;

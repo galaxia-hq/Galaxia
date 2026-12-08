@@ -40,7 +40,7 @@ def shipped_apps() -> list:
                   if os.path.isfile(os.path.join(SHIPPED, n, "app.toml")))
 
 
-SHELL = ("home", "organize", "layout", "config", "manage_apps", "notifications")
+SHELL = ("home", "organize", "regroup", "layout", "config", "manage_apps", "notifications")   # (regroup: step 35)
 CALLS = [c for c in definition.SYSTEM.values() if c.capability in SHELL]
 #: The page's own: what acts on the page in front of the user, answered by the compositor (a panel's alone).
 PAGE = {"layout.watch", "layout.show", "layout.close", "layout.follow", "config.look", "notify.say", "notify.open",
@@ -84,7 +84,7 @@ def _setup(galaxia):
 
 
 class DefinitionTest(unittest.TestCase):
-    def test_six_capabilities_after_chat_each_its_calls(self):
+    def test_seven_capabilities_after_chat_each_its_calls(self):
         self.assertEqual(definition.SYSTEM_CAPABILITIES[:len(SHELL) + 1], ("chat", *SHELL))   # (then 1.4's
         self.assertEqual(definition.SYSTEM_CAPABILITIES[len(SHELL) + 1:], ("contributions",))  # contributions')
         for cap in SHELL:

@@ -2,7 +2,7 @@
 // list as one tree from its top (step 35's untie) -- what each box lists, and in which order, is tree.ts's and model.ts's.
 // A folder is folded till opened (kept in this browser); folded, its actors open in a pane stay in view under it.
 // Folders only organise the list: who shares whose context is each actor's group, whatever folder it is in -- a folder's
-// own group setting only what its "+" starts in (group-menus.ts). A folder CLOSED (its ×, closeFolder) is listed in its
+// own group setting only what its "+" starts in (set in Manage groups, apps/groups). A folder CLOSED (its ×, closeFolder) is listed in its
 // parent's closed line, with its actors (shownClosed); deleted (its bin), what was in it moves up a level; HIDDEN, it is
 // out of the list, in its line of hidden folders (list.ts's setHidden).
 import { plural } from "@galaxia/ui/format";

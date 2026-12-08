@@ -44,8 +44,7 @@ test("a folder's × asks first, closes it into its parent's closed line, its boo
     const ask = side(page).locator("#agents .f-ask");
     const closedLine = side(page).locator("#agents .fold-line", { hasText: "closed" });
     await line.hover();
-    // "+", "⋯" (a new folder, rename, hide, delete; after a line, its Group…: what starts in it, and everything in it
-    // put in one group) and its ×
+    // "+", "⋯" (a new folder, rename, hide, delete -- its group setting is Manage groups', step 35) and its ×
     await expect(line.locator(".f-acts .act:not(.crew)")).toHaveClass([/new-actor/, /row-more/, /close/]);
     await line.locator(".act.row-more").click();
     await expect(popupPage(page).locator(".row-menu[role=menu] [role=menuitem] .nm")).toHaveText([
@@ -53,9 +52,8 @@ test("a folder's × asks first, closes it into its parent's closed line, its boo
       "Rename",
       "Hide",
       "Delete",
-      "Group…",
     ]);
-    await expect(popupPage(page).locator(".row-menu[role=menu] [role=separator]")).toHaveCount(1);
+    await expect(popupPage(page).locator(".row-menu[role=menu] [role=separator]")).toHaveCount(0);
     await page.keyboard.press("Escape");
 
     // the Codex actor in it idle and saved: asked first, Cancel in focus; Esc takes it back, nothing done

@@ -92,14 +92,15 @@ test("a folder holds every group's actors: each drawn where it is filed, its gro
   await expect(workLine.locator(".f-acts button[aria-label*='group of its own']")).toHaveCount(0);
 });
 
-test("Manage groups lists the groups alone: each one's title, actors counted, its Rename and Merge into…; no folders, actors or switches", async ({
+test("Manage groups lists the groups alone: each one's title, actors counted, its Rename and Merge into…; no actors or switches", async ({
   page,
 }) => {
   await home(page, { filed: true, titles: { [LAB]: LAB_TITLE } });
   await open(page);
   await manage(page);
-  // a row for each group, by its title -- none for the actor on its own -- and nothing else
-  await expect(panel(page).locator(".mg-row")).toHaveCount(2);
+  // a row for each group, by its title -- none for the actor on its own -- and nothing else (the folders apart, below:
+  // their group setting, step 35)
+  await expect(panel(page).locator(".mg-groups .mg-row")).toHaveCount(2);
   await expect(panel(page).locator(".mg-row.group .mg-name > b")).toHaveText([GATHERER, LAB_TITLE]);
   await expect(panel(page).locator(":is(.mg-switch, .mg-opt, .mg-fold, .mg-where, .outside-drop, .agent)")).toHaveCount(
     0,

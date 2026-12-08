@@ -128,6 +128,13 @@ const detailsHost = (p: Pane) => ({
   openApp: (app: string, id: string) => {
     galaxia.ui.link(`ag://${app}?instance=${encodeURIComponent(id)}`).catch((e: Error) => say(e.message));
   },
+  // (step 35) its group changed, where it is filed still (tree.regroup: the system tier's, capability `regroup`, the one
+  // tree.* call Chat may make), what was done said
+  regroup: async (to: string) => {
+    const { id } = parseKey(paneKey(p));
+    await galaxia.system.tree.regroup(to, { items: [id] });
+    say(to === "self:" ? "It is on its own" : "Its group is changed");
+  },
 });
 /** What the page says of pane `p`'s agent's own (ui.pane's `own`), where what it said is of that agent. */
 function ownOf(p: Pane) {

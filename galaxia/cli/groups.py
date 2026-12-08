@@ -1,5 +1,5 @@
 """`galaxia groups`: the home's groups, and who shares context with whom -- read, and changed by name as the platform's
-Manage groups and "Group…" change them -- asked of the platform (GALAXIA_PLATFORM's, as for `galaxia actors`) over its
+Manage groups and an agent's Group row (its Chat's Details) change them -- asked of the platform (GALAXIA_PLATFORM's, as for `galaxia actors`) over its
 local API (POST /api/groups/manage), as `galaxia actors` asks it. For the user, from any shell; a coordinator agent uses
 it only when the user asks it to.
 

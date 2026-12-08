@@ -1,27 +1,17 @@
-// A task moved to another group with its app (the list's apps/sidebar/panel/src/list/group-menus.ts: a folder's
-// "Group…", "Put everything in it in X…", tree.set_group's `move`; groups.py): the list never shows it in both. The list
+// A task moved to another group with its app (Manage groups' Folders: a folder's "Put everything in it in X…", asked
+// first, tree.set_group's `move`; groups.py): the list never shows it in both. The list
 // knows each group's apps from apps.list, read apart from the home -- so after a move, the home has the task in its new
 // group while the old group's apps, as last read, still hold its app: drawn there on its own, a second row, until that
 // group's apps are read again. The home says which group each open app is in now (`app_groups`), and the list takes
 // that over what it read before.
 import type { Page } from "@playwright/test";
-import {
-  appsListedAs,
-  type CallGo,
-  expect,
-  homeRouted,
-  homeStill,
-  isPageOwn,
-  oneProcess,
-  pageRouted,
-  test,
-} from "./test";
+import { appsListedAs, type CallGo, expect, homeStill, isPageOwn, oneProcess, pageRouted, test } from "./test";
 import { CLAUDE, GATHERER, open } from "./home";
 import { groupFolder } from "./folder-tree";
-import { listCalls } from "./list-calls";
+import { closeManage, groupsCalls, groupsHome, manage, panel, question } from "./manage";
 import { withViews } from "./list-tree";
 import { panelRouted } from "./panel-as";
-import { folderLine, popupPage, side, sideMenu } from "./sidebar";
+import { side } from "./sidebar";
 
 oneProcess(); // (hovers and menus across frames: e2e/test.ts)
 
@@ -43,8 +33,9 @@ async function taskWithApp(page: Page, state: { moved: boolean; claude: string; 
     if (state.moved) t.nodes = (t.nodes || []).map((n) => (n.group === GATHERER ? { ...n, group: LAB } : n));
     return got;
   };
-  await homeRouted(page, (home) => {
-    const demo = home.gatherers.find((x: Group) => x.name === GATHERER) as Group;
+  // (the page's home, the list's and Manage groups': groupsHome)
+  await groupsHome(page, (home) => {
+    const demo = home.gatherers.find((x) => x.name === GATHERER) as Group;
     const claude = demo.agents.find((a) => a.harness === "claude")!;
     state.claude = claude.channel;
     const lab: Group = { ...demo, name: LAB, agents: [] };
@@ -93,33 +84,30 @@ test("in the home's one database, a task moved with its app to another group is 
   const state = { moved: false, claude: "", held: new Promise<void>((done) => (release = done)) };
   await taskWithApp(page, state);
   const own = await groupFolder(page); // (demo's folder)
-  const asked = await listCalls(
-    page,
-    (c) => {
-      state.moved = true;
-      return { set: { node: c.node, group: LAB }, moved: [state.claude, "app:n1"] };
-    },
-    /^tree\./,
-  );
+  const asked = await groupsCalls(page, (c) => {
+    if (c.plan) return { plans: [{ from: GATHERER, to: LAB, actors: [state.claude, "app:n1"] }] };
+    state.moved = true;
+    return { set: { node: c.node, group: LAB }, moved: [state.claude, "app:n1"] };
+  });
   await open(page);
   const task = (g: string) => side(page).locator(`#agents .agent.task[data-key="${g}/task:1"]`);
   await expect(task(GATHERER).locator(".t-app")).toHaveCount(1); // the Notepad in it
   const rows = side(page).locator("#agents .agent", { hasText: new RegExp(`${CLAUDE}|${APP}`) });
   await expect(rows).toHaveCount(1);
 
-  // everything in demo's folder put in lab: its "⋯", Group…, then "Put everything in it in lab…"
-  const demo = folderLine(page, GATHERER);
-  await demo.hover();
-  await demo.locator(".row-more").click();
-  const item = (text: string) =>
-    sideMenu(page)
-      .getByRole("menuitem")
-      .filter({ has: popupPage(page).locator(".nm", { hasText: new RegExp(`^${text}$`) }) });
-  await item("Group…").click();
-  await item(`Put everything in it in ${LAB}…`).click();
+  // everything in demo's folder put in lab: in Manage groups' Folders, its "Put everything in it in…", asked first
+  await manage(page);
+  await panel(page).locator(`.mg-folders-part .mg-row.folder[data-key="f:${own}"] select.mg-put`).selectOption(LAB);
+  await expect(question(page).locator("h3")).toHaveText(`Put everything in ${GATHERER} in ${LAB}?`);
+  await question(page).locator("button[type=submit]").click();
+  await expect(question(page)).toHaveCount(0);
+  await closeManage(page);
   await expect(task(LAB)).toBeVisible(); // the home read since the move: the task lab's -- demo's apps, as last read
   // (and held back since), still holding its app
-  expect(asked).toEqual([{ call: "tree.set_group", node: `folder:${own}`, group: LAB, move: true }]);
+  expect(asked).toEqual([
+    { call: "tree.set_group", node: `folder:${own}`, group: LAB, move: true, plan: true },
+    { call: "tree.set_group", node: `folder:${own}`, group: LAB, move: true },
+  ]);
   await expect(task(LAB).locator(".t-app")).toHaveCount(1); // its app with it
   await page.waitForTimeout(200);
   expect(await rows.count()).toBe(1); // not its task in lab and its app alone in demo

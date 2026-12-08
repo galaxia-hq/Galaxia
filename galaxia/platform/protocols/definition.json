@@ -17,7 +17,7 @@
     "1.13": "tools with no response and apps for every agent (DESIGN.md, step 37, 37.1): a tool's `respond` false -- no app answers it: the platform checks a call's arguments against its input_schema and answers its `reply` (default \"Done.\") itself, the app learning of each call from the caller's records, so it needs no [backend] or [panel] and takes no `instance`; the manifest's access \"all\" -- every agent, whatever its group or task: its tools offered to and its instructions told to every agent, its on_task never \"join\" -- an app that comes with Galaxia's alone, any other refused at install"
   },
   "frames": "application/vnd.galaxia.frames",
-  "system_capabilities": ["chat", "home", "organize", "layout", "config", "manage_apps", "notifications", "contributions"],
+  "system_capabilities": ["chat", "home", "organize", "regroup", "layout", "config", "manage_apps", "notifications", "contributions"],
   "errors": {
     "refused": {
       "status": 403,
@@ -1485,9 +1485,9 @@
       "where": "both",
       "params": {"to": "string", "items?": "array", "plan?": "boolean", "from_group?": "string"},
       "returns": "object",
-      "capability": "organize",
+      "capability": "regroup",
       "stream": false,
-      "doc": "(step 35) actors (channels) and app windows (\"app:<id>\") put in group `to` -- the agent layer's move from the group each is in, each kept where it is filed -- or, `to` \"self:\", each actor on its own where it is -> {regrouped: {to, actors, apps}}, with the list's tree after it: {nodes, items, now}. `plan`: what it would do, to ask first: {plans: [{from, actors, ...}]}. Or `from_group` in place of `items`: every actor and app window of that group put in `to` -- the merge: it gone (its actors' history kept), nothing in the list moved; its coordinator agent over the group `to`'s where `to` has none, else closed -> {merged: {group, actors, apps, joined, from, crew?}} and the tree; `plan`: {merge: {from, to, actors, before, apps, crew?}}"
+      "doc": "(step 35) actors (channels) and app windows (\"app:<id>\") put in group `to` -- the agent layer's move from the group each is in, each kept where it is filed -- or, `to` \"self:\", each actor on its own where it is -> {regrouped: {to, actors, apps}}, with the list's tree after it: {nodes, items, now}. `plan`: what it would do, to ask first: {plans: [{from, actors, ...}]}. Or `from_group` in place of `items` (capability `organize` too, besides `regroup`): every actor and app window of that group put in `to` -- the merge: it gone (its actors' history kept), nothing in the list moved; its coordinator agent over the group `to`'s where `to` has none, else closed -> {merged: {group, actors, apps, joined, from, crew?}} and the tree; `plan`: {merge: {from, to, actors, before, apps, crew?}}"
     },
     "apps.open": {
       "where": "both",

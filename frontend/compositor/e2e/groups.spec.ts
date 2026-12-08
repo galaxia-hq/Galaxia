@@ -4,8 +4,8 @@
 // that starts things in another group is filed there at once, keeping its group, said under its name (`.row-group`)
 // where it differs from what starts there; one dragged onto the list's head, filed at the list's top, the same; an actor
 // on its own wherever it is filed, "On its own". A folder dragged onto another, or onto the head, goes whole: what is in
-// it keeps its group, an app's pane as it was. Groups change only by "Group…" (an actor's, tree.regroup; a folder's,
-// tree.set_group) and in Manage groups (groups-merge.spec.ts). With a database per gatherer, the list's head has no "+"
+// it keeps its group, an app's pane as it was. Groups change only in an agent's Chat Details (its Group row,
+// tree.regroup) and in Manage groups (a folder's setting, tree.set_group; a merge: groups-merge.spec.ts). With a database per gatherer, the list's head has no "+"
 // for an actor on its own; on the home's one database, one on its own closed at the list's top is in the top's closed
 // line.
 import type { Locator, Page } from "@playwright/test";

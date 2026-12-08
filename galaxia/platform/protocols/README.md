@@ -46,7 +46,7 @@ its copy of the data with it). Its tests: `tests/test_interface.py` (the vectors
 | `protocol` | `"<major>.<minor>"`. Within a major only additions: a call, an optional parameter, a handler, a key of an answer. Each minor is recorded as it was released, `tests/galaxia_schema/<v>.json` (the public contract as `schema()` makes it), and `test_galaxia_versions` holds the definition to every record of its major |
 | `added` | what each minor added, in words |
 | `frames` | the media type of a stream of frames (below) |
-| `system_capabilities` | the system tier's capabilities: `chat` (an agent's pane), and the shell's -- `home`, `organize`, `layout`, `config`, `manage_apps`, `notifications` |
+| `system_capabilities` | the system tier's capabilities: `chat` (an agent's pane), and the shell's -- `home`, `organize`, `regroup`, `layout`, `config`, `manage_apps`, `notifications`, `contributions` |
 | `errors` | the error kinds (below), each with the HTTP status a panel's request is answered with |
 | `calls` | the public contract's calls, by name `<part>.<what>` |
 | `handlers` | the public contract's handlers: what Galaxia asks of an app, which the app registers |
@@ -78,6 +78,9 @@ pictures and paths of its messages), `history.*`;
 records), the apps found and open (`apps.list`), what the user looked at (`home.seen`) -- each actor's latest
 turn, the Monitor's cards, is the Monitor's backend's own, of `agents.events` (`home.monitor` until step 15); `organize` -- actors started (`agents.create`, `agents.coordinator`) and saved (`agents.save`),
 `groups.*`, `folders.*`, `tasks.*`, apps opened, started, renamed, put to sleep and closed (`apps.open` ... `apps.sleep`);
+`regroup` (step 35) -- `tree.regroup` alone: actors and app windows moved from one group to another -- Chat's Details and
+Manage groups', split from `organize` so Chat, which draws what agents write, is given no other change of the list; a
+group merged whole into another (`tree.regroup`'s `from_group`) needs `organize` too (Manage groups');
 `layout` -- what the page shows (`layout.watch`, `show`, `close`), what it follows of a change of groups made elsewhere
 (`layout.follow`: Groups'), the new tab a new_tab slot's panel draws, what is typed on it and where this browser starts
 things (`layout.new_tab`, `layout.set_draft`, `layout.set_start`: the Launcher's, the start pick the Sidebar's too), and
@@ -333,10 +336,10 @@ no schema says:
   new ones; a setting's `default`: `""`, false, or a choice's first.
 - `galaxia`, the protocol version it needs: a Galaxia of another major, or of an older minor, can't run it (refused at
   install, found broken), saying which.
-- `chat`, `home`, `organize`, `layout`, `config`, `manage_apps`, `notifications`, `contributions` -- the system tier's:
-  only a first party app may ask one (installing refuses any other); so with a `[panel] slot` of the screen's own (1.4:
-  anything but `panel`) -- among them `agent`, every agent's pane: a panel for each, bound to no instance, its agent
-  told by the page (`ui.pane`), which one app has.
+- `chat`, `home`, `organize`, `regroup`, `layout`, `config`, `manage_apps`, `notifications`, `contributions` -- the
+  system tier's: only a first party app may ask one (installing refuses any other); so with a `[panel] slot` of the
+  screen's own (1.4: anything but `panel`) -- among them `agent`, every agent's pane: a panel for each, bound to no
+  instance, its agent told by the page (`ui.pane`), which one app has.
 - (1.13) Access `"all"`: an app for every agent, whatever its group or task -- its tools offered to, and its
   instructions told to, every agent (Chat: how it shows an agent's replies, and `chat_say`). Only a first party app may
   be one: installing refuses any other.

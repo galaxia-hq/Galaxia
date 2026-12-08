@@ -6,9 +6,9 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
-import { homeOf, noFolders, treeOf } from "./folder-tree";
+import { groupFolder, homeOf, noFolders, treeOf } from "./folder-tree";
 import { listCalls, PASS } from "./list-calls";
-import { groupsCalls, groupsHome, manage, mgRow, question } from "./manage";
+import { closeManage, groupsCalls, groupsHome, manage, mgRow, panel, question } from "./manage";
 import { side } from "./sidebar";
 
 const LAB = "lab";
@@ -140,3 +140,22 @@ for (const [crew, said] of [
     await expect(question(page)).toBeHidden();
     expect(calls).toEqual([{ call: "tree.regroup", to: LAB, from_group: GATHERER, plan: true }]);
   });
+
+test("(step 35) Manage groups' Folders: the list's top's group read only; a folder's setting changed at once, no one moved", async ({
+  page,
+}) => {
+  await withLab(page);
+  const own = await groupFolder(page); // (demo's folder, its setting demo's)
+  const asked = await groupsCalls(page);
+  await open(page);
+  await manage(page);
+  const part = panel(page).locator(".mg-folders-part");
+  await expect(part.locator(".mg-row.top b")).toHaveText("The list's top");
+  await expect(part.locator(".mg-row.top select")).toHaveCount(0);
+  const setting = part.locator(`.mg-row.folder[data-key="f:${own}"] select.mg-setting`);
+  await expect(setting).toHaveValue(GATHERER);
+  await setting.selectOption(LAB);
+  await expect.poll(() => asked).toEqual([{ call: "tree.set_group", node: `folder:${own}`, group: LAB }]);
+  await expect(question(page)).toHaveCount(0); // (no one moves: nothing asked)
+  await closeManage(page);
+});

@@ -1276,6 +1276,186 @@
       "call": "commands.run",
       "args": {"app": "notes", "command": "tidy", "target": {"point": "palette"}},
       "result": "refused"
+    },
+    {
+      "about": "(step 35) regroup's: actors moved to another group, first party asking regroup alone",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"regroup": true}},
+      "first_party": true,
+      "side": "panel",
+      "attached": [],
+      "call": "tree.regroup",
+      "args": {"to": "lab", "items": ["c1", "app:n1"]},
+      "result": "allowed"
+    },
+    {
+      "about": "(step 35) regroup's: its plan asked first",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"regroup": true}},
+      "first_party": true,
+      "side": "panel",
+      "attached": [],
+      "call": "tree.regroup",
+      "args": {"to": "lab", "items": ["c1"], "plan": true},
+      "result": "allowed"
+    },
+    {
+      "about": "(step 35) regroup alone: no group merged into another (from_group: organize's too)",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"regroup": true}},
+      "first_party": true,
+      "side": "panel",
+      "attached": [],
+      "call": "tree.regroup",
+      "args": {"to": "lab", "from_group": "demo"},
+      "result": "refused"
+    },
+    {
+      "about": "(step 35) a group merged into another (from_group), first party asking regroup and organize (Groups')",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"organize": true, "regroup": true}},
+      "first_party": true,
+      "side": "panel",
+      "attached": [],
+      "call": "tree.regroup",
+      "args": {"to": "lab", "from_group": "demo"},
+      "result": "allowed"
+    },
+    {
+      "about": "(step 35) Chat's capabilities: no group merged (from_group), its plan neither",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"chat": true, "notifications": true, "contributions": true, "regroup": true}},
+      "first_party": true,
+      "side": "panel",
+      "attached": [],
+      "call": "tree.regroup",
+      "args": {"to": "lab", "from_group": "demo", "plan": true},
+      "result": "refused"
+    },
+    {
+      "about": "(step 35) regroup's, from the backend too",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"regroup": true}},
+      "first_party": true,
+      "side": "backend",
+      "attached": [],
+      "call": "tree.regroup",
+      "args": {"to": "self:", "items": ["c1"]},
+      "result": "allowed"
+    },
+    {
+      "about": "(step 35) regroup alone: no refile (tree.move, organize's)",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"regroup": true}},
+      "first_party": true,
+      "side": "panel",
+      "attached": [],
+      "call": "tree.move",
+      "args": {"to": "all", "group": "g", "items": ["c1"]},
+      "result": "refused"
+    },
+    {
+      "about": "(step 35) regroup alone: no folder's group set (tree.set_group, organize's)",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"regroup": true}},
+      "first_party": true,
+      "side": "panel",
+      "attached": [],
+      "call": "tree.set_group",
+      "args": {"node": "folder:1", "group": "lab", "move": true},
+      "result": "refused"
+    },
+    {
+      "about": "(step 35) regroup alone: no folder or group made (tree.make, organize's)",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"regroup": true}},
+      "first_party": true,
+      "side": "panel",
+      "attached": [],
+      "call": "tree.make",
+      "args": {"name": "x", "kind": "group"},
+      "result": "refused"
+    },
+    {
+      "about": "(step 35) regroup alone: nothing renamed (tree.rename, organize's)",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"regroup": true}},
+      "first_party": true,
+      "side": "panel",
+      "attached": [],
+      "call": "tree.rename",
+      "args": {"node": "folder:1", "name": "x"},
+      "result": "refused"
+    },
+    {
+      "about": "(step 35) regroup alone: no actor started (agents.create, organize's)",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"regroup": true}},
+      "first_party": true,
+      "side": "panel",
+      "attached": [],
+      "call": "agents.create",
+      "args": {"group": "g"},
+      "result": "refused"
+    },
+    {
+      "about": "(step 35) regroup alone: no app opened (apps.open, organize's)",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"regroup": true}},
+      "first_party": true,
+      "side": "panel",
+      "attached": [],
+      "call": "apps.open",
+      "args": {"app": "notes", "group": "g"},
+      "result": "refused"
+    },
+    {
+      "about": "(step 35) Chat's capabilities: a regroup",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"chat": true, "notifications": true, "contributions": true, "regroup": true}},
+      "first_party": true,
+      "side": "panel",
+      "attached": [],
+      "call": "tree.regroup",
+      "args": {"to": "lab", "items": ["c1"]},
+      "result": "allowed"
+    },
+    {
+      "about": "(step 35) Chat's capabilities: no folder closed (tree.close, organize's)",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"chat": true, "notifications": true, "contributions": true, "regroup": true}},
+      "first_party": true,
+      "side": "panel",
+      "attached": [],
+      "call": "tree.close",
+      "args": {"node": "folder:1"},
+      "result": "refused"
+    },
+    {
+      "about": "(step 35) organize alone no longer regroups",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"organize": true}},
+      "first_party": true,
+      "side": "panel",
+      "attached": [],
+      "call": "tree.regroup",
+      "args": {"to": "lab", "items": ["c1"]},
+      "result": "refused"
+    },
+    {
+      "about": "(step 35) organize alone no longer merges a group",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"organize": true}},
+      "first_party": true,
+      "side": "panel",
+      "attached": [],
+      "call": "tree.regroup",
+      "args": {"to": "lab", "from_group": "demo"},
+      "result": "refused"
+    },
+    {
+      "about": "(step 35) regroup's, by an app not first party asking it",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"regroup": true}},
+      "first_party": false,
+      "side": "panel",
+      "attached": [],
+      "call": "tree.regroup",
+      "args": {"to": "lab", "items": ["c1"]},
+      "result": "refused"
+    },
+    {
+      "about": "(step 35) regroup's: a string where a string is taken",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"regroup": true}},
+      "first_party": true,
+      "side": "panel",
+      "attached": [],
+      "call": "tree.regroup",
+      "args": {"to": 3, "items": ["c1"]},
+      "result": "invalid"
     }
   ],
   "install": [
@@ -1361,6 +1541,18 @@
       "about": "(1.13) an app every agent of its group may use, not first party",
       "manifest": {"name": "probe", "label": "Probe", "access": "group"},
       "first_party": false,
+      "result": "allowed"
+    },
+    {
+      "about": "(step 35) an app not first party asking regroup",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"regroup": true}},
+      "first_party": false,
+      "result": "refused"
+    },
+    {
+      "about": "(step 35) a first party app asking regroup",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"regroup": true}},
+      "first_party": true,
       "result": "allowed"
     }
   ]

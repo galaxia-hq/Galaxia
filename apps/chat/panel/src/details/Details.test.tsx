@@ -6,6 +6,7 @@ import { queryClient } from "../core/api/query";
 import {
   actorOf,
   buildOf,
+  gathererOf,
   contextOf,
   fakeGalaxia,
   harnessInfoOf,
@@ -339,6 +340,134 @@ describe("the agent's own section (step 25.4)", () => {
     act(() => void box()!.querySelector("input")!.dispatchEvent(esc));
     expect(esc.defaultPrevented).toBe(true); // (the picker shut, not Details)
     expect(box()).toBeNull();
+  });
+
+  // (step 35) its group: the row, Change…'s choices each saying what changes and when, asked once, then the host's
+  // regroup; a refusal said in the box, which stays; none for a coordinator agent, nor in a snapshot
+  const groupsHome = () =>
+    homeOf({
+      gatherers: [
+        gathererOf("demo", {
+          title: "Demo",
+          agents: [
+            actorOf("c1"),
+            actorOf("c2"),
+            actorOf("c3", { status: "closed" }),
+            actorOf("k1", { role: "coordinator" }),
+          ],
+        } as never),
+        gathererOf("lab", { agents: [actorOf("l1"), actorOf("l2")] }),
+        gathererOf("self:s1", { alone: true, agents: [actorOf("s1")] }),
+      ],
+    });
+  const drawnGroup = (host: Partial<DetailsHost> = {}, over: Partial<DetailsFeed> = {}) => {
+    const f = feed({ home: groupsHome(), info: actorOf("c1", { name: { text: "Parser" } as never }), ...over });
+    detailsShown([f.key]);
+    const node = drawDetails(f, { showView: vi.fn(), ...host });
+    document.body.append(node);
+    return node;
+  };
+  const groupRow = (node: HTMLElement) => node.querySelector<HTMLElement>(".agent-own .own-row.group");
+
+  it("(step 35) says its group and who else is in it; Change… lists the others and on its own, each saying what changes", () => {
+    const node = drawnGroup({ regroup: vi.fn() });
+    const row = groupRow(node)!;
+    expect(row.querySelector(".lbl")!.textContent).toBe("Group");
+    expect(row.querySelector(".nm")!.textContent).toBe("Demo");
+    expect(row.querySelector(".via")!.textContent).toBe("with 1 actor"); // (c2: not itself, the closed, the coordinator)
+    fireEvent.click(row.querySelector("button.change")!);
+    const box = node.querySelector<HTMLElement>(".group-box")!;
+    const choices = [...box.querySelectorAll<HTMLButtonElement>("button[data-to]")];
+    expect(choices.map((b) => b.dataset.to)).toEqual(["lab", "self:"]);
+    expect(choices.map((b) => b.textContent)).toEqual(["lab2 actors", "On its ownno one"]);
+    expect(choices[0].title).toBe(
+      "It shares context with lab's 2 actors, no longer Demo's, from its next call: its context is rebuilt then. " +
+        "It stays where it is filed in the list.",
+    );
+    expect(choices[1].title).toMatch(/^It shares context with no one from its next call/);
+    fireEvent.click(row.querySelector("button.change")!); // pressed again: shut (the panel keeps its state by its key)
+    expect(node.querySelector(".group-box")).toBeNull();
+  });
+
+  it("(step 35) a pick asks once, then the host regroups it; Cancel goes back to the choices", async () => {
+    let done: (v?: unknown) => void = () => {};
+    const regroup = vi.fn(() => new Promise((ok) => (done = ok)));
+    const node = drawnGroup({ regroup });
+    fireEvent.click(groupRow(node)!.querySelector("button.change")!);
+    const box = () => node.querySelector<HTMLElement>(".group-box");
+    fireEvent.click(box()!.querySelector('button[data-to="lab"]')!);
+    expect(box()!.querySelector(".head")!.textContent).toBe("Put Parser in lab?");
+    expect(box()!.querySelector(".said")!.textContent).toMatch(/^It shares context with lab's 2 actors/);
+    expect(regroup).not.toHaveBeenCalled(); // (asked first)
+    fireEvent.click(box()!.querySelector<HTMLButtonElement>("button:not(.primary)")!); // Cancel
+    expect(box()!.querySelectorAll("button[data-to]")).toHaveLength(2);
+    fireEvent.click(box()!.querySelector('button[data-to="self:"]')!);
+    const put = box()!.querySelector<HTMLButtonElement>("button.primary")!;
+    expect(put.textContent).toBe("Put it on its own");
+    fireEvent.click(put);
+    expect(regroup).toHaveBeenCalledWith("self:");
+    expect(put.textContent).toBe("Changing…");
+    await act(async () => done());
+    expect(box()).toBeNull();
+  });
+
+  it("(step 35) a refusal is said in the box, which stays, its button there to press again; Esc shuts it", async () => {
+    const regroup = vi.fn(() => Promise.reject(new Error("in no group: c1")));
+    const node = drawnGroup({ regroup });
+    fireEvent.click(groupRow(node)!.querySelector("button.change")!);
+    const box = () => node.querySelector<HTMLElement>(".group-box");
+    fireEvent.click(box()!.querySelector('button[data-to="lab"]')!);
+    await act(async () => {
+      fireEvent.click(box()!.querySelector("button.primary")!);
+    });
+    expect(box()!.querySelector("[role=alert]")!.textContent).toBe("Not changed: in no group: c1");
+    expect(box()!.querySelector<HTMLButtonElement>("button.primary")!.disabled).toBe(false);
+    const esc = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    act(() => void box()!.querySelector("button")!.dispatchEvent(esc));
+    expect(esc.defaultPrevented).toBe(true); // (the box shut, not Details)
+    expect(box()).toBeNull();
+  });
+
+  it("(step 35) reads the pane's actors as they come (ui.all_actors): statuses as the list says them, groups of one by name", () => {
+    const home = homeOf({
+      gatherers: [
+        gathererOf("demo", {
+          agents: [
+            actorOf("c1"),
+            actorOf("c2", { status: ["closed", "Closed"] as never }),
+            actorOf("c4", { status: ["idle", "Idle"] as never }),
+          ],
+        }),
+        gathererOf("lab", { agents: [actorOf("l1")] }),
+        gathererOf("self:s1", { agents: [actorOf("s1")] }), // (no `alone`: its name says it)
+      ],
+    });
+    const node = drawnGroup({ regroup: vi.fn() }, { home });
+    expect(groupRow(node)!.querySelector(".via")!.textContent).toBe("with 1 actor"); // (c4: not c2, closed)
+    fireEvent.click(groupRow(node)!.querySelector("button.change")!);
+    expect(
+      [...node.querySelectorAll<HTMLButtonElement>(".group-box button[data-to]")].map((b) => b.dataset.to),
+    ).toEqual(["lab", "self:"]);
+    fireEvent.click(groupRow(node)!.querySelector("button.change")!);
+  });
+
+  it("(step 35) an agent on its own says so, and is offered every group; none for a coordinator, nor in a snapshot", () => {
+    const alone = drawnGroup({ regroup: vi.fn() }, { key: key("self:s1", "s1"), info: actorOf("s1") });
+    const row = groupRow(alone)!;
+    expect(row.querySelector(".nm")!.textContent).toBe("On its own");
+    expect(row.querySelector(".via")).toBeNull();
+    fireEvent.click(row.querySelector("button.change")!);
+    expect(
+      [...alone.querySelectorAll<HTMLButtonElement>(".group-box button[data-to]")].map((b) => b.dataset.to),
+    ).toEqual(["demo", "lab"]);
+    fireEvent.click(row.querySelector("button.change")!);
+    alone.remove();
+    const crew = drawnGroup({ regroup: vi.fn() }, { info: actorOf("c1", { role: "coordinator" }) });
+    expect(groupRow(crew)).toBeNull();
+    crew.remove();
+    expect(groupRow(drawnGroup({ regroup: vi.fn() }, { snapshot: true }))).toBeNull();
+    // no regroup given (a page that offers none): the row, no Change…
+    expect(groupRow(drawnGroup())!.querySelector("button.change")).toBeNull();
   });
 
   it("lists the other apps given to it: one with a panel shown by a click, one with none only listed", () => {

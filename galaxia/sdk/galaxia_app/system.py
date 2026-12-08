@@ -1123,11 +1123,11 @@ class SystemTree(parts.Part):
         """(step 35) actors (channels) and app windows ("app:<id>") put in group `to` -- the agent layer's move from
         the group each is in, each kept where it is filed -- or, `to` "self:", each actor on its own where it is
         -> {regrouped: {to, actors, apps}}, with the list's tree after it: {nodes, items, now}. `plan`: what it
-        would do, to ask first: {plans: [{from, actors, ...}]}. Or `from_group` in place of `items`: every actor
-        and app window of that group put in `to` -- the merge: it gone (its actors' history kept), nothing in the
-        list moved; its coordinator agent over the group `to`'s where `to` has none, else closed -> {merged:
-        {group, actors, apps, joined, from, crew?}} and the tree; `plan`: {merge: {from, to, actors, before, apps,
-        crew?}} (capability `organize`)"""
+        would do, to ask first: {plans: [{from, actors, ...}]}. Or `from_group` in place of `items` (capability
+        `organize` too, besides `regroup`): every actor and app window of that group put in `to` -- the merge: it
+        gone (its actors' history kept), nothing in the list moved; its coordinator agent over the group `to`'s
+        where `to` has none, else closed -> {merged: {group, actors, apps, joined, from, crew?}} and the tree;
+        `plan`: {merge: {from, to, actors, before, apps, crew?}} (capability `regroup`)"""
         return self._call("tree.regroup", {"to": to, "items": items, "plan": plan, "from_group": from_group})
 
 

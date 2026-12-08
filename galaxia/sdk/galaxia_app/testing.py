@@ -34,7 +34,7 @@ What it records, as the app made each call:
 The system tier's calls (definition.SYSTEM: a first party app's -- here, one whose folder is in one
 GALAXIA_FIRST_PARTY_APPS names -- asking `chat`, an agent's pane): agents.view tells each channel's `views` (set_view tells it again) and, asked, `details`; agents.terminal plays
 `terminals` (set_terminal, print_to, exit_terminal), what is typed and resized kept in `typed`, `resized`;
-agents.upload keeps the file in data.home's galaxia/uploads (as Galaxia does). The shell's (`home`, `organize`, `layout`,
+agents.upload keeps the file in data.home's galaxia/uploads (as Galaxia does). The shell's (`home`, `organize`, `regroup`, `layout`,
 `config`, `manage_apps`, `notifications`: the Sidebar's, Settings', ...): home.read answers `home_data` (the home, as
 the platform lists it: an empty one by default) and home.watch tells it whole, {home, v} -- each `set_home` a new one,
 told whole again (a real platform tells its changes after the first: the fake never does) -- `topics` keeping those

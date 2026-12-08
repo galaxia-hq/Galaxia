@@ -30,8 +30,8 @@ workspace, on the workspace's packages alone (@galaxia/kit, ui, tokens, protocol
 them out of its menus of apps and its list's rows (the listing's `first_party`), and agents are told of one only if it
 gives them something (a tool, instructions: tool_gateway.py's `on`). What sets them apart is where they are, nothing in them: an app read from its folder here is *first party*
 (the installer's `finding.SHIPPED` and `first_party`, which galaxia_interface's `capabilities.first_party` decides), the only
-kind that may ask a capability of the system tier (`chat`, `home`, `organize`, `layout`, `config`, `manage_apps`,
-`notifications`, `contributions`) -- versioned with Galaxia itself, so built and tested in this repository -- or draw in
+kind that may ask a capability of the system tier (`chat`, `home`, `organize`, `regroup`, `layout`, `config`,
+`manage_apps`, `notifications`, `contributions`) -- versioned with Galaxia itself, so built and tested in this repository -- or draw in
 one of the screen's own places, its `[panel] slot` (`side`, `overlay`, `corner`, `new_tab`, `agent`: every agent's
 pane, Chat's). Every home has them (the installer's `finding.SHIPPED`, on its search path), and none can be
 uninstalled; those of the screen's own places are kept out of what the reader opens and what agents are given (the app

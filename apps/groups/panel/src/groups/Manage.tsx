@@ -2,15 +2,18 @@
 // focus kept in the one on top while it is open, a press outside closing it, Esc closing the one on top -- Esc while a
 // name is typed closes that box, not the panel; while a change is under way, nothing closes. Every Esc Groups takes is
 // its own (prevented): what is left of it, none, goes on to the page. Manage groups (model/rows.ts's rows; step 35: the
-// groups alone, no tree): each group, its counts, Rename and "Merge into…"; a new group made at its head. The question:
-// the group removed, who joins whom, who rebuilds its context, that nothing moves in the list; Cancel, and the button
-// that does it. What each does is ask.ts's.
+// groups alone, no tree): each group, its counts, Rename and "Merge into…"; a new group made at its head. Then its
+// Folders (model/folders.ts): the list's top's group, read only, and each folder's -- what its "+" starts in -- changed in
+// place, and "Put everything in it in…" (asked first). The question: the group removed (a merge), or who joins whom
+// (a folder's everything), who rebuilds its context, that nothing moves in the list; Cancel, and the button that does it.
+// What each does is ask.ts's.
 import * as D from "@radix-ui/react-dialog";
 import { StrokeIcon } from "@galaxia/ui/Icon";
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import * as A from "./ask";
 import { CTX } from "./ctx";
 import { host } from "./host";
+import * as F from "./model/folders";
 import * as H from "./model/home";
 import { buildManage, type MgGroupRow, type MgRow } from "./model/rows";
 import type { Gatherer } from "./model/types";
@@ -23,6 +26,10 @@ const ICONS = {
   // a group (the page's own: two side by side), not a folder: where things are filed is the list's
   group:
     "M5.75 3.5a1.75 1.75 0 1 1 0 3.5a1.75 1.75 0 1 1 0-3.5zM10.25 3.5a1.75 1.75 0 1 1 0 3.5a1.75 1.75 0 1 1 0-3.5zM2.5 12.5c0-1.9 1.4-3.25 3.25-3.25S9 10.6 9 12.5M7 12.5c0-1.9 1.4-3.25 3.25-3.25s3.25 1.35 3.25 3.25",
+  // a folder of the list (the page's own): where things are filed
+  folder: "M1.75 4a1 1 0 0 1 1-1h3.4l1.5 1.6h5.6a1 1 0 0 1 1 1v6.65a1 1 0 0 1-1 1H2.75a1 1 0 0 1-1-1z",
+  // the list's top (the page's rail root)
+  home: "M2.25 7.25 8 2.5l5.75 4.75M3.75 6v7.25h3.1V9.75h2.3v3.5h3.1V6",
 } as const;
 const Icon = ({ name, size }: { name: keyof typeof ICONS; size: number }) => <StrokeIcon d={ICONS[name]} size={size} />;
 
@@ -192,7 +199,8 @@ function Manage({ rows, naming }: { rows: MgRow[]; naming: S.Naming | null }) {
       <div className="mg-top">
         <p className="mg-say">
           Actors share context only within their group. Where something is filed in the list doesn&apos;t change its
-          group: use &ldquo;Group…&rdquo; on it there. Here, rename a group or merge it into another.
+          group: an agent&apos;s group is changed in its chat&apos;s Details (its ⓘ). Here, rename a group, merge it
+          into another, or set the group each folder starts new actors in.
         </p>
       </div>
       <div className="mg-tree mg-groups" role="list">
@@ -209,6 +217,91 @@ function Manage({ rows, naming }: { rows: MgRow[]; naming: S.Naming | null }) {
           ),
         )}
       </div>
+      <Folders />
+    </div>
+  );
+}
+
+/** (Step 35) The folders' part: what the list's top starts new actors in (the home's start group: read only), then each
+ * folder's, in the list's order -- changed in place -- and "Put everything in it in…", asked first. */
+function Folders() {
+  const [top, ...folders] = F.buildFolders(CTX);
+  const choices = F.settingChoices(CTX);
+  return (
+    <section className="mg-part mg-folders-part" aria-label="Folders">
+      <h4 className="mg-head">Folders</h4>
+      <p className="mg-say">
+        What each folder&apos;s &ldquo;+&rdquo; starts new actors and apps in. Changing it moves no one; &ldquo;Put
+        everything in it in…&rdquo; moves what is filed in it, asked first.
+      </p>
+      <div className="mg-tree mg-folders" role="list">
+        <div className="mg-row top" data-key={top.key} role="listitem">
+          <span className="mg-name">
+            <Icon name="home" size={14} />
+            <b>The list&apos;s top</b>
+            <span className="mg-n">{`starts in ${F.groupSaid(CTX, top.starts)}`}</span>
+          </span>
+          <span className="mg-fixed" title="The home's start group ([start] group in config.toml): set in Settings">
+            the start group
+          </span>
+        </div>
+        {folders.map((r) => (
+          <FolderRow key={r.key} r={r} choices={choices} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** A folder's row: its name (indented by its depth; hidden, said), what its "+" starts in, its setting's drop-down --
+ * each group, on its own, its parent's -- and "Put everything in it in…". */
+function FolderRow({ r, choices }: { r: F.MgFolderRow; choices: { name: string; title: string }[] }) {
+  const puts = F.putChoices(CTX, r.id);
+  const parentSaid = `Its parent's (${F.groupSaid(CTX, r.parent)})`;
+  return (
+    <div className="mg-row folder" data-key={r.key} role="listitem" title={r.path}>
+      <span className="mg-name" style={{ paddingLeft: `${r.depth * 16}px` }}>
+        <Icon name="folder" size={14} />
+        <b>{r.name}</b>
+        {r.hidden ? <span className="mg-n">hidden</span> : null}
+      </span>
+      <select
+        className="mg-setting"
+        aria-label={`What ${r.name} starts new actors in`}
+        title={`What ${r.name}'s "+" starts new actors and apps in: ${F.groupSaid(CTX, r.starts)}${r.own ? "" : " (its parent's)"}`}
+        value={r.own ?? ""}
+        onChange={(ev) => {
+          const v = ev.currentTarget.value;
+          void A.setFolderGroup(r, v === "" ? null : v);
+        }}
+      >
+        <option value="">{parentSaid}</option>
+        {choices.map((c) => (
+          <option key={c.name} value={c.name}>
+            {c.title}
+          </option>
+        ))}
+      </select>
+      <select
+        className="mg-put"
+        aria-label={`Put everything in ${r.name} in a group`}
+        title={
+          puts.length ? `Put everything in ${r.name} in one group` : `Nothing in ${r.name} to put in another group`
+        }
+        disabled={!puts.length}
+        value=""
+        onChange={(ev) => {
+          const to = puts.find((g) => g.name === ev.currentTarget.value);
+          if (to) void A.askPutAll(r, to);
+        }}
+      >
+        <option value="">Put everything in it in…</option>
+        {puts.map((g) => (
+          <option key={g.name} value={g.name}>
+            {H.titleOf(g)}
+          </option>
+        ))}
+      </select>
     </div>
   );
 }

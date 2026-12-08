@@ -78,10 +78,10 @@ dialog.mv-dialog {
   justify-content: flex-end;
   gap: 8px;
 }
-/* MANAGE GROUPS: its dialog -- each group, its folders and actors set in by depth, each with its switch of two at the
-   right */
+/* MANAGE GROUPS: its dialog -- each group, its Rename and "Merge into…"; then the folders set in by depth, each with
+   its two drop-downs at the right (step 35: wide enough for "Its parent's (…)" and "Put everything in it in…") */
 dialog.mg-dialog {
-  width: min(620px, calc(100vw - 32px));
+  width: min(720px, calc(100vw - 32px));
   max-height: min(78vh, 760px);
 }
 /* it and the question a move asks first are Radix's dialogs (Manage.tsx): over the whole page as a
@@ -210,4 +210,42 @@ dialog.mg-dialog {
   padding: 2px 6px;
   font-size: var(--fs-meta);
   color: var(--muted);
+}
+
+/* (step 35) the folders' part: its head, the list's top (read only), each folder's setting and "Put everything in it in…"
+   -- the panel scrolling as one, its groups then its folders, not each list in a box of its own */
+.mg-form:has(.mg-part) {
+  overflow-y: auto;
+}
+.mg-form:has(.mg-part) > *,
+.mg-form:has(.mg-part) .mg-tree {
+  flex: none;
+  overflow: visible;
+}
+.mg-part {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: none;
+  padding-top: 8px;
+  border-top: 1px solid var(--line, rgba(127, 127, 127, 0.25));
+}
+.mg-head {
+  margin: 0;
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+.mg-setting,
+.mg-put {
+  flex: none;
+  max-width: 16em;
+  padding: 2px 6px;
+  font-size: var(--fs-meta);
+  color: var(--muted);
+}
+.mg-fixed {
+  flex: none;
+  font-size: var(--fs-meta);
+  color: var(--muted);
+  font-style: italic;
 }

@@ -10,7 +10,8 @@
 // task's executor (one put in its task: "its task's"), or a Local one at its folder on This Mac, opened at its first
 // command ("not its own yet": an agent started before step 25, or whose machine was removed); Change... gives it its
 // own there. (The home does not say which harnesses have a machine part, so one with none -- Antigravity, OpenCode,
-// Pi -- has the row as well.) The beginning of an agent's settings.
+// Pi -- has the row as well.) (Step 35) Its group, who it shares context with, and Change… (Group.tsx). The beginning of
+// an agent's settings.
 import { useEffect, useRef, useState } from "react";
 import { ExecutorPicker, type ExecutorPicked, type PickerTold } from "@galaxia/ui/ExecutorPicker";
 import { ago } from "@galaxia/ui/format";
@@ -21,6 +22,7 @@ import { StrokeIcon } from "@galaxia/ui/Icon";
 import { failed } from "../core/api/types";
 import { harnessLabel } from "../core/model/harness";
 import { ICONS } from "../core/page/icons";
+import { GroupRow } from "./Group";
 import type { AgentOwn, DetailsFeed, DetailsHost, GivenApp } from "./types";
 
 /** A path's end, where it tells one folder from another (the card's cut). */
@@ -170,6 +172,9 @@ export function AgentSection({ feed, host }: { feed: DetailsFeed; host: DetailsH
         ) : null}
       </div>
       {own ? <ExecutorRow feed={feed} host={host} own={own} /> : null}
+      {info.role === "coordinator" || feed.snapshot ? null : (
+        <GroupRow feed={feed} host={host} name={info.name?.text || "this agent"} />
+      )}
       {apps.length ? (
         <div className="own-apps" role="group" aria-label="Apps given to it">
           <div className="lbl">Apps given to it</div>

@@ -77,4 +77,7 @@ export interface DetailsHost {
   moveExecutor?(machine: string, folder: string): Promise<unknown>;
   /** (step 25.4) an app given to the agent shown: instance `id` of `app`, in its panel */
   openApp?(app: string, id: string): void;
+  /** (step 35) the agent put in group `to` ("self:": on its own), where it is filed still (tree.regroup): rejected with
+   * why not */
+  regroup?(to: string): Promise<unknown>;
 }

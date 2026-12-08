@@ -36,7 +36,6 @@ import {
   toggleFolder,
 } from "./folders";
 import { aloneMenu, aloneOpening } from "./group-moves";
-import { actorGroupMenu, folderGroupLine } from "./group-menus";
 import type { ListHost } from "./host";
 import { L, S, snap } from "./link";
 import { CTX, renderAgents, setHidden, setSaved, toggleFold, togglePick } from "./list";
@@ -98,7 +97,7 @@ export const LIST_HOST: ListHost = {
     aimStart(f ? f.id : null);
   },
   closePops: () => L.panes.closePops(),
-  // a folder's "⋯": a folder made in it, it renamed (F2), hidden, deleted; its group setting (step 35)
+  // a folder's "⋯": a folder made in it, it renamed (F2), hidden, deleted (its group setting: Manage groups', step 35)
   folderMore: (f, crew) => ({
     head: f.name,
     items: [
@@ -110,10 +109,8 @@ export const LIST_HOST: ListHost = {
         text: crew ? "Delete (its coordinator agent closes)" : "Delete",
         run: () => void deleteFolder(f.id),
       },
-      ...(snap() ? [] : folderGroupLine(f)),
     ],
   }),
-  actorGroupMenu: (g, a) => actorGroupMenu(g, a), // (step 35)
   deleteFolder: (id) => void deleteFolder(id),
   reopenFolder: (id) => void reopenFolder(id),
   pressClose: (f) => pressClose(f, "list", renderAgents),

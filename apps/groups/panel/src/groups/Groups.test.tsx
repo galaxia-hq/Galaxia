@@ -134,7 +134,7 @@ describe("Manage groups", () => {
     act(() => openGroups());
     const panel = document.querySelector("dialog.mg-dialog")!;
     expect(panel.querySelector("h3")?.textContent).toBe("Manage groups");
-    expect([...panel.querySelectorAll(".mg-row b")].map((b) => b.textContent)).toEqual(["demo", "lab"]);
+    expect([...panel.querySelectorAll(".mg-groups .mg-row b")].map((b) => b.textContent)).toEqual(["demo", "lab"]);
     expect(row("lab").querySelector(".mg-where")).toBeNull(); // (step 35: a group has no place in the list)
     expect([...row("demo").querySelectorAll("select.mg-merge option")].map((o) => o.textContent)).toEqual([
       "Merge into…",
@@ -143,6 +143,74 @@ describe("Manage groups", () => {
     expect(panel.querySelector(".mg-switch, .mg-fold, [draggable]")).toBeNull(); // no tree, no switches, no drags
     act(() => p.setHome({ ...HOME, gatherers: [demo, { ...lab, title: "The lab" }, lone] }));
     expect(row("The lab")).toBeTruthy();
+  });
+
+  it("(step 35) its folders: the list's top's group, read only; each folder's setting and what it could put in a group", () => {
+    playHost(HOME);
+    render(<Groups />);
+    act(() => openGroups());
+    const part = document.querySelector<HTMLElement>(".mg-folders-part")!;
+    const rows = [...part.querySelectorAll<HTMLElement>(".mg-row")];
+    expect(rows.map((r) => r.querySelector("b")!.textContent)).toEqual(["The list's top", "Work"]);
+    expect(rows[0].querySelector(".mg-n")!.textContent).toBe("starts in default");
+    expect(rows[0].querySelector("select")).toBeNull(); // (the home's start group: set in Settings)
+    const setting = rows[1].querySelector<HTMLSelectElement>("select.mg-setting")!;
+    expect(setting.value).toBe("demo");
+    expect([...setting.options].map((o) => o.textContent)).toEqual([
+      "Its parent's (default)",
+      "demo",
+      "lab",
+      "On its own",
+    ]);
+    // each group something in it would move into: lab's Lab one into demo, demo's Parser into lab
+    expect([...rows[1].querySelectorAll("select.mg-put option")].map((o) => o.textContent)).toEqual([
+      "Put everything in it in…",
+      "demo",
+      "lab",
+    ]);
+  });
+
+  it("(step 35) a folder's setting changed at once (tree.set_group), moving no one; its parent's again with none", async () => {
+    const p = playHost(HOME);
+    render(<Groups />);
+    act(() => openGroups());
+    const setting = () => row("Work").querySelector<HTMLSelectElement>("select.mg-setting")!;
+    fireEvent.change(setting(), { target: { value: "lab" } });
+    await flush();
+    expect(p.made).toEqual([{ call: "tree.set_group", args: ["folder:5", { group: "lab" }] }]);
+    expect(p.said).toEqual(["What starts in Work goes into lab"]);
+    expect(question()).toBeNull(); // (no one moves: nothing asked)
+    fireEvent.change(setting(), { target: { value: "" } });
+    await flush();
+    expect(p.made.at(-1)).toEqual({ call: "tree.set_group", args: ["folder:5", { group: "" }] });
+    expect(p.said.at(-1)).toBe("What starts in Work goes into default");
+  });
+
+  it("(step 35) everything in a folder put in a group: its plan asked, the question, then the move; the page follows", async () => {
+    const p = playHost(HOME, {
+      "tree.set_group": (_node: unknown, o: { plan?: boolean }) =>
+        o.plan ? { plans: [{ from: "demo", to: "lab", actors: ["d1"] }] } : { set: {}, moved: ["d1"] },
+    });
+    render(<Groups />);
+    act(() => openGroups());
+    fireEvent.change(row("Work").querySelector("select.mg-put")!, { target: { value: "lab" } });
+    await flush();
+    expect(p.made).toEqual([{ call: "tree.set_group", args: ["folder:5", { group: "lab", move: true, plan: true }] }]);
+    expect(question()?.querySelector("h3")?.textContent).toBe("Put everything in Work in lab?");
+    const lines = [...question()!.querySelectorAll(".mv-line")].map((l) => l.textContent);
+    expect(lines).toEqual([
+      "Its 1 actor (from demo) joins lab and shares context with its 1 actor from its next call; its context is rebuilt then.",
+      "Nothing moves in the list: each actor and app stays where it is filed.",
+      "What starts in Work goes into lab from now on.",
+    ]);
+    const go = question()!.querySelector<HTMLButtonElement>("button[type=submit]")!;
+    expect(go.textContent).toBe("Put them in lab");
+    fireEvent.submit(question()!.querySelector("form")!);
+    await flush();
+    expect(p.made.at(-1)).toEqual({ call: "tree.set_group", args: ["folder:5", { group: "lab", move: true }] });
+    expect(p.follows).toEqual([{ to: "lab", actors: ["d1"], apps: [] }]);
+    expect(p.said).toEqual(["Everything in Work is in lab"]);
+    expect(question()).toBeNull();
   });
 
   it("asks before a merge, its plan worked out first, then merges through tree.regroup and the page follows", async () => {

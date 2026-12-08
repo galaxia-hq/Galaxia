@@ -4,9 +4,11 @@
 // with the server's plan (tree.regroup's `from_group`, `plan`); then made, and followed by the page (the host's follow:
 // its panes and panels showing what moved shown in their new group). A new group, and a group's title,
 // named in place, made at once (tree.make, tree.rename): no one's context changes. Where an actor or a folder is filed,
-// and its group, are the list's ("Group…" there: tree.regroup, tree.set_group).
+// and an agent's group is changed in its Chat's Details; a folder's group setting -- what its "+" starts in -- here
+// (setFolderGroup), and everything in a folder put in one group, asked first (askPutAll: tree.set_group's `move`).
 import { host, type Follow } from "./host";
 import { CTX } from "./ctx";
+import * as F from "./model/folders";
 import * as H from "./model/home";
 import * as W from "./model/words";
 import type { Gatherer } from "./model/types";
@@ -107,6 +109,53 @@ export async function askMergeInto(from: Gatherer, to: Gatherer): Promise<void> 
       apps: m.apps || [],
       joined: m.joined || {},
       said: `${H.titleOf(from)} is merged into ${H.titleOf(to)}`,
+    };
+  });
+  askDraw({ ...shown, go });
+}
+
+// ---------------------------------------------------------------- a folder's group setting (step 35)
+
+/** Folder `f`'s setting changed (tree.set_group): what starts in it from now on goes into `to` (ALONE: on its own;
+ * null: its parent's) -- no one moves, so made at once, no question. */
+export function setFolderGroup(f: Pick<F.MgFolderRow, "node" | "name" | "parent">, to: string | null): void {
+  void now(async () => {
+    await calls().tree.setGroup(f.node, { group: to ?? "" });
+    return { said: `What starts in ${f.name} goes into ${F.groupSaid(CTX, to ?? f.parent)}` };
+  }, "Not changed");
+}
+
+/** "Put everything in `f` in `to`" (tree.set_group's `move`): the plan asked, the question -- who joins `to` from which
+ * groups, that nothing moves in the list, what starts in it from then on -- then made, the page following what moved. */
+export async function askPutAll(f: Pick<F.MgFolderRow, "node" | "name">, to: Gatherer): Promise<void> {
+  const title = `Put everything in ${f.name} in ${H.titleOf(to)}?`;
+  askOpen("Everything in a folder put in one group");
+  askDraw({ title, note: "Working out what moves…" });
+  let plan: F.PutPlan;
+  try {
+    plan = (await calls().tree.setGroup(f.node, { group: to.name, move: true, plan: true })) as unknown as F.PutPlan;
+  } catch (err) {
+    askDraw({ title, note: `Can't put them in ${H.titleOf(to)}: ${why(err)}` });
+    return;
+  }
+  if (!plan.plans?.length) {
+    askDraw({ title, note: `Everything in ${f.name} is in ${H.titleOf(to)} already.` });
+    return;
+  }
+  const shown: Shown = {
+    title,
+    lines: F.putAllLines(WORDS, f, to, plan),
+    names: F.putNames(CTX, plan),
+    goLabel: `Put them in ${H.titleOf(to)}`,
+  };
+  const go = goOf(shown, "Moving…", "Not moved", async () => {
+    const got = (await calls().tree.setGroup(f.node, { group: to.name, move: true })) as { moved?: string[] };
+    const moved = got.moved || [];
+    return {
+      to: to.name,
+      actors: moved.filter((i) => !i.startsWith("app:")),
+      apps: moved.filter((i) => i.startsWith("app:")).map((i) => i.slice("app:".length)),
+      said: `Everything in ${f.name} is in ${H.titleOf(to)}`,
     };
   });
   askDraw({ ...shown, go });
