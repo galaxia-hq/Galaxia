@@ -333,6 +333,26 @@ def checkout_of(folder: str) -> Optional[str]:
 COMMIT_FILE = ".galaxia-commit"
 
 
+def order_of(repo: str, ours: str, theirs: str) -> Optional[str]:
+    """(step 34) How commit `ours` stands to `theirs` in checkout `repo`'s history: "newer" (theirs comes before it),
+    "older" (it comes before theirs), "apart" (neither before the other); None: not known there -- a commit the
+    checkout hasn't got (not fetched yet), or no git."""
+    def before(a: str, b: str) -> Optional[bool]:
+        try:
+            done = subprocess.run(["git", "-C", repo, "merge-base", "--is-ancestor", a, b], capture_output=True,
+                                  text=True, stdin=subprocess.DEVNULL, timeout=30)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        return True if done.returncode == 0 else False if done.returncode == 1 else None
+    theirs_first = before(theirs, ours)
+    if theirs_first:
+        return "newer"
+    ours_first = before(ours, theirs)
+    if ours_first:
+        return "older"
+    return "apart" if theirs_first is False and ours_first is False else None
+
+
 def commit_of(repo: str) -> Optional[str]:
     """The commit checkout `repo` is at -- or, a copy of one (no git there), the commit it was copied from (its
     COMMIT_FILE); None: neither known."""

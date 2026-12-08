@@ -228,9 +228,39 @@ class ProbeTest(unittest.TestCase):
         got = self.probe(Node(self.tmp))
         self.assertEqual(got, {"ok": True, "cwd": os.path.realpath(self.work), "platform": "http://127.0.0.1:61234"})
 
+    def test_which_one_is_behind_is_said_by_this_checkout_s_history(self):
+        """(step 34) the client newer than its server, older, or neither an update of the other: each said so."""
+        repo = os.path.join(self.tmp, "repo")
+        git = lambda *a: subprocess.run(["git", "-C", repo, *a], check=True, capture_output=True,  # noqa: E731
+                                        text=True).stdout.strip()
+        os.makedirs(repo)
+        git("init", "-q")
+        commit = lambda m: (git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty",  # noqa: E731
+                                "-m", m), git("rev-parse", "HEAD"))[1]
+        first = commit("first")
+        second = commit("second")
+        git("checkout", "-q", "-b", "other", first)
+        aside = commit("aside")
+
+        def asked(ours: str, theirs: str, at: str) -> str:
+            """The refusal of a client at commit `ours` whose server runs `theirs` (its folder `at`)."""
+            return self.probe(Node(os.path.join(self.tmp, at), commit=ours), commit=theirs)["refused"]
+
+        with mock.patch.object(C, "CHECKOUT", repo):
+            self.assertIn(f"mac1 runs a newer Galaxia ({second[:8]}) than its server ({first[:8]})",
+                          asked(second, first, "n"))
+            self.assertIn("Update the server (`galaxia update` on it)", asked(second, first, "n2"))
+            self.assertIn(f"mac1 runs an older Galaxia ({first[:8]}) than its server ({second[:8]})",
+                          asked(first, second, "o"))
+            said = asked(aside, second, "a")
+            self.assertIn(f"mac1 runs Galaxia {aside[:8]} and its server {second[:8]}, neither an update of the other",
+                          said)
+            self.assertIn("Put both on one version (`galaxia update` on each)", said)
+
     def test_each_reason_it_can_t_is_said_plainly(self):
-        said = self.probe(Node(self.tmp, commit="d" * 40))["refused"]
-        self.assertIn("runs Galaxia dddddddd, its server cccccccc: update this client", said)
+        said = self.probe(Node(self.tmp, commit="d" * 40))["refused"]    # (its server's commit not here: behind)
+        self.assertIn("mac1 runs an older Galaxia (dddddddd) than its server (cccccccc): an agent runs on a client "
+                      "only when it runs the same Galaxia as its server. Update this client", said)
         self.assertIn("galaxia client restart", said)
         said = self.probe(Node(os.path.join(self.tmp, "u")), commit="")["refused"]       # (its server's not known)
         self.assertIn("can't tell whether mac1 runs the same Galaxia as its server (its server says no commit)", said)

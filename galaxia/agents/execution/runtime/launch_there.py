@@ -80,9 +80,19 @@ def probe(asked: Dict[str, Any]) -> Dict[str, Any]:
         return {"refused": f"can't tell whether {machine} runs the same Galaxia as its server ("
                            f"{'its server' if not theirs else machine} says no commit): update this client (`galaxia "
                            f"update` there, or `galaxia client restart`), or its server from a git checkout"}
-    if theirs != ours:
-        return {"refused": f"{machine} runs Galaxia {ours[:8]}, its server {theirs[:8]}: update this client "
-                           f"(`galaxia update` there, or `galaxia client restart`), then start the agent again"}
+    if theirs != ours:                        # (step 34: which one is behind, as this checkout's history says)
+        same = "an agent runs on a client only when it runs the same Galaxia as its server"
+        order = C.order_of(C.CHECKOUT, ours, theirs)
+        if order == "newer":
+            return {"refused": f"{machine} runs a newer Galaxia ({ours[:8]}) than its server ({theirs[:8]}): {same}. "
+                               f"Update the server (`galaxia update` on it), then start the agent again"}
+        if order == "apart":
+            return {"refused": f"{machine} runs Galaxia {ours[:8]} and its server {theirs[:8]}, neither an update "
+                               f"of the other: {same}. Put both on one version (`galaxia update` on each), then start "
+                               f"the agent again"}
+        return {"refused": f"{machine} runs an older Galaxia ({ours[:8]}) than its server ({theirs[:8]}): {same}. "
+                           f"Update this client (`galaxia update` there, or `galaxia client restart`), then start "
+                           f"the agent again"}
     missing = C.agent_layer_missing()
     if missing:
         return {"refused": f"no agent can run on {machine}: {missing}"}
