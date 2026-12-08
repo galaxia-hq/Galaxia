@@ -20,7 +20,7 @@ export function homeOf(home: Partial<Home> & { gatherers: Gatherer[] }): Home {
 
 export interface Played {
   host: GroupsHost;
-  /** each call made, in order: its name ("tree.make_group") and its arguments, as made */
+  /** each call made, in order: its name ("tree.regroup") and its arguments, as made */
   made: { call: string; args: unknown[] }[];
   follows: Follow[];
   said: string[];

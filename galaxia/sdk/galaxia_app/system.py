@@ -952,15 +952,14 @@ class SystemTree(parts.Part):
         plan: Optional[bool] = None,
         keep: Optional[bool] = None,
     ) -> Dict[str, Any]:
-        """`items` of group `group` -- actors by their channels, app windows as "app:<id>" -- put under node `to`: in
-        their group, filed there (a task's every item: the task with them; some of them: out of it); in another
-        group's, moved there; in a task ("task:<n>"), joining it. Or one of `nodes`: a folder within its group, or
-        into another group's with every actor in it; a folder of groups among those; a group into a folder of
-        groups, or into another group's folder keeping its own context, or back at the top (`to` "all"); a task,
-        its items with it. `plan`: what a move into another group would do, for the user to be asked first -> what
-        the change answered, with the list's tree after it: {folders, gatherer_folders, places, tasks, titles,
-        hiding, now} (step 35) `keep`: items of `group` filed under `to` whatever group it is in, each staying in
-        its own: nothing to ask (capability `organize`)"""
+        """(step 35: refiles only, no one's group changed) `items` of group `group` -- actors by their channels, app
+        windows as "app:<id>" -- put under node `to`, whatever group it is in, each keeping its own (a task's
+        every item: the task with them; some of them: out of it); in a task of their group ("task:<n>"), joining
+        it. Or one of `nodes`: a folder anywhere in a group's part of the list (another group's: its group setting
+        pinned to the group it gave); a folder of groups among those; a group into a folder of groups, or into
+        another group's folder keeping its own context, or back at the top (`to` "all"); a task, its items with it
+        -> what the change answered, with the list's tree after it: {nodes, items, now}. `plan` and `keep` are
+        taken and change nothing: there is never anything to ask (capability `organize`)"""
         return self._call("tree.move", {
             "to": to,
             "items": items,
@@ -976,25 +975,6 @@ class SystemTree(parts.Part):
         after it: {folders, gatherer_folders, places, tasks, titles, hiding, now}, task, attached. Refused: the
         coordinator agent, an app every agent of the group uses (capability `organize`)"""
         return self._call("tree.task", {"group": group, "items": items, "name": name})
-
-    def merge(self, node: str, into: str, plan: Optional[bool] = None) -> Dict[str, Any]:
-        """the group `node` made a folder of the group node `into` is in (at `into`), named after it: everything in
-        it shares that group's context. `plan`: what it would do, for the user to be asked first -> what the
-        change answered, with the list's tree after it: {folders, gatherer_folders, places, tasks, titles, hiding,
-        now}, merged (capability `organize`)"""
-        return self._call("tree.merge", {"node": node, "into": into, "plan": plan})
-
-    def make_group(self, node: str, top: Optional[bool] = None) -> Dict[str, Any]:
-        """a group's folder `node` made a group of its own, where it is (`top`: at the list's top) -> what the change
-        answered, with the list's tree after it: {folders, gatherer_folders, places, tasks, titles, hiding, now},
-        own or split (capability `organize`)"""
-        return self._call("tree.make_group", {"node": node, "top": top})
-
-    def alone(self, group: str, item: str, here: Optional[bool] = None) -> Dict[str, Any]:
-        """an actor of group `group` taken out of every group, on its own (`here`: staying in its folder) -> what the
-        change answered, with the list's tree after it: {folders, gatherer_folders, places, tasks, titles, hiding,
-        now}, alone (capability `organize`)"""
-        return self._call("tree.alone", {"group": group, "item": item, "here": here})
 
     def remove(self, node: str) -> Dict[str, Any]:
         """the folder `node` gone, what was in it moved up -> what the change answered, with the list's tree after

@@ -660,10 +660,6 @@
      "not_found",
      "notify.system: no call a panel makes"
     ],
-    "tree.alone": [
-     "invalid",
-     "tree.alone: group is required"
-    ],
     "tree.close": [
      "invalid",
      "tree.close: node is required"
@@ -675,14 +671,6 @@
     "tree.make": [
      "invalid",
      "tree.make: name is required"
-    ],
-    "tree.make_group": [
-     "invalid",
-     "tree.make_group: node is required"
-    ],
-    "tree.merge": [
-     "invalid",
-     "tree.merge: node is required"
     ],
     "tree.move": [
      "invalid",

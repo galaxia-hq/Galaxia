@@ -300,7 +300,7 @@ export function OutsideDrop({ can, drop }: { can: () => boolean; drop: () => voi
         drop();
       }}
     >
-      Outside every group: a group of its own
+      At the list's top
     </div>
   );
 }

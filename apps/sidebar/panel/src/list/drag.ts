@@ -9,6 +9,7 @@ import { key } from "@galaxia/ui/home/keys";
 import { cardHide } from "./hover-card";
 import * as DR from "./drag-rules";
 import { fileItems, moveFolder } from "./folders";
+import { startOf } from "./folder-groups";
 import { fileGatherers, gPicks } from "./gatherer-folders";
 import { askAlone, askMerge, askMove, askSplit, placeGroup } from "./group-moves";
 import type { AnyDrag } from "./host";
@@ -202,9 +203,14 @@ export function dropDone(ev: AnyDrag, g: Gatherer, id: number | null): void {
   }
 }
 
-// ---- outside every group: a folder dropped there is made a group of its own (askSplit), an actor is on its own
-// (askAlone)
-export const canOutside = (): boolean => DR.canOutside(RULES, listDrag);
+// ---- outside every group -- the list's top: a folder or an actor dropped there is filed at the start group's top,
+// keeping its group (askSplit, askAlone; step 35: a drop changes no one's group), a group or one on its own placed back
+// at the top. With no start group to be the list's top (a home before step 35's), a folder or an actor has nowhere there.
+export const canOutside = (): boolean => {
+  if (!DR.canOutside(RULES, listDrag)) return false;
+  const kind = DR.outsideOf(listDrag!);
+  return (kind !== "split" && kind !== "alone") || !!startOf(CTX, S().home!.gatherers);
+};
 // The place shown, while what is dragged may go there (startDrag's), saying what it does
 export function showOutside(): void {
   const can = canOutside();
@@ -212,10 +218,9 @@ export function showOutside(): void {
   if (can)
     for (const n of document.querySelectorAll(".outside-drop")) {
       // the list's head's
-      n.textContent =
-        listDrag!.folder !== null || listDrag!.gs
-          ? "Outside every group: a group of its own"
-          : "Outside every group: on its own";
+      n.textContent = ["split", "alone"].includes(DR.outsideOf(listDrag!))
+        ? "At the list's top, its group kept"
+        : "At the list's top";
     }
 }
 // What is dragged dropped there (the list's head's: Parts.tsx's OutsideDrop)

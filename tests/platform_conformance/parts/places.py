@@ -57,11 +57,13 @@ def scenario_titles_and_groups_by_name(s):
 
 
 def scenario_groups_moved_and_merged_planned(s):
-    """A new group (tree.make); the plans of moving an actor into it and of merging it (tree.move, tree.merge: plan)."""
+    """A new group (tree.make); an actor filed in it, its group kept (tree.move, step 35: nothing to ask); the plans of
+    putting an actor in it and of merging it (tree.regroup: plan, items and from_group)."""
     made = s.page("tree.make", {"name": "Other", "kind": "group"})
     other = ((made.get("value") or {}).get("made") or "group:Other").split(":", 1)[1]
     s.page("tree.move", {"to": f"group:{other}", "items": ["c1"], "group": "g", "plan": True})
-    s.page("tree.merge", {"node": f"group:{other}", "into": "group:g", "plan": True})
+    s.page("tree.regroup", {"to": other, "items": ["c1"], "plan": True})
+    s.page("tree.regroup", {"to": "g", "from_group": other, "plan": True})
     s.page("tree.move", {"to": f"group:{other}", "items": ["c2"], "group": "g"})
     home = s.d.get("/api/home")
     s.saw("where each actor is", sorted((g["name"], a["channel"]) for g in home["gatherers"] for a in g["agents"]))
@@ -94,39 +96,40 @@ def scenario_galaxia_actors_of_an_actor(s):
 
 
 def scenario_a_task_moves_with_its_actors(s):
-    """Two actors of one task (tree.task), one moved to another group (tree.move): its task's other item with it,
-    the task the other group's; then out of it again."""
-    s.page("tree.move", {"to": "group:Other", "items": ["c1"], "group": "g"})
+    """Two actors of one task (tree.task), one put in another group (tree.regroup): its task's other item with it, the
+    task the other group's; then back, and out of it again."""
+    s.page("tree.regroup", {"to": "Other", "items": ["c1"]})
     s.page("tree.task", {"group": "Other", "items": ["c2", "c1"], "name": "Pair"})
-    s.page("tree.move", {"to": "group:g", "items": ["c1"], "group": "Other"})
+    s.page("tree.regroup", {"to": "g", "items": ["c1"]})
     s.http("POST", "/api/tasks", {"gatherer": "g", "do": "rename", "id": 2, "to": "Pair, moved"})
     s.page("tree.move", {"to": "group:g", "items": ["c2"], "group": "g"})
     s.page("tree.task", {"group": "g", "items": ["c1", "c1"]}, label="no item to add")
 
 
 def scenario_groups_split_placed_and_merged(s):
-    """A folder made a group (tree.make_group, top), placed in another group's folder (tree.move), merged back as a
-    folder (tree.merge: plan, then made); a folder given a group of its own where it is (tree.make_group) and that
-    group made a folder of its parent again (`galaxia groups folder ... parent`); an actor on its own (tree.alone), and
-    back (`galaxia groups actor`); refusals."""
+    """(Step 35) A folder's group setting with what is in it moved (tree.set_group, `move`); a group placed in another
+    group's folder (tree.move) and merged into it (tree.regroup from_group: plan, then made); a group at another's
+    top made a folder of it again (`galaxia groups folder ... parent`); an actor on its own (tree.regroup to "self:"),
+    and back (`galaxia groups actor`); refusals."""
     made = s.page("tree.make", {"name": "Side", "parent": "group:g"})
     side = (made.get("value") or {}).get("made")
     s.page("tree.move", {"to": side, "items": ["c2"], "group": "g"})
-    s.page("tree.make_group", {"node": side, "top": True})
-    s.page("tree.move", {"to": "group:g", "nodes": ["group:Side"]})
-    s.page("tree.merge", {"node": "group:Side", "into": "group:g", "plan": True})
-    s.page("tree.merge", {"node": "group:Side", "into": "group:g"})
-    made = s.page("tree.make", {"name": "Own", "parent": "group:g"})
-    own = (made.get("value") or {}).get("made")
-    s.page("tree.move", {"to": own, "items": ["c1"], "group": "g"})
-    s.page("tree.make_group", {"node": own})
+    made = s.page("tree.make", {"name": "Lab side", "kind": "group"})
+    lab = ((made.get("value") or {}).get("made") or "group:Lab_side").split(":", 1)[1]
+    s.page("tree.set_group", {"node": side, "group": lab, "move": True, "plan": True})
+    s.page("tree.move", {"to": side, "nodes": [f"group:{lab}"]})
+    s.page("tree.regroup", {"to": "g", "from_group": lab, "plan": True})
+    s.page("tree.regroup", {"to": "g", "from_group": lab})
+    s.page("tree.make", {"name": "Own", "kind": "group"})
+    s.page("tree.move", {"to": "group:g", "nodes": ["group:Own"]})
     s.http("POST", "/api/groups/manage", {"op": "folder", "path": "Lab work/Own", "to": "parent", "dry_run": True})
     s.http("POST", "/api/groups/manage", {"op": "folder", "path": "Lab work/Own", "to": "parent"})
-    s.page("tree.alone", {"group": "g", "item": "c1", "here": True})
+    s.http("POST", "/api/tasks", {"gatherer": "g", "do": "out", "items": ["c1"]})
+    s.page("tree.regroup", {"to": "self:", "items": ["c1"]})
     s.http("POST", "/api/groups/manage", {"op": "list"}, label="the groups, one actor on its own")
     s.http("POST", "/api/groups/manage", {"op": "actor", "actor": "c1", "to": "folder"})
-    s.page("tree.merge", {"node": "group:g", "into": "group:g"}, label="merged into itself")
-    s.page("tree.make_group", {"node": "folder:999", "top": True}, label="no such folder")
+    s.page("tree.regroup", {"to": "g", "from_group": "g"}, label="merged into itself")
+    s.page("tree.set_group", {"node": "folder:999", "group": "g"}, label="no such folder")
 
 
 def scenario_an_instance_s_place(s):

@@ -1,12 +1,14 @@
 // An app's own agent and its window between groups (apps/sidebar/panel/src/list/drag-rules.ts's withOwn; groups.py's `_own`): in the home's one
 // database, an app's agent -- one it started, its role naming the app's window -- and that window go together, as a
-// task does, whichever is dragged in the list: so a group's only one of its app goes with its own agent, outside every group, or
-// into a group that has one of its own, where it closes and its agent works with that one, its pane showing that one.
+// task does, whichever is dragged in the list: so a group's only one of its app goes with its own agent outside every
+// group -- filed at the list's top, its start group's, each keeping its own group (step 35; with no start group among
+// the home's groups, neither has anywhere there) -- or into a group that has one of its own, where it closes and its
+// agent works with that one, its pane showing that one.
 import type { Page } from "@playwright/test";
 import { expect, oneProcess, test } from "./test";
 import { CLAUDE, GATHERER, open } from "./home";
 import { appsFoundAs, listAppsAs, listCalls } from "./list-calls";
-import { dragOutside, groupsHome, question, type Listed } from "./manage";
+import { dragNowhere, dragOutside, groupsHome, question, type Listed } from "./manage";
 import { drag, side } from "./sidebar";
 
 oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
@@ -18,11 +20,23 @@ type Group = { name: string; agents: Agent[]; [k: string]: unknown };
 
 const row = (page: Page, text: string) => side(page).locator("#agents .agent", { hasText: text });
 const groupRow = (page: Page, name: string) => side(page).locator("#agents .gatherer-row", { hasText: name });
+const inGroup = (page: Page, name: string, text: string) =>
+  side(page)
+    .locator("#agents .gatherer", { has: side(page).locator(".gatherer-row", { hasText: name }) })
+    .locator(".agent", { hasText: text });
+const shopping = (page: Page) => side(page).locator("#agents .agent.app-row", { hasText: "Shopping list" });
 
 // The server's home, merged, with a second group, `lab`: Claude Code is the Notepad's own agent (its role names "Shopping list", n1, which it
 // started), the Notepad listed as its group's only one -- in demo, or, once `state.at` names it, that group; `lab` has
-// a Notepad of its own, "Lab list" (n2), when `state.labHas`
-async function ownApp(page: Page, state: { at: string; claude: string; labHas: boolean; alone: boolean }) {
+// a Notepad of its own, "Lab list" (n2), when `state.labHas`. `state.start`: the home's start group, the list's top
+// (none of its groups, where not given); once `state.filed`, Claude Code and its window are filed under lab's node,
+// each in its own group still (tree.move's `keep`), in each group's apps' list and in the home as read after the move:
+// its `now` no earlier than the latest apps' list read (`state.read`; the home held still keeps its first read's), else
+// the list would leave its tree for theirs (seen.ts's takeTree).
+type Own = { at: string; claude: string; labHas: boolean; start?: string; filed?: boolean; read?: number };
+const filedIn = <T>(state: Own, items: T): T =>
+  state.filed ? ({ ...(items as object), [state.claude]: `group:${LAB}`, "app:n1": `group:${LAB}` } as T) : items;
+async function ownApp(page: Page, state: Own) {
   await groupsHome(
     page,
     (home) => {
@@ -37,9 +51,15 @@ async function ownApp(page: Page, state: { at: string; claude: string; labHas: b
       const lab: Group = { ...demo, name: LAB, agents: [] };
       if (state.at !== GATHERER) demo.agents = demo.agents.filter((a) => a.channel !== claude.channel);
       if (state.at === LAB) lab.agents = [claude];
-      if (state.alone) home.gatherers.push({ ...demo, name: state.at, alone: true, agents: [claude] });
       home.gatherers.push(lab);
       home.merged = true;
+      if (state.start) home.start_group = state.start;
+      else delete home.start_group;
+      home.items = filedIn(state, home.items);
+      if (state.filed) {
+        home.app_groups = { ...(home.app_groups as object), n1: state.at };
+        home.now = Math.max(home.now, state.read ?? 0);
+      }
       // (and as Manage groups reads the open apps: the home's)
       const n1 = { id: "n1", app: "notepad", gatherer: state.at, folder: null, title: "Shopping list", name: "" };
       const n2 = { id: "n2", app: "notepad", gatherer: LAB, folder: null, title: "Lab list", name: "" };
@@ -64,42 +84,69 @@ async function ownApp(page: Page, state: { at: string; claude: string; labHas: b
     got.attached = Object.fromEntries(
       got.instances.map((i: { id: string }) => [i.id, g === state.at ? [state.claude] : []]),
     );
+    if (g !== null) {
+      state.read = Math.max(state.read ?? 0, Number(got.now) || 0);
+      got.items = filedIn(state, got.items);
+    }
     return got;
   };
   await appsFoundAs(page, (got) => listed(got, null));
   await listAppsAs(page, (got, g) => listed(got, g));
 }
 
-test("in the home's one database, an app's own agent dragged outside every group takes its window, its group's only one", async ({
+test("in the home's one database, with no start group among its groups, an app's own agent has nowhere outside every group, nor its window: nothing asked", async ({
   page,
 }) => {
-  const state = { at: GATHERER, claude: "", labHas: false, alone: false };
+  const state: Own = { at: GATHERER, claude: "", labHas: false };
   await ownApp(page, state);
   const asked = await listCalls(
     page,
     () => {
-      Object.assign(state, { at: `self:${state.claude}`, alone: true });
-      return {
-        alone: { group: `self:${state.claude}`, actors: [state.claude], apps: ["n1"], from: GATHERER },
-      };
+      throw new Error("not asked");
     },
     /^tree\./,
   );
   await open(page);
-  await expect(side(page).locator("#agents .agent.app-row", { hasText: "Shopping list" })).toBeVisible();
+  await expect(inGroup(page, GATHERER, "Shopping list")).toBeVisible();
+  await dragNowhere(page, row(page, CLAUDE), side(page).locator("#agents"), `${GATHERER}/${state.claude}`);
+  await expect(question(page)).toHaveCount(0);
+  await expect(inGroup(page, GATHERER, CLAUDE)).toBeVisible(); // in demo's box still, its window with it
+  await expect(inGroup(page, GATHERER, "Shopping list")).toBeVisible();
+  expect(asked).toEqual([]);
+});
+
+test("in the home's one database, an app's own agent dragged outside every group is filed at the list's top, its start group's, with its window, its group's only one: each keeping its group", async ({
+  page,
+}) => {
+  const state: Own = { at: GATHERER, claude: "", labHas: false, start: LAB };
+  await ownApp(page, state);
+  const asked = await listCalls(
+    page,
+    () => {
+      state.filed = true;
+      return {};
+    },
+    /^tree\./,
+  );
+  await open(page);
+  await expect(inGroup(page, GATHERER, "Shopping list")).toBeVisible();
   const dialog = question(page);
-  await dragOutside(page, row(page, CLAUDE), side(page).locator("#agents"), "Outside every group: on its own"); // at once, its window with it: not refused
-  await expect.poll(() => asked).toEqual([{ call: "tree.alone", group: GATHERER, item: state.claude }]);
+  await dragOutside(page, row(page, CLAUDE), side(page).locator("#agents"), "At the list's top, its group kept"); // at once, its window with it: not refused
+  await expect
+    .poll(() => asked)
+    .toEqual([{ call: "tree.move", to: `group:${LAB}`, items: [state.claude, "app:n1"], group: GATHERER, keep: true }]);
   await expect(dialog).toBeHidden();
-  const lone = side(page).locator("#agents .gatherer.alone");
-  await expect(lone.locator(".agent", { hasText: CLAUDE })).toBeVisible();
-  await expect(lone.locator(".agent.app-row", { hasText: "Shopping list" })).toBeVisible(); // listed with it
+  await expect(inGroup(page, GATHERER, CLAUDE)).toHaveCount(0); // out of demo's box, at the list's top: demo's still
+  await expect(row(page, CLAUDE)).toHaveAttribute("data-key", `${GATHERER}/${state.claude}`);
+  await expect(row(page, CLAUDE).locator(".guest-of")).toHaveText(GATHERER);
+  await expect(inGroup(page, GATHERER, "Shopping list")).toHaveCount(0); // its window listed with it
+  await expect(shopping(page)).toBeVisible();
 });
 
 test("in the home's one database, an app's own agent dragged into a group with that app's own: its window closes for that one", async ({
   page,
 }) => {
-  const state = { at: GATHERER, claude: "", labHas: true, alone: false };
+  const state: Own = { at: GATHERER, claude: "", labHas: true };
   await ownApp(page, state);
   const asked = await listCalls(
     page,

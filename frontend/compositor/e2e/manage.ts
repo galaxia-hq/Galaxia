@@ -3,7 +3,7 @@
 // by the group's title -- not by its "Merge into…", which names the other groups. What it asks of the platform --
 // Galaxia's tree.*, on its panel's own connection -- taken by the test (`groupsCalls`); the home it follows (home.watch)
 // and the apps' manifests (apps.list) changed on their way as the list's are (`groupsHome`). And the list's own drag
-// outside every group (`dragOutside`).
+// outside every group (`dragOutside`), or over where that is when it is not offered (`dragNowhere`).
 import type { FrameLocator, Locator, Page, WebSocketRoute } from "@playwright/test";
 import { applyHomePatch } from "@galaxia/protocol";
 import type { HomeChange } from "../src/core/model/types";
@@ -45,6 +45,23 @@ export async function dragOutside(page: Page, row: Locator, where: Locator, says
   const to = (await outside.boundingBox())!;
   await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 4 });
   await page.mouse.up();
+}
+// `row` (the row or folder line keyed `key`) dragged by hand over the list's head (of `where`, the list), where the
+// "Outside every group" area would be, and let go there: the area never shown meanwhile -- nowhere outside every group
+// for it to go (step 35: with no start group among the home's groups to be the list's top).
+export async function dragNowhere(page: Page, row: Locator, where: Locator, key: string) {
+  await row.hover();
+  await page.mouse.down();
+  const at = (await row.boundingBox())!;
+  await page.mouse.move(at.x + 20, at.y + at.height + 12, { steps: 4 });
+  await expect(where.locator(`[data-key="${key}"]`)).toHaveClass(/\bdragging\b/); // picked up
+  const outside = where.locator(".outside-drop");
+  await expect(outside).toBeHidden();
+  const head = (await outside.locator("xpath=..").locator("h2").boundingBox())!; // the list's head, under it
+  await page.mouse.move(head.x + head.width / 2, head.y + head.height / 2, { steps: 4 });
+  await expect(outside).toBeHidden();
+  await page.mouse.up();
+  await expect(where.locator(".dragging")).toHaveCount(0); // let go
 }
 
 type Agent = { channel: string; harness?: string; [k: string]: unknown };

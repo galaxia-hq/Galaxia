@@ -258,6 +258,21 @@ describe("a group changed apart from where things are filed (step 35)", () => {
     await assert.rejects(t.move({ to: paper, nodes: [paper], keep: true }), /in itself/);
   });
 
+  it("(2c-3) tree.move only refiles: another group's place keeps an item's group, a plan asks nothing; the calls gone", async () => {
+    const { places, moved } = moving(rows);
+    const t = places.treeCalls;
+    const work = (await t.make({ name: "Work", parent: "group:h" })).made as string;
+    assert.deepEqual(await t.move({ to: work, group: "g", items: ["c1"], plan: true }), {}, "nothing to ask");
+    const got = (await t.move({ to: work, group: "g", items: ["c1"] })) as Row & { items: Record<string, string> };
+    assert.deepEqual([got.items.c1, moved], [work, []], "filed in h's folder, g's still: no keep needed");
+    const calls = places.treeCalls.calls();
+    assert.deepEqual(
+      ["tree.merge", "tree.make_group", "tree.alone"].filter((c) => c in calls),
+      [],
+      "the calls that changed a group through the list are gone",
+    );
+  });
+
   it("tree.regroup keeps one at its group's top there: under its old group's node", async () => {
     const { places } = moving(rows);
     const got = (await places.treeCalls.regroup({ items: ["c2"], to: "h" })) as Row & { items: Record<string, string> };

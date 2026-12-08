@@ -84,15 +84,8 @@ export function askSplit(d: Drag): void {
     );
     return;
   }
-  void mvNow(
-    async () => {
-      type Made = { group: string; actors: string[]; apps?: string[] };
-      const made = as<{ split: Made }>(await sys().tree.makeGroup(`folder:${f.id}`, { top: true })).split;
-      return { to: made.group, actors: made.actors, apps: made.apps || [], said: `${f.name} is a group of its own` };
-    },
-    "Not made",
-    from.name,
-  );
+  // (no start group to be the list's top: a folder stays in a group's part of the list; its "Group…" changes groups)
+  L.data.setLive(`${f.name} stays in ${titleOf(from)}: drop it in a folder or at a group's top`);
 }
 // ---- a group dropped into another (groups.py's `merge`): made a folder of it, named after it, everything in it
 // The group `name` dropped into folder `id` of group `g` (null: its top): merged at once, as the default rule has it --
@@ -102,33 +95,6 @@ export async function askMerge(name: string, g: Gatherer, id: number | null): Pr
   const from = named(name);
   if (!from) return;
   return placeGroup(name, g.name, id); // (step 35) put there keeping its own group: no group changes on a drop
-}
-/** (Before step 35: the group made a folder of `g`'s, all in it joining `g`. Manage groups and `galaxia groups merge`
- * still do it.) */
-export async function mergeInto(name: string, g: Gatherer, id: number | null): Promise<void> {
-  const from = named(name);
-  if (!from) return;
-  await mvNow(
-    async () => {
-      type Merged = { folder: number; actors: string[]; apps?: string[]; joined?: Record<string, string> };
-      const got = as<{ merged: Merged }>(
-        await sys().tree.merge(`group:${name}`, id !== null ? `folder:${id}` : `group:${g.name}`),
-      );
-      const m = got.merged;
-      if (collapsed.delete(g.name)) prefs.keep(COLLAPSED_KEY, [...collapsed]);
-      showFolder(g.name, id, true);
-      showFolder(g.name, m.folder, true);
-      return {
-        to: g.name,
-        actors: m.actors,
-        apps: m.apps || [],
-        joined: m.joined || {},
-        said: `${titleOf(from)} is a folder of ${titleOf(g)} now`,
-      };
-    },
-    "Not merged",
-    name,
-  );
 }
 // A change made at once, with no dialog -- a drop in the list, by the default rule: `act()` (-> what came of it), then
 // the home read again and the panes following what moved; refused, said so
@@ -253,20 +219,8 @@ export function askAlone(d: Pick<Drag, "g" | "cs">): void {
     );
     return;
   }
-  void mvNow(
-    async () => {
-      type Alone = { group: string; actors: string[]; apps?: string[] };
-      const got = as<{ alone: Alone }>(await sys().tree.alone(d.g, c!));
-      return {
-        to: got.alone.group,
-        actors: got.alone.actors,
-        apps: got.alone.apps || [],
-        said: `${name} is on its own`,
-      };
-    },
-    "Not taken out",
-    d.g,
-  );
+  // (no start group to be the list's top: it stays where it is; its "Group…" puts it on its own)
+  L.data.setLive(`${name} stays in ${titleOf(from)}: "Group…" on its row puts it on its own`);
 }
 
 // ---- groups inside another group's folder (groups.py's `place`, `own`, `above`; home.places: {group: {in, folder}}),

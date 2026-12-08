@@ -346,7 +346,7 @@ describe("the list's tree as calls (tree.*)", () => {
       "nothing to ask in a group",
     );
     await assert.rejects(t.move({ to: "group:g", items: ["c1"] }), /whose items/);
-    await assert.rejects(t.move({ to: "all", nodes: [paper] }), /stays in a group/);
+    await assert.rejects(t.move({ to: "all", nodes: [paper] }), /goes in a folder or at a group's top/);
     await assert.rejects(t.rename({ node: "folder:999", name: "x" }), /no folder/);
     await assert.rejects(t.make({ name: "x", kind: "group", parent: paper }), /at the top, or in a folder of groups/);
     await assert.rejects(t.move({ to: "nowhere", group: "g", items: ["c1"] }), /no node "nowhere"/);
