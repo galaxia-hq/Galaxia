@@ -26,6 +26,36 @@ export const ONE_PROCESS = "--disable-site-isolation-trials";
 export const chat = (page: Page, pane?: Locator): FrameLocator =>
   (pane ?? page.locator("#pane-here")).frameLocator("iframe.app-frame");
 
+/** Where on an actor's pane's head (`pane`'s; none given, the pane picked's) a press picks the pane up: a point with
+ * nothing there to press but the head -- no button, box or link, as Chat's frame/move.ts has it -- the middle of the
+ * widest such stretch along the head's middle, in the page's pixels. Found by what is there, not where: what the head
+ * holds moves as Chat changes. */
+export async function headFree(page: Page, pane?: Locator): Promise<{ x: number; y: number }> {
+  const head = chat(page, pane).locator("#pane-here > .pane-top");
+  await expect(head).toBeVisible();
+  const box = (await head.boundingBox())!;
+  const at = await head.evaluate((h) => {
+    const r = h.getBoundingClientRect(),
+      y = r.top + r.height / 2;
+    const free = (x: number) => {
+      const e = document.elementFromPoint(x, y);
+      return !!e && h.contains(e) && !e.closest("button, input, textarea, select, a, [contenteditable]");
+    };
+    let best = [0, 0],
+      run: number | null = null;
+    for (let x = Math.ceil(r.left) + 2; x <= r.right - 2; x += 2) {
+      if (!free(x)) run = null;
+      else {
+        run ??= x;
+        if (x - run > best[1] - best[0]) best = [run, x];
+      }
+    }
+    return best[1] - best[0] >= 8 ? { x: (best[0] + best[1]) / 2 - r.left, y: y - r.top } : null;
+  });
+  if (!at) throw new Error("no part of the pane's head free to pick it up by");
+  return { x: box.x + at.x, y: box.y + at.y };
+}
+
 /** The app's window, as Playwright has it: its own page -- the app's note, or the platform's at `port` -- not one of the
  * Browsers' native pages, each a page of Playwright's too, which may come first (a Browser's tabs reopened as the app
  * starts: `firstWindow()` then one of them). */

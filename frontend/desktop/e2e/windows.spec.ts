@@ -21,7 +21,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { closePanel, panelMenu } from "../../../galaxia/testing/e2e/test.ts";
 import { appsEnv, BROWSER_APP, NO_BROWSER_APP } from "./apps.ts";
-import { appWindow, chat, ONE_PROCESS, platformShown, sidebar, sidebarPopupPage } from "./page.ts";
+import { appWindow, chat, headFree, ONE_PROCESS, platformShown, sidebar, sidebarPopupPage } from "./page.ts";
 import { portsOf } from "./ports.ts";
 import { systemCall } from "./system.ts";
 
@@ -366,8 +366,7 @@ async function pickUpPane(app: ElectronApplication, page: Page): Promise<{ x: nu
   await onMain(app, "front"); // (a drag's window in front, as the user's is: one no longer in front ends it)
   const c = await mainContent(app);
   await pointerAt(app, { x: c.x + 100, y: c.y + 100 });
-  const head = (await chat(page).locator("#pane-here > .pane-top").boundingBox())!;
-  const from = { x: head.x + 60, y: head.y + head.height / 2 };
+  const from = await headFree(page); // (on the head, where nothing else is to press)
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   await page.mouse.move(from.x + 10, from.y + 10, { steps: 3 });

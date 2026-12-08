@@ -16,7 +16,7 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { appsEnv, BROWSER_APP, NO_BROWSER_APP } from "./apps.ts";
-import { actorRow, appWindow, chat, platformShown } from "./page.ts";
+import { actorRow, appWindow, headFree, platformShown } from "./page.ts";
 import { portsOf } from "./ports.ts";
 import { systemCall } from "./system.ts";
 
@@ -329,11 +329,10 @@ test("Chat's pane dragged by its head and let go over the Browser's native page:
     await over(app, page, "shown");
     const here = page.locator("#pane-here"),
       was = (await here.boundingBox())!;
-    const head = (await chat(page).locator("#pane-here > .pane-top").boundingBox())!;
     const screen = await screenOf(page);
     // picked up by its head (Chat's frame's drag: the pointer its own), over the Browser's screen: the page's cover
     // over the work area while it goes
-    const x = head.x + 30, y = head.y + head.height / 2;
+    const { x, y } = await headFree(page); // (on the head, where nothing else is to press)
     await page.mouse.move(x, y);
     await page.mouse.down();
     await page.mouse.move(x + 10, y + 10, { steps: 3 });
@@ -388,8 +387,8 @@ for (const layout of ["stacked", "beside"] as const)
       const bar = page.locator(`.lay-bar[data-dir="${row ? "row" : "col"}"]:not(.still)`);
       await expect(page.locator(".lay-bar:not(.still)")).not.toHaveCount(0);
       if (!(await bar.count())) {
-        await page.locator("#pane-here iframe.app-frame").contentFrame().locator("#pane-here > .pane-top")
-          .click({ button: "right", position: { x: 30, y: 10 } });
+        const at = await headFree(page); // (on the head, where nothing else is to press)
+        await page.mouse.click(at.x, at.y, { button: "right" });
         await page.locator(".row-menu[role=menu]").getByRole("menuitem", { name: row ? /To the left/ : /To the bottom/ }).click();
       }
       await page.mouse.move(5, 5);
