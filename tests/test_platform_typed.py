@@ -321,6 +321,11 @@ class TurnTest(RecordBase):
             tid = got[0] if got else conn.execute("INSERT INTO event_types (name, created_at) VALUES (?, '')", (typ,)).lastrowid
             conn.execute("INSERT INTO events (inserted_at, event_type_id, payload_json, tokens, p_channel) VALUES "
                          "(?, ?, ?, 1, ?)", (stamp(self.now), tid, json.dumps(payload), SESSION))
+        tid = conn.execute("INSERT INTO event_types (name, created_at) VALUES ('file_touched', '')").lastrowid
+        for cid, path in (("r1", "/w/a.py"), ("r2", "/w/b.py")):          # each read, as ag's hook records it
+            conn.execute("INSERT INTO events (inserted_at, event_id, event_type_id, payload_json, tokens, p_channel) VALUES "
+                         "(?, ?, ?, ?, 1, ?)", (stamp(self.now), f"file_touched:{cid}:read:{path}", tid, json.dumps(
+                             {"call": cid, "path": path, "how": "read", "checked": True, "named": True, "detail": {}}), SESSION))
         conn.commit()
         conn.close()
 

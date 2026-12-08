@@ -47,7 +47,7 @@ export const STOPS_WITH_PLATFORM = "GALAXIA_DAEMON_STOPS_WITH_PLATFORM";
  * answered -- the agent service restarted under them (client.py's READS, the same). */
 export const READS: ReadonlySet<string> = new Set([
   "agents", "state", "agent_now", "detail", "harnesses", "models", "output", "output_after", "events",
-  "event_body", "event", "transcript", "read", "group_events", "tasks", "find", "picked_events", "image",
+  "event_body", "turn_files", "turn_file", "event", "transcript", "read", "group_events", "tasks", "find", "picked_events", "image",
   "app_events", "config", "whoami", "home_records",
   "session", "sessions", "scopes", "covering", "merge_plan", "move_plan",
   "agent_history", "event_parts", "job", "read_by_kind", "stored_events", "group_names",

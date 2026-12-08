@@ -105,6 +105,19 @@ export interface GalaxiaSystem {
     watchEvents(channel: string, each: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
     /** one body of the agent's event of row `row`, whole -- the value at `path` in it, a cut's (agents.events'): {value} (capability `chat`) */
     eventBody(channel: string, row: number, path: unknown[], options?: { group?: string }): Promise<JSONObject>;
+    /** a turn's files and commands as Chat's files panel shows them, of what ag's hook recorded: every file its calls touched, without its lines, and every call -- {files, commands}; the turn by its message's row `start`, the next turn's `next` (none: the latest), the turn before's `floor`, `late` where its calls' late results are looked for up to, `left_out` the rows the context leaves out (events the harness took back); paths read from `cwd` (AgentAPI's turn_files) (capability `chat`) */
+    turnFiles(
+      channel: string,
+      start: number,
+      options?: { next?: number; floor?: number; late?: number; cwd?: string; left_out?: unknown[]; group?: string },
+    ): Promise<JSONObject>;
+    /** one file of a turn's files (agents.turn_files'), its sources each with its lines: {path, sources} -- sources null where the turn touched no such file (AgentAPI's turn_file) (capability `chat`) */
+    turnFile(
+      channel: string,
+      start: number,
+      path: string,
+      options?: { next?: number; floor?: number; late?: number; cwd?: string; left_out?: unknown[]; group?: string },
+    ): Promise<JSONObject>;
     /** what is the agent's now and not an event, as the home lists it -- the record home.watch carries to the Sidebar, as AgentAPI's AgentNow: items {now} at once and each time it changes -- {agent, group, status (the page's word), code (the state's own), turn_over, running, stopped, cut_off, cut, stop, failing, asking, background, taken_back, queued (the runtime's queue for its terminal), sent (the messages sent from Chat, as each came), ended, terminal: {open, shown, box, stopped_at, typed}, harness, esc_takes_back, queue_ends_with_process} -- null: the home lists no such agent (capability `chat`) */
     now(channel: string, options?: { group?: string }, each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
     now(channel: string, each: (item: JSONObject) => void): GalaxiaStream<JSONObject>;

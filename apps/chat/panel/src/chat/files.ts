@@ -9,6 +9,7 @@ import { galaxia } from "../core/features";
 import { key } from "../core/model/keys";
 import { stampOf } from "./data";
 import { whole } from "./earlier";
+import type { Source } from "./side/FileView";
 import type { FilesData } from "./types";
 
 /** How long files no view reads are kept: an actor shown again a while later is drawn at once from them. */
@@ -122,4 +123,17 @@ export function filesSeq(d: FilesData | null): number {
   let n = seqs.get(d);
   if (n === undefined) seqs.set(d, (n = ++seq));
   return n;
+}
+
+/** One file of a turn's files, whole: each call that touched it with its lines (Chat's backend's `chat/<agent>/file`),
+ * which the list leaves out -- fetched as the file is opened (side/FileView.tsx); null where its turn's files no longer
+ * hold it. */
+export async function fileLines(f: FilesOf, path: string): Promise<Source[] | null> {
+  const got = await galaxia.request<{ sources: Source[] | null } | { error: string }>(
+    `chat/${encodeURIComponent(f.channel)}/file`,
+    undefined,
+    { query: { group: f.gatherer, ...(f.turn === null ? {} : { turn: f.turn }), cwd: f.cwd, path } },
+  );
+  if ("error" in got) throw new Error(got.error);
+  return got.sources;
 }

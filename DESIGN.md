@@ -212,7 +212,7 @@ calls go as JSON lines over `~/.ag/agent.sock`.
 | An agent's terminal | `open_terminal`, `type`, `resize`, `output` |
 | What agents ask of one another | `actors_list`, `actors_coordinators`, `actors_show`, `actors_who`, `actors_send`, `actors_new`, `actors_apps`, `actors_when`, `actors_watches`, `actors_unwatch`, `actors_wait`, `actors_close`; the platform's alone, `actors_reach`, `actors_find` -- an agent's galaxia actors, straight to the agent service, each answered as its asker (step 22.4b: actors_op gone) |
 | Organization | `make_group`, `rename_group`, `merge_groups`, `split_group`, `move`; `set_scope`, `scopes`, `covering`, `set_role`. A coordinator is `start` with `role="coordinator"`, then whom it coordinates `set_scope` (step 19b, phase 4: the list's folders are the platform's); a running agent made one, or ordinary again, `set_role` (step 26). |
-| History | `events`, `event_body`, `event`, `transcript`, `read`, `group_events`, `tasks`, `find`, `picked_events`, `image`, `build`, `complete`, `save_for_harness` |
+| History | `events`, `event_body`, `event`, `transcript`, `read`, `group_events`, `tasks`, `find`, `picked_events`, `turn_files`, `turn_file`, `image`, `build`, `complete`, `save_for_harness` |
 | Apps' events | `app_events` |
 | Settings, identity | `config`, `set_model`, `set_defaults`, `save_config`, `whoami`, `contribute` |
 | Feeds | `changes(since)`, `new_events(after)`, `output(terminal)` |
@@ -282,6 +282,7 @@ step; "now" what changed.
 | `insert` | group, events: [dict]; agent, properties, types: [`EventTypeSpec`] | `v` | yes | gone, step 19: the platform writes apps' events to the log service itself, after its capability check (application_layer/server/events_log.py); before, types as AgentAPI's own `EventTypeSpec` (a name, its `PropertySpec`s: plain data), of which ag makes its EventTypes; the application made ag's types of the manifest's before, importing ag. Step 13b: written with ag's own code in the agent layer's process (`log/writer.py`), not `ag home insert` |
 | `app_events` | group, types; after, agent, agents, properties, limit | [`Event`] | yes | |
 | `events`, `event_body`, `agent_now` | agent, group; after, before, types, skip, turns, limit, preview, stored, reads_after -- or a row and a path | `EventPage`, a value, `AgentNow` | new | step 11b: an agent's events from a cursor, one body of one whole, and what is its own beside them as the home lists it ("Step 11b: the plan") |
+| `turn_files`, `turn_file` | agent, group, start; next, floor, late, left_out, cwd -- and a path | dict | new | step 36: a turn's files and commands as Chat's files panel shows them, read next to the data from ag's hook's touches of its calls -- the list without any file's lines, one file whole as it is opened ("Step 36") |
 | `config`, `set_defaults`, `save_config` | the file's text and version, or defaults | dict | yes | |
 | `set_model` | model; api_base, key_env | `ModelSet` | yes | |
 | `sessions`, `session` | (agent) | [dict], dict: a session's row | yes | |
@@ -13674,6 +13675,48 @@ the folder alone, group titles the platform's. In steps, each landable alone:
 - **S2, the conversion** (galaxia.db version 4): each group's node a folder of its title where it was, its default
   the group, every member with no row filed there; titles and `changed` in a table of groups; the rehearsal on a copy.
 - **S3, the page** (no group boxes, a row's group as a chip, a folder's "Put everything in it in…"); **S5**, the checks.
+
+#### Step 36: Chat's files panel from filtered queries, next to the data
+
+**Why.** A Chat pane's first open waited seconds for its files panel (chat/<agent>/files). Step 11b, phase 3, had
+decided (2026-11-28) that a turn's files and commands are Chat's backend's to make: files.py's pass moved from
+galaxia/agents/view/files.py to frontend/packages/turns (files.ts, files-read.ts, file-record.ts, file-readings.ts,
+file-lines.ts), the agent layer giving each call's reading of files in the call's own parts (AgentAPI `events`' `cwd`,
+`calls`). That pass read the turn's every event, each with those readings, across the agent service -> platform ->
+Chat's backend hop: on ea51537e's turn of 1,065 calls (a copy of the home, 2026-12-07), 4,944 events and 152 MB, about
+6 of the 7 s Chat's backend waited (building them 0.6 s, the JSON both ways 0.5 s, the pass itself 0.15 s), and 22.4 MB
+on to the page. The pass needs few of those bytes: what ag's hook recorded of each file a call touched (`file_touched`),
+the turn's calls and results, and the platform's records of a program's commands. So the read sits next to the data
+again, as filtered queries in the agent layer, and only what the panel shows crosses the hop.
+
+**As built.** galaxia/agents/knowledge/history/turn_files.py, through AgentAPI 10.24's `turn_files` (a turn's files and
+commands; the turn by its message's row, `next`, `floor`, `late`, `left_out`) and `turn_file` (one file of them, by
+path): the turn's conversation rows read without their records (programs' runs through programs.py), and the touches
+of its calls by ag's hook's ids ("file_touched:<call>:..." on the events_id index) -- for the list, only what counts
+each change's lines (json_extract), never a file's lines; for one file, that file's touches whole. The list sends no
+file's lines and no source's call: one file's sources, with their lines and calls, are fetched as the file is opened
+(chat/<agent>/file; the side panel's FileView). Chat's backend (keep.ts's `files`, `fileLines`, `changes`) asks through
+@galaxia/turns' turn-files.ts; the turns package's pass and its tests are gone, and tests/chat_backend.py's `files`
+takes `whole` (each file's lines fetched as the panel does). The Monitor reads its counts from the same list.
+
+**Left out, accepted by the user (2026-12-07).** A file, or a kind of a file, known only from a command's output -- a
+`grep -n` hit, a `cat` with no record of the hook's -- is not listed: the old pass found those by parsing the output.
+Compared on a copy of the live log, the latest 10 turns of the 5 longest sessions (50 turns): command lines 2,447 of
+2,447 the same, line counts all the same, 7 of 5,390 files missed (5 known only from output, MEMORY.md which Claude
+Code loads itself, and the old pass's own misreading "/dev/null)"), 12 files missing a kind, 24 commands missing a file.
+A harness ag's hook does not watch -- no touch of the channel's at all -- has each call's own named file listed (its
+view's path: read, edited, written), with no lines. So do the 21 sessions of 2026-10-24 and -25, from before the hook
+first recorded a touch: their commands, and 220 files their Read, Edit and Write calls name, without lines.
+
+**Measured** (the copy, its own platform, old and new Chat backend alternating, ea51537e's turn 5): the files list
+first asked 7.7 s -> 0.86 s, again 7.5 s -> 0.62 s; 22.4 MB -> 5.3 MB (3.6 MB of it the commands' calls, each string
+clipped to 4,000 characters, and their outputs, which a command shows opened); one file's lines (DESIGN.md, 8 calls),
+in the list before, 0.38 s as it is opened. The agent layer's own read of the list: 0.7 s, its two filtered queries
+about 0.45 s of it.
+
+**Next in this series.** The readings Chat no longer asks for (`events`' `cwd` and `calls`: each call's `files`, each
+touch's `reading`) removed from the agent layer and AgentAPI, as the series' last commit. Then step 2: the
+conversation's first read -- the open turn's events in full, the others by their messages with counts (agents.counts).
 
 ## Browser tests in parallel
 

@@ -1,7 +1,8 @@
-"""Chat's Files view (Chat's backend's: frontend/packages/turns/src/files.ts, of the calls' readings, readings.py): a
-turn's files, each with the lines the agent saw -- by Read, or by a shell command that only prints part of a file --
-and its edits in place among them, by an edit tool or by a shell command whose change can be read from it; what git
-did as calls ran (readings.py's `git`); and harness_kit's reading of a shell command, which those are made of."""
+"""Chat's Files view (the agent layer's turn_files.py since step 36, which Chat's backend asks: AgentAPI's turn_files,
+turn_file): a turn's files as ag's hook recorded what its calls did to them -- the lines read, the changes, whether it
+checked them on disk -- and every call it made; what git did as calls ran (calls.py's `git`); and harness_kit's reading
+of a shell command (shell.py), which the hook and ag's own reads of a call are made of. A file known only from a
+command's output, with no record of the hook's, is not among a turn's files (step 36's gap)."""
 import json
 import os
 import sqlite3
@@ -235,6 +236,26 @@ class FilesTest(unittest.TestCase):
         conn.commit()
         conn.close()
 
+    #: What ag's hook records of setUp's calls, as it records every call's since 2026-10-25: (call, path, how, checked,
+    #: named, detail) -- the lines read, each change where the file says it is, a file made whole.
+    HOOK = [("r1", "/w/a.py", "read", True, True, {"lines": [[1, ["def f():", "    return 1", "", "def g():", "    return 2"]]]}),
+            ("b1", "/w/a.py", "read", True, True, {"lines": [[4, ["def g():", "    return 2"]]]}),
+            ("e1", "/w/a.py", "modified", True, True, {"hunks": [{"at": 5, "old": ["    return 2"],
+                                                                  "new": ["    return 3", "    # three"],
+                                                                  "above": [[3, ""], [4, "def g():"]], "below": []}]}),
+            ("e2", "/w/b.py", "modified", True, True, {"hunks": [{"at": 1, "old": ["x = 1"], "new": ["x = 2"],
+                                                                  "above": [], "below": []}]}),
+            ("w1", "/w/new.py", "created", True, True, {"lines": ["print(1)", ""]}),
+            ("p1", "/w/a.py", "modified", True, True, {"hunks": [{"at": 6, "old": ["    # three"], "new": ["    # 3"],
+                                                                  "above": [[5, "    return 3"]], "below": []}]}),
+            ("c1", "/w/notes.md", "created", True, True, {"lines": ["# notes"]}),
+            ("i1", "/w/shot.png", "read", True, True, {"image": True})]
+
+    def hook(self):
+        """setUp's calls as ag's hook recorded them (HOOK)."""
+        self.add(*[("file_touched", {"call": c, "path": p, "how": h, "checked": k, "named": n, "detail": d})
+                   for c, p, h, k, n, d in self.HOOK])
+
     def test_a_codex_script_is_the_calls_it_makes(self):
         self.add(("model_call", {"kind": "turn", "harness": "codex"}), asked("make notes"),           # a codex thread
                  ("tool_call", {"type": "custom_tool_call", "call_id": "x1", "name": "exec", "input": SCRIPT}),
@@ -245,22 +266,17 @@ class FilesTest(unittest.TestCase):
                      {"cmd": "printf 'one\\n' > notes.txt && printf 'two\\n' > notes.txt && cat notes.txt"})}),
                  ("tool_output", {"type": "function_call_output", "call_id": "f1", "output": "two\n"}), channel="cx")
         direct = chat_backend.files("g", "cx", cwd="/w")
-        self.assertEqual([f["path"] for f in got["files"]], ["/w/notes.txt"])
-        blocks = lambda g: [b for f in g["files"] for s in f["sources"] for b in s["blocks"]]
-        self.assertEqual(blocks(got), blocks(direct))                      # read as its call would be on its own
-        (one,), (other,) = got["commands"], direct["commands"]
-        self.assertEqual({k: one[k] for k in ("text", "output", "files")}, {k: other[k] for k in ("text", "output", "files")})
+        (one,), (other,) = got["commands"], direct["commands"]                # read as its call would be on its own
+        self.assertEqual({k: one[k] for k in ("text", "output")}, {k: other[k] for k in ("text", "output")})
         self.assertEqual(one["output"], "two\n")                          # what it printed, without codex's head
         part, = [p for p in view_parts.parts("tool_call", json.dumps({"type": "custom_tool_call", "call_id": "x1", "name": "exec",
                                                                 "input": SCRIPT}), None, harness="codex") if p["kind"] == "call"]
         self.assertEqual([c["name"] for c in part["calls"]], ["exec_command"])  # the Chat view titles it by its call
 
-    def test_a_codex_script_s_command_its_output_found_or_shown_whole_with_its_caveat(self):
+    def test_a_codex_script_s_command_shows_its_output_as_it_printed_it(self):
         result = {"chunk_id": "7b868d", "wall_time_seconds": 0.39, "exit_code": 0, "original_token_count": 3,
                   "output": "two\n"}
-        say = 'await tools.mcp__ag_apps__chat_say({text:"Reading.", type:"progress_update"});\n'
         cat = 'const r = await tools.exec_command({cmd:"cat notes.txt"});\n'
-
         self.add(("model_call", {"kind": "turn", "harness": "codex"}), channel="cx")       # a codex thread
 
         def run(cid, script, printed):
@@ -268,18 +284,16 @@ class FilesTest(unittest.TestCase):
                      ("tool_call", {"type": "custom_tool_call", "call_id": cid, "name": "exec", "input": script}),
                      ("tool_output", {"type": "custom_tool_call_output", "call_id": cid, "output": SCRIPT_OUT[:1] + [
                          {"type": "input_text", "text": t} for t in printed]}), channel="cx")
-            got = chat_backend.files("g", "cx", cwd="/w")
-            return [b for f in got["files"] for s in f["sources"] for b in s["blocks"]], got["commands"]
+            return chat_backend.files("g", "cx", cwd="/w")["commands"]
 
-        found, _ = run("j1", say + cat + "text(JSON.stringify(r));", [json.dumps(result, separators=(",", ":"))])
-        self.assertEqual(found, [{"t": "lines", "start": 1, "lines": ["two"], "cut": 0}])   # unwrapped: its lines
-        whole, commands = run("j2", cat + "text(r.output);\ntext(`exit_code=${r.exit_code}`);",
-                              ["two\n", "exit_code=0"])
-        self.assertEqual(whole, [{"t": "output", "lines": ["two", "", "exit_code=0"], "cut": 0,
-                                  "note": "the command's full output, with this file's lines somewhere in it"}])
-        self.assertEqual(commands[-1]["output"], "two\n\nexit_code=0")
+        wrapped = run("j1", cat + "text(JSON.stringify(r));", [json.dumps(result, separators=(",", ":"))])
+        whole = run("j2", cat + "text(r.output);\ntext(`exit_code=${r.exit_code}`);", ["two\n", "exit_code=0"])
+        self.assertEqual([c["text"] for c in (wrapped[-1], whole[-1])], ["cat notes.txt"] * 2)      # the call it made
+        self.assertEqual(wrapped[-1]["output"], json.dumps(result, separators=(",", ":")))       # what the script printed
+        self.assertEqual(whole[-1]["output"], "two\n\nexit_code=0")
 
     def test_the_turns_and_the_latest_by_default(self):
+        self.hook()
         got = chat_backend.files("g", "c1", cwd="/w")
         self.assertEqual([t["text"] for t in got["turns"]], ["look at a.py", "change g"])
         self.assertEqual(got["turn"], 1)
@@ -313,12 +327,15 @@ class FilesTest(unittest.TestCase):
 
     def test_what_it_changed_of_a_file_since_a_time(self):
         self.add(asked("fix b"), at="2026-10-24 09:00:00")
-        self.add(call("e1", "Edit", {"file_path": "/w/b.py", "old_string": "x = 1", "new_string": "x = 2"}), at="2026-10-24 09:00:10")
-        self.add(result("e1", "ok"), at="2026-10-24 09:00:11")
-        self.add(call("e2", "Edit", {"file_path": "/w/b.py", "old_string": "x = 2", "new_string": "x = 3"}), at="2026-10-24 09:05:00")
-        self.add(result("e2", "ok"), at="2026-10-24 09:05:01")
-        self.add(call("r1", "Read", {"file_path": "/w/b.py"}), at="2026-10-24 09:06:00")
-        self.add(result("r1", "x = 3"), at="2026-10-24 09:06:01")
+        self.add(call("f1", "Edit", {"file_path": "/w/b.py", "old_string": "x = 1", "new_string": "x = 2"}), at="2026-10-24 09:00:10")
+        self.add(result("f1", "ok"), at="2026-10-24 09:00:11")
+        self.add(call("f2", "Edit", {"file_path": "/w/b.py", "old_string": "x = 2", "new_string": "x = 3"}), at="2026-10-24 09:05:00")
+        self.add(result("f2", "ok"), at="2026-10-24 09:05:01")
+        self.add(call("f3", "Read", {"file_path": "/w/b.py"}), at="2026-10-24 09:06:00")
+        self.add(result("f3", "x = 3"), at="2026-10-24 09:06:01")
+        self.touched(("f1", "/w/b.py", "modified", True, {"hunks": [{"at": 1, "old": ["x = 1"], "new": ["x = 2"]}]}),
+                     ("f2", "/w/b.py", "modified", True, {"hunks": [{"at": 1, "old": ["x = 2"], "new": ["x = 3"]}]}),
+                     ("f3", "/w/b.py", "read", True, {"lines": [[1, ["x = 3"]]]}))
         since = agent_log.seconds("2026-10-24 09:01:00")
         got = chat_backend.changes("g", "c1", "/w/b.py", since, cwd="/w")["changes"]
         self.assertEqual([c["call"]["input"]["new_string"] for c in got], ["x = 3"])   # the edit since then; not the read
@@ -370,13 +387,15 @@ class FilesTest(unittest.TestCase):
         self.assertEqual((work["doing"], work["last"], work["failed"]), ("team", None, 0))   # a reply after: no last call
 
     def test_a_read_shows_its_lines_at_their_numbers(self):
-        a = chat_backend.files("g", "c1", 0)["files"][0]
+        self.hook()
+        a = chat_backend.files("g", "c1", 0, whole=True)["files"][0]
         self.assertEqual(a["kinds"], ["read"])
         self.assertEqual(a["sources"][0]["blocks"][0]["start"], 1)
         self.assertEqual(a["sources"][0]["blocks"][0]["lines"][:2], ["def f():", "    return 1"])
 
     def test_each_call_shows_what_it_did_to_the_file(self):
-        got = chat_backend.files("g", "c1", 1, cwd="/w")
+        self.hook()
+        got = chat_backend.files("g", "c1", 1, cwd="/w", whole=True)
         a = got["files"][0]
         self.assertEqual(a["kinds"], ["edit", "read"])
         read, edit, script = a["sources"]
@@ -384,23 +403,25 @@ class FilesTest(unittest.TestCase):
         self.assertEqual(read["blocks"], [{"t": "lines", "start": 4, "lines": ["def g():", "    return 2"], "cut": 0}])
         self.assertEqual(edit["blocks"], [{"t": "diff", "at": 5, "old": ["    return 2"], "new": ["    return 3", "    # three"],
                                            "above": [[3, ""], [4, "def g():"]], "below": []}])
-        self.assertEqual([(b["at"], b["old"], b["new"]) for b in script["blocks"]],   # placed after the edit before it
+        self.assertEqual([(b["at"], b["old"], b["new"]) for b in script["blocks"]],   # where the hook found it on disk
                          [(6, ["    # three"], ["    # 3"])])
-        b = got["files"][1]                                         # never seen: where in it is not known
-        self.assertEqual([(x["at"], x["new"]) for x in b["sources"][0]["blocks"]], [(None, ["x = 2"])])
+        b = got["files"][1]                                         # never read: where the hook found it all the same
+        self.assertEqual([(x["at"], x["new"]) for x in b["sources"][0]["blocks"]], [(1, ["x = 2"])])
         new = got["files"][2]
         self.assertTrue(new["created"])
         self.assertEqual(new["sources"][0]["blocks"][0]["lines"], ["print(1)", ""])
 
     def test_a_shell_command_s_changes_show_on_its_files_not_as_commands(self):
-        got = chat_backend.files("g", "c1", 1, cwd="/w")
+        self.hook()
+        got = chat_backend.files("g", "c1", 1, cwd="/w", whole=True)
         a = got["files"][0]
         self.assertEqual([s["via"] for s in a["sources"]], ["Show g", "Edit", "Shorten the comment"])
         notes = got["files"][3]
         self.assertEqual((notes["kinds"], notes["created"], notes["sources"][0]["blocks"][0]["lines"]), (["write"], True, ["# notes"]))
 
     def test_an_image_read_is_shown_from_where_it_is_stored(self):
-        shot = chat_backend.files("g", "c1", 1, cwd="/w")["files"][4]
+        self.hook()
+        shot = chat_backend.files("g", "c1", 1, cwd="/w", whole=True)["files"][4]
         self.assertEqual(shot["kinds"], ["read"])                       # an image is read like any file
         b = shot["sources"][0]["blocks"][0]
         self.assertEqual((b["t"], b["id"]), ("image", "i1"))
@@ -408,6 +429,7 @@ class FilesTest(unittest.TestCase):
         self.assertIsNone(files.image("g", b["row_id"], "other"))       # another call's: not this one
 
     TOUCHED = [("b1", "/w/a.py", "read", 0, 1, {"lines": [[4, ["def g():", "    return 2"]]]}),
+               ("e1", "/w/a.py", "modified", 1, 1, {"hunks": [{"at": 5, "old": ["    return 2"], "new": ["    return 3"]}]}),
                ("e2", "/w/b.py", "modified", None, 1, {"hunks": [{"at": 7, "old": ["x = 1"], "new": ["x = 2"],
                                                                   "above": [[6, "y = 0"]], "below": []}]}),
                ("p1", "/w/a.py", "modified", None, 1, {}),
@@ -421,7 +443,7 @@ class FilesTest(unittest.TestCase):
         self.found_there()
 
     def found_there(self):
-        got = chat_backend.files("g", "c1", 1, cwd="/w")
+        got = chat_backend.files("g", "c1", 1, cwd="/w", whole=True)
         by = {f["path"]: f for f in got["files"]}
         read, edit, script = by["/w/a.py"]["sources"]
         self.assertEqual((read["checked"], read["blocks"][0]["start"]), (False, 4))      # not as on disk
@@ -507,7 +529,7 @@ class FilesTest(unittest.TestCase):
                      channel="c4", at="2026-10-24 09:00:00")
         self.assertEqual(self.kinds(chat_backend.files("g", "c1", 2, cwd="/w")), {"/wt/a.py": ([], ["write"]), "/w/x.py": ([], ["edit"]),
                                                                            "/w/y.py": ([], ["edit"])})
-        got = chat_backend.files("g", "c2", 0, cwd="/w")
+        got = chat_backend.files("g", "c2", 0, cwd="/w", whole=True)
         self.assertEqual(self.kinds(got), {"/wt/.git": ([], ["write"]), "/wt/a.py": ([], ["write"]), "/w/out.log": (["write"], []),
                                            "/w/x.py": ([], ["edit"])})
         x = next(f for f in got["files"] if f["path"] == "/w/x.py")
@@ -569,40 +591,32 @@ class FilesTest(unittest.TestCase):
         conn.close()
         self.assertEqual(self.kinds(chat_backend.files("g", "c2", 0, cwd="/w")), theirs)       # read again: the pull is git's
 
-    def test_matches_of_files_searched_one_after_another_are_not_guessed(self):
-        self.add(asked("find them"), call("g1", "Bash", {"command": "grep -n f a.py; grep -n x b.py"}), result("g1", "1:def f():\n7:x = 1"))
-        got = chat_backend.files("g", "c1", 2, cwd="/w")
-        for f in got["files"]:
-            self.assertEqual([b["t"] for b in f["sources"][0]["blocks"]], ["note"])
-
-    def test_files_read_one_after_another_in_one_output_show_all_of_it_said_so(self):
-        self.add(asked("read both"), call("u1", "Bash", {"command": "cat a.py && cat b.py"}),
-                 result("u1", "def f():\n    return 1\nx = 1\nShell cwd was reset to /r"),
-                 call("u2", "Bash", {"command": "cat c.py; cat d.py"}), result("u2", "def c():\n    pass\n"),
+    def test_a_file_the_hook_found_read_whole_in_a_command_s_output_shows_all_of_it_said_so(self):
+        self.add(asked("read both"), call("u2", "Bash", {"command": "cat c.py; cat d.py"}), result("u2", "def c():\n    pass\n"),
                  call("u3", "Bash", {"command": "cat e.py; cat f.py"}), result("u3", "\n"))
-        got = chat_backend.files("g", "c1", 2, cwd="/w")
+        self.add(*[("file_touched", {"call": c, "path": path, "how": "read", "checked": None, "named": True,
+                                     "detail": {"unsplit": True}}) for c, path in (("u2", "/w/c.py"), ("u2", "/w/d.py"), ("u3", "/w/e.py"))])
+        got = chat_backend.files("g", "c1", 2, cwd="/w", whole=True)
         by = {f["path"]: f["sources"][0]["blocks"] for f in got["files"]}
-        for path in ("/w/a.py", "/w/b.py"):                             # which lines are whose: not known
+        for path in ("/w/c.py", "/w/d.py"):                             # which lines are whose: not known
             out, = by[path]
-            self.assertEqual((out["t"], out["lines"]), ("output", ["def f():", "    return 1", "x = 1"]))
+            self.assertEqual((out["t"], out["lines"]), ("output", ["def c():", "    pass"]))
             self.assertIn("somewhere in it", out["note"])
         self.assertEqual(by["/w/e.py"], [{"t": "note", "text": "read, but the output was empty"}])
-        self.add(*[("file_touched", {"call": "u2", "path": path, "how": "read", "checked": None, "named": True,   # checked on
-                                     "detail": {"unsplit": True}}) for path in ("/w/c.py", "/w/d.py")])         # disk: the same
-        got = chat_backend.files("g", "c1", 2, cwd="/w")
-        by = {f["path"]: f["sources"][0]["blocks"] for f in got["files"]}
-        self.assertEqual([(b["t"], b["lines"]) for b in by["/w/d.py"]], [("output", ["def c():", "    pass"])])
 
     def test_files_in_temporary_folders_are_marked_and_every_command_is_listed(self):
         tmp = os.path.join(readings.TEMPORARY[0], "scratch", "x.txt")
         self.add(asked("scratch"), call("s1", "Bash", {"command": f"cat {tmp}", "description": "Read scratch"}), result("s1", "hi"),
                  call("s2", "Bash", {"command": f"cat {tmp}; sed -n 1p a.py", "description": "Both"}), result("s2", "hi\ndef f():"))
+        self.touched(("s1", tmp, "read", True, {"lines": [[1, ["hi"]]]}), ("s2", tmp, "read", True, {"lines": [[1, ["hi"]]]}),
+                     ("s2", "/w/a.py", "read", True, {"lines": [[1, ["def f():"]]]}))
         got = chat_backend.files("g", "c1", 2, cwd="/w")
         self.assertEqual({f["path"]: f["temporary"] for f in got["files"]}, {tmp: True, "/w/a.py": False})
         self.assertEqual([c["text"] for c in got["commands"]], ["Read scratch", "Both"])
         self.assertTrue(readings.temporary("/tmp/x") and readings.temporary("/private/tmp/x") and not readings.temporary("/tmpx/y"))
 
     def test_every_call_is_listed_in_order_with_its_files(self):
+        self.hook()
         cmds = chat_backend.files("g", "c1", 1, cwd="/w")["commands"]
         self.assertEqual([(c["text"], c["error"], c["files"]) for c in cmds], [
             ("Show g", False, ["/w/a.py"]), ("Edit a.py", False, ["/w/a.py"]), ("Edit b.py", False, ["/w/b.py"]),
@@ -611,6 +625,7 @@ class FilesTest(unittest.TestCase):
             ("Read shot.png", False, ["/w/shot.png"])])
 
     def test_each_change_counts_the_lines_it_added_and_removed_and_each_command_says_what_it_did_to_each_file(self):
+        self.hook()
         got = chat_backend.files("g", "c1", 1, cwd="/w")
         self.assertEqual([(c["text"], c.get("did"), c.get("changed")) for c in got["commands"]], [
             ("Show g", {"/w/a.py": ["read"]}, None), ("Edit a.py", {"/w/a.py": ["edit"]}, [2, 1]),
@@ -712,6 +727,8 @@ class FilesTest(unittest.TestCase):
                  asked('Message from the coordinator agent over "g":\n\nAlso fix d.py.'),
                  call("e4", "Edit", {"file_path": "/w/d.py", "old_string": "d = 1", "new_string": "d = 2"}), result("e4", "ok"),
                  said("Fixed d."))
+        self.touched(("e3", "/w/c.py", "modified", True, {"hunks": [{"at": 1, "old": ["c = 1"], "new": ["c = 2"]}]}),
+                     ("e4", "/w/d.py", "modified", True, {"hunks": [{"at": 1, "old": ["d = 1"], "new": ["d = 2"]}]}))
         got = chat_backend.files("g", "c1", cwd="/w")
         self.assertEqual([t["text"] for t in got["turns"]], ["look at a.py", "change g", "fix c.py"])
         last = got["turns"][-1]
@@ -753,7 +770,8 @@ class FilesTest(unittest.TestCase):
         self.add(note(start), note(mention, "system"), asked("@facts.txt What is the number?"), said("42."),
                  asked("Read sub/notes.txt"), call("n1", "Read", {"file_path": "/w/sub/notes.txt"}), result("n1", "1\tThursday."),
                  note("<system-reminder>\nContents of /w/sub/CLAUDE.md:\n\n# Notes\n\nQuote them.\n</system-reminder>"), said("Thursday."))
-        got = chat_backend.files("g", "c1", 2, cwd="/w")                           # the message they came with
+        self.touched(("n1", "/w/sub/notes.txt", "read", True, {"lines": [[1, ["Thursday."]]]}))
+        got = chat_backend.files("g", "c1", 2, cwd="/w", whole=True)               # the message they came with
         by = {f["path"]: f for f in got["files"]}
         self.assertEqual(list(by), ["/w/CLAUDE.md", "/h/.claude/projects/-w/memory/MEMORY.md", "/w/facts.txt"])
         self.assertEqual(by["/w/facts.txt"]["sources"][0]["blocks"], [{"t": "lines", "start": 1, "lines": ["The number is 42.", ""], "cut": 0}])

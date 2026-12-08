@@ -81,7 +81,7 @@ class ProgramsTest(unittest.TestCase):
                  files_test.result("x1", "2\n"), files_test.said("Two."), channel="p8")
         inner = self.result_part("p8", "x1")["files"]["inner"]
         self.assertEqual([q["id"] for q in inner], ["r1:2", "r1:3"])
-        got = chat_backend.files("g", "p8", cwd="/w")
+        got = chat_backend.files("g", "p8", cwd="/w", whole=True)
         self.assertEqual([(f["path"], [s["via"] for s in f["sources"]]) for f in got["files"]],
                          [("/w/a.py", ["grep -c TODO a.py"])])
         self.assertEqual(got["commands"][0]["files"], ["/w/a.py"])

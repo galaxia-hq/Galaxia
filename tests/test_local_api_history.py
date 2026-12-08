@@ -277,6 +277,11 @@ class FilesCallsTest(unittest.TestCase):
                                                       (kind,)).lastrowid
             conn.execute("INSERT INTO events (inserted_at, event_type_id, payload_json, tokens, p_channel) VALUES "
                          "(?, ?, ?, 1, 'c1')", (f"2026-10-24 09:00:{at:02d}", type_id, json.dumps(payload)))
+        touched = conn.execute("INSERT INTO event_types (name, created_at) VALUES ('file_touched', '')").lastrowid
+        conn.execute("INSERT INTO events (inserted_at, event_id, event_type_id, payload_json, tokens, p_channel) VALUES "
+                     "('2026-10-24 09:00:02', 'file_touched:e1:modified:/w/b.py', ?, ?, 1, 'c1')",   # as ag's hook records it
+                     (touched, json.dumps({"call": "e1", "path": "/w/b.py", "how": "modified", "checked": True, "named": True,
+                                           "detail": {"hunks": [{"at": 1, "old": ["x = 1"], "new": ["x = 2"]}]}})))
         conn.commit()
         conn.close()
         self.image_row = 5

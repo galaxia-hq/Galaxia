@@ -1,13 +1,16 @@
 // A file, call by call: each call that touched it in the turn, in order, with what it did to the file -- the lines it
 // read or found, or its change, at their line numbers -- folded to its header until clicked, its exact call behind
 // "command". The last call opened when it first shows (the file opened, or a call new to it), then left as the reader
-// leaves it.
+// leaves it. The turn's list of files comes without its calls' lines (Chat's backend's `files`): those fetched as the
+// file is opened (files.ts's `fileLines`), and again as a call new to it comes.
+import { useQuery } from "@tanstack/react-query";
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { firstLine, plural } from "@galaxia/ui/format";
 import { ansiHtml, guessWeb, hlLines, hlPart, langOfPath } from "@galaxia/ui/highlight";
 import { CallView, str } from "./CallView";
 import { CallImage } from "./image";
 import { Changed, FILE_KINDS, GitMark, KindMark, Stroke } from "./marks";
+import { fileLines, filesClient, filesKey, type FilesOf } from "../files";
 import type { TurnFile } from "../types";
 
 /** A file's lines as a call saw them (files.py's blocks). */
@@ -35,7 +38,10 @@ export interface Source {
   kinds: string[];
   error?: boolean;
   call?: unknown;
-  blocks: Block[];
+  /** its lines: none in the turn's list of files (fetched as the file is opened) */
+  blocks?: Block[];
+  /** whether it created the file, as the list says it (its lines left out) */
+  created?: boolean;
   changed?: [number, number] | null;
   git?: boolean;
   checked?: boolean | null;
@@ -61,6 +67,7 @@ export function FileView({
   showGit,
   close,
   icons,
+  which = null,
 }: {
   f: TurnFile;
   path: string;
@@ -69,8 +76,24 @@ export function FileView({
   showGit: boolean;
   close: () => void;
   icons: Record<string, string>;
+  /** whose turn's files it is of: where its lines are fetched, the list having left them out */
+  which?: FilesOf | null;
 }) {
-  const shown = (f.sources as Source[]).map((s, i) => [s, i] as const).filter(([s]) => showGit || !s.git);
+  const sources = f.sources as Source[];
+  const lazy = !!which && sources.some((s) => !s.blocks);
+  // its calls' lines, which the list left out: fetched as it is opened, and again as a call new to it comes
+  const lines = useQuery(
+    {
+      queryKey: [...(which ? filesKey(which) : ["files", "none"]), "lines", f.path, sources.length],
+      queryFn: () => fileLines(which!, f.path),
+      enabled: lazy,
+    },
+    filesClient,
+  );
+  const blocksOf = (s: Source, i: number): Block[] | undefined => s.blocks ?? lines.data?.[i]?.blocks;
+  // (its call too: the list leaves it out of each source, the fetch has it)
+  const callOf = (s: Source, i: number): unknown => s.call ?? lines.data?.[i]?.call;
+  const shown = sources.map((s, i) => [s, i] as const).filter(([s]) => showGit || !s.git);
   const last = `${id}-s${shown.length ? shown[shown.length - 1][1] : -1}`;
   const lang = langOfPath(f.path);
   return (
@@ -83,7 +106,11 @@ export function FileView({
       </div>
       {shown.map(([s, i], n) => {
         const kinds = s.kinds.map((k) =>
-          k === "write" ? (s.blocks.some((b) => b.created) ? "created" : "written") : (FILE_KINDS[k] || [k])[0],
+          k === "write"
+            ? s.created || (blocksOf(s, i) || []).some((b) => b.created)
+              ? "created"
+              : "written"
+            : (FILE_KINDS[k] || [k])[0],
         );
         const checked = s.checked === true || s.checked === false ? CHECKED[String(s.checked)] : null;
         return (
@@ -114,22 +141,45 @@ export function FileView({
                 ) : null}
               </span>
             </summary>
-            {s.call ? (
+            {callOf(s, i) ? (
               <details className="fv-cmd" id={`${id}-s${i}-c`}>
                 <summary>command</summary>
-                <CallView call={s.call} />
+                <CallView call={callOf(s, i)} />
               </details>
             ) : null}
             <div className="code">
-              {s.blocks.map((b, j) => (
-                <FileBlock key={j} b={b} lang={lang} gatherer={gatherer} />
-              ))}
-              {s.error && !s.blocks.length ? <div className="fv-note">The call failed.</div> : null}
+              <Lines blocks={blocksOf(s, i)} failed={lines.isError} error={!!s.error} lang={lang} gatherer={gatherer} />
             </div>
           </Fold>
         );
       })}
     </div>
+  );
+}
+
+/** A call's lines of the file -- or, not fetched yet, saying so (`failed`: their fetch failed); a call that failed and
+ * left none, said so. */
+function Lines({
+  blocks,
+  failed,
+  error,
+  lang,
+  gatherer,
+}: {
+  blocks: Block[] | undefined;
+  failed: boolean;
+  error: boolean;
+  lang: string | null;
+  gatherer: string;
+}) {
+  if (!blocks) return <div className="fv-note">{failed ? "Couldn't load its lines." : "Loading…"}</div>;
+  return (
+    <>
+      {blocks.map((b, j) => (
+        <FileBlock key={j} b={b} lang={lang} gatherer={gatherer} />
+      ))}
+      {error && !blocks.length ? <div className="fv-note">The call failed.</div> : null}
+    </>
   );
 }
 

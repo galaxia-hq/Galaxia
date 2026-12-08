@@ -217,6 +217,59 @@ class SystemAgents(parts.Part):
         {value} (capability `chat`)"""
         return self._call("agents.event_body", {"channel": channel, "row": row, "path": path, "group": group})
 
+    def turn_files(
+        self,
+        channel: str,
+        start: int,
+        next: Optional[int] = None,
+        floor: Optional[int] = None,
+        late: Optional[int] = None,
+        cwd: Optional[str] = None,
+        left_out: Optional[List[Any]] = None,
+        group: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """a turn's files and commands as Chat's files panel shows them, of what ag's hook recorded: every file its
+        calls touched, without its lines, and every call -- {files, commands}; the turn by its message's row
+        `start`, the next turn's `next` (none: the latest), the turn before's `floor`, `late` where its calls'
+        late results are looked for up to, `left_out` the rows the context leaves out (events the harness took
+        back); paths read from `cwd` (AgentAPI's turn_files) (capability `chat`)"""
+        return self._call("agents.turn_files", {
+            "channel": channel,
+            "start": start,
+            "next": next,
+            "floor": floor,
+            "late": late,
+            "cwd": cwd,
+            "left_out": left_out,
+            "group": group,
+        })
+
+    def turn_file(
+        self,
+        channel: str,
+        start: int,
+        path: str,
+        next: Optional[int] = None,
+        floor: Optional[int] = None,
+        late: Optional[int] = None,
+        cwd: Optional[str] = None,
+        left_out: Optional[List[Any]] = None,
+        group: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """one file of a turn's files (agents.turn_files'), its sources each with its lines: {path, sources} --
+        sources null where the turn touched no such file (AgentAPI's turn_file) (capability `chat`)"""
+        return self._call("agents.turn_file", {
+            "channel": channel,
+            "start": start,
+            "path": path,
+            "next": next,
+            "floor": floor,
+            "late": late,
+            "cwd": cwd,
+            "left_out": left_out,
+            "group": group,
+        })
+
     def now(self, channel: str, group: Optional[str] = None) -> Stream:
         """what is the agent's now and not an event, as the home lists it -- the record home.watch carries to the
         Sidebar, as AgentAPI's AgentNow: items {now} at once and each time it changes -- {agent, group, status

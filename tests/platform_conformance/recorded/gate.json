@@ -397,6 +397,14 @@
      "invalid",
      "agents.transcript: channel is required"
     ],
+    "agents.turn_file": [
+     "invalid",
+     "agents.turn_file: channel is required"
+    ],
+    "agents.turn_files": [
+     "invalid",
+     "agents.turn_files: channel is required"
+    ],
     "agents.type": [
      "invalid",
      "agents.type: channel is required"

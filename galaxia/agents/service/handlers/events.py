@@ -4,6 +4,8 @@ backend does, where the agent layer makes no conversation of them.
 
     events(agent, group=, ...)     a page of its events from a cursor (the view's events.events)
     event_body(agent, row, path)   one body of an event, whole: what a page's preview cut (events.event_body)
+    turn_files(agent, start, ...)  a turn's files, without their lines, and its commands (turn_files.turn_files)
+    turn_file(agent, start, ..., path)   one file of them, its sources with their lines (turn_files.turn_file)
     agent_now(agent, group=)       its record as the home lists it, read for it alone, as an AgentNow: the status the
                                    Sidebar shows, the runtime's queue and terminal (the view's status.agent_now)
 """
@@ -35,6 +37,17 @@ class EventsCalls:
     def event_body(self, agent: AgentId, row: int, path: Sequence[Any], *, group: GroupId) -> Any:
         """One value of an event, whole (the view's events.event_body)."""
         return self.parts.knowledge.event_body(group, agent, row, path)
+
+    def turn_files(self, agent: AgentId, *, group: GroupId, start: int, next: Optional[int] = None, floor: int = 0,
+                   late: Optional[int] = None, cwd: str = "", left_out: Optional[Sequence[int]] = None) -> Any:
+        """A turn's files, without their lines, and its commands (the view's turn_files.turn_files)."""
+        return self.parts.knowledge.turn_files(group, agent, start, next, floor, late, cwd, left_out)
+
+    def turn_file(self, agent: AgentId, *, group: GroupId, start: int, next: Optional[int] = None, floor: int = 0,
+                  late: Optional[int] = None, cwd: str = "", left_out: Optional[Sequence[int]] = None,
+                  path: str) -> Any:
+        """One file of a turn's files, its sources each with its lines (the view's turn_files.turn_file)."""
+        return self.parts.knowledge.turn_file(group, agent, start, next, floor, late, cwd, left_out, path)
 
     def agent_now(self, agent: AgentId, *, group: GroupId) -> AgentNow:
         """What is the agent's own now beside its events (the view's status.agent_now)."""

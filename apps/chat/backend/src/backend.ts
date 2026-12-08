@@ -15,8 +15,12 @@
 //   GET    views/<name>          one's script (text/javascript), 404 for none     loadOwnView (galaxia.url's, a
 //                                                                                 <script src>)
 //   GET    chat/<agent>?group=G[&from=a&to=b]   its view (@galaxia/turns/chat): of its turns a to b, else the latest
-//   GET    chat/<agent>/files?group=G[&turn=n][&cwd=D]   a turn's files and commands (@galaxia/turns/files), its paths
-//                                               read from D: {turns, turn, files, commands, home, turns_from, ...}
+//   GET    chat/<agent>/files?group=G[&turn=n][&cwd=D]   a turn's files and commands, its paths read from D: {turns,
+//                                               turn, files, commands, home, turns_from, ...}, each file without its
+//                                               calls' lines (the agent layer's turn_files: @galaxia/turns' turn-files.ts)
+//   GET    chat/<agent>/file?group=G&path=P[&turn=n][&cwd=D]   one file of a turn's files, whole: {path, turn,
+//                                               sources} -- each call that touched it with its lines (`blocks`), which
+//                                               the list (`files`) leaves out (the agent layer's turn_file)
 //   GET    chat/<agent>/changes?group=G&path=P&since=S[&cwd=D]   its calls that changed the file P since S
 //                                               (seconds): {path, changes, home} (the platform's docs.changes)
 //   GET    chat/<agent>/watch?group=G           its view at once and each time it changes: frames (Response.stream,
@@ -89,6 +93,15 @@ export function setup(galaxia: Galaxia, o: ChatOptions = {}): void {
   );
   galaxia.requests.get("chat/<agent>/files", async (here, query, { agent }) =>
     views.files(agent, groupOf(here as never, query), turn(query.turn), String(query.cwd ?? "")),
+  );
+  galaxia.requests.get("chat/<agent>/file", async (here, query, { agent }) =>
+    views.fileLines(
+      agent,
+      groupOf(here as never, query),
+      turn(query.turn),
+      String(query.cwd ?? ""),
+      String(query.path ?? ""),
+    ),
   );
   galaxia.requests.get("chat/<agent>/changes", async (here, query, { agent }) =>
     views.changes(

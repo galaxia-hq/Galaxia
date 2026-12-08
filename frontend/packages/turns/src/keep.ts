@@ -21,31 +21,12 @@ import os from "node:os";
 import { AgentView, FORMAT, SKIP_FOLLOW } from "./agent.ts";
 import { windowed } from "./chat.ts";
 import { commandsFirst } from "./work.ts";
-import { fileChanges, turnFiles, type Read } from "./files-read.ts";
-import type { AgentNow, Obj, Page, Source } from "./types.ts";
+import { fileChanges, spanOf, type FilesPlan, type TurnSpan } from "./turn-files.ts";
+import type { AgentNow, Agents, Followed, Obj, Page, Source } from "./types.ts";
+import { keptFormat } from "./disk.ts";
 
-/** A stream an agents source gives (the protocol's GalaxiaStream): ended from this side; settled once it has ended. */
-export interface Followed {
-  close(): void;
-  readonly done: Promise<unknown>;
-}
-
-/** Where an agent's events and its own now are read: the system tier's (@galaxia/app/system's `system.of(galaxia).agents`,
- * bound to no instance, as Chat's panels are), or anything that answers as it does. */
-export interface Agents {
-  /** A page of the agent's events (AgentAPI's EventPage). */
-  events(channel: string, args: { group?: string } & Record<string, unknown>): Promise<unknown>;
-  /** One body of its event of row `row`, whole: {value}. */
-  eventBody(channel: string, row: number, path: unknown[], options: { group?: string }): Promise<unknown>;
-  /** Its events as they are stored: items {page}, from the cursor `after`. */
-  watchEvents(
-    channel: string,
-    args: { group?: string } & Record<string, unknown>,
-    each: (item: Record<string, unknown>) => void,
-  ): Followed;
-  /** What is its own now: items {now}, at once and each time it changes. */
-  now(channel: string, options: { group?: string }, each: (item: Record<string, unknown>) => void): Followed;
-}
+export type { Agents, Followed } from "./types.ts";
+export { keptFormat } from "./disk.ts";
 
 export const FOLDER = "chats";
 /** The longest a status of events not read yet is held (`Entry.ahead`) before it is taken as it is: its events' page
@@ -65,23 +46,6 @@ export const ON_DISK = 64;
  * (`warm`): the panes a restart shows again find theirs read -- their latest turns; the earlier ones read once asked
  * for (`fill`). One kept of another FORMAT is not: it would be a first read, read once a pane asks for it. */
 export const WARM = 8;
-
-/** The FORMAT a view kept on disk was written in (its first key, as `toJSON` writes it): null, none readable. */
-export function keptFormat(file: string): number | null {
-  try {
-    const fd = fs.openSync(file, "r");
-    try {
-      const head = Buffer.alloc(32);
-      const n = fs.readSync(fd, head, 0, head.length, 0);
-      const m = /^\{"format":(\d+)[,}]/.exec(head.toString("utf8", 0, n));
-      return m ? Number(m[1]) : null;
-    } finally {
-      fs.closeSync(fd);
-    }
-  } catch {
-    return null;
-  }
-}
 
 /** Its events' stream let go of by the view, then ended: not followed again as it ends (`#again`). */
 function letGo(e: Entry): void {
@@ -431,19 +395,44 @@ export class Chats {
     });
   }
 
-  /** A turn's files and commands (files.ts; null: the latest), its paths read from `cwd`: {turns (the latest
-   * WINDOW), turn, files, commands, home, turns_from, turns_count} -- as files.py's `files` gave them. */
+  /** A turn's files and commands (null: the latest), its paths read from `cwd`: {turns (the latest WINDOW), turn, files,
+   * commands, home, turns_from, turns_count} -- as files.py's `files` gave them, each file without its calls' lines (the
+   * agent layer's turn_files: turn-files.ts), those asked for one file at a time (`fileLines`). */
   async files(agent: string, group: string, turn: number | null, cwd: string): Promise<Obj> {
-    const e = this.#entry(agent, group);
-    await this.#asked(() => this.#open(e, true));
-    await this.#counted(e); // (its turns numbered from the session's start)
-    const source = this.source(agent, group);
-    const got = await e.locked(() => e.view!.filesPlanOf(source, turn));
+    const got = await this.#plan(this.#entry(agent, group), turn);
     const home = os.homedir();
     if (!got.plan) return { turns: [], turn: null, files: [], commands: [], home, turns_from: 0, turns_count: 0 };
-    const read: Read = async (ask) => (await this.#agents.events(agent, { group, ...ask } as never)) as never;
-    const made = await turnFiles(read, got.plan, cwd, e.view!); // (its latest turn's events kept with its view)
-    return { ...windowed({ turns: got.turns }), turn: got.plan.pick, ...made, home };
+    const span = spanOf(got.plan);
+    const made = (
+      span ? await this.#agents.turnFiles(agent, span.start, { ...this.#options(span, group, cwd) }) : {}
+    ) as Obj;
+    const out = { files: made.files ?? [], commands: made.commands ?? [] };
+    return { ...windowed({ turns: got.turns }), turn: got.plan.pick, ...out, home };
+  }
+
+  /** One file of a turn's files (null: the latest's), whole: {path, turn, sources} -- each call that touched it with its
+   * lines (`blocks`: the agent layer's turn_file); `sources` null: the turn touched no such file. */
+  async fileLines(agent: string, group: string, turn: number | null, cwd: string, file: string): Promise<Obj> {
+    const got = await this.#plan(this.#entry(agent, group), turn);
+    const span = got.plan ? spanOf(got.plan) : null;
+    if (!got.plan || !span) return { path: file, turn: got.plan ? got.plan.pick : null, sources: null };
+    const made = (await this.#agents.turnFile(agent, span.start, file, this.#options(span, group, cwd))) as Obj;
+    return { path: file, turn: got.plan.pick, sources: made.sources ?? null };
+  }
+
+  /** The turns' plan of files (agent.ts's `filesPlan`), its view read first: its turns numbered from its start. */
+  async #plan(e: Entry, turn: number | null): Promise<{ plan: FilesPlan | null; turns: Obj[] }> {
+    await this.#asked(() => this.#open(e, true));
+    await this.#counted(e); // (its turns numbered from the session's start)
+    const source = this.source(e.agent, e.group);
+    return (await e.locked(() => e.view!.filesPlanOf(source, turn))) as { plan: FilesPlan | null; turns: Obj[] };
+  }
+
+  /** A turn's span (but its start) as the agent layer's reads take it, with the group and the directory. */
+  #options(span: TurnSpan, group: string, cwd: string) {
+    const rest: Partial<TurnSpan> = { ...span };
+    delete rest.start;
+    return { ...rest, cwd, group };
   }
 
   /** What the agent did to the file `file` since `since` (seconds; files.py's `changes`): {path, changes, home} --
@@ -454,11 +443,11 @@ export class Chats {
     const e = this.#entry(agent, group);
     await this.#asked(() => this.#open(e, true));
     await this.#counted(e);
-    const source = this.source(agent, group);
     if (e.view?.bare || e.view?.partial) await this.#filled(e); // (each turn's end known: its events read)
-    const all = await e.locked(() => e.view!.filesPlanOf(source, null));
-    const read: Read = async (ask) => (await this.#agents.events(agent, { group, ...ask } as never)) as never;
-    return { path: file, changes: await fileChanges(read, all, file, since, cwd), home: os.homedir() };
+    const all = await this.#plan(e, null);
+    const fileOf = async (span: TurnSpan, name: string) =>
+      (await this.#agents.turnFile(agent, span.start, name, this.#options(span, group, cwd))) as { sources?: Obj[] };
+    return { path: file, changes: await fileChanges(fileOf, all, file, since), home: os.homedir() };
   }
 
   /** The latest views kept on disk (`n`, the latest written first) read back and followed now -- as the backend

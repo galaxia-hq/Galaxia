@@ -34,7 +34,7 @@ from galaxia.agents.knowledge.agents.home_reads import AgentRead
 from galaxia.agents.knowledge.agents import agents as view_agents
 from galaxia.agents.knowledge.state import status as view_status
 from galaxia.agents.knowledge.agents.records import Entry, wire
-from galaxia.agents.knowledge.history import events
+from galaxia.agents.knowledge.history import events, turn_files
 from galaxia.agents.knowledge.agents import records as view_records
 from galaxia.agents import db as store
 
@@ -73,6 +73,18 @@ def _now(group: str, e) -> dict:
         del got[key]
     return got
 
+
+
+def turn_read(conn, channel: str, call: str, a: dict) -> dict:
+    """A turn's files (`turn_files`) or one file of them (`turn_file`), as AgentAPI answers the backend's ask (the
+    agent layer's turn_files.py, of the database `conn`)."""
+    span = turn_files.Span(int(a["start"]), a.get("next"), int(a.get("floor") or 0), a.get("late"),
+                           frozenset(a.get("left_out") or ()))
+    if conn is None:
+        return {"files": [], "commands": []} if call == "turn_files" else {"path": a.get("path"), "sources": None}
+    if call == "turn_files":
+        return turn_files.files(conn, channel, span, str(a.get("cwd") or ""))
+    return turn_files.file(conn, channel, span, str(a.get("cwd") or ""), str(a["path"]))
 
 def page(conn, channel: str, a: dict) -> dict:
     """agents.events' page (application_layer/server/apps/pane.py's `_events_page`, through AgentAPI's EventPage)."""
@@ -134,6 +146,8 @@ class Backend:
                         value = EventPage.from_dict(events.empty(int((m["args"] or {}).get("after") or 0))).to_dict()
                     elif m["call"] == "events":
                         value = page(conn, channel, m["args"] or {})
+                    elif m["call"] in ("turn_files", "turn_file"):
+                        value = turn_read(conn, channel, m["call"], m["args"] or {})
                     else:
                         value = events.body(conn, channel, int(m["args"]["row"]), list(m["args"]["path"]))
                     self._send({"answer": m["ask"], "value": value})
@@ -152,10 +166,17 @@ class Backend:
         return self.request(conn, channel, {"op": "view", "at": at, "now": now, "mode": mode, "from": start,
                                             "to": stop})
 
-    def files(self, conn, channel: str, turn: Optional[int] = None, cwd: str = "", turns: bool = False) -> dict:
+    def files(self, conn, channel: str, turn: Optional[int] = None, cwd: str = "", turns: bool = False,
+              whole: bool = False) -> dict:
         """A turn's files and commands (keep.ts's `files`; None: the latest), the agent's view read on first:
-        {turn, files, commands, home} -- and, `turns`, its view's latest turns (turns, turns_from, turns_count)."""
-        return self.request(conn, channel, {"op": "files", "turn": turn, "cwd": cwd, "turns": turns})
+        {turn, files, commands, home} -- and, `turns`, its view's latest turns (turns, turns_from, turns_count). Each
+        file without its lines, as the list has it; `whole`, each with them too, as each is asked for (`fileLines`)."""
+        got = self.request(conn, channel, {"op": "files", "turn": turn, "cwd": cwd, "turns": turns})
+        if whole:
+            for f in got.get("files") or []:
+                one = self.request(conn, channel, {"op": "files", "turn": turn, "cwd": cwd, "path": f["path"]})
+                f["sources"] = (one.get("file") or {}).get("sources") or f["sources"]
+        return got
 
     def forget(self, channel: str) -> None:
         self.request(None, channel, {"op": "forget"})
@@ -258,7 +279,7 @@ def of(gatherer: str, channel: str, session: Optional[dict] = None, now: Optiona
             conn.close()
 
 
-def files(gatherer: str, channel: str, turn: Optional[int] = None, cwd: str = "") -> dict:
+def files(gatherer: str, channel: str, turn: Optional[int] = None, cwd: str = "", whole: bool = False) -> dict:
     """A turn's files and commands as Chat's backend makes them (None: the latest), with its view's latest turns --
     {turns, turns_from, turns_count, turn, files, commands, home}, as /api/files answered until step 15.0 -- of the group's database,
     read fresh."""
@@ -269,7 +290,7 @@ def files(gatherer: str, channel: str, turn: Optional[int] = None, cwd: str = ""
     try:
         be = backend()
         be.forget(channel)
-        return be.files(conn, channel, turn, cwd, turns=True)
+        return be.files(conn, channel, turn, cwd, turns=True, whole=whole)
     finally:
         conn.close()
 

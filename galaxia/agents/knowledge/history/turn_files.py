@@ -1,0 +1,686 @@
+"""A turn's files and commands, as Chat's files panel shows them (DESIGN.md, "Step 36"): read by a filter, next to the
+data -- each file by what ag's hook recorded that the turn's calls did to it (its `file_touched` records: the file, how,
+the lines read or changed, whether it checked them on disk), each command by its call and its result (a galaxia_exec
+program's, its commands as the platform recorded them: programs.py). Nothing else of the turn is read again: no file's
+lines out of a command's output, and no event's readings of files (events.py's `cwd`) worked out to be sent. What a
+call touched that the hook did not record -- a file seen only in a command's output, a file of a session from before
+the hook recorded them (2026-10-25) -- is not among them: the gap accepted in step 36.
+
+    turn_files(group, agent, start, ...)     `files` of the group's database (AgentAPI's turn_files)
+    turn_file(group, agent, start, ..., path)  `file` of it (AgentAPI's turn_file)
+    files(conn, channel, span, cwd)          {files, commands}: every file the turn's calls touched, without its lines
+                                             (each source's `blocks` left out, `created` said), and every call it made
+    file(conn, channel, span, cwd, path)     {path, sources}: the file's sources, each with its lines (`blocks`), cut as
+                                             the turn's files are; sources None where the turn touched no such file
+
+What the turn is, `Span`: the row its message is at, the next turn's (None: the latest turn), the turn before's (the
+notes stored ahead of its message are read back to there), and where its calls' results that came late are looked for
+up to (the turn LATE_TURNS after its next one; None: to the newest). Each file's sources -- the calls that touched it,
+each with what it did -- and its lines counted, as @galaxia/turns' files.ts (ported from galaxia/agents/view/files.py in
+step 11b phase 3) made them of the calls' readings until step 36.
+"""
+
+import difflib
+import json
+import os
+import re
+import sqlite3
+from dataclasses import dataclass
+from typing import Any, Dict, FrozenSet, List, Optional, Sequence, Set, Tuple, cast
+
+from galaxia.agents import db as store
+from galaxia.agents.execution import harnesses
+from galaxia.agents.knowledge.history import calls as readings, events, parts as view_parts, programs
+from galaxia.agents.model import agent as kept_agents
+from galaxia.agents.model.agent import GroupId
+from galaxia.utils.files.readings import says_writes
+from galaxia.utils.files.shell import runs_git
+
+COMMAND_OUTPUT = 4000       # the most of a command's output, and of a call's input or view, sent (parts.ts's)
+LINE_CHARS = 400            # the most of one line's text sent
+MAX_ROWS = 4000             # the most lines one file shows in a turn
+GIT_WINDOW = 600.0          # seconds: how long ag's watcher keeps a change it saw
+SAME_ANSWER = 1.0           # seconds: calls of one session stored this close were made in one answer
+AHEAD_ROWS = 256            # the rows before a turn's message first looked through for the notes stored ahead of it
+READ_LIMIT = 5000
+TOUCH_KINDS = {"read": "read", "hit": "hit", "created": "write", "modified": "edit", "deleted": "delete"}
+#: A call's own shape, for the file it names where ag's hook recorded none of the channel's calls (`named`).
+NAMED_KINDS = {"read": "read", "edit": "edit", "patch": "edit", "write": "write"}
+CHANGING = ("created", "modified", "deleted")
+TOLD = ("environment_update", "context_stream")
+#: What of the agent's own is kept though the harness took it back (esc.ts's AGENTS_OWN).
+AGENTS_OWN = ("agent_message", "agent_reasoning", "tool_call", "tool_output")
+REPLIES = ["reply_part", "reply_end", "model_call"]
+#: What a turn's events are read without: every record (its touches read by their calls' ids, apart).
+SKIP = sorted(events.RECORDS)
+
+
+@dataclass(frozen=True)
+class Span:
+    """Which turn (module doc): its message's row; the next turn's (None: the latest); the turn before's; where results
+    that came late are looked for up to (None: to the newest); the rows the context leaves out (events the harness took
+    back: none of them read, but the agent's own -- esc.ts's AGENTS_OWN)."""
+    start: int
+    next: Optional[int] = None
+    floor: int = 0
+    late: Optional[int] = None
+    left_out: FrozenSet[int] = frozenset()
+
+
+# ---------------------------------------------------------------- reads
+
+def _read(conn: sqlite3.Connection, channel: str, after: int, before: Optional[int] = None,
+          types: Optional[List[str]] = None, skip: Optional[List[str]] = None) -> List[Dict[str, Any]]:
+    """The channel's events after row `after` and before `before`, whole (no preview), without their readings."""
+    out: List[Dict[str, Any]] = []
+    while True:
+        got = events.page(conn, channel, after=after, before=before, types=types, skip=skip, limit=READ_LIMIT,
+                          preview=None)
+        out += got["events"]
+        if not got["more"]:
+            return out
+        after = got["next"]
+
+
+#: What of a touch the list reads: its own fields, and of its lines only what counts them -- not the lines.
+_LIGHT = ("json_extract(e.payload_json, '$.call'), json_extract(e.payload_json, '$.path'), "
+          "json_extract(e.payload_json, '$.how'), json_extract(e.payload_json, '$.checked'), "
+          "json_extract(e.payload_json, '$.named'), "
+          "CASE WHEN json_extract(e.payload_json, '$.how') = 'modified' THEN json_extract(e.payload_json, '$.detail.hunks') END, "
+          "json_extract(e.payload_json, '$.detail.cut'), json_array_length(e.payload_json, '$.detail.lines'), "
+          "json_extract(e.payload_json, '$.detail.lines[#-1]'), json_extract(e.payload_json, '$.detail.listed'), "
+          "json_extract(e.payload_json, '$.detail.image'), json_extract(e.payload_json, '$.detail.unsplit')")
+
+
+def _touches(conn: sqlite3.Connection, channel: str, ids: List[str], path: Optional[str]) -> Dict[str, List[Dict[str, Any]]]:
+    """The touches of the calls `ids`, wherever stored, by call, oldest first: each {row, call, path, how, checked, named,
+    detail} -- its detail whole for the file `path` alone, else only what counts its lines (`_light`) -- by the
+    touches' ids, ag's hook's ("file_touched:<call>:<how>:<path>"), from the index of ids alone."""
+    out: Dict[str, List[Dict[str, Any]]] = {}
+    for cid in dict.fromkeys(ids):
+        lo, hi = f"file_touched:{cid}:", f"file_touched:{cid};"
+        if path is not None:
+            rows = conn.execute("SELECT e.row_id, e.payload_json FROM events e WHERE e.event_id >= ? AND e.event_id < ? "
+                                "AND ifnull(e.p_channel, '') = ? AND json_extract(e.payload_json, '$.path') = ?",
+                                (lo, hi, channel, path)).fetchall()
+            got = [_touch(r, json.loads(raw)) for r, raw in rows]
+        else:
+            rows = conn.execute(f"SELECT e.row_id, {_LIGHT} FROM events e WHERE e.event_id >= ? AND e.event_id < ? "
+                                "AND ifnull(e.p_channel, '') = ?", (lo, hi, channel)).fetchall()
+            got = [_light(r) for r in rows]
+        for t in got:
+            if t["call"]:
+                out.setdefault(t["call"], []).append(t)
+    for ts in out.values():
+        ts.sort(key=lambda t: t["row"])
+    return out
+
+
+def _flag(v: Any) -> Optional[int]:
+    return None if v is None else (1 if v else 0)
+
+
+def _d(v: Any) -> Dict[str, Any]:
+    """`v` where it is an object (JSON's), else an empty one."""
+    return cast(Dict[str, Any], v) if isinstance(v, dict) else {}
+
+
+def _l(v: Any) -> List[Any]:
+    """`v` where it is a list (JSON's), else an empty one."""
+    return cast(List[Any], v) if isinstance(v, list) else []
+
+
+def _s(v: Any) -> str:
+    """`v` where it is a string, else ""."""
+    return v if isinstance(v, str) else ""
+
+
+def _touch(row: int, raw: Any) -> Dict[str, Any]:
+    t = _d(raw)
+    return {"row": row, "call": str(t["call"]) if t.get("call") else None, "path": t.get("path"), "how": t.get("how"),
+            "checked": _flag(t.get("checked")), "named": _flag(t.get("named")), "detail": _d(t.get("detail"))}
+
+
+def _light(r: Tuple[Any, ...]) -> Dict[str, Any]:
+    row, call, path, how, checked, named, hunks, cut, n, last, listed, image, unsplit = r
+    detail: Dict[str, Any] = {"light": True}
+    if hunks is not None:
+        detail["hunks"] = json.loads(hunks)
+    if cut is not None:
+        detail["cut"] = cut
+    if n is not None:
+        detail["n"], detail["last"] = n, last
+    for k, v in (("listed", listed), ("image", image), ("unsplit", unsplit)):
+        if v:
+            detail[k] = v
+    return {"row": row, "call": str(call) if call else None, "path": path, "how": how, "checked": _flag(checked),
+            "named": _flag(named), "detail": detail}
+
+
+# ---------------------------------------------------------------- what a call shows
+
+def _cut(s: str, n: int) -> str:
+    return s[:n]
+
+
+def _first_line(command: str) -> str:
+    return re.sub(r"^cd \S+ && ", "", command.split("\n")[0])
+
+
+def _view(p: Dict[str, Any]) -> Dict[str, Any]:
+    return _d(p.get("view"))
+
+
+def _command(p: Dict[str, Any]) -> str:
+    v = _view(p)
+    return str(v.get("command") or "") if v.get("shape") == "shell" else ""
+
+
+def _shown(r: Optional[Dict[str, Any]]) -> str:
+    """A result's output as the call printed it (its harness's own lines about the run taken off, where it says them)."""
+    if not r:
+        return ""
+    return str((r.get("shown") if "shown" in r else r.get("text")) or "")
+
+
+def _call_view(p: Dict[str, Any]) -> Dict[str, Any]:
+    """A call as its source shows it: its tool, its input and its view, clipped (parts.ts's callView)."""
+    return {"name": p.get("name"), "input": view_parts.clip(p.get("input"), COMMAND_OUTPUT),
+            "view": view_parts.clip(_view(p), COMMAND_OUTPUT)}
+
+
+def _matched(a: List[Any], b: List[Any]) -> int:
+    return sum(m.size for m in difflib.SequenceMatcher(None, a, b, autojunk=False).get_matching_blocks())
+
+
+def changed(blocks: List[Dict[str, Any]]) -> Optional[List[int]]:
+    """A source's lines added and removed, by its blocks (file-lines.ts's `changed`: as difflib counts a change)."""
+    added = removed = 0
+    counted = False
+    for b in blocks:
+        if b.get("t") == "diff":
+            old, new = _l(b.get("old")), _l(b.get("new"))
+            k = _matched(old, new)
+            removed += len(old) - k
+            added += len(new) - k
+            counted = True
+        elif b.get("t") == "append" or (b.get("t") == "write" and b.get("created")):
+            if "n" in b:                                   # (the list's: counted, its lines not read)
+                n, ends = b["n"], 1 if not b.get("cut") and b["n"] > 0 and b.get("last") == "" else 0
+            else:
+                lines = _l(b.get("lines"))
+                n, ends = len(lines), 1 if not b.get("cut") and lines and lines[-1] == "" else 0
+            added += n + (b.get("cut") or 0) - ends
+            counted = True
+    return [added, removed] if counted else None
+
+
+def _plus(a: Optional[List[int]], b: Optional[List[int]]) -> Optional[List[int]]:
+    if a is None:
+        return list(b) if b is not None else None
+    return a if b is None else [a[0] + b[0], a[1] + b[1]]
+
+
+# ---------------------------------------------------------------- the turn's record
+
+class _Rec:
+    """The turn's files and commands as they are made (file-record.ts's Rec): each file's sources, every call."""
+
+    def __init__(self) -> None:
+        self.files: Dict[str, Dict[str, Any]] = {}
+        self.commands: List[Dict[str, Any]] = []
+        self.current: Optional[Dict[str, Any]] = None
+        self.at_call: Optional[float] = None
+
+    def file(self, p: str) -> Dict[str, Any]:
+        f = self.files.get(p)
+        if f is None:
+            f = self.files[p] = {"path": p, "sources": [], "kinds": set(), "git": set(), "created": False}
+        return f
+
+    def source(self, f: Dict[str, Any], via: str, kind: str, call: Optional[Dict[str, Any]], error: bool,
+               git: bool = False) -> int:
+        """A call that touched `f`: the same call again is one -- git's as it ran one apart."""
+        last = f["sources"][-1] if f["sources"] else None
+        (f["git"] if git else f["kinds"]).add(kind)
+        if self.current is not None and f["path"] not in self.current["files"]:
+            self.current["files"].append(f["path"])
+        if last is not None and last["call"] is call and bool(last.get("git")) == git:
+            last["kinds"] = sorted(set(last["kinds"]) | {kind})
+            return len(f["sources"]) - 1
+        f["sources"].append({"via": via, "kind": kind, "kinds": [kind], "error": error, "call": call, "blocks": [],
+                             "at": self.at_call, **({"git": True} if git else {})})
+        return len(f["sources"]) - 1
+
+    def checked(self, f: Dict[str, Any], src: int, checked: Optional[bool], named: bool) -> None:
+        s = f["sources"][src]
+        if checked is not None:
+            s["checked"] = checked if s.get("checked") is None else bool(s["checked"]) and checked
+        elif "checked" not in s:
+            s["checked"] = None
+        if not named:
+            s["unnamed"] = True
+
+    @staticmethod
+    def block(f: Dict[str, Any], src: int, b: Dict[str, Any]) -> None:
+        blocks = f["sources"][src]["blocks"]
+        if b.get("t") == "hits" and blocks and blocks[-1].get("t") == "hits":
+            blocks[-1]["rows"].extend(b["rows"])
+        else:
+            blocks.append(b)
+
+
+def _by_git(at: Optional[float], t: Dict[str, Any], reading: Dict[str, Any], says: bool, ran: bool) -> Optional[str]:
+    """Whether git made the change ag's hook found the call made (files.ts's `byGit`): "ran", "meanwhile" or None."""
+    def near(when: Optional[float], same: bool) -> bool:
+        return at is not None and when is not None and abs(at - when) <= (SAME_ANSWER if same else GIT_WINDOW)
+    trees: List[Any] = _l(reading.get("trees"))
+    if ran or any(w[2] for w in trees):
+        whose = "ran"
+    elif t["named"] == 0 and (any(near(w, s) for w, s in _l(reading.get("changed")))
+                              or (t["how"] == "created" and any(not w[3] and near(w[1], False) for w in trees))):
+        whose = "meanwhile"
+    else:
+        return None
+    return None if says else whose
+
+
+def _unsplit(shell: bool, text: str) -> Dict[str, Any]:
+    t = (text or "").rstrip("\n")
+    if not t:
+        return {"t": "note", "text": "read, but the output was empty"}
+    note = ("the command's full output, with this file's lines somewhere in it" if shell
+            else "the call's full output, without line numbers")
+    return {"t": "output", "note": note, "lines": t.split("\n")}
+
+
+class _Pass:
+    """One turn's pass (files.ts's `filesOf`, of the hook's records alone)."""
+
+    def __init__(self, conn: sqlite3.Connection, channel: str, cwd: str) -> None:
+        self.conn, self.channel, self.cwd = conn, channel, cwd
+        self.harness = events.agent_harness(conn, channel)
+        self.rules = harnesses.get(kept_agents.harness_of(self.harness))
+        self.rec = _Rec()
+        #: Whether ag's hook records this channel's calls' touches (any of its own stored): else a call's named file
+        self.hooked = conn.execute("SELECT 1 FROM events WHERE event_id >= 'file_touched:' AND event_id < 'file_touched;' "
+                                   "AND ifnull(p_channel, '') = ? LIMIT 1", (channel,)).fetchone() is not None
+
+    def touched(self, rec: Optional[_Rec], part: Dict[str, Any], view: Dict[str, Any], result: Dict[str, Any],
+                rows: List[Dict[str, Any]], error: bool) -> None:
+        """What ag's hook found the call did to files (files.ts's `fromDisk`)."""
+        v = _view(part)
+        desc = _s(v.get("description"))
+        command = _command(part)
+        via = _cut(desc.strip(), 200) or (_cut(_first_line(command), 200) if command else str(part.get("name") or ""))
+        writes = set(says_writes(part, self.cwd))
+        ran = runs_git(command)
+        for t in rows:
+            file, how, d = t["path"], t["how"], t["detail"]
+            if file is None or how not in TOUCH_KINDS:
+                continue
+            changing = how in CHANGING
+            reading = readings.touch_reading(self.conn, {"path": file, "how": how, "call": t["call"]}, self.channel,
+                                             self.cwd, self.harness) if changing else {}
+            if changing and reading.get("ags") and file not in writes:
+                continue                                                  # ag's own write
+            if rec is None:
+                continue
+            gits = _by_git(part.get("_at"), t, reading, file in writes, ran) if changing else None
+            f = rec.file(file)
+            src = rec.source(f, via, TOUCH_KINDS[how], view, error, bool(gits))
+            unnamed = changing and t["named"] == 0
+            rec.checked(f, src, None if t["checked"] is None else bool(t["checked"]), not unnamed)
+            if gits == "meanwhile":
+                rec.block(f, src, {"t": "note", "text": "changed by git in another call while this ran"})
+            elif unnamed:
+                rec.block(f, src, {"t": "note", "text": "changed while this ran, though the call doesn't name it"})
+            if how == "read":
+                if d.get("image") and result.get("row_id") is not None:
+                    rec.block(f, src, {"t": "image", "row_id": result["row_id"], "id": part.get("id")})
+                elif d.get("unsplit"):
+                    rec.block(f, src, _unsplit(v.get("shape") == "shell", _shown(result)))
+                for first, lines in _l(d.get("lines")):
+                    rec.block(f, src, {"t": "lines", "start": first, "lines": lines})
+            elif how == "hit":
+                if d.get("listed"):
+                    rec.block(f, src, {"t": "note", "text": "listed by name"})
+                if d.get("hits"):
+                    rec.block(f, src, {"t": "hits", "rows": d["hits"]})
+            elif how == "created":
+                f["created"] = f["created"] or not gits
+                b: Dict[str, Any] = {"t": "write", "lines": d.get("lines") or [], "cut": d.get("cut") or 0,
+                                     "created": True}
+                if d.get("light"):
+                    b = {"t": "write", "lines": [], "cut": d.get("cut") or 0, "created": True,
+                         "n": d.get("n") or 0, "last": d.get("last")}
+                rec.block(f, src, b)
+            elif how == "modified":
+                hunks = [_d(h) for h in _l(d.get("hunks"))]
+                for h in hunks:
+                    if h.get("more"):
+                        rec.block(f, src, {"t": "note", "text": "more changes not shown"})
+                    else:
+                        rec.block(f, src, {"t": "diff", "at": h.get("at"), "old": h.get("old") or [],
+                                           "new": h.get("new") or [], "above": h.get("above") or [],
+                                           "below": h.get("below") or []})
+                if not hunks:
+                    rec.block(f, src, {"t": "note",
+                                       "text": "changed at unknown lines. It wasn't seen before or isn't text."})
+            else:
+                rec.block(f, src, {"t": "note", "text": "deleted"})
+
+    def apply(self, rec: Optional[_Rec], part: Dict[str, Any], result: Optional[Dict[str, Any]],
+              touches: Dict[str, List[Dict[str, Any]]]) -> None:
+        """One call (files.ts's `apply`): its command, and what the hook found it did to files."""
+        v = _view(part)
+        error = bool(result and result.get("error"))
+        view = _call_view(part) if rec is not None else {}
+        if rec is not None:
+            rec.current = None if v.get("shape") == "todo" else {
+                "text": readings.label(part, self.cwd), "error": error, "running": result is None, "call": view,
+                "output": _cut(str(result.get("printed") if result and "printed" in result else _shown(result)),
+                               COMMAND_OUTPUT),
+                "exit": (result or {}).get("exit"), "took": (result or {}).get("took"), "files": []}
+            if rec.current is not None:
+                rec.commands.append(rec.current)
+        rows = touches.get(str(part.get("id"))) if part.get("id") and result is not None else None
+        if rows is not None:
+            self.touched(rec, part, view, result or {}, rows, error)
+        elif rec is not None and result is not None and not self.hooked:
+            self.named(rec, part, view, error)
+
+    def named(self, rec: _Rec, part: Dict[str, Any], view: Dict[str, Any], error: bool) -> None:
+        """A call of a harness ag's hook does not watch (no touch of the channel's): the file its own row names, by
+        what it does -- read, edited, written -- with no lines (none read out of its output: step 36's gap)."""
+        v = _view(part)
+        path, kind = v.get("path"), NAMED_KINDS.get(str(v.get("shape") or ""))
+        if not isinstance(path, str) or not path or kind is None:
+            return
+        path = path if os.path.isabs(path) else os.path.normpath(os.path.join(self.cwd or "/", path))
+        desc = _s(v.get("description"))
+        f = rec.file(path)
+        src = rec.source(f, _cut(desc.strip(), 200) or str(part.get("name") or ""), kind, view, error, False)
+        rec.block(f, src, {"t": "note", "text": "named by the call; what it did on disk wasn't recorded"})
+
+    def run(self, span: Span, path: Optional[str]) -> _Rec:
+        """The turn's files and commands made (files.ts's `filesOf`, files-read.ts's `turnFiles`): of the file `path`
+        alone, its touches read whole; else of every file, its touches read light."""
+        ahead = self.ahead(span)
+        main = _read(self.conn, self.channel, span.start - 1, None if span.next is None else span.next + 1, skip=SKIP)
+        main = [e for e in main if self.kept(e, span)]
+        evs = ahead + main
+        first = len(ahead)
+        nxt: Optional[int] = None
+        last_conv = span.start
+        for i, e in enumerate(evs[first:], first):
+            if e["row"] == span.next:
+                nxt = i
+            elif e["type"] not in TOLD:
+                last_conv = max(last_conv, e["row"])
+        mine = {str(p["id"]) for e in main if e["row"] != span.next for p in e["parts"]
+                if p.get("kind") == "call" and p.get("id")}
+        answered = {str(p["id"]) for e in main for p in e["parts"] if p.get("kind") == "result" and p.get("id")}
+        if span.next is not None:
+            missing = mine - answered
+            if missing:                     # results that came after the turn's end: through the next LATE_TURNS turns
+                for e in _read(self.conn, self.channel, span.next, span.late, skip=SKIP):
+                    if not self.kept(e, span):
+                        continue
+                    got = [p for p in e["parts"] if p.get("kind") == "result" and str(p.get("id")) in missing]
+                    if got:
+                        evs.append({**e, "parts": got})
+        else:                               # the latest turn: the answer's pieces after its newest event, not stored yet
+            evs += _pending(_read(self.conn, self.channel, last_conv, types=REPLIES))
+        return self.made(evs, first, nxt, path)
+
+    @staticmethod
+    def kept(e: Dict[str, Any], span: Span) -> bool:
+        """Whether an event is the conversation's, and not one the context leaves out (files-read.ts's `conv`)."""
+        return not events.is_record(e["type"]) and (e["row"] not in span.left_out or e["type"] in AGENTS_OWN)
+
+    def ahead(self, span: Span) -> List[Dict[str, Any]]:
+        """The notes stored just ahead of the turn's message: back from it until an event of another kind."""
+        out: List[Dict[str, Any]] = []
+        before, size = span.start, AHEAD_ROWS
+        while before > span.floor + 1:
+            after = max(span.floor, before - size)
+            got = [e for e in _read(self.conn, self.channel, after, before, skip=SKIP + ["file_touched"])
+                   if self.kept(e, span)]
+            k = len(got)
+            while k > 0 and all(p.get("kind") == "note" for p in got[k - 1]["parts"]):
+                k -= 1
+            out = got[k:] + out
+            if k > 0 or after <= span.floor:
+                break
+            before, size = after + 1, size * 4
+        return out
+
+    def made(self, evs: List[Dict[str, Any]], first: int, nxt: Optional[int], path: Optional[str]) -> _Rec:
+        def want(i: int) -> bool:
+            return i >= first and (nxt is None or i < nxt)
+        ahead: List[Optional[bool]] = [None] * len(evs)       # a note stored just before a message came with it
+        flag: Optional[bool] = None
+        for i in range(len(evs) - 1, -1, -1):
+            if i == first:
+                flag = True
+            elif i == nxt:
+                flag = False
+            elif any(p.get("kind") != "note" for p in evs[i]["parts"]):
+                flag = None
+            ahead[i] = flag
+        calls: Dict[str, Dict[str, Any]] = {}
+        results: Dict[str, Dict[str, Any]] = {}
+        order: List[Tuple[str, bool, Any]] = []
+        for i, e in enumerate(evs):
+            mine = want(i)
+            props = _d(e.get("properties"))
+            for p in e["parts"]:
+                if p.get("kind") == "call":
+                    q = {**p, "_at": e.get("at"), "_row": e.get("row")}
+                    order.append(("call", mine, q))
+                    if p.get("id"):
+                        calls[str(p["id"])] = q
+                elif p.get("kind") == "result" and p.get("id"):
+                    results[str(p["id"])] = {**p, "row_id": e.get("row")}
+                elif p.get("kind") == "note":
+                    by = str(props["call_id"]) if props.get("kind") == "skill" and props.get("call_id") else None
+                    n = _skill_note(p, calls.get(by) if by else None)
+                    if n is not None:
+                        order.append(("skill", mine, n))
+                    for file, rows, how in _l(_d(_d(p.get("said")).get("detail")).get("loaded")):
+                        flag = ahead[i]
+                        order.append(("loaded", mine if flag is None else flag, (file, rows, how)))
+        # each call with its result, a script's or a program's each of its own (calls.py's `opened`)
+        items: List[Tuple[str, bool, Any]] = []
+        for kind, mine, x in order:
+            if kind != "call":
+                items.append((kind, mine, x))
+                continue
+            result = results.get(str(x["id"])) if x.get("id") else None
+            part = x
+            if result is not None and programs.is_program(x.get("name")) and not x.get("ran"):
+                run = programs.run_of(self.conn, self.channel, result["row_id"], x.get("input"))
+                if run is not None:
+                    ran, views, _ = programs.split(run)
+                    part = {**x, "calls": views, "ran": ran}
+            inner = readings.opened(self.rules, part, result) if (part.get("calls") or part.get("ran")) else [(part, result)]
+            if len(inner) == 1 and inner[0][0] is part:
+                items.append(("call", mine, (x, result)))
+                continue
+            for q, qr in inner:
+                call = {k: v for k, v in q.items() if k not in ("calls", "files", "ran", "programs")}
+                items.append(("call", mine, (call, None if result is None else qr)))
+        ids = [str(c["id"]) for _k, _m, (c, _r) in ((k, m, v) for k, m, v in items if k == "call") if c.get("id")]
+        touches = _touches(self.conn, self.channel, ids, path)
+        rec = self.rec
+        for kind, mine, x in items:
+            r = rec if mine else None
+            if kind == "call":
+                if r is not None:
+                    r.at_call = x[0].get("_at")
+                self.apply(r, x[0], x[1], touches)
+            elif r is None:
+                continue
+            elif kind == "loaded":
+                r.at_call = None
+                file, rows, how = x
+                r.current = None
+                f = r.file(file)
+                src = r.source(f, how, "read", None, False)
+                for start, lines in _runs(rows):
+                    r.block(f, src, {"t": "lines", "start": start, "lines": lines})
+            else:
+                r.at_call = None
+                _skilled(r, x)
+        return rec
+
+
+def _skill_note(p: Dict[str, Any], by: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """A skill's instructions loaded (file-record.ts's `skillNote`): {name, args, text}; None for any other note."""
+    read = _d(p.get("said"))
+    if read.get("kind") != "skill":
+        return None
+    said = _d(read.get("detail"))
+    if "instructions" not in said:
+        return None
+    inp = _d((by or {}).get("input"))
+    return {"name": str(said.get("name") or "") or str(inp.get("skill") or ""),
+            "args": str(said.get("args") or "") or str(inp.get("args") or ""),
+            "text": str(said.get("instructions") or "")}
+
+
+def _skilled(r: _Rec, n: Dict[str, Any]) -> None:
+    """A skill loaded: the call that asked for it its output, or a command of its own (files.ts's `skilled`)."""
+    r.current = None
+    last = r.commands[-1] if r.commands else None
+    v = _d(_d((last or {}).get("call")).get("view"))
+    asked = str(v.get("name") or "") if v.get("shape") == "skill" else ""
+    name = n["name"]
+    if last is not None and asked and (asked == name or asked.endswith(f":{name}")) and not last.get("loaded"):
+        last.update(output=_cut(n["text"], COMMAND_OUTPUT), loaded=True)
+        return
+    args = n["args"]
+    r.commands.append({"text": _cut(f"Load skill {name}{' ' + args if args else ''}", 200), "error": False,
+                       "running": False, "call": {"name": "skill", "input": {"skill": name, "args": args},
+                                                  "view": {"shape": "skill", "title": "Skill", "name": name,
+                                                           "args": args}},
+                       "output": _cut(n["text"], COMMAND_OUTPUT), "files": [], "loaded": True})
+
+
+def _runs(numbered: List[Any]) -> List[Tuple[int, List[str]]]:
+    out: List[Tuple[int, List[str]]] = []
+    for n, t in numbered:
+        if out and out[-1][0] + len(out[-1][1]) == n:
+            out[-1][1].append(t)
+        else:
+            out.append((n, [t]))
+    return out
+
+
+def _pending(replies: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """The pending answer's pieces (files-read.ts's `pendingOf`): recorded after the conversation's newest event, that
+    no call carried back yet."""
+    ends: Set[Any] = set()
+    last_part: Dict[Any, int] = {}
+    turned = 0
+    for r in replies:
+        answer = _d(r.get("properties")).get("answer_id")
+        p = _d(r.get("payload"))
+        if r["type"] == "reply_end":
+            ends.add(answer)
+        elif r["type"] == "model_call" and p.get("kind") == "turn":
+            turned = max(turned, r["row"])
+        elif r["type"] == "reply_part":
+            last_part[answer] = r["row"]
+    out: List[Dict[str, Any]] = []
+    for r in replies:
+        answer = _d(r.get("properties")).get("answer_id")
+        if r["type"] != "reply_part" or (answer not in ends and turned > last_part[answer]):
+            continue
+        p = _d(r.get("payload"))
+        out.append({"row": None, "type": _s(p.get("type")) or "?", "at": r.get("at"),
+                    "parts": r.get("parts") or [], "properties": {}})
+    return out
+
+
+def _made(rec: _Rec, lines: bool) -> Dict[str, Any]:
+    """The turn's files and commands as they are sent (file-record.ts's `made`): each source's lines counted, each
+    command's, each file's; the lines one file shows cut to MAX_ROWS -- left out (`lines` false), and each source's call
+    with them, whether a source created the file said."""
+    by_call = {id(c["call"]): c for c in rec.commands if c.get("call")}
+    files: List[Dict[str, Any]] = []
+    for f in rec.files.values():
+        for src in f["sources"]:
+            src["changed"] = changed(src["blocks"])
+            if not src.get("git"):
+                f["changed"] = _plus(f.get("changed"), src["changed"])
+            c = by_call.get(id(src["call"])) if src["call"] is not None else None
+            if c is not None:
+                if not src.get("git"):
+                    c["changed"] = _plus(c.get("changed"), src["changed"])
+                did = c.setdefault("git" if src.get("git") else "did", {})
+                did[f["path"]] = sorted(set(did.get(f["path"], [])) | set(src["kinds"]))
+        room = MAX_ROWS
+        for src in f["sources"]:
+            for b in src["blocks"]:
+                key = "rows" if b.get("t") == "hits" else "lines" if b.get("t") in ("lines", "append", "output") else None
+                if key:
+                    got = b[key]
+                    b["cut"] = max(0, len(got) - room)
+                    b[key] = [_cut(x, LINE_CHARS) if isinstance(x, str) else x for x in got[:room]]
+                    room = max(0, room - len(b[key]))
+            if not lines:
+                made = any(b.get("created") for b in src["blocks"])
+                del src["blocks"]
+                if made:
+                    src["created"] = True
+                if src["call"] is not None:
+                    del src["call"]                      # (the file opened shows it: its sources whole, `file`)
+            else:
+                for b in src["blocks"]:
+                    b.pop("n", None)
+                    b.pop("last", None)
+        files.append({"path": f["path"], "kinds": sorted(f["kinds"]), "git": sorted(f["git"]), "created": f["created"],
+                      "changed": f.get("changed"), "temporary": readings.temporary(f["path"]), "sources": f["sources"]})
+    return {"files": files, "commands": rec.commands}
+
+
+# ---------------------------------------------------------------- the reads
+
+def files(conn: sqlite3.Connection, channel: str, span: Span, cwd: str) -> Dict[str, Any]:
+    """The turn's files, without their lines, and its commands (module doc)."""
+    return _made(_Pass(conn, channel, cwd).run(span, None), lines=False)
+
+
+def file(conn: sqlite3.Connection, channel: str, span: Span, cwd: str, path: str) -> Dict[str, Any]:
+    """The file `path` of the turn's files, its sources each with its lines (module doc)."""
+    got = _made(_Pass(conn, channel, cwd).run(span, path), lines=True)
+    f = next((x for x in got["files"] if x["path"] == path), None)
+    return {"path": path, "sources": None if f is None else f["sources"]}
+
+
+def turn_files(group: GroupId, agent: str, start: int, next: Optional[int] = None, floor: int = 0,
+               late: Optional[int] = None, cwd: str = "", left_out: Optional[Sequence[int]] = None) -> Dict[str, Any]:
+    """`files` of the group's database (store.py's: in the home's one database, every group's): the agent's turn from
+    row `start` (Span's); a group with no database yet, none."""
+    conn = store.group_db(group)
+    if conn is None:
+        return {"files": [], "commands": []}
+    try:
+        return files(conn, agent, Span(start, next, floor, late, frozenset(left_out or ())), cwd)
+    finally:
+        conn.close()
+
+
+def turn_file(group: GroupId, agent: str, start: int, next: Optional[int] = None, floor: int = 0,
+              late: Optional[int] = None, cwd: str = "", left_out: Optional[Sequence[int]] = None,
+              path: str = "") -> Dict[str, Any]:
+    """`file` of the group's database, as `turn_files`."""
+    conn = store.group_db(group)
+    if conn is None:
+        return {"path": path, "sources": None}
+    try:
+        return file(conn, agent, Span(start, next, floor, late, frozenset(left_out or ())), cwd, path)
+    finally:
+        conn.close()

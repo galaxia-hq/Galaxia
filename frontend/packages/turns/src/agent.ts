@@ -24,14 +24,13 @@ import {
   type Ev,
   type Head,
 } from "./heads.ts";
-import { AGENTS_OWN } from "./esc.ts";
 import { unstored, view, WINDOW, type ViewAsk } from "./chat.ts";
 import { FACT_TYPES, Store, type Fact, type UserMessage } from "./store.ts";
 import { strip } from "./text.ts";
 import { doings } from "./work.ts";
 import { lean } from "./lean.ts";
 import { contextOf, keptBy, pendingOf, sentOf } from "./pass-input.ts";
-import type { FilesPlan } from "./files-read.ts";
+import type { FilesPlan } from "./turn-files.ts";
 import type { Event, Obj, Page, PageAsk, Source } from "./types.ts";
 import { lighter } from "./disk.ts";
 import { isRecord, REPLIES, SKIP_FIRST, SKIP_FOLLOW, TOLD, type Reply } from "./kinds.ts";
@@ -535,14 +534,14 @@ export class AgentView {
     }
   }
 
-  /** What turn `turn`'s files are read by (files.ts's FilesPlan; null: the latest), with the turns now -- no plan for
+  /** What turn `turn`'s files are read by (turn-files.ts's FilesPlan; null: the latest), with the turns now -- no plan for
    * an agent with no turns. NeedsRefill as `turns`. */
   filesPlan(turn: number | null): { plan: FilesPlan | null; turns: Head[] } {
     const turns = this.opened && this.newest ? this.turns() : [];
     if (!turns.length) return { plan: null, turns };
     const pick = turn === null ? turns.length - 1 : Math.max(0, Math.min(Math.trunc(turn), turns.length - 1));
     const leftOut = contextOf(this.store).leftOut;
-    return { plan: { pick, starts: turns.map((h) => h.row_id), leftOut, agentsOwn: AGENTS_OWN, isRecord }, turns };
+    return { plan: { pick, starts: turns.map((h) => h.row_id), leftOut }, turns };
   }
 
   /** `filesPlan`, the session read again from its start where what is kept no longer holds. */

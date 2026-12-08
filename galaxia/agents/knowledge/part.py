@@ -10,7 +10,7 @@ from types import ModuleType
 from typing import Any, Dict, Tuple, cast
 
 from galaxia.agents.knowledge.agents import agents as who, home
-from galaxia.agents.knowledge.history import events, files, group, parts, senders, tasks
+from galaxia.agents.knowledge.history import events, files, group, parts, senders, tasks, turn_files
 from galaxia.agents.knowledge.state import status
 from galaxia.agents.protocols.knowledge import Knowledge
 
@@ -27,6 +27,7 @@ class Known:
         "agent_history": (events, "agent_history"), "transcript": (events, "transcript"), "detail": (events, "detail"),
         "read": (events, "read"), "read_by_kind": (events, "read_by_kind"), "stored_events": (events, "stored_events"),
         "openings": (events, "openings"), "page": (events, "page"),
+        "turn_files": (turn_files, "turn_files"), "turn_file": (turn_files, "turn_file"),
         "group_events": (group, "events"), "find": (group, "find"), "picked": (group, "picked"),
         "event_parts": (parts, "event_parts"), "image": (files, "image"), "writers": (files, "writers"),
         "tasks": (tasks, "tasks"),

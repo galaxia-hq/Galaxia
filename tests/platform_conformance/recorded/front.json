@@ -4643,6 +4643,8 @@
      "agents.tasks",
      "agents.terminal",
      "agents.transcript",
+     "agents.turn_file",
+     "agents.turn_files",
      "agents.type",
      "agents.upload",
      "agents.view",

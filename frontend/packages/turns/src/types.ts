@@ -61,3 +61,41 @@ export const Shape = {
   TODO: "todo",
   SKILL: "skill",
 } as const;
+
+/** A stream an agents source gives (the protocol's GalaxiaStream): ended from this side; settled once it has ended. */
+export interface Followed {
+  close(): void;
+  readonly done: Promise<unknown>;
+}
+
+/** Where an agent's events and its own now are read: the system tier's (@galaxia/app/system's `system.of(galaxia).agents`,
+ * bound to no instance, as Chat's panels are), or anything that answers as it does. */
+export interface Agents {
+  /** A page of the agent's events (AgentAPI's EventPage). */
+  events(channel: string, args: { group?: string } & Record<string, unknown>): Promise<unknown>;
+  /** One body of its event of row `row`, whole: {value}. */
+  eventBody(channel: string, row: number, path: unknown[], options: { group?: string }): Promise<unknown>;
+  /** Its events as they are stored: items {page}, from the cursor `after`. */
+  watchEvents(
+    channel: string,
+    args: { group?: string } & Record<string, unknown>,
+    each: (item: Record<string, unknown>) => void,
+  ): Followed;
+  /** What is its own now: items {now}, at once and each time it changes. */
+  now(channel: string, options: { group?: string }, each: (item: Record<string, unknown>) => void): Followed;
+  /** A turn's files, without their lines, and its commands (AgentAPI's turn_files: turn-files.ts): {files, commands}. */
+  turnFiles(channel: string, start: number, options: TurnFilesOptions): Promise<unknown>;
+  /** One file of a turn's files, its sources with their lines (AgentAPI's turn_file): {path, sources}. */
+  turnFile(channel: string, start: number, path: string, options: TurnFilesOptions): Promise<unknown>;
+}
+
+/** A turn's span but its start, as the agent layer's turn reads take it (turn-files.ts's TurnSpan), with the group and
+ * the session's directory. */
+export interface TurnFilesOptions {
+  next?: number;
+  floor?: number;
+  late?: number;
+  left_out?: number[];
+  cwd?: string;
+  group?: string;
+}

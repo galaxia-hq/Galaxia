@@ -1,11 +1,11 @@
-// agent_api 10.23's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
+// agent_api 10.24's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "agent_api";
-export const VERSION = "10.23";
+export const VERSION = "10.24";
 
 /** an agent's id: the session id its harness keeps it under (ag's channel) */
 export type AgentId = string;
@@ -2157,6 +2157,31 @@ export interface EventBodyArgs {
 	group: string;
 }
 
+/** turn_files's arguments. */
+export interface TurnFilesArgs {
+	agent: AgentId;
+	group: string;
+	start: number;
+	next?: number | null;
+	floor?: number;
+	late?: number | null;
+	cwd?: string;
+	left_out?: number[] | null;
+}
+
+/** turn_file's arguments. */
+export interface TurnFileArgs {
+	agent: AgentId;
+	group: string;
+	start: number;
+	next?: number | null;
+	floor?: number;
+	late?: number | null;
+	cwd?: string;
+	left_out?: number[] | null;
+	path: string;
+}
+
 /** event's arguments. */
 export interface EventArgs {
 	row: number;
@@ -2805,6 +2830,25 @@ export class AgentApiClient {
 	 */
 	event_body(args: EventBodyArgs, options: CallOptions = {}): Promise<Json> {
 		return this.rpc.call("event_body", args, options) as Promise<Json>;
+	}
+
+	/** A turn's files and commands as Chat's files panel shows them (galaxia/agents/knowledge/history/turn_files.py): every
+	 * file the turn's calls touched, as ag's hook recorded them, without its lines (each source's `blocks` left out,
+	 * `created` said), and every call it made -- {files, commands}. The turn: its message's row `start`, the next turn's
+	 * `next` (None: the latest turn), the turn before's `floor` (notes stored ahead of its message are read back to it),
+	 * `late` the row its calls' late results are looked for up to (None: the newest), `left_out` the rows the context
+	 * leaves out (events the harness took back: none read but the agent's own); paths read from the session's directory
+	 * `cwd`. `group`: as the history calls'.
+	 */
+	turn_files(args: TurnFilesArgs, options: CallOptions = {}): Promise<Json> {
+		return this.rpc.call("turn_files", args, options) as Promise<Json>;
+	}
+
+	/** One file of a turn's files (`turn_files`), its sources each with its lines (`blocks`), cut as the turn's files are:
+	 * {path, sources} -- sources null where the turn touched no such file.
+	 */
+	turn_file(args: TurnFileArgs, options: CallOptions = {}): Promise<Json> {
+		return this.rpc.call("turn_file", args, options) as Promise<Json>;
 	}
 
 	/** One event of ag's log, by its row. NotFound: none. */

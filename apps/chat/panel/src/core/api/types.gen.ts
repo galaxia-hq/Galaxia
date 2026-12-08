@@ -2342,6 +2342,8 @@ export interface components {
      * @description A call that touched a file (files.py's sources): what it did to it, by kind; how (`via`); the lines its changes
      *     added and removed. What git did as it ran is one apart (`git`). Where ag's hook server checked it on disk,
      *     `checked` (None: nothing to match), and `unnamed`, the file changed as it ran but the call doesn't name it.
+     *     Its lines (`blocks`) are left out of a turn's list of files (Chat's backend's `files`), `created` saying
+     *     whether it created the file; `file` gives them, one file at a time.
      */
     Source: {
       via: string;
@@ -2349,7 +2351,8 @@ export interface components {
       kinds: string[];
       error: boolean;
       call: unknown;
-      blocks: components["schemas"]["Block"][];
+      blocks?: components["schemas"]["Block"][];
+      created?: boolean;
       at: number | null;
       changed: [number, number] | null;
       git?: boolean;

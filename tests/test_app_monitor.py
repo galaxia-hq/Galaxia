@@ -63,7 +63,13 @@ class MonitorTest(unittest.TestCase):
                  call("t1", "Bash", {"command": "python3 -m unittest", "description": "Run the tests"}), result("t1", "FAILED", True),
                  said("A test fails; fixing it."),
                  call("g1", "Grep", {"pattern": "def g", "path": "/w"}), result("g1", "/w/a.py:1:def g():"),
-                 call("t2", "Bash", {"command": "python3 -m unittest", "description": "Run the tests again"}))
+                 call("t2", "Bash", {"command": "python3 -m unittest", "description": "Run the tests again"}),
+                 *[("file_touched", {"call": c, "path": p, "how": h, "checked": True, "named": True, "detail": d})   # ag's hook's
+                   for c, p, h, d in (("r1", "/w/a.py", "read", {"lines": [[1, ["def g():", "    return 2"]]]}),
+                                      ("e1", "/w/a.py", "modified", {"hunks": [{"at": 2, "old": ["    return 2"],
+                                                                                "new": ["    return 3"]}]}),
+                                      ("s1", "/tmp/x/scratch.txt", "created", {"lines": ["x"]}),
+                                      ("g1", "/w/a.py", "hit", {"hits": [[1, "def g():"]]}))])
         self.add("c2", asked("hello"), said("Hi! " + "word " * 200))
 
     def add(self, channel, *events):
@@ -71,8 +77,10 @@ class MonitorTest(unittest.TestCase):
         for typ, payload in events:
             got = conn.execute("SELECT event_type_id FROM event_types WHERE name = ?", (typ,)).fetchone()
             tid = got[0] if got else conn.execute("INSERT INTO event_types (name, created_at) VALUES (?, '')", (typ,)).lastrowid
-            conn.execute("INSERT INTO events (inserted_at, event_type_id, payload_json, tokens, p_channel) VALUES "
-                         "('2026-10-26 08:00:00', ?, ?, 1, ?)", (tid, json.dumps(payload), channel))
+            eid = f"file_touched:{payload['call']}:{payload['how']}:{payload['path']}" \
+                if typ == "file_touched" else None             # (a touch's id, as ag's hook makes it)
+            conn.execute("INSERT INTO events (inserted_at, event_id, event_type_id, payload_json, tokens, p_channel) VALUES "
+                         "('2026-10-26 08:00:00', ?, ?, ?, 1, ?)", (eid, tid, json.dumps(payload), channel))
         conn.commit()
         conn.close()
 

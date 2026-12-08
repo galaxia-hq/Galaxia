@@ -1,6 +1,6 @@
-// Chat's backend's files of an agent's latest turn asked again as the turn goes on (chat/<agent>/files: keep.ts's
-// `files`, @galaxia/turns' turnFiles): its own events read on from the newest read, not the whole turn again -- what a
-// backend reading the turn whole gives, a result come after its call was read and a new call's touch among it.
+// Chat's backend's files of an agent's turn (chat/<agent>/files: keep.ts's `files`) and one file's lines (chat/<agent>/file:
+// `fileLines`), as the agent layer reads them (AgentAPI's turn_files and turn_file, DESIGN.md "Step 36"): asked by the
+// turn's rows -- the latest's, or one before it -- and sent as given; the turn's events never read here for them.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -11,14 +11,37 @@ import { chats, setup } from "./backend.ts";
 import type { PageAsk } from "@galaxia/turns/types";
 import { AGENT, Log, NOW } from "./views.fixture.ts";
 
+type Ask = Record<string, unknown>;
 const FOLDER = path.resolve(import.meta.dirname, "..", ".."); // apps/chat: its app.toml
 process.env.GALAXIA_FIRST_PARTY_APPS = path.dirname(FOLDER);
 const CWD = "/w";
+const LISTED = {
+  files: [
+    {
+      path: `${CWD}/a.ts`,
+      kinds: ["read"],
+      git: [],
+      created: false,
+      changed: null,
+      temporary: false,
+      sources: [{ via: "Read", kinds: ["read"], kind: "read", error: false, changed: null }],
+    },
+  ],
+  commands: [{ text: "Read a.ts", error: false, running: false, output: "one", files: [`${CWD}/a.ts`] }],
+};
+const WHOLE = [
+  {
+    via: "Read",
+    kinds: ["read"],
+    blocks: [{ t: "lines", start: 1, lines: ["one"], cut: 0 }],
+    call: { name: "Read", input: { file_path: `${CWD}/a.ts` } },
+  },
+];
 
-describe("Chat's backend's files of a turn going on", () => {
-  let tmp: string, log: Log;
+describe("Chat's backend's files of a turn, as the agent layer reads them", () => {
+  let tmp: string, log: Log, asked: { op: string; a: Ask }[];
   const started: FakeGalaxia[] = [];
-  /** A backend of its own data folder, its agent's events paged from `log`. */
+  /** A backend of its own data folder, its agent's events paged from `log`; the agent layer's reads of files noted. */
   const start = async (name: string) => {
     const home = path.join(tmp, name);
     fs.mkdirSync(home);
@@ -26,33 +49,35 @@ describe("Chat's backend's files of a turn going on", () => {
     const fake = await FakeGalaxia.start((g) => setup(g, { chats: { saveMs: 10 } }), { folder: FOLDER, home, data });
     started.push(fake);
     const answers = fake.platform.answers;
-    answers["agents.events"] = (a: PageAsk) => log.page(a);
+    answers["agents.events"] = (a: PageAsk) => {
+      asked.push({ op: "events", a: a as unknown as Ask });
+      return log.page(a);
+    };
     answers["agents.event_body"] = () => ({ value: null });
     answers["agents.watch_events"] = (a: PageAsk) => ({ page: log.page(a) });
     answers["agents.now"] = () => ({ now: NOW });
+    answers["agents.turn_files"] = (a: Ask) => {
+      asked.push({ op: "turn_files", a });
+      return LISTED;
+    };
+    answers["agents.turn_file"] = (a: Ask) => {
+      asked.push({ op: "turn_file", a });
+      return { path: a.path, sources: a.path === `${CWD}/a.ts` ? WHOLE : null };
+    };
     return fake;
   };
-  const files = async (fake: FakeGalaxia) => {
-    const [status, got] = await fake.json(null, "GET", `chat/${AGENT}/files`, undefined, {
-      query: { group: "g", cwd: CWD },
+  const get = async (fake: FakeGalaxia, route: string, query: Record<string, string>) => {
+    const [status, got] = await fake.json(null, "GET", `chat/${AGENT}/${route}`, undefined, {
+      query: { group: "g", cwd: CWD, ...query },
     });
     assert.equal(status, 200, JSON.stringify(got));
-    return got as { files: unknown[]; commands: unknown[] };
+    return got as Ask;
   };
-  /** The reads of the turn's own events (from its directory, its touches among them) since the last look. */
-  const ownReads = () => {
-    const got = log.asked.filter((a) => {
-      const o = a as PageAsk & { cwd?: string; calls?: unknown };
-      return o.cwd === CWD && !o.calls && !o.types && !(o.skip || []).includes("file_touched");
-    });
-    log.asked = [];
-    return got;
-  };
+  const of = (op: string) => asked.filter((x) => x.op === op).map((x) => x.a);
   beforeEach(() => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), "chat-files-"));
     log = new Log();
-    log.user("Hello.");
-    log.add("agent_message", [{ kind: "text", role: "assistant", text: "Hi." }]);
+    asked = [];
   });
   afterEach(async () => {
     await chats?.close();
@@ -60,38 +85,34 @@ describe("Chat's backend's files of a turn going on", () => {
     fs.rmSync(tmp, { recursive: true, force: true });
   });
 
-  it("reads the latest turn's events on from the newest read: what a whole read gives", async () => {
-    const start_ = log.user("Read a, then write b.").row;
-    log.add("tool_call", [{ kind: "call", id: "t1", name: "Read", input: {}, files: { read: `${CWD}/a.ts` } }]);
-    log.add("file_touched", [], { payload: { call: "t1", path: `${CWD}/a.ts`, how: "read", checked: true } });
-    const fake = await start("one");
-    const first = await files(fake);
-    assert.deepEqual(
-      ownReads().map((a) => a.after),
-      [start_ - 1],
-    );
-    // the turn goes on: the read's result, its call read before; a write with its touch and result
-    const newest = log.events.length;
-    log.add("tool_output", [{ kind: "result", id: "t1", error: false, text: "a's lines" }]);
-    log.add("tool_call", [{ kind: "call", id: "t2", name: "Write", input: {}, files: { writes: [`${CWD}/b.ts`] } }]);
-    log.add("file_touched", [], { payload: { call: "t2", path: `${CWD}/b.ts`, how: "write", checked: true } });
-    log.add("tool_output", [{ kind: "result", id: "t2", error: false, text: "written" }]);
-    const again = await files(fake);
-    assert.deepEqual(
-      ownReads().map((a) => a.after),
-      [newest - 1],
-    ); // (on from the newest read: not the turn again)
-    assert.notDeepEqual(again, first);
-    assert.ok(again.files.length >= 1 && again.commands.length >= 2); // (the read's file; both calls)
-    // what a backend of its own -- nothing of the turn kept -- reads whole
-    await chats?.close();
-    const whole = await files(await start("two"));
-    assert.deepEqual(
-      ownReads().map((a) => a.after),
-      [start_ - 1],
-    );
-    // (its files and commands, which the turn's events make: the turns listed beside them are its view's, which the
-    // first backend follows by its stream -- not pushed by the fake platform)
-    assert.deepEqual([again.files, again.commands], [whole.files, whole.commands]);
+  it("asks for the latest turn's files by its rows, and sends them as the agent layer gives them", async () => {
+    const first = log.user("Read a.").row;
+    log.add("agent_message", [{ kind: "text", role: "assistant", text: "Read." }]);
+    const latest = log.user("Read a again.").row;
+    log.add("tool_call", [{ kind: "call", id: "t1", name: "Read", input: {} }]);
+    log.add("tool_output", [{ kind: "result", id: "t1", error: false, text: "one" }]);
+    const fake = await start("latest");
+    const got = await get(fake, "files", {});
+    assert.deepEqual([got.files, got.commands, got.turn], [LISTED.files, LISTED.commands, 1]);
+    const [a] = of("turn_files");
+    assert.equal(of("turn_files").length, 1);
+    assert.deepEqual([a.start, a.next, a.floor, a.cwd, a.group], [latest, undefined, first, CWD, "g"]); // the turn so far
+    assert.ok(of("events").every((e) => !("cwd" in e))); // (its events never read here for its files)
+    const earlier = await get(fake, "files", { turn: "0" });
+    assert.equal(earlier.turn, 0);
+    const b = of("turn_files")[1];
+    assert.deepEqual([b.start, b.next], [first, latest]); // an earlier turn: up to the next one's message
+  });
+
+  it("fetches one file's lines as it is asked for: the same turn, by its path", async () => {
+    log.user("Read a.");
+    const latest = log.user("Read a again.").row;
+    log.add("tool_call", [{ kind: "call", id: "t1", name: "Read", input: {} }]);
+    const fake = await start("lines");
+    const got = await get(fake, "file", { path: `${CWD}/a.ts` });
+    assert.deepEqual([got.path, got.turn, got.sources], [`${CWD}/a.ts`, 1, WHOLE]);
+    const [a] = of("turn_file");
+    assert.deepEqual([a.start, a.path, a.cwd], [latest, `${CWD}/a.ts`, CWD]);
+    assert.equal((await get(fake, "file", { path: `${CWD}/none.ts` })).sources, null); // the turn touched no such file
   });
 });

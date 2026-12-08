@@ -1,4 +1,4 @@
-"""agent_api 10.23's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
+"""agent_api 10.24's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -22,7 +22,7 @@ from galaxia.utils import rpc
 from galaxia.agents.model.plain import Base, new_dict, new_list, plain, typed
 
 INTERFACE = "agent_api"
-VERSION = "10.23"
+VERSION = "10.24"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -2107,6 +2107,25 @@ class Handlers(Protocol):
         with nothing cut. NotFound: no such event of the agent, or nothing there."""
         ...
 
+    def turn_files(self, agent: AgentId, *, group: str, start: int, next: Optional[int] = None, floor: int = 0,
+                   late: Optional[int] = None, cwd: str = "", left_out: Optional[Sequence[int]] = None) -> Json:
+        """A turn's files and commands as Chat's files panel shows them
+        (galaxia/agents/knowledge/history/turn_files.py): every file the turn's calls touched, as ag's hook recorded
+        them, without its lines (each source's `blocks` left out, `created` said), and every call it made -- {files,
+        commands}. The turn: its message's row `start`, the next turn's `next` (None: the latest turn), the turn
+        before's `floor` (notes stored ahead of its message are read back to it), `late` the row its calls' late results
+        are looked for up to (None: the newest), `left_out` the rows the context leaves out (events the harness took
+        back: none read but the agent's own); paths read from the session's directory `cwd`. `group`: as the history
+        calls'."""
+        ...
+
+    def turn_file(self, agent: AgentId, *, group: str, start: int, next: Optional[int] = None, floor: int = 0,
+                  late: Optional[int] = None, cwd: str = "", left_out: Optional[Sequence[int]] = None, path: str
+                  ) -> Json:
+        """One file of a turn's files (`turn_files`), its sources each with its lines (`blocks`), cut as the turn's
+        files are: {path, sources} -- sources null where the turn touched no such file."""
+        ...
+
     def event(self, row: int) -> Event:
         """One event of ag's log, by its row. NotFound: none. (Not served yet.)"""
         ...
@@ -2810,6 +2829,28 @@ class Client:
         with nothing cut. NotFound: no such event of the agent, or nothing there."""
         return typed(Json, self.rpc.call("event_body", plain({"agent": agent, "row": row, "path": path, "group": group}),
                                                        timeout=timeout))
+
+    def turn_files(self, agent: AgentId, *, group: str, start: int, next: Optional[int] = None, floor: int = 0,
+                   late: Optional[int] = None, cwd: str = "", left_out: Optional[Sequence[int]] = None,
+                   timeout: Optional[float] = None) -> Json:
+        """A turn's files and commands as Chat's files panel shows them
+        (galaxia/agents/knowledge/history/turn_files.py): every file the turn's calls touched, as ag's hook recorded
+        them, without its lines (each source's `blocks` left out, `created` said), and every call it made -- {files,
+        commands}. The turn: its message's row `start`, the next turn's `next` (None: the latest turn), the turn
+        before's `floor` (notes stored ahead of its message are read back to it), `late` the row its calls' late results
+        are looked for up to (None: the newest), `left_out` the rows the context leaves out (events the harness took
+        back: none read but the agent's own); paths read from the session's directory `cwd`. `group`: as the history
+        calls'."""
+        return typed(Json, self.rpc.call("turn_files", plain({"agent": agent, "group": group, "start": start, "next": next, "floor": floor, "late": late, "cwd": cwd, "left_out": left_out}),
+                                                       timeout=timeout))
+
+    def turn_file(self, agent: AgentId, *, group: str, start: int, next: Optional[int] = None, floor: int = 0,
+                  late: Optional[int] = None, cwd: str = "", left_out: Optional[Sequence[int]] = None, path: str,
+                  timeout: Optional[float] = None) -> Json:
+        """One file of a turn's files (`turn_files`), its sources each with its lines (`blocks`), cut as the turn's
+        files are: {path, sources} -- sources null where the turn touched no such file."""
+        return typed(Json, self.rpc.call("turn_file", plain({"agent": agent, "group": group, "start": start, "next": next, "floor": floor, "late": late, "cwd": cwd, "left_out": left_out, "path": path}),
+                                                      timeout=timeout))
 
     def transcript(self, agent: AgentId, *, group: str, after: Optional[int] = None, before: Optional[int] = None,
                    timeout: Optional[float] = None) -> Union[Transcript, Failed]:

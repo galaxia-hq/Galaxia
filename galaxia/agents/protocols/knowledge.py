@@ -91,6 +91,17 @@ class Knowledge(Protocol):
         """`body`: NotFound as it says."""
         ...
 
+    def turn_files(self, group: GroupId, agent: str, start: int, next: Optional[int] = ..., floor: int = ...,
+                   late: Optional[int] = ..., cwd: str = ..., left_out: Optional[Sequence[int]] = ...) -> Dict[str, Any]:
+        """A turn's files, without their lines, and its commands (history/turn_files.py's)."""
+        ...
+
+    def turn_file(self, group: GroupId, agent: str, start: int, next: Optional[int] = ..., floor: int = ...,
+                  late: Optional[int] = ..., cwd: str = ..., left_out: Optional[Sequence[int]] = ...,
+                  path: str = ...) -> Dict[str, Any]:
+        """One file of a turn's files, its sources each with its lines (history/turn_files.py's)."""
+        ...
+
     def app_events(self, group: GroupId, types: Sequence[str], after: int = ..., agent: Optional[str] = ...,
                    agents: Optional[Sequence[str]] = ..., properties: Optional[Dict[str, str]] = ...,
                    limit: Optional[int] = ...) -> List[AppEvent]:

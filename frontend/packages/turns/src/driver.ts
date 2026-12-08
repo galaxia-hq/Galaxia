@@ -14,9 +14,12 @@
 //         {id, op: "save" | "load", agent, path}                          what is kept written to a file, or read back
 //         {id, op: "memory"}                                              the process's memory (process.memoryUsage)
 //         {id, op: "changes", agent, path, since, cwd}                    its changes to a file since (keep.ts's)
-//         {id, op: "files", agent, turn?, cwd}                            a turn's files (keep.ts's `files`), its
+//         {id, op: "files", agent, turn?, cwd, path?}                     a turn's files (keep.ts's `files`), its
 //                                                                         view read on first: {turn, files, commands, home}
-//   out:  {ask, call: "events" | "body", args}   a page or a body, which the other side answers {answer, value | error}
+//                                                                         -- `path`: that file whole too (`file`)
+//   out:  {ask, call: "events" | "body" | "turn_files" | "turn_file", args}   a page, a body, a turn's files or one file
+//                                                of them (the agent layer's turn reads), which the other side answers
+//                                                {answer, value | error}
 //         {id, value} | {id, error}              a request's answer -- a view's with `_took` (ms): {ready (read in),
 //                                                shown (its first view made), all (its earlier turns read too, and
 //                                                its view made again), pages (of all, waiting on the pages and
@@ -25,7 +28,7 @@ import fs from "node:fs";
 import { createInterface } from "node:readline";
 import { AgentView } from "./agent.ts";
 import { steps } from "./heads.ts";
-import { fileChanges, turnFiles, type Read } from "./files-read.ts";
+import { fileChanges, spanOf, type TurnSpan } from "./turn-files.ts";
 import { windowed } from "./chat.ts";
 import { commandsFirst } from "./work.ts";
 import os from "node:os";
@@ -96,8 +99,9 @@ async function handle(m: Obj): Promise<unknown> {
     await v.ready(source);
     if (v.bare || v.partial) await v.fill(source);
     const all = await v.filesPlanOf(source, null);
-    const read: Read = async (a) => (await ask_("events", a)) as never;
-    const got = await fileChanges(read, all, String(m.path), Number(m.since), String(m.cwd ?? ""));
+    const fileOf = async (span: TurnSpan, name: string) =>
+      (await ask_("turn_file", { ...span, cwd: String(m.cwd ?? ""), path: name })) as { sources?: Obj[] };
+    const got = await fileChanges(fileOf, all, String(m.path), Number(m.since));
     return { path: m.path, changes: got, home: os.homedir() };
   }
   if (m.op === "files") {
@@ -110,9 +114,22 @@ async function handle(m: Obj): Promise<unknown> {
     const got = await v.filesPlanOf(source, turn);
     const turns = m.turns ? windowed({ turns: got.turns }) : {};
     if (!got.plan) return { ...turns, turn: null, files: [], commands: [], home: os.homedir() };
-    const read: Read = async (ask) => (await ask_("events", ask)) as never;
-    const made = await turnFiles(read, got.plan, String(m.cwd ?? ""));
-    return { ...turns, turn: got.plan.pick, ...made, home: os.homedir() };
+    const span = spanOf(got.plan);
+    const cwd = String(m.cwd ?? "");
+    const made = (span ? await ask_("turn_files", { ...span, cwd }) : { files: [], commands: [] }) as Obj;
+    if (m.path !== undefined && span) {
+      // one file whole (keep.ts's `fileLines`)
+      const one = (await ask_("turn_file", { ...span, cwd, path: String(m.path) })) as Obj;
+      return {
+        ...turns,
+        turn: got.plan.pick,
+        files: made.files,
+        commands: made.commands,
+        file: one,
+        home: os.homedir(),
+      };
+    }
+    return { ...turns, turn: got.plan.pick, files: made.files, commands: made.commands, home: os.homedir() };
   }
   const mode = String(m.mode || "follow");
   let v = mode === "first" || mode === "fresh" ? undefined : views.get(agent);

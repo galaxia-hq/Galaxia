@@ -1074,6 +1074,22 @@
       "stream": false,
       "doc": "one body of the agent's event of row `row`, whole -- the value at `path` in it, a cut's (agents.events'): {value}"
     },
+    "agents.turn_files": {
+      "where": "both",
+      "params": {"channel": "string", "start": "integer", "next?": "integer", "floor?": "integer", "late?": "integer", "cwd?": "string", "left_out?": "array", "group?": "string"},
+      "returns": "object",
+      "capability": "chat",
+      "stream": false,
+      "doc": "a turn's files and commands as Chat's files panel shows them, of what ag's hook recorded: every file its calls touched, without its lines, and every call -- {files, commands}; the turn by its message's row `start`, the next turn's `next` (none: the latest), the turn before's `floor`, `late` where its calls' late results are looked for up to, `left_out` the rows the context leaves out (events the harness took back); paths read from `cwd` (AgentAPI's turn_files)"
+    },
+    "agents.turn_file": {
+      "where": "both",
+      "params": {"channel": "string", "start": "integer", "path": "string", "next?": "integer", "floor?": "integer", "late?": "integer", "cwd?": "string", "left_out?": "array", "group?": "string"},
+      "returns": "object",
+      "capability": "chat",
+      "stream": false,
+      "doc": "one file of a turn's files (agents.turn_files'), its sources each with its lines: {path, sources} -- sources null where the turn touched no such file (AgentAPI's turn_file)"
+    },
     "agents.now": {
       "where": "both",
       "params": {"channel": "string", "group?": "string"},

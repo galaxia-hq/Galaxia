@@ -2,9 +2,10 @@
 // the kinds switched in its legend, git's and the temporary folders' files left out until asked for; a command among
 // its messages with how it went and the files it touched; what runs in the background under the conversation; a file
 // opened call by call.
-import { act, fireEvent, render } from "@testing-library/react";
+import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
-import { commandOf, sourceOf, turnFileOf } from "../core/api/testing";
+import { commandOf, fakeGalaxia, sourceOf, turnFileOf } from "../core/api/testing";
+import { filesClient } from "./files";
 import { Below } from "./Below";
 import { ChatContext, type Chat } from "./context";
 import { Paths } from "./side/CallView";
@@ -230,5 +231,49 @@ describe("a file opened", () => {
     expect(calls[1].querySelector(".what")!.textContent).toBe("edited · checked");
     expect([...calls[0].querySelectorAll(".ln .no")].map((n) => n.textContent)).toEqual(["1", "2"]);
     expect([...calls[1].querySelectorAll(".ln .mk")].map((n) => n.textContent)).toEqual(["−", "+"]);
+  });
+
+  it("fetches its calls' lines as it opens, the turn's list having left them out", async () => {
+    const fake = fakeGalaxia();
+    const asked: unknown[] = [];
+    fake.answers.request = (args: Record<string, unknown>) => {
+      asked.push([args.path, (args.options as { query?: unknown } | undefined)?.query]);
+      return {
+        path: "/home/u/app/a.ts",
+        turn: 0,
+        sources: [
+          { blocks: [{ t: "lines", start: 1, lines: ["one", "two"] }] },
+          { blocks: [{ t: "write", created: true }] },
+        ],
+      };
+    };
+    const read = sourceOf({ via: "Read a.ts", kinds: ["read"] }),
+      wrote = sourceOf({ via: "Write a.ts", kind: "write", kinds: ["write"] });
+    delete read.blocks; // (the list's: its lines left out)
+    delete wrote.blocks;
+    const f = file("/home/u/app/a.ts", ["read", "write"], { sources: [read, { ...wrote, created: true }] });
+    const which = { gatherer: "g", channel: "a", turn: null, cwd: "/home/u/app" };
+    const { container } = render(
+      <Paths value={{ cwd: "/home/u/app", home: "/home/u" }}>
+        <FileView
+          f={f}
+          path="a.ts"
+          id="fl-0-0"
+          gatherer="g"
+          showGit={false}
+          close={() => {}}
+          icons={ICONS}
+          which={which}
+        />
+      </Paths>,
+    );
+    const calls = () => container.querySelectorAll<HTMLDetailsElement>("details.fv-call");
+    expect(calls()[1].querySelector(".what")!.textContent).toBe("created"); // (as the list says, before its lines)
+    expect(container.querySelector(".fv-call .fv-note")!.textContent).toBe("Loading…");
+    await waitFor(() =>
+      expect([...calls()[0].querySelectorAll(".ln .no")].map((n) => n.textContent)).toEqual(["1", "2"]),
+    );
+    expect(asked).toEqual([["chat/a/file", { group: "g", cwd: "/home/u/app", path: "/home/u/app/a.ts" }]]);
+    filesClient.clear();
   });
 });

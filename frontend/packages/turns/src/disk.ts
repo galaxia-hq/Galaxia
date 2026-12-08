@@ -1,4 +1,5 @@
-// What Chat's backend keeps of an agent on disk, made lighter (agent.ts's `toJSON`).
+// What Chat's backend keeps of an agent on disk, made lighter (agent.ts's `toJSON`); the FORMAT it was written in.
+import fs from "node:fs";
 import { WINDOW } from "./chat.ts";
 import type { Carry, Head } from "./heads.ts";
 
@@ -20,4 +21,21 @@ export function lighter(carry: Carry | null): Carry | null {
     return out as Head;
   });
   return { ...carry, heads, bareBefore: k };
+}
+
+/** The FORMAT a view kept on disk was written in (its first key, as `toJSON` writes it): null, none readable. */
+export function keptFormat(file: string): number | null {
+  try {
+    const fd = fs.openSync(file, "r");
+    try {
+      const head = Buffer.alloc(32);
+      const n = fs.readSync(fd, head, 0, head.length, 0);
+      const m = /^\{"format":(\d+)[,}]/.exec(head.toString("utf8", 0, n));
+      return m ? Number(m[1]) : null;
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {
+    return null;
+  }
 }

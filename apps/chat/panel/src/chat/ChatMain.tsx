@@ -29,7 +29,7 @@ import { NARROW_SIDE, useSideOf, useSide, type SideOf } from "./side/store";
 import { foldsOf, useFoldsOf, useOnPage } from "./store";
 import { Talk } from "./Talk";
 import { Tools } from "./Tools";
-import { TurnFiles, useTurnFiles } from "./TurnFiles";
+import { filesOfTurn, TurnFiles, useTurnFiles } from "./TurnFiles";
 import type { ChatFeed, FilesData } from "./types";
 import { AT_WORK, currentOf, turnsOf } from "./view";
 
@@ -232,6 +232,7 @@ function Grid({
               showGit={showGit}
               close={() => foldsOf(feed.key).getState().pick(null)}
               icons={host.icons}
+              which={filesOfTurn(feed, picked.n)}
             />
           </div>
         ) : null}
