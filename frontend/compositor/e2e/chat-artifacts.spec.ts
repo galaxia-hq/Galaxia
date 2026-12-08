@@ -26,9 +26,13 @@ const art = (n: number, title: string) => ({
 
 /** The Claude Code actor's turns with a visualization in three of them: turn 2 (before the latest few, not drawn), turn
  * 12 (an earlier turn, folded) and turn 14 (whole, but its visualization in its first message, behind its "+" with the
- * thoughts after it). */
+ * thoughts after it). Each as read whole: what this sends of a turn is what it did -- not one held by its message alone
+ * (step 36's `bare`, which the server's first read says of its earlier turns), whose reading-whole is asked of the
+ * server and answered here with the turn as it is. */
 const withCharts = (turns: Record<string, unknown>[]) =>
-  turns.map((t) => {
+  turns.map((held) => {
+    const t = { ...held };
+    delete t.bare;
     const n = t.n as number;
     if (n === 2 || n === 12) return { ...t, replies: [{ kind: "text", text: `Here it is:\n\n${fence(n)}` }] };
     if (n === 14)
