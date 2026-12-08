@@ -145,6 +145,9 @@ export interface UpdateState {
   following: boolean;
   /** an update being started */
   starting: boolean;
+  /** this page runs a script older than the one its platform now serves (stale.ts): it keeps nothing of its layout, and
+   * the card asks to reload it */
+  stale: boolean;
 }
 
 const at_rest = (): UpdateState => ({
@@ -157,6 +160,7 @@ const at_rest = (): UpdateState => ({
   progress: null,
   following: false,
   starting: false,
+  stale: false,
 });
 
 export const useUpdate = create<UpdateState>()(at_rest);

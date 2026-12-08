@@ -13815,6 +13815,23 @@ box); the specs rewritten (chromium, -bare, -platform, -fresh); the conversion r
 (the list compared item by item and in drawn order, with screenshots of the list and Manage groups); a live pass on a
 fresh home through the real platform and agent service.
 
+**After the untie: the tabs an update emptied** (2026-12-08, the user's update to 3a4c4a60). The update restarted the
+platform onto the new code, the list converted -- and the desktop app went on showing the page of before for some
+seconds, until it relaunched. That page read the converted home by its own rules (a task is a group's: under a group's
+node), found no task at all, and read every task's tab it had shown since it loaded as emptied (facts.ts's
+taskKeysNow: a task gone, its items still open, else nothing -- and a tab not shown has none open); it kept that, and
+the empty tabs went. Reproduced on a copy of the user's home (galaxia.db.v3-backup, the page of c98b33eb with the
+user's kept layout, each tab shown once, then `galaxia restart --web` from 3a4c4a60): its four task tabs "New tab",
+kept so. The new page on the converted list keeps them all. Not recoverable as they were: the browser keeps only the
+layout's latest value (its older ones compacted away), and galaxia.db has no tabs; the tasks and each one's own
+arrangement are intact. Three changes, so no page does it again: (a) a task the home lacks never empties a tab --
+taskKeysNow keeps the task's key where none of its items is open; (b) an app's box in a tab's map has its mark after a
+reload -- its group's apps asked for once a page (work-area.ts's appsFor), not only once a task of that group is shown;
+(c) a page older than its platform (features/update/stale.ts): once its connection comes back after going, the script
+the platform's page loads is compared with its own, and another one holds the layout's writes
+(core/store/layout.ts's holdWrites) and opens the logo's menu on the update card, asking to reload -- never reloading
+by itself.
+
 #### Step 36: Chat's files panel from filtered queries, next to the data
 
 **Why.** A Chat pane's first open waited seconds for its files panel (chat/<agent>/files). Step 11b, phase 3, had

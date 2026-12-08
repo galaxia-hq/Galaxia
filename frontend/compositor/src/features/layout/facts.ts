@@ -86,8 +86,10 @@ export function factsOf(t: FactsIn, focus: string | null = null): TaskFacts {
 
 /** The keys task `k` (its number `n`, of a group whose tasks are `tasks`) reads as now: itself, if it is still there, and
  * the keys now (`keyOf`) of the items it held when last placed (`held`) and holds no more whose panels are open (`open`)
- * -- taken out of it, each a task of its own, shown still; one closed for good, not. A task gone: those items' alone (or
- * itself, if it held none). */
+ * -- taken out of it, each a task of its own, shown still; one closed for good, not. A task the home lacks: those items'
+ * alone -- or itself, none of them open: never nothing, so a tab of it is never emptied (a home the page reads wrong
+ * lacks every task: step 35's untie, a page of before reading the converted list, emptied every task's tab it had
+ * shown, and they went). */
 export function taskKeysNow(
   k: string,
   n: number,
@@ -101,7 +103,10 @@ export function taskKeysNow(
       .filter((item) => !now.includes(item) && open.has(item))
       .map(keyOf)
       .filter((x): x is string => !!x);
-  if (!tasks.tasks.some((t) => String(t.id) === String(n))) return held.length ? [...new Set(left([]))] : [k];
+  if (!tasks.tasks.some((t) => String(t.id) === String(n))) {
+    const theirs = [...new Set(left([]))];
+    return theirs.length ? theirs : [k];
+  }
   const now = Object.keys(tasks.tasked).filter((item) => String(tasks.tasked[item]) === String(n));
   return [...new Set([k, ...left(now)])];
 }

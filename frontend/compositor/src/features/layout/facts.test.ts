@@ -106,4 +106,9 @@ describe("taskKeysNow", () => {
     expect(taskKeysNow("g\u0000t1", 1, none, ["a", "b"], new Set(["a", "b"]), keyOf)).toEqual(["g\u0000a", "g\u0000b"]);
     expect(taskKeysNow("g\u0000t1", 1, none, [], new Set(), keyOf)).toEqual(["g\u0000t1"]);
   });
+  it("a task the home lacks, the items it held not open (its tab not shown): itself, its tab not emptied", () => {
+    const none = { tasks: [], tasked: {} };
+    expect(taskKeysNow("g\u0000t1", 1, none, ["a", "b"], new Set(), keyOf)).toEqual(["g\u0000t1"]);
+    expect(taskKeysNow("g\u0000t1", 1, none, ["a", "b"], new Set(["c"]), keyOf)).toEqual(["g\u0000t1"]);
+  });
 });

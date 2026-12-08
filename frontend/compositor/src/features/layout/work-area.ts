@@ -230,6 +230,16 @@ function blockFaces(k: string): HTMLElement[] {
   const a = gg.agents.find((x) => x.channel === id);
   return a ? [face(a)] : [];
 }
+// The groups whose apps a tab's map asked for (appsFor): each once this page.
+const appsAsked = new Set<string>();
+/** Group `g`'s apps asked for once, if the page has not read them (group-apps.ts reads a group's when a task of it is
+ * shown): a tab's box of an app, or of a task, shows its mark from them -- after a reload, before any of that group is
+ * shown. Once a page, never again as the home changes; drawn again once read (readApps: renderAgents). */
+function appsFor(g: string): void {
+  if (H.appsKnown.has(g) || appsAsked.has(g)) return;
+  appsAsked.add(g);
+  void H.readApps(g, true);
+}
 /** What a panel's box shows in its screen tab's map (tab-map.ts): an actor's, its avatar's hue and face; an app's, its
  * mark on grey. A task's key for its item (a tab with no map kept of it): its lead's, else its first app's. */
 function cellLook(k: string, item: string) {
@@ -237,6 +247,7 @@ function cellLook(k: string, item: string) {
     gg = gathererNamed(g);
   if (!gg || id === undefined) return null;
   const n = taskNumber(id);
+  if (H.isAppItem(item) || (item === k && n !== null)) appsFor(g); // (its mark, its task's first app, from them)
   if (item === k && n !== null) {
     const o = H.taskApps(gg, n)[0];
     item = o ? H.APP_ITEM + o.id : "";

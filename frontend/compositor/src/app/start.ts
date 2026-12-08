@@ -23,6 +23,7 @@ import { start as startAppsSettings } from "../features/apps/settings-app";
 import { start as startNotifyNotify } from "../features/notify/page";
 import { start as startPageStart } from "../features/layout/page-start";
 import { connectionGone } from "../features/layout/page-stream";
+import { connectionWent } from "../features/update/stale";
 import { start as startContributions } from "../features/contributions/contributions";
 import { startWindows } from "../features/layout/windows";
 import { showItem } from "../features/layout/items";
@@ -46,7 +47,17 @@ let started = false;
 /** The page's `galaxia` filled, what a feature ported to the interface talks to Galaxia through (core/features/
  * galaxia.ts). (What each feature does for the others it exports: its provide.ts's part, imported where called.) */
 export function provideParts(): void {
-  provide(galaxia, { ...pageGalaxia(pageConnection({ gone: connectionGone })) });
+  // the connection gone: said, and -- once the platform answers again -- the script it now serves compared with this page's
+  provide(galaxia, {
+    ...pageGalaxia(
+      pageConnection({
+        gone: () => {
+          connectionGone();
+          void connectionWent();
+        },
+      }),
+    ),
+  });
 }
 
 /** The page started, once: its features' parts filled and their links handed down, then each started in the order its

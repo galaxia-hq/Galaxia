@@ -86,6 +86,7 @@ const changes = new Set<() => void>();
 let telling = false;
 let canon: (k: string) => string | null = (k) => k;
 let keys: ((k: string) => string[]) | null = null;
+let held = false; // (a page older than its platform: features/update/stale.ts) the layout kept no more
 
 type Kept = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 /** Where the layout is kept: this browser's storage, under the one key every page of the platform here shares -- or,
@@ -159,11 +160,17 @@ export function keysWith(k: (k: string) => string[]): void {
 export function dragging(on: boolean): void {
   dragged = on;
 }
+/** The layout kept no more in this browser, from now on: the page runs a script older than the one its platform now
+ * serves, and what it reads of that platform's home it may read wrong (features/update/stale.ts) -- the layout kept as
+ * the page of before last wrote it, for the page loaded again. The page's own layout as ever, in it. */
+export function holdWrites(): void {
+  held = true;
+}
 /** The layout kept in this browser (M.KEY), if it changed since -- and the keys of before it was made from, dropped.
  * What is this page's alone (the focus, the page's own pane out of sight, the panes' ids, ...) is not kept. */
 export function persist(): void {
   startLayout();
-  if (dragged) return;
+  if (dragged || held) return;
   const l = useLayout.getState().layout;
   const kept: Partial<M.Layout> = { ...l };
   for (const k of M.PAGE_ONLY) delete kept[k];
@@ -191,6 +198,7 @@ export function resetLayout(): void {
   started = false;
   persisted = "";
   dragged = false;
+  held = false;
   useLayout.setState(initial());
 }
 

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useChrome } from "../core/store/chrome";
 import {
   dismiss,
+  page,
   peek,
   RUNNING,
   start,
@@ -52,14 +53,35 @@ export function UpdateCard() {
   const settings = useChrome((s) => s.settings);
   const open = useUpdate((s) => s.open);
   const progress = useUpdate((s) => s.progress);
+  const stale = useUpdate((s) => s.stale && !s.following);
   useEffect(() => {
     if (about && settings) void peek(); // (an update under way, shown as the menu opens)
   }, [about, settings]);
   if (!open) return null;
   return (
     <section className="about-sec update" id="update" aria-label="Update">
-      {progress ? <Following p={progress} /> : <Planned />}
+      {stale ? <Stale /> : progress ? <Following p={progress} /> : <Planned />}
     </section>
+  );
+}
+
+/** This page older than its platform (features/update/stale.ts): what it means, and Reload. */
+function Stale() {
+  return (
+    <div className="upd-stale" id="update-stale" role="alert">
+      <p className="upd-line">
+        <b>Galaxia was updated</b>
+      </p>
+      <p className="cfg-note">
+        This page still runs the code of before, so until it is loaded again it keeps none of its changes to your tabs.
+        Reload it to use the new Galaxia.
+      </p>
+      <div className="upd-go">
+        <button type="button" id="update-reload" className="primary" onClick={() => page.reload()}>
+          Reload
+        </button>
+      </div>
+    </div>
   );
 }
 
