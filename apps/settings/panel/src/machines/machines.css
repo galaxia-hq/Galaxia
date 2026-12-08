@@ -305,7 +305,9 @@
   color: var(--ink);
   font-size: var(--fs-ui);
 }
-.mc-said {
+/* (Step 25's "Trouble") what a machine's reach wrote, as it was: a small box of its own -- apart from a job step's note
+   (.mc-said), plain text on its line */
+.mc-wrote {
   margin: 0;
   padding: 6px 8px;
   max-height: 9em;

@@ -14,7 +14,7 @@ export function Trouble({ m }: { m: Machine }) {
       {m.hint ? <div className="mc-hint">{m.hint}</div> : null}
       {m.why ? <div className="mc-facts mc-why">{m.why}</div> : null}
       {m.said ? (
-        <pre className="mc-said" aria-label="What its reach wrote">
+        <pre className="mc-wrote" aria-label="What its reach wrote">
           {m.said}
         </pre>
       ) : null}
