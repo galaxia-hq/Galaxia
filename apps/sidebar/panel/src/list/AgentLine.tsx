@@ -9,6 +9,7 @@
 import type { ButtonHTMLAttributes } from "react";
 import { useState } from "react";
 import type { AgentPicked, AgentPicks } from "./card-wire";
+import { NEW_GROUP, StartMore } from "./StartMore";
 
 export function AgentLine({
   picks,
@@ -26,6 +27,16 @@ export function AgentLine({
 }) {
   const [harness, setHarness] = useState(picks.harness);
   const [machine, setMachine] = useState(picks.machine);
+  const [more, setMore] = useState(false); // (step 35) its "…" form open
+  const [group, setGroup] = useState(picks.group ?? "");
+  const [newName, setNewName] = useState("");
+  const picked = (): AgentPicked => ({
+    harness,
+    machine,
+    ...(picks.group !== undefined && group !== picks.group
+      ? { group, ...(group === NEW_GROUP ? { newGroup: newName.trim() } : {}) }
+      : {}),
+  });
   const mark = picks.harnesses.length
     ? (picks.harnesses.find((h) => h.value === harness) || picks.harnesses[0])?.html || ""
     : picks.mark || "";
@@ -41,7 +52,7 @@ export function AgentLine({
   );
   return (
     <div className={"agent-line" + (one ? " one-pick" : "")} role="group" aria-label={text}>
-      <button type="button" role="menuitem" {...button} onClick={() => go({ harness, machine })}>
+      <button type="button" role="menuitem" {...button} onClick={() => go(picked())}>
         {face}
         <span className="nm">{text}</span>
       </button>
@@ -75,7 +86,29 @@ export function AgentLine({
           ))}
         </select>
       ) : null}
+      {picks.groups?.length ? (
+        <button
+          type="button"
+          className="more-pick"
+          aria-label="More: its group"
+          aria-expanded={more ? "true" : "false"}
+          title="More: the group it starts in"
+          onClick={() => setMore(!more)}
+        >
+          …
+        </button>
+      ) : null}
       {note ? <span className="at">{note}</span> : null}
+      {more ? (
+        <StartMore
+          picks={picks}
+          group={group}
+          setGroup={setGroup}
+          newName={newName}
+          setNewName={setNewName}
+          go={() => go(picked())}
+        />
+      ) : null}
     </div>
   );
 }

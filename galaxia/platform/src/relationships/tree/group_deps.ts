@@ -27,6 +27,8 @@ export function groupDeps(
     membersOf: async (g: string) => [...(await groupsOf(null)).entries()].filter(([, x]) => x === g).map(([i]) => i),
     startGroup: async () =>
       String(((await calls.call("start_options", {})) as { start_group?: string } | null)?.start_group || "default"),
+    carry: (node: string, to: string, group: string) =>
+      r.kept.nodes.change((w) => w.put(node, { parent: to, grp: group, at: w.at })),
     refile: (items: ReadonlyMap<string, string>, tasks: ReadonlyMap<string, string | null>) =>
       r.kept.refile(items, tasks),
   };

@@ -215,6 +215,11 @@ function FolderLine({ host, n }: { host: ListHost; n: FolderNode }) {
           ▶
         </span>
         <span className="fname">{f.name}</span>
+        {n.setting ? (
+          <span className="f-group" title={`What starts in ${f.name} goes into ${n.setting}`}>
+            {n.setting}
+          </span>
+        ) : null}
       </button>
       <span className="fill" onClick={toggle}>
         {closed ? (

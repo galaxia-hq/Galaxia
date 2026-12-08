@@ -20,7 +20,8 @@ import type { AgentPicked } from "./card-wire";
 import { ALONE_NEW } from "./Head";
 import type { MenuItem, StartMenu } from "./host";
 import { L, S, inPane, snap } from "./link";
-import { collapsed, COLLAPSED_KEY, renderAgents, titleOf } from "./list";
+import { collapsed, COLLAPSED_KEY, CTX, renderAgents, titleOf } from "./list";
+import { startOf } from "./folder-groups";
 import { actorTitle } from "./tasks";
 import type { Drag } from "./drag-rules";
 import type { Gatherer } from "./types";
@@ -43,21 +44,22 @@ type Movement = { actors?: string[]; apps?: string[]; joined?: Record<string, st
 export async function askMove(d: Drag, g: Gatherer, id: number | null): Promise<void> {
   const from = named(d.g);
   if (!from) return;
+  if (from.alone && d.folder === null) return placeGroup(d.g, g.name, id); // (step 35) still on its own, placed there
   const which = d.folder !== null ? { folder: d.folder } : { channels: withOwn(RULES, from, d.cs || []) };
   await mvNow(
     async () => {
       const to = id !== null ? `folder:${id}` : `group:${g.name}`;
       const asked =
         "folder" in which
-          ? sys().tree.move(to, { nodes: [`folder:${which.folder}`] })
-          : sys().tree.move(to, { items: which.channels, group: d.g });
+          ? sys().tree.move(to, { nodes: [`folder:${which.folder}`], keep: true })
+          : sys().tree.move(to, { items: which.channels, group: d.g, keep: true }); // (step 35: filed there, its group kept)
       const m = as<{ moved?: Movement }>(await asked).moved || {};
       return {
         to: g.name,
         actors: m.actors || [],
         apps: m.apps || [],
         joined: m.joined || {},
-        said: `Moved to the ${titleOf(g)} group`,
+        said: `Put in ${titleOf(g)}${id !== null ? "'s folder" : ""}: each keeps its own group`,
       };
     },
     "Not moved",
@@ -70,6 +72,18 @@ export function askSplit(d: Drag): void {
   const from = named(d.g),
     f = from && folderById(d.g, d.folder);
   if (!from || !f) return;
+  const start = startOf(CTX, S().home!.gatherers); // (step 35) the list's top: the start group's own folder
+  if (start) {
+    void mvNow(
+      async () => {
+        await sys().tree.move(`group:${start.name}`, { nodes: [`folder:${f.id}`], keep: true });
+        return { to: start.name, actors: [], apps: [], said: `${f.name} is at the top, keeping its group` };
+      },
+      "Not moved",
+      from.name,
+    );
+    return;
+  }
   void mvNow(
     async () => {
       type Made = { group: string; actors: string[]; apps?: string[] };
@@ -85,6 +99,13 @@ export function askSplit(d: Drag): void {
 // a folder of `g` takes `g`'s group (kept a group of its own there: Manage groups, `galaxia groups merge --keep`). The group
 // it went into shown open, and the folder it became.
 export async function askMerge(name: string, g: Gatherer, id: number | null): Promise<void> {
+  const from = named(name);
+  if (!from) return;
+  return placeGroup(name, g.name, id); // (step 35) put there keeping its own group: no group changes on a drop
+}
+/** (Before step 35: the group made a folder of `g`'s, all in it joining `g`. Manage groups and `galaxia groups merge`
+ * still do it.) */
+export async function mergeInto(name: string, g: Gatherer, id: number | null): Promise<void> {
   const from = named(name);
   if (!from) return;
   await mvNow(
@@ -175,6 +196,8 @@ export function aloneUnder(): Gatherer | null {
 export function aloneMenu(): StartMenu | null {
   const state = S();
   if (snap() || inPane() || !state.home!.merged) return null;
+  const start = startOf(CTX, state.home!.gatherers); // (step 35) the list's top is the start group's own folder
+  if (start) return L.panes.startMenu(start, null, "all");
   const P = L.panes,
     hs = P.startable();
   const lone: MenuItem[] = !aloneUnder()
@@ -218,6 +241,18 @@ export function askAlone(d: Pick<Drag, "g" | "cs">): void {
     a = c && from ? from.agents.find((x) => x.channel === c) : null;
   if (!from || !a) return;
   const name = actorTitle(a);
+  const start = startOf(CTX, S().home!.gatherers); // (step 35) the list's top: the start group's own folder
+  if (start) {
+    void mvNow(
+      async () => {
+        await sys().tree.move(`group:${start.name}`, { items, group: d.g, keep: true });
+        return { to: d.g, actors: [], apps: [], said: `${name} is at the top, in its own group still` };
+      },
+      "Not moved",
+      d.g,
+    );
+    return;
+  }
   void mvNow(
     async () => {
       type Alone = { group: string; actors: string[]; apps?: string[] };

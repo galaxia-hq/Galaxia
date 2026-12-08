@@ -351,4 +351,34 @@ describe("the list", () => {
     expect(kids[1]).toMatchObject({ kind: "task", what: "2 actors" });
     expect(kids[2]).toMatchObject({ kind: "task", what: "1 actor, 1 app" });
   });
+
+  it("(step 35) draws the start group's own folder as the list's top, and one of another group where it is filed", () => {
+    const d1 = actor("default", "d1", { created: 5 }),
+      g1 = actor("g", "g1", { created: 4 }),
+      g2 = actor("g", "g2", { created: 3 });
+    const ctx = ctxOf({
+      start_group: "default",
+      gatherers: [gatherer("default", [d1]), gatherer("g", [g1, g2])],
+      nodes: [
+        {
+          id: "folder:1",
+          kind: "folder",
+          parent: "group:default",
+          name: "Paper",
+          hidden: null,
+          closed: null,
+          group: "g",
+        },
+      ],
+      items: { g2: "folder:1" },
+    } as never);
+    const list = buildList(ctx, viewOf({ foldersOpen: new Set(["default\u00001"]) }));
+    expect(list.top.map((n) => n.key)).toEqual(["default/folder:1", "default/d1", "g"]); // no head for default
+    const paper = list.top[0] as FolderNode;
+    expect(paper.setting).toBe("g"); // its own setting, said by its name
+    const [guest] = paper.kids as ActorRow[];
+    expect([guest.key, guest.guest]).toEqual(["g/g2", "g"]); // g's, filed in default's folder, its group said
+    const box = list.top[2] as GathererNode;
+    expect(box.kids.map((n) => n.key)).toEqual(["g/g1"]); // not at g's top too
+  });
 });

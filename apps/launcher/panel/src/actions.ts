@@ -9,7 +9,8 @@
 import { noHarness, opensWithAgent, tooledOf, type Place } from "@galaxia/ui/start-rules";
 import { galaxia } from "./galaxia";
 import { useLauncher, type AppFound } from "./store";
-import { cwdOf, groupOf, harnessOf, harnesses, keep, placeOf } from "./where";
+import { cwdOf, groupOf, groupOfStart, harnessOf, harnesses, keep, placeOf } from "./where";
+import { ALONE } from "@galaxia/ui/home/folder-groups";
 
 const said = (e: unknown): string => String((e as Error)?.message || e);
 /** How long Enter waits for a new actor's first message to be sent before it is shown anyway (a harness slow to take
@@ -46,12 +47,18 @@ export async function send(): Promise<void> {
   if (!cwd) return set({ error: "Which directory? Choose one under Directory." });
   set({ busy: "Starting…", error: "" });
   const G = galaxia().system;
+  // (step 35) the group it starts in: the one picked under Group, else the place's -- its folder's setting, its group's
+  // own, the start group at the top -- filed where the place is all the same, keeping its own group
+  const into = groupOfStart(s, p) ?? g.name,
+    alone = p.alone || into === ALONE,
+    folder = p.alone ? null : p.folder,
+    there = p.alone ? null : folder !== null ? `folder:${folder}` : `group:${g.name}`;
   let started: { session_id: string; gatherer: string };
   try {
-    started = (await G.agents.create(g.name, {
+    started = (await G.agents.create(alone ? g.name : into, {
       cwd,
       harness: h,
-      ...(p.alone ? { alone: true } : {}),
+      ...(alone ? { alone: true } : {}),
     })) as {
       session_id: string;
       gatherer: string;
@@ -61,8 +68,9 @@ export async function send(): Promise<void> {
   }
   const at = started.session_id;
   keep({ place: p });
-  if (!p.alone && p.folder !== null)
-    await G.tree.move(`folder:${p.folder}`, { items: [at], group: g.name }).catch(() => {}); // (left at its group's top)
+  if (there && alone) await G.tree.move(there, { nodes: [`group:${started.gatherer}`] }).catch(() => {});
+  else if (there && (into !== g.name || folder !== null))
+    await G.tree.move(there, { items: [at], group: into, ...(into !== g.name ? { keep: true } : {}) }).catch(() => {}); // (left at its group's top)
   // (sent before it is shown: Chat draws it from its first look as the turn it opens -- else, for a moment, its hello to
   // an actor with no message yet; shown whatever comes of it, once sent, refused, or SEND_WAIT_MS gone by, its message
   // still on its way)

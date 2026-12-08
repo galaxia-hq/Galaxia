@@ -11,6 +11,7 @@ import {
   everyActor,
   folderPicks,
   foldersOf,
+  groupTitle,
   harnessLabel,
   lastPart,
   noHarness,
@@ -25,7 +26,8 @@ import {
 import { galaxia } from "./galaxia";
 import { manageApps, openApp, send, typed } from "./actions";
 import { useLauncher, type AppFound, type LauncherState } from "./store";
-import { aloneOk, cwdOf, groupOf, harnessOf, harnesses, keep, placeOf } from "./where";
+import { aloneOk, cwdOf, groupOf, groupOfStart, harnessOf, harnesses, keep, placeGroup, placeOf } from "./where";
+import { ALONE } from "@galaxia/ui/home/folder-groups";
 
 /** The marks of the page's own (its core/page/icons.ts's): a group, a folder, an actor, an app. */
 const ICONS = {
@@ -239,7 +241,7 @@ function Line({ s, p }: { s: LauncherState; p: Place | null }) {
     : "Make a group first with the folder button at the top of the list";
   const at = (q: Place) => (same(q, p) ? "chosen" : "");
   const pick = (q: Place) => () => {
-    useLauncher.setState({ place: q, cwd: null });
+    useLauncher.setState({ place: q, cwd: null, group: null });
     keep({ place: q });
   };
   const places: Item[] = placesOf(home).map((x) => ({
@@ -261,6 +263,7 @@ function Line({ s, p }: { s: LauncherState; p: Place | null }) {
       <MenuChip pop="nt:in" label="In" title={inTitle} head="Start in" items={places}>
         <span className="val">{placeName(home, p)}</span>
       </MenuChip>
+      <GroupChip s={s} p={p} />
       <DirChip s={s} p={p} cwd={cwd} />
       {hs.length ? (
         <MenuChip
@@ -467,5 +470,51 @@ function Apps({ s, p }: { s: LauncherState; p: Place | null }) {
         </button>
       </div>
     </>
+  );
+}
+
+/** (Step 35) "Group": the group the new actor starts in -- the place's to begin with (its folder's setting, its group's
+ * own, the start group at the top) -- another, or on its own, for this start alone. */
+function GroupChip({ s, p }: { s: LauncherState; p: Place | null }) {
+  const home = s.home!;
+  const def = placeGroup(s, p),
+    now = groupOfStart(s, p);
+  if (!p || def === null || p.alone) return null;
+  const named = (g: string) =>
+    g === ALONE
+      ? "On its own"
+      : home.gatherers.find((x) => x.name === g)
+        ? groupTitle(
+            home,
+            home.gatherers.find((x) => x.name === g)!,
+          )
+        : g;
+  const items: Item[] = [
+    ...home.gatherers
+      .filter((g) => !g.alone)
+      .map((g) => ({
+        mark: <StrokeIcon d={ICONS.layers} size={16} />,
+        text: groupTitle(home, g),
+        note: g.name === now ? "chosen" : g.name === def ? "this folder's" : "",
+        run: () => useLauncher.setState({ group: g.name === def ? null : g.name }),
+      }))
+      .sort((x, y) => x.text.localeCompare(y.text)),
+    {
+      mark: <StrokeIcon d={ICONS.agent} size={16} />,
+      text: "On its own",
+      note: now === ALONE ? "chosen" : "shares context with no group",
+      run: () => useLauncher.setState({ group: ALONE }),
+    },
+  ];
+  return (
+    <MenuChip
+      pop="nt:group"
+      label="Group"
+      title={`Starts in ${named(now ?? def)}: it shares context with its actors`}
+      head="Starts in"
+      items={items}
+    >
+      <span className="val">{named(now ?? def)}</span>
+    </MenuChip>
   );
 }

@@ -19,6 +19,7 @@ export const TOPICS = [
   "harness_default",
   "harnesses",
   "start_harness",
+  "start_group",
   "app_groups",
   "instances",
   "machines",

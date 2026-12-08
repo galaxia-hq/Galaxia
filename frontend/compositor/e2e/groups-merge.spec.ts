@@ -1,8 +1,9 @@
-// A folder made outside every group is a group of its own, and a group dropped into another is a folder of it
-// (apps/sidebar/panel/src/list/gatherer-folders.ts's nameGroup; apps/sidebar/panel/src/list/group-moves.ts's askMerge, Groups' features/groups/ask.ts's;
-// groups.py's `make` and `merge`): the list head's folder button names a new group in place -- a folder at the list's
-// top is a group, by the default rule -- and a group's row dragged onto another group is merged into it, at once in the
-// list, asked first in Manage groups.
+// A folder made outside every group is a group of its own, and a group dropped into another is a folder of it in Manage
+// groups, placed in it in the list (apps/sidebar/panel/src/list/gatherer-folders.ts's nameGroup;
+// apps/sidebar/panel/src/list/group-moves.ts's askMerge, Groups' features/groups/ask.ts's; groups.py's `make` and
+// `merge`): the list head's folder button names a new group in place -- a folder at the list's top is a group, by the
+// default rule -- and a group's row dragged onto another group is, in Manage groups, asked first, then merged into it;
+// in the list, placed inside it at once, keeping its own group (step 35: the list's drags only refile).
 import type { Page } from "@playwright/test";
 import { expect, homeRouted, pageHomeRouted, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
@@ -13,32 +14,21 @@ import { drag, side } from "./sidebar";
 
 const LAB = "lab";
 const LAB_ACTOR = "Lab notes";
-const MADE = 41; // the folder the merged group becomes, in lab
 
 type Agent = { channel: string; harness?: string; [k: string]: unknown };
 type Group = { name: string; agents: Agent[]; [k: string]: unknown };
 
 // The server's home on its one database, with a second group, `lab`, of one actor; `made` lists a new group, as the
-// server does once it is made; `merged`, demo as a folder of lab. Its tree so in the home and in each group's apps'
-// list.
-async function home(page: Page, state: { made: string | null; merged: boolean }) {
-  let demoActors: string[] = []; // (demo's actors' channels, as the home lists them)
+// server does once it is made; `placed`, demo placed at lab's top, its own group still. Its tree so in the home and in
+// each group's apps' list.
+async function home(page: Page, state: { made: string | null; placed: boolean }) {
   const tree = (had: ListViews): Partial<ListViews> => ({
-    folders: state.merged
-      ? {
-          ...had.folders,
-          [LAB]: {
-            folders: [{ id: MADE, parent: null, name: GATHERER, closed: null }],
-            filed: Object.fromEntries(demoActors.map((c) => [c, MADE])),
-          },
-        }
-      : had.folders,
+    places: state.placed ? { ...had.places, [GATHERER]: { in: LAB, folder: null } } : had.places,
     titles: state.made ? { ...had.titles, Paper_figures: state.made } : had.titles,
   });
   await groupsHome(page, (home) => {
     const demo = home.gatherers.find((x) => x.name === GATHERER) as Group;
     const codex = demo.agents.find((a) => a.harness === "codex")!;
-    demoActors = demo.agents.map((a) => a.channel);
     const lab: Group = {
       ...demo,
       name: LAB,
@@ -53,10 +43,6 @@ async function home(page: Page, state: { made: string | null; merged: boolean })
         },
       ],
     };
-    if (state.merged) {
-      lab.agents.push(...demo.agents);
-      home.gatherers = home.gatherers.filter((x) => x.name !== GATHERER);
-    }
     home.gatherers.push(lab);
     if (state.made) home.gatherers.push({ ...lab, name: "Paper_figures", agents: [] });
     withViews(home, tree);
@@ -70,7 +56,7 @@ async function home(page: Page, state: { made: string | null; merged: boolean })
 const groupRow = (page: Page, name: string) => side(page).locator("#agents .gatherer-row", { hasText: name });
 
 test("a folder made at the list's top is a group of its own, named as typed", async ({ page }) => {
-  const state = { made: null as string | null, merged: false };
+  const state = { made: null as string | null, placed: false };
   const tree = await home(page, state);
   let answer = () => {};
   const asked = await listCalls(
@@ -105,10 +91,10 @@ test("a folder made at the list's top is a group of its own, named as typed", as
   await expect(side(page).locator("#agents .gf-line")).toHaveCount(0); // no folder of groups made
 });
 
-test("a group dragged onto another is a folder of it with all its actors: asked in Manage groups, at once in the list", async ({
+test("a group dragged onto another: in Manage groups asked first, a folder of it; in the list placed inside it at once, its own group still", async ({
   page,
 }) => {
-  const state = { made: null as string | null, merged: false };
+  const state = { made: null as string | null, placed: false };
   const tree = await home(page, state);
   const calls = await groupsCalls(page, () => ({
     from: GATHERER,
@@ -122,11 +108,8 @@ test("a group dragged onto another is a folder of it with all its actors: asked 
   const asked = await listCalls(
     page,
     async () => {
-      state.merged = true;
-      return {
-        merged: { group: LAB, folder: MADE, name: GATHERER, actors: [], apps: [], joined: {}, from: GATHERER },
-        ...(await treeNow(page, tree)), // (the list's tree after it: demo a folder of lab)
-      };
+      state.placed = true;
+      return await treeNow(page, tree); // (the list's tree after it: demo inside lab)
     },
     /^tree\./,
   ); // the list's
@@ -148,22 +131,27 @@ test("a group dragged onto another is a folder of it with all its actors: asked 
   await closeManage(page);
   await expect(groupRow(page, GATHERER)).toBeVisible();
 
-  await drag(page, groupRow(page, GATHERER), groupRow(page, LAB)); // in the list: at once
+  await drag(page, groupRow(page, GATHERER), groupRow(page, LAB)); // in the list: placed there at once, no merge
   await expect
     .poll(() => asked.at(-1))
-    .toEqual({ call: "tree.merge", node: `group:${GATHERER}`, into: `group:${LAB}` });
-  expect(asked.map((b) => b.call)).toEqual(["tree.merge"]);
+    .toEqual({ call: "tree.move", to: `group:${LAB}`, nodes: [`group:${GATHERER}`] });
+  expect(asked.map((b) => b.call)).toEqual(["tree.move"]);
   expect(calls).toEqual([{ call: "tree.merge", node: `group:${GATHERER}`, into: `group:${LAB}`, plan: true }]);
   await expect(dialog).toBeHidden();
-  await expect(groupRow(page, GATHERER)).toHaveCount(0);
-  const lab = side(page).locator("#agents .gatherer", { has: side(page).locator(".gatherer-row", { hasText: LAB }) });
-  const folder = lab.locator(".folder-line", { hasText: GATHERER });
-  await expect(folder.locator(".fbtn")).toHaveAttribute("aria-expanded", "true"); // opened, to show where it went
-  for (const actor of [CLAUDE, CODEX]) await expect(lab.locator(".f-kids .agent", { hasText: actor })).toBeVisible();
+  const lab = side(page).locator("#agents > .gatherer", {
+    has: side(page).locator(":scope > .gatherer-row", { hasText: LAB }),
+  });
+  const demo = lab.locator(".gatherer.nested", {
+    has: side(page).locator(":scope > .gatherer-row", { hasText: GATHERER }),
+  });
+  await expect(demo).toBeVisible(); // inside lab, a group still: its own row, not a folder of lab's
+  await expect(lab.locator(".folder-line", { hasText: GATHERER })).toHaveCount(0);
+  await expect(side(page).locator("#agents > .gatherer > .gatherer-row", { hasText: GATHERER })).toHaveCount(0); // not at the top too
+  for (const actor of [CLAUDE, CODEX]) await expect(demo.locator(".agent", { hasText: actor })).toBeVisible();
 });
 
 test("a group is not merged into itself, nor dragged at all with a database per gatherer", async ({ page }) => {
-  const state = { made: null as string | null, merged: false };
+  const state = { made: null as string | null, placed: false };
   await home(page, state);
   const asked = await listCalls(
     page,

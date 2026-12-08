@@ -41,14 +41,16 @@ test("a folder's × asks first, closes it into its gatherer's closed line, its b
     const ask = side(page).locator("#agents .f-ask");
     const closedLine = side(page).locator("#agents .fold-line", { hasText: "closed" });
     await line.hover();
-    // "+", "⋯" (a new folder, rename, delete) and its ×
+    // "+", "⋯" (a new folder, rename, delete; after a line, the group what starts in it goes into) and its ×
     await expect(line.locator(".f-acts .act:not(.crew)")).toHaveClass([/new-actor/, /row-more/, /close/]);
     await line.locator(".act.row-more").click();
     await expect(popupPage(page).locator(".row-menu[role=menu] [role=menuitem] .nm")).toHaveText([
       "New folder",
       "Rename",
       "Delete",
+      "Group…",
     ]);
+    await expect(popupPage(page).locator(".row-menu[role=menu] [role=separator]")).toHaveCount(1);
     await page.keyboard.press("Escape");
 
     // the Codex actor in it idle and saved: asked first, Cancel in focus; Esc takes it back, nothing done

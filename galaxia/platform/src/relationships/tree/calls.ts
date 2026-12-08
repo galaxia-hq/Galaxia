@@ -11,7 +11,7 @@
 //                                             groups at the top -- or, kind "group", a new group, at the top or in
 //                                             the folder of groups `parent` -> made: its node
 //     tree.rename {node, name}                a folder's or task's name, a group's title ("": its own again)
-//     tree.move {to, items?, group?, nodes?, plan?}
+//     tree.move {to, items?, group?, nodes?, plan?, keep?}
 //                                             items of group `group` put under node `to`: in their group, filed there
 //                                             (a task's every item: the task with them; some of them: out of it);
 //                                             in another group's, moved there (`plan`: what it would move, to ask
@@ -19,7 +19,8 @@
 //                                             or into another group's with every actor in it (`plan` too); a folder
 //                                             of groups among those; a group into a folder of groups, or into another
 //                                             group's folder keeping its own context, or back at the top; a task, its
-//                                             items with it
+//                                             items with it. (Step 35) `keep`: items filed under `to` whatever
+//                                             group it is in, each staying in its own (no plan to ask)
 //     tree.task {group, items, name?}         a new task of the items, where the first of them is
 //     tree.merge {node, into, plan?}          the group `node` made a folder of the group `into` is in, at `into`
 //     tree.make_group {node, top?}            a folder made a group of its own, where it is (`top`: at the top)
@@ -50,6 +51,7 @@ import {
   ALL,
   ALONE,
   APP_ITEM,
+  GROUP_NODE,
   folderNode,
   groupNamed,
   groupNode,
@@ -88,6 +90,8 @@ export type TreeDeps = {
   membersOf: (group: string) => Promise<string[]>;
   /** (step 35) the home's start group, the list's top's ([start] group) */
   startGroup: () => Promise<string>;
+  /** (step 35) folder `node` put under node `to`, its group setting `group` (nothing else of it changed) */
+  carry: (node: string, to: string, group: string) => void;
   /** (step 35) each item put back under the node it was under, each task back where it was */
   refile: (items: ReadonlyMap<string, string>, tasks: ReadonlyMap<string, string | null>) => void;
 };
@@ -205,12 +209,16 @@ export class TreeCalls {
     if (items.length && nodes.length) throw new Mistake("`items` or `nodes`, not both at once");
     const s = this.d.nodes();
     if (items.length) {
-      const got = await this.moveItems(s, textOf(a.group).trim(), items, to, plan);
+      const got = a.keep
+        ? await this.fileItems(s, textOf(a.group).trim(), items, to, plan)
+        : await this.moveItems(s, textOf(a.group).trim(), items, to, plan);
       if (!plan) this.touchMoved(s, items, to);
       return got;
     }
     if (nodes.length > 1) throw new Mistake("one node at a time");
     const node = needed(nodes[0], "which node?");
+    if (a.keep && kindOf(node) === "folder" && to !== null && s.groupOf(node) !== s.groupOf(to))
+      return this.carryFolder(s, node, to, plan);
     const got = await this.moveNode(s, node, to, plan);
     if (!plan && kindOf(node) === "task") this.touchMoved(s, s.itemsIn(node), to);
     else if (!plan && kindOf(node) === "folder" && s.groupOf(node) !== null)
@@ -221,6 +229,47 @@ export class TreeCalls {
   /** The task item `item` of `group` is in: its id; null for none. */
   private taskOf(group: string, item: string): number | null {
     return this.d.tasks.taskOf(group, item);
+  }
+
+  /** (step 35) `keep`: folder `node` put under node `to` of another group, all in it with it, no one's group changed --
+   * the folder keeping the group it gave (its setting set to it where it had none, so what starts in it starts as
+   * before). Nothing to ask. */
+  private async carryFolder(s: Snapshot, node: string, to: string, plan: boolean): Promise<Row> {
+    if (plan) return {};
+    if (kindOf(to) === "task") throw new Mistake("a task holds items, not folders");
+    if (kindOf(to) !== "group" && !s.nodes.has(to)) throw new Mistake(`no node ${quoted(to)}`);
+    for (let at: string | null = to; at; at = s.nodes.get(at)?.parent ?? null)
+      if (at === node) throw new Mistake("a folder goes in another folder, not in itself");
+    const gave = s.nodes.get(node)?.grp ?? s.startGroup(node, await this.d.startGroup());
+    await this.d.folders.made(async () => this.d.carry(node, to, gave), true);
+    return this.answer({ carried: { node, to, group: gave } });
+  }
+
+  /** (step 35) `keep`: items of `group` put under node `to` whatever group it is in, each staying in its own -- the
+   * list's place apart from the group (a whole task with them, one moved without the rest of its task out of it).
+   * Within its own group: as moveItems files them. */
+  private async fileItems(s: Snapshot, group: string, items: string[], to: string | null, plan: boolean): Promise<Row> {
+    if (!group) throw new Mistake("whose items? `group`");
+    if (to === null) throw new Mistake("put them where? `to`: a folder, a task or a group's top");
+    if (kindOf(to) !== "group" && !s.nodes.has(to)) throw new Mistake(`no node ${quoted(to)}`);
+    if (s.groupOf(to) === group) return this.moveItems(s, group, items, to, plan);
+    if (plan) return {}; // no one's group changes: nothing to ask
+    if (kindOf(to) === "task") throw new Mistake("a task holds one group's items: regroup them first (tree.regroup)");
+    const leaving = items.filter((i) => {
+      const t = this.taskOf(group, i);
+      return t !== null && !this.d.tasks.members(group, t).every((m) => items.includes(m));
+    });
+    if (leaving.length) await this.d.taskChange({ gatherer: group, do: "out", items: leaving });
+    const now = this.d.nodes();
+    const where = new Map<string, string>();
+    const tasks = new Map<string, string | null>();
+    for (const i of items) {
+      const n = now.items.get(i)?.node;
+      if (n && kindOf(n) === "task") tasks.set(n, to);
+      else where.set(i, to);
+    }
+    await this.d.folders.made(async () => this.d.refile(where, tasks), false);
+    return this.answer({ filed: { group, items, to } });
   }
 
   private async moveItems(s: Snapshot, group: string, items: string[], to: string | null, plan: boolean): Promise<Row> {
@@ -484,8 +533,8 @@ export class TreeCalls {
     const where = new Map<string, string>();
     const tasks = new Map<string, string | null>();
     for (const i of items) {
-      const n = s.items.get(i)?.node;
-      if (!n) continue;
+      const n = s.items.get(i)?.node ?? groupNode(groups.get(i) as string); // (no row: at its group's top, kept there)
+      if (n.startsWith(GROUP_NODE + ALONE)) continue;
       where.set(i, n);
       if (kindOf(n) === "task") tasks.set(n, s.nodes.get(n)?.parent ?? null);
     }

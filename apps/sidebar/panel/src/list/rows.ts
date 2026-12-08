@@ -95,6 +95,8 @@ export interface ActorRow {
   /** its task's key (its own, in none) */
   task: string;
   tab: TabAt | null;
+  /** (step 35) filed under another group's folder than its own: its own group's title, said beside it */
+  guest?: string;
 }
 export interface TaskRow {
   kind: "task";
@@ -127,6 +129,8 @@ export interface TaskRow {
   /** its key, as the page keys a task */
   task: string;
   tab: TabAt | null;
+  /** (step 35) filed under another group's folder than its own: its own group's title */
+  guest?: string;
 }
 export interface AppRow {
   kind: "app";
@@ -145,6 +149,8 @@ export interface AppRow {
   naming: boolean;
   task: string;
   tab: TabAt | null;
+  /** (step 35) filed under another group's folder than its own: its own group's title */
+  guest?: string;
 }
 export type Row = ActorRow | TaskRow | AppRow;
 
@@ -171,6 +177,8 @@ export interface FolderNode {
   empty: string | null;
   /** folded: those of its actors open in a pane, its coordinator agent first if it is one of them */
   peek: ActorRow[];
+  /** (step 35) its own group setting, where it has one: the group's title ("on its own"), said faintly by its name */
+  setting?: string;
 }
 export interface FoldNode {
   kind: "fold";

@@ -43,6 +43,7 @@ import { harnessBadge, harnessName } from "../page/harness";
 import { ICONS, strokeIcon } from "../page/icons";
 import { state } from "../page/state";
 import { agentItems, choices, crewItems, nextFace, pickedOr } from "./agent-line";
+import { inGroupLine } from "./start-in-group";
 import { folderOn, machinePicks, onMachine, onWords, type AppOpening } from "./app-machines";
 import { appMarkImg, appNamed, appsFound } from "./apps";
 import { galaxia } from "./features";
@@ -312,8 +313,9 @@ export const aloneStarts = (g: Gatherer, hs: string[]): MenuItem[] => moreStarts
 /** What the list's "+" holds (a group's row's, or a folder's line's, `folder`: what it starts goes in it): everything
  * that can start there, in one menu -- a new agent (its harness and machine picked on its line), the coordinator
  * agent's line while it has none open (crewItems), then the apps -- headed by where (the folder, else the group) and
- * its directory. With nothing to start, its title says why. */
-export function startMenu(g: Gatherer, folder: Folder | null = null): StartMenu {
+ * its directory. With nothing to start, its title says why. (Step 35) `over` "all": the list head's, its coordinator
+ * agent's line the one over everything; each agent line's "…" its group, the place's to begin with. */
+export function startMenu(g: Gatherer, folder: Folder | null = null, over: "all" | null = null): StartMenu {
   const hs = startable(),
     dir = where(g);
   const fid = folder ? folder.id : null,
@@ -323,14 +325,10 @@ export function startMenu(g: Gatherer, folder: Folder | null = null): StartMenu 
   const starting = ours && startIn.g === g.name && startIn.folder === fid ? String(state.starting!.harness) : "";
   const key = `start:${g.name}${at}`;
   const items: MenuItem[] = [
-    ...agentItems(hs, null, nextFace(g)).map(({ h, ...it }) => ({
-      ...it,
-      run: (_b: HTMLElement, picked?: AgentPicked) => {
-        const p = pickedOr(h, picked);
-        void addSession(g, p.harness, p.machine);
-      },
-    })),
-    ...crewItems(g, folder ? `folder:${fid}` : `group:${g.name}`, hs),
+    ...agentItems(hs, null, nextFace(g)).map((x) =>
+      inGroupLine(x, g, folder, (p) => addSession(g, p.harness, p.machine)),
+    ),
+    ...crewItems(over ? null : g, over ?? (folder ? `folder:${fid}` : `group:${g.name}`), hs),
     ...(hs.length ? [{ sep: true, text: "", run: () => {} }] : []),
     ...moreStarts(g, hs, key),
   ];

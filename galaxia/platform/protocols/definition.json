@@ -1400,11 +1400,11 @@
     },
     "tree.move": {
       "where": "both",
-      "params": {"to": "string", "items?": "array", "group?": "string", "nodes?": "array", "plan?": "boolean"},
+      "params": {"to": "string", "items?": "array", "group?": "string", "nodes?": "array", "plan?": "boolean", "keep?": "boolean"},
       "returns": "object",
       "capability": "organize",
       "stream": false,
-      "doc": "`items` of group `group` -- actors by their channels, app windows as \"app:<id>\" -- put under node `to`: in their group, filed there (a task's every item: the task with them; some of them: out of it); in another group's, moved there; in a task (\"task:<n>\"), joining it. Or one of `nodes`: a folder within its group, or into another group's with every actor in it; a folder of groups among those; a group into a folder of groups, or into another group's folder keeping its own context, or back at the top (`to` \"all\"); a task, its items with it. `plan`: what a move into another group would do, for the user to be asked first -> what the change answered, with the list's tree after it: {folders, gatherer_folders, places, tasks, titles, hiding, now}"
+      "doc": "`items` of group `group` -- actors by their channels, app windows as \"app:<id>\" -- put under node `to`: in their group, filed there (a task's every item: the task with them; some of them: out of it); in another group's, moved there; in a task (\"task:<n>\"), joining it. Or one of `nodes`: a folder within its group, or into another group's with every actor in it; a folder of groups among those; a group into a folder of groups, or into another group's folder keeping its own context, or back at the top (`to` \"all\"); a task, its items with it. `plan`: what a move into another group would do, for the user to be asked first -> what the change answered, with the list's tree after it: {folders, gatherer_folders, places, tasks, titles, hiding, now} (step 35) `keep`: items of `group` filed under `to` whatever group it is in, each staying in its own: nothing to ask"
     },
     "tree.task": {
       "where": "both",

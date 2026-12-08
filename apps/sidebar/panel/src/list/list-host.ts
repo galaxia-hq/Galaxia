@@ -37,6 +37,8 @@ import {
 } from "./folders";
 import { GF, GFS, gPicks, pickGatherer } from "./gatherer-folders";
 import { aloneMenu, aloneOpening } from "./group-moves";
+import { startOf } from "./folder-groups";
+import { actorGroupMenu, folderGroupLine } from "./group-menus";
 import type { ListHost } from "./host";
 import { L, S, snap } from "./link";
 import { collapsed, CTX, renderAgents, setHidden, setSaved, toggleFold, toggleGatherer, togglePick } from "./list";
@@ -88,7 +90,8 @@ export const LIST_HOST: ListHost = {
   // its head (Head.tsx): a gatherer or a folder of gatherers dropped on it, at the list's top (gatherer-folders.ts)
   outsideCan: () => drag.canOutside(),
   outsideDrop: drag.outsideDropped,
-  newGroup: () => startFolderEdit(GF, null, null), // a group (gatherer-folders.ts)
+  newGroup: () => startFolderEdit(startOf(CTX, S().home!.gatherers)?.name ?? GF, null, null), // (step 35) a
+  //                folder of the start group, the list's top; none such: a group (gatherer-folders.ts)
   aloneMenu, // an actor on its own (group-moves.ts)
   aloneOpening,
   listButtons: () => listButtonsInfo(),
@@ -126,8 +129,10 @@ export const LIST_HOST: ListHost = {
         text: crew ? "Delete (its coordinator agent closes)" : "Delete",
         run: () => void deleteFolder(g.name, f.id),
       },
+      ...(snap() ? [] : folderGroupLine(g, f)), // (step 35)
     ],
   }),
+  actorGroupMenu: (g, a) => actorGroupMenu(g, a), // (step 35)
   deleteFolder: (gname, id) => void deleteFolder(gname, id),
   reopenFolder: (gname, id) => void reopenFolder(gname, id),
   pressClose: (g, f) => pressClose(g, f, "list", renderAgents),

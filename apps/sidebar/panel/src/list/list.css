@@ -365,3 +365,9 @@ body.drag-out .outside-drop { display: flex; }
 .actor-card .c-notice .nm .nt { color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .actor-card .c-notice:not(.new) .nm, .actor-card .c-notice:not(.new) .status { opacity: .62; }
 .actor-card .c-notice:not(.new) .status.notified i { box-shadow: none; }
+/* (step 35) a row filed under another group's folder: its own group beside its name; a folder's own group setting, faint */
+.guest-of { color: var(--muted); font-size: var(--fs-label); font-weight: 400; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; min-width: 0; }
+.f-group { margin-left: 6px; color: var(--muted); opacity: .75; font-size: var(--fs-label); white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.f-group::before { content: "· "; }

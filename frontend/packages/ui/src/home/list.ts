@@ -25,6 +25,8 @@ export interface ListNode {
   name: string;
   hidden: string | null;
   closed: string | null;
+  /** (step 35) its own group setting, where it has one: a group's name, or "self:" (on its own) */
+  group?: string;
 }
 export interface ListViews {
   folders: Record<string, Tree>;

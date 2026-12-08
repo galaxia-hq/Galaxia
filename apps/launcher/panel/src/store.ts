@@ -40,6 +40,9 @@ export interface LauncherState {
   place: Place | null;
   cwd: string | null;
   harness: string | null;
+  /** (step 35) the group picked for this start (its Group chip): a group's name, or "self:" on its own; null: the
+   * place's (startGroupOf) */
+  group: string | null;
   /** the directory the line suggests for a place (none typed): taken once for it, then left alone while the place stays
    * -- its group's actors working on move nothing under the reader's typing (where.ts's takeDir); null: none yet */
   suggested: { place: Place; dir: string } | null;
@@ -66,6 +69,7 @@ export const useLauncher = create<LauncherState>(() => ({
   place: null,
   cwd: null,
   harness: null,
+  group: null,
   suggested: null,
   error: "",
   busy: "",
@@ -88,6 +92,7 @@ export function tabTold(t: NewTab): boolean {
     place: null,
     cwd: null,
     harness: null,
+    group: null,
     suggested: null,
     error: "",
   });

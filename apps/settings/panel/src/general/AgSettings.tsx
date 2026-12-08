@@ -271,10 +271,8 @@ function DefaultsForm({ s }: { s: Settings }) {
           )}
         </span>
       </div>
-      <label title='Used for runs that name no --group ("." for one per session)'>
-        <span>
-          Gatherer for <code>galaxia &lt;harness&gt;</code> runs
-        </span>
+      <label title='The group what starts at the top of the list goes into, and an agent started from a terminal with no --group ("." in a terminal: one group per session)'>
+        <span>Top-level group</span>
         <input
           id="cfg-gatherer"
           spellCheck={false}

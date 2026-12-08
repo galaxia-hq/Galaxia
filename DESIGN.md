@@ -13464,6 +13464,30 @@ mistakes; set_group's move, a member of another group left), `galaxia groups`' p
 conformance against the real agent layer (places' regrouped_where_it_is, group_settings_by_name: an actor regrouped
 stays filed in the other group's folder).
 
+**Phase 2b, as built** (the list, the starts, the drags). `@galaxia/ui/home/folder-groups`: `startGroupOf(home, node)`
+(the nearest setting at or above, a group's own folder's own name, else `topGroup`: the home's `start_group`, "." on
+its own) and `guestsOf(home)` (an actor or app window filed under another group's node than its own). The Sidebar's
+list: the start group's own folder is the list's top -- its coordinator agent's row, then its box's rows, no head;
+hidden or not, never in the hidden line -- the head's folder button making a folder in it and its "+" its menu, the
+coordinator agent's line the one over everything (`startMenu`'s `over`); a guest drawn where it is filed with its own
+group's title beside its name (`.guest-of`), never also at its own group's top; a folder with a setting of its own,
+its group's title faint after its name (`.f-group`); a folder's card in the rail lists its guests too. Every "+" agent line (`inGroupLine`) has a "…" opening
+StartMore.tsx -- the one form step 34(b) adds its rows to -- with Group: the place's group marked "this folder's", every
+group, "On its own", "New group…" (a name box: tree.make's kind "group" first); one-click start unchanged; another
+group picked, the actor started in it and filed where the "+" was (tree.move's new `keep`: an item filed under another
+group's node, its own group kept; nothing to ask). An actor's row has "Group…" (a menu: each group saying it shares
+context with that group's actors, no longer its own's, from its next call -- its context rebuilt then -- staying where
+it is; on its own the same: tree.regroup); a folder's "⋯" has "Starts in: <group>" for each group, on its own, and
+its parent's where it has a setting of its own, each with a smaller "…and move the N actors in it now" (tree.set_group,
+`move`). Drags only refile: into another group's folder, `keep` (an item keeps its group; a folder carried keeps the
+group it gave: its setting pinned to it -- `carryFolder`); a folder or an actor dropped outside every group, at the
+list's top, its group kept; a group dropped in another's folder, placed there keeping its own (`placeGroup`; merging
+is Manage groups' and `galaxia groups merge`'s). An actor regrouped from its group's top is kept there (under its old
+group's node). The Launcher's line has a Group chip beside In: the place's group to begin with, another or on its own
+for this start alone (the store's `group`; the browser's start pick keeps the place, never a group). Settings ->
+General calls `[start] group` "Top-level group". Unchanged: Manage groups (Groups), the Monitor and Chat (each reads an
+actor's own group).
+
 ## Browser tests in parallel
 
 Until 2026-12-03 the page's browser tests (`frontend/compositor/e2e/`, ~360 per engine) ran one at a time: one

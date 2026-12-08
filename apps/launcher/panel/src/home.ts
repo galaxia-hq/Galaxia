@@ -19,6 +19,7 @@ export const TOPICS = [
   "harness_info",
   "harness_default",
   "start_harness",
+  "start_group",
   "instances",
 ];
 /** The home followed from now on, into the store -> what stops it. */

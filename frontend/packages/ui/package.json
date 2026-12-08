@@ -34,6 +34,7 @@
     "./home/types": "./src/home/types.ts",
     "./home/testing": "./src/home/testing.ts",
     "./home/status": "./src/home/status.ts",
+    "./home/folder-groups": "./src/home/folder-groups.ts",
     "./home/tree": "./src/home/tree.ts",
     "./home/list": "./src/home/list.ts",
     "./home/groups": "./src/home/groups.ts",

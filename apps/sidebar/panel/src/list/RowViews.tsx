@@ -190,6 +190,7 @@ export function ActorRowView({ host, r }: { host: ListHost; r: ActorRow }) {
             {r.label.text}
           </div>
         )}
+        {r.guest ? <GuestOf group={r.guest} /> : null}
         {bgLines(bg).map((l) => (
           <div
             key={l.left ? "left" : "bg"}
@@ -259,7 +260,13 @@ export function ActorRowView({ host, r }: { host: ListHost; r: ActorRow }) {
       >
         {kids}
       </button>
-      {acts(offeredButton(host, g, a, cls), addButton(host, g, a.channel), actorSave(host, g, a, r.saved), close)}
+      {acts(
+        offeredButton(host, g, a, cls),
+        addButton(host, g, a.channel),
+        r.coordinator || host.snapshot ? null : <GroupMenu key="group" host={host} g={g} a={a} />,
+        actorSave(host, g, a, r.saved),
+        close,
+      )}
       {check}
     </div>
   );
@@ -291,6 +298,7 @@ export function TaskRowView({ host, r }: { host: ListHost; r: TaskRow }) {
             {name}
           </div>
         )}
+        {r.guest ? <GuestOf group={r.guest} /> : null}
       </div>
       <span className="t-faces">
         <TabMark at={r.tab} />
@@ -395,6 +403,7 @@ export function AppRowView({ host, r }: { host: ListHost; r: AppRow }) {
             {r.shownAs}
           </div>
         )}
+        {r.guest ? <GuestOf group={r.guest} /> : null}
       </div>
       <span className="a-face">
         <TabMark at={r.tab} />
@@ -453,5 +462,35 @@ export function AppRowView({ host, r }: { host: ListHost; r: AppRow }) {
         snap ? null : closeButton(host, `Close ${o.app.label}`, `Close ${o.app.label}`, () => host.closeApp(g.name, o)),
       )}
     </div>
+  );
+}
+
+/** (Step 35) A row filed under another group's folder than its own: its own group, said beside its name. */
+function GuestOf({ group }: { group: string }) {
+  return (
+    <span
+      className="guest-of"
+      title={`In the group ${group}: it shares context with ${group}'s actors, wherever it is filed`}
+    >
+      {group}
+    </span>
+  );
+}
+
+/** (Step 35) An actor's "Group…" (group-menus.ts): the groups it may go into, each saying what changes and when. */
+function GroupMenu({ host, g, a }: { host: ListHost; g: Gatherer; a: Actor }) {
+  return (
+    <PageMenu
+      host={host}
+      trigger={{
+        className: "regroup-btn",
+        "data-pop": `group:${g.name}:${a.channel}`,
+        title: "Group…",
+        "aria-label": "Group…",
+      }}
+      menu={() => host.actorGroupMenu(g, a)}
+    >
+      <Html node={host.icon("layers", 13)} />
+    </PageMenu>
   );
 }

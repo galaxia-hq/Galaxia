@@ -294,7 +294,7 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
   "tree.rename": { where: "both", params: ["node", "name"], capability: "organize", stream: false },
   "tree.move": {
     where: "both",
-    params: ["to", "items?", "group?", "nodes?", "plan?"],
+    params: ["to", "items?", "group?", "nodes?", "plan?", "keep?"],
     capability: "organize",
     stream: false,
   },
@@ -1206,7 +1206,14 @@ export const TYPED: Readonly<{
     },
     "tree.move": {
       where: "both",
-      params: { to: "string", "items?": "array", "group?": "string", "nodes?": "array", "plan?": "boolean" },
+      params: {
+        to: "string",
+        "items?": "array",
+        "group?": "string",
+        "nodes?": "array",
+        "plan?": "boolean",
+        "keep?": "boolean",
+      },
       returns: "object",
       capability: "organize",
       stream: false,

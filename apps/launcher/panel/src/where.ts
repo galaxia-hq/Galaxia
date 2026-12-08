@@ -21,6 +21,7 @@ import {
   type Place,
   type StartGroup,
 } from "@galaxia/ui/start-rules";
+import { ALONE, startGroupOf } from "@galaxia/ui/home/folder-groups";
 import { galaxia } from "./galaxia";
 import { useLauncher, type LauncherState, type NewTab } from "./store";
 
@@ -102,3 +103,16 @@ export function takeDir(): void {
   if (!p || (s.suggested && same(s.suggested.place, p))) return;
   useLauncher.setState({ suggested: { place: p, dir: placeCwd(s.home, p, under(s)) } });
 }
+
+/** (Step 35) The group place `p` gives what starts there (a folder's setting, its group's own, the start group at the
+ * top), "self:" on its own; null: no place. */
+export function placeGroup(s: LauncherState, p: Place | null): string | null {
+  if (!s.home || !p) return null;
+  if (p.alone) return ALONE;
+  return startGroupOf(
+    s.home as Parameters<typeof startGroupOf>[0],
+    p.folder !== null ? `folder:${p.folder}` : `group:${p.g}`,
+  );
+}
+/** (Step 35) The group a start goes into: the one picked on this tab's page, else the place's. */
+export const groupOfStart = (s: LauncherState, p: Place | null): string | null => s.group ?? placeGroup(s, p);

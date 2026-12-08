@@ -888,6 +888,7 @@ class SystemTree(parts.Part):
         group: Optional[str] = None,
         nodes: Optional[List[Any]] = None,
         plan: Optional[bool] = None,
+        keep: Optional[bool] = None,
     ) -> Dict[str, Any]:
         """`items` of group `group` -- actors by their channels, app windows as "app:<id>" -- put under node `to`: in
         their group, filed there (a task's every item: the task with them; some of them: out of it); in another
@@ -896,8 +897,16 @@ class SystemTree(parts.Part):
         groups, or into another group's folder keeping its own context, or back at the top (`to` "all"); a task,
         its items with it. `plan`: what a move into another group would do, for the user to be asked first -> what
         the change answered, with the list's tree after it: {folders, gatherer_folders, places, tasks, titles,
-        hiding, now} (capability `organize`)"""
-        return self._call("tree.move", {"to": to, "items": items, "group": group, "nodes": nodes, "plan": plan})
+        hiding, now} (step 35) `keep`: items of `group` filed under `to` whatever group it is in, each staying in
+        its own: nothing to ask (capability `organize`)"""
+        return self._call("tree.move", {
+            "to": to,
+            "items": items,
+            "group": group,
+            "nodes": nodes,
+            "plan": plan,
+            "keep": keep,
+        })
 
     def task(self, group: str, items: List[Any], name: Optional[str] = None) -> Dict[str, Any]:
         """a task made of `items` (two or more) of group `group`, where the first of them is, called `name` (none:

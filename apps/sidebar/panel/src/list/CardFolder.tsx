@@ -8,6 +8,7 @@ import { plural } from "@galaxia/ui/format";
 import { Html } from "../page/PageNode";
 import { CardAct, EditBox, RowStatus, type CardEdit, type CardHost, type CardWhat } from "./CardParts";
 import { gathererCounts, titleOf } from "./groups";
+import { guestActors } from "./folder-groups";
 import { AskClose, StateChips } from "./Parts";
 import { totalsShown } from "./Totals";
 import { railName } from "./rail-model";
@@ -184,7 +185,8 @@ function treeHas(host: CardHost, g: Gatherer, id: number): boolean {
     kidFolders(ctx, g.name, id).some((k) => !shownClosed(ctx, g, k)) ||
     !!(groups.get(OPEN) || []).length ||
     !!(groups.get("Saved") || []).length ||
-    groups.has("Closed")
+    groups.has("Closed") ||
+    guestActors(ctx, g, id).length > 0 // (step 35: another group's actor filed in it)
   );
 }
 
@@ -203,7 +205,10 @@ function Tree(p: {
     { ctx } = host;
   const pad = { "--depth": depth } as CSSProperties;
   const groups = new Map<string, unknown[]>(boxGroups(ctx, g, id));
-  const actors = (groups.get(OPEN) || []) as Actor[];
+  const actors: [Gatherer, Actor][] = [
+    ...((groups.get(OPEN) || []) as Actor[]).map((a): [Gatherer, Actor] => [g, a]),
+    ...guestActors(ctx, g, id), // (step 35: another group's filed in it, listed where the list draws it)
+  ];
   const saved = (groups.get("Saved") || []) as Actor[];
   const rest = [
     saved.length ? `${saved.length} saved` : null,
@@ -251,7 +256,7 @@ function Tree(p: {
             </Fragment>
           );
         })}
-      {actors.map((a) => {
+      {actors.map(([own, a]) => {
         const [cls, label] = statusOf(ctx, a);
         const parts = (
           <>
@@ -269,7 +274,7 @@ function Tree(p: {
             title={`Show it · ${host.besideKey}+click to open side by side`}
             onClick={(ev) => {
               host.cardHide();
-              host.pick(g.name, a.channel, ev);
+              host.pick(own.name, a.channel, ev);
             }}
           >
             {parts}

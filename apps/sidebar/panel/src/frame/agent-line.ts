@@ -13,7 +13,7 @@ import { LOCAL, machinesOf, machinesOffered, THIS_MAC } from "@galaxia/ui/home/e
 import type { AgentPicked, AgentPicks } from "../list/card-wire";
 import type { MenuItem } from "../list/host";
 import { L, snap } from "../list/link";
-import { crewAt, crewFace, CTX } from "../list/list";
+import { crewAt, crewFace, CTX, titleOf as titleOfGroup } from "../list/list";
 import { crewShut } from "../list/status";
 import type { Gatherer } from "../list/types";
 import { htmlOf } from "../list/menu-popup";
@@ -85,4 +85,19 @@ export function crewItems(g: Gatherer | null, node: string, hs: string[]): MenuI
     picks: { ...picks, machines: [], harnessLabel: "Coordinator agent's harness" },
     run: (_b: HTMLElement, picked?: AgentPicked) => L.panes.openCoordinator(g, node, picked?.harness || h),
   }));
+}
+
+/** (Step 35) What a line's "…" form offers of groups: every group shown (not on its own) by its title, "On its own"
+ * and "New group…" -- and `def`, the group its place gives, picked to begin with. */
+export function groupPicks(def: string): Pick<AgentPicks, "groups" | "group"> {
+  const gs = (state.home?.gatherers ?? []).filter((g) => !g.alone) as Gatherer[];
+  const title = (g: Gatherer) => titleOfGroup(g);
+  return {
+    groups: [
+      ...gs.map((g) => ({ value: g.name, label: title(g) })).sort((a, b) => a.label.localeCompare(b.label)),
+      { value: "self:", label: "On its own" },
+      { value: "new:", label: "New group…" },
+    ],
+    group: def,
+  };
 }

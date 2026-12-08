@@ -3,13 +3,13 @@
 // groups.py's `place`, `own`, `above`):
 // a folder takes its parent's group or has its own, an actor has its folder's group or is on its own. The list says
 // nothing of groups: a group placed in a folder is drawn there as a folder is, an actor on its own there as any actor,
-// with no switch of theirs; a drop follows the default rule (into a folder: its group). Manage groups has the switches,
-// each asking first.
+// with no switch of theirs; a group dropped in another's folder is placed there, keeping its own group (step 35: the
+// list's drags only refile). Manage groups has the switches, each asking first.
 import type { Page } from "@playwright/test";
 import { expect, homeRouted, homeStill, test } from "./test";
 import { CLAUDE, GATHERER, open } from "./home";
 import { listCalls } from "./list-calls";
-import { appsTreeAs, listFrom, withViews, type ListViews } from "./list-tree";
+import { appsTreeAs, listFrom, withViews, type ListViews, treeNow } from "./list-tree";
 import { closeManage, groupsCalls, groupsHome, manage, mgRow, panel, question, type Asked } from "./manage";
 import { drag, side } from "./sidebar";
 
@@ -56,6 +56,7 @@ async function home(page: Page, places: Record<string, { in: string; folder: num
     return home;
   });
   await appsTreeAs(page, tree);
+  return tree;
 }
 
 const groupRow = (page: Page, name: string) => side(page).locator("#agents .gatherer-row", { hasText: name });
@@ -66,8 +67,10 @@ const demoBox = (page: Page) =>
   });
 
 // the list's changes of the tree (tree.*) answered here: each kept, as {call, ...its arguments}
-const answering = (page: Page, json: (c: Record<string, unknown>) => Record<string, unknown>) =>
-  listCalls(page, json, /^tree\./);
+const answering = (
+  page: Page,
+  json: (c: Record<string, unknown>) => Record<string, unknown> | Promise<Record<string, unknown>>,
+) => listCalls(page, json, /^tree\./);
 
 test("a group and an actor on its own placed in a folder are drawn there, unmarked, with no group buttons", async ({
   page,
@@ -102,17 +105,23 @@ test("the list's head makes a folder, with no Folder only switch: at the top, a 
   await expect(side(page).locator("#agents .gf-kind")).toHaveCount(0);
 });
 
-test("a group dropped on another's folder in the list merges at once: it takes that folder's group", async ({
+test("a group dropped on another's folder in the list is placed there at once, keeping its own group", async ({
   page,
 }) => {
-  await home(page, {});
-  const asked = await answering(page, () => ({
-    merged: { group: GATHERER, folder: 60, name: LAB, actors: [], apps: [], joined: {}, from: LAB },
-  }));
+  const places: Record<string, { in: string; folder: number | null }> = {};
+  const tree = await home(page, places);
+  const asked = await answering(page, async () => {
+    places[LAB] = { in: GATHERER, folder: WORK }; // (as the server lists it after)
+    return await treeNow(page, tree); // (the list's tree after it)
+  });
   await open(page);
   await drag(page, groupRow(page, LAB), workLine(page));
-  await expect.poll(() => asked).toEqual([{ call: "tree.merge", node: `group:${LAB}`, into: `folder:${WORK}` }]); // no plan, no question
+  await expect.poll(() => asked).toEqual([{ call: "tree.move", to: `folder:${WORK}`, nodes: [`group:${LAB}`] }]); // no plan, no question
   await expect(question(page)).toHaveCount(0);
+  const work = demoBox(page).locator(".f-kids").first(); // opened, to show where it went
+  await expect(work.locator(".gatherer.nested .gatherer-row", { hasText: LAB })).toBeVisible(); // a group still
+  await expect(work.locator(".agent", { hasText: LAB_ACTOR })).toBeVisible();
+  await expect(side(page).locator("#agents > .gatherer > .gatherer-row", { hasText: LAB })).toHaveCount(0); // not at the top too
 });
 
 test("Manage groups shows each group's folders and actors with their switches", async ({ page }) => {

@@ -4,6 +4,8 @@
 // (closed, saved, terminals), the actors on their own closed in their lines at the end, the hidden groups. The view
 // draws it as it is, in its order; nothing here touches the page.
 import { firstLine } from "@galaxia/ui/format";
+import { guestsOf, type Guest } from "@galaxia/ui/home/folder-groups";
+import { settingOf, startOf } from "./folder-groups";
 import { appItem, key, taskId } from "@galaxia/ui/home/keys";
 import { askedOf } from "@galaxia/ui/envelope";
 import {
@@ -104,18 +106,47 @@ export function buildList(ctx: ListCtx, view: ListView): ListModel {
 class Builder {
   /** each task's row drawn once, where its first item comes */
   private tasksDrawn = new Set<string>();
+  /** (step 35) what is filed under another group's node than its own: drawn there, never at its own group's top */
+  private guests: { of: Map<string, Guest[]>; items: Set<string> };
   constructor(
     private ctx: ListCtx,
     private view: ListView,
-  ) {}
+  ) {
+    this.guests = guestsOf(ctx.home as Parameters<typeof guestsOf>[0]);
+  }
+  /** (step 35) The rows of what group `g` holds filed under it as a guest at folder `id` (null: its top), each with its
+   * own group said beside it. */
+  private guestRows(g: Gatherer, id: number | null): Node[] {
+    const { ctx } = this,
+      out: Node[] = [];
+    for (const x of this.guests.of.get(g.name) ?? []) {
+      if (x.folder !== id) continue;
+      const own = ctx.home.gatherers.find((y) => y.name === x.own);
+      if (!own) continue;
+      const guest = titleOf(ctx, own);
+      if (x.item.startsWith("app:")) {
+        const o = ctx.apps(own.name).find((i) => appItem(i.id) === x.item);
+        if (o && !o.app.first_party) out.push({ ...this.appRow(own, o), guest });
+        continue;
+      }
+      const a = own.agents.find((y) => y.channel === x.item);
+      if (a) out.push(...this.rowsOf(own, a, groupOf(ctx, own, a)).map((r) => ({ ...r, guest })));
+    }
+    return out;
+  }
+  /** (step 35) Whether `a` of `g` is filed under another group's node: drawn there, not in `g`'s box. */
+  private away(item: string): boolean {
+    return this.guests.items.has(item);
+  }
 
   list(): ListModel {
     const { ctx, view } = this;
     const all = ctx.home.gatherers;
     const shown = all.filter((g) => !isHidden(ctx, g) && !crewHomeOpen(ctx, g)), // one above groups: at its node
       hidden = all.filter((g) => isHidden(ctx, g));
-    const top = shown.filter((g) => !placeOf(ctx, g.name)),
-      visible = all.filter((g) => !isHidden(ctx, g));
+    const start = startOf(ctx, all); // (step 35) the list's top: the start group's own folder, its head not drawn
+    const top = shown.filter((g) => !placeOf(ctx, g.name) && g !== start),
+      visible = all.filter((g) => !isHidden(ctx, g) || g === start);
     return {
       home: ctx.home.home,
       merged: !!ctx.home.merged,
@@ -127,18 +158,21 @@ class Builder {
             : null,
       overAll: this.crewRow("all"),
       top: [
+        ...(start ? this.startRows(start) : []),
         ...this.gfLevel(
           top.filter((g) => !aloneShut(ctx, g)),
           null,
         ),
         ...this.aloneShutRows(top.filter((g) => aloneShut(ctx, g))),
       ],
-      hidden: hidden.map((g) => ({
-        g,
-        title: titleOf(ctx, g),
-        hidden: choiceOf(ctx, g) === "hidden",
-        last: lastOf(g),
-      })),
+      hidden: hidden
+        .filter((g) => g !== start)
+        .map((g) => ({
+          g,
+          title: titleOf(ctx, g),
+          hidden: choiceOf(ctx, g) === "hidden",
+          last: lastOf(g),
+        })),
       visible,
       totals: totals(ctx, visible),
     };
@@ -272,11 +306,21 @@ class Builder {
         out.push(...this.appRowsIn(g, id)); // the apps: after the open actors
         apps = true;
       }
-      if (name === "Saved" || name === "Closed") out.push(this.foldRow(g, id, name, list));
-      else for (const a of list) out.push(...this.rowsOf(g, a, name));
+      const here = list.filter((a) => !this.away(a.channel)); // (step 35: one filed under another group's node, there)
+      if (name === "Saved" || name === "Closed") out.push(this.foldRow(g, id, name, here));
+      else for (const a of here) out.push(...this.rowsOf(g, a, name));
     }
     if (!apps) out.push(...this.appRowsIn(g, id));
+    out.push(...this.guestRows(g, id));
     return out;
+  }
+  /** (step 35) The start group's own folder as the list's top: its coordinator agent's row, then its box's rows. */
+  private startRows(g: Gatherer): Node[] {
+    const crew = groupCrew(g);
+    return [
+      ...(crew && !crewShut(this.ctx, g, crew) ? this.rowsOf(g, crew, CREW_GROUP) : []),
+      ...this.boxRows(g, null),
+    ];
   }
   private placedRows(g: Gatherer, id: number | null): Node[] {
     return placedIn(this.ctx, g.name, id).map((x) => this.gathererBox(x));
@@ -330,6 +374,7 @@ class Builder {
       kids: null,
       empty: null,
       peek: [],
+      ...settingOf(ctx, `folder:${f.id}`),
     };
     const crew = closed ? null : this.crewRow(`folder:${f.id}`, g);
     if (open) {
@@ -375,7 +420,7 @@ class Builder {
     const { ctx } = this,
       out: Row[] = [];
     for (const o of ctx.apps(g.name)) {
-      if (o.app.first_party || appFolder(ctx, g.name, o.id) !== id) continue;
+      if (o.app.first_party || appFolder(ctx, g.name, o.id) !== id || this.away(appItem(o.id))) continue;
       const t = appTaskOf(ctx, g.name, o.id);
       if (t === null) out.push(this.appRow(g, o));
       else if (!taskMembers(ctx, g, t).length) out.push(...this.taskRows(g, t, OPEN));

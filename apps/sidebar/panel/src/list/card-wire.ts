@@ -32,11 +32,18 @@ export interface AgentPicks {
   /** what its machine's drop-down is called and says it picks (none: "Machine", where an agent runs its commands) */
   machineLabel?: string;
   machineTitle?: string;
+  /** (step 35) the groups its "…" form offers -- each its name ("self:" on its own, "new:" a new one) and title -- and
+   * the one picked to begin with, its place's (none: no "…") */
+  groups?: { value: string; label: string }[];
+  group?: string;
 }
 /** What was picked on that line as it was chosen. */
 export interface AgentPicked {
   harness: string;
   machine: string;
+  /** (step 35) the group it starts in ("self:" on its own, "new:" a new one named `newGroup`); none: its place's */
+  group?: string;
+  newGroup?: string;
 }
 
 /** An item of a menu, drawn: its mark (else its icon) as the panel built it, what it says, a note under it, set in by

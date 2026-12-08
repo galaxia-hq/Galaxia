@@ -263,4 +263,31 @@ describe("the hover card", () => {
     fireEvent.click(box.querySelector(".c-acts .act.new")!);
     expect(calls(host).editIn).toHaveBeenCalledWith({ g: "g", id: null, parent: 1 });
   });
+
+  it("a folder's: another group's actor filed in it listed in its tree, as its row is in the list (step 35)", () => {
+    const b1 = actor("h", "b1", { name: { text: "Blog post", by: "user" } });
+    const ctx = ctxOf({
+      gatherers: [gatherer("g", []), gatherer("h", [b1])],
+      nodes: [{ id: "folder:1", kind: "folder", parent: "group:g", name: "Drafts", hidden: null, closed: null }],
+      items: { b1: "folder:1" },
+    } as never);
+    const host = hostOf<CardHost>({ ctx, ...parts });
+    const own = ctx.home.gatherers.find((x) => x.name === "g")!;
+    const drafts = { id: 1, parent: null, name: "Drafts" };
+    const w = {
+      kind: "folder" as const,
+      g: own,
+      f: drafts,
+      live: true,
+      opened: new Set<number>(),
+      asking: false,
+      here: false,
+    };
+    drawCard(boxOf(), { what: w, edit: null }, host);
+    expect(box.querySelector(".c-st")).toBeNull(); // not "Empty"
+    const row = box.querySelector<HTMLElement>(".c-tree .c-row")!;
+    expect(row.querySelector(".nm")?.textContent).toBe("Blog post");
+    fireEvent.click(row); // shown as an actor of its own group
+    expect(calls(host).pick).toHaveBeenCalledWith("h", "b1", expect.anything());
+  });
 });

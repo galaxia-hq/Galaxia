@@ -134,6 +134,8 @@ export interface ListHost extends PageParts {
   closePops(): void;
   gathererMore(g: Gatherer, title: string): MenuInfo;
   folderMore(g: Gatherer, f: Folder, crew: boolean): MenuInfo;
+  /** (step 35) an actor's "Group…": the groups it may go into, each saying what changes and when */
+  actorGroupMenu(g: Gatherer, a: Actor): MenuInfo;
   deleteFolder(gname: string, id: number): void;
   reopenFolder(gname: string, id: number): void;
   /** a folder's ×: closed, or asked first */
