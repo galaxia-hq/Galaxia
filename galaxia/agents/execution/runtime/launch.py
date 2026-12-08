@@ -340,7 +340,8 @@ def told_of_tools(h: harnesses.Harness, servers: List[str]) -> str:
 #: are not given it, or are refused where its harness cannot be launched without them (Codex's exec_command and
 #: apply_patch).
 MACHINE_TOLD = ("Your harness's own tools for commands and files are turned off here, and any of them still in your "
-                "tool list is refused: reach your machine through {exec} alone. In its program, "
+                "tool list is refused: reach your machine through {exec} alone, giving each program a description "
+                "too -- a few words for the user ('Find the failing test'), its line in Chat. In its program, "
                 "galaxia.machine.run(command, description=...) runs a command -- its description, a few words for "
                 "the user ('Run the tests'), is its line in Chat, as a shell command's was -- .read(path), "
                 ".write(path, content), "

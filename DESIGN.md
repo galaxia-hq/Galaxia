@@ -13078,6 +13078,26 @@ command one -- Chat's rows "List project files", "Run the tests", "Run the tests
 their own lines -- and Codex's, from its scripts, "Inspect inventory and tests", "Run requested unittest suite"; both
 passed.
 
+**A program's description** (2026-12-07, the user's: a program described too, beside its commands; shown in Chat's
+one-line places alone, the commands' rows as they were). A program's line in Chat was "ag-apps · galaxia_exec" while it
+ran and its calls' lines joined once they were known. galaxia_exec takes `description` -- a few words for the user, in
+the active voice ("Read the test files") -- its own argument in told.ts's schema, not required, as Bash's is not; exec.ts
+reads `code` and `timeout` alone, so a program is started with the same bytes with it, without it, empty or long (its
+start line: `code` and `tools`). calls.py's `label` takes a program's (`program_said`: one line, 200 characters) before
+its calls' -- Chat's line for the turn's latest call ("Running: ...", then "Ran: ...", above its Working line, where the
+commands are not shown; Reply.tsx's LastCall) and the agent's line in the mini view; Chat's commands still list each of
+its calls as its own row, with its own description. A Codex script that runs a described program (events.py's
+`_programs_in`) has its line made of its calls', that program's description in place of its calls'. A program given
+none, or only spaces, keeps its line. The tool's description and MACHINE_TOLD ask for one. Tests: exec_routing.test.ts
+(the argument, not required; the start line the same bytes four ways), test_history_programs (running, ended, as Claude
+Code stores a call after it ran; a Codex script's line; none and blank keep today's). Gateway conformance re-recorded
+(the tool's description and schema, MACHINE_TOLD). Live (a scratch home, the bugfix task with a 20 s test added, Chat's
+backend sampled as the agents worked, the page in headless Chromium): Claude Code (haiku) gave each of its 4 programs one
+("List repo files and run tests", "Read source and test files", "Fix discount and low-stock bugs, rerun tests", ...),
+its line while each ran and after; Codex, from its scripts, each of its 3 ("Inspect files and run tests", "Fix inventory
+logic and verify tests", ...), each script's line; Chat's commands each call's row as before; both passed. The page read
+"Running: List files and run the tests", then "Ran: List files and run the tests".
+
 **A program's background commands** (2026-12-07, the user's: listed as the agent's background tasks, with its two
 kinds). With `galaxia_exec` alone, a command a program left running -- `background=True`, or past its wait -- was told
 to its agent as it ended (the executor's note) but never listed: Chat's background list and the agent's Background

@@ -318,7 +318,8 @@ export class Programs {
     this.tmp = o.tmp ?? os.tmpdir();
   }
 
-  /** The galaxia_exec call of `agent` (`args`: {code, timeout}), its program given `tools` and making each call
+  /** The galaxia_exec call of `agent` (`args`: {code, timeout} -- and its `description`, the user's, told.ts's:
+   * Chat's line for the program, never read here), its program given `tools` and making each call
    * through `call` -> what it printed, and how it ended (module doc); what it did recorded through `recorder` (none:
    * not recorded -- a test's). */
   async run(

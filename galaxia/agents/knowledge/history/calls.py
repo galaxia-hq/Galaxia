@@ -6,7 +6,9 @@ are the reader's.
 
     view(part), command(part)      a call as its harness's rules show it (data.parts' `view`); a shell call's command
                                    and the directory it runs in
-    label(part, cwd)               a call in a line: a script's calls, its description, a command's line, ...
+    label(part, cwd)               a call in a line: a galaxia_exec program's description; a script's calls, its
+                                   description, a command's line, ...
+    program_said(part)             a galaxia_exec call's description (the user's: the platform's told.ts), one line
     writes(part)                   a shell call's files its command says it changes, read from no directory (what
                                    tells Chat's backend a script that writes files: the kind of work it does)
     call_reading(part, cwd, rules) what a call says it does to files, its paths read from `cwd` (the session's
@@ -97,13 +99,27 @@ def short_path(path: str, cwd: str) -> str:
     return "~" + path[len(home):] if path.startswith(home + "/") else path
 
 
+def program_said(part: Dict[str, Any]) -> Optional[str]:
+    """A galaxia_exec call's description (its input's: the user's, the platform's told.ts), in one line; None: not a
+    program's call, or one given none."""
+    if message_types.bare(part.get("name")) != message_types.EXEC:
+        return None
+    said = agent_log.obj(part.get("input")).get("description")
+    line = " ".join(said.split()) if isinstance(said, str) else ""
+    return line[:200] or None
+
+
 def label(part: Dict[str, Any], cwd: str) -> str:
-    """A call in a line, as its harness's rules show it (its view): a script's calls; its own description; a shell
-    command's line; a subagent by its name; a question by what it asks; a skill loaded; the harness's own line for it;
-    else its tool and what it worked on."""
+    """A call in a line, as its harness's rules show it (its view): a galaxia_exec program's description, while it runs
+    and once its calls are known (`program_said`); a script's calls; its own description; a shell command's line; a
+    subagent by its name; a question by what it asks; a skill loaded; the harness's own line for it; else its tool and
+    what it worked on."""
     v, name = view(part), part.get("name") or ""
     inp = agent_log.obj(part.get("input"))
     shape = v.get("shape")
+    told = program_said(part)
+    if told:
+        return told
     if part.get("calls"):                            # a script, as the calls it makes
         return " · ".join(label(c, cwd) or c.get("name") or "" for c in part["calls"])[:200]
     if shape == Shape.SCRIPT:                        # a script that calls no tool: its first line

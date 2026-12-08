@@ -22,7 +22,8 @@ import {
 } from "../src/agents/exec.ts";
 import { Sandboxes } from "../src/agents/sandbox.ts";
 import { AgentTools } from "../src/agents/tools.ts";
-import { AG_TOOL_NAMES, CLI, PROGRAMS, PYTHON, SAY } from "../src/agents/told.ts";
+import { AG_TOOL_NAMES, AG_TOOLS, CLI, PROGRAMS, PYTHON, SAY } from "../src/agents/told.ts";
+import type { Jobs } from "../src/interfaces/services.ts";
 import { app, inst, parts, ROWS, text } from "./agent_tools_parts.ts";
 import { startSupervisor } from "./supervisor.ts";
 
@@ -229,6 +230,53 @@ describe("exec.ts: a command's description, the user's, never the executor's", (
         .filter((r) => r.tool === "executor_run")
         .map((r) => (r.input as Record<string, unknown>)[DESCRIBED]);
       assert.deepEqual(inputs, [undefined, "Say hello", "", "x".repeat(5000)]); // (the record keeps what the program gave)
+    },
+  );
+});
+
+describe("told.ts, exec.ts: a program's description, the user's, never the program's", () => {
+  it("is galaxia_exec's own argument, not required, as Bash's", () => {
+    const tool = AG_TOOLS.find((t) => t.name === EXEC);
+    assert.deepEqual(Object.keys(tool?.inputSchema.properties ?? {}), ["code", "description", "timeout"]);
+    assert.deepEqual(tool?.inputSchema.required, ["code"]);
+    assert.match(tool?.description ?? "", /Give it a description, .* Chat shows it as the program's line\./);
+  });
+
+  it(
+    "never changes what runs: the program started with its code and tools alone, the same with it, without it, " +
+      "empty or long",
+    { skip },
+    async () => {
+      const starts: string[] = []; // (each job's first line: its start, exec.ts's module doc)
+      const watched = Object.create(jobs) as Jobs; // (the supervisor's jobs, each program's start line kept)
+      Object.assign(watched, {
+        talk: async (argv: readonly string[], o: Parameters<NonNullable<Jobs["talk"]>>[1]) => {
+          const job = await jobs.talk(argv, o);
+          const write = job.io.write.bind(job.io) as (chunk: unknown, ...rest: unknown[]) => boolean;
+          let first = true;
+          job.io.write = ((chunk: unknown, ...rest: unknown[]) => {
+            if (first) starts.push(String(chunk));
+            first = false;
+            return write(chunk, ...rest);
+          }) as typeof job.io.write;
+          return job;
+        },
+      });
+      const call: Caller = async () => ({ content: [{ type: "text", text: "ok" }], isError: false });
+      const code = "import sys\nprint(sys.argv[1:], [k for k in globals() if 'descr' in k.lower()])";
+      const programs = new Programs({ jobs: watched });
+      const answers: string[] = [];
+      for (const said of [undefined, "Read the notes", "", "x".repeat(5000)]) {
+        const got = await programs.run("c1", said === undefined ? { code } : { code, description: said }, [], call);
+        assert.equal(got.isError, false, JSON.stringify(got));
+        answers.push(text(got));
+      }
+      assert.equal(starts.length, 4);
+      for (const s of starts) {
+        assert.equal(s, starts[0]); // (the same bytes)
+        assert.deepEqual(Object.keys((JSON.parse(s) as { start: object }).start), ["code", "tools"]);
+      }
+      assert.deepEqual(answers, Array(4).fill(answers[0]));
     },
   );
 });

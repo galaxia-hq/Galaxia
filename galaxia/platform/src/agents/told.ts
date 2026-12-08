@@ -173,13 +173,21 @@ export const AG_TOOLS: readonly ListedTool[] = [
       required: ["code"],
       properties: {
         code: { type: "string", description: "The Python program: the standard library, and `galaxia`." },
+        description: {
+          type: "string",
+          description:
+            "What the program does, in a few words for the user, in the active voice ('Read the test files'): " +
+            "Chat shows it as the program's line. Never given to the program.",
+        },
         timeout: { type: "number", description: "Seconds it may run: 120 by default, 600 at most." },
       },
     },
     description:
       "Run a Python program that calls your tools: loops, conditions, filtering and combining results, with no " +
-      "round trip to you between calls -- only what it prints comes back. It runs in a sandbox that exists only " +
-      "for that run: it can't reach files, the network or commands itself, and nothing is kept between runs. " +
+      "round trip to you between calls -- only what it prints comes back. Give it a description, a few words for " +
+      "the user in the active voice ('Read the test files'): Chat shows it as the program's line. It runs in a " +
+      "sandbox that exists only for that run: it can't reach files, the network or commands itself, and nothing is " +
+      "kept between runs. " +
       '`galaxia` is already loaded (import galaxia works too). In it, galaxia.app("<app>").<tool>(...) calls an ' +
       "app's tool -- your tool <app>_<tool>, its arguments as a Python function's: by position (required ones " +
       "first, then the rest, as help() lists them) or by name -- " +

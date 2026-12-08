@@ -249,26 +249,40 @@ KEPT_CALLS, KEPT_CHANNELS, CALL_SPAN = 512, 64, 200_000
 CALL_VIEW = ("shape", "command", "cwd", "path")
 
 
-def _programs_in(part: Dict[str, Any], calls: "_Calls", row: int) -> None:
+def _programs_in(part: Dict[str, Any], calls: "_Calls", row: int) -> Optional[str]:
     """A script's calls (a Codex agent's code-mode `exec`: its view's `calls`) whose galaxia_exec programs have their
     runs recorded: each such call's place in `calls` taken by its program's calls (programs.py's `split`, each its id
     `<run>:<n>`), so a reader counts them and shows each, as it does a program called on its own; `programs` [[its
     place among the script's calls, its run's (id, name, input, result)s, its galaxia.say messages]] -- for calls.py's
-    `opened`, which puts them in place of that call's own result. Nothing where none has its run."""
+    `opened`, which puts them in place of that call's own result. Nothing where none has its run. -> the script's line
+    where a program among them was given a description (calls.py's `program_said`): its calls' lines, as calls.py's
+    `label` joins them, each such program's its description in place of its calls'; None where none was (its line
+    then `label`'s, of its calls as they are now)."""
     views: List[Dict[str, Any]] = list(part.get("calls") or [])
     found: List[List[Any]] = []
     out: List[Dict[str, Any]] = []
+    lines: List[str] = []
+    told = False
+
+    def line(v: Dict[str, Any]) -> str:                  # (a call's line, as `label` reads a script's)
+        return readings.label(v, "") or v.get("name") or ""
+
     for k, v in enumerate(views):
         run = programs.run_of(calls.conn, calls.channel, row, v.get("input")) \
             if programs.is_program(v.get("name")) else None
         if run is None:
             out.append(v)
+            lines.append(line(v))
             continue
         ran, inner_views, said = programs.split(run)
         found.append([k, ran, said])
         out += inner_views
+        described = readings.program_said(v)
+        told = told or described is not None
+        lines += [described] if described else [line(x) for x in inner_views]
     if found:
         part["calls"], part["programs"] = out, found
+    return " · ".join(lines)[:200] if told else None
 
 
 def _read(typ: str, parts: List[Dict[str, Any]], properties: Dict[str, Any], text: Optional[str], harness: Optional[str],
@@ -296,6 +310,7 @@ def _read(typ: str, parts: List[Dict[str, Any]], properties: Dict[str, Any], tex
             calls.take({"id": p["id"], "name": message_types.SAY, "input": None})
         if p.get("kind") == "call":
             ran: List[Tuple[Any, ...]] = []
+            line: Optional[str] = None                   # (a script's own, where a program it ran was described)
             if calls is not None and not p.get("calls") and programs.is_program(p.get("name")):
                 # a galaxia_exec program whose run is already recorded (its call is stored with the next request,
                 # after it ran): its calls as a script's, so a reader counts them as it counts a script's
@@ -305,8 +320,8 @@ def _read(typ: str, parts: List[Dict[str, Any]], properties: Dict[str, Any], tex
                     if views:
                         p["calls"] = views
             elif calls is not None and p.get("calls"):
-                _programs_in(p, calls, row)               # a script's galaxia_exec calls (a Codex agent's): their runs
-            p["label"] = readings.label(p, "")
+                line = _programs_in(p, calls, row)        # a script's galaxia_exec calls (a Codex agent's): their runs
+            p["label"] = line or readings.label(p, "")
             writes = readings.writes(p)
             if writes:
                 p["writes"] = writes
