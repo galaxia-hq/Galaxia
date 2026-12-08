@@ -11695,9 +11695,22 @@ with the message in a bordered bubble.
   an app gave the agent as it worked a reply where it came (@galaxia/turns' `appNoteSender`, kind "app_note": the
   notices' square, under the Notices switch; an inline one none); a message with `by_user` counts with the user's.
 - Left: the apps' own repositories (Notes, Paper news, the Browser, DocWriter) declaring their kinds (galaxia = "1.11").
-- Next small protocol step (1.12, not built): agents.start's `kind` and `fields`, as agents.send's. An app's first
-  message to an agent it starts (Notes' line to a new actor, Paper news' first ask) can't say what it is in 1.11, so
-  it reads as the user's -- its app's [asked] still says where it came from; the apps keep [asked] for it until then.
+- Next small protocol step (1.13, not built; 1.12 went to part 3's `wakes`): agents.start's `kind` and `fields`, as
+  agents.send's. An app's first message to an agent it starts (Notes' line to a new actor, Paper news' first ask)
+  can't say what it is in 1.12, so it reads as the user's -- its app's [asked] still says where it came from; the apps
+  keep [asked] for it until then.
+
+**Part 3: an app's notes that wake its agent (app protocol 1.12):**
+- Only an executor's notes woke an agent (1.6: apps.ts `insert` handed them to note_follow.ts's `woken`, by
+  `m.executor`). Any other app's note waited for the agent's next model call: on 2026-12-07 the Browser told its agent
+  the user had ticked the box it waited on, and nothing happened till the user wrote a minute later.
+- A [[messages]] entry's `wakes`: a note of that kind (a context_stream whose `said` names it) goes the executor's way
+  -- the message that starts the next turn of an agent whose turn is over (Messenger's `tryWake`, the app its sender,
+  kept as its message), else a note its next model call carries, followed to its turn's end so one stored as its last
+  call ran is sent then, once (0a3469ac). The app's other notes stay notes (apps.ts `waking`: the kind, and the app's
+  message_agents). An app may already message its agents with message_agents, so `wakes` needs it: a manifest saying
+  it without is refused, in both readers (WAKES_NEED). The executor keeps its own rule, with no message_agents.
+- First user: the Browser's watch of a page for what the user is to do there (galaxia-browser, its kind "watch_met").
 
 #### Step 31: an app on its own (provisional)
 

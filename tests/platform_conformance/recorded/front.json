@@ -1172,7 +1172,8 @@
          "shape": "inline",
          "line": "Page error: {error}",
          "open": "",
-         "by_user": false
+         "by_user": false,
+         "wakes": false
         }
        ],
        "mark": false,
@@ -1268,7 +1269,8 @@
          "shape": "notice",
          "line": "{how}: {command} · {result}",
          "open": "",
-         "by_user": false
+         "by_user": false,
+         "wakes": false
         }
        ],
        "mark": false,
@@ -2511,7 +2513,8 @@
          "shape": "notice",
          "line": "Diagnose {machine}",
          "open": "",
-         "by_user": false
+         "by_user": false,
+         "wakes": false
         }
        ],
        "mark": false,
@@ -2963,7 +2966,8 @@
          "shape": "inline",
          "line": "Page error: {error}",
          "open": "",
-         "by_user": false
+         "by_user": false,
+         "wakes": false
         }
        ],
        "mark": false,
@@ -3059,7 +3063,8 @@
          "shape": "notice",
          "line": "{how}: {command} · {result}",
          "open": "",
-         "by_user": false
+         "by_user": false,
+         "wakes": false
         }
        ],
        "mark": false,
@@ -4302,7 +4307,8 @@
          "shape": "notice",
          "line": "Diagnose {machine}",
          "open": "",
-         "by_user": false
+         "by_user": false,
+         "wakes": false
         }
        ],
        "mark": false,
@@ -4610,7 +4616,7 @@
   [
    "the page's hello",
    {
-    "protocol": "1.11",
+    "protocol": "1.12",
     "calls": [
      "agents.answer",
      "agents.close",

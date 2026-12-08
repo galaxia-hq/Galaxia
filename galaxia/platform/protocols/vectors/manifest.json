@@ -2208,7 +2208,7 @@
         "line = \"{how}: {command}\"",
         "open = \"ag://probe/command/{id}\""
       ],
-      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "messages": [{"kind": "command_ended", "shape": "notice", "line": "{how}: {command}", "open": "ag://probe/command/{id}", "by_user": false}], "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": false, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": false, "chat": false, "home": false, "organize": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "contributions": false}}
+      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "messages": [{"kind": "command_ended", "shape": "notice", "line": "{how}: {command}", "open": "ag://probe/command/{id}", "by_user": false, "wakes": false}], "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": false, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": false, "chat": false, "home": false, "organize": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "contributions": false}}
     },
     {
       "about": "(1.10) a notice with no line or link: the words' first line, opened nowhere",
@@ -2219,7 +2219,7 @@
         "kind = \"done\"",
         "shape = \"notice\""
       ],
-      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "messages": [{"kind": "done", "shape": "notice", "line": "", "open": "", "by_user": false}], "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": false, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": false, "chat": false, "home": false, "organize": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "contributions": false}}
+      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "messages": [{"kind": "done", "shape": "notice", "line": "", "open": "", "by_user": false, "wakes": false}], "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": false, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": false, "chat": false, "home": false, "organize": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "contributions": false}}
     },
     {
       "about": "(1.10) a message drawn in a shape Chat has none of",
@@ -2285,7 +2285,7 @@
         "line = \"Notes · {page}\"",
         "open = \"ag://probe/page/{page_id}\""
       ],
-      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "messages": [{"kind": "line", "shape": "yours", "line": "Notes · {page}", "open": "ag://probe/page/{page_id}", "by_user": true}], "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": false, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": false, "chat": false, "home": false, "organize": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "contributions": false}}
+      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "messages": [{"kind": "line", "shape": "yours", "line": "Notes · {page}", "open": "ag://probe/page/{page_id}", "by_user": true, "wakes": false}], "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": false, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": false, "chat": false, "home": false, "organize": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "contributions": false}}
     },
     {
       "about": "(1.11) a message the app draws where it belongs, never in the conversation: inline",
@@ -2296,7 +2296,7 @@
         "kind = \"page_error\"",
         "shape = \"inline\""
       ],
-      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "messages": [{"kind": "page_error", "shape": "inline", "line": "", "open": "", "by_user": false}], "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": false, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": false, "chat": false, "home": false, "organize": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "contributions": false}}
+      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "messages": [{"kind": "page_error", "shape": "inline", "line": "", "open": "", "by_user": false, "wakes": false}], "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": false, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": false, "chat": false, "home": false, "organize": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "contributions": false}}
     },
     {
       "about": "(1.11) a notice whose words are the user's own",
@@ -2308,7 +2308,7 @@
         "shape = \"notice\"",
         "by_user = true"
       ],
-      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "messages": [{"kind": "picks", "shape": "notice", "line": "", "open": "", "by_user": true}], "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": false, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": false, "chat": false, "home": false, "organize": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "contributions": false}}
+      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "messages": [{"kind": "picks", "shape": "notice", "line": "", "open": "", "by_user": true, "wakes": false}], "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": false, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": false, "chat": false, "home": false, "organize": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "contributions": false}}
     },
     {
       "about": "(1.11) a yours message whose words are not said to be the user's",
@@ -2333,6 +2333,49 @@
         "by_user = \"yes\""
       ],
       "refused": "messages[0].by_user",
+      "by": "schema"
+    },
+    {
+      "about": "(1.12) a note that wakes its agent, of an app that may message its agents: wakes",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.12\"",
+        "[[messages]]",
+        "kind = \"watch_met\"",
+        "shape = \"notice\"",
+        "line = \"{says}\"",
+        "wakes = true",
+        "[capabilities]",
+        "message_agents = true"
+      ],
+      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "messages": [{"kind": "watch_met", "shape": "notice", "line": "{says}", "open": "", "by_user": false, "wakes": true}], "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": true, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": false, "chat": false, "home": false, "organize": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "contributions": false}}
+    },
+    {
+      "about": "(1.12) a note that wakes its agent, of an app that may not message its agents",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.12\"",
+        "[[messages]]",
+        "kind = \"watch_met\"",
+        "shape = \"notice\"",
+        "wakes = true"
+      ],
+      "refused": "messages[0].wakes",
+      "by": "rule"
+    },
+    {
+      "about": "(1.12) wakes not true or false",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.12\"",
+        "[[messages]]",
+        "kind = \"watch_met\"",
+        "shape = \"notice\"",
+        "wakes = \"yes\"",
+        "[capabilities]",
+        "message_agents = true"
+      ],
+      "refused": "messages[0].wakes",
       "by": "schema"
     }
   ]

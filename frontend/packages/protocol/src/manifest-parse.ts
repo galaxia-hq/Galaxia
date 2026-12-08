@@ -20,6 +20,7 @@ import {
   SCHEMA,
   TooNewError,
   tooNew,
+  WAKES_NEED,
   type Manifest,
 } from "./manifest.ts";
 import {
@@ -199,6 +200,8 @@ export function parseManifest(data: unknown, folder: string | null = null, optio
     version = r.string(data, "version", "0"),
     description = r.string(data, "description", "");
   const capabilities = readCapabilities(r, get(data, "capabilities", {}));
+  for (const [i, x] of messages.entries())
+    if (x.wakes && !capabilities.message_agents) r.fail(`messages[${i}].wakes`, WAKES_NEED);
   const folded = pyStrip(r.string(data, "folded", ""));
   return {
     name,

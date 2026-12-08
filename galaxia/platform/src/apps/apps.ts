@@ -110,6 +110,16 @@ export interface AppsOptions {
   say?: (line: string) => void;
 }
 
+/** (1.12) Whether `e` is a note of `m`'s that wakes its agent: a context_stream whose `said` names a kind of its
+ * [[messages]] that `wakes` -- of an app that may message its agents (a manifest saying `wakes` without message_agents
+ * is refused as it is read; looked at again here all the same). */
+export function waking(m: Manifest, e: Record<string, unknown>): boolean {
+  if (e.type !== "context_stream" || !m.capabilities.message_agents) return false;
+  const said = (e.payload as Record<string, unknown> | null)?.said as Record<string, unknown> | null | undefined;
+  const kind = said && typeof said === "object" ? said.kind : null;
+  return typeof kind === "string" && m.messages.some((x) => x.kind === kind && x.wakes);
+}
+
 export class Apps implements Host {
   readonly o: AppsOptions;
   places: AppPlaces = NO_PLACES;
@@ -123,7 +133,8 @@ export class Apps implements Host {
   readonly settings: Settings;
   readonly ownAgents: OwnAgentsTable;
   readonly messenger: Messenger;
-  /** (1.6) an executor's notes to its agents: each the message that wakes one whose turn is over, else followed */
+  /** (1.6) an executor's notes to its agents -- (1.12) and any app's of a kind that `wakes` -- each the message that
+   * wakes one whose turn is over, else followed */
   readonly notes: NoteFollows;
   readonly writer: Writer;
   /** the page told a group's notifications or its instances' word changed, as written (the hub's ring) */
@@ -522,7 +533,8 @@ export class Apps implements Host {
 
   /** An app's `events` put into its instance's group, after the host's checks (events.ts's `checkedInsert`); with
    * `channel`, one of the instance's agents'. (1.6) An executor's note to an agent whose turn is over is the message
-   * that starts its next turn instead (note_follow.ts's NoteFollows `woken`). */
+   * that starts its next turn instead (note_follow.ts's NoteFollows `woken`); (1.12) so is any app's note of a kind its
+   * [[messages]] say `wakes` (`waking`), its other notes written as they are. */
   async insert(name: string, instance: Instance, events: unknown, channel: string | null = null): Promise<void> {
     const m = this.need(name).manifest;
     if (instance.app !== name) throw new AppError(`${instance.id}: not an instance of ${name}`, 403);
@@ -533,7 +545,9 @@ export class Apps implements Host {
     const named = { ...instance, name: (this.places.get(instance.id) ?? instance).name };
     const merged = async () => this.writer.log.oneLog();
     const [out, types] = await checkedInsert(m, named, events, channel ?? null, merged, () => this.o.clock.now());
-    const left = m.executor && channel ? await this.notes.woken(name, instance.gatherer, channel, out) : out;
+    const wakes = m.executor ? out : out.filter((e) => waking(m, e));
+    const woke = channel && wakes.length ? await this.notes.woken(name, instance.gatherer, channel, wakes) : wakes;
+    const left = wakes === out ? woke : [...out.filter((e) => !wakes.includes(e)), ...woke];
     if (left.length) this.write(instance.gatherer, channel ? { channel } : {}, left, types);
   }
 

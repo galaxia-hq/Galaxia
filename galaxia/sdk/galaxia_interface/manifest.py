@@ -160,6 +160,10 @@ class ManifestError(ValueError):
     """A manifest that can't be used: what is wrong, and where (the file, then the key)."""
 
 
+#: (1.12) Why a message that wakes its agent is refused without message_agents: waking is messaging it.
+WAKES_NEED = "a note that wakes its agent messages it: the app needs the capability message_agents"
+
+
 class TooNew(ManifestError):
     """(1.11) A manifest whose `galaxia` asks a newer protocol, refused as that before anything else of it is read
     (`parse`): its message `too_new`'s words alone, which the user is shown -- not a reader's refusal of a key or a value
@@ -420,15 +424,20 @@ class Message:
     too; "": nowhere). (1.11) "yours": the user's own words it carries (its `words` field, else the words the agent was
     given), drawn as the user's message, `line` the source above them; "inline": never in the conversation, the app
     drawing it where it belongs. `by_user`: its words are the user's (a yours message's always), so the message counts
-    as the user's -- a turn the user started."""
+    as the user's -- a turn the user started. (1.12) `wakes`: a note of this kind (a context_stream whose `said` names
+    it) wakes its agent -- the message that starts its next turn where its turn is over, else carried by its next model
+    call and followed to its turn's end -- as an executor's note of a command's end does; the app needs the capability
+    message_agents."""
     kind: str
     shape: str = "notice"
     line: str = ""
     open: str = ""
     by_user: bool = False
+    wakes: bool = False
 
     def to_dict(self) -> dict:
-        return {"kind": self.kind, "shape": self.shape, "line": self.line, "open": self.open, "by_user": self.by_user}
+        return {"kind": self.kind, "shape": self.shape, "line": self.line, "open": self.open, "by_user": self.by_user,
+                "wakes": self.wakes}
 
 
 @dataclass(frozen=True)
@@ -805,11 +814,17 @@ def parse(data: Dict[str, Any], folder: Optional[str] = None, where: str = FILE)
     messages = tuple(_message(r, i, x) for i, x in enumerate(r.tables(data, "messages")))
     if len({x.kind for x in messages}) != len(messages):
         r.fail("messages", "a message's kind named twice")
-    return Manifest(name=name, label=r.string(data, "label", name), version=r.string(data, "version", "0"),
-                    description=r.string(data, "description", ""), instances=instances, access=access, on_task=on_task,
+    label, version = r.string(data, "label", name), r.string(data, "version", "0")
+    description = r.string(data, "description", "")
+    capabilities = _capabilities(r, data.get("capabilities", {}))
+    for i, x in enumerate(messages):
+        if x.wakes and not capabilities.message_agents:
+            r.fail(f"messages[{i}].wakes", WAKES_NEED)
+    return Manifest(name=name, label=label, version=version,
+                    description=description, instances=instances, access=access, on_task=on_task,
                     instructions=instructions, agent=agent, asked=asked, messages=messages, mark=mark,
                     backend=backend, panel=panel, compact=compact, popups=popups, tools=tools, events=events, pollers=pollers, context_source=source, executor=executor, handles=handles,
-                    links=links, schedules=schedules, capabilities=_capabilities(r, data.get("capabilities", {})),
+                    links=links, schedules=schedules, capabilities=capabilities,
                     folder=folder, replaces=replaces, galaxia=galaxia, folded=r.string(data, "folded", "").strip(),
                     settings=settings, slot=slot, commands=commands, menus=menus, badges=badges, status=status)
 
@@ -1121,7 +1136,7 @@ def _message(r: "_Reader", i: int, d: dict) -> Message:
     by_user = r.flag(d, "by_user", at)
     if shape == "yours" and not by_user:
         r.fail(at + "by_user", "a yours message carries the user's own words: true")
-    return Message(kind=kind, shape=shape, line=line, open=link, by_user=by_user)
+    return Message(kind=kind, shape=shape, line=line, open=link, by_user=by_user, wakes=r.flag(d, "wakes", at))
 
 
 def _contributed(r: _Reader, data: dict, backend: Backend) -> Tuple[Tuple[Command, ...], Tuple[Menu, ...],

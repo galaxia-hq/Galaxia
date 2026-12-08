@@ -291,6 +291,13 @@ user's own, which the app carries: the message counts as the user's (a turn the 
 `by_user` must be true; `inline`, never drawn in the conversation: the app draws it where it belongs (Chat's own page
 error, under the failed page).
 
+(1.12) A `[[messages]]` entry's `wakes` (default false): a note of that kind -- a `context_stream` whose `said` names
+it -- wakes its agent, as an executor's note of a command's end does. Where the agent's turn is over it is the message
+that starts its next turn (kept as the app's message, never also as a note); at work, a note its next model call
+carries, followed to that turn's end so one stored as its last call ran is sent then, once. Its other notes stay notes.
+An app may message its agents only with the capability `message_agents`, so a manifest saying `wakes` without it is
+refused (`messages[i].wakes`).
+
 ## The manifest
 
 `app.toml`, its format `manifest.schema.json`: its tables and keys, their types, enums and defaults; a key not

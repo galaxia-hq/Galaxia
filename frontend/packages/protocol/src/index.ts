@@ -135,6 +135,7 @@ export {
   toolName,
   toolOf,
   tooNew,
+  WAKES_NEED,
   type Agent,
   type Asked,
   type Backend,

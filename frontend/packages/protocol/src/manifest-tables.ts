@@ -294,7 +294,7 @@ export function readMessage(r: Reader, i: number, d: Dict): Message {
   if (open && !open.startsWith("ag://")) r.fail(at + "open", `${strRepr(open)}: an ag:// link`);
   const by_user = r.flag(d, "by_user", at);
   if (shape === "yours" && !by_user) r.fail(at + "by_user", "a yours message carries the user's own words: true");
-  return { kind, shape, line, open, by_user };
+  return { kind, shape, line, open, by_user, wakes: r.flag(d, "wakes", at) };
 }
 
 /** (1.4) Its [[commands]], [[menus]], [[badges]] and [[status]]: each named once; a menu's command, and a status

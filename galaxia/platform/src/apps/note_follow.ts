@@ -1,5 +1,7 @@
-// (1.6) An executor's note to an agent at work, followed to its turn's end (NoteFollows' `woken`, below). A note to an agent at
-// work is kept as a note (a context_stream in its channel) for its next model call to carry. One race leaves it
+// (1.6) An executor's note to an agent at work, followed to its turn's end (NoteFollows' `woken`, below) -- (1.12) and
+// any app's note of a kind its [[messages]] say `wakes` (apps.ts's `waking`: the Browser's of a page watched for the
+// user, say), the same way. A note to an agent at work is kept as a note (a context_stream in its channel) for its next
+// model call to carry. One race leaves it
 // untold: a note stored while the turn's LAST model call runs -- the agent at work when it came, so not woken (own
 // agents' `tryWake`), and idle a moment later with no call to come. A background command that fails at once, started
 // just before the agent ends its turn, does that every time.
@@ -111,7 +113,8 @@ export async function followNote(
   return "left";
 }
 
-/** An executor's notes to its agents, as the host takes them in (apps.ts's `insert`): each woken, or followed. */
+/** An executor's notes to its agents -- (1.12) and any app's that wake its agent (apps.ts's `waking`) -- as the host
+ * takes them in (apps.ts's `insert`): each woken, or followed. */
 export class NoteFollows {
   /** how often a followed note's agent is looked at (ms) */
   every = FOLLOW_EVERY;
@@ -127,7 +130,8 @@ export class NoteFollows {
   }
 
   /** (1.6) An executor's notes to agent `channel` -- its `context_stream`s: a command the agent left running, now
-   * ended (apps/executor's records.py `told`) -- as a harness tells its model of its own background command's end:
+   * ended (apps/executor's records.py `told`); (1.12) or an app's notes of a kind that `wakes`, those alone (apps.ts's
+   * `insert`) -- as a harness tells its model of its own background command's end:
    * where the agent's turn is over, they are the message that starts its next turn (Messenger's `tryWake`, the
    * executor -- the app `name` -- its sender), and are not kept as notes too; at work, or where the message could not
    * be sent, notes its next call carries, as any app's -> the events left to write. Those are followed to its turn's

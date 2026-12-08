@@ -7,9 +7,9 @@ import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { parseManifest } from "@galaxia/protocol";
+import { parseManifest, WAKES_NEED } from "@galaxia/protocol";
 import { parse as parseToml } from "smol-toml";
-import { Apps } from "../src/apps/apps.ts";
+import { Apps, waking } from "../src/apps/apps.ts";
 import { carried, followNote, type Followed } from "../src/apps/note_follow.ts";
 import { Messenger } from "../src/apps/own_agents.ts";
 import type { AppPlaces } from "../src/interfaces/apps.ts";
@@ -154,5 +154,150 @@ describe("note_follow.ts: an executor's note followed to its agent's turn's end"
       { agent: "c1", text: NOTE, sender: "executor", said: SAID, group: null, fullscreen: null, cid },
     ]);
     await host.close();
+  });
+});
+
+/** (1.12) An app, not an executor, whose notes of kind "watch_met" wake its agent and whose "did" notes don't. */
+const WATCHER = `name = "watcher"
+label = "Watcher"
+version = "1"
+galaxia = "1.12"
+[[messages]]
+kind = "watch_met"
+shape = "notice"
+wakes = true
+[[messages]]
+kind = "did"
+shape = "notice"
+[capabilities]
+context = true
+message_agents = true
+`;
+const MET = "(From the Browser: watch met) w1, you tick I agree, is met.";
+const MET_SAID = { kind: "watch_met", fields: { says: "you tick I agree" }, by_user: false };
+
+/** The host with the app of `toml` installed, its instance attached to c1, over `layer`'s agent layer: what it writes
+ * kept, and put in the agent layer's log as rows `row()` says. */
+function hosted(toml: string, l: ReturnType<typeof layer>, events: Record<string, unknown>[], row: () => number) {
+  const manifest = parseManifest(parseToml(toml) as Record<string, unknown>);
+  const i = { id: "a1a1a1a1a1a1a1a1", app: manifest.name, gatherer: "g", folder: "/w", title: "", data: {}, name: "" };
+  const written: Record<string, unknown>[] = [];
+  const host = new Apps({
+    home: new Home(fs.mkdtempSync(path.join(TMP, "gx-wakes-"))),
+    clock: new Clock(),
+    installed: {
+      found: () => ({ apps: new Map([[manifest.name, manifest]]), broken: new Map() }),
+      firstParty: () => false,
+      origin: () => "path",
+    },
+    agents: l.agents,
+    log: { call: async () => ({ rows: [] }), feed: async () => ({}) as never },
+    store: new Store(path.join(fs.mkdtempSync(path.join(TMP, "gx-wakes-db-")), "galaxia.db")),
+    serve: async () => null,
+    callsServed: () => [],
+    origin: () => null,
+  });
+  host.places = { get: () => i, agentsOf: () => ["c1"] } as unknown as AppPlaces;
+  host.notes.every = 1;
+  host.write = (_g, _props, got) => {
+    written.push(...got);
+    for (const e of got) events.push({ row: row(), type: e.type, payload: e.payload });
+  };
+  const note = (text: string, said: Record<string, unknown>) => ({
+    type: "context_stream",
+    payload: { stream: "Watcher", author: "the user", text, said },
+  });
+  return { host, i, written, note, sent: () => l.asked.filter(([op]) => op === "send").map(([, a]) => a) };
+}
+
+describe("apps.ts, note_follow.ts (1.12): an app's note of a kind that `wakes`, as an executor's", () => {
+  const DID = { kind: "did", fields: { what: "the user clicked a link" }, by_user: false };
+
+  it("wakes an agent whose turn is over with it, the app its sender; its other notes are only notes", async () => {
+    const events: Record<string, unknown>[] = [];
+    const l = layer({ codes: ["idle"], events });
+    const { host, i, written, note, sent } = hosted(WATCHER, l, events, () => 50);
+    await host.insert("watcher", i, [note("the user clicked a link", DID), note(MET, MET_SAID)], "c1");
+    assert.deepEqual(sent(), [
+      { agent: "c1", text: MET, sender: "watcher", said: MET_SAID, group: null, fullscreen: null },
+    ]);
+    assert.deepEqual(
+      written.map((e) => (e.payload as Record<string, unknown>).said),
+      [DID],
+      "the woken note not kept as a note too; the other one kept",
+    );
+    await host.insert("watcher", i, [note("the user typed into a field", DID)], "c1");
+    assert.equal(sent().length, 1, "a note of a kind that doesn't wake never sent");
+    await host.close();
+  });
+
+  it("is carried by the next call of an agent at work, and never sent", async () => {
+    const events: Record<string, unknown>[] = [];
+    const l = layer({ codes: ["running", "running", "idle"], events });
+    let next = 50;
+    const { host, i, written, note, sent } = hosted(WATCHER, l, events, () => next++);
+    const outcome = new Promise((done) => (host.notes.followed = done));
+    await host.insert("watcher", i, [note(MET, MET_SAID)], "c1");
+    events.push(call(60)); // its next model call, after the note: carries it
+    assert.equal(await outcome, "carried");
+    assert.deepEqual(sent(), []);
+    assert.ok(String((written[0].payload as Record<string, unknown>).cid).startsWith("note-"));
+    await host.close();
+  });
+
+  it("stored as the last call of an agent at work ran, is sent once that turn is over -- once, with its cid", async () => {
+    const events: Record<string, unknown>[] = [call(41)];
+    const l = layer({ codes: ["running", "running", "running", "idle", "idle", "idle"], events });
+    const { host, i, written, note, sent } = hosted(WATCHER, l, events, () => 42);
+    const outcome = new Promise((done) => (host.notes.followed = done));
+    await host.insert("watcher", i, [note(MET, MET_SAID)], "c1");
+    assert.equal(await outcome, "sent");
+    await new Promise((r) => setTimeout(r, 30)); // (no look after it is sent: never sent twice)
+    const cid = (written[0].payload as Record<string, unknown>).cid;
+    assert.deepEqual(sent(), [
+      { agent: "c1", text: MET, sender: "watcher", said: MET_SAID, group: null, fullscreen: null, cid },
+    ]);
+    await host.close();
+  });
+
+  it("never wakes, nor opens again, an agent the user closed: a note it reads only if it is opened again", async () => {
+    const events: Record<string, unknown>[] = [];
+    const l = layer({ codes: ["closed"], events });
+    const { host, i, written, note, sent } = hosted(WATCHER, l, events, () => 50);
+    let followed = false;
+    host.notes.followed = () => (followed = true);
+    await host.insert("watcher", i, [note(MET, MET_SAID)], "c1");
+    await new Promise((r) => setTimeout(r, 30));
+    assert.deepEqual(sent(), [], "nothing typed into it: its terminal never opened");
+    assert.equal(followed, false, "not followed either");
+    assert.deepEqual(
+      written.map((e) => (e.payload as Record<string, unknown>).said),
+      [MET_SAID],
+    );
+    assert.equal((written[0].payload as Record<string, unknown>).cid, undefined);
+    await host.close();
+  });
+
+  it("starts no turn over a question or permission the agent waits on: carried by the call after its answer", async () => {
+    const events: Record<string, unknown>[] = [];
+    const l = layer({ codes: ["asking", "asking", "asking", "running", "running", "idle"], events });
+    let next = 50;
+    const { host, i, note, sent } = hosted(WATCHER, l, events, () => next++);
+    const outcome = new Promise((done) => (host.notes.followed = done));
+    await host.insert("watcher", i, [note(MET, MET_SAID)], "c1");
+    assert.deepEqual(sent(), [], "asking: not typed over its question");
+    events.push(call(60)); // answered, its turn goes on: its next call carries the note
+    assert.equal(await outcome, "carried");
+    assert.deepEqual(sent(), []);
+    await host.close();
+  });
+
+  it("is refused in a manifest of an app that may not message its agents, in either reader", () => {
+    const without = WATCHER.replace("message_agents = true\n", "");
+    assert.throws(
+      () => parseManifest(parseToml(without) as Record<string, unknown>),
+      (err: Error) => err.message === `app.toml: messages[0].wakes: ${WAKES_NEED}`,
+    );
+    assert.equal(waking(parseManifest(parseToml(WATCHER) as Record<string, unknown>), { type: "model_call" }), false);
   });
 });

@@ -480,6 +480,12 @@ export const MANIFEST_SCHEMA = {
           description:
             "(1.11) Its words are the user's own, carried by the app: the message counts as the user's (a turn the user started) -- a yours message's must be true",
         },
+        wakes: {
+          type: "boolean",
+          default: false,
+          description:
+            "(1.12) A note of this kind (a context_stream whose `said` names it) wakes its agent: the message that starts its next turn where its turn is over, else carried by its next model call and followed to its turn's end -- needs the capability message_agents",
+        },
         line: {
           type: "string",
           maxLength: 200,

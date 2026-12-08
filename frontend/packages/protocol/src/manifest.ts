@@ -399,7 +399,14 @@ export interface Message {
   readonly line: string;
   readonly open: string;
   readonly by_user: boolean;
+  /** (1.12) A note of this kind (a context_stream whose `said` names it) wakes its agent: the message that starts its
+   * next turn where its turn is over, else carried by its next model call and followed to its turn's end -- as an
+   * executor's note of a command's end does. Needs the capability message_agents (WAKES_NEED). */
+  readonly wakes: boolean;
 }
+
+/** (1.12) Why a message that wakes its agent is refused without message_agents: waking is messaging it. */
+export const WAKES_NEED = "a note that wakes its agent messages it: the app needs the capability message_agents";
 
 /** `[asked]`: what an agent was asked, as a list of actors and Chat show it, when the app writes its messages
  * (DocWriter's prompt, its document's state around the user's words; a line Notes sends, with a note on where it is
