@@ -1,6 +1,8 @@
 // What Chat's backend's tests of its views of agents (chat.test.ts) read from: an agent's log of the test's own, paged
 // as the agent layer's events.py pages it, and the agent's status as the home lists it.
+import assert from "node:assert/strict";
 import type { Event, Page, PageAsk, Read } from "@galaxia/turns/types";
+import { patched, type Frame } from "@galaxia/turns/patch";
 
 export const AGENT = "c1";
 export const T = 1_800_000_000;
@@ -116,3 +118,20 @@ export const NOW = {
   esc_takes_back: true,
   queue_ends_with_process: true,
 };
+
+/** The frames a watch sent, as they came. */
+export const frames: Frame[] = [];
+/** A watch's views, each as its pane takes it: the first whole, each after a patch on the one before (patch.ts). */
+export function viewsOf<V>(items: AsyncIterator<unknown>): () => Promise<V> {
+  let at: { seq: number; view: Record<string, unknown> } | null = null;
+  return async () => {
+    const frame = ((await items.next()).value as [Frame])[0];
+    frames.push(frame);
+    if ("view" in frame) at = { seq: frame.seq, view: frame.view };
+    else {
+      assert.equal(frame.patch.base, at!.seq, "a patch on the view before it");
+      at = { seq: frame.patch.seq, view: patched(at!.view, frame.patch) };
+    }
+    return at.view as V;
+  };
+}

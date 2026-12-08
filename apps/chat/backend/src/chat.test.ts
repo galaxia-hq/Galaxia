@@ -11,10 +11,10 @@ import { afterEach, beforeEach, describe, it } from "node:test";
 import { FakeGalaxia } from "@galaxia/app/testing";
 import { chats, setup } from "./backend.ts";
 import { clip, pyLen, pySlice, said, words } from "@galaxia/turns/text";
-import { FORMAT } from "@galaxia/turns/agent";
+import { FORMAT, SKIP_FIRST } from "@galaxia/turns/agent";
 import type { ChatsOptions } from "@galaxia/turns/keep";
 import type { PageAsk } from "@galaxia/turns/types";
-import { AGENT, Log, NOW, T } from "./views.fixture.ts";
+import { AGENT, Log, NOW, T, viewsOf } from "./views.fixture.ts";
 
 const FOLDER = path.resolve(import.meta.dirname, "..", ".."); // apps/chat: its app.toml
 process.env.GALAXIA_FIRST_PARTY_APPS = path.dirname(FOLDER); // (the system tier's: an app that comes with Galaxia)
@@ -99,7 +99,7 @@ describe("Chat's backend's views of agents", () => {
     // read alongside it, once (step 36: needed only where the window begins after the first row)
     const window = log.asked.find((a) => a.turns !== undefined)!;
     assert.equal(window.turns, 4);
-    assert.deepEqual(window.skip, ["file_touched", "model_call", "task_activity"]);
+    assert.deepEqual(window.skip, SKIP_FIRST); // (an answer's pieces before its newest event too: read apart)
     await new Promise((r) => setTimeout(r, 100));
     assert.equal(log.asked.filter((a) => a.types?.includes("user_message")).length, 1);
     const [bad] = await fake.json(null, "GET", `chat/${AGENT}`);
@@ -131,23 +131,6 @@ describe("Chat's backend's views of agents", () => {
     });
   });
 
-  it("watches it change, as its events are stored and its status changes", async () => {
-    const fake = await start();
-    const s = await fake.request(null, "GET", `chat/${AGENT}/watch`, { query: { group: "g" } });
-    const items = (s.items as AsyncIterable<unknown>)[Symbol.asyncIterator]();
-    const first = ((await items.next()).value as [{ view: { turns_count: number } }])[0].view;
-    assert.equal(first.turns_count, 2);
-    log.user("And now?");
-    fake.platform.shell.push("agents.watch_events", { page: log.page({ after: 7, skip: ["file_touched"] }) });
-    const second = ((await items.next()).value as [{ view: { turns_count: number; current: { state: string } } }])[0]
-      .view;
-    assert.deepEqual([second.turns_count, second.current.state], [3, "done"]);
-    fake.platform.shell.push("agents.now", { now: { ...NOW, status: "running", code: "running", turn_over: false } });
-    const third = ((await items.next()).value as [{ view: { current: { state: string; turn: number } } }])[0].view;
-    assert.deepEqual([third.current.state, third.current.turn], ["working", 2]);
-    await items.return?.(undefined);
-  });
-
   it("puts its status beside the events it came of: never Done between a message stored and its status", async () => {
     const fake = await start();
     const asOf = (row: number, more: Record<string, unknown> = {}) => ({ now: { ...NOW, as_of: row, ...more } });
@@ -160,7 +143,7 @@ describe("Chat's backend's views of agents", () => {
       turns: { replies: { text: string }[] }[];
       current: { state: string; turn: number };
     };
-    const next = async () => ((await items.next()).value as [{ view: View }])[0].view;
+    const next = viewsOf<View>(items);
     const tick = () => new Promise((ok) => setTimeout(ok, 50));
     const first = await next();
     assert.deepEqual([first.turns_count, first.current.state], [2, "done"]);
@@ -209,7 +192,7 @@ describe("Chat's backend's views of agents", () => {
     const watch = async () => {
       const s = await fake.request(null, "GET", `chat/${AGENT}/watch`, { query: { group: "g" } });
       const items = (s.items as AsyncIterable<unknown>)[Symbol.asyncIterator]();
-      return async () => ((await items.next()).value as [{ view: View }])[0].view;
+      return viewsOf<View>(items); // (a new stream: whole first)
     };
     let next = await watch();
     assert.deepEqual([(await next()).turns_count], [2]);
@@ -243,7 +226,8 @@ describe("Chat's backend's views of agents", () => {
     const fake = await start();
     const s = await fake.request(null, "GET", `chat/${AGENT}/watch`, { query: { group: "g" } });
     const items = (s.items as AsyncIterable<unknown>)[Symbol.asyncIterator]();
-    await items.next();
+    const next = viewsOf<{ turns: { replies: { text: string }[] }[] }>(items);
+    await next();
     let fails = 1;
     fake.platform.answers["agents.event_body"] = () => {
       if (fails-- > 0) throw new Error("not now");
@@ -265,7 +249,7 @@ describe("Chat's backend's views of agents", () => {
     );
     const watched = log.asked.length;
     fake.platform.shell.push("agents.watch_events", { page: log.page({ after: 7, skip: ["file_touched"] }) });
-    const got = ((await items.next()).value as [{ view: { turns: { replies: { text: string }[] }[] } }])[0].view;
+    const got = await next();
     const last = got.turns[got.turns.length - 1];
     assert.equal(last.replies[last.replies.length - 1].text, "the whole report"); // its body read whole, the second time
     assert.ok(log.asked.slice(watched).some((a) => a.after === 7)); // followed again from its cursor

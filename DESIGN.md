@@ -13975,6 +13975,34 @@ Measured through the driver on the copy (2b -> 2c, first read): bfa7e4ca 277 ask
 first read's differ only in which turns at the window's edge are held by their messages (read once opened) and which
 read whole -- the same messages.
 
+**Step 3a, as built: a lean window, and the view's stream as what changed.** bfa7e4ca's latest turn, since the user's
+last own message, holds 1,489 replies and 464 commands -- none of its messages typed persistent, so Chat draws its last
+message alone outside the "+" -- and its stream sent the view whole at every change: 3.8 MB a frame, 19 MB for one
+actor's message and its answer (the arrival replayed into a copy, a browser holding its Chat: 34-38 MB over 12 steps,
+the Chat frame's main thread a median 69-76 ms a step).
+- *A lean window.* SKIP_FIRST (kinds.ts) leaves out of a first read's window and an earlier turn's read what the view takes
+  nothing of there: an answer's pieces and ends before the conversation's newest event (those after it read apart,
+  REPLIES), chat_sending, and a galaxia_exec program's records (exec_call, exec_ended, app_call: its calls are in its
+  call's parts). bfa7e4ca's window 13.6 -> 8.0 MB; the view equal (the driver: 14.9 MB read in all, from 20.6).
+- *The stream as what changed* (@galaxia/turns' patch.ts). `chat/<agent>/watch` sends the view whole first ({view, seq}),
+  then each change as a patch on the one before ({patch}: its fields changed and gone, its turns from the first changed,
+  that one -- its replies only grown -- by its replies from the first changed). The pane (watch.ts) takes a patch only on
+  the view of its base; any doubt -- no view of that base (a stream opened again: the platform gone, the laptop asleep, a
+  pane shown again), a patch that does not fit -- reads the view whole again: its stream opened again with `again`, the
+  reason, which the backend writes to its log (and the console says), never a view a whole one would not be. Each pane's
+  stream has its own patches: two panes of the same agent, whatever their Show switches, each take the view as sent (what
+  each draws of it is its own). The e2e harness makes each frame whole again (e2e/test.ts's chatWatch), so specs see and
+  change whole views. Folding a turn's steps into counts on the server was dropped: what folds depends on each pane's
+  switches, which one view cannot know.
+Measured on a copy, alternating before (main 3a4c4a60) and after, the same replay, 2 pairs (load 4.7-7.6): 34-38 MB ->
+79 KB over 12 steps, a median 3.8 MB -> 9 KB an update; the Chat frame's main thread 852-902 -> 401-419 ms in all, a
+median 69-76 -> 37-43 ms a step (what is left mostly its timers' and the actor's record's, there with no view frame too).
+First opens, 5 alternating pairs (load 4.6-5.7): bfa7e4ca 2.30 -> 2.12 s (median, faster in every pair), 358fffcc 1.33
+-> 1.11 s, ea51537e 0.29 -> 0.27 s.
+Found on the way, not Chat's: the Sidebar reads each group's apps (apps.list, ~96 KB each: every manifest) as its list is
+drawn (apps/sidebar/panel/src/list/apps.ts's readApps, at most every 2 s a group) -- 13 groups, ~1.3 MB at each change of
+the home.
+
 **Next in this series.** The readings Chat no longer asks for (`events`' `cwd` and `calls`: each call's `files`, each
 touch's `reading`) removed from the agent layer and AgentAPI, as the series' last commit. Then step 2: the
 conversation's first read -- the open turn's events in full, the others by their messages with counts (agents.counts).

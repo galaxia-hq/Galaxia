@@ -15,6 +15,7 @@
     "e2e:update": "node scripts/e2e.mjs --project=chromium --update-snapshots=changed"
   },
   "devDependencies": {
+    "@galaxia/turns": "workspace:*",
     "@playwright/test": "^1.64.1",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",

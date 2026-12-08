@@ -241,6 +241,9 @@ importers:
       '@galaxia/tokens':
         specifier: workspace:*
         version: link:../../../frontend/packages/tokens
+      '@galaxia/turns':
+        specifier: workspace:*
+        version: link:../../../frontend/packages/turns
       '@galaxia/ui':
         specifier: workspace:*
         version: link:../../../frontend/packages/ui
@@ -721,6 +724,9 @@ importers:
         specifier: ^5.0.16
         version: 5.0.16(@types/react@19.3.0)(react@19.3.1)
     devDependencies:
+      '@galaxia/turns':
+        specifier: workspace:*
+        version: link:../packages/turns
       '@playwright/test':
         specifier: ^1.64.1
         version: 1.64.1

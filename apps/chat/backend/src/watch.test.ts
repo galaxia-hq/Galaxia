@@ -1,0 +1,111 @@
+// Chat's backend's view of an agent as it changes (`chat/<agent>/watch`: step 36's 3a): its first frame the view whole,
+// then what changed since (@galaxia/turns' patch.ts) -- each pane's stream its own, a pane asked again whole, said in the
+// app's log. Given @galaxia/app's fake Galaxia, an agent's log of the test's own (views.fixture.ts).
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, it } from "node:test";
+import { FakeGalaxia } from "@galaxia/app/testing";
+import type { PageAsk } from "@galaxia/turns/types";
+import { chats, setup } from "./backend.ts";
+import { AGENT, frames, Log, NOW, viewsOf } from "./views.fixture.ts";
+
+const FOLDER = path.resolve(import.meta.dirname, "..", ".."); // apps/chat: its app.toml
+process.env.GALAXIA_FIRST_PARTY_APPS = path.dirname(FOLDER);
+
+describe("Chat's backend's view of an agent as it changes", () => {
+  let tmp: string, log: Log;
+  const started: FakeGalaxia[] = [];
+  const start = async () => {
+    const home = path.join(tmp, "home");
+    fs.mkdirSync(home, { recursive: true });
+    const fake = await FakeGalaxia.start((g) => setup(g, { chats: { saveMs: 10 } }), {
+      folder: FOLDER,
+      home,
+      data: path.join(home, "galaxia", "apps", "chat", "data"),
+    });
+    started.push(fake);
+    const answers = fake.platform.answers;
+    answers["agents.events"] = (a: PageAsk) => log.page(a);
+    answers["agents.event_body"] = () => ({ value: null });
+    answers["agents.watch_events"] = (a: PageAsk) => ({ page: log.page(a) });
+    answers["agents.now"] = () => ({ now: NOW });
+    return fake;
+  };
+  const watch = async (fake: FakeGalaxia, query: Record<string, string> = {}) => {
+    const s = await fake.request(null, "GET", `chat/${AGENT}/watch`, { query: { group: "g", ...query } });
+    return (s.items as AsyncIterable<unknown>)[Symbol.asyncIterator]();
+  };
+  type View = { turns_count: number; current: { state: string; turn: number }; turns: { replies: unknown[] }[] };
+  beforeEach(() => {
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), "chat-watch-"));
+    log = new Log();
+    log.user("Hello.");
+    log.add("agent_message", [{ kind: "text", role: "assistant", text: "Hi." }]);
+    log.user("List the files.");
+    log.add("agent_message", [{ kind: "text", role: "assistant", text: "Two files." }]);
+  });
+  afterEach(async () => {
+    await chats?.close();
+    for (const fake of started.splice(0)) await fake.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  });
+
+  it("watches it change, as its events are stored and its status changes", async () => {
+    const fake = await start();
+    const items = await watch(fake);
+    const next = viewsOf<View>(items);
+    const first = await next();
+    assert.equal(first.turns_count, 2);
+    log.user("And now?");
+    fake.platform.shell.push("agents.watch_events", { page: log.page({ after: 4, skip: ["file_touched"] }) });
+    const second = await next();
+    assert.deepEqual([second.turns_count, second.current.state], [3, "done"]);
+    fake.platform.shell.push("agents.now", { now: { ...NOW, status: "running", code: "running", turn_over: false } });
+    const third = await next();
+    assert.deepEqual([third.current.state, third.current.turn], ["working", 2]);
+    assert.deepEqual(
+      frames.slice(-2).map((f) => Object.keys(f)),
+      [["patch"], ["patch"]],
+    ); // (what changed, after the first)
+    await items.return?.(undefined);
+  });
+
+  it("sends each pane's stream its own frames: two panes of the same agent, each whole first, then its own patches", async () => {
+    const fake = await start();
+    const [a, b] = [await watch(fake), await watch(fake)];
+    const [nextA, nextB] = [viewsOf<View>(a), viewsOf<View>(b)];
+    const sent = frames.length;
+    assert.deepEqual([(await nextA()).turns_count, (await nextB()).turns_count], [2, 2]);
+    log.add("agent_message", [{ kind: "text", role: "assistant", text: "And a third." }]);
+    fake.platform.shell.push("agents.watch_events", { page: log.page({ after: 4, skip: ["file_touched"] }) });
+    const [gotA, gotB] = [await nextA(), await nextB()];
+    assert.deepEqual(gotA, gotB);
+    assert.equal(gotA.turns[1].replies.length, 2);
+    assert.deepEqual(
+      frames.slice(sent).map((f) => Object.keys(f)[0]),
+      ["view", "view", "patch", "patch"],
+    );
+    await a.return?.(undefined);
+    await b.return?.(undefined);
+  });
+
+  it("says in its log a pane asked for the view whole again, and sends it whole", async () => {
+    const said: string[] = [];
+    const error = console.error;
+    console.error = (...x: unknown[]) => void said.push(x.join(" "));
+    try {
+      const fake = await start();
+      const s = await watch(fake, { again: "a patch on view 3, the view taken 2" });
+      const first = ((await s.next()).value as [Record<string, unknown>])[0];
+      assert.ok("view" in first && "seq" in first);
+      assert.ok(
+        said.some((x) => /c1's view sent whole again: its pane could not take a patch \(a patch on view 3/.test(x)),
+      );
+      await s.return?.(undefined);
+    } finally {
+      console.error = error;
+    }
+  });
+});

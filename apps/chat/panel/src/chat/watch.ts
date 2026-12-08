@@ -13,6 +13,7 @@
 // page's are; or a snapshot, no server). One the platform ends (restarting: the connection gone) is opened again a
 // second later, as the Terminal's is, from all of it: a new stream starts with the whole view.
 import type { GalaxiaStream } from "@galaxia/protocol";
+import { patched, PatchError, type Patch } from "@galaxia/turns/patch";
 import { galaxia } from "../core/features";
 import { parse } from "../core/model/keys";
 import { useChatData } from "./data";
@@ -70,9 +71,68 @@ interface Followed {
 const followed = new Map<string, Followed>();
 const enc = encodeURIComponent;
 
-/** The actor's conversation as Chat's backend makes its view of it: at once and as it changes (frames, each {view}). */
-const chatStream = (group: string, id: string): GalaxiaStream<GalaxiaFrame> =>
-  galaxia.stream(`chat/${enc(id)}/watch`, { group }) as unknown as GalaxiaStream<GalaxiaFrame>;
+/** The actor's conversation as Chat's backend makes its view of it: at once and as it changes -- frames, the first
+ * {view, seq}, each after {patch}: what changed since (@galaxia/turns' patch.ts). `again`: read whole again, a patch
+ * the pane could not take (the backend logs why). */
+const chatStream = (group: string, id: string, again?: string): GalaxiaStream<GalaxiaFrame> =>
+  galaxia.stream(`chat/${enc(id)}/watch`, {
+    group,
+    ...(again ? { again } : {}),
+  }) as unknown as GalaxiaStream<GalaxiaFrame>;
+
+/** Each actor's view as its stream made it last, by its frames' `seq`: what its next patch is taken on (step 36's 3a). */
+const lastView = new Map<string, { seq: number; view: Record<string, unknown> }>();
+/** How many times a pane read a view whole again, a patch it could not take (each said on the console, and by the
+ * stream asked again to the backend's log). */
+let readAgain = 0;
+export const viewsReadAgain = (): number => readAgain;
+
+/** A frame of the actor's view's stream taken: a view whole, kept; a patch, taken on the view of its base -- or, on
+ * any doubt (no such base, one that does not fit), the view read whole again, never a view a whole one would not be. */
+function chatFrame(actor: string, f: Followed, frame: GalaxiaFrame): void {
+  const head = frame.head || {};
+  if ("view" in head) {
+    lastView.set(actor, { seq: Number(head.seq ?? 0), view: head.view as Record<string, unknown> });
+    f.take({ chat: head.view });
+    return;
+  }
+  if (!("patch" in head)) return;
+  const p = head.patch as Patch,
+    at = lastView.get(actor);
+  let view: Record<string, unknown>;
+  try {
+    if (!at || at.seq !== p.base)
+      throw new PatchError(`a patch on view ${p.base}, the view taken ${at ? at.seq : "none"}`);
+    view = patched(at.view, p);
+  } catch (err) {
+    readWhole(actor, f, String((err as Error).message || err));
+    return;
+  }
+  lastView.set(actor, { seq: p.seq, view });
+  f.take({ chat: view });
+}
+
+/** The actor's view's stream opened again -- its first frame the view whole -- the one before let go of. */
+function readWhole(actor: string, f: Followed, why: string): void {
+  readAgain++;
+  console.warn(`Chat: ${actor}'s view read whole again: ${why}`);
+  lastView.delete(actor);
+  const old = f.chat;
+  const { group, id } = parse(actor);
+  f.chat = chatOf(actor, f, chatStream(group, id, why));
+  old.close();
+}
+
+/** The actor's view's stream `s`, its frames taken while it is the actor's (`f.chat`), its end the actor's. */
+function chatOf(actor: string, f: Followed, s: GalaxiaStream<GalaxiaFrame>): GalaxiaStream<GalaxiaFrame> {
+  s.on((frame) => {
+    if (f.chat === s) chatFrame(actor, f, frame);
+  });
+  void s.done.then((error) => {
+    if (f.chat === s) f.ended(error);
+  });
+  return s;
+}
 let settling = false,
   drawing = false;
 
@@ -120,9 +180,10 @@ export function follow(actor: string): void {
 
 function open(actor: string): void {
   const { group, id } = parse(actor);
+  lastView.delete(actor); // (a new stream: its first frame whole)
   const f: Followed = {
     actor: galaxia.system.agents.view(id, { group, actor: true }) as GalaxiaStream<ViewItem>,
-    chat: chatStream(group, id),
+    chat: null as unknown as GalaxiaStream<GalaxiaFrame>, // (chatOf's, below)
     detail: null,
     take: (item) => {
       if (followed.get(actor) !== f) return;
@@ -146,11 +207,8 @@ function open(actor: string): void {
   };
   followed.set(actor, f);
   f.actor.on(f.take);
-  f.chat.on((frame) => {
-    if (frame.head && "view" in frame.head) f.take({ chat: frame.head.view });
-  });
+  f.chat = chatOf(actor, f, chatStream(group, id));
   void f.actor.done.then(f.ended);
-  void f.chat.done.then(f.ended);
   detailFollowed(actor, f);
 }
 
@@ -175,8 +233,9 @@ function detailFollowed(actor: string, f: Followed): void {
   }
 }
 
-/** Each of the actor's streams closed. */
+/** Each of the actor's streams closed (its view's last frame forgotten: a stream opened again starts whole). */
 function closeAll(f: Followed): void {
+  for (const [actor, g] of followed) if (g === f) lastView.delete(actor);
   const d = f.detail;
   f.detail = null;
   f.actor.close();

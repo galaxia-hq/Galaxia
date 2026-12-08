@@ -16,8 +16,22 @@ export const RECORDS = new Set([
 export const isRecord = (type: string): boolean => RECORDS.has(type) || type.includes(".");
 /** What the agent is told, not what it says or is asked (data.py's TOLD): no call carrying an answer back. */
 export const TOLD = new Set(["environment_update", "context_stream"]);
-/** What the view reads none of: most of a long session's rows (the model calls, but after the conversation's newest). */
-export const SKIP_FIRST = ["file_touched", "model_call", "task_activity"];
+/** What the view reads none of: most of a long session's rows (the model calls, but after the conversation's newest) --
+ * and, of what a first read's window and an earlier turn's read hold (step 36's 3a), what it takes nothing of there: an
+ * answer's pieces and ends before the conversation's newest event (those after it read apart: REPLIES), what the
+ * platform recorded of a send before it was sent (chat_sending) and of a galaxia_exec program's run (exec_call,
+ * exec_ended, app_call: the program's calls are in its call's parts). bfa7e4ca's window: 13.6 -> 8.0 MB. */
+export const SKIP_FIRST = [
+  "file_touched",
+  "model_call",
+  "task_activity",
+  "reply_part",
+  "reply_end",
+  "chat_sending",
+  "exec_call",
+  "exec_ended",
+  "app_call",
+];
 export const SKIP_FOLLOW = ["file_touched", "task_activity"];
 export const REPLIES = ["reply_part", "reply_end", "model_call"];
 

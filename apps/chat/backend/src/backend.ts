@@ -28,8 +28,10 @@
 //                                               the list (`files`) leaves out (the agent layer's turn_file)
 //   GET    chat/<agent>/changes?group=G&path=P&since=S[&cwd=D]   its calls that changed the file P since S
 //                                               (seconds): {path, changes, home} (the platform's docs.changes)
-//   GET    chat/<agent>/watch?group=G           its view at once and each time it changes: frames (Response.stream,
-//                                               its panel's galaxia.stream), each head {view}
+//   GET    chat/<agent>/watch?group=G[&again=R]  its view at once and each time it changes: frames (Response.stream,
+//                                               its panel's galaxia.stream), the first's head {view, seq}, each after
+//                                               {patch}: what changed since (@galaxia/turns' patch.ts); `again`: the
+//                                               pane read it whole again, a patch it could not take, R (logged)
 //   GET    history/outline?group=G[&channel=C][&after=A]   the History view's outline (history/history.ts): the
 //                                               events after row A, light, with ag's tasks and each agent's build
 //   GET    history/search?group=G[&channel=C]&q=Q          the events whose words hold Q: {hits: [{row_id, snippet}]}
@@ -48,6 +50,7 @@ import * as history from "./history/history.ts";
 import { Records, type RecordsOptions } from "./records.ts";
 import { Views } from "./views.ts";
 import { Chats, type ChatsOptions } from "@galaxia/turns/keep";
+import { Patches } from "@galaxia/turns/patch";
 import { FILES_PARTS, type FilesPart } from "@galaxia/turns/types";
 
 /** The data folder's folders: the records', the views'. */
@@ -130,10 +133,20 @@ export function setup(galaxia: Galaxia, o: ChatOptions = {}): void {
   );
   galaxia.requests.get("chat/<agent>/watch", async (here, query, { agent }) => {
     const items = views.watch(agent, groupOf(here as never, query));
-    // (frames, each {view}: its panel's galaxia.stream, over the panel's own connection)
+    // a pane that could not take a patch reads its view whole again: said here, where the app's log keeps it
+    if (query.again)
+      console.error(
+        `chat: ${agent}'s view sent whole again: its pane could not take a patch (${String(query.again).slice(0, 200)})`,
+      );
+    // (frames, each {view, seq} -- the first -- or {patch}: what changed since, @galaxia/turns' patch.ts; its panel's
+    // galaxia.stream, over the panel's own connection)
+    const patches = new Patches();
     return Response.stream(
       (async function* () {
-        for await (const [, v] of items) yield [{ view: v }, null] as [Record<string, unknown>, null];
+        for await (const [, v] of items) {
+          const frame = patches.next(v as Record<string, unknown>);
+          if (frame) yield [frame, null] as [Record<string, unknown>, null];
+        }
       })(),
     );
   });

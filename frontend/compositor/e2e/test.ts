@@ -23,6 +23,7 @@ import type { HomeChange } from "../src/core/model/types";
 export * from "../../../galaxia/testing/e2e/test";
 import { panelRouted } from "./panel-as";
 import { startPlatform, type HomeKind, type Platform } from "./platforms";
+import { patched, type Patch } from "@galaxia/turns/patch";
 
 /** Galaxia's shipped `test`, each worker on a platform of its own (platforms.ts): started as the worker starts, on a
  * fresh home of the project's kind (`homeKind`, playwright.config.ts), at ports of its own, and stopped with it --
@@ -93,13 +94,19 @@ const chatWatch = (call: string, args: Args): StreamAs | null => {
   const watch = call === "requests.stream" ? CHAT_WATCH.exec(String(args.path ?? "")) : null;
   if (!watch) return null;
   const group = String(((args.query as Args | undefined) || {}).group ?? "");
+  // its frames a view whole, then patches on it (@galaxia/turns' patch.ts, step 36's 3a): each made the view whole
+  // here, so a test sees, and changes, whole views -- and its pane is sent them whole
+  let last: Item | null = null;
   return {
     call: "agents.view",
     args: { channel: decodeURIComponent(watch[1]), group },
-    item: (item) =>
-      item.head && typeof item.head === "object" && "view" in (item.head as Item)
-        ? { chat: (item.head as Item).view }
-        : null,
+    item: (item) => {
+      const head = item.head && typeof item.head === "object" ? (item.head as Item) : null;
+      if (head && "view" in head) last = head.view as Item;
+      else if (head && "patch" in head && last) last = patched(last, head.patch as Patch);
+      else return null;
+      return { chat: last };
+    },
     wrap: (item) => ("chat" in item ? { head: { view: item.chat }, data: null } : item),
   };
 };

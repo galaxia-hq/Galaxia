@@ -15,7 +15,18 @@ import type { Actor, ChatView } from "./types";
 import { withRecord } from "./provide";
 import { upload } from "./upload";
 import type { FeedDef } from "./views";
-import { AGAIN_MS, detailWhen, follow, followedNow, onDetail, onHarnesses, readOnce, settle } from "./watch";
+import {
+  AGAIN_MS,
+  detailWhen,
+  follow,
+  followedNow,
+  onDetail,
+  onHarnesses,
+  readOnce,
+  settle,
+  viewsReadAgain,
+} from "./watch";
+import { Patches, type Frame } from "@galaxia/turns/patch";
 
 const A = "g\u0000a",
   B = "g\u0000b";
@@ -264,6 +275,130 @@ describe("Chat's own streams", () => {
     expect(viewOf(A)?.version).toEqual([7]);
     expect(recordOf(A)?.status).toBe("idle");
     expect(fake.streams("agents.view")[0].closed).toBe(true);
+  });
+});
+
+describe("an actor's view as what changed (step 36's 3a)", () => {
+  /** Views as the backend makes them, one after another: a reply grows, one comes, the state moves. */
+  const views = (): ChatView[] => {
+    const a = { kind: "text", text: "Taken." },
+      b = { kind: "thinking", texts: ["Then?"] };
+    const turns = (...replies: unknown[][]) =>
+      replies.map(
+        (r, n) => ({ n, row_id: n + 1, at: n, text: `t${n}`, replies: r }) as unknown as ChatView["turns"][0],
+      );
+    return [
+      { ...view(1), turns: turns([a]) },
+      { ...view(1), turns: turns([a, b]) },
+      { ...view(2), turns: turns([a, b], []), current: currentOf({ state: "working", turn: 1 }) },
+      { ...view(3), turns: turns([a, b], [{ kind: "text", text: "Done." }]) },
+    ];
+  };
+  /** The frames a backend's stream sends of `vs` (@galaxia/turns' Patches), as they go over the connection. */
+  const framesOf = (vs: ChatView[]) => {
+    const p = new Patches();
+    return vs.map((v) => JSON.parse(JSON.stringify(p.next(v as unknown as Record<string, unknown>))) as Frame);
+  };
+  const push = (s: { push: (x: unknown) => void }, f: Frame) => s.push({ head: f, data: null });
+  const json = (v: unknown) => JSON.parse(JSON.stringify(v)) as unknown;
+
+  it("takes each patch on the view before it: the view the whole one would be, every time", async () => {
+    shown = [A];
+    follow(A);
+    const vs = views(),
+      fs = framesOf(vs);
+    expect(fs.slice(1).every((f) => "patch" in f)).toBe(true);
+    for (let i = 0; i < vs.length; i++) {
+      push(fake.stream("stream"), fs[i]);
+      await settled();
+      expect(json(viewOf(A))).toEqual(json(vs[i]));
+    }
+    expect(viewsReadAgain()).toBe(0);
+  });
+
+  it("takes patches come together, before the pane is drawn again, the last view the whole one", async () => {
+    shown = [A];
+    follow(A);
+    const vs = views(),
+      fs = framesOf(vs);
+    const s = fake.stream("stream");
+    for (const f of fs) push(s, f); // (all in one go: no draw between them)
+    const drawn = redrawn;
+    await settled();
+    expect(json(viewOf(A))).toEqual(json(vs[vs.length - 1]));
+    expect(redrawn - drawn).toBeGreaterThan(0);
+    expect(viewsReadAgain()).toBe(0);
+  });
+
+  it("reads the view whole again on a patch of another base, or one that does not fit: never a view a whole one would not be", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    shown = [A];
+    follow(A);
+    const vs = views(),
+      fs = framesOf(vs);
+    push(fake.stream("stream"), fs[0]);
+    await settled();
+    const again = viewsReadAgain();
+    push(fake.streams("stream")[0], fs[2]); // (its base the second view, the pane's the first: one lost)
+    await settled();
+    expect(json(viewOf(A))).toEqual(json(vs[0])); // as it was, not a patch on the wrong view
+    expect(viewsReadAgain()).toBe(again + 1);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("read whole again"));
+    const [first, second] = fake.streams("stream");
+    expect(first.closed).toBe(true);
+    expect(second.args).toEqual({
+      path: "chat/a/watch",
+      query: { group: "g", again: expect.stringContaining("a patch on view") },
+    });
+    push(second, framesOf([vs[2]])[0]); // (a new stream: the view whole first)
+    await settled();
+    expect(json(viewOf(A))).toEqual(json(vs[2]));
+    push(first, fs[3]); // (the stream let go of: what it still sends taken no more)
+    await settled();
+    expect(json(viewOf(A))).toEqual(json(vs[2]));
+    // one of its base that does not fit (its turn's replies kept, more than the view has): whole again too
+    const bad = framesOf([vs[2], vs[3]])[1] as { patch: { grew?: { keep: number } } };
+    bad.patch.grew!.keep = 9;
+    push(second, bad as unknown as Frame);
+    await settled();
+    expect(json(viewOf(A))).toEqual(json(vs[2]));
+    expect(viewsReadAgain()).toBe(again + 2);
+    expect(fake.streams("stream")).toHaveLength(3);
+    warn.mockRestore();
+  });
+
+  it("starts whole again on a stream opened again (the platform gone, the laptop asleep, its pane shown again): never on the base before", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    shown = [A];
+    follow(A);
+    const vs = views(),
+      fs = framesOf(vs);
+    push(fake.stream("stream"), fs[0]);
+    push(fake.stream("stream"), fs[1]);
+    await vi.advanceTimersByTimeAsync(0);
+    fake.streams("stream")[0].end(failure("gone", "the platform restarted"));
+    await vi.advanceTimersByTimeAsync(AGAIN_MS + 10);
+    const again = fake.streams("stream")[1];
+    expect(again.closed).toBe(false);
+    // its first frame a patch of the stream before (the connection's base gone with it): not taken on what was kept
+    push(again, fs[2]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(json(viewOf(A))).toEqual(json(vs[1]));
+    expect(fake.streams("stream")).toHaveLength(3); // read whole again
+    push(fake.streams("stream")[2], framesOf([vs[3]])[0]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(json(viewOf(A))).toEqual(json(vs[3]));
+    // its pane closed and shown again: a stream of its own, whole first
+    shown = [];
+    settle();
+    shown = [A];
+    follow(A);
+    const fourth = fake.streams("stream")[3];
+    push(fourth, fs[3]); // (a patch, no view yet on this stream)
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fake.streams("stream")).toHaveLength(5);
+    warn.mockRestore();
   });
 });
 
