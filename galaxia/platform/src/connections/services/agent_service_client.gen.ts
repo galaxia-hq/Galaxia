@@ -1,11 +1,11 @@
-// agent_api 10.25's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
+// agent_api 10.26's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "agent_api";
-export const VERSION = "10.25";
+export const VERSION = "10.26";
 
 /** an agent's id: the session id its harness keeps it under (ag's channel) */
 export type AgentId = string;
@@ -2186,6 +2186,15 @@ export interface TurnFileArgs {
 	path: string;
 }
 
+/** turn_counts's arguments. */
+export interface TurnCountsArgs {
+	agent: AgentId;
+	group: string;
+	starts: number[];
+	end?: number | null;
+	left_out?: number[] | null;
+}
+
 /** event's arguments. */
 export interface EventArgs {
 	row: number;
@@ -2858,6 +2867,16 @@ export class AgentApiClient {
 	 */
 	turn_file(args: TurnFileArgs, options: CallOptions = {}): Promise<Json> {
 		return this.rpc.call("turn_file", args, options) as Promise<Json>;
+	}
+
+	/** What each of a run of turns did, for Chat to show of a turn it holds by its message alone (a first read's earlier
+	 * turns: step 36's step 2): the turns from each row of `starts` to the next, the last to `end` (None: the newest) --
+	 * {counts: [{row, calls, replied}]}, `calls` how many commands its calls made as Chat counts them (a program's or a
+	 * script's each one, a skill loaded one, a to-do list none), `replied` whether the agent said or thought anything in
+	 * it; `left_out` the rows the context leaves out.
+	 */
+	turn_counts(args: TurnCountsArgs, options: CallOptions = {}): Promise<Json> {
+		return this.rpc.call("turn_counts", args, options) as Promise<Json>;
 	}
 
 	/** One event of ag's log, by its row. NotFound: none. */

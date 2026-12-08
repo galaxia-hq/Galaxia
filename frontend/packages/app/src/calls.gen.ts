@@ -372,6 +372,12 @@ export interface SystemAgents {
     path: string,
     options?: { next?: number; floor?: number; late?: number; cwd?: string; left_out?: unknown[]; group?: string },
   ): Promise<JSONObject>;
+  /** what each of a run of turns did, for Chat to show of a turn it holds by its message alone: the turns from each row of `starts` to the next, the last to `end` (none: the newest) -- {counts: [{row, calls, replied}]}, how many commands each one's calls made, and whether the agent said or thought anything in it (AgentAPI's turn_counts) (capability `chat`) */
+  turnCounts(
+    channel: string,
+    starts: unknown[],
+    options?: { end?: number; left_out?: unknown[]; group?: string },
+  ): Promise<JSONObject>;
   /** what is the agent's now and not an event, as the home lists it -- the record home.watch carries to the Sidebar, as AgentAPI's AgentNow: items {now} at once and each time it changes -- {agent, group, status (the page's word), code (the state's own), turn_over, running, stopped, cut_off, cut, stop, failing, asking, background, taken_back, queued (the runtime's queue for its terminal), sent (the messages sent from Chat, as each came), ended, terminal: {open, shown, box, stopped_at, typed}, harness, esc_takes_back, queue_ends_with_process} -- null: the home lists no such agent (capability `chat`) */
   now(channel: string, options?: { group?: string }, each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
   now(channel: string, each: (item: JSONObject) => void): GalaxiaStream<JSONObject>;

@@ -19,24 +19,20 @@ import path from "node:path";
 import os from "node:os";
 
 import { AgentView, FORMAT, SKIP_FOLLOW } from "./agent.ts";
-import { windowed } from "./chat.ts";
+import { WINDOW, windowed } from "./chat.ts";
+import { contextOf } from "./pass-input.ts";
 import { commandsFirst } from "./work.ts";
 import { fileChanges, spanOf, type FilesPlan, type TurnSpan } from "./turn-files.ts";
-import type { AgentNow, Agents, FilesAsk, Followed, Obj, Page, Source } from "./types.ts";
+import type { AgentNow, Agents, FilesAsk, Obj, Page, Source } from "./types.ts";
 import { keptFormat } from "./disk.ts";
+import { Entry, FOLLOW_AGAIN, letGo } from "./entry.ts";
 
 export type { Agents, Followed } from "./types.ts";
 export { keptFormat } from "./disk.ts";
+export { AHEAD_MS, FOLLOW_AGAIN } from "./entry.ts";
 
 export const FOLDER = "chats";
-/** The longest a status of events not read yet is held (`Entry.ahead`) before it is taken as it is: its events' page
- * comes as the same change woke both streams, within a coalesce or two, unless that stream is stuck. */
-export const AHEAD_MS = 1500;
 export const IDLE_MS = 120_000;
-/** How soon a stream of a view still open that ended -- the platform attached the backend again (its web service
- * started again: each stream it had ended, "gone"), or ended it -- is followed again (ms): the first wait, twice that
- * each time it ends again before an item came, at most the second. @galaxia/app's RESUBSCRIBE, as its events.on. */
-export const FOLLOW_AGAIN = [500, 15_000] as const;
 /** What a stream ended with that following it again will not mend: given up on (@galaxia/app's Follower's). */
 const FOLLOWED_IN_VAIN = new Set(["refused", "invalid"]);
 export const SAVE_MS = 1000;
@@ -46,107 +42,24 @@ export const ON_DISK = 64;
  * (`warm`): the panes a restart shows again find theirs read -- their latest turns; the earlier ones read once asked
  * for (`fill`). One kept of another FORMAT is not: it would be a first read, read once a pane asks for it. */
 export const WARM = 8;
-
-/** Its events' stream let go of by the view, then ended: not followed again as it ends (`#again`). */
-function letGo(e: Entry): void {
-  const events = e.events;
-  e.events = null;
-  events?.close();
-}
+/** How many turns an earlier turn asked for is read back by at a time (`#extended`): each step kept and shown as it
+ * comes, the read's progress said between them. */
+export const STEP_TURNS = 8;
 
 export interface ChatsOptions {
   /** Seconds since the epoch, now. */
   now?: () => number;
   idleMs?: number;
   saveMs?: number;
-  /** When a first read's earlier turns, known by their messages alone, are read whole (`#fill`): "soon" (the default)
+  /** When a first read's earlier turns, known by their messages alone, are read whole (`#fill`): "asked" (the
+   * default, step 36's step 2) only once one of them is asked for -- read forward from it (`#extended`); "soon" once a
+   * view of the latest was made. Was "soon" by default: the backend read a long session's whole history after each
+   * first view.
    * once a view of the latest was made; "asked" only once one of them is asked for (`view`'s `from`, `changes`) -- the
    * Monitor's, whose cards are of the latest turn alone. A view read back from disk (`partial`) has its earlier turns
    * read once asked for either way: read at once as a backend starts, many long sessions' whole histories would keep
    * the agent service from the page's own first reads. */
   earlier?: "soon" | "asked";
-}
-
-class Entry {
-  readonly key: string;
-  readonly agent: string;
-  readonly group: string;
-  view: AgentView | null = null;
-  now: AgentNow | null = null;
-  /** A status of more of the agent's events than the view has read (its `as_of` past the cursor): held, not drawn, until
-   * the page of those events is taken in -- so the view never shows a status ahead of its events (a turn the status
-   * says began, before its message is read) -- or AHEAD_MS have gone by. */
-  ahead: AgentNow | null = null;
-  aheadTimer: ReturnType<typeof setTimeout> | null = null;
-  /** How long its events' and its status's streams wait before they are followed again, once ended (FOLLOW_AGAIN). */
-  waits = { events: FOLLOW_AGAIN[0] as number, now: FOLLOW_AGAIN[0] as number };
-  /** The timers of a stream to be followed again: cleared as it is closed. */
-  readonly again = new Set<ReturnType<typeof setTimeout>>();
-  /** The first of agents.now's items come (or the stream ended). */
-  nowSeen: Promise<void>;
-  sawNow!: () => void;
-  #lock: Promise<unknown> = Promise.resolve();
-  events: Followed | null = null;
-  nowStream: Followed | null = null;
-  opened: Promise<void> | null = null;
-  readonly listeners = new Set<() => void>();
-  watching = 0;
-  /** The earlier turns being read (`#fill`): one read for all who wait on it. */
-  filling: Promise<void> | null = null;
-  /** A first read's records and messages from the session's start being read (`#fromStart`): one read for all. */
-  counting: Promise<void> | null = null;
-  /** A view of it made (`#made`): what a first read's earlier turns are read after (`#fill`, "soon"). */
-  shown = false;
-  used = Date.now();
-  saveTimer: ReturnType<typeof setTimeout> | null = null;
-  wakeTimer: ReturnType<typeof setTimeout> | null = null;
-  constructor(agent: string, group: string) {
-    this.agent = agent;
-    this.group = group;
-    this.key = JSON.stringify([group, agent]);
-    this.nowSeen = new Promise((ok) => (this.sawNow = ok));
-  }
-  /** `fn` run once every change before it is made. */
-  locked<T>(fn: () => Promise<T>): Promise<T> {
-    const got = this.#lock.then(fn);
-    this.#lock = got.catch(() => {});
-    return got;
-  }
-  changed(): void {
-    for (const fn of this.listeners) fn();
-  }
-  /** The status held (`ahead`) taken, if any: the view's now from here on. */
-  takeAhead(): boolean {
-    if (this.aheadTimer) clearTimeout(this.aheadTimer);
-    this.aheadTimer = null;
-    if (!this.ahead) return false;
-    this.now = this.ahead;
-    this.ahead = null;
-    return true;
-  }
-  /** Agents.now's item `got`: the view's now -- or, of events the view has not read yet, held (`ahead`) until they are. */
-  tookNow(got: AgentNow | null): boolean {
-    const v = this.view;
-    if (got && v?.opened && (got.as_of ?? 0) > v.next) {
-      this.ahead = got;
-      if (!this.aheadTimer) {
-        this.aheadTimer = setTimeout(() => {
-          this.aheadTimer = null;
-          if (this.takeAhead()) this.changed();
-        }, AHEAD_MS);
-        this.aheadTimer.unref?.();
-      }
-      return false;
-    }
-    this.takeAhead();
-    this.now = got;
-    return true;
-  }
-  /** After a page is taken in: the status held, once the view has read the events it is of. */
-  caughtUp(): void {
-    const v = this.view;
-    if (this.ahead && v && (this.ahead.as_of ?? 0) <= v.next) this.takeAhead();
-  }
 }
 
 export class Chats {
@@ -170,7 +83,7 @@ export class Chats {
     this.#now = o.now || (() => Date.now() / 1000);
     this.#idle = o.idleMs ?? IDLE_MS;
     this.#save = o.saveMs ?? SAVE_MS;
-    this.#earlier = o.earlier ?? "soon";
+    this.#earlier = o.earlier ?? "asked";
   }
 
   source(agent: string, group: string): Source {
@@ -208,7 +121,14 @@ export class Chats {
       await e.locked(async () => {
         if (!e.view) e.view = await this.#load(e);
         if (e.view.opened) await e.view.catchUp(source);
-        else await e.view.window(source); // (a first read: its latest window, the rest after it, `#fromStart`)
+        else {
+          // a first read: its records and messages from the session's start read alongside its latest window (step 36:
+          // its view waits for both, its turns numbered from the start), taken in after it (`#fromStart`)
+          const early = AgentView.readFromStart(e.agent, source).catch(() => null);
+          void early.catch(() => {});
+          e.early = early;
+          await e.view.window(source);
+        }
       });
       this.#follow(e, source);
       this.#fromStart(e, asked);
@@ -242,11 +162,13 @@ export class Chats {
     const v = e.view;
     if (e.counting || !v?.counting) return;
     const source = this.source(e.agent, e.group);
+    const early = e.early;
+    e.early = null;
     const read = async () => {
-      const got = await v.fromStart(source);
+      const got = await v.fromStart(source, early ?? undefined);
       await e.locked(async () => {
         if (e.view !== v) return;
-        await v.takeFromStart(got, source);
+        await v.takeFromStart(got);
         this.#saveSoon(e);
         e.changed();
       });
@@ -500,10 +422,12 @@ export class Chats {
   async view(agent: string, group: string, from?: number | null, to?: number | null): Promise<Obj> {
     const e = this.#entry(agent, group);
     await this.#asked(() => this.#open(e, true));
-    if (from !== null && from !== undefined) await this.#counted(e); // (its turns numbered from the session's start)
+    // its turns numbered from the session's start before any is shown (step 36's step 2: a first read's window is a
+    // few turns, a short session's too -- a link to turn n, n is the session's)
+    await this.#counted(e);
     const c = e.view?.carry;
     const k = c?.bareBefore || (c?.bare ? c.heads.length : 0); // (the turns before it: their messages alone)
-    if (k && from !== null && from !== undefined && from < k) await this.#filled(e); // (earlier than it kept whole)
+    if (k && from !== null && from !== undefined && from < k) await this.#extended(e, from); // (earlier than it kept whole)
     return this.#made(e, from, to);
   }
 
@@ -511,6 +435,7 @@ export class Chats {
     const got = e.locked(async () => {
       const at = this.#now();
       const got = await e.view!.viewOf(this.source(e.agent, e.group), { now: e.now, at, from, to });
+      if (e.reading) got.reading = { ...e.reading }; // (an earlier turn asked for: how far its read has come)
       this.#wakeAt(e, (got.wake as number | null | undefined) ?? null, at);
       return got;
     });
@@ -519,10 +444,85 @@ export class Chats {
         e.shown = true;
         this.#fromStart(e); // (a first read's, read again where its read failed)
         this.#fill(e);
+        this.#count(e);
       },
       () => {},
     );
     return got;
+  }
+
+  /** The turns from turn `from` on read whole, asked for (a fold opened, the reader come to them): read back from the
+   * first turn read whole STEP_TURNS at a time (AgentView's `extend`: forward from a turn to it), each step taken in,
+   * kept and shown as it comes -- what the read is at said in the view (`reading`) -- those before it still by their
+   * messages alone; a view read back in its lighter form (`partial`) has them all read (`#filled`). One read at a time,
+   * for all who wait on it. */
+  async #extended(e: Entry, from: number): Promise<void> {
+    await this.#counted(e);
+    const v = e.view;
+    if (!v?.bare) return this.#filled(e);
+    while (e.filling) await e.filling;
+    const want = Math.max(0, Math.trunc(from));
+    const source = this.source(e.agent, e.group);
+    const total = Math.max(0, (v.carry?.heads.length ?? 0) - want);
+    e.filling = (async () => {
+      for (;;) {
+        if (e.view !== v || !v.bare || !v.carry) return;
+        const held = v.carry.heads.length;
+        if (want >= held) return;
+        let to = Math.max(want, held - STEP_TURNS);
+        while (to > want && v.carry.heads[to].row_id === null) to--; // (a turn of the record alone: no row of its own)
+        const row = v.carry.heads[to].row_id;
+        if (row === null) return;
+        e.reading = { from: want, done: Math.max(0, total - (held - want)), total };
+        e.changed();
+        const got = await v.extend(source, row);
+        if (!got) return;
+        await e.locked(async () => {
+          v.takeExtended(got);
+          try {
+            v.turns(); // (passed over once now: the next view finds them made)
+          } catch {
+            // (made again at the next view: NeedsRefill read there)
+          }
+          this.#saveSoon(e);
+          e.changed();
+        });
+      }
+    })()
+      .catch(() => {})
+      .finally(() => {
+        e.filling = null;
+        e.reading = null;
+        e.changed();
+      });
+    await e.filling;
+  }
+
+  /** What each turn held by its message alone among the view's latest (WINDOW) did, counted by the agent layer
+   * (turn_counts): asked for once a view is made, apart; taken in in turn, the view drawn again with it. */
+  #count(e: Entry): void {
+    const v = e.view;
+    if (e.countingTurns || !v?.bare) return;
+    let want: { starts: number[]; end: number } | null;
+    try {
+      want = v.countsWanted(WINDOW);
+    } catch {
+      return; // (made again at the next view)
+    }
+    if (!want) return;
+    const ask = { group: e.group, end: want.end, left_out: [...contextOf(v.store).leftOut].sort((a, b) => a - b) };
+    e.countingTurns = this.#agents
+      .turnCounts(e.agent, want.starts, ask)
+      .then((got) =>
+        e.locked(async () => {
+          if (e.view !== v) return;
+          v.takeCounts(((got as Obj)?.counts as { row: number; calls: number; replied: boolean }[]) || []);
+          this.#saveSoon(e);
+          e.changed();
+        }),
+      )
+      .catch(() => {})
+      .finally(() => (e.countingTurns = null));
   }
 
   /** The earlier turns read now, asked for: `#fill`'s, waited on (a first read's records and messages from the

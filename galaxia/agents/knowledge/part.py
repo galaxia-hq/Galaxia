@@ -28,6 +28,7 @@ class Known:
         "read": (events, "read"), "read_by_kind": (events, "read_by_kind"), "stored_events": (events, "stored_events"),
         "openings": (events, "openings"), "page": (events, "page"),
         "turn_files": (turn_files, "turn_files"), "turn_file": (turn_files, "turn_file"),
+        "turn_counts": (turn_files, "turn_counts"),
         "group_events": (group, "events"), "find": (group, "find"), "picked": (group, "picked"),
         "event_parts": (parts, "event_parts"), "image": (files, "image"), "writers": (files, "writers"),
         "tasks": (tasks, "tasks"),

@@ -104,6 +104,11 @@ class Knowledge(Protocol):
         """One file of a turn's files, its sources each with its lines (history/turn_files.py's)."""
         ...
 
+    def turn_counts(self, group: GroupId, agent: str, starts: Sequence[int], end: Optional[int] = ...,
+                    left_out: Optional[Sequence[int]] = ...) -> Dict[str, Any]:
+        """What each of a run of turns did, {counts: [{row, calls, replied}]} (history/turn_files.py's)."""
+        ...
+
     def app_events(self, group: GroupId, types: Sequence[str], after: int = ..., agent: Optional[str] = ...,
                    agents: Optional[Sequence[str]] = ..., properties: Optional[Dict[str, str]] = ...,
                    limit: Optional[int] = ...) -> List[AppEvent]:

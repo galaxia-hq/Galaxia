@@ -94,12 +94,14 @@ describe("Chat's backend's views of agents", () => {
     );
     assert.deepEqual((got.turns[1].work as { ended: { kind: string } }).ended.kind, "read");
     assert.deepEqual(got.current, { state: "done", turn: 1, doing: null, failing: null, asking: null, stopped: null });
-    // its first read: its latest turns, the answers after its newest event -- from its first row (fewer turns than the
-    // window's): its records and messages by type every one read, none read again from the start
-    assert.equal(log.asked[0].turns, 24);
-    assert.deepEqual(log.asked[0].skip, ["file_touched", "model_call", "task_activity"]);
+    // its first read: its latest turns -- those Chat draws whole (step 36: WHOLE answered, and one more), the answers
+    // after its newest event -- from its first row (fewer turns than that); its records and messages from the start
+    // read alongside it, once (step 36: needed only where the window begins after the first row)
+    const window = log.asked.find((a) => a.turns !== undefined)!;
+    assert.equal(window.turns, 4);
+    assert.deepEqual(window.skip, ["file_touched", "model_call", "task_activity"]);
     await new Promise((r) => setTimeout(r, 100));
-    assert.ok(!log.asked.some((a) => a.types?.includes("user_message")));
+    assert.equal(log.asked.filter((a) => a.types?.includes("user_message")).length, 1);
     const [bad] = await fake.json(null, "GET", `chat/${AGENT}`);
     assert.equal(bad, 400); // (whose group?)
   });
@@ -308,19 +310,19 @@ describe("Chat's backend's views of agents", () => {
     }
     const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
     const kept = path.join(data, "chats", "g", `${AGENT}.json`);
-    const bareBefore = (): number => {
+    const bare = (): boolean => {
       try {
-        return (
-          (JSON.parse(fs.readFileSync(kept, "utf8")) as { carry?: { bareBefore?: number } }).carry?.bareBefore ?? 0
-        );
+        const c = (JSON.parse(fs.readFileSync(kept, "utf8")) as { carry?: { bare?: boolean; bareBefore?: number } })
+          .carry;
+        return !!c?.bare && !c.bareBefore;
       } catch {
-        return 0;
+        return false;
       }
     };
     let fake = await start();
-    await view(fake); // (a first read: its earlier turns read after its first view, then written in its lighter form)
-    for (const until = Date.now() + 5000; !bareBefore() && Date.now() < until;) await sleep(10);
-    assert.ok(bareBefore() > 2, "kept in its lighter form: its earlier turns by their messages alone");
+    await view(fake); // (a first read: its earlier turns by their messages alone, kept so -- step 36: none read after)
+    for (const until = Date.now() + 5000; !bare() && Date.now() < until;) await sleep(10);
+    assert.ok(bare(), "kept as a first read made it: its earlier turns by their messages alone");
     await chats!.close();
     await fake.close();
     started.length = 0;
@@ -331,7 +333,8 @@ describe("Chat's backend's views of agents", () => {
       await sleep(10);
     assert.ok(log.asked.some((a) => a.after === cursor)); // followed from its cursor, unasked
     await sleep(200);
-    const fromStart = () => log.asked.filter((a) => a.after === 0 || (a.types && a.types.length === 0));
+    // (its earlier turns' reads: forward from one asked for, before the first read whole -- step 36's `extend`)
+    const fromStart = () => log.asked.filter((a) => a.before !== undefined && !a.types && a.turns === undefined);
     assert.deepEqual(fromStart(), [], "its earlier turns not read as it starts");
     const got = await view(fake);
     assert.equal(got.turns_count, 42);
@@ -348,14 +351,14 @@ describe("Chat's backend's views of agents", () => {
     assert.deepEqual([t?.text, t?.replies.map((r) => r.text)], ["Question 0.", ["Answer 0."]]); // whole, its reply too
   });
 
-  it("reads a first read's earlier turns only once one is asked for, as the Monitor's (`earlier: \"asked\"`)", async () => {
+  it("reads a first read's earlier turns only once one is asked for, as the Monitor's (`earlier: \"asked\"`, the default)", async () => {
     for (let k = 0; k < 40; k++) {
       log.user(`Question ${k}.`);
       log.add("agent_message", [{ kind: "text", role: "assistant", text: `Answer ${k}.` }]);
     }
     const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-    // (`earlier`'s reads: the read log's from the start, then the events before the first read's, from row 1)
-    const earlier = () => log.asked.filter((a) => (a.types && a.types.length === 0) || (a.after === 0 && !a.types));
+    // (an earlier turn's read: forward from it, before the first read whole -- step 36's `extend`)
+    const earlier = () => log.asked.filter((a) => a.before !== undefined && !a.types && a.turns === undefined);
     const fake = await start({ earlier: "asked" });
     let got = await view(fake);
     // (its latest turns at once; numbered from the session's start once its records and messages from it are read)
@@ -377,9 +380,10 @@ describe("Chat's backend's views of agents", () => {
     assert.deepEqual([t?.text, t?.replies.map((r) => r.text)], ["Question 0.", ["Answer 0."]]); // whole, its reply too
   });
 
-  it("shows a long session's latest turns before its records and messages from its start are read", async () => {
-    // a first read (nothing kept, or what was kept of another FORMAT: an update changed what is kept) -- its latest
-    // window drawn at once; numbered from the session's start once its records and its user's messages are read
+  it("numbers a first read's turns from the session's start before showing them (step 36)", async () => {
+    // a first read (nothing kept, or what was kept of another FORMAT: an update changed what is kept) -- its window a few
+    // turns, a short session's too: its view waits for its records and its user's messages from the start, so that a
+    // turn shown, or gone to by a link, is the session's turn n (it was drawn first as of its window alone)
     for (let k = 0; k < 40; k++) {
       log.user(`Question ${k}.`);
       log.add("agent_message", [{ kind: "text", role: "assistant", text: `Answer ${k}.` }]);
@@ -395,22 +399,17 @@ describe("Chat's backend's views of agents", () => {
       return held.then(() => log.page(a)); // (its records and messages from the start: held until let go)
     };
     const fake = await start();
-    const shown = await Promise.race([view(fake), sleep(3000).then(() => null)]);
-    if (!shown) release(); // (let go, so the backend ends)
-    assert.ok(shown, "its view shown while its records and messages from the start are being read");
-    const last = shown.turns[shown.turns.length - 1] as { text: string; replies: { text: string }[] };
-    assert.deepEqual([last.text, last.replies.map((r) => r.text)], ["Question 39.", ["Answer 39."]]);
+    const asked = view(fake);
+    const before = await Promise.race([asked, sleep(300).then(() => null)]);
+    assert.equal(before, null, "not shown as of its window alone");
     for (const until = Date.now() + 5000; !askedFromStart && Date.now() < until;) await sleep(10);
-    assert.equal(askedFromStart, 1, "read after it, once");
-    await sleep(100);
+    assert.equal(askedFromStart, 1, "its records and messages from the start read, once");
     assert.ok(!fs.existsSync(path.join(data, "chats", "g", `${AGENT}.json`)), "not kept as of its window alone");
     release();
-    let got = shown;
-    for (const until = Date.now() + 5000; got.turns_count !== 42 && Date.now() < until;) {
-      await sleep(10);
-      got = await view(fake);
-    }
+    const got = await asked;
     assert.equal(got.turns_count, 42);
+    const last = got.turns[got.turns.length - 1] as { text: string; replies: { text: string }[] };
+    assert.deepEqual([last.text, last.replies.map((r) => r.text)], ["Question 39.", ["Answer 39."]]);
     assert.equal((got.turns[got.turns.length - 1] as { n: number }).n, 41);
     const [status, early] = await fake.json(null, "GET", `chat/${AGENT}`, undefined, {
       query: { group: "g", from: "0", to: "2" },

@@ -87,6 +87,12 @@ export interface Agents {
   turnFiles(channel: string, start: number, options: TurnFilesOptions): Promise<unknown>;
   /** One file of a turn's files, its sources with their lines (AgentAPI's turn_file): {path, sources}. */
   turnFile(channel: string, start: number, path: string, options: TurnFilesOptions): Promise<unknown>;
+  /** What each of a run of turns did (AgentAPI's turn_counts): {counts: [{row, calls, replied}]}. */
+  turnCounts(
+    channel: string,
+    starts: number[],
+    options: { end?: number; left_out?: number[]; group?: string },
+  ): Promise<unknown>;
 }
 
 /** A turn's span but its start, as the agent layer's turn reads take it (turn-files.ts's TurnSpan), with the group and

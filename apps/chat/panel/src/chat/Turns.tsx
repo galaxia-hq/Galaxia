@@ -69,7 +69,8 @@ export function Turns({ talkRef, interrupting }: { talkRef: RefObject<HTMLDivEle
     opening = openingOf(feed);
   // the first turn drawn (the mount's, as the page drew it; the latest few until it has)
   const first = Math.min(folds.first ?? Math.max(0, turns.length - TURNS_SHOWN), last);
-  const answered = turns.filter((t) => (t.replies || []).length || t.calls).map((t) => t.n);
+  // (a turn held by its message alone, step 36: what it did counted -- `replied`, `calls`)
+  const answered = turns.filter((t) => (t.replies || []).length || t.calls || t.replied).map((t) => t.n);
   const foldsAt = answered.length < 2 ? 0 : answered[answered.length - 2]; // the turns before this one fold
   const placeOf = (t: TurnData): TurnPlace => {
     const latest = t.n === last && !opening;

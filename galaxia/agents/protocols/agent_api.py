@@ -1,4 +1,4 @@
-"""agent_api 10.25's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
+"""agent_api 10.26's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -22,7 +22,7 @@ from galaxia.utils import rpc
 from galaxia.agents.model.plain import Base, new_dict, new_list, plain, typed
 
 INTERFACE = "agent_api"
-VERSION = "10.25"
+VERSION = "10.26"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -2132,6 +2132,15 @@ class Handlers(Protocol):
         files are: {path, sources} -- sources null where the turn touched no such file."""
         ...
 
+    def turn_counts(self, agent: AgentId, *, group: str, starts: Sequence[int], end: Optional[int] = None,
+                    left_out: Optional[Sequence[int]] = None) -> Json:
+        """What each of a run of turns did, for Chat to show of a turn it holds by its message alone (a first read's
+        earlier turns: step 36's step 2): the turns from each row of `starts` to the next, the last to `end` (None: the
+        newest) -- {counts: [{row, calls, replied}]}, `calls` how many commands its calls made as Chat counts them (a
+        program's or a script's each one, a skill loaded one, a to-do list none), `replied` whether the agent said or
+        thought anything in it; `left_out` the rows the context leaves out."""
+        ...
+
     def event(self, row: int) -> Event:
         """One event of ag's log, by its row. NotFound: none. (Not served yet.)"""
         ...
@@ -2863,6 +2872,16 @@ class Client:
         files are: {path, sources} -- sources null where the turn touched no such file."""
         return typed(Json, self.rpc.call("turn_file", plain({"agent": agent, "group": group, "start": start, "next": next, "floor": floor, "late": late, "cwd": cwd, "left_out": left_out, "path": path}),
                                                       timeout=timeout))
+
+    def turn_counts(self, agent: AgentId, *, group: str, starts: Sequence[int], end: Optional[int] = None,
+                    left_out: Optional[Sequence[int]] = None, timeout: Optional[float] = None) -> Json:
+        """What each of a run of turns did, for Chat to show of a turn it holds by its message alone (a first read's
+        earlier turns: step 36's step 2): the turns from each row of `starts` to the next, the last to `end` (None: the
+        newest) -- {counts: [{row, calls, replied}]}, `calls` how many commands its calls made as Chat counts them (a
+        program's or a script's each one, a skill loaded one, a to-do list none), `replied` whether the agent said or
+        thought anything in it; `left_out` the rows the context leaves out."""
+        return typed(Json, self.rpc.call("turn_counts", plain({"agent": agent, "group": group, "starts": starts, "end": end, "left_out": left_out}),
+                                                        timeout=timeout))
 
     def transcript(self, agent: AgentId, *, group: str, after: Optional[int] = None, before: Optional[int] = None,
                    timeout: Optional[float] = None) -> Union[Transcript, Failed]:

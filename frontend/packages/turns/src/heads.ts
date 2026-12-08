@@ -401,6 +401,8 @@ export function pass(
           n._o = order.length;
           n.name = agents[from] ?? "";
           const start = spawned[from];
+          // (a turn held by its message alone may have started it, step 36: said so, under the turn it came in)
+          if (start === undefined && carry?.bare) n.earlier = true;
           if (start === undefined) (head.replies as Obj[]).push(n);
           else if (!start.given) {
             start.given = true;

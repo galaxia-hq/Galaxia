@@ -56,3 +56,41 @@ describe("an app's note as the agent worked", () => {
     );
   });
 });
+
+describe("a subagent's report, its start in a turn held by its message alone (step 36)", () => {
+  it("is said to be of a subagent started in an earlier turn, in the turn it came in; known, under its own", () => {
+    const report = {
+      kind: "note",
+      name: "agent",
+      said: { kind: "agent_report", detail: { from: "ab81", text: "Ran ls." } },
+    } as unknown as Part;
+    const evs = [
+      ev(10, "user_message", [{ kind: "text", role: "user", text: "and now?" } as Part]),
+      ev(11, "context", [report]),
+    ];
+    const bare = {
+      row: 10,
+      heads: [],
+      wentOn: [],
+      ats: [],
+      inOrder: true,
+      agents: {},
+      spawned: {},
+      skills: {},
+      used: [],
+      asked: [],
+      leftOut: [],
+      bare: true,
+    };
+    const held = pass({ stops: [], held: [], reports: {}, sent: [] }, evs, bare, true).turns;
+    assert.deepEqual(
+      held[0].replies.map((r) => [r.kind, r.earlier ?? false]),
+      [["report", true]],
+    );
+    const read = pass({ stops: [], held: [], reports: {}, sent: [] }, evs, { ...bare, bare: false }, true).turns;
+    assert.deepEqual(
+      read[0].replies.map((r) => [r.kind, r.earlier ?? false]),
+      [["report", false]],
+    );
+  });
+});

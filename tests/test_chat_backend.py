@@ -144,6 +144,7 @@ class LongSession(unittest.TestCase):
     def same(self, mode="follow", start=None, stop=None):
         want = self.fresh.view(self.conn, self.channel, None, 2e9, mode="fresh", start=start, stop=stop)
         got = self.backend.view(self.conn, self.channel, None, 2e9, mode=mode, start=start, stop=stop)
+        want, got = chat_backend.held(want, got)
         self.assertEqual(chat_backend.differences(want, got), [], f"{mode} [{start}:{stop}]")
         return got
 
@@ -158,6 +159,9 @@ class LongSession(unittest.TestCase):
             self.same(mode)
         for at in range(0, got["turns_count"], 37):                     # the earlier turns, by their numbers
             self.same("follow", at, at + 37)
+        for at in (0, got["turns_count"] // 2, got["turns_count"] - 15):  # one asked for: read forward from it (step 36)
+            seen = self.same("asked", at, at + 5)
+            self.assertFalse([t["n"] for t in seen["turns"] if t.get("bare")], at)
 
     def test_an_earlier_event_withdrawn_and_no_longer(self):
         self.grow(self.top)

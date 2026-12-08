@@ -21,6 +21,7 @@
 //     agents.events         a page of its events: AgentAPI's events (what Chat's backend makes its view of)
 //     agents.watch_events   its events as they are stored: AgentAPI's events from a cursor, woken by the hub
 //     agents.event_body     one body of an event, whole: AgentAPI's event_body
+//     agents.turn_counts    what each of a run of turns did: AgentAPI's turn_counts (Chat's turns held by their messages)
 //     agents.turn_files     a turn's files, without their lines, and its commands, or a part of them: AgentAPI's turn_files (Chat's
 //                           files panel); agents.turn_file, one file of them with its lines: AgentAPI's turn_file
 //     agents.now            what is its own now and not an event, as the home lists it: its record in overview/'s read
@@ -374,6 +375,18 @@ export class Pane {
     return { value: await this.agents.call("event_body", { agent: channel, row, path, group }) };
   }
 
+  /** What each of a run of turns did (AgentAPI's `turn_counts`): by the rows they begin at, the last to `end`. */
+  async turnCounts(c: CallContext, a: Row): Promise<unknown> {
+    const group = await this.groupOf(c, a);
+    return this.agents.call("turn_counts", {
+      agent: channelOf(a),
+      group,
+      starts: listOf(a.starts).map((r) => whole(r)),
+      end: wholeOrNone(a, "end"),
+      left_out: a.left_out === null || a.left_out === undefined ? null : listOf(a.left_out).map((r) => whole(r)),
+    });
+  }
+
   /** A turn's files and commands (AgentAPI's `turn_files`), or one file of them with its lines (`turn_file`): the turn
    * by its rows (start, next, floor, late, the rows the context leaves out), its paths read from `cwd`. */
   async turnFiles(c: CallContext, a: Row, file: boolean): Promise<unknown> {
@@ -417,6 +430,7 @@ export class Pane {
       "agents.event_body": (c, a) => this.eventBody(c, a),
       "agents.turn_files": (c, a) => this.turnFiles(c, a, false),
       "agents.turn_file": (c, a) => this.turnFiles(c, a, true),
+      "agents.turn_counts": (c, a) => this.turnCounts(c, a),
       "agents.now": (c, a) => this.views.now(c, a),
       "agents.image": (c, a) => this.image(c, a),
       "agents.history": async (c, a) => {

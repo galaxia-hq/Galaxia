@@ -281,6 +281,26 @@ class SystemAgents(parts.Part):
             "group": group,
         })
 
+    def turn_counts(
+        self,
+        channel: str,
+        starts: List[Any],
+        end: Optional[int] = None,
+        left_out: Optional[List[Any]] = None,
+        group: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """what each of a run of turns did, for Chat to show of a turn it holds by its message alone: the turns from
+        each row of `starts` to the next, the last to `end` (none: the newest) -- {counts: [{row, calls,
+        replied}]}, how many commands each one's calls made, and whether the agent said or thought anything in it
+        (AgentAPI's turn_counts) (capability `chat`)"""
+        return self._call("agents.turn_counts", {
+            "channel": channel,
+            "starts": starts,
+            "end": end,
+            "left_out": left_out,
+            "group": group,
+        })
+
     def now(self, channel: str, group: Optional[str] = None) -> Stream:
         """what is the agent's now and not an event, as the home lists it -- the record home.watch carries to the
         Sidebar, as AgentAPI's AgentNow: items {now} at once and each time it changes -- {agent, group, status

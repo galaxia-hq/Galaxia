@@ -8,6 +8,8 @@ the hook recorded them (2026-10-25) -- is not among them: the gap accepted in st
 
     turn_files(group, agent, start, ...)     `files` of the group's database (AgentAPI's turn_files)
     turn_file(group, agent, start, ..., path)  `file` of it (AgentAPI's turn_file)
+    turn_counts(group, agent, starts, end)   `counts` of it (AgentAPI's turn_counts): what each of a run of turns did,
+                                             {row, calls, replied} -- for the turns Chat holds by their messages alone
     files(conn, channel, span, cwd, part)    {files, commands, count}: every file the turn's calls touched, without its
                                              lines (each source's `blocks` left out, `created` said), and every call it
                                              made -- or the part of them Chat draws or opens (PARTS: the latest commands'
@@ -306,6 +308,8 @@ class _Pass:
         self.harness = events.agent_harness(conn, channel)
         self.rules = harnesses.get(kept_agents.harness_of(self.harness))
         self.rec = _Rec()
+        #: Its commands alone made, not its files (`counts`): no touch read.
+        self.counting = False
         #: Whether ag's hook records this channel's calls' touches (any of its own stored): else a call's named file
         self.hooked = conn.execute("SELECT 1 FROM events WHERE event_id >= 'file_touched:' AND event_id < 'file_touched;' "
                                    "AND ifnull(p_channel, '') = ? LIMIT 1", (channel,)).fetchone() is not None
@@ -516,7 +520,7 @@ class _Pass:
                 call = {k: v for k, v in q.items() if k not in ("calls", "files", "ran", "programs")}
                 items.append(("call", mine, (call, None if result is None else qr)))
         ids = [str(c["id"]) for _k, _m, (c, _r) in ((k, m, v) for k, m, v in items if k == "call") if c.get("id")]
-        touches = _touches(self.conn, self.channel, ids, path)
+        touches = {} if self.counting else _touches(self.conn, self.channel, ids, path)
         rec = self.rec
         for kind, mine, x in items:
             r = rec if mine else None
@@ -657,6 +661,8 @@ def _made(rec: _Rec, lines: bool) -> Dict[str, Any]:
 #: its commands `first` to `last` each by its line alone (`have` "line": what its folded row shows, no call input, no
 #: output, no files); "one" -- its command `index` whole; "files" -- its files alone.
 PARTS = ("all", "head", "lines", "one", "files")
+#: How many turns after a turn its calls' results are looked for, where they came after its end (turn-files.ts's).
+LATE_TURNS = 2
 #: The commands "head" gives by their lines: the turn's latest, as Chat shows them outside its "+" (laid.ts's
 #: LATEST_SHOWN), folded -- each whole once opened ("one").
 HEAD = 2
@@ -726,6 +732,42 @@ def files(conn: sqlite3.Connection, channel: str, span: Span, cwd: str, part: st
     if part == "files":
         return {"files": got["files"], "count": n}
     return {**got, "count": n}
+
+
+def counts(conn: sqlite3.Connection, channel: str, starts: Sequence[int], end: Optional[int],
+           left_out: FrozenSet[int] = frozenset()) -> List[Dict[str, Any]]:
+    """What each of a run of turns did, for Chat to show of a turn it holds by its message alone (a first read's
+    earlier turns, step 36's step 2): the turns from each row of `starts` to the next (the last to `end`; None: the
+    newest) -- each {row, calls, replied}: how many commands its calls made, as the pass counts them (its commands'
+    count: a program's or a script's each one, a skill loaded one, a to-do list none), and whether the agent said or
+    thought anything in it. Its commands made as `files` makes them, its files not read."""
+    out: List[Dict[str, Any]] = []
+    rows = list(starts)
+    p = _Pass(conn, channel, "")
+    p.counting = True
+    for i, start in enumerate(rows):
+        nxt = rows[i + 1] if i + 1 < len(rows) else end
+        late = rows[i + 1 + LATE_TURNS] if i + 1 + LATE_TURNS < len(rows) else end
+        p.rec = _Rec()
+        rec = p.run(Span(start, nxt, rows[i - 1] if i else 0, late, left_out), None)
+        said = conn.execute(
+            "SELECT 1 FROM events e JOIN event_types t ON t.event_type_id = e.event_type_id WHERE ifnull(e.p_channel, '') = ? "
+            "AND e.row_id >= ? AND (? IS NULL OR e.row_id < ?) AND t.name IN ('agent_message', 'agent_reasoning') LIMIT 1",
+            (channel, start, nxt, nxt)).fetchone() is not None
+        out.append({"row": start, "calls": len(rec.commands), "replied": said})
+    return out
+
+
+def turn_counts(group: GroupId, agent: str, starts: Sequence[int], end: Optional[int] = None,
+                left_out: Optional[Sequence[int]] = None) -> Dict[str, Any]:
+    """`counts` of the group's database, as `turn_files`: {counts}."""
+    conn = store.group_db(group)
+    if conn is None:
+        return {"counts": [{"row": r, "calls": 0, "replied": False} for r in starts]}
+    try:
+        return {"counts": counts(conn, agent, starts, end, frozenset(left_out or ()))}
+    finally:
+        conn.close()
 
 
 def file(conn: sqlite3.Connection, channel: str, span: Span, cwd: str, path: str) -> Dict[str, Any]:

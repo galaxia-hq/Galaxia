@@ -1091,6 +1091,14 @@
       "stream": false,
       "doc": "one file of a turn's files (agents.turn_files'), its sources each with its lines: {path, sources} -- sources null where the turn touched no such file (AgentAPI's turn_file)"
     },
+    "agents.turn_counts": {
+      "where": "both",
+      "params": {"channel": "string", "starts": "array", "end?": "integer", "left_out?": "array", "group?": "string"},
+      "returns": "object",
+      "capability": "chat",
+      "stream": false,
+      "doc": "what each of a run of turns did, for Chat to show of a turn it holds by its message alone: the turns from each row of `starts` to the next, the last to `end` (none: the newest) -- {counts: [{row, calls, replied}]}, how many commands each one's calls made, and whether the agent said or thought anything in it (AgentAPI's turn_counts)"
+    },
     "agents.now": {
       "where": "both",
       "params": {"channel": "string", "group?": "string"},

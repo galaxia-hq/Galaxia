@@ -11,12 +11,13 @@
 // message alone, with no turn before it, starting one: drawn as the user's, its message in a bubble with who it is from.
 // The agent's persistent messages (laid.ts) are whole where they came, in its place of "its last message"; folded
 // with their turn.
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { plural } from "@galaxia/ui/format";
 import { appSenderOf, bashOutput, Bubble, envelopeOf } from "./Bubble";
 import { useChat } from "./context";
 import { Pending, seenKey, useGrowing, waiting } from "./Pending";
 import { LATEST_SHOWN, laid } from "./laid";
+import { isBare, readTurn } from "./earlier";
 import { keepTurn } from "./pull";
 import { drawn, fromOther, LastCall, Reply } from "./Reply";
 import { cmdKind, msgKind, senderShown, useShown } from "./shown";
@@ -94,6 +95,11 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
   const env = envelopeOf(t.sender),
     other = !!env && !(env.from === "app" && host.appMessage(appSenderOf(env)).shape === "yours");
   const whole = folds.flips.has(t.n) ? folds.flips.get(t.n)! : atFirst;
+  // held by its message alone (a first read's earlier turns, step 36): read whole once it is shown so
+  const held = isBare(t);
+  useEffect(() => {
+    if (whole && held) void readTurn(feed.key, t.n);
+  }, [whole, held, feed.key, t.n]);
   // its files shown in the panel at the left (ChatMain.tsx draws it); its commands, fetched once shown among its replies
   const filesOn = folds.filesAt === t.n;
   const cmdsOn = shown.commands && whole && (t.calls || 0) > 0;
@@ -218,7 +224,10 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
       {more.map((m, i) => (
         <Bubble key={i} text={m.text} kind={m.kind} sender={m.sender} title="Sent while the agent was working" />
       ))}
-      {!whole ? null : (
+      {!whole ? null : held ? (
+        // held by its message alone (step 36: a first read's earlier turns): read once opened, how far said meanwhile
+        <div className="fl-minor fl-loading fl-reading">{readingWords(feed.view?.reading, t.n)}</div>
+      ) : (
         <>
           {lay.runs.map((run, k) => (
             <Fragment key={`run${k}`}>
@@ -253,4 +262,11 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
       )}
     </div>
   );
+}
+
+/** What an opened turn held by its message alone says while it is read (step 36): how far the read has come, where it
+ * reads more than a few turns (the backend's `reading`, of the turns from the one asked for on). */
+export function readingWords(r: { from: number; done: number; total: number } | null | undefined, n: number): string {
+  if (!r || r.from > n || r.total <= 8) return "Loading this turn…";
+  return `Loading this turn… ${plural(r.total, "turn")} to read, ${r.done} read`;
 }

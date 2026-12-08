@@ -212,7 +212,7 @@ calls go as JSON lines over `~/.ag/agent.sock`.
 | An agent's terminal | `open_terminal`, `type`, `resize`, `output` |
 | What agents ask of one another | `actors_list`, `actors_coordinators`, `actors_show`, `actors_who`, `actors_send`, `actors_new`, `actors_apps`, `actors_when`, `actors_watches`, `actors_unwatch`, `actors_wait`, `actors_close`; the platform's alone, `actors_reach`, `actors_find` -- an agent's galaxia actors, straight to the agent service, each answered as its asker (step 22.4b: actors_op gone) |
 | Organization | `make_group`, `rename_group`, `merge_groups`, `split_group`, `move`; `set_scope`, `scopes`, `covering`, `set_role`. A coordinator is `start` with `role="coordinator"`, then whom it coordinates `set_scope` (step 19b, phase 4: the list's folders are the platform's); a running agent made one, or ordinary again, `set_role` (step 26). |
-| History | `events`, `event_body`, `event`, `transcript`, `read`, `group_events`, `tasks`, `find`, `picked_events`, `turn_files`, `turn_file`, `image`, `build`, `complete`, `save_for_harness` |
+| History | `events`, `event_body`, `event`, `transcript`, `read`, `group_events`, `tasks`, `find`, `picked_events`, `turn_files`, `turn_file`, `turn_counts`, `image`, `build`, `complete`, `save_for_harness` |
 | Apps' events | `app_events` |
 | Settings, identity | `config`, `set_model`, `set_defaults`, `save_config`, `whoami`, `contribute` |
 | Feeds | `changes(since)`, `new_events(after)`, `output(terminal)` |
@@ -282,7 +282,7 @@ step; "now" what changed.
 | `insert` | group, events: [dict]; agent, properties, types: [`EventTypeSpec`] | `v` | yes | gone, step 19: the platform writes apps' events to the log service itself, after its capability check (application_layer/server/events_log.py); before, types as AgentAPI's own `EventTypeSpec` (a name, its `PropertySpec`s: plain data), of which ag makes its EventTypes; the application made ag's types of the manifest's before, importing ag. Step 13b: written with ag's own code in the agent layer's process (`log/writer.py`), not `ag home insert` |
 | `app_events` | group, types; after, agent, agents, properties, limit | [`Event`] | yes | |
 | `events`, `event_body`, `agent_now` | agent, group; after, before, types, skip, turns, limit, preview, stored, reads_after -- or a row and a path | `EventPage`, a value, `AgentNow` | new | step 11b: an agent's events from a cursor, one body of one whole, and what is its own beside them as the home lists it ("Step 11b: the plan") |
-| `turn_files`, `turn_file` | agent, group, start; next, floor, late, left_out, cwd -- and a path | dict | new | step 36: a turn's files and commands as Chat's files panel shows them, read next to the data from ag's hook's touches of its calls -- the list without any file's lines, one file whole as it is opened ("Step 36") |
+| `turn_files`, `turn_file`, `turn_counts` | agent, group, start; next, floor, late, left_out, cwd, part -- a path; or starts, end | dict | new | step 36: a turn's files and commands as Chat's files panel shows them, read next to the data from ag's hook's touches of its calls -- the list without any file's lines, one file whole as it is opened ("Step 36") |
 | `config`, `set_defaults`, `save_config` | the file's text and version, or defaults | dict | yes | |
 | `set_model` | model; api_base, key_env | `ModelSet` | yes | |
 | `sessions`, `session` | (agent) | [dict], dict: a session's row | yes | |
@@ -13792,6 +13792,50 @@ moment before reads none of it again. Measured on the copy (load average ~29, th
 -- (all of it: 0.95-1.06 s, 5.3 MB); again 7 ms; "+" over the whole turn 17 ms, 290 KB; a command opened 2 ms, 3 KB; the
 file list 39 ms, 808 KB. The first read of a turn still costs its pass (0.9 s here): a head read apart from it, of the
 calls alone, would have to number the commands exactly as the pass does (programs' calls, skills loaded) -- not done.
+
+**What the user waits for** (headless Chromium on the copy, its own platform; each round cold: the agent service and
+Chat's backend started again, Chat's kept views of making_ag removed; a click on the agent's row in the Sidebar to its
+latest turn drawn, nothing in it loading; load average 17-37 throughout, other agents' test runs): 358fffcc (turn 110)
+before part 2 (d3253436) 8.4 / 6.1 / 5.8 s, after (d167b91b) 19.1 / 7.0 / 3.7 s; ea51537e (turn 11) 8.1 / 5.1 / 5.1 s,
+6.4 / 4.9 / 4.5 s; bfa7e4ca (turn 113, 464 commands) 30.3 / 14.7 / 10.1 s, 47.2 / 8.0 / 12.4 s -- the same, within the
+noise. Read alone, the conversation's first read (chat/<agent>, its events through the agent service and the view made
+of them) took 2.6-15 s, the files head 0.03-0.8 s (the coordinator's 1.8-4 s, most of it its 3-4 MB of turns): the
+wait is the conversation's first read -- step 2's.
+
+**Open items.** The page's first draw of the Sidebar's list, as the page opens on that copy: 2.5-48 s over six rounds
+(load average 17-37; one of 6.7 s at 17, one of 48 s at 35) -- not Chat's; for the test and load work.
+
+**Step 2a, as built: the conversation's first read, what Chat draws whole.** A first read (@galaxia/turns' agent.ts
+`window`) reads its latest turns till they hold the latest WHOLE (2) the agent answered -- said, thought or called in --
+beside the window's first (which a held message or a note ahead could make part of the one before): what Chat draws
+whole at first (Turns.tsx's `foldsAt`: every turn before the second-to-last answered one folded). It read the latest
+WINDOW + MORE_TURNS (24) before. The turns before are held by their messages alone (a bare carry, as before), no gap read
+to make them 24; the session's records and user's messages from its start are read as before (`fromStart`), and the first
+view waits for them -- its turns numbered from the session's start before any is shown (a short session's window is a
+few turns too: a link to turn n must land on turn n). Each turn held so is said so (`bare`), and what it did is counted
+by the agent layer (AgentAPI 10.26's `turn_counts`: turn_files.py's `counts`, the files pass's commands without their
+touches -- its calls as Chat counts them, a program's or a script's each one, a skill loaded one, a to-do list none --
+and `replied`, whether it said or thought anything), the view's latest WINDOW turns' asked for once a view is made
+(keep.ts's `#count`) and drawn with them (`calls`, `replied`: the mini card's "N commands", Turns.tsx's `answered`). The
+earlier turns are no longer read in the background (ChatsOptions' `earlier` "asked" by default): a turn held so is read
+once asked for (a fold opened, the reader come to it, a link into it) -- forward from it to the first turn read whole, as
+a pass reads (AgentView's `extend`, keep.ts's `#extended`), STEP_TURNS (8) back at a time, each step taken in, kept and
+shown as it comes, how far the read has come said in the view (`reading`: Chat's "Loading this turn… N turns to read, M
+read"). Opening 358fffcc's first turn reads its whole session so: 39,295 events, 64 MB, 7.6 s in the agent layer alone.
+The Editor's `changes` still reads every earlier turn where it is asked (rare). FORMAT 10 -> 11.
+
+Ways into a turn, each reading a turn held so before going to it: an html artifact's link (registry.ts's toLivePage, by
+pull.ts's `showTurn`: it waits for the turn's read, never landing on its place before -- tested), a turn picked (its
+files: files-view.ts's setFilesTurn, the minimized card's "open at this turn", a turn's files button -- the turn opened
+reads itself, Turn.tsx), the reader scrolling up (earlier.ts's pages: `chat/<agent>?from=&to=`, read forward as above),
+the minimized card's earlier turn opened (card.ts's fetchTurn). An ag://actors/<id> link (the Sidebar, notices, other
+apps, an agent's message) opens the latest turn: no turn of its own. History reads the log itself (its search the
+server's). Chat has no search of its own: the browser's find reads what is drawn, as before (an earlier turn folded drew
+its message alone already).
+
+Known limit: a turn held so shows its message and what it did counted, not what it said -- never something it did not do.
+A subagent's report whose start was in a turn not read yet shows in the turn it came in, said to be of "a subagent started
+in an earlier turn" (heads.ts's `earlier`), its name once that turn is read (then under it, as a read whole shows it).
 
 **Next in this series.** The readings Chat no longer asks for (`events`' `cwd` and `calls`: each call's `files`, each
 touch's `reading`) removed from the agent layer and AgentAPI, as the series' last commit. Then step 2: the

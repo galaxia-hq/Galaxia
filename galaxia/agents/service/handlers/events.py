@@ -6,6 +6,7 @@ backend does, where the agent layer makes no conversation of them.
     event_body(agent, row, path)   one body of an event, whole: what a page's preview cut (events.event_body)
     turn_files(agent, start, ...)  a turn's files, without their lines, and its commands, or a part of them (turn_files.turn_files)
     turn_file(agent, start, ..., path)   one file of them, its sources with their lines (turn_files.turn_file)
+    turn_counts(agent, starts, ...)  what each of a run of turns did: {counts} (turn_files.turn_counts)
     agent_now(agent, group=)       its record as the home lists it, read for it alone, as an AgentNow: the status the
                                    Sidebar shows, the runtime's queue and terminal (the view's status.agent_now)
 """
@@ -51,6 +52,11 @@ class EventsCalls:
                   path: str) -> Any:
         """One file of a turn's files, its sources each with its lines (the view's turn_files.turn_file)."""
         return self.parts.knowledge.turn_file(group, agent, start, next, floor, late, cwd, left_out, path)
+
+    def turn_counts(self, agent: AgentId, *, group: GroupId, starts: Sequence[int], end: Optional[int] = None,
+                    left_out: Optional[Sequence[int]] = None) -> Any:
+        """What each of a run of turns did (the view's turn_files.turn_counts): {counts: [{row, calls, replied}]}."""
+        return self.parts.knowledge.turn_counts(group, agent, starts, end, left_out)
 
     def agent_now(self, agent: AgentId, *, group: GroupId) -> AgentNow:
         """What is the agent's own now beside its events (the view's status.agent_now)."""

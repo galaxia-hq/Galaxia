@@ -98,7 +98,13 @@ function Noted({ r, id }: { r: ReplyData; id: string }) {
     <details className={`fl-reply noted ${r.kind}`} id={id}>
       <summary title={peer ? "Show or fold the message" : "Show or fold the report"}>
         <span className="dot">●</span>
-        <span className="lbl">{peer && r.name ? `Message from ${r.name}:` : NOTED[r.kind]}</span>
+        <span className="lbl">
+          {peer && r.name
+            ? `Message from ${r.name}:`
+            : r.earlier
+              ? "Report of a subagent started in an earlier turn:" // (that turn not read yet: step 36)
+              : NOTED[r.kind]}
+        </span>
         <span className="first">{firstLine(peer ? r.text : r.name || r.text, 200)}</span>
       </summary>
       {r.text ? <Markdown text={r.text} breaks /> : <div className="fl-none">Empty.</div>}

@@ -92,11 +92,17 @@ class InAPlatformTest(HomeBase):
         import chat_backend
         for channel in ("c1", "c2"):
             with self.subTest(channel):
-                status, got, _ = self.d.app_ask("chat", None, "GET", f"chat/{channel}?group=g")
-                self.assertEqual(status, 200, got)
                 want = chat_backend.of("g", channel, None)
                 self.assertTrue(want["turns"])
-                self.assertEqual(chat_backend.differences(want, got), [])
+                until = time.time() + 10
+                while True:      # (its earlier turns by their messages, what each did counted a moment after: step 36)
+                    status, got, _ = self.d.app_ask("chat", None, "GET", f"chat/{channel}?group=g")
+                    self.assertEqual(status, 200, got)
+                    diff = chat_backend.differences(*chat_backend.held(want, got))
+                    if not diff or time.time() > until:
+                        break
+                    time.sleep(0.2)
+                self.assertEqual(diff, [])
         status, got, _ = self.d.app_ask("chat", None, "GET", "chat/c2?group=g&from=0&to=1")
         self.assertEqual((status, got["turns_from"], [t["n"] for t in got["turns"]]), (200, 0, [0]))
         self.assertEqual(self.d.app_ask("chat", None, "GET", "chat/c2")[0], 400)          # whose group?

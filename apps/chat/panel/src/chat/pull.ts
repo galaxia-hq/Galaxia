@@ -3,7 +3,7 @@
 // and the earlier turns pulled in as the reader scrolls up past the top -- what they look at kept in place by
 // react-virtuoso, the turns put before its first (Turns.tsx's firstItemIndex).
 import { flushSync } from "react-dom";
-import { fetchEarlier, missing } from "./earlier";
+import { fetchEarlier, isBare, missing, readTurn } from "./earlier";
 import { placed, toTurnIn } from "./follow";
 import { TURNS_MORE, TURNS_SHOWN, foldsOf, shownOf } from "./store";
 import type { ChatFeed } from "./types";
@@ -77,6 +77,8 @@ export async function showTurn(key: string, n: number, all = false): Promise<HTM
     flushSync(() => folds.getState().setFirst(n));
   }
   flushSync(() => folds.getState().showWhole(n, all));
+  // held by its message alone (step 36): read whole first -- what is gone to is in what it did
+  if (isBare(turnsOf(feed)[n])) await readTurn(key, n);
   let brought = false;
   return until(() => {
     const talk = talkNow(key),
@@ -86,7 +88,8 @@ export async function showTurn(key: string, n: number, all = false): Promise<HTM
       brought = true;
       toTurnIn(talk, n);
     }
-    return turn?.classList.contains("fl-turn") ? turn : null; // (not its place while it loads: Turns.tsx's Fetching)
+    // (not its place while it loads: Turns.tsx's Fetching; nor the turn while it is read: Turn.tsx's `held`)
+    return turn?.classList.contains("fl-turn") && !turn.querySelector(".fl-reading") ? turn : null;
   });
 }
 

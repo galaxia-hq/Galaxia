@@ -10,6 +10,7 @@ import { create } from "zustand";
 import { inkOf } from "@galaxia/ui/stage/model";
 import type { GalaxiaPopup } from "@galaxia/kit/galaxia";
 import { galaxia } from "../../core/features";
+import { isBare, readTurn } from "../earlier";
 import { filesClient, keptFiles, loadFiles, wantLine, wantWhole, type FilesOf } from "../files";
 import { harnessName } from "../harnesses";
 import { P, paneActor, type Pane } from "../link";
@@ -206,8 +207,10 @@ function drawn(p: Pane, a: KeyedActor): void {
   });
 }
 
-/** An earlier turn's commands fetched, once: the card drawn again once they come. */
+/** An earlier turn's commands fetched, once: the card drawn again once they come -- and, held by its message alone
+ * (step 36), the turn read whole, its messages among them. */
 function fetchTurn(p: Pane, a: KeyedActor, t: Turn, k: string): void {
+  if (isBare(t)) void readTurn(P().paneKey(p) || "", t.n);
   if (fetched.has(k)) return;
   const which: FilesOf = { gatherer: p.g!, channel: p.c!, turn: t.n, row: t.row_id ?? null, cwd: cwdOf(a) };
   fetched.set(

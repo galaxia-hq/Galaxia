@@ -148,6 +148,10 @@ class Backend:
                         value = page(conn, channel, m["args"] or {})
                     elif m["call"] in ("turn_files", "turn_file"):
                         value = turn_read(conn, channel, m["call"], m["args"] or {})
+                    elif m["call"] == "turn_counts":
+                        a = m["args"] or {}
+                        value = {"counts": [] if conn is None else turn_files.counts(
+                            conn, channel, [int(r) for r in a["starts"]], a.get("end"), frozenset(a.get("left_out") or ()))}
                     else:
                         value = events.body(conn, channel, int(m["args"]["row"]), list(m["args"]["path"]))
                     self._send({"answer": m["ask"], "value": value})
@@ -236,6 +240,24 @@ def differences(want: dict, got: dict, own=OWN) -> List[str]:
     out: List[str] = []
     _strict(a, b, "", out)
     return out
+
+
+#: What a turn held by its message alone shows (a first read's earlier turns, step 36's step 2): its message, and what
+#: the agent layer counted of it -- the rest once it is read.
+HELD = ("n", "row_id", "at", "text", "kind", "sender", "more", "calls")
+
+
+def held(want: dict, got: dict) -> tuple:
+    """`want` and `got`, each turn `got` holds by its message alone (`bare`) compared by what it shows (HELD) -- the
+    agent layer's count of its commands the same as the turn's read whole; whether it said anything, too."""
+    w, g = dict(want), dict(got)
+    w["turns"], g["turns"] = list(want.get("turns") or []), list(got.get("turns") or [])
+    for i, t in enumerate(g["turns"]):
+        if t.get("bare") and i < len(w["turns"]):
+            whole = w["turns"][i]
+            w["turns"][i] = {**{k: whole.get(k) for k in HELD}, "said": bool(whole.get("replies"))}
+            g["turns"][i] = {**{k: t.get(k) for k in HELD}, "said": bool(t.get("replied"))}
+    return w, g
 
 
 #: What a turn's files are compared by (files.py's `files` beside the backend's): its turn, files, commands, home.

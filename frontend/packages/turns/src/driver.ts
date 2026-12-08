@@ -8,6 +8,7 @@
 //           "fresh"     a first read, its earlier turns read
 //           "restart"   as "follow", what was kept written out and read back first (as Chat's data folder keeps it)
 //           "back"      as "restart", its earlier turns not read again: the view a restart shows first
+//           "asked"     a first read, the turns from `from` on read as Chat's backend reads one asked for (step 36)
 //         {id, op: "forget", agent}                                       nothing kept of it any more
 //         {id, op: "turns", agent}                                        its kept carry's state: {carried, conv, bare}
 //         {id, op: "steps", tail, step}                                   what is kept moved on by these (heads.ts)
@@ -17,7 +18,7 @@
 //         {id, op: "files", agent, turn?, cwd, path?}                     a turn's files (keep.ts's `files`), its
 //                                                                         view read on first: {turn, files, commands, home}
 //                                                                         -- `path`: that file whole too (`file`)
-//   out:  {ask, call: "events" | "body" | "turn_files" | "turn_file", args}   a page, a body, a turn's files or one file
+//   out:  {ask, call: "events" | "body" | "turn_files" | "turn_file" | "turn_counts", args}   a page, a body, a turn's files or one file
 //                                                of them (the agent layer's turn reads), which the other side answers
 //                                                {answer, value | error}
 //         {id, value} | {id, error}              a request's answer -- a view's with `_took` (ms): {ready (read in),
@@ -29,7 +30,8 @@ import { createInterface } from "node:readline";
 import { AgentView } from "./agent.ts";
 import { steps } from "./heads.ts";
 import { fileChanges, spanOf, type TurnSpan } from "./turn-files.ts";
-import { windowed } from "./chat.ts";
+import { WINDOW, windowed } from "./chat.ts";
+import { contextOf } from "./pass-input.ts";
 import { commandsFirst } from "./work.ts";
 import os from "node:os";
 import type { AgentNow, Obj, Page, PageAsk, Source } from "./types.ts";
@@ -132,7 +134,7 @@ async function handle(m: Obj): Promise<unknown> {
     return { ...turns, turn: got.plan.pick, files: made.files, commands: made.commands, home: os.homedir() };
   }
   const mode = String(m.mode || "follow");
-  let v = mode === "first" || mode === "fresh" ? undefined : views.get(agent);
+  let v = mode === "first" || mode === "fresh" || mode === "asked" ? undefined : views.get(agent);
   if (v && (mode === "restart" || mode === "back"))
     v = AgentView.fromJSON(JSON.parse(JSON.stringify(v.toJSON())) as Obj) || undefined;
   if (!v) v = new AgentView(agent);
@@ -142,6 +144,19 @@ async function handle(m: Obj): Promise<unknown> {
   const t = performance.now();
   await v.ready(source);
   const ready = performance.now() - t;
+  // what each turn held by its message alone did, counted by the agent layer (keep.ts's #count)
+  const want = v.countsWanted(WINDOW);
+  if (want) {
+    const leftOut = [...contextOf(v.store).leftOut].sort((a, b) => a - b);
+    const got = (await ask_("turn_counts", { ...want, left_out: leftOut })) as Obj;
+    v.takeCounts((got.counts as { row: number; calls: number; replied: boolean }[]) || []);
+  }
+  if (mode === "asked" && ask.from !== undefined && ask.from !== null && v.bare) {
+    // the turns from `from` on read as Chat's backend reads them asked for (keep.ts's #extended): forward to the first
+    // read whole, those before still by their messages
+    const head = v.carry!.heads[Math.max(0, Math.trunc(ask.from))];
+    if (head && head.row_id !== null) v.takeExtended(await v.extend(source, head.row_id));
+  }
   let view = await v.viewOf(source, ask);
   const shown = performance.now() - t;
   if (mode !== "first" && mode !== "back" && (v.bare || v.partial)) {

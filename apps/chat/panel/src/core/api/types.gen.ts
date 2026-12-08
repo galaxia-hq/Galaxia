@@ -1438,6 +1438,8 @@ export interface components {
       turns: components["schemas"]["Turn"][];
       turns_from?: number;
       turns_count?: number;
+      /** @description an earlier turn asked for being read (step 36): the turn, how many turns the read has come back over, of how many */
+      reading?: { from: number; done: number; total: number } | null;
       opening: components["schemas"]["Opening"] | null;
       current: components["schemas"]["Current"];
       waiting: components["schemas"]["Waits"][];
@@ -2219,6 +2221,8 @@ export interface components {
       name?: string | null;
       /** @description a subagent's (kind "subagent": an actor its turn started): the actor's id */
       id?: string;
+      /** @description a report's (kind "report") whose subagent a turn not read yet started (step 36): said so */
+      earlier?: boolean;
       /** @description an artifact's (kind "artifact": a page it published, its card where its call came back) */
       artifact?: components["schemas"]["Artifact"];
       /** @description (step 30) an app's note given as the agent worked (kind "app_note"), or another agent's message or a
@@ -2647,6 +2651,10 @@ export interface components {
     Turn: {
       n: number;
       row_id: number | null;
+      /** @description held by its message alone (a first read's earlier turns, step 36): what it did read once asked for --
+       *     `calls` and `replied` counted meanwhile */
+      bare?: boolean;
+      replied?: boolean;
       at: number | null;
       /** @description its last event's time */
       end: number | null;

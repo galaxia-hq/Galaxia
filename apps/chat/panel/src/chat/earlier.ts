@@ -96,6 +96,35 @@ export function fetchEarlier(actor: string, from: number, to: number): Promise<v
   return got;
 }
 
+const reads = new Map<string, Promise<void>>();
+/** Turn `n` of the actor's conversation, held by its message alone (`bare`: a first read's earlier turns, step 36),
+ * read whole: asked of Chat's backend as an earlier page is (`chat/<agent>?from=n&to=n+1`), which reads it and the turns
+ * after it, its view saying how far it has come (`reading`) as it does -- the turns it gives kept, as fetchEarlier's.
+ * Settled once read, or the ask failed (asked again as the turn is drawn again). */
+export function readTurn(actor: string, n: number): Promise<void> {
+  const id = `${actor}\u0000${n}`,
+    now = reads.get(id);
+  if (now) return now;
+  const { group, id: channel } = parse(actor);
+  const got = galaxia
+    .request(`chat/${encodeURIComponent(channel)}`, undefined, { query: { group, from: n, to: n + 1 } })
+    .then((answer) => {
+      const a = answer as { turns?: Turn[]; turns_from?: number };
+      const at = a.turns_from ?? n;
+      const into = kept.get(actor) ?? new Map<number, Turn>();
+      (a.turns ?? []).forEach((t, i) => into.set(at + i, t));
+      kept.set(actor, into);
+      cameTo(actor);
+    })
+    .catch(() => {})
+    .finally(() => reads.delete(id));
+  reads.set(id, got);
+  return got;
+}
+
+/** Whether turn `t` is held by its message alone (step 36): what it did read once asked for (`readTurn`). */
+export const isBare = (t: Turn | null | undefined): boolean => !!t && t.bare === true;
+
 /** The earlier turns kept, forgotten: an actor's (its conversation read again from the start), or every one's (tests). */
 export function forgetEarlier(actor?: string): void {
   if (actor === undefined) kept.clear();
