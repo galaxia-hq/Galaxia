@@ -2,13 +2,14 @@
 // persistent messages, progress updates, untyped), its thoughts, its commands (and which kinds of them) -- each switch
 // with kinds a list of them opened by the caret beside it, its box ticked while every kind shows, partly while some do,
 // not while none does -- the messages to and from other agents, the notices of apps and watches -- each a box ticked or
-// not (shown.ts); and every turn folded or shown whole at once ("Collapse all", "Expand all": store.ts, two icons).
+// not (shown.ts), in the page's own greys; and, beside them, every turn folded or shown whole at once ("Collapse all",
+// "Expand all": store.ts), two icons shown while the pointer is on the bar.
 // In the pane's head, left of the switch between the views (Controls.tsx's ChatTools), shown at all times; with a panel
 // open above the panes, the head hidden, a row on top of the conversation instead, the head's own controls at its other
 // end as small icons (`acts`: PaneActs.tsx), its room the chat's.
 // The switches on one line, never two: where they don't fit (the room left beside the view's switch or the head's icons,
 // a narrow pane), folded into one button, "Show" and the marks of those on, that opens them as a list (ShownMenu; the CSS
-// picks which shows, by the room the switches have: container "shown").
+// picks which shows, by the room the switches and the two icons have: container "shown").
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { StrokeIcon } from "@galaxia/ui/Icon";
 import { CMD_KINDS, MSG_KINDS, SHOWN, useShown, type ShownState, type Shown } from "./shown";
@@ -82,7 +83,6 @@ export function Tools({ actor, acts = null }: { actor: string; acts?: ReactNode 
     >
       <span className="fl-shown-at">
         <span className="fl-shown" role="group" aria-label="Show">
-          <span className="lbl">Show</span>
           {SHOWN.map(([k, words, what]) => {
             const t = ticks(k, st),
               of = kindsOf(k, st);
@@ -99,33 +99,29 @@ export function Tools({ actor, acts = null }: { actor: string; acts?: ReactNode 
           })}
         </span>
         <ShownMenu />
-      </span>
-      <span className="fl-alls">
-        <button
-          type="button"
-          className="fl-all"
-          data-all="collapsed"
-          title="Collapse all: every earlier turn folded to your message"
-          aria-label="Collapse all"
-          onClick={() => folds().collapseAll()}
-        >
-          <StrokeIcon d={COLLAPSE} size={14} />
-          <span className="w">Collapse all</span>
-        </button>
-        <span className="sep" aria-hidden="true">
-          ·
+        {/* every turn folded, or shown whole: two icons beside the switches, shown on the bar's hover */}
+        <span className="fl-alls">
+          <button
+            type="button"
+            className="fl-all"
+            data-all="collapsed"
+            title="Collapse all: every earlier turn folded to your message"
+            aria-label="Collapse all"
+            onClick={() => folds().collapseAll()}
+          >
+            <StrokeIcon d={COLLAPSE} size={14} />
+          </button>
+          <button
+            type="button"
+            className="fl-all"
+            data-all="expanded"
+            title="Expand all: every turn shown whole, with all its messages"
+            aria-label="Expand all"
+            onClick={() => folds().expandAll()}
+          >
+            <StrokeIcon d={EXPAND} size={14} />
+          </button>
         </span>
-        <button
-          type="button"
-          className="fl-all"
-          data-all="expanded"
-          title="Expand all: every turn shown whole, with all its messages"
-          aria-label="Expand all"
-          onClick={() => folds().expandAll()}
-        >
-          <StrokeIcon d={EXPAND} size={14} />
-          <span className="w">Expand all</span>
-        </button>
       </span>
       {acts}
     </div>

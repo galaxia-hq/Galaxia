@@ -182,11 +182,11 @@
   filter: drop-shadow(0 0 .6px var(--buddy-edge, rgba(0, 0, 0, .45))); }
 .files .fl-reply > summary .first { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .files .fl-reply > summary:hover .first { color: var(--ink); }
-/* each kind of line its colour -- the switch on top that shows it in the same (Tools.tsx) -- and none of them blue on
+/* each kind of line its colour, and none of them blue on
    hover: the agent's messages red-orange, its thoughts a violet ring, its commands green (failed red, running amber,
    by how they went), other agents' pink, notices an amber square. Shapes and their words ("Thought:", "Ran:", "Actor
    message:") tell them apart where colours don't. */
-.files, .chat-tools { --k-msg: var(--s2); --k-th: var(--s7); --k-cmd: var(--good); --k-agent: var(--s5); --k-notice: var(--s4); }
+.files { --k-msg: var(--s2); --k-th: var(--s7); --k-cmd: var(--good); --k-agent: var(--s5); --k-notice: var(--s4); }
 .files .fl-reply:not(.thought, .call, .noted, .actor-msg) > summary .dot { color: var(--k-msg); }
 .files .fl-reply.thought > summary .dot { color: transparent; -webkit-text-stroke: 1.3px var(--k-th); }
 .files .fl-reply.noted > summary .dot { color: var(--k-agent); }
@@ -695,7 +695,7 @@ svg.stage.arriving { transform-origin: 30% 90%; animation: w-arrive .55s cubic-b
   height: calc(64 / 82 * 100%); }
 .stage-box > svg.s-think:not(.retry) + .buddy { display: block; }
 .stage-box > .buddy.f-glow { z-index: -1; }
-/* the bar of what each turn shows (Tools.tsx): the switches, "Collapse all" and "Expand all" -- in the pane's head (in
+/* the bar of what each turn shows (Tools.tsx): the switches, then "Collapse all" and "Expand all" -- in the pane's head (in
    .chat-tools: Controls.tsx), left of the view's switch, taking the room there; split, on a line of its own under the
    head's (frame/panes.css). With a panel open above the panes, the head hidden: on top of the conversation (.with-acts),
    the head's icons at its other end (PaneActs). Shown at all times; over the conversation (z-index), its lists too --
@@ -707,39 +707,33 @@ svg.stage.arriving { transform-origin: 30% 90%; animation: w-arrive .55s cubic-b
 .chat-tools:has(> .fl-tools) { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; }
 .chat-tools > .fl-tools { flex: 1 1 0; }
 /* the switches on one line, or, where they don't fit, folded into one button that lists them (.fl-shown-menu) -- by the
-   room they have (container "shown": the bar's but what Collapse/Expand all and the head's icons take) */
+   room they and Collapse/Expand all have (container "shown": the bar's but what the head's icons take) */
 :is(.files, .chat-tools) .fl-shown-at { flex: 1 1 0; min-width: 0; display: flex; align-items: center; container: shown / inline-size; }
 :is(.files, .chat-tools) .fl-shown { display: inline-flex; align-items: center; flex-wrap: nowrap; gap: 2px 4px; min-width: 0; }
 :is(.files, .chat-tools) .fl-shown-menu { display: none; position: relative; }
-/* (the switches on one line: 49.1em, their words at the bar's size) */
-@container shown (max-width: 50em) { :is(.files, .chat-tools) .fl-shown { display: none; }
+/* (the switches and the two icons on one line: 51.8em, their words at the bar's size) */
+@container shown (max-width: 52em) { :is(.files, .chat-tools) .fl-shown { display: none; }
   :is(.files, .chat-tools) .fl-shown-menu { display: inline-flex; } }
 :is(.files, .chat-tools) .fl-shown-btn { display: inline-flex; align-items: center; gap: 5px; height: 24px; margin: 0; padding: 0 4px 0 6px;
   font: inherit; color: var(--ink-2); background: none; border: 0; border-radius: 6px; cursor: pointer; white-space: nowrap; }
 :is(.files, .chat-tools) .fl-shown-btn > .lbl { color: var(--muted); }
-:is(.files, .chat-tools) .fl-shown-btn > .m { display: inline-flex; color: var(--k); }
+:is(.files, .chat-tools) .fl-shown-btn > .m { display: inline-flex; color: var(--ink-2); }
 :is(.files, .chat-tools) .fl-shown-btn > svg { color: var(--muted); }
 :is(.files, .chat-tools) .fl-shown-btn:hover, :is(.files, .chat-tools) .fl-shown-btn[aria-expanded="true"] { background: var(--wash); color: var(--ink); }
 :is(.files, .chat-tools) .fl-shown-pop { left: 0; width: max-content; min-width: 190px; }   /* (wider than its button) */
-:is(.files, .chat-tools) .fl-kind.fl-show-item input { accent-color: var(--k, var(--s1)); }
-:is(.files, .chat-tools) .fl-show-item > svg { flex: none; color: var(--k); }
+:is(.files, .chat-tools) .fl-show-item > svg { flex: none; }
 :is(.files, .chat-tools) .fl-show-item:has(input:not(:checked)) { color: var(--muted); }
 :is(.files, .chat-tools) .fl-show-item:has(input:not(:checked)) > svg { opacity: .55; }
 :is(.files, .chat-tools) .fl-show-kinds { display: flex; flex-direction: column; padding-left: 21px; }
 :is(.files, .chat-tools) .fl-show-kinds .fl-kind { padding-top: 2px; padding-bottom: 2px; }
-:is(.files, .chat-tools) .fl-shown > .lbl { color: var(--muted); margin-right: 2px; }
-/* each switch a box ticked or not, its mark and its name: dimmer while off */
+/* each switch a box ticked or not, its mark and its name, in the page's greys (the lines' colours are the lines'):
+   dimmer while off */
 :is(.files, .chat-tools) .fl-show-at { position: relative; display: inline-flex; align-items: center; }
 :is(.files, .chat-tools) .fl-show { display: inline-flex; align-items: center; gap: 5px; padding: 2px 5px; border-radius: 6px; color: var(--ink-2);
   line-height: 18px; white-space: nowrap; cursor: pointer; user-select: none; }
 :is(.files, .chat-tools) .fl-show:hover { background: var(--wash); color: var(--ink); }
-:is(.files, .chat-tools) .fl-show input { margin: 0; width: 13px; height: 13px; accent-color: var(--k, var(--s1)); cursor: pointer; }
-:is(.files, .chat-tools) .fl-tools :is([data-shown="messages"], [data-mark="messages"]) { --k: var(--k-msg); }
-:is(.files, .chat-tools) .fl-tools :is([data-shown="thoughts"], [data-mark="thoughts"]) { --k: var(--k-th); }
-:is(.files, .chat-tools) .fl-tools :is([data-shown="commands"], [data-mark="commands"]) { --k: var(--k-cmd); }
-:is(.files, .chat-tools) .fl-tools :is([data-shown="agents"], [data-mark="agents"]) { --k: var(--k-agent); }
-:is(.files, .chat-tools) .fl-tools :is([data-shown="notices"], [data-mark="notices"]) { --k: var(--k-notice); }
-:is(.files, .chat-tools) .fl-show > svg { color: var(--k); }
+:is(.files, .chat-tools) .fl-show input { margin: 0; width: 13px; height: 13px; cursor: pointer; }
+:is(.files, .chat-tools) .fl-tools input[type="checkbox"] { accent-color: var(--ink-2); }
 :is(.files, .chat-tools) .fl-show > svg { flex: none; }
 :is(.files, .chat-tools) .fl-show:has(input:not(:checked)) { color: var(--muted); }
 :is(.files, .chat-tools) .fl-show:has(input:not(:checked)) > svg { opacity: .55; }
@@ -753,18 +747,17 @@ svg.stage.arriving { transform-origin: 30% 90%; animation: w-arrive .55s cubic-b
 :is(.files, .chat-tools) .fl-kinds-pop { left: -40px; }
 :is(.files, .chat-tools) .fl-kind { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 5px; color: var(--ink); cursor: pointer; }
 :is(.files, .chat-tools) .fl-kind:hover { background: var(--wash); }
-:is(.files, .chat-tools) .fl-kind input { margin: 0; accent-color: var(--k-cmd); cursor: pointer; }
-/* at its other end, Collapse all · Expand all: quiet words -- their icons alone in the head, and where the bar is narrow */
-:is(.files, .chat-tools) .fl-alls { display: inline-flex; align-items: center; gap: 0; margin-left: auto; color: var(--muted); }
-:is(.files, .chat-tools) .fl-all { display: inline-flex; align-items: center; gap: 4px; height: 24px; margin: 0; padding: 0 6px; font: inherit;
-  color: var(--ink-2); background: none; border: 0; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+:is(.files, .chat-tools) .fl-kind input { margin: 0; cursor: pointer; }
+/* beside the switches (or the "Show" button), Collapse all and Expand all: two icons, shown while the pointer is on the
+   bar -- the pane's head, or the row in its place -- or a key is on one of them; their room kept meanwhile */
+:is(.files, .chat-tools) .fl-alls { flex: none; display: inline-flex; align-items: center; gap: 2px; margin-left: 4px;
+  opacity: 0; transition: opacity .15s ease .1s; }
+:is(.pane-top, .fl-tools.with-acts):hover .fl-alls, :is(.files, .chat-tools) .fl-alls:has(:focus-visible) { opacity: 1;
+  transition-delay: 0s; }
+:is(.files, .chat-tools) .fl-all { display: inline-grid; place-items: center; width: 24px; height: 24px; margin: 0; padding: 0;
+  color: var(--muted); background: none; border: 0; border-radius: 6px; cursor: pointer; }
 :is(.files, .chat-tools) .fl-all:hover, :is(.files, .chat-tools) .fl-all:focus-visible { background: var(--wash); color: var(--ink); }
-:is(.files, .chat-tools) .fl-all > svg { display: none; flex: none; color: var(--muted); }
-.chat-tools .fl-all > .w, .chat-tools .fl-alls > .sep { display: none; }
-.chat-tools .fl-all > svg { display: block; }
-.chat-tools .fl-all { width: var(--ib); padding: 0; justify-content: center; }
-@container tools (max-width: 400px) { .files .fl-all > .w, .files .fl-alls > .sep { display: none; } .files .fl-all > svg { display: block; }
-  .files .fl-all { width: var(--ib); padding: 0; justify-content: center; } }
+@media (prefers-reduced-motion: reduce) { :is(.files, .chat-tools) .fl-alls { transition: none; } }
 /* a turn whose message is left out (another agent's, a notice) and shows nothing else: a line's room, as one */
 .files .fl-acts { flex: none; display: flex; align-items: center; gap: 2px; padding-left: 8px; border-left: 1px solid var(--grid); }
 .files .fl-act { display: inline-flex; align-items: center; justify-content: center; width: var(--ib); height: var(--ib); padding: 0;

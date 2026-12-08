@@ -133,13 +133,13 @@ test("a window of its own narrowed is as the main window narrowed: a phone's pag
   expect(wide).not.toBe("block");
 });
 
-/** A point on the pane's head with nothing on it to press but the head: left of Collapse all and Expand all, past the
- * switches of what the conversation shows (folded into one "Show" button at this width). */
+/** A point on the pane's head with nothing on it to press but the head: past the switches of what the conversation
+ * shows (folded into one "Show" button at this width) and Collapse all and Expand all beside them. */
 async function headFree(page: Page): Promise<{ x: number; y: number }> {
   await expect(chat(page).locator("#controls .fl-shown-btn")).toBeVisible();
   const head = (await chat(page).locator("#pane-here > .pane-top").boundingBox())!;
   const alls = (await chat(page).locator("#controls .fl-alls").boundingBox())!;
-  return { x: alls.x - 16, y: head.y + head.height / 2 };
+  return { x: alls.x + alls.width + 40, y: head.y + head.height / 2 };
 }
 
 test("a pane dragged out of the window by its head and let go there: in a window of its own, under the pointer", async ({
