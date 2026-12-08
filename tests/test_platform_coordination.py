@@ -538,6 +538,24 @@ class SetRoleTest(CoordinationBase):
         self.assertIsNone(self.api.session(self.a)["role"])
 
 
+class FolderReachTest(CoordinationBase):
+    """(Step 35's untie) A coordinator agent over a folder: its scope names the actors filed under the folder, whatever
+    their group (the platform's tree/walk.ts), and it reaches each of them -- lists, names and messages it -- not only
+    those of its own group."""
+
+    def test_a_folder_s_coordinator_agent_reaches_its_actors_of_every_group(self):
+        from galaxia.agents.model.scope import Scope
+        other = self.s.create("h", self.work, harness="claude").id       # an actor of another group, filed in the folder
+        self.names[other] = "Plot the figures"
+        crew = self.start_crew("g")["session_id"]
+        self.coordination.set_scope(crew, Scope(agents=[crew, self.b, other], label="Paper"))
+        got = view_actors.listed(self.coordination, crew)
+        self.assertEqual({x["channel"] for x in got["actors"]} - {crew}, {self.b, other})
+        self.assertNotIn(self.a, {x["channel"] for x in got["actors"]})  # of its group, not filed there: not its
+        self.assertEqual(self.coordination.send(crew, "Plot the figures", "Ready?")["to"]["id"], other)
+        self.assertEqual([x["id"] for x in view_actors.coordinators_of(self.coordination, other)["over"]], [crew])
+
+
 class WatchTest(CoordinationBase):
     def setUp(self):
         super().setUp()

@@ -202,6 +202,24 @@ class FakeSideGroupsTest(unittest.TestCase):
         said = {e["payload"]["was_name"] for e in self.events("group") if e["payload"].get("was") == "a"}
         self.assertEqual(said, {"Group A"})                                # its title, read of it
 
+    def test_merging_the_start_group_makes_the_other_the_start_group(self):
+        config = os.path.join(where.home(), "config.toml")
+        with open(config, "w") as fh:
+            fh.write("[start]\ngroup = \"a\"  # the list's top's\nharness = \"claude\"\n")
+        self.assertEqual(RUNTIME.start_group(), "a")
+        self.changes.merge("a", "b")
+        self.assertEqual(RUNTIME.start_group(), "b")                        # what starts at the top: b's now
+        with open(config) as fh:
+            text = fh.read()
+        self.assertIn('harness = "claude"', text)                           # the rest of the file kept
+
+    def test_merging_another_group_leaves_the_start_group(self):
+        config = os.path.join(where.home(), "config.toml")
+        with open(config, "w") as fh:
+            fh.write("[start]\ngroup = \"z\"\n")
+        self.changes.merge("a", "b")
+        self.assertEqual(RUNTIME.start_group(), "z")
+
     def test_apps_move_only_where_the_application_runs_them(self):
         with self.assertRaisesRegex(groups.GroupError, "the platform that runs them"):
             self.changes.move("a", "b", ["c1", "app:x1"])

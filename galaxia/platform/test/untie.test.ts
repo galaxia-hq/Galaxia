@@ -261,6 +261,37 @@ describe("the untie (S2 of step 35)", () => {
     assert.ok(nodes.untie());
     assert.equal(nodes.tied(), false);
   });
+  it("waits while the agent service cannot read a group whole, then unties with every member", async () => {
+    const store = home(versionThree);
+    store.upgrade();
+    const kept = new Kept(store, () => 1000);
+    const said: string[] = [];
+    let busy = 2; // (the first two reads: g's log busy)
+    const agents = {
+      homeAgents: async () => ({
+        gatherers: [...MEMBERS].map(([name, m]) =>
+          name === "g" && busy-- > 0
+            ? { name, agents: [], last: null, error: "database is locked" }
+            : { name, agents: m.map((k) => ({ channel: k[0] })) },
+        ),
+      }),
+    } as unknown as Agents;
+    const r = {
+      kept,
+      agents,
+      startGroup: async () => "default",
+      instances: { instancesOf: async () => [], groups: () => new Map<string, string>() },
+      marks: { saved: () => ({}) },
+      ring: () => undefined,
+    };
+    assert.equal(await untieAtStart(r, (l) => said.push(l), 1, 1), false, "one try, g unread: not done");
+    assert.match(said.join("\n"), /could not read g \(database is locked\).*tried again at the next start/);
+    assert.equal(kept.nodes.tied(), true, "kept as it was");
+    kept.nodes.failed = null; // (the next start)
+    assert.equal(await untieAtStart(r, (l) => said.push(l), 3, 1), true, "done once g reads whole");
+    assert.equal(kept.nodes.kept().items.get("c3")?.node, "folder:8", "g's member with no row: in its folder");
+  });
+
   it("waits for the agent service at the start, says why when it never answers, and keeps the list as it was", async () => {
     const store = home(versionThree);
     store.upgrade();

@@ -69,6 +69,7 @@ from galaxia.agents.organization import members as store_groups
 from galaxia.agents.organization import merged as merges
 from galaxia.agents import db as store
 from galaxia.agents.settings import context as group_settings
+from galaxia.agents.settings.errors import ConfigError
 from galaxia.core import home
 from galaxia.agents.model import event_types
 from galaxia.agents.model.group import ALONE  # noqa: F401 - an agent on its own's group of one
@@ -382,6 +383,17 @@ class Groups:
         channels = _members(group) | {r.agent.id for r in self.runtime.stored() if r.agent.group == group}
         return sorted(channels), self.application.app_instances(group)
 
+    def _start_follows(self, group: GroupId, to: str) -> None:
+        """(Step 35's untie) The home's start group (`[start] group`) merged into `to`: `to` the start group from then on,
+        so what starts at the list's top never makes the merged group again -- as the platform sets each folder whose
+        group setting named it. Not written (no config.toml yet, or not one that parses): left as it is."""
+        if self.runtime.start_group() != group:
+            return
+        try:
+            self.runtime.set_defaults(str(self.runtime.read_settings().get("version") or ""), group=to)
+        except ConfigError:
+            pass
+
     def merge_plan(self, group: GroupId, to: str) -> Dict[str, Any]:
         """What `merge` would do, nothing done, for the page to ask first: {from, to, actors: how many move, before:
         {group: actors}, apps: [{id, app, title, joins?: `to`'s one it is closed for}]}."""
@@ -399,6 +411,7 @@ class Groups:
           - its actors, closed ones too, each a `group` record naming `to`, all in one call to ag;
           - the agent layer's own rows of it, `to`'s (`_rows_all`): its sessions;
           - it kept as merged (merges.py): gone from the list, ag's directory for it kept;
+          - the home's start group, were it the merged one, `to` from then on (`_start_follows`);
           - the application told (GroupMerged), which brings its own along: its apps -- one with many instances moved
             (the host's `regroup`); a group's only one of its app moved too, or, `to` having one already, closed, its
             agents working with `to`'s from then on (`_folds`) -- and what each app keeps for the group carried into
@@ -426,6 +439,7 @@ class Groups:
         self.application.groups_changed(GroupMerged(     # (the instances closed: their own agents the host re-points)
             source=group, group=to, agents=tuple(channels), apps=tuple(moved),
             replaced={i: there.id for i, there in folds.items()}))
+        self._start_follows(group, to)
         return {"group": to, "actors": channels, "apps": moved,
                 "joined": {i: there.id for i, there in folds.items()}, "from": group}
 

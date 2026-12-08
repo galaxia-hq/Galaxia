@@ -99,9 +99,16 @@ export async function untieAtStart(
 }
 
 /** What the untie is done with, read now and handed to the tree (nodes.ts's `know`). Error: the agent service not
- * answering. */
+ * answering, or not reading every group whole -- a group it could not read (its `error`: its log busy, say) is listed
+ * with no actors and no `last`, so its members with no row would not be filed in its folder, nor a quiet one hidden:
+ * the untie waits, as for an agent service not answering, rather than be done on part of the home. */
 async function knowNow(r: AtStart & { now?: () => number }): Promise<void> {
   const home = await r.agents.homeAgents();
+  const unread = ((home.gatherers ?? []) as Row[]).filter((g) => g.error);
+  if (unread.length)
+    throw new Error(
+      `the agent service could not read ${unread.map((g) => String(g.name)).join(", ")} (${String(unread[0].error)})`,
+    );
   const start = await r.startGroup();
   for (const g of (home.gatherers ?? []) as Row[])
     try {

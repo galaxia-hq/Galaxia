@@ -13785,6 +13785,30 @@ and app window's place, every folder's path, the tasks, the hidden marks, the gr
 commands listing the same actors; the platform and the agent service killed inside the transaction, the file as it
 was and converted at the next start; a second start changing nothing.
 
+**S3, as built** (@galaxia/ui home, apps/sidebar, groups, launcher, monitor, notifications, the compositor). The
+page draws ONE folder tree from the list's top, no group boxes: @galaxia/ui home's list.ts reads the home's `nodes` and
+`items` as one tree (`filed`, a task's items where the task is), tree.ts's folder functions take no group, and the per
+group views (gatherer_folders, places, a group's own box, an actor on its own's closed line at the list's end, a drop
+outside every group) are gone. A row keeps its group (its key, its pane, its saved and seen marks); it says it only where
+it differs from what its folder starts in -- one muted line under its name (`.row-sub`: the group's icon and title, "On
+its own"), where step 34c's "on <instance>" leads. A folder's "Group…" sets what its "+" starts in (tree.set_group)
+and offers "Put everything in it in X…" (its `move`, asked first, naming who changes group); a folder shows its setting
+faintly after its name only where it says something the name does not. Drops only file (a task moves whole, its
+executor with it); a start from a folder's "+" -- an app too -- is filed there; the rail drilled into a folder files a
+drop on Up or Root. Order, as the user decided (2026-12-07): folders beside each other go by kept place, then by name
+(`byPlace`, the platform's `folderOrder` to the letter), in the list, the rail, "Move to…", the "+" pickers and the
+Monitor's Saved headings; at the list's top its rows -- the coordinator agent over everything, the loose actors and
+tasks, apps, the saved and closed lines -- come above its folders, as they came above the boxes; inside a folder its
+folders come first. A browser's folded boxes carry over once, onto the folders they became (`became`). Manage groups is
+a list of groups: Rename, "Merge into…" (asked first: who joins whom and from when, who rebuilds, the apps, nothing
+moving in the list, the folders whose setting names the group starting in the other from then on, the list's top too
+where it is the start group, its coordinator agent, its history kept), a new group at its head. A merge re-points what
+named the group merged away: each folder's setting (the platform's `merged`) and the home's `[start] group` (the agent
+layer's `_start_follows`), so no start makes it again. **S5, the checks:** fresh-first-run (a new home: `default`, no
+box); the specs rewritten (chromium, -bare, -platform, -fresh); the conversion rehearsed on a copy of the user's home
+(the list compared item by item and in drawn order, with screenshots of the list and Manage groups); a live pass on a
+fresh home through the real platform and agent service.
+
 #### Step 36: Chat's files panel from filtered queries, next to the data
 
 **Why.** A Chat pane's first open waited seconds for its files panel (chat/<agent>/files). Step 11b, phase 3, had

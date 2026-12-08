@@ -817,8 +817,8 @@ class SystemHome(parts.Part):
 
     def read(self, topics: Optional[List[Any]] = None) -> Dict[str, Any]:
         """the home as the platform's list has it, read now (as /api/home): every group and its actors -- each its
-        state, what it asks, its session -- its apps' open notifications; what the user keeps of them (hiding,
-        titles, saved, folders, gatherer_folders, places, tasks, seen); the harnesses (harness_info, harnesses),
+        state, what it asks, its session -- its apps' open notifications; what the user keeps of them (the list's
+        tree: nodes, items; saved, seen; the start group: start_group); the harnesses (harness_info, harnesses),
         where a new actor starts (cwd, home_dir, permission_modes), the group each open app is in (app_groups),
         the agents' requests to install an app (app_requests); `topics`, the home's fields wanted (none: all) --
         those alone, and `now` (capability `home`)"""

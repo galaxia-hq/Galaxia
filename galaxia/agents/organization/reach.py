@@ -6,7 +6,8 @@ actions, watches.py's watches, and the view's reads, service/listing.py, are giv
         asker(actor)             (its group, the asker as an agent, its group's agents)
         reach(actor)             what it reaches (Reach): an actor -- its group's actors, and the coordinator agents
                                  whose scopes cover it, nearest first; a coordinator agent -- the agents its scope
-                                 covers (of its group; on its own, of the groups it covers whole), and the coordinator
+                                 covers (of its group, and of any group those it names: a folder's, since step 35's
+                                 untie; on its own, of the groups it covers whole), and the coordinator
                                  agents whose scopes its own includes (under) or that include it (over)
         find(group, ref, agents), target(reach, ref), locate(reach, ref), nearest(reach, with_)
                                  the agent a reference names: an id or its start, a name, `coordinator`; in any group
@@ -36,6 +37,7 @@ from galaxia.agents.model import status as status_words
 from galaxia.agents.model.agent import ACTOR_VAR, Agent, GroupId, Listed
 from galaxia.agents.model.agent import COORDINATOR as ROLE_COORDINATOR
 from galaxia.agents.model.home_agent import HomeAgent
+from galaxia.agents.model.scope import Scope
 from galaxia.agents.model.ports import Application
 from galaxia.agents.protocols.execution import Started
 from galaxia.agents.protocols.organization import Records as Records   # what it is handed of knowledge
@@ -200,8 +202,9 @@ class Reacher:
                         reach += [dataclasses.replace(a, group=x) for a in self.records.group(x, rows)]
                     except sqlite3.Error:
                         continue
-            else:                                # in a group: those of its group its scope covers
-                reach = [a for a in agents if sc.covers(mine, a.id, g, a.started_as)]
+            else:                                # in a group: those of its group its scope covers -- and (step 35's
+                reach = [a for a in agents if sc.covers(mine, a.id, g, a.started_as)]   # untie) those of any other
+                reach += self._named_elsewhere(mine, reach, rows, g)                    # group it names: a folder's
             under, over = sc.under(me.id), sc.above(me.id)
             reach = [a for a in reach if not a.coordinator or a.id in set(under)]
         else:
@@ -219,6 +222,24 @@ class Reacher:
         found = {a.id: a for a in reach}
         return Reach(g, me, [me] + reach, me.id if me.coordinator else None, sc, rows,
                      [found[c] for c in over if c in found], [found[c] for c in under if c in found])
+
+    def _named_elsewhere(self, mine: Scope, have: List[HomeAgent], rows: List[Listed],
+                         g: GroupId) -> List[HomeAgent]:
+        """(Step 35's untie) The agents of groups other than `g` that a scope names by their ids (`agents`: a folder's
+        coordinator agent's, the actors filed under the folder, whatever their group -- the application's), each read
+        from its own group, its group with it."""
+        named = set(mine.agents)
+        if not named:
+            return []
+        seen = {a.id for a in have}
+        out: List[HomeAgent] = []
+        for r in rows:
+            x = r.agent
+            if x.id in seen or x.group == g or not (x.id in named or (x.started_as and x.started_as in named)):
+                continue
+            seen.add(x.id)
+            out.append(self.agent_of(x, rows))
+        return out
 
     def agent_of(self, row: Agent, rows: List[Listed], among: Optional[List[HomeAgent]] = None) -> HomeAgent:
         """The agent `row` (the store's) as the home lists it, with its group: one of `among`, else read from its

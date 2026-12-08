@@ -348,6 +348,14 @@ describe("galaxia groups, groups no places in the list (step 35's untie)", () =>
     );
   });
 
+  it("merges the home's start group: says the list's top starts in the other from now on", async () => {
+    const p = home(rows(), { start: "h" });
+    const said = (await manage(p, { op: "merge", group: "h", into: "g", dry_run: true })).said as string[];
+    assert.ok(said.includes("New actors from the list's top start in g from now on."), said.join("\n"));
+    const other = (await manage(home(rows()), { op: "merge", group: "h", into: "g", dry_run: true })).said as string[];
+    assert.ok(!other.join("\n").includes("list's top"), "not the start group: nothing said of the top");
+  });
+
   it("gives a folder a group of its own, everything in it put there; puts an actor in its folder's group", async () => {
     const p = home(rows());
     const paper = mk(p, "Paper");

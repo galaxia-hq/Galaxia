@@ -108,6 +108,18 @@ describe("what a merge says first", () => {
     playHost(home);
     expect(W.settingsLine(w(), home.gatherers[0], home.gatherers[1])).toBeNull(); // none set: nothing said
   });
+  it("says the list's top starts in the other group when the start group is merged", () => {
+    const started = homeOf({
+      gatherers: [gatherer("g", [a1]), gatherer("lab", [actor("b1")], { title: "Lab" })],
+      start_group: "g",
+    });
+    playHost(started);
+    const [g, lab] = started.gatherers;
+    expect(W.mergeIntoLines(w(), g, lab, { apps: [] })).toContain(
+      "New actors from the list's top start in Lab from now on.",
+    );
+    expect(W.mergeIntoLines(w(), lab, g, { apps: [] }).join(" ")).not.toContain("list's top");
+  });
   it("names those moving when they are more than one", () => {
     playHost(home);
     expect(W.moveNames(home.gatherers[0], ["a1"])).toBeNull();

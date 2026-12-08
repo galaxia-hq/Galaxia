@@ -1,8 +1,8 @@
 // WHAT A MERGE SAYS before it is made (Manage groups' "Merge into…" asks it, ask.ts): the group removed, its actors and
 // apps joining the other and sharing context with its actors from their next call -- how many of them are working now
 // -- the apps that go with them, or close for the other group's own, its coordinator agent; nothing moves in the list
-// (step 35's untie: a group has no place in it), but a folder that starts new actors in it starts them in the other;
-// worked out
+// (step 35's untie: a group has no place in it), but a folder that starts new actors in it -- and, the home's start
+// group, the list's top -- starts them in the other; worked out
 // from the home and the server's plan (tree.regroup's `from_group`, with `plan`).
 import * as H from "./home";
 import type { Actor, Ctx, Gatherer } from "./types";
@@ -121,6 +121,8 @@ export function mergeIntoLines(w: Words, from: Gatherer, to: Gatherer, plan: Mer
   lines.push("Nothing moves in the list: each actor and app stays where it is filed.");
   const settled = settingsLine(w, from, to);
   if (settled) lines.push(settled);
+  if (w.ctx.home.start_group === from.name)
+    lines.push(`New actors from the list's top start in ${title(w, to)} from now on.`);
   if (plan.crew === "joins") lines.push(`Its coordinator agent becomes ${title(w, to)}'s.`);
   else if (plan.crew === "closed") lines.push(`Its coordinator agent is closed: ${title(w, to)}'s covers its actors.`);
   lines.push("Its actors' history stays as it is.");

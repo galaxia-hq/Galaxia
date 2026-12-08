@@ -19,7 +19,10 @@ export type OpenInstance = Schemas["OpenInstance"];
 /** The home, as far as Groups follows it (frame.ts's TOPICS): whether it is one database and its groups always. */
 export type Home = Pick<Schemas["Home"], "merged" | "gatherers"> &
   Partial<
-    Pick<Schemas["Home"], "now" | "saved" | "nodes" | "items" | "seen" | "harness_info" | "instances" | "apps_version">
+    Pick<
+      Schemas["Home"],
+      "now" | "saved" | "nodes" | "items" | "seen" | "harness_info" | "instances" | "apps_version" | "start_group"
+    >
   >;
 /** An app as its manifest says (apps.list's), as far as it is known (its name and label, of one not found). */
 export type { AppManifest };

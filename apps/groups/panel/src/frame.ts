@@ -33,6 +33,7 @@ export const TOPICS = [
   "harness_info",
   "instances",
   "apps_version",
+  "start_group", // (a merge of it said: the list's top's from then on)
 ];
 /** The apps found, by name: what Groups reads of each manifest. */
 async function manifests(g: PanelGalaxia): Promise<Map<string, AppManifest>> {

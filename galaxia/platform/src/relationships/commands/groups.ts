@@ -320,6 +320,7 @@ export class Manage {
     const apps = ((plan.apps ?? []) as unknown[]).length;
     const one = n + apps === 1;
     const joining = [...(n ? [plural(n, "actor")] : []), ...(apps ? [plural(apps, "app window")] : [])].join(" and ");
+    const fromTop = (await this.d.startGroup().catch(() => "")) === g; // (the home's start group: the top's, `to`'s then)
     const settings = sortedBy(
       [...h.s.nodes.values()].filter((n) => n.kind === "folder" && n.grp === g).map((n) => h.path(n.id)),
       (p) => [p.toLowerCase()],
@@ -337,6 +338,7 @@ export class Manage {
               `joins ${h.title(to)} from now on (${settings.length === 1 ? "its" : "their"} group setting).`,
           ]
         : []),
+      ...(fromTop ? [`New actors from the list's top start in ${h.title(to)} from now on.`] : []),
       ...(plan.crew === "joins"
         ? [`Its coordinator agent becomes the one over ${h.title(to)}.`]
         : plan.crew === "closed"
