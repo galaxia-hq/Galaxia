@@ -24,7 +24,6 @@ import { agentError, Refused } from "./errors.ts";
 import { Lock } from "./lock.ts";
 import type { CoordinatorOver, Titles } from "./titles.ts";
 import type { InGroups } from "./tree/group_folders.ts";
-import type { OfGroups } from "./tree/folders_of_groups.ts";
 import { aboveGroups, ALONE, groupNode, kind, nodeOf, sameScope, type Scope, Tree } from "./tree/walk.ts";
 
 export const COORDINATOR = "coordinator";
@@ -51,18 +50,14 @@ export class Coordinators {
 
   private inGroups: InGroups;
 
-  private ofGroups: OfGroups;
-
   private titles: Titles;
 
   private over: CoordinatorOver;
 
-  constructor(agents: Agents, inGroups: InGroups, ofGroups: OfGroups, titles: Titles, over: CoordinatorOver) {
+  constructor(agents: Agents, inGroups: InGroups, titles: Titles, over: CoordinatorOver) {
     this.agents = agents;
 
     this.inGroups = inGroups;
-
-    this.ofGroups = ofGroups;
 
     this.titles = titles;
 
@@ -71,7 +66,7 @@ export class Coordinators {
 
   /** The list's tree, read now, with the groups' titles the reader gave. */
   async tree(): Promise<Tree> {
-    return new Tree(this.inGroups, this.ofGroups, await this.agents.groupNames(), this.titles.stored());
+    return new Tree(this.inGroups.snapshot(), await this.agents.groupNames(), this.titles.stored(), false);
   }
 
   /** The coordinator agents among the sessions `rows`, the first made first. */

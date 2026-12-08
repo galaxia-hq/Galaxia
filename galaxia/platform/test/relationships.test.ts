@@ -360,7 +360,7 @@ describe("the list's tree", () => {
     const figs = places.inGroups.make("g", "Figures", paper);
     places.inGroups.file("g", ["c1"], figs);
     places.inGroups.file("g", ["app:w1"], paper); // an app window filed there: not an agent, so in no scope
-    const t = new Tree(places.inGroups, places.ofGroups, ["g", "h", "self:c9"], {});
+    const t = new Tree(places.inGroups.snapshot(), ["g", "h", "self:c9"], {});
     const crews = { boss: "group:g", fig: `folder:${figs}`, pap: `folder:${paper}` };
     const member = { boss: "g", fig: "g", pap: "g" };
     assert.deepEqual(t.scope(`folder:${paper}`, crews, member, "pap"), {
@@ -381,7 +381,7 @@ describe("the list's tree", () => {
     const paper = places.inGroups.make("g", "Paper");
     places.inGroups.file("g", ["c1", "c2", "app:w1"], paper);
     const tid = places.tasksKept.add("g", "c1", ["c2", "app:w1"], "Intro");
-    const t = new Tree(places.inGroups, places.ofGroups, ["g"], {}, (g) => places.tasksKept.of(g));
+    const t = new Tree(places.inGroups.snapshot(), ["g"], {});
     const node = t.taskOf("g", "c2");
     assert.equal(node, `task:${tid}`);
     assert.equal(t.taskOf("g", "c3"), null);

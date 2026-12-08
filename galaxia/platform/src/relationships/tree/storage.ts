@@ -238,22 +238,7 @@ export class Kept {
   /** {group: {folders: [{id, parent, name, closed}] (by name, whatever its case), filed: {channel: folder id}}}, of
    * every group with a folder: {} when there is none yet. */
   inGroups(): Record<string, GroupTree> {
-    const r = this.records();
-    const found: Record<string, GroupTree> = {};
-    const folders = sortedBy(r.folders.values(), (f) => [
-      String(f.group),
-      String(f.name).toLowerCase(),
-      String(f.name),
-    ]);
-    for (const f of folders)
-      (found[String(f.group)] ??= { folders: [], filed: {} }).folders.push({
-        id: f.id,
-        parent: f.parent,
-        name: f.name,
-        closed: f.closed,
-      });
-    for (const [g, ch, f] of filedOf(r.folders, r.placed)) (found[g] ??= { folders: [], filed: {} }).filed[ch] = f;
-    return found;
+    return inGroupsOfRecords(this.records());
   }
 
   /** {group: [the group it is placed in, its folder or null]} of each group placed in another group's folder. */
@@ -288,6 +273,24 @@ export class Kept {
     });
   }
 }
+
+/** Every group's folders and what is filed in them, as the tables before had them (`Kept.inGroups`'s). */
+export function inGroupsOfRecords(r: Records): Record<string, GroupTree> {
+  const found: Record<string, GroupTree> = {};
+  const folders = sortedBy(r.folders.values(), (f) => [String(f.group), String(f.name).toLowerCase(), String(f.name)]);
+  for (const f of folders)
+    (found[String(f.group)] ??= { folders: [], filed: {} }).folders.push({
+      id: f.id,
+      parent: f.parent,
+      name: f.name,
+      closed: f.closed,
+    });
+  for (const [g, ch, f] of filedOf(r.folders, r.placed)) (found[g] ??= { folders: [], filed: {} }).filed[ch] = f;
+  return found;
+}
+
+/** `inGroupsOfRecords` of the tree `s`. */
+export const inGroupsOf = (s: Snapshot): Record<string, GroupTree> => inGroupsOfRecords(recordsOf(s));
 
 /** The records (module doc) as the tree `s` has them. */
 export function recordsOf(s: Snapshot): Records {

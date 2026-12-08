@@ -36,10 +36,8 @@
 // in a group of its own, `self:<channel>`, like an actor on its own, and reads the groups its scope covers: the policy
 // shows it their work, and none of them its.
 import { compare, sortedStrings } from "../../shared/order.ts";
-import { folderPath, type InGroups, type Place } from "./group_folders.ts";
-import type { GroupsTree, GroupTree } from "./storage.ts";
-import type { OfGroups } from "./folders_of_groups.ts";
-import type { GroupTasks } from "../tasks.ts";
+import { folderNode, kindOf, numberOf, type Snapshot, taskNode } from "./nodes.ts";
+import { type GroupTree, inGroupsOf } from "./storage.ts";
 
 export const ALL = "all";
 export const GROUPS = "groups:";
@@ -101,89 +99,84 @@ export function parse(text: string): string {
   return t;
 }
 
-/** The list's tree, read once (the groups, their folders, the folders of groups): what a question about places asks
- * of it. `groups`: the home's groups (AgentAPI's `group_names`). `titles`: the user's titles for groups. */
+/** The list's tree, read once (S1 of step 35's untie: from its nodes alone -- nodes.ts's Snapshot -- not from each
+ * group's folders): what a question about places asks of it. `groups`: the home's groups (AgentAPI's `group_names`).
+ * `titles`: the user's titles for groups. `tasks`: whether its tasks are in it (a coordinator's question has none). A
+ * node of it is named as coordinator agents name it: a folder with no group above it -- a folder of groups --
+ * "groups:<n>"; a group "group:<name>"; any other folder "folder:<n>"; a task "task:<n>". */
 export class Tree {
   readonly groups: string[];
-  readonly gf: GroupsTree;
-  readonly trees = new Map<string, GroupTree>();
   readonly titles: Record<string, string>;
-  readonly places: Record<string, Place>;
-  private folderGroup: Map<number, string> | null = null;
+  private s: Snapshot;
+  private withTasks: boolean;
+  private trees: Record<string, GroupTree> | null = null;
 
-  private inGroups: InGroups;
-  private tasksOf: (group: string) => GroupTasks;
-  private taskGroup: Map<number, string> | null = null;
-
-  /** `tasks`: a group's tasks (tasks.ts's `of`); none given, no task in the tree. */
-  constructor(
-    inGroups: InGroups,
-    ofGroups: OfGroups,
-    groups: readonly string[],
-    titles: Record<string, string> = {},
-    tasks: (group: string) => GroupTasks = () => ({ tasks: [], tasked: {} }),
-  ) {
-    this.inGroups = inGroups;
-    this.tasksOf = tasks;
+  constructor(s: Snapshot, groups: readonly string[], titles: Record<string, string> = {}, tasks = true) {
+    this.s = s;
     this.groups = groups.filter((g) => !String(g).startsWith(ALONE));
-    this.gf = ofGroups.stored();
     this.titles = { ...titles };
-    this.places = inGroups.places(); // groups inside another group's folder
+    this.withTasks = tasks;
   }
 
+  /** A group's folders and what is filed in them, as the tables before had them (storage.ts's `inGroupsOf`): for
+   * the commands that still read them so. */
   foldersOf(group: string): GroupTree {
-    if (!this.trees.has(group)) this.trees.set(group, this.inGroups.of(group));
-    return this.trees.get(group) as GroupTree;
+    this.trees ??= inGroupsOf(this.s);
+    return this.trees[group] ?? { folders: [], filed: {} };
   }
 
-  /** The group the folder `fid` is in; null: none has it. */
-  groupOfFolder(fid: number): string | null {
-    if (this.folderGroup === null) {
-      const stored = this.inGroups.stored();
-      for (const [g, t] of Object.entries(stored)) if (!this.trees.has(g)) this.trees.set(g, t);
-      this.folderGroup = new Map();
-      for (const [g, t] of Object.entries(stored)) for (const f of t.folders ?? []) this.folderGroup.set(f.id, g);
-    }
-    return this.folderGroup.get(fid) ?? null;
+  /** The tree's node a node of this walk names; null for none. */
+  private nodeAt(node: string): string | null {
+    const k = kind(node);
+    if (k === ALL || k === "group") return node;
+    const n = idOf(node);
+    if (n === null) return null;
+    return k === "task" ? taskNode(n) : folderNode(n);
   }
 
-  // ---- paths
-
-  private gfChain(fid: number | null | undefined): string[] {
-    const by = new Map((this.gf.folders ?? []).map((f) => [f.id, f]));
+  /** The nodes above tree node `id`, the nearest first (a cycle cut). */
+  private above(id: string): string[] {
     const out: string[] = [];
-    const seen = new Set<number>();
-    while (fid !== null && fid !== undefined && by.has(fid) && !seen.has(fid)) {
-      seen.add(fid);
-      out.push(`${GROUPS}${fid}`);
-      fid = (by.get(fid) as { parent: number | null }).parent;
+    const seen = new Set([id]);
+    let at = this.s.nodes.get(id)?.parent ?? null;
+    while (at && !seen.has(at)) {
+      seen.add(at);
+      out.push(at);
+      at = this.s.nodes.get(at)?.parent ?? null;
     }
-    return out.reverse();
+    return out;
   }
 
-  private folderChain(group: string, fid: number | null | undefined): string[] {
-    const by = new Map((this.foldersOf(group).folders ?? []).map((f) => [f.id, f]));
-    const out: string[] = [];
-    const seen = new Set<number>();
-    while (fid !== null && fid !== undefined && by.has(fid) && !seen.has(fid)) {
-      seen.add(fid);
-      out.push(`${FOLDER}${fid}`);
-      fid = (by.get(fid) as { parent: number | null }).parent;
+  /** Folder `id`'s chain within its group, from its group's top down to it: "folder:<n>" each. */
+  private folderChain(id: string): string[] {
+    const out = [id];
+    for (const up of this.above(id)) {
+      if (kindOf(up) !== "folder") break;
+      out.push(up);
     }
-    return out.reverse();
+    return out.reverse().map((f) => FOLDER + numberOf(f));
+  }
+
+  private isFolderOfGroups(id: string): boolean {
+    const r = this.s.nodes.get(id);
+    return !!r && r.kind === "folder" && this.s.groupOf(id) === null;
   }
 
   /** The path to the group `group`: everything, its folders of groups, it -- or, placed in another group's folder,
    * the path to that folder, then it; null for no group of the home's. */
   groupPath(group: string, seen: ReadonlySet<string> = new Set()): string[] | null {
     if (!this.groups.includes(group)) return null;
-    const p = this.places[group];
-    if (p && this.groups.includes(p.in) && p.in !== group && !seen.has(p.in)) {
+    const own = groupNode(group);
+    const parent = this.s.nodes.get(own)?.parent ?? null;
+    const into = parent === null ? null : this.s.groupOf(parent);
+    if (into !== null && into !== group && this.groups.includes(into) && !seen.has(into)) {
       // (never inside itself)
-      const outer = this.groupPath(p.in, new Set([...seen, group]));
-      if (outer !== null) return [...outer, ...this.folderChain(p.in, p.folder), groupNode(group)];
+      const outer = this.groupPath(into, new Set([...seen, group]));
+      if (outer !== null)
+        return [...outer, ...(kindOf(parent) === "folder" ? this.folderChain(parent as string) : []), own];
     }
-    return [ALL, ...this.gfChain(this.gf.filed?.[group]), groupNode(group)];
+    const gf = parent !== null && this.isFolderOfGroups(parent) ? [parent, ...this.above(parent)] : [];
+    return [ALL, ...gf.reverse().map((f) => GROUPS + numberOf(f)), own];
   }
 
   /** The path from everything down to `node`, itself last; null for a node that is not there (a folder deleted). */
@@ -191,29 +184,38 @@ export class Tree {
     const k = kind(node);
     const n = String(node);
     if (k === ALL) return [ALL];
-    if (k === "groups") {
-      const fid = idOf(n);
-      if (fid === null || !(this.gf.folders ?? []).some((f) => f.id === fid)) return null;
-      return [ALL, ...this.gfChain(fid)];
-    }
     if (k === "group") return this.groupPath(n.slice(GROUP.length));
+    const id = k === null ? null : this.nodeAt(n);
+    if (id === null) return null;
+    if (k === "groups") {
+      if (!this.isFolderOfGroups(id)) return null;
+      return [ALL, ...[id, ...this.above(id)].reverse().map((f) => GROUPS + numberOf(f))];
+    }
     if (k === "folder") {
-      const fid = idOf(n);
-      if (fid === null) return null;
-      const g = this.groupOfFolder(fid);
+      const g = this.groupOf(n);
       const top = g ? this.groupPath(g) : null;
-      return top === null ? null : [...top, ...this.folderChain(g as string, fid)];
+      return top === null ? null : [...top, ...this.folderChain(id)];
     }
     if (k === "task") {
-      const tid = idOf(n);
-      const g = tid === null ? null : this.groupOfTask(tid);
+      const g = this.groupOf(n);
       if (g === null) return null;
-      const items = this.itemsOf(n);
-      const first = items.find((i) => !i.startsWith(WINDOW)) ?? items[0];
-      const at = first === undefined ? this.groupPath(g) : this.place(g, first);
+      const parent = this.s.nodes.get(id)?.parent ?? null;
+      const at =
+        parent !== null && kindOf(parent) === "folder" && this.s.groupOf(parent) === g
+          ? this.path(FOLDER + numberOf(parent))
+          : this.groupPath(g);
       return at === null || !at.length ? null : [...at, n];
     }
     return null;
+  }
+
+  /** The folder of `group` item `key` is filed in -- a task's item where its task is -- as a tree node; null: none of
+   * `group`'s (its top, or another group's folder). */
+  private filedIn(group: string, key: string | null): string | null {
+    const r = key ? this.s.items.get(key) : undefined;
+    if (!r) return null;
+    const at = kindOf(r.node) === "task" ? (this.s.nodes.get(r.node)?.parent ?? null) : r.node;
+    return at !== null && kindOf(at) === "folder" && this.s.nodes.has(at) && this.s.groupOf(at) === group ? at : null;
   }
 
   /** The place of `group`'s item `channel` -- an actor, or an app window ("app:<instance id>"): the path to the folder
@@ -222,9 +224,8 @@ export class Tree {
   place(group: string, channel: string, startedAs: string | null = null): string[] {
     const top = this.groupPath(group);
     if (top === null) return [];
-    const filed = this.foldersOf(group).filed ?? {};
-    const fid = channel in filed ? filed[channel] : startedAs ? filed[startedAs] : undefined;
-    return fid !== undefined && fid !== null ? [...top, ...this.folderChain(group, fid)] : top;
+    const f = this.filedIn(group, channel) ?? this.filedIn(group, startedAs);
+    return f !== null ? [...top, ...this.folderChain(f)] : top;
   }
 
   /** The group a node over a group or a folder in one is in; null above groups, or for no such node. */
@@ -235,8 +236,8 @@ export class Tree {
       return this.groups.includes(g) ? g : null;
     }
     if (k === "folder") {
-      const fid = idOf(node);
-      return fid === null ? null : this.groupOfFolder(fid);
+      const id = this.nodeAt(node);
+      return id !== null && this.s.nodes.get(id)?.kind === "folder" ? this.s.groupOf(id) : null;
     }
     if (k === "task") {
       const tid = idOf(node);
@@ -247,29 +248,27 @@ export class Tree {
 
   // ---- tasks: leaves holding actors and app windows
 
-  /** The group the task `tid` is of; null: no task has it. */
+  /** The group the task `tid` is of; null: no task has it (or this tree is read without them). */
   groupOfTask(tid: number): string | null {
-    if (this.taskGroup === null) {
-      this.taskGroup = new Map();
-      for (const g of this.groups) for (const t of this.tasksOf(g).tasks) this.taskGroup.set(t.id, g);
-    }
-    return this.taskGroup.get(tid) ?? null;
+    if (!this.withTasks) return null;
+    const id = taskNode(tid);
+    if (this.s.nodes.get(id)?.kind !== "task") return null;
+    const g = this.s.groupOf(id);
+    return g !== null && this.groups.includes(g) ? g : null;
   }
 
   /** The task node the item (an actor's channel, or "app:<instance id>") of `group` is in; null: in none. */
   taskOf(group: string, item: string): string | null {
-    const tid = this.tasksOf(group).tasked[item];
-    return tid === undefined ? null : `${TASK}${tid}`;
+    const r = this.s.items.get(item);
+    if (!this.withTasks || !r || kindOf(r.node) !== "task" || !this.s.nodes.has(r.node)) return null;
+    return this.s.groupOf(r.node) === group ? `${TASK}${numberOf(r.node) as number}` : null; // (an actor on its own's too)
   }
 
   /** The items of a task node: its actors' channels and its windows ("app:<instance id>"), as put in; [] for none. */
   itemsOf(node: string): string[] {
     const tid = kind(node) === "task" ? idOf(node) : null;
-    const g = tid === null ? null : this.groupOfTask(tid);
-    if (g === null) return [];
-    return Object.entries(this.tasksOf(g).tasked)
-      .filter(([, t]) => t === tid)
-      .map(([item]) => item);
+    if (tid === null || this.groupOfTask(tid) === null) return [];
+    return this.s.itemsIn(taskNode(tid));
   }
 
   /** The app windows in a task node: their instance ids. */
@@ -305,6 +304,18 @@ export class Tree {
     return sortedStrings(this.groups.filter((g) => (this.groupPath(g) ?? []).includes(String(node))));
   }
 
+  /** The actors filed in folder `id` of `group` or a folder in it -- a task's where its task is -- by the keys they
+   * are filed as: the agents a coordinator agent over it covers (windows left out: module doc). */
+  private filedUnder(group: string, id: string): string[] {
+    const out: string[] = [];
+    for (const i of this.s.items.values()) {
+      if (i.item.startsWith(WINDOW)) continue;
+      const f = this.filedIn(group, i.item);
+      if (f !== null && (f === id || this.above(f).includes(id))) out.push(i.item);
+    }
+    return sortedStrings(out);
+  }
+
   // ---- scopes
 
   /** The scope of the coordinator agent `mine` over `node` (module doc): `crews`, {agent: its node} of every
@@ -327,23 +338,7 @@ export class Tree {
     else groups = this.inside(node);
     const held = new Set(groups);
     const agents: string[] = [];
-    if (k === "folder") {
-      const g = this.groupOf(node) ?? "";
-      const tree = this.foldersOf(g);
-      const ids = new Set([this.folderId(node)]);
-      for (;;) {
-        const more = (tree.folders ?? []).filter((f) => ids.has(f.parent) && !ids.has(f.id));
-        if (!more.length) break;
-        for (const f of more) ids.add(f.id);
-      }
-      agents.push(
-        ...sortedStrings(
-          Object.entries(tree.filed ?? {})
-            .filter(([c, f]) => ids.has(f) && !c.startsWith(WINDOW)) // agents only (module doc)
-            .map(([c]) => c),
-        ),
-      );
-    }
+    if (k === "folder") agents.push(...this.filedUnder(this.groupOf(node) ?? "", this.nodeAt(node) as string));
     for (const [c, n] of Object.entries(crews).sort((a, b) => compare(a[0], b[0]) || compare(a[1], b[1]))) {
       // the coordinator agents over the nodes under it, and its own
       if ((c === mine || (n !== node && (this.path(n) ?? []).includes(node))) && !held.has(member[c])) agents.push(c);
@@ -363,25 +358,25 @@ export class Tree {
     const k = kind(node);
     const n = String(node);
     if (k === ALL) return "everything";
-    if (k === "groups") {
-      const by = new Map((this.gf.folders ?? []).map((f) => [f.id, f]));
-      const names: string[] = [];
-      for (const x of (this.path(n) ?? []).slice(1)) {
-        const id = idOf(x);
-        if (id !== null && by.has(id)) names.push((by.get(id) as { name: string }).name);
-      }
-      return names.join("/");
-    }
+    if (k === "groups")
+      return (this.path(n) ?? [])
+        .slice(1)
+        .map((x) => this.s.nodes.get(folderNode(idOf(x) as number))?.name ?? "")
+        .join("/");
     if (k === "group") return n.slice(GROUP.length);
     if (k === "folder") {
       const g = this.groupOf(n);
-      const p = g ? folderPath(this.foldersOf(g), this.folderId(n)) : null;
-      return g && p ? `${g}/${p}` : "";
+      const id = this.nodeAt(n);
+      if (!g || id === null) return "";
+      const p = this.folderChain(id)
+        .map((f) => this.s.nodes.get(f)?.name ?? "")
+        .join("/");
+      return p ? `${g}/${p}` : "";
     }
     if (k === "task") {
       const tid = idOf(n);
       const g = tid === null ? null : this.groupOfTask(tid);
-      return g === null ? "" : (this.tasksOf(g).tasks.find((t) => t.id === tid)?.name ?? "");
+      return g === null ? "" : (this.s.nodes.get(taskNode(tid as number))?.name ?? "");
     }
     return "";
   }

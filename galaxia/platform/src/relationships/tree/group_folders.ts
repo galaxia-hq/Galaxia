@@ -31,6 +31,7 @@ import type { AgentCalls } from "../../interfaces/services.ts";
 import type { Marks } from "../../interfaces/relationships.ts";
 import { cut, oneLine, quoted, textOf } from "../../shared/text.ts";
 import { agentError, FolderError } from "../errors.ts";
+import type { Snapshot } from "./nodes.ts";
 import { APP, type GroupTree, type Kept, PLACED } from "./storage.ts";
 
 export const FOLDER_CHARS = 60; // the longest name a folder takes
@@ -72,6 +73,11 @@ export class InGroups {
       process.stderr.write(`platform: folders not read: ${(err as Error).message}\n`);
       return {};
     }
+  }
+
+  /** The list's tree as its nodes are now (nodes.ts's Snapshot), read-only. */
+  snapshot(): Snapshot {
+    return this.kept.nodes.read();
   }
 
   /** `stored()` of one group: {folders, filed}, both empty for a group with none. */

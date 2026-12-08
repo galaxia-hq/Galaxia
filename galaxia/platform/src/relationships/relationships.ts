@@ -122,7 +122,7 @@ export class Relationships implements Offered {
     this.kept = new Kept(o.store, o.now);
     this.inGroups = new InGroups(this.kept);
     this.ofGroups = new OfGroups(this.kept);
-    this.coordinators = new Coordinators(this.agents, this.inGroups, this.ofGroups, this.titlesKept, this.over);
+    this.coordinators = new Coordinators(this.agents, this.inGroups, this.titlesKept, this.over);
     this.groups = new Groups(this.agents, this.kept, this.inGroups, this.ofGroups, this.over);
     this.whole = new Whole(new Lock());
     this.agents.marked = (row) => this.marked(row); // (every row it reads: a lead, the actor it was -- step 26)
@@ -452,9 +452,7 @@ export class Relationships implements Offered {
   /** The list as one tree, read now (tree/walk.ts): everything, the folders of groups, the groups, their folders, the
    * tasks, and the actors and app windows filed in them -- what serving.ts and the coordinators' scopes read. */
   async tree(): Promise<Tree> {
-    return new Tree(this.inGroups, this.ofGroups, await this.agents.groupNames(), this.titlesKept.stored(), (g) =>
-      this.tasksKept.of(g),
-    );
+    return new Tree(this.inGroups.snapshot(), await this.agents.groupNames(), this.titlesKept.stored());
   }
 
   /** {gatherer, title}: the reader's name for the gatherer ("": none), shown in its place -> every title. */
