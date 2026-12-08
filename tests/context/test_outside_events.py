@@ -147,6 +147,26 @@ class StreamTest(OutsideBase):
         made = [r.made_id for r in last["refs"] if r.made_id is not None]
         self.assertEqual([store.made_items(conn, made)[m][0] for m in made], ["context_stream"])
 
+    def test_a_note_sent_again_as_a_message_is_shown_once(self):
+        """A note followed to its turn's end and sent at last as the message that starts the next (the platform's
+        note_follow.ts) is named, by its `cid`, by the delivery that carried it: that note is not shown, the agent told
+        it once. One no delivery names is shown, as any."""
+        from replies import insert
+        self.put(PREAMBLE + [user("run it in the background", 1), agent("started", 1)])
+        note = '(From the executor: background command) Background command "nope" failed (exit code 127): '
+        for cid, ts in (("note-a", 10), ("note-b", 11)):
+            e = context_stream(self.ids["context_stream"], "Executor", "executor", note + cid, ts)
+            e.payload["cid"] = cid
+            self.m.insert("w", on(e, "c1"))
+        insert(self.m, "w", ch("c1"), [{"type": "delivered", "id": "delivered:a", "payload": {
+            "text": note + "note-a", "cid": "note-a",
+            "sender": {"from": "app", "id": "executor", "name": None, "kind": "command_ended", "fields": {},
+                       "text": note + "note-a"}}}])
+        self.put([user(note + "note-a", "e1")])
+        context = self.read()
+        self.assertEqual(self.shown(context), ["@Executor executor: " + note + "note-b"])
+        self.assertEqual(sum(t.count("note-a") for t in self.texts(context)), 1)  # (the message alone)
+
     def test_a_backlog_before_the_conversation_comes_first(self):
         self.post("morning", 1)
         self.put(PREAMBLE + [user("q", 1)])

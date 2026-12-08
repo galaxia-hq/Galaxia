@@ -39,10 +39,13 @@ DELIVERED_LOCK = threading.Lock()
 
 
 class Delivered(NamedTuple):
-    """What was delivered to one channel from other agents (`get_delivered`): each message's words (`said`), and the
-    rows they were stored as, where the call that stored one said so (CHAT_STORED: its delivery's `cid` and the row)."""
+    """What was delivered to one channel from other agents (`get_delivered`): each message's words (`said`), the rows
+    they were stored as, where the call that stored one said so (CHAT_STORED: its delivery's `cid` and the row), and
+    each delivery's `cid` -- an app's note sent at last as a message names the note it was kept as by it (the
+    platform's note_follow.ts: the note then left out, external_events.py's `make_stream_messages`)."""
     words: AbstractSet[str]
     rows: AbstractSet[int]
+    cids: AbstractSet[str] = frozenset()
 
 
 def get_groups_read(payload: dict) -> frozenset:
@@ -155,10 +158,13 @@ class Visibility:
                     if isinstance(cid, str) and cid:
                         kept[2][cid] = row_channel
             rows: Dict[str, set] = {}
+            cids: Dict[str, set] = {}
             for cid, channel in kept[2].items():
+                cids.setdefault(channel, set()).add(cid)
                 if cid in kept[3]:
                     rows.setdefault(channel, set()).add(kept[3][cid])
-            return {channel: Delivered(frozenset(words), frozenset(rows.get(channel, ())))
+            return {channel: Delivered(frozenset(words), frozenset(rows.get(channel, ())),
+                                       frozenset(cids.get(channel, ())))
                     for channel, words in kept[1].items()} if kept[1] else {}
 
     def is_user_request(self, row: Row, delivered: Mapping[str, Delivered] = {}) -> bool:

@@ -54,6 +54,7 @@ import { Live, type Sub } from "./live.ts";
 import { DesktopLinks } from "./backends/native_pages.ts";
 import { made, settled } from "./notices.ts";
 import { Messenger, OwnAgentsTable } from "./own_agents.ts";
+import { NoteFollows } from "./note_follow.ts";
 import { backendOf, closedElsewhere, Hosted, type Starts } from "./hosted.ts";
 import { LOCAL, type MachinesOffered } from "../interfaces/machines.ts";
 import { servedAs, servedFile, servedThere } from "./backends/served_files.ts";
@@ -122,6 +123,8 @@ export class Apps implements Host {
   readonly settings: Settings;
   readonly ownAgents: OwnAgentsTable;
   readonly messenger: Messenger;
+  /** (1.6) an executor's notes to its agents: each the message that wakes one whose turn is over, else followed */
+  readonly notes: NoteFollows;
   readonly writer: Writer;
   /** the page told a group's notifications or its instances' word changed, as written (the hub's ring) */
   told: ((group: string) => void) | null = null;
@@ -152,6 +155,7 @@ export class Apps implements Host {
     this.settings = new Settings(o.home.settingsFile);
     this.ownAgents = new OwnAgentsTable(o.store);
     this.messenger = new Messenger(o.agents, this.ownAgents, () => this.places);
+    this.notes = new NoteFollows(o.agents, this.messenger);
     this.writer = new Writer(
       {
         db: path.join(o.home.folder, "log.db"),
@@ -313,6 +317,7 @@ export class Apps implements Host {
     if (this.over) return;
     this.over = true;
     this.live.over = true;
+    this.notes.close();
     // (each a supervisor's process, let go of, to be attached again by the next platform)
     await Promise.all(
       [...this.hostedApps.values()].flatMap((h) => h.backends().map((b) => b.detach().catch(() => {}))),
@@ -517,7 +522,7 @@ export class Apps implements Host {
 
   /** An app's `events` put into its instance's group, after the host's checks (events.ts's `checkedInsert`); with
    * `channel`, one of the instance's agents'. (1.6) An executor's note to an agent whose turn is over is the message
-   * that starts its next turn instead (`woken`). */
+   * that starts its next turn instead (note_follow.ts's NoteFollows `woken`). */
   async insert(name: string, instance: Instance, events: unknown, channel: string | null = null): Promise<void> {
     const m = this.need(name).manifest;
     if (instance.app !== name) throw new AppError(`${instance.id}: not an instance of ${name}`, 403);
@@ -528,32 +533,8 @@ export class Apps implements Host {
     const named = { ...instance, name: (this.places.get(instance.id) ?? instance).name };
     const merged = async () => this.writer.log.oneLog();
     const [out, types] = await checkedInsert(m, named, events, channel ?? null, merged, () => this.o.clock.now());
-    const left = m.executor && channel ? await this.woken(name, instance.gatherer, channel, out) : out;
+    const left = m.executor && channel ? await this.notes.woken(name, instance.gatherer, channel, out) : out;
     if (left.length) this.write(instance.gatherer, channel ? { channel } : {}, left, types);
-  }
-
-  /** (1.6) An executor's notes to agent `channel` -- its `context_stream`s: a command the agent left running, now
-   * ended (apps/executor's records.py `told`) -- as a harness tells its model of its own background command's end:
-   * where the agent's turn is over, they are the message that starts its next turn (Messenger's `wake`, the executor
-   * its sender), and are not kept as notes too; at work, or where the message could not be sent, notes its next call
-   * carries, as any app's -> the events left to write. (1.10) The message is the executor's own, kept as so (`said`):
-   * the one note's own `said` -- which of its [[messages]] it is, and its fields, that Chat draws it by -- several
-   * notes together, or one that says none, the executor's message of no kind (a notice of its words). */
-  private async woken(
-    name: string,
-    gatherer: string,
-    channel: string,
-    events: Record<string, unknown>[],
-  ): Promise<Record<string, unknown>[]> {
-    const notes = events.filter((e) => e.type === "context_stream");
-    const text = notes
-      .map((e) => String((e.payload as Record<string, unknown> | null)?.text ?? "").trim())
-      .filter((t) => t)
-      .join("\n\n");
-    const own = notes.length === 1 ? (notes[0].payload as Record<string, unknown> | null)?.said : null;
-    const said = own && typeof own === "object" && !Array.isArray(own) ? (own as Record<string, unknown>) : {};
-    if (!text || !(await this.messenger.wake(gatherer, channel, text, name, said))) return events;
-    return events.filter((e) => !notes.includes(e));
   }
 
   /** The events of `types` the app may read (its manifest's `may_read`), oldest first: its own types and the host's

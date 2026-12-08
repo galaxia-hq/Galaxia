@@ -19,7 +19,8 @@
 //   Messenger           an app's messages to its agents (`send`: AgentAPI's, the app its sender -- typed into the
 //                       agent's terminal as Chat sends a message, the terminal opened and the agent started if they are
 //                       not), an agent of its own started with a message (`start`), and (1.6) a message that starts an
-//                       agent's next turn only where its turn is over (`wake`: an executor's note of a command's end)
+//                       agent's next turn only where its turn is over (`wake`: an executor's note of a command's end;
+//                       `tryWake`, which says too whether the note is to be followed: note_follow.ts)
 //   withExecutor        (step 25) an agent started here given its own executor, in its task with the app, where its
 //                       harness has a machine part -- before its first message, so it is launched with it
 //   adoptAll            each session an app started attached to that app's instance -- made, if it is not yet, on the
@@ -46,6 +47,18 @@ export const NAME_EVERY = 2; // seconds between looks for it
 /** An agent's state (AgentAPI's StatusCode) whose turn is over -- idle, its own background work alone running, its turn
  * cut off -- so that a message starts its next turn at once (`wake`). */
 export const TURN_OVER = ["idle", "background", "stopped"];
+/** An agent's state at work -- in a turn, its model calls failing and tried again, waiting on the person, starting --
+ * whose next model call carries a note kept for it (`tryWake`'s `follow`: apps.ts follows the note, note_follow.ts). */
+export const AT_WORK = ["running", "error", "asking", "starting"];
+
+/** What `tryWake` did: the message `sent`; or not, and whether its note is to be `follow`ed to the agent's turn's end
+ * -- one at work, or whose turn is over but whose terminal could not take the message now -- `asOf` the row of the
+ * agent's newest event its state had stepped then (AgentAPI's AgentNow `as_of`: every row up to it before the note). */
+export interface Woken {
+  sent: boolean;
+  follow: boolean;
+  asOf: number;
+}
 export const NOT_AT_BOX =
   "the agent's terminal is showing a dialog or question, or has unsent text. Nothing was sent. Try again later.";
 
@@ -227,15 +240,45 @@ export class Messenger {
     text: string,
     sender: string,
     said: Record<string, unknown> = {},
+    cid: string | null = null,
   ): Promise<boolean> {
+    return (await this.tryWake(gatherer, channel, text, sender, said, cid)).sent;
+  }
+
+  /** `wake`, saying too whether the note it would have been is to be followed (Woken). `cid`: the send's own, which the
+   * agent layer's record of its delivery keeps (DELIVERED) -- a note followed and sent at last names the note it was
+   * kept as, which the policies then leave out (note_follow.ts). */
+  async tryWake(
+    gatherer: string,
+    channel: string,
+    text: string,
+    sender: string,
+    said: Record<string, unknown> = {},
+    cid: string | null = null,
+  ): Promise<Woken> {
+    let asOf = 0;
     try {
-      if (!(await this.startedHere(channel))) return false;
+      if (!(await this.startedHere(channel))) return { sent: false, follow: false, asOf };
       const now = (await this.agents.call("agent_now", { agent: channel, group: gatherer })) as Record<string, unknown>;
-      if (!TURN_OVER.includes(String(now?.code ?? ""))) return false;
-      await this.agents.call("send", { agent: channel, text, sender, said, group: null, fullscreen: null });
-      return true;
+      const code = String(now?.code ?? "");
+      asOf = Number(now?.as_of) || 0;
+      if (!TURN_OVER.includes(code)) return { sent: false, follow: AT_WORK.includes(code), asOf };
     } catch {
-      return false;
+      return { sent: false, follow: false, asOf };
+    }
+    try {
+      await this.agents.call("send", {
+        agent: channel,
+        text,
+        sender,
+        said,
+        group: null,
+        fullscreen: null,
+        ...(cid ? { cid } : {}),
+      });
+      return { sent: true, follow: false, asOf };
+    } catch {
+      return { sent: false, follow: true, asOf }; // (its terminal could not take it now: tried again as it is followed)
     }
   }
 

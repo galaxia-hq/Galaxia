@@ -121,10 +121,19 @@ class ExternalEvents(Visibility):
         """("made", row_id, item, (made_id, tokens)) for each stream message
         of the verbatim part: a developer message worded by the config,
         stored as a made item so the read log shows what was sent; keyed by
-        the event's row id so it sorts into its place in the history."""
+        the event's row id so it sorts into its place in the history. A note an app's message carried again --
+        one followed to its turn's end and sent at last as the message that starts the next (the platform's
+        note_follow.ts: its `cid`, its delivery's) -- is not shown: the agent is told it once, as that message."""
         out = []
+        sent_again = None
         for row in self.get_visible_events(conn, types, channel_id, verbatim_start, CONTEXT_STREAM):
             payload = row.payload if isinstance(row.payload, dict) else {}
+            if payload.get("cid"):
+                if sent_again is None:              # (read at the first note that names a cid)
+                    given = self.get_delivered(conn, types).get(str(channel_id))
+                    sent_again = given.cids if given is not None else frozenset()
+                if payload["cid"] in sent_again:
+                    continue
             text = self.config.message.format(stream=payload.get("stream", ""), author=payload.get("author", ""),
                                               text=payload.get("text", ""), timestamp=format_time(payload.get("timestamp")))
             made_id, item, tokens = make_message(conn, self.format, self.tokenizer, channel_id, text, CONTEXT_STREAM, f"message {row.row_id}")

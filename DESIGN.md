@@ -13059,7 +13059,29 @@ mid-turn. Asked to end its turn on a 40 s job, Codex first gave it `waited_on=Fa
 how to read its output -- the description then said neither; with the words above it gave True, was woken by the note,
 read it with `output` and reported it. Seen too, as before this: a note stored while the turn's last model call runs is
 kept as a note for a next call that never comes -- the agent at work when it came (Messenger's `wake` refuses), idle a
-moment later, never told (a background command that failed at once, Codex); not fixed here.
+moment later, never told (a background command that failed at once, Codex): fixed next.
+
+**A note followed to its agent's turn's end** (2026-12-07; the coordinator's order after the background tasks). A note
+to an agent at work is kept as a note (a context_stream) for its next model call; stored while the turn's last call
+runs, no call carries it, and the agent -- idle a moment later -- was never told. Now the host follows each such note
+(apps/note_follow.ts's NoteFollows, its `woken` moved there from apps.ts): Messenger's `tryWake` says whether to (an agent at work -- AT_WORK: running, error,
+asking, starting -- or one whose terminal refused the message now) and the row its state had stepped (AgentNow's
+`as_of`); the notes get a `cid` in their payload. Its agent's state is looked at every second (every five after a
+minute); every ten looks, and once its turn is over, whether a model call came after the note (AgentAPI's app_events:
+the note by its cid, the calls after it). Carried: done. Its turn over and none came: the note is sent as the message
+that starts its next turn (`wake`, with the cid). Told once: the agent layer's record of that delivery keeps the cid
+(DELIVERED), and the policy leaves a note whose cid was delivered out of what a call is given (read/visibility.py's
+`Delivered.cids`, external_events.py's `make_stream_messages`). An agent closed or failed: let go of; a wake refused
+(text in its box): tried again at the next look; the platform closing, six hours, or the note never found: left as a
+note, which the next call carries -- the user's next message's at worst. Chat still shows both: the note at its place
+(under Notices, off at first) and the message that started the next turn. Tests: note_follow.test.ts (carried by a
+call after it, not one before; the race sent with its cid; nothing sent where a call carried it; a refused wake tried
+again; closed, failed, stopped, never stored; the host's note at work kept with a cid and sent once the turn ends),
+test_outside_events (a note whose cid was delivered not shown, another shown; the agent sees the words once). Live (a
+scratch home), the coordinator's case, a background command that fails at once, the agent asked to end its turn:
+Claude Code and Codex each hit the race -- the note stored during the turn's last call -- and each was woken by it,
+sent with its cid, reported exit 127; the read log made no note item for it (shown once, as the message). And a note
+that came during a tool call (Claude Code, `sleep 25` in the same turn): carried by the next call, nothing sent.
 
 ### Apps: the contract (protocol 1.3)
 
