@@ -165,6 +165,30 @@ class ProgramsTest(unittest.TestCase):
         self.assertEqual([(r.get("text"), r.get("after")) for r in got["turns"][-1]["replies"] if r.get("kind") == "text"],
                          [("Counting.", 2), ("Two found.", 2), ("Done.", 2)])
 
+    def test_its_calls_are_never_cut_from_a_page_so_a_long_write_still_counts_each(self):
+        # a page's preview cuts a long body (events.py's `cut`) -- but never a program's calls as a list, only each
+        # call's own strings: else a program that wrote a long file counted as its first call alone, and Chat placed
+        # the reply before the rest of its commands (25b7ac4e: 76 commands after the reply)
+        long = "x" * (events.PREVIEW * 2)
+        writes = [{"tool": "executor_write", "kind": "machine", "short": "write",
+                   "input": {"path": f"/w/{name}", "content": long}, "ok": True, "output": "written"}
+                  for name in ("a.py", "b.py")]
+        self.add(("model_call", {"kind": "turn", "harness": "claude"}), files_test.asked("write them"),
+                 *run_records("r1", CODE, [*writes, grep()]),
+                 files_test.call("x1", EXEC, {"code": CODE}), files_test.result("x1", "2\n"),
+                 files_test.said("Written."), channel="p12")
+        e = next(e for e in self.page("p12") if any(p["kind"] == "call" for p in e["parts"]))
+        k, call = next((k, p) for k, p in enumerate(e["parts"]) if p["kind"] == "call")
+        self.assertEqual([c["name"] for c in call["calls"]], ["executor_write", "executor_write", "executor_run"])
+        self.assertNotIn(["parts", k, "calls"], [c["path"] for c in e["cut"]])            # the list whole
+        self.assertIn(["parts", k, "calls", 1, "input", "content"], [c["path"] for c in e["cut"]])   # its strings cut
+        self.assertEqual(len(call["calls"][1]["input"]["content"]), events.PREVIEW)
+        got = chat_backend.files("g", "p12", cwd="/w")
+        self.assertEqual(len(got["commands"]), 3)
+        self.assertEqual(got["turns"][-1]["calls"], 3)
+        self.assertEqual([(r.get("text"), r.get("after")) for r in got["turns"][-1]["replies"] if r.get("kind") == "text"],
+                         [("Written.", 3)])                                   # after all three, none left after it
+
     def test_a_program_that_printed_nothing_leaves_its_last_calls_own_output(self):
         self.add(("model_call", {"kind": "turn", "harness": "claude"}), files_test.asked("count"),
                  files_test.call("x1", EXEC, {"code": CODE}), *run_records("r1", CODE, [notes(), grep("3\n")]),

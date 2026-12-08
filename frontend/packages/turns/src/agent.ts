@@ -50,8 +50,10 @@ export const MOST = 20000;
  * while a turn ran a row of that turn, not a turn of its own; 7: an agent's message with the type it gave it,
  * persistent_message or progress_update, its marker taken off; 8: one not the user's that started the agent working
  * again a row of the latest turn too, the session's first message alone starting a turn whoever wrote it; 9: a message
- * the agent sent another actor a row of its turn where it sent it, not a list of the turn's). */
-export const FORMAT = 9;
+ * the agent sent another actor a row of its turn where it sent it, not a list of the turn's; 10: a galaxia_exec
+ * program's calls each counted, a page's preview never cutting their list -- its messages placed among them where they
+ * came, not too early with the rest after its reply). */
+export const FORMAT = 10;
 
 /** What is kept no longer holds: the session's events are to be read again from its start (`refill`). */
 export class NeedsRefill extends Error {}

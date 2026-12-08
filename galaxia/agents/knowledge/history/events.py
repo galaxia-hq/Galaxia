@@ -27,7 +27,9 @@ and `words` properties) as its harness's rules read its text, and a message anot
 it is from (its first part of the user's words' `sender`: senders.py's -- the runtime's record of its delivery, or,
 delivered before step 22.4b, its envelope read).
 A body is any string longer than the preview, or a list whose strings come to more (a file's lines, a long detail):
-cut to it -- but the user's and the model's words and the model's thinking (a part of kind "text" in the role "user"
+cut to it -- but a call's calls (a script's, a galaxia_exec program's: `_read`'s), a list never cut, each call cut on
+its own, since every reader counts its commands by them (Chat's backend: its messages' places among them); and the
+user's and the model's words and the model's thinking (a part of kind "text" in the role "user"
 or "assistant", or "thinking"; the text of a user's or the model's message; an actor's final reply a result says,
 `waited`'s), which are never cut. Each cut is told as {path (from the event: ["parts", 3, "text"], ["payload",
 "detail", "lines"]), size (the whole's: its characters, or its items), kept (of them)}.
@@ -131,11 +133,14 @@ def _words(part: Dict[str, Any]) -> bool:
 
 
 def _cut_part(part: Dict[str, Any], limit: int, i: int, cuts: List[Dict[str, Any]]) -> Dict[str, Any]:
-    """A part cut (`cut`), but the actors' final replies a result says (`waited`), a model's words: never cut."""
-    if not part.get("waited"):
-        return cut(part, limit, ["parts", i], cuts)
-    out = cut({k: v for k, v in part.items() if k != "waited"}, limit, ["parts", i], cuts)
-    out["waited"] = part["waited"]
+    """A part cut (`cut`), but the actors' final replies a result says (`waited`), a model's words: never cut; and its
+    calls (a script's, a program's: `calls`) each cut on its own, the list never (module doc) -- a program that wrote a
+    long file else counted as its first calls alone."""
+    waited = part.get("waited")
+    out = {k: [cut(c, limit, ["parts", i, k, n], cuts) for n, c in enumerate(v)] if k == "calls" and is_list(v)
+           else cut(v, limit, ["parts", i, k], cuts) for k, v in part.items() if not (k == "waited" and waited)}
+    if waited:
+        out["waited"] = waited
     return out
 
 

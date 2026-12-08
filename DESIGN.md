@@ -12701,7 +12701,11 @@ Section 7 as planned, the Codex script's shape reused whole: no AgentAPI field a
   as it is: a harness's call is stored with the next request, after the program ran -- so Chat counts each as a
   command when it places the messages among them (turns' heads.ts: `after`); counted as one, the page put the agent's
   messages after the program's first call and the rest of its calls after the reply (seen on the page, 2026-12-07).
-  Where the call has none, Chat's backend reads them from the result (turns' files.ts).
+  Where the call has none, Chat's backend reads them from the result (turns' files.ts). A page's preview never cuts
+  that list, only each call's own strings (events.py's `_cut_part`): cut as a list, like a file's lines, a program
+  that wrote a long file counted as its first calls alone, while the turn's commands, read whole, had them all -- in
+  one turn 22 of 110 programs, so 313 calls counted of 389, its messages placed too early and the last 76 commands
+  drawn after its reply (25b7ac4e, 2026-12-07). Chat's kept views are read again once (FORMAT 10).
 - **Its galaxia.say** is the agent's message at the result, before it, in the program's order (text parts with the
   type the call gave, and no call id). Chat shows it once: where the agent's own chat_say (a call id) then repeats the
   typed message just before it that no call of its own said, the repeat is left out (turns' echo.ts `repeated`).
