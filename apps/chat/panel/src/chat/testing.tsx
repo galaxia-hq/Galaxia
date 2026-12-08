@@ -1,7 +1,7 @@
 // For the turn list's tests (Vitest, in jsdom): a page around it -- the old page's host, standing in for its stage and
 // its commands' drawing and recording what the turn list calls of it -- and the turn list drawn as the page draws it
 // (mount.tsx's drawChat), into #main.
-import { act } from "@testing-library/react";
+import { act, render } from "@testing-library/react";
 import { change } from "./actors";
 import { drawChat } from "./mount";
 import { actorOf, currentOf, gathererOf, homeOf, replyOf, sessionOf, turnOf } from "../core/api/testing";
@@ -11,6 +11,7 @@ import type { Home } from "../core/api/types";
 import type { Actor, ChatFeed, TurnsHost, ChatView, Current, PageFeed, Turn } from "./types";
 import { appMessageOf, noticeOf, type NoticeApp } from "./notice";
 import { useShown } from "./shown";
+import { Tools } from "./Tools";
 
 /** The switches on top (shown.ts) as tests of how a turn draws want them: every kind shown but the commands -- other
  * agents' messages and the notices too, which a reader's Chat leaves out at first. */
@@ -182,6 +183,15 @@ export function testPage(turns: Turn[], over: PageFeedOver = {}) {
     feed: null as unknown as PageFeed,
     /** the actor's frame, as the page puts it in #main */
     frame: null as HTMLElement | null,
+    /** the bar of what the conversation shows, as the pane's head draws it (Controls.tsx's ChatTools) */
+    bar: () => {
+      const { container } = render(
+        <div className="chat-tools">
+          <Tools actor={page.feed.key} />
+        </div>,
+      );
+      return container.querySelector<HTMLElement>(".fl-tools")!;
+    },
     /** the page drawn again: `over` changed in its feed; its conversation's box */
     draw: (more: PageFeedOver = {}) => {
       const { mine, picked, interrupting, canInterrupt, ...rest } = more;

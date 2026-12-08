@@ -1,6 +1,7 @@
-// The Chat view's frame, for the actor given (its key, the feed's): the conversation, on top of it the bar of what it
-// shows (Tools.tsx), under it what runs in the background and what the agent made for the user to look at (Below.tsx,
-// the session's artifacts drawn by artifacts/ArtifactList.tsx); a turn's files at its left once its message's files
+// The Chat view's frame, for the actor given (its key, the feed's): the conversation -- the bar of what it shows in the
+// pane's head (Tools.tsx, Controls.tsx), on top of it only while a panel above the panes hides the head -- under it what
+// runs in the background and what the agent made for the user to look at (Below.tsx, the session's artifacts drawn by
+// artifacts/ArtifactList.tsx); a turn's files at its left once its message's files
 // button shows them (TurnFiles.tsx: nothing there until then, nothing once closed), a file picked between them
 // (side/FileView.tsx), over the conversation in a narrow pane; before the first turn is stored, the actor waving hello;
 // before the files and the stream's view of the conversation have come, "Loading…". What the agent waits on the user
@@ -235,7 +236,8 @@ function Grid({
           </div>
         ) : null}
         <div className="fl-right">
-          <Tools actor={feed.key} acts={acts ? <PaneActs icons={host.icons} {...acts} /> : null} />
+          {/* the bar of what it shows: in the pane's head (Controls.tsx); here only while the head is hidden */}
+          {acts ? <Tools actor={feed.key} acts={<PaneActs icons={host.icons} {...acts} />} /> : null}
           {conversation}
           <Below
             tasks={background}

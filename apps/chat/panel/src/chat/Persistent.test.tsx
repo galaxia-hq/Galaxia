@@ -165,7 +165,7 @@ describe("Turns, by their messages' types", () => {
     const { page } = testPage([turn(0, { replies: [update("Looking."), kept("Found it."), plain("Old words.")] })]);
     const node = page.draw();
     act(() => node.querySelector<HTMLButtonElement>("#fl-turn-0 .fl-more")!.click()); // (the update before "Found it.")
-    const bar = document.querySelector<HTMLElement>(".fl-tools")!;
+    const bar = page.bar();
     const box = bar.querySelector<HTMLInputElement>("[data-shown=messages] .fl-show input")!;
     const caret = bar.querySelector<HTMLElement>("[data-shown=messages] .fl-caret")!;
     act(() => fireEvent.click(caret));

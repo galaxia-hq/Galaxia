@@ -1,16 +1,14 @@
-// The bar on top of the Chat view's conversation: what each turn shows -- the agent's messages (and which types of
-// them: persistent messages, progress updates, untyped), its thoughts, its commands (and which kinds of them) -- each
-// switch with kinds a list of them opened by the caret beside it, its box ticked while every kind shows, partly while
-// some do, not while none does -- the messages to and from other agents, the notices of apps and watches --
-// each a box ticked or not (shown.ts); and every turn folded or shown whole at once
-// ("Collapse all", "Expand all": store.ts). With a panel open above the panes, the pane's head too, at its other end, as
-// small icons (PaneActs.tsx): the head itself hidden, its room the chat's.
-// Hidden till the pointer comes to it (or a key to one of its switches): on its own, laid over the conversation's top
-// from a thin strip there (.fl-tools-at), the conversation not moved; with the pane's head, its row kept for the head's
-// icons, the switches in it shown on the row's hover.
-// The switches on one line, never two: where they don't fit (the room left beside the head's icons, a narrow pane),
-// folded into one button, "Show" and the marks of those on, that opens them as a list (ShownMenu; the CSS picks which
-// shows, by the room the switches have: container "shown").
+// The bar of what the Chat view's conversation shows of each turn: the agent's messages (and which types of them:
+// persistent messages, progress updates, untyped), its thoughts, its commands (and which kinds of them) -- each switch
+// with kinds a list of them opened by the caret beside it, its box ticked while every kind shows, partly while some do,
+// not while none does -- the messages to and from other agents, the notices of apps and watches -- each a box ticked or
+// not (shown.ts); and every turn folded or shown whole at once ("Collapse all", "Expand all": store.ts, two icons).
+// In the pane's head, left of the switch between the views (Controls.tsx's ChatTools), shown at all times; with a panel
+// open above the panes, the head hidden, a row on top of the conversation instead, the head's own controls at its other
+// end as small icons (`acts`: PaneActs.tsx), its room the chat's.
+// The switches on one line, never two: where they don't fit (the room left beside the view's switch or the head's icons,
+// a narrow pane), folded into one button, "Show" and the marks of those on, that opens them as a list (ShownMenu; the CSS
+// picks which shows, by the room the switches have: container "shown").
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { StrokeIcon } from "@galaxia/ui/Icon";
 import { CMD_KINDS, MSG_KINDS, SHOWN, useShown, type ShownState, type Shown } from "./shown";
@@ -71,12 +69,17 @@ function ticks(k: Shown, st: ShownState) {
     : { checked: st.on[k], partly: false };
 }
 
-export function Tools({ actor, acts }: { actor: string; acts: ReactNode }) {
+/** The bar: in the pane's head (no `acts`), or on top of the conversation with the head's controls at its end (`acts`). */
+export function Tools({ actor, acts = null }: { actor: string; acts?: ReactNode }) {
   const st = useShown();
   const { set } = st;
   const folds = () => foldsOf(actor).getState();
-  const bar = (
-    <div className={"fl-tools" + (acts ? " head" : "")} role="toolbar" aria-label="What the conversation shows">
+  return (
+    <div
+      className={"fl-tools " + (acts ? "with-acts" : "in-head")}
+      role="toolbar"
+      aria-label="What the conversation shows"
+    >
       <span className="fl-shown-at">
         <span className="fl-shown" role="group" aria-label="Show">
           <span className="lbl">Show</span>
@@ -127,7 +130,6 @@ export function Tools({ actor, acts }: { actor: string; acts: ReactNode }) {
       {acts}
     </div>
   );
-  return acts ? bar : <div className="fl-tools-at">{bar}</div>;
 }
 
 /** A switch's box: ticked or not; `partly`, its kinds not all shown (the box's mixed state). */

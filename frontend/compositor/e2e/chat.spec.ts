@@ -1,6 +1,6 @@
-// The Chat view (page.html: "the Files view", "the chat"): turns, the latest whole and the earlier folded; on top, the
-// switches of what each turn shows and "Collapse all" / "Expand all"; a turn's files under its message on a click --
-// in Chat's panel (apps/chat), the pane's frame.
+// The Chat view (page.html: "the Files view", "the chat"): turns, the latest whole and the earlier folded; in the pane's
+// head, the switches of what each turn shows and "Collapse all" / "Expand all"; a turn's files under its message on a
+// click -- in Chat's panel (apps/chat), the pane's frame.
 import { chat, expect, test } from "./test";
 import { CLAUDE, CODEX, masks, openActor } from "./home";
 import { pointerOffList, popupPage } from "./sidebar";
@@ -45,29 +45,29 @@ test("opens a turn's files at the left by its files button, shown on hover, and 
 });
 
 test("shows the agent's commands among its messages, and folds or shows every turn at once", async ({ page }) => {
+  await page.setViewportSize({ width: 1700, height: 800 }); // (the head's switches on one line: room for them)
   await openActor(page, CLAUDE);
-  const main = chat(page).locator("#main");
-  const tools = main.locator(".fl-tools");
-  // hidden till the pointer comes to the conversation's top, laid over it there
-  const top = main.locator(".fl-tools-at");
-  await expect(tools).toHaveCSS("opacity", "0");
-  await top.hover();
-  await expect(tools).toHaveCSS("opacity", "1");
+  const main = chat(page).locator("#main"),
+    pane = chat(page).locator("#pane-here");
+  // in the pane's head, left of the view's switch, at all times: none over the conversation
+  const tools = chat(page).locator("#controls .fl-tools");
+  await expect(tools).toBeVisible();
+  await expect(main.locator(".fl-tools")).toHaveCount(0);
   await expect(tools.locator(".fl-show")).toHaveText(["Messages", "Thoughts", "Commands", "Other agents", "Notices"]);
   await expect(tools.locator(".fl-show input:checked")).toHaveCount(2); // Messages and Thoughts, at first
   const commands = tools.getByRole("checkbox", { name: "Commands" });
   await commands.check();
   await expect(commands).toBeChecked();
   await expect(main.locator(".fl-step").first()).toBeVisible();
-  await expect(main).toHaveScreenshot("chat-commands.png", { mask: masks(page) });
+  await expect(pane).toHaveScreenshot("chat-commands.png", { mask: masks(page) });
   // its kinds: Skills left out, the skills loaded gone
   await tools.getByRole("button", { name: "Which kinds of command" }).click();
   await expect(tools.locator(".fl-kinds-pop")).toBeVisible();
-  await expect(main).toHaveScreenshot("chat-command-kinds.png", { mask: masks(page) });
+  await expect(pane).toHaveScreenshot("chat-command-kinds.png", { mask: masks(page) });
   await tools.getByRole("checkbox", { name: "Skills" }).uncheck();
   await expect(main.locator(".fl-step")).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await top.hover(); // the pointer left it for the list of kinds, gone
+  await expect(tools.locator(".fl-kinds-pop")).toHaveCount(0);
   await tools.getByRole("button", { name: "Expand all" }).click();
   await expect(main.locator(".fl-turn.folded")).toHaveCount(0);
   await tools.getByRole("button", { name: "Collapse all" }).click();
@@ -78,8 +78,7 @@ test("folds the switches into one button's list where they don't fit on one line
   await page.setViewportSize({ width: 900, height: 800 });
   await openActor(page, CLAUDE);
   const main = chat(page).locator("#main");
-  await main.locator(".fl-tools-at").hover();
-  const tools = main.locator(".fl-tools");
+  const tools = chat(page).locator("#controls .fl-tools");
   await expect(tools.locator(".fl-shown")).toBeHidden();
   await tools.getByRole("button", { name: "Show", exact: true }).click();
   const list = tools.locator(".fl-shown-pop");

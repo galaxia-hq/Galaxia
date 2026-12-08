@@ -185,13 +185,29 @@ describe("what a turn shows", () => {
     expect(savedSwitches()).toEqual({ messages: false, thoughts: true, commands: false, agents: true, notices: false });
   });
 
-  it("draws the switches as boxes on top, Commands' kinds in a list under its caret", () => {
-    const { page } = testPage(turns(2));
-    page.draw();
-    const bar = document.querySelector<HTMLElement>(".fl-tools")!;
-    // hidden till the pointer comes to it: in a strip laid over the conversation's top, out of its flow (the CSS's)
-    expect(bar.parentElement!.className).toBe("fl-tools-at");
-    expect(bar.classList.contains("head")).toBe(false);
+  it("draws the switches as boxes in the pane's head, Commands' kinds in a list under its caret", () => {
+    const { page, host } = testPage(turns(2));
+    const node = page.draw();
+    // in the pane's head, at all times: the conversation draws no bar of its own
+    expect(node.closest(".pane")!.querySelector(".fl-tools")).toBeNull();
+    const bar = page.bar();
+    expect(bar.className).toBe("fl-tools in-head");
+    // with a panel open above the panes, the head hidden: on top of the conversation, the head's controls at its end
+    host.paneActs = () => ({
+      views: [{ id: "files", name: "Chat" }],
+      current: "files",
+      details: false,
+      detailsTitle: "Details",
+      minimize: null,
+      closeTitle: "Close",
+      show: () => {},
+      toggleDetails: () => {},
+      doMinimize: () => {},
+      close: () => {},
+    });
+    const row = page.draw().closest(".pane")!.querySelector<HTMLElement>(".fl-tools")!;
+    expect(row.className).toBe("fl-tools with-acts");
+    expect(row.lastElementChild!.className).toBe("fl-acts");
     const box = (k: string) => bar.querySelector<HTMLInputElement>(`[data-shown=${k}] input`)!;
     expect([...bar.querySelectorAll(".fl-show .w")].map((n) => n.textContent)).toEqual([
       "Messages",
@@ -225,7 +241,7 @@ describe("what a turn shows", () => {
   it("keeps Commands' box and its kinds in step: ticked, every kind; partly, some; not, none -- either one changing the other", () => {
     const { page } = testPage(turns(2));
     page.draw();
-    const bar = document.querySelector<HTMLElement>(".fl-tools")!;
+    const bar = page.bar();
     const box = bar.querySelector<HTMLInputElement>("[data-shown=commands] .fl-show input")!;
     const caret = bar.querySelector<HTMLElement>("[data-shown=commands] .fl-caret")!;
     act(() => fireEvent.click(caret));
@@ -272,7 +288,7 @@ describe("what a turn shows", () => {
     useShown.setState({ on: { messages: true, thoughts: true, commands: false, agents: false, notices: false } });
     const { page } = testPage(turns(2));
     page.draw();
-    const bar = document.querySelector<HTMLElement>(".fl-tools")!;
+    const bar = page.bar();
     const button = bar.querySelector<HTMLButtonElement>(".fl-shown-menu .fl-shown-btn")!;
     // the marks of those on, by the button's words
     expect([...button.querySelectorAll(".m")].map((n) => n.getAttribute("data-mark"))).toEqual([

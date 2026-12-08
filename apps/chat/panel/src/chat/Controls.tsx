@@ -1,8 +1,9 @@
-// The controls of the actor's view, in its pane's head (#controls): the view's own tools -- Chat's "Latest", back to
-// the latest turn from one picked; another view's, the nodes it makes (filters, switches) -- the switch between the
-// views offered (those on the bar, and the one shown if it is another), and Minimize and Details. React's (a mount of
-// the page's root: core/ui/mounts.tsx), in a box of its own in the head (display: contents, so they lay out as the
-// head's own), drawn as the page draws (`drawControls`); what does not change stays as it is under the pointer.
+// The controls of the actor's view, in its pane's head (#controls): the view's own tools -- Chat's, the bar of what its
+// conversation shows (Tools.tsx) and "Latest", back to the latest turn from one picked; another view's, the nodes it
+// makes (filters, switches) -- the switch between the views offered (those on the bar, and the one shown if it is
+// another), and Minimize and Details. React's (a mount of the page's root: core/ui/mounts.tsx), in a box of its own in
+// the head (display: contents, so they lay out as the head's own), drawn as the page draws (`drawControls`); what does
+// not change stays as it is under the pointer.
 import { useLayoutEffect, useRef } from "react";
 import { flushSync } from "react-dom";
 import { StrokeIcon } from "@galaxia/ui/Icon";
@@ -10,6 +11,7 @@ import { mountIn, type Mount } from "../core/ui/mounts";
 import { useActorChat } from "./actors";
 import type { Offered } from "./link";
 import { PaneMenu } from "./PaneMenu";
+import { Tools } from "./Tools";
 
 /** The minimize button's words. */
 export const MIN_TIP = "Minimize chat";
@@ -24,7 +26,7 @@ export interface ViewChoice {
 export interface ControlsProps {
   /** the actor shown: Chat's own tools are of it */
   actor: string;
-  /** Chat's own tools: "Latest", its turns having come; else none */
+  /** Chat's own tools: what its conversation shows, and "Latest" while a turn is picked; else none */
   chat: boolean;
   /** another view's tools, as it makes them (null: none) */
   tools: Node[] | null;
@@ -56,14 +58,18 @@ function Made({ nodes }: { nodes: Node[] }) {
   return <div ref={box} className="chat-tools" />;
 }
 
+/** Chat's own tools: the bar of what its conversation shows, taking the head's room left of the view's switch -- and,
+ * a turn picked, "Latest". */
 function ChatTools({ actor, latest }: { actor: string; latest: () => unknown }) {
   const picked = useActorChat(actor).picked;
-  if (picked === null) return null;
   return (
     <div className="chat-tools">
-      <button type="button" title="Show the latest turn" onClick={() => latest()}>
-        Latest
-      </button>
+      <Tools actor={actor} />
+      {picked === null ? null : (
+        <button type="button" className="fl-latest" title="Show the latest turn" onClick={() => latest()}>
+          Latest
+        </button>
+      )}
     </div>
   );
 }

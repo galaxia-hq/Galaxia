@@ -133,6 +133,15 @@ test("a window of its own narrowed is as the main window narrowed: a phone's pag
   expect(wide).not.toBe("block");
 });
 
+/** A point on the pane's head with nothing on it to press but the head: left of Collapse all and Expand all, past the
+ * switches of what the conversation shows (folded into one "Show" button at this width). */
+async function headFree(page: Page): Promise<{ x: number; y: number }> {
+  await expect(chat(page).locator("#controls .fl-shown-btn")).toBeVisible();
+  const head = (await chat(page).locator("#pane-here > .pane-top").boundingBox())!;
+  const alls = (await chat(page).locator("#controls .fl-alls").boundingBox())!;
+  return { x: alls.x - 16, y: head.y + head.height / 2 };
+}
+
 test("a pane dragged out of the window by its head and let go there: in a window of its own, under the pointer", async ({
   page,
 }) => {
@@ -140,10 +149,9 @@ test("a pane dragged out of the window by its head and let go there: in a window
   await open(page);
   await actorRow(page).click();
   await expect(chat(page).locator("#panes .fl-grid")).toBeVisible();
-  const head = (await chat(page).locator("#pane-here > .pane-top").boundingBox())!;
   const pane = (await page.locator("#pane-here").boundingBox())!;
   const around = await aroundOf(page);
-  const from = { x: head.x + 60, y: head.y + head.height / 2 };
+  const from = await headFree(page);
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   await page.mouse.move(from.x + 10, from.y + 10, { steps: 3 });
@@ -178,8 +186,7 @@ test("a pane's drag let go in the window, or given up by Esc: the desktop app to
   await open(page);
   await actorRow(page).click();
   await expect(chat(page).locator("#panes .fl-grid")).toBeVisible();
-  const head = (await chat(page).locator("#pane-here > .pane-top").boundingBox())!;
-  const from = { x: head.x + 60, y: head.y + head.height / 2 };
+  const from = await headFree(page);
   const vw = page.viewportSize()!.width;
   // out of the window and back in, let go there
   await page.mouse.move(from.x, from.y);

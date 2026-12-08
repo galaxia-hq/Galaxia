@@ -155,16 +155,19 @@ describe("the header's controls", () => {
     act(() => drawControls(head, props()));
     const box = head.firstElementChild as HTMLElement;
     expect(box.style.display).toBe("contents");
-    expect([...box.children].map((c) => c.className)).toEqual(["views", "side-btns"]);
+    // Chat's own: the bar of what its conversation shows (Tools.tsx), left of the switch
+    expect([...box.children].map((c) => c.className)).toEqual(["chat-tools", "views", "side-btns"]);
+    expect(box.querySelector(".chat-tools > .fl-tools")!.className).toBe("fl-tools in-head");
+    expect(box.querySelector(".chat-tools .fl-latest")).toBeNull();
     const pressed = box.querySelector(".views button[aria-pressed=true]")!;
     expect(pressed.getAttribute("aria-label")).toBe("Chat");
     act(() => (box.querySelector("button[aria-label=Terminal]") as HTMLElement).click());
     act(() => (box.querySelector("button[aria-label='Minimize the chat']") as HTMLElement).click());
     act(() => (box.querySelector("button[aria-label=Details]") as HTMLElement).click());
     expect(calls).toEqual(["show:terminal", "minimize", "details"]);
-    // a turn picked: Chat's "Latest"
+    // a turn picked: Chat's "Latest", after the bar
     act(() => useActors.setState({ all: new Map([[A, { ...chatOf(A), picked: 2 }]]) }));
-    expect(box.querySelector(".chat-tools button")!.textContent).toBe("Latest");
+    expect(box.querySelector(".chat-tools")!.lastElementChild!.textContent).toBe("Latest");
     // another view's own tools, as it made them; the box put back where the page put something else
     const chip = document.createElement("button");
     chip.textContent = "Notes";

@@ -185,10 +185,10 @@ test("folds the latest reply to its first line, and keeps it so across views; an
 test("shows a subagent's report among a turn's messages, folded to its line; thinking with nothing to read is not drawn", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 1700, height: 800 }); // (the head's switches on one line: room for them)
   await openActor(page, CODEX);
-  // a subagent's report, among other agents' messages: left out at first, so "Other agents" ticked (the bar on hover)
+  // a subagent's report, among other agents' messages: left out at first, so "Other agents" ticked (the head's bar)
   await expect(turn(page, 8).locator("details.fl-reply.noted.report")).toHaveCount(0);
-  await chat(page).locator("#main .fl-tools-at").hover();
   await chat(page).getByRole("checkbox", { name: "Other agents" }).check();
   const report = turn(page, 8).locator("details.fl-reply.noted.report");
   await expect(report.locator("summary .lbl")).toHaveText("Subagent's report:");
