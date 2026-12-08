@@ -5,6 +5,8 @@
 // each opening its app where it says.
 import { Fragment } from "react";
 import { plural } from "@galaxia/ui/format";
+import { LOCAL } from "@galaxia/ui/home/executors";
+import { instanceName } from "@galaxia/ui/home/instances";
 import { appItem, key, taskId } from "@galaxia/ui/home/keys";
 import { frameOf } from "@galaxia/ui/stage/model";
 import { Html } from "../page/PageNode";
@@ -221,6 +223,13 @@ export function TaskCard({ host, g, t, edit }: { host: CardHost; g: Gatherer; t:
 
 /** An app's card (an app in no task): what it is and shows -- the user's name for it over them -- its pencil and its ×,
  * its notifications. */
+/** (step 34c) Where an app instance runs, said where it is not this Galaxia: "on <instance>" (its open instance's
+ * `machine`), else null. */
+export function placedOn(o: AppItem): string | null {
+  const machine = (o.inst as { machine?: string } | null | undefined)?.machine;
+  return machine && machine !== LOCAL ? `on ${instanceName(machine)}` : null;
+}
+
 export function AppCard({ host, g, o, edit }: { host: CardHost; g: Gatherer; o: AppItem; edit: CardEdit | null }) {
   const { ctx } = host;
   const t = appTaskOf(ctx, g.name, o.id);
@@ -232,7 +241,7 @@ export function AppCard({ host, g, o, edit }: { host: CardHost; g: Gatherer; o: 
         <div className="tx">
           <div className="c-nm">{appShown(o)}</div>
           <div className="c-sub">
-            {[titleOf(ctx, g), o.app.label, o.name ? o.title : null, o.folder].filter(Boolean).join(" · ")}
+            {[titleOf(ctx, g), o.app.label, o.name ? o.title : null, placedOn(o), o.folder].filter(Boolean).join(" · ")}
           </div>
         </div>
       </div>

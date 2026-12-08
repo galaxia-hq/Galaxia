@@ -1,5 +1,5 @@
-// Chat's Details starts with the agent's own section (DESIGN.md, step 25.4): its harness; its executor -- "Executor ·
-// <machine> · <folder>" -- and Change..., the picker the Sidebar's card opens (the machines, This Mac first, a folder
+// Chat's Details starts with the agent's own section (DESIGN.md, step 25.4): its harness; its executor -- (34c) "Its
+// commands on <instance> · <folder>" -- and Change..., the picker the Sidebar's card opens (the instances, this first, a folder
 // there, then Move: agents.executor, here answered by the test; a refusal said in the picker, which stays), the row
 // following the home once moved; and the other apps given to it -- one with no panel only listed, one with a panel
 // shown by a click (a link naming its instance: the page shows it, as it is). And (25.5) an agent with no executor of
@@ -95,8 +95,8 @@ test("Details starts with the agent: its harness, its executor moved from there,
   await expect(section).toBeVisible();
   await expect(section.locator(".own-row .nm")).toHaveText([
     "Claude Code",
-    "This Mac", // (32.3d1: where it runs -- the home's own machine)
-    `Executor · This Mac · ${CWD}`,
+    "This Galaxia", // (32.3d1: where it runs -- the home's own; 34c: by instance)
+    `Its commands on This Galaxia · ${CWD}`,
   ]);
   await expect(section.locator(".own-apps .own-app .nm")).toHaveText([/^Notepad/, "File activity"]);
   await expect(section.locator(".own-app.none .what")).toHaveText("no panel");
@@ -104,9 +104,13 @@ test("Details starts with the agent: its harness, its executor moved from there,
   // Change...: the picker under the row, its folder box given the keys
   await section.getByRole("button", { name: "Change…" }).click();
   const box = section.locator(".executor-box");
-  await expect(box.locator(".head")).toContainText(`now This Mac · ${CWD}`);
+  await expect(box.locator(".head")).toContainText(`now This Galaxia · ${CWD}`);
   const radios = box.getByRole("radio");
-  await expect(radios).toHaveText(["This Macnow", "box", /^vmunreachable since/]);
+  await expect(radios).toHaveText([
+    "This Galaxianow",
+    "box · a backend-only client",
+    /^vm · a backend-only clientunreachable since/,
+  ]);
   const folder = box.getByRole("textbox", { name: "Folder" });
   await expect(folder).toHaveValue(CWD);
   await expect(folder).toBeFocused();
@@ -127,7 +131,7 @@ test("Details starts with the agent: its harness, its executor moved from there,
   ]);
   at = { machine: "box", folder: "~/work/demo" };
   homes.again();
-  await expect(section.locator(".own-row.exec .nm")).toHaveText("Executor · box · ~/work/demo");
+  await expect(section.locator(".own-row.exec .nm")).toHaveText("Its commands on box · ~/work/demo");
 
   // an app given to it with a panel: shown by a click, that instance
   await section.locator("button.own-app[data-app=notepad]").click();
@@ -158,7 +162,7 @@ test("Details of an agent with no executor of its own says where its commands ru
   await chat(page).locator("#controls .details-btn").last().click();
   const section = chat(page).locator(".drawer .agent-own");
   const row = section.locator(".own-row.exec");
-  await expect(row.locator(".nm")).toHaveText(`Executor · This Mac · ${CWD}`);
+  await expect(row.locator(".nm")).toHaveText(`Its commands on This Galaxia · ${CWD}`);
   await expect(row.locator(".via")).toHaveText("not its own yet");
   await expect(row).toHaveAttribute("title", /Change\.\.\. gives it its own/);
   // Change...: where it runs now offered, Move -- agents.executor, which opens its own there

@@ -145,6 +145,7 @@ test("the + menu's Agent line: its harness drop-down on the home's default -- Se
         machine("vm"),
         machine("box", "unreachable"),
         { ...machine("mac"), client: true, dialed: true },
+        { ...machine("nowin"), client: true, dialed: true, window: false }, // (34c: joined with --no-window)
       ];
     }),
     answers: {
@@ -165,7 +166,7 @@ test("the + menu's Agent line: its harness drop-down on the home's default -- Se
   await moreOf(page).click();
   // where it runs: this Galaxia, or a full client (mac); where its commands run: any instance, backend-only ones too
   await expect(pick(page, "Runs on")).toHaveValue("local");
-  await expect(options(page, "Runs on")).toHaveText(["This Galaxia", "mac · a full client"]);
+  await expect(options(page, "Runs on")).toHaveText(["This Galaxia", "mac · a full client"]); // (34c: not nowin)
   await expect(pick(page, "Its commands on")).toHaveValue("");
   await expect(options(page, "Its commands on")).toHaveText([
     "Same as it runs on",
@@ -173,6 +174,7 @@ test("the + menu's Agent line: its harness drop-down on the home's default -- Se
     "vm · a backend-only client",
     "box · a backend-only client · unreachable",
     "mac · a full client",
+    "nowin · a full client, no window", // (34c: its commands may run there all the same)
   ]);
   // the default: Codex, on this Galaxia -- no instance named
   await menuItem(page, "Agent").click();
@@ -194,7 +196,7 @@ test("the + menu's Agent line: its harness drop-down on the home's default -- Se
   await row.locator("button.new-actor").click();
   await moreOf(page).click();
   await pick(page, "Runs on").selectOption("mac");
-  await expect(startWith(page)).toContainText("Refused at start if mac has no window onto this Galaxia");
+  await expect(startWith(page)).toContainText("Refused at start if mac's window onto this Galaxia has stopped");
   await pick(page, "Its commands on").selectOption("local");
   await startWith(page).getByRole("button", { name: "Start" }).click();
   await expect

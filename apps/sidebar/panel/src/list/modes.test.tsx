@@ -139,7 +139,7 @@ describe("the hover card", () => {
     expect(box.querySelector(".c-asked")?.textContent).toBe("Askedfix the CSV");
   });
 
-  it("an agent's: its Chat and its executor, each a button -- the executor's machine, folder and trouble (25.3)", () => {
+  it("an agent's: its Chat and its executor, each a button -- the executor's instance, folder and trouble (25.3, 34c)", () => {
     const machines = [
       { name: "local", reach: [], home: "/h", state: "reachable", since: null, why: null, there: "/h" },
       { name: "vm", reach: ["ssh"], home: "~/.g", state: "unreachable", since: 1000, why: "gone", there: null },
@@ -147,7 +147,7 @@ describe("the hover card", () => {
     const host = hostOf<CardHost>({ ctx: ctxOf({ ...home, machines }), ...parts, tilde: (p: string) => `~${p}` });
     drawCard(boxOf(), { what: { kind: "actor", g, a: a1, shown: false }, edit: null }, host);
     const rows = [...box.querySelectorAll(".c-parts .c-row")].map((r) => r.textContent);
-    expect(rows).toEqual(["Chat", "Executor · This Mac · ~/w/csv"]); // (This Mac's folder from the home, as ~/)
+    expect(rows).toEqual(["Chat", "Its commands on This Galaxia · ~/w/csv"]); // (this home's folder, as ~/)
     fireEvent.click(box.querySelector(".c-parts .c-chat")!);
     expect(calls(host).pick).toHaveBeenCalledWith("g", "a1", expect.anything());
     fireEvent.click(box.querySelector(".c-parts .c-exec")!);
@@ -159,16 +159,16 @@ describe("the hover card", () => {
       { what: { kind: "actor", g, a: a1, shown: false }, edit: null },
       hostOf<CardHost>({ ctx: ctxOf({ ...home, machines }), ...far }),
     );
-    expect(box.querySelector(".c-exec")?.textContent).toBe("Executor · vm · ~/csvunreachable since 1m ago");
+    expect(box.querySelector(".c-exec")?.textContent).toBe("Its commands on vm · ~/csvunreachable since 1m ago");
     expect(box.querySelector(".c-exec .trouble")?.textContent).toBe("unreachable since 1m ago");
-    // (step 27) a home started on a machine names its own machine so, not This Mac
+    // (34c) this home is This Galaxia, whatever its machine is called (step 27's label: Settings -> Machines')
     const named = [{ ...machines[0], label: "gcpvm" }, machines[1]];
     drawCard(
       boxOf(),
       { what: { kind: "actor", g, a: a1, shown: false }, edit: null },
       hostOf<CardHost>({ ctx: ctxOf({ ...home, machines: named }), ...parts, tilde: (p: string) => `~${p}` }),
     );
-    expect(box.querySelector(".c-exec .nm")?.textContent).toBe("Executor · gcpvm · ~/w/csv");
+    expect(box.querySelector(".c-exec .nm")?.textContent).toBe("Its commands on This Galaxia · ~/w/csv");
     // a long folder: cut at its start, whole in its title
     const deep = "/srv/projects/2026/the-parser/checkouts/main";
     const long = { ...parts, executor: () => ({ id: "x3", machine: "local", folder: deep, via: "own" }) };
@@ -177,7 +177,9 @@ describe("the hover card", () => {
       { what: { kind: "actor", g, a: a1, shown: false }, edit: null },
       hostOf<CardHost>({ ctx: ctxOf(home), ...long }),
     );
-    expect(box.querySelector(".c-exec .nm")?.textContent).toBe("Executor · This Mac · …026/the-parser/checkouts/main");
+    expect(box.querySelector(".c-exec .nm")?.textContent).toBe(
+      "Its commands on This Galaxia · …026/the-parser/checkouts/main",
+    );
     expect(box.querySelector(".c-exec")?.getAttribute("title")).toContain(deep);
     // (32.3d1) an agent run on a client: said first, its executor there with it; one moved elsewhere named after it
     const onClient = { ...a1, session: { ...(a1.session ?? {}), machine: "vm" } } as typeof a1;
@@ -194,7 +196,7 @@ describe("the hover card", () => {
       { what: { kind: "actor", g, a: onClient, shown: false }, edit: null },
       hostOf<CardHost>({ ctx: ctxOf({ ...home, machines }), ...parts, tilde: (p: string) => `~${p}` }),
     );
-    expect(box.querySelector(".c-exec .nm")?.textContent).toBe("Runs on vm · Executor · This Mac · ~/w/csv");
+    expect(box.querySelector(".c-exec .nm")?.textContent).toBe("Runs on vm · Its commands on This Galaxia · ~/w/csv");
   });
 
   it("a task's: each agent's executor on a small line under its row, a click its picker; an app none (25.5)", () => {
@@ -229,9 +231,9 @@ describe("the hover card", () => {
     );
     expect(tree).toEqual([
       "Parser",
-      "  Executor · This Mac · ~/w/csv",
+      "  Its commands on This Galaxia · ~/w/csv",
       "Writer",
-      "  Executor · vm · ~/csvunreachable since 1m ago",
+      "  Its commands on vm · ~/csvunreachable since 1m ago",
       "Notepad",
     ]);
     fireEvent.click(box.querySelectorAll(".c-tree .c-exec.c-under")[1]);

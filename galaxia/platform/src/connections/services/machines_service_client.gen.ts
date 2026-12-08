@@ -1,11 +1,11 @@
-// machines 1.7's client and types: GENERATED from galaxia/core/machines/machines.json by
+// machines 1.8's client and types: GENERATED from galaxia/core/machines/machines.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "machines";
-export const VERSION = "1.7";
+export const VERSION = "1.8";
 
 /** a machine, as machines.json lists it */
 export interface Machine {
@@ -35,6 +35,10 @@ export interface Machine {
 	 * ~/.galaxia-node*
 	 */
 	folders: string[] | null;
+	/** (1.8) false: a client that joined with no window onto this home's page (`galaxia client connect --no-window`), where
+	 * an agent's run can't be placed; absent: one with a window, or no client
+	 */
+	window: boolean | null;
 }
 
 /** how a machine is reached now */
@@ -175,6 +179,8 @@ export interface Server {
 	lent: string | null;
 	/** (1.5) whether this machine joined that home (one already running there), not started it: never stopped from here */
 	joined: boolean | null;
+	/** (1.8) false: lent with no window onto that home's page (`lend`'s `window`) */
+	window: boolean | null;
 }
 
 /** (1.7) a machine's Galaxia folders looked through (probe.py, reading only): the instances in them, and each folder it
@@ -212,6 +218,8 @@ export interface AddArgs {
 	used?: boolean | null;
 	/** (1.7) its Galaxia folders (Machine's `folders`) */
 	folders?: string[] | null;
+	/** (1.8) false: a client with no window onto this home's page (Machine's `window`) */
+	window?: boolean | null;
 }
 
 /** remove's arguments. */
@@ -287,6 +295,10 @@ export interface ServersArgs {
 export interface LendArgs {
 	name: string;
 	named?: string | null;
+	/** (1.8) false: this machine has no window onto that home's page (`galaxia client connect --no-window`), and that home
+	 * lists it so where its galaxia knows how
+	 */
+	window?: boolean | null;
 }
 
 /** join's arguments. */

@@ -8,6 +8,7 @@
 // (`executorChoices`: what the picker, ../ExecutorPicker.tsx, offers); and the other apps given to it (Chat's agent
 // section, step 25.4: `appsGiven`).
 import { tildePath } from "../highlight/command";
+import { instanceLabel, instanceName, LOCAL } from "./instance-names";
 import { appItem } from "./keys";
 import { listViews } from "./list";
 import type { Actor, Ctx, Schemas } from "./types";
@@ -15,7 +16,7 @@ import type { Actor, Ctx, Schemas } from "./types";
 /** The home's own machine (`local`), and what it is called where the home says nothing of it (a home from before step
  * 27): This Mac. Its `label` in the home's machines says what it is called: the name it was started as on another
  * machine (a window onto a server's home names that machine so), "This Mac", or its host's name. */
-export const LOCAL = "local";
+export { LOCAL };
 export const THIS_MAC = "This Mac";
 
 /** A machine as the home lists it (machines.list's). */
@@ -118,10 +119,10 @@ export function machinesOffered(
     }));
 }
 
-/** What the executor picker offers for an agent's executor (../ExecutorPicker.tsx): its head; the machines, This Mac
- * first -- each its name as said, what is wrong with reaching it ("" none), the folder offered there (where its
- * executor is, that folder; else folderOn's), whether its executor is there now; the machine picked first and its
- * executor's folder now. */
+/** What the executor picker offers for an agent's executor (../ExecutorPicker.tsx): its head; the Galaxia instances,
+ * this home first (step 34c: each by instance and kind, as the "+" says them) -- each what is wrong with reaching it
+ * ("" none), the folder offered there (where its executor is, that folder; else folderOn's), whether its executor is
+ * there now; the one picked first and its executor's folder now. */
 export interface ExecutorChoices {
   title: string;
   machines: { name: string; label: string; trouble: string; folder: string; now: boolean }[];
@@ -138,12 +139,13 @@ export function executorChoices(
 ): ExecutorChoices {
   const machines = machinesOffered(home, ago, x.machine).map((m) => ({
     ...m,
+    label: instanceLabel(home, m.name),
     folder: m.name === x.machine && x.folder ? x.folder : folderOn(a, m.name),
     now: m.name === x.machine,
   }));
   const at = x.machine === LOCAL && x.folder ? tildePath(x.folder, home.home_dir) : x.folder || "";
   return {
-    title: `Where ${a.name?.text || "this agent"} runs its commands · now ${machineLabel(home, x.machine)}${at ? ` · ${at}` : ""}`,
+    title: `Where ${a.name?.text || "this agent"} runs its commands · now ${instanceName(x.machine)}${at ? ` · ${at}` : ""}`,
     machines,
     machine: x.machine,
     folder: x.folder || "",

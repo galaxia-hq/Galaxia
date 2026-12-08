@@ -208,8 +208,11 @@ h=$(eval echo "$2")
 was=$(.venv/bin/galaxia --home "$h" machines list --json | python3 -c """ + shlex.quote(LISTED) + r""" "$3") || exit 1
 [ "$was" = taken ] && { echo "the home there lists another machine named $3"; exit 3; }
 [ "$was" = ours ] && .venv/bin/galaxia --home "$h" machines remove "$3" >/dev/null 2>&1
-.venv/bin/galaxia --home "$h" machines add "$3" --home "$4" ${6:+--client} -- "$1/.venv/bin/python" \
+nowin=""                                         # (1.8: $7, no window here -- said where its galaxia knows how)
+[ -n "$7" ] && .venv/bin/galaxia machines add --help 2>&1 | grep -q -- --no-window && nowin=--no-window
+.venv/bin/galaxia --home "$h" machines add "$3" --home "$4" ${6:+--client} $nowin -- "$1/.venv/bin/python" \
   -m galaxia.core.link.back "$5" python3 2>&1 | tail -n 5
+if [ -n "$nowin" ]; then echo "listed with no window"; fi
 """
 #: (27.3) the state there of the machine listed as $3 (LISTED --state)
 LENT = r"""cd "$1" || exit 1
@@ -630,9 +633,10 @@ class Servers:
         """Whether this machine is lent to the home on `name` now: the way back answered for it (service.py)."""
         return bool((self.kept.read().get(name) or {}).get("lent"))
 
-    def lend(self, name: str, named: Optional[str] = None) -> Dict[str, Any]:
+    def lend(self, name: str, named: Optional[str] = None, window: Optional[bool] = None) -> Dict[str, Any]:
         """This machine lent to the home started on `name` (module doc's LENDING) -> its job; what is said checked
-        now (rpc.Invalid, rpc.NotFound)."""
+        now (rpc.Invalid, rpc.NotFound). (1.8) `window` False: this machine has no window onto that home's page, and
+        that home lists it so (its `window`) where its galaxia knows how."""
         record = self.kept.read().get(name)
         if record is None:
             raise rpc.NotFound(f"Galaxia started no home on {name}")
@@ -642,7 +646,8 @@ class Servers:
             raise rpc.Invalid(f"{name} is not reachable now: its link's far end is where this machine is lent from")
         as_name = K.check_name(named or own_name(self.home))
         node = os.path.join(self.home, "windows", name, "node")
-        record = dict(record, lent={"as": as_name, "node": node, "since": time.time()})
+        record = dict(record, lent={"as": as_name, "node": node, "since": time.time(),
+                                    **({"window": False} if window is False else {})})
         self.kept.put(name, record)                         # (from now on the way back is answered for it)
         return self.jobs._job("lend", name, f"Letting the Galaxia home on {name} run apps on this machine",
                               lambda job: self._lend(job, name, transport, record, posixpath.join(there, "run",
@@ -652,10 +657,19 @@ class Servers:
         lent = record["lent"]
         job.step(f"Listing this machine there as {lent['as']}")
         ran = self._there(transport, LEND, [str(record["code"]), str(record["home"]), lent["as"], lent["node"], sock,
-                                            "client" if record.get("joined") else ""], run.PROBE_WAIT)
+                                            "client" if record.get("joined") else "",
+                                            "nowindow" if lent.get("window") is False else ""], run.PROBE_WAIT)
         if not ran.ok:
             self._drop_lent(name)
             raise rpc.Invalid(f"the home there did not list this machine: {_said(ran)}")
+        if lent.get("window") is False and b"listed with no window" not in (ran.out or b""):
+            # (1.8) a galaxia there too old to list it so: kept as lent with a window, so that connecting again once
+            # that home is updated lends it again, saying so
+            with self.kept.lock:
+                record = self.kept.read().get(name) or record
+                record["lent"] = {k: v for k, v in (record.get("lent") or {}).items() if k != "window"}
+                self.kept.put(name, record)
+            job.said("the home there runs an older Galaxia: it lists this machine with no word of its window")
         job.step(f"Waiting for the home on {name} to reach this machine")
         deadline, said = time.monotonic() + LEND_WAIT, ""
         while time.monotonic() < deadline:
@@ -717,7 +731,8 @@ class Servers:
                 else "unreachable"
             out.append({"machine": name, "state": state, **{k: record.get(k) for k in
                                                             ("code", "home", "port", "address", "started", "commit")},
-                        "lent": (record.get("lent") or {}).get("as"), "joined": bool(record.get("joined"))})
+                        "lent": (record.get("lent") or {}).get("as"), "joined": bool(record.get("joined")),
+                        **({"window": False} if (record.get("lent") or {}).get("window") is False else {})})
         return out
 
     def _state(self, name: str, record: Dict[str, Any], listed: Dict[str, Dict[str, Any]]) -> str:

@@ -9,6 +9,7 @@ import json
 import os
 import shlex
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -35,7 +36,7 @@ def has(argv, script):
 
 
 def machine(node="22.22.2", python="3.11.2", install=0, build=0, start=0, there=False, state="running",
-            running=False, backends=None, lend=0, lent="reachable", listed="ours", join=0):
+            running=False, backends=None, lend=0, lent="reachable", listed="ours", join=0, older=False):
     """The machine's side played (FakeRunner's answer): each script of servers.py answered as said -- `running`, whether
     the home's supervisor runs there (an update); `backends`, what the new copy's after_copy answers."""
     said = {"restarted": [], "stopped": [], "failed": [], "said": []} if backends is None else backends
@@ -48,7 +49,10 @@ def machine(node="22.22.2", python="3.11.2", install=0, build=0, start=0, there=
             return (0, b"code /srv/galaxia\nhome /root/.g\nsockets " + json.dumps(sockets).encode() + b"\n"
                     + json.dumps(ADDRESS).encode() + b"\n", b"")
         if has(argv, servers.LEND):
-            return (lend, b"" if not lend else b"the home there lists another machine named mac1\n", b"")
+            if lend:
+                return (lend, b"the home there lists another machine named mac1\n", b"")
+            # (1.8) a galaxia there that knows --no-window says it listed it so; an older one says nothing of it
+            return (0, b"listed with no window\n" if "nowindow" in argv and not older else b"", b"")
         if has(argv, servers.LENT):
             return (0, f"{lent} \n".encode(), b"")
         if has(argv, servers.UNLEND):
@@ -572,10 +576,59 @@ class LendTest(Case):
         lend = self.ran(servers.LEND)[0]
         node = os.path.join(self.home, "windows", "vm", "node")
         self.assertEqual(lend[:2], ["ssh", "vm"])
-        self.assertEqual(lend[-6:], ["/home/me/galaxia", shlex.quote("~/.galaxia"), "mac1", node,
-                                     "/root/.galaxia-node/run/back.sock", "''"])   # (lent, 27.3: no client)
+        self.assertEqual(lend[-7:], ["/home/me/galaxia", shlex.quote("~/.galaxia"), "mac1", node,
+                                     "/root/.galaxia-node/run/back.sock", "''", "''"])   # (lent, 27.3: no client)
         self.assertEqual(job["result"], {"machine": "vm", "as": "mac1", "node": node})
         self.assertEqual([x["lent"] for x in s.servers()], ["mac1"])
+        self.assertNotIn("window", s.servers()[0], "(1.8) a window here: nothing said")
+
+    def test_lending_with_no_window_says_so_there(self):
+        """(1.8, step 34c) a client with no window: its lending says so, and what is kept of it -- only where the home
+        there listed it so: an older one did not, so it is kept as lent with a window, to be lent again once updated."""
+        s = self.lending()
+        job = finished(self.jobs, s.lend("vm", "mac1", window=False))
+        self.assertEqual(job["state"], "done", job)
+        self.assertEqual(self.ran(servers.LEND)[0][-1], "nowindow")
+        self.assertEqual(s.servers()[0]["window"], False)
+
+    def test_lending_with_no_window_to_an_older_home_keeps_no_word_of_it(self):
+        s = self.lending(older=True)
+        job = finished(self.jobs, s.lend("vm", "mac1", window=False))
+        self.assertEqual(job["state"], "done", job)
+        self.assertNotIn("window", s.servers()[0])
+        self.assertIn("the home there runs an older Galaxia", json.dumps(job["steps"]))
+
+    def test_the_lend_script_says_no_window_only_where_its_galaxia_knows_how(self):
+        """(1.8) LEND run as it is there, its galaxia a stand-in: `--no-window` passed to `machines add` where that
+        galaxia's help names it, never to an older one (which would refuse the add)."""
+        for knows in (True, False):
+            with self.subTest(knows=knows):
+                code = tempfile.mkdtemp(prefix="gx-lend-")
+                self.addCleanup(shutil.rmtree, code, True)
+                os.makedirs(os.path.join(code, ".venv", "bin"))
+                said = os.path.join(code, "said")
+                stub = os.path.join(code, ".venv", "bin", "galaxia")
+                with open(stub, "w") as fh:
+                    fh.write("#!/bin/sh\n"
+                             'case "$*" in\n'
+                             '  *"machines list --json"*) echo "[]" ;;\n'
+                             '  *"machines add --help"*) echo "usage: add NAME [--client'
+                             + (" [--no-window]" if knows else "") + ']" ;;\n'
+                             f'  *"machines add"*) echo "$@" >> {shlex.quote(said)} ;;\n'
+                             "esac\n")
+                os.chmod(stub, 0o755)
+                done = subprocess.run(["bash", "-c", servers.LEND, "lend", code, "~/.g", "mac1", "/n", "/s", "client",
+                                       "nowindow"], capture_output=True, text=True, timeout=30)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                with open(said) as fh:
+                    added = fh.read()
+                self.assertIn("machines add mac1 --home /n --client", added)
+                self.assertEqual("--no-window" in added, knows, added)
+                self.assertEqual("listed with no window" in done.stdout, knows, done.stdout)
+        # (and with a window here: nothing said, and the script ends well -- as it always did)
+        done = subprocess.run(["bash", "-c", servers.LEND, "lend", code, "~/.g", "mac1", "/n", "/s", "client", ""],
+                              capture_output=True, text=True, timeout=30)
+        self.assertEqual((done.returncode, "listed with no window" in done.stdout), (0, False), done.stderr)
 
     def test_one_never_started_or_not_reachable_or_misnamed_is_refused_and_not_lent(self):
         s = self.lending()
@@ -663,8 +716,8 @@ class JoinTest(Case):
         job = finished(self.jobs, s.lend("vm", "mac1"))
         self.assertEqual(job["state"], "done", job)
         lend = self.ran(servers.LEND)[0]
-        self.assertEqual(lend[-6:-3], ["/srv/galaxia", shlex.quote("~/.galaxia-livetest"), "mac1"])
-        self.assertEqual(lend[-1], "client", "(1.6, 32.3d1) a client's join lists it as a client there")
+        self.assertEqual(lend[-7:-4], ["/srv/galaxia", shlex.quote("~/.galaxia-livetest"), "mac1"])
+        self.assertEqual(lend[-2:], ["client", "''"], "(1.6, 32.3d1) a client's join lists it as a client there")
         job = finished(self.jobs, s.join("vm", "~/.galaxia-livetest"))       # (again: still lent)
         self.assertEqual(job["state"], "done", job)
         self.assertEqual(s.record("vm")["lent"]["as"], "mac1")
@@ -745,7 +798,7 @@ class InterfaceTest(unittest.TestCase):
         ops = {op for op in dir(machines_client.Client) if not op.startswith("_")}
         self.assertTrue({"serve", "unserve", "servers", "lend", "unlend", "retry", "join", "instances", "use", "unuse",
                          "folders"} <= ops)
-        self.assertEqual(machines_client.VERSION, "1.7")
+        self.assertEqual(machines_client.VERSION, "1.8")
 
 
 if __name__ == "__main__":

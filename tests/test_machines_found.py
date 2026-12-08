@@ -73,6 +73,16 @@ class StoreTest(unittest.TestCase):
         lent = store.add(self.home, "mac1", ["py", "-m", store.WAY_BACK, "/s", "python3"], used=False)
         self.assertTrue(store.used(lent), "one lent is a client however said")
 
+    def test_a_client_with_no_window_is_kept_so(self):
+        """(1.8, step 34c) `window` False kept on a client that joined with no window; absent otherwise -- and a reader
+        before 1.8 reads the entry as it did."""
+        store.add(self.home, "mac", ["ssh", "mac", "python3"], client=True, window=False)
+        store.add(self.home, "mac2", ["ssh", "mac2", "python3"], client=True)
+        got = {e["name"]: e for e in store.load(self.home)}
+        self.assertEqual((got["mac"].get("window"), store.window(got["mac"])), (False, False))
+        self.assertEqual(("window" in got["mac2"], store.window(got["mac2"])), (False, True))
+        self.assertEqual([e["name"] for e in older.load(self.home)], ["mac", "mac2"])
+
     def test_galaxia_machines_add_is_no_client_until_use(self):
         self.assertEqual(cli.add(self.home, "vm", ["ssh", "vm", "python3"], store.DEFAULT_HOME), 0)
         self.assertEqual(cli.add(self.home, "c2", ["ssh", "c2", "python3"], store.DEFAULT_HOME, use=True), 0)

@@ -13297,6 +13297,28 @@ apps without a panel).
   the commands run elsewhere -- every start path alike (a group's or a folder's "+", a card's "+ actor", a task's "+",
   the list head's "+", the group row's form).
 
+##### As built (34c, first part: words and the no-window mark)
+
+- **Said by instance** wherever where an agent runs is said -- this home "This Galaxia", a client by its name, never
+  the machine (Settings -> Machines and Galaxias alone say machines): the hover card's executor row "Runs on
+  mac-client · Its commands on This Galaxia · ~/proj" ("Runs on" only off the server; "Its commands on" but where they
+  are where it runs: was "Executor · This Mac · ~/proj"); an app's card "on <instance>" for one placed off the server;
+  Chat's details "Runs on <instance>" and "Its commands on <instance> · folder"; the executor picker (@galaxia/ui
+  ExecutorPicker, `executorChoices`) the instances by name and kind under "Galaxia", its head "... · now This
+  Galaxia"; the Sidebar's say on a move. The names in @galaxia/ui's home/instance-names.ts, apart from instances.ts's
+  offers and executors.ts's picker, so neither imports the other.
+- **A client with no window, marked** (machines 1.8): `galaxia client connect --no-window` lends this machine with
+  `window: false` (lend's new argument, kept on the lending: Server's `window`), and the lend script there adds
+  `--no-window` to its `machines add --client` -- only where that galaxia's help names it (an older server would refuse
+  the add), saying so ("listed with no window"); the client keeps the lending's `window: false` only where the home
+  there said so -- an older one's, kept as lent with a window, is lent again at the next connect once that home is
+  updated; the server keeps `window: false` on the machine's entry (Machine's `window`; a reader before 1.8 passes
+  over it), the platform's machines.list and the home read carry it (MachineSeen `window?: false`). Connected again
+  with the other choice, the client lends again (the lend script re-adds what it listed). The "+"'s Runs on offers
+  such a client no more (Its commands on still does, "mac-client · a full client, no window"); Galaxias says "a full
+  client, no window"; a full client offered says under the row "Refused at start if <it>'s window onto this Galaxia
+  has stopped" -- a window stopped since its join, refused at start in 32.3d1's words.
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --

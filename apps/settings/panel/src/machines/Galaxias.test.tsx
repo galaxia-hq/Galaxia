@@ -234,6 +234,12 @@ describe("the rules", () => {
     expect(again.map((c) => c.head.name)).not.toContain("Server srv32");
   });
 
+  it("(34c) a full client with no window said so", () => {
+    const listed = [...LISTED, { ...LISTED[1], name: "mac", client: true, dialed: true, window: false }];
+    const got = cards(machinesOf(listed, DETAILS), null, {});
+    expect(got[0].clients.find((r) => r.name === "mac")?.kind).toBe("a full client, no window");
+  });
+
   it("not looked yet: this one alone, its clients as listed", () => {
     const got = cards(machinesOf(LISTED, DETAILS), null, {});
     expect(got.map((c) => c.head.name)).toEqual(["This Galaxia"]);

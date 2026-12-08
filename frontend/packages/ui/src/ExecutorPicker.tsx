@@ -1,4 +1,5 @@
-// THE EXECUTOR PICKER (DESIGN.md, step 25.3; 25.4): where an agent runs its commands -- its machines, This Mac first,
+// THE EXECUTOR PICKER (DESIGN.md, step 25.3; 25.4): where an agent runs its commands -- (34c) the Galaxia
+// instances, this one first,
 // the one picked marked (each its state, and "now" where its executor is), then the folder there -- offered per
 // machine, as typed kept per machine -- then Move (Enter too); none typed, it asks which. Drawn by the Sidebar's start
 // box popup (an agent's hover card's executor pressed) and by Chat's Details (its agent section's Change...), each in a
@@ -51,8 +52,8 @@ export function ExecutorPicker({
   return (
     <>
       <div className="head">{w.title}</div>
-      <div className="folders machines" role="radiogroup" aria-label="Machine">
-        <div className="lbl">Machine</div>
+      <div className="folders machines" role="radiogroup" aria-label="Galaxia">
+        <div className="lbl">Galaxia</div>
         {w.machines.map((m) => (
           <button
             key={m.name}

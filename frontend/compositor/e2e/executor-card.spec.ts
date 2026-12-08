@@ -1,5 +1,5 @@
-// An agent's hover card (DESIGN.md, step 25.3): its Chat and its executor -- "Executor · <machine> · <folder>", its
-// machine's trouble said -- and a click on the executor the picker (the start box's popup): the machines, This Mac first,
+// An agent's hover card (DESIGN.md, step 25.3): its Chat and its executor -- (34c) "Its commands on <instance> ·
+// <folder>", its trouble said -- and a click on the executor the picker (the start box's popup): the instances, this first,
 // then a folder there, then Move -- agents.executor, here answered by the test; a refusal said in the picker. And (25.5)
 // a task's card: each agent's executor on a small line under its row, a click on it the same picker for that agent.
 import fs from "node:fs";
@@ -12,9 +12,6 @@ import { expect, test } from "./test";
 
 /** the folder the test's actors work in, as the home lists them */
 const CWD = "/w/demo";
-/** What the platform's home read calls this machine (a test's own home, not MACHINES): "This Mac" on a Mac, else its
- * host name (the platform's machines/' ownLabel), so this passes on a Linux runner as on the user's Mac. */
-const THIS_MACHINE = process.platform === "darwin" ? "This Mac" : os.hostname();
 type Home = Record<string, unknown>;
 type Group = { name: string; agents: Record<string, unknown>[] };
 type Args = Record<string, unknown>;
@@ -57,14 +54,18 @@ test("an agent's card shows its Chat and its executor; its executor picked onto 
   const card = sideCard(page);
   await expect(card).toBeVisible();
   // its Chat, and its executor: none of its own here (an agent from before step 25), so the Local one at its folder
-  await expect(card.locator(".c-parts .c-row")).toHaveText(["Chat", `Executor · This Mac · ${CWD}`]);
+  await expect(card.locator(".c-parts .c-row")).toHaveText(["Chat", `Its commands on This Galaxia · ${CWD}`]);
   await card.locator(".c-parts .c-exec").click();
   const box = sideBox(page);
   await expect(box).toBeVisible();
   await expect(card).toBeHidden(); // (one popup at a time: the picker where the card was)
-  await expect(box.locator(".head")).toContainText(`now This Mac · ${CWD}`);
+  await expect(box.locator(".head")).toContainText(`now This Galaxia · ${CWD}`);
   const radios = box.getByRole("radio");
-  await expect(radios).toHaveText(["This Macnow", "box", /^vmunreachable since/]);
+  await expect(radios).toHaveText([
+    "This Galaxianow",
+    "box · a backend-only client",
+    /^vm · a backend-only clientunreachable since/,
+  ]);
   const folder = box.getByRole("textbox", { name: "Folder" });
   await expect(folder).toHaveValue(CWD);
   await expect(folder).toBeFocused(); // (the keys its own as it opens)
@@ -127,7 +128,7 @@ test("a task's card shows each agent's executor under its row, and a click on it
     // the Notepad's row; no row of the executor's own
     const shown = cwd.length > 20 ? "…" + cwd.slice(-19) : cwd;
     const under = card.locator(".c-tree .c-exec.c-under");
-    await expect(under).toHaveText([`Executor · ${THIS_MACHINE} · ${shown}`]);
+    await expect(under).toHaveText([`Its commands on This Galaxia · ${shown}`]); // (34c: by instance, any machine)
     await expect(under).toHaveAttribute("title", new RegExp(`: ${cwd.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
     await expect(card.locator(".c-tree .c-task-row .nm")).toHaveText(["No message yet", /^Notepad/]);
     // a click on it: the picker of where that agent runs its commands, where the card was
@@ -135,7 +136,7 @@ test("a task's card shows each agent's executor under its row, and a click on it
     const box = sideBox(page);
     await expect(box).toBeVisible();
     await expect(card).toBeHidden();
-    await expect(box.locator(".head")).toContainText(`now ${THIS_MACHINE}`);
+    await expect(box.locator(".head")).toContainText("now This Galaxia");
     const folder = box.getByRole("textbox", { name: "Folder" });
     await expect(folder).toHaveValue(cwd);
     await folder.fill(path.join(cwd, "elsewhere"));

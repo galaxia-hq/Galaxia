@@ -39,6 +39,9 @@ export interface MachineSeen {
   used?: false;
   /** (machines 1.7) its Galaxia folders, where said (none: the defaults) */
   folders?: string[];
+  /** (machines 1.8, step 34c) a client with no window onto this home's page (it joined with --no-window): no agent's
+   * run is placed there; absent for one with a window, and every other machine */
+  window?: false;
 }
 
 /** (machines 1.7, step 34) Why nothing new is placed on machine `name`, added and not used by this home as a client

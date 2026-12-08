@@ -51,13 +51,16 @@ export function agentItems(
 }
 
 /** (step 34b) An instance as a "…" form's row offers it -- a full client's note: where it runs, an agent's tools reach
- * the server through its window (32.3d1 refuses one with none, at start). */
+ * the server through its window; (34c) one that joined with none is not offered, and one whose window has stopped
+ * since is refused at start (32.3d1). */
 export function instancePick(i: InstanceOffered): InstancePick {
   return {
     value: i.name,
     label: i.label,
     trouble: i.trouble,
-    ...(i.kind === "full client" ? { note: `Refused at start if ${i.name} has no window onto this Galaxia` } : {}),
+    ...(i.kind === "full client"
+      ? { note: `Refused at start if ${i.name}'s window onto this Galaxia has stopped` }
+      : {}),
   };
 }
 

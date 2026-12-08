@@ -99,7 +99,8 @@ class Runner:
             failed = exc                            # (its own error says why, below)
         finally:
             try:
-                proc.stdin.close()
+                if proc.stdin is not None:            # (piped above: always; said so for the type checker)
+                    proc.stdin.close()
             except OSError:
                 pass
         try:

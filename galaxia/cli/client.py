@@ -183,9 +183,12 @@ def connect(server: str, reach: List[str], as_name: Optional[str], home: Optiona
         print(f"Joining the Galaxia home on {server}", flush=True)
         if machines.job(folder, "join", name=server, home=home or (kept.get(server) or {}).get("home"), code=code):
             return _left(server)
-    if not (kept.get(server) or {}).get("lent"):
-        print(f"Letting the Galaxia home on {server} run apps and agents' commands here, as {named}", flush=True)
-        if machines.job(folder, "lend", name=server, named=named):
+    lent = kept.get(server) or {}
+    # (1.8) lent again where its window is not as it was lent: its server lists it so (no window: no agent run there)
+    if not lent.get("lent") or (lent.get("window") is not False) != window:
+        print(f"Letting the Galaxia home on {server} run apps and agents' commands here, as {named}"
+              + ("" if window else ", with no window here"), flush=True)
+        if machines.job(folder, "lend", name=server, named=named, **({} if window else {"window": False})):
             return _left(server)
     mc = machines.service(folder, **_ours(server))
     if mc is None:

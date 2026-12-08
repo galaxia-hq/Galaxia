@@ -216,6 +216,7 @@ export class Machines implements MachinesOffered {
           ...(m.client === true ? { client: true as const } : {}), // (1.6: one that joined this home -- 32.3d1)
           ...(m.used === false ? { used: false as const } : {}), // (1.7: one added, no client of this home yet)
           ...(Array.isArray(m.folders) ? { folders: m.folders.map(String) } : {}), // (1.7: its Galaxia folders said)
+          ...(m.window === false ? { window: false as const } : {}), // (1.8: a client with no window here)
         };
       }),
     ];

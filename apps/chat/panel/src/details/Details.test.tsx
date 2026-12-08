@@ -230,13 +230,13 @@ describe("the agent's own section (step 25.4)", () => {
   };
   const section = (node: HTMLElement) => node.querySelector<HTMLElement>(".agent-own")!;
 
-  it("shows its harness, where it runs, and its executor: the machine, the folder there (This Mac's as ~/...), Change...", () => {
+  it("shows its harness, where it runs, and its executor: the instance (34c), the folder there (as ~/...), Change...", () => {
     const node = drawnOwn(own(), { moveExecutor: vi.fn() });
     const rows = [...section(node).querySelectorAll(".own-row")];
     expect(rows.map((r) => r.querySelector(".nm")!.textContent)).toEqual([
       "Claude Code",
-      "This Mac", // (32.3d1: its row's `machine` none, the home's)
-      "Executor · This Mac · ~/work/parser",
+      "This Galaxia", // (32.3d1: its row's `machine` none, the home's)
+      "Its commands on This Galaxia · ~/work/parser",
     ]);
     expect(rows[1].querySelector(".lbl")!.textContent).toBe("Runs on");
     expect(rows[2].getAttribute("title")).toContain("/Users/me/work/parser");
@@ -250,7 +250,7 @@ describe("the agent's own section (step 25.4)", () => {
       moveExecutor: vi.fn(),
     });
     const row = section(node).querySelector(".own-row.exec")!;
-    expect(row.querySelector(".nm")!.textContent).toBe(`Executor · vm · …${long.slice(-39)}`);
+    expect(row.querySelector(".nm")!.textContent).toBe(`Its commands on vm · …${long.slice(-39)}`);
     expect(row.querySelector(".trouble")!.textContent).toMatch(/^unreachable since /);
     expect(row.getAttribute("title")).toContain(long);
   });
@@ -263,7 +263,7 @@ describe("the agent's own section (step 25.4)", () => {
         moveExecutor,
       });
       const row = section(node).querySelector<HTMLElement>(".own-row.exec")!;
-      expect(row.querySelector(".nm")!.textContent).toBe("Executor · This Mac · ~/work/parser");
+      expect(row.querySelector(".nm")!.textContent).toBe("Its commands on This Galaxia · ~/work/parser");
       expect(row.querySelector(".via")!.textContent).toBe(said[via]);
       expect(row.dataset.via).toBe(via);
       expect(row.getAttribute("title")).toContain("Change... gives it its own");
@@ -287,7 +287,7 @@ describe("the agent's own section (step 25.4)", () => {
     const row = section(node).querySelector<HTMLElement>(".own-row.runs-on")!;
     expect(row.querySelector(".nm")!.textContent).toBe("box");
     expect(row.dataset.machine).toBe("box");
-    expect(row.getAttribute("title")).toContain("run on box, a client of this home");
+    expect(row.getAttribute("title")).toContain("run on box, a client of this Galaxia");
     expect(row.querySelector(".trouble")).toBeNull();
     node.remove();
     const far = section(drawnOwn(own(), {}, "vm")).querySelector<HTMLElement>(".own-row.runs-on")!;
@@ -302,13 +302,13 @@ describe("the agent's own section (step 25.4)", () => {
     fireEvent.click(section(node).querySelector("button.change")!);
     const box = section(node).querySelector<HTMLElement>(".executor-box")!;
     expect(box.querySelector(".head")!.textContent).toBe(
-      "Where this agent runs its commands · now This Mac · ~/work/parser",
+      "Where this agent runs its commands · now This Galaxia · ~/work/parser",
     );
     const radios = [...box.querySelectorAll<HTMLButtonElement>("[role=radio]")];
     expect(radios.map((r) => r.textContent)).toEqual([
-      "This Macnow",
-      "box",
-      expect.stringMatching(/^vmunreachable since/),
+      "This Galaxianow",
+      "box · a backend-only client",
+      expect.stringMatching(/^vm · a backend-only clientunreachable since/),
     ]);
     const folder = box.querySelector<HTMLInputElement>("input")!;
     expect(folder.value).toBe("/Users/me/work/parser");

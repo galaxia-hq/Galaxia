@@ -113,7 +113,7 @@ function machineOf(f: Found, all: Machine[]): string {
 
 /** The kind of a client of this Galaxia's, in a few words. */
 export function clientKind(m: Machine): string {
-  if (m.client) return "a full client";
+  if (m.client) return m.window === false ? "a full client, no window" : "a full client"; // (34c)
   if (m.dialed) return "a backend-only client, lent to this Galaxia";
   return "a backend-only client";
 }

@@ -1,6 +1,7 @@
 // THE HOVER CARD's parts (Card.tsx, CardTask.tsx, CardFolder.tsx): what it is drawn from and what it calls of the page
 // (CardHost), and what each kind of card has -- a row's status, a card's own button, the tab it is open in, its name box.
-import { inSentence, LOCAL, machineLabel, machineTrouble, type ExecutorAt } from "@galaxia/ui/home/executors";
+import { LOCAL, machineTrouble, type ExecutorAt } from "@galaxia/ui/home/executors";
+import { instanceName } from "@galaxia/ui/home/instances";
 import { useCallback, type MouseEvent, type ReactNode } from "react";
 import { Html } from "../page/PageNode";
 import type { AddItem, ListHost, PageParts } from "./host";
@@ -139,37 +140,31 @@ export function CardAct({ cls, title, icon, run }: { cls: string; title: string;
 /** A path's end, where it tells one actor's directory from another's. */
 export const tail = (t: string, n: number) => (t.length > n ? "…" + t.slice(-(n - 1)) : t);
 
-/** (step 25.3) An agent's executor, a row of its card and of its task's: where its commands and edits run -- "Executor ·
- * <machine> · <folder>", This Mac's folder as ~/..., a long one cut at its start (whole in its title), what is wrong with
- * reaching that machine -- a click on it the picker of another machine and folder (the host's executorPress). `under`:
- * a second line under the agent's own row (a task's card), smaller. (32.3d1) An agent whose run is on a client says so
- * first -- "Runs on <client> · <folder>", its executor there with it; one moved elsewhere named after it. */
+/** (step 25.3) An agent's executor, a row of its card and of its task's: where its commands and edits run -- (34c) "Its
+ * commands on <instance> · <folder>", this home's folder as ~/..., a long one cut at its start (whole in its title),
+ * what is wrong with reaching that instance -- a click on it the picker of another instance and folder (the host's
+ * executorPress). `under`: a second line under the agent's own row (a task's card), smaller. (32.3d1) An agent whose
+ * run is on a client says so first -- "Runs on <client> · <folder>", its executor there with it; one elsewhere named
+ * after it, "Its commands on <instance>". */
 export function ExecutorRow({ host, g, a, under = false }: { host: CardHost; g: Gatherer; a: Actor; under?: boolean }) {
   const x = host.executor(g, a);
   const runsOn = a.session?.machine || null;
   const trouble = machineTrouble(host.ctx.home, runsOn ?? x.machine, host.ago);
   const folder = x.folder ? (x.machine === LOCAL ? host.tilde(x.folder) : x.folder) : "";
   // (a long folder cut at its start, where one folder is told from another: shorter on a line under an agent's row)
-  const head = runsOn
-    ? [
-        `Runs on ${machineLabel(host.ctx.home, runsOn)}`,
-        ...(x.machine === runsOn ? [] : ["Executor", machineLabel(host.ctx.home, x.machine)]),
-      ]
-    : ["Executor", machineLabel(host.ctx.home, x.machine)];
+  const head = [
+    ...(runsOn ? [`Runs on ${instanceName(runsOn)}`] : []),
+    ...(runsOn && x.machine === runsOn ? [] : [`Its commands on ${instanceName(x.machine)}`]),
+  ];
   const where = [...head, folder ? tail(folder, under ? 20 : 30) : ""].filter(Boolean).join(" · ");
-  const via =
-    x.via === "task"
-      ? " (its task's executor)"
-      : x.via === "local"
-        ? ` (${inSentence(machineLabel(host.ctx.home, LOCAL))}, at its folder)`
-        : "";
+  const via = x.via === "task" ? " (its task's executor)" : x.via === "local" ? " (this Galaxia, at its folder)" : "";
   return (
     <button
       className={"c-row c-exec" + (under ? " c-under" : "")}
       type="button"
       data-machine={x.machine}
       data-runs-on={runsOn ?? undefined}
-      title={`${runsOn ? `It runs on ${runsOn}, a client of this home; its commands and edits` : "Where its commands and edits run"}${folder ? `: ${folder}` : ""}${via} · click to move it to another machine or folder`}
+      title={`${runsOn ? `It runs on ${runsOn}, a client of this Galaxia; its commands and edits` : "Where its commands and edits run"}${folder ? `: ${folder}` : ""}${via} · click to move them to another Galaxia or folder`}
       onClick={() => host.executorPress(g, a)}
     >
       <Html node={host.icon("terminal", under ? 12 : 14)} />

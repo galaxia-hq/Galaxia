@@ -55,6 +55,12 @@ describe("instances (step 34)", () => {
       },
     ]);
     expect(runsOnOffered({ machines }).map((i) => i.name)).toEqual([LOCAL, "mac-client"]);
+    // (34c) a full client with no window: offered for commands, never to run an agent in, said so
+    const nowin = machines.map((x) => (x.name === "mac-client" ? { ...x, window: false as const } : x));
+    expect(runsOnOffered({ machines: nowin }).map((i) => i.name)).toEqual([LOCAL]);
+    expect(instancesOffered({ machines: nowin }).find((i) => i.name === "mac-client")?.label).toBe(
+      "mac-client · a full client, no window",
+    );
     // (a home listing none: itself alone)
     expect(runsOnOffered({ machines: [] }).map((i) => i.label)).toEqual([THIS_GALAXIA]);
   });

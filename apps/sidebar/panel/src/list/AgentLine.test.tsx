@@ -13,7 +13,7 @@ const mac = {
   value: "mac",
   label: "mac · a full client",
   trouble: "",
-  note: "Refused at start if mac has no window onto this Galaxia",
+  note: "Refused at start if mac's window onto this Galaxia has stopped",
 };
 const box = { value: "box", label: "box · a backend-only client", trouble: "unreachable since 10:04" };
 const picks = (more: Partial<AgentPicks> = {}): AgentPicks => ({
@@ -62,7 +62,7 @@ describe("a new agent's line (step 34b)", () => {
     // a full client picked: what may come of it said under the row
     expect(form.textContent).not.toContain("Refused at start");
     fireEvent.change(runs, { target: { value: "mac" } });
-    expect(form.textContent).toContain("Refused at start if mac has no window onto this Galaxia");
+    expect(form.textContent).toContain("Refused at start if mac's window onto this Galaxia has stopped");
     fireEvent.change(commands, { target: { value: "local" } });
     fireEvent.click(within(form).getByRole("button", { name: "Start" }));
     expect(go).toHaveBeenLastCalledWith({ harness: "claude", machine: "mac", commands: "local" });

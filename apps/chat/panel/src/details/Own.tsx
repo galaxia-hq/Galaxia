@@ -1,6 +1,7 @@
 // THE AGENT'S OWN SECTION (DESIGN.md, step 25.4), at the top of Details: what the agent is made of and given -- the
-// harness it runs on; its executor, where its commands and edits run: the machine, the folder there (This Mac's as
-// ~/..., a long one cut at its start, whole in its title), what is wrong with reaching that machine -- with Change...,
+// harness it runs on; (34c) the Galaxia instance it runs on; its executor, where its commands and edits run: "Its
+// commands on <instance>", the folder there (this home's as ~/..., a long one cut at its start, whole in its title),
+// what is wrong with reaching that instance -- with Change...,
 // the executor picker the Sidebar's card opens too (@galaxia/ui's ExecutorPicker), drawn under the row: a machine and
 // folder picked, agents.executor (the host's moveExecutor), a refusal said in the picker, which stays; moved, the picker
 // closed, and the row as the page tells it next (ui.pane's `own`: the home's); and the other apps given to it, each its
@@ -14,7 +15,8 @@ import { useEffect, useRef, useState } from "react";
 import { ExecutorPicker, type ExecutorPicked, type PickerTold } from "@galaxia/ui/ExecutorPicker";
 import { ago } from "@galaxia/ui/format";
 import { tildePath } from "@galaxia/ui/highlight";
-import { executorChoices, LOCAL, machineLabel, machineTrouble } from "@galaxia/ui/home/executors";
+import { executorChoices, LOCAL, machineTrouble } from "@galaxia/ui/home/executors";
+import { instanceName } from "@galaxia/ui/home/instances";
 import { StrokeIcon } from "@galaxia/ui/Icon";
 import { failed } from "../core/api/types";
 import { harnessLabel } from "../core/model/harness";
@@ -37,7 +39,7 @@ function ExecutorRow({ feed, host, own }: { feed: DetailsFeed; host: DetailsHost
   }, [opened]);
   const trouble = machineTrouble({ machines: own.machines }, x.machine, ago);
   const folder = x.folder ? (x.machine === LOCAL ? tildePath(x.folder, homeDir) : x.folder) : "";
-  const where = ["Executor", machineLabel({ machines: own.machines }, x.machine), folder ? tail(folder, 40) : ""]
+  const where = [`Its commands on ${instanceName(x.machine)}`, folder ? tail(folder, 40) : ""]
     .filter(Boolean)
     .join(" · ");
   // (25.5) where it is not its own: whose it is, and so what Change... does
@@ -157,12 +159,12 @@ export function AgentSection({ feed, host }: { feed: DetailsFeed; host: DetailsH
         data-machine={runsOn}
         title={
           runsOn === LOCAL
-            ? "Its harness runs on the home's own machine"
-            : `Its harness, its terminal and its relay run on ${runsOn}, a client of this home: it stays there`
+            ? "Its harness runs on this Galaxia"
+            : `Its harness, its terminal and its relay run on ${runsOn}, a client of this Galaxia: it stays there`
         }
       >
         <span className="lbl">Runs on</span>
-        <span className="nm">{machineLabel(machines, runsOn)}</span>
+        <span className="nm">{instanceName(runsOn)}</span>
         {runsOn !== LOCAL && machineTrouble(machines, runsOn, ago) ? (
           <span className="trouble">{machineTrouble(machines, runsOn, ago)}</span>
         ) : null}

@@ -26,6 +26,9 @@ export interface Listed {
   used?: boolean;
   /** (machines 1.7) its Galaxia folders, looked through for instances (none said: FOLDERS) */
   folders?: string[];
+  /** (machines 1.8, step 34c) false: a full client with no window onto this home's page (it joined with --no-window):
+   * no agent runs there; absent: one with a window */
+  window?: boolean;
 }
 
 /** What is known of a machine (machines.details): each one listed, and each added by kind and listed no more. */

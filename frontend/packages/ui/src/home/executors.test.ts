@@ -104,7 +104,7 @@ describe("an agent's executor, as the home says it (step 25)", () => {
     expect(agentsOn({ instances }, LOCAL, isExecutor)).toEqual([{ group: "h", channel: "a2" }]);
   });
 
-  it("offers the picker the machines, the folder on each, the one it is on now, under a head saying where", () => {
+  it("offers the picker the instances (34c), the folder on each, the one it is on now, under a head saying where", () => {
     const machines = [
       { name: LOCAL, reach: [], home: "/h", state: "reachable", since: null, why: null, there: "/h" },
       { name: "vm", reach: ["ssh"], home: "~/.g", state: "unreachable", since: 1000, why: null, there: null },
@@ -118,10 +118,16 @@ describe("an agent's executor, as the home says it (step 25)", () => {
       ago,
     );
     expect(here).toEqual({
-      title: "Where Parser runs its commands · now This Mac · ~/three",
+      title: "Where Parser runs its commands · now This Galaxia · ~/three",
       machines: [
-        { name: LOCAL, label: "This Mac", trouble: "", folder: "/Users/me/three", now: true },
-        { name: "vm", label: "vm", trouble: "unreachable since 1000 s", folder: "~/three", now: false },
+        { name: LOCAL, label: "This Galaxia", trouble: "", folder: "/Users/me/three", now: true },
+        {
+          name: "vm",
+          label: "vm · a backend-only client",
+          trouble: "unreachable since 1000 s",
+          folder: "~/three",
+          now: false,
+        },
       ],
       machine: LOCAL,
       folder: "/Users/me/three",

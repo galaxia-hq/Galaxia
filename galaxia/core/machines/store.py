@@ -21,8 +21,11 @@ alone.
     folders(home, name=LOCAL)   (1.7) the Galaxia folders searched on a machine for instances (`folders` as listed;
                                 none said: FOLDERS); this home's own machine's kept as the file's "local"
     set_folders(home, name, folders) those said (none: FOLDERS again) -> them; KeyError: not listed
+    window(entry)               (1.8, step 34c) whether a client runs a window onto this home's page: `window` as
+                                listed (False: it joined with --no-window, and an agent can't run there); absent, yes
 
-Fields a reader before 1.7 doesn't know (`used`, `folders`, "local") it passes over: it reads each machine as before.
+Fields a reader before 1.7 doesn't know (`used`, `folders`, "local") it passes over: it reads each machine as before;
+so, 1.8's `window`.
 """
 
 import fcntl
@@ -45,7 +48,7 @@ Entry = Dict[str, Any]
 
 
 def check(name: Any, reach: Any, there: Any = DEFAULT_HOME, client: bool = False, used: Any = None,
-          folders: Any = None) -> Entry:
+          folders: Any = None, window: Any = None) -> Entry:
     if not isinstance(name, str) or not NAME.match(name) or name == LOCAL:
         raise ValueError(f"a machine's name: letters, digits, '.', '_' and '-', not '{LOCAL}' (not {name!r})")
     if not isinstance(reach, (list, tuple)) or not reach or not all(isinstance(a, str) and a for a in reach) \
@@ -59,6 +62,8 @@ def check(name: Any, reach: Any, there: Any = DEFAULT_HOME, client: bool = False
         entry["client"] = True
     if isinstance(used, bool):
         entry["used"] = used
+    if window is False:                                  # (1.8: kept only where it has none)
+        entry["window"] = False
     said = _folders(folders)
     if said is not None:
         entry["folders"] = said
@@ -112,7 +117,8 @@ def _read(home: str) -> List[Entry]:
         if isinstance(entry, dict):
             try:
                 out.append(check(entry.get("name"), entry.get("reach"), entry.get("home", DEFAULT_HOME),
-                                 entry.get("client") is True, entry.get("used"), entry.get("folders")))
+                                 entry.get("client") is True, entry.get("used"), entry.get("folders"),
+                                 entry.get("window")))
             except ValueError:
                 continue                                 # (one not right is passed over, the rest kept)
     return out
@@ -138,9 +144,10 @@ def load(home: str) -> List[Entry]:
 
 
 def add(home: str, name: str, reach: Sequence[str], there: str = DEFAULT_HOME, client: bool = False,
-        used: Any = None, folders: Any = None) -> Entry:
-    """Machine `name` listed (`used`: whether this home uses it as a client -- None: not said, as before 1.7, so yes)."""
-    entry = check(name, list(reach), there, client, used, folders)
+        used: Any = None, folders: Any = None, window: Any = None) -> Entry:
+    """Machine `name` listed (`used`: whether this home uses it as a client -- None: not said, as before 1.7, so yes;
+    (1.8) `window` False: a client that joined with no window onto this home's page)."""
+    entry = check(name, list(reach), there, client, used, folders, window)
     with _locked(home):
         entries = _read(home)
         if any(e["name"] == name for e in entries):
@@ -155,6 +162,12 @@ WAY_BACK = "galaxia.core.link.back"
 
 def dialed(entry: Entry) -> bool:
     return WAY_BACK in (entry.get("reach") or [])
+
+
+def window(entry: Entry) -> bool:
+    """(1.8, step 34c) Whether a client of this home runs a window onto its page -- where an agent's run can be placed:
+    `window` as listed; absent (every machine listed before 1.8, and one that joined with a window), yes."""
+    return entry.get("window") is not False
 
 
 def client(entry: Entry) -> bool:

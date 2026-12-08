@@ -69,7 +69,7 @@ describe("the list's form for a new actor", () => {
     // (a full client: what may come of picking it, said under the row)
     expect(line.picks.machines.map((m) => m.note ?? "")).toEqual([
       "",
-      "Refused at start if mac-client has no window onto this Galaxia",
+      "Refused at start if mac-client's window onto this Galaxia has stopped",
     ]);
     expect(line.picks.commands?.map((m) => m.label)).toEqual([
       "This Galaxia",

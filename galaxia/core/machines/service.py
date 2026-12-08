@@ -439,9 +439,10 @@ class Machines:
     # -- the ops (machines.json)
 
     def add(self, name: str, reach: Sequence[str], home: str = store.DEFAULT_HOME, client: bool = False,
-            used: Optional[bool] = None, folders: Optional[List[str]] = None) -> store.Entry:
+            used: Optional[bool] = None, folders: Optional[List[str]] = None,
+            window: Optional[bool] = None) -> store.Entry:
         try:
-            entry = store.add(self.home, name, list(reach), home, client, used, folders)
+            entry = store.add(self.home, name, list(reach), home, client, used, folders, window)
         except ValueError as exc:
             raise rpc.Refused(str(exc)) from None
         try:
@@ -673,8 +674,8 @@ class Machines:
 
     # -- this machine lent to a home on a machine (servers.py's LENDING, 27.3)
 
-    def lend(self, name: str, named: Optional[str] = None) -> Dict[str, Any]:
-        return self.served.lend(name, named)
+    def lend(self, name: str, named: Optional[str] = None, window: Optional[bool] = None) -> Dict[str, Any]:
+        return self.served.lend(name, named, window)
 
     def unlend(self, name: str) -> Dict[str, Any]:
         return self.served.unlend(name)

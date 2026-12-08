@@ -645,6 +645,8 @@ export interface components {
       client?: true;
       /** @description (machines 1.7, step 34) added, and not used by this home as a client: nothing is placed there till the user starts a client there; absent: used */
       used?: false;
+      /** @description (machines 1.8, step 34c) a client with no window onto this home's page: no agent's run is placed there; absent: one with a window */
+      window?: false;
     };
     /**
      * Place
