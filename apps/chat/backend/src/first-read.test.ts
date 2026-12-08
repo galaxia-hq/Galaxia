@@ -1,0 +1,161 @@
+// Chat's backend's first read of a session as its harness starts (step 36's bare carry, agent.ts's #bare): a view whose
+// first read came before the session's first message draws each turn as it comes -- one kept so before, read back,
+// too -- and one whose turns begin at a message it read draws a turn come later as before. Given @galaxia/app's fake
+// Galaxia, an agent's log of the test's own (views.fixture.ts), as chat.test.ts.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, it } from "node:test";
+import { FakeGalaxia } from "@galaxia/app/testing";
+import { chats, setup } from "./backend.ts";
+import type { PageAsk } from "@galaxia/turns/types";
+import { AGENT, Log, NOW, T, viewsOf } from "./views.fixture.ts";
+
+const FOLDER = path.resolve(import.meta.dirname, "..", ".."); // apps/chat: its app.toml
+process.env.GALAXIA_FIRST_PARTY_APPS = path.dirname(FOLDER); // (the system tier's: an app that comes with Galaxia)
+describe("Chat's backend's first read as a session starts", () => {
+  let tmp: string, home: string, data: string, log: Log;
+  const started: FakeGalaxia[] = [];
+  const start = async () => {
+    const fake = await FakeGalaxia.start((g) => setup(g, { chats: { saveMs: 10 } }), { folder: FOLDER, home, data });
+    started.push(fake);
+    const answers = fake.platform.answers;
+    answers["agents.events"] = (a: PageAsk) => log.page(a);
+    answers["agents.event_body"] = () => ({ value: null });
+    answers["agents.watch_events"] = (a: PageAsk) => ({ page: log.page(a) });
+    answers["agents.now"] = () => ({ now: NOW });
+    return fake;
+  };
+  const view = async (fake: FakeGalaxia) => {
+    const [status, got] = await fake.json(null, "GET", `chat/${AGENT}`, undefined, { query: { group: "g" } });
+    assert.equal(status, 200, JSON.stringify(got));
+    return got as Record<string, unknown> & { turns: Record<string, unknown>[] };
+  };
+  beforeEach(() => {
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), "chat-first-read-"));
+    home = path.join(tmp, "home");
+    data = path.join(home, "galaxia", "apps", "chat", "data");
+    fs.mkdirSync(home);
+    log = new Log();
+    log.user("Hello.");
+    log.add("agent_message", [{ kind: "text", role: "assistant", text: "Hi." }]);
+    log.add("model_call", [], { payload: { kind: "turn", harness: "claude" } });
+    log.user("List the files.");
+    log.add("tool_call", [
+      {
+        kind: "call",
+        id: "t1",
+        name: "Bash",
+        input: { command: "ls" },
+        view: { shape: "shell", command: "ls" },
+        label: "ls",
+        doing: "read",
+      },
+    ]);
+    log.add("tool_output", [{ kind: "result", id: "t1", error: false, text: "a\nb" }]);
+    log.add("agent_message", [{ kind: "text", role: "assistant", text: "Two files." }]);
+    log.reads.push({ id: 1, at: T + 1, row: 1 }, { id: 2, at: T + 4, row: 4 });
+  });
+  afterEach(async () => {
+    await chats?.close();
+    for (const fake of started.splice(0)) await fake.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  });
+
+  it("draws a turn come after a first read whose turns begin at a message it read, as before (step 36)", async () => {
+    const fake = await start();
+    const s = await fake.request(null, "GET", `chat/${AGENT}/watch`, { query: { group: "g" } });
+    const items = (s.items as AsyncIterable<unknown>)[Symbol.asyncIterator]();
+    type View = {
+      turns_count: number;
+      turns: { n: number; text: string; replies: { text: string }[]; calls: number }[];
+    };
+    const next = viewsOf<View>(items);
+    const shape = (v: View) => v.turns.map((t) => [t.n, t.text, t.replies.map((r) => r.text), t.calls]);
+    const first = await next();
+    assert.deepEqual(shape(first), [
+      [0, "Hello.", ["Hi."], 0],
+      [1, "List the files.", ["Two files."], 1],
+    ]);
+    log.add("file_touched");
+    log.user("And the third?");
+    log.add("agent_message", [{ kind: "text", role: "assistant", text: "Three." }]);
+    fake.platform.shell.push("agents.watch_events", { page: log.page({ after: 7, skip: ["file_touched"] }) });
+    let got = await next();
+    while (got.turns_count < 3) got = await next();
+    assert.deepEqual(shape(got), [
+      [0, "Hello.", ["Hi."], 0],
+      [1, "List the files.", ["Two files."], 1],
+      [2, "And the third?", ["Three."], 0],
+    ]);
+    await items.return?.(undefined);
+  });
+
+  it("draws the turns of a view kept with a carry before the session's first message, read back, with no read again", async () => {
+    // what a first read before the session's first message kept before: a bare carry of no turn, at the row after its
+    // cursor -- no event's -- that held every later turn back
+    log = new Log();
+    log.add("session_made", [], { payload: { harness: "claude" } });
+    let fake = await start();
+    assert.equal((await view(fake)).turns_count, 0);
+    await chats!.close();
+    await fake.close();
+    started.length = 0;
+    const kept = path.join(data, "chats", "g", `${AGENT}.json`);
+    const o = JSON.parse(fs.readFileSync(kept, "utf8"));
+    const none = { heads: [], wentOn: [], ats: [], inOrder: true, agents: {}, spawned: {}, skills: {}, used: [] };
+    o.carry = { row: o.next + 1, ...none, asked: [], leftOut: [], bare: true };
+    fs.writeFileSync(kept, JSON.stringify(o));
+    log.add("file_touched");
+    log.user("Hello.");
+    log.add("agent_message", [{ kind: "text", role: "assistant", text: "Hi." }]);
+    log.asked.length = 0;
+    fake = await start();
+    const got = await view(fake);
+    assert.deepEqual(
+      got.turns.map((t) => [t.text, (t.replies as { text: string }[]).map((r) => r.text)]),
+      [["Hello.", ["Hi."]]],
+    );
+    assert.equal(log.asked[0].after, 1); // read on from its cursor: no first read again
+    assert.equal(log.asked[0].types, undefined);
+  });
+
+  it("draws the turns of a session its first read came before any message of (a new actor's Chat opened at once)", async () => {
+    // a new actor: its Chat opened as its harness starts, the session's events records alone, no message stored yet
+    log = new Log();
+    log.add("session_made", [], { payload: { harness: "claude" } });
+    const fake = await start();
+    const s = await fake.request(null, "GET", `chat/${AGENT}/watch`, { query: { group: "g" } });
+    const items = (s.items as AsyncIterable<unknown>)[Symbol.asyncIterator]();
+    type View = { turns_count: number; turns: { text: string; replies: { text: string }[] }[]; waiting: unknown[] };
+    const next = viewsOf<View>(items);
+    const first = await next();
+    assert.equal(first.turns_count, 0);
+    // its first message stored and answered, then a second: each a turn of its own, never left unread as none
+    // (rows are the database's: other channels' between this one's, so its next event is no row it knows yet)
+    log.add("file_touched");
+    log.user("Hello.");
+    log.add("agent_message", [{ kind: "text", role: "assistant", text: "Hi." }]);
+    fake.platform.shell.push("agents.watch_events", { page: log.page({ after: 1, skip: ["file_touched"] }) });
+    let got = await next();
+    while (got.turns_count < 1) got = await next();
+    assert.deepEqual(
+      got.turns.map((t) => [t.text, t.replies.map((r) => r.text)]),
+      [["Hello.", ["Hi."]]],
+    );
+    log.user("And now?");
+    log.add("agent_message", [{ kind: "text", role: "assistant", text: "Now." }]);
+    fake.platform.shell.push("agents.watch_events", { page: log.page({ after: 4, skip: ["file_touched"] }) });
+    got = await next();
+    while (got.turns_count < 2) got = await next();
+    assert.deepEqual(
+      got.turns.map((t) => [t.text, t.replies.map((r) => r.text)]),
+      [
+        ["Hello.", ["Hi."]],
+        ["And now?", ["Now."]],
+      ],
+    );
+    await items.return?.(undefined);
+  });
+});

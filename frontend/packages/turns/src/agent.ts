@@ -30,7 +30,7 @@ import { NEWEST } from "./newest.ts";
 import { strip } from "./text.ts";
 import { doings } from "./work.ts";
 import { lean } from "./lean.ts";
-import { answeredIn, bareTo, usersOf } from "./bare.ts";
+import { answeredIn, bareTo, carriesNothing, usersOf } from "./bare.ts";
 import { contextOf, keptBy, pendingOf, sentOf } from "./pass-input.ts";
 import type { FilesPlan } from "./turn-files.ts";
 import type { Event, Obj, Page, PageAsk, Source } from "./types.ts";
@@ -373,6 +373,7 @@ export class AgentView {
     const users = usersOf(this.store);
     const { starts } = turnStarts(users, [...contextOf(this.store).held], opened);
     const open = starts.find((s) => s.row !== null && s.row >= first && this.conv.some((e) => e.row === s.row));
+    if (!open && !users.length) return void (this.carry = null); // (none read yet: bare.ts's carriesNothing)
     ({ carry: this.carry, conv: this.conv } = bareTo(
       this.store,
       this.conv,
@@ -654,6 +655,7 @@ export class AgentView {
     v.store.capped = (o.capped as Record<string, number> | null) ?? null;
     v.conv = (o.conv as Ev[]) || [];
     v.carry = (o.carry as Carry) || null;
+    if (carriesNothing(v.carry, v.conv, v.store.users)) v.carry = null;
     v.others = (o.others as number[]) || [];
     v.replies = (o.replies as Reply[]) || [];
     for (const id of (o.tests as string[]) || []) v.tests.add(id);

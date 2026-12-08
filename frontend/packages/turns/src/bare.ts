@@ -63,3 +63,13 @@ export function bareTo(
   );
   return { carry: { ...carried(null, left, row, []), bare: true }, conv: conv.filter((e) => e.row! >= row) };
 }
+
+/** Whether `carry` holds no turn, at a row none of the events `conv` has, no message of the user's (`users`) before it:
+ * what a first read before the session's first message kept before (Chat opened on a new actor as its harness starts:
+ * agent.ts's #bare now carries none there). Its turns are read whole from that row, which no later event has -- a row
+ * is the database's, every channel's -- so every turn was held back, the view left with none: none carried instead,
+ * the first message opening turn 0 as it comes. */
+export function carriesNothing(carry: Carry | null, conv: Ev[], users: { row: number }[]): boolean {
+  if (!carry?.bare || carry.heads.length) return false;
+  return !conv.some((e) => e.row === carry.row) && !users.some((u) => u.row < carry.row);
+}
