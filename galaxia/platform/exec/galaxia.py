@@ -305,7 +305,7 @@ def _given(listed_tools: List[Dict[str, Any]]) -> None:
             by_app.setdefault(str(listed["app"]), {})[short] = _function(listed, short)
         elif kind == MACHINE and listed.get("tool"):
             mine[str(listed["tool"])] = _function(listed, str(listed["tool"]))
-        elif kind == AGENT and name.startswith(ACTORS):
+        if kind in (AGENT, APP) and name.startswith(ACTORS):     # (step 37.2: the galaxia app's actors_* too)
             theirs[name[len(ACTORS):]] = _function(listed, name[len(ACTORS):])
     for name, fns in by_app.items():
         _apps[name] = _space("galaxia.app({!r})".format(name), "The tools of the app {}.".format(name), fns, "not its tool")

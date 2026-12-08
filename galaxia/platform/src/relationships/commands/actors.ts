@@ -1,5 +1,6 @@
-// What an actor's `galaxia actors` asks of the list's folders (application_layer/server/folders/actors.py; the route
-// /api/actors/<op>; galaxia/cli/actors.py), answered by the platform: the folders are its own. Whom the asker can name,
+// What an actor's `galaxia actors` asks of the list's folders (galaxia/cli/actors.py; since step 37.2 the galaxia app's
+// actors_<op> tools, which ask it for the agent whose call they answer: agents/for_apps.ts's actors.list_op), answered
+// by the platform: the folders are its own. Whom the asker can name,
 // and the agent a name names for it, are the agent layer's (AgentAPI's `actors_reach`, `actors_find`, asked as the
 // platform for the asker); the rest of `galaxia actors` is the agent layer's, each its own call, which `galaxia
 // actors` makes of the agent service itself -- the agent layer asking the platform, as its application, what it keeps

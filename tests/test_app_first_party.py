@@ -143,7 +143,10 @@ class ChatRegroupsAloneTest(unittest.TestCase):
                         rules.check(self.chat, name, {**args, "items": ["c1"], "plan": True}, (), way,
                                     first_party=True)
                         continue
-                    with self.assertRaisesRegex(Refused, r"capabilities\.organize"):
+                    # (each refused for its own capability: organize's, or -- tree.ls, 1.14 -- coordinate's)
+                    needs = definition.SYSTEM[name].capability
+                    self.assertIn(needs, ("organize", "coordinate"), name)
+                    with self.assertRaisesRegex(Refused, rf"capabilities\.{needs}"):
                         rules.check(self.chat, name, args, (), way, first_party=True)
 
     def test_chat_may_make_none_of_organize_s_calls(self):

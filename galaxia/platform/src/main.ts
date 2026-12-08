@@ -61,6 +61,7 @@ import { backendCalls, Dispatch, systemOf } from "./connections/dispatch/dispatc
 import { pageConnection, panelConnection } from "./connections/dispatch/protocol_connection.ts";
 import { AgentRoutes } from "./connections/mcp/agent_routes.ts";
 import { AgentTools, programRecords } from "./agents/tools.ts";
+import { coreToolNames, FOR_APPS, forApps } from "./agents/for_apps.ts";
 import { Overview } from "./overview/overview.ts";
 import { Installer } from "./installer/installer.ts";
 import { AGENT_CALLS, AgentService } from "./connections/services/agent_service.ts";
@@ -113,6 +114,7 @@ export async function build(o: {
   const installer = new Installer({
     home: home.folder,
     built: at,
+    coreTools: () => coreToolNames(AGENT_CALLS.calls.map((c) => c.name)), // (1.14: no app's tool as written is one)
     clock,
     changes,
     agents,
@@ -196,15 +198,7 @@ export async function build(o: {
   };
   const principal = (app: string, instanced: boolean): Principal | null => {
     const m = listed.found().apps.get(app);
-    if (!m) return null;
-    const firstParty = listed.firstParty(m);
-    return {
-      name: app,
-      manifest: checkedOf(m),
-      firstParty,
-      instanced,
-      serves: null,
-    };
+    return m ? { name: app, manifest: checkedOf(m), firstParty: listed.firstParty(m), instanced, serves: null } : null;
   };
   const panels = new Panels(apps);
   gate.answer("apps", appAnswers(apps, panels, agents, home.folder));
@@ -352,6 +346,7 @@ export async function build(o: {
     sessions: sessionRows, // (each call a program makes decided by its agent's row as it is then)
     ...programRecords(apps, () => clock.now()), // a program's records, in its agent's channel (step 33.2)
   });
+  gate.answer(FOR_APPS, forApps(agentTools, places.actors)); // (1.14, step 37.2: the capability `coordinate`)
   const mcp = new AgentRoutes({
     tools: agentTools,
     sessions: sessionRows,

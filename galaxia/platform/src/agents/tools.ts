@@ -47,14 +47,15 @@
 // serving.ts's executor rule -- and by a program of the agent's (galaxia.machine), as its own, the same way.
 //
 // `origin` (where the platform serves) is set by main.ts once it listens.
+import crypto from "node:crypto";
 import {
+  agentToolName,
   ALL,
+  findTool,
   INSTANCE_ARG,
   inputRefusal,
-  splitToolName,
   toolMcp,
   toolName,
-  toolOf,
   told,
   type Manifest,
   type Tool,
@@ -73,9 +74,8 @@ import {
 } from "../interfaces/agents.ts";
 import type { Instance, ToolResult } from "../interfaces/apps.ts";
 import { AppError } from "../interfaces/dispatch.ts";
-import { asText, textOf } from "../shared/text.ts";
-import { truthy } from "../shared/arguments.ts";
-import { AG_TOOL_NAMES, AG_TOOLS, appsHelp, appsList, gone, GROUP, instructions, TASK } from "./told.ts";
+import { textOf } from "../shared/text.ts";
+import { AG_TOOL_NAMES, AG_TOOLS, gone, GROUP, instructions, TASK } from "./told.ts";
 import { argumentsOf, said, toolsOf } from "./actor_tools.ts";
 import { described, EXEC, Programs, type Caller, type ProgramTool, type Recorder } from "./exec.ts";
 import { EXECUTOR } from "./executors.ts";
@@ -112,6 +112,8 @@ export class AgentTools implements AgentToolsOffered {
   /** where the platform serves (http://127.0.0.1:<port>): "" until it listens */
   origin = "";
   private p: AgentToolsParts;
+  /** (1.14) the app tool calls being answered now, by their ids: whose (its row) and to which app (`forCall`) */
+  private inFlight = new Map<string, { row: Row; app: string }>();
   /** the programs galaxia_exec runs (exec.ts) */
   readonly programs: Programs;
 
@@ -182,7 +184,9 @@ export class AgentTools implements AgentToolsOffered {
     const platform = [...AG_TOOLS.map((t) => ({ ...t })), ...this.actorTools()];
     const taken = new Set(platform.map((t) => t.name));
     const own = (await this.offered(gatherer, channels, head))
-      .flatMap((m) => m.tools.map((t) => toolMcp(t, m.name, m.label) as ListedTool))
+      .flatMap((m) =>
+        m.tools.map((t) => toolMcp(t, m.name, m.label, m.exact_tool_names, m.access === ALL) as ListedTool),
+      )
       .filter((t) => !taken.has(t.name));
     return [...platform, ...own];
   }
@@ -202,7 +206,7 @@ export class AgentTools implements AgentToolsOffered {
     const apps = (await this.offered(gatherer, channelsOf(row), coordinatesGroup(row))).flatMap((m) =>
       m.tools
         .map((t) => ({
-          ...(toolMcp(t, m.name, m.label) as ListedTool),
+          ...(toolMcp(t, m.name, m.label, m.exact_tool_names, m.access === ALL) as ListedTool),
           kind: "app" as const,
           app: m.name,
           tool: t.name,
@@ -278,11 +282,6 @@ export class AgentTools implements AgentToolsOffered {
     return this.p.marked(row);
   }
 
-  private instanceLine(i: Instance, why: string | null = null): string {
-    const where = i.folder ? ` in ${i.folder}` : "";
-    return `${this.p.shown(i)}${where}` + (why ? `: ${why}` : "");
-  }
-
   /** [app, tool, instance, the tool's own arguments] of a call by the actor of `row`: the window that serves it,
    * relationships/' serving.ts's to say (asked now). */
   resolve(
@@ -324,7 +323,6 @@ export class AgentTools implements AgentToolsOffered {
         const tools = await this.programTools(row);
         return await this.programs.run(actorOf(row), { ...args }, tools, asActor, signal, recorder);
       }
-      if (AG_TOOL_NAMES.includes(name)) return await this.agTool(row, name, { ...args });
       const quiet = this.noResponse(name);
       if (quiet !== null) return await this.answerItself(row, name, ...quiet, args);
       const asked = this.agentCall(name);
@@ -346,13 +344,93 @@ export class AgentTools implements AgentToolsOffered {
     inst: Instance,
     own: Record<string, unknown>,
   ): Promise<ToolResult> {
+    const id = crypto.randomUUID(); // (1.14) the call's id while it is answered: what `coordinate` acts for (forCall)
     const caller = {
       channel: String(row.session_id),
       gatherer: String(row.gatherer),
       harness: (row.harness as string | undefined) ?? null,
       folder: textOf(row.cwd) || null,
+      call: id,
     };
-    return this.p.call(app, inst, tool, own, caller, coordinatesGroup(row));
+    this.inFlight.set(id, { row, app });
+    return this.p.call(app, inst, tool, own, caller, coordinatesGroup(row)).finally(() => this.inFlight.delete(id));
+  }
+
+  // ---- (1.14) what an app answering an agent's own tools asks for it (the system capability `coordinate`: for_apps.ts)
+
+  /** The row of the agent whose call of a tool of app `app`, with the id `id`, is being answered now -- what the
+   * `coordinate` calls act for: never an agent the app names, nor one whose call is over. AppError (403) else. */
+  forCall(id: string, app: string): Row {
+    const got = id ? this.inFlight.get(id) : undefined;
+    if (got === undefined || got.app !== app)
+      throw new AppError(
+        `${id || "(no call)"}: no call of a tool of ${app}'s is being answered with that id -- what it asks for an ` +
+          "agent, it asks while it answers that agent's call, by the id the call came with",
+        403,
+      );
+    return got.row;
+  }
+
+  /** What the agent of `row` is told of the apps, for its apps_list and apps_help: every app agents are told of
+   * (`on`), as each is listed, and those whose tools it is given by name (`offered`). */
+  async told(row: Row): Promise<Record<string, unknown>> {
+    const head = coordinatesGroup(row);
+    const offered = await this.offered(textOf(row.gatherer), channelsOf(row), head);
+    return {
+      apps: this.on().map((m) => ({
+        name: m.name,
+        label: m.label,
+        description: m.description,
+        access: m.access,
+        agent: { offered: !!m.agent?.offered },
+        exact_tool_names: !!m.exact_tool_names,
+        told: told(m), // (what agents are told of it: its instructions, how to link to it)
+        tools: m.tools.map((t) => ({
+          name: t.name,
+          as: agentToolName(m, t), // (its name as agents see it)
+          description: t.description,
+          input_schema: t.input_schema,
+          respond: t.respond !== false,
+        })),
+      })),
+      offered: offered.map((m) => m.name),
+      coordinator: head,
+    };
+  }
+
+  /** The instances the agent of `row` may use now, for its apps_mine: each with why and who else is in its task; the
+   * apps every agent of its group may use (by label). */
+  async usableOf(row: Row): Promise<Record<string, unknown>> {
+    const listed = new Set(this.on().map((m) => m.name)); // (an executor's window: no agent's to call by name)
+    const mine = (await this.p.usable(row)).filter(([i]) => listed.has(i.app));
+    const known = this.p.tasks(String(row.gatherer));
+    const channels = channelsOf(row);
+    return {
+      coordinator: coordinatesGroup(row),
+      group_apps: this.on()
+        .filter((m) => m.access === GROUP)
+        .map((m) => m.label),
+      instances: mine.map(([i, w]) => {
+        const tid = known.tasked[APP + i.id];
+        const others =
+          tid !== undefined
+            ? Object.entries(known.tasked)
+                .filter(([c, t]) => t === tid && !c.startsWith(APP) && !channels.includes(c))
+                .map(([c]) => c)
+            : [];
+        return { id: i.id, app: i.app, name: i.name, folder: i.folder, shown: this.p.shown(i), why: w, others };
+      }),
+    };
+  }
+
+  /** The tool `tool` called as the agent of `row` would call it itself, for its apps_call: routed and checked as its
+   * own. Refused: galaxia_exec (no app runs a program as an agent) and a tool of the asking app's own (`app`). */
+  async callAs(row: Row, app: string, tool: string, args: Record<string, unknown>, signal?: AbortSignal) {
+    if (tool === EXEC) throw new AppError(`${tool}: a program is its agent's to run, not an app's`, 403);
+    const found = findTool(this.on(), tool);
+    if (found !== null && found[0].name === app)
+      throw new AppError(`${tool}: ${found[0].label}'s own tool -- an app does not call itself as an agent`, 403);
+    return this.call([row], actorOf(row), tool, args, signal);
   }
 
   /** An agent call by the actor of `row` (actor_tools.ts): asked of the agent service as that actor, its answer the
@@ -379,15 +457,8 @@ export class AgentTools implements AgentToolsOffered {
   /** (1.13) [the app, the tool] of `name` where it is a tool with no response (its manifest's `respond` false), of an
    * app agents are told of; else null. */
   noResponse(name: string): [Manifest, Tool] | null {
-    const on = this.on();
-    const split = splitToolName(
-      name,
-      on.map((m) => m.name),
-    );
-    if (split === null) return null;
-    const m = on.find((x) => x.name === split[0]) as Manifest;
-    const t = toolOf(m, split[1]);
-    return t !== null && t.respond === false ? [m, t] : null;
+    const found = findTool(this.on(), name);
+    return found !== null && found[1].respond === false ? found : null;
   }
 
   /** (1.13) A call of a tool with no response by the actor of `row`, answered here: no app's backend or panel answers
@@ -411,71 +482,6 @@ export class AgentTools implements AgentToolsOffered {
     return wrong === null ? text(t.reply) : failed(`${name}: ${wrong}`);
   }
 
-  /** One of AG_TOOLS, for the actor of `row`. */
-  private async agTool(row: Row, name: string, args: Record<string, unknown>): Promise<ToolResult> {
-    if (name === "apps_list") return text(this.appsList());
-    if (name === "apps_help") return text(this.appsHelp(textOf(args.app)));
-    if (name === "apps_mine") return text(await this.appsMine(row));
-    if (name === "platform_ls") {
-      try {
-        return text(await this.p.treeText(actorOf(row), textOf(args.path)));
-      } catch (err) {
-        // (the list's refusal -- a ValueError's -- or the agent layer's: the tool's refusal)
-        const e = err as { name?: string; kind?: unknown; message?: string };
-        if (e?.name === "ValueError" || e?.name === "RpcError" || e?.name === "Refused" || e?.name === "AgentAPIError")
-          throw new AppError(String(e.message ?? ""));
-        throw err;
-      }
-    }
-    const app = textOf(args.app).trim();
-    let tool = textOf(args.tool).trim();
-    if (!app || !tool) throw new AppError("apps_call: `app` and `tool` (apps_help lists an app's tools)");
-    if (!tool.startsWith(app + "_")) tool = toolName(app, tool);
-    const said = args.arguments;
-    const inner = said && typeof said === "object" && !Array.isArray(said) ? (said as Record<string, unknown>) : {};
-    let given: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(args)) if (!["app", "tool", "arguments", "instance"].includes(k)) given[k] = v;
-    given = { ...given, ...inner };
-    if (truthy(args.instance)) given = { ...given, [INSTANCE_ARG]: asText(args.instance) };
-    const [a, t, inst, own] = await this.resolve(row, tool, given);
-    return this.callApp(row, a, t, inst, own);
-  }
-
-  appsList(): string {
-    return appsList(this.on());
-  }
-
-  appsHelp(name: string): string {
-    return appsHelp(this.on(), name);
-  }
-
-  async appsMine(row: Row): Promise<string> {
-    const listed = new Set(this.on().map((m) => m.name)); // (an executor's window: no agent's to call by name)
-    const mine = (await this.p.usable(row)).filter(([i]) => listed.has(i.app));
-    const head = coordinatesGroup(row)
-      ? "You coordinate this group: you may use every instance of its apps."
-      : "The instances you may use now. Every agent of your group may also use the group's apps (" +
-        (this.on()
-          .filter((m) => m.access === GROUP)
-          .map((m) => m.label)
-          .join(", ") || "none") +
-        "): one is opened for you on first use.";
-    if (!mine.length) return head + "\nNone is open for you now.";
-    const known = this.p.tasks(String(row.gatherer));
-    const channels = channelsOf(row);
-    const lines = mine.map(([i, w]) => {
-      const tid = known.tasked[APP + i.id];
-      const others =
-        tid !== undefined
-          ? Object.entries(known.tasked)
-              .filter(([c, t]) => t === tid && !c.startsWith(APP) && !channels.includes(c))
-              .map(([c]) => c)
-          : [];
-      return `- ${this.instanceLine(i, w)}` + (others.length ? ` (with actors ${others.join(", ")})` : "");
-    });
-    return head + "\n" + lines.join("\n");
-  }
-
   /** What `galaxia apps` shows an actor: its gatherer's apps it is given, each with its tools and instructions, the
    * instances of each it may use now (`usable`) -- and every app installed, as apps_list says it (`installed`). */
   async listed(rows: readonly Row[], actor: string): Promise<Record<string, unknown>> {
@@ -497,12 +503,13 @@ export class AgentTools implements AgentToolsOffered {
     return {
       gatherer: row.gatherer,
       instructions: this.instructions(true, head),
-      installed: this.appsList(),
+      // (apps_list's words: the galaxia app's, step 37.2)
+      installed: textOf(((await this.call(rows, actor, "apps_list", {})).content[0] as { text?: unknown })?.text),
       apps: (await this.offered(g, channels, head)).map((m) => ({
         name: m.name,
         label: m.label,
         access: m.access,
-        tools: m.tools.map((t) => toolMcp(t, m.name)),
+        tools: m.tools.map((t) => toolMcp(t, m.name, "", m.exact_tool_names, m.access === ALL)),
         usable: mine.get(m.name) ?? [],
       })),
     };

@@ -23,6 +23,12 @@ const CALLS: Readonly<Record<string, string>> = {
   "apps.handle": "apps",
   "apps.show": "apps", // (step 28: a connected app shown, started first if it must be)
   "apps.choose": "apps", // (an app's choices and settings: app_settings.json, apps/' -- as POST /api/apps/settings)
+  // (1.14, step 37.2: the system capability `coordinate`, for the agent whose call the app answers: agents/for_apps.ts)
+  "agents.told": "for_apps",
+  "access.usable": "for_apps",
+  "tools.call_as": "for_apps",
+  "tree.ls": "for_apps",
+  "actors.list_op": "for_apps",
 };
 
 /** a call's prefix -> the part that answers its calls (CALLS: those that are another's) */

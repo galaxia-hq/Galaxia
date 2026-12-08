@@ -140,8 +140,7 @@
    "galaxia actors folders",
    {
     "status": 200,
-    "type": "application/json",
-    "body": {
+    "answer": {
      "folders": [
       {
        "name": "g",
@@ -225,7 +224,8 @@
      ],
      "closed": 0,
      "gatherer": "g"
-    }
+    },
+    "isError": false
    }
   ]
  ],

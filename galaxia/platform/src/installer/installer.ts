@@ -94,6 +94,8 @@ export class Installer implements Installed {
     jobs: Jobs;
     env?: NodeJS.ProcessEnv;
     environment?: (folder: string) => Promise<void>;
+    /** (1.14) the platform's own tools' names, which no app's tool named as written may have (finding.ts) */
+    coreTools?: () => readonly string[];
   }) {
     const env = o.env ?? process.env;
     const list = () => o.changes.ring(null, "list"); // the page's list read again
@@ -101,7 +103,7 @@ export class Installer implements Installed {
     this.parts = o.parts;
     this.sdk = o.built.sdk ?? null;
     this.jobs = o.jobs;
-    this.finding = new Finding(o.home, o.built.shipped, env);
+    this.finding = new Finding(o.home, o.built.shipped, env, o.coreTools);
     this.finding.follow(list);
     this.installing = new Installing({
       home: o.home,

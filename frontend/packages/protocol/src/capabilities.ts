@@ -30,6 +30,8 @@ export interface CheckedManifest {
   messages?: readonly { kind: string; by_user?: boolean }[];
   /** (1.13) Who may use it: "all", every agent, a first party app's alone. */
   access?: string;
+  /** (1.14) Its tools named as written, not <app>_<tool>: a first party app's alone. */
+  exact_tool_names?: unknown;
 }
 /** (1.13) The access of an app for every agent (manifest.ts's ALL), a first party app's alone. */
 const FOR_EVERY_AGENT = "all";
@@ -250,6 +252,7 @@ export function installRefusal(m: CheckedManifest, firstParty: boolean): string 
   if (slot && (SYSTEM_SLOTS as readonly string[]).includes(slot))
     asked.push(`the screen's ${slot} slot ([panel] slot)`);
   if (m.access === FOR_EVERY_AGENT) asked.push('access "all" (every agent)'); // (1.13)
+  if (m.exact_tool_names === true) asked.push("tools named as written (exact_tool_names)"); // (1.14)
   if (firstParty || !asked.length) return null;
   return `${labelOf(m)} asks for ${asked.join(", ")}, which only an app that comes with Galaxia may have`;
 }

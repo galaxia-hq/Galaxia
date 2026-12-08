@@ -143,7 +143,7 @@ INTENTS: Dict[str, str] = {o["const"]: o["description"] for o in _DEFS["handles"
 CAPABILITIES: Dict[str, str] = {k: c["says"] for k, c in read_data("capabilities.json")["capabilities"].items()}
 #: The system tier's capabilities after `chat` (step 5: the shell's apps'; `regroup`, step 35: tree.regroup alone, split
 #: from `organize` for Chat's Details), each a flag of Capabilities, in its JSON whether asked or not.
-SYSTEM_TIER_LATER = ("home", "organize", "regroup", "layout", "config", "manage_apps", "notifications")
+SYSTEM_TIER_LATER = ("home", "organize", "regroup", "layout", "config", "manage_apps", "notifications", "coordinate")
 #: (1.6) The capabilities after `context`, each a flag of Capabilities: in the manifest's JSON (to_dict) only where
 #: asked, so an app's JSON from before says what it said.
 NEWER_FLAGS = ("processes", "machines", "agent_files")
@@ -207,15 +207,16 @@ class Tool:
     respond: bool = True
     reply: str = DEFAULT_REPLY
 
-    def mcp(self, app: str, label: str = "") -> dict:
+    def mcp(self, app: str, label: str = "", exact: bool = False, single: bool = False) -> dict:
         """The tool as an MCP server lists it (`tools/list`): its schema with the host's `instance` argument added --
-        but to a tool with no response, which no instance answers --, its description saying whose it is (`label`)."""
+        but to a tool with no response, which no instance answers, and (`single`, 1.14) to one of an app for every
+        agent, which has one --, its description saying whose it is (`label`)."""
         schema = dict(self.input_schema)
-        if self.respond:
+        if self.respond and not single:
             schema["properties"] = {**(schema.get("properties") or {}), INSTANCE_ARG: {
                 "type": "string",
                 "description": "Which one, if you are attached to more than one (its id); else leave out."}}
-        return {"name": tool_name(app, self.name), "inputSchema": schema,
+        return {"name": self.name if exact else tool_name(app, self.name), "inputSchema": schema,
                 "description": f"{label}: {self.description}" if label else self.description}
 
 
@@ -305,6 +306,8 @@ class Capabilities:
     config: bool = False                        # ag's settings (config.toml) and the page's look
     manage_apps: bool = False                   # the apps installed: the app manager
     notifications: bool = False                 # the platform's notifications, said and settled
+    coordinate: bool = False                    # (1.14) agents' own tools answered for them: each for the agent whose
+                                                # call it answers, while it does (step 37)
     contributions: bool = False                 # the system tier's: drawing other apps' contributions at its places,
                                                 # and running a command the user picks there
 
@@ -319,7 +322,7 @@ class Capabilities:
             said.append(CAPABILITIES["files"])
         for k in ("commands", "message_agents", "transcript", "edit_guard", "docs", "actors", "notify", "message_actors",
                   "context", "processes", "machines", "agent_files", "chat", "home", "organize", "regroup", "layout",
-                  "config", "manage_apps", "notifications", "contributions"):
+                  "config", "manage_apps", "notifications", "coordinate", "contributions"):
             if getattr(self, k):
                 said.append(CAPABILITIES[k])
         return said
@@ -474,6 +477,7 @@ class Manifest:
     instances: str = "one"
     access: str = "task"
     on_task: str = "join"                        # ON_TASK: what adding it to an actor or a task does
+    exact_tool_names: bool = False               # (1.14) its tools named as written, not <app>_<tool>: first party
     instructions: str = ""
     agent: "Agent" = field(default_factory=lambda: Agent())
     asked: "Asked" = field(default_factory=lambda: Asked())
@@ -569,6 +573,10 @@ class Manifest:
         """Its tool of that name (its own name, not `<app>_<name>`), else None."""
         return next((t for t in self.tools if t.name == name), None)
 
+    def agent_tool_name(self, t: Tool) -> str:
+        """The name agents see its tool `t` by: `<app>_<tool>`, or (1.14, `exact_tool_names`) its own."""
+        return t.name if self.exact_tool_names else tool_name(self.name, t.name)
+
     def event(self, name: str) -> Optional[EventDef]:
         return next((e for e in self.events if e.name == name), None)
 
@@ -593,6 +601,7 @@ class Manifest:
         return {
             "name": self.name, "label": self.label, "version": self.version, "description": self.description,
             "instances": self.instances, "access": self.access, "on_task": self.on_task,
+            "exact_tool_names": self.exact_tool_names,
             "instructions": self.instructions,
             "agent": {"offered": self.agent.offered, "name": self.agent.name},
             "asked": {"when": self.asked.when, "pattern": self.asked.pattern, "otherwise": self.asked.otherwise},
@@ -743,6 +752,7 @@ def parse(data: Dict[str, Any], folder: Optional[str] = None, where: str = FILE)
     if on_task == "join" and access in NO_TASK:
         r.fail("on_task", f'"join": an app every agent {"of its group " if access == "group" else ""}may use '
                           f'(access "{access}") is in no task -- folder or no')
+    exact = r.flag(data, "exact_tool_names")             # (1.14) its tools named as written: first party alone
     agent_d = data.get("agent", {})
     _known(r, agent_d, "agent.", _keys(_TOP["agent"]))
     if "offered" in agent_d and "start" in agent_d:
@@ -782,7 +792,7 @@ def parse(data: Dict[str, Any], folder: Optional[str] = None, where: str = FILE)
         if not isinstance(got, list) or not all(isinstance(t, dict) for t in got):
             r.fail("tools_file", f"{tfile}: a JSON list of tools, each {{name, description, input_schema, handled_by}}")
         listed += got
-    tools = tuple(_tool(r, name, i, t) for i, t in enumerate(listed))
+    tools = tuple(_tool(r, name, i, t, exact, access) for i, t in enumerate(listed))
     seen = set()
     for i, t in enumerate(tools):
         if t.name in seen:
@@ -837,7 +847,7 @@ def parse(data: Dict[str, Any], folder: Optional[str] = None, where: str = FILE)
             r.fail(f"messages[{i}].wakes", WAKES_NEED)
     return Manifest(name=name, label=label, version=version,
                     description=description, instances=instances, access=access, on_task=on_task,
-                    instructions=instructions, agent=agent, asked=asked, messages=messages, mark=mark,
+                    exact_tool_names=exact, instructions=instructions, agent=agent, asked=asked, messages=messages, mark=mark,
                     backend=backend, panel=panel, compact=compact, popups=popups, tools=tools, events=events, pollers=pollers, context_source=source, executor=executor, handles=handles,
                     links=links, schedules=schedules, capabilities=capabilities,
                     folder=folder, replaces=replaces, galaxia=galaxia, folded=r.string(data, "folded", "").strip(),
@@ -944,18 +954,19 @@ def _panel(r: _Reader, d: Any, folder: Optional[str]) -> Tuple[Optional[str], bo
     return entry, r.flag(d, "compact", at="panel."), popups, slot
 
 
-def _tool(r: _Reader, app: str, i: int, d: dict) -> Tool:
+def _tool(r: _Reader, app: str, i: int, d: dict, exact: bool = False, access: str = "task") -> Tool:
     at = f"tools[{i}]."
     _known(r, d, at, _keys(_DEFS["tool"]))
     name = r.string(d, "name", at=at)
     if not PART.match(name):
         r.fail(at + "name", f"{name!r}: lowercase letters, digits and _, starting with a letter")
-    if len(tool_name(app, name)) > TOOL_NAME_MAX:
-        r.fail(at + "name", f"{tool_name(app, name)!r} is longer than {TOOL_NAME_MAX}")
+    seen_as = name if exact else tool_name(app, name)     # (1.14: an app's whose tools are named as written)
+    if len(seen_as) > TOOL_NAME_MAX:
+        r.fail(at + "name", f"{seen_as!r} is longer than {TOOL_NAME_MAX}")
     schema = d.get("input_schema", {"type": "object", "properties": {}})
     if not isinstance(schema, dict) or schema.get("type") != "object":
         r.fail(at + "input_schema", "a JSON Schema whose type is \"object\"")
-    if INSTANCE_ARG in (schema.get("properties") or {}):
+    if INSTANCE_ARG in (schema.get("properties") or {}) and access != ALL:   # (1.14: one instance, nothing to choose)
         r.fail(at + "input_schema", f"{INSTANCE_ARG!r} is the host's argument: which instance, for an agent attached "
                                     "to more than one")
     handled_by = r.string(d, "handled_by", "backend", at=at)

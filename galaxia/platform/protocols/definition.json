@@ -1,6 +1,6 @@
 {
   "$schema": "./definition.schema.json",
-  "protocol": "1.13",
+  "protocol": "1.14",
   "added": {
     "1.1": "ui.request_focus; a request's answer may be a file the platform serves (`file`: Response.file_at)",
     "1.2": "ui.native_stills, ui.native_drawn: a native page's still picture, drawn by its panel while it is covered; agents.harnesses; agents.list's agents with their hue, said, last and harness; ui.actors; agents.send to \"gatherer\": the group's coordinator agent, started if it has none; events.subscribe's channel; data.home; settings.get and the settings_changed handler (the app's own [[settings]]); the panel_opened and panel_closed handlers, and the panel a request (`panel`) or a tool call (its caller's `panel`) came from; the error kind \"busy\" (a refusal that may pass later: an agent's terminal busy); a request answered with frames (Response.stream: each {head, data}); the capability `context`, which events.insert of a context type (context_stream, environment_update) needs",
@@ -14,10 +14,11 @@
     "1.10": "an app's own messages to its agents (DESIGN.md, step 30): the manifest's [[messages]] -- each a `kind`, a `shape` (\"notice\": one quiet line), a `line` ({field}s filled from the message's fields as plain text, never markup) and an `open` (an ag:// link) -- and a context_stream note's `said` ({kind, fields, by_user}): a note that starts the next turn of an agent whose turn is over is kept as the app's message, not the user's (a Sender of from \"app\"; `by_user`: its words the user's own, which the app carries), and Chat draws it by its kind",
     "1.11": "apps saying what their messages are (DESIGN.md, step 30, part 2): agents.send's `kind` and `fields` -- a kind of the sending app's [[messages]], its data -- keep the message as the app's (a Sender of from \"app\", `by_user` as its manifest says), whichever way it reaches the agent; [[messages]]' `by_user` (its words the user's own: the message counts as the user's) and two shapes: \"yours\" (the user's words it carries, its `words` field, drawn as the user's message, `line` the source above them) and \"inline\" (never in the conversation: the app draws it where it belongs). A manifest whose `galaxia` asks a newer protocol is refused as that before anything else of it is read",
     "1.12": "an app's notes that wake its agent (DESIGN.md, step 30, part 3): a [[messages]] entry's `wakes` -- a context_stream note saying that kind (its `said`) starts the next turn of an agent whose turn is over, as the message it is, and is carried by the next model call of one at work, followed to its turn's end so one stored as its last call ran is sent then (as an executor's notes of a command's end are); the app needs the capability message_agents, its manifest refused without it",
-    "1.13": "tools with no response and apps for every agent (DESIGN.md, step 37, 37.1): a tool's `respond` false -- no app answers it: the platform checks a call's arguments against its input_schema and answers its `reply` (default \"Done.\") itself, the app learning of each call from the caller's records, so it needs no [backend] or [panel] and takes no `instance`; the manifest's access \"all\" -- every agent, whatever its group or task: its tools offered to and its instructions told to every agent, its on_task never \"join\" -- an app that comes with Galaxia's alone, any other refused at install"
+    "1.13": "tools with no response and apps for every agent (DESIGN.md, step 37, 37.1): a tool's `respond` false -- no app answers it: the platform checks a call's arguments against its input_schema and answers its `reply` (default \"Done.\") itself, the app learning of each call from the caller's records, so it needs no [backend] or [panel] and takes no `instance`; the manifest's access \"all\" -- every agent, whatever its group or task: its tools offered to and its instructions told to every agent, its on_task never \"join\" -- an app that comes with Galaxia's alone, any other refused at install",
+    "1.14": "Galaxia's own tools as an app's (DESIGN.md, step 37, 37.2): the manifest's `exact_tool_names` -- its tools named as written, an app that comes with Galaxia's alone, a name another app's or the platform's own refused; the tool handler's caller's `call`, the id of the call it answers; and the system capability `coordinate` -- agents.told, access.usable, tools.call_as, tree.ls and actors.list_op, each for the agent whose call that id names, while it is answered"
   },
   "frames": "application/vnd.galaxia.frames",
-  "system_capabilities": ["chat", "home", "organize", "regroup", "layout", "config", "manage_apps", "notifications", "contributions"],
+  "system_capabilities": ["chat", "home", "organize", "regroup", "layout", "config", "manage_apps", "notifications", "coordinate", "contributions"],
   "errors": {
     "refused": {
       "status": 403,
@@ -773,7 +774,7 @@
       "returns": "object",
       "stream": false,
       "since": "1.0",
-      "doc": "an agent's call of one of its tools: {content, isError}; where=panel for those its panel answers. caller: {channel, gatherer, harness, folder} -- and (1.2) panel, the panel the user called it from"
+      "doc": "an agent's call of one of its tools: {content, isError}; where=panel for those its panel answers. caller: {channel, gatherer, harness, folder} -- and (1.2) panel, the panel the user called it from; (1.14) call, this call's id while it is answered, which the system capability coordinate's calls name: what they do, they do for its agent alone"
     },
     "panel_tool": {
       "where": "panel",
@@ -1384,6 +1385,46 @@
       "capability": "organize",
       "stream": false,
       "doc": "a new actor of `group`, with no message yet -- on `harness` (none: the default), in `cwd`; `alone`: on its own from its start, run under `group`; its own executor (where its harness has a machine part) on `machine` (none or `local`: the home's own, This Mac; else one machines.list names) at `folder` there (a full path, `~/...` from its user's home there; none: `cwd` on This Mac, else `~/<cwd's last part>`), placed on that machine first where it is not yet; (32.3d1) `machine` a client of this home (one that joined it: machines.list's `client`): its run there too, in that folder (made there where it is not), Claude Code and Codex alone; (step 34b) `commands_on`: the instance its own executor opens on when not where it runs (`local`: this home's own, at `cwd`; another: at `~/<cwd's last part>` there, placed first) -- beside a `machine` that is a full client, or alone with its run here; none: where it runs (a plain `machine`: that machine, as before) -> its session ({session_id, gatherer, harness, cwd, status, ...}), which agents.send messages. Refused, nothing started there instead: a client that can't take it (another harness, no window, another commit, unreachable), in its words. Refused before any start: `commands_on` beside a `machine` that is no full client (invalid). Refused, the new actor forgotten: a machine named for a harness with no machine part, or its executor not opened there (the machine unreachable or not listed: gone), a folder that is not a full path (invalid)"
+    },
+    "agents.told": {
+      "where": "backend",
+      "params": {"call": "string"},
+      "returns": "object",
+      "capability": "coordinate",
+      "stream": false,
+      "doc": "(1.14) for the agent whose tool call `call` names, while it is answered: the apps agents are told of, each as listed (/api/apps), and those whose tools it is given by name -> {apps, offered, coordinator}"
+    },
+    "access.usable": {
+      "where": "backend",
+      "params": {"call": "string"},
+      "returns": "object",
+      "capability": "coordinate",
+      "stream": false,
+      "doc": "(1.14) the app instances the agent of `call` may use now, each with why (its task, its group, it coordinates the group) and who else is in that task; the apps every agent of its group may use -> {coordinator, group_apps, instances: [{id, app, name, folder, shown, why, others}]}"
+    },
+    "tools.call_as": {
+      "where": "backend",
+      "params": {"call": "string", "tool": "string", "args?": "object"},
+      "returns": "object",
+      "capability": "coordinate",
+      "stream": false,
+      "doc": "(1.14) the tool `tool` called as the agent of `call` would call it itself -- routed and checked as its own (the instance it may use; `args`' instance) -> the tool's result {content, isError}; a tool of the calling app's own refused"
+    },
+    "tree.ls": {
+      "where": "backend",
+      "params": {"call": "string", "path?": "string"},
+      "returns": "string",
+      "capability": "coordinate",
+      "stream": false,
+      "doc": "(1.14) one place of the list as the agent of `call` sees it -- a folder by its path from its root, task:<id>, / the top; none, where it is: its folders, tasks, actors and app instances (`galaxia tasks`)"
+    },
+    "actors.list_op": {
+      "where": "backend",
+      "params": {"call": "string", "op": "string", "args?": "object"},
+      "returns": "object",
+      "capability": "coordinate",
+      "stream": false,
+      "doc": "(1.14) one of `galaxia actors`' list operations for the agent of `call` -- folders, folder, move, save, unsave, alone, with its arguments as the command gives them (ref, folder, unfiled, do, name, to, group, refs) -- what it may file, reach and name decided as for that agent -> its answer"
     },
     "agents.coordinator": {
       "where": "both",

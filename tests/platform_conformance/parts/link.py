@@ -21,7 +21,7 @@ def scenario_what_the_platform_keeps_the_agent_layer_asks_back(s):
     _, made = s.http("POST", "/api/sessions", {"gatherer": "g", "cwd": s.work, "harness": "codex"})
     s.page("tree.rename", {"node": "group:g", "name": "Lab"})
     s.http("POST", "/api/saved", {"gatherer": "g", "channel": "c2", "saved": True})
-    s.http("POST", "/api/actors/folders", {"actor": (made or {}).get("session_id")}, label="galaxia actors folders")
+    s.list_op((made or {}).get("session_id"), "folders")
 
 
 def scenario_an_app_s_event_through_the_log(s):

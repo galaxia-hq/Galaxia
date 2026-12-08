@@ -866,6 +866,7 @@
        "instances": "many",
        "access": "task",
        "on_task": "join",
+       "exact_tool_names": false,
        "instructions": "",
        "agent": {
         "offered": false,
@@ -994,6 +995,7 @@
         "config": false,
         "manage_apps": false,
         "notifications": false,
+        "coordinate": false,
         "contributions": false
        },
        "origin": "http://127.0.0.1:<port:1>",
@@ -1011,6 +1013,7 @@
        "instances": "one",
        "access": "all",
        "on_task": "no",
+       "exact_tool_names": false,
        "instructions": "The user reads your replies in Chat, which draws their markdown -- and a ```mermaid block as the diagram it says: for a flowchart, a sequence of calls or a state machine, write Mermaid rather than drawing it in text. A ```html block it draws as a live page of its own (its scripts run, it may load from the internet, and its <html> says data-theme=\"light\" or \"dark\"): use one for a plot, a visualization or anything shown more easily in HTML than in text, and give it a <title> naming it in a few words: Chat lists it by that name under the conversation. To show HTML as code instead, write ```html source. Your turn's last message, after your last tool call, is your reply: Chat always shows it. To tell the user anything before then, while you still have tool calls to make, call chat_say with your words and their type, together with your next tool call, rather than writing them as a message: words written between tool calls may reach the user only as a short summary. Its type is persistent_message for what the user needs to know even if they didn't care how you did it or what you were doing at any point in time -- Chat always shows it -- or progress_update for what they would only want to know while waiting and watching you work -- Chat folds it once it is past.\n",
        "agent": {
         "offered": false,
@@ -1122,6 +1125,7 @@
         "config": false,
         "manage_apps": false,
         "notifications": true,
+        "coordinate": false,
         "contributions": true
        },
        "origin": "http://127.0.0.1:<port:2>",
@@ -1139,6 +1143,7 @@
        "instances": "per-folder",
        "access": "task",
        "on_task": "join",
+       "exact_tool_names": false,
        "instructions": "The executor runs commands and reads, writes and searches files on its machine, starting from its\nfolder: a relative path starts there, and any other path is reached too. What an agent may do there is its harness's to\ncheck (its permission mode: Claude Code's auto-mode check or the user's prompts, Codex's approvals and sandbox).",
        "agent": {
         "offered": false,
@@ -1730,6 +1735,7 @@
         "config": false,
         "manage_apps": false,
         "notifications": false,
+        "coordinate": false,
         "contributions": false
        },
        "origin": "http://127.0.0.1:<port:3>",
@@ -1747,6 +1753,7 @@
        "instances": "one",
        "access": "group",
        "on_task": "no",
+       "exact_tool_names": false,
        "instructions": "",
        "agent": {
         "offered": false,
@@ -1828,12 +1835,323 @@
         "config": false,
         "manage_apps": false,
         "notifications": false,
+        "coordinate": false,
         "contributions": false
        },
        "origin": "http://127.0.0.1:<port:4>",
        "folder": "<repo>/apps/file_activity",
        "opens_with_agent": false,
        "links_open": "window",
+       "first_party": true,
+       "failed": null
+      },
+      {
+       "name": "galaxia",
+       "label": "Galaxia",
+       "version": "<version>",
+       "description": "Galaxia's own tools: the apps you may use, the list of folders, tasks and actors, filing and saving actors",
+       "instances": "one",
+       "access": "all",
+       "on_task": "no",
+       "exact_tool_names": true,
+       "instructions": "actors_folders, actors_save, actors_unsave, actors_move, actors_folder and actors_alone arrange the list as\n`galaxia actors` does: they file actors in folders and save them, which changes nothing of what anyone shares. A\n`group`, actors_folder's `split` and actors_alone change who shares context with whom: use them only when the user\nasks you to.",
+       "agent": {
+        "offered": false,
+        "name": "{app} · {folder}"
+       },
+       "asked": {
+        "when": "<time>",
+        "pattern": "",
+        "otherwise": ""
+       },
+       "messages": [],
+       "mark": false,
+       "backend": {
+        "python": null,
+        "command": [
+         "python",
+         "-m",
+         "agent_tools.backend"
+        ]
+       },
+       "panel": null,
+       "compact": false,
+       "popups": [],
+       "tools": [
+        {
+         "name": "apps_list",
+         "description": "Every app installed in this platform: what each is, who may use its instances (the agents in its task, or every agent of the group), whether it can start with an agent of its own, and its tools' names.",
+         "input_schema": {
+          "type": "object"
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "apps_help",
+         "description": "An app's instructions, and each of its tools with what it takes.",
+         "input_schema": {
+          "type": "object",
+          "required": [
+           "app"
+          ],
+          "properties": {
+           "app": {
+            "type": "string",
+            "description": "The app's name, as apps_list gives it."
+           }
+          }
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "apps_mine",
+         "description": "The app instances you may use now: each one's app, id, name and folder, why you may use it (your task, your group), and who else is in that task.",
+         "input_schema": {
+          "type": "object"
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "apps_call",
+         "description": "Call a tool of an app you may use but were not given by name: one put in your task after you started. The same check as any app tool's: you must be able to use the instance.",
+         "input_schema": {
+          "type": "object",
+          "required": [
+           "app",
+           "tool"
+          ],
+          "properties": {
+           "app": {
+            "type": "string",
+            "description": "The app's name, as apps_list gives it."
+           },
+           "tool": {
+            "type": "string",
+            "description": "Its tool's name, as apps_help lists it."
+           },
+           "arguments": {
+            "type": "object",
+            "description": "The tool's arguments."
+           },
+           "instance": {
+            "type": "string",
+            "description": "Which instance, if you may use more than one (its id)."
+           }
+          }
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "platform_ls",
+         "description": "The platform's folders, tasks, actors and app instances, walked like a directory: what is in a folder or a task, with each actor's status and each app instance's id. Read only.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "path": {
+            "type": "string",
+            "description": "A folder's path from the list's top (`Work/Plots`; a coordinator agent's over a folder, from its folder down), `task:<id>`, or `/` for the top; none: where you are."
+           }
+          }
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "actors_folders",
+         "description": "The list's folders holding actors you reach, and what is in each: the folders under your root (a coordinator agent's over a folder: its folder's) as one tree, each with the actors in it you reach -- open or saved, the latest first, the closed counted, each with its group -- and the folders in it. JSON.",
+         "input_schema": {
+          "type": "object"
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "actors_save",
+         "description": "An actor saved for later, as the bookmark in the list saves one -- and put in a folder too, if you name one (a path, made if new), or at the top (`unfiled`). JSON: whether it is saved, and its folder.",
+         "input_schema": {
+          "type": "object",
+          "required": [
+           "ref"
+          ],
+          "properties": {
+           "ref": {
+            "type": "string",
+            "description": "The actor: its id or its name."
+           },
+           "folder": {
+            "type": "string",
+            "description": "A folder to put it in too: its path from your root (`Work/Plots`), made if new."
+           },
+           "unfiled": {
+            "type": "boolean",
+            "description": "true: put it at the top, in no folder (a coordinator agent's over a folder: its folder's)."
+           }
+          }
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "actors_unsave",
+         "description": "An actor no longer saved for later. JSON.",
+         "input_schema": {
+          "type": "object",
+          "required": [
+           "ref"
+          ],
+          "properties": {
+           "ref": {
+            "type": "string",
+            "description": "The actor: its id or its name."
+           }
+          }
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "actors_move",
+         "description": "Actors, of any groups, put in a folder (made if new), or at the top -- each staying in its group unless `group` is given, which also puts each in that group: it then shares context with that group's actors. `group` only when the user asks you to. JSON.",
+         "input_schema": {
+          "type": "object",
+          "required": [
+           "refs",
+           "folder"
+          ],
+          "properties": {
+           "refs": {
+            "type": "array",
+            "items": {
+             "type": "string"
+            },
+            "description": "The actors: their ids or names."
+           },
+           "folder": {
+            "type": "string",
+            "description": "The folder's path from your root, or `top`."
+           },
+           "group": {
+            "type": "string",
+            "description": "A group to put each in too (who shares context with whom)."
+           }
+          }
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "actors_folder",
+         "description": "A folder made (`new`), renamed (`rename`: to `to`), put in another folder or at the top (`move`: to `to`; with `group`, everything in it then put in that group), given a group of its own named after it (`split`: everything in it put there), or deleted (`delete`: what was in it moves up). A folder by its path from your root. `group` and `split` change who shares context with whom: only when the user asks you to. JSON: the list's folders after it.",
+         "input_schema": {
+          "type": "object",
+          "required": [
+           "do",
+           "name"
+          ],
+          "properties": {
+           "do": {
+            "type": "string",
+            "enum": [
+             "new",
+             "rename",
+             "move",
+             "split",
+             "delete"
+            ],
+            "description": "What to do."
+           },
+           "name": {
+            "type": "string",
+            "description": "The folder: its path (for `new`, the new folder's)."
+           },
+           "to": {
+            "type": "string",
+            "description": "rename: its new name; move: the other folder's path, or `top`."
+           },
+           "group": {
+            "type": "string",
+            "description": "move: everything in it then put in this group."
+           }
+          }
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "actors_alone",
+         "description": "An actor taken out of every group: it works on its own, sharing context with no one, staying where it is filed. Only when the user asks you to. JSON.",
+         "input_schema": {
+          "type": "object",
+          "required": [
+           "ref"
+          ],
+          "properties": {
+           "ref": {
+            "type": "string",
+            "description": "The actor: its id or its name."
+           }
+          }
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        }
+       ],
+       "events": [],
+       "pollers": [],
+       "handles": [],
+       "links": [],
+       "replaces": [],
+       "folded": "",
+       "schedules": [],
+       "settings": [],
+       "slot": "panel",
+       "commands": [],
+       "menus": [],
+       "badges": [],
+       "status": [],
+       "capabilities": {
+        "native_view": false,
+        "reads": [],
+        "files": false,
+        "commands": false,
+        "message_agents": false,
+        "transcript": false,
+        "edit_guard": false,
+        "docs": false,
+        "actors": false,
+        "notify": false,
+        "message_actors": false,
+        "context": false,
+        "chat": false,
+        "home": false,
+        "organize": false,
+        "regroup": false,
+        "layout": false,
+        "config": false,
+        "manage_apps": false,
+        "notifications": false,
+        "coordinate": true,
+        "contributions": false
+       },
+       "origin": "http://127.0.0.1:<port:5>",
+       "folder": "<repo>/apps/galaxia",
+       "opens_with_agent": false,
+       "links_open": "here",
        "first_party": true,
        "failed": null
       },
@@ -1845,6 +2163,7 @@
        "instances": "one",
        "access": "task",
        "on_task": "join",
+       "exact_tool_names": false,
        "instructions": "",
        "agent": {
         "offered": false,
@@ -1899,9 +2218,10 @@
         "config": false,
         "manage_apps": false,
         "notifications": true,
+        "coordinate": false,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:5>",
+       "origin": "http://127.0.0.1:<port:6>",
        "folder": "<repo>/apps/groups",
        "opens_with_agent": false,
        "links_open": "here",
@@ -1916,6 +2236,7 @@
        "instances": "one",
        "access": "task",
        "on_task": "join",
+       "exact_tool_names": false,
        "instructions": "",
        "agent": {
         "offered": false,
@@ -1970,9 +2291,10 @@
         "config": false,
         "manage_apps": false,
         "notifications": true,
+        "coordinate": false,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:6>",
+       "origin": "http://127.0.0.1:<port:7>",
        "folder": "<repo>/apps/launcher",
        "opens_with_agent": false,
        "links_open": "here",
@@ -1987,6 +2309,7 @@
        "instances": "one",
        "access": "task",
        "on_task": "join",
+       "exact_tool_names": false,
        "instructions": "",
        "agent": {
         "offered": false,
@@ -2044,9 +2367,10 @@
         "config": false,
         "manage_apps": false,
         "notifications": true,
+        "coordinate": false,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:7>",
+       "origin": "http://127.0.0.1:<port:8>",
        "folder": "<repo>/apps/monitor",
        "opens_with_agent": false,
        "links_open": "here",
@@ -2061,6 +2385,7 @@
        "instances": "per-folder",
        "access": "task",
        "on_task": "join",
+       "exact_tool_names": false,
        "instructions": "Notepad is a notepad the user sees beside your conversation. notepad_add keeps a note there (the user sees\nit at once); notepad_picked says which note the user has picked in it.",
        "agent": {
         "offered": false,
@@ -2198,9 +2523,10 @@
         "config": false,
         "manage_apps": false,
         "notifications": false,
+        "coordinate": false,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:8>",
+       "origin": "http://127.0.0.1:<port:9>",
        "folder": "<apps>/notepad",
        "opens_with_agent": false,
        "links_open": "here",
@@ -2215,6 +2541,7 @@
        "instances": "one",
        "access": "task",
        "on_task": "no",
+       "exact_tool_names": false,
        "instructions": "",
        "agent": {
         "offered": false,
@@ -2288,9 +2615,10 @@
         "config": false,
         "manage_apps": false,
         "notifications": true,
+        "coordinate": false,
         "contributions": true
        },
-       "origin": "http://127.0.0.1:<port:9>",
+       "origin": "http://127.0.0.1:<port:10>",
        "folder": "<repo>/apps/notifications",
        "opens_with_agent": false,
        "links_open": "here",
@@ -2305,6 +2633,7 @@
        "instances": "many",
        "access": "task",
        "on_task": "join",
+       "exact_tool_names": false,
        "instructions": "Scribe is a writing desk the user sees beside your conversation. scribe_write keeps a line there (the user\nsees it at once). A file ending in .scribe is the desk's: change it with scribe_write, not your own edit tools.",
        "agent": {
         "offered": true,
@@ -2412,9 +2741,10 @@
         "config": false,
         "manage_apps": false,
         "notifications": false,
+        "coordinate": false,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:10>",
+       "origin": "http://127.0.0.1:<port:11>",
        "folder": "<apps>/scribe",
        "opens_with_agent": true,
        "links_open": "here",
@@ -2429,6 +2759,7 @@
        "instances": "one",
        "access": "group",
        "on_task": "no",
+       "exact_tool_names": false,
        "instructions": "",
        "agent": {
         "offered": false,
@@ -2518,9 +2849,10 @@
         "config": true,
         "manage_apps": true,
         "notifications": true,
+        "coordinate": false,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:11>",
+       "origin": "http://127.0.0.1:<port:12>",
        "folder": "<repo>/apps/settings",
        "opens_with_agent": false,
        "links_open": "window",
@@ -2535,6 +2867,7 @@
        "instances": "many",
        "access": "group",
        "on_task": "folder",
+       "exact_tool_names": false,
        "instructions": "Shelf shows the user a folder's files. shelf_show points them at a file, at a line.",
        "agent": {
         "offered": false,
@@ -2632,9 +2965,10 @@
         "config": false,
         "manage_apps": false,
         "notifications": false,
+        "coordinate": false,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:12>",
+       "origin": "http://127.0.0.1:<port:13>",
        "folder": "<apps>/shelf",
        "opens_with_agent": false,
        "links_open": "window",
@@ -2649,6 +2983,7 @@
        "instances": "one",
        "access": "task",
        "on_task": "join",
+       "exact_tool_names": false,
        "instructions": "",
        "agent": {
         "offered": false,
@@ -2707,9 +3042,10 @@
         "config": false,
         "manage_apps": false,
         "notifications": true,
+        "coordinate": false,
         "contributions": true
        },
-       "origin": "http://127.0.0.1:<port:13>",
+       "origin": "http://127.0.0.1:<port:14>",
        "folder": "<repo>/apps/sidebar",
        "opens_with_agent": false,
        "links_open": "here",
@@ -3368,6 +3704,7 @@
        "instances": "many",
        "access": "task",
        "on_task": "join",
+       "exact_tool_names": false,
        "instructions": "",
        "agent": {
         "offered": false,
@@ -3496,6 +3833,7 @@
         "config": false,
         "manage_apps": false,
         "notifications": false,
+        "coordinate": false,
         "contributions": false
        },
        "origin": "http://127.0.0.1:<port:1>",
@@ -3513,6 +3851,7 @@
        "instances": "one",
        "access": "all",
        "on_task": "no",
+       "exact_tool_names": false,
        "instructions": "The user reads your replies in Chat, which draws their markdown -- and a ```mermaid block as the diagram it says: for a flowchart, a sequence of calls or a state machine, write Mermaid rather than drawing it in text. A ```html block it draws as a live page of its own (its scripts run, it may load from the internet, and its <html> says data-theme=\"light\" or \"dark\"): use one for a plot, a visualization or anything shown more easily in HTML than in text, and give it a <title> naming it in a few words: Chat lists it by that name under the conversation. To show HTML as code instead, write ```html source. Your turn's last message, after your last tool call, is your reply: Chat always shows it. To tell the user anything before then, while you still have tool calls to make, call chat_say with your words and their type, together with your next tool call, rather than writing them as a message: words written between tool calls may reach the user only as a short summary. Its type is persistent_message for what the user needs to know even if they didn't care how you did it or what you were doing at any point in time -- Chat always shows it -- or progress_update for what they would only want to know while waiting and watching you work -- Chat folds it once it is past.\n",
        "agent": {
         "offered": false,
@@ -3624,6 +3963,7 @@
         "config": false,
         "manage_apps": false,
         "notifications": true,
+        "coordinate": false,
         "contributions": true
        },
        "origin": "http://127.0.0.1:<port:2>",
@@ -3641,6 +3981,7 @@
        "instances": "per-folder",
        "access": "task",
        "on_task": "join",
+       "exact_tool_names": false,
        "instructions": "The executor runs commands and reads, writes and searches files on its machine, starting from its\nfolder: a relative path starts there, and any other path is reached too. What an agent may do there is its harness's to\ncheck (its permission mode: Claude Code's auto-mode check or the user's prompts, Codex's approvals and sandbox).",
        "agent": {
         "offered": false,
@@ -4232,6 +4573,7 @@
         "config": false,
         "manage_apps": false,
         "notifications": false,
+        "coordinate": false,
         "contributions": false
        },
        "origin": "http://127.0.0.1:<port:3>",
@@ -4249,6 +4591,7 @@
        "instances": "one",
        "access": "group",
        "on_task": "no",
+       "exact_tool_names": false,
        "instructions": "",
        "agent": {
         "offered": false,
@@ -4330,12 +4673,323 @@
         "config": false,
         "manage_apps": false,
         "notifications": false,
+        "coordinate": false,
         "contributions": false
        },
        "origin": "http://127.0.0.1:<port:4>",
        "folder": "<repo>/apps/file_activity",
        "opens_with_agent": false,
        "links_open": "window",
+       "first_party": true,
+       "failed": null
+      },
+      {
+       "name": "galaxia",
+       "label": "Galaxia",
+       "version": "<version>",
+       "description": "Galaxia's own tools: the apps you may use, the list of folders, tasks and actors, filing and saving actors",
+       "instances": "one",
+       "access": "all",
+       "on_task": "no",
+       "exact_tool_names": true,
+       "instructions": "actors_folders, actors_save, actors_unsave, actors_move, actors_folder and actors_alone arrange the list as\n`galaxia actors` does: they file actors in folders and save them, which changes nothing of what anyone shares. A\n`group`, actors_folder's `split` and actors_alone change who shares context with whom: use them only when the user\nasks you to.",
+       "agent": {
+        "offered": false,
+        "name": "{app} · {folder}"
+       },
+       "asked": {
+        "when": "<time>",
+        "pattern": "",
+        "otherwise": ""
+       },
+       "messages": [],
+       "mark": false,
+       "backend": {
+        "python": null,
+        "command": [
+         "python",
+         "-m",
+         "agent_tools.backend"
+        ]
+       },
+       "panel": null,
+       "compact": false,
+       "popups": [],
+       "tools": [
+        {
+         "name": "apps_list",
+         "description": "Every app installed in this platform: what each is, who may use its instances (the agents in its task, or every agent of the group), whether it can start with an agent of its own, and its tools' names.",
+         "input_schema": {
+          "type": "object"
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "apps_help",
+         "description": "An app's instructions, and each of its tools with what it takes.",
+         "input_schema": {
+          "type": "object",
+          "required": [
+           "app"
+          ],
+          "properties": {
+           "app": {
+            "type": "string",
+            "description": "The app's name, as apps_list gives it."
+           }
+          }
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "apps_mine",
+         "description": "The app instances you may use now: each one's app, id, name and folder, why you may use it (your task, your group), and who else is in that task.",
+         "input_schema": {
+          "type": "object"
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "apps_call",
+         "description": "Call a tool of an app you may use but were not given by name: one put in your task after you started. The same check as any app tool's: you must be able to use the instance.",
+         "input_schema": {
+          "type": "object",
+          "required": [
+           "app",
+           "tool"
+          ],
+          "properties": {
+           "app": {
+            "type": "string",
+            "description": "The app's name, as apps_list gives it."
+           },
+           "tool": {
+            "type": "string",
+            "description": "Its tool's name, as apps_help lists it."
+           },
+           "arguments": {
+            "type": "object",
+            "description": "The tool's arguments."
+           },
+           "instance": {
+            "type": "string",
+            "description": "Which instance, if you may use more than one (its id)."
+           }
+          }
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "platform_ls",
+         "description": "The platform's folders, tasks, actors and app instances, walked like a directory: what is in a folder or a task, with each actor's status and each app instance's id. Read only.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "path": {
+            "type": "string",
+            "description": "A folder's path from the list's top (`Work/Plots`; a coordinator agent's over a folder, from its folder down), `task:<id>`, or `/` for the top; none: where you are."
+           }
+          }
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "actors_folders",
+         "description": "The list's folders holding actors you reach, and what is in each: the folders under your root (a coordinator agent's over a folder: its folder's) as one tree, each with the actors in it you reach -- open or saved, the latest first, the closed counted, each with its group -- and the folders in it. JSON.",
+         "input_schema": {
+          "type": "object"
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "actors_save",
+         "description": "An actor saved for later, as the bookmark in the list saves one -- and put in a folder too, if you name one (a path, made if new), or at the top (`unfiled`). JSON: whether it is saved, and its folder.",
+         "input_schema": {
+          "type": "object",
+          "required": [
+           "ref"
+          ],
+          "properties": {
+           "ref": {
+            "type": "string",
+            "description": "The actor: its id or its name."
+           },
+           "folder": {
+            "type": "string",
+            "description": "A folder to put it in too: its path from your root (`Work/Plots`), made if new."
+           },
+           "unfiled": {
+            "type": "boolean",
+            "description": "true: put it at the top, in no folder (a coordinator agent's over a folder: its folder's)."
+           }
+          }
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "actors_unsave",
+         "description": "An actor no longer saved for later. JSON.",
+         "input_schema": {
+          "type": "object",
+          "required": [
+           "ref"
+          ],
+          "properties": {
+           "ref": {
+            "type": "string",
+            "description": "The actor: its id or its name."
+           }
+          }
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "actors_move",
+         "description": "Actors, of any groups, put in a folder (made if new), or at the top -- each staying in its group unless `group` is given, which also puts each in that group: it then shares context with that group's actors. `group` only when the user asks you to. JSON.",
+         "input_schema": {
+          "type": "object",
+          "required": [
+           "refs",
+           "folder"
+          ],
+          "properties": {
+           "refs": {
+            "type": "array",
+            "items": {
+             "type": "string"
+            },
+            "description": "The actors: their ids or names."
+           },
+           "folder": {
+            "type": "string",
+            "description": "The folder's path from your root, or `top`."
+           },
+           "group": {
+            "type": "string",
+            "description": "A group to put each in too (who shares context with whom)."
+           }
+          }
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "actors_folder",
+         "description": "A folder made (`new`), renamed (`rename`: to `to`), put in another folder or at the top (`move`: to `to`; with `group`, everything in it then put in that group), given a group of its own named after it (`split`: everything in it put there), or deleted (`delete`: what was in it moves up). A folder by its path from your root. `group` and `split` change who shares context with whom: only when the user asks you to. JSON: the list's folders after it.",
+         "input_schema": {
+          "type": "object",
+          "required": [
+           "do",
+           "name"
+          ],
+          "properties": {
+           "do": {
+            "type": "string",
+            "enum": [
+             "new",
+             "rename",
+             "move",
+             "split",
+             "delete"
+            ],
+            "description": "What to do."
+           },
+           "name": {
+            "type": "string",
+            "description": "The folder: its path (for `new`, the new folder's)."
+           },
+           "to": {
+            "type": "string",
+            "description": "rename: its new name; move: the other folder's path, or `top`."
+           },
+           "group": {
+            "type": "string",
+            "description": "move: everything in it then put in this group."
+           }
+          }
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "actors_alone",
+         "description": "An actor taken out of every group: it works on its own, sharing context with no one, staying where it is filed. Only when the user asks you to. JSON.",
+         "input_schema": {
+          "type": "object",
+          "required": [
+           "ref"
+          ],
+          "properties": {
+           "ref": {
+            "type": "string",
+            "description": "The actor: its id or its name."
+           }
+          }
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        }
+       ],
+       "events": [],
+       "pollers": [],
+       "handles": [],
+       "links": [],
+       "replaces": [],
+       "folded": "",
+       "schedules": [],
+       "settings": [],
+       "slot": "panel",
+       "commands": [],
+       "menus": [],
+       "badges": [],
+       "status": [],
+       "capabilities": {
+        "native_view": false,
+        "reads": [],
+        "files": false,
+        "commands": false,
+        "message_agents": false,
+        "transcript": false,
+        "edit_guard": false,
+        "docs": false,
+        "actors": false,
+        "notify": false,
+        "message_actors": false,
+        "context": false,
+        "chat": false,
+        "home": false,
+        "organize": false,
+        "regroup": false,
+        "layout": false,
+        "config": false,
+        "manage_apps": false,
+        "notifications": false,
+        "coordinate": true,
+        "contributions": false
+       },
+       "origin": "http://127.0.0.1:<port:5>",
+       "folder": "<repo>/apps/galaxia",
+       "opens_with_agent": false,
+       "links_open": "here",
        "first_party": true,
        "failed": null
       },
@@ -4347,6 +5001,7 @@
        "instances": "one",
        "access": "task",
        "on_task": "join",
+       "exact_tool_names": false,
        "instructions": "",
        "agent": {
         "offered": false,
@@ -4401,9 +5056,10 @@
         "config": false,
         "manage_apps": false,
         "notifications": true,
+        "coordinate": false,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:5>",
+       "origin": "http://127.0.0.1:<port:6>",
        "folder": "<repo>/apps/groups",
        "opens_with_agent": false,
        "links_open": "here",
@@ -4418,6 +5074,7 @@
        "instances": "one",
        "access": "task",
        "on_task": "join",
+       "exact_tool_names": false,
        "instructions": "",
        "agent": {
         "offered": false,
@@ -4472,9 +5129,10 @@
         "config": false,
         "manage_apps": false,
         "notifications": true,
+        "coordinate": false,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:6>",
+       "origin": "http://127.0.0.1:<port:7>",
        "folder": "<repo>/apps/launcher",
        "opens_with_agent": false,
        "links_open": "here",
@@ -4489,6 +5147,7 @@
        "instances": "one",
        "access": "task",
        "on_task": "join",
+       "exact_tool_names": false,
        "instructions": "",
        "agent": {
         "offered": false,
@@ -4546,9 +5205,10 @@
         "config": false,
         "manage_apps": false,
         "notifications": true,
+        "coordinate": false,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:7>",
+       "origin": "http://127.0.0.1:<port:8>",
        "folder": "<repo>/apps/monitor",
        "opens_with_agent": false,
        "links_open": "here",
@@ -4563,6 +5223,7 @@
        "instances": "per-folder",
        "access": "task",
        "on_task": "join",
+       "exact_tool_names": false,
        "instructions": "Notepad is a notepad the user sees beside your conversation. notepad_add keeps a note there (the user sees\nit at once); notepad_picked says which note the user has picked in it.",
        "agent": {
         "offered": false,
@@ -4700,9 +5361,10 @@
         "config": false,
         "manage_apps": false,
         "notifications": false,
+        "coordinate": false,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:8>",
+       "origin": "http://127.0.0.1:<port:9>",
        "folder": "<apps>/notepad",
        "opens_with_agent": false,
        "links_open": "here",
@@ -4717,6 +5379,7 @@
        "instances": "one",
        "access": "task",
        "on_task": "no",
+       "exact_tool_names": false,
        "instructions": "",
        "agent": {
         "offered": false,
@@ -4790,9 +5453,10 @@
         "config": false,
         "manage_apps": false,
         "notifications": true,
+        "coordinate": false,
         "contributions": true
        },
-       "origin": "http://127.0.0.1:<port:9>",
+       "origin": "http://127.0.0.1:<port:10>",
        "folder": "<repo>/apps/notifications",
        "opens_with_agent": false,
        "links_open": "here",
@@ -4807,6 +5471,7 @@
        "instances": "many",
        "access": "task",
        "on_task": "join",
+       "exact_tool_names": false,
        "instructions": "Scribe is a writing desk the user sees beside your conversation. scribe_write keeps a line there (the user\nsees it at once). A file ending in .scribe is the desk's: change it with scribe_write, not your own edit tools.",
        "agent": {
         "offered": true,
@@ -4914,9 +5579,10 @@
         "config": false,
         "manage_apps": false,
         "notifications": false,
+        "coordinate": false,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:10>",
+       "origin": "http://127.0.0.1:<port:11>",
        "folder": "<apps>/scribe",
        "opens_with_agent": true,
        "links_open": "here",
@@ -4931,6 +5597,7 @@
        "instances": "one",
        "access": "group",
        "on_task": "no",
+       "exact_tool_names": false,
        "instructions": "",
        "agent": {
         "offered": false,
@@ -5020,9 +5687,10 @@
         "config": true,
         "manage_apps": true,
         "notifications": true,
+        "coordinate": false,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:11>",
+       "origin": "http://127.0.0.1:<port:12>",
        "folder": "<repo>/apps/settings",
        "opens_with_agent": false,
        "links_open": "window",
@@ -5037,6 +5705,7 @@
        "instances": "many",
        "access": "group",
        "on_task": "folder",
+       "exact_tool_names": false,
        "instructions": "Shelf shows the user a folder's files. shelf_show points them at a file, at a line.",
        "agent": {
         "offered": false,
@@ -5134,9 +5803,10 @@
         "config": false,
         "manage_apps": false,
         "notifications": false,
+        "coordinate": false,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:12>",
+       "origin": "http://127.0.0.1:<port:13>",
        "folder": "<apps>/shelf",
        "opens_with_agent": false,
        "links_open": "window",
@@ -5151,6 +5821,7 @@
        "instances": "one",
        "access": "task",
        "on_task": "join",
+       "exact_tool_names": false,
        "instructions": "",
        "agent": {
         "offered": false,
@@ -5209,9 +5880,10 @@
         "config": false,
         "manage_apps": false,
         "notifications": true,
+        "coordinate": false,
         "contributions": true
        },
-       "origin": "http://127.0.0.1:<port:13>",
+       "origin": "http://127.0.0.1:<port:14>",
        "folder": "<repo>/apps/sidebar",
        "opens_with_agent": false,
        "links_open": "here",
@@ -5844,11 +6516,11 @@
      "now": "<time>",
      "task": 2,
      "attached": {
-      "<uuid:2>": [
-       "<id:2>"
-      ],
       "<uuid:1>": [
        "<id:3>"
+      ],
+      "<uuid:2>": [
+       "<id:2>"
       ]
      },
      "nodes": [
@@ -6127,8 +6799,8 @@
     "type": "application/json",
     "body": {
      "g": {
-      "c1": "<time>",
-      "<uuid:1>": 100
+      "<uuid:1>": 100,
+      "c1": "<time>"
      }
     }
    }
@@ -6333,11 +7005,11 @@
      "now": "<time>",
      "task": 4,
      "attached": {
-      "<uuid:3>": [
-       "<id:5>"
-      ],
       "<uuid:4>": [
        "<id:4>"
+      ],
+      "<uuid:3>": [
+       "<id:5>"
       ]
      },
      "nodes": [
@@ -6620,8 +7292,8 @@
       "<uuid:3>": 100
      },
      "g": {
-      "c1": "<time>",
-      "<uuid:1>": 100
+      "<uuid:1>": 100,
+      "c1": "<time>"
      }
     }
    }
@@ -6821,11 +7493,11 @@
      "now": "<time>",
      "task": 6,
      "attached": {
-      "<uuid:6>": [
-       "<id:6>"
-      ],
       "<uuid:5>": [
        "<id:7>"
+      ],
+      "<uuid:6>": [
+       "<id:6>"
       ]
      },
      "nodes": [
@@ -7112,8 +7784,8 @@
       "<uuid:3>": 100
      },
      "g": {
-      "c1": "<time>",
-      "<uuid:1>": 100
+      "<uuid:1>": 100,
+      "c1": "<time>"
      }
     }
    }
@@ -7833,8 +8505,8 @@
       "<uuid:3>": 100
      },
      "g": {
-      "c1": "<time>",
-      "<uuid:1>": 100
+      "<uuid:1>": 100,
+      "c1": "<time>"
      },
      "(keys in order)": [
       "9",
@@ -8018,8 +8690,8 @@
       "<uuid:3>": 100
      },
      "g": {
-      "c1": "<time>",
-      "<uuid:1>": 100
+      "<uuid:1>": 100,
+      "c1": "<time>"
      },
      "(keys in order)": [
       "9",
@@ -8203,8 +8875,8 @@
       "<uuid:3>": 100
      },
      "g": {
-      "c1": "<time>",
-      "<uuid:1>": 100
+      "<uuid:1>": 100,
+      "c1": "<time>"
      },
      "(keys in order)": [
       "9",
@@ -8246,17 +8918,17 @@
     "type": "application/json",
     "body": {
      "9": {
-      "<uuid:6>": 200,
-      "<uuid:5>": 100
+      "<uuid:5>": 100,
+      "<uuid:6>": 200
      },
      "10": {
-      "<uuid:3>": 100,
-      "<uuid:4>": 200
+      "<uuid:4>": 200,
+      "<uuid:3>": 100
      },
      "g": {
-      "<uuid:2>": 200,
+      "<uuid:1>": 100,
       "c1": "<time>",
-      "<uuid:1>": 100
+      "<uuid:2>": 200
      }
     }
    }
@@ -8292,6 +8964,7 @@
      "chat",
      "executor",
      "file_activity",
+     "galaxia",
      "groups",
      "launcher",
      "monitor",
@@ -8526,10 +9199,324 @@
    ]
   ],
   [
-   "galaxia actors folders",
+   "its apps",
    [
     200,
     {
+     "gatherer": "9",
+     "instructions": "The apps of this platform: each a panel the user may have open beside your conversation. What you do in one, the user sees there; what the user does there, you are told as a message from its stream. You may use an app's instance when it is in your task -- or, for an app every agent of your group shares, always -- and each call is checked when you make it. An app's tools are named <app>_<tool>; give `instance` when you may use more than one of its instances. For the apps themselves: apps_list (every app installed, and who may use it), apps_help (an app's instructions and tools), apps_mine (the instances you may use now, and why), apps_call (a tool of an app you may use but were not given by name: one put in your task after you started) and platform_ls (the platform's folders, tasks, actors and apps, walked like a directory). Your harness may show these tools, and the apps', with a prefix for this server (mcp__ag-apps__apps_list). Run them in your shell, where they reach the platform on this machine: `galaxia apps list`, `galaxia apps help <app>`, `galaxia apps mine`, `galaxia apps call <app>_<tool> '<JSON arguments>' [--instance ID]` and `galaxia tasks [path]`. From Python -- to loop over an app's tools, or keep what they return out of your context -- `import agapps` (on PYTHONPATH in your shell): `agapps.app(\"<app>\").<tool>(...)` calls <app>_<tool>, checked as any call is, and returns its text, or its JSON parsed; `help(agapps)` says the rest.\n\nInstalled:\n- Beacon (beacon): a beacon on the shared screen: commands, a badge, a status item, drags -- used by the agents in its task\n- Chat (chat): every agent's pane: its conversation, its terminal, its history and what Galaxia did for it -- used by every agent\n- Galaxia (galaxia): Galaxia's own tools: the apps you may use, the list of folders, tasks and actors, filing and saving actors -- used by every agent\n- Notepad (notepad): a notepad you and your agents share -- used by the agents in its task\n- Scribe (scribe): a writing desk with an agent of its own -- used by the agents in its task\n- Shelf (shelf): a folder's files, for every agent of the group -- used by every agent of the group\n\n## Chat (chat)\nThe user reads your replies in Chat, which draws their markdown -- and a ```mermaid block as the diagram it says: for a flowchart, a sequence of calls or a state machine, write Mermaid rather than drawing it in text. A ```html block it draws as a live page of its own (its scripts run, it may load from the internet, and its <html> says data-theme=\"light\" or \"dark\"): use one for a plot, a visualization or anything shown more easily in HTML than in text, and give it a <title> naming it in a few words: Chat lists it by that name under the conversation. To show HTML as code instead, write ```html source. Your turn's last message, after your last tool call, is your reply: Chat always shows it. To tell the user anything before then, while you still have tool calls to make, call chat_say with your words and their type, together with your next tool call, rather than writing them as a message: words written between tool calls may reach the user only as a short summary. Its type is persistent_message for what the user needs to know even if they didn't care how you did it or what you were doing at any point in time -- Chat always shows it -- or progress_update for what they would only want to know while waiting and watching you work -- Chat folds it once it is past.\n\n## Galaxia (galaxia)\nactors_folders, actors_save, actors_unsave, actors_move, actors_folder and actors_alone arrange the list as\n`galaxia actors` does: they file actors in folders and save them, which changes nothing of what anyone shares. A\n`group`, actors_folder's `split` and actors_alone change who shares context with whom: use them only when the user\nasks you to.\n\n## Shelf (shelf)\nShelf shows the user a folder's files. shelf_show points them at a file, at a line.\n\nLinks: whenever you refer to one of these in a reply (or in another app), link it -- `[its name](ag://shelf/file/<path...>)`, in one of these forms -- so the user opens it in Shelf with a click, rather than looking for it:\n- `ag://shelf/file/<path...>`: A file: its absolute path after file/. Add #L<line> for a line.\n- `ag://shelf/folder/<path...>`: A folder: its absolute path after folder/.\nAttached to more than one Shelf, add `?instance=<its id>` before any #.",
+     "installed": "Apps installed:\n- Beacon (beacon): a beacon on the shared screen: commands, a badge, a status item, drags. Used by the agents in its task. Tools: none.\n- Chat (chat): every agent's pane: its conversation, its terminal, its history and what Galaxia did for it. Used by every agent. Tools: chat_say.\n- Galaxia (galaxia): Galaxia's own tools: the apps you may use, the list of folders, tasks and actors, filing and saving actors. Used by every agent. Tools: apps_list, apps_help, apps_mine, apps_call, platform_ls, actors_folders, actors_save, actors_unsave, actors_move, actors_folder, actors_alone.\n- Notepad (notepad): a notepad you and your agents share. Used by the agents in its task. Tools: notepad_add, notepad_picked.\n- Scribe (scribe): a writing desk with an agent of its own. Used by the agents in its task. It can start with an agent of its own. Tools: scribe_write.\n- Shelf (shelf): a folder's files, for every agent of the group. Used by every agent of the group. Tools: shelf_show.\n\napps_help <app> gives one's instructions and its tools.",
+     "apps": [
+      {
+       "name": "chat",
+       "label": "Chat",
+       "access": "all",
+       "tools": [
+        {
+         "name": "chat_say",
+         "inputSchema": {
+          "type": "object",
+          "required": [
+           "text",
+           "type"
+          ],
+          "properties": {
+           "text": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "Your message to the user, in markdown, as you would write it."
+           },
+           "type": {
+            "type": "string",
+            "enum": [
+             "persistent_message",
+             "progress_update"
+            ],
+            "description": "persistent_message: what the user needs to know even if they didn't care how you did it or what you were doing at any point in time (Chat always shows it). progress_update: what they would only want to know while waiting and watching you work (Chat folds it once it is past)."
+           }
+          }
+         },
+         "description": "Tell the user something in Chat before your turn's last message: use it for every message you have for the user while you still have tool calls to make, rather than writing it as text between tool calls -- that text may reach the user only as a short summary, while these words are shown whole, as your message. Call it together with your next tool call, in the same response, so that it costs no step of its own, and give the message's type. Not for your turn's last message, the one after your last tool call: write that as your reply, which Chat always shows."
+        }
+       ],
+       "usable": []
+      },
+      {
+       "name": "galaxia",
+       "label": "Galaxia",
+       "access": "all",
+       "tools": [
+        {
+         "name": "apps_list",
+         "inputSchema": {
+          "type": "object"
+         },
+         "description": "Every app installed in this platform: what each is, who may use its instances (the agents in its task, or every agent of the group), whether it can start with an agent of its own, and its tools' names."
+        },
+        {
+         "name": "apps_help",
+         "inputSchema": {
+          "type": "object",
+          "required": [
+           "app"
+          ],
+          "properties": {
+           "app": {
+            "type": "string",
+            "description": "The app's name, as apps_list gives it."
+           }
+          }
+         },
+         "description": "An app's instructions, and each of its tools with what it takes."
+        },
+        {
+         "name": "apps_mine",
+         "inputSchema": {
+          "type": "object"
+         },
+         "description": "The app instances you may use now: each one's app, id, name and folder, why you may use it (your task, your group), and who else is in that task."
+        },
+        {
+         "name": "apps_call",
+         "inputSchema": {
+          "type": "object",
+          "required": [
+           "app",
+           "tool"
+          ],
+          "properties": {
+           "app": {
+            "type": "string",
+            "description": "The app's name, as apps_list gives it."
+           },
+           "tool": {
+            "type": "string",
+            "description": "Its tool's name, as apps_help lists it."
+           },
+           "arguments": {
+            "type": "object",
+            "description": "The tool's arguments."
+           },
+           "instance": {
+            "type": "string",
+            "description": "Which instance, if you may use more than one (its id)."
+           }
+          }
+         },
+         "description": "Call a tool of an app you may use but were not given by name: one put in your task after you started. The same check as any app tool's: you must be able to use the instance."
+        },
+        {
+         "name": "platform_ls",
+         "inputSchema": {
+          "type": "object",
+          "properties": {
+           "path": {
+            "type": "string",
+            "description": "A folder's path from the list's top (`Work/Plots`; a coordinator agent's over a folder, from its folder down), `task:<id>`, or `/` for the top; none: where you are."
+           }
+          }
+         },
+         "description": "The platform's folders, tasks, actors and app instances, walked like a directory: what is in a folder or a task, with each actor's status and each app instance's id. Read only."
+        },
+        {
+         "name": "actors_folders",
+         "inputSchema": {
+          "type": "object"
+         },
+         "description": "The list's folders holding actors you reach, and what is in each: the folders under your root (a coordinator agent's over a folder: its folder's) as one tree, each with the actors in it you reach -- open or saved, the latest first, the closed counted, each with its group -- and the folders in it. JSON."
+        },
+        {
+         "name": "actors_save",
+         "inputSchema": {
+          "type": "object",
+          "required": [
+           "ref"
+          ],
+          "properties": {
+           "ref": {
+            "type": "string",
+            "description": "The actor: its id or its name."
+           },
+           "folder": {
+            "type": "string",
+            "description": "A folder to put it in too: its path from your root (`Work/Plots`), made if new."
+           },
+           "unfiled": {
+            "type": "boolean",
+            "description": "true: put it at the top, in no folder (a coordinator agent's over a folder: its folder's)."
+           }
+          }
+         },
+         "description": "An actor saved for later, as the bookmark in the list saves one -- and put in a folder too, if you name one (a path, made if new), or at the top (`unfiled`). JSON: whether it is saved, and its folder."
+        },
+        {
+         "name": "actors_unsave",
+         "inputSchema": {
+          "type": "object",
+          "required": [
+           "ref"
+          ],
+          "properties": {
+           "ref": {
+            "type": "string",
+            "description": "The actor: its id or its name."
+           }
+          }
+         },
+         "description": "An actor no longer saved for later. JSON."
+        },
+        {
+         "name": "actors_move",
+         "inputSchema": {
+          "type": "object",
+          "required": [
+           "refs",
+           "folder"
+          ],
+          "properties": {
+           "refs": {
+            "type": "array",
+            "items": {
+             "type": "string"
+            },
+            "description": "The actors: their ids or names."
+           },
+           "folder": {
+            "type": "string",
+            "description": "The folder's path from your root, or `top`."
+           },
+           "group": {
+            "type": "string",
+            "description": "A group to put each in too (who shares context with whom)."
+           }
+          }
+         },
+         "description": "Actors, of any groups, put in a folder (made if new), or at the top -- each staying in its group unless `group` is given, which also puts each in that group: it then shares context with that group's actors. `group` only when the user asks you to. JSON."
+        },
+        {
+         "name": "actors_folder",
+         "inputSchema": {
+          "type": "object",
+          "required": [
+           "do",
+           "name"
+          ],
+          "properties": {
+           "do": {
+            "type": "string",
+            "enum": [
+             "new",
+             "rename",
+             "move",
+             "split",
+             "delete"
+            ],
+            "description": "What to do."
+           },
+           "name": {
+            "type": "string",
+            "description": "The folder: its path (for `new`, the new folder's)."
+           },
+           "to": {
+            "type": "string",
+            "description": "rename: its new name; move: the other folder's path, or `top`."
+           },
+           "group": {
+            "type": "string",
+            "description": "move: everything in it then put in this group."
+           }
+          }
+         },
+         "description": "A folder made (`new`), renamed (`rename`: to `to`), put in another folder or at the top (`move`: to `to`; with `group`, everything in it then put in that group), given a group of its own named after it (`split`: everything in it put there), or deleted (`delete`: what was in it moves up). A folder by its path from your root. `group` and `split` change who shares context with whom: only when the user asks you to. JSON: the list's folders after it."
+        },
+        {
+         "name": "actors_alone",
+         "inputSchema": {
+          "type": "object",
+          "required": [
+           "ref"
+          ],
+          "properties": {
+           "ref": {
+            "type": "string",
+            "description": "The actor: its id or its name."
+           }
+          }
+         },
+         "description": "An actor taken out of every group: it works on its own, sharing context with no one, staying where it is filed. Only when the user asks you to. JSON."
+        }
+       ],
+       "usable": []
+      },
+      {
+       "name": "shelf",
+       "label": "Shelf",
+       "access": "group",
+       "tools": [
+        {
+         "name": "shelf_show",
+         "inputSchema": {
+          "type": "object",
+          "properties": {
+           "path": {
+            "type": "string"
+           },
+           "line": {
+            "type": "integer"
+           },
+           "instance": {
+            "type": "string",
+            "description": "Which one, if you are attached to more than one (its id); else leave out."
+           }
+          },
+          "required": [
+           "path"
+          ]
+         },
+         "description": "Show the user a file, at a line."
+        }
+       ],
+       "usable": []
+      }
+     ]
+    }
+   ]
+  ],
+  [
+   "platform_ls /",
+   [
+    200,
+    {
+     "content": [
+      {
+       "type": "text",
+       "text": "/\n  Bench/ -- folder\n  In g/ -- folder\n  Shelf/ -- folder\n  Stream shelf/ -- folder\n  task:6 \"Task 9\" -- task · 2 actor(s), 2 app(s) · your task\nA folder: platform_ls <its path>. A task: platform_ls task:<id>. The top: platform_ls /."
+      }
+     ],
+     "isError": false
+    }
+   ]
+  ],
+  [
+   "platform_ls 10",
+   [
+    200,
+    {
+     "content": [
+      {
+       "type": "text",
+       "text": "no folder \"10\""
+      }
+     ],
+     "isError": true
+    }
+   ]
+  ],
+  [
+   "galaxia actors folders",
+   {
+    "status": 200,
+    "answer": {
      "folders": [
       {
        "name": "Bench",
@@ -8619,115 +9606,9 @@
      ],
      "closed": 0,
      "gatherer": "9"
-    }
-   ]
-  ],
-  [
-   "its apps",
-   [
-    200,
-    {
-     "gatherer": "9",
-     "instructions": "The apps of this platform: each a panel the user may have open beside your conversation. What you do in one, the user sees there; what the user does there, you are told as a message from its stream. You may use an app's instance when it is in your task -- or, for an app every agent of your group shares, always -- and each call is checked when you make it. An app's tools are named <app>_<tool>; give `instance` when you may use more than one of its instances. For the apps themselves: apps_list (every app installed, and who may use it), apps_help (an app's instructions and tools), apps_mine (the instances you may use now, and why), apps_call (a tool of an app you may use but were not given by name: one put in your task after you started) and platform_ls (the platform's folders, tasks, actors and apps, walked like a directory). Your harness may show these tools, and the apps', with a prefix for this server (mcp__ag-apps__apps_list). Run them in your shell, where they reach the platform on this machine: `galaxia apps list`, `galaxia apps help <app>`, `galaxia apps mine`, `galaxia apps call <app>_<tool> '<JSON arguments>' [--instance ID]` and `galaxia tasks [path]`. From Python -- to loop over an app's tools, or keep what they return out of your context -- `import agapps` (on PYTHONPATH in your shell): `agapps.app(\"<app>\").<tool>(...)` calls <app>_<tool>, checked as any call is, and returns its text, or its JSON parsed; `help(agapps)` says the rest.\n\nInstalled:\n- Beacon (beacon): a beacon on the shared screen: commands, a badge, a status item, drags -- used by the agents in its task\n- Chat (chat): every agent's pane: its conversation, its terminal, its history and what Galaxia did for it -- used by every agent\n- Notepad (notepad): a notepad you and your agents share -- used by the agents in its task\n- Scribe (scribe): a writing desk with an agent of its own -- used by the agents in its task\n- Shelf (shelf): a folder's files, for every agent of the group -- used by every agent of the group\n\n## Chat (chat)\nThe user reads your replies in Chat, which draws their markdown -- and a ```mermaid block as the diagram it says: for a flowchart, a sequence of calls or a state machine, write Mermaid rather than drawing it in text. A ```html block it draws as a live page of its own (its scripts run, it may load from the internet, and its <html> says data-theme=\"light\" or \"dark\"): use one for a plot, a visualization or anything shown more easily in HTML than in text, and give it a <title> naming it in a few words: Chat lists it by that name under the conversation. To show HTML as code instead, write ```html source. Your turn's last message, after your last tool call, is your reply: Chat always shows it. To tell the user anything before then, while you still have tool calls to make, call chat_say with your words and their type, together with your next tool call, rather than writing them as a message: words written between tool calls may reach the user only as a short summary. Its type is persistent_message for what the user needs to know even if they didn't care how you did it or what you were doing at any point in time -- Chat always shows it -- or progress_update for what they would only want to know while waiting and watching you work -- Chat folds it once it is past.\n\n## Shelf (shelf)\nShelf shows the user a folder's files. shelf_show points them at a file, at a line.\n\nLinks: whenever you refer to one of these in a reply (or in another app), link it -- `[its name](ag://shelf/file/<path...>)`, in one of these forms -- so the user opens it in Shelf with a click, rather than looking for it:\n- `ag://shelf/file/<path...>`: A file: its absolute path after file/. Add #L<line> for a line.\n- `ag://shelf/folder/<path...>`: A folder: its absolute path after folder/.\nAttached to more than one Shelf, add `?instance=<its id>` before any #.",
-     "installed": "Apps installed:\n- Beacon (beacon): a beacon on the shared screen: commands, a badge, a status item, drags. Used by the agents in its task. Tools: none.\n- Chat (chat): every agent's pane: its conversation, its terminal, its history and what Galaxia did for it. Used by every agent. Tools: chat_say.\n- Notepad (notepad): a notepad you and your agents share. Used by the agents in its task. Tools: notepad_add, notepad_picked.\n- Scribe (scribe): a writing desk with an agent of its own. Used by the agents in its task. It can start with an agent of its own. Tools: scribe_write.\n- Shelf (shelf): a folder's files, for every agent of the group. Used by every agent of the group. Tools: shelf_show.\n\napps_help <app> gives one's instructions and its tools.",
-     "apps": [
-      {
-       "name": "chat",
-       "label": "Chat",
-       "access": "all",
-       "tools": [
-        {
-         "name": "chat_say",
-         "inputSchema": {
-          "type": "object",
-          "required": [
-           "text",
-           "type"
-          ],
-          "properties": {
-           "text": {
-            "type": "string",
-            "pattern": "\\S",
-            "description": "Your message to the user, in markdown, as you would write it."
-           },
-           "type": {
-            "type": "string",
-            "enum": [
-             "persistent_message",
-             "progress_update"
-            ],
-            "description": "persistent_message: what the user needs to know even if they didn't care how you did it or what you were doing at any point in time (Chat always shows it). progress_update: what they would only want to know while waiting and watching you work (Chat folds it once it is past)."
-           }
-          }
-         },
-         "description": "Tell the user something in Chat before your turn's last message: use it for every message you have for the user while you still have tool calls to make, rather than writing it as text between tool calls -- that text may reach the user only as a short summary, while these words are shown whole, as your message. Call it together with your next tool call, in the same response, so that it costs no step of its own, and give the message's type. Not for your turn's last message, the one after your last tool call: write that as your reply, which Chat always shows."
-        }
-       ],
-       "usable": []
-      },
-      {
-       "name": "shelf",
-       "label": "Shelf",
-       "access": "group",
-       "tools": [
-        {
-         "name": "shelf_show",
-         "inputSchema": {
-          "type": "object",
-          "properties": {
-           "path": {
-            "type": "string"
-           },
-           "line": {
-            "type": "integer"
-           },
-           "instance": {
-            "type": "string",
-            "description": "Which one, if you are attached to more than one (its id); else leave out."
-           }
-          },
-          "required": [
-           "path"
-          ]
-         },
-         "description": "Show the user a file, at a line."
-        }
-       ],
-       "usable": []
-      }
-     ]
-    }
-   ]
-  ],
-  [
-   "platform_ls /",
-   [
-    200,
-    {
-     "content": [
-      {
-       "type": "text",
-       "text": "/\n  Bench/ -- folder\n  In g/ -- folder\n  Shelf/ -- folder\n  Stream shelf/ -- folder\n  task:6 \"Task 9\" -- task · 2 actor(s), 2 app(s) · your task\nA folder: platform_ls <its path>. A task: platform_ls task:<id>. The top: platform_ls /."
-      }
-     ],
-     "isError": false
-    }
-   ]
-  ],
-  [
-   "platform_ls 10",
-   [
-    200,
-    {
-     "content": [
-      {
-       "type": "text",
-       "text": "no folder \"10\""
-      }
-     ],
-     "isError": true
-    }
-   ]
+    },
+    "isError": false
+   }
   ],
   [
    "GET /api/apps?gatherer=10",
@@ -8737,6 +9618,7 @@
      "chat",
      "executor",
      "file_activity",
+     "galaxia",
      "groups",
      "launcher",
      "monitor",

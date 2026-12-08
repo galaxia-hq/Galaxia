@@ -18,6 +18,28 @@ from galaxia_interface.protocol import Stream
 from . import parts
 
 
+class SystemAccess(parts.Part):
+    _part = "access"
+
+    def usable(self, call: str) -> Dict[str, Any]:
+        """(1.14) the app instances the agent of `call` may use now, each with why (its task, its group, it
+        coordinates the group) and who else is in that task; the apps every agent of its group may use ->
+        {coordinator, group_apps, instances: [{id, app, name, folder, shown, why, others}]} (capability
+        `coordinate`)"""
+        return self._call("access.usable", {"call": call})
+
+
+class SystemActors(parts.Part):
+    _part = "actors"
+
+    def list_op(self, call: str, op: str, args: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """(1.14) one of `galaxia actors`' list operations for the agent of `call` -- folders, folder, move, save,
+        unsave, alone, with its arguments as the command gives them (ref, folder, unfiled, do, name, to, group,
+        refs) -- what it may file, reach and name decided as for that agent -> its answer (capability
+        `coordinate`)"""
+        return self._call("actors.list_op", {"call": call, "op": op, "args": args})
+
+
 class SystemAgents(parts.Part):
     _part = "agents"
 
@@ -502,6 +524,12 @@ class SystemAgents(parts.Part):
             "folder": folder,
             "commands_on": commands_on,
         })
+
+    def told(self, call: str) -> Dict[str, Any]:
+        """(1.14) for the agent whose tool call `call` names, while it is answered: the apps agents are told of, each
+        as listed (/api/apps), and those whose tools it is given by name -> {apps, offered, coordinator}
+        (capability `coordinate`)"""
+        return self._call("agents.told", {"call": call})
 
     def coordinator(self, over: str, cwd: Optional[str] = None, harness: Optional[str] = None) -> Dict[str, Any]:
         """the coordinator agent over `over` -- "all", "group:<name>", "folder:<id>" ("groups:<id>", a folder of
@@ -1038,8 +1066,24 @@ class SystemNotify(parts.Part):
         return self._call("notify.settle", {"group": group, "id": id, "which": which})
 
 
+class SystemTools(parts.Part):
+    _part = "tools"
+
+    def call_as(self, call: str, tool: str, args: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """(1.14) the tool `tool` called as the agent of `call` would call it itself -- routed and checked as its own
+        (the instance it may use; `args`' instance) -> the tool's result {content, isError}; a tool of the calling
+        app's own refused (capability `coordinate`)"""
+        return self._call("tools.call_as", {"call": call, "tool": tool, "args": args})
+
+
 class SystemTree(parts.Part):
     _part = "tree"
+
+    def ls(self, call: str, path: Optional[str] = None) -> str:
+        """(1.14) one place of the list as the agent of `call` sees it -- a folder by its path from its root,
+        task:<id>, / the top; none, where it is: its folders, tasks, actors and app instances (`galaxia tasks`)
+        (capability `coordinate`)"""
+        return self._call("tree.ls", {"call": call, "path": path})
 
     def make(self, name: str, parent: Optional[str] = None, kind: Optional[str] = None) -> Dict[str, Any]:
         """a new folder named `name` under node `parent` -- a folder ("folder:<n>"); none or "all": at the list's top
@@ -1179,6 +1223,8 @@ class SystemUpdate(parts.Part):
 class System:
     """The system tier's calls of one instance (`at`), part by part."""
 
+    access: SystemAccess
+    actors: SystemActors
     agents: SystemAgents
     apps: SystemApps
     commands: SystemCommands
@@ -1188,10 +1234,13 @@ class System:
     home: SystemHome
     machines: SystemMachines
     notify: SystemNotify
+    tools: SystemTools
     tree: SystemTree
     update: SystemUpdate
 
     def __init__(self, session: Any, instance: Any) -> None:
+        self.access = SystemAccess(session, instance)
+        self.actors = SystemActors(session, instance)
         self.agents = SystemAgents(session, instance)
         self.apps = SystemApps(session, instance)
         self.commands = SystemCommands(session, instance)
@@ -1201,6 +1250,7 @@ class System:
         self.home = SystemHome(session, instance)
         self.machines = SystemMachines(session, instance)
         self.notify = SystemNotify(session, instance)
+        self.tools = SystemTools(session, instance)
         self.tree = SystemTree(session, instance)
         self.update = SystemUpdate(session, instance)
 

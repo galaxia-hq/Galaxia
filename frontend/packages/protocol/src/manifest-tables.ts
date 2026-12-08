@@ -5,6 +5,7 @@ import { MENU_POINTS, whenRefusal } from "./contributions.ts";
 import { linkForm, type Link } from "./links.ts";
 import {
   CAPABILITIES,
+  ALL,
   CONFIG_KEY,
   DEFAULT_REPLY,
   HANDLED_BY,
@@ -91,19 +92,20 @@ export function readPanel(r: Reader, d: unknown, disk: Disk): [string | null, bo
   return [entry, r.flag(d, "compact", "panel."), popups, slot];
 }
 
-export function readTool(r: Reader, app: string, i: number, d: Dict): Tool {
+export function readTool(r: Reader, app: string, i: number, d: Dict, exact = false, access = "task"): Tool {
   const at = `tools[${i}].`;
   known(r, d, at, keysOf(DEFS.tool));
   const name = r.string(d, "name", null, at);
   if (!PART.test(name))
     r.fail(at + "name", `${strRepr(name)}: lowercase letters, digits and _, starting with a letter`);
-  if (cpLength(toolName(app, name)) > TOOL_NAME_MAX)
-    r.fail(at + "name", `${strRepr(toolName(app, name))} is longer than ${TOOL_NAME_MAX}`);
+  const seenAs = exact ? name : toolName(app, name); // (1.14: an app's whose tools are named as written)
+  if (cpLength(seenAs) > TOOL_NAME_MAX) r.fail(at + "name", `${strRepr(seenAs)} is longer than ${TOOL_NAME_MAX}`);
   const schema = get(d, "input_schema", { type: "object", properties: {} });
   if (!isDict(schema) || get(schema, "type") !== "object")
     r.fail(at + "input_schema", 'a JSON Schema whose type is "object"');
   const props = get(schema, "properties");
-  if (pyIn(INSTANCE_ARG, pyTruthy(props) ? props : {}))
+  if (pyIn(INSTANCE_ARG, pyTruthy(props) ? props : {}) && access !== ALL)
+    // (1.14: an app for every agent has one instance, nothing to choose: `instance` its tools' own)
     r.fail(
       at + "input_schema",
       `${strRepr(INSTANCE_ARG)} is the host's argument: which instance, for an agent attached to more than one`,
@@ -403,6 +405,7 @@ export function readCapabilities(r: Reader, d: unknown): Capabilities {
     config: flag("config"),
     manage_apps: flag("manage_apps"),
     notifications: flag("notifications"),
+    coordinate: flag("coordinate"),
     contributions: flag("contributions"),
   };
   return caps;

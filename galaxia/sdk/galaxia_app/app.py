@@ -164,18 +164,21 @@ class Caller:
     harness: Optional[str] = None
     folder: Optional[str] = None
     panel: Optional[str] = None
+    call: Optional[str] = None              # (1.14) this call's id while it is answered: the coordinate calls' `call`
 
     def to_dict(self) -> dict:
         d = asdict(self)
         if d.get("panel") is None:
             d.pop("panel", None)                  # (a caller from no panel says nothing of one, as before 1.2)
+        if d.get("call") is None:
+            d.pop("call", None)                   # (nor one with no call's id, as before 1.14)
         return d
 
     @classmethod
     def from_dict(cls, d: Any) -> "Caller":
         d = d if isinstance(d, dict) else {}
         return cls(channel=d.get("channel"), gatherer=d.get("gatherer"), harness=d.get("harness"),
-                   folder=d.get("folder"), panel=d.get("panel"))
+                   folder=d.get("folder"), panel=d.get("panel"), call=d.get("call"))
 
 
 @dataclass

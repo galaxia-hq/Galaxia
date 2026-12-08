@@ -140,6 +140,7 @@ export const SYSTEM_TIER_LATER = [
   "config",
   "manage_apps",
   "notifications",
+  "coordinate",
 ] as const;
 /** (1.6) The capabilities after `context`, each a flag of Capabilities: in the manifest's JSON (`toDict`) only where
  * asked, so an app's JSON from before says what it said (manifest.py's NEWER_FLAGS). */
@@ -205,10 +206,16 @@ export interface Tool {
 
 /** The tool as an MCP server lists it (`tools/list`): its schema with the host's `instance` argument added, its
  * description saying whose it is (`label`). (Tool.mcp) */
-export function toolMcp(t: Tool, app: string, label = ""): { name: string; inputSchema: object; description: string } {
+export function toolMcp(
+  t: Tool,
+  app: string,
+  label = "",
+  exact = false,
+  single = false,
+): { name: string; inputSchema: object; description: string } {
   const props = (t.input_schema.properties as Record<string, unknown> | undefined) || {};
   const schema =
-    t.respond === false
+    t.respond === false || single // (one of an app for every agent, 1.14: one instance, nothing to choose)
       ? { ...t.input_schema } // (no instance answers a tool with no response)
       : {
           ...t.input_schema,
@@ -221,7 +228,7 @@ export function toolMcp(t: Tool, app: string, label = ""): { name: string; input
           },
         };
   return {
-    name: toolName(app, t.name),
+    name: exact ? t.name : toolName(app, t.name),
     inputSchema: schema,
     description: label ? `${label}: ${t.description}` : t.description,
   };
@@ -314,6 +321,8 @@ export type Capabilities = {
   readonly config: boolean;
   readonly manage_apps: boolean;
   readonly notifications: boolean;
+  /** (1.14) agents' own tools answered for them: each for the agent whose call it answers, while it does */
+  readonly coordinate: boolean;
   readonly contributions: boolean;
 };
 /** Its flags, in the order the user is shown them (after native_view, reads and files) and its JSON has them. */
@@ -466,6 +475,8 @@ export interface Manifest {
   readonly access: string;
   /** ON_TASK: what adding it to an actor or a task does */
   readonly on_task: string;
+  /** (1.14) its tools named as written, not <app>_<tool>: a first party app's alone */
+  readonly exact_tool_names: boolean;
   readonly instructions: string;
   readonly agent: Agent;
   readonly asked: Asked;
@@ -590,6 +601,7 @@ export function toDict(m: Manifest): Record<string, unknown> {
     instances: m.instances,
     access: m.access,
     on_task: m.on_task,
+    exact_tool_names: m.exact_tool_names,
     instructions: m.instructions,
     agent: { offered: m.agent.offered, name: m.agent.name },
     asked: { when: m.asked.when, pattern: m.asked.pattern, otherwise: m.asked.otherwise },
@@ -677,6 +689,28 @@ export const onTaskDefault = (access: string): string => (NO_TASK.includes(acces
 
 /** A tool's name as agents see it. */
 export const toolName = (app: string, tool: string): string => `${app}_${tool}`;
+
+/** The name agents see app `m`'s tool `t` by: `<app>_<tool>`, or (1.14, `exact_tool_names`) its own. */
+export const agentToolName = (m: Pick<Manifest, "name" | "exact_tool_names">, t: Pick<Tool, "name">): string =>
+  m.exact_tool_names ? t.name : toolName(m.name, t.name);
+
+/** (1.14) [the app, its tool] that agents call `name` among `apps`: an app's whose tools are named as written first,
+ * then the longest app name it starts with and _ (splitToolName); null where none has it. */
+export function findTool(apps: readonly Manifest[], name: string): [Manifest, Tool] | null {
+  for (const m of apps)
+    if (m.exact_tool_names) {
+      const t = m.tools.find((x) => x.name === name);
+      if (t !== undefined) return [m, t];
+    }
+  const split = splitToolName(
+    name,
+    apps.filter((m) => !m.exact_tool_names).map((m) => m.name),
+  );
+  if (split === null) return null;
+  const m = apps.find((x) => x.name === split[0]) as Manifest;
+  const t = m.tools.find((x) => x.name === split[1]);
+  return t === undefined ? null : [m, t];
+}
 
 /** [app, tool] of a tool's name as agents see it, the app one of `apps`; null if none matches. The longest app name
  * that matches wins, so `a_b` and `a` can both be apps. */

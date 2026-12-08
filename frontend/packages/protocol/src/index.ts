@@ -94,6 +94,8 @@ export {
   GALAXIA_VERSION,
   HANDLED_BY,
   DEFAULT_REPLY,
+  agentToolName,
+  findTool,
   ALL,
   NO_TASK,
   HOST_PROPERTIES,

@@ -72,21 +72,27 @@ def scenario_a_folder_closed_and_reopened(s):
     s.page("tree.close", {"node": "group:g"}, label="not a folder")
 
 
+def _actors(s, actor, op, args=None, label=None):
+    """`galaxia actors <op>` of a list's folders, as the command asks it since step 37.2 (session.py's `actors`)."""
+    return s.list_op(actor, op, args, label)
+
+
 def scenario_galaxia_actors_of_an_actor(s):
-    """`galaxia actors` of the actor c1 (/api/actors/<op>): a folder made with its path, actors moved into it, saved
-    into a folder (made if new), unsaved, a folder renamed, moved to the top, deleted; the folders after; mistakes."""
-    s.http("POST", "/api/actors/folder", {"actor": "c1", "do": "new", "name": "Drafts/Week 1"})
-    s.http("POST", "/api/actors/move", {"actor": "c1", "refs": ["c1"], "folder": "Drafts"})
-    s.http("POST", "/api/actors/save", {"actor": "c1", "ref": "c1", "folder": "Drafts/Week 2"})
-    s.http("POST", "/api/actors/unsave", {"actor": "c1", "ref": "c1"})
-    s.http("POST", "/api/actors/folder", {"actor": "c1", "do": "rename", "name": "Drafts/Week 1", "to": "Week one"})
-    s.http("POST", "/api/actors/folder", {"actor": "c1", "do": "move", "name": "Drafts/Week one", "to": "top"})
-    s.http("POST", "/api/actors/folder", {"actor": "c1", "do": "delete", "name": "Week one"})
-    s.http("POST", "/api/actors/folders", {"actor": "c1"}, label="the folders after")
-    s.http("POST", "/api/actors/folder", {"actor": "c1", "do": "frob", "name": "Drafts"}, label="no such do")
-    s.http("POST", "/api/actors/folder", {"actor": "c1", "do": "rename", "name": "Nowhere", "to": "x"},
-           label="no such folder")
-    s.http("POST", "/api/actors/move", {"actor": "c1", "refs": ["c1"], "folder": "a/b/"}, label="made on the way")
+    """`galaxia actors` of an actor started here: a folder made with its path, actors moved into it, saved into a
+    folder (made if new), unsaved, a folder renamed, moved to the top, deleted; the folders after; mistakes."""
+    _, made = s.http("POST", "/api/sessions", {"gatherer": "g", "cwd": s.work, "harness": "codex"})
+    me = (made or {}).get("session_id")
+    _actors(s, me, "folder", {"do": "new", "name": "Drafts/Week 1"})
+    _actors(s, me, "move", {"refs": ["c1"], "folder": "Drafts"})
+    _actors(s, me, "save", {"ref": "c1", "folder": "Drafts/Week 2"})
+    _actors(s, me, "unsave", {"ref": "c1"})
+    _actors(s, me, "folder", {"do": "rename", "name": "Drafts/Week 1", "to": "Week one"})
+    _actors(s, me, "folder", {"do": "move", "name": "Drafts/Week one", "to": "top"})
+    _actors(s, me, "folder", {"do": "delete", "name": "Week one"})
+    _actors(s, me, "folders", label="the folders after")
+    _actors(s, me, "folder", {"do": "frob", "name": "Drafts"}, label="no such do")
+    _actors(s, me, "folder", {"do": "rename", "name": "Nowhere", "to": "x"}, label="no such folder")
+    _actors(s, me, "move", {"refs": ["c1"], "folder": "a/b/"}, label="made on the way")
 
 
 def scenario_a_task_moves_with_its_actors(s):
@@ -141,16 +147,16 @@ def scenario_an_instance_s_place(s):
 
 
 def scenario_galaxia_actors_and_platform_ls(s):
-    """`galaxia actors` of an actor the platform started (/api/actors/<op>): folders, a folder made and an actor moved
-    into it, saved, a mistake; one not started here; `platform_ls` as it walks it."""
+    """`galaxia actors` of an actor the platform started (the galaxia app's actors_<op>): folders, a folder made and an
+    actor moved into it, saved, a mistake; one not started here; `platform_ls` as it walks it."""
     _, made = s.http("POST", "/api/sessions", {"gatherer": "g", "cwd": s.work, "harness": "codex"})
     me = (made or {}).get("session_id")
-    s.http("POST", "/api/actors/folders", {"actor": me})
-    s.http("POST", "/api/actors/folder", {"actor": me, "do": "new", "path": "Drafts"})
-    s.http("POST", "/api/actors/move", {"actor": me, "actors": ["c2"], "folder": "Drafts"})
-    s.http("POST", "/api/actors/save", {"actor": me, "actors": ["c2"]})
-    s.http("POST", "/api/actors/nope", {"actor": me}, label="no such op")
-    s.http("POST", "/api/actors/folders", {"actor": "c1"}, label="not started here")
+    _actors(s, me, "folders")
+    _actors(s, me, "folder", {"do": "new", "path": "Drafts"})
+    _actors(s, me, "move", {"actors": ["c2"], "folder": "Drafts"})
+    _actors(s, me, "save", {"actors": ["c2"]})
+    _actors(s, me, "nope", label="no such op")
+    _actors(s, "c1", "folders", label="not started here")
     for path in ("", "/", "Drafts", "g"):
         s.http("POST", "/api/apps/agent/call", {"actor": me, "tool": "platform_ls", "args": {"path": path}},
                label=f"platform_ls {path!r}")

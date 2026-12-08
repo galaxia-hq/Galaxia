@@ -5,8 +5,8 @@
 // stale. Not edited by hand.
 import type { CallDef, HandlerDef, TypedCall } from "./definition.ts";
 
-/** Protocol 1.13: within a major version only additions. */
-export const PROTOCOL = "1.13";
+/** Protocol 1.14: within a major version only additions. */
+export const PROTOCOL = "1.14";
 /** Each call a panel makes. */
 export const CALLS: Readonly<Record<string, CallDef>> = {
   "agents.attached": { where: "both", params: [], capability: null, stream: false },
@@ -1293,6 +1293,41 @@ export const TYPED: Readonly<{
       capability: "organize",
       stream: false,
     },
+    "agents.told": {
+      where: "backend",
+      params: { call: "string" },
+      returns: "object",
+      capability: "coordinate",
+      stream: false,
+    },
+    "access.usable": {
+      where: "backend",
+      params: { call: "string" },
+      returns: "object",
+      capability: "coordinate",
+      stream: false,
+    },
+    "tools.call_as": {
+      where: "backend",
+      params: { call: "string", tool: "string", "args?": "object" },
+      returns: "object",
+      capability: "coordinate",
+      stream: false,
+    },
+    "tree.ls": {
+      where: "backend",
+      params: { call: "string", "path?": "string" },
+      returns: "string",
+      capability: "coordinate",
+      stream: false,
+    },
+    "actors.list_op": {
+      where: "backend",
+      params: { call: "string", op: "string", "args?": "object" },
+      returns: "object",
+      capability: "coordinate",
+      stream: false,
+    },
     "agents.coordinator": {
       where: "both",
       params: { over: "string", "cwd?": "string", "harness?": "string" },
@@ -1786,6 +1821,7 @@ export const TYPED: Readonly<{
     "config",
     "manage_apps",
     "notifications",
+    "coordinate",
     "contributions",
   ],
 };

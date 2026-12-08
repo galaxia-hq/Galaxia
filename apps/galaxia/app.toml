@@ -1,0 +1,186 @@
+# Galaxia: the platform's own tools for agents, as an app (DESIGN.md, step 37.2) -- the apps themselves (apps_list,
+# apps_help, apps_mine, apps_call), the list (platform_ls) and `galaxia actors`' list operations (actors_folders,
+# actors_save, actors_unsave, actors_move, actors_folder, actors_alone). Shipped with Galaxia (apps/: the installer's
+# finding.SHIPPED), on every home, never uninstalled.
+#
+# For every agent (access "all", 1.13): its tools given to every agent, whatever its group or task, and ONE instance for
+# the whole Galaxia, the home's own, which every call goes to. Its tools keep the names agents have always called them
+# by (`exact_tool_names`, 1.14: first party only). It decides nothing of who may use or reach what: it asks the
+# platform for the agent whose call it answers (the system capability `coordinate`: each call names the id its tool
+# call came with, never an agent), and says what it is told in its tools' words. Its backend is Python on the SDK
+# (agent_tools/: its package doc).
+name = "galaxia"
+label = "Galaxia"
+version = "1"
+description = "Galaxia's own tools: the apps you may use, the list of folders, tasks and actors, filing and saving actors"
+galaxia = "1.14"
+access = "all"
+exact_tool_names = true
+instructions = """actors_folders, actors_save, actors_unsave, actors_move, actors_folder and actors_alone arrange the list as
+`galaxia actors` does: they file actors in folders and save them, which changes nothing of what anyone shares. A
+`group`, actors_folder's `split` and actors_alone change who shares context with whom: use them only when the user
+asks you to."""
+
+[backend]
+command = ["python", "-m", "agent_tools.backend"]
+
+[capabilities]
+coordinate = true      # (each call for the agent whose tool call it answers: apps, access, the list, a tool as its own)
+
+[[tools]]
+name = "apps_list"
+description = "Every app installed in this platform: what each is, who may use its instances (the agents in its task, or every agent of the group), whether it can start with an agent of its own, and its tools' names."
+
+[tools.input_schema]
+type = "object"
+
+[[tools]]
+name = "apps_help"
+description = "An app's instructions, and each of its tools with what it takes."
+
+[tools.input_schema]
+type = "object"
+required = ["app"]
+
+[tools.input_schema.properties.app]
+type = "string"
+description = "The app's name, as apps_list gives it."
+
+[[tools]]
+name = "apps_mine"
+description = "The app instances you may use now: each one's app, id, name and folder, why you may use it (your task, your group), and who else is in that task."
+
+[tools.input_schema]
+type = "object"
+
+[[tools]]
+name = "apps_call"
+description = "Call a tool of an app you may use but were not given by name: one put in your task after you started. The same check as any app tool's: you must be able to use the instance."
+
+[tools.input_schema]
+type = "object"
+required = ["app", "tool"]
+
+[tools.input_schema.properties.app]
+type = "string"
+description = "The app's name, as apps_list gives it."
+
+[tools.input_schema.properties.tool]
+type = "string"
+description = "Its tool's name, as apps_help lists it."
+
+[tools.input_schema.properties.arguments]
+type = "object"
+description = "The tool's arguments."
+
+[tools.input_schema.properties.instance]
+type = "string"
+description = "Which instance, if you may use more than one (its id)."
+
+[[tools]]
+name = "platform_ls"
+description = "The platform's folders, tasks, actors and app instances, walked like a directory: what is in a folder or a task, with each actor's status and each app instance's id. Read only."
+
+[tools.input_schema]
+type = "object"
+
+[tools.input_schema.properties.path]
+type = "string"
+description = "A folder's path from the list's top (`Work/Plots`; a coordinator agent's over a folder, from its folder down), `task:<id>`, or `/` for the top; none: where you are."
+
+[[tools]]
+name = "actors_folders"
+description = "The list's folders holding actors you reach, and what is in each: the folders under your root (a coordinator agent's over a folder: its folder's) as one tree, each with the actors in it you reach -- open or saved, the latest first, the closed counted, each with its group -- and the folders in it. JSON."
+
+[tools.input_schema]
+type = "object"
+
+[[tools]]
+name = "actors_save"
+description = "An actor saved for later, as the bookmark in the list saves one -- and put in a folder too, if you name one (a path, made if new), or at the top (`unfiled`). JSON: whether it is saved, and its folder."
+
+[tools.input_schema]
+type = "object"
+required = ["ref"]
+
+[tools.input_schema.properties.ref]
+type = "string"
+description = "The actor: its id or its name."
+
+[tools.input_schema.properties.folder]
+type = "string"
+description = "A folder to put it in too: its path from your root (`Work/Plots`), made if new."
+
+[tools.input_schema.properties.unfiled]
+type = "boolean"
+description = "true: put it at the top, in no folder (a coordinator agent's over a folder: its folder's)."
+
+[[tools]]
+name = "actors_unsave"
+description = "An actor no longer saved for later. JSON."
+
+[tools.input_schema]
+type = "object"
+required = ["ref"]
+
+[tools.input_schema.properties.ref]
+type = "string"
+description = "The actor: its id or its name."
+
+[[tools]]
+name = "actors_move"
+description = "Actors, of any groups, put in a folder (made if new), or at the top -- each staying in its group unless `group` is given, which also puts each in that group: it then shares context with that group's actors. `group` only when the user asks you to. JSON."
+
+[tools.input_schema]
+type = "object"
+required = ["refs", "folder"]
+
+[tools.input_schema.properties.refs]
+type = "array"
+items = { type = "string" }
+description = "The actors: their ids or names."
+
+[tools.input_schema.properties.folder]
+type = "string"
+description = "The folder's path from your root, or `top`."
+
+[tools.input_schema.properties.group]
+type = "string"
+description = "A group to put each in too (who shares context with whom)."
+
+[[tools]]
+name = "actors_folder"
+description = "A folder made (`new`), renamed (`rename`: to `to`), put in another folder or at the top (`move`: to `to`; with `group`, everything in it then put in that group), given a group of its own named after it (`split`: everything in it put there), or deleted (`delete`: what was in it moves up). A folder by its path from your root. `group` and `split` change who shares context with whom: only when the user asks you to. JSON: the list's folders after it."
+
+[tools.input_schema]
+type = "object"
+required = ["do", "name"]
+
+[tools.input_schema.properties.do]
+type = "string"
+enum = ["new", "rename", "move", "split", "delete"]
+description = "What to do."
+
+[tools.input_schema.properties.name]
+type = "string"
+description = "The folder: its path (for `new`, the new folder's)."
+
+[tools.input_schema.properties.to]
+type = "string"
+description = "rename: its new name; move: the other folder's path, or `top`."
+
+[tools.input_schema.properties.group]
+type = "string"
+description = "move: everything in it then put in this group."
+
+[[tools]]
+name = "actors_alone"
+description = "An actor taken out of every group: it works on its own, sharing context with no one, staying where it is filed. Only when the user asks you to. JSON."
+
+[tools.input_schema]
+type = "object"
+required = ["ref"]
+
+[tools.input_schema.properties.ref]
+type = "string"
+description = "The actor: its id or its name."

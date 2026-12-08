@@ -14164,9 +14164,8 @@ app, placed on any Galaxia instance like any other.
 | Part | What | Protocols |
 |---|---|---|
 | 37.1 | Tools with no response; access "all"; chat_say into Chat | apps 1.13 |
-| 37.2 | What the system app asks: the system capability `coordinate` (agents.send `from`, agents.create's first message and `started_by`, the actors reads as an agent, tools.call as an agent, access.of); whole tool names for shipped apps; long tools (actors_wait) | apps 1.14 (or the next free), AgentAPI 10.x additive: send's full Sender, its `actor_message` record, delivery only at the box; StartSpec's `started_by` |
-| 37.3 | The app with the platform's own tools (apps_*, platform_ls, the list's ops, groups); `galaxia actors <list ops>`, `galaxia groups|apps|tasks` call its tools; /api/actors/<op>, /api/groups/manage go (Chat's Group row and Manage groups kept working) | -- |
-| 37.4 | Coordination into the app; the watches moved; `galaxia actors` reaches no agent service socket | AgentAPI 11.0: actors' write ops and the `agent` caller gone |
+| 37.2 | The galaxia app with the platform's own tools (apps_*, platform_ls, the list's ops); `galaxia actors <list ops>` calls its tools; /api/actors/<op> gone; what the app asks for an agent, `coordinate`; whole tool names for shipped apps | apps 1.14 |
+| 37.3 | Coordination into the app (send, new, when/watches/wait, close; long tools); the watches moved; `galaxia actors` reaches no agent service socket; `galaxia groups` as the app's | apps (next), AgentAPI 10.x additive then 11.0: actors' write ops and the `agent` caller gone |
 
 **Required before each lands (the coordinator, 2026-12-08):** `coordinate` and access "all" for shipped apps alone, a
 third party manifest asking either refused (tested); 37.4's watch move rehearsed on a copy of a live agents.db holding
@@ -14206,6 +14205,54 @@ on another machine (a VM's test Galaxia) among them -- and how it is told to upd
   instance opened, its refusals, listed with no `instance`; an app for every agent told and offered though the page
   draws it; a task app's tool with no response refused outside its task); exec_routing.test.ts (a program's
   galaxia.say, an app's call now); the protocol's vectors in both languages.
+
+##### As built (37.2)
+
+The user's (2026-12-08): the tools keep their names; ONE copy of the app for the whole Galaxia; Python; who may use,
+reach and file what stays the platform's for now -- the app asks it. `galaxia groups` waits for its own phase (Chat's
+Group row and Manage groups call tree.regroup and tree.set_group, not /api/groups/manage).
+
+- **The galaxia app** (apps/galaxia: app.toml, agent_tools/ on the Python SDK): access "all", `exact_tool_names`,
+  capability `coordinate`. Its tools: apps_list, apps_help, apps_mine, apps_call, platform_ls (out of told.ts's
+  AG_TOOLS, which keeps galaxia_exec alone) and `galaxia actors`' list operations as tools for the first time --
+  actors_folders, actors_save, actors_unsave, actors_move, actors_folder, actors_alone (group changes "only when the
+  user asks", as the command says). Each asks the platform for the agent whose call it answers, then says it in the
+  words the platform's own tools used (agent_tools/tools.py: apps_list's and apps_help's text, apps_mine's, word for
+  word; the list operations' answers as JSON, which `galaxia actors` reads back).
+- **One instance** (serving.ts's `homeS`): an "all" app's every call goes to its instance of the home's own (group "",
+  first party only: apps/instances.ts's HOME), opened by the first call that needs it; access.ts lets any agent use it
+  ("every agent"). Such an app's tools take `instance` as their own (apps_call's: the instance of the app it calls),
+  passed through untouched; toolMcp adds no host `instance` to them.
+- **Apps protocol 1.14**: the manifest's `exact_tool_names` (both readers; `agentToolName`, `findTool` -- an exact
+  name found before the <app>_<tool> split); the tool handler's caller's `call`; the system capability `coordinate`
+  (capabilities.json, the schema, both readers, SYSTEM_TIER_LATER); `instance` in a tool's schema a reader's rule now
+  (allowed for an "all" app's), no longer the schema's; tests/galaxia_schema/1.14.json; the vectors (131 manifest: an
+  exact name, 64 at most, not a flag, `coordinate` asked, an "all" app's own `instance` and another's refused; 20
+  install: `coordinate` and `exact_tool_names` refused to an app not first party); generated files; README.
+- **What `coordinate` acts for** (agents/for_apps.ts; tools.ts's `forCall`): each tool call to an app gets an id
+  (`crypto.randomUUID`), kept with the agent's row and the app while the call is answered (`inFlight`), sent in the
+  caller (interfaces/apps.ts's `callerDict`, the SDK's Caller). agents.told (the apps agents are told of, as listed,
+  and those this one is given), access.usable (its instances, why, its task's others), tools.call_as (a tool as its
+  own: routed and checked as its; galaxia_exec and the asking app's own tools refused), tree.ls (platform_ls's text)
+  and actors.list_op (commands/actors.ts's `answer`) each find the agent by that id and the asking app: another app's
+  id, a made-up one, none, or one whose call is answered, refused. answered_by.ts names their part, `for_apps`.
+- **Names as written, checked as apps are found** (installer/finding.ts's `exactNamesRefused`, given the platform's
+  own tools' names by main.ts: galaxia_exec and the agent calls): an app not first party found broken; so is one a
+  name of whose is a core tool's, another app's tool's as agents see it, another such app's, or starts with another
+  app's name and _.
+- **The command and programs**: `galaxia actors save|unsave|folders|folder|move|alone` call actors_<op> through
+  /api/apps/agent/call with the run's token (cli/actors.py's `_platform`), reading the answer's JSON back, so its
+  output is as before; /api/actors/<op> is gone. `galaxia tasks` already called platform_ls by name. A program's
+  `galaxia.actors.<op>` takes the app's actors_* too (exec/galaxia.py). `galaxia apps list`'s installed apps are the
+  app's apps_list (tools.ts's `listed`).
+- **Conformance**: re-recorded on a fresh build; the list's scenarios ask as an actor started there, through the app
+  (session.py's `list_op`: the answer's JSON read, so its times and ids are made plain). apps_list's words from the app
+  are the platform's of before, with a line for Galaxia itself.
+- **Tests**: agent_tools.test.ts (the app's tools by their names, each call to its one instance with an id; what it
+  asks for an agent only for the one whose call it answers, refused otherwise, and not once the call is over);
+  installer.test.ts (names as written refused: not first party, a core tool's, another app's, a prefix, a twin);
+  tests/test_galaxia_agent_tools.py (the words, by the call's id alone; the manifest and its handlers); the protocol's
+  vectors in both languages; tests/selection's part `app.galaxia`.
 
 ## Browser tests in parallel
 

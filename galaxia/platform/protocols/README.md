@@ -336,13 +336,21 @@ no schema says:
   new ones; a setting's `default`: `""`, false, or a choice's first.
 - `galaxia`, the protocol version it needs: a Galaxia of another major, or of an older minor, can't run it (refused at
   install, found broken), saying which.
-- `chat`, `home`, `organize`, `regroup`, `layout`, `config`, `manage_apps`, `notifications`, `contributions` -- the
-  system tier's: only a first party app may ask one (installing refuses any other); so with a `[panel] slot` of the
+- `chat`, `home`, `organize`, `regroup`, `layout`, `config`, `manage_apps`, `notifications`, `coordinate`,
+  `contributions` -- the system tier's: only a first party app may ask one (installing refuses any other); so with a `[panel] slot` of the
   screen's own (1.4: anything but `panel`) -- among them `agent`, every agent's pane: a panel for each, bound to no
   instance, its agent told by the page (`ui.pane`), which one app has.
 - (1.13) Access `"all"`: an app for every agent, whatever its group or task -- its tools offered to, and its
   instructions told to, every agent (Chat: how it shows an agent's replies, and `chat_say`). Only a first party app may
-  be one: installing refuses any other.
+  be one: installing refuses any other. (1.14) It has ONE instance, the home's own (in no group), which every call of
+  its tools goes to -- so a tool of its may take `instance` as an argument of its own (the galaxia app's `apps_call`:
+  the instance of the app it calls); any other app's tool may not (a rule, no longer the schema's).
+- (1.14) `exact_tool_names = true`: agents see each of its tools by its name as written, not `<app>_<name>` -- the
+  platform's own tools as an app's (the galaxia app: `apps_list`, `platform_ls`, `actors_save`), whose names agents
+  already call. Only a first party app may: installing refuses any other, and the platform finds broken, saying which
+  name, one a name of whose is one of the platform's own tools (`galaxia_exec`, an agent call), another app's tool's as
+  agents see it, another such app's, or starts with another app's name and `_`. A name as written is 64 characters at
+  most.
 - (1.4) Contributions: commands, badges and status items each named once; a `[[menus]]` entry's `command`, and a status
   item's, one of its `[[commands]]`, a command offered at one point once; a `when` that is one ("Contributions" below),
   testing only facts its point has; `[[commands]]` need a `[backend]` (the handler runs there).
@@ -479,6 +487,13 @@ it is first party, the side the call came from, and the agents attached to the i
    - `events.insert`: each event an object whose type is one of its declared `[[events]]` or a context type -- or, an
      executor's (1.6), `file_touched`; a context type, or `file_touched`, needs `context`.
 7. **The call's own capability** (the definition's `capability`): the manifest asks it, or `refused`.
+
+**(1.14) Acting for an agent: `coordinate`.** A tool call reaches its app with the caller's `call`: an id the
+platform keeps only while the call is answered. The system capability `coordinate`'s calls -- `agents.told`,
+`access.usable`, `tools.call_as`, `tree.ls`, `actors.list_op` -- each name that id, and act for the agent whose call it
+is: never for one the app names, never with an id of another app's call, never once the call is answered (`refused`).
+`tools.call_as` routes and checks the tool as the agent's own, and refuses `galaxia_exec` and the asking app's own
+tools. What the agent may use, reach and file stays the platform's to decide; the app says it in its tools' words.
 
 **First party**: an app read from a folder of its own directly in the folder where Galaxia keeps the apps it ships (the
 repository's `apps/`; the installer's `finding.SHIPPED`), or, for tests, in a folder `GALAXIA_FIRST_PARTY_APPS` names.

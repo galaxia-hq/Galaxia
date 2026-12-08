@@ -15,7 +15,8 @@
 // its task (a task of the two where it is in none). No record of its own: read off the windows held and the tasks.
 import fs from "node:fs";
 import path from "node:path";
-import { ALL, INSTANCE_ARG, splitToolName, toolOf, type Manifest } from "@galaxia/protocol";
+import { ALL, findTool, INSTANCE_ARG, splitToolName, toolOf, type Manifest } from "@galaxia/protocol";
+import { HOME_GROUP } from "../../interfaces/apps.ts";
 import type { Instance } from "../../interfaces/apps.ts";
 import { AppError } from "../../interfaces/dispatch.ts";
 import { LOCAL } from "../../interfaces/machines.ts";
@@ -166,15 +167,16 @@ export class Serving {
   ): Promise<[string, string, Instance, Record<string, unknown>]> {
     const gatherer = String(row.gatherer);
     const head = coordinatesGroup(row);
-    const apps = new Map(on.map((m) => [m.name, m]));
-    const split = splitToolName(name, apps.keys());
-    if (split === null || toolOf(apps.get(split[0]) as Manifest, split[1]) === null)
+    const found = findTool(on, name); // (1.14: an app's whose tools are named as written first)
+    if (found === null)
       throw new AppError(
-        `${name}: no such tool of the apps installed (${sortedStrings(apps.keys()).join(", ") || "none"})`,
+        `${name}: no such tool of the apps installed (${sortedStrings(on.map((x) => x.name)).join(", ") || "none"})`,
         404,
       );
-    const [app, tool] = split;
-    const m = apps.get(app) as Manifest;
+    const [m, t] = found;
+    const [app, tool] = [m.name, t.name];
+    // (1.14) an app for every agent: its one instance, for the whole Galaxia; `instance`, if given, its tool's own
+    if (m.access === ALL) return [app, tool, await this.homeS(m, row), { ...given }];
     const args = { ...given };
     const named = args[INSTANCE_ARG];
     delete args[INSTANCE_ARG];
@@ -185,14 +187,22 @@ export class Serving {
       return [app, tool, inst, args];
     }
     const through = mine.filter(([, w]) => w !== GROUP_WHY).map(([i]) => i);
-    // (an app for every agent, 1.13: as a group's, until it has an instance of its own -- Chat's tool needs none)
-    if ((m.access === GROUP || m.access === ALL) && !head)
+    if (m.access === GROUP && !head)
       return [app, tool, through.length === 1 ? through[0] : await this.groupS(row, m, mine), args];
     if (mine.length === 1) return [app, tool, mine[0][0], args];
     if (mine.length) throw new AppError(this.several(m, mine));
     if (head)
       return [app, tool, await this.p.open(app, gatherer, textOf(row.cwd) || null, {}, String(row.session_id)), args];
     throw new AppError(await this.noneYours(gatherer, m), 403);
+  }
+
+  /** (1.14) The instance of an app for every agent (access "all"): ONE for the whole Galaxia, the home's own (in no
+   * group: apps/instances.ts's HOME) -- opened by the first call that needs it, kept after -- so what the app keeps (the
+   * galaxia app's watches, step 37.4) is in one place, whichever agent calls. */
+  private async homeS(m: Manifest, row: Row): Promise<Instance> {
+    const held = await this.p.instancesOf(HOME_GROUP, m.name);
+    if (held.length) return held[0];
+    return this.p.open(m.name, HOME_GROUP, null, {}, String(row.session_id));
   }
 
   /** A "group" app's instance for the actor of `row`, which may use none through its task (`resolve`): the one the

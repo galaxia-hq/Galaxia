@@ -1,0 +1,108 @@
+// (1.14, DESIGN.md step 37.2) The galaxia app's tools for agents: given by their names as written, each call to its
+// one instance with the call's id; and what the platform does for an app answering them (agents/for_apps.ts: the system
+// capability `coordinate`) -- only for the agent whose call it answers, while it does: never one it names.
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { AgentTools } from "../src/agents/tools.ts";
+import { ForApps } from "../src/agents/for_apps.ts";
+import type { ToolResult } from "../src/interfaces/apps.ts";
+import type { Answer, CallContext } from "../src/interfaces/dispatch.ts";
+import { app, GALAXIA_APP, inst, parts, ROWS, text } from "./agent_tools_parts.ts";
+
+describe("the galaxia app's tools, and what the platform does for it (1.14)", () => {
+  it("(1.14) gives the galaxia app's tools by their names, each call to its one instance, with the call's id", async () => {
+    const { p, calls, opened } = parts({ apps: [app("book"), app("notes", { access: "group" }), GALAXIA_APP] });
+    const g = new AgentTools(p);
+    const names = (await g.tools("g", ["c1"])).map((t) => t.name);
+    assert.ok(names.includes("apps_list") && names.includes("actors_save") && !names.includes("galaxia_apps_list"));
+    assert.equal(text(await g.call(ROWS, "c1", "apps_list", {})), "galaxia_apps_list on n9");
+    assert.deepEqual(opened, ["galaxia null c1"], "its one instance: the home's own, in no group");
+    assert.equal(calls.at(-1)?.[2], "apps_list");
+    const tool = (await g.tools("g", ["c1"])).find((t) => t.name === "platform_ls");
+    // (its one instance: no `instance` to choose -- apps_call's is its own)
+    assert.deepEqual(Object.keys((tool?.inputSchema as { properties: object }).properties), ["path"]);
+  });
+
+  it("(1.14) acts for an app only for the agent whose call it answers, while it does: never one it names", async () => {
+    const ctx = (name: string) =>
+      ({ who: { name }, instance: null, seat: "", panel: null, signal: new AbortController().signal }) as CallContext;
+    let held = "";
+    const got: Record<string, unknown> = {};
+    const refused: string[] = [];
+    const tryIt = async (what: string, f: () => unknown) => {
+      try {
+        await f();
+        refused.push(`${what}: allowed`);
+      } catch (e) {
+        refused.push(`${what}: ${(e as Error).message.split(" -- ")[0]}`);
+      }
+    };
+    const box: { fa: Record<string, Answer> | null } = { fa: null };
+    const { p, calls } = parts({
+      apps: [app("book"), app("notes", { access: "group" }), GALAXIA_APP],
+      usable: { c1: [[inst("b1", "book", { name: "Trip" }), "your task (task:1)"]] },
+      during: async (caller, a) => {
+        if (a !== "galaxia") return;
+        const fa = box.fa as Record<string, Answer>;
+        held = String(caller.call);
+        got.told = await fa["agents.told"](ctx("galaxia"), { call: held });
+        got.usable = await fa["access.usable"](ctx("galaxia"), { call: held });
+        got.ls = await fa["tree.ls"](ctx("galaxia"), { call: held, path: "" });
+        got.op = await fa["actors.list_op"](ctx("galaxia"), { call: held, op: "save", args: { ref: "c2" } });
+        got.as = await fa["tools.call_as"](ctx("galaxia"), { call: held, tool: "book_add", args: { text: "a" } });
+        await tryIt("another app", () => fa["agents.told"](ctx("book"), { call: held }));
+        await tryIt("no id", () => fa["agents.told"](ctx("galaxia"), {}));
+        await tryIt("a made-up id", () => fa["access.usable"](ctx("galaxia"), { call: "c2" }));
+        await tryIt("its own tool", () => fa["tools.call_as"](ctx("galaxia"), { call: held, tool: "apps_list" }));
+        await tryIt("a program", () => fa["tools.call_as"](ctx("galaxia"), { call: held, tool: "galaxia_exec" }));
+        await tryIt("not a list op", () => fa["actors.list_op"](ctx("galaxia"), { call: held, op: "send" }));
+      },
+    });
+    const g = new AgentTools(p);
+    box.fa = new ForApps({
+      tools: g,
+      treeText: (actor, at) => p.treeText(actor, at),
+      listOp: async (actor, op, body) => ({ actor, op, body }),
+    }).answers();
+    await g.call(ROWS, "c1", "platform_ls", {});
+    const told = got.told as { apps: { name: string; tools: { as: string }[] }[]; offered: string[] };
+    assert.deepEqual(
+      told.apps.map((m) => [m.name, m.tools.map((t) => t.as)]),
+      [
+        ["book", ["book_add"]],
+        ["galaxia", GALAXIA_APP.tools.map((t) => t.name)],
+        ["notes", ["notes_add"]],
+      ],
+    );
+    assert.deepEqual(told.offered, ["book", "galaxia", "notes"]);
+    assert.deepEqual(got.usable, {
+      coordinator: false,
+      group_apps: ["Notes"],
+      instances: [
+        {
+          id: "b1",
+          app: "book",
+          name: "Trip",
+          folder: "/w",
+          shown: "Book (id b1)",
+          why: "your task (task:1)",
+          others: ["c2"],
+        },
+      ],
+    });
+    assert.equal(got.ls, "c1 at here");
+    assert.deepEqual(got.op, { actor: "c1", op: "save", body: { ref: "c2" } });
+    assert.equal(text(got.as as ToolResult), "book_add on b1");
+    assert.equal((calls.find((c) => c[0] === "book")?.[4] as { channel?: string })?.channel, "c1"); // (as c1's own)
+    assert.deepEqual(refused, [
+      "another app: " + held + ": no call of a tool of book's is being answered with that id",
+      "no id: (no call): no call of a tool of galaxia's is being answered with that id",
+      "a made-up id: c2: no call of a tool of galaxia's is being answered with that id",
+      "its own tool: apps_list: Galaxia's own tool",
+      "a program: galaxia_exec: a program is its agent's to run, not an app's",
+      "not a list op: send: not one of the list's operations (folders, folder, move, save, unsave, alone)",
+    ]);
+    // the call answered: its id no longer acts for anyone
+    await assert.rejects(async () => box.fa?.["agents.told"](ctx("galaxia"), { call: held }), /no call of a tool/);
+  });
+});

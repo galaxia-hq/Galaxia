@@ -712,11 +712,45 @@
  ],
  "galaxia_actors_of_an_actor": [
   [
-   "POST /api/actors/folder",
+   "POST /api/sessions",
    {
     "status": 200,
     "type": "application/json",
     "body": {
+     "session_id": "<uuid:1>",
+     "gatherer": "g",
+     "harness": "codex",
+     "cwd": "<work>",
+     "permission_mode": "auto",
+     "created_at": "<time>",
+     "turns": 0,
+     "status": "stopped",
+     "last_error": null,
+     "kept": 0,
+     "model": null,
+     "started_as": null,
+     "ended": 0,
+     "role": null,
+     "harness_id": null,
+     "queued": [],
+     "terminal": false,
+     "answer": null,
+     "typed": null,
+     "stopped_at": null,
+     "shown": null,
+     "box": null,
+     "fullscreen": false,
+     "pid": null,
+     "since": null,
+     "sent": []
+    }
+   }
+  ],
+  [
+   "galaxia actors folder",
+   {
+    "status": 200,
+    "answer": {
      "folders": [
       {
        "name": "g",
@@ -777,7 +811,7 @@
          "asked": "Spawn one subagent with your agent tool to run `echo hi` and report back; wait for it, then reply 'done'.",
          "recap": null,
          "last": "<time>",
-         "you": true,
+         "you": false,
          "gatherer_agent": false,
          "group": "g"
         }
@@ -795,20 +829,38 @@
        "shut": false
       }
      ],
-     "actors": [],
+     "actors": [
+      {
+       "saved": false,
+       "folder": null,
+       "id": "<uuid:1>",
+       "channel": "<uuid:1>",
+       "link": "ag://actors/<uuid:1>",
+       "name": null,
+       "status": "idle",
+       "harness": "codex",
+       "cwd": "<work>",
+       "asked": null,
+       "recap": null,
+       "last": "<time>",
+       "you": true,
+       "gatherer_agent": false,
+       "group": "g"
+      }
+     ],
      "closed": 0,
      "gatherer": "g",
      "done": "new",
      "name": "Drafts/Week 1"
-    }
+    },
+    "isError": false
    }
   ],
   [
-   "POST /api/actors/move",
+   "galaxia actors move",
    {
     "status": 200,
-    "type": "application/json",
-    "body": {
+    "answer": {
      "actors": [
       {
        "saved": false,
@@ -823,21 +875,21 @@
        "asked": "Spawn one subagent with your agent tool to run `echo hi` and report back; wait for it, then reply 'done'.",
        "recap": null,
        "last": "<time>",
-       "you": true,
+       "you": false,
        "gatherer_agent": false,
        "group": "g"
       }
      ],
      "folder": "Drafts"
-    }
+    },
+    "isError": false
    }
   ],
   [
-   "POST /api/actors/save",
+   "galaxia actors save",
    {
     "status": 200,
-    "type": "application/json",
-    "body": {
+    "answer": {
      "actor": {
       "saved": true,
       "folder": "Drafts/Week 2",
@@ -851,19 +903,19 @@
       "asked": "Spawn one subagent with your agent tool to run `echo hi` and report back; wait for it, then reply 'done'.",
       "recap": null,
       "last": "<time>",
-      "you": true,
+      "you": false,
       "gatherer_agent": false,
       "group": "g"
      }
-    }
+    },
+    "isError": false
    }
   ],
   [
-   "POST /api/actors/unsave",
+   "galaxia actors unsave",
    {
     "status": 200,
-    "type": "application/json",
-    "body": {
+    "answer": {
      "actor": {
       "saved": false,
       "folder": "Drafts/Week 2",
@@ -877,19 +929,19 @@
       "asked": "Spawn one subagent with your agent tool to run `echo hi` and report back; wait for it, then reply 'done'.",
       "recap": null,
       "last": "<time>",
-      "you": true,
+      "you": false,
       "gatherer_agent": false,
       "group": "g"
      }
-    }
+    },
+    "isError": false
    }
   ],
   [
-   "POST /api/actors/folder",
+   "galaxia actors folder",
    {
     "status": 200,
-    "type": "application/json",
-    "body": {
+    "answer": {
      "folders": [
       {
        "name": "g",
@@ -922,7 +974,7 @@
            "asked": "Spawn one subagent with your agent tool to run `echo hi` and report back; wait for it, then reply 'done'.",
            "recap": null,
            "last": "<time>",
-           "you": true,
+           "you": false,
            "gatherer_agent": false,
            "group": "g"
           }
@@ -977,21 +1029,39 @@
        "shut": false
       }
      ],
-     "actors": [],
+     "actors": [
+      {
+       "saved": false,
+       "folder": null,
+       "id": "<uuid:1>",
+       "channel": "<uuid:1>",
+       "link": "ag://actors/<uuid:1>",
+       "name": null,
+       "status": "idle",
+       "harness": "codex",
+       "cwd": "<work>",
+       "asked": null,
+       "recap": null,
+       "last": "<time>",
+       "you": true,
+       "gatherer_agent": false,
+       "group": "g"
+      }
+     ],
      "closed": 0,
      "gatherer": "g",
      "done": "rename",
      "name": "Drafts/Week 1",
      "to": "Week one"
-    }
+    },
+    "isError": false
    }
   ],
   [
-   "POST /api/actors/folder",
+   "galaxia actors folder",
    {
     "status": 200,
-    "type": "application/json",
-    "body": {
+    "answer": {
      "folders": [
       {
        "name": "g",
@@ -1024,7 +1094,7 @@
            "asked": "Spawn one subagent with your agent tool to run `echo hi` and report back; wait for it, then reply 'done'.",
            "recap": null,
            "last": "<time>",
-           "you": true,
+           "you": false,
            "gatherer_agent": false,
            "group": "g"
           }
@@ -1079,21 +1149,39 @@
        "shut": false
       }
      ],
-     "actors": [],
+     "actors": [
+      {
+       "saved": false,
+       "folder": null,
+       "id": "<uuid:1>",
+       "channel": "<uuid:1>",
+       "link": "ag://actors/<uuid:1>",
+       "name": null,
+       "status": "idle",
+       "harness": "codex",
+       "cwd": "<work>",
+       "asked": null,
+       "recap": null,
+       "last": "<time>",
+       "you": true,
+       "gatherer_agent": false,
+       "group": "g"
+      }
+     ],
      "closed": 0,
      "gatherer": "g",
      "done": "move",
      "name": "Drafts/Week one",
      "to": null
-    }
+    },
+    "isError": false
    }
   ],
   [
-   "POST /api/actors/folder",
+   "galaxia actors folder",
    {
     "status": 200,
-    "type": "application/json",
-    "body": {
+    "answer": {
      "folders": [
       {
        "name": "g",
@@ -1126,7 +1214,7 @@
            "asked": "Spawn one subagent with your agent tool to run `echo hi` and report back; wait for it, then reply 'done'.",
            "recap": null,
            "last": "<time>",
-           "you": true,
+           "you": false,
            "gatherer_agent": false,
            "group": "g"
           }
@@ -1173,20 +1261,38 @@
        "shut": false
       }
      ],
-     "actors": [],
+     "actors": [
+      {
+       "saved": false,
+       "folder": null,
+       "id": "<uuid:1>",
+       "channel": "<uuid:1>",
+       "link": "ag://actors/<uuid:1>",
+       "name": null,
+       "status": "idle",
+       "harness": "codex",
+       "cwd": "<work>",
+       "asked": null,
+       "recap": null,
+       "last": "<time>",
+       "you": true,
+       "gatherer_agent": false,
+       "group": "g"
+      }
+     ],
      "closed": 0,
      "gatherer": "g",
      "done": "delete",
      "name": "Week one"
-    }
+    },
+    "isError": false
    }
   ],
   [
    "the folders after",
    {
     "status": 200,
-    "type": "application/json",
-    "body": {
+    "answer": {
      "folders": [
       {
        "name": "g",
@@ -1219,7 +1325,7 @@
            "asked": "Spawn one subagent with your agent tool to run `echo hi` and report back; wait for it, then reply 'done'.",
            "recap": null,
            "last": "<time>",
-           "you": true,
+           "you": false,
            "gatherer_agent": false,
            "group": "g"
           }
@@ -1266,38 +1372,52 @@
        "shut": false
       }
      ],
-     "actors": [],
+     "actors": [
+      {
+       "saved": false,
+       "folder": null,
+       "id": "<uuid:1>",
+       "channel": "<uuid:1>",
+       "link": "ag://actors/<uuid:1>",
+       "name": null,
+       "status": "idle",
+       "harness": "codex",
+       "cwd": "<work>",
+       "asked": null,
+       "recap": null,
+       "last": "<time>",
+       "you": true,
+       "gatherer_agent": false,
+       "group": "g"
+      }
+     ],
      "closed": 0,
      "gatherer": "g"
-    }
+    },
+    "isError": false
    }
   ],
   [
    "no such do",
    {
-    "status": 400,
-    "type": "application/json",
-    "body": {
-     "error": "`galaxia actors folder` new, rename, move, split or delete?"
-    }
+    "status": 200,
+    "answer": "`galaxia actors folder` new, rename, move, split or delete?",
+    "isError": true
    }
   ],
   [
    "no such folder",
    {
-    "status": 400,
-    "type": "application/json",
-    "body": {
-     "error": "no folder \"Nowhere\""
-    }
+    "status": 200,
+    "answer": "no folder \"Nowhere\"",
+    "isError": true
    }
   ],
   [
    "made on the way",
    {
     "status": 200,
-    "type": "application/json",
-    "body": {
+    "answer": {
      "actors": [
       {
        "saved": false,
@@ -1312,13 +1432,14 @@
        "asked": "Spawn one subagent with your agent tool to run `echo hi` and report back; wait for it, then reply 'done'.",
        "recap": null,
        "last": "<time>",
-       "you": true,
+       "you": false,
        "gatherer_agent": false,
        "group": "g"
       }
      ],
      "folder": "a/b"
-    }
+    },
+    "isError": false
    }
   ]
  ],
@@ -1392,10 +1513,21 @@
        "name": "Week 2",
        "hidden": null,
        "closed": null
+      },
+      {
+       "id": "task:2",
+       "kind": "task",
+       "parent": null,
+       "name": "",
+       "hidden": null,
+       "closed": null,
+       "group": "g"
       }
      ],
      "items": {
       "c2": "folder:3",
+      "<uuid:1>": "task:2",
+      "app:<id:1>": "task:2",
       "c1": "folder:9"
      },
      "now": "<time>"
@@ -1407,21 +1539,33 @@
    {
     "value": {
      "tasks": {
-      "Other": {
+      "g": {
        "tasks": [
         {
          "id": 2,
+         "name": ""
+        }
+       ],
+       "tasked": {
+        "<uuid:1>": 2,
+        "app:<id:1>": 2
+       }
+      },
+      "Other": {
+       "tasks": [
+        {
+         "id": 3,
          "name": "Pair"
         }
        ],
        "tasked": {
-        "c2": 2,
-        "c1": 2
+        "c2": 3,
+        "c1": 3
        }
       }
      },
      "now": "<time>",
-     "task": 2,
+     "task": 3,
      "attached": {},
      "nodes": [
       {
@@ -1485,6 +1629,15 @@
       {
        "id": "task:2",
        "kind": "task",
+       "parent": null,
+       "name": "",
+       "hidden": null,
+       "closed": null,
+       "group": "g"
+      },
+      {
+       "id": "task:3",
+       "kind": "task",
        "parent": "folder:3",
        "name": "Pair",
        "hidden": null,
@@ -1493,8 +1646,10 @@
       }
      ],
      "items": {
-      "c2": "task:2",
-      "c1": "task:2"
+      "<uuid:1>": "task:2",
+      "app:<id:1>": "task:2",
+      "c2": "task:3",
+      "c1": "task:3"
      }
     }
    }
@@ -1572,6 +1727,15 @@
       {
        "id": "task:2",
        "kind": "task",
+       "parent": null,
+       "name": "",
+       "hidden": null,
+       "closed": null,
+       "group": "g"
+      },
+      {
+       "id": "task:3",
+       "kind": "task",
        "parent": "folder:3",
        "name": "Pair",
        "hidden": null,
@@ -1580,8 +1744,10 @@
       }
      ],
      "items": {
-      "c2": "task:2",
-      "c1": "task:2"
+      "<uuid:1>": "task:2",
+      "app:<id:1>": "task:2",
+      "c2": "task:3",
+      "c1": "task:3"
      },
      "now": "<time>"
     }
@@ -1599,11 +1765,17 @@
         {
          "id": 2,
          "name": "Pair, moved"
+        },
+        {
+         "id": 3,
+         "name": "Pair"
         }
        ],
        "tasked": {
-        "c2": 2,
-        "c1": 2
+        "<uuid:1>": 2,
+        "app:<id:1>": 2,
+        "c2": 3,
+        "c1": 3
        }
       }
      },
@@ -1680,9 +1852,20 @@
        "name": "Week 2",
        "hidden": null,
        "closed": null
+      },
+      {
+       "id": "task:2",
+       "kind": "task",
+       "parent": null,
+       "name": "Pair, moved",
+       "hidden": null,
+       "closed": null,
+       "group": "g"
       }
      ],
      "items": {
+      "<uuid:1>": "task:2",
+      "app:<id:1>": "task:2",
       "c1": "folder:3"
      },
      "now": "<time>"
@@ -1769,9 +1952,20 @@
        "name": "Week 2",
        "hidden": null,
        "closed": null
+      },
+      {
+       "id": "task:2",
+       "kind": "task",
+       "parent": null,
+       "name": "Pair, moved",
+       "hidden": null,
+       "closed": null,
+       "group": "g"
       }
      ],
      "items": {
+      "<uuid:1>": "task:2",
+      "app:<id:1>": "task:2",
       "c1": "folder:3"
      },
      "now": "<time>"
@@ -1855,9 +2049,20 @@
        "name": "Week 2",
        "hidden": null,
        "closed": null
+      },
+      {
+       "id": "task:2",
+       "kind": "task",
+       "parent": null,
+       "name": "Pair, moved",
+       "hidden": null,
+       "closed": null,
+       "group": "g"
       }
      ],
      "items": {
+      "<uuid:1>": "task:2",
+      "app:<id:1>": "task:2",
       "c1": "folder:3",
       "c2": "folder:10"
      },
@@ -1936,9 +2141,20 @@
        "name": "Week 2",
        "hidden": null,
        "closed": null
+      },
+      {
+       "id": "task:2",
+       "kind": "task",
+       "parent": null,
+       "name": "Pair, moved",
+       "hidden": null,
+       "closed": null,
+       "group": "g"
       }
      ],
      "items": {
+      "<uuid:1>": "task:2",
+      "app:<id:1>": "task:2",
       "c1": "folder:3",
       "c2": "folder:10"
      },
@@ -2049,9 +2265,20 @@
        "name": "Week 2",
        "hidden": null,
        "closed": null
+      },
+      {
+       "id": "task:2",
+       "kind": "task",
+       "parent": null,
+       "name": "Pair, moved",
+       "hidden": null,
+       "closed": null,
+       "group": "g"
       }
      ],
      "items": {
+      "<uuid:1>": "task:2",
+      "app:<id:1>": "task:2",
       "c1": "folder:3",
       "c2": "folder:10"
      },
@@ -2156,9 +2383,20 @@
        "name": "Week 2",
        "hidden": null,
        "closed": null
+      },
+      {
+       "id": "task:2",
+       "kind": "task",
+       "parent": null,
+       "name": "Pair, moved",
+       "hidden": null,
+       "closed": null,
+       "group": "g"
       }
      ],
      "items": {
+      "<uuid:1>": "task:2",
+      "app:<id:1>": "task:2",
       "c1": "folder:3",
       "c2": "folder:10"
      },
@@ -2238,9 +2476,20 @@
        "name": "Week 2",
        "hidden": null,
        "closed": null
+      },
+      {
+       "id": "task:2",
+       "kind": "task",
+       "parent": null,
+       "name": "Pair, moved",
+       "hidden": null,
+       "closed": null,
+       "group": "g"
       }
      ],
      "items": {
+      "<uuid:1>": "task:2",
+      "app:<id:1>": "task:2",
       "c1": "folder:3",
       "c2": "folder:10"
      },
@@ -2271,7 +2520,20 @@
     "status": 200,
     "type": "application/json",
     "body": {
-     "tasks": {},
+     "tasks": {
+      "g": {
+       "tasks": [
+        {
+         "id": 2,
+         "name": "Pair, moved"
+        }
+       ],
+       "tasked": {
+        "<uuid:1>": 2,
+        "app:<id:1>": 2
+       }
+      }
+     },
      "now": "<time>"
     }
    }
@@ -2354,9 +2616,20 @@
        "name": "Week 2",
        "hidden": null,
        "closed": null
+      },
+      {
+       "id": "task:2",
+       "kind": "task",
+       "parent": null,
+       "name": "Pair, moved",
+       "hidden": null,
+       "closed": null,
+       "group": "g"
       }
      ],
      "items": {
+      "<uuid:1>": "task:2",
+      "app:<id:1>": "task:2",
       "c1": "folder:3",
       "c2": "folder:10"
      },
@@ -2372,7 +2645,7 @@
     "body": {
      "said": [
       "Groups: each shares context within itself only. A group is no place in the list: its actors are filed wherever the user put them (`galaxia groups show <group>` says where).",
-      "- Lab work (g): 1 actor",
+      "- Lab work (g): 2 actors, 1 app window",
       "- Other: 0 actors",
       "- Own: 0 actors",
       "On their own, sharing context with no one:",
@@ -2383,8 +2656,8 @@
       {
        "name": "g",
        "title": "Lab work",
-       "actors": 1,
-       "apps": 0
+       "actors": 2,
+       "apps": 1
       },
       {
        "name": "Other",
@@ -2434,7 +2707,7 @@
     "status": 200,
     "type": "application/json",
     "body": {
-     "id": "<id:1>",
+     "id": "<id:2>",
      "app": "notepad",
      "gatherer": "g",
      "folder": "<work>",
@@ -2450,7 +2723,7 @@
     "status": 200,
     "type": "application/json",
     "body": {
-     "id": "<id:1>",
+     "id": "<id:2>",
      "app": "notepad",
      "gatherer": "g",
      "folder": "<work>",
@@ -2466,7 +2739,7 @@
     "status": 200,
     "type": "application/json",
     "body": {
-     "id": "<id:1>",
+     "id": "<id:2>",
      "app": "notepad",
      "gatherer": "g",
      "folder": "<work>",
@@ -2499,6 +2772,7 @@
        "instances": "many",
        "access": "task",
        "on_task": "join",
+       "exact_tool_names": false,
        "instructions": "",
        "agent": {
         "offered": false,
@@ -2627,6 +2901,7 @@
         "config": false,
         "manage_apps": false,
         "notifications": false,
+        "coordinate": false,
         "contributions": false
        },
        "origin": "http://127.0.0.1:<port:1>",
@@ -2644,6 +2919,7 @@
        "instances": "one",
        "access": "all",
        "on_task": "no",
+       "exact_tool_names": false,
        "instructions": "The user reads your replies in Chat, which draws their markdown -- and a ```mermaid block as the diagram it says: for a flowchart, a sequence of calls or a state machine, write Mermaid rather than drawing it in text. A ```html block it draws as a live page of its own (its scripts run, it may load from the internet, and its <html> says data-theme=\"light\" or \"dark\"): use one for a plot, a visualization or anything shown more easily in HTML than in text, and give it a <title> naming it in a few words: Chat lists it by that name under the conversation. To show HTML as code instead, write ```html source. Your turn's last message, after your last tool call, is your reply: Chat always shows it. To tell the user anything before then, while you still have tool calls to make, call chat_say with your words and their type, together with your next tool call, rather than writing them as a message: words written between tool calls may reach the user only as a short summary. Its type is persistent_message for what the user needs to know even if they didn't care how you did it or what you were doing at any point in time -- Chat always shows it -- or progress_update for what they would only want to know while waiting and watching you work -- Chat folds it once it is past.\n",
        "agent": {
         "offered": false,
@@ -2755,6 +3031,7 @@
         "config": false,
         "manage_apps": false,
         "notifications": true,
+        "coordinate": false,
         "contributions": true
        },
        "origin": "http://127.0.0.1:<port:2>",
@@ -2772,6 +3049,7 @@
        "instances": "per-folder",
        "access": "task",
        "on_task": "join",
+       "exact_tool_names": false,
        "instructions": "The executor runs commands and reads, writes and searches files on its machine, starting from its\nfolder: a relative path starts there, and any other path is reached too. What an agent may do there is its harness's to\ncheck (its permission mode: Claude Code's auto-mode check or the user's prompts, Codex's approvals and sandbox).",
        "agent": {
         "offered": false,
@@ -3363,6 +3641,7 @@
         "config": false,
         "manage_apps": false,
         "notifications": false,
+        "coordinate": false,
         "contributions": false
        },
        "origin": "http://127.0.0.1:<port:3>",
@@ -3380,6 +3659,7 @@
        "instances": "one",
        "access": "group",
        "on_task": "no",
+       "exact_tool_names": false,
        "instructions": "",
        "agent": {
         "offered": false,
@@ -3461,12 +3741,323 @@
         "config": false,
         "manage_apps": false,
         "notifications": false,
+        "coordinate": false,
         "contributions": false
        },
        "origin": "http://127.0.0.1:<port:4>",
        "folder": "<repo>/apps/file_activity",
        "opens_with_agent": false,
        "links_open": "window",
+       "first_party": true,
+       "failed": null
+      },
+      {
+       "name": "galaxia",
+       "label": "Galaxia",
+       "version": "<version>",
+       "description": "Galaxia's own tools: the apps you may use, the list of folders, tasks and actors, filing and saving actors",
+       "instances": "one",
+       "access": "all",
+       "on_task": "no",
+       "exact_tool_names": true,
+       "instructions": "actors_folders, actors_save, actors_unsave, actors_move, actors_folder and actors_alone arrange the list as\n`galaxia actors` does: they file actors in folders and save them, which changes nothing of what anyone shares. A\n`group`, actors_folder's `split` and actors_alone change who shares context with whom: use them only when the user\nasks you to.",
+       "agent": {
+        "offered": false,
+        "name": "{app} · {folder}"
+       },
+       "asked": {
+        "when": "<time>",
+        "pattern": "",
+        "otherwise": ""
+       },
+       "messages": [],
+       "mark": false,
+       "backend": {
+        "python": null,
+        "command": [
+         "python",
+         "-m",
+         "agent_tools.backend"
+        ]
+       },
+       "panel": null,
+       "compact": false,
+       "popups": [],
+       "tools": [
+        {
+         "name": "apps_list",
+         "description": "Every app installed in this platform: what each is, who may use its instances (the agents in its task, or every agent of the group), whether it can start with an agent of its own, and its tools' names.",
+         "input_schema": {
+          "type": "object"
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "apps_help",
+         "description": "An app's instructions, and each of its tools with what it takes.",
+         "input_schema": {
+          "type": "object",
+          "required": [
+           "app"
+          ],
+          "properties": {
+           "app": {
+            "type": "string",
+            "description": "The app's name, as apps_list gives it."
+           }
+          }
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "apps_mine",
+         "description": "The app instances you may use now: each one's app, id, name and folder, why you may use it (your task, your group), and who else is in that task.",
+         "input_schema": {
+          "type": "object"
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "apps_call",
+         "description": "Call a tool of an app you may use but were not given by name: one put in your task after you started. The same check as any app tool's: you must be able to use the instance.",
+         "input_schema": {
+          "type": "object",
+          "required": [
+           "app",
+           "tool"
+          ],
+          "properties": {
+           "app": {
+            "type": "string",
+            "description": "The app's name, as apps_list gives it."
+           },
+           "tool": {
+            "type": "string",
+            "description": "Its tool's name, as apps_help lists it."
+           },
+           "arguments": {
+            "type": "object",
+            "description": "The tool's arguments."
+           },
+           "instance": {
+            "type": "string",
+            "description": "Which instance, if you may use more than one (its id)."
+           }
+          }
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "platform_ls",
+         "description": "The platform's folders, tasks, actors and app instances, walked like a directory: what is in a folder or a task, with each actor's status and each app instance's id. Read only.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "path": {
+            "type": "string",
+            "description": "A folder's path from the list's top (`Work/Plots`; a coordinator agent's over a folder, from its folder down), `task:<id>`, or `/` for the top; none: where you are."
+           }
+          }
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "actors_folders",
+         "description": "The list's folders holding actors you reach, and what is in each: the folders under your root (a coordinator agent's over a folder: its folder's) as one tree, each with the actors in it you reach -- open or saved, the latest first, the closed counted, each with its group -- and the folders in it. JSON.",
+         "input_schema": {
+          "type": "object"
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "actors_save",
+         "description": "An actor saved for later, as the bookmark in the list saves one -- and put in a folder too, if you name one (a path, made if new), or at the top (`unfiled`). JSON: whether it is saved, and its folder.",
+         "input_schema": {
+          "type": "object",
+          "required": [
+           "ref"
+          ],
+          "properties": {
+           "ref": {
+            "type": "string",
+            "description": "The actor: its id or its name."
+           },
+           "folder": {
+            "type": "string",
+            "description": "A folder to put it in too: its path from your root (`Work/Plots`), made if new."
+           },
+           "unfiled": {
+            "type": "boolean",
+            "description": "true: put it at the top, in no folder (a coordinator agent's over a folder: its folder's)."
+           }
+          }
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "actors_unsave",
+         "description": "An actor no longer saved for later. JSON.",
+         "input_schema": {
+          "type": "object",
+          "required": [
+           "ref"
+          ],
+          "properties": {
+           "ref": {
+            "type": "string",
+            "description": "The actor: its id or its name."
+           }
+          }
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "actors_move",
+         "description": "Actors, of any groups, put in a folder (made if new), or at the top -- each staying in its group unless `group` is given, which also puts each in that group: it then shares context with that group's actors. `group` only when the user asks you to. JSON.",
+         "input_schema": {
+          "type": "object",
+          "required": [
+           "refs",
+           "folder"
+          ],
+          "properties": {
+           "refs": {
+            "type": "array",
+            "items": {
+             "type": "string"
+            },
+            "description": "The actors: their ids or names."
+           },
+           "folder": {
+            "type": "string",
+            "description": "The folder's path from your root, or `top`."
+           },
+           "group": {
+            "type": "string",
+            "description": "A group to put each in too (who shares context with whom)."
+           }
+          }
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "actors_folder",
+         "description": "A folder made (`new`), renamed (`rename`: to `to`), put in another folder or at the top (`move`: to `to`; with `group`, everything in it then put in that group), given a group of its own named after it (`split`: everything in it put there), or deleted (`delete`: what was in it moves up). A folder by its path from your root. `group` and `split` change who shares context with whom: only when the user asks you to. JSON: the list's folders after it.",
+         "input_schema": {
+          "type": "object",
+          "required": [
+           "do",
+           "name"
+          ],
+          "properties": {
+           "do": {
+            "type": "string",
+            "enum": [
+             "new",
+             "rename",
+             "move",
+             "split",
+             "delete"
+            ],
+            "description": "What to do."
+           },
+           "name": {
+            "type": "string",
+            "description": "The folder: its path (for `new`, the new folder's)."
+           },
+           "to": {
+            "type": "string",
+            "description": "rename: its new name; move: the other folder's path, or `top`."
+           },
+           "group": {
+            "type": "string",
+            "description": "move: everything in it then put in this group."
+           }
+          }
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "actors_alone",
+         "description": "An actor taken out of every group: it works on its own, sharing context with no one, staying where it is filed. Only when the user asks you to. JSON.",
+         "input_schema": {
+          "type": "object",
+          "required": [
+           "ref"
+          ],
+          "properties": {
+           "ref": {
+            "type": "string",
+            "description": "The actor: its id or its name."
+           }
+          }
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        }
+       ],
+       "events": [],
+       "pollers": [],
+       "handles": [],
+       "links": [],
+       "replaces": [],
+       "folded": "",
+       "schedules": [],
+       "settings": [],
+       "slot": "panel",
+       "commands": [],
+       "menus": [],
+       "badges": [],
+       "status": [],
+       "capabilities": {
+        "native_view": false,
+        "reads": [],
+        "files": false,
+        "commands": false,
+        "message_agents": false,
+        "transcript": false,
+        "edit_guard": false,
+        "docs": false,
+        "actors": false,
+        "notify": false,
+        "message_actors": false,
+        "context": false,
+        "chat": false,
+        "home": false,
+        "organize": false,
+        "regroup": false,
+        "layout": false,
+        "config": false,
+        "manage_apps": false,
+        "notifications": false,
+        "coordinate": true,
+        "contributions": false
+       },
+       "origin": "http://127.0.0.1:<port:5>",
+       "folder": "<repo>/apps/galaxia",
+       "opens_with_agent": false,
+       "links_open": "here",
        "first_party": true,
        "failed": null
       },
@@ -3478,6 +4069,7 @@
        "instances": "one",
        "access": "task",
        "on_task": "join",
+       "exact_tool_names": false,
        "instructions": "",
        "agent": {
         "offered": false,
@@ -3532,9 +4124,10 @@
         "config": false,
         "manage_apps": false,
         "notifications": true,
+        "coordinate": false,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:5>",
+       "origin": "http://127.0.0.1:<port:6>",
        "folder": "<repo>/apps/groups",
        "opens_with_agent": false,
        "links_open": "here",
@@ -3549,6 +4142,7 @@
        "instances": "one",
        "access": "task",
        "on_task": "join",
+       "exact_tool_names": false,
        "instructions": "",
        "agent": {
         "offered": false,
@@ -3603,9 +4197,10 @@
         "config": false,
         "manage_apps": false,
         "notifications": true,
+        "coordinate": false,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:6>",
+       "origin": "http://127.0.0.1:<port:7>",
        "folder": "<repo>/apps/launcher",
        "opens_with_agent": false,
        "links_open": "here",
@@ -3620,6 +4215,7 @@
        "instances": "one",
        "access": "task",
        "on_task": "join",
+       "exact_tool_names": false,
        "instructions": "",
        "agent": {
         "offered": false,
@@ -3677,9 +4273,10 @@
         "config": false,
         "manage_apps": false,
         "notifications": true,
+        "coordinate": false,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:7>",
+       "origin": "http://127.0.0.1:<port:8>",
        "folder": "<repo>/apps/monitor",
        "opens_with_agent": false,
        "links_open": "here",
@@ -3694,6 +4291,7 @@
        "instances": "per-folder",
        "access": "task",
        "on_task": "join",
+       "exact_tool_names": false,
        "instructions": "Notepad is a notepad the user sees beside your conversation. notepad_add keeps a note there (the user sees\nit at once); notepad_picked says which note the user has picked in it.",
        "agent": {
         "offered": false,
@@ -3831,9 +4429,10 @@
         "config": false,
         "manage_apps": false,
         "notifications": false,
+        "coordinate": false,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:8>",
+       "origin": "http://127.0.0.1:<port:9>",
        "folder": "<apps>/notepad",
        "opens_with_agent": false,
        "links_open": "here",
@@ -3848,6 +4447,7 @@
        "instances": "one",
        "access": "task",
        "on_task": "no",
+       "exact_tool_names": false,
        "instructions": "",
        "agent": {
         "offered": false,
@@ -3921,9 +4521,10 @@
         "config": false,
         "manage_apps": false,
         "notifications": true,
+        "coordinate": false,
         "contributions": true
        },
-       "origin": "http://127.0.0.1:<port:9>",
+       "origin": "http://127.0.0.1:<port:10>",
        "folder": "<repo>/apps/notifications",
        "opens_with_agent": false,
        "links_open": "here",
@@ -3938,6 +4539,7 @@
        "instances": "many",
        "access": "task",
        "on_task": "join",
+       "exact_tool_names": false,
        "instructions": "Scribe is a writing desk the user sees beside your conversation. scribe_write keeps a line there (the user\nsees it at once). A file ending in .scribe is the desk's: change it with scribe_write, not your own edit tools.",
        "agent": {
         "offered": true,
@@ -4045,9 +4647,10 @@
         "config": false,
         "manage_apps": false,
         "notifications": false,
+        "coordinate": false,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:10>",
+       "origin": "http://127.0.0.1:<port:11>",
        "folder": "<apps>/scribe",
        "opens_with_agent": true,
        "links_open": "here",
@@ -4062,6 +4665,7 @@
        "instances": "one",
        "access": "group",
        "on_task": "no",
+       "exact_tool_names": false,
        "instructions": "",
        "agent": {
         "offered": false,
@@ -4151,9 +4755,10 @@
         "config": true,
         "manage_apps": true,
         "notifications": true,
+        "coordinate": false,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:11>",
+       "origin": "http://127.0.0.1:<port:12>",
        "folder": "<repo>/apps/settings",
        "opens_with_agent": false,
        "links_open": "window",
@@ -4168,6 +4773,7 @@
        "instances": "many",
        "access": "group",
        "on_task": "folder",
+       "exact_tool_names": false,
        "instructions": "Shelf shows the user a folder's files. shelf_show points them at a file, at a line.",
        "agent": {
         "offered": false,
@@ -4265,9 +4871,10 @@
         "config": false,
         "manage_apps": false,
         "notifications": false,
+        "coordinate": false,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:12>",
+       "origin": "http://127.0.0.1:<port:13>",
        "folder": "<apps>/shelf",
        "opens_with_agent": false,
        "links_open": "window",
@@ -4282,6 +4889,7 @@
        "instances": "one",
        "access": "task",
        "on_task": "join",
+       "exact_tool_names": false,
        "instructions": "",
        "agent": {
         "offered": false,
@@ -4340,9 +4948,10 @@
         "config": false,
         "manage_apps": false,
         "notifications": true,
+        "coordinate": false,
         "contributions": true
        },
-       "origin": "http://127.0.0.1:<port:13>",
+       "origin": "http://127.0.0.1:<port:14>",
        "folder": "<repo>/apps/sidebar",
        "opens_with_agent": false,
        "links_open": "here",
@@ -4354,6 +4963,18 @@
      "instances": [
       {
        "id": "<id:1>",
+       "app": "executor",
+       "gatherer": "g",
+       "folder": "<work>",
+       "title": "work",
+       "data": {
+        "folders": []
+       },
+       "name": "",
+       "agent": "<uuid:1>"
+      },
+      {
+       "id": "<id:2>",
        "app": "notepad",
        "gatherer": "g",
        "folder": "<work>",
@@ -4364,19 +4985,28 @@
      ],
      "attached": {
       "<id:1>": [
+       "<uuid:1>"
+      ],
+      "<id:2>": [
        "c1"
       ]
      },
      "tasks": {
       "tasks": [
        {
-        "id": 3,
+        "id": 2,
+        "name": "Pair, moved"
+       },
+       {
+        "id": 4,
         "name": ""
        }
       ],
       "tasked": {
-       "c1": 3,
-       "app:<id:1>": 3
+       "<uuid:1>": 2,
+       "app:<id:1>": 2,
+       "c1": 4,
+       "app:<id:2>": 4
       }
      },
      "now": "<time>"
@@ -4415,7 +5045,7 @@
     "status": 404,
     "type": "application/json",
     "body": {
-     "error": "<id:2>: no such instance in g"
+     "error": "<id:3>: no such instance in g"
     }
    }
   ]
@@ -4427,7 +5057,7 @@
     "status": 200,
     "type": "application/json",
     "body": {
-     "session_id": "<uuid:1>",
+     "session_id": "<uuid:2>",
      "gatherer": "g",
      "harness": "codex",
      "cwd": "<work>",
@@ -4457,11 +5087,10 @@
    }
   ],
   [
-   "POST /api/actors/folders",
+   "galaxia actors folders",
    {
     "status": 200,
-    "type": "application/json",
-    "body": {
+    "answer": {
      "folders": [
       {
        "name": "g",
@@ -4544,9 +5173,9 @@
       {
        "saved": false,
        "folder": null,
-       "id": "<uuid:1>",
-       "channel": "<uuid:1>",
-       "link": "ag://actors/<uuid:1>",
+       "id": "<uuid:2>",
+       "channel": "<uuid:2>",
+       "link": "ag://actors/<uuid:2>",
        "name": null,
        "status": "idle",
        "harness": "codex",
@@ -4557,141 +5186,69 @@
        "you": true,
        "gatherer_agent": false,
        "group": "g"
+      },
+      {
+       "saved": false,
+       "folder": null,
+       "id": "<uuid:1>",
+       "channel": "<uuid:1>",
+       "link": "ag://actors/<uuid:1>",
+       "name": null,
+       "status": "idle",
+       "harness": "codex",
+       "cwd": "<work>",
+       "asked": null,
+       "recap": null,
+       "last": "<time>",
+       "you": false,
+       "gatherer_agent": false,
+       "group": "g"
       }
      ],
      "closed": 0,
      "gatherer": "g"
-    }
+    },
+    "isError": false
    }
   ],
   [
-   "POST /api/actors/folder",
+   "galaxia actors folder",
    {
-    "status": 400,
-    "type": "application/json",
-    "body": {
-     "error": "which folder? Give its path, as `galaxia actors folders` lists it"
-    }
+    "status": 200,
+    "answer": "which folder? Give its path, as `galaxia actors folders` lists it",
+    "isError": true
    }
   ],
   [
-   "POST /api/actors/move",
+   "galaxia actors move",
    {
-    "status": 400,
-    "type": "application/json",
-    "body": {
-     "error": "which actors? Name one or more"
-    }
+    "status": 200,
+    "answer": "which actors? Name one or more",
+    "isError": true
    }
   ],
   [
-   "POST /api/actors/save",
+   "galaxia actors save",
    {
-    "status": 400,
-    "type": "application/json",
-    "body": {
-     "error": "which actor? Give its id (`galaxia actors` lists them), or `coordinator` for the coordinator agent over you"
-    }
+    "status": 200,
+    "answer": "which actor? Give its id (`galaxia actors` lists them), or `coordinator` for the coordinator agent over you",
+    "isError": true
    }
   ],
   [
    "no such op",
    {
-    "status": 400,
-    "type": "application/json",
-    "body": {
-     "error": "no `galaxia actors nope` here: the platform answers its list's folders' (folders, folder, move, save, unsave, alone); the rest the agent service does"
-    }
+    "status": 200,
+    "answer": "actors_nope: no such tool of the apps installed (beacon, chat, galaxia, notepad, scribe, shelf)",
+    "isError": true
    }
   ],
   [
    "not started here",
    {
     "status": 200,
-    "type": "application/json",
-    "body": {
-     "folders": [
-      {
-       "name": "g",
-       "path": "g",
-       "actors": [],
-       "closed": 0,
-       "folders": [],
-       "shut": false
-      },
-      {
-       "name": "a",
-       "path": "a",
-       "actors": [],
-       "closed": 0,
-       "folders": [
-        {
-         "name": "b",
-         "path": "a/b",
-         "actors": [],
-         "closed": 0,
-         "folders": [],
-         "shut": false
-        }
-       ],
-       "shut": false
-      },
-      {
-       "name": "Drafts",
-       "path": "Drafts",
-       "actors": [],
-       "closed": 0,
-       "folders": [
-        {
-         "name": "Week 2",
-         "path": "Drafts/Week 2",
-         "actors": [],
-         "closed": 0,
-         "folders": [],
-         "shut": false
-        }
-       ],
-       "shut": false
-      },
-      {
-       "name": "Plots",
-       "path": "Plots",
-       "actors": [
-        {
-         "saved": false,
-         "folder": "Plots",
-         "id": "c1",
-         "channel": "c1",
-         "link": "ag://actors/c1",
-         "name": null,
-         "status": "idle",
-         "harness": "codex",
-         "cwd": null,
-         "asked": "Spawn one subagent with your agent tool to run `echo hi` and report back; wait for it, then reply 'done'.",
-         "recap": null,
-         "last": "<time>",
-         "you": true,
-         "gatherer_agent": false,
-         "group": "self:c1"
-        }
-       ],
-       "closed": 0,
-       "folders": [],
-       "shut": false
-      },
-      {
-       "name": "Shelf",
-       "path": "Shelf",
-       "actors": [],
-       "closed": 0,
-       "folders": [],
-       "shut": false
-      }
-     ],
-     "actors": [],
-     "closed": 0,
-     "gatherer": "self:c1"
-    }
+    "answer": "c1: not an actor this platform runs",
+    "isError": true
    }
   ],
   [
@@ -4703,7 +5260,7 @@
      "content": [
       {
        "type": "text",
-       "text": "/\n  g/ -- folder\n  a/ -- folder\n  Drafts/ -- folder\n  Shelf/ -- folder\n  Side/ -- folder · 1 item(s) directly in it\n  task:4 \"\" -- task · 1 actor(s), 1 app(s) · your task\nA folder: platform_ls <its path>. A task: platform_ls task:<id>. The top: platform_ls /."
+       "text": "/\n  g/ -- folder\n  a/ -- folder\n  Drafts/ -- folder\n  Shelf/ -- folder\n  Side/ -- folder · 1 item(s) directly in it\n  task:2 \"Pair, moved\" -- task · 1 actor(s), 1 app(s)\n  task:5 \"\" -- task · 1 actor(s), 1 app(s) · your task\nA folder: platform_ls <its path>. A task: platform_ls task:<id>. The top: platform_ls /."
       }
      ],
      "isError": false
@@ -4719,7 +5276,7 @@
      "content": [
       {
        "type": "text",
-       "text": "/\n  g/ -- folder\n  a/ -- folder\n  Drafts/ -- folder\n  Shelf/ -- folder\n  Side/ -- folder · 1 item(s) directly in it\n  task:4 \"\" -- task · 1 actor(s), 1 app(s) · your task\nA folder: platform_ls <its path>. A task: platform_ls task:<id>. The top: platform_ls /."
+       "text": "/\n  g/ -- folder\n  a/ -- folder\n  Drafts/ -- folder\n  Shelf/ -- folder\n  Side/ -- folder · 1 item(s) directly in it\n  task:2 \"Pair, moved\" -- task · 1 actor(s), 1 app(s)\n  task:5 \"\" -- task · 1 actor(s), 1 app(s) · your task\nA folder: platform_ls <its path>. A task: platform_ls task:<id>. The top: platform_ls /."
       }
      ],
      "isError": false
@@ -4834,7 +5391,16 @@
        "closed": null
       },
       {
-       "id": "task:4",
+       "id": "task:2",
+       "kind": "task",
+       "parent": null,
+       "name": "Pair, moved",
+       "hidden": null,
+       "closed": null,
+       "group": "g"
+      },
+      {
+       "id": "task:5",
        "kind": "task",
        "parent": null,
        "name": "",
@@ -4844,11 +5410,13 @@
       }
      ],
      "items": {
+      "<uuid:1>": "task:2",
+      "app:<id:1>": "task:2",
       "c2": "folder:10",
       "c1": "folder:3",
-      "app:<id:1>": "folder:3",
-      "<uuid:1>": "task:4",
-      "app:<id:3>": "task:4"
+      "app:<id:2>": "folder:3",
+      "<uuid:2>": "task:5",
+      "app:<id:4>": "task:5"
      },
      "now": "<time>"
     }
@@ -4936,7 +5504,16 @@
        "closed": null
       },
       {
-       "id": "task:4",
+       "id": "task:2",
+       "kind": "task",
+       "parent": null,
+       "name": "Pair, moved",
+       "hidden": null,
+       "closed": null,
+       "group": "g"
+      },
+      {
+       "id": "task:5",
        "kind": "task",
        "parent": null,
        "name": "",
@@ -4946,11 +5523,13 @@
       }
      ],
      "items": {
+      "<uuid:1>": "task:2",
+      "app:<id:1>": "task:2",
       "c2": "folder:10",
       "c1": "folder:3",
-      "app:<id:1>": "folder:3",
-      "<uuid:1>": "task:4",
-      "app:<id:3>": "task:4"
+      "app:<id:2>": "folder:3",
+      "<uuid:2>": "task:5",
+      "app:<id:4>": "task:5"
      },
      "now": "<time>"
     }
@@ -5042,7 +5621,16 @@
        "closed": null
       },
       {
-       "id": "task:4",
+       "id": "task:2",
+       "kind": "task",
+       "parent": null,
+       "name": "Pair, moved",
+       "hidden": null,
+       "closed": null,
+       "group": "g"
+      },
+      {
+       "id": "task:5",
        "kind": "task",
        "parent": null,
        "name": "",
@@ -5052,11 +5640,13 @@
       }
      ],
      "items": {
+      "<uuid:1>": "task:2",
+      "app:<id:1>": "task:2",
       "c2": "folder:10",
       "c1": "folder:3",
-      "app:<id:1>": "folder:3",
-      "<uuid:1>": "task:4",
-      "app:<id:3>": "task:4"
+      "app:<id:2>": "folder:3",
+      "<uuid:2>": "task:5",
+      "app:<id:4>": "task:5"
      },
      "now": "<time>"
     }
@@ -5148,7 +5738,16 @@
        "closed": null
       },
       {
-       "id": "task:4",
+       "id": "task:2",
+       "kind": "task",
+       "parent": null,
+       "name": "Pair, moved",
+       "hidden": null,
+       "closed": null,
+       "group": "g"
+      },
+      {
+       "id": "task:5",
        "kind": "task",
        "parent": null,
        "name": "",
@@ -5158,11 +5757,13 @@
       }
      ],
      "items": {
+      "<uuid:1>": "task:2",
+      "app:<id:1>": "task:2",
       "c2": "folder:10",
       "c1": "folder:3",
-      "app:<id:1>": "folder:3",
-      "<uuid:1>": "task:4",
-      "app:<id:3>": "task:4"
+      "app:<id:2>": "folder:3",
+      "<uuid:2>": "task:5",
+      "app:<id:4>": "task:5"
      },
      "now": "<time>"
     }
@@ -5253,7 +5854,16 @@
        "closed": null
       },
       {
-       "id": "task:4",
+       "id": "task:2",
+       "kind": "task",
+       "parent": null,
+       "name": "Pair, moved",
+       "hidden": null,
+       "closed": null,
+       "group": "g"
+      },
+      {
+       "id": "task:5",
        "kind": "task",
        "parent": null,
        "name": "",
@@ -5263,11 +5873,13 @@
       }
      ],
      "items": {
+      "<uuid:1>": "task:2",
+      "app:<id:1>": "task:2",
       "c2": "folder:10",
       "c1": "folder:3",
-      "app:<id:1>": "folder:3",
-      "<uuid:1>": "task:4",
-      "app:<id:3>": "task:4"
+      "app:<id:2>": "folder:3",
+      "<uuid:2>": "task:5",
+      "app:<id:4>": "task:5"
      },
      "now": "<time>"
     }
@@ -5318,7 +5930,7 @@
     ],
     [
      "g",
-     2
+     3
     ],
     [
      "self:c1",
@@ -5410,7 +6022,16 @@
        "closed": null
       },
       {
-       "id": "task:4",
+       "id": "task:2",
+       "kind": "task",
+       "parent": null,
+       "name": "Pair, moved",
+       "hidden": null,
+       "closed": null,
+       "group": "g"
+      },
+      {
+       "id": "task:5",
        "kind": "task",
        "parent": null,
        "name": "",
@@ -5420,11 +6041,13 @@
       }
      ],
      "items": {
+      "<uuid:1>": "task:2",
+      "app:<id:1>": "task:2",
       "c2": "folder:10",
       "c1": "folder:3",
-      "app:<id:1>": "folder:3",
-      "<uuid:1>": "task:4",
-      "app:<id:3>": "task:4"
+      "app:<id:2>": "folder:3",
+      "<uuid:2>": "task:5",
+      "app:<id:4>": "task:5"
      },
      "now": "<time>"
     }
@@ -5520,7 +6143,16 @@
        "closed": null
       },
       {
-       "id": "task:4",
+       "id": "task:2",
+       "kind": "task",
+       "parent": null,
+       "name": "Pair, moved",
+       "hidden": null,
+       "closed": null,
+       "group": "g"
+      },
+      {
+       "id": "task:5",
        "kind": "task",
        "parent": null,
        "name": "",
@@ -5530,11 +6162,13 @@
       }
      ],
      "items": {
+      "<uuid:1>": "task:2",
+      "app:<id:1>": "task:2",
       "c2": "folder:10",
       "c1": "folder:3",
-      "app:<id:1>": "folder:3",
-      "<uuid:1>": "task:4",
-      "app:<id:3>": "task:4"
+      "app:<id:2>": "folder:3",
+      "<uuid:2>": "task:5",
+      "app:<id:4>": "task:5"
      },
      "now": "<time>"
     }
@@ -5636,7 +6270,16 @@
        "closed": null
       },
       {
-       "id": "task:4",
+       "id": "task:2",
+       "kind": "task",
+       "parent": null,
+       "name": "Pair, moved",
+       "hidden": null,
+       "closed": null,
+       "group": "g"
+      },
+      {
+       "id": "task:5",
        "kind": "task",
        "parent": null,
        "name": "",
@@ -5646,10 +6289,12 @@
       }
      ],
      "items": {
+      "<uuid:1>": "task:2",
+      "app:<id:1>": "task:2",
       "c2": "folder:10",
-      "app:<id:1>": "folder:3",
-      "<uuid:1>": "task:4",
-      "app:<id:3>": "task:4",
+      "app:<id:2>": "folder:3",
+      "<uuid:2>": "task:5",
+      "app:<id:4>": "task:5",
       "c1": "folder:12"
      },
      "now": "<time>"
@@ -5777,7 +6422,16 @@
        "closed": null
       },
       {
-       "id": "task:4",
+       "id": "task:2",
+       "kind": "task",
+       "parent": null,
+       "name": "Pair, moved",
+       "hidden": null,
+       "closed": null,
+       "group": "g"
+      },
+      {
+       "id": "task:5",
        "kind": "task",
        "parent": null,
        "name": "",
@@ -5787,10 +6441,12 @@
       }
      ],
      "items": {
+      "<uuid:1>": "task:2",
+      "app:<id:1>": "task:2",
       "c2": "folder:10",
-      "app:<id:1>": "folder:3",
-      "<uuid:1>": "task:4",
-      "app:<id:3>": "task:4",
+      "app:<id:2>": "folder:3",
+      "<uuid:2>": "task:5",
+      "app:<id:4>": "task:5",
       "c1": "folder:12"
      },
      "now": "<time>"
@@ -5935,7 +6591,16 @@
        "closed": null
       },
       {
-       "id": "task:4",
+       "id": "task:2",
+       "kind": "task",
+       "parent": null,
+       "name": "Pair, moved",
+       "hidden": null,
+       "closed": null,
+       "group": "g"
+      },
+      {
+       "id": "task:5",
        "kind": "task",
        "parent": null,
        "name": "",
@@ -5945,10 +6610,12 @@
       }
      ],
      "items": {
+      "<uuid:1>": "task:2",
+      "app:<id:1>": "task:2",
       "c2": "folder:10",
-      "app:<id:1>": "folder:3",
-      "<uuid:1>": "task:4",
-      "app:<id:3>": "task:4",
+      "app:<id:2>": "folder:3",
+      "<uuid:2>": "task:5",
+      "app:<id:4>": "task:5",
       "c1": "folder:12"
      },
      "now": "<time>"
@@ -6065,7 +6732,16 @@
        "closed": null
       },
       {
-       "id": "task:4",
+       "id": "task:2",
+       "kind": "task",
+       "parent": null,
+       "name": "Pair, moved",
+       "hidden": null,
+       "closed": null,
+       "group": "g"
+      },
+      {
+       "id": "task:5",
        "kind": "task",
        "parent": null,
        "name": "",
@@ -6075,10 +6751,12 @@
       }
      ],
      "items": {
+      "<uuid:1>": "task:2",
+      "app:<id:1>": "task:2",
       "c2": "folder:10",
-      "app:<id:1>": "folder:3",
-      "<uuid:1>": "task:4",
-      "app:<id:3>": "task:4",
+      "app:<id:2>": "folder:3",
+      "<uuid:2>": "task:5",
+      "app:<id:4>": "task:5",
       "c1": "folder:12"
      },
      "now": "<time>"
@@ -6190,7 +6868,16 @@
        "closed": null
       },
       {
-       "id": "task:4",
+       "id": "task:2",
+       "kind": "task",
+       "parent": null,
+       "name": "Pair, moved",
+       "hidden": null,
+       "closed": null,
+       "group": "g"
+      },
+      {
+       "id": "task:5",
        "kind": "task",
        "parent": null,
        "name": "",
@@ -6200,9 +6887,11 @@
       }
      ],
      "items": {
-      "app:<id:1>": "folder:3",
-      "<uuid:1>": "task:4",
-      "app:<id:3>": "task:4",
+      "<uuid:1>": "task:2",
+      "app:<id:1>": "task:2",
+      "app:<id:2>": "folder:3",
+      "<uuid:2>": "task:5",
+      "app:<id:4>": "task:5",
       "c1": "folder:12",
       "c2": "folder:13"
      },
@@ -6309,7 +6998,16 @@
        "closed": null
       },
       {
-       "id": "task:4",
+       "id": "task:2",
+       "kind": "task",
+       "parent": null,
+       "name": "Pair, moved",
+       "hidden": null,
+       "closed": null,
+       "group": "g"
+      },
+      {
+       "id": "task:5",
        "kind": "task",
        "parent": null,
        "name": "",
@@ -6319,9 +7017,11 @@
       }
      ],
      "items": {
-      "app:<id:1>": "folder:3",
-      "<uuid:1>": "task:4",
-      "app:<id:3>": "task:4",
+      "<uuid:1>": "task:2",
+      "app:<id:1>": "task:2",
+      "app:<id:2>": "folder:3",
+      "<uuid:2>": "task:5",
+      "app:<id:4>": "task:5",
       "c1": "folder:12",
       "c2": "folder:13"
      },

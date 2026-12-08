@@ -21,7 +21,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { MANIFEST_FILE as FILE, tooNew, type Manifest } from "@galaxia/protocol";
+import { MANIFEST_FILE as FILE, tooNew, toolName, type Manifest } from "@galaxia/protocol";
 import { firstParty, loadManifest } from "@galaxia/protocol/node";
 import type { Found, FoundChanges, InstalledApps } from "../interfaces/installer.ts";
 
@@ -43,6 +43,44 @@ function isDir(p: string): boolean {
   }
 }
 
+/** (1.14) The apps found whose tools are named as written (`exact_tool_names`) and may not be, each with why: one not
+ * first party (installing refuses it too), and one a name of whose is one of the platform's own tools (`core`:
+ * galaxia_exec, the agent calls), another app's tool's as agents see it, or starts with another app's name and _ (which
+ * agents' calls of that app's tools would reach). [name, why]. */
+export function exactNamesRefused(
+  apps: ReadonlyMap<string, Manifest>,
+  firstParty: (m: Manifest) => boolean,
+  core: readonly string[],
+): [string, string][] {
+  const out: [string, string][] = [];
+  const named = new Map<string, string>(); // a tool's name as agents see it -> its app's label
+  for (const m of apps.values())
+    if (!m.exact_tool_names) for (const t of m.tools) named.set(toolName(m.name, t.name), m.label);
+  const exact = [...apps.values()].filter((m) => m.exact_tool_names);
+  for (const m of exact) {
+    if (!firstParty(m)) {
+      out.push([
+        m.name,
+        `${m.label} names its tools as written (exact_tool_names), which only an app that comes with Galaxia may`,
+      ]);
+      continue;
+    }
+    const clash = m.tools
+      .map((t) => {
+        if (core.includes(t.name)) return `${t.name} is one of the platform's own tools`;
+        if (named.has(t.name)) return `${t.name} is ${named.get(t.name)}'s tool`;
+        const other = exact.find((x) => x !== m && x.tools.some((y) => y.name === t.name));
+        if (other !== undefined) return `${t.name} is ${other.label}'s tool too`;
+        const prefix = [...apps.keys()].find((a) => a !== m.name && t.name.startsWith(`${a}_`));
+        if (prefix !== undefined) return `${t.name} starts with the app ${prefix}'s name, whose tools agents call so`;
+        return null;
+      })
+      .find((why) => why !== null);
+    if (clash) out.push([m.name, `${m.label} names its tools as written, and ${clash}`]);
+  }
+  return out;
+}
+
 export class Finding implements InstalledApps {
   readonly home: string;
   readonly shipped: string;
@@ -52,10 +90,19 @@ export class Finding implements InstalledApps {
   private foundOnce = false;
   private followers = new Set<(changed: FoundChanges) => void>();
 
-  constructor(home: string, shipped: string, env: NodeJS.ProcessEnv = process.env) {
+  /** (1.14) the platform's own tools' names (galaxia_exec, the agent calls): no app's tool named as written has one */
+  private coreTools: () => readonly string[];
+
+  constructor(
+    home: string,
+    shipped: string,
+    env: NodeJS.ProcessEnv = process.env,
+    coreTools: () => readonly string[] = () => [],
+  ) {
     this.home = home;
     this.shipped = shipped;
     this.env = env;
+    this.coreTools = coreTools;
   }
 
   appsDir(): string {
@@ -173,6 +220,10 @@ export class Finding implements InstalledApps {
         continue;
       }
       held.set(m.slot, name);
+    }
+    for (const [name, why] of exactNamesRefused(apps, (m) => this.firstParty(m), this.coreTools())) {
+      broken.set((apps.get(name) as Manifest).folder as string, why);
+      apps.delete(name);
     }
     return { apps, broken };
   }

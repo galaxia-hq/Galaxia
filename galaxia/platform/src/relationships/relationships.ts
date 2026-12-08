@@ -10,7 +10,8 @@
 //     tree.make, rename, move, task, remove, close, reopen,        the list's tree, by node ("folder:<n>",
 //          hide, set_group, regroup                                "task:<n>"; tree/calls.ts)
 //     POST /api/tasks                                              a group's tasks, by a body {gatherer, do, ...}
-//     POST /api/actors/<op>                                        `galaxia actors`' folders (actors.ts)
+//     actors.answer, treeText                                      `galaxia actors`' folders, platform_ls (actors.ts):
+//                                                                  the galaxia app's, asked for an agent (step 37.2)
 //     POST /api/groups/manage                                      `galaxia groups` (manage.ts)
 //     application.*                                                the agent layer's asking (application.ts)
 //
@@ -582,12 +583,6 @@ export class Relationships implements Offered {
       "POST",
       "/api/groups/manage",
       route((body) => this.manage.answer(body)),
-      PART,
-    );
-    routes.add(
-      "POST",
-      "/api/actors/{op:path}",
-      route((body, req) => this.actors.answer(textOf(body.actor), req.params.op, body)),
       PART,
     );
     this.application.register(callbacks);

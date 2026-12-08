@@ -1,0 +1,103 @@
+// (1.14, DESIGN.md step 37.2) The system capability `coordinate`: what an app answering agents' own tools -- the galaxia
+// app (apps/galaxia): apps_list, apps_help, apps_mine, apps_call, platform_ls, and `galaxia actors`' list operations --
+// asks the platform for the agent whose call it answers. That agent is the one whose tool call the gateway handed the
+// app with the id `call` (agents/tools.ts's `forCall`), while that call is answered: never one the app names, nor one
+// whose call is over. Who may use what, whom an agent reaches and names, and the list's folders stay the platform's
+// (relationships/'): the app reads them here and says them in its tools' words.
+//
+//     agents.told      the apps agents are told of, as listed, and those this agent is given by name (tools.ts's `told`)
+//     access.usable    the instances it may use now, why, and who else is in each one's task (`usableOf`)
+//     tools.call_as    a tool called as it would call it itself: routed and checked as its own (`callAs`) -- never
+//                      galaxia_exec, nor a tool of the asking app's own
+//     tree.ls          one place of the list as it sees it (relationships/commands/ls.ts: platform_ls, `galaxia tasks`)
+//     actors.list_op   one of `galaxia actors`' list operations as it asks it (commands/actors.ts's `answer`)
+import type { AgentTools } from "./tools.ts";
+import { AG_TOOL_NAMES } from "./told.ts";
+import { actorOf, type Row } from "../interfaces/agents.ts";
+import { AppError, type Answer, type CallContext } from "../interfaces/dispatch.ts";
+import { textOf } from "../shared/text.ts";
+
+/** The part that answers the `coordinate` calls (connections/dispatch/answered_by.ts). */
+export const FOR_APPS = "for_apps";
+
+/** The platform's own tools' names, which no app's tool named as written may have (installer/finding.ts): its own
+ * (galaxia_exec) and the agent calls (`agentCalls`: actors_send, ...). */
+export function coreToolNames(agentCalls: readonly string[]): string[] {
+  return [...AG_TOOL_NAMES, ...agentCalls];
+}
+
+/** The list operations of `galaxia actors` an app may ask for its agent (commands/actors.ts's OWN and `folders`). */
+export const LIST_OPS = ["folders", "folder", "move", "save", "unsave", "alone"];
+
+/** What the coordinate calls ask of the rest of the platform. */
+export interface ForAppsParts {
+  tools: AgentTools;
+  /** one place of the list, as the actor sees it (platform_ls) */
+  treeText(actor: string, at: string): Promise<string>;
+  /** one of `galaxia actors`' list operations, as the actor asks it */
+  listOp(actor: string, op: string, body: Row): Promise<Row>;
+}
+
+const isDict = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** The list's refusal (a ValueError's or a FolderError's) or the agent layer's, as the asking app's: its words. */
+function said<T>(work: () => Promise<T>): Promise<T> {
+  return work().catch((err: unknown) => {
+    const e = err as { name?: string; message?: string };
+    if (err instanceof AppError) throw err;
+    if (["ValueError", "FolderError", "RpcError", "Refused", "AgentAPIError"].includes(String(e?.name)))
+      throw new AppError(String(e.message ?? ""));
+    throw err;
+  });
+}
+
+/** The `coordinate` calls, answered for the gate: `actors` the list's own `galaxia actors` (relationships/'). */
+export function forApps(
+  tools: AgentTools,
+  actors: {
+    treeText(actor: string, at: string): Promise<string>;
+    answer(actor: string, op: string, body: Row): Promise<Row>;
+  },
+): Record<string, Answer> {
+  return new ForApps({
+    tools,
+    treeText: (actor, at) => actors.treeText(actor, at),
+    listOp: (actor, op, body) => actors.answer(actor, op, body),
+  }).answers();
+}
+
+export class ForApps {
+  private p: ForAppsParts;
+
+  constructor(parts: ForAppsParts) {
+    this.p = parts;
+  }
+
+  /** The agent whose call `args.call` names, of the calling app's own tools, being answered now. */
+  private row(c: CallContext, args: Record<string, unknown>): Row {
+    return this.p.tools.forCall(textOf(args.call), c.who.name);
+  }
+
+  answers(): Record<string, Answer> {
+    return {
+      "agents.told": (c, a) => this.p.tools.told(this.row(c, a)),
+      "access.usable": (c, a) => this.p.tools.usableOf(this.row(c, a)),
+      "tools.call_as": (c, a) => {
+        const row = this.row(c, a);
+        const given = isDict(a.args) ? a.args : {};
+        return this.p.tools.callAs(row, c.who.name, textOf(a.tool).trim(), given, c.signal);
+      },
+      "tree.ls": (c, a) => {
+        const row = this.row(c, a);
+        return said(() => this.p.treeText(actorOf(row), textOf(a.path)));
+      },
+      "actors.list_op": (c, a) => {
+        const row = this.row(c, a);
+        const op = textOf(a.op);
+        if (!LIST_OPS.includes(op))
+          throw new AppError(`${op || "(none)"}: not one of the list's operations (${LIST_OPS.join(", ")})`);
+        return said(() => this.p.listOp(actorOf(row), op, isDict(a.args) ? a.args : {}));
+      },
+    };
+  }
+}

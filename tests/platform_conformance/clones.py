@@ -99,7 +99,7 @@ def reads(d: Any, page: Any, agents: Any, rounds: int) -> Iterator[Read]:
             yield f"agent/{c}/platform_ls", "platform_ls", lambda c=c: d.post(
                 "/api/apps/agent/call", {"actor": c, "tool": "platform_ls", "args": {"path": ""}})
             yield f"agent/{c}/actors", "galaxia actors folders", \
-                lambda c=c: d.ask("POST", "/api/actors/folders", {"actor": c})[1]
+                lambda c=c: d.post("/api/apps/agent/call", {"actor": c, "tool": "actors_folders", "args": {}})
 
 
 class _Page:

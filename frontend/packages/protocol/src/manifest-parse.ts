@@ -118,6 +118,7 @@ export function parseManifest(data: unknown, folder: string | null = null, optio
       `"join": an app every agent ${access === "group" ? "of its group " : ""}may use (access "${access}") is in no ` +
         "task -- folder or no",
     );
+  const exact = r.flag(data, "exact_tool_names"); // (1.14) its tools named as written: first party alone
   const agentData = get(data, "agent", {});
   known(r, agentData, "agent.", keysOf(TOP.agent));
   if (has(agentData, "offered") && has(agentData, "start"))
@@ -160,7 +161,7 @@ export function parseManifest(data: unknown, folder: string | null = null, optio
       r.fail("tools_file", `${tfile}: a JSON list of tools, each {name, description, input_schema, handled_by}`);
     listed.push(...(got as Dict[]));
   }
-  const tools = listed.map((t, i) => readTool(r, name, i, t));
+  const tools = listed.map((t, i) => readTool(r, name, i, t, exact, access));
   const seen = new Set<string>();
   for (const [i, t] of tools.entries()) {
     if (seen.has(t.name)) r.fail(`tools[${i}].name`, `${strRepr(t.name)} twice`);
@@ -216,6 +217,7 @@ export function parseManifest(data: unknown, folder: string | null = null, optio
     instances,
     access,
     on_task: onTask,
+    exact_tool_names: exact,
     instructions,
     agent,
     asked,

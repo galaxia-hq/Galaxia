@@ -218,7 +218,7 @@ describe("an executor's tools (agents/tools.ts)", () => {
       ["book"],
     );
     assert.ok(!(await g.tools("g", ["c1"], true)).some((t) => t.name.startsWith("executor_")));
-    assert.ok(!g.appsList().includes("Executor") && !g.instructions().includes("Executor"));
+    assert.ok(!g.instructions().includes("Executor"));
     assert.ok(g.isMachine("executor_run") && !g.isMachine("executor_nope") && !g.isMachine("book_add"));
     assert.equal(
       text(await g.call(ROWS, "c1", "executor_run", { command: "ls", instance: "l1" })),

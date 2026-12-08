@@ -63,6 +63,8 @@ class PanelKitTest(unittest.TestCase):
         parts = dict(re.findall(r"\n  readonly (\w+): \{\n(.*?)\n  \};", system_dts, re.S))
         public = dict(re.findall(r"\n  readonly (\w+): \{\n(.*?)\n  \};", self.dts, re.S))
         for c in definition.SYSTEM.values():
+            if c.where == definition.BACKEND:
+                continue                   # (1.14: a backend's alone -- the coordinate calls -- no panel's to declare)
             part, what = c.name.split(".")
             with self.subTest(call=c.name):
                 self.assertRegex(parts.get(part, ""), rf"(?m)^\s+{camel(what)}\(")

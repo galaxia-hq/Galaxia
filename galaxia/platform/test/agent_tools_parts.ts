@@ -18,6 +18,9 @@ export const json = (v: unknown) => Buffer.from(JSON.stringify(v));
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 /** (1.13) Chat's manifest as Galaxia ships it: an app for every agent, its words how Chat shows an agent's replies, and
  * chat_say, a tool with no response. */
+export const GALAXIA_APP = parseManifest(
+  parseToml(fs.readFileSync(path.join(ROOT, "apps", "galaxia", "app.toml"), "utf8")) as Record<string, unknown>,
+);
 export const CHAT_APP = parseManifest(
   parseToml(fs.readFileSync(path.join(ROOT, "apps", "chat", "app.toml"), "utf8")) as Record<string, unknown>,
 );
@@ -70,6 +73,8 @@ export function parts(
     answers?: (op: string, args: Record<string, unknown>, signal?: AbortSignal) => unknown;
     /** (step 26) the leads, by session id: their rows marked `lead`, as relationships/ marks them */
     leads?: string[];
+    /** (1.14) what a test does while an app's call is being answered (its caller, its app): the call's id still held */
+    during?: (caller: Caller, app: string) => Promise<void>;
   } = {},
 ) {
   const calls: [string, string, string, Record<string, unknown>, Caller, boolean][] = [];
@@ -95,7 +100,7 @@ export function parts(
     link: async () => true,
   };
   const serving = new Serving(sp);
-  const firstParty = (m: Manifest) => m.name === "settings" || m.name === "chat";
+  const firstParty = (m: Manifest) => ["settings", "chat", "galaxia"].includes(m.name);
   const p: AgentToolsParts & { sessions(): Promise<Row[]> } = {
     ...sp, // (usable, shown: the tools' too)
     sessions: async () => o.rows ?? [], // (agent_routes.ts's)
@@ -104,6 +109,7 @@ export function parts(
     isExecutorTool: (name) => isExecutorTool(name, executorsOf(apps)),
     call: async (a, i, tool, args, caller, all): Promise<ToolResult> => {
       calls.push([a, i.id, tool, args, caller, all]);
+      if (o.during) await o.during(caller, a);
       return { content: [{ type: "text", text: `${a}_${tool} on ${i.id}` }], isError: false };
     },
     tasks: () => ({ tasks: [{ id: 1, name: "" }], tasked: { c1: 1, c2: 1, "app:b1": 1, c3: 2 } }),

@@ -130,6 +130,14 @@ class Session:
         self.seen.append([label, self.norm.value(value)])
         return value
 
+    def list_op(self, actor: Any, op: str, args: Optional[dict] = None, label: Optional[str] = None) -> Any:
+        """`galaxia actors <op>` of the list's folders as the command asks it since step 37.2 -- the galaxia app's
+        tool actors_<op>, called as `actor` through the platform (/api/apps/agent/call) -- said as {status, answer,
+        isError}: its answer's JSON read (its times and ids made plain as any body's are), else its words."""
+        path, body = "/api/apps/agent/call", {"actor": actor, "tool": f"actors_{op}", "args": args or {}}
+        status, got, _ = self.d.ask("POST", path, body, headers=self.carried(path, body))
+        return self.saw(label or f"galaxia actors {op}", {"status": status, **answered(got)})
+
     # -- the platform's own origin, and an app's
 
     def http(self, method: str, path: str, body: Any = None, headers: Optional[dict] = None,
@@ -320,6 +328,19 @@ def listed(text: str) -> str:
     """A place of the list as an agent reads it, each actor's status a placeholder: a stub's turns run on its own
     clock (its first message typed once its tools are listed, or after TOOLS_WAIT), not the platform's."""
     return _STATUS.sub(r"\1<status>\2", text)
+
+
+def answered(got: Any) -> dict:
+    """A tool's result ({content, isError}) as {answer, isError}: its text's JSON where it is JSON, else the text."""
+    if not isinstance(got, dict):
+        return {"answer": got, "isError": None}
+    texts = [str(c.get("text") or "") for c in got.get("content") or [] if isinstance(c, dict)]
+    said: Any = "".join(texts)
+    try:
+        said = json.loads(said)
+    except ValueError:
+        pass
+    return {"answer": said, "isError": bool(got.get("isError"))}
 
 
 def _bytes(body: bytes) -> Any:

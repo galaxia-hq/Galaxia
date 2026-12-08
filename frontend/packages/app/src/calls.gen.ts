@@ -9,8 +9,8 @@ import type { GalaxiaStream } from "@galaxia/protocol";
 
 export type JSONObject = Record<string, unknown>;
 
-/** Protocol 1.13: within a major version only additions. */
-export const PROTOCOL = "1.13";
+/** Protocol 1.14: within a major version only additions. */
+export const PROTOCOL = "1.14";
 /** The media type of a stream of frames (a request answered with Response.stream). */
 export const FRAMES = "application/vnd.galaxia.frames";
 /** The calls of the unbound object: the app's own, not one instance's. */
@@ -261,6 +261,18 @@ export interface GalaxiaCalls {
   readonly status: GalaxiaStatus;
 }
 
+/** The system tier's calls (`system.at(here)`), Galaxia's own apps' alone: `access.*`. */
+export interface SystemAccess {
+  /** (1.14) the app instances the agent of `call` may use now, each with why (its task, its group, it coordinates the group) and who else is in that task; the apps every agent of its group may use -> {coordinator, group_apps, instances: [{id, app, name, folder, shown, why, others}]} (capability `coordinate`) */
+  usable(call: string): Promise<JSONObject>;
+}
+
+/** The system tier's calls (`system.at(here)`), Galaxia's own apps' alone: `actors.*`. */
+export interface SystemActors {
+  /** (1.14) one of `galaxia actors`' list operations for the agent of `call` -- folders, folder, move, save, unsave, alone, with its arguments as the command gives them (ref, folder, unfiled, do, name, to, group, refs) -- what it may file, reach and name decided as for that agent -> its answer (capability `coordinate`) */
+  listOp(call: string, op: string, options?: { args?: JSONObject }): Promise<JSONObject>;
+}
+
 /** The system tier's calls (`system.at(here)`), Galaxia's own apps' alone: `agents.*`. */
 export interface SystemAgents {
   /** the user's own message to any agent of the home, as Chat sends it -> {channel, queued, terminal}: `cid` the send's id, which agents.view's turns tell the message it became by; a terminal it opens cols x rows, `fullscreen`; `group`, an agent's not started here. Refused while its message box can't take it (busy); `said` ({kind, fields, by_user}): the calling app's own message, kept as from it (its sender the app, set here), `note`: not typed, never waking it, kept as a note its next model call carries, once per `cid` (needs `said`) (capability `chat`) */
@@ -445,6 +457,8 @@ export interface SystemAgents {
       commands_on?: string;
     },
   ): Promise<JSONObject>;
+  /** (1.14) for the agent whose tool call `call` names, while it is answered: the apps agents are told of, each as listed (/api/apps), and those whose tools it is given by name -> {apps, offered, coordinator} (capability `coordinate`) */
+  told(call: string): Promise<JSONObject>;
   /** the coordinator agent over `over` -- "all", "group:<name>", "folder:<id>" ("groups:<id>", a folder of groups' before step 35's untie, read as that folder) -- started, with no message yet, if it has none -> its session (capability `organize`) */
   coordinator(over: string, options?: { cwd?: string; harness?: string }): Promise<JSONObject>;
   /** (step 25) agent `channel` of `group` given its own executor on `machine` (`local`: the home's own, This Mac; else one machines.list names) at `folder` (a full path there, `~/...` from its user's home there): the executor placed on that machine first where it is not yet (as apps.place places it), its window opened there for the agent alone, in its task, and the agent's own executor before closed -- the agent goes on, its machine tools run there from its next call -> the new executor's instance ({id, app, gatherer, folder, machine?, agent}). Refused: the machine unreachable or not listed (gone), a folder that is not a full path (invalid), no such agent in `group` (not_found) (capability `chat`) */
@@ -640,8 +654,16 @@ export interface SystemNotify {
   settle(group: string, id: string, which: string): Promise<void>;
 }
 
+/** The system tier's calls (`system.at(here)`), Galaxia's own apps' alone: `tools.*`. */
+export interface SystemTools {
+  /** (1.14) the tool `tool` called as the agent of `call` would call it itself -- routed and checked as its own (the instance it may use; `args`' instance) -> the tool's result {content, isError}; a tool of the calling app's own refused (capability `coordinate`) */
+  callAs(call: string, tool: string, options?: { args?: JSONObject }): Promise<JSONObject>;
+}
+
 /** The system tier's calls (`system.at(here)`), Galaxia's own apps' alone: `tree.*`. */
 export interface SystemTree {
+  /** (1.14) one place of the list as the agent of `call` sees it -- a folder by its path from its root, task:<id>, / the top; none, where it is: its folders, tasks, actors and app instances (`galaxia tasks`) (capability `coordinate`) */
+  ls(call: string, options?: { path?: string }): Promise<string>;
   /** a new folder named `name` under node `parent` -- a folder ("folder:<n>"); none or "all": at the list's top -- or, `kind` "group", a new group titled `name`, no place in the list (step 35's untie: a group is no node) -> what the change answered, with the list's tree after it: {nodes, items, now}, made: its node (a group's "group:<name>") (capability `organize`) */
   make(name: string, options?: { parent?: string; kind?: string }): Promise<JSONObject>;
   /** a folder's or task's name; `node` "group:<name>": that group's title ("": its own again) -> what the change answered, with the list's tree after it: {nodes, items, now} (capability `organize`) */
@@ -679,6 +701,8 @@ export interface SystemUpdate {
 
 /** The system tier's calls (`system.at(here)`), Galaxia's own apps' alone, part by part. */
 export interface SystemCalls {
+  readonly access: SystemAccess;
+  readonly actors: SystemActors;
   readonly agents: SystemAgents;
   readonly apps: SystemApps;
   readonly commands: SystemCommands;
@@ -688,6 +712,7 @@ export interface SystemCalls {
   readonly home: SystemHome;
   readonly machines: SystemMachines;
   readonly notify: SystemNotify;
+  readonly tools: SystemTools;
   readonly tree: SystemTree;
   readonly update: SystemUpdate;
 }

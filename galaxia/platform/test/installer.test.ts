@@ -52,4 +52,46 @@ describe("the installer's finding", () => {
     assert.notEqual(f.found(), first);
     fs.rmSync(tmp, { recursive: true, force: true });
   });
+
+  it("(1.14) refuses an app naming its tools as written that isn't first party, or with a name taken", () => {
+    const at = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "gxe-")));
+    const put = (root: string, name: string, more: string) => {
+      fs.mkdirSync(path.join(at, root, name), { recursive: true });
+      fs.writeFileSync(path.join(at, root, name, "app.toml"), `name = "${name}"\nlabel = "${name}"\n${more}`);
+    };
+    const tool = (n: string) => `[[tools]]\nname = "${n}"\ndescription = "d"\nrespond = false\n`;
+    put("shipped", "notes", tool("add")); // agents see notes_add
+    put("shipped", "own", 'exact_tool_names = true\naccess = "all"\n' + tool("apps_list"));
+    put("shipped", "core", "exact_tool_names = true\n" + tool("galaxia_exec"));
+    put("shipped", "theirs", "exact_tool_names = true\n" + tool("notes_add"));
+    put("shipped", "prefix", "exact_tool_names = true\n" + tool("notes_more"));
+    put("shipped", "twin", "exact_tool_names = true\n" + tool("apps_list"));
+    put("path", "outside", "exact_tool_names = true\n" + tool("outside_tool"));
+    const f = new Finding(
+      path.join(at, "home"),
+      path.join(at, "shipped"),
+      { GALAXIA_APPS_PATH: path.join(at, "path") },
+      () => ["galaxia_exec", "actors_send"],
+    );
+    const { apps, broken } = f.found();
+    assert.deepEqual([...apps.keys()].sort(), ["notes"]);
+    const why = (root: string, name: string) => broken.get(path.join(at, root, name));
+    assert.equal(
+      why("shipped", "core"),
+      "core names its tools as written, and galaxia_exec is one of the platform's own tools",
+    );
+    assert.equal(why("shipped", "theirs"), "theirs names its tools as written, and notes_add is notes's tool");
+    assert.equal(
+      why("shipped", "prefix"),
+      "prefix names its tools as written, and notes_more starts with the app notes's name, whose tools agents call so",
+    );
+    // two first party apps with one name as written: neither kept (which one an agent's call meant can't be told)
+    assert.equal(why("shipped", "own"), "own names its tools as written, and apps_list is twin's tool too");
+    assert.equal(why("shipped", "twin"), "twin names its tools as written, and apps_list is own's tool too");
+    assert.equal(
+      why("path", "outside"),
+      "outside names its tools as written (exact_tool_names), which only an app that comes with Galaxia may",
+    );
+    fs.rmSync(at, { recursive: true, force: true });
+  });
 });

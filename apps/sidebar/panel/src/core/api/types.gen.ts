@@ -350,32 +350,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/actors/{op}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Actors
-     * @description {actor, ...}: what an actor's `galaxia actors <op>` asks of the list's folders (`actor`, its id) -> what it
-     *     answers; an error's text for the command to print (400).
-     *
-     *     save {ref, folder?, unfiled?}, unsave {ref}, folders, folder {do: new | rename | move | split | delete, name, to?,
-     *     group?}, move {refs, folder, group?} (folders: by path, "top" or none for the gatherer's top; group: another one,
-     *     groups.py), alone {ref} -- the platform's own (folders/actors.py). The rest of `galaxia actors` is the agent
-     *     layer's, which the command asks of the agent service itself (DESIGN.md, "As built (22.4b)").
-     */
-    post: operations["actors_api_actors__op__post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/apps": {
     parameters: {
       query?: never;
@@ -3053,28 +3027,6 @@ export interface operations {
       query?: never;
       header?: never;
       path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
-  actors_api_actors__op__post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        op: string;
-      };
       cookie?: never;
     };
     requestBody?: never;

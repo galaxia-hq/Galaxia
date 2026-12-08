@@ -3,7 +3,7 @@
   [
    "notepad's hello",
    {
-    "protocol": "1.13",
+    "protocol": "1.14",
     "calls": [
      "agents.answer",
      "agents.attach",
@@ -59,7 +59,7 @@
   [
    "shelf's hello",
    {
-    "protocol": "1.13",
+    "protocol": "1.14",
     "calls": [
      "agents.answer",
      "agents.attach",
@@ -276,6 +276,14 @@
   [
    "the page's",
    {
+    "access.usable": [
+     "not_found",
+     "access.usable: no call a panel makes"
+    ],
+    "actors.list_op": [
+     "not_found",
+     "actors.list_op: no call a panel makes"
+    ],
     "agents.answer": [
      "invalid",
      "agents.answer: channel is required"
@@ -392,6 +400,10 @@
     "agents.terminal": [
      "invalid",
      "agents.terminal: channel is required"
+    ],
+    "agents.told": [
+     "not_found",
+     "agents.told: no call a panel makes"
     ],
     "agents.transcript": [
      "invalid",
@@ -672,6 +684,10 @@
      "not_found",
      "notify.system: no call a panel makes"
     ],
+    "tools.call_as": [
+     "not_found",
+     "tools.call_as: no call a panel makes"
+    ],
     "tree.close": [
      "invalid",
      "tree.close: node is required"
@@ -679,6 +695,10 @@
     "tree.hide": [
      "invalid",
      "tree.hide: node is required"
+    ],
+    "tree.ls": [
+     "not_found",
+     "tree.ls: no call a panel makes"
     ],
     "tree.make": [
      "invalid",

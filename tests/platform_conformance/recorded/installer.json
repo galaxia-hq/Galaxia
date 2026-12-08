@@ -159,6 +159,58 @@
        "settings": []
       },
       {
+       "name": "galaxia",
+       "label": "Galaxia",
+       "version": "<version>",
+       "description": "Galaxia's own tools: the apps you may use, the list of folders, tasks and actors, filing and saving actors",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "all",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "links_open": "here",
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "galaxia_apps_list",
+        "galaxia_apps_help",
+        "galaxia_apps_mine",
+        "galaxia_apps_call",
+        "galaxia_platform_ls",
+        "galaxia_actors_folders",
+        "galaxia_actors_save",
+        "galaxia_actors_unsave",
+        "galaxia_actors_move",
+        "galaxia_actors_folder",
+        "galaxia_actors_alone"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "answering agents' own tools for them -- what apps they may use, the list as they see it, filing and saving actors, a tool called as theirs -- each for the agent whose call it answers, and only while it does (only an app that comes with Galaxia may ask it)"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": false,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/galaxia/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
        "name": "notepad",
        "label": "Notepad",
        "version": "<version>",
@@ -558,6 +610,58 @@
         "path": "<home>/apps/file_activity/data",
         "bytes": 0,
         "there": true
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "galaxia",
+       "label": "Galaxia",
+       "version": "<version>",
+       "description": "Galaxia's own tools: the apps you may use, the list of folders, tasks and actors, filing and saving actors",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "all",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "links_open": "here",
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "galaxia_apps_list",
+        "galaxia_apps_help",
+        "galaxia_apps_mine",
+        "galaxia_apps_call",
+        "galaxia_platform_ls",
+        "galaxia_actors_folders",
+        "galaxia_actors_save",
+        "galaxia_actors_unsave",
+        "galaxia_actors_move",
+        "galaxia_actors_folder",
+        "galaxia_actors_alone"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "answering agents' own tools for them -- what apps they may use, the list as they see it, filing and saving actors, a tool called as theirs -- each for the agent whose call it answers, and only while it does (only an app that comes with Galaxia may ask it)"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": false,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/galaxia/data",
+        "bytes": 0,
+        "there": false
        },
        "failed": null,
        "settings": []
@@ -1080,6 +1184,58 @@
        "settings": []
       },
       {
+       "name": "galaxia",
+       "label": "Galaxia",
+       "version": "<version>",
+       "description": "Galaxia's own tools: the apps you may use, the list of folders, tasks and actors, filing and saving actors",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "all",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "links_open": "here",
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "galaxia_apps_list",
+        "galaxia_apps_help",
+        "galaxia_apps_mine",
+        "galaxia_apps_call",
+        "galaxia_platform_ls",
+        "galaxia_actors_folders",
+        "galaxia_actors_save",
+        "galaxia_actors_unsave",
+        "galaxia_actors_move",
+        "galaxia_actors_folder",
+        "galaxia_actors_alone"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "answering agents' own tools for them -- what apps they may use, the list as they see it, filing and saving actors, a tool called as theirs -- each for the agent whose call it answers, and only while it does (only an app that comes with Galaxia may ask it)"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": false,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/galaxia/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
        "name": "jotter",
        "label": "Notepad",
        "version": "<version>",
@@ -1401,6 +1557,7 @@
     "beacon",
     "executor",
     "file_activity",
+    "galaxia",
     "jotter",
     "notepad",
     "scribe",
@@ -1590,7 +1747,7 @@
     "status": 400,
     "type": "application/json",
     "body": {
-     "error": "Notepad is written for Galaxia's app protocol 9.0, and this Galaxia speaks 1.13: a different major version. Update Galaxia to run it."
+     "error": "Notepad is written for Galaxia's app protocol 9.0, and this Galaxia speaks 1.14: a different major version. Update Galaxia to run it."
     }
    }
   ],
@@ -1958,6 +2115,58 @@
         "path": "<home>/apps/file_activity/data",
         "bytes": 0,
         "there": true
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "galaxia",
+       "label": "Galaxia",
+       "version": "<version>",
+       "description": "Galaxia's own tools: the apps you may use, the list of folders, tasks and actors, filing and saving actors",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "all",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "links_open": "here",
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "galaxia_apps_list",
+        "galaxia_apps_help",
+        "galaxia_apps_mine",
+        "galaxia_apps_call",
+        "galaxia_platform_ls",
+        "galaxia_actors_folders",
+        "galaxia_actors_save",
+        "galaxia_actors_unsave",
+        "galaxia_actors_move",
+        "galaxia_actors_folder",
+        "galaxia_actors_alone"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "answering agents' own tools for them -- what apps they may use, the list as they see it, filing and saving actors, a tool called as theirs -- each for the agent whose call it answers, and only while it does (only an app that comes with Galaxia may ask it)"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": false,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/galaxia/data",
+        "bytes": 0,
+        "there": false
        },
        "failed": null,
        "settings": []
@@ -2611,6 +2820,58 @@
        "settings": []
       },
       {
+       "name": "galaxia",
+       "label": "Galaxia",
+       "version": "<version>",
+       "description": "Galaxia's own tools: the apps you may use, the list of folders, tasks and actors, filing and saving actors",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "all",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "links_open": "here",
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "galaxia_apps_list",
+        "galaxia_apps_help",
+        "galaxia_apps_mine",
+        "galaxia_apps_call",
+        "galaxia_platform_ls",
+        "galaxia_actors_folders",
+        "galaxia_actors_save",
+        "galaxia_actors_unsave",
+        "galaxia_actors_move",
+        "galaxia_actors_folder",
+        "galaxia_actors_alone"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "answering agents' own tools for them -- what apps they may use, the list as they see it, filing and saving actors, a tool called as theirs -- each for the agent whose call it answers, and only while it does (only an app that comes with Galaxia may ask it)"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": false,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/galaxia/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
        "name": "notepad",
        "label": "Notepad",
        "version": "<version>",
@@ -3012,6 +3273,58 @@
         "path": "<home>/apps/file_activity/data",
         "bytes": 0,
         "there": true
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "galaxia",
+       "label": "Galaxia",
+       "version": "<version>",
+       "description": "Galaxia's own tools: the apps you may use, the list of folders, tasks and actors, filing and saving actors",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "all",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "links_open": "here",
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "galaxia_apps_list",
+        "galaxia_apps_help",
+        "galaxia_apps_mine",
+        "galaxia_apps_call",
+        "galaxia_platform_ls",
+        "galaxia_actors_folders",
+        "galaxia_actors_save",
+        "galaxia_actors_unsave",
+        "galaxia_actors_move",
+        "galaxia_actors_folder",
+        "galaxia_actors_alone"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "answering agents' own tools for them -- what apps they may use, the list as they see it, filing and saving actors, a tool called as theirs -- each for the agent whose call it answers, and only while it does (only an app that comes with Galaxia may ask it)"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": false,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/galaxia/data",
+        "bytes": 0,
+        "there": false
        },
        "failed": null,
        "settings": []
@@ -3488,6 +3801,58 @@
         "path": "<home>/apps/file_activity/data",
         "bytes": 0,
         "there": true
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "galaxia",
+       "label": "Galaxia",
+       "version": "<version>",
+       "description": "Galaxia's own tools: the apps you may use, the list of folders, tasks and actors, filing and saving actors",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "all",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "links_open": "here",
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "galaxia_apps_list",
+        "galaxia_apps_help",
+        "galaxia_apps_mine",
+        "galaxia_apps_call",
+        "galaxia_platform_ls",
+        "galaxia_actors_folders",
+        "galaxia_actors_save",
+        "galaxia_actors_unsave",
+        "galaxia_actors_move",
+        "galaxia_actors_folder",
+        "galaxia_actors_alone"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "answering agents' own tools for them -- what apps they may use, the list as they see it, filing and saving actors, a tool called as theirs -- each for the agent whose call it answers, and only while it does (only an app that comes with Galaxia may ask it)"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": false,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/galaxia/data",
+        "bytes": 0,
+        "there": false
        },
        "failed": null,
        "settings": []
@@ -3974,6 +4339,58 @@
        "settings": []
       },
       {
+       "name": "galaxia",
+       "label": "Galaxia",
+       "version": "<version>",
+       "description": "Galaxia's own tools: the apps you may use, the list of folders, tasks and actors, filing and saving actors",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "all",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "links_open": "here",
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "galaxia_apps_list",
+        "galaxia_apps_help",
+        "galaxia_apps_mine",
+        "galaxia_apps_call",
+        "galaxia_platform_ls",
+        "galaxia_actors_folders",
+        "galaxia_actors_save",
+        "galaxia_actors_unsave",
+        "galaxia_actors_move",
+        "galaxia_actors_folder",
+        "galaxia_actors_alone"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "answering agents' own tools for them -- what apps they may use, the list as they see it, filing and saving actors, a tool called as theirs -- each for the agent whose call it answers, and only while it does (only an app that comes with Galaxia may ask it)"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": false,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/galaxia/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
        "name": "notepad",
        "label": "Notepad",
        "version": "<version>",
@@ -4399,6 +4816,58 @@
         "path": "<home>/apps/file_activity/data",
         "bytes": 0,
         "there": true
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "galaxia",
+       "label": "Galaxia",
+       "version": "<version>",
+       "description": "Galaxia's own tools: the apps you may use, the list of folders, tasks and actors, filing and saving actors",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "all",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "links_open": "here",
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "galaxia_apps_list",
+        "galaxia_apps_help",
+        "galaxia_apps_mine",
+        "galaxia_apps_call",
+        "galaxia_platform_ls",
+        "galaxia_actors_folders",
+        "galaxia_actors_save",
+        "galaxia_actors_unsave",
+        "galaxia_actors_move",
+        "galaxia_actors_folder",
+        "galaxia_actors_alone"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "answering agents' own tools for them -- what apps they may use, the list as they see it, filing and saving actors, a tool called as theirs -- each for the agent whose call it answers, and only while it does (only an app that comes with Galaxia may ask it)"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": false,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/galaxia/data",
+        "bytes": 0,
+        "there": false
        },
        "failed": null,
        "settings": []
@@ -4923,6 +5392,58 @@
         "path": "<home>/apps/file_activity/data",
         "bytes": 0,
         "there": true
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "galaxia",
+       "label": "Galaxia",
+       "version": "<version>",
+       "description": "Galaxia's own tools: the apps you may use, the list of folders, tasks and actors, filing and saving actors",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "all",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "links_open": "here",
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "galaxia_apps_list",
+        "galaxia_apps_help",
+        "galaxia_apps_mine",
+        "galaxia_apps_call",
+        "galaxia_platform_ls",
+        "galaxia_actors_folders",
+        "galaxia_actors_save",
+        "galaxia_actors_unsave",
+        "galaxia_actors_move",
+        "galaxia_actors_folder",
+        "galaxia_actors_alone"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "answering agents' own tools for them -- what apps they may use, the list as they see it, filing and saving actors, a tool called as theirs -- each for the agent whose call it answers, and only while it does (only an app that comes with Galaxia may ask it)"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": false,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/galaxia/data",
+        "bytes": 0,
+        "there": false
        },
        "failed": null,
        "settings": []
@@ -5547,6 +6068,58 @@
         "path": "<home>/apps/file_activity/data",
         "bytes": 0,
         "there": true
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "galaxia",
+       "label": "Galaxia",
+       "version": "<version>",
+       "description": "Galaxia's own tools: the apps you may use, the list of folders, tasks and actors, filing and saving actors",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "all",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "links_open": "here",
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "galaxia_apps_list",
+        "galaxia_apps_help",
+        "galaxia_apps_mine",
+        "galaxia_apps_call",
+        "galaxia_platform_ls",
+        "galaxia_actors_folders",
+        "galaxia_actors_save",
+        "galaxia_actors_unsave",
+        "galaxia_actors_move",
+        "galaxia_actors_folder",
+        "galaxia_actors_alone"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "answering agents' own tools for them -- what apps they may use, the list as they see it, filing and saving actors, a tool called as theirs -- each for the agent whose call it answers, and only while it does (only an app that comes with Galaxia may ask it)"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": false,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/galaxia/data",
+        "bytes": 0,
+        "there": false
        },
        "failed": null,
        "settings": []

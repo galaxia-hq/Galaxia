@@ -1,7 +1,7 @@
 """`galaxia actors`: the other actors of this session's group, and the coordinator agents over them -- asked of the
 agent service that runs them (the home's: GALAXIA_HOME's, else ~/.galaxia), as this actor (DESIGN.md, "One API, two
-kinds of caller"); what the platform's list keeps -- its folders, the actors saved -- asked of the platform
-(GALAXIA_PLATFORM's), over its local API (POST /api/actors/<op>).
+kinds of caller"); what the platform's list keeps -- its folders, the actors saved -- asked of the galaxia app's tools
+(actors_<op>: DESIGN.md, step 37.2) through the platform (GALAXIA_PLATFORM's), as `galaxia apps call` calls them.
 
     galaxia actors [--all]                   the actors of the group that are not closed (--all: every one): each one's
                                         id, name, status, harness, directory, what it was last asked and its recap; and
@@ -94,8 +94,8 @@ PLATFORM_VAR = "GALAXIA_PLATFORM"
 RUN_TOKEN_VAR = "GALAXIA_RUN_TOKEN"       # its run's token (galaxia/utils/run_token.py's VAR): what shows who asks
 NO_PLATFORM = "no platform serves this home ({home}: none named in its platform.json)"
 TIMEOUT = 120               # a message may open the actor's terminal first
-#: The platform's own: what its list keeps (its folders, the actors saved), asked of it; every other op the agent
-#: layer's, asked of the agent service
+#: The list's own: what it keeps (its folders, the actors saved), asked of the galaxia app's tools actors_<op>; every
+#: other op the agent layer's, asked of the agent service
 PLATFORM_OPS = ("save", "unsave", "folders", "folder", "move", "alone")
 CONNECT_WAIT = 5.0          # how long the agent service's socket is tried (one restarting: it answers again in seconds)
 WAIT_SECONDS = 600          # how long `wait` waits at most, by default
@@ -248,7 +248,7 @@ def agent_layer(home: str, me: str, op: str, opts: argparse.Namespace, flagged: 
 
 
 def _body(op: str, me: str, opts: argparse.Namespace, flagged: Optional[str]) -> dict:
-    """`op`'s request to the platform (POST /api/actors/<op>): {actor, ...} -- its list's folders' ops (PLATFORM_OPS)."""
+    """`op`'s arguments: {actor, ...} -- the list's folders' ops (PLATFORM_OPS), the galaxia app's tools actors_<op>."""
     body: dict = {"actor": me}
     if op in ("save", "unsave", "alone"):
         body["ref"] = opts.actor
@@ -268,11 +268,23 @@ def _body(op: str, me: str, opts: argparse.Namespace, flagged: Optional[str]) ->
 
 
 def _platform(op: str, me: str, opts: argparse.Namespace, flagged: Optional[str]) -> dict:
+    """`op`'s answer: the galaxia app's tool actors_<op> (DESIGN.md, step 37.2), called as the actor `me` through the
+    platform (POST /api/apps/agent/call, as `galaxia apps call` calls one), its JSON read back."""
     url = platform_url()
     if not url:
         raise ActorsError(NO_PLATFORM.format(home=config.home()) + ": actors reach one another through the "
                           "platform that runs them")
-    return ask(url, op, _body(op, me, opts, flagged))
+    body = _body(op, me, opts, flagged)
+    body.pop("actor", None)
+    got = ask(url, "agent/call", {"actor": me, "tool": f"actors_{op}", "args": body}, api="apps")
+    said = "".join(str(c.get("text") or "") for c in got.get("content") or [] if isinstance(c, dict))
+    if got.get("isError"):
+        raise ActorsError(said or f"actors_{op}: the platform answered nothing")
+    try:
+        answer = json.loads(said)
+    except ValueError:
+        raise ActorsError(f"actors_{op}: not the JSON it answers ({said[:200]!r})") from None
+    return answer if isinstance(answer, dict) else {}
 
 
 def parser() -> argparse.ArgumentParser:

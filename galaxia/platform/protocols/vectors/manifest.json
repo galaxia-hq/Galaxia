@@ -12,6 +12,7 @@
         "instances": "one",
         "access": "task",
         "on_task": "join",
+        "exact_tool_names": false,
         "instructions": "",
         "agent": {"offered": false, "name": "{app} · {folder}"},
         "asked": {"when": "", "pattern": "", "otherwise": ""},
@@ -56,6 +57,7 @@
           "config": false,
           "manage_apps": false,
           "notifications": false,
+          "coordinate": false,
           "contributions": false
         }
       }
@@ -169,6 +171,7 @@
         "instances": "per-folder",
         "access": "group",
         "on_task": "folder",
+        "exact_tool_names": false,
         "instructions": "Use notes_add to keep a note.",
         "agent": {"offered": true, "name": "Notes · {folder}"},
         "asked": {"when": "In Notes", "pattern": "line: (.*)", "otherwise": "a line"},
@@ -291,6 +294,7 @@
           "config": false,
           "manage_apps": false,
           "notifications": false,
+          "coordinate": false,
           "contributions": false
         }
       }
@@ -306,6 +310,7 @@
         "instances": "one",
         "access": "group",
         "on_task": "no",
+        "exact_tool_names": false,
         "instructions": "",
         "agent": {"offered": false, "name": "{app} · {folder}"},
         "asked": {"when": "", "pattern": "", "otherwise": ""},
@@ -350,6 +355,7 @@
           "config": false,
           "manage_apps": false,
           "notifications": false,
+          "coordinate": false,
           "contributions": false
         }
       }
@@ -365,6 +371,7 @@
         "instances": "one",
         "access": "group",
         "on_task": "no",
+        "exact_tool_names": false,
         "instructions": "",
         "agent": {"offered": false, "name": "{app} · {folder}"},
         "asked": {"when": "", "pattern": "", "otherwise": ""},
@@ -409,6 +416,7 @@
           "config": false,
           "manage_apps": false,
           "notifications": false,
+          "coordinate": false,
           "contributions": false
         }
       }
@@ -424,6 +432,7 @@
         "instances": "one",
         "access": "task",
         "on_task": "join",
+        "exact_tool_names": false,
         "instructions": "",
         "agent": {"offered": false, "name": "{app} · {folder}"},
         "asked": {"when": "", "pattern": "", "otherwise": ""},
@@ -468,6 +477,7 @@
           "config": false,
           "manage_apps": false,
           "notifications": false,
+          "coordinate": false,
           "contributions": false
         }
       }
@@ -483,6 +493,7 @@
         "instances": "one",
         "access": "task",
         "on_task": "join",
+        "exact_tool_names": false,
         "instructions": "",
         "agent": {"offered": true, "name": "{app} · {folder}"},
         "asked": {"when": "", "pattern": "", "otherwise": ""},
@@ -527,6 +538,7 @@
           "config": false,
           "manage_apps": false,
           "notifications": false,
+          "coordinate": false,
           "contributions": false
         }
       }
@@ -542,6 +554,7 @@
         "instances": "one",
         "access": "task",
         "on_task": "join",
+        "exact_tool_names": false,
         "instructions": "",
         "agent": {"offered": false, "name": "{app} · {folder}"},
         "asked": {"when": "", "pattern": "", "otherwise": ""},
@@ -586,6 +599,7 @@
           "config": false,
           "manage_apps": false,
           "notifications": false,
+          "coordinate": false,
           "contributions": false
         }
       }
@@ -601,6 +615,7 @@
         "instances": "one",
         "access": "task",
         "on_task": "join",
+        "exact_tool_names": false,
         "instructions": "",
         "agent": {"offered": false, "name": "{app} · {folder}"},
         "asked": {"when": "", "pattern": "", "otherwise": ""},
@@ -645,6 +660,7 @@
           "config": false,
           "manage_apps": false,
           "notifications": false,
+          "coordinate": false,
           "contributions": false
         }
       }
@@ -660,6 +676,7 @@
         "instances": "one",
         "access": "task",
         "on_task": "join",
+        "exact_tool_names": false,
         "instructions": "",
         "agent": {"offered": false, "name": "{app} · {folder}"},
         "asked": {"when": "", "pattern": "", "otherwise": ""},
@@ -706,6 +723,7 @@
           "config": false,
           "manage_apps": false,
           "notifications": false,
+          "coordinate": false,
           "contributions": false
         }
       }
@@ -729,6 +747,7 @@
         "instances": "one",
         "access": "task",
         "on_task": "join",
+        "exact_tool_names": false,
         "instructions": "",
         "agent": {"offered": false, "name": "{app} · {folder}"},
         "asked": {"when": "", "pattern": "", "otherwise": ""},
@@ -775,6 +794,7 @@
           "config": false,
           "manage_apps": false,
           "notifications": false,
+          "coordinate": false,
           "contributions": false
         }
       }
@@ -790,6 +810,7 @@
         "instances": "one",
         "access": "task",
         "on_task": "join",
+        "exact_tool_names": false,
         "instructions": "",
         "agent": {"offered": false, "name": "{app} · {folder}"},
         "asked": {"when": "", "pattern": "", "otherwise": ""},
@@ -844,6 +865,7 @@
           "config": false,
           "manage_apps": false,
           "notifications": false,
+          "coordinate": false,
           "contributions": false
         }
       }
@@ -859,6 +881,7 @@
         "instances": "one",
         "access": "task",
         "on_task": "join",
+        "exact_tool_names": false,
         "instructions": "",
         "agent": {"offered": false, "name": "{app} · {folder}"},
         "asked": {"when": "", "pattern": "", "otherwise": ""},
@@ -913,6 +936,7 @@
           "config": false,
           "manage_apps": false,
           "notifications": false,
+          "coordinate": false,
           "contributions": false
         }
       }
@@ -935,6 +959,7 @@
         "instances": "one",
         "access": "task",
         "on_task": "join",
+        "exact_tool_names": false,
         "instructions": "",
         "agent": {"offered": false, "name": "{app} · {folder}"},
         "asked": {"when": "", "pattern": "", "otherwise": ""},
@@ -989,6 +1014,7 @@
           "config": false,
           "manage_apps": false,
           "notifications": false,
+          "coordinate": false,
           "contributions": false
         }
       }
@@ -1004,6 +1030,7 @@
         "instances": "one",
         "access": "task",
         "on_task": "join",
+        "exact_tool_names": false,
         "instructions": "",
         "agent": {"offered": false, "name": "{app} · {folder}"},
         "asked": {"when": "", "pattern": "", "otherwise": ""},
@@ -1048,6 +1075,7 @@
           "config": false,
           "manage_apps": false,
           "notifications": false,
+          "coordinate": false,
           "contributions": false
         }
       }
@@ -1063,6 +1091,7 @@
         "instances": "one",
         "access": "task",
         "on_task": "join",
+        "exact_tool_names": false,
         "instructions": "",
         "agent": {"offered": false, "name": "{app} · {folder}"},
         "asked": {"when": "", "pattern": "", "otherwise": ""},
@@ -1107,6 +1136,7 @@
           "config": false,
           "manage_apps": false,
           "notifications": false,
+          "coordinate": false,
           "contributions": false
         }
       }
@@ -1122,6 +1152,7 @@
         "instances": "one",
         "access": "task",
         "on_task": "join",
+        "exact_tool_names": false,
         "instructions": "",
         "agent": {"offered": false, "name": "{app} · {folder}"},
         "asked": {"when": "", "pattern": "", "otherwise": ""},
@@ -1166,6 +1197,7 @@
           "config": false,
           "manage_apps": false,
           "notifications": false,
+          "coordinate": false,
           "contributions": false
         }
       }
@@ -1188,6 +1220,7 @@
         "instances": "one",
         "access": "task",
         "on_task": "join",
+        "exact_tool_names": false,
         "instructions": "",
         "agent": {"offered": false, "name": "{app} · {folder}"},
         "asked": {"when": "", "pattern": "", "otherwise": ""},
@@ -1241,6 +1274,7 @@
           "config": false,
           "manage_apps": false,
           "notifications": false,
+          "coordinate": false,
           "contributions": false
         }
       }
@@ -1370,7 +1404,7 @@
         "input_schema = { type = \"object\", properties = { instance = { type = \"string\" } } }"
       ],
       "refused": "tools[0].input_schema",
-      "by": "schema"
+      "by": "rule"
     },
     {
       "about": "a tool's input_schema not an object's",
@@ -1723,6 +1757,7 @@
         "instances": "one",
         "access": "task",
         "on_task": "join",
+        "exact_tool_names": false,
         "instructions": "",
         "agent": {"offered": false, "name": "{app} · {folder}"},
         "asked": {"when": "", "pattern": "", "otherwise": ""},
@@ -1773,6 +1808,7 @@
           "config": false,
           "manage_apps": false,
           "notifications": false,
+          "coordinate": false,
           "contributions": false
         }
       }
@@ -1788,6 +1824,7 @@
         "instances": "one",
         "access": "task",
         "on_task": "join",
+        "exact_tool_names": false,
         "instructions": "",
         "agent": {"offered": false, "name": "{app} · {folder}"},
         "asked": {"when": "", "pattern": "", "otherwise": ""},
@@ -1832,6 +1869,7 @@
           "config": false,
           "manage_apps": false,
           "notifications": false,
+          "coordinate": false,
           "contributions": false
         }
       }
@@ -1847,6 +1885,7 @@
         "instances": "one",
         "access": "task",
         "on_task": "join",
+        "exact_tool_names": false,
         "instructions": "",
         "agent": {"offered": false, "name": "{app} · {folder}"},
         "asked": {"when": "", "pattern": "", "otherwise": ""},
@@ -1891,6 +1930,7 @@
           "config": false,
           "manage_apps": false,
           "notifications": false,
+          "coordinate": false,
           "contributions": false
         }
       }
@@ -2095,7 +2135,7 @@
         "watches = [\"tool_call\"]",
         "default = \"on\""
       ],
-      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "messages": [], "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "context_source": {"entry": "probe.source:Probe", "outputs": ["environment_update"], "before_call": true, "texts": true, "watches": ["tool_call"], "default": "on"}, "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": ["tool_call"], "files": false, "commands": false, "message_agents": false, "transcript": true, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": true, "chat": false, "home": false, "organize": false, "regroup": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "contributions": false}}
+      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "exact_tool_names": false, "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "messages": [], "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "context_source": {"entry": "probe.source:Probe", "outputs": ["environment_update"], "before_call": true, "texts": true, "watches": ["tool_call"], "default": "on"}, "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": ["tool_call"], "files": false, "commands": false, "message_agents": false, "transcript": true, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": true, "chat": false, "home": false, "organize": false, "regroup": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "coordinate": false, "contributions": false}}
     },
     {
       "about": "(1.5) a context source's defaults: asked before calls, nothing else",
@@ -2105,7 +2145,7 @@
         "[context_source]",
         "entry = \"probe.source:Probe\""
       ],
-      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "messages": [], "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "context_source": {"entry": "probe.source:Probe", "outputs": [], "before_call": true, "texts": false, "watches": [], "default": "off"}, "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": false, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": false, "chat": false, "home": false, "organize": false, "regroup": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "contributions": false}}
+      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "exact_tool_names": false, "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "messages": [], "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "context_source": {"entry": "probe.source:Probe", "outputs": [], "before_call": true, "texts": false, "watches": [], "default": "off"}, "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": false, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": false, "chat": false, "home": false, "organize": false, "regroup": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "coordinate": false, "contributions": false}}
     },
     {
       "about": "(1.5) a context source's entry not module:Class",
@@ -2189,7 +2229,7 @@
         "context = true",
         "processes = true"
       ],
-      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "messages": [], "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "executor": true, "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": false, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": true, "processes": true, "chat": false, "home": false, "organize": false, "regroup": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "contributions": false}}
+      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "exact_tool_names": false, "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "messages": [], "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "executor": true, "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": false, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": true, "processes": true, "chat": false, "home": false, "organize": false, "regroup": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "coordinate": false, "contributions": false}}
     },
     {
       "about": "(1.6) machines and agent_files asked",
@@ -2200,7 +2240,7 @@
         "machines = true",
         "agent_files = true"
       ],
-      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "messages": [], "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": false, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": false, "machines": true, "agent_files": true, "chat": false, "home": false, "organize": false, "regroup": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "contributions": false}}
+      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "exact_tool_names": false, "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "messages": [], "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": false, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": false, "machines": true, "agent_files": true, "chat": false, "home": false, "organize": false, "regroup": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "coordinate": false, "contributions": false}}
     },
     {
       "about": "(1.6) an executor's table with a key",
@@ -2234,7 +2274,7 @@
         "line = \"{how}: {command}\"",
         "open = \"ag://probe/command/{id}\""
       ],
-      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "messages": [{"kind": "command_ended", "shape": "notice", "line": "{how}: {command}", "open": "ag://probe/command/{id}", "by_user": false, "wakes": false}], "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": false, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": false, "chat": false, "home": false, "organize": false, "regroup": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "contributions": false}}
+      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "exact_tool_names": false, "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "messages": [{"kind": "command_ended", "shape": "notice", "line": "{how}: {command}", "open": "ag://probe/command/{id}", "by_user": false, "wakes": false}], "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": false, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": false, "chat": false, "home": false, "organize": false, "regroup": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "coordinate": false, "contributions": false}}
     },
     {
       "about": "(1.10) a notice with no line or link: the words' first line, opened nowhere",
@@ -2245,7 +2285,7 @@
         "kind = \"done\"",
         "shape = \"notice\""
       ],
-      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "messages": [{"kind": "done", "shape": "notice", "line": "", "open": "", "by_user": false, "wakes": false}], "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": false, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": false, "chat": false, "home": false, "organize": false, "regroup": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "contributions": false}}
+      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "exact_tool_names": false, "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "messages": [{"kind": "done", "shape": "notice", "line": "", "open": "", "by_user": false, "wakes": false}], "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": false, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": false, "chat": false, "home": false, "organize": false, "regroup": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "coordinate": false, "contributions": false}}
     },
     {
       "about": "(1.10) a message drawn in a shape Chat has none of",
@@ -2311,7 +2351,7 @@
         "line = \"Notes · {page}\"",
         "open = \"ag://probe/page/{page_id}\""
       ],
-      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "messages": [{"kind": "line", "shape": "yours", "line": "Notes · {page}", "open": "ag://probe/page/{page_id}", "by_user": true, "wakes": false}], "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": false, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": false, "chat": false, "home": false, "organize": false, "regroup": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "contributions": false}}
+      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "exact_tool_names": false, "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "messages": [{"kind": "line", "shape": "yours", "line": "Notes · {page}", "open": "ag://probe/page/{page_id}", "by_user": true, "wakes": false}], "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": false, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": false, "chat": false, "home": false, "organize": false, "regroup": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "coordinate": false, "contributions": false}}
     },
     {
       "about": "(1.11) a message the app draws where it belongs, never in the conversation: inline",
@@ -2322,7 +2362,7 @@
         "kind = \"page_error\"",
         "shape = \"inline\""
       ],
-      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "messages": [{"kind": "page_error", "shape": "inline", "line": "", "open": "", "by_user": false, "wakes": false}], "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": false, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": false, "chat": false, "home": false, "organize": false, "regroup": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "contributions": false}}
+      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "exact_tool_names": false, "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "messages": [{"kind": "page_error", "shape": "inline", "line": "", "open": "", "by_user": false, "wakes": false}], "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": false, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": false, "chat": false, "home": false, "organize": false, "regroup": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "coordinate": false, "contributions": false}}
     },
     {
       "about": "(1.11) a notice whose words are the user's own",
@@ -2334,7 +2374,7 @@
         "shape = \"notice\"",
         "by_user = true"
       ],
-      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "messages": [{"kind": "picks", "shape": "notice", "line": "", "open": "", "by_user": true, "wakes": false}], "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": false, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": false, "chat": false, "home": false, "organize": false, "regroup": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "contributions": false}}
+      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "exact_tool_names": false, "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "messages": [{"kind": "picks", "shape": "notice", "line": "", "open": "", "by_user": true, "wakes": false}], "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": false, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": false, "chat": false, "home": false, "organize": false, "regroup": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "coordinate": false, "contributions": false}}
     },
     {
       "about": "(1.11) a yours message whose words are not said to be the user's",
@@ -2374,7 +2414,7 @@
         "[capabilities]",
         "message_agents = true"
       ],
-      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "messages": [{"kind": "watch_met", "shape": "notice", "line": "{says}", "open": "", "by_user": false, "wakes": true}], "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": true, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": false, "chat": false, "home": false, "organize": false, "regroup": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "contributions": false}}
+      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "exact_tool_names": false, "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "messages": [{"kind": "watch_met", "shape": "notice", "line": "{says}", "open": "", "by_user": false, "wakes": true}], "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": true, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": false, "chat": false, "home": false, "organize": false, "regroup": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "coordinate": false, "contributions": false}}
     },
     {
       "about": "(1.12) a note that wakes its agent, of an app that may not message its agents",
@@ -2423,6 +2463,7 @@
         "instances": "one",
         "access": "task",
         "on_task": "join",
+        "exact_tool_names": false,
         "instructions": "",
         "agent": {
           "offered": false,
@@ -2489,6 +2530,7 @@
           "config": false,
           "manage_apps": false,
           "notifications": false,
+          "coordinate": false,
           "contributions": false
         }
       }
@@ -2511,6 +2553,7 @@
         "instances": "one",
         "access": "task",
         "on_task": "join",
+        "exact_tool_names": false,
         "instructions": "",
         "agent": {
           "offered": false,
@@ -2577,6 +2620,7 @@
           "config": false,
           "manage_apps": false,
           "notifications": false,
+          "coordinate": false,
           "contributions": false
         }
       }
@@ -2624,6 +2668,7 @@
         "instances": "one",
         "access": "all",
         "on_task": "no",
+        "exact_tool_names": false,
         "instructions": "",
         "agent": {
           "offered": false,
@@ -2678,6 +2723,7 @@
           "config": false,
           "manage_apps": false,
           "notifications": false,
+          "coordinate": false,
           "contributions": false
         }
       }
@@ -2691,6 +2737,321 @@
         "on_task = \"join\""
       ],
       "refused": "on_task",
+      "by": "rule"
+    },
+    {
+      "about": "(1.14) tools named as written",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.14\"",
+        "access = \"all\"",
+        "exact_tool_names = true",
+        "[backend]",
+        "command = [\"python\", \"-m\", \"probe\"]",
+        "[[tools]]",
+        "name = \"apps_list\"",
+        "description = \"List them.\""
+      ],
+      "accepted": {
+        "name": "probe",
+        "label": "probe",
+        "version": "0",
+        "description": "",
+        "instances": "one",
+        "access": "all",
+        "on_task": "no",
+        "exact_tool_names": true,
+        "instructions": "",
+        "agent": {
+          "offered": false,
+          "name": "{app} \u00b7 {folder}"
+        },
+        "asked": {
+          "when": "",
+          "pattern": "",
+          "otherwise": ""
+        },
+        "messages": [],
+        "mark": false,
+        "backend": {
+          "python": null,
+          "command": [
+            "python",
+            "-m",
+            "probe"
+          ]
+        },
+        "panel": null,
+        "compact": false,
+        "popups": [],
+        "tools": [
+          {
+            "name": "apps_list",
+            "description": "List them.",
+            "input_schema": {
+              "type": "object",
+              "properties": {}
+            },
+            "handled_by": "backend",
+            "respond": true,
+            "reply": "Done."
+          }
+        ],
+        "events": [],
+        "pollers": [],
+        "handles": [],
+        "links": [],
+        "replaces": [],
+        "folded": "",
+        "schedules": [],
+        "settings": [],
+        "slot": "panel",
+        "commands": [],
+        "menus": [],
+        "badges": [],
+        "status": [],
+        "capabilities": {
+          "native_view": false,
+          "reads": [],
+          "files": false,
+          "commands": false,
+          "message_agents": false,
+          "transcript": false,
+          "edit_guard": false,
+          "docs": false,
+          "actors": false,
+          "notify": false,
+          "message_actors": false,
+          "context": false,
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "regroup": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false,
+          "coordinate": false,
+          "contributions": false
+        }
+      }
+    },
+    {
+      "about": "(1.14) a tool named as written is 64 characters at most, its app's name not counted",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.14\"",
+        "exact_tool_names = true",
+        "[[tools]]",
+        "name = \"ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt\"",
+        "description = \"d\"",
+        "respond = false"
+      ],
+      "refused": "tools[0].name",
+      "by": "rule"
+    },
+    {
+      "about": "(1.14) exact_tool_names not true or false",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.14\"",
+        "exact_tool_names = \"yes\""
+      ],
+      "refused": "exact_tool_names",
+      "by": "schema"
+    },
+    {
+      "about": "(1.14) coordinate asked",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.14\"",
+        "[capabilities]",
+        "coordinate = true"
+      ],
+      "accepted": {
+        "name": "probe",
+        "label": "probe",
+        "version": "0",
+        "description": "",
+        "instances": "one",
+        "access": "task",
+        "on_task": "join",
+        "exact_tool_names": false,
+        "instructions": "",
+        "agent": {
+          "offered": false,
+          "name": "{app} \u00b7 {folder}"
+        },
+        "asked": {
+          "when": "",
+          "pattern": "",
+          "otherwise": ""
+        },
+        "messages": [],
+        "mark": false,
+        "backend": {
+          "python": null,
+          "command": []
+        },
+        "panel": null,
+        "compact": false,
+        "popups": [],
+        "tools": [],
+        "events": [],
+        "pollers": [],
+        "handles": [],
+        "links": [],
+        "replaces": [],
+        "folded": "",
+        "schedules": [],
+        "settings": [],
+        "slot": "panel",
+        "commands": [],
+        "menus": [],
+        "badges": [],
+        "status": [],
+        "capabilities": {
+          "native_view": false,
+          "reads": [],
+          "files": false,
+          "commands": false,
+          "message_agents": false,
+          "transcript": false,
+          "edit_guard": false,
+          "docs": false,
+          "actors": false,
+          "notify": false,
+          "message_actors": false,
+          "context": false,
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "regroup": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false,
+          "coordinate": true,
+          "contributions": false
+        }
+      }
+    },
+    {
+      "about": "(1.14) an app for every agent's tool takes `instance` as its own: its one instance, nothing to choose",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.14\"",
+        "access = \"all\"",
+        "exact_tool_names = true",
+        "[backend]",
+        "command = [\"python\", \"-m\", \"probe\"]",
+        "[[tools]]",
+        "name = \"apps_call\"",
+        "description = \"Call one.\"",
+        "input_schema = { type = \"object\", properties = { instance = { type = \"string\" } } }"
+      ],
+      "accepted": {
+        "name": "probe",
+        "label": "probe",
+        "version": "0",
+        "description": "",
+        "instances": "one",
+        "access": "all",
+        "on_task": "no",
+        "exact_tool_names": true,
+        "instructions": "",
+        "agent": {
+          "offered": false,
+          "name": "{app} \u00b7 {folder}"
+        },
+        "asked": {
+          "when": "",
+          "pattern": "",
+          "otherwise": ""
+        },
+        "messages": [],
+        "mark": false,
+        "backend": {
+          "python": null,
+          "command": [
+            "python",
+            "-m",
+            "probe"
+          ]
+        },
+        "panel": null,
+        "compact": false,
+        "popups": [],
+        "tools": [
+          {
+            "name": "apps_call",
+            "description": "Call one.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "instance": {
+                  "type": "string"
+                }
+              }
+            },
+            "handled_by": "backend",
+            "respond": true,
+            "reply": "Done."
+          }
+        ],
+        "events": [],
+        "pollers": [],
+        "handles": [],
+        "links": [],
+        "replaces": [],
+        "folded": "",
+        "schedules": [],
+        "settings": [],
+        "slot": "panel",
+        "commands": [],
+        "menus": [],
+        "badges": [],
+        "status": [],
+        "capabilities": {
+          "native_view": false,
+          "reads": [],
+          "files": false,
+          "commands": false,
+          "message_agents": false,
+          "transcript": false,
+          "edit_guard": false,
+          "docs": false,
+          "actors": false,
+          "notify": false,
+          "message_actors": false,
+          "context": false,
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "regroup": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false,
+          "coordinate": false,
+          "contributions": false
+        }
+      }
+    },
+    {
+      "about": "(1.14) any other app's tool may not: `instance` the host's",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.14\"",
+        "access = \"group\"",
+        "[backend]",
+        "command = [\"python\", \"-m\", \"probe\"]",
+        "[[tools]]",
+        "name = \"call\"",
+        "description = \"Call one.\"",
+        "input_schema = { type = \"object\", properties = { instance = { type = \"string\" } } }"
+      ],
+      "refused": "tools[0].input_schema",
       "by": "rule"
     }
   ]

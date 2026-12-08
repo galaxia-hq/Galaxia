@@ -1554,6 +1554,30 @@
       "manifest": {"name": "probe", "label": "Probe", "capabilities": {"regroup": true}},
       "first_party": true,
       "result": "allowed"
+    },
+    {
+      "about": "(1.14) coordinate, the system capability, not first party",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"coordinate": true}},
+      "first_party": false,
+      "result": "refused"
+    },
+    {
+      "about": "(1.14) coordinate, first party",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"coordinate": true}},
+      "first_party": true,
+      "result": "allowed"
+    },
+    {
+      "about": "(1.14) tools named as written, not first party",
+      "manifest": {"name": "probe", "label": "Probe", "exact_tool_names": true},
+      "first_party": false,
+      "result": "refused"
+    },
+    {
+      "about": "(1.14) tools named as written, first party",
+      "manifest": {"name": "probe", "label": "Probe", "exact_tool_names": true},
+      "first_party": true,
+      "result": "allowed"
     }
   ]
 }

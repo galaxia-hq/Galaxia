@@ -104,11 +104,12 @@ describe("tools.ts: the apps' tools for an agent", () => {
     const { p, calls, opened } = parts({ usable: { c1: [[inst("b1", "book"), "your task (task:1)"]] } });
     const g = new AgentTools(p);
     assert.equal(text(await g.call(ROWS, "c1", "book_add", { text: "x" })), "book_add on b1");
-    assert.deepEqual(calls[0].slice(3), [
-      { text: "x" },
-      { channel: "c1", gatherer: "g", harness: "claude", folder: "/w" },
-      false,
-    ]);
+    const { call, ...caller } = calls[0][4] as unknown as Record<string, unknown>;
+    assert.match(String(call), /^[0-9a-f-]{36}$/); // (1.14) the call's id, while it is answered
+    assert.deepEqual(
+      [calls[0][3], caller, calls[0][5]],
+      [{ text: "x" }, { channel: "c1", gatherer: "g", harness: "claude", folder: "/w" }, false],
+    );
     assert.equal(text(await g.call(ROWS, "tmp-2", "notes_add", {})), "notes_add on n9"); // by the id it started as
     assert.deepEqual(opened, ["notes /w c2"]);
     const refused = await g.call(ROWS, "c2", "book_add", {});
@@ -231,7 +232,7 @@ describe("tools.ts: the apps' tools for an agent", () => {
     assert.equal(calls.at(-1)?.[5], false, "a lead reaches no instance outside its task");
     await g.call(rows, "lead", "book_add", { instance: "b2" });
     assert.equal(calls.at(-1)?.[5], true, "a coordinator agent the user started: every instance of its group");
-    assert.ok(text(await g.call(rows, "p1", "apps_mine", {})).startsWith("The instances you may use now."));
+    assert.equal((await g.usableOf(g.rowOf(rows, "p1"))).coordinator, false); // (apps_mine's: a lead as the actor it was)
     assert.equal((await g.launchKit(p1)).instructions, "Use book.", "its task's apps' words, as any actor's");
     const gw = new AgentRoutes({ tools: g, sessions: async () => rows, now: () => 77, runs: OPEN_RUNS });
     const routes = new Map<string, (r: Req) => Promise<{ body: Buffer }>>();
@@ -256,43 +257,6 @@ describe("tools.ts: the apps' tools for an agent", () => {
     assert.ok(!(await listed("p1")).includes("chart_add"), "a lead is not offered every app");
     assert.ok((await listed("p1")).includes("book_add"));
     assert.ok((await listed("lead")).includes("chart_add"), "a coordinator agent the user started is");
-  });
-
-  it("answers the tools for the apps themselves", async () => {
-    const { p, calls } = parts({ usable: { c1: [[inst("b1", "book", { name: "Trip" }), "your task (task:1)"]] } });
-    const g = new AgentTools(p);
-    assert.equal(
-      text(await g.call(ROWS, "c1", "apps_list", {})),
-      "Apps installed:\n- Book (book): book's. Used by the agents in its task. Tools: book_add.\n- Notes (notes): " +
-        "notes's. Used by every agent of the group. Tools: notes_add.\n\napps_help <app> gives one's instructions and " +
-        "its tools.",
-    );
-    const help = text(await g.call(ROWS, "c1", "apps_help", { app: "NOTES" }));
-    assert.ok(help.startsWith("# Notes (notes)\nUsed by every agent of the group.\n\nUse notes.\n\n## Tools\n[\n {\n"));
-    assert.equal((await g.call(ROWS, "c1", "apps_help", {})).isError, true);
-    assert.equal(
-      text(await g.call(ROWS, "c1", "apps_mine", {})),
-      "The instances you may use now. Every agent of your group may also use the group's apps (Notes): one is " +
-        "opened for you on first use.\n- Book (id b1) in /w: your task (task:1) (with actors c2)",
-    );
-    assert.equal(
-      text(await g.call(ROWS, "lead", "apps_mine", {})),
-      "You coordinate this group: you may use every instance of its apps.\nNone is open for you now.",
-    );
-    await g.call(ROWS, "c1", "apps_call", {
-      app: " book ",
-      tool: "add",
-      text: "a",
-      arguments: { n: 1 },
-      instance: "b1",
-    });
-    assert.deepEqual(calls.at(-1)?.slice(1, 4), ["b1", "add", { text: "a", n: 1 }]);
-    assert.equal(
-      text(await g.call(ROWS, "c1", "apps_call", { app: "book" })),
-      "apps_call: `app` and `tool` (apps_help lists an app's tools)",
-    );
-    assert.equal(text(await g.call(ROWS, "c1", "platform_ls", {})), "c1 at here");
-    assert.equal(text(await g.call(ROWS, "tmp-2", "platform_ls", { path: "nope" })), 'no folder "nope"');
   });
 
   it("answers chat_say, Chat's tool with no response, Shown. itself -- refusing one with no words or no type of two", async () => {

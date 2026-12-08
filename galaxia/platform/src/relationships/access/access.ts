@@ -29,6 +29,7 @@
 // model call yet (`started`), which is given what it may use as it starts -- nor an app for every agent (access "all"). The first settle of a group after the
 // platform starts only takes note.
 import { ALL, NO_TASK } from "@galaxia/protocol";
+import { HOME_GROUP as HOME } from "../../interfaces/apps.ts";
 import { sortedStrings } from "../../shared/order.ts";
 import { channelsOf, coordinatesGroup } from "../../interfaces/agents.ts";
 import type { Agents, Row } from "../agent_calls.ts";
@@ -95,8 +96,9 @@ export class Access {
   /** Why the session `row` may use `instance` (module doc), else null. `known`: its group's tasks, read already. */
   why(row: Row, instance: Instance, known?: GroupTasks): string | null {
     const g = row.gatherer as string;
-    if (!g || instance.gatherer !== g) return null;
     const m = this.manifest(instance.app);
+    if (m !== null && m.access === ALL && instance.gatherer === HOME) return ALL_WHY; // (1.14: its one instance)
+    if (!g || instance.gatherer !== g) return null;
     if (m === null) return null;
     if (coordinatesGroup(row)) return LEAD_WHY;
     const got = known ?? this.tasks.of(g);
@@ -105,7 +107,6 @@ export class Access {
       .find((t) => t !== undefined);
     if (mine !== undefined && got.tasked[appItem(instance.id)] === mine) return this.yourTask(g, mine, got);
     if (m.access === GROUP) return GROUP_WHY;
-    if (m.access === ALL) return ALL_WHY;
     if (m.executor && this.executorOf(row, got)?.id === instance.id) return EXECUTOR_WHY;
     return null;
   }

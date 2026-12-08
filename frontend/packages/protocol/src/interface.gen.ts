@@ -35,6 +35,12 @@ export const MANIFEST_SCHEMA = {
       enum: ["task", "group", "all"],
       default: "task",
     },
+    exact_tool_names: {
+      description:
+        "(1.14) true: agents see each of its tools by its name as written, not <app>_<name> -- an app that comes with Galaxia's alone (the platform's own tools, as an app: apps_list, actors_save); a name another app's tool has, one of the platform's own (galaxia_exec, an agent call), or one starting with another app's name and _, is refused",
+      type: "boolean",
+      default: false,
+    },
     offer: {
       description: 'The older name of `access`: "always" is "group", "attached" is "task"',
       enum: ["always", "attached"],
@@ -239,10 +245,10 @@ export const MANIFEST_SCHEMA = {
         description: { type: "string" },
         input_schema: {
           description:
-            "The JSON Schema of its arguments; `instance` is the host's (which instance, for an agent attached to more than one)",
+            "The JSON Schema of its arguments; `instance` is the host's (which instance, for an agent attached to more than one) -- a rule beyond this schema: (1.14) an app for every agent's, which has one, may take it as its own",
           type: "object",
           required: ["type"],
-          properties: { type: { const: "object" }, properties: { type: "object", not: { required: ["instance"] } } },
+          properties: { type: { const: "object" }, properties: { type: "object" } },
           default: { type: "object", properties: {} },
         },
         handled_by: { enum: ["backend", "panel"], default: "backend" },
@@ -401,7 +407,7 @@ export const MANIFEST_SCHEMA = {
     time_of_day: { type: "string", pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
     capabilities: {
       description:
-        "What it may ask of the host beyond its own events, tools and panel, each shown to the user before it is granted (capabilities.json: their words; `chat`, `home`, `organize`, `regroup`, `layout`, `config`, `manage_apps`, `notifications` and `contributions`, the system tier's, a first party app's alone)",
+        "What it may ask of the host beyond its own events, tools and panel, each shown to the user before it is granted (capabilities.json: their words; `chat`, `home`, `organize`, `regroup`, `layout`, `config`, `manage_apps`, `notifications`, `coordinate` and `contributions`, the system tier's, a first party app's alone)",
       type: "object",
       additionalProperties: false,
       properties: {
@@ -428,6 +434,7 @@ export const MANIFEST_SCHEMA = {
         config: { type: "boolean", default: false },
         manage_apps: { type: "boolean", default: false },
         notifications: { type: "boolean", default: false },
+        coordinate: { type: "boolean", default: false },
         contributions: { type: "boolean", default: false },
       },
     },
@@ -694,6 +701,11 @@ export const CAPABILITIES_DATA = {
       value: "boolean",
       tier: "system",
       says: "the platform's notifications: dismissing any app's, opening what one is about, notifying you on this computer if you allow it, and its short notes in the page (only an app that comes with Galaxia may ask it)",
+    },
+    coordinate: {
+      value: "boolean",
+      tier: "system",
+      says: "answering agents' own tools for them -- what apps they may use, the list as they see it, filing and saving actors, a tool called as theirs -- each for the agent whose call it answers, and only while it does (only an app that comes with Galaxia may ask it)",
     },
     contributions: {
       value: "boolean",

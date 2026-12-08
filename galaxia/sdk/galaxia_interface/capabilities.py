@@ -111,6 +111,8 @@ def _first_party_only(manifest: Any) -> str:
         asked.append(f"the screen's {slot} slot ([panel] slot)")
     if _for_every_agent(manifest):
         asked.append('access "all" (every agent)')
+    if getattr(manifest, "exact_tool_names", False):
+        asked.append("tools named as written (exact_tool_names)")
     return f"{manifest.label} asks for {', '.join(asked)}, which only an app that comes with Galaxia may have"
 
 
@@ -121,7 +123,7 @@ def _for_every_agent(manifest: Any) -> bool:
 
 def _asks_first_party(manifest: Any) -> bool:
     return (any(_has(manifest, c) for c in FIRST_PARTY_ONLY) or _system_slot(manifest) is not None
-            or _for_every_agent(manifest))
+            or _for_every_agent(manifest) or bool(getattr(manifest, "exact_tool_names", False)))
 
 
 def _system_refusal(manifest: Any, call: str, system: "definition.Call", first_party: bool) -> str:

@@ -333,7 +333,6 @@ def scenario_groups_and_an_instance_named_as_numbers(s):
         s.saw("apps.list of 10", _ordered(_but_apps(page.call("apps.list", {"group": "10"}).get("value"), made_order)))
     for label, path, body in (("galaxia groups list", "/api/groups/manage", {"op": "list"}),
                               ("galaxia groups show 10", "/api/groups/manage", {"op": "show", "group": "10"}),
-                              ("galaxia actors folders", "/api/actors/folders", {"actor": me}),
                               ("its apps", "/api/apps/agent", {"actor": me}),
                               ("platform_ls /", "/api/apps/agent/call",
                                {"actor": me, "tool": "platform_ls", "args": {"path": "/"}}),
@@ -343,4 +342,5 @@ def scenario_groups_and_an_instance_named_as_numbers(s):
         if isinstance(got, dict) and isinstance(got.get("said"), list):     # (an actor's id, its first 8 letters)
             got = {**got, "said": [re.sub(r"^- [0-9a-f]{8} -- ", "- <actor> -- ", line) for line in got["said"]]}
         s.saw(label, [status, _ordered(got)])
+    s.list_op(me, "folders")                                    # (the galaxia app's actors_folders: step 37.2)
     s.saw("GET /api/apps?gatherer=10", _ordered(_but_apps(s.d.get("/api/apps?gatherer=10"), made_order)))

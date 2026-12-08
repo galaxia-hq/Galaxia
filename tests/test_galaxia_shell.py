@@ -86,7 +86,8 @@ def _setup(galaxia):
 class DefinitionTest(unittest.TestCase):
     def test_seven_capabilities_after_chat_each_its_calls(self):
         self.assertEqual(definition.SYSTEM_CAPABILITIES[:len(SHELL) + 1], ("chat", *SHELL))   # (then 1.4's
-        self.assertEqual(definition.SYSTEM_CAPABILITIES[len(SHELL) + 1:], ("contributions",))  # contributions')
+        # (then 1.14's coordinate, 1.4's contributions)
+        self.assertEqual(definition.SYSTEM_CAPABILITIES[len(SHELL) + 1:], ("coordinate", "contributions"))
         for cap in SHELL:
             with self.subTest(cap):
                 self.assertTrue([c for c in CALLS if c.capability == cap], f"{cap}: no call needs it")

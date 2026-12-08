@@ -416,6 +416,11 @@ paths = ["apps/chat/backend/"]
 paths = ["apps/executor/"]
 deps = ["core", "py.sdk"]
 
+[parts."app.galaxia"]
+# (step 37.2) Galaxia's own tools for agents, as an app: its answers asked of the platform (the capability coordinate)
+paths = ["apps/galaxia/"]
+deps = ["py.sdk"]
+
 [parts."app.file_activity"]
 paths = ["apps/file_activity/"]
 deps = ["py.sdk", "utils.files"]
@@ -843,6 +848,11 @@ why = "the import rules between the layers and parts"
 tests = ["py:test_file_activity"]
 parts = ["app.file_activity"]
 why = "File activity's context source"
+
+[[tag]]
+tests = ["py:test_galaxia_agent_tools"]
+parts = ["app.galaxia", "py.interface", "platform.agents"]
+why = "the galaxia app's tools, their words, and its manifest"
 
 [[tag]]
 tests = ["ctx:ts"]

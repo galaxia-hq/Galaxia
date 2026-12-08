@@ -81,9 +81,11 @@ export interface Caller {
   harness?: string | null;
   folder?: string | null;
   panel?: string | null;
+  /** (1.14) the call's id while it is answered: what the system capability `coordinate` acts for (agents/for_apps.ts) */
+  call?: string | null;
 }
 
-/** A caller as its JSON says it (Caller.to_dict): `panel` left out where it says none. */
+/** A caller as its JSON says it (Caller.to_dict): `panel` and (1.14) `call` left out where it says none. */
 export function callerDict(c: Caller): Record<string, unknown> {
   return {
     channel: c.channel ?? null,
@@ -91,6 +93,7 @@ export function callerDict(c: Caller): Record<string, unknown> {
     harness: c.harness ?? null,
     folder: c.folder ?? null,
     ...(c.panel ? { panel: c.panel } : {}),
+    ...(c.call ? { call: c.call } : {}),
   };
 }
 

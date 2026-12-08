@@ -1,14 +1,13 @@
 // What an agent is told of the apps (moved from the tool gateway's tools.ts, DESIGN.md "Step 15b", step 4): the
 // apps' MCP server's instructions (Claude Code adds them to its system prompt), `galaxia apps`'s words for a harness
-// given no MCP server, the platform's own tools (AG_TOOLS: apps_list, apps_help, apps_mine, apps_call, platform_ls for
-// the apps themselves, and galaxia_exec for a program that calls the agent's tools: exec.ts) and the answers of those
-// that only read the apps found. How Chat shows an agent's replies, and chat_say for a message to the user before a
+// given no MCP server, and the platform's own tool (AG_TOOLS: galaxia_exec, a program that calls the agent's tools:
+// exec.ts). The tools for the apps themselves -- apps_list, apps_help, apps_mine, apps_call, platform_ls -- are the
+// galaxia app's (apps/galaxia, step 37.2), which asks the platform what they show (for_apps.ts). How Chat shows an agent's replies, and chat_say for a message to the user before a
 // turn's last one, are Chat's own (apps/chat/app.toml: its instructions, and its tool with no response, 1.13). Each a function of the apps an agent may be told of (apps/'
 // forAgents); agents/tools.ts gives them to agents. And what an agent is told of a call of the agent layer's cut short
 // (`waitedMost`: agents/actor_tools.ts's long calls) -- the rest of those tools' words are the agent layer's own
 // (agent_api.json's `for_agents`).
-import { ALL, told, toolName, type Manifest } from "@galaxia/protocol";
-import { AppError } from "../interfaces/dispatch.ts";
+import { ALL, told, type Manifest } from "@galaxia/protocol";
 import type { ListedTool } from "../interfaces/agents.ts";
 import { EXEC } from "./exec.ts";
 
@@ -60,65 +59,9 @@ export const WHO: Readonly<Record<string, string>> = {
   [ALL]: "every agent",
 };
 
-/** The tools for the apps themselves. */
+/** The platform's own tool: galaxia_exec (the tools for the apps themselves -- apps_list, apps_help, apps_mine,
+ * apps_call, platform_ls -- are the galaxia app's since step 37.2: apps/galaxia). */
 export const AG_TOOLS: readonly ListedTool[] = [
-  {
-    name: "apps_list",
-    inputSchema: { type: "object", properties: {} },
-    description:
-      "Every app installed in this platform: what each is, who may use its instances (the agents in its " +
-      "task, or every agent of the group), whether it can start with an agent of its own, and its tools' " +
-      "names.",
-  },
-  {
-    name: "apps_help",
-    inputSchema: {
-      type: "object",
-      required: ["app"],
-      properties: { app: { type: "string", description: "The app's name, as apps_list gives it." } },
-    },
-    description: "An app's instructions, and each of its tools with what it takes.",
-  },
-  {
-    name: "apps_mine",
-    inputSchema: { type: "object", properties: {} },
-    description:
-      "The app instances you may use now: each one's app, id, name and folder, why you may use it (your " +
-      "task, your group), and who else is in that task.",
-  },
-  {
-    name: "apps_call",
-    inputSchema: {
-      type: "object",
-      required: ["app", "tool"],
-      properties: {
-        app: { type: "string", description: "The app's name, as apps_list gives it." },
-        tool: { type: "string", description: "Its tool's name, as apps_help lists it." },
-        arguments: { type: "object", description: "The tool's arguments." },
-        instance: { type: "string", description: "Which instance, if you may use more than one (its id)." },
-      },
-    },
-    description:
-      "Call a tool of an app you may use but were not given by name: one put in your task after you " +
-      "started. The same check as any app tool's: you must be able to use the instance.",
-  },
-  {
-    name: "platform_ls",
-    inputSchema: {
-      type: "object",
-      properties: {
-        path: {
-          type: "string",
-          description:
-            "A folder's path from the list's top (`making_ag/Work`; a coordinator agent's over a folder, from its " +
-            "folder down), `task:<id>`, or `/` for the top; none: where you are.",
-        },
-      },
-    },
-    description:
-      "The platform's folders, tasks, actors and app instances, walked like a directory: what is in a " +
-      "folder or a task, with each actor's status and each app instance's id. Read only.",
-  },
   {
     name: EXEC,
     inputSchema: {
@@ -197,41 +140,4 @@ export function instructions(apps: readonly Manifest[], cli = false, head = fals
       parts.push(about ? `## ${m.label} (${m.name})\n${about}` : `## ${m.label} (${m.name})`);
     }
   return parts.join("\n\n");
-}
-
-/** apps_list's answer: every app an agent is told of (`apps`), who may use it, whether it has an agent of its own, its
- * tools. */
-export function appsList(apps: readonly Manifest[]): string {
-  if (!apps.length) return "No app is installed.";
-  const lines = apps.map((m) => {
-    const tools = m.tools.map((t) => toolName(m.name, t.name)).join(", ") || "none";
-    return (
-      `- ${m.label} (${m.name}): ${m.description || m.label}. Used by ${WHO[m.access]}. ` +
-      (m.agent.offered ? "It can start with an agent of its own. " : "") +
-      `Tools: ${tools}.`
-    );
-  });
-  return "Apps installed:\n" + lines.join("\n") + "\n\napps_help <app> gives one's instructions and its tools.";
-}
-
-/** apps_help's answer: app `name`'s instructions and its tools, of those an agent is told of (`apps`); an AppError
- * naming them, none such. */
-export function appsHelp(apps: readonly Manifest[], name: string): string {
-  const m = apps.find((x) => x.name === name || x.label.toLowerCase() === name.toLowerCase());
-  if (m === undefined)
-    throw new AppError(`${name || "(none)"}: no such app installed (${apps.map((x) => x.name).join(", ") || "none"})`);
-  const tools = m.tools.map((t) => ({
-    name: toolName(m.name, t.name),
-    description: t.description,
-    arguments: t.input_schema,
-  }));
-  const about = (told(m) || m.description).trim();
-  return (
-    `# ${m.label} (${m.name})\nUsed by ${WHO[m.access]}.\n\n${about}\n\n## Tools\n` +
-    JSON.stringify(tools, null, 1) +
-    (m.tools.some((t) => t.respond !== false)
-      ? "\n\nEach also takes `instance`: which one, if you may use more than one."
-      : "") +
-    "\n\nA tool you were not given by name: apps_call with `app`, `tool` and `arguments`."
-  );
 }
