@@ -23,6 +23,8 @@ what the platform keeps in the home is its own (galaxia/platform/src/shared/home
     context_socket_named()  the context service's socket GALAXIA_CONTEXT_SOCKET names (CONTEXT_ENV), where it is the one
                             of GALAXIA_HOME's home
     log_socket(home)        the log service's socket: run/log.sock, or a temporary file where too long
+    db_socket(home)         (step 38) the database service's socket, served by the log service's process:
+                            run/db.sock, or a temporary file where too long
     machines_file(home)     <home>/machines.json: the machines other than this one (galaxia/core/machines)
     machines_socket(home)   the machines service's socket: run/machines.sock, or a temporary file where too long
     machine_run(home, name) run/machines/<name>/ (0700): where another machine is reached from the home
@@ -63,6 +65,7 @@ RUN = "run"
 SUPERVISOR_SOCKET, SUPERVISOR_PID, SUPERVISOR_TOKEN = "supervisor.sock", "supervisor.pid", "supervisor.token"
 CONTEXT_SOCKET = "context.sock"
 LOG_SOCKET, LOG_LOCK = "log.sock", "log.lock"
+DB_SOCKET = "db.sock"              # (step 38) the database service's, beside the log's: galaxia/core/db
 COPY_MARK = "copy.json"            # a home marked as a copy (DESIGN.md: the copied-home switch); the supervisor's too
 SOCKET_MAX = 104                   # sun_path's size on macOS (Linux: 108), its NUL among them
 
@@ -162,6 +165,10 @@ def agents_reached(home: str) -> str:
 
 def log_socket(home: str) -> str:
     return socket_path(home, LOG_SOCKET)
+
+
+def db_socket(home: str) -> str:
+    return socket_path(home, DB_SOCKET)
 
 
 def log_lock(home: str) -> str:

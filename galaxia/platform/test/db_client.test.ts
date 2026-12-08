@@ -1,0 +1,294 @@
+// The database service's synchronous client (src/connections/services/db_client.ts; DESIGN.md, step 38) against the real service
+// (`python -m galaxia.core.log.service`, which serves it beside the log's) on scratch homes: node:sqlite's shapes and
+// errors, transactions, a write killed between its commit and its answer landing once, the service down and back
+// (said plainly, never hung), its cost per call beside node:sqlite's, and the client as the platform's one bundled
+// file would carry it. The service itself: tests/test_db_service.py.
+import assert from "node:assert/strict";
+import { spawn, type ChildProcess } from "node:child_process";
+import fs from "node:fs";
+import net from "node:net";
+import os from "node:os";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { after, describe, it } from "node:test";
+import {
+  DbDownError,
+  RECONNECT_WAIT_MS,
+  SqliteError,
+  SyncDb,
+  TransactionLostError,
+  isScript,
+  keyword,
+  savepointName,
+} from "../src/connections/services/db_client.ts";
+
+const ROOT = path.resolve(import.meta.dirname, "..", "..", "..");
+const VENV = path.join(ROOT, ".venv", "bin", "python");
+const PYTHON = process.env.GALAXIA_TEST_PYTHON || (fs.existsSync(VENV) ? VENV : "python3");
+
+function env(extra: Record<string, string> = {}): NodeJS.ProcessEnv {
+  const out: NodeJS.ProcessEnv = {};
+  for (const [k, v] of Object.entries(process.env))
+    if (!k.startsWith("GALAXIA_") && !k.startsWith("AG_") && k !== "PYTHONPATH") out[k] = v;
+  return { ...out, PYTHONPATH: ROOT, ...extra };
+}
+
+const started: ChildProcess[] = [];
+after(() => {
+  for (const p of started) if (p.exitCode === null) p.kill("SIGTERM");
+});
+
+/** The home's log service, and with it the database service; `keep`: started again each time it ends (as the
+ * supervisor does), by a keeper process -- so it comes back while the test's own thread is waiting in a call. */
+function service(home: string, extra: Record<string, string> = {}, keep = false): ChildProcess {
+  const cmd = ["-P", "-m", "galaxia.core.log.service", "--home", home];
+  const keeper = [
+    "-c",
+    "import subprocess, sys, signal, time\n" +
+      "child = None\n" +
+      "def stop(*_):\n    child and child.terminate(); sys.exit(0)\n" +
+      "signal.signal(signal.SIGTERM, stop)\n" +
+      "while True:\n    child = subprocess.Popen(sys.argv[1:]); child.wait(); time.sleep(0.2)\n",
+    PYTHON,
+    ...cmd,
+  ];
+  const p = spawn(PYTHON, keep ? keeper : cmd, { cwd: ROOT, env: env(extra), stdio: ["ignore", "ignore", "ignore"] });
+  started.push(p);
+  return p;
+}
+
+async function answers(sock: string, ms = 15_000): Promise<void> {
+  const end = Date.now() + ms;
+  for (;;) {
+    const ok = await new Promise<boolean>((res) => {
+      const s = net.createConnection(sock);
+      s.on("connect", () => {
+        s.destroy();
+        res(true);
+      });
+      s.on("error", () => res(false));
+    });
+    if (ok) return;
+    if (Date.now() > end) throw new Error(`no database service at ${sock}`);
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}
+
+async function home(extra: Record<string, string> = {}, keep = false) {
+  const h = fs.mkdtempSync(path.join(os.tmpdir(), "dbts-"));
+  const p = service(h, extra, keep);
+  const sock = path.join(h, "run", "db.sock");
+  await answers(sock);
+  return { home: h, proc: p, sock, file: path.join(h, "galaxia.db") };
+}
+
+function stopped(p: ChildProcess): Promise<void> {
+  return new Promise((res) => {
+    if (p.exitCode !== null) return res();
+    p.once("exit", () => res());
+    p.kill("SIGTERM");
+  });
+}
+
+describe("db_client: statements' words", () => {
+  it("tells a statement's first word, a savepoint's name, and a script", () => {
+    assert.equal(keyword("  -- a note\n /* more */ begin immediate"), "BEGIN");
+    assert.equal(savepointName('RELEASE SAVEPOINT "Ab"'), "ab");
+    assert.equal(isScript("BEGIN IMMEDIATE"), false);
+    assert.equal(isScript("CREATE TABLE a (x);"), false);
+    assert.equal(isScript("INSERT INTO a VALUES (';'); INSERT INTO a VALUES (2)"), true);
+    assert.equal(isScript("SELECT 1; -- done"), false);
+  });
+});
+
+describe("db_client: as node:sqlite", () => {
+  it("answers as node:sqlite does: rows, blobs, named parameters, none, errors", async () => {
+    const h = await home();
+    const ours = new SyncDb(h.file);
+    const theirs = new DatabaseSync(path.join(h.home, "plain.db"));
+    for (const db of [ours, theirs]) {
+      db.exec("CREATE TABLE t (id INTEGER PRIMARY KEY, b BLOB, x REAL, s TEXT)");
+      assert.deepEqual(db.prepare("INSERT INTO t (b, x, s) VALUES (?, ?, ?)").run(new Uint8Array([1, 2]), 1.5, "a"), {
+        lastInsertRowid: 1,
+        changes: 1,
+      });
+    }
+    const pick = (db: SyncDb | DatabaseSync) => ({
+      row: db.prepare("SELECT * FROM t").get(),
+      all: db.prepare("SELECT id, s FROM t WHERE id >= ?").all(1),
+      none: db.prepare("SELECT * FROM t WHERE id = 99").get(),
+      named: db.prepare("SELECT $a + :b AS s").get({ a: 1, b: 2 }),
+      updated: db.prepare("UPDATE t SET s = 'b' WHERE id = 1").run(),
+    });
+    assert.deepEqual(pick(ours), pick(theirs));
+    assert.equal(Object.getPrototypeOf(ours.prepare("SELECT 1 AS one").get()), null);
+    for (const [sql, words] of [
+      ["SELECT * FROM nope", "no such table: nope"],
+      ["INSERT INTO t (id) VALUES (1)", "UNIQUE constraint failed: t.id"],
+    ]) {
+      const got = (db: SyncDb | DatabaseSync) => {
+        try {
+          db.prepare(sql).run();
+        } catch (e) {
+          const err = e as { message: string; code: string; errcode: number };
+          return { message: err.message, code: err.code, errcode: err.errcode };
+        }
+        return null;
+      };
+      assert.deepEqual(got(ours), got(theirs));
+      assert.equal(got(ours)?.message, words);
+    }
+    ours.close();
+    theirs.close();
+    assert.equal(ours.isOpen, false);
+    await stopped(h.proc);
+  });
+
+  it("keeps transactions as node:sqlite's isTransaction says, and runs a script", async () => {
+    const h = await home();
+    const db = new SyncDb(h.file);
+    db.exec("CREATE TABLE t (id INTEGER PRIMARY KEY, s TEXT); INSERT INTO t (s) VALUES ('script');");
+    db.exec("BEGIN IMMEDIATE");
+    assert.equal(db.isTransaction, true);
+    db.prepare("INSERT INTO t (s) VALUES (?)").run("a");
+    db.exec("ROLLBACK");
+    assert.equal(db.isTransaction, false);
+    db.exec("BEGIN IMMEDIATE");
+    db.prepare("INSERT INTO t (s) VALUES (?)").run("b");
+    db.exec("COMMIT");
+    const ro = new SyncDb(h.file, { readOnly: true });
+    assert.deepEqual(
+      ro
+        .prepare("SELECT s FROM t ORDER BY id")
+        .all()
+        .map((r) => r.s),
+      ["script", "b"],
+    );
+    assert.throws(() => ro.prepare("INSERT INTO t (s) VALUES ('no')").run(), SqliteError);
+    db.close();
+    ro.close();
+    await stopped(h.proc);
+  });
+});
+
+describe("db_client: the service killed, down, and back", () => {
+  it("lands a write killed between its commit and its answer once", async () => {
+    const mark = path.join(os.tmpdir(), `db-exit-${process.pid}-${Date.now()}`);
+    const h = await home({ GALAXIA_DB_TEST_EXIT: "after_commit", GALAXIA_DB_TEST_EXIT_MARK: mark }, true);
+    const db = new SyncDb(h.file);
+    db.exec("CREATE TABLE t (id INTEGER PRIMARY KEY, s TEXT)");
+    fs.writeFileSync(mark, "");
+    const got = db.prepare("INSERT INTO t (s) VALUES ('once')").run();
+    assert.deepEqual(got, { changes: 1, lastInsertRowid: 1 });
+    assert.equal(fs.existsSync(mark), false); // (the service did die at its commit)
+    fs.writeFileSync(mark, "");
+    db.exec("BEGIN IMMEDIATE");
+    db.prepare("INSERT INTO t (s) VALUES ('tx')").run();
+    db.exec("COMMIT"); // (its answer lost: the service says it was committed)
+    assert.equal(db.isTransaction, false);
+    const plain = new DatabaseSync(h.file, { readOnly: true });
+    assert.deepEqual(
+      plain
+        .prepare("SELECT s, count(*) AS n FROM t GROUP BY s ORDER BY s")
+        .all()
+        .map((r) => [r.s, r.n]),
+      [
+        ["once", 1],
+        ["tx", 1],
+      ],
+    );
+    plain.close();
+    db.close();
+    await stopped(h.proc);
+  });
+
+  it("is lost, never applied, when killed inside a transaction before its commit", async () => {
+    const mark = path.join(os.tmpdir(), `db-exit-b-${process.pid}-${Date.now()}`);
+    const h = await home({ GALAXIA_DB_TEST_EXIT: "before_commit", GALAXIA_DB_TEST_EXIT_MARK: mark }, true);
+    const db = new SyncDb(h.file);
+    db.exec("CREATE TABLE t (id INTEGER PRIMARY KEY, s TEXT)");
+    db.exec("BEGIN IMMEDIATE");
+    db.prepare("INSERT INTO t (s) VALUES ('tx')").run();
+    fs.writeFileSync(mark, "");
+    assert.throws(() => db.exec("COMMIT"), TransactionLostError);
+    assert.equal(db.isTransaction, false);
+    assert.equal(db.prepare("SELECT count(*) AS n FROM t").get()?.n, 0);
+    db.close();
+    await stopped(h.proc);
+  });
+
+  it("says plainly the service is down, at once, and works again once it is back", async () => {
+    const h = await home();
+    const db = new SyncDb(h.file);
+    db.exec("CREATE TABLE t (x)");
+    await stopped(h.proc);
+    let began = Date.now();
+    assert.throws(
+      () => db.prepare("SELECT count(*) AS n FROM t").get(),
+      (e: unknown) =>
+        e instanceof DbDownError && /does not answer .* it is not running, or is starting again/.test(e.message),
+    );
+    assert.ok(Date.now() - began < RECONNECT_WAIT_MS + 1000, `held ${Date.now() - began} ms`);
+    began = Date.now();
+    assert.throws(() => db.prepare("SELECT 1").get(), DbDownError); // (just found down: tried once, said at once)
+    assert.ok(Date.now() - began < 200, `held ${Date.now() - began} ms`);
+    const again = service(h.home);
+    await answers(h.sock);
+    assert.equal(db.prepare("SELECT count(*) AS n FROM t").get()?.n, 0); // (the same SyncDb, a new session)
+    db.prepare("INSERT INTO t (x) VALUES (1)").run();
+    db.close();
+    await stopped(again);
+  });
+});
+
+describe("db_client: its cost, and the bundle", () => {
+  it("costs a local round trip a call (measured beside node:sqlite's)", async (t) => {
+    const h = await home();
+    const ours = new SyncDb(h.file);
+    ours.exec("CREATE TABLE t (id INTEGER PRIMARY KEY, s TEXT)");
+    for (let i = 0; i < 100; i++) ours.prepare("INSERT INTO t (s) VALUES (?)").run(`row ${i}`);
+    const theirs = new DatabaseSync(h.file, { readOnly: true });
+    const time = (db: SyncDb | DatabaseSync, n: number) => {
+      const each: number[] = [];
+      for (let i = 0; i < n; i++) {
+        const t0 = process.hrtime.bigint();
+        db.prepare("SELECT * FROM t WHERE id = ?").get((i % 100) + 1);
+        each.push(Number(process.hrtime.bigint() - t0) / 1e6);
+      }
+      each.sort((a, b) => a - b);
+      return { p50: each[Math.floor(n * 0.5)], p95: each[Math.floor(n * 0.95)], max: each[n - 1] };
+    };
+    time(ours, 200); // (warmed)
+    const a = time(ours, 2000);
+    const b = time(theirs, 2000);
+    t.diagnostic(
+      `per call, ms -- through the service: p50 ${a.p50.toFixed(3)} p95 ${a.p95.toFixed(3)} max ${a.max.toFixed(1)}; ` +
+        `node:sqlite: p50 ${b.p50.toFixed(3)} p95 ${b.p95.toFixed(3)}`,
+    );
+    assert.ok(a.p95 < 5, `p95 ${a.p95} ms`);
+    ours.close();
+    theirs.close();
+    await stopped(h.proc);
+  });
+
+  it("works bundled, as the platform's one file would carry it", async () => {
+    const { rolldown } = await import("rolldown");
+    const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "dbts-bundle-")), "db_client.mjs");
+    const bundle = await rolldown({
+      input: path.join(import.meta.dirname, "..", "src", "connections", "services", "db_client.ts"),
+      platform: "node",
+      logLevel: "silent",
+    });
+    const { output } = await bundle.generate({ format: "esm" });
+    await bundle.close();
+    fs.writeFileSync(out, output[0].code);
+    const mod = (await import(out)) as typeof import("../src/connections/services/db_client.ts");
+    const h = await home();
+    const db = new mod.SyncDb(h.file);
+    db.exec("CREATE TABLE t (x)");
+    db.prepare("INSERT INTO t (x) VALUES (?)").run(42);
+    assert.equal(db.prepare("SELECT x FROM t").get()?.x, 42);
+    db.close();
+    await stopped(h.proc);
+  });
+});

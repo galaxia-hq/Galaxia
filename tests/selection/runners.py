@@ -19,7 +19,8 @@ from .plan import Plan
 #: (a test dropping PYTHONPATH would run the live checkout's code), a harness's session -- every variable Galaxia sets
 #: for a process it starts (galaxia/cli/config.py's ENVIRONMENT, "set by ...", and those it leaves out), each of
 #: which would tie a test to the live platform, its agent or its app (test_selection.CleanEnvTest checks the list):
-UNSET = ("PYTHONPATH", "GALAXIA_HOME", "GALAXIA_LOG_SOCKET", "GALAXIA_CONTEXT_SOCKET", "GALAXIA_AGENT", "GALAXIA_PLATFORM",
+UNSET = ("PYTHONPATH", "GALAXIA_HOME", "GALAXIA_LOG_SOCKET", "GALAXIA_DB_SOCKET", "GALAXIA_CONTEXT_SOCKET", "GALAXIA_AGENT",
+         "GALAXIA_PLATFORM",
          "GALAXIA_SUPERVISOR", "GALAXIA_SUPERVISOR_TOKEN", "GALAXIA_SUPERVISOR_PID", "GALAXIA_STUB_HARNESS",
          "CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "AG_ACTOR", "AG_PLATFORM", "AG_HOME", "AG_COMMAND",
          "ANTHROPIC_BASE_URL", "GALAXIA_TEST_SERVER",

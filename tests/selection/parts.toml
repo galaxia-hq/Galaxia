@@ -100,6 +100,10 @@ paths = [
   "galaxia/core/log/log.json", "galaxia/platform/src/interfaces/log.gen.ts", "galaxia/platform/src/connections/services/log_service_client.gen.ts",
 ]
 
+[parts."contract.db"]
+# (step 38) the database service's interface: its Python client (core.db's) and the platform's (db_client.ts) speak it
+paths = ["galaxia/core/db/db.json"]
+
 [parts."contract.machines"]
 # the machines service's interface and the TypeScript generated of it (its Python client, machines_client.py, is
 # core.machines': it imports rpc)
@@ -242,7 +246,12 @@ deps = ["core", "utils.rpc"]
 
 [parts."core.log"]
 paths = ["galaxia/core/log/"]
-deps = ["contract.log", "core", "core.services", "utils.rpc"]
+deps = ["contract.log", "core", "core.db", "core.services", "utils.rpc"]
+
+[parts."core.db"]
+# (step 38) the database service, served by the log service's process, and its Python client
+paths = ["galaxia/core/db/"]
+deps = ["contract.db", "core", "utils.rpc"]
 
 [parts."core.supervisor"]
 paths = ["galaxia/core/supervisor/"]
@@ -315,7 +324,7 @@ deps = ["contract.interface"]
 
 [parts."platform.services"]
 paths = ["galaxia/platform/src/connections/services/"]
-deps = ["contract.agent_api", "contract.log", "contract.machines"]
+deps = ["contract.agent_api", "contract.db", "contract.log", "contract.machines"]
 
 [parts."platform.apps"]
 paths = ["galaxia/platform/src/apps/"]
@@ -501,7 +510,8 @@ tests = []                                                     # its spec's (eac
 
 [always]
 # Checks of the whole repository's rules (the import rules, this map): run on any change but docs.
-tests = ["py:test_selection", "py:test_layers", "ctx:test_layout", "py:test_agent_parts"]
+tests = ["py:test_selection", "py:test_layers", "ctx:test_layout", "py:test_agent_parts",
+         "py:test_db_guard"]                  # (step 38: no new direct open of a Galaxia database, anywhere)
 
 [unrun]
 # Test files nothing of Galaxia's runs, and why (the map's check passes them).
@@ -743,6 +753,11 @@ why = "the conformance suite's gateway part"
 tests = ["py:test_platform_conformance.ConformanceTest.test_installer"]
 parts = ["platform.installer"]
 why = "the conformance suite's installer part"
+
+[[tag]]
+tests = ["node:@galaxia/platform"]
+parts = ["core.db", "core.log"]
+why = "the platform's database client (db_client.test.ts) runs against the real database service, the log service's process"
 
 [[tag]]
 tests = ["py:test_platform_ts"]

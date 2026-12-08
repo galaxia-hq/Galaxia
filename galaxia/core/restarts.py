@@ -37,8 +37,9 @@ except ModuleNotFoundError:                                          # (Python 3
 #: what it is, the parts whose code it runs -- a name ending in "*", every part named so -- and what restarting it
 #: closes, in plain words).
 SERVICES: Tuple[Tuple[str, str, Tuple[str, ...], str], ...] = (
-    ("log", "the log service", ("core.log",),
-     "Events wait while it restarts; a model call in that moment goes out without context management."),
+    ("log", "the log service", ("core.log", "core.db"),
+     "Events wait while it restarts, and so do the database service's statements (step 38: in its process); a model "
+     "call in that moment goes out without context management."),
     ("machines", "the machines service", ("core.machines",),
      "Links to your other machines reconnect; what runs on them keeps running."),
     ("agents", "the agent service", ("agents.service",),

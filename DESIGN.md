@@ -14334,6 +14334,115 @@ Group row and Manage groups call tree.regroup and tree.set_group, not /api/group
   tests/test_galaxia_agent_tools.py (the words, by the call's id alone; the manifest and its handlers); the protocol's
   vectors in both languages; tests/selection's part `app.galaxia`.
 
+#### Step 38: one database service, the plan
+
+**The user's, 2026-12-08.** Every Galaxia database -- log.db, agents/context.db, agents/agents.db, galaxia.db -- is opened
+by one process alone, the database service; every read and write of every other process goes through it, and it
+handles the transactions of their reads and writes side by side. One server for now: no copies kept in step, and the
+cost of a transaction's round trips is not a concern yet. Reaching the service over the network, later, should then
+change nothing in the code above its clients -- only where their address points. Taken as defaults (the user's
+"continue"): Galaxia's four databases alone (the apps' own stay with their apps: an app's data is on the app's own
+machine), and the service built on the log service, the standard library alone, not an outside SQLite server.
+
+Why: the server should be the data and the services that own it (step 37's reason); a database read and written as a
+file ties whatever reads it to the machine it is on. Through one service, what reads it can be anywhere its socket is
+carried (step 32.2a's endpoints).
+
+| Phase | What | Switched |
+|---|---|---|
+| 38.1 | The service (galaxia/core/db/server.py, served by the log service's process on run/db.sock; db.json), the Python client (client.py: a sqlite3 connection's surface), the platform's synchronous client (src/connections/services/db_client.ts: node:sqlite's), the change feeds, the guard | nothing |
+| 38.2 | agents.db: agents/db.py's opener and transactions, git_found's -- what is still there then: step 37.3 takes the watches table and the actors_* writes of agents/service out (37.3b, 37.3c), so ask the coordinator or 7133bca3 first, and port none of what is about to go | agents.db |
+| 38.3 | galaxia.db: the platform's store (store.ts) on the synchronous client; its backups | galaxia.db |
+| 38.4 | context.db: the context workers' connection (store/connection.py, overlay.py, building.py) and the agent service's reads of it | context.db |
+| 38.5 | log.db's direct readers (core/log/query.py, writes.py, knowledge/feed.py, placement.py, watched.py, organization/members.py, launching.py, `galaxia config`, the test harness's homes) and the readers through query.py's connection -- knowledge/history/events.py and step 36's drawn.py (its `span`, AgentAPI 10.29's `events` tail and openings) among them; step 39's held log connection (the agent service's one holder, kept open between requests), taken over; the guard then whole | log.db |
+
+Beside the work in progress (the coordinator, 2026-12-08; nobody waits): step 36's new reads (36 A: drawn.py, events.py's
+`span`) take their connection from core/log/query.py, which 38.5 switches after they land, drawn.py with them; step 37's watches copy reads agents.db through
+agents/db.py, so works before or after 38.2; galaxia.db's tree code keeps its calls, 38.3 touching store.ts and the
+database type alone.
+
+**Required (the coordinator, 2026-12-08), settled in 38.1:**
+1. No write applied twice on a retry -- each write's id recorded with its commit, asked for once the answer is lost;
+   tested by killing the service between a commit and its answer.
+2. Processes on older code during an update open the files themselves: the service works beside them -- no exclusive
+   locking mode, no assumption it is the only writer, the feeds reading each database's `data_version` (anyone's
+   commits). Each switching phase rehearsed with an agent running across the update.
+3. The time limit on write transactions never cuts a legitimate long writer: which are exempt, and how (below).
+4. The platform's synchronous client blocks its main thread on every galaxia.db call: its cost per call measured
+   (38.1), and per user action -- the list drawn, a regroup, a task opened -- before and after 38.3.
+5. The service down or restarting: said plainly, recovered from when it is back, never hung (tested in 38.1).
+6. A guard: no process opens a Galaxia database but through the clients (agy's own database and the checks that a
+   file exists left out).
+
+##### As built (38.1)
+
+- **The service** (galaxia/core/db/server.py; its interface db.json, db 1.0): started by the log service's process
+  beside log.sock (`start`: run/db.sock, home.py's `db_socket`), stopped with it -- one process holds the home's
+  lock, so one service a home. A client's `open` makes a SESSION: one SQLite connection inside the service, read-only
+  unless asked to write, other databases attached under names (the context side reads the log beside its tables).
+  `run` runs a statement (`many`, a `script`), its rows paged (`more`, `forget`); `close`; `committed`; `follow`;
+  `backup` (SQLite's, to a file of the home); `check` (quick_check); `stats`. A session belongs to the client's
+  connection: when it ends (a client crashed, a link dropped), its sessions close, an open transaction rolled back
+  (utils/rpc's Server gained `on_closed`, told as each connection ends). An SQLite error is answered `refused` with
+  its class, error name and code; the clients raise it as sqlite3's class, and as node:sqlite's error.
+- **The write lock in turn:** a write session's transaction -- a BEGIN, a SAVEPOINT that opens one, a write run on its
+  own, a schema statement -- first takes its database's turn, a queue in the order asked, waited for the session's
+  timeout at most, then "database is locked" (SQLite's words, as a busy timeout says them now). SQLite's own lock stays
+  the rule: the turn is the service's fairness among its sessions, and a process that opens the file itself writes
+  beside them, waited for as SQLite waits (busy_timeout). Many readers at once (WAL), never behind a writer.
+- **An idle transaction others wait for (required 3):** a write transaction whose client sends nothing for IDLE_LIMIT
+  (30 s) while another session waits for the turn is rolled back, its client told at its next statement
+  (TransactionLost: "nothing of it was committed; run it again"). Never cut: a statement running, however long (a
+  VACUUM, a migration's statement, an index made: only a transaction idle between statements is); a transaction no
+  one waits for; a session opened `long`, its reason said -- the store's upgrades and the untie (38.3), a context build
+  that holds its transaction across work of its own (38.4) open theirs so; a backup, the service's own work.
+- **Writes recorded (required 1):** each write carries its client's id -- a transaction's, sent with its BEGIN and its
+  COMMIT, or a write run on its own (INSERT, UPDATE, DELETE, REPLACE, WITH; the service runs it in a transaction of its
+  own). Where it changed anything, the id is written to the database's `_db_service_commits` in the same transaction,
+  just before its COMMIT (kept a day). A client whose answer was lost asks `committed` once the service is back, which
+  answers once no session still settles that id (a statement still running finishes first; one whose client hung up is
+  rolled back, not committed). Outside a transaction, the client runs a lost statement again -- a write only once the
+  service says it was not committed, else answering what the service recorded (rowcount, lastrowid); inside one, it
+  raises TransactionLost, unless it was the COMMIT and the service says it was committed. A schema statement run on its
+  own is run again as it is (made to run twice: IF NOT EXISTS). Tested by a service that ends at a commit
+  (GALAXIA_DB_TEST_EXIT: after it, before it), started again: each write lands once.
+- **Down (required 5):** a Python client waits RECONNECT_WAIT (3 s) for the service, then DbDown, its words plain ("it
+  is not running, or is starting again -- Galaxia's supervisor starts it again by itself"); the platform's client
+  1 s, and while the service was found down a moment ago, one try a call (no wait where nothing listens), so the
+  platform's thread is not held again and again. The next statement works once the service is back, on a new session,
+  the same connection object.
+- **The feeds (required 2):** a thread reads each database's `PRAGMA data_version` every 50 ms (at once after a
+  session's commit), which moves at any other connection's commit -- a session's, or a process's of older code on the
+  file; `follow` tells each move ({db, version}). (A connection made on a file still empty sees no change after: the
+  watch waits for the file to hold a database, and tells a move as it first reads it.)
+- **The clients:** Python's (client.py) is a sqlite3 connection's surface -- execute, executemany, executescript,
+  cursors, fetchone / fetchmany / fetchall and iteration (a statement run while another's rows are read), rows by
+  name (Row), `with conn:` and sqlite3's legacy transaction control, lastrowid, rowcount, total_changes, in_transaction
+  -- with one rpc connection a process; the code that takes a connection does not change, only the code that opens
+  one. The platform's (connections/services/db_client.ts, its worker db_worker.ts: connections/ alone reaches the
+  network) is node:sqlite's as the store uses it: `prepare` then `run` / `get` / `all`,
+  `exec` (a script where it holds more than one statement), `isTransaction`, `isOpen`, `close`; rows of no
+  prototype, a blob a Uint8Array, errors with SQLite's message, `code` ERR_SQLITE_ERROR and `errcode`. Synchronous as
+  node:sqlite: a worker thread (one a process, made from its function's text so the one bundle carries it) holds the
+  connection; the caller waits on a shared counter (Atomics.wait) and takes the answer off a message port
+  (receiveMessageOnPort). Measured (required 4, per call): p50 0.06 ms, p95 0.08 ms through the service, against
+  0.005 / 0.007 ms for node:sqlite on the file; the same through the bundled client.
+- **The guard (required 6):** tests/test_db_guard.py -- Python's `sqlite3.connect(`, node:sqlite's
+  `new DatabaseSync(`, SQL's `ATTACH DATABASE` in Galaxia's code are the service's alone, Antigravity's own database
+  and the log's writer allowed; the direct opens still to switch listed by file, their counts and the phase that
+  switches each, so none comes in meanwhile. Each phase takes its files off; 38.5 leaves the list empty.
+- **Where it runs:** core.db, a part of its own (tests/selection/parts.toml; contract.db its interface, the platform's
+  services part reading it); the log service's restart takes the service's code too (core/restarts.py), its statements
+  waiting while it restarts.
+- **Never in the log's way** (the coordinator's, on 38.1): the log service starts it through server.py's `Beside`. One
+  that cannot start -- its socket not to be made, any error of its own -- is said in the log service's log and tried
+  again every DB_RETRY (5) seconds while the log goes on taking writes; it has its own stop, so nothing of it ends the
+  log. An error in a session (a value it cannot read, a session it does not have, bytes that are not a frame) is that
+  request's answer or that connection's end alone (rpc's); its watch and monitor threads say an error of theirs once and
+  go on. Tested (test_db_service.py's BesideTheLogTest): its socket's place taken, the log takes writes and says so, and
+  the service starts once the place is free; a failing session, then the log and the service each going on. Without
+  `Beside` the first fails: the log service ends with the service's start.
+
 ## Browser tests in parallel
 
 Until 2026-12-03 the page's browser tests (`frontend/compositor/e2e/`, ~360 per engine) ran one at a time: one

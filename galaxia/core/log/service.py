@@ -13,6 +13,12 @@ service that runs alone starts one of its own, ending with it (--parent). While 
 once (the client's LogDown: galaxia/core/clients/log.py): the context service answers {"error"} and builds nothing, the
 harness's own messages going through, logged; the agent service's writes retry.
 
+THE DATABASE SERVICE (step 38): served by this process too, on run/db.sock -- galaxia/core/db/server.py, started
+with it and stopped with it: the one process that opens the home's databases for every other. Never in the log's way
+(server.py's `Beside`): one that cannot start (its socket not to be made, an error of its own) is said in this log and
+tried again every DB_RETRY seconds while the log goes on; an error in a session is that session's answer; one in its
+own threads said and gone past.
+
 THE PROTOCOL: utils/rpc's, its interface log.json (log 2.0; its client generated beside it, log_client.py): open,
 declare, insert, withdraw, counts, body, query, follow (a feed), stats -- each request on a thread of its own, side by
 side. (Its clients of before -- JSON lines, log 1 -- were answered on the same socket by legacy.py until step 22.5b's
@@ -677,6 +683,8 @@ def serve(home: str, path: Optional[str] = None, parent: Optional[int] = None) -
         threading.Thread(target=parent_gone, name="log-parent", daemon=True).start()
     say(f"serving {path} for {home} (log {interface().version}; read schema {schema.VERSION}): the home's one "
         f"writer of events")
+    from galaxia.core.db import server as db_server   # (step 38) the database service, in this process: its socket
+    db = db_server.Beside(home, stop, say)            # beside this one, run/db.sock -- a fault of its never the log's
     while not stop.is_set():
         try:
             sock, _ = listener.accept()
@@ -695,6 +703,7 @@ def serve(home: str, path: Optional[str] = None, parent: Optional[int] = None) -
         server.adopt(sock)
     say("stopping: what is queued committed first")
     listener.close()
+    db.stop()                                       # (its sessions closed: their open transactions rolled back)
     try:
         if os.stat(path).st_ino == inode:
             os.unlink(path)

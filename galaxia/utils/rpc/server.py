@@ -10,6 +10,8 @@ only.
                                                         later one Unavailable; then the connections closed
     Server.running(lane)                                the request being answered in a lane now (to stop it: `stop`)
     Server.adopt(sock, buffered)                        a connection accepted elsewhere, served
+    Server(..., on_closed=f)                            f(link) told as each connection ends (what a service kept
+                                                        for it let go of)
     Server.incoming(link, header, body) / .ended(link)  a message of a connection that speaks another protocol, made
                                                         a request; that connection's end
     current()                                           the request being answered on this thread: its `stopped()`,
@@ -548,8 +550,11 @@ class Server:
                  hello: Optional[Dict[str, Any]] = None, check_answers: bool = False, linger: float = LINGER,
                  body_limit: int = frames.BODY_LIMIT, max_connections: int = MAX_CONNECTIONS,
                  thread_end: Optional[Callable[[], None]] = None, relays: bool = False, check_args: bool = True,
-                 name: str = "rpc"):
+                 name: str = "rpc", on_closed: Optional[Callable[[Link], None]] = None):
         self.path, self.interface, self.name, self.relays = path, interface, name, relays
+        #: told as each connection ends, after its requests are told their client hung up: what a service keeps for a
+        #: connection let go of (the database service's sessions, their transactions rolled back)
+        self.on_closed = on_closed
         self.answerer = Answerer(interface, handlers, check_answers, done=self._done, check_args=check_args)
         #: the ops answered on their connection's reading thread, in the order read (the interface's "inline": a
         #: handler that never waits -- it hands its work on, its request answered `later`)
@@ -643,6 +648,11 @@ class Server:
         pending: Dict[Any, Request] = link.data.get("pending", {})
         for request in list(pending.values()):
             request.stop("hung up")
+        if self.on_closed is not None:
+            try:
+                self.on_closed(link)
+            except Exception:  # noqa: BLE001 - a connection's end is never in the way of the others'
+                pass
 
     # -- what a connection asks
 
