@@ -281,7 +281,7 @@ step; "now" what changed.
 | `save_for_harness` | kind, made: dict, target; directory, harness, version | dict: the plan, or what was written | yes | new: what the History view's extracts did with harness_kit's `saves` (application_layer/server/extracts.py's `plan`, `save`), done where the harnesses are known (agent_layer/runtime/saves.py) |
 | `insert` | group, events: [dict]; agent, properties, types: [`EventTypeSpec`] | `v` | yes | gone, step 19: the platform writes apps' events to the log service itself, after its capability check (application_layer/server/events_log.py); before, types as AgentAPI's own `EventTypeSpec` (a name, its `PropertySpec`s: plain data), of which ag makes its EventTypes; the application made ag's types of the manifest's before, importing ag. Step 13b: written with ag's own code in the agent layer's process (`log/writer.py`), not `ag home insert` |
 | `app_events` | group, types; after, agent, agents, properties, limit | [`Event`] | yes | |
-| `events`, `event_body`, `agent_now` | agent, group; after, before, types, skip, turns, limit, preview, stored, reads_after, newest, spans, user_turns, uncut -- or a row and a path | `EventPage`, a value, `AgentNow` | new | step 11b: an agent's events from a cursor, one body of one whole, and what is its own beside them as the home lists it ("Step 11b: the plan"); step 36's 2b: of some types their newest alone, each text sent once; 2c: the turns counted as the user's, some types never cut ("Step 36") |
+| `events`, `event_body`, `agent_now` | agent, group; after, before, types, skip, turns, limit, preview, stored, reads_after, newest, spans, user_turns, uncut, tail, openings -- or a row and a path | `EventPage`, a value, `AgentNow` | new | step 11b: an agent's events from a cursor, one body of one whole, and what is its own beside them as the home lists it ("Step 11b: the plan"); step 36's 2b: of some types their newest alone, each text sent once; 2c: the turns counted as the user's, some types never cut; part A: the latest turn as Chat draws it, the rest outlined, and each turn's start ("Step 36") |
 | `turn_files`, `turn_file`, `turn_counts` | agent, group, start; next, floor, late, left_out, cwd, part -- a path; or starts, end | dict | new | step 36: a turn's files and commands as Chat's files panel shows them, read next to the data from ag's hook's touches of its calls -- the list without any file's lines, one file whole as it is opened ("Step 36") |
 | `config`, `set_defaults`, `save_config` | the file's text and version, or defaults | dict | yes | |
 | `set_model` | model; api_base, key_env | `ModelSet` | yes | |
@@ -14091,6 +14091,55 @@ says nothing of its files until they come (never "No files" then). FilesLater.te
 The rest of the open, from that timing (bfa7e4ca, load 8-16): its first read moves ~24 MB of events from the agent
 service through the platform to Chat's backend (3.3 s, ~0.6 s of it the reads), and its 3.8 MB view to the page (~0.75
 s, a switch back too) -- 3b's and the stored view's to take away.
+
+**Chat reads what it shows, from the end: the agent layer's reads (part A).** The user's, 2026-12-08, in place of 3b,
+the session-start read's step and the stored view: "Chat only shows the first line of most commands and at most ~100
+messages in a window: read from the end, construct the window backwards, show it as soon as the visible window is
+constructed"; a reload starts from the collapsed view; switching tabs stays fast, new events added to the tail. The
+coordinator: four parts, each brought before it is pushed -- (A) the agent layer's reads, with their parity over every
+agent of the copy; (B) Chat's backend's view from them (FORMAT 12, the old views set aside); (C) the panel's fold and
+"+" from them, a reload collapsed; (D) the window, fromStart and the views' JSON retired.
+- *As built* (galaxia/agents/knowledge/history/drawn.py; AgentAPI 10.29's `events` `tail` and `openings`, EventPage's
+  `outline`, `senders`, `tail_from`, `turn_count`, `openings`). `starts`: the rows that start the agent's turns as
+  heads.ts's turnStarts finds them over what the view keeps -- of its user messages not left out (esc.ts's
+  leftOutRows, here `left_out`: agent_records.withdrawn_reads with every record), the first with words of the user's in
+  its parts whoever wrote it, then each the user's own as `_read` says whose a message is (a delivery's row, its words,
+  a firing of a prompt it scheduled); a message's parts read only where it would start one by who wrote it.
+  `opening_list`: each start's row, time, its words' first 300 characters, the first's sender. `tail(n)`: the latest
+  turn, its start and its n newest conversation events whole -- reaching back to the LATEST (12) newest steps Chat may
+  draw at a turn's end (a message, a thought with words, another's message: laid.ts draws the latest 2, a minimized
+  pane's card the latest 10), with every result's call among them, each persistent message and its last message -- and
+  the rest outlined: each event its row, type, time, the properties the passes read and its parts as they tell steps
+  apart, every text a digest (SHA-1 of the stripped text: two texts the passes take for one have one digest), each
+  sender said once (`senders`). @galaxia/turns' outline.ts puts a page's events and outline back into one list.
+- *Measured* (the copy, warm): bfa7e4ca's 114 turns found in 57 ms (17.9 KB); its latest turn's tail in ~210 ms, 62
+  events whole (217 KB) and 2,155 outlined (470 KB) -- 589 KB in all, where the whole turn was 7.5 MB and the
+  session-wide read 7.1 MB more. 358fffcc: 111 turns in 50 ms; tail 78 whole (128 KB), 326 outlined (76 KB), ~100 ms.
+- *Parity, every agent of the copy* (649 with a user message). Turn starts against the view's own, read fresh: 646
+  equal (6,278 turns); 3 a message Claude Code took back into its input box (hung up on before any answer, Esc) that
+  this leaves out, as esc.ts's own rule says, where today's view keeps it for want of the older records it would tell
+  it by (its ESC facts are the newest FACTS_READ): the new read is the correct one there, not a difference to keep. The latest turn from its tail, passed over by Chat's own pass
+  (driver.ts's "outline": the view's carry, context and pending replies, the turn's events whole or from the page),
+  against the same turn read whole: 643 turns (6 agents have none either way), 9,020 replies, no difference but the
+  texts outlined as their digests (3,498), and none of those a step Chat draws -- with the default switches, every
+  switch on, or a minimized pane's card. tests/test_drawn.py holds both at every moment of every recorded run (9 runs,
+  368 moments: an Esc, a message taken back, a subagent) and along a long made-up session, tails of 60, 8 and 1.
+- *What Chat works out from the whole latest turn, beside its drawn steps* (read from the panel, as the coordinator
+  asked): its persistent messages (laid.ts: drawn where they came) -- whole in the tail; the latest task list
+  (Todos.tsx), what runs in the background (Background.tsx, Below.tsx) and what the agent asks (asking/) -- the
+  agent's state (`todos`, `background`, `asking`), not the turn's events; the artifacts (artifacts.ts's
+  sessionArtifacts, the view's `artifacts`) -- each part's `artifacts` kept whole in its outline; a subagent's card, its
+  report, an app's or the executor's message, the agent at work (`work`, `last`) -- the turn's head, held equal by the
+  parity; a minimized pane's card (mini/model.ts: its last message and latest 10 steps) -- whole in the tail. No find
+  in Chat and no copy of a turn in the panel; Monitor reads through @galaxia/turns' Chats, unchanged until (B), and (D)
+  leaves it working. "Expand all", a link into the fold and the "+" opened read the turn whole first ((B)/(C), as a
+  turn held by its message alone is read today).
+- *Records: not in (A).* Of bfa7e4ca's latest turn's 5.6 MB of records, 1.9 MB are message_sent, 1.9 MB delivered,
+  1.0 MB chat_sent and 0.5 MB message_queued -- copies of the 437 messages other actors sent it, which `_read` already
+  turns into each message's sender. (B) asks the records by `after`, `types` and `newest` as now; which of them it can
+  leave to the agent layer (the left-out rows, the senders) is (B)'s to measure.
+- *The views kept as JSON* (.v11.json, ~25 MB for bfa7e4ca): (B) sets them aside, never deleted silently; (D) removes
+  them with a line in the update's log.
 
 **Next in this series.** The readings Chat no longer asks for (`events`' `cwd` and `calls`: each call's `files`, each
 touch's `reading`) removed from the agent layer and AgentAPI, as the series' last commit. Then step 2: the

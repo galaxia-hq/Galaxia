@@ -1,11 +1,11 @@
-// agent_api 10.28's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
+// agent_api 10.29's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "agent_api";
-export const VERSION = "10.28";
+export const VERSION = "10.29";
 
 /** an agent's id: the session id its harness keeps it under (ag's channel) */
 export type AgentId = string;
@@ -387,7 +387,12 @@ export interface Span {
  * read on from `next`); `newest` the database's newest row when it was read, which bounds it; `remade` a database with
  * fewer rows than the cursor (made again: read it from its start). With them what changes in place, whole: the agent's
  * events withdrawn now; and its model calls after the read cursor asked (`reads_next` the cursor on, `reads_more` more
- * past the limit); and, asked for (`spans`), where it sent a text once (each a Span).
+ * past the limit); and, asked for (`spans`), where it sent a text once (each a Span). Asked for a turn as drawn
+ * (`tail`): its events drawn whole in `events` -- its start, its newest conversation events, every result's call among
+ * them, its persistent messages and its last message -- and the rest of the turn's conversation as outlines (`outline`:
+ * each its row, type, time, the properties the passes read and its parts' outlines, every text a digest; a part's
+ * `sender` an index into `senders`), `tail_from` the first row of its newest, `turn_count` the turns up to it; asked
+ * for (`openings`), each turn's start (an Opening).
  */
 export interface EventPage {
 	events: Event[];
@@ -401,6 +406,11 @@ export interface EventPage {
 	reads_next: number;
 	reads_more: boolean;
 	spans: Span[];
+	outline: Json[];
+	senders: Json[];
+	tail_from: number | null;
+	turn_count: number | null;
+	openings: Opening[] | null;
 }
 
 /** A change rung on the agent layer's hub (the `rings` feed): of `group` (None: of any), for `agent` (None: of any of
@@ -1884,6 +1894,17 @@ export interface Reach {
 	over: string[];
 }
 
+/** A turn's start, as Chat's view starts its turns (`events`' `openings`; galaxia/agents/knowledge/history/drawn.py):
+ * the row of the message that starts it, when it was stored, its words' first 300 characters, and -- the session's
+ * first, another's -- who it is from.
+ */
+export interface Opening {
+	row: number;
+	at: number | null;
+	text: string;
+	sender: Json | null;
+}
+
 /** start's arguments. */
 export interface StartArgs {
 	spec: StartSpec;
@@ -2167,6 +2188,8 @@ export interface EventsArgs {
 	spans?: boolean;
 	user_turns?: boolean;
 	uncut?: string[] | null;
+	tail?: number | null;
+	openings?: boolean;
 }
 
 /** event_body's arguments. */
@@ -2859,7 +2882,10 @@ export class AgentApiClient {
 	 * empty, the page's `spans` saying where it was and where in the longest it is (in UTF-16 code units), for its reader
 	 * to put back. `user_turns`: `turns` counted over the user's own messages alone, beside the session's first -- the
 	 * turns as Chat's view counts them, a message another agent sent a row of the turn it came in (step 36's 2c). `uncut`:
-	 * of these types, no body cut (records a reader reads whole). `group`: as the history calls'.
+	 * of these types, no body cut (records a reader reads whole). `group`: as the history calls'. `tail` (n): the latest
+	 * turn -- the one before `before` -- as Chat draws it (EventPage's `outline`; step 36's "Chat reads what it shows"):
+	 * its start, its n newest conversation events and what of the rest it draws, whole; the rest outlined. `openings`:
+	 * each turn's start beside the page (EventPage's `openings`).
 	 */
 	events(args: EventsArgs, options: CallOptions = {}): Promise<EventPage> {
 		return this.rpc.call("events", args, options) as Promise<EventPage>;

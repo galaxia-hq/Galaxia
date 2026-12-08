@@ -83,7 +83,8 @@ class Knowledge(Protocol):
                types: Optional[Sequence[str]] = ..., skip: Optional[Sequence[str]] = ..., turns: Optional[int] = ...,
                limit: int = ..., preview: Optional[int] = ..., stored: bool = ..., reads_after: Optional[int] = ...,
                cwd: Optional[str] = ..., calls: Optional[Sequence[str]] = ..., newest: Optional[Dict[str, int]] = ...,
-               spans: bool = ..., user_turns: bool = ..., uncut: Optional[Sequence[str]] = ...) -> EventPage:
+               spans: bool = ..., user_turns: bool = ..., uncut: Optional[Sequence[str]] = ...,
+               tail: Optional[int] = ..., openings: bool = ...) -> EventPage:
         """`page` of the group's database (store.py's: in the home's one database, every group's); a group with no
         database yet, an empty page."""
         ...
@@ -160,7 +161,8 @@ class Knowledge(Protocol):
              types: Optional[Sequence[str]] = ..., skip: Optional[Sequence[str]] = ..., turns: Optional[int] = ...,
              limit: int = ..., preview: Optional[int] = ..., stored: bool = ..., reads_after: Optional[int] = ...,
              cwd: Optional[str] = ..., calls: Optional[Sequence[str]] = ..., newest: Optional[Dict[str, int]] = ...,
-             spans: bool = ..., user_turns: bool = ..., uncut: Optional[Sequence[str]] = ...) -> Dict[str, Any]:
+             spans: bool = ..., user_turns: bool = ..., uncut: Optional[Sequence[str]] = ...,
+             tail: Optional[int] = ..., openings: bool = ...) -> Dict[str, Any]:
         """A page of the channel's events (module doc): those after row `after` and before row `before` (None: to the
         newest), of `types` alone (None: any) and none of `skip`, `limit` at most -- from the `turns`-th newest message
         that opens a turn (`openings`), where that is later; a conversation's event its parts alone, or with its text

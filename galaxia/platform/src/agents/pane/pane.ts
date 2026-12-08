@@ -357,6 +357,9 @@ export class Pane {
       // the turns counted as the user's, as Chat's view counts them; some types never cut (step 36's 2c)
       user_turns: truthy(a.user_turns),
       uncut: a.uncut !== null && a.uncut !== undefined ? listOf(a.uncut).map(asText) : null,
+      // the latest turn as Chat draws it, the rest outlined; each turn's start (step 36: Chat reads what it shows)
+      tail: wholeOrNone(a, "tail"),
+      openings: truthy(a.openings),
     })) as Row;
   }
 

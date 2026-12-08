@@ -155,6 +155,8 @@ class SystemAgents(parts.Part):
         spans: Optional[bool] = None,
         user_turns: Optional[bool] = None,
         uncut: Optional[List[Any]] = None,
+        tail: Optional[int] = None,
+        openings: Optional[bool] = None,
     ) -> Dict[str, Any]:
         """a page of the agent's events (AgentAPI's events: its EventPage) -- after row `after` (its cursor), before
         row `before`, of `types` alone and none of `skip`, `limit` at most (2000), or from its `turns`-th newest
@@ -171,7 +173,10 @@ class SystemAgents(parts.Part):
         calls alone, wherever they were stored; `newest` ({type: n}): of each type it names, its newest n alone;
         `spans`: each text sent once, the page's `spans` saying where the others were, for its reader to put back
         (AgentAPI's Span); `user_turns`: `turns` counted over the user's own messages, as Chat's view counts its
-        turns; `uncut`: of these types, no body cut (capability `chat`)"""
+        turns; `uncut`: of these types, no body cut; `tail` (n): the latest turn before `before` as Chat draws it
+        -- its start, its n newest conversation events and what of the rest it draws, whole, the rest outlined
+        (`outline`, `senders`, `tail_from`, `turn_count`); `openings`: each turn's start beside the page
+        (`openings`: [{row, at, text, sender}]) (capability `chat`)"""
         return self._call("agents.events", {
             "channel": channel,
             "group": group,
@@ -190,6 +195,8 @@ class SystemAgents(parts.Part):
             "spans": spans,
             "user_turns": user_turns,
             "uncut": uncut,
+            "tail": tail,
+            "openings": openings,
         })
 
     def watch_events(

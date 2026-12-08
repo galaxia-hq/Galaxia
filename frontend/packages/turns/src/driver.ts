@@ -28,10 +28,13 @@
 import fs from "node:fs";
 import { createInterface } from "node:readline";
 import { AgentView } from "./agent.ts";
-import { steps } from "./heads.ts";
+import { pass, steps, type Ev } from "./heads.ts";
+import { isRecord } from "./kinds.ts";
+import { lean } from "./lean.ts";
+import { fromOutline } from "./outline.ts";
 import { fileChanges, spanOf, type TurnSpan } from "./turn-files.ts";
 import { WINDOW, windowed } from "./chat.ts";
-import { contextOf } from "./pass-input.ts";
+import { contextOf, keptBy, pendingOf, sentOf } from "./pass-input.ts";
 import { commandsFirst } from "./work.ts";
 import { restored } from "./spans.ts";
 import os from "node:os";
@@ -76,6 +79,28 @@ async function handle(m: Obj): Promise<unknown> {
   if (m.op === "steps") {
     steps(Number(m.tail), Number(m.step));
     return null;
+  }
+  if (m.op === "outline") {
+    // the latest turn as a tail page has it (the agent layer's `tail`: drawn.py's), passed over as the view passes its
+    // events, beside the same turn read whole -- the view kept by a "fresh" view before: {whole, tail}, the latest head of
+    // each (step 36, "Chat reads what it shows": the parity of what is drawn)
+    const v = views.get(agent);
+    if (!v) return null;
+    const page = m.page as Obj;
+    const first = Number(page.first);
+    if (v.carry && v.carry.row > first) return { skipped: "what is kept is past the turn's start" };
+    const seen = { others: [...v.others], tests: new Set(v.tests) };
+    const tail: Ev[] = [];
+    for (const e of fromOutline(page)) if (!isRecord(e.type)) tail.push(await lean(e, source, seen));
+    const ctx = contextOf(v.store),
+      kept = keptBy(ctx.leftOut),
+      pending = pendingOf(v.replies);
+    const latest = (evs: Ev[]): Obj | null => {
+      const pc = { ...ctx, held: [...ctx.held], sent: sentOf(v.store, v.carry ? v.carry.row : 0) };
+      const got = pass(pc, [...evs.filter((e) => kept(e.row, e.type)), ...pending], v.carry, true).turns;
+      return (got[got.length - 1] as unknown as Obj) ?? null;
+    };
+    return { whole: latest(v.conv), tail: latest([...v.conv.filter((e) => e.row! < first), ...tail]) };
   }
   if (m.op === "turns") {
     const v = views.get(agent);

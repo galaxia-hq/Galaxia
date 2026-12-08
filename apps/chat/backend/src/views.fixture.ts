@@ -91,6 +91,12 @@ export class Log {
       reads_next: readsNext,
       reads_more: false,
       spans: [],
+      // (a tail and the turns' starts: none asked of the fixture -- step 36, part A)
+      outline: [],
+      senders: [],
+      tail_from: null,
+      turn_count: null,
+      openings: null,
     };
   }
 }
