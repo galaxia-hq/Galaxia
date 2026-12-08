@@ -9,7 +9,7 @@ import { CLAUDE, CODEX, GATHERER, open, openActor } from "./home";
 import { claudeRuns } from "./app-home";
 import { newTabBox } from "./launcher";
 import { openSettings, settings } from "./settings-app";
-import { popupPage, side } from "./sidebar";
+import { popupPage, side, folderLine } from "./sidebar";
 
 oneProcess(); // (Esc in a popup of the Sidebar's, which closes it: e2e/test.ts)
 
@@ -65,7 +65,7 @@ test("the group's menu offers no app, and Settings' Apps shows none installed bu
   // the group's "+" is a button that says so, with no menu
   await claudeRuns(page);
   await open(page);
-  const row = side(page).locator("#agents .gatherer-row").first();
+  const row = folderLine(page, GATHERER);
   await row.hover();
   await row.locator("button.new-more").click();
   const menu = popupPage(page).locator(".row-menu[role=menu]");

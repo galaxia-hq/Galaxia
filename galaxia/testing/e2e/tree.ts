@@ -14,7 +14,8 @@
 // reads, and in every group's apps.list on its own connection, which carries the tree too, read at its `now`: the page
 // takes whichever tree was read later and leaves the other, so a tree faked in one alone is replaced by the other's;
 // and `treeNow` -- the tree as a change of it answers (tree.*'s `nodes`, `items`, `now`), for a test that answers one
-// itself.
+// itself. Changed on the server, as the page changes it: `treeCall` -- one of the system tier's tree.* calls, made over a
+// connection of the page's own (step 35: no route of the list's folders) -- for a test that arranges the real tree.
 //
 //     await treeAs(page, (tree) => inTask(tree, 99, [channel, appItem(KEY)]));   // an actor and its app one task
 import type { Page } from "./pw";
@@ -31,6 +32,8 @@ export interface TreeNode {
   hidden: string | null;
   closed: string | null;
   group?: string;
+  /** a folder's kept place among those beside it (step 35: the untie's); none, by name after those with one */
+  pos?: number;
 }
 /** What carries the list's tree: the home, a group's apps.list answer, a change's answer. */
 export interface Tree {
@@ -152,6 +155,83 @@ export function inTask<T extends Tree>(
     ],
     Object.fromEntries(items.map((item) => [item, id])),
   );
+}
+
+/** The platform's own origin, where the test's requests go (its baseURL). */
+async function platformOrigin(page: Page): Promise<string> {
+  return new URL((await page.request.get("/api/apps")).url()).origin;
+}
+/** The protocol the platform speaks, as its first hello said it (a refused one names it). */
+let spoken = "1.0";
+type Said = {
+  hello?: { refused?: string; protocol?: string };
+  reply?: number;
+  value?: unknown;
+  error?: string;
+  message?: string;
+};
+/** A connection of the page's own (/_galaxia/ws on the platform's origin, bound to no instance: the system tier's), its
+ * hellos exchanged -- or null, its hello refused for its protocol (`spoken` then the platform's). */
+function pageSocket(origin: string): Promise<WebSocket | null> {
+  // (Node's WebSocket, undici's: an Origin of the page's own, as only the platform's page may open it)
+  const Socket = WebSocket as unknown as new (
+    url: string,
+    init: { headers: Record<string, string> },
+  ) => WebSocket;
+  const ws = new Socket(`${origin.replace(/^http/, "ws")}/_galaxia/ws`, {
+    headers: { Origin: origin },
+  });
+  return new Promise((done, failed) => {
+    ws.onerror = () =>
+      failed(new Error(`the page's connection to ${origin} failed`));
+    ws.onopen = () =>
+      ws.send(
+        JSON.stringify({
+          hello: { protocol: spoken, library: "galaxia-testing-e2e" },
+        }),
+      );
+    ws.onmessage = (ev) => {
+      const m = JSON.parse(String(ev.data)) as Said;
+      if (!m.hello) return;
+      ws.onmessage = null;
+      if (m.hello.refused) {
+        spoken = m.hello.protocol || spoken;
+        ws.close();
+        return done(null);
+      }
+      done(ws);
+    };
+  });
+}
+/** One of the system tier's calls (`call`: "tree.make", "tree.move", ...) made with `args` as the platform's own page
+ * makes it -- over a connection of its own, closed after -- for a test that arranges the list's tree on the server:
+ * -> its answer; refused, thrown with the platform's words. */
+export async function treeCall(
+  page: Page,
+  call: string,
+  args: Record<string, unknown> = {},
+): Promise<unknown> {
+  const origin = await platformOrigin(page);
+  const ws = (await pageSocket(origin)) ?? (await pageSocket(origin));
+  if (!ws)
+    throw new Error(`the platform refused the page's protocol ${spoken}`);
+  try {
+    return await new Promise((done, failed) => {
+      ws.onmessage = (ev) => {
+        const m = JSON.parse(String(ev.data)) as Said;
+        if (m.reply !== 1) return;
+        if (m.error)
+          failed(new Error(`${call}: ${m.error}: ${m.message || ""}`));
+        else done(m.value);
+      };
+      ws.onclose = () =>
+        failed(new Error(`${call}: the page's connection closed`));
+      ws.send(JSON.stringify({ id: 1, call, args }));
+    });
+  } finally {
+    ws.onclose = null;
+    ws.close();
+  }
 }
 
 /** What a test makes of a tree: changed in place (returning nothing), or another returned in its place. */

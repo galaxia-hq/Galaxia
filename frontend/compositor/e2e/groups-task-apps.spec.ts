@@ -1,4 +1,5 @@
-// A task moved to another group with its app (05-group-moves.js; groups.py): the list never shows it in both. The list
+// A task moved to another group with its app (the list's apps/sidebar/panel/src/list/group-menus.ts: a folder's
+// "Group…", "Put everything in it in X…", tree.set_group's `move`; groups.py): the list never shows it in both. The list
 // knows each group's apps from apps.list, read apart from the home -- so after a move, the home has the task in its new
 // group while the old group's apps, as last read, still hold its app: drawn there on its own, a second row, until that
 // group's apps are read again. The home says which group each open app is in now (`app_groups`), and the list takes
@@ -16,12 +17,13 @@ import {
   test,
 } from "./test";
 import { CLAUDE, GATHERER, open } from "./home";
+import { groupFolder } from "./folder-tree";
 import { listCalls } from "./list-calls";
 import { withViews } from "./list-tree";
 import { panelRouted } from "./panel-as";
-import { drag, side } from "./sidebar";
+import { folderLine, popupPage, side, sideMenu } from "./sidebar";
 
-oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
+oneProcess(); // (hovers and menus across frames: e2e/test.ts)
 
 const LAB = "lab";
 const APP = "Shopping list";
@@ -29,28 +31,32 @@ const APP = "Shopping list";
 type Agent = { channel: string; harness?: string; [k: string]: unknown };
 type Group = { name: string; agents: Agent[]; [k: string]: unknown };
 
-const inGroup = (page: Page, name: string) =>
-  side(page).locator("#agents .gatherer", { has: side(page).locator(".gatherer-row", { hasText: name }) });
-
 // The server's home, merged, with a second group, lab: in demo, Claude Code and a Notepad ("Shopping list", n1, of many
-// instances) one task -- until `state.moved`, then lab's. Each group's apps read as the server has them then: demo's,
-// after the move, held back until `state.held` is settled.
+// instances) one task, in demo's folder -- until `state.moved`, when everything in that folder is lab's (its setting
+// lab's too). Each group's apps read as the server has them then: demo's, after the move, held back until `state.held`
+// is settled.
 async function taskWithApp(page: Page, state: { moved: boolean; claude: string; held: Promise<void> }) {
-  const task = () => ({ tasks: [{ id: 1, name: "" }], tasked: { [state.claude]: 1, "app:n1": 1 } });
+  const tasks = { tasks: { tasks: [{ id: 1, name: "" }], tasked: () => ({ [state.claude]: 1, "app:n1": 1 }) } };
+  const withTask = <T>(got: T): T => {
+    withViews(got, { tasks: { tasks: tasks.tasks.tasks, tasked: tasks.tasks.tasked() } });
+    const t = got as { nodes?: { id: string; group?: string }[] };
+    if (state.moved) t.nodes = (t.nodes || []).map((n) => (n.group === GATHERER ? { ...n, group: LAB } : n));
+    return got;
+  };
   await homeRouted(page, (home) => {
     const demo = home.gatherers.find((x: Group) => x.name === GATHERER) as Group;
     const claude = demo.agents.find((a) => a.harness === "claude")!;
     state.claude = claude.channel;
     const lab: Group = { ...demo, name: LAB, agents: [] };
+    delete lab.became; // (demo's own folder: not lab's)
     if (state.moved) {
-      lab.agents = [claude];
-      demo.agents = demo.agents.filter((a) => a.channel !== claude.channel);
+      lab.agents = demo.agents;
+      demo.agents = [];
     }
     home.gatherers.push(lab);
     home.merged = true;
-    withViews(home, { tasks: { [state.moved ? LAB : GATHERER]: task() } });
     home.app_groups = { n1: state.moved ? LAB : GATHERER };
-    return home;
+    return withTask(home);
   });
   const listed = (got: Record<string, unknown>, g: string | null) => {
     got.apps = ((got.apps || []) as { name: string }[]).map((a) =>
@@ -59,7 +65,7 @@ async function taskWithApp(page: Page, state: { moved: boolean; claude: string; 
     const at = state.moved ? LAB : GATHERER;
     got.instances = g === at ? [{ id: "n1", app: "notepad", gatherer: at, folder: null, title: APP, data: {} }] : [];
     got.attached = g === at ? { n1: [state.claude] } : {};
-    return g === null ? got : withViews(got, { tasks: { [at]: task() } }); // (a group's: with the list's tree)
+    return g === null ? got : withTask(got); // (a group's: with the list's tree)
   };
   // as the page reads them (apps.list, of a group or of none, on its own connection) ...
   const slow = (call: string, args: Record<string, unknown>, go: CallGo) => {
@@ -78,43 +84,48 @@ async function taskWithApp(page: Page, state: { moved: boolean; claude: string; 
       : value,
   );
   await homeStill(page);
-  return list;
 }
 
-test("in the home's one database, a task moved with its app is never listed in both groups", async ({ page }) => {
+test("in the home's one database, a task moved with its app to another group is never listed in both groups", async ({
+  page,
+}) => {
   let release = () => {};
   const state = { moved: false, claude: "", held: new Promise<void>((done) => (release = done)) };
-  const list = await taskWithApp(page, state);
+  await taskWithApp(page, state);
+  const own = await groupFolder(page); // (demo's folder)
   const asked = await listCalls(
     page,
-    () => {
+    (c) => {
       state.moved = true;
-      return { moved: { actors: [state.claude], apps: ["n1"], from: GATHERER, to: LAB } };
+      return { set: { node: c.node, group: LAB }, moved: [state.claude, "app:n1"] };
     },
     /^tree\./,
   );
   await open(page);
-  const demoTask = inGroup(page, GATHERER).locator(".agent.task", { hasText: CLAUDE });
-  await expect(demoTask.locator(".t-app")).toHaveCount(1); // the Notepad in it
+  const task = (g: string) => side(page).locator(`#agents .agent.task[data-key="${g}/task:1"]`);
+  await expect(task(GATHERER).locator(".t-app")).toHaveCount(1); // the Notepad in it
   const rows = side(page).locator("#agents .agent", { hasText: new RegExp(`${CLAUDE}|${APP}`) });
   await expect(rows).toHaveCount(1);
 
-  // (lab's apps as the list reads them since the move: the Sidebar's apps.list of it answered)
-  const labRead = new Promise<void>((read) =>
-    list.replies.push((call, args, value) => {
-      if (call === "apps.list" && args.group === LAB && state.moved) read();
-      return value;
-    }),
-  );
-  await drag(page, demoTask, side(page).locator("#agents .gatherer-row", { hasText: LAB })); // in the list: at once
-  await labRead; // lab's apps read since the move, demo's not yet: the list drawn for it
-  expect(asked[0]).toMatchObject({ call: "tree.move", group: GATHERER, to: `group:${LAB}` });
+  // everything in demo's folder put in lab: its "⋯", Group…, then "Put everything in it in lab…"
+  const demo = folderLine(page, GATHERER);
+  await demo.hover();
+  await demo.locator(".row-more").click();
+  const item = (text: string) =>
+    sideMenu(page)
+      .getByRole("menuitem")
+      .filter({ has: popupPage(page).locator(".nm", { hasText: new RegExp(`^${text}$`) }) });
+  await item("Group…").click();
+  await item(`Put everything in it in ${LAB}…`).click();
+  await expect(task(LAB)).toBeVisible(); // the home read since the move: the task lab's -- demo's apps, as last read
+  // (and held back since), still holding its app
+  expect(asked).toEqual([{ call: "tree.set_group", node: `folder:${own}`, group: LAB, move: true }]);
+  await expect(task(LAB).locator(".t-app")).toHaveCount(1); // its app with it
   await page.waitForTimeout(200);
   expect(await rows.count()).toBe(1); // not its task in lab and its app alone in demo
 
-  release();
-  const labTask = inGroup(page, LAB).locator(".agent.task", { hasText: CLAUDE });
-  await expect(labTask.locator(".t-app")).toHaveCount(1); // its app with it
-  await expect(inGroup(page, GATHERER).locator(".agent", { hasText: new RegExp(`${CLAUDE}|${APP}`) })).toHaveCount(0);
+  release(); // demo's apps read again, as the server has them: n1 lab's
+  await expect(task(LAB).locator(".t-app")).toHaveCount(1);
+  await expect(side(page).locator(`#agents .agent[data-key^="${GATHERER}/"]`)).toHaveCount(0);
   expect(await rows.count()).toBe(1);
 });

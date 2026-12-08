@@ -3,7 +3,7 @@
 // the list's column -- never cut off at the column's edge; what the reader does in one done by the panel.
 import type { Page } from "@playwright/test";
 import { CLAUDE, CODEX, GATHERER } from "./home";
-import { openSidebar, side, sideCard, sideMenu, sidePopup, sideRows, SIDE } from "./sidebar";
+import { openSidebar, side, sideCard, sideMenu, sidePopup, sideRows, SIDE, folderLine } from "./sidebar";
 import { expect, oneProcess, test } from "./test";
 
 oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
@@ -81,7 +81,7 @@ test("a row's menu is a popup below its button, not cut off at the column's edge
 }) => {
   await openSidebar(page);
   const frame = await box(page, SIDE);
-  const gRow = side(page).locator("#agents .gatherer-row").first();
+  const gRow = folderLine(page, GATHERER); // (the test group's folder: step 35, what its box became)
   await gRow.hover();
   const more = gRow.locator(".act.row-more");
   await more.click();
@@ -91,7 +91,7 @@ test("a row's menu is a popup below its button, not cut off at the column's edge
     m = (await sidePopup(page).boundingBox())!;
   expect(m.x + m.width).toBeGreaterThan(frame.x + frame.width); // past the column's edge
   expect(Math.abs(m.y - (b.y + b.height + 6))).toBeLessThan(2); // below its button
-  await expect(sideMenu(page).getByRole("menuitem")).toHaveText([/New folder/, /Rename/, /Hide/]);
+  await expect(sideMenu(page).getByRole("menuitem")).toHaveText([/New folder/, /Rename/, /Hide/, /Delete/, /Group…/]);
   // its keys its own: the first item in focus, the arrows move it; Esc closes it, its button given the keys back
   await expect(sideMenu(page).getByRole("menuitem").first()).toBeFocused();
   await page.keyboard.press("ArrowDown");

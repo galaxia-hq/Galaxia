@@ -14,9 +14,9 @@
 // keyboard is still where the press put it, the box or menu still open.
 import type { Locator, Page } from "@playwright/test";
 import { appOrigin, engine, expect, galaxiaHeld, test } from "./test";
-import { LATER_SLOTS, open, settled } from "./home";
+import { LATER_SLOTS, open, settled, GATHERER } from "./home";
 import { launcher, newTabBox } from "./launcher";
-import { popupPage, side } from "./sidebar";
+import { popupPage, side, folderLine } from "./sidebar";
 
 /** How long each later app's page keeps its process busy as it comes. */
 const BUSY_MS = 1000;
@@ -122,7 +122,7 @@ test("the list's New folder box opened as they load stays open, with the keys", 
 // before the fix too, a moment after; checked all the same.)
 test("a row's menu opened as they load stays open, with the keys", async ({ page }) => {
   const { go, coming } = await openHeld(page);
-  const row = side(page).locator("#agents .gatherer-row").first();
+  const row = folderLine(page, GATHERER);
   await row.hover(); // its buttons shown while hovered
   const at = await placeOf(row.locator("button.new-more"));
   go();

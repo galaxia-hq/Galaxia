@@ -6,7 +6,7 @@ import type { FrameLocator, Locator, Page } from "@playwright/test";
 import { appFrame, appOrigin, attachTo, chat, closePanel, expect, galaxiaHeld, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open, openActor, settled } from "./home";
 import { newTabBox } from "./launcher";
-import { popupPage, side } from "./sidebar";
+import { popupPage, side, folderLine } from "./sidebar";
 
 const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
 const CODEX_CHANNEL = "019a1f2b-3c4d-7e5f-8a9b-0c1d2e3f4a5b";
@@ -17,7 +17,7 @@ async function openNotepad(page: Page): Promise<{ pane: Locator; panel: FrameLoc
   // for the hover card of the row openActor pressed, on its way as Playwright's pointer rests there, to have come: a
   // row's menu pressed as that card comes is not opened, 2 of 220 under six workers without this wait)
   await settled(page);
-  const row = side(page).locator("#agents .gatherer-row").first();
+  const row = folderLine(page, GATHERER);
   await row.hover(); // its buttons shown while hovered
   await row.locator("button.new-more").click();
   await popupPage(page).locator(".row-menu[role=menu]").getByText("Notepad", { exact: true }).click();
@@ -278,7 +278,7 @@ test("a menu from a row stays open while a Chat's history scrolls by itself; the
   page,
 }) => {
   await openActor(page, CLAUDE);
-  const row = side(page).locator("#agents .gatherer-row").first();
+  const row = folderLine(page, GATHERER);
   await row.hover();
   await row.locator("button.new-more").click();
   const menu = popupPage(page).locator(".row-menu[role=menu]");

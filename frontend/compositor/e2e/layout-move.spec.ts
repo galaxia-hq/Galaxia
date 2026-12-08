@@ -140,7 +140,7 @@ test("a task's arrangement, the first time it shows, is made from the widths an 
 }) => {
   await taskHome(page, true);
   const home = await (await page.request.get("/api/home")).json();
-  const t = listViews(home).tasks.demo,
+  const t = listViews(home).tasks,
     id = t.tasked[Object.keys(t.tasked)[0]];
   const [a, b] = Object.keys(t.tasked);
   await page.addInitScript(

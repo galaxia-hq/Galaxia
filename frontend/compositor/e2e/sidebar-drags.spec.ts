@@ -17,9 +17,11 @@ const middle = (b: Box) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
 /** A box of the Sidebar's frame, in the page's coordinates (as Playwright gives a frame's), once it stays put. */
 const inSide = (_page: Page, l: Locator): Promise<Box> => settledBox(l);
 const folderLine = (page: Page, name: string) => side(page).locator("#agents .folder-line", { hasText: name });
-const inFolder = (page: Page, text: string) => side(page).locator("#agents .f-kids .agent", { hasText: text });
+/** A row in folder `name`'s box (the test home's own actors are in its group's folder already: step 35). */
+const inFolder = (page: Page, text: string, name = "Paper revisions") =>
+  side(page).locator(`#agents .folder-line:has-text("${name}") + .f-kids .agent`, { hasText: text });
 
-/** A folder made at the test group's top (the server's), and every folder gone again as the test ends. */
+/** A folder made at the list's top (the server's), and the tree as the test home had it again as the test ends. */
 async function folderMade(page: Page, name: string) {
   atEnd(noFolders);
   await newFolder(page, name);

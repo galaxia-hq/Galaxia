@@ -6,11 +6,11 @@
 import type { Page } from "@playwright/test";
 import { closePanel, expect, oneProcess, paneChat, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
-import { newFolder, noFolders, treeOf } from "./folder-tree";
+import { channelOf, newFolder, noFolders, treeOf } from "./folder-tree";
 import { listAppsAs, listCalls, PASS } from "./list-calls";
 import { type Agent, addNotepad, cardOf, taskHome, taskRow } from "./task-home";
 import { panelRouted } from "./panel-as";
-import { drag, popupPage, side } from "./sidebar";
+import { drag, folderLine, popupPage, side } from "./sidebar";
 
 oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
@@ -304,15 +304,27 @@ test("an app in no task is a row of its own, its face lined up with the actors';
   await expect(app).toHaveCount(0);
 });
 
-test("a task dragged onto a folder goes in it whole: every actor in it filed there", async ({ page }) => {
-  const fid = await newFolder(page, "Trips");
+test("a task dragged onto a folder goes in it whole: every actor in it filed there, its group kept", async ({
+  page,
+}) => {
+  const fid = await newFolder(page, "Trips"); // (at the list's top: what starts in it goes in the start group)
   try {
     await taskHome(page, true);
     await open(page);
-    const line = side(page).locator("#agents .folder-line", { hasText: "Trips" });
-    await drag(page, side(page).locator("#agents .agent.task"), line);
-    await expect.poll(async () => Object.values((await treeOf(page)).filed)).toEqual([fid, fid]);
-    await expect(side(page).locator("#agents .f-kids .agent.task")).toHaveCount(1); // the task, in it
+    const line = folderLine(page, "Trips");
+    const [claudeCh, codexCh] = [await channelOf(page, "claude"), await channelOf(page, "codex")];
+    await drag(page, side(page).locator("#agents .agent.task", { hasText: "Parser work" }), line);
+    await expect
+      .poll(async () => {
+        const filed = (await treeOf(page)).filed;
+        return [filed[claudeCh], filed[codexCh]];
+      })
+      .toEqual([fid, fid]);
+    const task = side(page).locator(`#agents .folder-line[data-key="folder:${fid}"] + .f-kids .agent.task`, {
+      hasText: "Parser work",
+    });
+    await expect(task).toHaveCount(1); // the task, in it
+    await expect(task.locator(".row-group")).toHaveText(GATHERER); // still the test group's, said under its name
   } finally {
     await noFolders(page);
   }

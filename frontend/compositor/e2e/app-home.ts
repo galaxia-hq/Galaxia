@@ -1,3 +1,4 @@
+import { GATHERER } from "./home";
 // What the host's browser tests of apps share: a project to open -- a git repository the test makes, with a script that
 // draws an SVG -- an intent raised from a panel (Notepad's, a test app: tests/apps/notepad), as a page's link raises
 // it, an app's pane and panel by its name, and Claude Code said to run here (so apps with an agent of their own are
@@ -8,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import type { Page } from "@playwright/test";
 import { appFrame, expect, homeRouted, homeStill } from "./test";
-import { popupPage, side } from "./sidebar";
+import { popupPage, folderLine } from "./sidebar";
 
 export function project(): { repo: string; plot: string } {
   const repo = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "ag-preview-")));
@@ -32,7 +33,7 @@ export function project(): { repo: string; plot: string } {
 
 /** An intent raised from a panel, as a page's link raises it: through the test app's SDK (tests/apps/notepad). */
 export async function raise(page: Page, kind: string, data: Record<string, unknown>) {
-  const row = side(page).locator("#agents .gatherer-row").first();
+  const row = folderLine(page, GATHERER);
   if (!(await page.locator("#top-row > .app-pane[data-app=notepad]").count())) {
     await row.hover();
     await row.locator("button.new-more").click();

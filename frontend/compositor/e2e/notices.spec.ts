@@ -9,7 +9,7 @@ import { applyHomePatch } from "@galaxia/protocol";
 import type { HomeChange } from "../src/core/model/types";
 import { appOrigin, attachTo, closePanel, expect, galaxiaRouted, homeAs, oneProcess, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, openActor } from "./home";
-import { popupPage, side } from "./sidebar";
+import { popupPage, side, folderLine } from "./sidebar";
 
 oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
@@ -32,7 +32,7 @@ const inNoticeColour = (mark: Locator): Promise<boolean> =>
   });
 
 async function openNotepad(page: Page): Promise<{ pane: Locator; instance: string }> {
-  const row = side(page).locator("#agents .gatherer-row").first();
+  const row = folderLine(page, GATHERER);
   await row.hover();
   await row.locator("button.new-more").click();
   await popupPage(page).locator(".row-menu[role=menu]").getByText("Notepad", { exact: true }).click();
@@ -159,9 +159,9 @@ test("an app's notification: its row's status, counted, popped up, in its card; 
   await expect(row.locator(":scope > .a-main > .dot-none")).toHaveCount(1);
   await notify(page, instance, { title: "Build failed", text: "3 tests failed", where: { run: 7 } });
   await expect(row.locator(":scope > .a-main > .dot.notified")).toHaveCount(1);
-  await expect(side(page).locator("#agents .gatherer-row .count.notified")).toHaveText("1");
+  await expect(folderLine(page, GATHERER).locator(".count.notified")).toHaveText("1");
   expect(await inNoticeColour(row.locator(":scope > .a-main > .dot.notified"))).toBe(true);
-  expect(await inNoticeColour(side(page).locator("#agents .gatherer-row .count.notified i"))).toBe(true);
+  expect(await inNoticeColour(folderLine(page, GATHERER).locator(".count.notified i"))).toBe(true);
   const pop = pops(page, ".notified");
   await expect(pop).toHaveCount(1);
   await expect(pop).toContainText("Build failed");
@@ -176,7 +176,7 @@ test("an app's notification: its row's status, counted, popped up, in its card; 
   const panel = page.locator("#top-row > .app-pane[data-app=notepad]").frameLocator("iframe");
   await expect(panel.locator("#intent")).toHaveText('notice {"run":7}');
   await expect(row.locator(":scope > .a-main > .dot.notified")).toHaveCount(0);
-  await expect(side(page).locator("#agents .gatherer-row .count.notified")).toHaveCount(0);
+  await expect(folderLine(page, GATHERER).locator(".count.notified")).toHaveCount(0);
   expect(await openOnServer(page, instance)).toEqual(["Build failed"]); // seen is the reader's: still open on the server
   // one sent while its panel is in front: seen at once, nothing popped up
   await notify(page, instance, { title: "While you look" });
@@ -193,7 +193,7 @@ test("an app's quiet notification (show []): listed, counted and in its card, ne
   const row = side(page).locator(`#agents .agent.app-row[data-key="${GATHERER}/app:${instance}"]`);
   await notify(page, instance, { title: "3 new messages in #design", text: "Leo: done", show: [] });
   await expect(row.locator(":scope > .a-main > .dot.notified")).toHaveCount(1);
-  await expect(side(page).locator("#agents .gatherer-row .count.notified")).toHaveText("1");
+  await expect(folderLine(page, GATHERER).locator(".count.notified")).toHaveText("1");
   await page.waitForTimeout(400);
   await expect(pops(page)).toHaveCount(0);
   await row.hover();
@@ -233,7 +233,7 @@ test("in the folded rail: its tile's corner; the top bar's totals", async ({ pag
   const { pane, instance } = await openNotepad(page);
   await closePanel(page, pane);
   await notify(page, instance, { title: "Seen in the rail" });
-  await expect(side(page).locator("#agents .gatherer-row .count.notified")).toHaveText("1");
+  await expect(folderLine(page, GATHERER).locator(".count.notified")).toHaveText("1");
   await side(page).locator("#agents .lb-fold").click();
   const rail = side(page).locator("#rail");
   await expect(rail.locator(".r-app .rd.notified")).toHaveCount(1);

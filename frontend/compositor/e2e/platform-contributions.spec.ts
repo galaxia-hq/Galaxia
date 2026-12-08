@@ -4,10 +4,10 @@
 // given what it was picked on alone. The test app is Beacon (tests/platform_apps/beacon/), on the platform's own
 // platform (playwright.config.ts's "platform" projects).
 import type { FrameLocator, Locator, Page } from "@playwright/test";
-import { CLAUDE, open } from "./home";
+import { CLAUDE, open, GATHERER } from "./home";
 import { openSettings, settings } from "./settings-app";
 import { atEnd, chat, expect, test } from "./test";
-import { popupPage, side } from "./sidebar";
+import { popupPage, side, folderLine } from "./sidebar";
 
 const MAC = process.platform === "darwin";
 const paletteKey = MAC ? "Meta+Shift+Space" : "Control+Shift+Space";
@@ -15,7 +15,7 @@ const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
 
 /** Beacon's panel opened from the gatherer's menu. */
 async function openBeacon(page: Page): Promise<{ pane: Locator; panel: FrameLocator }> {
-  const row = side(page).locator("#agents .gatherer-row").first();
+  const row = folderLine(page, GATHERER);
   await row.hover();
   await row.locator("button.new-more").click();
   await popupPage(page)

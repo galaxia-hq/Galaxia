@@ -5,10 +5,10 @@
 import type { FrameLocator, Locator, Page } from "@playwright/test";
 import { appOrigin, closePanel, expect, test } from "./test";
 import { CLAUDE, GATHERER, openActor } from "./home";
-import { popupPage, side } from "./sidebar";
+import { popupPage, folderLine } from "./sidebar";
 
 async function openMemo(page: Page): Promise<{ pane: Locator; panel: FrameLocator; instance: string }> {
-  const row = side(page).locator("#agents .gatherer-row").first();
+  const row = folderLine(page, GATHERER);
   await row.hover(); // its buttons shown while hovered
   await row.locator("button.new-more").click();
   await popupPage(page).locator(".row-menu[role=menu]").getByText("Memo", { exact: true }).click();

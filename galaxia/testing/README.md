@@ -272,13 +272,16 @@ installed; they load Playwright from the app's own `node_modules`. The steps:
    `home.ts` has the home's actors, `open` and `openActor`. `app-panels.ts` has `alone` (an app opened with no agent of
    its own) and `pickTheme` (the page's theme picked as the user picks it, in Settings: Galaxia's own app).
 
-   `tree.ts` fakes the list's tree: the home's `nodes` (folders, tasks, and groups placed, titled or hidden) and `items`
-   (the node each actor, by its channel, and each app window, as `app:<instance id>`, is under). Its builders change a
-   home, or a group's `apps.list` answer, in place: `inTask` (a task and what is in it), `inFolder` (a folder and what
-   is filed in it), `withGroup` (a group's place, title, hidden mark) and `withNodes` (any nodes and items). `treeAs`
-   puts the tree where the page reads it, before the page opens. The page reads it from the home it follows and from
-   each group's `apps.list`, and keeps whichever was read later (by its `now`), so `treeAs` changes both. `treeNow` gives
-   the tree as a change of it answers (`nodes`, `items`, `now`), for a test that answers a `tree.*` call itself:
+   `tree.ts` fakes the list's tree -- one tree from the list's top, whatever group each thing in it is in: the home's
+   `nodes` (folders, tasks, and the top's hidden mark) and `items` (the node each actor, by its channel, and each app
+   window, as `app:<instance id>`, is under; none, the list's top). A test home's group is a folder of its name holding
+   its actors: `sidebar.ts`'s `folderLine(page, GATHERER)` is its line, its "+" what starts things there. Its builders
+   change a home, or a group's `apps.list` answer, in place: `inTask` (a task and what is in it), `inFolder` (a folder
+   and what is filed in it, its own `group` for what starts in it) and `withNodes` (any nodes and items). `treeAs` puts
+   the tree where the page reads it, before the page opens. The page reads it from the home it follows and from each
+   group's `apps.list`, and keeps whichever was read later (by its `now`), so `treeAs` changes both. `treeNow` gives the
+   tree as a change of it answers (`nodes`, `items`, `now`), for a test that answers a `tree.*` call itself; `treeCall`
+   makes one on the platform as its page does (`tree.make`, `tree.move`, ...), for a test that arranges the real tree:
 
    ```ts
    import { appItem, inTask, treeAs } from "./galaxia/tree";

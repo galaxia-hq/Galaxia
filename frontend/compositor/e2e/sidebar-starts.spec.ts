@@ -1,5 +1,5 @@
-// The Sidebar's start pieces (step 11: the list the Sidebar's where the page asks, `?sidebar`): a group's and a folder's
-// "+" -- its menu a popup of the Sidebar's, "Agent" starting one there, two drop-downs on its line picking its harness
+// The Sidebar's start pieces (step 11: the list the Sidebar's where the page asks, `?sidebar`): a folder's "+" -- the
+// test group's own folder's (step 35: what its box became) or one in it -- its menu a popup of the Sidebar's, "Agent" starting one there, two drop-downs on its line picking its harness
 // (the home's default first) and its machine (This Mac first; step 25), an app's "…" opening its box in the menu's place
 // -- the hover card's "+ actor" (its drop-down and its box hung where the card was), the list head's "+" for an actor on
 // its own, and the list's form for a new actor where no directory is known. What starts is shown as a click on its row
@@ -8,7 +8,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { newFolder, noFolders, treeOf } from "./folder-tree";
+import { groupFolder, newFolder, noFolders, treeOf } from "./folder-tree";
 import { CLAUDE, GATHERER } from "./home";
 import { launcher, launcherAs } from "./launcher";
 import {
@@ -22,6 +22,7 @@ import {
   sidebarAs,
   sidebarHeld,
   SIDE,
+  folderLine,
 } from "./sidebar";
 import {
   CLAUDE_CHANNEL,
@@ -73,7 +74,7 @@ test("a folder's + in the Sidebar: its Agent starts one there on the default har
   });
   await launcherAs(page, { home: startable("/work/demo") });
   const held = await sidebarHeld(page, ["layout.set_start", "layout.show"]);
-  const ideas = await newFolder(page, "Ideas");
+  const ideas = await newFolder(page, "Ideas", await groupFolder(page)); // (in demo's folder: what starts in it, demo's)
   try {
     await openSidebar(page);
     await expect.poll(() => homes.sent()).toBe(true);
@@ -106,7 +107,7 @@ test("a folder's + in the Sidebar: its Agent starts one there on the default har
     await expect.poll(async () => (await treeOf(page)).filed[CLAUDE_CHANNEL]).toBe(ideas); // filed there once started
     expect(filed).toEqual([{ to: `folder:${ideas}`, items: [CLAUDE_CHANNEL], group: GATHERER }]);
     // where it started kept as the page's start pick; shown as a click on its row shows it, its box given the keys
-    await expect.poll(() => held.made("layout.set_start")).toEqual([{ place: { g: GATHERER, folder: ideas } }]);
+    await expect.poll(() => held.made("layout.set_start")).toEqual([{ place: { folder: ideas } }]);
     await expect
       .poll(async () => (await held.made("layout.show")).at(-1))
       .toEqual({
@@ -127,7 +128,7 @@ test("a folder's + in the Sidebar: its Agent starts one there on the default har
     await expect(launcher(page).locator('.nt-chip[data-pop="nt:on"] .val')).toHaveText("Claude Code");
     expect(
       await page.evaluate(() => ["place", "harness"].map((k) => localStorage.getItem(`ag-platform-start-${k}`))),
-    ).toEqual([JSON.stringify({ g: GATHERER, folder: ideas }), null]);
+    ).toEqual([JSON.stringify({ folder: ideas }), null]);
   } finally {
     await noFolders(page);
   }
@@ -156,7 +157,7 @@ test("the + menu's Agent line: its harness drop-down on the home's default -- Se
     },
   });
   await openSidebar(page);
-  const row = side(page).locator("#agents .gatherer-row").first();
+  const row = folderLine(page, GATHERER);
   await row.hover();
   await row.locator("button.new-actor").click();
   await expect(menuItem(page, "Agent")).toHaveCount(1);
@@ -227,9 +228,10 @@ test("the rail's card starts a new actor: its harness picked from a drop-down wh
   await openSidebar(page);
   await side(page).locator("#agents .lb-fold").click();
   const rail = side(page).locator("#rail");
-  await expect(rail.locator(".r-gname")).toBeVisible();
+  const name = rail.locator(":is(.r-fname, .r-fhead)", { hasText: GATHERER }).first(); // the test group's folder's name
+  await expect(name).toBeVisible();
   await expect(rail.locator("button.new-actor, button.new-more")).toHaveCount(0); // none in the rail itself: in its cards
-  await rail.locator(".r-gname").hover();
+  await name.hover();
   const card = sideCard(page);
   await expect(card).toHaveClass(/live/);
   const plus = card.locator("button.new-actor");
@@ -282,7 +284,7 @@ test("with no directory known, the + menu's Agent opens the list's form for a ne
   });
   const held = await sidebarHeld(page, ["layout.set_start"]);
   await openSidebar(page);
-  const row = side(page).locator("#agents .gatherer-row").first();
+  const row = folderLine(page, GATHERER);
   await row.hover();
   await row.locator("button.new-actor").click();
   await menuItem(page, "Agent").click();
@@ -301,7 +303,8 @@ test("with no directory known, the + menu's Agent opens the list's form for a ne
   await input.press("Enter");
   await expect.poll(() => asked).toEqual([{ group: GATHERER, cwd: "/work/fresh", harness: "claude" }]);
   await expect(form).toHaveCount(0); // started: gone
-  await expect.poll(() => held.made("layout.set_start")).toEqual([{ place: { g: GATHERER, folder: null } }]);
+  const own = await groupFolder(page);
+  await expect.poll(() => held.made("layout.set_start")).toEqual([{ place: { folder: own } }]);
   // Cancel takes it away, nothing started
   await row.hover();
   await row.locator("button.new-actor").click();
@@ -321,7 +324,7 @@ test("an app with an agent of its own started from the Sidebar's +: its box in t
   // an agent of its own without one); the actor's session is only made: no harness runs
   await sidebarAs(page, { home: startable(null, ["claude"]) });
   await openSidebar(page);
-  const row = side(page).locator("#agents .gatherer-row").first();
+  const row = folderLine(page, GATHERER);
   await row.hover();
   await row.locator("button.new-actor").click();
   await menuItem(page, "Scribe…").click();
@@ -430,7 +433,7 @@ test("an app's row right-clicked in the Sidebar: the page's menu of its panel th
   request,
 }) => {
   await openSidebar(page);
-  const head = side(page).locator("#agents .gatherer-row").first();
+  const head = folderLine(page, GATHERER);
   await head.hover();
   await head.locator("button.new-actor").click();
   await menuItem(page, "Notepad").click();

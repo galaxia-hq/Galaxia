@@ -1,14 +1,15 @@
 // A NEW TAB's page (the Launcher's: apps/launcher, the new_tab slot): "+" on the tabs' bar, or ⌃T (⌘T in the ag app),
-// opens a tab showing a message box for a new actor -- Enter starts one where its line says (a group, a folder of one, or
-// on its own; a directory; a harness), what was typed its first message, in this tab -- and the apps to open in it
-// instead. Where it goes to start with: the place last started in. What is typed is kept with the tab: left with
+// opens a tab showing a message box for a new actor -- Enter starts one where its line says (In: a folder of the list,
+// or its top; Group: the group it starts in, the place's or another, or on its own; a directory; a harness), what was
+// typed its first message, in this tab -- and the apps to open in it instead. Where it goes to start with: the place
+// last started in. What is typed is kept with the tab: left with
 // something typed, the tab stays, and a task clicked in the list goes in a tab of its own. ⌃W closes the tab shown; the
 // only one, emptied, is a new tab again.
 import type { Page } from "@playwright/test";
 import { appFrame, expect, homeStill, pageHomeRouted, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { launcher, launcherAs, newTabBox } from "./launcher";
-import { listFrom, withViews } from "./list-tree";
+import { withViews } from "./list-tree";
 import { panelRouted } from "./panel-as";
 import { side } from "./sidebar";
 
@@ -16,13 +17,14 @@ type Agent = { channel: string; harness?: string; [k: string]: unknown };
 type Group = { name: string; agents: Agent[]; [k: string]: unknown };
 type Home = Record<string, unknown> & { gatherers: Group[] };
 const STARTED = "a1012e00-0000-4000-8000-0000000000e1";
-const FOLDER = { id: 7, parent: null, name: "fixes" };
+/** A folder "fixes" in the test group's folder (what starts in it, the test group's): its parent set as the home has it. */
+const FOLDER = { id: 7, name: "fixes", closed: null };
 const tabs = (page: Page) => page.locator(".lay-tabs:visible .lay-tab");
 const page_ = newTabBox;
 const box = (page: Page) => launcher(page).getByRole("textbox", { name: "Message a new actor" });
-const chip = (page: Page, which: "in" | "dir" | "on") =>
+const chip = (page: Page, which: "in" | "group" | "dir" | "on") =>
   launcher(page).locator(`.nt-chip[data-pop="nt:${which}"] .val`);
-const chipButton = (page: Page, which: "in" | "dir" | "on") =>
+const chipButton = (page: Page, which: "in" | "group" | "dir" | "on") =>
   launcher(page).locator(`.nt-chip[data-pop="nt:${which}"]`);
 const row = (page: Page, text: string) => side(page).locator("#agents .agent", { hasText: text });
 const menuItem = (page: Page, text: string) =>
@@ -31,22 +33,33 @@ const menuItem = (page: Page, text: string) =>
     .filter({ has: launcher(page).locator(".nm", { hasText: new RegExp(`^${text}$`) }) });
 
 // The page on a Mac (where ⌃T and ⌃W are the page's); the server's home -- as the page reads it and as the Launcher and
-// the list follow it -- with both harnesses running, every actor in /work/demo, a folder "fixes" in demo, on the home's one
-// database (`merged`) or not. Once started, the new actor is listed: in demo (filed in its folder), or on its own. Each
-// call a start makes, kept (`asked`), and the Launcher's connection as routed (`routed`).
+// the list follow it -- with both harnesses running, every actor in /work/demo, a folder "fixes" in the test group's
+// folder, on the home's one database (`merged`) or not. Once started, the new actor is listed: in demo (filed in fixes),
+// or on its own (at the list's top). Each call a start makes, kept (`asked`), and the Launcher's connection as routed
+// (`routed`).
 async function newTabHome(page: Page, merged = false) {
   await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "platform", { get: () => "MacIntel" }));
   const state = { started: "", harness: "" };
   const asked: { path: string; body: Record<string, unknown> }[] = [];
+  let tree = {}; // (the tree as the home was last made: what tree.move answers, the new actor filed in fixes)
+  const fixes = (home: Home, filed: boolean) =>
+    withViews(home, (had) => {
+      const own = had.tree.folders.find((f) => f.name === GATHERER)?.id ?? null;
+      return {
+        tree: {
+          folders: [...had.tree.folders.filter((f) => f.id !== FOLDER.id), { ...FOLDER, parent: own }],
+          filed: filed ? { ...had.tree.filed, [STARTED]: FOLDER.id } : had.tree.filed,
+        },
+      };
+    });
   const made = (home: Home): Home => {
     const demo = home.gatherers.find((x: Group) => x.name === GATHERER) as Group;
     for (const a of demo.agents) a.cwd = "/work/demo";
     home.harnesses = ["claude", "codex"];
     const info = home.harness_info as Record<string, Record<string, unknown>>;
     for (const h of home.harnesses as string[]) info[h] = { ...info[h], runs: true };
-    withViews(home, {
-      folders: { [GATHERER]: { folders: [FOLDER], filed: state.started === "group" ? { [STARTED]: FOLDER.id } : {} } },
-    });
+    fixes(home, state.started === "group");
+    tree = { nodes: home.nodes, items: home.items };
     if (state.started) {
       const claude = demo.agents.find((a) => a.harness === "claude")!;
       const gname = state.started === "alone" ? `self:${STARTED}` : GATHERER;
@@ -69,7 +82,15 @@ async function newTabHome(page: Page, merged = false) {
           created_at: "2030-01-01T00:00:00Z",
         },
       };
-      if (state.started === "alone") home.gatherers.push({ ...demo, name: gname, alone: true, agents: [fresh] });
+      if (state.started === "alone")
+        home.gatherers.push({
+          ...demo,
+          name: gname,
+          alone: true,
+          agents: [fresh],
+          title: undefined,
+          became: undefined,
+        });
       else demo.agents.push(fresh);
     }
     home.merged = merged;
@@ -95,7 +116,7 @@ async function newTabHome(page: Page, merged = false) {
         asked.push({ path: "folders", body });
         routed.again(); // (the home as it is now: the actor in its folder)
         list.again();
-        return listFrom({ folders: { [GATHERER]: { folders: [FOLDER], filed: { [STARTED]: FOLDER.id } } } }); // (the tree after it)
+        return fixes({ ...tree } as Home, true); // (the tree after it)
       },
       "agents.send": (body) => {
         asked.push({ path: "send", body });
@@ -117,14 +138,21 @@ test("+ opens a new tab: Enter starts an actor where its line says, what was typ
   await page.locator(".lay-tab-add").click();
   await expect(tabs(page)).toHaveCount(2);
   await expect(box(page)).toBeFocused();
-  await expect(chip(page, "in")).toHaveText(GATHERER); // the actor last shown's group, nothing started yet
+  // nothing started yet: at the list's top, in the group of the actor last shown
+  await expect(chip(page, "in")).toHaveText("Top of the list");
+  await expect(chip(page, "group")).toHaveText(GATHERER);
   await expect(chip(page, "dir")).toHaveText("/work/demo"); // its latest active actor's
   await expect(chip(page, "on")).toHaveText("Claude Code");
   await expect(launcher(page).locator(".nt-app", { hasText: "Notepad" })).toBeVisible();
-  await chipButton(page, "in").click();
+  await chipButton(page, "group").click();
+  await expect(menuItem(page, GATHERER)).toHaveCount(1);
   await expect(menuItem(page, "On its own")).toHaveCount(0); // a database per gatherer: no actor on its own
-  await menuItem(page, "fixes").click(); // a folder of demo
+  await page.keyboard.press("Escape");
+  await chipButton(page, "in").click();
+  await expect(menuItem(page, "Top of the list")).toHaveCount(1);
+  await menuItem(page, "fixes").click(); // a folder in the test group's
   await expect(chip(page, "in")).toHaveText(`${GATHERER} › fixes`);
+  await expect(chip(page, "group")).toHaveText(GATHERER); // what starts in it: its parent's setting
   await chipButton(page, "on").click();
   await menuItem(page, "Codex").click();
   await expect(chip(page, "on")).toHaveText("Codex");
@@ -146,10 +174,11 @@ test("+ opens a new tab: Enter starts an actor where its line says, what was typ
   await page.locator(".lay-tab-add").click(); // the next new tab: where the last one started, on the default harness
   await expect(chip(page, "in")).toHaveText(`${GATHERER} › fixes`);
   await expect(chip(page, "on")).toHaveText("Claude Code"); // (step 25: the home's, as "+ Agent" starts)
-  // kept by the page, for every start box of it (layout.set_start), not in the Launcher's own frame's storage
+  // kept by the page, for every start box of it (layout.set_start), not in the Launcher's own frame's storage: the
+  // folder alone, its group the one it gives
   expect(
     await page.evaluate(() => ["place", "harness"].map((k) => localStorage.getItem(`ag-platform-start-${k}`))),
-  ).toEqual([JSON.stringify({ g: GATHERER, folder: FOLDER.id }), null]);
+  ).toEqual([JSON.stringify({ folder: FOLDER.id }), null]);
 });
 
 test("a new tab starts where the page's start pick says, on the home's default harness -- not a harness kept before", async ({
@@ -158,7 +187,8 @@ test("a new tab starts where the page's start pick says, on the home's default h
   await newTabHome(page);
   await page.addInitScript(
     ([g, folder]) => {
-      localStorage.setItem("ag-platform-start-place", JSON.stringify({ g, folder })); // (as the list's start keeps it)
+      // (as the page kept it before step 35: a group and a folder of it -- read as the folder)
+      localStorage.setItem("ag-platform-start-place", JSON.stringify({ g, folder }));
       localStorage.setItem("ag-platform-start-harness", JSON.stringify("codex"));
     },
     [GATHERER, FOLDER.id] as const,
@@ -166,6 +196,7 @@ test("a new tab starts where the page's start pick says, on the home's default h
   await open(page);
   await page.locator(".lay-tab-add").click();
   await expect(chip(page, "in")).toHaveText(`${GATHERER} › fixes`);
+  await expect(chip(page, "group")).toHaveText(GATHERER);
   await expect(chip(page, "on")).toHaveText("Claude Code");
 });
 
@@ -174,9 +205,10 @@ test("on the home's one database, a new tab starts an actor on its own, on any h
   await open(page);
   await row(page, CLAUDE).click();
   await page.locator(".lay-tab-add").click();
-  await chipButton(page, "in").click();
+  await chipButton(page, "group").click();
   await menuItem(page, "On its own").click();
-  await expect(chip(page, "in")).toHaveText("On its own");
+  await expect(chip(page, "group")).toHaveText("On its own");
+  await expect(chip(page, "in")).toHaveText("Top of the list");
   await expect(chip(page, "on")).toHaveText("Claude Code");
   await chip(page, "on").click(); // Codex too: its session is kept under the platform's id from its start
   await menuItem(page, "Codex").click();
@@ -186,7 +218,11 @@ test("on the home's one database, a new tab starts an actor on its own, on any h
   await box(page).press("Enter");
   await expect.poll(() => asked.map((x) => x.path)).toEqual(["sessions", "send"]); // filed in no folder
   expect(asked[0].body).toEqual({ group: GATHERER, cwd: "/work/demo", harness: "codex", alone: true });
-  await expect(side(page).locator("#agents .gatherer.alone .agent")).toHaveCount(1);
+  // listed at the list's top, in no folder, saying it is on its own
+  const alone = side(page).locator(`#agents .agent[data-key="self:${STARTED}/${STARTED}"]`);
+  await expect(alone).toHaveCount(1);
+  await expect(alone.locator(".row-group")).toHaveText("On its own");
+  await expect(side(page).locator(`#agents .f-kids .agent[data-key="self:${STARTED}/${STARTED}"]`)).toHaveCount(0);
 });
 
 test("⌃T opens a new tab, its box in focus; ⌃W closes the tab shown -- the only one emptied, a new tab", async ({

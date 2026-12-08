@@ -54,7 +54,7 @@ test("the Sidebar in a snapshot: a row's card, as a snapshot's; a row pressed sh
   // its fold button: the rail, the page's column folded
   await side.locator("#agents .lb-fold").click();
   await expect(page.locator("html")).toHaveClass(/list-folded/);
-  await expect(side.locator("#rail .r-gname")).toBeVisible();
+  await expect(side.locator("#rail .r-top :is(.r-fhead, .r-fname) .nm")).toHaveText([GATHERER]); // its group's folder
   await expect.poll(async () => (await page.locator(SIDE).boundingBox())!.width).toBeLessThan(frame.width / 2);
   await side.locator(".list-top .lb-fold").click();
   await expect(page.locator("html")).not.toHaveClass(/list-folded/);

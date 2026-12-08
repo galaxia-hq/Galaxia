@@ -3,9 +3,9 @@
 // press the panel's own code stops); and on a press in another actor's pane, a part of the page.
 import type { Page } from "@playwright/test";
 import { appFrame, expect, paneChat, test } from "./test";
-import { CLAUDE, CODEX, open } from "./home";
+import { CLAUDE, CODEX, open, GATHERER } from "./home";
 import { addNotepad } from "./task-home";
-import { popupPage, side } from "./sidebar";
+import { popupPage, side, folderLine } from "./sidebar";
 
 const beside = process.platform === "darwin" ? "Meta" : "Control";
 
@@ -53,7 +53,7 @@ test("Settings closes on a press the panel's own code stops, the focus staying o
 
 test("a row's drop-down closes on a press in an app's panel", async ({ page }) => {
   const panel = await withNotepad(page);
-  const row = side(page).locator("#agents .gatherer-row").first();
+  const row = folderLine(page, GATHERER);
   await row.hover();
   await row.locator("button.new-more").click();
   const menu = popupPage(page).locator(".row-menu[role=menu]");

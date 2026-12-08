@@ -144,23 +144,23 @@ async function clearApps(page: Page) {
 
 type Home = {
   gatherers: { name: string; agents?: { channel: string }[] }[];
-  app_groups?: Record<string, string>;
 } & Tree;
-/** The items in a task, by their group's name: each item under a "task:<n>" node, its group the home's (an actor's,
- * the group it is in; an app window's, `app_groups`) -- a task's items are one group's (step 35: no group node). */
+/** The items in a task, by their group's name: each item under a "task:<n>" node, its group the task node's own
+ * (`group`: a task's items are one group's -- step 35, no group node above it). */
 function tasked(home: Home): Record<string, string[]> {
-  const groupOf = new Map<string, string>();
-  for (const g of home.gatherers)
-    for (const a of g.agents || []) groupOf.set(a.channel, g.name);
-  for (const [id, g] of Object.entries(home.app_groups || {}))
-    groupOf.set(`app:${id}`, g);
+  const groupOf = new Map(
+    (home.nodes || [])
+      .filter((n) => n.kind === "task")
+      .map((n) => [n.id, (n as { group?: string }).group]),
+  );
   const out: Record<string, string[]> = {};
   for (const [item, node] of Object.entries(home.items || {})) {
-    const g = node.startsWith("task:") ? groupOf.get(item) : undefined;
-    if (g !== undefined) (out[g] ??= []).push(item);
+    const g = node.startsWith("task:") ? groupOf.get(node) : undefined;
+    if (g) (out[g] ??= []).push(item);
   }
   return out;
 }
+
 export { expect };
 export { holdCalls, Refusal, type HeldCall } from "./calls";
 export {

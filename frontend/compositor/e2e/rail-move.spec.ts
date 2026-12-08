@@ -1,11 +1,11 @@
 // Moving actors in the folded rail (apps/sidebar/panel/src/list/RailTiles.tsx railActor, railDragged; apps/sidebar/panel/src/list/list.ts "DRAGGING"): an actor
-// dragged onto a folder's name, its gatherer's, the name the rail is drilled into or a step of the path over it goes
-// there; the folders the rail leaves out are shown while one is dragged; a folded one held over opens; Shift+click
-// selects several, dragged together.
+// dragged onto a folder's name, the name the rail is drilled into or a step of the path over it is filed there, onto Up
+// in the folder it is in, onto Root at the list's top (a drop only files: step 35); the folders the rail leaves out are shown while one is dragged; a folded one held over opens;
+// Shift+click selects several, dragged together.
 import type { Locator } from "@playwright/test";
 import { expect, oneProcess, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
-import { channelOf, newFolder, noFolders, treeOf } from "./folder-tree";
+import { channelOf, fileIn, groupFolder, newFolder, noFolders, filedOf } from "./folder-tree";
 import { withViews } from "./list-tree";
 import { panelRouted } from "./panel-as";
 import { drag, side, sidebarAs } from "./sidebar";
@@ -17,13 +17,14 @@ const centre = async (n: Locator) => {
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
 };
 
-test("in the rail, an actor dragged onto a folder's name goes in it, onto its gatherer's name to its top again", async ({
+test("in the rail, an actor dragged onto a folder's name goes in it, onto another's name in that one", async ({
   page,
 }) => {
   await open(page);
+  const demo = await groupFolder(page);
   const later = await newFolder(page, "Later");
   try {
-    const claudeCh = await channelOf(page, "claude");
+    const [claudeCh, codexCh] = [await channelOf(page, "claude"), await channelOf(page, "codex")];
     await side(page).locator("#agents .lb-fold").click();
     const rail = side(page).locator("#rail");
     const tile = (text: string) => rail.locator(".r-actor", { hasText: text });
@@ -41,13 +42,17 @@ test("in the rail, an actor dragged onto a folder's name goes in it, onto its ga
     await page.mouse.move(b.x, b.y, { steps: 6 });
     await expect(folder("Later")).toHaveClass(/drop-on/);
     await page.mouse.up();
-    await expect.poll(async () => (await treeOf(page)).filed).toEqual({ [claudeCh]: later });
+    await expect
+      .poll(async () => await filedOf(page, [claudeCh, codexCh]))
+      .toEqual({ [claudeCh]: later, [codexCh]: demo });
     // in it now, shown open with it; nothing left faded or lit
     await expect(rail.locator(".r-fopen", { hasText: "Later" }).locator(".r-actor", { hasText: CLAUDE })).toBeVisible();
     await expect(rail.locator(".dragging, .drop-on")).toHaveCount(0);
 
-    await drag(page, tile(CLAUDE), rail.locator(".r-gname").first()); // onto its gatherer's name: at its top
-    await expect.poll(async () => (await treeOf(page)).filed).toEqual({});
+    await drag(page, tile(CLAUDE), folder(GATHERER)); // onto the test group's folder's name: in it again
+    await expect
+      .poll(async () => await filedOf(page, [claudeCh, codexCh]))
+      .toEqual({ [claudeCh]: demo, [codexCh]: demo });
     await expect(folder("Later")).toHaveCount(0); // empty again: left out again
 
     // a drag let go of over nothing: the rail as it was, at once
@@ -59,7 +64,7 @@ test("in the rail, an actor dragged onto a folder's name goes in it, onto its ga
     await page.mouse.move(c.x + 400, c.y, { steps: 6 });
     await page.mouse.up();
     await expect(folder("Later")).toHaveCount(0, { timeout: 1000 });
-    expect((await treeOf(page)).filed).toEqual({});
+    expect(await filedOf(page, [claudeCh, codexCh])).toEqual({ [claudeCh]: demo, [codexCh]: demo });
   } finally {
     await noFolders(page);
   }
@@ -75,12 +80,7 @@ test("in the rail, a change of the home between a press and the drag it starts l
   const now = { moved: false, channel: "", to: 0, read: 0 };
   const moved = (home: Record<string, unknown>) => {
     if (!now.moved) return home;
-    withViews(home, (had) => {
-      const tree = had.folders[GATHERER];
-      return tree
-        ? { folders: { ...had.folders, [GATHERER]: { ...tree, filed: { ...tree.filed, [now.channel]: now.to } } } }
-        : {};
-    });
+    withViews(home, (had) => ({ tree: { ...had.tree, filed: { ...had.tree.filed, [now.channel]: now.to } } }));
     home.now = Math.max(Number(home.now) || 0, now.read);
     return home;
   };
@@ -92,13 +92,13 @@ test("in the rail, a change of the home between a press and the drag it starts l
     return moved(structuredClone(value) as Record<string, unknown>);
   });
   await open(page);
+  const demo = await groupFolder(page);
   const later = await newFolder(page, "Later");
   now.to = await newFolder(page, "Ideas");
   try {
     now.channel = await channelOf(page, "claude");
-    await page.request.post("/api/folders", {
-      data: { gatherer: GATHERER, do: "file", channels: [now.channel], folder: later },
-    });
+    const codexCh = await channelOf(page, "codex");
+    await fileIn(page, GATHERER, [now.channel], later);
     await side(page).locator("#agents .lb-fold").click();
     const rail = side(page).locator("#rail");
     const tile = (text: string) => rail.locator(".r-actor", { hasText: text });
@@ -107,7 +107,7 @@ test("in the rail, a change of the home between a press and the drag it starts l
     const handed = routed.homes.length;
 
     // pressed in its folder; the home changes meanwhile (in another, for the Sidebar) -- then the press moved: dragged,
-    // as pressed, onto its gatherer's name (to its top)
+    // as pressed, onto the test group's folder's name (into it)
     const a = await centre(inLater);
     await page.mouse.move(a.x, a.y);
     await page.mouse.down();
@@ -117,26 +117,28 @@ test("in the rail, a change of the home between a press and the drag it starts l
     await page.waitForTimeout(300); // (taken by the Sidebar by now)
     await page.mouse.move(a.x + 3, a.y + 8, { steps: 4 });
     await expect(tile(CLAUDE)).toHaveClass(/dragging/);
-    const g = await centre(rail.locator(".r-gname").first());
+    const g = await centre(rail.locator(".r-fname, .r-fhead", { hasText: GATHERER }));
     await page.mouse.move(g.x, g.y, { steps: 6 });
     await page.mouse.up();
-    await expect.poll(async () => (await treeOf(page)).filed).toEqual({}); // out of its folder: the drag's
+    // out of its folder, into the test group's: the drag's
+    await expect
+      .poll(async () => await filedOf(page, [now.channel, codexCh]))
+      .toEqual({ [now.channel]: demo, [codexCh]: demo });
     await expect(rail.locator(".dragging, .drop-on")).toHaveCount(0);
   } finally {
     await noFolders(page);
   }
 });
 
-test("in the rail, a folded folder held over opens; drilled in, an actor goes onto its name or up the path", async ({
+test("in the rail, a folded folder held over opens; drilled in, an actor goes onto its name, up the path, Up or Root", async ({
   page,
 }) => {
   await open(page);
-  const [ideas, later] = [await newFolder(page, "Ideas"), await newFolder(page, "Later")];
+  const demo = await groupFolder(page);
+  const [ideas, later] = [await newFolder(page, "Ideas", demo), await newFolder(page, "Later", demo)];
   try {
     const [claudeCh, codexCh] = [await channelOf(page, "claude"), await channelOf(page, "codex")];
-    await page.request.post("/api/folders", {
-      data: { gatherer: GATHERER, do: "file", channels: [codexCh], folder: ideas },
-    });
+    await fileIn(page, GATHERER, [codexCh], ideas);
     await side(page).locator("#agents .lb-fold").click();
     const rail = side(page).locator("#rail");
     const tile = (text: string) => rail.locator(".r-actor", { hasText: text });
@@ -144,21 +146,37 @@ test("in the rail, a folded folder held over opens; drilled in, an actor goes on
     await expect(rail.locator(".r-fname", { hasText: "Ideas" })).toBeVisible();
     // held over it, it opens; dropped there, the actor in it
     await drag(page, tile(CLAUDE), rail.locator(".r-fname", { hasText: "Ideas" }), 900);
-    await expect.poll(async () => (await treeOf(page)).filed).toEqual({ [codexCh]: ideas, [claudeCh]: ideas });
+    await expect
+      .poll(async () => await filedOf(page, [claudeCh, codexCh]))
+      .toEqual({ [codexCh]: ideas, [claudeCh]: ideas });
     await expect(rail.locator(".r-fhead", { hasText: "Ideas" })).toBeVisible();
 
-    // drilled into Ideas: onto the gatherer's step of the path over its name, at the gatherer's top
+    // drilled into Ideas: onto the step of the path over its name for the folder it is in, in that folder
     await rail.locator(".r-fhead", { hasText: "Ideas" }).dblclick();
     await expect(rail.locator(".r-here .r-hname .nm")).toHaveText("Ideas");
+    await expect(rail.locator(".r-step .nm")).toHaveText([GATHERER]);
     await drag(page, tile(CODEX), rail.locator(".r-step").first());
-    await expect.poll(async () => (await treeOf(page)).filed).toEqual({ [claudeCh]: ideas });
-    // the gatherer's top, drilled in: from Ideas onto its name, at its top too; then into Later, shown for the drag
+    await expect
+      .poll(async () => await filedOf(page, [claudeCh, codexCh]))
+      .toEqual({ [claudeCh]: ideas, [codexCh]: demo });
+    // drilled into that folder: from Ideas onto its name, in it too; then into Later, shown for the drag
     await rail.locator(".r-step").first().click();
     await expect(rail.locator(".r-here .r-hname .nm")).toHaveText(GATHERER);
     await drag(page, tile(CLAUDE), rail.locator(".r-here .r-hname"));
-    await expect.poll(async () => (await treeOf(page)).filed).toEqual({});
+    await expect
+      .poll(async () => await filedOf(page, [claudeCh, codexCh]))
+      .toEqual({ [claudeCh]: demo, [codexCh]: demo });
     await drag(page, tile(CODEX), rail.locator(".r-fname, .r-fhead", { hasText: "Later" }));
-    await expect.poll(async () => (await treeOf(page)).filed).toEqual({ [codexCh]: later });
+    await expect
+      .poll(async () => await filedOf(page, [claudeCh, codexCh]))
+      .toEqual({ [claudeCh]: demo, [codexCh]: later });
+    // Up: in the folder it is in (none above demo: the list's top); Root: at the list's top
+    await drag(page, tile(CLAUDE), rail.locator(".r-navb.up"));
+    await expect.poll(async () => await filedOf(page, [claudeCh, codexCh])).toEqual({ [codexCh]: later });
+    await rail.locator(".r-fhead, .r-fname", { hasText: "Later" }).dblclick();
+    await expect(rail.locator(".r-here .r-hname .nm")).toHaveText("Later");
+    await drag(page, tile(CODEX), rail.locator(".r-navb.root"));
+    await expect.poll(async () => await filedOf(page, [claudeCh, codexCh])).toEqual({});
   } finally {
     await noFolders(page);
   }
@@ -179,7 +197,9 @@ test("in the rail, Shift+click selects several actors, and one dragged moves the
     await expect(rail.locator(".r-actor.picked")).toHaveCount(2);
     await expect(rail.locator(".r-actor .pick")).toHaveCount(2); // two: a check on each
     await drag(page, tile(CODEX), rail.locator(".r-fname", { hasText: "Later" }));
-    await expect.poll(async () => (await treeOf(page)).filed).toEqual({ [claudeCh]: later, [codexCh]: later });
+    await expect
+      .poll(async () => await filedOf(page, [claudeCh, codexCh]))
+      .toEqual({ [claudeCh]: later, [codexCh]: later });
     await expect(rail.locator(".r-actor.picked")).toHaveCount(0); // moved: the selection cleared
   } finally {
     await noFolders(page);

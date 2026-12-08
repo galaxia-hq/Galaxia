@@ -9,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import type { Page } from "@playwright/test";
 import { GATHERER } from "./home";
-import { openSidebar, popupPage, side, sideMenu, sidebarAs } from "./sidebar";
+import { openSidebar, popupPage, side, sideMenu, sidebarAs, folderLine } from "./sidebar";
 import { chat, expect, galaxiaRouted, test } from "./test";
 
 type Home = Record<string, unknown>;
@@ -67,7 +67,7 @@ test("a new actor started from the Sidebar's + is shown with its message box rea
   const hold = await slowConversation(page);
   try {
     await openSidebar(page);
-    const row = side(page).locator(".gatherer-row", { hasText: GATHERER }).first();
+    const row = folderLine(page, GATHERER); // (the test group's folder: step 35, what its box became)
     await row.hover();
     await row.locator("button.new-actor").click();
     const item = sideMenu(page)

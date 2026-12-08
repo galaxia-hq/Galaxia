@@ -10,6 +10,18 @@ export const sidebar = (page: Page) => page.frameLocator(SIDEBAR);
 /** Its rows: an actor's, a task's, an app's. */
 export const sidebarRows = (page: Page) =>
   sidebar(page).locator("#agents .agent");
+/** A folder's line in the list, by its name (whole): its "+" (`button.new-actor`, `button.new-more`) and "⋯" over its
+ * counts while hovered. A test home's group (galaxia/testing/home.py's) is a folder of its name, holding its actors --
+ * step 35: what its group's box became -- so `folderLine(page, GATHERER)` is where its "+" starts things in it. */
+export const folderLine = (page: Page, name: string) =>
+  sidebar(page)
+    .locator("#agents .folder-line")
+    .filter({
+      has: sidebar(page).locator(".fname", {
+        hasText: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`),
+      }),
+    })
+    .first();
 /** Its popup open, once the page has placed it and it has grown in -- what a reader can press (the frame the page
  * keeps ready for the next is `.waiting`; one being placed, `.placing`, lets the pointer through; one growing in,
  * `.grow`, is not where it will be) -- and that popup's page. */

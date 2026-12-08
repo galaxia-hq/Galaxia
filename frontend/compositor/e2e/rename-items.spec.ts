@@ -8,10 +8,10 @@ import { listViews } from "@galaxia/ui/home/list";
 import { expect, test } from "./test";
 import { CLAUDE, GATHERER, open } from "./home";
 import { cardOf, taskHome, taskRow } from "./task-home";
-import { popupPage, side } from "./sidebar";
+import { popupPage, side, folderLine } from "./sidebar";
 
 const tasksNamed = async (page: Page) =>
-  listViews(await (await page.request.get("/api/home")).json()).tasks[GATHERER].tasks.map((t) => t.name);
+  listViews(await (await page.request.get("/api/home")).json()).tasks.tasks.map((t) => t.name);
 
 test("a task named from its row and from its card; nothing typed: named by what is in it again", async ({ page }) => {
   await taskHome(page, true);
@@ -49,7 +49,7 @@ test("a task named from its row and from its card; nothing typed: named by what 
 test("an app named from its row and its card, its panel told; nothing typed: its own title again", async ({ page }) => {
   await taskHome(page, false);
   await open(page);
-  const gatherer = side(page).locator("#agents .gatherer-row").first(); // a Notepad with no agent: a row of its own
+  const gatherer = folderLine(page, GATHERER); // a Notepad with no agent: a row of its own
   await gatherer.hover();
   await gatherer.locator("button.new-more").click();
   await popupPage(page).locator(".row-menu[role=menu]").getByText("Notepad", { exact: true }).click();

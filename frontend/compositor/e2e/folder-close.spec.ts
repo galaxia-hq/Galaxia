@@ -1,23 +1,22 @@
-// A folder closed (folders.py's `close`; apps/sidebar/panel/src/list/list.ts "CLOSING a folder"): its × asks first while something in it is
-// open or saved, then it goes into its parent's closed line, with its actors, till reopened; its bin deletes it, what was
-// in it moved up. In the list, and in the rail and a folder's card there.
+// A folder closed (the platform's tree.close; apps/sidebar/panel/src/list/list.ts "CLOSING a folder"): its × asks first
+// while something in it is open or saved, then it goes into its parent's closed line, with its actors, till reopened;
+// its bin deletes it, what was in it moved up. In the list, and in the rail and a folder's card there.
 import type { Page } from "@playwright/test";
 import { expect, homeRouted, homeStill, oneProcess, test } from "./test";
 import { CODEX, GATHERER, open } from "./home";
-import { channelOf, homeOf, newFolder, noFolders, treeOf } from "./folder-tree";
+import { channelOf, fileIn, groupFolder, homeOf, newFolder, noFolders, treeOf, filedOf } from "./folder-tree";
 import { popupPage, side } from "./sidebar";
 
 oneProcess(); // (Esc in a popup of the Sidebar's, which closes it: e2e/test.ts)
 
-/** The test home with folder Paper, the Codex actor in it (saved, if `save`), the page opened on it -- each actor's
- * status the page sees `statuses()`'s for it (by harness; else idle), the streams held back, so the server's own home
- * (whose actors read closed or idle, by the system it runs on) does not replace it. */
+/** The test home with folder Paper in the test group's folder (what starts in it, the test group's), the Codex actor in
+ * it (saved, if `save`), the page opened on it -- each actor's status the page sees `statuses()`'s for it (by harness;
+ * else idle), the streams held back, so the server's own home (whose actors read closed or idle, by the system it runs
+ * on) does not replace it. */
 async function withPaper(page: Page, save: boolean, statuses: () => Record<string, string> = () => ({})) {
-  const paper = await newFolder(page, "Paper");
+  const paper = await newFolder(page, "Paper", await groupFolder(page));
   const codex = await channelOf(page, "codex");
-  await page.request.post("/api/folders", {
-    data: { gatherer: GATHERER, do: "file", channels: [codex], folder: paper },
-  });
+  await fileIn(page, GATHERER, [codex], paper);
   if (save) await page.request.post("/api/saved", { data: { gatherer: GATHERER, channel: codex, saved: true } });
   await homeRouted(page, (home) => {
     for (const a of home.gatherers.find((x: { name: string }) => x.name === GATHERER).agents)
@@ -28,9 +27,13 @@ async function withPaper(page: Page, save: boolean, statuses: () => Record<strin
   await open(page);
   return codex;
 }
-const closedMarks = async (page: Page) => (await treeOf(page)).folders.map((f) => !!(f as { closed?: string }).closed);
+/** Whether each folder but the test group's own is closed. */
+const closedMarks = async (page: Page) => {
+  const own = await groupFolder(page);
+  return (await treeOf(page)).folders.filter((f) => f.id !== own).map((f) => !!f.closed);
+};
 
-test("a folder's × asks first, closes it into its gatherer's closed line, its bookmarks off; reopened, it is back; its bin deletes it", async ({
+test("a folder's × asks first, closes it into its parent's closed line, its bookmarks off; reopened, it is back; its bin deletes it", async ({
   page,
 }) => {
   const status: Record<string, string> = {};
@@ -41,12 +44,14 @@ test("a folder's × asks first, closes it into its gatherer's closed line, its b
     const ask = side(page).locator("#agents .f-ask");
     const closedLine = side(page).locator("#agents .fold-line", { hasText: "closed" });
     await line.hover();
-    // "+", "⋯" (a new folder, rename, delete; after a line, the group what starts in it goes into) and its ×
+    // "+", "⋯" (a new folder, rename, hide, delete; after a line, its Group…: what starts in it, and everything in it
+    // put in one group) and its ×
     await expect(line.locator(".f-acts .act:not(.crew)")).toHaveClass([/new-actor/, /row-more/, /close/]);
     await line.locator(".act.row-more").click();
     await expect(popupPage(page).locator(".row-menu[role=menu] [role=menuitem] .nm")).toHaveText([
       "New folder",
       "Rename",
+      "Hide",
       "Delete",
       "Group…",
     ]);
@@ -63,7 +68,7 @@ test("a folder's × asks first, closes it into its gatherer's closed line, its b
     await expect(ask).toHaveCount(0);
     expect(await closedMarks(page)).toEqual([false]);
 
-    // closed: in the gatherer's closed line, which counts the actor in it; its bookmark off
+    // closed: in the closed line of the folder it is in, which counts the actor in it; its bookmark off
     await line.hover();
     await line.locator(".folder-act.close").click();
     await ask.getByRole("button", { name: "Close folder" }).click();
@@ -81,8 +86,9 @@ test("a folder's × asks first, closes it into its gatherer's closed line, its b
     await expect(shut.locator(".folder-act")).toHaveClass([/rename/, /delete/, /reopen/]);
     await expect(shut.locator(".act.start")).toHaveCount(0);
     await shut.locator(".fname").click(); // opened: its actors, under no line of their own
-    await expect(side(page).locator("#agents .f-kids .agent", { hasText: CODEX })).toBeVisible();
-    await expect(side(page).locator("#agents .f-kids .fold-line")).toHaveCount(0);
+    const shutKids = side(page).locator("#agents .folder-line.closed + .f-kids");
+    await expect(shutKids.locator(".agent", { hasText: CODEX })).toBeVisible();
+    await expect(shutKids.locator(".fold-line")).toHaveCount(0);
 
     // reopened: with the open folders again, the closed line gone
     await shut.hover();
@@ -100,11 +106,13 @@ test("a folder's × asks first, closes it into its gatherer's closed line, its b
     await expect(closedLine).toHaveText("▾ 1 closed"); // opened before: kept so in this browser
     await expect.poll(() => closedMarks(page)).toEqual([true]);
 
-    // deleted from the closed line: gone, its actor at the gatherer's top
+    // deleted from the closed line: gone, its actor up a level, in the folder it was in
     await shut.hover();
     await shut.locator(".folder-act.delete").click();
-    await expect.poll(async () => (await treeOf(page)).folders.length).toBe(0);
-    expect((await treeOf(page)).filed).toEqual({});
+    await expect.poll(() => closedMarks(page)).toEqual([]);
+    const own = await groupFolder(page);
+    const claude = await channelOf(page, "claude");
+    expect(await filedOf(page, [codex, claude])).toEqual({ [codex]: own, [claude]: own });
   } finally {
     await noFolders(page);
     await page.request.post("/api/saved", { data: { gatherer: GATHERER, channel: codex, saved: false } });

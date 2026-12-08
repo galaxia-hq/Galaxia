@@ -1,9 +1,9 @@
-// What the specs of apps' panels share: an app's panel opened from the gatherer's
+// What the specs of apps' panels share: an app's panel opened from the test group's folder's
 // menu, its routes asked as the panel asks them, the kit's colours checked loaded, and the page's theme picked.
 import type { FrameLocator, Page } from "./pw";
 import { expect } from "./test";
 import { GATHERER } from "./home";
-import { sidebar, sidebarMenu, sidebarPopupPage } from "./sidebar";
+import { folderLine, sidebarMenu, sidebarPopupPage } from "./sidebar";
 
 /** An app set to open with no agent of its own (the Apps page's "Opens" choice), as it opens where no harness can give
  * an agent its tools (CI's): its menu entry opens it at once, not a box starting an agent with it. Before the page
@@ -18,10 +18,10 @@ export async function alone(page: Page, name: string, on = true) {
   ).toBe(true);
 }
 
-/** An app's panel opened from the gatherer's "+" menu in the list (the Sidebar's: its menu a popup of its own): the
- * panel, and its instance's id. */
+/** An app's panel opened from the "+" menu of the test group's folder in the list (the Sidebar's: its menu a popup of
+ * its own): the panel, and its instance's id. */
 export async function openApp(page: Page, label: string, name: string) {
-  const row = sidebar(page).locator("#agents .gatherer-row").first();
+  const row = folderLine(page, GATHERER);
   await row.hover(); // its buttons shown while hovered
   await row.locator("button.new-actor").click();
   await sidebarMenu(page)

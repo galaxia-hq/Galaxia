@@ -5,11 +5,14 @@ import { expect, homeRouted, homeStill, oneProcess, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, NOW, masks, open, streamHome } from "./home";
 import { listCalls, Refused } from "./list-calls";
 import { panelRouted } from "./panel-as";
-import { popupPage, SIDE, side } from "./sidebar";
+import { groupFolder } from "./folder-tree";
+import { folderLine, popupPage, SIDE, side } from "./sidebar";
 
 oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
-test("lists the gatherer's actors, each by its name alone: hovered, a card says who it is", async ({ page }) => {
+test("lists the test group's actors in its folder, each by its name alone: hovered, a card says who it is", async ({
+  page,
+}) => {
   await open(page);
   // the list the Sidebar's, in the list's column (the side slot's app); no row in it for the apps of the screen's own
   // places (the Launcher, Notifications, the Monitor, Groups: there always)
@@ -17,7 +20,10 @@ test("lists the gatherer's actors, each by its name alone: hovered, a card says 
   await expect(side(page).locator("#agents .app-row")).toHaveCount(0);
   const rows = side(page).locator("#agents .agent");
   await expect(rows).toHaveCount(2);
-  await expect(side(page).locator("#agents .gatherer-row")).toContainText(GATHERER);
+  // the folder the test group's box became (step 35): its actors in it, no word of their group
+  await expect(side(page).locator("#agents .folder-line .fname")).toHaveText([GATHERER]);
+  await expect(folderLine(page, GATHERER).locator("+ .f-kids .agent")).toHaveCount(2);
+  await expect(rows.locator(".row-group")).toHaveCount(0);
   const claude = rows.filter({ hasText: "Parser fixes" });
   await expect(claude).not.toContainText("/probe-greet Bob");
   await expect(claude).not.toContainText("Fixed the CSV parser's quoting");
@@ -46,12 +52,12 @@ test("folds to a rail of avatars, and opens again", async ({ page }) => {
   await expect(side(page).locator("#agents")).toBeVisible();
 });
 
-// The head's buttons together, as the page's own list had them: the Sidebar's (a new folder, an actor on its own and the
-// coordinator agent over everything -- the home's one log's, the last where a harness runs here -- then fold: in its
-// frame) and the column's hide button (the page's, over the frame's corner: features/layout/side.ts) right after its
-// fold -- 16px in from the column's right, the head's 8px between its buttons up to fold (4px between the two that make
-// something new: a folder, an actor on its own), its buttons' 2px between fold and hide; over the rail, fold and hide
-// side by side in its middle. The list at its narrowest and its widest; the rail too.
+// The head's buttons together, as the page's own list had them: the Sidebar's (a new folder at the list's top, "+" --
+// what starts at the list's top, the coordinator agent over everything among its lines -- then fold: in its frame) and
+// the column's hide button (the page's, over the frame's corner: features/layout/side.ts) right after its fold -- 16px in
+// from the column's right, the head's 8px between its buttons up to fold (4px between the two that make something new:
+// a folder, "+"), its buttons' 2px between fold and hide; over the rail, fold and hide side by side in its middle. The
+// list at its narrowest and its widest; the rail too.
 test("the head's buttons sit together: the column's hide right after the Sidebar's fold, in the list and over the rail, narrow or wide", async ({
   page,
 }) => {
@@ -68,8 +74,8 @@ test("the head's buttons sit together: the column's hide right after the Sidebar
     const inner = c.left + (await column.evaluate((el) => el.clientWidth));
     const hide = await edges(page.locator(".lb-hide:visible"));
     const fold = await edges(side(page).locator(".lb-fold:visible"));
-    // the head's own before fold, in order: a new folder, an actor on its own, the coordinator agent over everything
-    const before = await side(page).locator("#agents .aside-head > :is(.gf-new, .alone-new, .crew):visible").all();
+    // the head's own before fold, in order: a new folder, "+"
+    const before = await side(page).locator("#agents .aside-head > :is(.gf-new, .alone-new):visible").all();
     const lefts = [...(await Promise.all(before.map(edges))), fold];
     return {
       widths: [fold.w, hide.w],
@@ -130,14 +136,16 @@ test("the head's buttons sit together: the column's hide right after the Sidebar
   }
 });
 
-test("the rail groups the actors by gatherer, names each, says who it is hovered, and shows one clicked", async ({
+test("the rail shows the list's tree, names each actor, says who it is hovered, and shows one clicked", async ({
   page,
 }) => {
   await open(page);
   await side(page).locator("#agents .lb-fold").click();
   const rail = side(page).locator("#rail");
-  await expect(rail.locator(".r-gatherer")).toHaveCount(1);
-  await expect(rail.locator(".r-gname")).toContainText(GATHERER);
+  // the list's top, one box, no group's name: the test group's folder in it, open (its actors not closed), its actors
+  await expect(rail.locator(".r-top")).toHaveCount(1);
+  const folder = rail.locator(".r-top > .r-fopen > .r-fhead");
+  await expect(folder.locator(".nm")).toHaveText(GATHERER);
   const actors = rail.locator(".r-actor");
   await expect(actors).toHaveCount(2); // idle ones too: every actor the list shows
   const claude = actors.filter({ hasText: "Parser fixes" });
@@ -154,10 +162,11 @@ test("the rail groups the actors by gatherer, names each, says who it is hovered
   await expect(card).toBeHidden();
   await claude.click();
   await expect(claude.locator(".r-main")).toHaveAttribute("aria-current", "true");
-  // folded from the rail as in the list: its actors go, and come back
-  await rail.locator(".r-gname").click();
+  // its folder folded from the rail as in the list: its actors go, and come back
+  await folder.click();
+  await expect(rail.locator(".r-top > .r-ffold > .r-fname .nm")).toHaveText(GATHERER);
   await expect(rail.locator(".r-actor")).toHaveCount(1); // the one shown stays in view
-  await rail.locator(".r-gname").click();
+  await rail.locator(".r-top > .r-ffold > .r-fname").click();
   await expect(actors).toHaveCount(2);
 });
 
@@ -383,9 +392,9 @@ test("lists a saved actor with the open ones while open, and in its saved line o
   const saved = side(page).locator("#agents .fold-line", { hasText: "saved" });
   await expect(saved).toHaveText("▸ 1 saved");
   await expect(side(page).locator("#agents .fold-line", { hasText: "closed" })).toHaveCount(0);
+  // (in the test group's folder, where they are filed)
   const order = await side(page)
-    .locator("#agents .gatherer")
-    .first()
+    .locator(`#agents .folder-line[data-key="folder:${await groupFolder(page)}"] + .f-kids`)
     .evaluate((box) =>
       [...box.querySelectorAll(".agent, .fold-line")].map((n) =>
         n.matches(".fold-line") ? `[${n.textContent}]` : n.getAttribute("data-key") || "",

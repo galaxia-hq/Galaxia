@@ -581,7 +581,7 @@ why = "a message sent through the platform to the agent layer, an agent started,
 
 [[tag]]
 tests = [
-  "pw:frontend/compositor/e2e/folder*.spec.ts", "pw:frontend/compositor/e2e/gatherer-folders.spec.ts", "pw:frontend/compositor/e2e/groups*.spec.ts", "pw:frontend/compositor/e2e/rail-move.spec.ts",
+  "pw:frontend/compositor/e2e/folder*.spec.ts", "pw:frontend/compositor/e2e/groups*.spec.ts", "pw:frontend/compositor/e2e/rail-move.spec.ts",
   "pw:frontend/compositor/e2e/sidebar-*.spec.ts", "pw:frontend/compositor/e2e/coordinator-*.spec.ts", "pw:frontend/compositor/e2e/task*.spec.ts", "pw:frontend/compositor/e2e/list*.spec.ts",
   "pw:frontend/compositor/e2e/rename-items.spec.ts", "pw:frontend/compositor/e2e/app-on-task.spec.ts", "pw:frontend/compositor/e2e/apps-alone-back.spec.ts",
   "pw:frontend/compositor/e2e/layout-*.spec.ts", "pw:frontend/compositor/e2e/new-tab.spec.ts", "pw:frontend/compositor/e2e/apps-page.spec.ts", "pw:frontend/compositor/e2e/links.spec.ts",
@@ -593,7 +593,7 @@ why = "groups, folders, tasks and instances moved, named, closed; saved and seen
 
 [[tag]]
 tests = [
-  "pw:frontend/compositor/e2e/groups*.spec.ts", "pw:frontend/compositor/e2e/coordinator-*.spec.ts", "pw:frontend/compositor/e2e/gatherer-folders.spec.ts", "pw:frontend/compositor/e2e/rail-move.spec.ts",
+  "pw:frontend/compositor/e2e/groups*.spec.ts", "pw:frontend/compositor/e2e/coordinator-*.spec.ts", "pw:frontend/compositor/e2e/rail-move.spec.ts",
   "pw:frontend/compositor/e2e/sidebar-drags.spec.ts", "pw:frontend/compositor/e2e/folders.spec.ts",
 ]
 parts = ["agents.service"]

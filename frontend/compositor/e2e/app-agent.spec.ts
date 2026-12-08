@@ -2,8 +2,8 @@
 // set on the Apps page to open on its own: its one menu entry opens it alone. (Started with its agent from the list's
 // menu, its box first: sidebar-starts.spec.ts.)
 import { expect, homeAs, oneProcess, test } from "./test";
-import { CLAUDE, openActor } from "./home";
-import { popupPage, side } from "./sidebar";
+import { CLAUDE, openActor, GATHERER } from "./home";
+import { popupPage, folderLine } from "./sidebar";
 
 oneProcess(); // (Esc in a popup of the Sidebar's, which closes it: e2e/test.ts)
 
@@ -21,7 +21,7 @@ test("an app set on the Apps page to open on its own: its one menu entry opens i
   expect((await request.post("/api/apps/settings", { data: { app: "scribe", agent: false } })).ok()).toBe(true);
   try {
     await openActor(page, CLAUDE);
-    const row = side(page).locator("#agents .gatherer-row").first();
+    const row = folderLine(page, GATHERER);
     await row.hover();
     await row.locator("button.new-more").click();
     const menu = popupPage(page).locator(".row-menu[role=menu]");

@@ -1,15 +1,17 @@
-// The list head's "+" (the Sidebar's, as a group's and a folder's "+" is -- sidebar-starts.spec.ts): on the home's one
-// database its menu's Agent opens a box for an actor on its own and its Coordinator agent one over everything; its
+// The list head's "+" (the Sidebar's, as a folder's "+" is -- sidebar-starts.spec.ts): what starts at the list's top
+// gets the home's start group (step 35); with none of the home's groups that (the test home's, "default"), on the home's
+// one database its menu's Agent opens a box for an actor on its own and its Coordinator agent one over everything; its
 // apps after its agents, each on its own -- one with no agent opened in a group of one of its own, one with an agent of
-// its own started there with it.
-import { GATHERER } from "./home";
-import { openSidebar, side, sideBox, sideMenu, sidePopup, sidebarAs, sidebarHeld, SIDE } from "./sidebar";
+// its own started there with it -- each listed at the list's top, on its own. With the start group one of the home's
+// groups, the "+" is that group's: its Agent starts one in it, at the list's top.
+import { CLAUDE, GATHERER } from "./home";
+import { folderLine, openSidebar, side, sideBox, sideMenu, sidePopup, sidebarAs, sidebarHeld, SIDE } from "./sidebar";
 import { menuItem, moreOf, options, pick, startable, type Group, type Home } from "./sidebar-starts-kit";
 import { expect, homeAs, oneProcess, test } from "./test";
 
 oneProcess(); // (Esc in a popup of the Sidebar's, which closes it: e2e/test.ts)
 
-test("on the home's one database, the Sidebar's head + is a group's: its menu's Agent opens a box for an actor on its own, its Coordinator agent one over everything", async ({
+test("on the home's one database, with no start group among its groups, the Sidebar's head + is a folder's: its menu's Agent opens a box for an actor on its own, its Coordinator agent one over everything", async ({
   page,
 }) => {
   const started = "a1012e00-0000-4000-8000-0000000000f3";
@@ -34,15 +36,16 @@ test("on the home's one database, the Sidebar's head + is a group's: its menu's 
   });
   const held = await sidebarHeld(page, ["layout.set_start"]);
   await openSidebar(page);
-  await expect(side(page).locator("#agents .gatherer.alone")).toHaveCount(0);
+  const lone = side(page).locator(`#agents > .agent[data-key="self:${started}/${started}"]`); // its row once started
+  await expect(side(page).locator('#agents .agent[data-key^="self:"]')).toHaveCount(0);
   const plus = side(page).locator(".aside-head button.alone-new");
   await expect(plus).toHaveAttribute("title", "New outside every group");
   await expect(side(page).locator("#agents .aside-head .act.crew")).toHaveCount(0); // its coordinator agent: in the menu
-  await expect(plus).toHaveClass(/\bnew-more\b/); // a group's "+", in look: the "+" icon alone
+  await expect(plus).toHaveClass(/\bnew-more\b/); // a folder's "+", in look: the "+" icon alone
   await expect(plus).toHaveText("");
-  const groupPlus = side(page).locator("#agents .gatherer-row button.new-actor").first();
-  await side(page).locator("#agents .gatherer-row").first().hover();
-  const [head, row] = [(await plus.boundingBox())!, (await groupPlus.boundingBox())!];
+  const folderPlus = folderLine(page, GATHERER).locator("button.new-actor");
+  await folderLine(page, GATHERER).hover();
+  const [head, row] = [(await plus.boundingBox())!, (await folderPlus.boundingBox())!];
   expect([head.width, head.height]).toEqual([row.width, row.height]); // the same size
   await plus.click();
   await expect(sideMenu(page).locator(".hd")).toContainText("New outside every group"); // and in use: its menu
@@ -80,9 +83,11 @@ test("on the home's one database, the Sidebar's head + is a group's: its menu's 
   await expect.poll(() => asked).toEqual([{ group: GATHERER, cwd: "/work/demo", harness: "claude", alone: true }]);
   await expect(sidePopup(page)).toHaveCount(0); // started: closed
   await expect(plus).toHaveAttribute("aria-expanded", "false");
-  await expect.poll(() => held.made("layout.set_start")).toEqual([{ place: { alone: true } }]);
+  // (kept as where it started: the list's top, on its own -- not what the top gives, the start group)
+  await expect.poll(() => held.made("layout.set_start")).toEqual([{ place: { folder: null, group: "self:" } }]);
   routed.again();
-  await expect(side(page).locator("#agents .gatherer.alone .agent")).toHaveCount(1);
+  await expect(lone).toBeVisible(); // at the list's top, saying so
+  await expect(lone.locator(".row-sub .row-group")).toHaveText("On its own");
 });
 
 test("the Sidebar's head + offers the apps after its agents, each on its own: one with no agent opened in a group of one of its own", async ({
@@ -163,11 +168,63 @@ test("the Sidebar's head + starts an app with an agent of its own on its own: it
   await expect
     .poll(() => asked)
     .toEqual([{ app: "scribe", group: GATHERER, cwd: "/work/demo", harness: "claude", alone: true }]);
-  await expect.poll(() => held.made("layout.set_start")).toEqual([{ place: { alone: true } }]);
+  await expect.poll(() => held.made("layout.set_start")).toEqual([{ place: { folder: null, group: "self:" } }]);
   await expect
     .poll(async () => (await held.made("layout.show")).map((s) => [s.group, s.item]))
     .toEqual([
       [`self:${sid}`, sid],
       [`self:${sid}`, `app:${id}`],
     ]);
+});
+
+test("with the start group one of the home's groups, the Sidebar's head + is that group's: its Agent starts one in it, at the list's top", async ({
+  page,
+}) => {
+  const started = "a1012e00-0000-4000-8000-0000000000f5";
+  const state = { started: false };
+  const asked: Record<string, unknown>[] = [];
+  const routed = await sidebarAs(page, {
+    home: startable("/work/demo", ["claude"], (home) => {
+      home.merged = true;
+      home.start_group = GATHERER;
+      if (!state.started) return;
+      const demo = (home.gatherers as Group[]).find((g) => g.name === GATHERER)!;
+      const claude = demo.agents.find((a) => a.harness === "claude")!;
+      demo.agents.push({
+        ...claude,
+        channel: started,
+        status: "idle",
+        last_user_message: null,
+        name: null,
+        last: null,
+      });
+    }),
+    answers: {
+      "agents.create": (a) => {
+        asked.push(a);
+        state.started = true;
+        return { session_id: started, gatherer: GATHERER, harness: "claude" };
+      },
+    },
+  });
+  const held = await sidebarHeld(page, ["layout.set_start"]);
+  await openSidebar(page);
+  const plus = side(page).locator(".aside-head button.alone-new");
+  await expect(plus).toHaveAttribute("data-pop", "start:top");
+  await expect(plus).toHaveAttribute("title", `New in ${GATHERER} · /work/demo`);
+  await plus.click();
+  await expect(sideMenu(page).locator(".hd")).toContainText(`New in ${GATHERER}`);
+  const lines = sideMenu(page).locator("[role=menuitem] .nm");
+  await expect(lines.nth(0)).toHaveText("Agent");
+  await expect(lines.nth(1)).toHaveText("Coordinator agent over everything");
+  await expect(lines.nth(2)).toHaveText(`Coordinator agent over ${GATHERER}`); // (then the apps)
+  await menuItem(page, "Agent").click(); // its one harness, its directory known: started at once
+  await expect.poll(() => asked).toEqual([{ group: GATHERER, cwd: "/work/demo", harness: "claude" }]);
+  await expect.poll(() => held.made("layout.set_start")).toEqual([{ place: { folder: null } }]); // the top: its group
+  routed.again();
+  const fresh = side(page).locator(`#agents > .agent[data-key="${GATHERER}/${started}"]`); // at the list's top
+  await expect(fresh).toBeVisible();
+  await expect(fresh.locator(".row-sub")).toHaveCount(0); // demo's, what the top starts things in: not said
+  await expect(folderLine(page, GATHERER)).toBeVisible(); // demo's folder, as it was
+  await expect(side(page).locator("#agents .agent", { hasText: CLAUDE })).toHaveCount(1);
 });

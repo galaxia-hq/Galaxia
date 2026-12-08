@@ -5,7 +5,7 @@
 // (32.4a) An app with a panel -- Notepad's, Scribe's -- is offered only where the platform runs: this server and its full
 // clients ("mac", a client of this home), never a backend-only client ("vm", reached by the server).
 import { GATHERER } from "./home";
-import { openSidebar, side, sideBox, sideMenu, sidebarAs } from "./sidebar";
+import { openSidebar, side, sideBox, sideMenu, sidebarAs, folderLine } from "./sidebar";
 import { CLAUDE_CHANNEL, machine, moreOf, startable, startWith } from "./sidebar-starts-kit";
 import { expect, oneProcess, test } from "./test";
 
@@ -31,7 +31,7 @@ test("the + menu's app lines (step 27.3): the instance picked in each one's '…
     },
   });
   await openSidebar(page);
-  const row = side(page).locator("#agents .gatherer-row").first();
+  const row = folderLine(page, GATHERER);
   await row.hover();
   await row.locator("button.new-actor").click();
   const line = sideMenu(page).getByRole("group", { name: "Notepad", exact: true });

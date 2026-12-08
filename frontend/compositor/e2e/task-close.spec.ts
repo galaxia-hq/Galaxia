@@ -8,7 +8,7 @@ import { expect, test } from "./test";
 import { GATHERER, open } from "./home";
 import { listCalls, PASS } from "./list-calls";
 import { addNotepad, cardOf, taskHome, taskRow } from "./task-home";
-import { popupPage, side } from "./sidebar";
+import { popupPage, side, folderLine } from "./sidebar";
 
 const notepad = (page: Page) => page.locator("#top-row > .app-pane[data-app=notepad]");
 // the apps open in the test gatherer, as the server has them (the Monitor's, the home's own, in none)
@@ -45,7 +45,7 @@ test("a task's bookmark saves every actor in it; its × closes them and puts its
   const notes = page.locator("#top-row > .app-pane[data-app=notepad]");
   await expect(notes).toHaveCount(1);
   const home = await (await page.request.get("/api/home")).json();
-  const channels: string[] = Object.keys(listViews(home).tasks[GATHERER].tasked).filter((k) => !k.startsWith("app:"));
+  const channels: string[] = Object.keys(listViews(home).tasks.tasked).filter((k) => !k.startsWith("app:"));
   expect(channels).toHaveLength(2);
   try {
     await page.mouse.move(0, 0);
@@ -99,7 +99,7 @@ test("in the folded rail, a task's tile has its row's bookmark and ×, left of i
   await addNotepad(page, taskRow(page));
   await expect(notepad(page)).toHaveCount(1);
   const home = await (await page.request.get("/api/home")).json();
-  const channels: string[] = Object.keys(listViews(home).tasks[GATHERER].tasked).filter((k) => !k.startsWith("app:"));
+  const channels: string[] = Object.keys(listViews(home).tasks.tasked).filter((k) => !k.startsWith("app:"));
   await side(page).locator("#agents .lb-fold").click();
   const tile = side(page).locator("#rail .r-task");
   await expect(tile).toHaveCount(1);
@@ -159,7 +159,7 @@ test("an app on its own is closed from its card's × or its tile's × in the fol
   await taskHome(page, false);
   await open(page);
   const notepadAlone = async () => {
-    const gatherer = side(page).locator("#agents .gatherer-row").first(); // a Notepad with no agent: a row of its own
+    const gatherer = folderLine(page, GATHERER); // a Notepad with no agent: a row of its own
     await gatherer.hover();
     await gatherer.locator("button.new-more").click();
     await popupPage(page).locator(".row-menu[role=menu]").getByText("Notepad", { exact: true }).click();

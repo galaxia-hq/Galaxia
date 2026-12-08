@@ -1,8 +1,8 @@
 // Groups, Galaxia's first party app of the overlay slot (apps/groups): Manage groups is its panel, in a frame of its own
 // over the screen below the top bar -- opened from the settings panel, closed by Esc (its frame's own, kept from the
 // page while a box or a question in it takes it) and by its × -- and what a change made there takes, the page follows
-// (layout.follow): the list reads its home again and says what was done (notify.say). (The folders it says to show
-// open, shown open in the list: groups-nested.spec.ts.)
+// (layout.follow): the list reads its home again and says what was done (notify.say) -- nothing moved in it (step 35: a
+// group has no place in the list), each actor where it is filed, in its group now.
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
 import { GATHERER, open } from "./home";
@@ -25,17 +25,17 @@ async function twoGroups(page: Page, merged: { done: boolean }) {
       name: LAB,
       agents: [{ ...codex, channel: LAB_CHANNEL, name: null, last_user_message: "Lab" }],
     };
+    delete lab.became; // (demo's own folder: not lab's)
     if (merged.done) demo.agents = [...demo.agents, ...lab.agents];
     else home.gatherers.push(lab);
     home.merged = true;
     return home;
   });
 }
-const groupRow = (page: Page, name: string) => side(page).locator("#agents .gatherer-row", { hasText: name });
-const inGroup = (page: Page, name: string, text: string) =>
-  side(page)
-    .locator("#agents .gatherer", { has: side(page).locator(".gatherer-row", { hasText: name }) })
-    .locator(".agent", { hasText: text });
+// lab's actor, "Lab", at the list's top (filed nowhere), in group `g`: its group said under its name there (the top
+// starts things in the start group, "default")
+const labAtTop = (page: Page, g: string) =>
+  side(page).locator(`#agents > .agent[data-key="${g}/${LAB_CHANNEL}"]`, { hasText: "Lab" });
 
 test("Manage groups is Groups' panel over the screen: opened from the settings panel, closed by Esc and its ×", async ({
   page,
@@ -82,14 +82,12 @@ test("a merge made in Manage groups is followed by the page: its list read again
   const merged = { done: false };
   await twoGroups(page, merged);
   const calls = await groupsCalls(page, (c) => {
-    if (c.plan) return { merge: { from: LAB, to: GATHERER, into: null, folder: LAB, actors: 1, before: {}, apps: [] } };
+    if (c.plan) return { merge: { apps: [] } };
     merged.done = true;
-    return {
-      merged: { group: GATHERER, folder: 60, name: LAB, actors: [LAB_CHANNEL], apps: [], joined: {}, from: LAB },
-    };
+    return { merged: { actors: [LAB_CHANNEL], apps: [], joined: {} } };
   });
   await open(page);
-  await expect(inGroup(page, LAB, "Lab")).toBeVisible();
+  await expect(labAtTop(page, LAB).locator(".row-group")).toHaveText(LAB);
   await manage(page);
   await mgRow(page, LAB).locator("select.mg-merge").selectOption(GATHERER);
   await expect(question(page).locator("h3")).toHaveText(`Merge ${LAB} into ${GATHERER}?`);
@@ -100,8 +98,9 @@ test("a merge made in Manage groups is followed by the page: its list read again
     { call: "tree.regroup", to: GATHERER, from_group: LAB },
   ]);
   await expect(page.locator(".pane-note")).toHaveText(`${LAB} is merged into ${GATHERER}`); // (notify.say)
-  await expect(inGroup(page, GATHERER, "Lab")).toBeVisible(); // the list's home read again (layout.follow)
-  await expect(groupRow(page, LAB)).toHaveCount(0);
+  // the list's home read again (layout.follow): its actor demo's now, where it was
+  await expect(labAtTop(page, GATHERER).locator(".row-group")).toHaveText(GATHERER);
+  await expect(labAtTop(page, LAB)).toHaveCount(0);
   await expect(mgRow(page, LAB)).toHaveCount(0); // and Manage groups' own: lab gone, its actor demo's
   await expect(mgRow(page, GATHERER).locator(".mg-n")).toHaveText("3 actors");
 });
