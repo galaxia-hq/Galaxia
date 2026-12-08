@@ -150,8 +150,10 @@ Galaxia's first start installs them the same way it installs any third-party app
 | [Paper news](https://github.com/galaxia-hq/galaxia-paper-news#readme) | Each weekday's new arXiv papers in your categories. | Its agent picks the papers related to your research and tells you about them. |
 | [Slack](https://github.com/galaxia-hq/galaxia-slack#readme) | Your Slack conversations, as messages arrive. | **Reply with agent** or **Draft with agent** on a message. Agents are told of new messages while they work with it, and only you send what they draft. |
 | [Terminal](https://github.com/galaxia-hq/galaxia-terminal#readme) | Your own shell in a folder, beside your actors. | None: it's yours alone, and gives agents no tools. |
+| [Mail](https://github.com/galaxia-hq/galaxia-mail#readme) | Your Gmail accounts, Superhuman-style: a split inbox, keyboard first. | Its agent sorts and summarises new mail and suggests replies. Agents read, search and draft; only you send. |
+| [Calendar](https://github.com/galaxia-hq/galaxia-calendar#readme) | Your Google calendars, every account in one grid. | Its agent writes your day's brief, finds times and prepares you for meetings. Agents propose events; you accept them. |
 
-Install, update or remove apps in Settings, under **Apps**, or with `galaxia apps`. Chat, the list of actors, the
+Mail and Calendar aren't installed on first start: they need a Google sign-in client of your own. Install, update or remove apps in Settings, under **Apps**, or with `galaxia apps`. Chat, the list of actors, the
 new tab's page and Settings are Galaxia's own apps, in [`apps/`](apps/).
 
 ### Your own apps

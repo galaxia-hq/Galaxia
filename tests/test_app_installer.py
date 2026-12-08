@@ -406,7 +406,7 @@ class FirstRunOfTheSevenTest(InstallerBase):
     def test_the_index_s_apps_are_installed_and_run(self):
         clones = os.path.abspath(os.environ[CLONES_ENV])
         entries = index_entries()
-        self.assertEqual(sorted(e["name"] for e in entries), sorted(SEVEN))
+        self.assertEqual(sorted(e["name"] for e in entries if e["default"]), sorted(SEVEN))  # (the rest: on request)
         self.write_index([(e["name"], "file://" + os.path.join(clones, "galaxia-" + e["name"].replace("_", "-")),
                            e["default"]) for e in entries])
         self.start(first_run=True)
