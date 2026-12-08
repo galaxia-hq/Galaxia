@@ -93,6 +93,28 @@ describe("Bubble", () => {
     expect(node.querySelector(".fl-crew, .crew-more")).toBeNull(); // (no band, no toggle of its own)
   });
 
+  it("draws a prompt the agent scheduled for itself as a notice, never as the user's: a row as it worked, a bubble it began with", () => {
+    const prompt = "Check the test log and report.\nThen go on.";
+    const fired = { from: "schedule", id: "e4bd6ede", name: null, text: prompt };
+    const replies = [
+      replyOf({ kind: "received", sender: fired as never }),
+      replyOf({ kind: "text", text: "Answer 0" }),
+    ];
+    const node = page("Ask", { replies }, [ACTOR]).page.draw();
+    const row = node.querySelector<HTMLDetailsElement>("#fl-r-0-0.actor-msg.notice")!;
+    expect(row.open).toBe(false);
+    expect(row.querySelector("summary .lbl")!.textContent).toBe("Notice:");
+    expect(row.querySelector("summary .first")!.textContent).toBe("Scheduled wakeup · Check the test log and report.");
+    expect(row.querySelector(".msg-route")!.textContent).toBe("From Scheduled wakeup to this actor");
+    expect(row.querySelector(".said")!.textContent).toBe(prompt);
+    // the session's first message: the user's bubble, bordered, the notices' square
+    const first = page(prompt, { sender: fired }, [ACTOR]).page.draw().querySelector(".fl-head > .fl-user")!;
+    expect(first.className).toBe("fl-user other notice");
+    expect(first.querySelector(":scope > .dot")!.textContent).toBe("■");
+    expect(first.querySelector(".other-from")!.textContent).toBe("Scheduled wakeup");
+    expect(first.querySelector(".other-words")!.textContent).toBe(prompt);
+  });
+
   it("knows a message from another actor by who the view says it is from, never by its words", () => {
     const text = "Message from actor abc12345-6789:\n\nDone with the parser."; // (the user's, typed so: no sender)
     const node = drawn(text, {}, [ACTOR, HELPER]).node;

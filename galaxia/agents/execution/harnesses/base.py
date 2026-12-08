@@ -950,6 +950,12 @@ class Facts:
                            a new list; "update": id and what changed -- status, text, active_form; status "deleted":
                            gone), each item {id, text, active_form (what it says as it does it), status ("pending",
                            "in_progress", "completed")} -- not a background task
+
+    and one of the runtime's types, where the harness, not Galaxia, gave the agent a message that is not the user's:
+
+        delivered          text (as the harness sends it), sender (model/sender.py's: `scheduled`, a prompt the agent
+                           scheduled for itself, as it fired): who the message is from, as a reader knows a message
+                           delivered from another agent by its record (event_types.DELIVERED) -- not among ALL
     """
     MESSAGE_QUEUED = event_types.MESSAGE_QUEUED          # each the agent layer's event type (its catalog)
     MESSAGE_SENT = event_types.MESSAGE_SENT
@@ -963,6 +969,7 @@ class Facts:
     NAMED = event_types.NAME
     TODOS = event_types.TODOS
     ALL = event_types.HARNESS_FACTS
+    DELIVERED = event_types.DELIVERED                    # (the runtime's: not the harness's own, not among ALL)
 
 
 #: (step 30) The states an item of an agent's own list is in (Facts.TODOS), as every harness's are said.

@@ -1732,13 +1732,16 @@ export interface Attached {
   pid: number;
 }
 
-/** Who a message an agent was given is from, where another agent sent it, a watch's news told it or an app sent its own
- * message (galaxia/agents/model/sender.py): `from` "actor", "coordinator", "update" (a watch's news) or "app"; the
- * sender's `id` (a coordinator agent's None where it named none; news: the actor watched; an app's: its name), an
- * actor's `name`, a coordinator agent's `over` (its scope's label), news' `how` and `watch`, an app's `kind` (which of
- * the messages its manifest declares it is), `fields` (that message's data) and `by_user` (whether its words are the
- * user's own, which the app carries: else the app's own), the message's own words (`text`). As the runtime recorded it
- * as it delivered the message; one delivered before step 22.4b, as its envelope says.
+/** Who a message an agent was given is from, where another agent sent it, a watch's news told it, an app sent its own
+ * message or a prompt the agent scheduled for itself fired (galaxia/agents/model/sender.py): `from` "actor",
+ * "coordinator", "update" (a watch's news), "app" or "schedule" (a prompt it scheduled, which its harness sends as the
+ * user's: Claude Code's ScheduleWakeup, CronCreate, a /loop's); the sender's `id` (a coordinator agent's None where it
+ * named none; news: the actor watched; an app's: its name; a schedule's: its task's), an actor's `name`, a coordinator
+ * agent's `over` (its scope's label), news' `how` and `watch`, an app's `kind` (which of the messages its manifest
+ * declares it is), `fields` (that message's data) and `by_user` (whether its words are the user's own, which the app
+ * carries: else the app's own), the message's own words (`text`). As the runtime recorded it as it delivered the
+ * message -- a scheduled prompt, as the harness's own record says it fired; one delivered before step 22.4b, as its
+ * envelope says.
  */
 export interface Sender {
   from: string;

@@ -5,6 +5,7 @@ back, the agent layer's one reader of it."""
 import os
 import sqlite3
 import sys
+import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -133,6 +134,33 @@ class SendersTest(SessionsBase):
             self.assertEqual(events.page(conn, "b1", turns=1, user_turns=True)["first"], rows[4])
             self.assertEqual(events.page(conn, "b1", turns=2, user_turns=True)["first"], rows[3])
             self.assertEqual(events.page(conn, "b1", turns=2)["first"], rows[-2])      # (every message counted)
+        finally:
+            conn.close()
+
+    def test_a_prompt_the_agent_scheduled_is_its_schedule_s_as_it_fired_not_the_user_s_of_the_same_words(self):
+        """A prompt the agent scheduled for itself, fired (Claude Code's ScheduleWakeup: a `delivered` record its
+        harness's record wrote, from a schedule) is known by its words and by when it fired: the message of those words
+        stored as it fired is the schedule's -- a notice, never what the agent was last asked -- and one stored at any
+        other time is the user's own ("Continue", typed); `deliveries`, by words alone, never has it."""
+        now = time.time()
+        fired = model_sender.scheduled("e4bd6ede", "Continue")
+        writer.insert(platform_home.galaxia(), "g", [
+            {"type": "delivered", "id": "delivered:10", "payload": {"text": "Continue", "sender": fired, "at": now}},
+            user(10, "Continue"),                                         # as it fired: the schedule's
+            {"type": "delivered", "id": "delivered:11", "payload": {"text": "Go on", "sender": model_sender.scheduled(
+                None, "Go on"), "at": now - 3600}},
+            user(11, "Go on")], {"channel": "b1"})                        # an hour after it fired: the user's own
+        got = [next((p.get("sender") for p in e["parts"] if p.get("sender")), None) for e in self.page()]
+        self.assertEqual(got[-2:], [fired, None])
+        self.assertTrue(model_sender.is_notice(fired))
+        conn = store.group_db("g")
+        try:
+            self.assertNotIn("Continue", senders.deliveries(conn).get("b1", {}))
+            self.assertEqual([s for _, s in senders.firings(conn)["b1"]["Continue"]], [fired])
+            self.assertIsNone(senders.sender("Continue", {}, fired=senders.firings(conn)["b1"], at=now + 600))
+            rows = [e["row"] for e in self.page()]
+            self.assertEqual(events.user_openings(conn, "b1")[-1:], [rows[-1]])   # Chat's turns: "Go on" opens one,
+            self.assertNotIn(rows[-2], events.user_openings(conn, "b1"))         # the prompt as it fired none
         finally:
             conn.close()
 

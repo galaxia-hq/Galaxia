@@ -188,6 +188,7 @@ class _Calls:
         self.key = (path, channel)
         self._delivered: Optional[Dict[str, Dict[str, Any]]] = None
         self._delivered_rows: Optional[Dict[int, Dict[str, Any]]] = None
+        self._fired: Optional[Dict[str, List[Tuple[float, Dict[str, Any]]]]] = None
 
     @property
     def delivered_rows(self) -> Dict[int, Dict[str, Any]]:
@@ -210,6 +211,17 @@ class _Calls:
             except sqlite3.Error:
                 self._delivered = {}
         return self._delivered
+
+    @property
+    def fired(self) -> Dict[str, List[Tuple[float, Dict[str, Any]]]]:
+        """The prompts the agent scheduled for itself, as they fired (senders.py's `firings`): read once a page, at its
+        first message of the user's."""
+        if self._fired is None:
+            try:
+                self._fired = senders.firings(self.conn, [self.channel]).get(self.channel, {})
+            except sqlite3.Error:
+                self._fired = {}
+        return self._fired
 
     def take(self, part: Dict[str, Any]) -> None:
         if not part.get("id"):
@@ -303,7 +315,7 @@ def _programs_in(part: Dict[str, Any], calls: "_Calls", row: int) -> Optional[st
 
 
 def _read(typ: str, parts: List[Dict[str, Any]], properties: Dict[str, Any], text: Optional[str], harness: Optional[str],
-          calls: Optional[_Calls], row: int, cwd: Optional[str] = None) -> None:
+          calls: Optional[_Calls], row: int, cwd: Optional[str] = None, at: Optional[float] = None) -> None:
     """What the harness's rules (and the agent layer's reading of a call) say of an event beside its parts, put in them,
     so that a reader of the events (Chat's backend) reads neither a harness's format nor its rules: each call's line
     (`label`, readings.py's, from no directory) and a shell command's files it says it changes (`writes`, calls.py's,
@@ -399,12 +411,13 @@ def _read(typ: str, parts: List[Dict[str, Any]], properties: Dict[str, Any], tex
         said = next((p.get("text") or "" for p in parts if p.get("kind") == "text" and p.get("role") == "user"), None)
         kind, words = harnesses.words(said if said is not None else text or "", harness)   # (its words as sent)
         properties["kind"], properties["words"] = kind, words
-    if typ == "user_message" and calls is not None:  # another agent's message, a watch's news: who it is from
+    if typ == "user_message" and calls is not None:  # another agent's message, a watch's news, a prompt it scheduled
+                                                     # for itself (stored `at`, as it fired): who it is from
         told = next((p for p in parts if p.get("kind") == "text" and p.get("role") == "user"), None)
         if told is not None:
             words = properties.get("words")
             got = senders.sender(words if isinstance(words, str) else told.get("text"), calls.delivered, row,
-                                 calls.delivered_rows)
+                                 calls.delivered_rows, calls.fired, at)
             if got is not None:
                 told["sender"] = got
 
@@ -431,7 +444,7 @@ def _event(r: Sequence[Any], cols: _Columns, channel: str, harness: Optional[str
     if typ == "reply_part" and is_object(payload):
         parts = view_parts.parts(str(payload.get("type") or "?"), json.dumps(payload.get("payload")), payload.get("text"),
                            None, harness)
-    _read(typ, parts, properties, text, harness, calls, r[0], cwd)
+    _read(typ, parts, properties, text, harness, calls, r[0], cwd, agent_log.seconds(r[2]))
     reading = readings.touch_reading(calls.conn, payload, channel, cwd, harness) \
         if typ == "file_touched" and cwd is not None and calls is not None and is_object(payload) else {}
     if not (record or stored):
@@ -518,15 +531,22 @@ def user_openings(conn: sqlite3.Connection, channel: str) -> List[int]:
     (heads.ts's givenAsRow) -- one another agent sent, an app's notice, a watch's news, a row of the turn it came in once
     a turn is there. Whose a message is, as `_read` says it (senders.py's `sender`: by its delivery's row, its words,
     else its envelope): none, or an app that carried the user's words (`by_user`). The view starts turns at more (a
-    message written as a turn ran): these are at most its, so `turns` of them read at least its latest `turns`."""
+    message written as a turn ran): these are at most its, so `turns` of them read at least its latest `turns`. A prompt
+    the agent scheduled for itself, as it fired (senders.py's `firings`), is no message of the user's either: known by
+    its words and when it was stored, each looked up by its row."""
     opens = _opening_words(conn, channel)
     if len(opens) <= 1:
         return [row for row, _ in opens]
     rows = senders.delivered_rows(conn, [channel]).get(channel, {})
     delivered = senders.deliveries(conn, [channel]).get(channel, {})
+    fired = senders.firings(conn, [channel]).get(channel, {})
     out = [opens[0][0]]
     for row, words in opens[1:]:
-        got = senders.sender(words, delivered, row, rows)
+        at = None
+        if fired and senders.said(words) in fired:        # (its words a scheduled prompt's: when it was stored)
+            got_at = conn.execute("SELECT inserted_at FROM events WHERE row_id = ?", (row,)).fetchone()
+            at = agent_log.seconds(got_at[0]) if got_at else None
+        got = senders.sender(words, delivered, row, rows, fired, at)
         if got is None or (got.get("from") == "app" and got.get("by_user") is True):
             out.append(row)
     return out

@@ -118,10 +118,11 @@ export interface TurnsHost extends CardsHost {
   setFilesTurn(actor: string, n: number | null): Promise<unknown>;
 }
 
-/** A message between actors, a watch's news, or an app's own message, as its bubble draws it: who it is from (the
- * view's `sender`, Bubble.tsx's `envelopeOf`). */
+/** A message between actors, a watch's news, an app's own message, or a prompt the agent scheduled for itself as it
+ * fired ("schedule": its `id` the task's), as its bubble draws it: who it is from (the view's `sender`, Bubble.tsx's
+ * `envelopeOf`). */
 export interface Envelope {
-  from: "coordinator" | "actor" | "update" | "app";
+  from: "coordinator" | "actor" | "update" | "app" | "schedule";
   id: string | null;
   name: string | null;
   /** a coordinator agent's: the node it is over, as its messages name it ("everything", "making_ag/Editor") */

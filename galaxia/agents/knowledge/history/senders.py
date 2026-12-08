@@ -9,8 +9,12 @@ its envelope says: the agent layer's one reader of the envelope (`opened`), for 
                                  `chat_stored` record the call that stored it put in ({cid, row}: the context service's
                                  sends.py, since step 26 read first) -- a message known by its row, its words or
                                  wrapping whatever they became
-    sender(text, delivered, row, rows)  who the message `text` (stored as the row `row`) is from: its delivery's Sender
-                                 by its row (`rows`), else by its words (`delivered`), else (a message of before) what its
+    firings(conn, channels)      {channel: {its words: [(when it fired, Sender)]}}: the prompts each agent scheduled for
+                                 itself (`delivered` records from a schedule: model/sender.py's `scheduled`), as they fired
+                                 -- kept apart from `deliveries`, known by their words and when they were stored (FIRED_SECONDS)
+    sender(text, delivered, row, rows, fired, at)  who the message `text` (stored as the row `row`, at `at`) is from: its
+                                 delivery's Sender by its row (`rows`), else a prompt the agent scheduled that fired as it
+                                 was stored (`fired`), else by its words (`delivered`), else (a message of before) what its
                                  envelope says (`opened`); None: none -- the user's own, or an app's
     senders(group, asked)        {channel: Sender or None} of each agent's message `asked` names (the home's `asked`)
     opened(text)                 a message's envelope read back (events before step 22.4b): the Sender it says, or None
@@ -24,7 +28,7 @@ import re
 import sqlite3
 import threading
 from dataclasses import dataclass, field
-from typing import Any, Dict, Iterable, Mapping, Optional, Tuple, cast
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, cast
 
 from galaxia.agents import db as store
 from galaxia.agents import log as agent_log
@@ -55,6 +59,14 @@ class Read:
     by_channel: Dict[str, Dict[str, Sender]] = field(default_factory=lambda: dict[str, Dict[str, Sender]]())
     by_cid: Dict[str, Tuple[str, Sender]] = field(default_factory=lambda: dict[str, Tuple[str, Sender]]())
     stored: Dict[str, int] = field(default_factory=lambda: dict[str, int]())   # cid -> the row it was stored as
+    fired: Dict[str, Dict[str, List[Tuple[float, Sender]]]] = field(   # channel -> words -> [(when it fired, Sender)]
+        default_factory=lambda: dict[str, Dict[str, List[Tuple[float, Sender]]]]())
+
+
+#: How long after a prompt the agent scheduled for itself fired the message it became is stored, at most: Claude Code
+#: sends it the moment it fires (the session idle) and ag stores it as that call comes in, well within this -- a message
+#: of the same words stored at any other time (the user's own "Continue") is not it. (FIRED_EARLY: its clock's slack.)
+FIRED_SECONDS, FIRED_EARLY = 120.0, 5.0
 
 
 KEPT: Dict[Tuple[str, int], Read] = {}
@@ -126,6 +138,12 @@ def _read(conn: sqlite3.Connection) -> Optional[Read]:
             continue
         given: Any = payload.get("sender")
         text: Any = payload.get("text")
+        if senders.is_sender(given) and isinstance(text, str) and given.get("from") == senders.SCHEDULE:
+            fired_at: Any = payload.get("at")                     # (a prompt it scheduled: by its words and when)
+            if isinstance(fired_at, (int, float)):
+                kept.fired.setdefault(str(channel), {}).setdefault(said(text), []).append(
+                    (float(fired_at), cast(Sender, dict(given))))
+            continue
         if senders.is_sender(given) and isinstance(text, str):
             kept.by_channel.setdefault(str(channel), {})[said(text)] = cast(Sender, dict(given))
             if isinstance(cid, str) and cid:
@@ -167,18 +185,38 @@ def delivered_rows(conn: sqlite3.Connection, channels: Optional[Iterable[str]] =
         return out
 
 
+def firings(conn: sqlite3.Connection,
+            channels: Optional[Iterable[str]] = None) -> Dict[str, Dict[str, List[Tuple[float, Sender]]]]:
+    """{channel: {a prompt's words (`said`): [(when it fired, its Sender)]}} of `channels` (None: every one): the prompts
+    each agent scheduled for itself, as they fired (`delivered` records from a schedule), oldest first; {} where the
+    database has none. Kept as `deliveries` is."""
+    with LOCK:
+        kept = _read(conn)
+        if kept is None:
+            return {}
+        got = kept.fired
+        wanted = got if channels is None else [c for c in set(channels) if c in got]
+        return {c: {w: list(f) for w, f in got[c].items()} for c in wanted}
+
+
 def sender(text: Optional[str], delivered: Mapping[str, Sender], row: Optional[int] = None,
-           rows: Optional[Mapping[int, Sender]] = None) -> Optional[Sender]:
+           rows: Optional[Mapping[int, Sender]] = None, fired: Optional[Mapping[str, Sequence[Tuple[float, Sender]]]] = None,
+           at: Optional[float] = None) -> Optional[Sender]:
     """Who the message `text` (an agent's message, its words as its harness's rules read them), stored as the row
-    `row`, is from: the Sender of its delivery by that row (`rows`: its channel's, `delivered_rows`) -- else by its words
-    (`delivered`: its channel's, `deliveries`), the same -- else, a message delivered before step 22.4b, what its
-    envelope says; None: none (the user's own, an app's)."""
+    `row` at `at`, is from: the Sender of its delivery by that row (`rows`: its channel's, `delivered_rows`) -- else a
+    prompt the agent scheduled for itself of its words that fired as it was stored (`fired`: its channel's, `firings`;
+    within FIRED_SECONDS) -- else by its words (`delivered`: its channel's, `deliveries`), the same -- else, a message
+    delivered before step 22.4b, what its envelope says; None: none (the user's own, an app's)."""
     if row is not None and rows:
         by_row = rows.get(row)
         if by_row is not None:
             return dict(by_row)
     if text is None:
         return None
+    if fired and at is not None:
+        for when, given in fired.get(said(text), ()):
+            if -FIRED_EARLY <= at - when <= FIRED_SECONDS:
+                return dict(given)
     got = delivered.get(said(text)) if delivered else None
     return dict(got) if got is not None else opened(text)
 
@@ -203,4 +241,5 @@ def senders_of(group: GroupId, asked: Mapping[str, Optional[str]]) -> Dict[str, 
     return out
 
 
-__all__ = ["ALIASES", "ENVELOPE", "UPDATE", "deliveries", "delivered_rows", "opened", "said", "sender", "senders_of"]
+__all__ = ["ALIASES", "ENVELOPE", "FIRED_SECONDS", "UPDATE", "deliveries", "delivered_rows", "firings", "opened", "said",
+           "sender", "senders_of"]

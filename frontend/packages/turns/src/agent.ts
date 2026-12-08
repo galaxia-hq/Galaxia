@@ -28,6 +28,7 @@ import { unstored, view, type ViewAsk } from "./chat.ts";
 import { FACT_TYPES, Store, type Fact, type UserMessage } from "./store.ts";
 import { NEWEST } from "./newest.ts";
 import { strip } from "./text.ts";
+import { relabelFired } from "./senders.ts";
 import { doings } from "./work.ts";
 import { lean } from "./lean.ts";
 import { answeredIn, bareTo, carriesNothing, usersOf } from "./bare.ts";
@@ -174,8 +175,10 @@ export class AgentView {
       });
     }
     if (isRecord(t)) {
-      if ((FACT_TYPES as readonly string[]).includes(t)) await this.#fact(e, source);
-      else if (conv && REPLIES.includes(t) && e.row > this.lastConv && !this.replies.some((r) => r.row === e.row))
+      if ((FACT_TYPES as readonly string[]).includes(t)) {
+        const f = await this.#fact(e, source);
+        if (t === "delivered") relabelFired(f.payload, this.store.users, this.conv);
+      } else if (conv && REPLIES.includes(t) && e.row > this.lastConv && !this.replies.some((r) => r.row === e.row))
         await this.#reply(e, source);
       return;
     }
@@ -189,7 +192,7 @@ export class AgentView {
     this.conv.push(await this.#lean(e, source));
   }
 
-  async #fact(e: Event, source: Source): Promise<void> {
+  async #fact(e: Event, source: Source): Promise<Fact> {
     let payload = (e.payload && typeof e.payload === "object" ? e.payload : {}) as Obj;
     let sizes: Record<string, number> | undefined;
     if (e.cut?.length) {
@@ -205,6 +208,7 @@ export class AgentView {
     const f: Fact = { row: e.row, type: e.type, at: e.at, payload, read: typeof read === "number" ? read : null };
     if (sizes) f.sizes = sizes;
     this.store.addFact(f);
+    return f;
   }
 
   async #reply(e: Event, source: Source): Promise<void> {

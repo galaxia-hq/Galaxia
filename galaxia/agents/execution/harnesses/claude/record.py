@@ -7,6 +7,8 @@ import os
 import re
 import time
 from typing import Dict, List, Optional, Tuple
+
+from galaxia.agents.model import sender as senders
 from ..base import (Action, AnswerError, Box, Call, CallKind, Fact, Facts, Follower, Harness, Kind, Part, RenameError,
                    SaveError, Shape, ToolCall, ToolResult, TrustError, ask_arg, one_line, other_view, output_of, picked,
                    seconds, tool_title, typed_in)
@@ -134,6 +136,11 @@ def permission_asked(report: dict, at: float) -> Optional[Fact]:
 #:     any line with a <task-notification>   a background task ended, written the moment it is made (`notices`)
 #:     {"type": "ai-title", "aiTitle", "sessionId"}   its own name for the session, which a small model gave it from the
 #:         user's first message (2.1.312); written again, unchanged, each time it rewrites the session's metadata
+#:     {"type": "system", "subtype": "scheduled_task_fire", "prompt", "taskId", "timestamp"}   a prompt the agent
+#:         scheduled for itself (its ScheduleWakeup, CronCreate, a /loop's) fired, as the session was idle: queued and
+#:         sent as the user's words are (no note's prefix: QUEUED_NOTES), the user line after it "isMeta", and the model
+#:         given the prompt bare -- so this line alone says it is no one's message: recorded as delivered, from a
+#:         schedule (`_fired`; 2.1.339)
 #:
 #: "isSidechain" lines are a subagent's, not the session's.
 INTERRUPTED = "[Request interrupted by user"
@@ -202,7 +209,8 @@ class Record(Follower):
 
     def wanted(self, line: bytes) -> bool:
         if any(k in line for k in (b'"queue-operation"', b'"human"', b"<task-notification>", b"isApiErrorMessage",
-                                   INTERRUPTED.encode(), b"AskUserQuestion", b"ExitPlanMode", b'"ai-title"')):
+                                   INTERRUPTED.encode(), b"AskUserQuestion", b"ExitPlanMode", b'"ai-title"',
+                                   b'"scheduled_task_fire"')):
             return True
         if self.results and b'"assistant"' in line:
             return True
@@ -221,6 +229,8 @@ class Record(Follower):
             return out + self._queued(m, key, when)
         if m.get("type") == "ai-title":
             return out + self._titled(m, key)
+        if m.get("type") == "system" and m.get("subtype") == "scheduled_task_fire" and not m.get("isSidechain"):
+            return out + self._fired(m, key, when)
         if m.get("isSidechain") or m.get("type") not in ("user", "assistant"):
             return out
         message = m.get("message") if isinstance(m.get("message"), dict) else {}
@@ -333,6 +343,17 @@ class Record(Follower):
             return []
         self.title = title
         return [Fact(Facts.NAMED, key, None, {"text": title, "by": "claude"})]
+
+    @staticmethod
+    def _fired(m: dict, key: str, when: Optional[float]) -> List[Fact]:
+        """A prompt the agent scheduled for itself, as it fired: delivered, from a schedule (model/sender.py's
+        `scheduled`) -- so a reader of the message it becomes knows it is not the user's, as it knows another agent's
+        by its `delivered` record."""
+        text, task = m.get("prompt"), m.get("taskId")
+        if not isinstance(text, str) or not text.strip():
+            return []
+        sender = senders.scheduled(task if isinstance(task, str) else None, text)
+        return [Fact(Facts.DELIVERED, key, when, {"text": text, "sender": sender})]
 
     @staticmethod
     def _ended(m: dict, key: str, when: Optional[float]) -> List[Fact]:

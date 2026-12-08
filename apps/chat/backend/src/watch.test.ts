@@ -91,6 +91,43 @@ describe("Chat's backend's view of an agent as it changes", () => {
     await b.return?.(undefined);
   });
 
+  it("relabels a message once the record of the prompt that fired it comes after it: the patch makes the view a whole one draws", async () => {
+    const fake = await start();
+    const items = await watch(fake);
+    const next = viewsOf<View>(items);
+    assert.equal((await next()).turns_count, 2);
+    const prompt = "Check the test log and report.";
+    const asked = log.user(prompt); // (Claude Code sends a prompt it fired as the user's words)
+    fake.platform.shell.push("agents.watch_events", { page: log.page({ after: 4, skip: ["file_touched"] }) });
+    const before = await next();
+    const head = before.turns[2] as { text?: string };
+    assert.deepEqual([before.turns_count, head.text], [3, prompt]); // the user's turn, till its record comes
+    const sender = { from: "schedule", id: "e4bd6ede", name: null, text: prompt };
+    log.add("delivered", [], { payload: { text: prompt, sender, at: asked.at } });
+    fake.platform.shell.push("agents.watch_events", { page: log.page({ after: 5, skip: ["file_touched"] }) });
+    const after = await next();
+    assert.ok("patch" in frames[frames.length - 1]); // (what changed, not the view whole)
+    assert.equal(after.turns_count, 2); // no turn of the user's: a row of the turn before
+    const row = after.turns[1].replies.find((r) => (r as { kind: string }).kind === "received") as { sender: unknown };
+    assert.deepEqual(row.sender, sender);
+    const whole = viewsOf<View>(await watch(fake)); // another pane's: the view whole
+    assert.deepEqual(after, await whole());
+    await items.return?.(undefined);
+  });
+
+  it("draws a prompt the agent scheduled, stored with its record before the pane was opened, as its schedule's on a first read", async () => {
+    const prompt = "Continue";
+    const asked = log.user(prompt);
+    const sender = { from: "schedule", id: null, name: null, text: prompt };
+    log.add("delivered", [], { payload: { text: prompt, sender, at: asked.at } }); // (a first read's window keeps it)
+    log.add("agent_message", [{ kind: "text", role: "assistant", text: "Done." }]);
+    const fake = await start();
+    const first = await viewsOf<View>(await watch(fake))();
+    assert.equal(first.turns_count, 2);
+    const row = first.turns[1].replies.find((r) => (r as { kind: string }).kind === "received") as { sender: unknown };
+    assert.deepEqual(row.sender, sender);
+  });
+
   it("says in its log a pane asked for the view whole again, and sends it whole", async () => {
     const said: string[] = [];
     const error = console.error;

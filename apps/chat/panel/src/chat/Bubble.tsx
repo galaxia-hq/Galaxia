@@ -10,7 +10,8 @@
 // to whom, then its words in markdown (never running a page's html: Markdown's own reply alone does). A notice -- (1.10)
 // an app's own message (the executor's note of a command's end; notice.ts, by the kind its manifest declares) or a
 // watch's news -- the same row, the notices' square its dot, "Notice:" and its line; opened, from whom to whom, then the
-// words the agent was given as they were, plain. A message an app wrote with its own block (a Browser's), as the app
+// words the agent was given as they were, plain; a prompt the agent scheduled for itself, as it fired (its harness sends
+// it as the user's: ScheduledNotice), the same. A message an app wrote with its own block (a Browser's), as the app
 // draws it (the host's appWords). Any of these is a row of the latest turn, whether written as it ran or not; the
 // session's first message alone, with no turn before it, starts a turn (`head`): drawn as the user's own message is
 // instead, in its bubble, bordered, who it is from beside it (OtherWords).
@@ -33,7 +34,10 @@ export const envelopeOf = (sender: Sender | null | undefined): Envelope | null =
  * between actors, a watch's news or an app's notice, each its own besides. */
 export function bubbleClass(text: string, env: Envelope | null): string {
   if (isBash(text)) return " bash";
-  return !env ? "" : " crew msg" + (env.from === "update" ? " update" : env.from === "app" ? " notice" : "");
+  return !env
+    ? ""
+    : " crew msg" +
+        (env.from === "update" ? " update" : env.from === "app" || env.from === "schedule" ? " notice" : "");
 }
 
 /** A line's mark, where its dot goes: the avatar of the actor who wrote it (`src`, the home's picture of it), the size of
@@ -144,6 +148,8 @@ export function UserWords({
       <AppNotice env={env} />
     ) : env.from === "update" ? (
       <WatchNews env={env} />
+    ) : env.from === "schedule" ? (
+      <ScheduledNotice env={env} />
     ) : (
       <Received env={env} />
     );
@@ -197,7 +203,13 @@ export const byAgent = (env: Envelope | null): boolean => !!env && (env.from ===
  * starting it working again after it (@galaxia/turns' heads.ts `givenAsRow`): its row among the latest turn's, where it
  * came. (An app's: Reply.tsx's AppNote.) */
 export function MessageRow({ env, id }: { env: Envelope; id: string }) {
-  return env.from === "update" ? <WatchNews env={env} id={id} /> : <Received env={env} id={id} />;
+  return env.from === "update" ? (
+    <WatchNews env={env} id={id} />
+  ) : env.from === "schedule" ? (
+    <ScheduledNotice env={env} id={id} />
+  ) : (
+    <Received env={env} id={id} />
+  );
 }
 
 /** A message not the user's at the head of the turn it started -- the session's first, with none of the user's before
@@ -218,6 +230,7 @@ function OtherWords({ env }: { env: Envelope }) {
     const from = env.watch ? `Galaxia (watch ${env.watch})` : "Galaxia";
     return <Said mark={square} from={from} line={`${done} · ${env.how}`} words={env.text} />;
   }
+  if (env.from === "schedule") return <Said mark={square} from={SCHEDULED} words={env.text} />;
   const m = host.appMessage(appSenderOf(env));
   const mark = m.mark ? (
     <span className="dot face app">
@@ -270,6 +283,27 @@ function WatchNews({ env, id }: { env: Envelope; id?: string }) {
       first={`${done} · ${env.how}`}
       from={env.watch ? `Galaxia (watch ${env.watch})` : "Galaxia"}
       to={meOf(feed)}
+    />
+  );
+}
+
+/** Who a prompt the agent scheduled for itself (its ScheduleWakeup, CronCreate, a /loop's) is said to be from: no one. */
+const SCHEDULED = "Scheduled wakeup";
+
+/** A prompt the agent scheduled for itself, given to it as it fired -- its harness sends it as the user's words, but the
+ * user never wrote it (model/sender.py's SCHEDULE): a notice, "Scheduled wakeup" and its first line; opened, from its
+ * schedule to the actor shown, the prompt as the agent was given it. */
+function ScheduledNotice({ env, id }: { env: Envelope; id?: string }) {
+  const { feed } = useChat();
+  return (
+    <ActorMessage
+      id={id}
+      notice
+      text={env.text}
+      first={`${SCHEDULED} · ${firstOf(env.text)}`}
+      from={SCHEDULED}
+      to={meOf(feed)}
+      title="Show or fold the prompt the agent scheduled for itself"
     />
   );
 }

@@ -9,10 +9,15 @@ A Sender is a dict, as JSON carries it, its keys in this order (the envelope's r
 
     from     ACTOR: another actor's message; COORDINATOR: a coordinator agent's; UPDATE: a watch's news (`galaxia
              actors when`) -- no one's message, about the actor watched; APP: an app's own message (not the user's words
-             it carries): the executor's note of a background command's end, say
+             it carries): the executor's note of a background command's end, say; SCHEDULE: a prompt the agent
+             scheduled for itself (Claude Code's ScheduleWakeup, CronCreate, /loop), given to it as it fired -- no one's
+             message either, though its harness sends it as the user's: its record of the session alone tells it apart
+             (harnesses/claude/record.py)
     id       the sender's id: an actor's, a coordinator agent's (None: one from before coordinator agents named theirs,
-             answered to `coordinator`); news: the actor watched; an app's: its name
-    name     an actor's name, None for none; a coordinator agent's: None; news: the actor watched's; an app's: None
+             answered to `coordinator`); news: the actor watched; an app's: its name; a schedule's: its task's, as the
+             harness names it (None: none)
+    name     an actor's name, None for none; a coordinator agent's: None; news: the actor watched's; an app's: None; a
+             schedule's: None
     over     a coordinator agent's: the label of the scope it is over ("everything", a folder's path; None: none)
     how      news: what became of the actor watched ("its turn is over", ...)
     watch    news: the watch's number
@@ -28,8 +33,8 @@ Standard library only.
 
 from typing import Any, Dict, Optional
 
-ACTOR, COORDINATOR, UPDATE, APP = "actor", "coordinator", "update", "app"
-FROM = (ACTOR, COORDINATOR, UPDATE, APP)
+ACTOR, COORDINATOR, UPDATE, APP, SCHEDULE = "actor", "coordinator", "update", "app", "schedule"
+FROM = (ACTOR, COORDINATOR, UPDATE, APP, SCHEDULE)
 
 Sender = Dict[str, Any]
 
@@ -58,13 +63,20 @@ def app(name: str, kind: Optional[str], fields: Optional[Dict[str, Any]], text: 
             "by_user": bool(by_user), "text": text.strip()}
 
 
+def scheduled(task: Optional[str], text: str) -> Sender:
+    """A prompt the agent scheduled for itself, given to it as it fired: its task's id as the harness names it (none:
+    None), the prompt."""
+    return {"from": SCHEDULE, "id": task or None, "name": None, "text": text.strip()}
+
+
 def is_notice(sender: Optional[Sender]) -> bool:
-    """Whether a message from `sender` tells the agent something rather than asks it anything: a watch's news, or an
-    app's own message (not the user's words it carries) -- which what an agent was last ASKED leaves out (knowledge's
-    home records: `last_user_message`). The user's own (None), another actor's and a coordinator agent's are asks."""
+    """Whether a message from `sender` tells the agent something rather than asks it anything: a watch's news, an app's
+    own message (not the user's words it carries), or a prompt it scheduled for itself -- which what an agent was last
+    ASKED leaves out (knowledge's home records: `last_user_message`). The user's own (None), another actor's and a
+    coordinator agent's are asks."""
     if not isinstance(sender, dict):
         return False
-    return sender.get("from") == UPDATE or (sender.get("from") == APP and sender.get("by_user") is not True)
+    return sender.get("from") in (UPDATE, SCHEDULE) or (sender.get("from") == APP and sender.get("by_user") is not True)
 
 
 def is_sender(value: Any) -> bool:

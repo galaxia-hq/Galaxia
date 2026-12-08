@@ -222,9 +222,11 @@ def agents_of(conn: sqlite3.Connection, now: float, only: Optional[Set[str]] = N
     names = names_of(conn)
     starts = starts_of(conn)
     delivered, by_row = senders.deliveries(conn, list(out)), senders.delivered_rows(conn, list(out))   # (step 30)
+    fired = senders.firings(conn, list(out))
     for ch, a in out.items():
         a.harness = agent_records.harness_in(conn, ch)
-        said, a.last_user_by = asked_of(candidates.get(ch, []), a.harness, delivered.get(ch, {}), by_row.get(ch))
+        said, a.last_user_by = asked_of(candidates.get(ch, []), a.harness, delivered.get(ch, {}), by_row.get(ch),
+                                        fired.get(ch))
         a.last_user_message = " ".join(said.split())[:600] or None
         a.recap = recaps.get(ch)
         a.name = names.get(ch)
@@ -307,16 +309,17 @@ def withdrawn_rows(conn: sqlite3.Connection) -> Set[int]:
 
 
 def asked_of(candidates: List[Tuple[int, Tuple[Optional[str], Optional[str]], Optional[float]]],
-             harness: Optional[str], delivered: Dict[str, Any],
-             by_row: Optional[Dict[int, Any]]) -> Tuple[str, Optional[Dict[str, Any]]]:
+             harness: Optional[str], delivered: Dict[str, Any], by_row: Optional[Dict[int, Any]],
+             fired: Optional[Dict[str, Any]] = None) -> Tuple[str, Optional[Dict[str, Any]]]:
     """What an agent was last ASKED, as it was typed, and who it is from (its delivery's Sender; None: the user's own),
     of its newest user messages `candidates` ([(row, (typed, text), stored)], newest first): the newest that is no
-    notice (model/sender.py's `is_notice`: a watch's news, an app's own message, which wake it but ask it nothing);
-    every one a notice, the newest; none, ("", None). The home index's `_said` picks the same."""
+    notice (model/sender.py's `is_notice`: a watch's news, an app's own message, a prompt it scheduled for itself as it
+    fired -- `fired`, senders.py's `firings` -- which wake it but ask it nothing); every one a notice, the newest; none,
+    ("", None). The home index's `_said` picks the same."""
     newest: Optional[Tuple[str, Optional[Dict[str, Any]]]] = None
-    for row, (typed, text), _ in candidates:
+    for row, (typed, text), stored in candidates:
         said = typed if typed is not None else kinds.words(text or "", harness)[1]   # as the user typed it
-        who = senders.sender(said, delivered, row, by_row) if said else None
+        who = senders.sender(said, delivered, row, by_row, fired, stored) if said else None
         if newest is None:
             newest = (said, who)
         if not sender_kinds.is_notice(who):

@@ -455,6 +455,32 @@ class FollowerTest(unittest.TestCase):
         [settled] = record.due(time.time() + claude_rules_record.SETTLE_SECONDS)
         self.assertEqual((settled.type, settled.data["how"], settled.data["result"]), (Facts.ASK_SETTLED, "answered", "Large"))
 
+    def test_a_prompt_claude_code_scheduled_for_itself_is_delivered_from_a_schedule_as_it_fires(self):
+        """Its ScheduleWakeup's prompt, fired (2.1.339's lines, in its order): queued and sent as the user's words are --
+        the user line after it "isMeta", the model given the prompt bare -- and its `scheduled_task_fire` line alone
+        says it is no one's: recorded as delivered from a schedule, the task's id its sender's; a subagent's not."""
+        record = claude_rules_record.Record()
+        prompt, at = "Check the test log and report.", time.time()
+        fire = {"type": "system", "subtype": "scheduled_task_fire", "content": "Claude resuming /loop wakeup",
+                "isMeta": False, "timestamp": stamp(at), "taskId": "e4bd6ede", "cron": "51 22 * * *", "prompt": prompt,
+                "taskKind": "loop", "cronKind": "loop"}
+        lines = [{"type": "queue-operation", "operation": "enqueue", "timestamp": stamp(at), "content": prompt},
+                 {"type": "queue-operation", "operation": "dequeue", "timestamp": stamp(at)},
+                 fire,
+                 {"type": "user", "isMeta": True, "timestamp": stamp(at), "promptSource": "system",
+                  "wakeupSource": "loop_wakeup", "turnOrigin": "scheduled", "message": {"role": "user", "content": prompt}},
+                 {**fire, "isSidechain": True}]
+        encoded = [json.dumps(line, separators=(",", ":")).encode() for line in lines]
+        self.assertTrue(record.wanted(encoded[2]))
+        facts = [f for i, line in enumerate(encoded) for f in record.take(line, str(i * 100))]
+        self.assertEqual([f.type for f in facts], [Facts.MESSAGE_QUEUED, Facts.MESSAGE_SENT, Facts.DELIVERED])
+        delivered = facts[-1]
+        self.assertEqual((delivered.key, delivered.data), ("200", {"text": prompt, "sender": {
+            "from": "schedule", "id": "e4bd6ede", "name": None, "text": prompt}}))
+        self.assertAlmostEqual(delivered.at, at, delta=1.0)
+        self.assertEqual(Facts.DELIVERED, "delivered")                  # the runtime's record, as another agent's is
+        self.assertNotIn(Facts.DELIVERED, Facts.ALL)
+
     def test_claude_code_s_name_for_the_session_each_time_it_changes(self):
         record = ClaudeCode().follower(os.path.join("projects", "-work", f"{SESSION}.jsonl"))
         title = lambda text, session=SESSION: json.dumps(  # noqa: E731 - as Claude Code writes it, with no spaces

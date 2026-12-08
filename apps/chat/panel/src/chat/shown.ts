@@ -75,12 +75,12 @@ export function cmdKind(c: Pick<Command, "call" | "loaded">): CmdKind {
 }
 
 /** Which switch shows a message the agent was given, by who it is from -- as its bubble is drawn (Bubble.tsx's envelopeOf
- * and bubbleClass): a watch's news or an app's notice; any other sender's, a message between actors; null, the user's
- * own. */
+ * and bubbleClass): a watch's news, an app's notice or a prompt the agent scheduled for itself; any other sender's, a
+ * message between actors; null, the user's own. */
 export function senderShown(s: Sender | null | undefined): Shown | null {
   const env = envelopeOf(s);
   if (!env || (env.from === "app" && env.by_user === true)) return null; // ((1.11) an app carrying the user's words: theirs)
-  return env.from === "update" || env.from === "app" ? "notices" : "agents";
+  return env.from === "update" || env.from === "app" || env.from === "schedule" ? "notices" : "agents";
 }
 
 // (kept under a key of its own since Other agents and Notices start off: those kept on before under the old key, back

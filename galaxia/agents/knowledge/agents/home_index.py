@@ -536,10 +536,11 @@ class Index:
         if row:
             delivered = senders.deliveries(conn, [ch]).get(ch, {})
             by_row = senders.delivered_rows(conn, [ch]).get(ch)
+            fired = senders.firings(conn, [ch]).get(ch)
             newest: Optional[Tuple[str, Optional[Dict[str, Any]]]] = None
             for r in reversed(users):
                 words, at = self._words(conn, r, harness)
-                who = senders.sender(words, delivered, r, by_row) if words else None
+                who = senders.sender(words, delivered, r, by_row, fired, at) if words else None
                 if newest is None:
                     newest, stored = (words, who), at
                 if not sender_kinds.is_notice(who):

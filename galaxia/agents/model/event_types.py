@@ -100,7 +100,9 @@ ANSWER_GIVEN = "answer_given"        # an answer to what the agent asks, given t
 TERMINAL_INPUT = "terminal_input"    # keys typed into the agent's terminal
 DELIVERED = "delivered"              # a message delivered from another agent (`galaxia actors send`, `new`) or a
                                      # watch's news, in the receiver's channel: what was typed, and who it is from (its
-                                     # `sender`: model/sender.py) -- what readers know the message by, never its envelope
+                                     # `sender`: model/sender.py) -- what readers know the message by, never its envelope;
+                                     # also a prompt the agent scheduled for itself, as it fired (its harness's record
+                                     # says so: Facts.DELIVERED, a sender of `from` "schedule")
 CHAT_SENDING = "chat_sending"        # a message sent through Galaxia, recorded before the runtime types it or queues it:
                                      # {cid (its send's id), text, at} -- or, its delivery failed, {cid, failed: true}
 CHAT_STORED = "chat_stored"          # that message stored as the user's message of row `row`, or stored again (Esc took
