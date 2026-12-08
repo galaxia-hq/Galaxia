@@ -38,7 +38,7 @@ class ArgsTest(unittest.TestCase):
         s = {"session_id": "c1", "gatherer": "g", "harness": "claude"}
         self.assertEqual(sessions.contributed_args(GIVEN, Agent.from_session(s)),
                          [*claude.mcp_args("tools", URL),
-                          *claude.unasked_args("tools", launch.unasked(Agent.from_session(s))),
+                          *claude.unasked_args("tools", launch.UNASKED),
                           *claude.instruction_args("Use the tools."), *claude.edit_guard_args(GUARD)])
         self.assertEqual(sessions.taken_tools(GIVEN, Agent.from_session(s)), GIVEN.tools)
 
@@ -80,33 +80,25 @@ class ArgsTest(unittest.TestCase):
                 got = sessions.contributed_args(GIVEN, agent)
                 mcp = h.mcp_args("tools", URL)
                 self.assertEqual(got[:len(mcp)], mcp)
-                self.assertEqual(got[len(mcp):len(mcp) + len(h.unasked_args("tools", launch.unasked(agent)))],
-                                 h.unasked_args("tools", launch.unasked(agent)))
+                self.assertEqual(got[len(mcp):len(mcp) + len(h.unasked_args("tools", launch.UNASKED))],
+                                 h.unasked_args("tools", launch.UNASKED))
         self.assertEqual(harnesses.get("antigravity").unasked_args("tools", launch.UNASKED), [])   # takes no server
 
-    def test_galaxia_exec_is_called_unasked_only_where_nothing_is_asked_or_the_harness_reviews(self):
-        """A program may run any command on the agent's machine: let through unasked where the agent is asked nothing
-        anyway or its harness reviews each action for the user (auto, bypassPermissions: Claude Code's auto mode's
-        classifier, Codex's reviewer, skipped -- the user's call, DESIGN.md "Step 33", 33.3); in a mode that asks, it
-        asks once a program, as a command of its own would, while the agent's own calls stay unasked there."""
-        self.assertEqual(launch.UNATTENDED, ("auto", "bypassPermissions"))
+    def test_galaxia_exec_is_never_called_unasked_its_harness_s_own_check_reviews_it(self):
+        """A program may run any command on the agent's machine: in every permission mode its harness's own check takes
+        it as it would a command of its own -- Claude Code's auto-mode classifier or its prompt, Codex's reviewer or its
+        approvals, nothing in a bypass (the user's, DESIGN.md "Step 33") -- while the agent's own calls stay unasked."""
         self.assertNotIn("galaxia_exec", launch.UNASKED)
+        self.assertIn("auto", sessions.PERMISSION_MODES)
         self.assertIn("manual", sessions.PERMISSION_MODES)            # (Claude Code's default: asks)
-        claude, codex = harnesses.get("claude"), harnesses.get("codex")
         for mode in sessions.PERMISSION_MODES:                        # every mode a session may be made in
-            for name, h in (("claude", claude), ("codex", codex)):
+            for name in ("claude", "codex"):
                 with self.subTest(mode=mode, harness=name):
                     agent = Agent.from_session({"session_id": "c1", "gatherer": "g", "harness": name,
                                                 "permission_mode": mode})
                     self.assertEqual(agent.permission_mode, mode)
-                    called = launch.unasked(agent)
-                    self.assertEqual(called[:len(launch.UNASKED)], launch.UNASKED)        # the agent's own calls: always
                     got = " ".join(sessions.contributed_args(GIVEN, agent))
-                    unattended = mode in ("auto", "bypassPermissions")
-                    self.assertEqual("galaxia_exec" in called, unattended)
-                    exec_unasked = ("mcp__tools__galaxia_exec" if name == "claude"
-                                    else 'mcp_servers.tools.tools.galaxia_exec.approval_mode="approve"')
-                    self.assertEqual(exec_unasked in got, unattended)
+                    self.assertNotIn("galaxia_exec", got)
                     own_unasked = ("mcp__tools__actors_new" if name == "claude"
                                    else 'mcp_servers.tools.tools.actors_new.approval_mode="approve"')
                     self.assertIn(own_unasked, got)
@@ -125,7 +117,7 @@ class ArgsTest(unittest.TestCase):
         s = {"session_id": "c1", "gatherer": "g", "harness": "claude", "role": "coordinator"}
         self.assertEqual(sessions.contributed_args(GIVEN, Agent.from_session(s)),
                          [*claude.mcp_args("tools", URL),
-                          *claude.unasked_args("tools", launch.unasked(Agent.from_session(s))),
+                          *claude.unasked_args("tools", launch.UNASKED),
                           *claude.edit_guard_args(GUARD)])
         app_agent = {**s, "role": json.dumps({"app": "notes", "key": "k"})}  # an app's agent: these are its own
         self.assertIn("Use the tools.", " ".join(sessions.contributed_args(GIVEN, Agent.from_session(app_agent))))
@@ -227,8 +219,7 @@ class LaunchTest(SessionsBase):
         self.until(lambda: os.path.exists(self.log) and self.argvs())
         [argv] = self.argvs()
         self.assertIn("--disallowedTools=Agent,Workflow", argv)
-        self.assertIn("--allowedTools=" + ",".join(f"mcp__tools__{t}" for t in (*launch.UNASKED, "galaxia_exec")),
-                      argv)                                                          # (launched in auto)
+        self.assertIn("--allowedTools=" + ",".join(f"mcp__tools__{t}" for t in launch.UNASKED), argv)   # (in auto)
         self.s.stop(sid)
         with open(path, "w") as fh:
             fh.write('[agents]\nchat = "headless"\nsubagents = "harness"\n')

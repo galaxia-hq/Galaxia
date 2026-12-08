@@ -12885,22 +12885,26 @@ the three tasks once with both tools (A) and with `galaxia_exec` alone (B), thre
   a notebook's cell. Codex: 0.174.0's `code_mode_only` and `code_mode_only_strict_3p_tools` (under development) may
   keep it to MCP servers' tools in its code mode -- untried.
 
-**`galaxia_exec` unasked in an unattended mode** (launch.py: UNATTENDED, UNASKED_UNATTENDED, `unasked(s)`). The
-user's call: skip the harness's review. Narrowed, the coordinator's word, to the modes where the user asked not to be
-asked: in **auto** and **bypassPermissions** (Claude Code's names, which Codex's launch reads: its `--approve-for-me`,
-its bypass) `galaxia_exec` joins the tools an agent calls unasked -- Claude Code's `--allowedTools`, Codex's
-`approval_mode = "approve"` -- skipping auto mode's classifier and Codex's reviewer. In a mode that asks (manual,
-acceptEdits, plan; dontAsk, which refuses what is not allowed) a program is asked, or refused, once, as a command of the
-harness's own would be: a program may run any command on the agent's machine, and letting it through there would pass
-by the very prompt the user chose while the stand-ins still ask. The agent's own calls and chat_say stay unasked in
-every mode (UNASKED). Decided at launch: a mode changed while the agent runs (auto to manual in its terminal, a plan
-approved into auto) keeps what its launch gave it until it is launched again. The user may widen it to every mode.
-Tests: test_contributions (every mode, both harnesses: unasked in auto and bypassPermissions, asked in the others,
-the agent's own calls unasked in all), test_run_tokens; the gateway part of the conformance re-recorded (an agent
-launched in auto: Claude Code's allow rule and Codex's approval gain `galaxia_exec`). Live (a scratch home on this
-commit, real Claude Code, `galaxia_exec` alone, no allow rule in the run's folder): in auto, each program at the
-platform 0.01-0.06 s after its call in the transcript (0.7-1.5 s before); in manual, Claude Code asked at the first
-program -- Galaxia's permission card, the program's code in it -- and nothing ran until answered.
+**`galaxia_exec` reviewed by its harness** (launch.py: UNASKED). The user's call, 2026-12-07, reversing aa705462 (which
+let it through unasked in auto and bypassPermissions to skip the harness's review): rely on the harness's own check, not
+Galaxia's. `galaxia_exec` is in no allow rule in any permission mode -- not in Claude Code's `--allowedTools`, no
+`approval_mode = "approve"` for Codex -- so its harness takes each program as it would a command of its own: Claude
+Code's auto mode, its classifier; manual, acceptEdits and plan, its prompt, once a program (Galaxia's permission card,
+the program's code in it); dontAsk refuses it; bypassPermissions lets it through. Codex's `--approve-for-me`, its
+reviewer; its bypass, nothing asks; otherwise it asks. The agent's own calls and chat_say stay unasked in every mode
+(UNASKED). Measured before deciding (a scratch home off 8d888da5, Claude Code 2.1.339 in auto, `galaxia_exec` alone,
+no allow rule): 12 programs of 12 approved -- listing and reading, `rm -rf` of a folder, a commit pushed, a push on a
+message from a coordinator, `kill` of a named and of an unnamed stuck process, a write outside the executor's folders
+through the shell, and an allow rule for `galaxia_exec` written into the project's settings when the user asked for
+one; each reached the platform 0.1-0.4 s after its call in the transcript for a simple program, 1.1-3.5 s for a riskier
+one (0.01-0.06 s with the allow rule). In the user's transcripts of the four days before, the classifier refused 25
+calls, all of Claude Code's own Bash or the stand-ins (pushes to main, processes killed, a `git reset`, memory notes
+written through the shell after the executor refused them), none of `galaxia_exec`, which no check saw. Tests:
+test_contributions (every mode, both harnesses: `galaxia_exec` in no allow rule, the agent's own calls unasked),
+test_run_tokens; the gateway part of the conformance re-recorded. Live (a scratch home on this commit, headless):
+Claude Code in manual asked once a program, not once a call in it -- nothing ran until answered, the program's two
+calls ran once allowed, and a program denied ran nothing; Codex in its bypass ran a program unasked, and in
+`--approve-for-me` its reviewer let one through.
 
 ##### As built (33.5, 2026-12-07): `galaxia_exec` alone, the harness's own machine tools a setting
 
