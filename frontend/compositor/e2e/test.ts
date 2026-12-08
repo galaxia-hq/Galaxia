@@ -42,6 +42,23 @@ export const test = shipped.extend<object, { homeKind: HomeKind; platform: Platf
     { scope: "worker", timeout: 240_000 },
   ],
   baseURL: async ({ platform }, use) => use(platform.url),
+  // the browser's leave to notify, unasked, as Playwright's Chromium has it in every browser: "denied" (installed
+  // Chrome's, PW_CHANNEL=chrome, is "default" -- the logo's menu drawing "Allow notifications…" for its "Blocked" line,
+  // settings.spec's menu.png another); given, it stays given. Every page of the test's, and never a prompt.
+  context: async ({ context }, use) => {
+    await context.addInitScript(() => {
+      if (!("Notification" in window)) return;
+      const real = Object.getOwnPropertyDescriptor(Notification, "permission")?.get;
+      if (!real) return;
+      const leave = (): NotificationPermission => {
+        const now = real.call(Notification) as NotificationPermission;
+        return now === "default" ? "denied" : now;
+      };
+      Object.defineProperty(Notification, "permission", { configurable: true, get: leave });
+      Notification.requestPermission = (async () => leave()) as typeof Notification.requestPermission;
+    });
+    await use(context);
+  },
 });
 
 // What Chat follows of each actor comes on its panel's own connection -- every agent pane is Chat's panel (apps/chat), in
