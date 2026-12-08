@@ -14,9 +14,9 @@
 //
 // A change puts in what changed, each as its record was (`folderEvent`, `groupEvent`, `filedEvent`), in one
 // transaction (`put`): an item in a task filed elsewhere takes its task with it (the page files a task's items together).
-// A change of a group's folders made as tables (`changeInGroup`: `folders`, `filed`) is made on a copy of them in
-// memory, and what it changed put in so. What the agent layer tells of reaches the tree as nodes.ts says.
-import { DatabaseSync } from "node:sqlite";
+// A change of a group's folders (group_folders.ts) is made on the nodes themselves (`change`, S1 of step 35's untie: no
+// longer on a copy of the tables they replace), each group it changed something of changed now. What the agent layer
+// tells of reaches the tree as nodes.ts says.
 import type { Store } from "../../shared/store.ts";
 import { compare, sortedBy } from "../../shared/order.ts";
 import { isoUtc } from "../../shared/clock.ts";
@@ -74,24 +74,6 @@ export class Records {
   top = 0;
   changed = new Map<string, number>();
 }
-
-const AS_TABLES = [
-  `CREATE TABLE folders (
-    id         INTEGER PRIMARY KEY AUTOINCREMENT,
-    group_name TEXT NOT NULL,
-    parent     INTEGER,
-    name       TEXT NOT NULL,
-    at         TEXT NOT NULL,
-    closed     TEXT
-)`,
-  `CREATE TABLE filed (
-    group_name TEXT NOT NULL,
-    channel    TEXT NOT NULL,
-    folder     INTEGER NOT NULL,
-    at         TEXT NOT NULL,
-    PRIMARY KEY (group_name, channel)
-)`,
-];
 
 /** Now (ISO, UTC), by the held clock (Python's time.time()): the clock an actor's activity is told by, which a
  * folder's `closed` is compared with. */
@@ -160,20 +142,20 @@ export class Kept {
     return got;
   }
 
-  /** `events` (folderEvent, groupEvent, filedEvent) put in, in one transaction: each group they touch changed now.
-   * FolderError if they were not kept (the database locked past the store's timeout). */
-  put(_group: string, events: readonly Event[]): void {
-    if (!events.length) return;
+  /** `fn` on the tree's nodes in one transaction, given the groups it changed something of (`touched`): each of them
+   * changed now (its node's `changed`). FolderError if it was not kept (the database locked past the store's timeout). */
+  change<T>(fn: (w: Writer, touched: Set<string>) => T): T {
     try {
-      this.nodes.change((w) => {
+      return this.nodes.change((w) => {
         const touched = new Set<string>();
-        for (const e of events) apply(w, e, touched);
+        const got = fn(w, touched);
         const now = this.now();
         for (const g of [...touched].sort(compare))
           if (g) {
             const was = w.row(groupNode(g))?.changed ?? null;
             w.put(groupNode(g), { changed: was === null ? now : Math.max(was, now) });
           }
+        return got;
       });
     } catch (err) {
       if (err instanceof FolderError) throw err;
@@ -183,56 +165,13 @@ export class Kept {
     }
   }
 
-  /** `fn(db)` on a connection holding the folders in groups as tables (`folders`, `filed`: what is filed in them,
-   * actors and apps' instances alike), in a transaction of its own, rolled back if it throws -> what it answers: what
-   * it changed put in at once (`put`), as each item's change. A copy of the list's, in memory: so a change reads and
-   * writes them as tables, and what it changed is kept as the list keeps it. FolderError, and nothing kept, if it was
-   * not. */
-  changeInGroup<T>(group: string, fn: (db: DatabaseSync) => T): T {
-    if (!group) throw new FolderError("which group?");
-    const r = this.records();
-    const kept = new Map([...r.folders].map(([fid, f]) => [fid, { ...f }]));
-    const db = new DatabaseSync(":memory:");
-    let got: T;
-    let before: Tree;
-    let after: Tree;
-    try {
-      for (const statement of AS_TABLES) db.exec(statement);
-      const folder = db.prepare(
-        "INSERT INTO folders (id, group_name, parent, name, at, closed) VALUES (?, ?, ?, ?, ?, ?)",
-      );
-      for (const f of kept.values())
-        folder.run(f.id, String(f.group), f.parent, String(f.name), f.at || this.nowIso(), f.closed);
-      db.exec("DELETE FROM sqlite_sequence WHERE name = 'folders'"); // an id is never used again
-      db.prepare("INSERT INTO sqlite_sequence (name, seq) VALUES ('folders', ?)").run(Math.max(r.top, ...kept.keys()));
-      const filed = db.prepare("INSERT INTO filed (group_name, channel, folder, at) VALUES (?, ?, ?, '')");
-      for (const [g, ch, f] of filedOf(kept, r.placed)) filed.run(g, ch, f);
-      before = tree(db);
-      db.exec("BEGIN");
-      try {
-        got = fn(db);
-        db.exec("COMMIT");
-      } catch (err) {
-        if (db.isTransaction) db.exec("ROLLBACK");
-        throw err;
-      }
-      after = tree(db);
-    } finally {
-      db.close();
-    }
-    const events: Event[] = [];
-    const fids = [...new Set([...before.folders.keys(), ...after.folders.keys()])].sort((a, b) => a - b);
-    for (const fid of fids)
-      if (JSON.stringify(before.folders.get(fid)) !== JSON.stringify(after.folders.get(fid)))
-        events.push(folderEvent(fid, after.folders.get(fid) ?? null));
-    const keys = sortedBy(new Set([...before.filed.keys(), ...after.filed.keys()]), (k) => k.split("\u0000"));
-    for (const k of keys)
-      if (before.filed.get(k) !== after.filed.get(k)) {
-        const [g, c] = k.split("\u0000");
-        events.push(placedEvent(g, c, after.filed.get(k) ?? null));
-      }
-    this.put(group, events);
-    return got;
+  /** `events` (folderEvent, groupEvent, filedEvent) put in, in one transaction: each group they touch changed now.
+   * FolderError if they were not kept (the database locked past the store's timeout). */
+  put(_group: string, events: readonly Event[]): void {
+    if (!events.length) return;
+    this.change((w, touched) => {
+      for (const e of events) apply(w, e, touched);
+    });
   }
 
   /** {group: {folders: [{id, parent, name, closed}] (by name, whatever its case), filed: {channel: folder id}}}, of
@@ -383,7 +322,7 @@ export function placedEvent(group: string, key: string, folder: number | null): 
 }
 
 /** Item `item` put under node `node` -- an item in a task taking its task there. */
-function place(w: Writer, item: string, node: string): void {
+export function place(w: Writer, item: string, node: string): void {
   const row = w.item(item);
   if (row && kindOf(row.node) === "task") w.moveTask(row.node, node);
   else w.leave(item, node);
@@ -437,30 +376,6 @@ function apply(w: Writer, event: Event, touched: Set<string>): void {
     } else place(w, item, at);
     touched.add(group);
   } else throw new Error(`no such change of the list: '${event.type}'`);
-}
-
-type Tree = { folders: Map<number, unknown[]>; filed: Map<string, number> };
-
-/** [{id: [group, parent, name, at, closed]}, {`group\0key`: folder id}] as `db` has them. */
-function tree(db: DatabaseSync): Tree {
-  const folders = new Map<number, unknown[]>();
-  for (const r of db.prepare("SELECT id, group_name, parent, name, at, closed FROM folders").all() as {
-    id: number;
-    group_name: string;
-    parent: number | null;
-    name: string;
-    at: string;
-    closed: string | null;
-  }[])
-    folders.set(r.id, [r.group_name, r.parent, r.name, r.at, r.closed]);
-  const filed = new Map<string, number>();
-  for (const r of db.prepare("SELECT group_name, channel, folder FROM filed").all() as {
-    group_name: string;
-    channel: string;
-    folder: number;
-  }[])
-    filed.set(`${r.group_name}\u0000${r.channel}`, r.folder);
-  return { folders, filed };
 }
 
 /** [group, key, folder id] of each actor or app's instance in a folder of its own group: one whose folder is not
