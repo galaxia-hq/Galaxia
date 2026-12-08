@@ -27,6 +27,10 @@
 //     tree.remove {node}                      a folder gone, what was in it moved up
 //     tree.close, tree.reopen {node}          a folder's actors closed and it marked closed; open again
 //     tree.hide {node, choice}                a node kept "hidden" or "shown" ("": as its activity has it)
+//     tree.set_group {node, group}            (step 35) a folder's or a group's GROUP SETTING: the group what starts in
+//                                             it from now on gets -- a group's name, "self:" (on its own), or none
+//                                             (unset: a folder's, its parent's; a group's, its own) -> set. What is in
+//                                             it already stays in its group
 //
 // Each is the reader's own (the page's, the Sidebar's, the Launcher's, Groups': never an agent's), so what it does to
 // an actor or a group's folder is marked touched as it is done (marks/touched.ts, step 26): a folder renamed or moved,
@@ -36,7 +40,18 @@ import { quoted, textOf } from "../../shared/text.ts";
 import { FolderError, Mistake } from "../errors.ts";
 import type { FolderCalls } from "../calls.ts";
 import type { Tasks } from "../tasks.ts";
-import { ALL, APP_ITEM, folderNode, groupNamed, groupNode, kindOf, markKey, numberOf, type Snapshot } from "./nodes.ts";
+import {
+  ALL,
+  ALONE,
+  APP_ITEM,
+  folderNode,
+  groupNamed,
+  groupNode,
+  kindOf,
+  markKey,
+  numberOf,
+  type Snapshot,
+} from "./nodes.ts";
 import { folderItem } from "../marks/touched.ts";
 
 type Row = Record<string, unknown>;
@@ -56,6 +71,10 @@ export type TreeDeps = {
   tree: () => Promise<Row>;
   /** the reader touched these items of `group` (marks/touched.ts): actors' channels, folders' "folder:<n>" */
   touch?: (group: string | null, items: string[]) => void;
+  /** (step 35) the home's groups, by name (the agent layer's) */
+  groupNames: () => Promise<string[]>;
+  /** (step 35) node `node`'s group setting kept as `group` (null: unset) */
+  keepGroup: (node: string, group: string | null) => void;
 };
 
 /** A node named in a call: its id; null for the list's top. Mistake for what names none. */
@@ -340,6 +359,33 @@ export class TreeCalls {
     return this.answer({});
   }
 
+  /** (step 35) {node, group}: the group setting of folder or group `node` -- a group's name, ALONE, or none (null or
+   * "": unset) -- kept, every open page's list rung -> {set: {node, group}} and the tree. A group's own name is its
+   * setting unset. Mistake for a node that is neither, or an actor on its own's; FolderError for no such folder or
+   * group. Nothing is moved: what starts there from now on gets it. */
+  async setGroup(a: Row): Promise<Row> {
+    const node = needed(a.node);
+    const kind = kindOf(node);
+    if (kind !== "folder" && kind !== "group")
+      throw new Mistake(`${quoted(node)} has no group setting: a folder or a group has one`);
+    const own = groupNamed(node);
+    if (own !== null && own.startsWith(ALONE)) throw new Mistake("an actor on its own has no group setting");
+    const given = a.group === null || a.group === undefined ? "" : textOf(a.group).trim();
+    const group: string | null = given === "" || given === own ? null : given;
+    if (group !== null && group !== ALONE && group.startsWith(ALONE))
+      throw new Mistake(`${quoted(group)}: a group's name, or "${ALONE}" for on its own`);
+    const got = await this.d.folders.made(async () => {
+      const names = await this.d.groupNames();
+      if (kind === "folder" && !this.d.nodes().nodes.has(node)) throw new FolderError(`no folder ${quoted(node)}`);
+      if (own !== null && !names.includes(own)) throw new FolderError(`no group ${quoted(own)}`);
+      if (group !== null && group !== ALONE && !names.includes(group))
+        throw new FolderError(`no group ${quoted(group)}`);
+      this.d.keepGroup(node, group);
+      return { set: { node, group } };
+    }, false);
+    return this.answer(got);
+  }
+
   /** The calls, by name, as the gate is given them. */
   calls(): Record<string, (a: Row) => Promise<Row>> {
     return {
@@ -354,6 +400,7 @@ export class TreeCalls {
       "tree.close": (a) => this.shut(a, "close"),
       "tree.reopen": (a) => this.shut(a, "reopen"),
       "tree.hide": (a) => this.hide(a),
+      "tree.set_group": (a) => this.setGroup(a),
     };
   }
 }

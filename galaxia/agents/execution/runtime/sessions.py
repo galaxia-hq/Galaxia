@@ -373,6 +373,31 @@ def start_harness(environ: Optional[Dict[str, str]] = None) -> HarnessName:
     return DEFAULT_HARNESS
 
 
+def start_group() -> str:
+    """[start] group as written (step 35): the group a terminal's agent starts in and what starts at the list's top
+    gets -- "default" where none is set; "." one group per terminal session."""
+    return home_settings.start_group(home.HOME)
+
+
+def first_group() -> Optional[str]:
+    """(Step 35) A home with no group at all -- no group's settings file, merged away ones too -- given its start group
+    (`new_group`) and the home's log with it (the context side's `connect`: what an actor or an app on its own is run
+    under), so a new user's first actor, app, or actor on its own starts at once, each in that one group unless they
+    choose another -> the group made. None where the home has a group, or the start group is "." (one per terminal
+    session). SessionError where it could not be made."""
+    name = start_group()
+    if name == ".":
+        return None
+    folder = os.path.dirname(home.group_file(name))
+    if os.path.isdir(folder) and any(n.endswith(".toml") for n in os.listdir(folder)):
+        return None
+    new_group(name)
+    from galaxia.agents.context.store import connection, paths
+    with paths.at(home.HOME):
+        connection.connect(name).close()
+    return name
+
+
 def chat_mode() -> str:
     """What a message opens for a session with no terminal open, of CHAT_MODES: the home's config.toml's
     `[agents] chat`; "terminal" when it says none (or none of them), or cannot be read -- and always

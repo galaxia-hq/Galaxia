@@ -672,6 +672,10 @@
      "invalid",
      "tree.reopen: node is required"
     ],
+    "tree.set_group": [
+     "invalid",
+     "tree.set_group: node is required"
+    ],
     "tree.task": [
      "invalid",
      "tree.task: group is required"

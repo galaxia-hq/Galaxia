@@ -325,6 +325,7 @@
       "codex"
      ],
      "start_harness": "claude",
+     "start_group": "default",
      "home_dir": "<user's home>",
      "app_requests": [],
      "apps_version": 1
@@ -654,6 +655,7 @@
       "codex"
      ],
      "start_harness": "claude",
+     "start_group": "default",
      "home_dir": "<user's home>",
      "app_requests": [],
      "apps_version": 1
@@ -5387,11 +5389,11 @@
      "now": "<time>",
      "task": 2,
      "attached": {
-      "<uuid:2>": [
-       "<id:2>"
-      ],
       "<uuid:1>": [
        "<id:3>"
+      ],
+      "<uuid:2>": [
+       "<id:2>"
       ]
      },
      "nodes": [
@@ -7667,9 +7669,9 @@
       "<uuid:4>": 200
      },
      "g": {
-      "<uuid:2>": 200,
       "<uuid:1>": 100,
-      "c1": "<time>"
+      "c1": "<time>",
+      "<uuid:2>": 200
      }
     }
    }

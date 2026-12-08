@@ -820,6 +820,7 @@ def start_watching(parts: "AgentParts") -> None:
     from galaxia.agents.knowledge.agents import home as view_home, home_index
     if not parts.live_updates:
         return
+    first_group(parts)
     parts.keeps_actions = not actions.keep(True)                     # (as it was before: put back at `shutdown`)
     parts.keeps_index = not home_index.keep(True)
     if parts.sessions is not None:                  # the runtime's facts: those of its start first, and every
@@ -838,6 +839,17 @@ def start_watching(parts: "AgentParts") -> None:
         given = parts.given()
         threading.Thread(target=lambda: view_home.home([], parts.known, given), name="ag-home-first",
                          daemon=True).start()
+
+
+def first_group(parts: "AgentParts") -> Optional[str]:
+    """(Step 35) A home with no group at all given its start group as the agent service starts, and its log with it
+    (the runtime's `first_group`: sessions.py), so a new user works as if in one group -> the group made; None for
+    none. Never in the agent service's way: what fails is said on its stderr, and the next start tries again."""
+    try:
+        return parts.runtime.first_group()
+    except Exception as exc:  # noqa: BLE001 - never in the agent service's way
+        print(f"platform: the start group not made: {exc!r}", file=sys.stderr, flush=True)
+        return None
 
 
 def shutdown(parts: "AgentParts") -> None:

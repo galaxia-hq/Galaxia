@@ -1470,6 +1470,14 @@
       "stream": false,
       "doc": "node `node` (a group, or the node a coordinator agent is over: a folder, \"all\") kept \"hidden\" or \"shown\" in the list (\"\": as its activity has it) -> what the change answered, with the list's tree after it: {folders, gatherer_folders, places, tasks, titles, hiding, now}"
     },
+    "tree.set_group": {
+      "where": "both",
+      "params": {"node": "string", "group?": "string"},
+      "returns": "object",
+      "capability": "organize",
+      "stream": false,
+      "doc": "(step 35) folder or group `node`'s group setting: the group what starts in it from now on gets -- a group's name, \"self:\" (on its own), or none (unset: a folder's, its parent's; a group's, its own; the list's top's, [start] group) -- kept; nothing in it moves -> {set: {node, group}}, with the list's tree after it: {nodes, items, now}"
+    },
     "apps.open": {
       "where": "both",
       "params": {

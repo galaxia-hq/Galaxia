@@ -306,6 +306,7 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
   "tree.close": { where: "both", params: ["node"], capability: "organize", stream: false },
   "tree.reopen": { where: "both", params: ["node"], capability: "organize", stream: false },
   "tree.hide": { where: "both", params: ["node", "choice"], capability: "organize", stream: false },
+  "tree.set_group": { where: "both", params: ["node", "group?"], capability: "organize", stream: false },
   "apps.open": {
     where: "both",
     params: ["app", "group", "folder?", "args?", "channel?", "reuse?", "machine?", "alone?"],
@@ -1256,6 +1257,13 @@ export const TYPED: Readonly<{
     "tree.hide": {
       where: "both",
       params: { node: "string", choice: "string" },
+      returns: "object",
+      capability: "organize",
+      stream: false,
+    },
+    "tree.set_group": {
+      where: "both",
+      params: { node: "string", "group?": "string" },
       returns: "object",
       capability: "organize",
       stream: false,

@@ -526,6 +526,8 @@ export interface components {
       harnesses: string[];
       /** @description (step 25) the harness a new agent starts on where it names none: [start] harness, else Claude Code, where each runs ("": none runs) */
       start_harness?: string;
+      /** @description (step 35) the group what starts at the list's top gets: [start] group ("default" where none is set; "." one per terminal session) */
+      start_group?: string;
       home_dir: string;
       app_requests: components["schemas"]["AppRequest"][];
       /** @description one more each time the apps installed change (app_host.py's `version`): the page reads them again */
@@ -566,6 +568,11 @@ export interface components {
       hidden: string | null;
       /** @description when a folder was closed, as an ISO time; null, open */
       closed: string | null;
+      /**
+       * @description (step 35) its own group setting, where it has one -- the group what starts in it gets: a group's
+       *     name, or "self:" (on its own); none: unset (a folder's, its parent's; a group's, its own)
+       */
+      group?: string;
     };
     /**
      * MenuListed

@@ -12,6 +12,9 @@
 //                   closed   when a folder was closed; NULL: open
 //                   at       when it was made, or last put where it is
 //                   changed  a group's: when what it holds of the list last changed (seconds)
+//                   grp      (step 35) a folder's or a group's GROUP SETTING, the group what starts in it gets: a
+//                            group's name, or "self:" (on its own); NULL: unset -- a folder's, its parent's; a group's,
+//                            its own (`startGroup`)
 //     items         item     an actor, by its channel (or the one the platform started it under), or an app window,
 //                            "app:<instance id>"
 //                   node     the node it is under (none: its group's top)
@@ -19,7 +22,8 @@
 //     node_numbers  the highest number each kind has had, gone or not: one is never used again
 //
 // A group is a node whether it has a row or not: "group:<name>" with none is at the list's top, untitled, hidden as its
-// activity has it. A folder's or task's GROUP is the nearest group above it (`groupOf`); a folder with none above it
+// activity has it. (Step 35) What starts in a node gets the nearest group setting at or above it -- a group's own name
+// where its own is unset -- else the list's top's (the home's start group, `[start] group`): `startGroup`. A folder's or task's GROUP is the nearest group above it (`groupOf`); a folder with none above it
 // is a folder of groups. A task is a leaf: its items are under it, and it is where they all are. An actor's group is
 // the agent layer's (an app window's, its instance's): one under a node of another group is read as at its own
 // group's top.
@@ -31,13 +35,17 @@
 // the folders of groups) gone, its folders and apps left for groups.ts's `merge` to carry; an actor discarded, gone.
 // After each, a task left with fewer than two items is gone, its last item where the task was (`tidyTasks`).
 import type { DatabaseSync } from "node:sqlite";
-import { has, type Store } from "../../shared/store.ts";
+import { columns, has, type Store } from "../../shared/store.ts";
 import { isoUtc } from "../../shared/clock.ts";
 
 export const OWNER = "relationships";
 export const TABLES = ["nodes", "items", "node_numbers"];
 /** galaxia.db's version with the tree as nodes */
 export const VERSION = 2;
+/** (step 35) galaxia.db's version with the nodes' group settings (`grp`) */
+export const GROUPS_VERSION = 3;
+/** a group setting for on its own: what starts there shares context with no one */
+export const ALONE = "self:";
 
 export const ALL = "all";
 export const FOLDER_NODE = "folder:";
@@ -56,6 +64,8 @@ export type NodeRow = {
   closed: string | null;
   at: string;
   changed: number | null;
+  /** (step 35) its group setting: a group's name, ALONE, or null (unset) */
+  grp: string | null;
 };
 export type ItemRow = { item: string; node: string; at: string };
 
@@ -68,7 +78,8 @@ export const SCHEMA = [
     hidden  TEXT,
     closed  TEXT,
     at      TEXT NOT NULL,
-    changed REAL
+    changed REAL,
+    grp     TEXT
 )`,
   "CREATE INDEX IF NOT EXISTS nodes_parent ON nodes (parent)",
   `CREATE TABLE IF NOT EXISTS items (
@@ -121,6 +132,7 @@ function bare(id: string, at = ""): NodeRow {
     closed: null,
     at,
     changed: null,
+    grp: null,
   };
 }
 
@@ -153,6 +165,23 @@ export class Snapshot {
     return null;
   }
 
+  /** (step 35) The group what starts in node `id` gets (null: the list's top): the nearest group setting at or above
+   * it -- a group node's own name where its own is unset; a task's, its parent's -- else `top`, the list's top's (the
+   * home's start group). ALONE: on its own. */
+  startGroup(id: string | null | undefined, top: string): string {
+    const seen = new Set<string>();
+    let at = id ?? null;
+    while (at && at !== ALL && !seen.has(at)) {
+      seen.add(at);
+      const set = this.nodes.get(at)?.grp ?? null;
+      if (set) return set;
+      const name = groupNamed(at);
+      if (name !== null) return name;
+      at = this.nodes.get(at)?.parent ?? null;
+    }
+    return top;
+  }
+
   /** The nodes in node `id` (null: at the list's top), as kept. */
   inside(id: string | null): NodeRow[] {
     if (!this.kids) {
@@ -183,10 +212,11 @@ export class Snapshot {
 export function snapshotOf(db: DatabaseSync | null): Snapshot {
   const s = new Snapshot();
   if (!db || !has(db, "nodes")) return s;
+  const grp = columns(db, "nodes").includes("grp") ? "grp" : "NULL AS grp"; // (a file before version 3: none set)
   for (const r of db
-    .prepare("SELECT id, kind, parent, name, hidden, closed, at, changed FROM nodes ORDER BY rowid")
+    .prepare(`SELECT id, kind, parent, name, hidden, closed, at, changed, ${grp} FROM nodes ORDER BY rowid`)
     .all() as NodeRow[])
-    s.nodes.set(r.id, { ...r, changed: r.changed === null ? null : Number(r.changed) });
+    s.nodes.set(r.id, { ...r, changed: r.changed === null ? null : Number(r.changed), grp: r.grp ?? null });
   if (has(db, "items"))
     for (const r of db.prepare("SELECT item, node, at FROM items ORDER BY at, rowid").all() as ItemRow[])
       s.items.set(r.item, r);
@@ -230,9 +260,9 @@ export class Writer {
   /** Node `id`'s row; null for none. */
   row(id: string): NodeRow | null {
     const r = this.db
-      .prepare("SELECT id, kind, parent, name, hidden, closed, at, changed FROM nodes WHERE id = ?")
+      .prepare("SELECT id, kind, parent, name, hidden, closed, at, changed, grp FROM nodes WHERE id = ?")
       .get(id) as NodeRow | undefined;
-    return r ?? null;
+    return r ? { ...r, grp: r.grp ?? null } : null;
   }
 
   /** Node `id` kept as `row` says, the rest as it was (a group's with no row: made). */
@@ -241,11 +271,12 @@ export class Writer {
     const n = { ...was, ...row, id };
     this.db
       .prepare(
-        "INSERT INTO nodes (id, kind, parent, name, hidden, closed, at, changed) VALUES (?, ?, ?, ?, ?, ?, ?, ?) " +
+        "INSERT INTO nodes (id, kind, parent, name, hidden, closed, at, changed, grp) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) " +
           "ON CONFLICT (id) DO UPDATE SET kind = excluded.kind, parent = excluded.parent, name = excluded.name, " +
-          "hidden = excluded.hidden, closed = excluded.closed, at = excluded.at, changed = excluded.changed",
+          "hidden = excluded.hidden, closed = excluded.closed, at = excluded.at, changed = excluded.changed, " +
+          "grp = excluded.grp",
       )
-      .run(n.id, n.kind, n.parent, n.name, n.hidden, n.closed, n.at || this.at, n.changed);
+      .run(n.id, n.kind, n.parent, n.name, n.hidden, n.closed, n.at || this.at, n.changed, n.grp ?? null);
     const k = kindOf(id);
     if (k === "folder" || k === "task") this.counted(k, numberOf(id) as number);
   }
@@ -255,10 +286,19 @@ export class Writer {
     this.db.prepare("DELETE FROM nodes WHERE id = ?").run(id);
   }
 
-  /** A group's or the top's row gone where it holds nothing a row is for (no place, title, mark or change). */
+  /** A group's or the top's row gone where it holds nothing a row is for (no place, title, mark, change or group
+   * setting). */
   prune(id: string): void {
     const r = this.row(id);
-    if (r && (r.kind === "group" || r.kind === "all") && !r.parent && !r.name && !r.hidden && r.changed === null)
+    if (
+      r &&
+      (r.kind === "group" || r.kind === "all") &&
+      !r.parent &&
+      !r.name &&
+      !r.hidden &&
+      r.changed === null &&
+      !r.grp
+    )
       this.drop(id);
   }
 
@@ -343,6 +383,9 @@ export type ListNode = {
   name: string;
   hidden: string | null;
   closed: string | null;
+  /** (step 35) its own group setting, where it has one: a group's name, or ALONE ("self:"); none: unset (its parent's;
+   * a group's, its own) */
+  group?: string;
 };
 /** The list's tree as the home gives it: `nodes` -- every folder (in a group, or of groups: none above it), task, and
  * group or the top ("all") with a place, title or hidden mark; by kind, folders by name, whatever its case, tasks by
@@ -354,7 +397,12 @@ const KIND_ORDER: Record<Kind, number> = { all: 0, group: 1, folder: 2, task: 3 
 /** The list's tree as the home gives it (ListTree), from `s`. */
 export function listOf(s: Snapshot): ListTree {
   const shown = [...s.nodes.values()].filter(
-    (n) => (n.kind !== "group" && n.kind !== "all") || n.parent !== null || n.name !== "" || n.hidden !== null,
+    (n) =>
+      (n.kind !== "group" && n.kind !== "all") ||
+      n.parent !== null ||
+      n.name !== "" ||
+      n.hidden !== null ||
+      n.grp !== null,
   );
   const byName = (n: NodeRow) => (n.kind === "folder" ? n.name.toLowerCase() : "");
   shown.sort(
@@ -372,6 +420,7 @@ export function listOf(s: Snapshot): ListTree {
     name: n.name,
     hidden: n.hidden,
     closed: n.closed,
+    ...(n.grp !== null ? { group: n.grp } : {}),
   }));
   const items: Record<string, string> = {};
   for (const i of s.items.values()) items[i.item] = i.node;
@@ -417,6 +466,7 @@ export class Nodes {
     });
     store.declare({ name: "node_numbers", owner: OWNER, statements: [SCHEMA[4]] });
     store.migration(VERSION, OWNER, migrate);
+    store.migration(GROUPS_VERSION, OWNER, withGroups);
   }
 
   nowIso(): string {
@@ -431,6 +481,15 @@ export class Nodes {
   /** `fn` given a Writer in a transaction of its own, rolled back if it throws -> what it answers. */
   change<T>(fn: (w: Writer) => T, more: readonly string[] = []): T {
     return this.store.transaction(OWNER, [...TABLES, ...more], (db) => fn(new Writer(db, this.nowIso())));
+  }
+
+  /** (step 35) Node `node`'s group setting kept as `group` -- a group's name, ALONE; null: unset (a group's row kept for
+   * nothing else then gone). */
+  setGroup(node: string, group: string | null): void {
+    this.change((w) => {
+      w.put(node, { grp: group });
+      if (group === null) w.prune(node);
+    });
   }
 
   /** Actors `actors` moved to group `to` by the agent layer (module doc). */
@@ -589,4 +648,12 @@ export function migrate(db: DatabaseSync): void {
         str(r.agent),
       );
   }
+}
+
+/** (step 35) galaxia.db's step to version 3: the nodes given their group settings (`grp`), every one unset -- a
+ * folder's group its parent's, a group's its own, as before. Only a column added: nothing is moved, renamed or
+ * renumbered, so the list reads as it did. Again on a file that has the column: nothing. */
+export function withGroups(db: DatabaseSync): void {
+  if (!has(db, "nodes")) return; // (made at the version, with the column: SCHEMA)
+  if (!columns(db, "nodes").includes("grp")) db.exec("ALTER TABLE nodes ADD COLUMN grp TEXT");
 }

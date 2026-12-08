@@ -1,4 +1,4 @@
-"""agent_api 10.21's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
+"""agent_api 10.22's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -22,7 +22,7 @@ from galaxia.utils import rpc
 from galaxia.agents.model.plain import Base, new_dict, new_list, plain, typed
 
 INTERFACE = "agent_api"
-VERSION = "10.21"
+VERSION = "10.22"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -1531,6 +1531,9 @@ class StartOptions(TypedDict):
     start_harness: str
     """(10.3) the harness a new agent starts on where it names none: [start] harness where it runs here, else Claude
     Code where it runs, else the first that runs; "": none runs"""
+    start_group: NotRequired[str]
+    """(10.22, step 35) the group what starts at the list's top gets, and a terminal's agent where it names none:
+    [start] group as written, "default" where none is set; "." one group per terminal session"""
 
 
 class JobNow(TypedDict):

@@ -13302,6 +13302,60 @@ names `apps` and `platform` are taken. Every panel is an iframe, first party one
 agent its tools at launch (few apps per home keep that cheap); an agent's files and commands stay in Chat, a view of the
 agent, not an app.
 
+#### Step 35: a folder's group, apart from where things are filed, the plan
+
+**The user's, 2026-12-07.** "I want a new user who comes in, just do everything as if they are in one group. So they
+can create folders, etc, but by default everything would go to the default group." Then: "on the + when an actor is
+being started, have a ... button, and then when clicked, allow the user to specify the group. By default, it just
+attaches to the default group (no matter what folder it is started from). On any folder, you should also be able to
+set a group, which would determine the default group of an actor/app specified within the folder. And so there is in
+general no direct relationship between the folder an actor/app is in and its group, except the default value set. A
+new folder created by default gets the default of the folder it is in. Also allow setting the top level group."
+
+**The rule.** An actor's or an app's group is its own (the agent layer's, an instance's: as before); where the list
+files it says nothing of it. Each folder -- and each group's own node, drawn as its folder -- has a GROUP SETTING:
+a group, on its own (`self:`), or unset. Unset follows its parent, live (a parent's change reaches every unset folder
+under it); a group's node unset is its own name; the list's top is the home's START GROUP, `[start] group` (what
+`galaxia claude` starts in: "default" where none is set). What starts in a folder gets the nearest setting at or
+above it (nodes.ts's `startGroup`), unless another is picked for that start ("…" by the "+"). A new folder is unset. A
+new user never sees a group: the start group is made at the agent service's first start on a home with none, every
+folder unset, so everything shares one context while they make and nest folders.
+
+**Kept as it is** (not the plan's first draft, which turned each group into a renumbered folder): the group nodes,
+`group:<name>`, stay in the tree as each group's own folder, so no row is renumbered or rewritten -- coordinator_over,
+hidden marks, tasks, saved layouts -- and "what starts with no folder named (a terminal's start, an app's own agent)
+sits at its group's node" is the rule there was. The user's `g` (no actor; tasks 18 and 19 of old test data) and
+`default` (one closed actor) stay as they are; `default` is their home's start group.
+
+**Phases**, each landable and brought to the coordinator before it lands:
+
+1. *The platform and the agent layer* (as built, below): the setting kept and set, the start group said and made.
+2. *Where things start*: `@galaxia/ui`'s start rules (a place a folder, its group apart: `startGroup`), the Sidebar's
+   every "+" with "…" -- one form with step 34(b)'s "Runs on" / "Its commands on", agreed with 358fffcc first -- the
+   Launcher's In (a folder; "…" its group for this start), the start pick never a group; dragging between folders
+   refiling only (tree.move's group change gone); "Group…" on a row (tree.regroup, the agent layer's `move`, its plan
+   asked) and on a folder (tree.set_group, and "Also move what is in it now"); a folder with a setting of its own
+   showing its group faintly, a row whose group is not its folder's a chip. tree.merge, make_group and alone go
+   there, with `galaxia actors alone`, `galaxia actors move --group`, `galaxia groups merge` / `folder own` and the
+   coordinator guide that names them, in the same commit.
+3. *Settings* (General: "Top-level group", writing `[start] group`); Manage groups as groups alone; the Monitor's and
+   Chat's reads of a row's group.
+
+**Phase 1, as built.** galaxia.db version 3 (relationships/tree/nodes.ts `withGroups`): `nodes` gains `grp`, every
+row unset -- a column added, nothing moved; a file of version 2 read by version 3's code reads none set. Every schema
+step now copies the file first (shared/store.ts `backUp`: `<file>.v<its version>-backup`, VACUUM INTO, once a
+version, before the step's transaction; a new file not). Rehearsed on a copy of the user's galaxia.db (2026-12-07):
+version 2 -> 3, the copy at version 2 beside it; its 261 nodes and 580 items the same rows, none set; the list, the
+folders in groups, the groups placed, the folders of groups, the tasks, the titles, the coordinators' nodes and their
+two scopes ("everything"; Mail and calendar apps with AI) the same; again, nothing. The system tier's
+`tree.set_group {node, group}` (a folder's or a group's; none or "" unset, a group's own name unset; a group's name
+known to the agent layer, or `self:`; nothing moved; every page's list rung) -> {set} and the tree; the home's
+`nodes` say `group` where one is set. AgentAPI 10.22: StartOptions' `start_group` ([start] group as written: the runtime's
+`start_group`), in the home read. The agent service's start (service/process.py `first_group`, the runtime's:
+sessions.py): on a home with no group at all, its start group made (sessions' `new_group`) and its log with it (the context side's
+`connect`), so an actor or an app on its own runs at once; none where the home has a group, or where `[start] group`
+is ".".
+
 ## Browser tests in parallel
 
 Until 2026-12-03 the page's browser tests (`frontend/compositor/e2e/`, ~360 per engine) ran one at a time: one

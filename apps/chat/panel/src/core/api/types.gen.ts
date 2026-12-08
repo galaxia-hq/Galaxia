@@ -2006,6 +2006,11 @@ export interface components {
       hidden: string | null;
       /** @description when a folder was closed, as an ISO time; null, open */
       closed: string | null;
+      /**
+       * @description (step 35) its own group setting, where it has one -- the group what starts in it gets: a group's
+       *     name, or "self:" (on its own); none: unset (a folder's, its parent's; a group's, its own)
+       */
+      group?: string;
     };
     /**
      * MenuListed

@@ -18,6 +18,9 @@ Named as step 21's home move will name the sections, read from today's keys here
                                  is not TOML (none runs)
     start_harness(home)          [start] harness as written (step 25): the harness a new agent starts on where its start
                                  names none -- "" where none is set, or the file cannot be read or is not TOML
+    start_group(home)            [start] group as written (step 35): the group a terminal's agent starts in and what
+                                 starts at the list's top gets -- DEFAULT_GROUP where none is set, or the file cannot be
+                                 read or is not TOML; "." as written (one group per terminal session)
     cli(path)                    `ag`'s: [cli] and its harnesses, (StartSettings, {name: HarnessSection}) -- none where
                                  there is no file; ConfigError where it is not TOML, or not shaped as they must be (a
                                  detach_key not one of DETACH_KEYS among them)
@@ -32,7 +35,7 @@ import json
 import re
 from typing import Any, Dict, List, Optional, Sequence, Tuple, cast
 
-from galaxia.agents.model.settings import DETACH_KEYS, AgentSettings, HarnessSection, StartSettings
+from galaxia.agents.model.settings import DEFAULT_GROUP, DETACH_KEYS, AgentSettings, HarnessSection, StartSettings
 
 from . import files
 from .errors import BadSetting, ConfigError
@@ -105,6 +108,15 @@ def start_harness(home: str) -> str:
         return ""
     value: Any = _table(cfg, "start").get("harness")
     return value.strip() if isinstance(value, str) else ""
+
+
+def start_group(home: str) -> str:
+    try:
+        cfg = files.load(files.config_file(home))
+    except (OSError, ValueError):
+        return DEFAULT_GROUP
+    value: Any = _table(cfg, "start").get("group")
+    return value.strip() if isinstance(value, str) and value.strip() else DEFAULT_GROUP
 
 
 def _read(path: str) -> Dict[str, Any]:

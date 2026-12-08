@@ -124,6 +124,18 @@ class WriteTest(CallsBase):
         got = self.api.set_defaults(got["version"], harness="")
         self.assertEqual((got["cli"]["harness"], home_settings.start_harness(self.home)), ("", ""))
 
+    def test_the_start_group_is_start_group_as_written(self):
+        """Step 35: [start] group as written -- "default" where none is set, or there is no file; "." (one per
+        terminal session) as written -- the group what starts at the list's top gets."""
+        from galaxia.agents.settings import agents as home_settings
+        self.assertEqual(home_settings.start_group(self.home), "default")
+        self.api.set_model("claude-code/haiku")
+        self.assertEqual(home_settings.start_group(self.home), "default")
+        got = self.api.set_defaults(self.api.config()["version"], gatherer="work")
+        self.assertEqual(home_settings.start_group(self.home), "work")
+        self.api.set_defaults(got["version"], gatherer=".")
+        self.assertEqual(home_settings.start_group(self.home), ".")
+
     def test_the_file_is_saved_as_edited(self):
         self.api.set_model("claude-code/haiku")
         got = self.api.config()
@@ -137,3 +149,47 @@ class WriteTest(CallsBase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FirstGroupTest(CallsBase):
+    """Step 35: as the agent service starts, a home with no group is given its start group ([start] group), and the
+    home's log with it -- so an actor or an app on its own can be run under it at once -- and no other home is (the
+    runtime's `first_group`, service/process.py's)."""
+
+    def test_a_home_with_no_group_is_given_its_start_group_once(self):
+        from galaxia.agents.organization import members
+        from galaxia.agents.service import process
+        self.assertEqual(members.group_names(every=True), [])
+        self.assertEqual(process.first_group(self.api.parts), "default")
+        self.assertEqual(members.group_names(), ["default"])
+        self.assertTrue(os.path.exists(os.path.join(self.home, "log.db")), "its log made")
+        self.assertTrue(os.path.exists(os.path.join(self.home, "agents", "context.db")))
+        self.assertIsNone(process.first_group(self.api.parts), "a home with a group: none again")
+        self.assertEqual(members.group_names(), ["default"])
+
+    def test_the_start_group_as_written(self):
+        from galaxia.agents.execution.runtime import sessions
+        from galaxia.agents.organization import members
+        self.config_file('[start]\ngroup = "work"\n')
+        self.assertEqual((sessions.start_group(), self.api.start_options()["start_group"]), ("work", "work"))
+        self.assertEqual(sessions.first_group(), "work")
+        self.assertEqual(members.group_names(), ["work"])
+
+    def test_none_for_one_group_per_session_or_a_home_with_a_group(self):
+        from galaxia.agents.execution.runtime import sessions
+        from galaxia.agents.organization import members
+        self.config_file('[start]\ngroup = "."\n')
+        self.assertIsNone(sessions.first_group())
+        self.assertEqual(members.group_names(every=True), [])
+        self.config_file('[start]\ngroup = "default"\n')
+        sessions.new_group("lab")
+        self.assertIsNone(sessions.first_group())
+        self.assertEqual(members.group_names(), ["lab"])
+
+    def test_one_that_fails_is_said_never_raised(self):
+        from galaxia.agents.execution.runtime import sessions
+        from galaxia.agents.service import process
+        with unittest.mock.patch.object(sessions, "new_group", side_effect=sessions.SessionError("no")), \
+                unittest.mock.patch("sys.stderr") as err:
+            self.assertIsNone(process.first_group(self.api.parts))
+        self.assertIn("the start group not made", "".join(str(c.args[0]) for c in err.write.call_args_list))

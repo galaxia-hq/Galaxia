@@ -185,6 +185,8 @@ export class Relationships implements Offered {
       nodes: () => this.kept.nodes.read(),
       tree: async () => ({ ...this.listTree(), now: this.now() }),
       touch: (group, items) => this.marks.touch(group, items),
+      groupNames: () => this.agents.groupNames(),
+      keepGroup: (node, group) => this.kept.nodes.setGroup(node, group),
     });
     this.actors = new ActorCalls({
       agents: this.agents,

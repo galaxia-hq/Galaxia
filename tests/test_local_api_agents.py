@@ -262,6 +262,7 @@ class QueriesTest(AgentsBase):
         with unittest.mock.patch.object(sessions, "available", return_value=[]):
             self.assertEqual((sessions.start_harness(), self.api.start_options()["start_harness"]),
                              (harnesses.DEFAULT, ""))
+        self.assertEqual(self.api.start_options()["start_group"], "default")   # (step 35: [start] group, none set)
 
     def test_sessions_and_one_session_as_the_table_has_them(self):
         older, newer = self.made(), self.made()

@@ -609,6 +609,8 @@ export interface SystemTree {
   reopen(node: string): Promise<JSONObject>;
   /** node `node` (a group, or the node a coordinator agent is over: a folder, "all") kept "hidden" or "shown" in the list ("": as its activity has it) -> what the change answered, with the list's tree after it: {folders, gatherer_folders, places, tasks, titles, hiding, now} (capability `organize`) */
   hide(node: string, choice: string): Promise<JSONObject>;
+  /** (step 35) folder or group `node`'s group setting: the group what starts in it from now on gets -- a group's name, "self:" (on its own), or none (unset: a folder's, its parent's; a group's, its own; the list's top's, [start] group) -- kept; nothing in it moves -> {set: {node, group}}, with the list's tree after it: {nodes, items, now} (capability `organize`) */
+  setGroup(node: string, options?: { group?: string }): Promise<JSONObject>;
 }
 
 /** The system tier's calls (`system.at(here)`), Galaxia's own apps' alone: `update.*`. */

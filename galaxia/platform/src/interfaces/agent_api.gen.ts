@@ -1,4 +1,4 @@
-// agent_api 10.21's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
+// agent_api 10.22's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
 // by `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 // Each record an interface of its fields: one that may be left out optional (`?`), one that may be null
 // `| null`; an enum its values; a union of records its members, each naming itself by its `tag`.
@@ -1523,6 +1523,10 @@ export interface StartOptions {
    * where it runs, else the first that runs; "": none runs
    */
   start_harness: string;
+  /** (10.22, step 35) the group what starts at the list's top gets, and a terminal's agent where it names none: [start]
+   * group as written, "default" where none is set; "." one group per terminal session
+   */
+  start_group?: string;
 }
 
 /** what the group's policy says came of what it was asked (a build of an agent's history): a JSON object of the policy's

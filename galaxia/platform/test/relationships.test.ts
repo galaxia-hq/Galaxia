@@ -13,7 +13,7 @@ import { compare } from "../src/shared/order.ts";
 import { isoMicros } from "../src/shared/clock.ts";
 import { linesOf, oneLine, quoted } from "../src/shared/text.ts";
 import { whole } from "../src/shared/arguments.ts";
-import { version } from "../src/shared/store.ts";
+import { backupOf, version } from "../src/shared/store.ts";
 import { DatabaseSync } from "node:sqlite";
 import { platform, type Row } from "./relationships_home.ts";
 
@@ -263,8 +263,9 @@ describe("galaxia.db's tree as nodes (version 2)", () => {
     store.upgrade();
     assert.equal(
       store.reading((db) => version(db as DatabaseSync)),
-      2,
+      3, // (and on to step 35's group settings)
     );
+    assert.ok(fs.existsSync(backupOf(store.file, 1)), "the file as it was, copied beside it first");
     assert.deepEqual(places.inGroups.stored(), {
       g: {
         folders: [
@@ -296,6 +297,100 @@ describe("galaxia.db's tree as nodes (version 2)", () => {
     assert.equal(old, 3, "the old tables left as they were");
     store.upgrade(); // once only
     assert.deepEqual(places.titlesKept.stored(), { g: "Lab" });
+  });
+});
+
+/** (step 35) A galaxia.db as version 2 left it: the tree's nodes with no group settings -- a folder in g, one in it,
+ * one of groups at the top, g titled, h placed in that folder of groups. */
+function versionTwo(file: string): void {
+  const db = new DatabaseSync(file);
+  db.exec(`CREATE TABLE nodes (id TEXT PRIMARY KEY, kind TEXT NOT NULL, parent TEXT, name TEXT NOT NULL DEFAULT '',
+    hidden TEXT, closed TEXT, at TEXT NOT NULL, changed REAL)`);
+  db.exec("CREATE TABLE items (item TEXT PRIMARY KEY, node TEXT NOT NULL, at TEXT NOT NULL)");
+  db.exec("CREATE TABLE node_numbers (kind TEXT PRIMARY KEY, last INTEGER NOT NULL)");
+  const put = db.prepare("INSERT INTO nodes (id, kind, parent, name, at) VALUES (?, ?, ?, ?, 't0')");
+  put.run("folder:1", "folder", "group:g", "Paper");
+  put.run("folder:2", "folder", "folder:1", "Figs");
+  put.run("folder:3", "folder", null, "Shelf");
+  put.run("group:g", "group", null, "Lab");
+  put.run("group:h", "group", "folder:3", "");
+  db.prepare("INSERT INTO items (item, node, at) VALUES ('c1', 'folder:2', 't0')").run();
+  db.prepare("INSERT INTO node_numbers (kind, last) VALUES ('folder', 3)").run();
+  db.exec("PRAGMA user_version = 2");
+  db.close();
+}
+
+describe("folders' group settings (step 35)", () => {
+  it("adds the column at version 3, the file copied first, every node as it was and unset", () => {
+    const { places, store } = platform({ before: versionTwo });
+    store.upgrade();
+    assert.equal(
+      store.reading((db) => version(db as DatabaseSync)),
+      3,
+    );
+    const backup = backupOf(store.file, 2);
+    const kept = new DatabaseSync(backup, { readOnly: true });
+    assert.equal(version(kept), 2, "the copy as the file was");
+    assert.equal((kept.prepare("SELECT count(*) AS n FROM nodes").get() as { n: number }).n, 5);
+    kept.close();
+    const s = places.kept.nodes.read();
+    assert.deepEqual(
+      [...s.nodes.values()].map((n) => [n.id, n.parent, n.name, n.grp]),
+      [
+        ["folder:1", "group:g", "Paper", null],
+        ["folder:2", "folder:1", "Figs", null],
+        ["folder:3", null, "Shelf", null],
+        ["group:g", null, "Lab", null],
+        ["group:h", "folder:3", "", null],
+      ],
+    );
+    assert.deepEqual(places.inGroups.stored().g.filed, { c1: 2 }, "the old shapes read as before");
+    const at = fs.statSync(backup).mtimeMs;
+    store.upgrade(); // again: nothing
+    assert.equal(fs.statSync(backup).mtimeMs, at, "not copied again");
+    // what starts where, none set: a group's folders its own, a folder of groups and the top the top's
+    assert.deepEqual(
+      ["folder:2", "folder:1", "group:g", "group:h", "folder:3", null].map((n) => s.startGroup(n, "default")),
+      ["g", "g", "g", "h", "default", "default"],
+    );
+  });
+
+  it("is set on a folder or a group by tree.set_group, unset by none, and read down the tree", async () => {
+    const { places } = platform();
+    const t = places.treeCalls;
+    type Node = { id: string; group?: string | null };
+    type Got = { nodes: Node[]; set?: Row };
+    const paper = (await t.make({ name: "Paper", parent: "group:g" })).made as string;
+    const figs = (await t.make({ name: "Figs", parent: paper })).made as string;
+    let got = (await t.setGroup({ node: paper, group: "h" })) as Got;
+    assert.deepEqual(got.set, { node: paper, group: "h" });
+    assert.equal(got.nodes.find((n) => n.id === paper)?.group, "h");
+    let s = places.kept.nodes.read();
+    assert.deepEqual(
+      [figs, paper, "group:g", null].map((n) => s.startGroup(n, "default")),
+      ["h", "h", "g", "default"],
+      "a new folder in it unset: its parent's",
+    );
+    await t.setGroup({ node: figs, group: "self:" });
+    s = places.kept.nodes.read();
+    assert.deepEqual([s.startGroup(figs, "x"), s.startGroup(paper, "x")], ["self:", "h"]);
+    got = (await t.setGroup({ node: paper, group: "" })) as Got;
+    assert.equal(got.nodes.find((n) => n.id === paper)?.group, undefined, "unset: none said");
+    assert.equal(places.kept.nodes.read().startGroup(paper, "x"), "g", "unset: its group's again");
+    got = (await t.setGroup({ node: "group:g", group: "h" })) as Got;
+    assert.equal(got.nodes.find((n) => n.id === "group:g")?.group, "h", "a group's own folder may start in another");
+    got = (await t.setGroup({ node: "group:g", group: "g" })) as Got; // its own name: unset
+    assert.equal(
+      got.nodes.find((n) => n.id === "group:g"),
+      undefined,
+      "a group with nothing else to keep: no row of its own",
+    );
+    await assert.rejects(t.setGroup({ node: paper, group: "nope" }), /no group "nope"/);
+    await assert.rejects(t.setGroup({ node: "group:zz", group: "g" }), /no group "zz"/);
+    await assert.rejects(t.setGroup({ node: "folder:999", group: "g" }), /no folder/);
+    await assert.rejects(t.setGroup({ node: "group:self:c9", group: "g" }), /on its own has no group setting/);
+    await assert.rejects(t.setGroup({ node: "all", group: "g" }), /which node/);
+    await assert.rejects(t.setGroup({ node: paper, group: "self:x" }), /a group's name, or "self:"/);
   });
 });
 

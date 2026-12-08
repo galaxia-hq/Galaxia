@@ -5681,5 +5681,990 @@
     }
    }
   ]
+ ],
+ "a_folder_s_group_setting": [
+  [
+   "tree.make",
+   {
+    "value": {
+     "made": "group:Side_2",
+     "titles": {
+      "Side_2": "Side",
+      "g": "Lab work"
+     },
+     "gatherer_folders": {
+      "folders": [
+       {
+        "id": 3,
+        "parent": null,
+        "name": "Archive"
+       }
+      ],
+      "filed": {
+       "g": 3
+      }
+     },
+     "nodes": [
+      {
+       "id": "group:Side_2",
+       "kind": "group",
+       "parent": null,
+       "name": "Side",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "group:g",
+       "kind": "group",
+       "parent": "folder:3",
+       "name": "Lab work",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:8",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "a",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:3",
+       "kind": "folder",
+       "parent": null,
+       "name": "Archive",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:9",
+       "kind": "folder",
+       "parent": "folder:8",
+       "name": "b",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:5",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "Drafts",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:4",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "Notes",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:13",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "Own",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:2",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "Plots",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:11",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "Side",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:7",
+       "kind": "folder",
+       "parent": "folder:5",
+       "name": "Week 2",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "task:4",
+       "kind": "task",
+       "parent": "group:g",
+       "name": "",
+       "hidden": null,
+       "closed": null
+      }
+     ],
+     "items": {
+      "c2": "folder:11",
+      "c1": "folder:13",
+      "app:<id:1>": "folder:13",
+      "<uuid:1>": "task:4",
+      "app:<id:3>": "task:4"
+     },
+     "now": "<time>"
+    }
+   }
+  ],
+  [
+   "tree.make",
+   {
+    "value": {
+     "folders": {
+      "g": {
+       "folders": [
+        {
+         "id": 8,
+         "parent": null,
+         "name": "a",
+         "closed": null
+        },
+        {
+         "id": 9,
+         "parent": 8,
+         "name": "b",
+         "closed": null
+        },
+        {
+         "id": 5,
+         "parent": null,
+         "name": "Drafts",
+         "closed": null
+        },
+        {
+         "id": 4,
+         "parent": null,
+         "name": "Notes",
+         "closed": null
+        },
+        {
+         "id": 13,
+         "parent": null,
+         "name": "Own",
+         "closed": null
+        },
+        {
+         "id": 2,
+         "parent": null,
+         "name": "Plots",
+         "closed": null
+        },
+        {
+         "id": 11,
+         "parent": null,
+         "name": "Side",
+         "closed": null
+        },
+        {
+         "id": 14,
+         "parent": null,
+         "name": "Starts",
+         "closed": null
+        },
+        {
+         "id": 7,
+         "parent": 5,
+         "name": "Week 2",
+         "closed": null
+        }
+       ],
+       "filed": {
+        "c2": 11,
+        "c1": 13,
+        "app:<id:1>": 13
+       }
+      }
+     },
+     "made": "folder:14",
+     "nodes": [
+      {
+       "id": "group:Side_2",
+       "kind": "group",
+       "parent": null,
+       "name": "Side",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "group:g",
+       "kind": "group",
+       "parent": "folder:3",
+       "name": "Lab work",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:8",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "a",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:3",
+       "kind": "folder",
+       "parent": null,
+       "name": "Archive",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:9",
+       "kind": "folder",
+       "parent": "folder:8",
+       "name": "b",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:5",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "Drafts",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:4",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "Notes",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:13",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "Own",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:2",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "Plots",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:11",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "Side",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:14",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "Starts",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:7",
+       "kind": "folder",
+       "parent": "folder:5",
+       "name": "Week 2",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "task:4",
+       "kind": "task",
+       "parent": "group:g",
+       "name": "",
+       "hidden": null,
+       "closed": null
+      }
+     ],
+     "items": {
+      "c2": "folder:11",
+      "c1": "folder:13",
+      "app:<id:1>": "folder:13",
+      "<uuid:1>": "task:4",
+      "app:<id:3>": "task:4"
+     },
+     "now": "<time>"
+    }
+   }
+  ],
+  [
+   "tree.set_group",
+   {
+    "value": {
+     "set": {
+      "node": "folder:14",
+      "group": "Side_2"
+     },
+     "nodes": [
+      {
+       "id": "group:Side_2",
+       "kind": "group",
+       "parent": null,
+       "name": "Side",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "group:g",
+       "kind": "group",
+       "parent": "folder:3",
+       "name": "Lab work",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:8",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "a",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:3",
+       "kind": "folder",
+       "parent": null,
+       "name": "Archive",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:9",
+       "kind": "folder",
+       "parent": "folder:8",
+       "name": "b",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:5",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "Drafts",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:4",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "Notes",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:13",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "Own",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:2",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "Plots",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:11",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "Side",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:14",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "Starts",
+       "hidden": null,
+       "closed": null,
+       "group": "Side_2"
+      },
+      {
+       "id": "folder:7",
+       "kind": "folder",
+       "parent": "folder:5",
+       "name": "Week 2",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "task:4",
+       "kind": "task",
+       "parent": "group:g",
+       "name": "",
+       "hidden": null,
+       "closed": null
+      }
+     ],
+     "items": {
+      "c2": "folder:11",
+      "c1": "folder:13",
+      "app:<id:1>": "folder:13",
+      "<uuid:1>": "task:4",
+      "app:<id:3>": "task:4"
+     },
+     "now": "<time>"
+    }
+   }
+  ],
+  [
+   "tree.set_group",
+   {
+    "value": {
+     "set": {
+      "node": "folder:14",
+      "group": "self:"
+     },
+     "nodes": [
+      {
+       "id": "group:Side_2",
+       "kind": "group",
+       "parent": null,
+       "name": "Side",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "group:g",
+       "kind": "group",
+       "parent": "folder:3",
+       "name": "Lab work",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:8",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "a",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:3",
+       "kind": "folder",
+       "parent": null,
+       "name": "Archive",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:9",
+       "kind": "folder",
+       "parent": "folder:8",
+       "name": "b",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:5",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "Drafts",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:4",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "Notes",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:13",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "Own",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:2",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "Plots",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:11",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "Side",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:14",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "Starts",
+       "hidden": null,
+       "closed": null,
+       "group": "self:"
+      },
+      {
+       "id": "folder:7",
+       "kind": "folder",
+       "parent": "folder:5",
+       "name": "Week 2",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "task:4",
+       "kind": "task",
+       "parent": "group:g",
+       "name": "",
+       "hidden": null,
+       "closed": null
+      }
+     ],
+     "items": {
+      "c2": "folder:11",
+      "c1": "folder:13",
+      "app:<id:1>": "folder:13",
+      "<uuid:1>": "task:4",
+      "app:<id:3>": "task:4"
+     },
+     "now": "<time>"
+    }
+   }
+  ],
+  [
+   "tree.set_group",
+   {
+    "value": {
+     "set": {
+      "node": "folder:14",
+      "group": null
+     },
+     "nodes": [
+      {
+       "id": "group:Side_2",
+       "kind": "group",
+       "parent": null,
+       "name": "Side",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "group:g",
+       "kind": "group",
+       "parent": "folder:3",
+       "name": "Lab work",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:8",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "a",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:3",
+       "kind": "folder",
+       "parent": null,
+       "name": "Archive",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:9",
+       "kind": "folder",
+       "parent": "folder:8",
+       "name": "b",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:5",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "Drafts",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:4",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "Notes",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:13",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "Own",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:2",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "Plots",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:11",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "Side",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:14",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "Starts",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:7",
+       "kind": "folder",
+       "parent": "folder:5",
+       "name": "Week 2",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "task:4",
+       "kind": "task",
+       "parent": "group:g",
+       "name": "",
+       "hidden": null,
+       "closed": null
+      }
+     ],
+     "items": {
+      "c2": "folder:11",
+      "c1": "folder:13",
+      "app:<id:1>": "folder:13",
+      "<uuid:1>": "task:4",
+      "app:<id:3>": "task:4"
+     },
+     "now": "<time>"
+    }
+   }
+  ],
+  [
+   "tree.set_group",
+   {
+    "value": {
+     "set": {
+      "node": "group:g",
+      "group": "Side_2"
+     },
+     "nodes": [
+      {
+       "id": "group:Side_2",
+       "kind": "group",
+       "parent": null,
+       "name": "Side",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "group:g",
+       "kind": "group",
+       "parent": "folder:3",
+       "name": "Lab work",
+       "hidden": null,
+       "closed": null,
+       "group": "Side_2"
+      },
+      {
+       "id": "folder:8",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "a",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:3",
+       "kind": "folder",
+       "parent": null,
+       "name": "Archive",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:9",
+       "kind": "folder",
+       "parent": "folder:8",
+       "name": "b",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:5",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "Drafts",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:4",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "Notes",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:13",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "Own",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:2",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "Plots",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:11",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "Side",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:14",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "Starts",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:7",
+       "kind": "folder",
+       "parent": "folder:5",
+       "name": "Week 2",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "task:4",
+       "kind": "task",
+       "parent": "group:g",
+       "name": "",
+       "hidden": null,
+       "closed": null
+      }
+     ],
+     "items": {
+      "c2": "folder:11",
+      "c1": "folder:13",
+      "app:<id:1>": "folder:13",
+      "<uuid:1>": "task:4",
+      "app:<id:3>": "task:4"
+     },
+     "now": "<time>"
+    }
+   }
+  ],
+  [
+   "tree.set_group",
+   {
+    "value": {
+     "set": {
+      "node": "group:g",
+      "group": null
+     },
+     "nodes": [
+      {
+       "id": "group:Side_2",
+       "kind": "group",
+       "parent": null,
+       "name": "Side",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "group:g",
+       "kind": "group",
+       "parent": "folder:3",
+       "name": "Lab work",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:8",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "a",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:3",
+       "kind": "folder",
+       "parent": null,
+       "name": "Archive",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:9",
+       "kind": "folder",
+       "parent": "folder:8",
+       "name": "b",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:5",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "Drafts",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:4",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "Notes",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:13",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "Own",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:2",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "Plots",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:11",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "Side",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:14",
+       "kind": "folder",
+       "parent": "group:g",
+       "name": "Starts",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "folder:7",
+       "kind": "folder",
+       "parent": "folder:5",
+       "name": "Week 2",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "task:4",
+       "kind": "task",
+       "parent": "group:g",
+       "name": "",
+       "hidden": null,
+       "closed": null
+      }
+     ],
+     "items": {
+      "c2": "folder:11",
+      "c1": "folder:13",
+      "app:<id:1>": "folder:13",
+      "<uuid:1>": "task:4",
+      "app:<id:3>": "task:4"
+     },
+     "now": "<time>"
+    }
+   }
+  ],
+  [
+   "no such group",
+   {
+    "error": "refused",
+    "message": "no group \"nope\""
+   }
+  ],
+  [
+   "no such folder",
+   {
+    "error": "refused",
+    "message": "no folder \"folder:999\""
+   }
+  ],
+  [
+   "neither a folder nor a group",
+   {
+    "error": "invalid",
+    "message": "\"task:1\" has no group setting: a folder or a group has one"
+   }
+  ],
+  [
+   "how many actors each group has",
+   [
+    [
+     "Other",
+     0
+    ],
+    [
+     "Side_2",
+     0
+    ],
+    [
+     "g",
+     3
+    ]
+   ]
+  ]
  ]
 }

@@ -4717,6 +4717,7 @@
      "tree.remove",
      "tree.rename",
      "tree.reopen",
+     "tree.set_group",
      "tree.task",
      "ui.all_actors",
      "ui.move",

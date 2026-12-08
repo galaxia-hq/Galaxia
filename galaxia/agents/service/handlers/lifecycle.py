@@ -14,7 +14,8 @@ pages are sent patches (stage 6). Each answers what JSON holds: nothing live -- 
     home_agents()            every group and its agents, as the home lists them (given the follower and the
                              application's titles of groups: LocalAgentAPI's `_given`), read with no change of groups
                              half made; then names queued for agents' terminals typed where a turn is over
-    start_options()          what a new agent can start with: permission modes, terminals, harnesses
+    start_options()          what a new agent can start with: permission modes, terminals, harnesses; (step 35) the
+                             group what starts at the list's top gets
     snapshot()               the agents' part of the home as a page shows it without a server
 """
 
@@ -75,11 +76,13 @@ class LifecycleCalls:
 
     def start_options(self) -> Dict[str, Any]:
         """What a new agent can start with: permission modes, whether a terminal can be opened, the harnesses, and the
-        one it starts on where it names none (execution's; step 25)."""
+        one it starts on where it names none (execution's; step 25); and (step 35) the group what starts at the list's
+        top gets, [start] group as written ("." one per terminal session)."""
         runtime = self.parts.runtime
         runs = runtime.available()
         return {"permission_modes": list(runtime.PERMISSION_MODES), "terminals": runtime.TERMINALS,
-                "harnesses": runs, "start_harness": runtime.start_harness() if runs else ""}
+                "harnesses": runs, "start_harness": runtime.start_harness() if runs else "",
+                "start_group": runtime.start_group()}
 
     def snapshot(self) -> Optional[Dict[str, Any]]:
         """The agents' part of a page with no server (knowledge's home.py `snapshot`), of the agents the runtime's

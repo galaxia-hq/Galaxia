@@ -10,7 +10,8 @@ instance opened (one per folder for an app with one), named, attached (its agent
 `galaxia groups` read and changed by name, each change said; a move's and a merge's plan; `galaxia actors`' folder
 operations; `platform_ls` walked as an agent walks it. A folder closed (its actors closed, those not run here said) and
 reopened; a task's actors moved to another group together, the task with them; a folder made a group and merged back,
-given a group of its own where it is and made a folder again, an actor on its own and back."""
+given a group of its own where it is and made a folder again, an actor on its own and back. (Step 35) A folder's
+group setting: set to another group, to on its own, unset; a group's own folder's set and back."""
 
 
 def scenario_a_group_s_folders(s):
@@ -157,3 +158,22 @@ def scenario_galaxia_actors_and_platform_ls(s):
     for path in ("", "/", "g", "g/Drafts"):
         s.http("POST", "/api/apps/agent/call", {"actor": me, "tool": "platform_ls", "args": {"path": path}},
                label=f"platform_ls {path!r}")
+
+
+def scenario_a_folder_s_group_setting(s):
+    """(Step 35) tree.set_group: a folder of g given another group, then on its own, then unset; g's own folder given
+    another group and back to its own (none kept); no such group, folder or node refused, and nothing moved."""
+    made = s.page("tree.make", {"name": "Side", "kind": "group"})
+    side = ((made.get("value") or {}).get("made") or "group:Side").split(":", 1)[1]
+    made = s.page("tree.make", {"name": "Starts", "parent": "group:g"})
+    drafts = (made.get("value") or {}).get("made") or "folder:1"
+    s.page("tree.set_group", {"node": drafts, "group": side})
+    s.page("tree.set_group", {"node": drafts, "group": "self:"})
+    s.page("tree.set_group", {"node": drafts})
+    s.page("tree.set_group", {"node": "group:g", "group": side})
+    s.page("tree.set_group", {"node": "group:g", "group": "g"})
+    s.page("tree.set_group", {"node": drafts, "group": "nope"}, label="no such group")
+    s.page("tree.set_group", {"node": "folder:999", "group": "g"}, label="no such folder")
+    s.page("tree.set_group", {"node": "task:1", "group": "g"}, label="neither a folder nor a group")
+    home = s.d.get("/api/home")
+    s.saw("how many actors each group has", sorted((g["name"], len(g["agents"])) for g in home["gatherers"]))

@@ -176,6 +176,16 @@ class Runtime(Protocol):
         Claude Code where it runs, else the first that runs."""
         ...
 
+    def start_group(self) -> str:
+        """(Step 35) [start] group as written: the group a terminal's agent starts in and what starts at the list's top
+        gets -- "default" where none is set; "." one group per terminal session."""
+        ...
+
+    def first_group(self) -> Optional[str]:
+        """(Step 35) A home with no group at all given its start group, and the home's log with it -> the group made;
+        None where the home has a group, or the start group is "."."""
+        ...
+
     def models(self, harness: HarnessName) -> Dict[str, Any]:
         """The models a new agent of `harness` can run on: {models, default}."""
         ...

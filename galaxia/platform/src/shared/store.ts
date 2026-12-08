@@ -13,7 +13,9 @@
 // with `read()`, read-only, null while the file does not exist, and `has()`. The file's schema has a version (PRAGMA
 // user_version): the highest of the steps the owners declare (`migration`: version 2, the list's tree as one table of
 // nodes, relationships/tree/nodes.ts), at least 1; each step runs on a file of an older version as it is opened for a
-// write, and `upgrade()` runs them at the platform's start, so nothing is read in the old shape after it.
+// write, and `upgrade()` runs them at the platform's start, so nothing is read in the old shape after it. Before a
+// file holding any table is brought to a newer version, it is copied beside itself as it was, once a version
+// (`backUp`: <file>.v<its version>-backup), so a step that went wrong can be undone by hand.
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -239,6 +241,7 @@ export class Store {
     const wanted = tables.map((t) => this.tables.get(t) as Table);
     const to = this.version;
     if (version(db) >= to && wanted.every((t) => has(db, t.name))) return;
+    backUp(db, this.file, to);
     db.exec("BEGIN IMMEDIATE"); // another process's, meanwhile: seen as done
     try {
       const was = version(db);
@@ -251,6 +254,21 @@ export class Store {
       throw err;
     }
   }
+}
+
+/** The path a file of version `was` is copied to before a step brings it newer. */
+export const backupOf = (file: string, was: number): string => `${file}.v${was}-backup`;
+
+/** `db` (the file `file`), of a version below `to` and holding a table, copied as it is to `backupOf(file, its
+ * version)` -- not again where that copy is there already (a step tried before, or another process's) -- before its
+ * steps run. A new file (no table yet) is not copied. */
+export function backUp(db: DatabaseSync, file: string, to: number): void {
+  const was = version(db);
+  if (was >= to || file === ":memory:") return;
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' LIMIT 1").get()) return;
+  const copy = backupOf(file, was);
+  if (fs.existsSync(copy)) return;
+  db.exec(`VACUUM INTO '${copy.replace(/'/g, "''")}'`);
 }
 
 export function version(db: DatabaseSync): number {
