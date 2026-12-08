@@ -28,7 +28,8 @@ import hashlib
 import json
 import re
 import sqlite3
-from typing import Any, Dict, List, Optional, Tuple, cast
+from itertools import islice
+from typing import Any, Dict, Iterator, List, Optional, Set, Tuple, cast
 
 from galaxia.agents import log as agent_log
 from galaxia.agents.execution.harnesses import Shape
@@ -36,7 +37,8 @@ from galaxia.agents.model import event_types, message_types
 
 #: The platform's tool (its agents/exec.ts's EXEC), by its name after any MCP prefix.
 EXEC = message_types.EXEC
-#: How many rows before a result its run is looked for (of every channel's: the channel's index is read).
+#: How many rows before a result its run is looked for (of every channel's: read back from the result through the
+#: index of each type's rows, `_latest`, and no further than the run).
 RUN_SPAN = 200_000
 #: The most runs of one channel looked at for one result, the latest first.
 RUNS_LOOKED_AT = 64
@@ -57,36 +59,54 @@ def code_of(given: Any) -> Optional[str]:
     return code if isinstance(code, str) else None
 
 
-def _records(conn: sqlite3.Connection, kind: str, channel: str, before: int, after: int,
-             has: Optional[str] = None) -> List[Tuple[int, Dict[str, Any]]]:
-    """The records `kind` of `channel` between rows `after` and `before`, the latest first; `has`: only those whose
-    payload holds that text (a run's id)."""
-    out: List[Tuple[int, Dict[str, Any]]] = []
-    for row_id, raw in conn.execute(
-            f"SELECT e.row_id, e.payload_json FROM events e JOIN event_types t ON t.event_type_id = +e.event_type_id "
-            f"WHERE t.name = ? AND ifnull(e.{agent_log.CHANNEL}, '') = ? AND e.row_id < ? AND e.row_id >= ? "
-            f"AND (? IS NULL OR instr(e.payload_json, ?) > 0) ORDER BY e.row_id DESC",
-            (kind, channel, before, after, has, has)):
-        payload = agent_log.parsed(raw)
+def _latest(conn: sqlite3.Connection, kind: str, channel: str, before: int, after: int
+            ) -> Iterator[Tuple[int, Dict[str, Any]]]:
+    """The records `kind` of `channel` between rows `after` and `before`, the latest first, one at a time: a reader that
+    has what it looks for stops, and nothing further back is read. Each through the index of each type's rows by row
+    (the log's events_type), the channel's own passed over (`+`: events_id, by event id, read for a span of rows, reads
+    every row the channel has -- 80 ms a lookup on a session of 45,000 rows, two for each galaxia_exec call a page
+    holds, where a run is a few rows before its result); one row a query (LIMIT 1), so that none past it is read --
+    sqlite3 steps on to the next row as it hands one over, which here would read back through the whole span."""
+    while True:
+        got = conn.execute(
+            f"SELECT e.row_id, e.payload_json FROM events e WHERE e.event_type_id = "
+            f"(SELECT event_type_id FROM event_types WHERE name = ?) AND e.row_id < ? AND e.row_id >= ? "
+            f"AND ifnull(+e.{agent_log.CHANNEL}, '') = ? ORDER BY e.row_id DESC LIMIT 1",
+            (kind, before, after, channel)).fetchone()
+        if got is None:
+            return
+        before = got[0]
+        payload = agent_log.parsed(got[1])
         if payload:
-            out.append((row_id, payload))
-    return out
+            yield got[0], payload
 
 
 def run_of(conn: sqlite3.Connection, channel: str, row: int, given: Any) -> Optional[Dict[str, Any]]:
-    """The run whose result is row `row` (module doc): {run, ended (its exec_ended), calls (its exec_calls, by n)}."""
+    """The run whose result is row `row` (module doc): {run, ended (its exec_ended), calls (its exec_calls, by n)} --
+    read back from the result (`_latest`): its run, the first of the RUNS_LOOKED_AT latest whose code is the call's;
+    its calls, till each one it says it made (its `calls`, n 1 to that) is found."""
     code = code_of(given)
     if code is None or not channel:
         return None
     sha = hashlib.sha256(code.encode("utf-8")).hexdigest()
     try:
-        ended = next(((r, p) for r, p in _records(conn, event_types.EXEC_ENDED, channel, row, row - RUN_SPAN)[
-            :RUNS_LOOKED_AT] if p.get("code_sha256") == sha and isinstance(p.get("run"), str)), None)
+        ended = next(((r, p) for r, p in islice(_latest(conn, event_types.EXEC_ENDED, channel, row, row - RUN_SPAN),
+                                                RUNS_LOOKED_AT)
+                      if p.get("code_sha256") == sha and isinstance(p.get("run"), str)), None)
         if ended is None:
             return None
-        run = ended[1]["run"]
-        calls = [p for _, p in _records(conn, event_types.EXEC_CALL, channel, row, ended[0] - RUN_SPAN, run)
-                 if p.get("run") == run]
+        run, made = ended[1]["run"], ended[1].get("calls")
+        whole = set(range(1, made + 1)) if type(made) is int else None   # (None: an end that says not: read them all)
+        calls: List[Dict[str, Any]] = []
+        found: Set[Any] = set()
+        if whole != set():
+            for _, p in _latest(conn, event_types.EXEC_CALL, channel, row, ended[0] - RUN_SPAN):
+                if p.get("run") != run:
+                    continue
+                calls.append(p)
+                found.add(p.get("n"))
+                if whole is not None and whole <= found:
+                    break
     except sqlite3.Error:
         return None
     calls.sort(key=_place)

@@ -12691,7 +12691,12 @@ Section 7 as planned, the Codex script's shape reused whole: no AgentAPI field a
 - **The pairing** (knowledge/history/programs.py, from events.py's `_read` at a galaxia_exec call's result): the latest
   exec_ended in the agent's own channel before the result whose code_sha256 is the call's code's -- a retry of the same
   code takes its own run, the runs and results coming in turn -- and that run's exec_calls, by n. A run in another
-  channel is never read; a call with no run (refused before it ran) is its call alone.
+  channel is never read; a call with no run (refused before it ran) is its call alone. Read back from the result, one
+  record a query, through the index of each type's rows (`_latest`), the run's calls till each its end counts is found
+  -- not through the channel's own index, which for a span of rows reads every row the channel has (a run is 5 to 32 rows
+  before its result). 2026-12-07, on a copy of a live log: the 6,650 lookups Chat's reads make, each the same run either
+  way, 25.7 ms a lookup on average before, 0.42 ms after; a session of 45,000 rows' latest turns (Chat's first read of
+  it) 412 s before, 2-4 s after.
 - **Its calls** go to calls.py's `opened` as `ran` in place of a harness's split of a script, so the result's `files`
   carries `inner`, each call with its own result, as a Codex script's do. A machine call is given the view a harness's
   own tool would have (a command, a file read, written or edited, a search: programs.py's `view`) and its output as

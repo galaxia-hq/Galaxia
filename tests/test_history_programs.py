@@ -216,6 +216,50 @@ class ProgramsTest(unittest.TestCase):
         self.assertIsNone(programs.run_of(conn, "p2", rows["x2"], {"code": CODE + "\n# another"}))
         conn.close()
 
+    def result_row(self, conn, channel, cid):
+        return conn.execute(
+            "SELECT row_id FROM events WHERE p_channel = ? AND json_extract(payload_json, '$.content[0].tool_use_id') = ? "
+            "AND event_type_id = (SELECT event_type_id FROM event_types WHERE name = 'tool_output')",
+            (channel, cid)).fetchone()[0]
+
+    def test_its_run_is_read_back_from_its_result_not_through_every_row_of_a_long_session(self):
+        # its run a few rows before its result, found reading those alone however long the session before them: read
+        # through the channel's own index for a span of rows, a lookup read every row the channel has (80 ms on a
+        # session of 45,000 rows, two for each galaxia_exec call a page holds -- a long session's first read in Chat)
+        def steps(channel):
+            conn = sqlite3.connect(self.db)
+            row, n = self.result_row(conn, channel, "x1"), [0]
+
+            def step():
+                n[0] += 1
+            conn.set_progress_handler(step, 100)
+            got = programs.run_of(conn, channel, row, {"code": CODE})
+            conn.close()
+            return (got["run"], [c["n"] for c in got["calls"]]), n[0]
+        program = (files_test.call("x1", EXEC, {"code": CODE}), *run_records("r1", CODE, [grep(), notes()]),
+                   files_test.result("x1", "2\n"))
+        self.add(("model_call", {"kind": "turn", "harness": "claude"}), files_test.asked("count"), *program,
+                 channel="p9")
+        self.add(("model_call", {"kind": "turn", "harness": "claude"}), files_test.asked("count"),
+                 *[files_test.said(f"step {k}") for k in range(3000)], *program, channel="p10")
+        (short, few), (long, many) = steps("p9"), steps("p10")
+        self.assertEqual(short, ("r1", [1, 2]))
+        self.assertEqual(long, ("r1", [1, 2]))
+        self.assertLess(many, 2 * few + 20)
+
+    def test_a_call_recorded_after_its_runs_end_is_still_its(self):
+        # a call still in flight as its program ended is cancelled, and recorded as refused once the run's end is:
+        # still before the result, and its run's (its end counts it), read back from the result
+        self.add(("model_call", {"kind": "turn", "harness": "claude"}), files_test.asked("count"),
+                 files_test.call("x1", EXEC, {"code": CODE}), *run_records("r1", CODE, [grep(), notes(), notes()])[:2],
+                 run_records("r1", CODE, [grep(), notes(), notes()])[-1],
+                 ("exec_call", {"run": "r1", "n": 3, "took": 0.01, **notes("notes_add: cancelled"), "ok": False}),
+                 files_test.result("x1", "2\n"), channel="p11")
+        conn = sqlite3.connect(self.db)
+        got = programs.run_of(conn, "p11", self.result_row(conn, "p11", "x1"), {"code": CODE})
+        conn.close()
+        self.assertEqual([(c["n"], c["ok"]) for c in got["calls"]], [(1, True), (2, True), (3, False)])
+
     def test_another_channels_run_of_the_same_code_is_never_its(self):
         self.add(("model_call", {"kind": "turn", "harness": "claude"}), files_test.asked("count"),
                  files_test.call("x1", EXEC, {"code": CODE}), channel="p3")
