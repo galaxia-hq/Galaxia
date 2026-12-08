@@ -1,11 +1,11 @@
-// agent_api 10.29's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
+// agent_api 10.30's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "agent_api";
-export const VERSION = "10.29";
+export const VERSION = "10.30";
 
 /** an agent's id: the session id its harness keeps it under (ag's channel) */
 export type AgentId = string;
@@ -389,10 +389,11 @@ export interface Span {
  * events withdrawn now; and its model calls after the read cursor asked (`reads_next` the cursor on, `reads_more` more
  * past the limit); and, asked for (`spans`), where it sent a text once (each a Span). Asked for a turn as drawn
  * (`tail`): its events drawn whole in `events` -- its start, its newest conversation events, every result's call among
- * them, its persistent messages and its last message -- and the rest of the turn's conversation as outlines (`outline`:
- * each its row, type, time, the properties the passes read and its parts' outlines, every text a digest; a part's
- * `sender` an index into `senders`), `tail_from` the first row of its newest, `turn_count` the turns up to it; asked
- * for (`openings`), each turn's start (an Opening).
+ * them, its persistent messages and its last message -- and the rest of the turn's conversation outlined (`outline`:
+ * {types, names, ids, senders, events}, each event [row, its type's index, at, the properties the passes read (0:
+ * none), its parts' outlines], every text a digest, a part's call name, call id and sender an index into the tables
+ * beside them -- step 36's A2), `tail_from` the first row of its newest, `turn_count` the turns up to it; asked for
+ * (`openings`), each turn's start (an Opening).
  */
 export interface EventPage {
 	events: Event[];
@@ -406,8 +407,7 @@ export interface EventPage {
 	reads_next: number;
 	reads_more: boolean;
 	spans: Span[];
-	outline: Json[];
-	senders: Json[];
+	outline: Json | null;
 	tail_from: number | null;
 	turn_count: number | null;
 	openings: Opening[] | null;

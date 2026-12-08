@@ -1,4 +1,4 @@
-"""agent_api 10.29's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
+"""agent_api 10.30's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -22,7 +22,7 @@ from galaxia.utils import rpc
 from galaxia.agents.model.plain import Base, new_dict, new_list, plain, typed
 
 INTERFACE = "agent_api"
-VERSION = "10.29"
+VERSION = "10.30"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -697,10 +697,11 @@ class EventPage(Base):
     whole: the agent's events withdrawn now; and its model calls after the read cursor asked (`reads_next` the cursor
     on, `reads_more` more past the limit); and, asked for (`spans`), where it sent a text once (each a Span). Asked for
     a turn as drawn (`tail`): its events drawn whole in `events` -- its start, its newest conversation events, every
-    result's call among them, its persistent messages and its last message -- and the rest of the turn's conversation as
-    outlines (`outline`: each its row, type, time, the properties the passes read and its parts' outlines, every text a
-    digest; a part's `sender` an index into `senders`), `tail_from` the first row of its newest, `turn_count` the turns
-    up to it; asked for (`openings`), each turn's start (an Opening)."""
+    result's call among them, its persistent messages and its last message -- and the rest of the turn's conversation
+    outlined (`outline`: {types, names, ids, senders, events}, each event [row, its type's index, at, the properties the
+    passes read (0: none), its parts' outlines], every text a digest, a part's call name, call id and sender an index
+    into the tables beside them -- step 36's A2), `tail_from` the first row of its newest, `turn_count` the turns up to
+    it; asked for (`openings`), each turn's start (an Opening)."""
     events: List[Event]
     first: int
     next: int
@@ -712,8 +713,7 @@ class EventPage(Base):
     reads_next: int = 0
     reads_more: bool = False
     spans: List[Span] = field(default_factory=new_list)
-    outline: List[Json] = field(default_factory=new_list)
-    senders: List[Json] = field(default_factory=new_list)
+    outline: Optional[Json] = None
     tail_from: Optional[int] = None
     turn_count: Optional[int] = None
     openings: Optional[List[Opening]] = None

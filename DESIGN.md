@@ -281,7 +281,7 @@ step; "now" what changed.
 | `save_for_harness` | kind, made: dict, target; directory, harness, version | dict: the plan, or what was written | yes | new: what the History view's extracts did with harness_kit's `saves` (application_layer/server/extracts.py's `plan`, `save`), done where the harnesses are known (agent_layer/runtime/saves.py) |
 | `insert` | group, events: [dict]; agent, properties, types: [`EventTypeSpec`] | `v` | yes | gone, step 19: the platform writes apps' events to the log service itself, after its capability check (application_layer/server/events_log.py); before, types as AgentAPI's own `EventTypeSpec` (a name, its `PropertySpec`s: plain data), of which ag makes its EventTypes; the application made ag's types of the manifest's before, importing ag. Step 13b: written with ag's own code in the agent layer's process (`log/writer.py`), not `ag home insert` |
 | `app_events` | group, types; after, agent, agents, properties, limit | [`Event`] | yes | |
-| `events`, `event_body`, `agent_now` | agent, group; after, before, types, skip, turns, limit, preview, stored, reads_after, newest, spans, user_turns, uncut, tail, openings -- or a row and a path | `EventPage`, a value, `AgentNow` | new | step 11b: an agent's events from a cursor, one body of one whole, and what is its own beside them as the home lists it ("Step 11b: the plan"); step 36's 2b: of some types their newest alone, each text sent once; 2c: the turns counted as the user's, some types never cut; part A: the latest turn as Chat draws it, the rest outlined, and each turn's start ("Step 36") |
+| `events`, `event_body`, `agent_now` | agent, group; after, before, types, skip, turns, limit, preview, stored, reads_after, newest, spans, user_turns, uncut, tail, openings -- or a row and a path | `EventPage`, a value, `AgentNow` | new | step 11b: an agent's events from a cursor, one body of one whole, and what is its own beside them as the home lists it ("Step 11b: the plan"); step 36's 2b: of some types their newest alone, each text sent once; 2c: the turns counted as the user's, some types never cut; part A: the latest turn as Chat draws it, the rest outlined, and each turn's start; A2: the outline compact (10.30) ("Step 36") |
 | `turn_files`, `turn_file`, `turn_counts` | agent, group, start; next, floor, late, left_out, cwd, part -- a path; or starts, end | dict | new | step 36: a turn's files and commands as Chat's files panel shows them, read next to the data from ag's hook's touches of its calls -- the list without any file's lines, one file whole as it is opened ("Step 36") |
 | `config`, `set_defaults`, `save_config` | the file's text and version, or defaults | dict | yes | |
 | `set_model` | model; api_base, key_env | `ModelSet` | yes | |
@@ -14140,6 +14140,37 @@ agent of the copy; (B) Chat's backend's view from them (FORMAT 12, the old views
   leave to the agent layer (the left-out rows, the senders) is (B)'s to measure.
 - *The views kept as JSON* (.v11.json, ~25 MB for bfa7e4ca): (B) sets them aside, never deleted silently; (D) removes
   them with a line in the update's log.
+
+**Part A2: the reads kept, compact and lean.** bfa7e4ca's tail took ~210 ms and 589 KB, not the ~50 ms estimated:
+its starts 55-65 ms (every user message's words read), and its turn's span ~160 ms -- 53 ms reading 2,217 rows (7.4 MB
+raw), ~110 ms parsing each as `page` does (the harness's transcript, cuts, labels). Counts in place of the far
+outline would mean rebuilding heads.ts's rules in Python (the state at the cut: subagents spawned, skills, held
+messages used, what it asked; thinking runs, echoes and repeats): kept as an outline, made cheap (the coordinator,
+2026-12-08).
+- *Kept* (drawn.py's `_KEPT`, by the database's file and the agent): what does not change once stored -- each user
+  message's words and when it was stored, whether its parts hold the user's words, and of the latest turn each event's
+  outline and what `tail` decides by (`_marks`) -- read on from the newest row kept. Worked out again at each read: who
+  each message is from (a delivery, a prompt it scheduled firing -- d5b96d45's rule, the firing stored after its
+  message: an outlined message whose sender is no longer its outline's read again), what is left out (a withdrawal,
+  an Esc fact: `left_out`), and the events drawn whole (read again by their rows). A stored message's parts do not
+  change once stored. A database with fewer rows than were read is read anew; one in memory is not kept.
+  Bound: KEPT_BYTES (48 MB, reckoned as the words' and outlines' JSON), the least lately read agent dropped past it;
+  bfa7e4ca's ~2.5 MB, 358fffcc's ~0.2 MB. A miss costs a read with nothing kept.
+- *Compact* (`_compact`, @galaxia/turns' outline.ts; AgentAPI 10.30, EventPage's `outline` an object, `senders` in
+  it): {types, props, names, ids, senders, events}, each event [row (after the first, how far after the one before),
+  its type's index, at, its properties' index, its parts]; a part's call name, call id and sender indexes into the
+  tables, a call's input left out where none and its view where its shape is "other" (what a pass reads of one with
+  none); digests 12 hex digits. bfa7e4ca's outline 471 -> 272 KB.
+- *Lean*: an outlined event read without its call's line or the files it says it changes, and none of its bodies cut
+  (an outline sends none; a script's input its digest, of the whole); the events drawn whole read as before.
+- *Measured* (the copy; nothing kept / kept): bfa7e4ca 250 / 37 ms, its page 504 KB (214 KB whole, 272 KB outline, 17
+  KB openings); 358fffcc 127 / 24 ms, 171 KB; ea51537e 12 / 3 ms. Nothing kept, most of it is still the harness's
+  parse of the turn's 2,217 events (~150 ms) and their read (~65 ms): once per agent while the agent service runs.
+- *Parity*: tests/test_drawn.py reads each moment of every recorded run on from what was kept at the moment before --
+  a record come since: 12 moments a withdrawal, 6 a failed call (3 of 368 moments a row stored below the newest, which
+  ag never does: forgotten first) -- and along the long session as it grows, each the same as read with nothing kept;
+  a prompt's firing stored after its message was kept; the bound. The latest turn through Chat's pass against it read
+  whole, every agent of the copy, as for part A.
 
 **Next in this series.** The readings Chat no longer asks for (`events`' `cwd` and `calls`: each call's `files`, each
 touch's `reading`) removed from the agent layer and AgentAPI, as the series' last commit. Then step 2: the

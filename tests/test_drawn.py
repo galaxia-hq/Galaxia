@@ -4,12 +4,14 @@ start, its newest events and what of the rest Chat draws whole, the rest outline
 (tests/chat_backend.py's "outline") is the turn read whole: the same replies, kinds, types, calls and counts, each text
 outlined as its digest, and none of them a step Chat draws. At every moment of every recorded run (tests/chat_runs,
 tests/esc_runs: an Esc, a message taken back, a subagent) and along a long made-up session as it grows."""
+import itertools
 import json
 import os
 import shutil
 import sqlite3
 import sys
 import tempfile
+import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -21,6 +23,11 @@ import chat_backend  # noqa: E402
 import chat_replay  # noqa: E402
 from galaxia.agents.knowledge.history import drawn, events  # noqa: E402
 from galaxia.agents.protocols.agent_api import EventPage  # noqa: E402
+from galaxia.agents import db as store  # noqa: E402
+from galaxia.agents.model import sender as model_sender  # noqa: E402
+from galaxia.core import home as platform_home  # noqa: E402
+from galaxia.core.log import writer  # noqa: E402
+from test_platform_sessions import SessionsBase  # noqa: E402
 
 #: The records Chat's backend reads whole (keep.ts's UNCUT).
 UNCUT = ["chat_sent", "message_queued", "message_sent", "message_withdrawn", "session_file", "asked", "ask_settled",
@@ -81,8 +88,37 @@ def drawn_steps(replies, kinds):
     return set(mains) | set(after[-2:] if after else before[-2:])
 
 
+def unkept(read):
+    """`read()` with nothing kept of any agent (drawn.py's `_KEPT`, put back as it was after)."""
+    was = dict(drawn._KEPT)                                          # noqa: SLF001 - the test's to look past
+    drawn.forget()
+    try:
+        return read()
+    finally:
+        drawn.forget()
+        drawn._KEPT.update(was)                                      # noqa: SLF001
+
+
+def tail_page(conn, channel, steps=drawn.TAIL):
+    return chat_backend.page(conn, channel, {"tail": steps, "uncut": UNCUT, "reads_after": -1, "openings": True})
+
+
 class Parity:
     """The checks, of a backend that keeps the agent's view read fresh (`be`) and the database it read (`conn`)."""
+
+    def kept_apart(self, conn, channel, steps=drawn.TAIL):
+        """The latest turn's page and the turns' starts as read on from what is kept, against the same read with nothing
+        kept: [] where they agree."""
+        kept = (tail_page(conn, channel, steps), drawn.starts(conn, channel))
+        fresh = unkept(lambda: (tail_page(conn, channel, steps), drawn.starts(conn, channel)))
+        out = []
+        if json.dumps(kept[1]) != json.dumps(fresh[1]):
+            out.append(f"starts: {kept[1]} kept, {fresh[1]} fresh")
+        for key in sorted(set(kept[0]) | set(fresh[0])):
+            a, b = kept[0].get(key), fresh[0].get(key)
+            if json.dumps(a, sort_keys=True) != json.dumps(b, sort_keys=True):
+                out.append(f"page {key}: {json.dumps(a, sort_keys=True)[:300]} kept, {json.dumps(b, sort_keys=True)[:300]} fresh")
+        return out
 
     def starts_apart(self, be, conn, channel, at, session=None):
         view = be.view(conn, channel, session, at, mode="fresh", start=0, stop=1 << 30)
@@ -91,7 +127,7 @@ class Parity:
     def tail_apart(self, be, conn, channel, steps=drawn.TAIL):
         """(differences, drawn steps outlined, the page) of the latest turn read from its tail of `steps` newest events
         (the view kept already)."""
-        page = chat_backend.page(conn, channel, {"tail": steps, "uncut": UNCUT, "reads_after": -1})
+        page = tail_page(conn, channel, steps)
         got = be.request(conn, channel, {"op": "outline", "page": page})
         if not got or got.get("whole") is None:
             return [], [], page
@@ -116,7 +152,10 @@ class RecordedRuns(unittest.TestCase, Parity):
         cls.backend.close()
 
     def test_at_each_moment_the_turns_start_where_the_view_starts_them_and_the_latest_reads_the_same_from_its_tail(self):
-        runs = moments = 0
+        """...and read on from what was kept at the moment before -- a record come since (a delivery, an Esc, a
+        withdrawal, a call failed) -- the same as read with nothing kept."""
+        runs = moments = below = 0
+        came = {"withdrawn": 0, "call_failed": 0, "delivered": 0, "message_withdrawn": 0}
         for name, path in [(n, None) for n in chat_replay.names()] + sorted(chat_replay.recordings("esc_runs").items()):
             if path is None:
                 run = chat_replay.load(name)
@@ -125,9 +164,19 @@ class RecordedRuns(unittest.TestCase, Parity):
                     run = json.load(fh)
             self.backend.forget(run["channel"])
             runs += 1
+            was = None
             for k, m in enumerate(chat_replay.moments(run)):
                 moments += 1
+                if m.below:                                # (a row stored below the newest: ag never does)
+                    chat_replay.forget(m.conn)
+                    below += 1
+                now = self.arrived(m.conn, run["channel"])
+                if was is not None:
+                    for key in came:
+                        came[key] += now[key] != was[key]
+                was = now
                 with self.subTest(name, moment=k):
+                    self.assertEqual(self.kept_apart(m.conn, run["channel"]), [])
                     session = (m.session or {}).get("session")
                     want, got = self.starts_apart(self.backend, m.conn, run["channel"], m.at, session)
                     self.assertEqual(got, want)
@@ -137,7 +186,19 @@ class RecordedRuns(unittest.TestCase, Parity):
                 self.backend.forget(run["channel"])
         self.assertGreater(runs, 5)
         self.assertGreater(moments, runs)
-        print(f"({runs} runs, {moments} moments)", file=sys.stderr)
+        self.assertGreater(came["withdrawn"], 0)
+        self.assertGreater(came["call_failed"], 0)
+        print(f"({runs} runs, {moments} moments, {below} of them a row stored below the newest; after what was kept: "
+              f"{came})", file=sys.stderr)
+
+    @staticmethod
+    def arrived(conn, channel):
+        """How many withdrawals, and records of each kind the starts read, the database holds now."""
+        out = {"withdrawn": len(events.withdrawn(conn, channel))}
+        for typ in ("call_failed", "delivered", "message_withdrawn"):
+            out[typ] = conn.execute("SELECT count(*) FROM events e JOIN event_types t USING (event_type_id) WHERE "
+                                    "t.name = ? AND ifnull(e.p_channel, '') = ?", (typ, channel)).fetchone()[0]
+        return out
 
 
 @unittest.skipUnless(shutil.which("node"), "Chat's backend runs on Node")
@@ -184,12 +245,13 @@ class LongSession(unittest.TestCase, Parity):
                 self.assertEqual((diff, bad), ([], []))
         self.assertEqual(page["first"], starts[-1])
         self.assertEqual(page["turn_count"], len(starts))
-        self.assertGreater(len(page["outline"]), 0)                  # (a turn longer than its tail)
+        self.assertGreater(len(page["outline"]["events"]), 0)        # (a turn longer than its tail)
 
     def test_the_page_holds_each_event_of_the_turn_once_and_every_result_s_call(self):
         page = events.page(self.conn, self.channel, tail=10, openings=True)
         EventPage.from_dict(json.loads(json.dumps(page)))            # (AgentAPI's type, through JSON)
-        rows = [e["row"] for e in page["events"]] + [o["row"] for o in page["outline"]]
+        outlined = list(itertools.accumulate(o[0] for o in page["outline"]["events"]))   # (after the first, how far)
+        rows = [e["row"] for e in page["events"]] + outlined
         self.assertEqual(len(rows), len(set(rows)))
         self.assertEqual(page["events"][0]["row"], page["first"])
         whole = events.page(self.conn, self.channel, after=page["first"] - 1, skip=list(drawn.SKIP), limit=5000)
@@ -199,7 +261,97 @@ class LongSession(unittest.TestCase, Parity):
         results = {p["id"] for e in page["events"] for p in e["parts"] if p.get("kind") == "result" and p.get("id")}
         self.assertLessEqual(results, calls)
         self.assertEqual([o["row"] for o in page["openings"]], [r for r, _ in drawn.starts(self.conn, self.channel)])
-        self.assertTrue(all(o["outline"] for o in page["outline"]))
+        o = page["outline"]
+        self.assertTrue(all(0 <= e[1] < len(o["types"]) for e in o["events"]))   # (its tables' indexes)
+
+    def test_read_on_as_it_grows_the_same_as_read_with_nothing_kept(self):
+        path = os.path.join(self.tmp, "growing.db")
+        src = sqlite3.connect(os.path.join(self.tmp, "made", "log.db"))
+        top = src.execute("SELECT max(row_id) FROM events").fetchone()[0]
+        src.execute("VACUUM INTO ?", (path,))
+        src.close()
+        conn = sqlite3.connect(path)
+        conn.row_factory = sqlite3.Row
+        try:
+            conn.execute("CREATE TEMP TABLE later AS SELECT * FROM events WHERE row_id > ?", (top // 3,))
+            conn.execute("DELETE FROM events WHERE row_id > ?", (top // 3,))
+            conn.commit()
+            for to in range(top // 3, top + 1, max(1, top // 40)):
+                conn.execute("INSERT INTO events SELECT * FROM later WHERE row_id <= ? AND row_id > "
+                             "(SELECT max(row_id) FROM events) ORDER BY row_id", (to,))
+                conn.commit()
+                with self.subTest(to=to):
+                    self.assertEqual(self.kept_apart(conn, self.channel, 8), [])
+        finally:
+            conn.close()
+            drawn.forget(path)
+
+    def test_kept_within_its_bound_the_least_lately_read_dropped(self):
+        was = drawn.KEPT_BYTES
+        drawn.forget()
+        try:
+            drawn.tail(self.conn, self.channel)
+            n, size = drawn.kept_size()
+            self.assertEqual(n, 1)
+            drawn.KEPT_BYTES = size - 1                                  # (one more agent read: the first dropped)
+            drawn.tail(self.conn, "no-such-agent")
+            self.assertEqual(drawn.kept_size()[0], 1)
+            self.assertEqual(list(drawn._KEPT)[0][1], "no-such-agent")   # noqa: SLF001
+            self.assertEqual(self.kept_apart(self.conn, self.channel), [])
+        finally:
+            drawn.KEPT_BYTES = was
+            drawn.forget()
+
+
+def user(n, words):
+    return {"type": "user_message", "id": f"user_message:{n}", "payload": {"role": "user", "content": words},
+            "text": words, "properties": {"kind": "user", "words": words}}
+
+
+def said(n, words):
+    return {"type": "agent_message", "id": f"agent_message:{n}", "payload": {"role": "assistant", "content": words},
+            "text": words}
+
+
+class LaterRecords(SessionsBase):
+    """What is kept read on when a record that changes what was read comes after it was kept."""
+
+    def setUp(self):
+        super().setUp()
+        self.keeps_log("g")
+        drawn.forget()
+
+    def tearDown(self):
+        drawn.forget()
+        super().tearDown()
+
+    def insert(self, rows):
+        writer.insert(platform_home.galaxia(), "g", rows, {"channel": "b1"})
+
+    def test_a_prompt_the_agent_scheduled_known_as_it_fired_after_its_message_was_kept(self):
+        """Its message stored first, the user's as far as anything said then; its firing's record after (d5b96d45's
+        rule: a firing within 120 s of the message): no longer a turn of its own, a row of the turn before."""
+        now = time.time()
+        self.insert([user(1, "Look into the flaky test"), said(2, "Looking."), user(3, "Continue"),
+                     *[said(10 + k, f"step {k}") for k in range(15)]])
+        conn = store.group_db("g")
+        try:
+            first = [r for r, _ in drawn.starts(conn, "b1")]
+            self.assertEqual(len(first), 2)
+            kept = drawn.tail(conn, "b1", steps=1)
+            self.assertEqual(kept["first"], first[1])
+            self.insert([{"type": "delivered", "id": "delivered:9", "payload": {
+                "text": "Continue", "sender": model_sender.scheduled("e4bd6ede", "Continue"), "at": now}}])
+            self.assertEqual([r for r, _ in drawn.starts(conn, "b1")], first[:1])
+            got = drawn.tail(conn, "b1", steps=1)
+            self.assertEqual(got["first"], first[0])
+            fresh = unkept(lambda: drawn.tail(conn, "b1", steps=1))
+            self.assertEqual(json.dumps(got, sort_keys=True), json.dumps(fresh, sort_keys=True))
+            o = got["outline"]
+            told = [p for e in o["events"] for p in e[4] if isinstance(p.get("sender"), int)]
+            self.assertEqual([o["senders"][p["sender"]]["from"] for p in told], ["schedule"])   # (outlined, its sender)
+        finally:
+            conn.close()
 
 
 class Digests(unittest.TestCase):

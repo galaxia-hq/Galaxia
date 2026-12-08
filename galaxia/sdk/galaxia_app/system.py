@@ -197,8 +197,8 @@ class SystemAgents(parts.Part):
         (AgentAPI's Span); `user_turns`: `turns` counted over the user's own messages, as Chat's view counts its
         turns; `uncut`: of these types, no body cut; `tail` (n): the latest turn before `before` as Chat draws it
         -- its start, its n newest conversation events and what of the rest it draws, whole, the rest outlined
-        (`outline`, `senders`, `tail_from`, `turn_count`); `openings`: each turn's start beside the page
-        (`openings`: [{row, at, text, sender}]) (capability `chat`)"""
+        (`outline`: {types, names, ids, senders, events}; `tail_from`, `turn_count`); `openings`: each turn's
+        start beside the page (`openings`: [{row, at, text, sender}]) (capability `chat`)"""
         return self._call("agents.events", {
             "channel": channel,
             "group": group,

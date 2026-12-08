@@ -10,19 +10,30 @@ whole and the rest as an outline. AgentAPI's events page asks for these (`openin
     tail(conn, channel, steps, ...)      a page of the latest turn (or the one a row is in) as Chat draws it: its start,
                                          its newest `steps` conversation events, every result's call among them, its
                                          persistent messages and its last message, whole (`events`) -- the rest of it
-                                         an outline (`outline`: `outlined`)
+                                         an outline (`outline`: `outlined`, compact: `_compact`)
     outlined(event)                      an event's outline: its parts as the passes read them, each text a digest
                                          (`digest`) -- what a turn's replies are, their kinds, types, places and calls,
                                          without their words
+    forget(path)                         what is kept of a database's agents (`_KEPT`) forgotten
 
-A digest is DIGEST and the first 20 hex digits of the SHA-1 of the text's UTF-8, stripped as Python's str.strip and
+A digest is DIGEST and the first 12 hex digits of the SHA-1 of the text's UTF-8, stripped as Python's str.strip and
 @galaxia/turns' strip do ("": a text with nothing but white space): two texts the passes take for one have one digest,
 so what they compare of an outline's texts (a message said twice, a message its harness held) compares the same.
+
+What is kept (step 36, A2), by the database's file and the agent, the least lately read dropped past KEPT_BYTES: what
+does not change once stored -- each user message's words and when it was stored, whether its parts hold words of the
+user's, and of its latest turn each event's outline and what `tail` decides by (`_marks`) -- read on from the newest
+row kept. What a later record changes is worked out again at each read: who each message is from (a delivery, a
+prompt it scheduled firing: senders.py's, each turn's outlined message whose sender is no longer its outline's read
+again), what is left out (a withdrawal, an Esc: `left_out`), and the turn's events drawn whole (read at each ask). A
+database with fewer rows than were read (made again) is read anew; one in memory (no file) is not kept.
 """
 
+import collections
 import hashlib
 import json
 import sqlite3
+import threading
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple, cast
 
 from galaxia.agents import log as agent_log
@@ -35,6 +46,8 @@ from galaxia.agents.execution import harnesses
 from galaxia.core.log import query
 
 DIGEST = "\u0000#"
+#: How many hex digits of a text's SHA-1 its digest keeps.
+DIGEST_HEX = 12
 #: How many of a turn's newest conversation events a tail holds whole, by default.
 TAIL = 60
 #: Of the steps Chat may draw at a turn's end (a message of the agent's, a thought with words, another's message), how
@@ -48,6 +61,9 @@ TEXTS = frozenset({"text", "shown", "output", "words", "instructions"})
 SKIP = ("file_touched", "model_call", "task_activity", "reply_part", "reply_end", "chat_sending", "exec_call",
         "exec_ended", "app_call")
 PERSISTENT = "persistent_message"
+#: How much is kept of the agents read lately, all together, reckoned as their words' and outlines' JSON: the least
+#: lately read dropped past it. bfa7e4ca's (1,282 messages, a turn of 2,217 events) ~2.5 MB.
+KEPT_BYTES = 48 << 20
 
 
 def digest(text: Any) -> Any:
@@ -55,35 +71,135 @@ def digest(text: Any) -> Any:
     if not isinstance(text, str):
         return text
     t = text.strip()
-    return DIGEST + hashlib.sha1(t.encode("utf-8")).hexdigest()[:20] if t else ""
+    return DIGEST + hashlib.sha1(t.encode("utf-8")).hexdigest()[:DIGEST_HEX] if t else ""
+
+
+# -- what is kept
+
+class _Turn:
+    """A turn read lately: of its conversation's events from its start (`first`) to row `upto`, each one's row, outline
+    and marks (`_marks`)."""
+
+    def __init__(self, first: int):
+        self.first, self.upto = first, first - 1
+        self.rows: List[int] = []
+        self.lines: List[Dict[str, Any]] = []
+        self.marks: List[Tuple[bool, bool, bool, Tuple[Any, ...], Tuple[Any, ...]]] = []
+        self.size = 0
+
+
+class _Kept:
+    """An agent read lately: its user messages with words of their own up to row `upto` -- (row, words, when stored),
+    oldest first -- whether each holds words of the user's (`said`, as asked), and its latest turn (`turn`)."""
+
+    def __init__(self) -> None:
+        self.upto = 0
+        self.words: List[Tuple[int, str, Optional[float]]] = []
+        self.said: Dict[int, bool] = {}
+        self.turn: Optional[_Turn] = None
+        self.size = 0
+        self.lock = threading.Lock()
+
+
+_KEPT: "collections.OrderedDict[Tuple[str, str], _Kept]" = collections.OrderedDict()
+_KEPT_LOCK = threading.Lock()
+
+
+def _path(conn: sqlite3.Connection) -> str:
+    return next((r[2] for r in conn.execute("PRAGMA database_list") if r[1] == "main"), "") or ""
+
+
+def _kept(conn: sqlite3.Connection, channel: str) -> _Kept:
+    """What is kept of the agent (a new one, kept unless the database is in memory), its user messages read on to the
+    newest row; a database with fewer rows than were read, read anew."""
+    path, top = _path(conn), query.high_water(conn)
+    if not path:
+        k = _Kept()
+    else:
+        with _KEPT_LOCK:
+            k = _KEPT.get((path, channel))
+            if k is None or top < k.upto:
+                k = _KEPT[(path, channel)] = _Kept()
+            _KEPT.move_to_end((path, channel))
+    with k.lock:
+        if top > k.upto:
+            new = _user_words(conn, channel, k.upto + 1, top)
+            k.words += new
+            k.size += sum(len(w) + 32 for _, w, _ in new)
+            k.upto = top
+    if path:
+        _bound()
+    return k
+
+
+def _bound() -> None:
+    """The least lately read dropped while what is kept comes to more than KEPT_BYTES (the latest kept)."""
+    with _KEPT_LOCK:
+        total = sum(k.size + (k.turn.size if k.turn else 0) for k in _KEPT.values())
+        while total > KEPT_BYTES and len(_KEPT) > 1:
+            _, k = _KEPT.popitem(last=False)
+            total -= k.size + (k.turn.size if k.turn else 0)
+
+
+def forget(path: Optional[str] = None) -> None:
+    """What is kept of the database `path`'s agents forgotten (None: every database's)."""
+    with _KEPT_LOCK:
+        for key in [key for key in _KEPT if path is None or key[0] == path]:
+            del _KEPT[key]
+
+
+def kept_size() -> Tuple[int, int]:
+    """How many agents are kept, and how much (as KEPT_BYTES reckons it)."""
+    with _KEPT_LOCK:
+        return len(_KEPT), sum(k.size + (k.turn.size if k.turn else 0) for k in _KEPT.values())
+
+
+# -- the turns
+
+class _Senders:
+    """Who a user message is from, as `_read` says it now (senders.py's `sender`: its delivery's row, its words, a
+    prompt it scheduled firing as it was stored)."""
+
+    def __init__(self, conn: sqlite3.Connection, channel: str):
+        self.rows = senders.delivered_rows(conn, [channel]).get(channel, {})
+        self.delivered = senders.deliveries(conn, [channel]).get(channel, {})
+        self.fired = senders.firings(conn, [channel]).get(channel, {})
+
+    def of(self, row: int, words: str, at: Optional[float]) -> Optional[Dict[str, Any]]:
+        return senders.sender(words, self.delivered, row, self.rows, self.fired, at)
+
+
+def _theirs(sender: Optional[Dict[str, Any]]) -> bool:
+    """Whether a message from `sender` is the user's own (heads.ts's theUsers)."""
+    return sender is None or (sender.get("from") == "app" and sender.get("by_user") is True)
 
 
 def starts(conn: sqlite3.Connection, channel: str) -> List[Tuple[int, str]]:
     """The rows that start the agent's turns, with their words (module doc), as heads.ts's turnStarts finds them over
     the events the view keeps (esc.ts's leftOutRows: `left_out`'s left out): a user message with words of the user's
-    in its parts -- the first whoever wrote it, then each the user's own: whose a message is as `_read` says it
-    (senders.py's `sender`: its delivery's row, its words, a firing of a prompt it scheduled by its words and when it
-    was stored). Its parts read only where it would start one by who wrote it (`_said_by_user`)."""
+    in its parts -- the first whoever wrote it, then each the user's own (`_Senders`). Its parts read once, and only
+    where it would start one by who wrote it (`_said_by_user`)."""
+    return [(r, w) for r, w, _ in _starts(conn, channel, _kept(conn, channel), _Senders(conn, channel))]
+
+
+def _starts(conn: sqlite3.Connection, channel: str, k: _Kept,
+            who: _Senders) -> List[Tuple[int, str, Optional[Dict[str, Any]]]]:
+    """`starts`, each with who it is from."""
     gone = left_out(conn, channel)
-    said = [(r, w) for r, w in _user_words(conn, channel) if r not in gone]
-    if not said:
-        return []
-    rows = senders.delivered_rows(conn, [channel]).get(channel, {})
-    delivered = senders.deliveries(conn, [channel]).get(channel, {})
-    fired = senders.firings(conn, [channel]).get(channel, {})
-    harness = ev.agent_harness(conn, channel)
-    out: List[Tuple[int, str]] = []
-    for row, words in said:
-        if out:
-            at = None
-            if fired and senders.said(words) in fired:        # (its words a scheduled prompt's: when it was stored)
-                got_at = conn.execute("SELECT inserted_at FROM events WHERE row_id = ?", (row,)).fetchone()
-                at = seconds(got_at[0]) if got_at else None
-            got = senders.sender(words, delivered, row, rows, fired, at)
-            if not (got is None or (got.get("from") == "app" and got.get("by_user") is True)):
-                continue                                       # (another's: a row of the turn it came in)
-        if _said_by_user(conn, row, harness):
-            out.append((row, words))
+    harness: Optional[str] = None
+    out: List[Tuple[int, str, Optional[Dict[str, Any]]]] = []
+    for row, words, at in k.words:
+        if row in gone:
+            continue
+        sender = who.of(row, words, at)
+        if out and not _theirs(sender):
+            continue                                       # (another's: a row of the turn it came in)
+        said = k.said.get(row)
+        if said is None:
+            harness = harness if harness is not None else (ev.agent_harness(conn, channel) or "")
+            said = k.said[row] = _said_by_user(conn, row, harness or None)
+        if said:
+            out.append((row, words, sender))
     return out
 
 
@@ -98,26 +214,29 @@ def _said_by_user(conn: sqlite3.Connection, row: int, harness: Optional[str]) ->
                for p in parts_of.parts("user_message", payload, text, harness=harness, kind=kind))
 
 
-def _user_words(conn: sqlite3.Connection, channel: str) -> List[Tuple[int, str]]:
-    """The channel's user messages with words of their own -- of any kind, as heads.ts's turnStarts takes them -- oldest
-    first, each with its words (stored, else as its harness's rules read them)."""
+def _user_words(conn: sqlite3.Connection, channel: str, first: int = 1,
+                upper: int = 1 << 62) -> List[Tuple[int, str, Optional[float]]]:
+    """The channel's user messages from row `first` to `upper` with words of their own -- of any kind, as heads.ts's
+    turnStarts takes them -- oldest first, each with its words (stored, else as its harness's rules read its text, read
+    only then) and when it was stored."""
     tid = query.type_ids(conn, ["user_message"]).get("user_message")
     if tid is None:
         return []
     cols = ev.agent_log.columns(conn, "events")
-    kind = "e.p_kind" if "p_kind" in cols else "NULL"
-    said = "e.p_words" if "p_words" in cols else "NULL"
+    stored = "p_kind" in cols and "p_words" in cols
+    kind, said = ("e.p_kind", "e.p_words") if stored else ("NULL", "NULL")
+    text = "CASE WHEN e.p_kind IS NULL OR e.p_words IS NULL THEN e.text END" if stored else "e.text"
     harness = None
-    out: List[Tuple[int, str]] = []
-    for row, stored, words, text in conn.execute(
-            f"SELECT e.row_id, {kind}, {said}, e.text FROM events e WHERE ifnull(e.{ev.agent_log.CHANNEL}, '') = ? "
-            f"AND +e.event_type_id = ? ORDER BY e.row_id", (channel, tid)):
-        if not stored or words is None:
+    out: List[Tuple[int, str, Optional[float]]] = []
+    for row, k, words, raw, at in conn.execute(
+            f"SELECT e.row_id, {kind}, {said}, {text}, e.inserted_at FROM events e WHERE "
+            f"ifnull(e.{ev.agent_log.CHANNEL}, '') = ? AND +e.event_type_id = ? AND e.row_id >= ? AND e.row_id <= ? "
+            f"ORDER BY e.row_id", (channel, tid, first, upper)):
+        if not k or words is None:
             harness = harness or ev.agent_harness(conn, channel) or ""
-            read_kind, read_words = harnesses.words(text or "", harness or None)
-            stored, words = stored or read_kind, words if words is not None else read_words
+            _, words = harnesses.words(raw or "", harness or None)
         if isinstance(words, str) and words.strip():
-            out.append((row, words))
+            out.append((row, words, seconds(at)))
     return out
 
 
@@ -136,20 +255,13 @@ def left_out(conn: sqlite3.Connection, channel: str) -> Set[int]:
 
 def opening_list(conn: sqlite3.Connection, channel: str) -> List[Dict[str, Any]]:
     """Each turn's start (module doc)."""
-    got = starts(conn, channel)
-    if not got:
-        return []
-    ats = dict(conn.execute(f"SELECT row_id, inserted_at FROM events WHERE row_id IN ({','.join('?' * len(got))})",
-                            [r for r, _ in got]))
-    rows = senders.delivered_rows(conn, [channel]).get(channel, {})
-    delivered = senders.deliveries(conn, [channel]).get(channel, {})
+    k = _kept(conn, channel)
+    at = {row: when for row, _, when in k.words}
     out: List[Dict[str, Any]] = []
-    for k, (row, words) in enumerate(got):
-        item: Dict[str, Any] = {"row": row, "at": seconds(ats.get(row)), "text": words[:300]}
-        if k == 0:
-            sender = senders.sender(words, delivered, row, rows)
-            if sender is not None:
-                item["sender"] = sender
+    for n, (row, words, sender) in enumerate(_starts(conn, channel, k, _Senders(conn, channel))):
+        item: Dict[str, Any] = {"row": row, "at": at.get(row), "text": words[:300]}
+        if n == 0 and sender is not None:
+            item["sender"] = sender
         out.append(item)
     return out
 
@@ -159,59 +271,150 @@ def tail(conn: sqlite3.Connection, channel: str, steps: int = TAIL, before: Opti
          reads_after: Optional[int] = None) -> Dict[str, Any]:
     """A page of the latest turn -- the one before row `before` -- as Chat draws it (module doc): an events page (events.py's
     `page`'s keys) whose `events` are what is drawn of the turn, whole, and `outline` the rest of its conversation's events,
-    outlined; `first` its start, `tail_from` the first row of its newest events, `turn_count` the turns up to it."""
+    outlined (`_compact`); `first` its start, `tail_from` the first row of its newest events, `turn_count` the turns up
+    to it. The latest turn's outline kept and read on from the newest row kept (module doc)."""
     top = query.high_water(conn)
     upper = top if before is None else min(top, int(before) - 1)
-    out: Dict[str, Any] = {"events": [], "outline": [], "first": 1, "next": upper, "more": False, "newest": top,
-                           "remade": False, "withdrawn": [], "reads": [], "reads_next": max(reads_after or 0, 0),
-                           "reads_more": False, "spans": [], "tail_from": None, "turn_count": 0, "senders": []}
-    got = [r for r, _ in starts(conn, channel) if r <= upper]
+    out: Dict[str, Any] = {"events": [], "outline": _compact([]), "first": 1, "next": upper, "more": False,
+                           "newest": top, "remade": False, "withdrawn": [], "reads": [],
+                           "reads_next": max(reads_after or 0, 0), "reads_more": False, "spans": [], "tail_from": None,
+                           "turn_count": 0}
+    k = _kept(conn, channel)
+    who = _Senders(conn, channel)
+    got = [r for r, _, _ in _starts(conn, channel, k, who) if r <= upper]
     first = got[-1] if got else 1
     out.update(first=first, turn_count=len(got), withdrawn=ev.withdrawn(conn, channel))
-    evs = ev.span(conn, channel, first, upper, SKIP, preview, uncut)
-    if not evs:
+    with k.lock:
+        turn = k.turn if k.turn is not None and k.turn.first == first and k.turn.upto <= upper else _Turn(first)
+        _read_on(conn, channel, turn, upper, k, who)
+        if upper == top:
+            k.turn = turn                                  # (the latest turn's, kept)
+        rows, lines, marks = list(turn.rows), list(turn.lines), list(turn.marks)
+    if not rows:
         return out
-    newest = [k for k, e in enumerate(evs) if e["row"] != first]
-    cut = newest[-steps] if len(newest) > steps else (newest[0] if newest else len(evs))
-    drawn_as = [k for k in newest if any(_said(p) or _thought(p) or _received(p) for p in _parts(evs[k]))]
-    if drawn_as:                                           # (the latest steps Chat may draw, whatever came after them)
-        cut = min(cut, drawn_as[-LATEST] if len(drawn_as) > LATEST else drawn_as[0])
-    keep: Set[int] = {0} if evs[0]["row"] == first else set()
-    keep.update(range(cut, len(evs)))
-    calls: Set[Any] = {p.get("id") for k in keep for p in _parts(evs[k]) if p.get("kind") == "result" and p.get("id")}
-    texts = [k for k, e in enumerate(evs) if any(_said(p) for p in _parts(e))]
-    for k, e in enumerate(evs):
-        if k in keep:
-            continue
-        if any(p.get("kind") == "call" and p.get("id") in calls for p in _parts(e)):
-            keep.add(k)                                    # (a result of the newest: its call)
-        elif any(_said(p) and p.get("message_type") == PERSISTENT for p in _parts(e)):
-            keep.add(k)                                    # (a persistent message: drawn where it came)
-    if texts and texts[-1] not in keep:
-        keep.add(texts[-1])                                # (its last message)
-    out["events"] = [e for k, e in enumerate(evs) if k in keep]
-    out["outline"], out["senders"] = _shared([outlined(e) for k, e in enumerate(evs) if k not in keep])
-    out["tail_from"] = evs[cut]["row"] if cut < len(evs) else None
+    keep, cut = _kept_whole(rows, marks, first, steps)
+    whole = ev.span(conn, channel, first, upper, SKIP, preview, uncut, rows=[rows[i] for i in sorted(keep)])
+    out["events"] = whole
+    out["outline"] = _compact([lines[i] for i in range(len(rows)) if i not in keep])
+    out["tail_from"] = rows[cut] if cut < len(rows) else None
     if reads_after is not None:
         out["reads"], out["reads_next"], out["reads_more"] = ev.reads(conn, channel, int(reads_after), first, ev.MOST)
+    _bound()
     return out
 
 
-def _shared(outline: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
-    """The outline with each message's sender said once (most are a few agents', over and over): each part's `sender`
-    its index in the list given beside it (`senders`), which @galaxia/turns puts back as the page comes in."""
-    index: Dict[str, int] = {}
-    told: List[Dict[str, Any]] = []
-    for e in outline:
-        for p in _parts(e):
-            if isinstance(p.get("sender"), dict):
-                s = _dict(p.get("sender"))
-                key = json.dumps(s, sort_keys=True)
-                if key not in index:
-                    index[key] = len(told)
-                    told.append(s)
-                p["sender"] = index[key]
-    return outline, told
+def _read_on(conn: sqlite3.Connection, channel: str, turn: _Turn, upper: int, k: _Kept, who: _Senders) -> None:
+    """`turn` read on to row `upper`, each new event outlined and marked -- read lean, none of its bodies cut (an
+    outline sends none: a script's input its digest, of the whole) -- and each of its user messages whose sender is no
+    longer its outline's (a delivery or a firing recorded since) outlined again."""
+    if upper > turn.upto:
+        for e in ev.span(conn, channel, turn.upto + 1, upper, SKIP, None, None, lean=True):  # (none cut: none sent)
+            line = outlined(e)
+            turn.rows.append(e["row"])
+            turn.lines.append(line)
+            turn.marks.append(_marks(e))
+            turn.size += len(json.dumps(line, separators=(",", ":")))
+        turn.upto = upper
+    words = {row: (w, at) for row, w, at in k.words if turn.first <= row <= turn.upto}
+    stale = [i for i, row in enumerate(turn.rows)
+             if row in words and _sender_of(turn.lines[i]) != _outlined_sender(who.of(row, *words[row]))]
+    if stale:
+        again = {e["row"]: e for e in ev.span(conn, channel, turn.first, turn.upto, SKIP, None, None, lean=True,
+                                                rows=[turn.rows[i] for i in stale])}
+        for i in stale:
+            e = again.get(turn.rows[i])
+            if e is not None:
+                turn.lines[i], turn.marks[i] = outlined(e), _marks(e)
+
+
+def _outlined_sender(sender: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """A sender as an outline says it (`_part`): its texts digests."""
+    return None if sender is None else {k: (digest(v) if k in TEXTS else v) for k, v in sender.items()}
+
+
+def _sender_of(line: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Who an outlined user message is from (its first part of the user's words'), as `_read` said it."""
+    told = next((p for p in _parts(line) if p.get("kind") == "text" and p.get("role") == "user"), None)
+    if told is None or not isinstance(told.get("sender"), dict):
+        return None
+    return {k: v for k, v in _dict(told.get("sender")).items()}
+
+
+def _marks(e: Dict[str, Any]) -> Tuple[bool, bool, bool, Tuple[Any, ...], Tuple[Any, ...]]:
+    """What `tail` decides by, of an event: whether it is a step Chat may draw at a turn's end, a message of the agent's,
+    a persistent one; the ids of its calls, and of its results."""
+    ps = _parts(e)
+    return (any(_said(p) or _thought(p) or _received(p) for p in ps), any(_said(p) for p in ps),
+            any(_said(p) and p.get("message_type") == PERSISTENT for p in ps),
+            tuple(p.get("id") for p in ps if p.get("kind") == "call" and p.get("id")),
+            tuple(p.get("id") for p in ps if p.get("kind") == "result" and p.get("id")))
+
+
+def _kept_whole(rows: List[int], marks: List[Tuple[bool, bool, bool, Tuple[Any, ...], Tuple[Any, ...]]], first: int,
+                steps: int) -> Tuple[Set[int], int]:
+    """Which of a turn's events a tail holds whole (module doc), and where its newest begin."""
+    newest = [i for i, r in enumerate(rows) if r != first]
+    cut = newest[-steps] if len(newest) > steps else (newest[0] if newest else len(rows))
+    drawn_as = [i for i in newest if marks[i][0]]
+    if drawn_as:                                           # (the latest steps Chat may draw, whatever came after them)
+        cut = min(cut, drawn_as[-LATEST] if len(drawn_as) > LATEST else drawn_as[0])
+    keep: Set[int] = {0} if rows[0] == first else set()
+    keep.update(range(cut, len(rows)))
+    results = {cid for i in keep for cid in marks[i][4]}
+    for i in range(len(rows)):
+        if i in keep:
+            continue
+        if any(cid in results for cid in marks[i][3]):
+            keep.add(i)                                    # (a result of the newest: its call)
+        elif marks[i][2]:
+            keep.add(i)                                    # (a persistent message: drawn where it came)
+    texts = [i for i in range(len(rows)) if marks[i][1]]
+    if texts:
+        keep.add(texts[-1])                                # (its last message)
+    return keep, cut
+
+
+def _compact(lines: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Outlined events as a page sends them: {types, props, names, ids, senders, events} -- each event [row (after the
+    first, how far after the one before), its type's index, at, its properties' index (-1: none), its parts], each
+    part's call name, call id and sender an index into the tables beside them, a call's input left out where it is
+    none and its view where its shape is "other" (what a pass reads of one with none: parts.ts's `view`, `input ??
+    null`). @galaxia/turns' outline.ts puts them back."""
+    tables: Dict[str, Dict[str, int]] = {"types": {}, "props": {}, "names": {}, "ids": {}, "senders": {}}
+    values: Dict[str, List[Any]] = {"props": [], "senders": []}
+
+    def at(table: str, key: str, value: Any = None) -> int:
+        got = tables[table].get(key)
+        if got is None:
+            got = tables[table][key] = len(tables[table])
+            if table in values:
+                values[table].append(value)
+        return got
+
+    events: List[List[Any]] = []
+    last = 0
+    for line in lines:
+        parts: List[Dict[str, Any]] = []
+        for p in _parts(line):
+            q = dict(p)
+            if isinstance(q.get("name"), str):
+                q["name"] = at("names", q["name"])
+            if isinstance(q.get("id"), str):
+                q["id"] = at("ids", q["id"])
+            if isinstance(q.get("sender"), dict):
+                q["sender"] = at("senders", json.dumps(q["sender"], sort_keys=True), q["sender"])
+            if "input" in q and q["input"] is None:
+                del q["input"]
+            if q.get("view") == {"shape": "other"}:
+                del q["view"]
+            parts.append(q)
+        props = _dict(line.get("properties"))
+        row = int(line["row"])
+        events.append([row - last if events else row, at("types", str(line["type"])), line["at"],
+                       at("props", json.dumps(props, sort_keys=True), props) if props else -1, parts])
+        last = row
+    return {"types": list(tables["types"]), "props": values["props"], "names": list(tables["names"]),
+            "ids": list(tables["ids"]), "senders": values["senders"], "events": events}
 
 
 def _parts(event: Dict[str, Any]) -> List[Dict[str, Any]]:

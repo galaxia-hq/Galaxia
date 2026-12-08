@@ -316,7 +316,8 @@ def _programs_in(part: Dict[str, Any], calls: "_Calls", row: int) -> Optional[st
 
 
 def _read(typ: str, parts: List[Dict[str, Any]], properties: Dict[str, Any], text: Optional[str], harness: Optional[str],
-          calls: Optional[_Calls], row: int, cwd: Optional[str] = None, at: Optional[float] = None) -> None:
+          calls: Optional[_Calls], row: int, cwd: Optional[str] = None, at: Optional[float] = None,
+          lean: bool = False) -> None:
     """What the harness's rules (and the agent layer's reading of a call) say of an event beside its parts, put in them,
     so that a reader of the events (Chat's backend) reads neither a harness's format nor its rules: each call's line
     (`label`, readings.py's, from no directory) and a shell command's files it says it changes (`writes`, calls.py's,
@@ -331,7 +332,8 @@ def _read(typ: str, parts: List[Dict[str, Any]], properties: Dict[str, Any], tex
     what its result says of them (readings.py's `call_reading`, `result_reading`): each part's `files`. What an agent
     made for the user to look at, a result's (by its call) or its reply text's: each part's `artifacts` (artifacts.py's
     `found`), none put in where none. A call of the platform's chat_say is the agent's message (parts.py), and its result
-    -- the platform's "Shown." -- is left out of `parts`: no command was run."""
+    -- the platform's "Shown." -- is left out of `parts`: no command was run. `lean`: no call's line nor the files it
+    says it changes (an outline's event: drawn.py's, which keeps neither)."""
     rules = harnesses.get(kept_agents.harness_of(harness))
     spoken: List[Dict[str, Any]] = []
     programs_said: Dict[int, List[Dict[str, Any]]] = {}         # a program's result: its chat_say messages, put before it
@@ -351,10 +353,11 @@ def _read(typ: str, parts: List[Dict[str, Any]], properties: Dict[str, Any], tex
                         p["calls"] = views
             elif calls is not None and p.get("calls"):
                 line = _programs_in(p, calls, row)        # a script's galaxia_exec calls (a Codex agent's): their runs
-            p["label"] = line or readings.label(p, "")
-            writes = readings.writes(p)
-            if writes:
-                p["writes"] = writes
+            if not lean:
+                p["label"] = line or readings.label(p, "")
+                writes = readings.writes(p)
+                if writes:
+                    p["writes"] = writes
             if cwd is not None:
                 p["files"] = readings.call_reading({**p, "ran": ran} if ran else p, cwd, rules)
             if calls is not None:
@@ -424,12 +427,12 @@ def _read(typ: str, parts: List[Dict[str, Any]], properties: Dict[str, Any], tex
 
 
 def _event(r: Sequence[Any], cols: _Columns, channel: str, harness: Optional[str], preview: Optional[int], stored: bool,
-           calls: Optional[_Calls] = None, cwd: Optional[str] = None) -> Dict[str, Any]:
+           calls: Optional[_Calls] = None, cwd: Optional[str] = None, lean: bool = False) -> Dict[str, Any]:
     """One row (`_Columns.select`'s) as an event (module doc), its bodies cut to `preview` (None: none); a
     conversation's event with its text and payload as stored (`stored`), else its parts alone. A record's parts are
     none -- but an answer's piece recorded as it came (`reply_part`): that piece's, as the conversation's event of its
     type would have them (agent_records.py's `replies`). Each with what `_read` puts in -- and, read in the session's directory
-    `cwd`, a file touch with what readings.py's `touch_reading` says beside it (its `reading`)."""
+    `cwd`, a file touch with what readings.py's `touch_reading` says beside it (its `reading`). `lean`: as `_read`'s."""
     typ = cols.names.get(r[1]) or "?"
     raw: Any = r[4]
     text: Any = r[3]
@@ -445,7 +448,7 @@ def _event(r: Sequence[Any], cols: _Columns, channel: str, harness: Optional[str
     if typ == "reply_part" and is_object(payload):
         parts = view_parts.parts(str(payload.get("type") or "?"), json.dumps(payload.get("payload")), payload.get("text"),
                            None, harness)
-    _read(typ, parts, properties, text, harness, calls, r[0], cwd, agent_log.seconds(r[2]))
+    _read(typ, parts, properties, text, harness, calls, r[0], cwd, agent_log.seconds(r[2]), lean)
     reading = readings.touch_reading(calls.conn, payload, channel, cwd, harness) \
         if typ == "file_touched" and cwd is not None and calls is not None and is_object(payload) else {}
     if not (record or stored):
@@ -581,20 +584,27 @@ def _opening_words(conn: sqlite3.Connection, channel: str) -> List[Tuple[int, st
 
 
 def span(conn: sqlite3.Connection, channel: str, first: int, upper: int, skip: Sequence[str] = (),
-         preview: Optional[int] = PREVIEW, uncut: Optional[Sequence[str]] = None) -> List[Dict[str, Any]]:
-    """The channel's events from row `first` to row `upper`, none of `skip`'s types nor any record, each as `page`
-    reads it (from no directory) -- MOST at most, oldest first: a turn's conversation (drawn.py's `tail`)."""
+         preview: Optional[int] = PREVIEW, uncut: Optional[Sequence[str]] = None, lean: bool = False,
+         rows: Optional[Sequence[int]] = None) -> List[Dict[str, Any]]:
+    """The channel's events from row `first` to row `upper` -- or, `rows`, of those rows alone -- none of `skip`'s
+    types nor any record, each as `page` reads it (from no directory; `lean`: as `_read`'s) -- MOST at most, oldest
+    first: a turn's conversation (drawn.py's `tail`)."""
     cols = _Columns(conn)
     if not cols.ok:
         return []
-    skipped = [tid for name, tid in cols.ids.items() if name in skip or is_record(name)]
-    rows = _rows(conn, cols, channel, first, upper, None, skipped, MOST)
-    if not rows:
+    skipped = {tid for name, tid in cols.ids.items() if name in skip or is_record(name)}
+    if rows is None:
+        got = _rows(conn, cols, channel, first, upper, None, sorted(skipped), MOST)
+    else:
+        got = [r for r in (query.one_of(conn, cols.select, "channel", channel, row) for row in sorted(set(rows)))
+               if r is not None and r[1] not in skipped]
+    if not got:
         return []
-    harness = agent_harness(conn, channel, rows, cols)
+    harness = agent_harness(conn, channel, got, cols)
     reading = _Calls(conn, channel, harness, cols)
     whole = {cols.ids[t] for t in uncut or () if t in cols.ids}
-    return [_event(r, cols, channel, harness, None if r[1] in whole else preview, False, reading, None) for r in rows]
+    return [_event(r, cols, channel, harness, None if r[1] in whole else preview, False, reading, None, lean)
+            for r in got]
 
 
 def withdrawn(conn: sqlite3.Connection, channel: str) -> List[Dict[str, Any]]:

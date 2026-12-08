@@ -3731,8 +3731,7 @@
      "reads_next": 2,
      "reads_more": false,
      "spans": [],
-     "outline": [],
-     "senders": [],
+     "outline": null,
      "tail_from": null,
      "turn_count": null,
      "openings": null
@@ -3895,8 +3894,7 @@
      "reads_next": 0,
      "reads_more": false,
      "spans": [],
-     "outline": [],
-     "senders": [],
+     "outline": null,
      "tail_from": null,
      "turn_count": null,
      "openings": null
@@ -3954,8 +3952,7 @@
      "reads_next": 0,
      "reads_more": false,
      "spans": [],
-     "outline": [],
-     "senders": [],
+     "outline": null,
      "tail_from": null,
      "turn_count": null,
      "openings": null
@@ -4117,8 +4114,7 @@
        "reads_next": 0,
        "reads_more": false,
        "spans": [],
-       "outline": [],
-       "senders": [],
+       "outline": null,
        "tail_from": null,
        "turn_count": null,
        "openings": null
