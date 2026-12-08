@@ -4714,6 +4714,7 @@
      "tree.make_group",
      "tree.merge",
      "tree.move",
+     "tree.regroup",
      "tree.remove",
      "tree.rename",
      "tree.reopen",

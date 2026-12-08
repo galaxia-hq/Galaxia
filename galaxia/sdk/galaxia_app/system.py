@@ -948,12 +948,27 @@ class SystemTree(parts.Part):
         {folders, gatherer_folders, places, tasks, titles, hiding, now} (capability `organize`)"""
         return self._call("tree.hide", {"node": node, "choice": choice})
 
-    def set_group(self, node: str, group: Optional[str] = None) -> Dict[str, Any]:
+    def set_group(
+        self,
+        node: str,
+        group: Optional[str] = None,
+        move: Optional[bool] = None,
+        plan: Optional[bool] = None,
+    ) -> Dict[str, Any]:
         """(step 35) folder or group `node`'s group setting: the group what starts in it from now on gets -- a
         group's name, "self:" (on its own), or none (unset: a folder's, its parent's; a group's, its own; the
-        list's top's, [start] group) -- kept; nothing in it moves -> {set: {node, group}}, with the list's tree
-        after it: {nodes, items, now} (capability `organize`)"""
-        return self._call("tree.set_group", {"node": node, "group": group})
+        list's top's, [start] group) -- kept -> {set: {node, group}}, with the list's tree after it: {nodes,
+        items, now}. `move`: what is under it now in the group it gave before moved to the one it gives now, each
+        kept where it is filed (`moved`: those items); with `plan`, what that would move, nothing set: {plans}
+        (capability `organize`)"""
+        return self._call("tree.set_group", {"node": node, "group": group, "move": move, "plan": plan})
+
+    def regroup(self, items: List[Any], to: str, plan: Optional[bool] = None) -> Dict[str, Any]:
+        """(step 35) actors (channels) and app windows ("app:<id>") put in group `to` -- the agent layer's move from
+        the group each is in, each kept where it is filed -- or, `to` "self:", each actor on its own where it is
+        -> {regrouped: {to, actors, apps}}, with the list's tree after it: {nodes, items, now}. `plan`: what it
+        would do, to ask first: {plans: [{from, actors, ...}]} (capability `organize`)"""
+        return self._call("tree.regroup", {"items": items, "to": to, "plan": plan})
 
 
 class SystemUpdate(parts.Part):

@@ -16,6 +16,14 @@
 //     {op: "merge", group, into, folder?, keep?}   the group dropped into `into`'s folder `folder` (a path in it): made
 //                                              a folder there (`merge`), or, `keep`, a group inside it (`place`)
 //     {op: "rename", group, title}             the group's title (the platform's: titles.ts): no one's context changes
+//     {op: "actor", actor, to: <group>}        (step 35) the actor put in that group (by its name or title), staying
+//                                              where it is filed (tree.regroup)
+//     {op: "app", app, to: <group>}            (step 35) an app window -- its instance's id, four characters at least --
+//                                              the same
+//     {op: "group", path, group?, move?}       (step 35) the folder's (or a group's own folder's) GROUP SETTING: the
+//                                              group what starts in it gets -- a group, "alone", or none (unset) --
+//                                              and, `move`, what is in it now in the group it gave moved to the one it
+//                                              gives, each where it is (tree.set_group)
 //
 // A PATH names a group by its name or title, then folders of it by name, joined by "/" (`making_ag/Work/Figures`): a
 // name that is no folder there may be a group placed in that folder, whose folders the rest of the path names. An
@@ -44,6 +52,7 @@ const PARENT = "parent";
 const ALONE = "alone";
 const FOLDER = "folder";
 const COORDINATOR = "coordinator";
+const SELF = "self:"; // (step 35) the group setting, and a regroup's `to`, of on its own
 
 function actorTitle(a: Row): string {
   const named = a.name;
@@ -73,7 +82,26 @@ export type Deps = {
   ring: () => void;
   /** an agent's own app's [app, instance] (apps/' `own_agents`), else null */
   ownAgentOf: (agent: string) => [string, string] | null;
+  /** (step 35) tree.regroup and tree.set_group (tree/calls.ts): what "Group…" does on the page */
+  tree?: { regroup(a: Row): Promise<Row>; setGroup(a: Row): Promise<Row> };
+  /** (step 35) each app window's instance id, and its group */
+  appGroups?: () => Map<string, string>;
 };
+
+/** (Step 35) What a regroup's plans (tree.regroup's, tree.set_group's with `move`) say: who moves from which group to
+ * which, and when their context changes. */
+function movesSaid(h: Home, plans: Row[], to: string, whom: string | null = null): string {
+  const n = plans.reduce((k, p) => k + ((p.actors ?? []) as unknown[]).length, 0);
+  if (!n)
+    return whom ? `${whom} is ${to === SELF ? "on its own" : `in ${h.title(to)}`} already.` : "Nothing in it moves.";
+  const from = sortedStrings(new Set(plans.map((p) => h.title(String(p.from))))).join(", ");
+  const joins = to === SELF ? "works on its own: it shares context with no other actor" : `joins ${h.title(to)}`;
+  return (
+    `${whom ?? (n === 1 ? "Its actor" : `Its ${n} actors and app windows`)} ${n === 1 || whom ? "leaves" : "leave"} ` +
+    `${from} and ${joins}, staying where ${n === 1 || whom ? "it is" : "they are"} filed. ` +
+    `${n === 1 || whom ? "It rebuilds its" : "They rebuild their"} context at the next call.`
+  );
+}
 
 /** The home as the list has it: its groups (by name), their trees, where each placed group is -- read through AgentAPI
  * -- and the groups' titles (read at each ask: a change made since shows). */
@@ -418,6 +446,61 @@ export class Manage {
     return { said, done: !dryRun };
   }
 
+  /** (Step 35) {op: "actor", actor, to: <group>}, {op: "app", app, to}, {op: "group", path, group?, move?}: what
+   * "Group…" does on the page (tree.regroup, tree.set_group), each kept where it is filed -- said first, then done
+   * unless `dry_run`. Outside `answer`'s hold: the tree's calls take it themselves. */
+  private async regrouping(body: Row): Promise<Row> {
+    const tree = this.d.tree;
+    if (!tree) throw new GroupError("this platform has no group settings");
+    const dry = truthy(body.dry_run);
+    const h = await Home.of(this.d);
+    const groupOf = (raw: string) => (raw === ALONE ? SELF : h.group(raw));
+    if (textOf(body.op) === "group") {
+      const [group, fid] = h.path(textOf(body.path));
+      const node = fid === null ? `group:${group}` : `folder:${fid}`;
+      const where = h.folderPath(group, fid);
+      const raw = textOf(body.group).trim();
+      const to = raw === "" ? "" : groupOf(raw);
+      const move = truthy(body.move);
+      const said = [
+        to === ""
+          ? `What starts in ${where} from now on gets ${fid === null ? "its own group" : "the group of the folder it is in"}.`
+          : `What starts in ${where} from now on ${to === SELF ? "works on its own" : `joins ${h.title(to)}`}.`,
+      ];
+      const plans = move ? ((await tree.setGroup({ node, group: to, move: true, plan: true })).plans as Row[]) : [];
+      said.push(move ? movesSaid(h, plans, to || group) : "What is in it now stays in its group.");
+      if (dry) return { said, done: false };
+      const got = await tree.setGroup({ node, group: to, move });
+      return { said: [...said, "Done."], done: true, set: got.set, moved: got.moved ?? [] };
+    }
+    let item: string;
+    let whom: string;
+    if (textOf(body.op) === "app") {
+      const ref = textOf(body.app).trim();
+      const ids = [...(this.d.appGroups?.() ?? new Map<string, string>()).keys()];
+      let found = ids.filter((i) => i === ref);
+      if (!found.length && ref.length >= 4) found = ids.filter((i) => i.startsWith(ref));
+      if (found.length !== 1)
+        throw new GroupError(
+          found.length
+            ? `${quoted(ref)} names several app windows: ${found.join(", ")}`
+            : `no app window ${quoted(ref)}: give its instance's id (four characters at least)`,
+        );
+      item = APP + found[0];
+      whom = `The app window ${found[0].slice(0, 8)}`;
+    } else {
+      const a = h.actor(textOf(body.actor))[1];
+      item = String(a.channel);
+      whom = who(a);
+    }
+    const to = groupOf(textOf(body.to).trim());
+    const plans = (await tree.regroup({ items: [item], to, plan: true })).plans as Row[];
+    const said = [movesSaid(h, plans, to, whom)];
+    if (dry || !plans.length) return { said, done: false };
+    await tree.regroup({ items: [item], to });
+    return { said: [...said, "Done."], done: true };
+  }
+
   /** The answer to one `galaxia groups` command (module doc). */
   async manage(body: Row): Promise<Row> {
     const op = textOf(body.op) || "list";
@@ -437,12 +520,15 @@ export class Manage {
         dry,
       );
     if (op === "rename") return this.rename(h, textOf(body.group), textOf(body.title), dry);
-    throw new GroupError(`no command ${quoted(op)}: one of list, show, folder, actor, merge, rename`);
+    throw new GroupError(`no command ${quoted(op)}: one of list, show, folder, group, actor, app, merge, rename`);
   }
 
   /** `manage`, made whole: once something was done, the coordinator agents' scopes set after it and every open page's
    * list rung. */
   async answer(body: Row): Promise<Row> {
+    const op = textOf(body.op);
+    if (op === "group" || op === "app" || (op === "actor" && ![ALONE, FOLDER].includes(textOf(body.to))))
+      return this.regrouping(body); // (step 35)
     const got = await this.d.whole.run(async () => {
       const out = await this.manage(body);
       if (out.done) await this.d.coordinators.follow();

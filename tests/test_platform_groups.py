@@ -102,6 +102,22 @@ class GroupsCliTest(unittest.TestCase):
         _, call, _ = self.run_cli("actor", "c1", "alone")
         self.assertEqual(call.args[2], {"op": "actor", "actor": "c1", "to": "alone", "dry_run": False})
 
+    def test_a_group_setting_and_a_regroup_are_asked_by_name(self):
+        """Step 35: `set` (op "group": a folder's group setting, --move), `actor <id> <group>` and `app <id> <group>`
+        (a regroup, staying where it is filed)."""
+        _, call, out = self.run_cli("set", "making_ag/Work", "lab", "--move", "--dry-run")
+        self.assertEqual(call.args[2], {"op": "group", "path": "making_ag/Work", "group": "lab", "move": True,
+                                        "dry_run": True})
+        self.assertEqual(out, ["It is said.", "Nothing changed (--dry-run)."])
+        _, call, _ = self.run_cli("set", "making_ag/Work", "unset")
+        self.assertEqual(call.args[2], {"op": "group", "path": "making_ag/Work", "group": "", "dry_run": False})
+        _, call, _ = self.run_cli("set", "making_ag", "alone")
+        self.assertEqual(call.args[2]["group"], "alone")
+        _, call, _ = self.run_cli("actor", "c1", "lab")
+        self.assertEqual(call.args[2], {"op": "actor", "actor": "c1", "to": "lab", "dry_run": False})
+        _, call, _ = self.run_cli("app", "1212", "lab", "--dry-run")
+        self.assertEqual(call.args[2], {"op": "app", "app": "1212", "to": "lab", "dry_run": True})
+
 
 if __name__ == "__main__":
     unittest.main()

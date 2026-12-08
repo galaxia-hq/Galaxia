@@ -177,3 +177,50 @@ def scenario_a_folder_s_group_setting(s):
     s.page("tree.set_group", {"node": "task:1", "group": "g"}, label="neither a folder nor a group")
     home = s.d.get("/api/home")
     s.saw("how many actors each group has", sorted((g["name"], len(g["agents"])) for g in home["gatherers"]))
+
+
+def scenario_regrouped_where_it_is(s):
+    """(Step 35) tree.regroup: an actor put in another group, kept where it is filed (its plan first); one in no group
+    refused. Then a folder's setting with `move`: its plan, and what is under it moved, each where it is."""
+    made = s.page("tree.make", {"name": "Elsewhere", "kind": "group"})
+    other = ((made.get("value") or {}).get("made") or "group:Elsewhere").split(":", 1)[1]
+    made = s.page("tree.make", {"name": "Kept here", "parent": "group:g"})
+    kept = (made.get("value") or {}).get("made") or "folder:1"
+    s.page("tree.move", {"to": kept, "group": "g", "items": ["c1"]})
+    s.page("tree.regroup", {"items": ["c1"], "to": other, "plan": True})
+    s.page("tree.regroup", {"items": ["c1"], "to": other})
+    home = s.d.get("/api/home")
+    s.saw("c1's group, and where it is filed",
+          [[g["name"] for g in home["gatherers"] if any(a["channel"] == "c1" for a in g["agents"])],
+           (home.get("items") or {}).get("c1") == kept])
+    s.page("tree.regroup", {"items": ["nope"], "to": other}, label="in no group")
+    s.page("tree.set_group", {"node": kept, "group": "g", "move": True, "plan": True})
+    s.page("tree.set_group", {"node": kept, "group": "g", "move": True})
+    home = s.d.get("/api/home")
+    s.saw("c1's group again, and where it is filed",
+          [[g["name"] for g in home["gatherers"] if any(a["channel"] == "c1" for a in g["agents"])],
+           (home.get("items") or {}).get("c1") == kept])
+
+
+def scenario_group_settings_by_name(s):
+    """(Step 35) `galaxia groups` (/api/groups/manage): set a folder's group setting by path (said first, --dry-run;
+    unset), with `move`; an actor put in another group by name, staying where it is filed; an app window by no id;
+    mistakes."""
+    made = s.page("tree.make", {"name": "Named", "parent": "group:g"})
+    named = (made.get("value") or {}).get("made") or "folder:1"
+    s.page("tree.move", {"to": named, "group": "g", "items": ["c2"]})
+    s.page("tree.make", {"name": "Lab B", "kind": "group"})
+    s.http("POST", "/api/groups/manage", {"op": "group", "path": "g/Named", "group": "Lab B", "dry_run": True})
+    s.http("POST", "/api/groups/manage", {"op": "group", "path": "g/Named", "group": "Lab B"})
+    s.http("POST", "/api/groups/manage", {"op": "group", "path": "g/Named", "group": ""})
+    s.http("POST", "/api/groups/manage", {"op": "group", "path": "g/Named", "group": "alone", "dry_run": True})
+    s.http("POST", "/api/groups/manage", {"op": "actor", "actor": "c2", "to": "Lab B", "dry_run": True})
+    s.http("POST", "/api/groups/manage", {"op": "actor", "actor": "c2", "to": "Lab B"})
+    home = s.d.get("/api/home")
+    s.saw("c2's group, and where it is filed",
+          [[g["name"] for g in home["gatherers"] if any(a["channel"] == "c2" for a in g["agents"])],
+           (home.get("items") or {}).get("c2") == named])
+    s.http("POST", "/api/groups/manage", {"op": "actor", "actor": "c2", "to": "Lab B"}, label="there already")
+    s.http("POST", "/api/groups/manage", {"op": "app", "app": "zzzz", "to": "Lab B"}, label="no such app window")
+    s.http("POST", "/api/groups/manage", {"op": "group", "path": "g/Nowhere", "group": "Lab B"}, label="no folder")
+    s.http("POST", "/api/groups/manage", {"op": "actor", "actor": "c2", "to": "nope"}, label="no group")

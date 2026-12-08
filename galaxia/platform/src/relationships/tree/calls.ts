@@ -27,10 +27,16 @@
 //     tree.remove {node}                      a folder gone, what was in it moved up
 //     tree.close, tree.reopen {node}          a folder's actors closed and it marked closed; open again
 //     tree.hide {node, choice}                a node kept "hidden" or "shown" ("": as its activity has it)
-//     tree.set_group {node, group}            (step 35) a folder's or a group's GROUP SETTING: the group what starts in
+//     tree.set_group {node, group, move?, plan?}
+//                                             (step 35) a folder's or a group's GROUP SETTING: the group what starts in
 //                                             it from now on gets -- a group's name, "self:" (on its own), or none
-//                                             (unset: a folder's, its parent's; a group's, its own) -> set. What is in
-//                                             it already stays in its group
+//                                             (unset: a folder's, its parent's; a group's, its own) -> set. `move`: what
+//                                             is under it now in the group it gave before moved to the one it gives
+//                                             now, each kept where it is filed (`plan`: what that would move, nothing
+//                                             set); else what is in it stays in its group
+//     tree.regroup {items, to, plan?}         (step 35) actors and app windows put in group `to` ("self:": each actor
+//                                             on its own) -- the agent layer's move -- each kept where it is filed ->
+//                                             regrouped; `plan`: what it would move, to ask first
 //
 // Each is the reader's own (the page's, the Sidebar's, the Launcher's, Groups': never an agent's), so what it does to
 // an actor or a group's folder is marked touched as it is done (marks/touched.ts, step 26): a folder renamed or moved,
@@ -75,6 +81,15 @@ export type TreeDeps = {
   groupNames: () => Promise<string[]>;
   /** (step 35) node `node`'s group setting kept as `group` (null: unset) */
   keepGroup: (node: string, group: string | null) => void;
+  /** (step 35) the group each of `items` is in now (an actor's, the agent layer's; an app window's, its instance's);
+   * one not known: none */
+  groupsOf: (items: readonly string[]) => Promise<Map<string, string>>;
+  /** (step 35) the actors and app windows ("app:<id>") of group `group` */
+  membersOf: (group: string) => Promise<string[]>;
+  /** (step 35) the home's start group, the list's top's ([start] group) */
+  startGroup: () => Promise<string>;
+  /** (step 35) each item put back under the node it was under, each task back where it was */
+  refile: (items: ReadonlyMap<string, string>, tasks: ReadonlyMap<string, string | null>) => void;
 };
 
 /** A node named in a call: its id; null for the list's top. Mistake for what names none. */
@@ -374,7 +389,50 @@ export class TreeCalls {
     const group: string | null = given === "" || given === own ? null : given;
     if (group !== null && group !== ALONE && group.startsWith(ALONE))
       throw new Mistake(`${quoted(group)}: a group's name, or "${ALONE}" for on its own`);
-    const got = await this.d.folders.made(async () => {
+    if (a.move) {
+      // what is under it now in the group it gives now, to go to the one it gives once set
+      const s = this.d.nodes();
+      const top = await this.d.startGroup();
+      const was = s.startGroup(node, top);
+      const after = group ?? (own !== null ? own : s.startGroup(s.nodes.get(node)?.parent ?? null, top));
+      const inside = await this.under(s, node);
+      const groups = await this.d.groupsOf(inside);
+      const moving =
+        after === was
+          ? []
+          : inside.filter((i) => groups.get(i) === was && !(after === ALONE && i.startsWith(APP_ITEM)));
+      if (a.plan) return moving.length ? this.regroupItems(moving, after, true) : { plans: [] };
+      const got = await this.setting(node, kind, own, group);
+      if (moving.length) await this.regroupItems(moving, after, false);
+      return this.answer({ ...got, moved: moving });
+    }
+    return this.answer(await this.setting(node, kind, own, group));
+  }
+
+  /** The items under node `node`, at any depth: in it, in its folders, in their tasks; a group's, those at its top too
+   * (no row). */
+  private async under(s: Snapshot, node: string): Promise<string[]> {
+    const nodes = new Set([node]);
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const n of s.nodes.values())
+        if (n.parent && nodes.has(n.parent) && !nodes.has(n.id) && n.kind !== "group") {
+          nodes.add(n.id);
+          grew = true;
+        }
+    }
+    const out = [...s.items.values()].filter((i) => nodes.has(i.node)).map((i) => i.item);
+    if (kindOf(node) === "group") {
+      // a group's own folder: its items with no row too (at its top)
+      const name = groupNamed(node) as string;
+      return [...new Set([...out, ...(await this.d.membersOf(name)).filter((i) => !s.items.has(i))])];
+    }
+    return out;
+  }
+
+  /** The setting kept (setGroup's checks of the names first), every open page's list rung -> {set}. */
+  private async setting(node: string, kind: string, own: string | null, group: string | null): Promise<Row> {
+    return this.d.folders.made(async () => {
       const names = await this.d.groupNames();
       if (kind === "folder" && !this.d.nodes().nodes.has(node)) throw new FolderError(`no folder ${quoted(node)}`);
       if (own !== null && !names.includes(own)) throw new FolderError(`no group ${quoted(own)}`);
@@ -383,7 +441,66 @@ export class TreeCalls {
       this.d.keepGroup(node, group);
       return { set: { node, group } };
     }, false);
-    return this.answer(got);
+  }
+
+  /** (step 35) {items, to, plan?}: actors (channels) and app windows ("app:<id>") put in group `to` -- the agent
+   * layer's move from the group each is in, each kept where it is filed (a task moving whole: where it was) -- or, `to`
+   * "self:", each actor on its own, where it is. `plan`: what it would do, for the page to ask first -> {plans: [each
+   * group's: {from, actors, ...}]}. Else -> {regrouped: {to, actors, apps}} and the tree. Mistake: no items, an item
+   * no group holds, an app to be on its own. */
+  async regroup(a: Row): Promise<Row> {
+    const items = listOf(a.items, "which items? `items`");
+    const to = textOf(a.to).trim();
+    if (!items.length) throw new Mistake("regroup what? `items`");
+    if (!to) throw new Mistake("into which group? `to`");
+    return this.regroupItems(items, to, !!a.plan);
+  }
+
+  private async regroupItems(items: readonly string[], to: string, plan: boolean): Promise<Row> {
+    if (to.startsWith(ALONE) && to !== ALONE) throw new Mistake(`${quoted(to)}: a group's name, or "${ALONE}"`);
+    if (to === ALONE && items.some((i) => i.startsWith(APP_ITEM)))
+      throw new Mistake("an app window is not on its own: name a group for it");
+    const groups = await this.d.groupsOf(items);
+    const unknown = items.filter((i) => !groups.has(i));
+    if (unknown.length) throw new Mistake(`in no group: ${unknown.map((u) => quoted(u)).join(", ")}`);
+    const from = new Map<string, string[]>();
+    for (const i of items) {
+      const g = groups.get(i) as string;
+      if (g === to) continue; // in it already
+      from.set(g, [...(from.get(g) ?? []), i]);
+    }
+    const sources = [...from.entries()].sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0));
+    if (plan) {
+      const plans: Row[] = [];
+      for (const [g, its] of sources)
+        plans.push(
+          to === ALONE
+            ? { from: g, to: ALONE, actors: its }
+            : { from: g, ...(await this.d.folders.groupChange({ gatherer: g, to, do: "plan", channels: its })) },
+        );
+      return { plans };
+    }
+    const s = this.d.nodes();
+    const where = new Map<string, string>();
+    const tasks = new Map<string, string | null>();
+    for (const i of items) {
+      const n = s.items.get(i)?.node;
+      if (!n) continue;
+      where.set(i, n);
+      if (kindOf(n) === "task") tasks.set(n, s.nodes.get(n)?.parent ?? null);
+    }
+    const actors: string[] = [];
+    const apps: string[] = [];
+    for (const [g, its] of sources) {
+      if (to === ALONE) {
+        for (const c of its) await this.d.folders.groupChange({ gatherer: g, do: "alone", channel: c, here: true });
+      } else await this.d.folders.groupChange({ gatherer: g, to, do: "move", channels: its });
+      for (const i of its) (i.startsWith(APP_ITEM) ? apps : actors).push(i);
+    }
+    if (to !== ALONE && (actors.length || apps.length))
+      await this.d.folders.made(async () => this.d.refile(where, tasks), false);
+    this.d.touch?.(to === ALONE ? null : to, actors);
+    return this.answer({ regrouped: { to, actors, apps } });
   }
 
   /** The calls, by name, as the gate is given them. */
@@ -401,6 +518,7 @@ export class TreeCalls {
       "tree.reopen": (a) => this.shut(a, "reopen"),
       "tree.hide": (a) => this.hide(a),
       "tree.set_group": (a) => this.setGroup(a),
+      "tree.regroup": (a) => this.regroup(a),
     };
   }
 }

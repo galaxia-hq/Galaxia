@@ -609,8 +609,10 @@ export interface SystemTree {
   reopen(node: string): Promise<JSONObject>;
   /** node `node` (a group, or the node a coordinator agent is over: a folder, "all") kept "hidden" or "shown" in the list ("": as its activity has it) -> what the change answered, with the list's tree after it: {folders, gatherer_folders, places, tasks, titles, hiding, now} (capability `organize`) */
   hide(node: string, choice: string): Promise<JSONObject>;
-  /** (step 35) folder or group `node`'s group setting: the group what starts in it from now on gets -- a group's name, "self:" (on its own), or none (unset: a folder's, its parent's; a group's, its own; the list's top's, [start] group) -- kept; nothing in it moves -> {set: {node, group}}, with the list's tree after it: {nodes, items, now} (capability `organize`) */
-  setGroup(node: string, options?: { group?: string }): Promise<JSONObject>;
+  /** (step 35) folder or group `node`'s group setting: the group what starts in it from now on gets -- a group's name, "self:" (on its own), or none (unset: a folder's, its parent's; a group's, its own; the list's top's, [start] group) -- kept -> {set: {node, group}}, with the list's tree after it: {nodes, items, now}. `move`: what is under it now in the group it gave before moved to the one it gives now, each kept where it is filed (`moved`: those items); with `plan`, what that would move, nothing set: {plans} (capability `organize`) */
+  setGroup(node: string, options?: { group?: string; move?: boolean; plan?: boolean }): Promise<JSONObject>;
+  /** (step 35) actors (channels) and app windows ("app:<id>") put in group `to` -- the agent layer's move from the group each is in, each kept where it is filed -- or, `to` "self:", each actor on its own where it is -> {regrouped: {to, actors, apps}}, with the list's tree after it: {nodes, items, now}. `plan`: what it would do, to ask first: {plans: [{from, actors, ...}]} (capability `organize`) */
+  regroup(items: unknown[], to: string, options?: { plan?: boolean }): Promise<JSONObject>;
 }
 
 /** The system tier's calls (`system.at(here)`), Galaxia's own apps' alone: `update.*`. */

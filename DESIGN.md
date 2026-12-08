@@ -13398,6 +13398,24 @@ sessions.py): on a home with no group at all, its start group made (sessions' `n
 `make_log`: the runtime imports no part of the context side), so an actor or an app on its own runs at once; none where the home has a group, or where `[start] group`
 is ".".
 
+**Phase 2a, as built** (the platform and the commands; the list's drawing is 2b's). A group changed apart from where
+things are filed: the system tier's `tree.regroup {items, to, plan?}` -- actors and app windows into group `to` from
+the group each is in (the agent layer's home read; an app window's, its instance's), the agent layer's `move` for each
+source group, then each put back under the node it was filed under and each task where it was (Kept's `refile`: the
+agent layer's move files what it moves at its group's top); `to` "self:", each actor on its own where it is (`alone`'s
+`here`); `plan`, each source group's plan. `tree.set_group`'s `move`: what is under the node now -- its folders, their
+tasks, a group's own folder's top too -- in the group it gave before is regrouped to the one it gives after, each where
+it is (`plan`: those plans, nothing set). An item filed under another group's folder stays there: the platform's
+records already place an item by its node, so a coordinator agent over the folder is over it (walk.ts); the list's
+drawing of it is 2b's. tree.move, merge, make_group and alone are unchanged here: Manage groups and `galaxia groups`
+still use them. `galaxia groups` (commands/groups.ts) gains `set <path> <group>|alone|unset [--move]` (op "group"),
+`actor <id> <group>` and `app <instance id> <group>` -- each said first (who leaves which group for which, staying
+where it is filed, and that its context is rebuilt at the next call), `--dry-run` only said -- and the coordinator
+guide names them. Checked: the platform's tests (folder_groups.test.ts: a regroup kept in its folder, its plan, its
+mistakes; set_group's move, a member of another group left), `galaxia groups`' parsing (test_platform_groups), and
+conformance against the real agent layer (places' regrouped_where_it_is, group_settings_by_name: an actor regrouped
+stays filed in the other group's folder).
+
 ## Browser tests in parallel
 
 Until 2026-12-03 the page's browser tests (`frontend/compositor/e2e/`, ~360 per engine) ran one at a time: one

@@ -1,0 +1,185 @@
+// Step 35: a folder's or a group's GROUP SETTING (galaxia.db version 3, nodes.ts's `grp`; tree.set_group) and a group
+// changed apart from where things are filed (tree.regroup, set_group's `move`): the column added to a version 2 file,
+// the file copied first, a setting read down the tree (`startGroup`), set and unset and refused; the agent layer's move
+// made, each item put back where it was filed.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { describe, it } from "node:test";
+import { DatabaseSync } from "node:sqlite";
+import { backupOf, type Store, version } from "../src/shared/store.ts";
+import { platform, type Row } from "./relationships_home.ts";
+
+/** (step 35) A galaxia.db as version 2 left it: the tree's nodes with no group settings -- a folder in g, one in it,
+ * one of groups at the top, g titled, h placed in that folder of groups. */
+function versionTwo(file: string): void {
+  const db = new DatabaseSync(file);
+  db.exec(`CREATE TABLE nodes (id TEXT PRIMARY KEY, kind TEXT NOT NULL, parent TEXT, name TEXT NOT NULL DEFAULT '',
+    hidden TEXT, closed TEXT, at TEXT NOT NULL, changed REAL)`);
+  db.exec("CREATE TABLE items (item TEXT PRIMARY KEY, node TEXT NOT NULL, at TEXT NOT NULL)");
+  db.exec("CREATE TABLE node_numbers (kind TEXT PRIMARY KEY, last INTEGER NOT NULL)");
+  const put = db.prepare("INSERT INTO nodes (id, kind, parent, name, at) VALUES (?, ?, ?, ?, 't0')");
+  put.run("folder:1", "folder", "group:g", "Paper");
+  put.run("folder:2", "folder", "folder:1", "Figs");
+  put.run("folder:3", "folder", null, "Shelf");
+  put.run("group:g", "group", null, "Lab");
+  put.run("group:h", "group", "folder:3", "");
+  db.prepare("INSERT INTO items (item, node, at) VALUES ('c1', 'folder:2', 't0')").run();
+  db.prepare("INSERT INTO node_numbers (kind, last) VALUES ('folder', 3)").run();
+  db.exec("PRAGMA user_version = 2");
+  db.close();
+}
+
+describe("folders' group settings (step 35)", () => {
+  it("adds the column at version 3, the file copied first, every node as it was and unset", () => {
+    const { places, store } = platform({ before: versionTwo });
+    store.upgrade();
+    assert.equal(
+      store.reading((db) => version(db as DatabaseSync)),
+      3,
+    );
+    const backup = backupOf(store.file, 2);
+    const kept = new DatabaseSync(backup, { readOnly: true });
+    assert.equal(version(kept), 2, "the copy as the file was");
+    assert.equal((kept.prepare("SELECT count(*) AS n FROM nodes").get() as { n: number }).n, 5);
+    kept.close();
+    const s = places.kept.nodes.read();
+    assert.deepEqual(
+      [...s.nodes.values()].map((n) => [n.id, n.parent, n.name, n.grp]),
+      [
+        ["folder:1", "group:g", "Paper", null],
+        ["folder:2", "folder:1", "Figs", null],
+        ["folder:3", null, "Shelf", null],
+        ["group:g", null, "Lab", null],
+        ["group:h", "folder:3", "", null],
+      ],
+    );
+    assert.deepEqual(places.inGroups.stored().g.filed, { c1: 2 }, "the old shapes read as before");
+    const at = fs.statSync(backup).mtimeMs;
+    store.upgrade(); // again: nothing
+    assert.equal(fs.statSync(backup).mtimeMs, at, "not copied again");
+    // what starts where, none set: a group's folders its own, a folder of groups and the top the top's
+    assert.deepEqual(
+      ["folder:2", "folder:1", "group:g", "group:h", "folder:3", null].map((n) => s.startGroup(n, "default")),
+      ["g", "g", "g", "h", "default", "default"],
+    );
+  });
+
+  it("is set on a folder or a group by tree.set_group, unset by none, and read down the tree", async () => {
+    const { places } = platform();
+    const t = places.treeCalls;
+    type Node = { id: string; group?: string | null };
+    type Got = { nodes: Node[]; set?: Row };
+    const paper = (await t.make({ name: "Paper", parent: "group:g" })).made as string;
+    const figs = (await t.make({ name: "Figs", parent: paper })).made as string;
+    let got = (await t.setGroup({ node: paper, group: "h" })) as Got;
+    assert.deepEqual(got.set, { node: paper, group: "h" });
+    assert.equal(got.nodes.find((n) => n.id === paper)?.group, "h");
+    let s = places.kept.nodes.read();
+    assert.deepEqual(
+      [figs, paper, "group:g", null].map((n) => s.startGroup(n, "default")),
+      ["h", "h", "g", "default"],
+      "a new folder in it unset: its parent's",
+    );
+    await t.setGroup({ node: figs, group: "self:" });
+    s = places.kept.nodes.read();
+    assert.deepEqual([s.startGroup(figs, "x"), s.startGroup(paper, "x")], ["self:", "h"]);
+    got = (await t.setGroup({ node: paper, group: "" })) as Got;
+    assert.equal(got.nodes.find((n) => n.id === paper)?.group, undefined, "unset: none said");
+    assert.equal(places.kept.nodes.read().startGroup(paper, "x"), "g", "unset: its group's again");
+    got = (await t.setGroup({ node: "group:g", group: "h" })) as Got;
+    assert.equal(got.nodes.find((n) => n.id === "group:g")?.group, "h", "a group's own folder may start in another");
+    got = (await t.setGroup({ node: "group:g", group: "g" })) as Got; // its own name: unset
+    assert.equal(
+      got.nodes.find((n) => n.id === "group:g"),
+      undefined,
+      "a group with nothing else to keep: no row of its own",
+    );
+    await assert.rejects(t.setGroup({ node: paper, group: "nope" }), /no group "nope"/);
+    await assert.rejects(t.setGroup({ node: "group:zz", group: "g" }), /no group "zz"/);
+    await assert.rejects(t.setGroup({ node: "folder:999", group: "g" }), /no folder/);
+    await assert.rejects(t.setGroup({ node: "group:self:c9", group: "g" }), /on its own has no group setting/);
+    await assert.rejects(t.setGroup({ node: "all", group: "g" }), /which node/);
+    await assert.rejects(t.setGroup({ node: paper, group: "self:x" }), /a group's name, or "self:"/);
+  });
+});
+
+describe("a group changed apart from where things are filed (step 35)", () => {
+  /** relationships/ over a fake agent layer whose move tells the platform as the real one does (the store's
+   * moveActors), its sessions in the groups `rows` says. */
+  function moving(rows: Row[]) {
+    const moved: Row[] = [];
+    let store: Store | null = null;
+    const got = platform({
+      rows,
+      answer: (op, args) => {
+        if (op === "start_options") return { start_group: "default" };
+        if (op === "home_agents")
+          return {
+            gatherers: ["g", "h"].map((name) => ({
+              name,
+              agents: rows.filter((x) => x.gatherer === name).map((x) => ({ channel: x.session_id })),
+            })),
+          };
+        if (op === "move_plan") return { actors: args.agents, from: args.source, to: args.group };
+        if (op !== "move") return undefined;
+        moved.push(args);
+        const agents = (args.agents as string[]).map(String);
+        const s = store as Store | null;
+        s?.told((db) => s.moveActors(db, String(args.source), String(args.group), agents));
+        return {
+          actors: agents.filter((a) => !a.startsWith("app:")),
+          apps: agents.filter((a) => a.startsWith("app:")).map((a) => a.slice(4)),
+          from: args.source,
+          to: args.group,
+        };
+      },
+    });
+    store = got.store;
+    return { ...got, moved };
+  }
+  const rows = [
+    { session_id: "c1", gatherer: "g" },
+    { session_id: "c2", gatherer: "g" },
+    { session_id: "c3", gatherer: "h" },
+  ];
+
+  it("tree.regroup moves to another group and keeps each where it is filed; plans first", async () => {
+    const { places, moved } = moving(rows);
+    const t = places.treeCalls;
+    const paper = (await t.make({ name: "Paper", parent: "group:g" })).made as string;
+    await t.move({ to: paper, group: "g", items: ["c1", "c2"] });
+    assert.deepEqual(await t.regroup({ items: ["c1"], to: "h", plan: true }), {
+      plans: [{ from: "g", actors: ["c1"], to: "h", folder: null }],
+    });
+    assert.deepEqual(moved, [], "a plan moves nothing");
+    const got = (await t.regroup({ items: ["c1"], to: "h" })) as Row & { items: Record<string, string> };
+    assert.deepEqual(got.regrouped, { to: "h", actors: ["c1"], apps: [] });
+    assert.deepEqual(moved, [{ agents: ["c1"], group: "h", source: "g" }]);
+    assert.deepEqual(got.items, { c1: paper, c2: paper }, "still in Paper, though the agent layer filed it at h's top");
+    assert.deepEqual((await t.regroup({ items: ["c3"], to: "h" })).regrouped, { to: "h", actors: [], apps: [] });
+    await assert.rejects(t.regroup({ items: [], to: "h" }), /regroup what/);
+    await assert.rejects(t.regroup({ items: ["zz"], to: "h" }), /in no group: "zz"/);
+    await assert.rejects(t.regroup({ items: ["app:x"], to: "self:" }), /not on its own/);
+    await assert.rejects(t.regroup({ items: ["c1"], to: "self:x" }), /a group's name, or "self:"/);
+  });
+
+  it("tree.set_group's move: what is under it in the group it gave, to the one it gives, each where it is", async () => {
+    const { places, moved } = moving(rows);
+    const t = places.treeCalls;
+    const paper = (await t.make({ name: "Paper", parent: "group:g" })).made as string;
+    const figs = (await t.make({ name: "Figs", parent: paper })).made as string;
+    await t.move({ to: figs, group: "g", items: ["c2"] });
+    places.kept.nodes.change((w) => w.putItem("c3", paper)); // (one of h's filed in it: stays in h)
+    type Got = Row & { nodes: { id: string; group?: string }[]; items: Record<string, string> };
+    const plan = await t.setGroup({ node: paper, group: "h", move: true, plan: true });
+    assert.deepEqual(plan, { plans: [{ from: "g", actors: ["c2"], to: "h", folder: null }] });
+    assert.equal(places.kept.nodes.read().nodes.get(paper)?.grp, null, "a plan sets nothing");
+    const got = (await t.setGroup({ node: paper, group: "h", move: true })) as Got;
+    assert.deepEqual([got.set, got.moved], [{ node: paper, group: "h" }, ["c2"]]);
+    assert.deepEqual(moved, [{ agents: ["c2"], group: "h", source: "g" }]);
+    assert.deepEqual(got.items, { c2: figs, c3: paper }, "each where it was filed");
+    assert.equal(got.nodes.find((n) => n.id === paper)?.group, "h");
+    const again = (await t.setGroup({ node: paper, group: "h", move: true })) as Got;
+    assert.deepEqual(again.moved, [], "it gives h already: nothing to move");
+  });
+});

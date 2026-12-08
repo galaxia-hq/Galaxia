@@ -58,6 +58,7 @@ import { Answers as InstanceAnswers } from "./access/windows.ts";
 import { TaskLinks } from "./access/task_links.ts";
 import { appItem, appOf, Tasks } from "./tasks.ts";
 import { CoordinatorOver, Titles } from "./titles.ts";
+import { groupDeps } from "./tree/group_deps.ts";
 
 export const PART = "relationships";
 
@@ -186,7 +187,7 @@ export class Relationships implements Offered {
       tree: async () => ({ ...this.listTree(), now: this.now() }),
       touch: (group, items) => this.marks.touch(group, items),
       groupNames: () => this.agents.groupNames(),
-      keepGroup: (node, group) => this.kept.nodes.setGroup(node, group),
+      ...groupDeps(this, o.agents), // (step 35)
     });
     this.actors = new ActorCalls({
       agents: this.agents,
@@ -211,6 +212,7 @@ export class Relationships implements Offered {
       whole: this.whole,
       ring,
       ownAgentOf: (agent) => this.own.of(agent),
+      ...{ tree: this.treeCalls, appGroups: () => this.instances.groups() }, // (step 35)
     });
     this.application = new Application({
       store: o.store,

@@ -116,6 +116,29 @@ export class Kept {
     return isoUtc(this.now());
   }
 
+  /** (step 35) Node `node`'s group setting kept as `group` -- a group's name, ALONE; null: unset (a group's row kept for
+   * nothing else then gone). */
+  setGroup(node: string, group: string | null): void {
+    this.nodes.change((w) => {
+      w.put(node, { grp: group });
+      if (group === null) w.prune(node);
+    });
+  }
+
+  /** (step 35) Each of `items` put back under the node it was under (a folder or task still there; a group's top), and
+   * each task back under the node it was (`tasks`): after the agent layer moved them to another group, which files them
+   * at its top -- a group changed apart from where things are filed. */
+  refile(items: ReadonlyMap<string, string>, tasks: ReadonlyMap<string, string | null>): void {
+    this.nodes.change((w) => {
+      for (const [task, parent] of tasks) if (w.row(task) && parent !== null) w.moveTask(task, parent);
+      for (const [item, node] of items) {
+        const k = kindOf(node);
+        if (k === "group" || ((k === "folder" || k === "task") && w.row(node))) w.putItem(item, node);
+      }
+      w.tidyTasks();
+    });
+  }
+
   /** Within it, the records read once (`records`): what one read of the home asks of them -- the folders, the
    * places, when each group's changed -- all from the same read. */
   oneRead<T>(fn: () => T): T {

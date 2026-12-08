@@ -306,7 +306,13 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
   "tree.close": { where: "both", params: ["node"], capability: "organize", stream: false },
   "tree.reopen": { where: "both", params: ["node"], capability: "organize", stream: false },
   "tree.hide": { where: "both", params: ["node", "choice"], capability: "organize", stream: false },
-  "tree.set_group": { where: "both", params: ["node", "group?"], capability: "organize", stream: false },
+  "tree.set_group": {
+    where: "both",
+    params: ["node", "group?", "move?", "plan?"],
+    capability: "organize",
+    stream: false,
+  },
+  "tree.regroup": { where: "both", params: ["items", "to", "plan?"], capability: "organize", stream: false },
   "apps.open": {
     where: "both",
     params: ["app", "group", "folder?", "args?", "channel?", "reuse?", "machine?", "alone?"],
@@ -1263,7 +1269,14 @@ export const TYPED: Readonly<{
     },
     "tree.set_group": {
       where: "both",
-      params: { node: "string", "group?": "string" },
+      params: { node: "string", "group?": "string", "move?": "boolean", "plan?": "boolean" },
+      returns: "object",
+      capability: "organize",
+      stream: false,
+    },
+    "tree.regroup": {
+      where: "both",
+      params: { items: "array", to: "string", "plan?": "boolean" },
       returns: "object",
       capability: "organize",
       stream: false,

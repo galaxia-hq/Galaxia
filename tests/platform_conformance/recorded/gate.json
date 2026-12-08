@@ -660,6 +660,10 @@
      "invalid",
      "tree.move: to is required"
     ],
+    "tree.regroup": [
+     "invalid",
+     "tree.regroup: items is required"
+    ],
     "tree.remove": [
      "invalid",
      "tree.remove: node is required"

@@ -483,15 +483,6 @@ export class Nodes {
     return this.store.transaction(OWNER, [...TABLES, ...more], (db) => fn(new Writer(db, this.nowIso())));
   }
 
-  /** (step 35) Node `node`'s group setting kept as `group` -- a group's name, ALONE; null: unset (a group's row kept for
-   * nothing else then gone). */
-  setGroup(node: string, group: string | null): void {
-    this.change((w) => {
-      w.put(node, { grp: group });
-      if (group === null) w.prune(node);
-    });
-  }
-
   /** Actors `actors` moved to group `to` by the agent layer (module doc). */
   private moved(w: Writer, to: string, actors: readonly string[]): void {
     const moving = new Set(actors);

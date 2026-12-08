@@ -8,14 +8,22 @@ the user asks it to.
     galaxia groups show <group>                      one group: its folders, its actors, what is inside it
     galaxia groups folder <path> own|parent          the folder given a group of its own where it is (own), or a group
                                                 inside another group's folder made part of that group again (parent)
-    galaxia groups actor <actor> alone|folder        the actor on its own, staying in its folder (alone), or back in its
-                                                folder's group (folder)
+    galaxia groups actor <actor> alone|folder|<group>
+                                                the actor on its own, staying in its folder (alone), back in its
+                                                folder's group (folder), or in that group, staying where it is filed
+    galaxia groups app <id> <group>                  an app window (its instance's id, four characters at least) in that
+                                                group, staying where it is filed
+    galaxia groups set <path> <group>|alone|unset [--move]
+                                                the folder's group setting: the group what starts in it gets (unset: its
+                                                parent's; a group's own folder, its own); --move: what is in it now in
+                                                the group it gave moved to that one too, each where it is
     galaxia groups merge <group> <into> [--folder <path>] [--keep]
                                                 the group made a folder of <into> (in its folder <path>), its actors
                                                 joining; --keep: put there keeping its own group, a group inside it
     galaxia groups rename <group> <title>            its title: no one's context changes
 
-A folder has its parent's group or its own; an actor has its folder's group or is on its own. Each change says first who
+A folder's group setting is what starts in it gets (unset: its parent's); an actor or an app window is in its own group,
+wherever it is filed, and moves to another only when asked (`actor`, `app`, `set --move`). Each change says first who
 starts and stops sharing context with whom, then is made; `--dry-run` only says it. A path is a group's name or title,
 then its folders' names, joined by "/" (`making_ag/Work/Figures`); a group inside a folder is named in a path as a folder
 is. An actor is named by its id (four characters at least) or its name. `--json` prints the answer as JSON. Standard
@@ -39,9 +47,18 @@ def parser() -> argparse.ArgumentParser:
     folder = sub.add_parser("folder", help="a folder given a group of its own (own), or back in its parent's (parent)")
     folder.add_argument("path", help="the folder's path, from its group's name (`making_ag/Work/Figures`)")
     folder.add_argument("to", choices=("own", "parent"))
-    actor = sub.add_parser("actor", help="an actor on its own (alone), or back in its folder's group (folder)")
+    actor = sub.add_parser("actor", help="an actor on its own (alone), back in its folder's group (folder), or in a "
+                                          "group, staying where it is filed")
     actor.add_argument("actor", help="its id (or its first characters) or its name")
-    actor.add_argument("to", choices=("alone", "folder"))
+    actor.add_argument("to", help="alone, folder, or a group's name or title")
+    app = sub.add_parser("app", help="an app window in a group, staying where it is filed")
+    app.add_argument("app", help="its instance's id (four characters at least)")
+    app.add_argument("to", help="a group's name or title")
+    setting = sub.add_parser("set", help="a folder's group setting: the group what starts in it gets")
+    setting.add_argument("path", help="the folder's path, from its group's name (`making_ag/Work/Figures`)")
+    setting.add_argument("group", help="a group's name or title, alone (on its own), or unset (its parent's)")
+    setting.add_argument("--move", action="store_true",
+                         help="also move what is in it now in the group it gave, each staying where it is filed")
     merge = sub.add_parser("merge", help="a group made a folder of another (or, --keep, a group inside its folder)")
     merge.add_argument("group")
     merge.add_argument("into", help="the group it goes into")
@@ -50,7 +67,7 @@ def parser() -> argparse.ArgumentParser:
     rename = sub.add_parser("rename", help="a group's title")
     rename.add_argument("group")
     rename.add_argument("title")
-    for change in (folder, actor, merge, rename):          # after the command too: `galaxia groups folder P own --dry-run`
+    for change in (folder, actor, app, setting, merge, rename):          # after the command too: `galaxia groups folder P own --dry-run`
         change.add_argument("--dry-run", action="store_true", default=argparse.SUPPRESS,
                             help="say what it would do, and change nothing")
     return ap
@@ -59,11 +76,13 @@ def parser() -> argparse.ArgumentParser:
 def main(argv: List[str]) -> int:
     opts = parser().parse_args(argv)
     op = opts.op or "list"
-    body = {"op": op, "dry_run": bool(opts.dry_run)}
-    for k in ("group", "path", "to", "actor", "into", "folder", "keep", "title"):
+    body = {"op": "group" if op == "set" else op, "dry_run": bool(opts.dry_run)}
+    for k in ("group", "path", "to", "actor", "app", "into", "folder", "keep", "title", "move"):
         v = getattr(opts, k, None)
         if v not in (None, False):
             body[k] = v
+    if op == "set" and body.get("group") == "unset":
+        body["group"] = ""
     try:
         url = actors.platform_url()
         if not url:
