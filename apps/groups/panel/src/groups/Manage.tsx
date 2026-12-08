@@ -2,9 +2,9 @@
 // focus kept in the one on top while it is open, a press outside closing it, Esc closing the one on top -- Esc while a
 // name is typed closes that box, not the panel; while a change is under way, nothing closes. Every Esc Groups takes is
 // its own (prevented): what is left of it, none, goes on to the page. Manage groups (model/rows.ts's rows; step 35: the
-// groups alone, no tree): each group, its counts, where its folder sits, Rename and "Merge into…"; a new group made at
-// its head. The question: the group removed, who joins whom, who rebuilds its context, where its folder goes; Cancel,
-// and the button that does it. What each does is ask.ts's.
+// groups alone, no tree): each group, its counts, Rename and "Merge into…"; a new group made at its head. The question:
+// the group removed, who joins whom, who rebuilds its context, that nothing moves in the list; Cancel, and the button
+// that does it. What each does is ask.ts's.
 import * as D from "@radix-ui/react-dialog";
 import { StrokeIcon } from "@galaxia/ui/Icon";
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
@@ -213,8 +213,8 @@ function Manage({ rows, naming }: { rows: MgRow[]; naming: S.Naming | null }) {
   );
 }
 
-/** A group's row: its name -- its box while renamed -- how many actors and apps it has, where its folder sits, hidden or
- * not; Rename, and "Merge into…" the other groups. */
+/** A group's row: its name -- its box while renamed -- how many actors and apps it has; Rename, and "Merge into…" the
+ * other groups. */
 function GroupRow({ r, naming, groups }: { r: MgGroupRow; naming: S.Naming | null; groups: Gatherer[] }) {
   const others = groups.filter((g) => g !== r.g);
   return (
@@ -223,8 +223,6 @@ function GroupRow({ r, naming, groups }: { r: MgGroupRow; naming: S.Naming | nul
         <Icon name="group" size={14} />
         {r.renaming && naming ? <NamingBox key={naming.n} value={naming.value} renaming /> : <b>{r.title}</b>}
         <span className="mg-n">{r.says}</span>
-        {r.where ? <span className="mg-where">in {r.where}</span> : null}
-        {r.hidden ? <span className="mg-where">hidden in the list</span> : null}
       </span>
       <button
         type="button"
@@ -250,7 +248,7 @@ function GroupRow({ r, naming, groups }: { r: MgGroupRow; naming: S.Naming | nul
         <option value="">Merge into…</option>
         {others.map((g) => (
           <option key={g.name} value={g.name}>
-            {H.titleOf(CTX, g)}
+            {H.titleOf(g)}
           </option>
         ))}
       </select>

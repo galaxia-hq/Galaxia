@@ -1,7 +1,7 @@
 // THE HOVER CARD an actor shows while hovered, in the rail or the list (or in focus from the keys): its avatar and name,
 // its gatherer and harness, its directory, its status, when it last did something and its size, what it was last asked
-// (under its name, if it has one), its recap, what runs in the background -- a task's, an app's, a folder's
-// and a gatherer's too (Card.tsx draws it). A popup of the Sidebar's own (card-popup.ts: the frame is only as wide as
+// (under its name, if it has one), its recap, what runs in the background -- a task's, an app's and a folder's too
+// (Card.tsx draws it). A popup of the Sidebar's own (card-popup.ts: the frame is only as wide as
 // the list's column), beside the rail or the list, level with the actor. It waits a moment the first time
 // (HOVER_WAIT), then follows the pointer from actor to actor at once; none over an actor's own buttons, which say what
 // they do. Kept by where it came from and the actor's key (data-card): the rail or the list drawn again under it, the
@@ -24,7 +24,8 @@ import {
   showFolder,
 } from "./folders";
 import { L, S, snap } from "./link";
-import { collapsed, CTX, keepTitle, renderAgents, setHidden, tabAt, titleOf } from "./list";
+import { startsIn } from "./folder-groups";
+import { CTX, renderAgents, setHidden, tabAt } from "./list";
 import { LIST_HOST } from "./list-host";
 import { menuShown } from "./menu-popup";
 import { listMode, railAt, railDrill, sameAt } from "./modes";
@@ -35,7 +36,6 @@ import { actorTitle, appTitle, taskById, taskName } from "./tasks";
 import { executorOf } from "@galaxia/ui/home/executors";
 import { appNamed } from "../frame/apps";
 import { openExecutorBox } from "../frame/executors";
-import { tidyName } from "./folder-edits";
 
 export const HOVERS = matchMedia("(hover: hover)");
 const HOVER_WAIT = 250,
@@ -92,10 +92,10 @@ export function cardGone(): void {
   cardEdit = null;
   dropFolderClosing("card");
 }
-// A LIVE card -- a folder's or a gatherer's, in the rail; a task's or an app's -- is one to use, not only read: the
-// pointer may go onto it, and it stays while the pointer, a menu opened from it, or its name box is on it, or something
-// starts (cardLetGo); its buttons do what the list's do on the folder's line or the gatherer's row, its name box names
-// there (cardEdit), and a click on one of its actors shows it.
+// A LIVE card -- a folder's, in the rail; a task's or an app's -- is one to use, not only read: the pointer may go onto
+// it, and it stays while the pointer, a menu opened from it, or its name box is on it, or something starts (cardLetGo);
+// its buttons do what the list's do on the folder's line, its name box names there (cardEdit), and a click on one of
+// its actors shows it.
 const cardLive = () => cardShown() && cardState.live;
 function cardLetGo() {
   if (cardLive() && S().starting) {
@@ -119,54 +119,57 @@ export function cardDraw(): void {
   const box = hover.from && document.getElementById(hover.from);
   const at = box && [...box.querySelectorAll<HTMLElement>("[data-card]")].find((n) => n.dataset.card === hover.key);
   const { group: gname, id: channel } = parseKey(hover.key);
-  const g = S().home!.gatherers.find((x) => x.name === gname),
-    a = g && g.agents.find((x) => x.channel === channel);
   const c = channel || "";
-  const f = g && !a && /^folder:\d+$/.test(c) ? folderById(g.name, Number(c.slice(7))) : null;
-  const t = g && !a && /^task:\d+$/.test(c) ? taskById(CTX, g.name, Number(c.slice(5))) : null;
+  // a folder's by its id alone (a folder is no group's: step 35); the rest by their group
+  const f = /^folder:\d+$/.test(c) ? folderById(Number(c.slice(7))) : null;
+  const g = f ? null : S().home!.gatherers.find((x) => x.name === gname),
+    a = g && g.agents.find((x) => x.channel === channel);
+  const t = g && !a && /^task:\d+$/.test(c) ? taskById(CTX, Number(c.slice(5))) : null;
   const o = g && !a && isAppItem(c) ? appInfo(g.name, c.slice(APP_ITEM.length)) : null;
-  const top = !!g && !a && c === "gatherer:";
-  if (!box || !at || !g || !(a || f || t || o || top) || !HOVER_FROM[hover.from!]()) {
+  if (!box || !at || !(f || (g && (a || t || o))) || !HOVER_FROM[hover.from!]()) {
     cardHide();
     return;
   }
   // a task's: in the list too -- but one shown by the keys (a row in focus) only read: its buttons are the pointer's;
   // an agent's too (step 25.3: its Chat and its executor, each a button)
-  const live = !snap() && !hover.keys && (!!a || !!t || !!o || (hover.from === "rail" && (!!f || top)));
+  const live = !snap() && !hover.keys && (!!a || !!t || !!o || (hover.from === "rail" && !!f));
   const label = !live
     ? null
     : a
       ? `The agent ${actorTitle(a)}`
       : t
-        ? `The task ${taskName(CTX, g, t)}`
+        ? `The task ${taskName(CTX, g!, t)}`
         : o
           ? `The app ${appTitle(o)}`
-          : f
-            ? `The folder ${f.name}`
-            : `The group ${titleOf(g)}`;
+          : `The folder ${f!.name}`;
   if (cardOpen.key !== hover.key) cardOpen = { key: hover.key, ids: new Set() }; // another card: its tree as it starts
-  const asking =
-    !!f && !!folderClosing && folderClosing.from === "card" && folderClosing.g === g.name && folderClosing.id === f.id;
-  const what: CardWhat = t
-    ? { kind: "task", g, t }
-    : o
-      ? { kind: "app", g, o }
-      : f
-        ? { kind: "folder", g, f, live, opened: cardOpen.ids, asking, here: sameAt(railAt, { g: g.name, f: f.id }) }
-        : top
-          ? { kind: "gatherer", g, here: sameAt(railAt, { g: g.name, f: null }), folded: collapsed.has(g.name) }
-          : {
-              kind: "actor",
-              g,
-              a: a!,
-              shown: hover.from === "agents" && L.panes.isAt(L.panes.focusedActor(), g.name, a!.channel),
-            };
+  const asking = !!f && !!folderClosing && folderClosing.from === "card" && folderClosing.id === f.id;
+  const what: CardWhat = f
+    ? {
+        kind: "folder",
+        g: startsIn(CTX, f.id),
+        f,
+        live,
+        opened: cardOpen.ids,
+        asking,
+        here: sameAt(railAt, { f: f.id }),
+      }
+    : t
+      ? { kind: "task", g: g!, t }
+      : o
+        ? { kind: "app", g: g!, o }
+        : {
+            kind: "actor",
+            g: g!,
+            a: a!,
+            shown: hover.from === "agents" && L.panes.isAt(L.panes.focusedActor(), g!.name, a!.channel),
+          };
   showCard(
     hover.from!,
     hover.key!,
     at.getBoundingClientRect(),
     box.getBoundingClientRect(),
-    { what, edit: cardEdit && cardEdit.g === g.name && cardEdit.key === hover.key ? cardEdit : null },
+    { what, edit: cardEdit && cardEdit.key === hover.key ? cardEdit : null },
     live,
     label,
     CARD_HOST(),
@@ -174,11 +177,11 @@ export function cardDraw(): void {
 }
 // What is in a card (Card.tsx, CardFolder.tsx): an actor's, a task's and an app's -- live in the list and the rail:
 // their items each a button, an app's notifications -- a folder's (live in the rail: its buttons as its line's in the
-// list, its tree opened in place by a click, `cardOpen`, for as long as the card shows that folder) and a gatherer's.
-// What a press on it does is the page's (CARD_HOST).
+// list, its tree opened in place by a click, `cardOpen`, for as long as the card shows that folder). What a press on it
+// does is the page's (CARD_HOST).
 let cardOpen = { key: null as string | null, ids: new Set<number>() };
-// The card's name box: a folder named or made (`cardEdit`: {g, id -- null, made in `parent` -- parent}), the gatherer
-// renamed ({g, gatherer: true}), or a task or an app ({g, item}: naming.ts's itemNamed), as the list's own box does,
+// The card's name box: a folder named or made (`cardEdit`: {id -- null, made in `parent` -- parent}), or a task or an
+// app ({g, item}: naming.ts's itemNamed), as the list's own box does,
 // which is out of sight with the list folded -- in the card it was opened in only (its `key`), each a box of its own
 // (`n`). Enter, or leaving it, keeps what is typed; Esc, or nothing typed, leaves it. One a draw takes away (the card is
 // another's now: the card's page says so) is not left by the reader: kept, for the card again.
@@ -195,13 +198,9 @@ function editInCard(edit: Omit<CardEdit, "n" | "value">) {
     ...(item ? { kind: item[0], auto: item[3] } : {}),
     value: item
       ? item[2]
-      : edit.gatherer
-        ? g
-          ? titleOf(g)
-          : edit.g
-        : edit.id !== null && edit.id !== undefined
-          ? (folderById(edit.g, edit.id) || { name: "" }).name || ""
-          : "",
+      : edit.id !== null && edit.id !== undefined
+        ? (folderById(edit.id) || { name: "" }).name || ""
+        : "",
   };
   cardDraw(); // its box focused as it opens, all of it selected
 }
@@ -210,11 +209,7 @@ function endCardEdit(keep: boolean) {
   if (!e) return;
   cardEdit = null;
   if (keep && e.item) void nameItem(e.g, e.item, e.value);
-  else if (keep && e.gatherer) {
-    const g = S().home!.gatherers.find((x) => x.name === e.g),
-      text = tidyName(e.value, Infinity);
-    if (g && text !== titleOf(g)) void keepTitle(e.g, text);
-  } else if (keep) nameFolder(e.g, e.id ?? null, e.parent ?? null, e.value);
+  else if (keep) nameFolder(e.id ?? null, e.parent ?? null, e.value);
   if (cardShown()) cardDraw();
 }
 // what a card calls of the page (Card.tsx's CardHost)
@@ -250,13 +245,13 @@ const CARD_HOST = (): CardHost =>
     editBlur: (e) => {
       if (cardEdit && cardEdit.n === e.n) endCardEdit(true);
     },
-    deleteFolder: (gname, id) => void deleteFolder(gname, id),
-    reopenFolder: (gname, id) => void reopenFolder(gname, id),
-    setHidden: (g, hide) => void setHidden(g, hide),
+    deleteFolder: (id) => void deleteFolder(id),
+    reopenFolder: (id) => void reopenFolder(id),
+    setHidden: (id, hide) => void setHidden(id, hide),
     railDrill,
-    pressClose: (g, f) => pressClose(g, f, "card", cardDraw),
-    openInRail: (gname, id) => {
-      showFolder(gname, id, true);
+    pressClose: (f) => pressClose(f, "card", cardDraw),
+    openInRail: (id) => {
+      showFolder(id, true);
       renderAgents();
     },
     treeToggle: (id) => {
@@ -264,10 +259,10 @@ const CARD_HOST = (): CardHost =>
       else cardOpen.ids.add(id);
       cardDraw();
     },
-    closeGo: (g, f) => {
+    closeGo: (f) => {
       cardHide();
       setFolderClosing(null);
-      void closeFolder(g, f);
+      void closeFolder(f);
     },
     closeCancel: () => {
       dropFolderClosing("card");

@@ -54,8 +54,7 @@ const closeIn = async (k: string | null, item?: string | null): Promise<void> =>
   await galaxia.system.layout.close(group, item || id).catch(() => {});
 };
 const apps = (): AskingApp[] => appsFound() as unknown as AskingApp[];
-/** A node's coordinator agent asked for (the list head's or a folder of groups' button, a "+" menu's "Coordinator agent"
- * line): the one the list has over that node -- open, or closed: never a second -- shown, as a click on its row shows
+/** A node's coordinator agent asked for (a crew button, a "+" menu's "Coordinator agent" line): the one the list has over that node -- open, or closed: never a second -- shown, as a click on its row shows
  * it; else one started over the node (agents.coordinator: on `harness`, else the first harness that runs here; in the
  * directory of the actor latest at work under it), then shown. */
 function openCoordinator(g: Gatherer | null, node: string, harness?: string): void {
@@ -93,7 +92,7 @@ const laidOut = new Set<string>();
 
 /** The task key of an actor of group `gname` (read off the home's tasks): `${g}\0t<n>`, else its own. */
 function taskKeyOf(gname: string, c: string): string {
-  const t = state.home ? listViews(state.home).tasks[gname] : undefined;
+  const t = state.home ? listViews(state.home).tasks : undefined;
   const n = t && t.tasked[c];
   return n !== undefined && t?.tasks.some((x) => x.id === n) ? key(gname, `t${n}`) : key(gname, c);
 }

@@ -1,21 +1,9 @@
-// The list's derivations from the home: statuses and groups, messages between actors, folders, tasks, gatherers.
+// The list's derivations from the home: statuses and groups, messages between actors, folders (one tree: step 35),
+// tasks, gatherers.
 import { describe, expect, it } from "vitest";
 import { appNoticesOf, noticeOf, sessionOf } from "../core/api/testing";
 import { askedOf, crewLine, envelope } from "@galaxia/ui/envelope";
-import {
-  aloneFolds,
-  aloneShut,
-  crewAt,
-  crewPlace,
-  gathererCounts,
-  insideOf,
-  isHidden,
-  placedIn,
-  placeOf,
-  staleNames,
-  titleOf,
-  totals,
-} from "./groups";
+import { crewAt, crewPlace, gathererCounts, groupCrew, titleOf, totals } from "./groups";
 import { appStatusOf, closeHow, discardable, groupOf, savedAs, statusOf } from "./status";
 import {
   taskActors,
@@ -29,7 +17,18 @@ import {
   itemFolder,
   keptAs,
 } from "./tasks";
-import { boxGroups, closedSays, folderOf, folderPath, folderTally, GF, kidFolders, shownClosed, within } from "./tree";
+import {
+  boxGroups,
+  closedSays,
+  folderOf,
+  folderPath,
+  folderTally,
+  hiddenAt,
+  hiddenFolders,
+  kidFolders,
+  shownClosed,
+  within,
+} from "./tree";
 import { actor, app, ctxOf, gatherer } from "./testing";
 
 describe("an actor's status and group", () => {
@@ -154,27 +153,32 @@ describe("folders", () => {
   const a1 = actor("g", "a1", { created: 1 }),
     a2 = actor("g", "a2", { created: 2 }),
     a3 = actor("g", "a3", { status: "closed", last: 10 }),
-    a4 = actor("g", "a4", { status: "closed", last: 20 });
-  const g = gatherer("g", [a1, a2, a3, a4]);
+    a4 = actor("g", "a4", { status: "closed", last: 20 }),
+    h1 = actor("h", "h1", { created: 3 });
+  const g = gatherer("g", [a1, a2, a3, a4]),
+    h = gatherer("h", [h1]);
   const folders = [
     { id: 1, parent: null, name: "Top" },
     { id: 2, parent: 1, name: "Inner" },
     { id: 3, parent: 9, name: "Orphan" }, // its parent gone: at the top
+    { id: 4, parent: null, name: "Away", hidden: "hidden" },
   ];
-  const ctx = ctxOf({
-    gatherers: [g],
-    folders: { g: { folders, filed: { a1: 2, a3: 1, gone: 5 } } },
+  const ctx = ctxOf({ gatherers: [g, h], tree: { folders, filed: { a1: 2, a3: 1, h1: 1, gone: 5 } } });
+  it("files each actor in one folder, or at the list's top, whatever its group", () => {
+    expect(folderOf(ctx, a1)).toBe(2);
+    expect(folderOf(ctx, a2)).toBe(null);
+    expect(folderOf(ctx, h1)).toBe(1);
+    expect(kidFolders(ctx, null).map((f) => f.id)).toEqual([4, 3, 1]); // by name
+    expect(within(ctx, 2, 1)).toBe(true);
+    expect(within(ctx, 1, 2)).toBe(false);
+    expect(folderPath(ctx, 2)).toBe("Top / Inner");
   });
-  it("files each actor in one folder, or at its gatherer's top", () => {
-    expect(folderOf(ctx, "g", a1)).toBe(2);
-    expect(folderOf(ctx, "g", a2)).toBe(null);
-    expect(kidFolders(ctx, "g", null).map((f) => f.id)).toEqual([1, 3]);
-    expect(within(ctx, "g", 2, 1)).toBe(true);
-    expect(within(ctx, "g", 1, 2)).toBe(false);
-    expect(folderPath(ctx, "g", 2)).toBe("Top / Inner");
+  it("hides a folder marked so, and what is in it", () => {
+    expect([hiddenAt(ctx, 4), hiddenAt(ctx, 1), hiddenAt(ctx, null)]).toEqual([true, false, false]);
+    expect(hiddenFolders(ctx).map((f) => f.name)).toEqual(["Away"]);
   });
-  it("counts what a folder holds, its folders' too", () => {
-    expect(folderTally(ctx, g, 1)).toMatchObject({ open: 1, closed: 1, idle: 1, saved: 0 });
+  it("counts what a folder holds, its folders' too, of every group", () => {
+    expect(folderTally(ctx, 1)).toMatchObject({ open: 2, closed: 1, idle: 2, saved: 0 });
   });
   it("counts a folder's actors in every state the top bar counts, the coordinator agents over it and its folders too (one at rest not)", () => {
     const over = (ch: string, at: string, status: string) => actor("g", ch, { role: "coordinator", over: at, status });
@@ -183,49 +187,50 @@ describe("folders", () => {
       over("k1", "folder:1", "running"),
       over("k2", "folder:2", "asking"),
       over("k3", "folder:3", "running"), // over another folder
-      actor("g", "k4", { role: "coordinator", status: "running" }), // over the group
+      actor("g", "k4", { role: "coordinator", status: "running" }), // over the group, filed at the top
     ]);
     const c = ctxOf({ ...ctx.home, gatherers: [crewed] });
-    expect(folderTally(c, crewed, 1)).toMatchObject({ open: 3, running: 1, asking: 1, idle: 1 });
-    expect(folderTally(c, crewed, 2)).toMatchObject({ open: 2, running: 0, asking: 1, idle: 1 });
+    expect(folderTally(c, 1)).toMatchObject({ open: 3, running: 1, asking: 1, idle: 1 });
+    expect(folderTally(c, 2)).toMatchObject({ open: 2, running: 0, asking: 1, idle: 1 });
     const busy = gatherer("g", [
       actor("g", "b1", { status: "background" }),
       actor("g", "b2", { status: "closed", last: 300 }), // done since the reader looked: finished
       a1,
     ]);
     const seen = ctxOf(
-      { ...ctx.home, gatherers: [busy], folders: { g: { folders, filed: { b1: 1, b2: 2, a1: 2 } } } },
-      {
-        seenAt: { "g\u0000b2": 200 },
-      },
+      { gatherers: [busy], tree: { folders, filed: { b1: 1, b2: 2, a1: 2 } } },
+      { seenAt: { "g\u0000b2": 200 } },
     );
-    expect(folderTally(seen, busy, 1)).toMatchObject({ open: 3, background: 1, finished: 1, idle: 1, running: 0 });
+    expect(folderTally(seen, 1)).toMatchObject({ open: 3, background: 1, finished: 1, idle: 1, running: 0 });
     const resting = gatherer("g", [a1, over("k1", "folder:1", "idle")]);
-    expect(folderTally(ctxOf({ ...ctx.home, gatherers: [resting] }), resting, 1)).toMatchObject({ open: 1, idle: 1 });
+    expect(folderTally(ctxOf({ ...ctx.home, gatherers: [resting] }), 1)).toMatchObject({ open: 1, idle: 1 });
   });
-  it("lists a box's open actors newest first, then its saved and closed ones latest first", () => {
-    const top = boxGroups(ctx, g, null);
-    expect(top.map(([name, list]) => [name, list.map((x) => x.channel)])).toEqual([
+  it("lists a box's open actors -- a coordinator agent over a group first -- newest first, then its saved and closed ones latest first", () => {
+    const top = boxGroups(ctx, null);
+    expect(top.map(([name, list]) => [name, list.map((x) => x.a.channel)])).toEqual([
       ["Open", ["a2"]],
       ["Closed", ["a4"]],
     ]);
     const kept = ctxOf({ ...ctx.home, saved: { g: { a4: "x" } } });
-    expect(boxGroups(kept, g, null).map(([name]) => name)).toEqual(["Open", "Saved"]);
+    expect(boxGroups(kept, null).map(([name]) => name)).toEqual(["Open", "Saved"]);
+    const crewed = ctxOf({
+      gatherers: [
+        gatherer("g", [actor("g", "n", { created: 9 }), actor("g", "k", { role: "coordinator", created: 1 })]),
+      ],
+    });
+    expect(boxGroups(crewed, null)[0][1].map((x) => x.a.channel)).toEqual(["k", "n"]);
   });
   it("shows a closed folder in its parent's closed line until something in it is used again", () => {
     const shut = [{ id: 1, parent: null, name: "Done", closed: "1970-01-01T00:16:40Z" }]; // at 1000
     const b1 = actor("g", "b1", { status: "closed", last: 900 });
-    const g2 = gatherer("g", [b1]);
-    const c = ctxOf({ gatherers: [g2], folders: { g: { folders: shut, filed: { b1: 1 } } } });
-    expect(shownClosed(c, g2, shut[0])).toBe(true);
-    expect(closedSays(c, g2, null, 0)).toBe("1 closed");
-    expect(boxGroups(c, g2, null).map(([name]) => name)).toEqual(["Closed"]); // its line, for the folder alone
+    const c = ctxOf({ gatherers: [gatherer("g", [b1])], tree: { folders: shut, filed: { b1: 1 } } });
+    expect(shownClosed(c, shut[0])).toBe(true);
+    expect(closedSays(c, null, 0)).toBe("1 closed");
+    expect(boxGroups(c, null).map(([name]) => name)).toEqual(["Closed"]); // its line, for the folder alone
     const used = { ...b1, status: "idle", last: 1100 };
-    expect(shownClosed(ctxOf({ ...c.home, gatherers: [gatherer("g", [used])] }), gatherer("g", [used]), shut[0])).toBe(
-      false,
-    );
-    const empty = ctxOf({ gatherers: [gatherer("g", [])], folders: { g: { folders: shut, filed: {} } } });
-    expect(closedSays(empty, gatherer("g", []), null, 0)).toBe("1 closed folder");
+    expect(shownClosed(ctxOf({ ...c.home, gatherers: [gatherer("g", [used])] }), shut[0])).toBe(false);
+    const empty = ctxOf({ gatherers: [gatherer("g", [])], tree: { folders: shut, filed: {} } });
+    expect(closedSays(empty, null, 0)).toBe("1 closed folder");
   });
 });
 
@@ -235,17 +240,15 @@ describe("tasks", () => {
     shut = actor("g", "s", { status: "closed", last: 99 });
   const g = gatherer("g", [lead, other, shut]);
   const tasks = {
-    g: {
-      tasks: [
-        { id: 7, name: null },
-        { id: 8, name: "Named" },
-      ],
-      tasked: { l: 7, o: 7, s: 7, "app:i1": 7, "app:i2": 8 },
-    },
+    tasks: [
+      { id: 7, name: null },
+      { id: 8, name: "Named" },
+    ],
+    tasked: { l: 7, o: 7, s: 7, "app:i1": 7, "app:i2": 8 },
   };
   const ctx = ctxOf({ gatherers: [g], tasks }, { apps: { g: [app("g", "i1"), app("g", "i2", { title: "Shop" })] } });
   it("leads by the actor most pressing, the latest first among equals; closed ones never lead", () => {
-    expect(taskOf(ctx, "g", other)).toBe(7);
+    expect(taskOf(ctx, other)).toBe(7);
     expect(taskActors(ctx, g, 7).map((a) => a.channel)).toEqual(["l", "o"]);
     expect(taskLead(ctx, g, 7)?.channel).toBe("l");
     expect(taskStatus(ctx, g, 7)).toEqual(["asking", "Waiting for you"]);
@@ -263,7 +266,7 @@ describe("tasks", () => {
         gatherers: [
           gatherer("g", [actor("g", "x", { status: "running" })], { apps: { i1: appNoticesOf({ last: 50 }) } }),
         ],
-        tasks: { g: { tasks: [{ id: 1, name: null }], tasked: { x: 1, "app:i1": 1 } } },
+        tasks: { tasks: [{ id: 1, name: null }], tasked: { x: 1, "app:i1": 1 } },
       },
       { apps: { g: [app("g", "i1")] } },
     );
@@ -271,79 +274,49 @@ describe("tasks", () => {
   });
   it("drags a task whole, and keeps an item as the server knows it", () => {
     expect(withTasks(ctx, g, ["o"])).toEqual(["l", "o", "s", "app:i1"]);
+    // every app window in it, one with no panel (an agent's own executor) or not read yet too
+    const more = ctxOf({ gatherers: [g], tasks: { ...tasks, tasked: { ...tasks.tasked, "app:x9": 7 } } });
+    expect(withTasks(more, g, ["l"])).toEqual(["l", "o", "s", "app:i1", "app:x9"]);
     expect(itemFolder(ctx, g, "app:i1")).toBe(null);
     expect(keptAs(ctx, g, "o")).toBe("o");
   });
 });
 
 describe("gatherers", () => {
-  const old = gatherer("old", [actor("old", "a")], { last: 1 });
-  const kept = gatherer("kept", [actor("kept", "b")], { last: 1 });
-  const hid = gatherer("hid", [actor("hid", "c")], { last: 8 * 86400 });
-  const alone = gatherer("self:z", [actor("self:z", "z", { status: "closed", last: 7 })], {
-    alone: true,
-    last: 8 * 86400,
-  });
-  const ctx = ctxOf({
-    gatherers: [old, kept, hid, alone],
-    now: 1 + 8 * 86400,
-    hiding: { kept: "shown", hid: "hidden" },
-    titles: { kept: "Kept one" },
-  });
-  it("hides those the reader hid and those inactive for a week, unless kept in view", () => {
-    expect([old, kept, hid, alone].map((g) => isHidden(ctx, g))).toEqual([true, false, true, false]);
-    expect(staleNames(ctx)).toEqual(["old", "kept"]);
-    expect(titleOf(ctx, kept)).toBe("Kept one");
-    expect(titleOf(ctx, alone)).toBe("On its own");
-  });
-  it("lists an actor on its own closed in a line at the list's end", () => {
-    expect(aloneShut(ctx, alone)).toBe(true);
-    expect(aloneFolds(ctx, [alone]).map(([name, gs]) => [name, gs.length])).toEqual([["Closed", 1]]);
-  });
-  it("places a group inside another's folder, never in a ring nor in a hidden one", () => {
-    const a = gatherer("a", []),
-      b = gatherer("b", []),
-      c = gatherer("c", []);
-    const places = { b: { in: "a", folder: null }, c: { in: "a", folder: null }, a: { in: "x", folder: null } };
-    const p = ctxOf({ gatherers: [a, b, c], places, merged: true, folders: { a: { folders: [], filed: {} } } });
-    expect(placeOf(p, "b")).toEqual({ in: "a", folder: null }); // at its top
-    expect(placeOf(p, "a")).toBe(null); // in a group not there
-    expect(insideOf(p, "b", "a")).toBe(true);
-    expect(placedIn(p, "a", null).map((g) => g.name)).toEqual(["b", "c"]);
-    const ring = ctxOf({
-      gatherers: [a, b],
-      places: { a: { in: "b", folder: null }, b: { in: "a", folder: null } },
-      merged: true,
-    });
-    expect(placeOf(ring, "a")).toBe(null);
-    expect(placeOf(ctxOf({ ...p.home, merged: false }), "b")).toBe(null); // one database per group: none
+  it("are named by the reader's title, an actor on its own so", () => {
+    expect(titleOf(gatherer("kept", [], { title: "Kept one" }))).toBe("Kept one");
+    expect(titleOf(gatherer("plain", []))).toBe("plain");
+    expect(titleOf(gatherer("self:z", [], { alone: true }))).toBe("On its own");
   });
   it("finds the coordinator agent over a node, and names the node", () => {
     const crew = actor("g", "k", { role: "coordinator", over: "folder:3" });
-    const g = gatherer("g", [crew]);
-    const c = ctxOf({
-      gatherers: [g],
-      folders: { g: { folders: [{ id: 3, parent: null, name: "Figs" }], filed: {} } },
-    });
+    const own = actor("g", "o", { role: "coordinator" });
+    const g = gatherer("g", [crew, own], { title: "Lab" });
+    const c = ctxOf({ gatherers: [g], tree: { folders: [{ id: 3, parent: null, name: "Figs" }], filed: {} } });
     expect(crewAt(c, "folder:3")[1]).toBe(crew);
+    expect(crewAt(c, "group:g")[1]).toBe(own);
+    expect(groupCrew(g)).toBe(own);
     expect(crewAt(c, "all")).toEqual([null, null]);
-    expect(crewPlace(c, "folder:3", g)).toBe("Figs");
+    expect(crewPlace(c, "folder:3")).toBe("Figs");
+    expect(crewPlace(c, "group:g")).toBe("Lab");
     expect(crewPlace(c, "all")).toBe("everything");
-    expect(crewPlace(c, "groups:1")).toBe("a folder of groups");
-    expect(GF).toBe("/");
+    expect(crewPlace(c, "folder:9")).toBe("a folder");
   });
-  it("counts what each group's actors do, and every shown group's in the top bar (a coordinator at rest not)", () => {
+  it("counts what each group's actors do, and every actor not in a hidden folder in the top bar (a coordinator at rest not)", () => {
     const g = gatherer("g", [
       actor("g", "1", { status: "asking" }),
       actor("g", "2", { status: "running" }),
       actor("g", "3", { status: "idle", role: "coordinator" }),
       actor("g", "4", { status: "idle" }),
+      actor("g", "5", { status: "running" }),
     ]);
-    const c = ctxOf({ gatherers: [g] });
+    const c = ctxOf({
+      gatherers: [g],
+      tree: { folders: [{ id: 1, parent: null, name: "Away", hidden: "hidden" }], filed: { "5": 1 } },
+    });
     const said = { asking: 1, error: 0, notified: 0, running: 1, background: 0, finished: 0, idle: 1 };
-    expect(gathererCounts(c, g)).toEqual({ of: 4, ...said }); // as the top bar counts them
-    expect(totals(c, [g])).toEqual(said);
-    expect(totals(c, [g])).toMatchObject({ asking: 1, running: 1, idle: 1 });
+    expect(gathererCounts(c, g)).toEqual({ of: 5, ...said, running: 2 }); // as the top bar counts them
+    expect(totals(c)).toEqual(said); // (5, in a hidden folder: not)
   });
   it("counts a group's apps notified from its home, its apps read or not (the page reads only its tasks' shown)", () => {
     const g = gatherer("g", [], {
@@ -353,7 +326,7 @@ describe("gatherers", () => {
       },
     });
     const c = ctxOf({ gatherers: [g] }, { seenAt: { "g\u0000app:i2": 40 } }); // none of its apps read; i2 seen since
-    expect(totals(c, [g])).toMatchObject({ notified: 1 });
+    expect(totals(c)).toMatchObject({ notified: 1 });
     expect(gathererCounts(c, g)).toMatchObject({ notified: 1 });
   });
 });

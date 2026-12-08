@@ -9,7 +9,7 @@
 import { noHarness, opensWithAgent, tooledOf, type Place } from "@galaxia/ui/start-rules";
 import { galaxia } from "./galaxia";
 import { useLauncher, type AppFound } from "./store";
-import { cwdOf, groupOf, groupOfStart, harnessOf, harnesses, keep, placeOf } from "./where";
+import { cwdOf, groupOf, groupOfStart, harnessOf, harnesses, keep, placeKept, placeOf } from "./where";
 import { ALONE } from "@galaxia/ui/home/folder-groups";
 
 const said = (e: unknown): string => String((e as Error)?.message || e);
@@ -36,26 +36,26 @@ export async function send(): Promise<void> {
     g = groupOf(s, p),
     h = harnessOf(s),
     cwd = cwdOf(s, p).trim();
+  // (step 35) the group it starts in: the one picked under Group, else the place's -- its folder's setting, the start
+  // group at the top -- filed where the place is whatever group it is in
+  const into = p ? groupOfStart(s, p) : null,
+    alone = into === ALONE;
   if (!p || !g)
     return set({
-      error: "Make a group first with the folder button at the top of the list.",
+      error: alone
+        ? "Pick a group under Group: none to run an actor on its own under."
+        : "Make a group first in Manage groups.",
     });
   if (!h)
     return set({
-      error: p.alone ? "No harness here can start an actor on its own. Pick a group under In." : noHarness(home),
+      error: alone ? "No harness here can start an actor on its own. Pick a group under Group." : noHarness(home),
     });
   if (!cwd) return set({ error: "Which directory? Choose one under Directory." });
   set({ busy: "Starting…", error: "" });
   const G = galaxia().system;
-  // (step 35) the group it starts in: the one picked under Group, else the place's -- its folder's setting, its group's
-  // own, the start group at the top -- filed where the place is all the same, keeping its own group
-  const into = groupOfStart(s, p) ?? g.name,
-    alone = p.alone || into === ALONE,
-    folder = p.alone ? null : p.folder,
-    there = p.alone ? null : folder !== null ? `folder:${folder}` : `group:${g.name}`;
   let started: { session_id: string; gatherer: string };
   try {
-    started = (await G.agents.create(alone ? g.name : into, {
+    started = (await G.agents.create(g.name, {
       cwd,
       harness: h,
       ...(alone ? { alone: true } : {}),
@@ -67,10 +67,9 @@ export async function send(): Promise<void> {
     return set({ busy: "", error: `Not started: ${said(e)}` });
   }
   const at = started.session_id;
-  keep({ place: p });
-  if (there && alone) await G.tree.move(there, { nodes: [`group:${started.gatherer}`] }).catch(() => {});
-  else if (there && (into !== g.name || folder !== null))
-    await G.tree.move(there, { items: [at], group: into, ...(into !== g.name ? { keep: true } : {}) }).catch(() => {}); // (left at its group's top)
+  keep({ place: placeKept(s, p) });
+  if (p.folder !== null)
+    await G.tree.move(`folder:${p.folder}`, { items: [at], group: started.gatherer }).catch(() => {}); // (else at the top)
   // (sent before it is shown: Chat draws it from its first look as the turn it opens -- else, for a moment, its hello to
   // an actor with no message yet; shown whatever comes of it, once sent, refused, or SEND_WAIT_MS gone by, its message
   // still on its way)
@@ -117,7 +116,7 @@ export function openApp(app: AppFound): Promise<void> {
       p = placeOf(s) as Place,
       g = groupOf(s, p)!,
       cwd = cwdOf(s, p);
-    const folder = p.alone ? null : p.folder;
+    const folder = p.folder;
     const G = galaxia().system;
     const tooled = tooledOf(home, harnesses(s));
     if (opensWithAgent(app, tooled)) {
@@ -131,7 +130,7 @@ export function openApp(app: AppFound): Promise<void> {
         session: { session_id: string; gatherer: string };
       };
       const at = got.session.session_id;
-      keep({ place: p });
+      keep({ place: placeKept(s, p) });
       if (folder !== null) await G.tree.move(`folder:${folder}`, { items: [at], group: g.name }).catch(() => {});
       await G.layout.show(g.name, at, { view: "files" });
       await G.layout.show(g.name, `app:${got.instance.id}`).catch(() => {}); // (its panel above it)
@@ -141,7 +140,7 @@ export function openApp(app: AppFound): Promise<void> {
     const inst = (await G.apps.open(app.name, g.name, cwd ? { folder: cwd } : {})) as unknown as { id: string };
     const item = `app:${inst.id}`,
       isNew = fresh(inst.id);
-    keep({ place: p });
+    keep({ place: placeKept(s, p) });
     if (isNew && folder !== null)
       await G.tree.move(`folder:${folder}`, { items: [item], group: g.name }).catch(() => {});
     await G.layout.show(g.name, item);

@@ -1,61 +1,53 @@
-// FOLDERS (folders.py, `home.folders`: {gatherer: {folders: [{id, parent, name}], filed: {channel: folder id}}}), kept by
-// the server so every platform on this home shows the same: the list as a tree, each gatherer its top folder -- what
-// each box lists, and in which order, is tree.ts's and model.ts's. A folder is folded till opened (kept in this
-// browser); folded, its actors open in a pane stay in view under it. Folders only organise the list: what a gatherer's
-// actors share of one another's context is the gatherer's, whatever folder each is in. A folder CLOSED (its ×,
-// closeFolder: folders.py's `close`) is listed in its parent's closed line, with its actors (shownClosed); deleted (its
-// bin), what was in it moves up a level.
+// FOLDERS (the list's tree, list.ts's `tree`), kept by the server so every platform on this home shows the same: the
+// list as one tree from its top (step 35's untie) -- what each box lists, and in which order, is tree.ts's and model.ts's.
+// A folder is folded till opened (kept in this browser); folded, its actors open in a pane stay in view under it.
+// Folders only organise the list: who shares whose context is each actor's group, whatever folder it is in -- a folder's
+// own group setting only what its "+" starts in (group-menus.ts). A folder CLOSED (its ×, closeFolder) is listed in its
+// parent's closed line, with its actors (shownClosed); deleted (its bin), what was in it moves up a level; HIDDEN, it is
+// out of the list, in its line of hidden folders (list.ts's setHidden).
 import { plural } from "@galaxia/ui/format";
+import { listViews, nodeOf, withTree, type ListTree, type TreeFolder } from "@galaxia/ui/home/list";
 import * as prefs from "../page/prefs";
 import { as, given, sys } from "./calls";
-import { GF, gfFolded, gfShow, nameGroup } from "./gatherer-folders";
 import * as FE from "./folder-edits";
 import { L, S, snap } from "./link";
-import { CTX, collapsed, COLLAPSED_KEY, renderAgents, titleOf } from "./list";
+import { CTX, renderAgents } from "./list";
 import { folderKey } from "./model";
 import { homeSince, homesTaken, takeTree } from "./seen";
-import { withGroupTree } from "@galaxia/ui/home/list";
 import { savedAs } from "./status";
-import { actorOf } from "./tasks";
 import * as LT from "./tree";
-import type { Actor, Folder, Gatherer, Tree } from "./types";
+import type { Member } from "./tree";
+import type { Actor, Gatherer } from "./types";
 import type { PageHome } from "./link";
 
 export const FOLDER_CHARS = FE.FOLDER_CHARS;
 export const byName = LT.byName;
-// `gname` GF: the folders gatherers are kept in (gatherer-folders.ts), their tree as a gatherer's, filed by gatherer
-export const treeOf = (gname: string): Tree => LT.treeOf(CTX, gname);
-export const folderById = (gname: string, id: number | null | undefined): Folder | null =>
-  LT.folderById(CTX, gname, id);
-export const parentOf = (gname: string, f: Folder): number | null => LT.parentOf(CTX, gname, f);
-export const kidFolders = (gname: string, id: number | null): Folder[] => LT.kidFolders(CTX, gname, id);
-export const filedAs = (gname: string, a: Actor): string | null => LT.filedAs(CTX, gname, a);
-export const folderOf = (gname: string, a: Actor): number | null => LT.folderOf(CTX, gname, a);
-export const within = (gname: string, id: number | null, inside: number | null): boolean =>
-  LT.within(CTX, gname, id, inside);
-export const actorsWithin = (g: Gatherer, id: number | null): Actor[] => LT.actorsWithin(CTX, g, id);
-export const shownClosed = (g: Gatherer, f: Folder | null): boolean => LT.shownClosed(CTX, g, f);
-// Each folder open or not (its key: its gatherer, its id), kept in this browser; a folder made, or one an actor is put
-// in, opened
-const FOLDERS_OPEN_KEY = "ag-platform-folders-open";
+export const treeOf = (): ListTree => LT.treeOf(CTX);
+export const folderById = (id: number | null | undefined): TreeFolder | null => LT.folderById(CTX, id);
+export const parentOf = (f: TreeFolder): number | null => LT.parentOf(CTX, f);
+export const kidFolders = (id: number | null): TreeFolder[] => LT.kidFolders(CTX, id);
+export const filedAs = (a: Actor): string | null => LT.filedAs(CTX, a);
+export const folderOf = (a: Actor): number | null => LT.folderOf(CTX, a);
+export const within = (id: number | null, inside: number | null): boolean => LT.within(CTX, id, inside);
+export const actorsWithin = (id: number | null): Member<Gatherer>[] => LT.actorsWithin(CTX, id);
+export const shownClosed = (f: TreeFolder | null): boolean => LT.shownClosed(CTX, f);
+// Each folder open or not (by its id), kept in this browser; a folder made, or one an actor is put in, opened
+export const FOLDERS_OPEN_KEY = "ag-platform-folders-open";
 export const foldersOpen = new Set((prefs.list(FOLDERS_OPEN_KEY) as string[] | null) || []);
-export const isOpenFolder = (gname: string, id: number): boolean =>
-  gname === GF ? !gfFolded.has(id) : foldersOpen.has(folderKey(gname, id));
-export function showFolder(gname: string, id: number | null, open: boolean): void {
+export const isOpenFolder = (id: number): boolean => foldersOpen.has(folderKey(id));
+export function showFolder(id: number | null, open: boolean): void {
   if (id === null) return;
-  if (gname === GF) return gfShow(id, open);
-  const k = folderKey(gname, id);
+  const k = folderKey(id);
   if (open) foldersOpen.add(k);
   else foldersOpen.delete(k);
   prefs.keep(FOLDERS_OPEN_KEY, [...foldersOpen]);
 }
-export function toggleFolder(gname: string, id: number): void {
-  showFolder(gname, id, !isOpenFolder(gname, id));
+export function toggleFolder(id: number): void {
+  showFolder(id, !isOpenFolder(id));
   renderAgents();
 }
 // A name for a new folder in `parent` none beside it has: `base`, else `base 2`, ...
-export const freeName = (gname: string, parent: number | null, base: string): string =>
-  FE.freeName(kidFolders(gname, parent), base);
+export const freeName = (parent: number | null, base: string): string => FE.freeName(kidFolders(parent), base);
 /** A folder change's answer: the list's tree as kept (`nodes`, `items`, when it was read), and what it made, closed or
  * left open. */
 export interface FolderAnswer {
@@ -66,38 +58,33 @@ export interface FolderAnswer {
   saved?: Record<string, Record<string, string>>;
   left?: { why: string }[];
 }
-// A folder change as the server makes it (`body`: what folderPost's callers say, as the routes had it -- {do, ...}): the
-// system tier's tree.* -- a group's folders (`gname`), or the folders of groups (null) -- each naming the tree's nodes
-// ("folder:<n>", "group:<name>"; "all", the list's top). Its `made` the folder's number, as the list keeps folders.
-async function folderCall(gname: string | null, body: Record<string, unknown>): Promise<unknown> {
+// A folder change as the server makes it (`body`: what folderPost's callers say -- {do, ...}): the system tier's tree.*,
+// each naming the tree's nodes ("folder:<n>"; "all", the list's top). Its `made` the folder's number, as the list keeps
+// folders. Items filed are of one group (`group`, theirs: as tree.move names them).
+async function folderCall(body: Record<string, unknown>): Promise<unknown> {
   const T = sys().tree;
-  const num = (v: unknown) => (v === null || v === undefined || v === "" ? undefined : Number(v));
-  const at = (n: number | undefined) => (n !== undefined ? `folder:${n}` : gname === null ? "all" : `group:${gname}`);
+  const num = (v: unknown) => (v === null || v === undefined || v === "" ? null : Number(v));
   const id = `folder:${Number(body.id)}`;
   switch (body.do) {
     case "new": {
       const got = as<Record<string, unknown>>(
-        await T.make(String(body.name ?? ""), given({ parent: at(num(body.parent)) })),
+        await T.make(String(body.name ?? ""), given({ parent: nodeOf(num(body.parent)) })),
       );
       return { ...got, made: typeof got.made === "string" ? Number(got.made.split(":")[1]) : got.made };
     }
     case "rename":
       return T.rename(id, String(body.to ?? ""));
     case "move":
-      return T.move(at(num(body.parent)), { nodes: [id] });
+      return T.move(nodeOf(num(body.parent)), { nodes: [id] });
     case "delete":
       return T.remove(id);
-    case "file": {
-      const to = at(num(body.folder));
-      const named = ((body.channels ?? body.gatherers ?? []) as unknown[]).map(String);
-      // groups (a group placed in a group's folder, or the folders of groups' gatherers) are nodes, moved one by one
-      const groups = gname === null ? named.map((n) => `group:${n}`) : named.filter((c) => c.startsWith("group:"));
-      const items = gname === null ? [] : named.filter((c) => !c.startsWith("group:"));
-      let got: unknown = null;
-      if (items.length) got = await T.move(to, { items, group: gname! });
-      for (const node of groups) got = await T.move(to, { nodes: [node] });
-      return got;
-    }
+    case "file":
+      return T.move(nodeOf(num(body.folder)), {
+        items: (body.items as unknown[]).map(String),
+        ...(body.group ? { group: String(body.group) } : {}),
+      });
+    case "task":
+      return T.move(nodeOf(num(body.folder)), { nodes: [`task:${Number(body.id)}`] });
     case "close":
       return T.close(id);
     case "reopen":
@@ -105,23 +92,20 @@ async function folderCall(gname: string | null, body: Record<string, unknown>): 
   }
   throw new Error(`no folder change ${String(body.do)}`);
 }
-// The page's own copy changed as the server will change it (`change(the gatherer's tree)`), so the list shows it at
-// once; the server's answer, or the next home, has the last word (whichever is newer: seen.ts's takeHome). -> the answer,
-// or null. The folders gatherers are kept in (GF): their own request, their own field of the home.
+// The page's own copy changed as the server will change it (`change(the tree)`), so the list shows it at once; the
+// server's answer, or the next home, has the last word (whichever is newer: seen.ts's takeHome). -> the answer, or null.
 export async function folderPost(
-  gname: string,
   body: Record<string, unknown>,
-  change: ((tree: Tree) => void) | null = null,
+  change: ((tree: ListTree) => void) | null = null,
 ): Promise<FolderAnswer | null> {
   const home = S().home!;
-  const gf = gname === GF,
-    before = { nodes: home.nodes, items: home.items };
-  if (change) Object.assign(home, withGroupTree(home, gf ? null : gname, change)); // the list's tree, as it will be
+  const before = { nodes: home.nodes, items: home.items };
+  if (change) Object.assign(home, withTree(home, change)); // the list's tree, as it will be
   renderAgents();
   if (snap()) return null; // a snapshot has no server: this page only
   const asked = homesTaken;
   try {
-    const got = as<FolderAnswer>(await folderCall(gf ? null : gname, body));
+    const got = as<FolderAnswer>(await folderCall(body));
     if (!homeSince(asked)) takeTree(got);
     return got;
   } catch (err) {
@@ -133,71 +117,85 @@ export async function folderPost(
   }
 }
 export const openUp = FE.openUp;
-// Actors put in folder `id` (null: their gatherer's top), by the channels they are filed as (or will be): it opened
-export function fileActors(gname: string, actors: Actor[], id: number | null): Promise<FolderAnswer | null> | null {
-  const channels = actors.map((a) => filedAs(gname, a) || a.channel);
-  if (!channels.length) return null;
-  showFolder(gname, id, true);
-  return folderPost(gname, { do: "file", channels, folder: id }, (tree) => {
-    FE.fileInto(tree, channels, id);
-    FE.openUp(tree, id);
-  });
-}
-// Items put in folder `id` (null: their gatherer's top): actors as fileActors has them, apps by their item
+// Items of group `gname` put in folder `id` (null: the list's top) -- actors by the channels they are filed as (or will
+// be), apps by their item: it opened
 export function fileItems(gname: string, items: string[], id: number | null): Promise<FolderAnswer | null> | null {
   const g = S().home!.gatherers.find((x) => x.name === gname);
   if (!g) return null;
   const channels = items
-    .map((c) => (c.startsWith("app:") ? c : ((a) => (a ? filedAs(gname, a) || a.channel : null))(actorOf(g, c))))
+    .map((c) => (c.startsWith("app:") ? c : ((a) => (a ? filedAs(a) || a.channel : null))(LT_actorOf(g, c))))
     .filter((c): c is string => !!c);
   if (!channels.length) return null;
-  showFolder(gname, id, true);
-  return folderPost(gname, { do: "file", channels, folder: id }, (tree) => {
+  showFolder(id, true);
+  return folderPost({ do: "file", items: channels, group: gname, folder: id }, (tree) => {
     FE.fileInto(tree, channels, id);
     FE.openUp(tree, id);
   });
 }
-// A folder made in `parent` (null: the gatherer's top), opened -- drawn once the server has made it (its id is the
-// server's) -> the answer ({made: its id}), or null
-export async function makeFolder(gname: string, name: string, parent: number | null): Promise<FolderAnswer | null> {
-  showFolder(gname, parent, true);
-  const got = await folderPost(gname, { do: "new", name, parent });
+const LT_actorOf = (g: Gatherer, c: string): Actor | null => g.agents.find((x) => x.channel === c) || null;
+// Actors of group `gname` put in folder `id` (null: the list's top)
+export const fileActors = (gname: string, actors: Actor[], id: number | null): Promise<FolderAnswer | null> | null =>
+  fileItems(
+    gname,
+    actors.map((a) => a.channel),
+    id,
+  );
+// A folder made in `parent` (null: the list's top), opened -- drawn once the server has made it (its id is the server's)
+// -> the answer ({made: its id}), or null
+export async function makeFolder(name: string, parent: number | null): Promise<FolderAnswer | null> {
+  showFolder(parent, true);
+  const got = await folderPost({ do: "new", name, parent });
   if (got && got.made !== undefined) {
-    showFolder(gname, got.made, true);
+    showFolder(got.made, true);
     renderAgents();
   }
   return got;
 }
-const renameFolder = (gname: string, id: number, to: string) =>
-  folderPost(gname, { do: "rename", id, to }, (tree) => FE.renameIn(tree, id, to));
-export function moveFolder(gname: string, id: number, parent: number | null): Promise<FolderAnswer | null> {
-  showFolder(gname, parent, true);
-  return folderPost(gname, { do: "move", id, parent }, (tree) => FE.moveIn(tree, id, parent));
+const renameFolder = (id: number, to: string) =>
+  folderPost({ do: "rename", id, to }, (tree) => FE.renameIn(tree, id, to));
+export function moveFolder(id: number, parent: number | null): Promise<FolderAnswer | null> {
+  showFolder(parent, true);
+  return folderPost({ do: "move", id, parent }, (tree) => FE.moveIn(tree, id, parent));
 }
-// A folder deleted: what was in it -- its actors, its folders -- moved up into the one it was in
-export const deleteFolder = (gname: string, id: number): Promise<FolderAnswer | null> =>
-  folderPost(gname, { do: "delete", id }, (tree) => FE.deleteFrom(tree, id));
-// Where the next actor started from the list goes: the folder whose "+" was pressed last, or its gatherer's top (null)
-// -- set by each start button as it is pressed (startMenu's; cardStartPress in the rail's cards). Once started, the
-// actor is filed there (fileStarted), as the server answers with its id.
-export let startIn: { g: string; folder: number | null } = { g: "", folder: null };
-export const aimStart = (gname: string, id: number | null): void => {
-  startIn = { g: gname, folder: id };
+// A folder deleted: what was in it -- its items, its folders -- moved up into the one it was in
+export const deleteFolder = (id: number): Promise<FolderAnswer | null> =>
+  folderPost({ do: "delete", id }, (tree) => FE.deleteFrom(tree, id));
+// Where the next actor started from the list goes: the folder whose "+" was pressed last, or the list's top (null) -- set
+// by each start button as it is pressed (startMenu's; cardStartPress in the rail's cards; the list head's "+"). Once
+// started, the actor is filed there (fileStarted), as the server answers with its id -- whatever group it is in.
+export let startIn: { folder: number | null } = { folder: null };
+export const aimStart = (id: number | null): void => {
+  startIn = { folder: id };
 };
-export async function fileStarted(gname: string, id: string): Promise<void> {
-  const fid = startIn.g === gname ? startIn.folder : null;
-  if (fid === null || !id || !folderById(gname, fid)) return;
-  showFolder(gname, fid, true);
-  await folderPost(gname, { do: "file", channels: [id], folder: fid }, (tree) => {
-    tree.filed[id] = fid;
+/** What was started (`ids`: an actor, an app window; an app and its own agent together, their task whole -- filed
+ * alone, an item leaves its task) filed where its "+" was. */
+export async function fileStarted(gname: string, ...ids: string[]): Promise<void> {
+  const fid = startIn.folder;
+  if (fid === null || !ids.length || ids.some((id) => !id) || !folderById(fid)) return;
+  showFolder(fid, true);
+  await folderPost({ do: "file", items: ids, group: gname, folder: fid }, (tree) => {
+    for (const id of ids) tree.filed[id] = fid;
     FE.openUp(tree, fid);
   });
 }
 
+/** What was started as `at` of group `gname` filed where its "+" was with every item of its task -- an app's own agent
+ * with its app and its executor -- read from the home as it is now: filed alone, an item leaves its task. */
+export async function fileStartedTask(gname: string, at: string): Promise<void> {
+  const fid = startIn.folder;
+  if (fid === null || !folderById(fid)) return;
+  await L.data.loadHome();
+  // its task moved as one node (by the tree's own keys: the actor just started may not be among its group's agents yet)
+  const t = listViews(S().home!).tasks.tasked[at];
+  if (t === undefined) return fileStarted(gname, at);
+  showFolder(fid, true);
+  await folderPost({ do: "task", id: t, folder: fid });
+}
+
 // CLOSING a folder (its ×, on its line or its card): at once, if all in it is closed already and none saved; else first
-// the question under it (`folderClosing`: {g, id, from: "list" | "card"}) -- what closing it would close, end, take off
-// -- with "Close folder" and Cancel (Esc). Its buttons keep their focus through the list's redraws (askRefocus).
-export let folderClosing: { g: string; id: number; from: "list" | "card"; focus: string } | null = null;
+// the question under it (`folderClosing`: {id, from: "list" | "card"}) -- what closing it would close, end, take off --
+// with "Close folder" and Cancel (Esc). Its buttons keep their focus through the list's redraws (askRefocus).
+export let folderClosing: { id: number; from: "list" | "card"; focus: string } | null = null;
 export const setFolderClosing = (v: typeof folderClosing): void => {
   folderClosing = v;
 };
@@ -205,31 +203,31 @@ export const setFolderClosing = (v: typeof folderClosing): void => {
 export const dropFolderClosing = (from: "list" | "card"): void => {
   if (folderClosing && folderClosing.from === from) folderClosing = null;
 };
-function closeWhat(g: Gatherer, f: Folder): FE.CloseWhat {
-  const inside = actorsWithin(g, f.id),
-    t = LT.folderTally(CTX, g, f.id);
+function closeWhat(f: TreeFolder): FE.CloseWhat {
+  const inside = actorsWithin(f.id),
+    t = LT.folderTally(CTX, f.id);
   return {
     open: t.open,
     busy: t.running + t.asking,
-    marks: inside.filter((a) => savedAs(CTX, g.name, a)).length,
+    marks: inside.filter(({ g, a }) => savedAs(CTX, g.name, a)).length,
   };
 }
-export function pressClose(g: Gatherer, f: Folder, from: "list" | "card", redraw: () => void): void {
-  const w = closeWhat(g, f);
+export function pressClose(f: TreeFolder, from: "list" | "card", redraw: () => void): void {
+  const w = closeWhat(f);
   if (!w.open && !w.marks) {
-    void closeFolder(g, f);
+    void closeFolder(f);
     return;
   }
-  folderClosing = { g: g.name, id: f.id, from, focus: "cancel" };
+  folderClosing = { id: f.id, from, focus: "cancel" };
   redraw();
   askRefocus(true);
 }
 // what the question says: what closing it does, and where it goes ({said, where}) -- drawn by Parts.tsx's AskClose,
 // under the folder's line or in its card
-export function closeAskSays(g: Gatherer, f: Folder): { said: string; where: string } {
-  const up = parentOf(g.name, f),
-    where = up === null ? titleOf(g) : folderById(g.name, up)!.name;
-  return { where, said: FE.closeSays(closeWhat(g, f)) };
+export function closeAskSays(f: TreeFolder): { said: string; where: string } {
+  const up = parentOf(f),
+    where = up === null ? "the list's top" : folderById(up)!.name;
+  return { where, said: FE.closeSays(closeWhat(f)) };
 }
 // the question's button that had the focus, given it again once drawn anew (`now`: the question just asked -- Cancel)
 export function askRefocus(now = false): void {
@@ -242,22 +240,23 @@ export function askRefocus(now = false): void {
 // Closed (folders.py's `close`, by the server): every actor in it closed, its bookmark off, then it and the folders in it
 // marked closed -- shown so at once, the server's answer (and the next home) having the last word. Those it could not
 // close said (`left`).
-export async function closeFolder(g: Gatherer, f: Folder): Promise<void> {
+export async function closeFolder(f: TreeFolder): Promise<void> {
   const home = S().home!;
   folderClosing = null;
-  const tree = treeOf(g.name),
-    ids = new Set(tree.folders.filter((x) => within(g.name, x.id, f.id)).map((x) => x.id));
+  const tree = treeOf(),
+    ids = new Set(tree.folders.filter((x) => within(x.id, f.id)).map((x) => x.id));
   const was = { saved: home.saved };
-  const kept = { ...((home.saved || {})[g.name] || {}) };
-  for (const a of actorsWithin(g, f.id)) {
+  const saved = Object.fromEntries(Object.entries(home.saved || {}).map(([g, kept]) => [g, { ...kept }]));
+  for (const { g, a } of actorsWithin(f.id)) {
     const k = savedAs(CTX, g.name, a);
-    if (k) delete kept[k];
+    if (k && saved[g.name]) delete saved[g.name][k];
   }
-  for (const [c, at] of Object.entries(tree.filed)) if (ids.has(at)) delete kept[c];
-  home.saved = { ...(home.saved || {}), [g.name]: kept };
+  for (const [c, at] of Object.entries(tree.filed))
+    if (ids.has(at)) for (const kept of Object.values(saved)) delete kept[c];
+  home.saved = saved;
   const asked = homesTaken,
     at = new Date().toISOString();
-  const got = await folderPost(g.name, { do: "close", id: f.id }, (t) => FE.closeIn(t, ids, at));
+  const got = await folderPost({ do: "close", id: f.id }, (t) => FE.closeIn(t, ids, at));
   if (!got) {
     if (!snap() && !homeSince(asked)) {
       Object.assign(S().home!, was); // (folderPost took its folders back)
@@ -276,14 +275,14 @@ export async function closeFolder(g: Gatherer, f: Folder): Promise<void> {
     );
 }
 // Reopened: it and the folders in it with the open ones again, its actors as they are
-export function reopenFolder(gname: string, id: number): Promise<FolderAnswer | null> {
+export function reopenFolder(id: number): Promise<FolderAnswer | null> {
   const ids = new Set(
-    treeOf(gname)
-      .folders.filter((x) => within(gname, x.id, id))
+    treeOf()
+      .folders.filter((x) => within(x.id, id))
       .map((x) => x.id),
   );
-  showFolder(gname, id, true);
-  return folderPost(gname, { do: "reopen", id }, (t) => FE.closeIn(t, ids, null));
+  showFolder(id, true);
+  return folderPost({ do: "reopen", id }, (t) => FE.closeIn(t, ids, null));
 }
 
 // Naming a folder, new (`state.folderEdit.id` null, made in its `parent`) or not: a box in its line (the list's,
@@ -309,22 +308,12 @@ export const folderBox = {
     }
   },
 };
-export function startFolderEdit(gname: string, id: number | null = null, parent: number | null = null): void {
+export function startFolderEdit(id: number | null = null, parent: number | null = null): void {
   const state = S();
-  const f = id === null ? null : folderById(gname, id);
-  state.folderEdit = {
-    g: gname,
-    id,
-    parent: f ? parentOf(gname, f) : parent,
-    value: f ? f.name : "",
-    group: gname === GF && id === null,
-  };
+  const f = id === null ? null : folderById(id);
+  state.folderEdit = { id, parent: f ? parentOf(f) : parent, value: f ? f.name : "" };
   folderInput = null;
-  if (collapsed.has(gname)) {
-    collapsed.delete(gname);
-    prefs.keep(COLLAPSED_KEY, [...collapsed]);
-  }
-  showFolder(gname, state.folderEdit.parent, true);
+  showFolder(state.folderEdit.parent, true);
   renderAgents();
   if (folderInput) {
     (folderInput as HTMLInputElement).focus();
@@ -337,16 +326,16 @@ export function endFolderEdit(keep: boolean): void {
   if (!f) return;
   state.folderEdit = null;
   folderInput = null;
-  if (!keep || !(f.group ? nameGroup(f.parent, f.value) : nameFolder(f.g, f.id, f.parent, f.value))) renderAgents();
+  if (!keep || !nameFolder(f.id, f.parent, f.value)) renderAgents();
 }
 // The folder `id` named `text` (`id` null: one made in `parent`), as typed in the list's box or a card's: none typed,
 // or the name it has, is nothing done; a name another folder beside it has (whatever its case), or one with "/", is
 // refused, and said why. -> whether something was done.
-export function nameFolder(gname: string, id: number | null, parent: number | null, value: string): boolean {
+export function nameFolder(id: number | null, parent: number | null, value: string): boolean {
   const text = FE.tidyName(value, FOLDER_CHARS);
-  const was = id === null ? null : folderById(gname, id);
+  const was = id === null ? null : folderById(id);
   if (!text || (was && text === was.name)) return false;
-  const others = kidFolders(gname, parent)
+  const others = kidFolders(parent)
     .filter((x) => x.id !== id)
     .map((x) => x.name);
   const refused = FE.nameRefused(text, others);
@@ -354,7 +343,7 @@ export function nameFolder(gname: string, id: number | null, parent: number | nu
     L.data.setLive(refused);
     return false;
   }
-  if (was) void renameFolder(gname, id!, text);
-  else void makeFolder(gname, text, parent);
+  if (was) void renameFolder(id!, text);
+  else void makeFolder(text, parent);
   return true;
 }

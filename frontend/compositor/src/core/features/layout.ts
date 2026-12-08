@@ -18,11 +18,11 @@ export interface Shown {
   open_folders: { group: string; folders: number[]; n: number } | null;
 }
 
-/** Where things start from a new tab (new-tab.ts's start place): a group and its folder, or on its own. */
+/** Where things start from a new tab (new-tab.ts's start place, step 35): a folder of the list (null: its top), and the
+ * group picked where it is not the folder's ("self:" on its own). */
 export interface StartPlace {
-  alone?: boolean;
-  g?: string;
   folder?: number | null;
+  group?: string;
 }
 
 /** The new tab the Launcher's frame draws for (the system tier's layout.new_tab: new-tab.ts's): its id (null: none in sight),

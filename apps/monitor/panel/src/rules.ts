@@ -1,11 +1,10 @@
 // The list's rules, as far as the Monitor reads them -- each the same as the page's list has it (its
 // features/list/status.ts, groups.ts and tree.ts; core/model/session.ts), so a card is put where the list puts its row:
-// an actor's status and the group of the list it is in; whether it is saved, its group hidden, its group's name; the
+// an actor's status and the group of the list it is in; whether it is saved, its folder hidden, its group's title; the
 // folder it is filed in. Read from the home the Monitor follows (MonCtx), not the page's.
-import { guestsOf } from "@galaxia/ui/home/folder-groups";
-import { listViews } from "@galaxia/ui/home/list";
+import { listViews, type TreeFolder as Folder } from "@galaxia/ui/home/list";
 import { userTurnLast } from "@galaxia/ui/home/status";
-import type { Actor, Folder, Gatherer, Home, Session, Status, Tree } from "./types";
+import type { Actor, Gatherer, Home, Session, Status } from "./types";
 
 /** What the rules read: the home, when the reader last looked at each actor (by its key), the time now (seconds). */
 export interface MonCtx {
@@ -120,33 +119,14 @@ export const GROUP_CLS: Partial<Record<Group, string>> = {
   Closed: "closed",
 };
 
-// HIDDEN groups (hiding.py, the home's `hiding`): those the reader hid, and those with nothing for a week unless the
-// reader kept them in view -- nothing: no actor's work (`last`), and no change made to what it holds (`changed`).
-const STALE_SECONDS = 7 * 86400;
-const lastOf = (g: Gatherer): number | null => (g.last ? Math.max(g.last, g.changed || 0) : null);
-const stale = (ctx: MonCtx, g: Gatherer): boolean =>
-  !!lastOf(g) && (ctx.home.now || ctx.now()) - lastOf(g)! > STALE_SECONDS;
-/** Whether the list hides the group: never an actor on its own. */
-export const isHidden = (ctx: MonCtx, g: Gatherer): boolean => {
-  const choice = listViews(ctx.home).hiding[g.name] || "";
-  return (
-    !g.alone &&
-    (choice === "hidden" || (stale(ctx, g) && choice !== "shown" && !g.agents.some((a) => savedAs(ctx, g.name, a))))
-  );
-};
-/** The reader's name for a group (titles.py, the home's `titles`), shown in place of its own; an actor on its own's. */
-export const titleOf = (ctx: MonCtx, g: Gatherer): string =>
-  g.alone ? "On its own" : listViews(ctx.home).titles[g.name] || g.name;
-
-// FOLDERS (folders.py's): a group's tree, and where its actors are filed.
-export const byName = (x: string, y: string): number =>
-  x.localeCompare(y, undefined, { sensitivity: "base" }) || (x < y ? -1 : x > y ? 1 : 0);
-const treeOf = (ctx: MonCtx, gname: string): Tree => listViews(ctx.home).folders[gname] || { folders: [], filed: {} };
-const folderById = (ctx: MonCtx, gname: string, id: number | null | undefined): Folder | null =>
-  id === null || id === undefined ? null : treeOf(ctx, gname).folders.find((f) => f.id === id) || null;
-/** The folder the actor is filed in (by its own channel, or the one it was started under); null: its group's top. */
-export function folderOf(ctx: MonCtx, gname: string, a: Actor): number | null {
-  const filed = treeOf(ctx, gname).filed;
+// HIDDEN folders (step 35: a folder's mark, "hidden"; a group is hidden no more): an actor filed in one, or in a folder
+// in one, is out of the Monitor as it is out of the list.
+// FOLDERS: the list's one tree (step 35), and where each actor is filed in it, whatever its group.
+const folderById = (ctx: MonCtx, id: number | null | undefined): Folder | null =>
+  id === null || id === undefined ? null : listViews(ctx.home).tree.folders.find((f) => f.id === id) || null;
+/** The folder the actor is filed in (by its own channel, or the one it was started under); null: the list's top. */
+export function folderOf(ctx: MonCtx, a: Actor): number | null {
+  const filed = listViews(ctx.home).tree.filed;
   const at =
     a.channel in filed
       ? a.channel
@@ -154,29 +134,26 @@ export function folderOf(ctx: MonCtx, gname: string, a: Actor): number | null {
         ? a.session.started_as
         : null;
   const id = at ? filed[at] : null;
-  return folderById(ctx, gname, id) ? id : null;
+  return folderById(ctx, id) ? id : null;
 }
-/** Where the actor is filed, as the list draws it: a folder of its own group's -- or (step 35) filed under another
- * group's node, a guest there, that group's folder (null: its top). */
-export function filedAt(ctx: MonCtx, g: Gatherer, a: Actor): { group: string; id: number | null } {
-  const id = folderOf(ctx, g.name, a);
-  if (id !== null) return { group: g.name, id };
-  for (const [host, guests] of guestsOf(ctx.home as Parameters<typeof guestsOf>[0]).of)
-    for (const x of guests)
-      if (x.own === g.name && x.item === a.channel)
-        return { group: host, id: folderById(ctx, host, x.folder) ? x.folder : null };
-  return { group: g.name, id: null };
+/** Whether folder `id` is hidden, or in one hidden. */
+export function hiddenAt(ctx: MonCtx, id: number | null): boolean {
+  for (let f = folderById(ctx, id), n = 0; f && n < 500; f = folderById(ctx, f.parent), n++)
+    if (f.hidden === "hidden") return true;
+  return false;
 }
-/** A folder's path from its group's top: its names, `sep` apart. */
-export function folderPath(ctx: MonCtx, gname: string, id: number | null, sep = " / "): string {
+/** A folder's path from the list's top: its names, `sep` apart. */
+export function folderPath(ctx: MonCtx, id: number | null, sep = " / "): string {
   const names: string[] = [],
     seen = new Set<number>();
-  for (let f = folderById(ctx, gname, id); f && !seen.has(f.id); f = folderById(ctx, gname, f.parent)) {
+  for (let f = folderById(ctx, id); f && !seen.has(f.id); f = folderById(ctx, f.parent)) {
     seen.add(f.id);
     names.unshift(f.name);
   }
   return names.join(sep);
 }
+/** The reader's title for a group (the home's `title`), shown in place of its name; an actor on its own's. */
+export const titleOf = (g: Gatherer): string => (g.alone ? "On its own" : g.title || g.name);
 
 /** A harness's name for a person (the home's harness_info). */
 export const harnessName = (home: Home, h: string | null | undefined): string =>

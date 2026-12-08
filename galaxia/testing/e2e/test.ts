@@ -8,7 +8,7 @@
 // way must not leave the home changed under the tests after it.
 import { isPageOwn, pageRouted } from "./connection";
 import { sidebar, sidebarPopupPage } from "./sidebar";
-import { groupOf, type Tree } from "./tree";
+import type { Tree } from "./tree";
 import {
   expect,
   test as base,
@@ -123,7 +123,6 @@ export function atEnd(undo: (page: Page) => Promise<unknown>) {
  * task one of its row's, in the tests after it. */
 async function clearApps(page: Page) {
   type Listed = { instances: { id: string; gatherer: string }[] };
-  type Home = { gatherers: { name: string }[] } & Tree;
   const home = (await (await page.request.get("/api/home")).json()) as Home;
   for (const g of home.gatherers) {
     const got = (await (
@@ -143,13 +142,22 @@ async function clearApps(page: Page) {
     });
 }
 
-/** The items in a task, by their group's name: each item under a "task:<n>" node, its group the "group:<name>" node
- * above it (tree.ts's groupOf). */
-function tasked(home: Tree): Record<string, string[]> {
+type Home = {
+  gatherers: { name: string; agents?: { channel: string }[] }[];
+  app_groups?: Record<string, string>;
+} & Tree;
+/** The items in a task, by their group's name: each item under a "task:<n>" node, its group the home's (an actor's,
+ * the group it is in; an app window's, `app_groups`) -- a task's items are one group's (step 35: no group node). */
+function tasked(home: Home): Record<string, string[]> {
+  const groupOf = new Map<string, string>();
+  for (const g of home.gatherers)
+    for (const a of g.agents || []) groupOf.set(a.channel, g.name);
+  for (const [id, g] of Object.entries(home.app_groups || {}))
+    groupOf.set(`app:${id}`, g);
   const out: Record<string, string[]> = {};
   for (const [item, node] of Object.entries(home.items || {})) {
-    const g = node.startsWith("task:") ? groupOf(home, node) : null;
-    if (g !== null) (out[g] ??= []).push(item);
+    const g = node.startsWith("task:") ? groupOf.get(item) : undefined;
+    if (g !== undefined) (out[g] ??= []).push(item);
   }
   return out;
 }

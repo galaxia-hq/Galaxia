@@ -3,15 +3,15 @@
 // mount.tsx's drawList, with what it calls of the page, list-host.ts's LIST_HOST). What the old page's modules import of
 // the list they import from here, as they did: the list's derivations bound to the page's home (CTX), and what the
 // list's other modules do.
-import { listViews, withMark } from "@galaxia/ui/home/list";
+import { withMark } from "@galaxia/ui/home/list";
 import { contributions } from "../frame/features";
 import * as prefs from "../page/prefs";
 import { readApps, gathererApps } from "./apps";
 import { as, sys } from "./calls";
 import { cardDraw, hover } from "./hover-card";
 import { markDragged } from "./drag";
+import { carryOver } from "./carry-over";
 import { askRefocus, folderBox, folderClosing, foldersOpen, setFolderClosing } from "./folders";
-import { gfMakingNow, gfFolded, gPicks } from "./gatherer-folders";
 import { L, S, inPane, snap, type PageHome } from "./link";
 import { LIST_HOST } from "./list-host";
 import { buildList } from "./model";
@@ -46,11 +46,10 @@ export const CTX: ListCtx = {
 const setOf = <T>(k: string) => new Set<T>((prefs.list(k) as T[] | null) || []);
 
 // ------------------------------------------------------------------ the reader's choices
-export const COLLAPSED_KEY = "ag-platform-collapsed-gatherers";
-export const collapsed = setOf<string>(COLLAPSED_KEY); // gatherers the reader folded, kept in this browser
 // Closed actors (their process gone), and those saved for later, are each folded away under a line ("N closed",
-// "N saved"), unless the reader opened that gatherer's, kept in this browser. A selected one stays in view.
-const FOLD_KEYS = {
+// "N saved"), unless the reader opened that box's (a folder's, the list's top), kept in this browser. A selected one
+// stays in view.
+export const FOLD_KEYS = {
   Closed: "ag-platform-closed-shown",
   Saved: "ag-platform-saved-shown",
 } as const;
@@ -68,38 +67,22 @@ export function toggleFold(group: string, name: string): void {
 // The actor shown when none is chosen: the newest not closed, else the newest.
 export const firstAgent = (g: Gatherer): Actor | undefined =>
   g.agents.find((a) => a.status !== "closed") || g.agents[0];
-export function toggleGatherer(name: string): void {
-  if (collapsed.has(name)) collapsed.delete(name);
-  else collapsed.add(name);
-  prefs.keep(COLLAPSED_KEY, [...collapsed]);
-  renderAgents();
-}
-// Hidden gatherers, kept by the server (hiding.py, `home.hiding`) so every platform on this home hides the same ones:
-// groups.ts's isHidden.
-const HIDDEN_KEY = "ag-platform-hidden-gatherers"; // where this browser kept them before
-// The groups inactive by now: what the time changes in the list (page/data.js's listSignature)
-export const staleNames = (): string[] => LG.staleNames(CTX);
-export const isHidden = (g: Gatherer): boolean => LG.isHidden(CTX, g);
-async function keepChoice(name: string, choice: string) {
+// HIDDEN folders, kept by the server (their node's mark, tree.hide) so every platform on this home hides the same ones:
+// out of the list, each in its line of hidden folders at its end, shown again from there (step 35: a group is hidden
+// no more -- the folder its box became keeps its mark).
+async function keepChoice(node: string, choice: string) {
   const home = S().home!,
     before = home.nodes;
-  Object.assign(home, withMark(home, name, choice)); // marked at once, as the server will
+  Object.assign(home, withMark(home, node, choice)); // marked at once, as the server will
   if (snap()) return; // a snapshot has no server: this page only
   const asked = homesTaken; // its answer kept unless a home came meanwhile (seen.ts's takeHome)
   try {
-    const got = await sys().tree.hide(hideNode(name), choice);
+    const got = await sys().tree.hide(node, choice);
     if (!homeSince(asked)) takeTree(got);
   } catch (err) {
     undone(asked, { nodes: before });
     L.data.setLive(`Not saved: ${(err as Error).message}`);
   }
-}
-// The node a hidden mark is kept on, by the key the list keeps it under (home.hiding's): a group's name, or the node a
-// coordinator agent is over ("folder:<n>", "groups:<n>" -- a folder of groups --, "all")
-export function hideNode(key: string): string {
-  if (key === "all" || /^(folder|task):\d+$/.test(key)) return key;
-  const m = /^groups:(\d+)$/.exec(key);
-  return m ? `folder:${m[1]}` : `group:${key}`;
 }
 // A change the page made at once, as the reader asked, taken back when the server refused it -- unless a home came
 // since, which has what the server keeps (the stream sends a home only when it changed: without this, the page would
@@ -109,21 +92,11 @@ export function undone(asked: number, was: Partial<PageHome>): void {
   Object.assign(S().home!, was);
   L.data.redrawList();
 }
-// The reader's name for a gatherer, kept by the server (titles.py, `home.titles`) and shown in place of its own, which
-// everything else -- its directory, its actors, `ag` -- still goes by (groups.ts).
-export const titleOf = (g: Gatherer): string => LG.titleOf(CTX, g);
-export async function keepTitle(gname: string, text: string): Promise<void> {
-  const asked = homesTaken;
-  try {
-    const got = await sys().tree.rename(`group:${gname}`, text);
-    if (!homeSince(asked)) takeTree(got);
-  } catch (err) {
-    L.data.setLive(`Not named: ${(err as Error).message}`);
-  }
-  renderAgents();
-}
-export async function setHidden(g: Gatherer, hide: boolean): Promise<void> {
-  const kept = keepChoice(g.name, hide ? "hidden" : LG.stale(CTX, g) ? "shown" : "");
+// The reader's title for a group (the home's `title`), shown in place of its name -- set in Manage groups (Groups).
+export const titleOf = (g: Gatherer): string => LG.titleOf(g);
+/** Folder `id` hidden, or shown again. */
+export async function setHidden(id: number, hide: boolean): Promise<void> {
+  const kept = keepChoice(`folder:${id}`, hide ? "hidden" : "");
   renderAgents();
   await kept;
   L.data.redrawList();
@@ -153,17 +126,6 @@ export async function setSaved(gname: string, a: Actor, save: boolean): Promise<
   }
   L.data.redrawList();
 }
-// Choices this browser kept before the server did: handed to the server once, then dropped here.
-export async function moveHidingToServer(): Promise<void> {
-  const v = prefs.json(HIDDEN_KEY) as { hidden?: string[]; shown?: string[] } | null;
-  if (snap() || !v) return;
-  const had = listViews(S().home!).hiding;
-  for (const name of v.hidden || []) if (!had[name]) await keepChoice(name, "hidden");
-  for (const name of v.shown || []) if (!had[name]) await keepChoice(name, "shown");
-  prefs.drop(HIDDEN_KEY);
-  renderAgents();
-}
-
 // SELECTING several actors of one gatherer, to move them at once (or save, or close them): Shift+click adds an actor to
 // the selection, or takes it out (⌘/Ctrl+click opens one beside the one shown). One selected is only tinted; from two,
 // each has a check on its avatar, and a bar under the list (pick-bar.tsx) offers Move to…, Save, Close. Dragging a
@@ -194,18 +156,15 @@ export function pickedActors(): [Gatherer | null, Actor[]] {
 // The reader's choices, and what is shown, as the list's view-model reads them (rows.ts's ListView)
 export function listView(): ListView {
   const state = S();
+  const adding = state.adding as { folder?: number | null } | null;
   return {
-    collapsed,
     foldOpen,
     foldersOpen,
-    gfFolded,
     picks,
-    gPicks,
     renaming: (state.renaming as ListView["renaming"]) || null,
     folderEdit: (state.folderEdit as ListView["folderEdit"]) || null,
     folderClosing,
-    adding: (state.adding as ListView["adding"]) || null,
-    gfMaking: gfMakingNow(),
+    adding: adding ? { folder: adding.folder ?? null } : null,
     open: L.panes.openActors(),
     focused: L.panes.focusedActor() || null,
     selected: state.selected || null,
@@ -230,6 +189,7 @@ export const tabAt = (k: string | null): { n: number; here: boolean } | null =>
 // page (list-host.ts's LIST_HOST).
 export function renderAgents(): void {
   if (inPane()) return; // a frame has no list: the page around it has
+  carryOver(S().home!); // (step 35: what this browser kept by group, once)
   L.data.drawn.agents = L.data.listSignature(); // what render() compares a home's with
   const model = buildList(CTX, listView());
   for (const g of model.visible) void readApps(g.name); // the apps its actors are attached to
@@ -292,7 +252,7 @@ export { actorTitle, actorOf, appShown, appTitle } from "./tasks";
 export { appKey, isCoordinator } from "./status";
 export { groupCrew } from "./groups";
 export const crewAt = (node: string, g: Gatherer | null = null) => LG.crewAt(CTX, node, g);
-export const crewPlace = (node: string, g: Gatherer | null = null): string => LG.crewPlace(CTX, node, g);
+export const crewPlace = (node: string): string => LG.crewPlace(CTX, node);
 export {
   taskActors,
   taskApps,

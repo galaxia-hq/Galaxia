@@ -192,27 +192,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/folders": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Folder
-     * @description {gatherer, do, ...}: the gatherer's folders changed (folders/in_groups.py) -> {folders: every gatherer's, made?}:
-     *     new, rename, move, delete, file, close, reopen (folders/calls.py's `folder_change` says each).
-     */
-    post: operations["folder_api_folders_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/groups/manage": {
     parameters: {
       query?: never;
@@ -249,27 +228,6 @@ export interface paths {
      *     add, out, rename (apps/organize.py's `task_change` says each).
      */
     post: operations["task_api_tasks_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/gatherer-folders": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Gatherer Folder
-     * @description {do, ...}: the folders gatherers are kept in changed (folders/of_groups.py) -> {gatherer_folders: all, made?}:
-     *     new, rename, move, delete, file (folders/calls.py's `groups_folder_change` says each).
-     */
-    post: operations["gatherer_folder_api_gatherer_folders_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1659,6 +1617,11 @@ export interface components {
       error?: string;
       /** @description the avatar the next actor started in it is given (avatars.ts's `next_avatar`); none: no pictures */
       next_avatar?: string | null;
+      /** @description (step 35) the reader's title for it, shown in place of its name; none: its name */
+      title?: string;
+      /** @description (step 35) the folder its box became at the untie ("folder:<n>"): history only, to carry a browser's
+       *     folded state over once; none for the start group, one on its own, one made since */
+      became?: string;
     };
     /**
      * Handles
@@ -1741,9 +1704,9 @@ export interface components {
           [key: string]: string;
         };
       };
-      /** @description the list's tree (relationships/tree/nodes.ts's `listOf`): every folder, task, and group or the top with a place, title or hidden mark */
+      /** @description the list's tree (relationships/tree/nodes.ts's `listOf`): every folder and task, and the top with a hidden mark */
       nodes: components["schemas"]["ListNode"][];
-      /** @description {item: the node it is under}: an actor by its channel, an app window as "app:<id>"; none, its group's top */
+      /** @description {item: the node it is under}: an actor by its channel, an app window as "app:<id>"; none, the list's top */
       items: {
         [key: string]: string;
       };
@@ -1771,6 +1734,8 @@ export interface components {
       terminals: boolean;
       /** @description the harnesses a new session can run on here */
       harnesses: string[];
+      /** @description (step 35) the group what starts at the list's top gets: [start] group ("default" where none is set; "." one per terminal session) */
+      start_group?: string;
       home_dir: string;
       app_requests: components["schemas"]["AppRequest"][];
       /** @description one more each time the apps installed change (app_host.py's `version`): the page reads them again */
@@ -2006,20 +1971,25 @@ export interface components {
     ListNode: {
       id: string;
       /** @enum {string} */
-      kind: "folder" | "task" | "group" | "all";
+      kind: "folder" | "task" | "all";
       /** @description the node it is in; null, the list's top */
       parent: string | null;
-      /** @description a folder's or task's name, a group's title ("": its own) */
+      /** @description a folder's or task's name */
       name: string;
       /** @description "hidden" | "shown"; null, as its activity has it */
       hidden: string | null;
       /** @description when a folder was closed, as an ISO time; null, open */
       closed: string | null;
       /**
-       * @description (step 35) its own group setting, where it has one -- the group what starts in it gets: a group's
-       *     name, or "self:" (on its own); none: unset (a folder's, its parent's; a group's, its own)
+       * @description (step 35) a folder's own group setting, where it has one -- the group what starts in it gets: a
+       *     group's name, or "self:" (on its own); none: unset, its parent's
        */
       group?: string;
+      /**
+       * @description (step 35) a folder's kept place among the folders beside it (the untie's, for a group's box made a
+       *     folder and the folders beside it), never changed after: those with one first, by it; then the rest by name
+       */
+      pos?: number;
     };
     /**
      * MenuListed
@@ -2136,15 +2106,6 @@ export interface components {
       detail: {
         [key: string]: unknown;
       };
-    };
-    /**
-     * Place
-     * @description Where a group is placed in another group (folders/in_groups.py's `places`): that group, and its folder there (None: its
-     *     top).
-     */
-    Place: {
-      in: string;
-      folder: number | null;
     };
     /**
      * PlanChange
@@ -2983,26 +2944,6 @@ export interface operations {
       };
     };
   };
-  folder_api_folders_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
   manage_groups_api_groups_manage_post: {
     parameters: {
       query?: never;
@@ -3024,26 +2965,6 @@ export interface operations {
     };
   };
   task_api_tasks_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
-  gatherer_folder_api_gatherer_folders_post: {
     parameters: {
       query?: never;
       header?: never;

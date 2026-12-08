@@ -1,23 +1,22 @@
-// THE RAIL'S VIEW-MODEL, its shape (rail-model.ts builds it): what nav#rail draws -- its nodes (gatherers, folders, their
-// saved and closed lines, the folders of gatherers, the rail drilled in) and its tiles (actors, tasks, apps), each with
-// what it says -- and what it is built from besides the list's view (RailView).
-import type { Counts } from "./groups";
+// THE RAIL'S VIEW-MODEL, its shape (rail-model.ts builds it): what nav#rail draws -- its nodes (folders, their saved and
+// closed lines, the rail drilled in) and its tiles (actors, tasks, apps), each with what it says -- one tree from the
+// list's top, as the list's (step 35) -- and what it is built from besides the list's view (RailView).
+import type { TreeFolder } from "@galaxia/ui/home/list";
 import type { Tally } from "./tree";
-import type { Actor, AppItem, Folder, Gatherer, Status, Task } from "./types";
+import type { Actor, AppItem, Gatherer, Status, Task } from "./types";
 
-/** Where the rail is drilled in: a gatherer's top (`f` null) or a folder of it. */
+/** Where the rail is drilled in: a folder. */
 export interface RailAt {
-  g: string;
-  f: number | null;
+  f: number;
 }
 /** What the rail reads besides the list's view: what its foot shows, the busy folders folded, where it is drilled in,
- * and the group whose items are dragged (every folder of it shown, to drop them in). */
+ * and whether items are dragged (every folder shown, to drop them in). */
 export interface RailView {
   show: { folders: boolean; saved: boolean; closed: boolean };
   /** the busy folders the reader folded in the rail, by folderKey */
   busyFolded: ReadonlySet<string>;
   at: RailAt | null;
-  dragging: string | null;
+  dragging: boolean;
 }
 /** What a box of the rail shows: its folders busy, those kept in view (busy, or one in a pane), whether only those are
  * shown, whether its saved and closed lines are. */
@@ -88,25 +87,14 @@ export interface RApp {
   told: Status | null;
 }
 export type RTile = RActor | RTask | RApp;
-/** Counts under a folded name: a gatherer's, or a folder's (no idle). */
-export type RCounts = { kind: "counts"; c: Counts } | { kind: "tally"; t: Tally };
-export interface RGatherer {
-  kind: "gatherer";
-  key: string;
-  g: Gatherer;
-  title: string;
-  open: boolean;
-  /** folded: its counts, and its actors open in a pane; open: its coordinator agent and its box */
-  counts: RCounts | null;
-  kids: RNode[];
-}
 /** A folder: open, its name over what is in it (`kids`); folded, its name and counts. */
 export interface RFolder {
   kind: "folder";
   key: string;
   card: string;
-  g: Gatherer;
-  f: Folder;
+  /** the group its "+" starts in to begin with (none: no group) */
+  g: Gatherer | null;
+  f: TreeFolder;
   open: boolean;
   closed: boolean;
   /** busy: folded or opened in the rail alone */
@@ -123,46 +111,32 @@ export interface RFold {
   says: string;
   title: string;
 }
-export interface RAlone {
-  kind: "alone";
-  key: string;
-  shut: boolean;
-  kids: RNode[];
-}
-/** A folder of gatherers: its name, and, open, what is in it. */
-export interface RGf {
-  kind: "gf";
-  key: string;
-  f: Folder;
-  open: boolean;
-  kids: RNode[];
-}
 export interface RNone {
   kind: "none";
   key: string;
   text: string;
 }
-/** The rail drilled in: Up and Root, the path to where it is, its name, then what is in it. */
+/** The rail drilled into a folder: Up and Root, the path to where it is, its name, then what is in it. */
 export interface RHere {
   kind: "here";
   key: string;
-  g: Gatherer;
-  f: Folder | null;
-  /** Up's title, and where it goes: the folder it is in, its gatherer's top; from that, every gatherer (null) */
+  g: Gatherer | null;
+  f: TreeFolder;
+  /** Up's title, and where it goes: the folder it is in; from the top folder, the list's top (null) */
   up: string;
   upAt: RailAt | null;
   steps: { name: string; at: RailAt }[];
   name: string;
   open: boolean;
   busy: boolean;
-  counts: RCounts | null;
+  counts: Tally | null;
   kids: RNode[];
 }
-export type RNode = RTile | RGatherer | RFolder | RFold | RAlone | RGf | RNone | RHere;
+export type RNode = RTile | RFolder | RFold | RNone | RHere;
 
 export interface RailModel {
   nodes: RNode[];
-  /** its foot: none with no group shown */
+  /** its foot: none with nothing in the list */
   foot: boolean;
   /** the busy folders folded by the reader that are busy no more: forgotten */
   forget: string[];

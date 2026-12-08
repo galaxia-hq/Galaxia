@@ -1,5 +1,5 @@
 // THE BAR UNDER THE LIST while two actors or more are selected (list.ts's picks): how many, then Move to… -- the
-// gatherer's top, each of its folders as a tree, or a new folder (Radix's DropdownMenu, as Menus.tsx's) -- Save or
+// list's top, each folder as a tree, or a new folder (Radix's DropdownMenu, as Menus.tsx's) -- Save or
 // Unsave them all, Close them all, and ✕ to clear the selection (Esc too).
 import { Html } from "../page/PageNode";
 import type { MenuInfo } from "./host";

@@ -1,6 +1,5 @@
-// A GATHERER'S AND A FOLDER'S BUTTONS in the list (over their counts while hovered): "+" -- everything that can start
-// there, in one menu -- and "⋯" (a new folder in it, rename, hide or delete), each a menu of the page's look; a folder's
-// coordinator agent and its ×. A menu is a popup of the Sidebar's own (menu-popup.ts: the list's column is all its
+// A FOLDER'S BUTTONS in the list (over its counts while hovered): "+" -- everything that can start there, in one menu
+// -- and "⋯" (a new folder in it, rename, hide, delete, its group setting), each a menu of the page's look; its ×. A menu is a popup of the Sidebar's own (menu-popup.ts: the list's column is all its
 // frame has, which would cut a menu off at its edge), its keys there -- arrows, Home/End, a letter, Esc giving the
 // focus back; in a popup's page (the hover card's "+"), it opens in place, under its button. An item that opens a box
 // of its own (an app's box) opens it from the same button, the menu closed: its second step.
@@ -10,9 +9,7 @@ import { AgentLine } from "./AgentLine";
 import type { ListHost, MenuInfo, StartMenu } from "./host";
 import { focusBack, menuWire, openMenu } from "./menu-popup";
 import { rowPop, watchPop } from "./start-popup";
-import { CrewButton } from "./Parts";
 import type { FolderNode } from "./rows";
-import { GF } from "./tree";
 import type { Folder, Gatherer } from "./types";
 import { inPopupPage, menuShown } from "./where";
 
@@ -211,10 +208,10 @@ function MenuHere({ host, trigger, children, menu, opening, closed }: MenuProps)
   );
 }
 
-/** "+": everything that can start there (a new actor on each harness, the apps, a terminal), headed by
- * where -- the folder, else the group -- and its directory; none can start here: a button that says why. */
-function StartPlus({ host, g, f }: { host: ListHost; g: Gatherer; f: Folder | null }) {
-  return <PlusMenu host={host} menu={() => host.startMenu(g, f)} opening={() => host.startOpening(g, f)} />;
+/** "+": everything that can start there (a new actor on each harness, the apps, a terminal), in `g` to begin with (the
+ * folder's group), headed by the folder and its directory; none can start here: a button that says why. */
+function StartPlus({ host, g, f }: { host: ListHost; g: Gatherer; f: Folder }) {
+  return <PlusMenu host={host} menu={() => host.startMenu(g, f)} opening={() => host.startOpening(f)} />;
 }
 
 /** A "+" and its menu (`menu`, made as it opens: a group's or a folder's startMenu, the list head's aloneMenu) -- one
@@ -277,16 +274,6 @@ function RowMore({ host, k, name, menu }: { host: ListHost; k: string; name: str
   );
 }
 
-/** A gatherer's buttons, over its counts while it is hovered (or in focus), in a folder's line's order: "+", "⋯". */
-export function GathererActs({ host, g, title }: { host: ListHost; g: Gatherer; title: string }) {
-  return (
-    <>
-      {host.snapshot ? null : <StartPlus host={host} g={g} f={null} />}
-      <RowMore host={host} k={`gmore:${g.name}`} name={title} menu={() => host.gathererMore(g, title)} />
-    </>
-  );
-}
-
 /** A small button on a folder's line, beside its start buttons. */
 export function FolderAct({ cls, title, icon, run }: { cls: string; title: string; icon: Node; run: () => void }) {
   return (
@@ -315,7 +302,7 @@ export function FolderActs({ host, n }: { host: ListHost; n: FolderNode }) {
       cls="rename"
       title={`Rename ${f.name} (F2)`}
       icon={host.icon("pencil", 13)}
-      run={() => host.startFolderEdit(g.name, f.id)}
+      run={() => host.startFolderEdit(f.id)}
     />
   );
   const del = (
@@ -323,7 +310,7 @@ export function FolderActs({ host, n }: { host: ListHost; n: FolderNode }) {
       cls="delete"
       title={`Delete ${f.name} · its contents move up a level`}
       icon={host.icon("bin", 14)}
-      run={() => host.deleteFolder(g.name, f.id)}
+      run={() => host.deleteFolder(f.id)}
     />
   );
   if (n.closed)
@@ -335,48 +322,19 @@ export function FolderActs({ host, n }: { host: ListHost; n: FolderNode }) {
           cls="reopen"
           title={`Reopen ${f.name} · its actors stay closed`}
           icon={host.icon("folderOpen", 14)}
-          run={() => host.reopenFolder(g.name, f.id)}
+          run={() => host.reopenFolder(f.id)}
         />
       </>
     );
   return (
     <>
-      <StartPlus host={host} g={g} f={f} />
-      <RowMore host={host} k={`fmore:${g.name}:${f.id}`} name={f.name} menu={() => host.folderMore(g, f, n.crew)} />
+      {g ? <StartPlus host={host} g={g} f={f} /> : null}
+      <RowMore host={host} k={`fmore:${f.id}`} name={f.name} menu={() => host.folderMore(f, n.crew)} />
       <FolderAct
         cls="close"
         title={`Close ${f.name} and every actor in it`}
         icon={host.closeIcon()}
-        run={() => host.pressClose(g, f)}
-      />
-    </>
-  );
-}
-
-/** A folder of gatherers' buttons, over its line's right while it is hovered or in focus: its coordinator agent (in the
- * home's one database) started over it while it has none, or opened while it is closed (CrewButton: none while it is
- * open), a folder made in it, it renamed (F2), it deleted (what is in it moves up a level). */
-export function GfActs({ host, f, merged }: { host: ListHost; f: Folder; crew: boolean; merged: boolean }) {
-  return (
-    <>
-      {merged ? <CrewButton host={host} g={null} node={`groups:${f.id}`} /> : null}
-      <FolderAct
-        cls="new"
-        title={`New folder in ${f.name}`}
-        icon={host.icon("folderNew", 14)}
-        run={() => host.startFolderEdit(GF, null, f.id)}
-      />
-      <FolderAct
-        cls="rename"
-        title={`Rename ${f.name} (F2)`}
-        icon={host.icon("pencil", 13)}
-        run={() => host.startFolderEdit(GF, f.id)}
-      />
-      <FolderAct
-        cls="delete"
-        title={`Delete ${f.name} · its contents move up a level`}
-        icon={host.icon("bin", 14)}
-        run={() => host.deleteFolder(GF, f.id)}
+        run={() => host.pressClose(f)}
       />
     </>
   );

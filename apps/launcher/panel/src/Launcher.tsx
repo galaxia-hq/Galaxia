@@ -1,5 +1,6 @@
 // A NEW TAB's page (the Launcher's panel, the screen's new_tab slot): the message box, as the tab's draft left it, in
-// focus; under it, its line -- In (a group, a folder of one, or on its own), Directory, On (a harness): a chip each, its
+// focus; under it, its line -- In (the list's top, or a folder: where it is filed), Group (the group it starts in, or on
+// its own), Directory, On (a harness): a chip each, its
 // drop-down or box a click away -- why nothing started; the apps to open here instead, and "Apps…"; a hint. What it
 // does is actions.ts's; where things start, where.ts's.
 import * as Menu from "@radix-ui/react-dropdown-menu";
@@ -11,6 +12,7 @@ import {
   everyActor,
   folderPicks,
   foldersOf,
+  groupSaid,
   groupTitle,
   harnessLabel,
   lastPart,
@@ -29,9 +31,11 @@ import { useLauncher, type AppFound, type LauncherState } from "./store";
 import { aloneOk, cwdOf, groupOf, groupOfStart, harnessOf, harnesses, keep, placeGroup, placeOf } from "./where";
 import { ALONE } from "@galaxia/ui/home/folder-groups";
 
-/** The marks of the page's own (its core/page/icons.ts's): a group, a folder, an actor, an app. */
+/** The marks of the page's own (its core/page/icons.ts's): the list's top, a group, a folder, an actor, an app. */
 const ICONS = {
-  layers: "M8 2.25l6 3-6 3-6-3zM2 8l6 3 6-3M2 10.75l6 3 6-3",
+  top: "M8 2.25l6 3-6 3-6-3zM2 8l6 3 6-3M2 10.75l6 3 6-3",
+  group:
+    "M5.75 3.5a1.75 1.75 0 1 1 0 3.5a1.75 1.75 0 1 1 0-3.5zM10.25 3.5a1.75 1.75 0 1 1 0 3.5a1.75 1.75 0 1 1 0-3.5zM2.5 12.5c0-1.9 1.4-3.25 3.25-3.25S9 10.6 9 12.5M7 12.5c0-1.9 1.4-3.25 3.25-3.25s3.25 1.35 3.25 3.25",
   folder: "M1.75 4a1 1 0 0 1 1-1h3.4l1.5 1.6h5.6a1 1 0 0 1 1 1v6.65a1 1 0 0 1-1 1H2.75a1 1 0 0 1-1-1z",
   agent:
     "M4.75 5.25h6.5A1.75 1.75 0 0 1 13 7v4.5a1.75 1.75 0 0 1-1.75 1.75h-6.5A1.75 1.75 0 0 1 3 11.5V7a1.75 1.75 0 0 1 1.75-1.75z" +
@@ -42,7 +46,6 @@ const ICONS = {
     "a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z",
 };
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || "");
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** The page's message box, if it is drawn. */
 let box: HTMLTextAreaElement | null = null;
@@ -234,30 +237,19 @@ function Line({ s, p }: { s: LauncherState; p: Place | null }) {
     hs = harnesses(s),
     h = harnessOf(s),
     cwd = cwdOf(s, p);
-  const inTitle = p
-    ? p.alone
-      ? "On its own · shares context with no group"
-      : `Start in ${placeName(home, p)}`
-    : "Make a group first with the folder button at the top of the list";
-  const at = (q: Place) => (same(q, p) ? "chosen" : "");
+  const inTitle = `Filed in ${placeName(home, p)}`;
+  const at = (q: Place) => (p && q.folder === p.folder ? "chosen" : "");
   const pick = (q: Place) => () => {
     useLauncher.setState({ place: q, cwd: null, group: null });
     keep({ place: q });
   };
   const places: Item[] = placesOf(home).map((x) => ({
-    mark: <StrokeIcon d={x.folder ? ICONS.folder : ICONS.layers} size={16} />,
+    mark: <StrokeIcon d={x.folder ? ICONS.folder : ICONS.top} size={16} />,
     text: x.name,
     note: at(x.place),
     depth: x.depth,
     run: pick(x.place),
   }));
-  if (places.length && aloneOk(s))
-    places.push({
-      mark: <StrokeIcon d={ICONS.agent} size={16} />,
-      text: "On its own",
-      note: at({ alone: true }) || "shares context with no group",
-      run: pick({ alone: true }),
-    });
   return (
     <>
       <MenuChip pop="nt:in" label="In" title={inTitle} head="Start in" items={places}>
@@ -299,7 +291,8 @@ function Line({ s, p }: { s: LauncherState; p: Place | null }) {
 function DirChip({ s, p, cwd }: { s: LauncherState; p: Place | null; cwd: string }) {
   const [open, setOpen] = useState(false);
   const home = s.home!;
-  const g: { agents: StartActor[] } | null = p ? (p.alone ? everyActor(home) : groupOf(s, p)) : null;
+  const alone = groupOfStart(s, p) === ALONE;
+  const g: { agents: StartActor[] } | null = p ? (alone ? everyActor(home) : groupOf(s, p)) : null;
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild disabled={!p}>
@@ -335,7 +328,7 @@ function DirChip({ s, p, cwd }: { s: LauncherState; p: Place | null; cwd: string
           <DirBox
             dir={cwd}
             g={g}
-            alone={!!p?.alone}
+            alone={alone}
             home={home.home_dir}
             onUse={(v) => {
               useLauncher.setState({ cwd: v });
@@ -426,11 +419,11 @@ function DirBox(props: {
 /** The apps to open here instead -- each once, in the place's group; one that opens with an agent of its own started
  * with it -- and "Apps…": the apps installed and to install. */
 function Apps({ s, p }: { s: LauncherState; p: Place | null }) {
-  const alone = !!p?.alone,
+  const alone = groupOfStart(s, p) === ALONE,
     off = !p || alone || !!s.busy;
   const tooled = tooledOf(s.home, harnesses(s));
   const apps = s.apps.filter((a) => !a.failed).sort(byLabel); // (a group's "+ ⋯" order)
-  const why = alone ? "Apps open in a group. Pick one under In." : !p ? "Make a group first" : "";
+  const why = alone ? "Apps open in a group. Pick one under Group." : !p ? "Make a group first" : "";
   const markOf = (a: AppFound) =>
     a.mark ? (
       <img
@@ -473,38 +466,34 @@ function Apps({ s, p }: { s: LauncherState; p: Place | null }) {
   );
 }
 
-/** (Step 35) "Group": the group the new actor starts in -- the place's to begin with (its folder's setting, its group's
- * own, the start group at the top) -- another, or on its own, for this start alone. */
+/** (Step 35) "Group": the group the new actor starts in -- the place's to begin with (its folder's setting, the start
+ * group at the top) -- another, or on its own, for this start alone. */
 function GroupChip({ s, p }: { s: LauncherState; p: Place | null }) {
   const home = s.home!;
   const def = placeGroup(s, p),
     now = groupOfStart(s, p);
-  if (!p || def === null || p.alone) return null;
-  const named = (g: string) =>
-    g === ALONE
-      ? "On its own"
-      : home.gatherers.find((x) => x.name === g)
-        ? groupTitle(
-            home,
-            home.gatherers.find((x) => x.name === g)!,
-          )
-        : g;
+  if (!p || def === null) return null;
+  const named = (g: string) => groupSaid(home, g);
   const items: Item[] = [
     ...home.gatherers
       .filter((g) => !g.alone)
       .map((g) => ({
-        mark: <StrokeIcon d={ICONS.layers} size={16} />,
-        text: groupTitle(home, g),
+        mark: <StrokeIcon d={ICONS.group} size={16} />,
+        text: groupTitle(g),
         note: g.name === now ? "chosen" : g.name === def ? "this folder's" : "",
         run: () => useLauncher.setState({ group: g.name === def ? null : g.name }),
       }))
       .sort((x, y) => x.text.localeCompare(y.text)),
-    {
-      mark: <StrokeIcon d={ICONS.agent} size={16} />,
-      text: "On its own",
-      note: now === ALONE ? "chosen" : "shares context with no group",
-      run: () => useLauncher.setState({ group: ALONE }),
-    },
+    ...(aloneOk(s) || def === ALONE
+      ? [
+          {
+            mark: <StrokeIcon d={ICONS.agent} size={16} />,
+            text: "On its own",
+            note: now === ALONE ? "chosen" : "shares context with no group",
+            run: () => useLauncher.setState({ group: def === ALONE ? null : ALONE }),
+          },
+        ]
+      : []),
   ];
   return (
     <MenuChip

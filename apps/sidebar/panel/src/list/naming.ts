@@ -17,7 +17,7 @@ import { appInfo, appsKnown, readApps } from "./apps";
 import { as, given, sys } from "./calls";
 import { tidyName } from "./folder-edits";
 import { L, S } from "./link";
-import { CTX, keepTitle, renderAgents, titleOf } from "./list";
+import { CTX, renderAgents } from "./list";
 import { takeTasks } from "./task-acts";
 import { appShown, taskById, taskName } from "./tasks";
 import type { Actor, AppItem, Gatherer, Task } from "./types";
@@ -73,13 +73,6 @@ export function nameNote(g: Gatherer, a: Actor): string {
     "\n"
   );
 }
-// Named in the actor's name box, its channel null: Enter keeps it, Esc leaves it, empty gives its own back.
-export function retitle(g: Gatherer): void {
-  S().renaming = { g: g.name, c: null, value: titleOf(g), was: "" };
-  nameInput = null;
-  renderAgents();
-  focusBox();
-}
 export function startRename(g: Gatherer, a: Actor): void {
   const r = S().renaming;
   if (r && r.g === g.name && r.c === a.channel) return;
@@ -99,8 +92,7 @@ export async function endRename(keep: boolean): Promise<void> {
   const g = state.home!.gatherers.find((x) => x.name === r.g),
     a = g && g.agents.find((x) => x.channel === r.c);
   const text = tidyName(r.value, 120);
-  if (r.c === null) return keep && g && text !== titleOf(g) ? keepTitle(r.g, text) : redrawNamed();
-  if (!keep || !a || text === ((a.name && a.name.text) || "") || (!text && !r.was)) {
+  if (!keep || !a || r.c === null || text === ((a.name && a.name.text) || "") || (!text && !r.was)) {
     redrawNamed();
     return;
   }
@@ -130,7 +122,7 @@ export type ItemNamed = ["task", Task, string, string, string] | ["app", AppItem
 // a task's or an app's item -> [kind, it, its name now, its name when not named, the user's]; null: no longer here
 export function itemNamed(g: Gatherer, k: string): ItemNamed | null {
   if (k.startsWith(TASK_ITEM)) {
-    const t = taskById(CTX, g.name, Number(k.slice(TASK_ITEM.length)));
+    const t = taskById(CTX, Number(k.slice(TASK_ITEM.length)));
     return t && ["task", t, taskName(CTX, g, t), taskName(CTX, g, { ...t, name: "" }), t.name || ""];
   }
   const o = k.startsWith(APP_ITEM) ? appInfo(g.name, k.slice(APP_ITEM.length)) : null;

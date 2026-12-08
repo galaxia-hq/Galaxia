@@ -12,8 +12,7 @@ export type WhatWire =
   | { kind: "actor"; a: string; shown: boolean }
   | { kind: "task"; t: number }
   | { kind: "app"; o: string }
-  | { kind: "folder"; f: number; live: boolean; opened: number[]; asking: boolean; here: boolean }
-  | { kind: "gatherer"; here: boolean; folded: boolean };
+  | { kind: "folder"; f: number; live: boolean; opened: number[]; asking: boolean; here: boolean };
 
 /** The two drop-downs on a new agent's line of a "+" (list/AgentLine.tsx): the harness it runs on -- each its value,
  * its name and its mark as the panel drew it -- and the machine it runs its commands on -- each its name, as said ("This

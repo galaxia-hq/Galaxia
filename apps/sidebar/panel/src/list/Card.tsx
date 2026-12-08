@@ -1,12 +1,12 @@
 // THE HOVER CARD (#actor-card): what a row of the list or a tile of the rail is, shown while it is hovered (or in focus
 // from the keys) -- an actor's (who it is, its status, what it was asked, its recap), a task's and an app's
-// (live: their items and notifications, each a button), a folder's and a gatherer's (CardFolder.tsx). The page decides
+// (live: their items and notifications, each a button), a folder's (CardFolder.tsx). The page decides
 // which card shows, where, and when (features/list/hover-card.ts's cardDraw); this draws it, each part by its key, so a box
 // in it -- a name being typed, the question a folder's × asks -- stays the same element as it is drawn again.
 import { compact, firstLine } from "@galaxia/ui/format";
 import { appItem, key, taskId } from "@galaxia/ui/home/keys";
 import { Html } from "../page/PageNode";
-import { FolderCard, GathererCard } from "./CardFolder";
+import { FolderCard } from "./CardFolder";
 import { ExecutorRow, tail, TabLine, type CardHost, type CardModel } from "./CardParts";
 import { AppCard, TaskCard } from "./CardTask";
 import { askedOf } from "@galaxia/ui/envelope";
@@ -31,9 +31,7 @@ export function Card({ m, host }: { m: CardModel; host: CardHost }) {
     case "app":
       return <AppCard key={key(w.g.name, appItem(w.o.id))} host={host} g={w.g} o={w.o} edit={m.edit} />;
     case "folder":
-      return <FolderCard key={key(w.g.name, `folder:${w.f.id}`)} host={host} w={w} edit={m.edit} />;
-    case "gatherer":
-      return <GathererCard key={key(w.g.name, "gatherer:")} host={host} w={w} edit={m.edit} />;
+      return <FolderCard key={key("", `folder:${w.f.id}`)} host={host} w={w} edit={m.edit} />;
   }
 }
 
@@ -79,14 +77,14 @@ function ActorCard({ host, g, a, shown }: { host: CardHost; g: Gatherer; a: Acto
         `double-click the name (or F2) to ${a.name && a.name.text ? "rename" : "name"} it`,
       ];
   if (shown && !host.snapshot && host.nameNote(g, a).trim()) hint.unshift(host.nameNote(g, a).trim());
-  const t = taskOf(ctx, g.name, a);
+  const t = taskOf(ctx, a);
   return (
     <>
       <div className="c-who">
         <Face host={host} a={a} />
         <div className="tx">
           <div className={"c-nm" + (nm.cls ? ` ${nm.cls}` : "")}>{nm.text}</div>
-          <div className="c-sub">{`${titleOf(ctx, g)} · ${host.harnessName(a.harness)}`}</div>
+          <div className="c-sub">{`${titleOf(g)} · ${host.harnessName(a.harness)}`}</div>
         </div>
       </div>
       {dir ? (

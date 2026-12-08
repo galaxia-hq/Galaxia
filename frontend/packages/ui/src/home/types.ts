@@ -19,16 +19,11 @@ export type Actor = Pick<Schemas["Actor"], "channel"> & Partial<Schemas["Actor"]
 /** A group (a gatherer), with its actors. */
 export type Group<A extends Actor = Actor> = Pick<Schemas["Gatherer"], "name"> &
   Partial<Omit<Schemas["Gatherer"], "agents">> & { agents: A[] };
-/** A folder of a group's tree, or of the groups'. */
+/** A folder of the list's tree. */
 export type Folder = Schemas["Folder"];
-/** A tree of folders: the folders, and where each item is filed (an actor by its channel, an app by its item; a group
- * by its name, in the tree of folders of groups). */
-export type Tree = Schemas["Folders"];
 export type Task = Schemas["Task"];
-/** A group's tasks: its tasks, and the task each item is in. */
+/** The tasks, and the task each item is in. */
 export type Tasks = Schemas["Tasks"];
-/** Where a group is placed: in a folder of another group (`folder` null: its top). */
-export type Place = Schemas["Place"];
 /** The home, as far as a caller has it (home.watch's topics: its groups always). */
 export type Home<G extends Group = Group> = Partial<Omit<Schemas["Home"], "gatherers">> & { gatherers: G[] };
 /** An app as its manifest says (apps.list's), as far as a caller has it. */

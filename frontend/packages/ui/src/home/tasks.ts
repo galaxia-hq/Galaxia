@@ -1,7 +1,7 @@
-// TASKS (tasks.py, `home.tasks`: {group: {tasks: [{id, name}], tasked: {item: task id}}}): what the reader works with
+// TASKS (the list's tree, list.ts's `tasks`: {tasks: [{id, name}], tasked: {item: task id}}): what the reader works with
 // at once -- actors and apps alike, its ITEMS: an actor by its channel, an app's instance by "app:<its id>" -- one row in
-// the list, its LEAD's state at its left. An item in none is a task of its own. Within a task every agent is attached to
-// every app (task_links.py).
+// the list, its LEAD's state at its left; every item of one is of one group (step 35: a task's group is its items'). An
+// item in none is a task of its own. Within a task every agent is attached to every app (task_links.py).
 import { listViews } from "./list";
 import { firstLine, plural } from "../format";
 import { APP, appItem, isApp } from "./keys";
@@ -9,29 +9,28 @@ import { appStatusOf, groupOf, LEAD_RANK, NOTIFIED, rankOf, statusOf } from "./s
 import { appFolder, filedAs, folderOf } from "./tree";
 import type { Actor, ActorOf, AppItem, AppManifest, Ctx, Group, Status, Task, Tasks } from "./types";
 
-export const tasksOf = (ctx: Ctx, gname: string): Tasks =>
-  listViews(ctx.home).tasks[gname] || { tasks: [], tasked: {} };
+export const tasksOf = (ctx: Ctx): Tasks => listViews(ctx.home).tasks;
 /** The channel the actor is in its task as (its own, or the one it was started under); null: none. */
-export function taskedAs(ctx: Ctx, gname: string, a: Actor): string | null {
-  const t = tasksOf(ctx, gname).tasked;
+export function taskedAs(ctx: Ctx, a: Actor): string | null {
+  const t = tasksOf(ctx).tasked;
   return a.channel in t
     ? a.channel
     : a.session && a.session.started_as && a.session.started_as in t
       ? a.session.started_as
       : null;
 }
-export const taskById = (ctx: Ctx, gname: string, id: number | null | undefined): Task | null =>
-  tasksOf(ctx, gname).tasks.find((t) => t.id === id) || null;
+export const taskById = (ctx: Ctx, id: number | null | undefined): Task | null =>
+  tasksOf(ctx).tasks.find((t) => t.id === id) || null;
 /** The task an actor is in; null: none (a task of its own). */
-export function taskOf(ctx: Ctx, gname: string, a: Actor): number | null {
-  const at = taskedAs(ctx, gname, a),
-    id = at ? tasksOf(ctx, gname).tasked[at] : null;
-  return taskById(ctx, gname, id) ? id : null;
+export function taskOf(ctx: Ctx, a: Actor): number | null {
+  const at = taskedAs(ctx, a),
+    id = at ? tasksOf(ctx).tasked[at] : null;
+  return taskById(ctx, id) ? id : null;
 }
 /** The task an app's instance is in; null: none. */
-export function appTaskOf(ctx: Ctx, gname: string, id: string): number | null {
-  const t = tasksOf(ctx, gname).tasked[appItem(id)];
-  return t !== undefined && taskById(ctx, gname, t) ? t : null;
+export function appTaskOf(ctx: Ctx, id: string): number | null {
+  const t = tasksOf(ctx).tasked[appItem(id)];
+  return t !== undefined && taskById(ctx, t) ? t : null;
 }
 export const actorOf = <G extends Group>(g: G, c: string): ActorOf<G> | null =>
   (g.agents as ActorOf<G>[]).find((x) => x.channel === c) || null;
@@ -40,18 +39,18 @@ export const appInfo = <O extends AppItem>(ctx: Ctx<Group, O>, gname: string, id
   ctx.apps(gname).find((o) => o.id === id) || null;
 /** The task an item (an actor's channel, or an app's "app:<id>") is in; null: none. */
 export function itemTaskOf(ctx: Ctx, g: Group, k: string): number | null {
-  if (isApp(k)) return appTaskOf(ctx, g.name, k.slice(APP.length));
+  if (isApp(k)) return appTaskOf(ctx, k.slice(APP.length));
   const a = actorOf(g, k);
-  return a ? taskOf(ctx, g.name, a) : null;
+  return a ? taskOf(ctx, a) : null;
 }
 /** An item as the server keeps it: an actor by the channel it is in its task as, or filed as. */
 export function keptAs(ctx: Ctx, g: Group, k: string): string {
   if (isApp(k)) return k;
   const a = actorOf(g, k);
-  return a ? taskedAs(ctx, g.name, a) || filedAs(ctx, g.name, a) || a.channel : k;
+  return a ? taskedAs(ctx, a) || filedAs(ctx, a) || a.channel : k;
 }
 export const taskMembers = <G extends Group>(ctx: Ctx, g: G, id: number): ActorOf<G>[] =>
-  (g.agents as ActorOf<G>[]).filter((a) => taskOf(ctx, g.name, a) === id);
+  (g.agents as ActorOf<G>[]).filter((a) => taskOf(ctx, a) === id);
 /** A task's actors not closed: the one waiting on the reader first, then one stopped on an error, at work, done, the
  * latest used. */
 export function taskActors<G extends Group>(ctx: Ctx, g: G, id: number): ActorOf<G>[] {
@@ -65,7 +64,7 @@ export const taskLead = <G extends Group>(ctx: Ctx, g: G, id: number): ActorOf<G
 /** A task's apps, as they were opened: those shown (`hasPanel`) -- an agent's own executor, with no panel, is its task's
  * all the same, only not one of its items shown, said or carried along by the list. */
 export const taskApps = <O extends AppItem>(ctx: Ctx<Group, O>, g: Group, id: number): O[] =>
-  ctx.apps(g.name).filter((o) => appTaskOf(ctx, g.name, o.id) === id && hasPanel(o.app));
+  ctx.apps(g.name).filter((o) => appTaskOf(ctx, o.id) === id && hasPanel(o.app));
 /** Its items: its actors' channels, then its apps' (those open). */
 export const taskItems = (ctx: Ctx, g: Group, id: number): string[] => [
   ...taskMembers(ctx, g, id).map((a) => a.channel),
@@ -130,18 +129,25 @@ export const onTask = (app: AppManifest | null | undefined): string =>
 export const keptOut = (ctx: Ctx, g: Group, k: string): boolean =>
   isApp(k) && onTask(appInfo(ctx, g.name, k.slice(APP.length))?.app) !== "join";
 
-/** What is dragged, with every item of the tasks it is of: what goes into a folder, so no task is split across two. */
-export const withTasks = (ctx: Ctx, g: Group, cs: string[]): string[] => [
-  ...new Set(
-    cs.flatMap((c) => {
-      const t = itemTaskOf(ctx, g, c);
-      return t === null ? [c] : taskItems(ctx, g, t);
-    }),
-  ),
-];
-/** The folder an item is in (null: its gatherer's top). */
+/** What is dragged, with every item of the tasks it is of: what goes into a folder, so no task is split across two --
+ * its actors, and each app window in it as the home's tree has it, one with no panel (an agent's own executor) or not
+ * read yet too (filed without them, the platform takes the rest out of the task: step 35's tree.move). */
+export const withTasks = (ctx: Ctx, g: Group, cs: string[]): string[] => {
+  const tasked = tasksOf(ctx).tasked;
+  return [
+    ...new Set(
+      cs.flatMap((c) => {
+        const t = itemTaskOf(ctx, g, c);
+        if (t === null) return [c];
+        const apps = Object.keys(tasked).filter((k) => isApp(k) && tasked[k] === t);
+        return [...taskMembers(ctx, g, t).map((a) => a.channel), ...apps];
+      }),
+    ),
+  ];
+};
+/** The folder an item of `g` is in (null: the top). */
 export function itemFolder(ctx: Ctx, g: Group, c: string): number | null {
-  if (isApp(c)) return appFolder(ctx, g.name, c.slice(APP.length));
+  if (isApp(c)) return appFolder(ctx, c.slice(APP.length));
   const a = actorOf(g, c);
-  return a ? folderOf(ctx, g.name, a) : null;
+  return a ? folderOf(ctx, a) : null;
 }

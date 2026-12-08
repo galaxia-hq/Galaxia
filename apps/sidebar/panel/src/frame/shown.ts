@@ -73,7 +73,7 @@ export function followedFolders(fn: (group: string, folders: number[]) => void):
 /** The task item `item` of group `group` is in ("t<n>"; a task's own, itself), as the home's tasks have it; none, null. */
 function taskOfItem(group: string, item: string): Item | null {
   if (/^t\d+$/.test(item)) return { group, item };
-  const t = state.home ? listViews(state.home).tasks[group] : undefined;
+  const t = state.home ? listViews(state.home).tasks : undefined;
   const n = t && t.tasked[item];
   return n !== undefined && t?.tasks.some((x) => x.id === n) ? { group, item: `t${n}` } : null;
 }

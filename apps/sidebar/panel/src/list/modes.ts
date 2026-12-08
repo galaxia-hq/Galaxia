@@ -43,23 +43,21 @@ export function renderFolded(): void {
   if (listMode === "folded") renderRail();
   if (hover.from === "rail" && listMode !== "folded") cardHide();
 }
-// The rail: the list, small (Rail.tsx, from rail-model.ts's model). Each gatherer not hidden, its name over its actors --
-// a button folding it, as the list's does; hovered, its card has its buttons (CardFolder.tsx) -- then its box as the
-// list has it: its folders folded to their names and counts, or open in place; its saved and closed lines, as the
-// reader checks at its foot (railShow); its actors' tiles. A double-click on a gatherer's or folder's name shows only it
-// (railDrill). Dragged (every selected one with it) onto a folder's name, a gatherer's, the name drilled into or a step
-// of the path over it, an actor moves there (railDragged).
-// The rail drilled into a gatherer or a folder: only the tree from there, under "Up" and "Root". `railAt`: {g, f} (a
-// gatherer's name, a folder's id; f null: the gatherer's top), or null: every gatherer. Kept across reloads; gone (a
-// folder deleted, a gatherer hidden): its gatherer's top, or every gatherer.
-const RAIL_AT_KEY = "ag-platform-rail-at";
-export let railAt: RailAt | null = (() => {
+// The rail: the list, small (Rail.tsx, from rail-model.ts's model), one tree from its top as the list's: its folders
+// folded to their names and counts, or open in place -- hovered, a folder's card has its buttons (CardFolder.tsx); its
+// saved and closed lines, as the reader checks at its foot (railShow); its actors' tiles. A double-click on a folder's
+// name shows only it (railDrill). Dragged (every selected one with it) onto a folder's name, the name drilled into or a
+// step of the path over it, an actor is filed there (railDragged).
+// The rail drilled into a folder: only the tree from there, under "Up" and "Root". `railAt`: {f} (a folder's id), or
+// null: the list's top. Kept across reloads; gone (the folder deleted): the top.
+export const RAIL_AT_KEY = "ag-platform-rail-at";
+const readAt = (): RailAt | null => {
   const v = prefs.json(RAIL_AT_KEY) as { at?: RailAt } | null;
-  return v && v.at && typeof v.at.g === "string" ? v.at : null;
-})();
+  return v && v.at && typeof v.at.f === "number" ? { f: v.at.f } : null;
+};
+export let railAt: RailAt | null = readAt();
 let railMoved = false; // stepped in or out: the rail drawn from its top
-export const sameAt = (x: RailAt | null, y: RailAt | null): boolean =>
-  (!x && !y) || (!!x && !!y && x.g === y.g && x.f === y.f);
+export const sameAt = (x: RailAt | null, y: RailAt | null): boolean => (!x && !y) || (!!x && !!y && x.f === y.f);
 function railGo(at: RailAt | null) {
   railAt = at;
   railMoved = true;
@@ -70,7 +68,7 @@ function railGo(at: RailAt | null) {
 export const railDrill = (at: RailAt): void => {
   if (!sameAt(at, railAt)) railGo(at);
 };
-// In the page's top bar, beside its logo, whatever shape the list is in: every shown group's actors open, counted by
+// In the page's top bar, beside its logo, whatever shape the list is in: every actor not in a hidden folder, counted by
 // what they do (Totals.tsx draws them; `t`, groups.ts's totals, the list's view-model's). The whole home's, wherever the
 // list or the rail is, so what needs the reader elsewhere still shows.
 export const drawTotals = (t: Totals): void => void t; // (the top bar's: the page's)
@@ -92,14 +90,19 @@ function setRailShow(what: keyof typeof railShow, on: boolean) {
 // A busy folder (an actor not closed in it) is open in the rail unless the reader folded it there (busyFolded, kept in
 // this browser) -- forgotten once it is busy no more, so it opens again the next time; any other folder open or not as
 // the list has it.
-const BUSY_FOLDED_KEY = "ag-platform-rail-busy-folded";
+export const BUSY_FOLDED_KEY = "ag-platform-rail-busy-folded";
 const busyFolded = new Set((prefs.list(BUSY_FOLDED_KEY) as string[] | null) || []);
 const keepBusyFolded = () => prefs.keep(BUSY_FOLDED_KEY, [...busyFolded]);
-const railOpen = (gname: string, id: number, busy: boolean) =>
-  busy ? !busyFolded.has(folderKey(gname, id)) : isOpenFolder(gname, id);
-function railFold(gname: string, id: number, busy: boolean) {
-  if (!busy) return toggleFolder(gname, id);
-  const k = folderKey(gname, id);
+/** What carry-over.ts rewrote of the rail's in this browser, read again. */
+export function railReread(): void {
+  railAt = readAt();
+  busyFolded.clear();
+  for (const k of (prefs.list(BUSY_FOLDED_KEY) as string[] | null) || []) busyFolded.add(k);
+}
+const railOpen = (id: number, busy: boolean) => (busy ? !busyFolded.has(folderKey(id)) : isOpenFolder(id));
+function railFold(id: number, busy: boolean) {
+  if (!busy) return toggleFolder(id);
+  const k = folderKey(id);
   if (busyFolded.has(k)) busyFolded.delete(k);
   else busyFolded.add(k);
   keepBusyFolded();
@@ -115,8 +118,8 @@ const RAIL_HOST = (): RailHost =>
     railDrill,
     railFold,
     setRailShow,
-    railSpring: (gname, id, busy) => {
-      if (!railOpen(gname, id, busy)) railFold(gname, id, busy);
+    railSpring: (id, busy) => {
+      if (!railOpen(id, busy)) railFold(id, busy);
     },
   });
 function renderRail() {
@@ -126,7 +129,7 @@ function renderRail() {
     show: { ...railShow },
     busyFolded,
     at: railAt,
-    dragging: listDrag ? listDrag.g : null,
+    dragging: !!listDrag,
   });
   if (m.forget.length) {
     for (const k of m.forget) busyFolded.delete(k); // busy no more
@@ -142,8 +145,8 @@ function renderRail() {
   markDragged(); // drawn mid-drag: what is dragged, still shown as it
   if (hover.from === "rail") cardDraw();
 }
-// An actor dragged from the rail (drag.ts's startDrag): the rail drawn again with every folder of its gatherer -- those
-// the foot's "folders" leaves out too, folded -- so it can be dropped in one (rail-model.ts's `dragging`); as it was once
+// An actor dragged from the rail (drag.ts's startDrag): the rail drawn again with every folder -- those the foot's
+// "folders" leaves out too, folded -- so it can be dropped in one (rail-model.ts's `dragging`); as it was once
 // the drag is over (endDrag, `revealed`). Drawn next, not now: the browser takes what is dragged's picture first.
 export function railDragged(): void {
   if (listMode !== "folded" || railShow.folders) return;

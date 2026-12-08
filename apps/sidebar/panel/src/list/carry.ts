@@ -1,16 +1,16 @@
 // DRAGGING IN THE SIDEBAR'S FRAME is the pointer's own, not the browser's drag and drop -- which no browser carries out
 // of a frame to the page around it as the page's own (Firefox none at all; Chrome none across origins, as the Sidebar's
-// is). A press on what the list drags (`data-carry`: a row, a folder's line, a gatherer's row, a tile of the rail) moved
+// is). A press on what the list drags (`data-carry`: a row, a folder's line, a tile of the rail) moved
 // a few pixels picks it up: its own drag started (its dragstart, as the list's views handle it: drag.ts's startDrag),
 // and played over the frame as the browser's would be -- its events sent to what is under the pointer, so the list's
-// drops take it as they took the browser's (into a folder, a group, a task, outside every group) -- and over the page
+// drops take it as they took the browser's (into a folder, the list's top, a task) -- and over the page
 // as a drag of the Sidebar's (ui.drag): its label under the pointer, and a row of actors let go there the page's, as a
 // row of its own list is (the work area offering its task beside the ones shown; a panel that takes drops given the
 // actor). The press followed by the kit (galaxia.ui.followPress), so the drag ends however it ends: Esc, the pointer
 // taken away, or a release the frame never heard (let go over a native page of the desktop app, outside the window)
 // gives it up. And what the page drags onto the Sidebar -- an actor's pane by its
 // head, a screen tab -- given it where it is let go (its drop handler, ui.onDrop): played over the frame the same way,
-// as the list's own drag of those items, so a folder's line or a gatherer's row takes it as it takes a row.
+// as the list's own drag of those items, so a folder's line or the list's head takes it as it takes a row.
 import { listViews } from "@galaxia/ui/home/list";
 import { parse as parseKey } from "@galaxia/ui/home/keys";
 import { galaxia } from "../frame/features";
@@ -113,9 +113,7 @@ function itemOf(): Record<string, unknown> | null {
           : d.cs[0];
     return { kind: "sidebar.row", group: d.g, items: [...d.cs], ...(actor ? { channel: actor } : {}), label };
   }
-  if (d.gs)
-    return { kind: "sidebar.groups", groups: [...d.gs], label: d.gs.length > 1 ? `${d.gs.length} groups` : d.gs[0] };
-  return { kind: "sidebar.folder", group: d.g, folder: d.folder, label: "Folder" };
+  return { kind: "sidebar.folder", folder: d.folder, label: "Folder" };
 }
 
 /** The drag over: the pointer let go, its click taken (a drag is no press on what it began on). */
@@ -171,7 +169,7 @@ function begin(ev: PointerEvent): void {
 }
 
 /** What the page drags onto the Sidebar, let go at (x, y): an actor (its pane by its head), a screen tab (its tasks'
- * items, by group: a folder holds its own group's) -> whether the list took it, as it takes a row of its own there. */
+ * items, by group: a drag is one group's items) -> whether the list took it, as it takes a row of its own there. */
 function dropped(item: Record<string, unknown>, x: number, y: number): boolean {
   const home = S().home;
   if (!home) return false;
@@ -187,7 +185,7 @@ function dropped(item: Record<string, unknown>, x: number, y: number): boolean {
       const g = named(k.group);
       if (!g || !k.id) continue;
       const n = /^t(\d+)$/.exec(k.id);
-      const t = listViews(home).tasks[g.name];
+      const t = listViews(home).tasks;
       const items = !n ? [k.id] : t ? Object.keys(t.tasked).filter((c) => t.tasked[c] === Number(n[1])) : [];
       by.set(g.name, [...(by.get(g.name) || []), ...items]);
     }

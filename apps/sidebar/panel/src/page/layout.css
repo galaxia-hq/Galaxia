@@ -11,48 +11,11 @@
 aside { border-right: 1px solid var(--side-rule); background: var(--side); padding: 12px 0; overflow-y: auto; }
 #agents { flex: 1; min-height: 0; border-right: 0; }
 aside h2 { font-size: var(--fs-label); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 14px 16px 6px; font-weight: 600; }
-/* a gatherer: the top folder, drawn as its folders are (features/list/list.css's .folder-line), its name a little larger, no icon,
-   what is in it set in under it as a folder's is (.g-kids); no rule between gatherers */
-.gatherer { padding: 2px 0; }
-/* its name, the hide button beside it (on hover), and at the right how many run and the start buttons; a
-   click on the row, but on its buttons, opens or closes it */
-.gatherer-row { display: flex; align-items: stretch; margin: 1px 8px; border-radius: 8px; min-height: 30px; }
-.gatherer-row:hover { background: var(--wash); }
-.gatherer-row .name { flex: 0 1 auto; min-width: 0; padding: 5px 4px 5px 4px; display: flex; align-items: center; gap: 6px;
-  border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
-.gatherer-row .fill { flex: 1 0 auto; display: flex; align-items: center; justify-content: flex-end; padding: 0 4px 0 8px; cursor: pointer; }
-.gatherer-row .fill:last-child { padding-right: 6px; }
-.gatherer-row .name:focus-visible { outline: 2px solid var(--axis); outline-offset: -2px; }
-.gatherer-row .caret { display: inline-block; width: 10px; color: var(--muted); font-size: 10px; transition: transform .15s; }
-.gatherer-row .name[aria-expanded="true"] .caret { transform: rotate(90deg); }
-.gatherer-row .gname { font-size: var(--fs-ui); font-weight: 600; letter-spacing: -.005em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.gatherer-row .count { display: inline-flex; align-items: center; gap: 5px; font-size: var(--fs-label); color: var(--ink-2);
-  background: var(--wash); border-radius: 999px; padding: 1px 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.gatherer-row .count i { width: 6px; height: 6px; border-radius: 50%; background: var(--good); display: inline-block; }
-.gatherer-row .count.asking i { background: var(--warning); }
-.gatherer-row .count.error i { background: var(--critical); }
-.gatherer-row .act { border: 0; border-radius: 6px; background: none; color: var(--muted); padding: 0 8px; margin: 2px 0; line-height: 1;
-  display: inline-flex; align-items: center; }
-.gatherer-row .act:last-child { margin-right: 2px; }
-.gatherer-row .act:hover { color: var(--ink); }
-/* its rename, new folder and hide: over its counts while hovered or in focus, taking no room from its name */
-.gatherer-row .fill { position: relative; }
-.gatherer-row .g-acts { position: absolute; right: 0; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 1px;
-  padding: 1px; border-radius: 6px; opacity: 0; pointer-events: none; background: linear-gradient(var(--wash), var(--wash)), var(--side); }
-.gatherer-row:is(:hover, :focus-within) .g-acts, .gatherer-row:has(.g-acts :is([aria-expanded="true"], .busy)) .g-acts {
-  opacity: 1; pointer-events: auto; }
-/* its two, hovered: "+" (startButtons: everything that starts here) and "⋯" (rowMore: a folder, rename, hide), the page's
-   icon button (core/page/base.css's --ib) */
-.gatherer-row .g-acts .act { margin: 0; width: var(--ib); height: var(--ib); padding: 0; justify-content: center; border-radius: 7px; }
-.gatherer-row .g-acts .act:is(:hover, :focus-visible, [aria-expanded="true"]) { background: var(--wash); outline: none; }
-.gatherer-row .name + .act.crew, .gatherer-row .name-box + .act.crew { align-self: center; margin: 0 0 0 2px; padding: 0 3px; }
 .folder-line .fbtn + .act.crew { align-self: center; flex: none; margin: 0 2px; padding: 0 3px; }   /* a folder's coordinator agent */
-/* its face just after the folder's name, as a group's is, clear of the buttons shown over the counts when hovered */
+/* its face just after the folder's name, clear of the buttons shown over the counts when hovered */
 .folder-line:has(.fbtn + .act.crew) .fbtn { flex: 0 1 auto; }
 .folder-line:has(.fbtn + .act.crew) .fill { flex: 1 1 auto; align-self: stretch; }
 .aside-head .act.crew { border: 0; background: none; padding: 0 3px; height: 24px; display: inline-flex; align-items: center; cursor: pointer; }
-.g-kids.crew-top { margin-bottom: 2px; }   /* the coordinator agent over everything, at the list's top */
-@media (hover: none) { .gatherer-row .g-acts { position: static; transform: none; opacity: 1; pointer-events: auto; background: none; } }
 .agent-group { font-size: var(--fs-label); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding: 6px 18px 2px 40px; }
 button.agent-group { display: block; width: 100%; text-align: left; background: none; border: 0; cursor: pointer; font-family: inherit; }
 button.agent-group:hover { color: var(--ink-2); }
@@ -93,12 +56,11 @@ button.agent-group:hover { color: var(--ink-2); }
 /* the one shown: its top line clicked names it */
 .agent[data-current="true"] .name[title], .agent[data-current="true"] .asked[title] { cursor: text; }
 .agent.renaming > .a-main { cursor: default; }
-:is(.agent, .gatherer-row) .name-box { display: block; width: 100%; box-sizing: border-box; font: inherit; font-size: var(--fs-ui); font-weight: 600; line-height: 1.4;
+.agent .name-box { display: block; width: 100%; box-sizing: border-box; font: inherit; font-size: var(--fs-ui); font-weight: 600; line-height: 1.4;
   color: var(--ink); background: var(--surface); border: 1px solid var(--ring); border-radius: 5px; padding: 1px 6px; margin: -2px 0 -2px -7px;
   width: calc(100% + 7px); outline: none; }
-:is(.agent, .gatherer-row) .name-box:focus { border-color: var(--ink-2); }
-.gatherer-row .name-box { flex: 1 1 60%; min-width: 0; width: auto; margin: 4px 8px; font-size: var(--fs-body); }
-:is(.agent, .gatherer-row) .name-box::placeholder { color: var(--muted); font-weight: 400; }
+.agent .name-box:focus { border-color: var(--ink-2); }
+.agent .name-box::placeholder { color: var(--muted); font-weight: 400; }
 .agent .meta { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--fs-meta); margin-top: 4px; font-variant-numeric: tabular-nums; }
 .agent .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--axis); flex: none; }
 .agent .dot.building { background: var(--warning); } .agent .dot.failed { background: var(--critical); }
@@ -130,7 +92,6 @@ button.agent-group:hover { color: var(--ink-2); }
 .hidden-list > summary:hover { color: var(--ink-2); }
 .hidden-row { display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 34px; font-size: var(--fs-ui); }
 .hidden-row .gname { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.hidden-row .why { color: var(--muted); font-size: var(--fs-meta); white-space: nowrap; }
 .hidden-row button { margin-left: auto; }
 .status { display: inline-flex; align-items: center; gap: 5px; font-size: var(--fs-meta); color: var(--ink-2); white-space: nowrap; }
 .status i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: var(--axis); }
@@ -139,7 +100,7 @@ button.agent-group:hover { color: var(--ink-2); }
 .status.finished i { background: var(--s1); }
 .status.failed i { background: var(--critical); }
 .status.closed i { background: none; box-shadow: inset 0 0 0 1.5px var(--axis); }
-/* The list's other shape (listMode): folded to a rail at the left -- the list small: each gatherer's name over its
+/* The list's other shape (listMode): folded to a rail at the left -- the list small: its folders' names over their
    actors, each its avatar with its status's dot and its name in small under it; hovered, a card saying who it is. (Every
    actor full screen is the Monitor's, apps/monitor: over the page in the overlay slot, the panes under it at their size.) */
 /* the list's buttons: in its own head ("Agents"); folded, in a row over the rail (.list-top) -- the settings are the top
@@ -163,23 +124,14 @@ button.agent-group:hover { color: var(--ink-2); }
 :root.list-folded .rail { display: flex; flex-direction: column; align-items: center; flex: 1; min-height: 0; padding: 8px 0; }
 .rail .r-actors { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; align-items: center;
   gap: 2px; padding: 4px 0 6px; width: 100%; }
-/* a gatherer: its name (the list's, the reader's title for it), a button folding it as the list does; folded, the
-   counts the list shows for it. Its rows as wide as the rail (dragged wider, wider) */
+/* a box of the rail -- the list's top (.r-top), the folder drilled into (.r-drilled) -- its rows as wide as the rail
+   (dragged wider, wider) */
 .rail .r-gatherer { display: flex; flex-direction: column; align-items: stretch; gap: 1px; width: 100%; box-sizing: border-box; flex: none;
   padding: 2px 2px; }
-.rail .r-gatherer + .r-gatherer { margin-top: 4px; }
-/* names in the rail -- a gatherer's, a folder's -- at the left, as a list's headings are, the caret over the line down
-   the left of what is in it */
-.rail .r-gname { display: block; width: 100%; box-sizing: border-box; border: 0; background: none; text-align: left;
-  padding: 4px 2px; border-radius: 6px; color: var(--ink); font-family: inherit; font-size: var(--fs-meta); font-weight: 600; line-height: 1.25;
-  cursor: pointer; }
-/* a gatherer's or folder's name: its caret a column of its own, then the name on one line, "…" where the rail is too
+/* a folder's name in the rail, at the left as a list's headings are: its caret a column of its own, then the name on one line, "…" where the rail is too
    narrow for it (never broken inside a word); the whole in its card, and in more of it as the rail is dragged wider */
-.rail :is(.r-gname, .r-fname, .r-fhead) .tx { display: flex; align-items: baseline; gap: 3px; min-width: 0; }
-.rail :is(.r-gname, .r-fname, .r-fhead) .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rail .r-gname .caret { flex: none; display: inline-block; font-size: 8px; position: relative; top: -1px; color: var(--muted); transition: transform .15s; }
-.rail .r-gname[aria-expanded="true"] .caret { transform: rotate(90deg); }
-.rail .r-gname:hover, .rail .r-gname:focus-visible { color: var(--ink); background: var(--wash); outline: none; }
+.rail :is(.r-fname, .r-fhead) .tx { display: flex; align-items: baseline; gap: 3px; min-width: 0; }
+.rail :is(.r-fname, .r-fhead) .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rail .r-counts { display: flex; flex-wrap: wrap; justify-content: flex-start; align-self: stretch; gap: 2px 6px; padding: 1px 4px 2px 13px; font-size: var(--fs-label); color: var(--ink-2);
   font-variant-numeric: tabular-nums; }
 .rail .r-counts .count { display: inline-flex; align-items: center; gap: 3px; }
@@ -268,19 +220,12 @@ button.agent-group:hover { color: var(--ink-2); }
 .rail .r-fname::before { top: 5px; bottom: 5px; }
 /* what is in an open gatherer or folder: under its name, NOT set in -- the folder's bracket in the gutter beside it */
 .rail .r-kids { display: flex; flex-direction: column; align-items: stretch; gap: 1px; margin: 0 0 3px; }
-/* THE GUTTER: everything in a gatherer -- its actors, its folders, drilled in or not -- 4px in from both sides, at every
+/* THE GUTTER: everything in a box of the rail -- its actors, its folders, drilled in or not -- 4px in from both sides, at every
    depth the same, so every avatar sits on the rail's centre line and nothing runs into its right edge; a folder's
    bracket drawn in the left one. A folder in a folder: set in 3px on both sides, its bracket 3px in from its
    folder's, the centre line kept */
 .rail .r-gatherer > :is(.r-kids, .r-actor, .r-fopen, .r-ffold, .r-fold, .r-none) { margin-left: 4px; margin-right: 4px; }
 .rail .r-fopen > .r-kids > :is(.r-fopen, .r-ffold) { margin-left: 3px; margin-right: 3px; }
-/* A FOLDER OF GATHERERS (features/list/gatherer-folders.ts, r-gf): as a gatherer's folders are -- its name in a bracket, a little
-   bolder -- in the rail's gutter at its top, 4px in from both sides; the gatherers in it not set in further, so every
-   avatar stays on the centre line; a folder in it 3px in from both, as a folder in a folder */
-.rail .r-actors > .r-gf { width: calc(100% - 8px); margin-left: 4px; margin-right: 4px; }
-.rail .r-gf > .r-kids > :is(.r-gatherer, .r-none) { margin-left: 0; margin-right: 0; }
-.rail .r-gf > :is(.r-fname, .r-fhead) { font-weight: 600; }
-.rail .r-gf + .r-gatherer, .rail .r-gatherer + .r-gf { margin-top: 4px; }
 /* drilled in (railHere): Up and Root, then where it is -- the path to it small, its name -- and what is in it, not set in */
 .rail .r-nav { display: flex; gap: 2px; padding: 0 0 4px; }
 .rail .r-navb { flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 2px; border: 0; background: var(--wash); color: var(--ink-2); font: inherit; font-size: var(--fs-label);
@@ -313,7 +258,7 @@ button.agent-group:hover { color: var(--ink-2); }
 /* an actor dragged onto a name (features/list/list.ts "DRAGGING"): the name it would go in lit, as the list's folder line is;
    what is dragged, faded; selected with Shift+click, tinted in the selection's colour, a check at its avatar's top right
    (its bookmark and × are at its left) once two are */
-.rail :is(.r-fname, .r-fhead, .r-gname, .r-hname, .r-step).drop-on { background: color-mix(in srgb, var(--s1) 18%, transparent);
+.rail :is(.r-fname, .r-fhead, .r-hname, .r-step, .r-navb).drop-on { background: color-mix(in srgb, var(--s1) 18%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--s1) 55%, transparent); }
 .rail .r-actor.dragging { opacity: .45; }
 .rail .r-actor.picked, .rail .r-actor.picked:hover { background: color-mix(in srgb, var(--pick) 15%, transparent);
@@ -422,13 +367,11 @@ button.agent-group:hover { color: var(--ink-2); }
 @media (max-width: 760px) and (orientation: landscape) {
   :root.list-folded .rail { flex-direction: row; padding: 0 8px; border-bottom: 1px solid var(--ring); }
   :root.list-folded .rail .r-actors { flex-direction: row; overflow-x: auto; overflow-y: hidden; padding: 4px 6px; }
-  /* across the top of a phone: each gatherer a run of avatars, its name before them, and no names under them */
+  /* across the top of a phone: a run of avatars, each folder's name before its own, and no names under them */
   :root.list-folded .rail .r-gatherer { flex-direction: row; width: auto; padding: 0 4px 0 0; gap: 2px; }
-  :root.list-folded .rail .r-gatherer + .r-gatherer { border-top: 0; border-left: 1px solid var(--grid); padding: 0 4px 0 6px; margin: 0; }
   :root.list-folded .rail .r-show { width: auto; flex-direction: row-reverse; align-items: center; align-self: center; padding: 0 0 0 8px;
     margin: 0 0 0 4px; border-top: 0; border-left: 1px solid var(--grid); }
   :root.list-folded .rail .r-checks { flex-wrap: nowrap; }
-  :root.list-folded .rail .r-gname { width: auto; max-width: 64px; }
   :root.list-folded .rail :is(.r-fopen, .r-ffold) { flex-direction: row; width: auto; margin: 0 2px; padding: 0 4px 0 0; }
   :root.list-folded .rail .r-kids { display: contents; }   /* a row across the top: no tree, no brackets, no gutter */
   :root.list-folded .rail .r-gatherer > :is(.r-actor, .r-fold, .r-none) { margin-left: 0; margin-right: 0; }

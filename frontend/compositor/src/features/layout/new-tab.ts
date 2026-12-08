@@ -10,8 +10,8 @@
 // the page's start boxes (the Launcher's, the list's "+", the rail's), and the harness last started on -- kept by the
 // page, in its own storage, for all of them (an app's frame has its own origin's storage: the Launcher sets it with
 // layout.set_start, and is given it in layout.new_tab's `start`, as kept: it works out from the home whether it is
-// still there, @galaxia/ui/start-rules). For the page's own starts, where things go: the place kept, else the group of
-// the actor last shown, else the latest active group.
+// still there, @galaxia/ui/start-rules). For the page's own starts, where things go: the place kept, else the list's top
+// in the group of the actor last shown.
 // KEYS for the screen tabs: the new-tab key opens a new tab (its box in focus), the close key closes the tab shown
 // (tabs.ts's closeShown). In the ag app, ⌘T and ⌘W (its menu: frontend/desktop/src/menu.ts); in a browser, which keeps
 // those for its own tabs, ⌃T and ⌃W -- on a Mac only, where they are no one else's. Not in a terminal: there ⌃W deletes
@@ -25,36 +25,27 @@ import { workPlacer } from "./work-area";
 
 const START_PLACE_KEY = "ag-platform-start-place";
 const START_HARNESS_KEY = "ag-platform-start-harness";
-/** A place things start in: a group (and a folder of it), or on its own. */
-export type Place = { alone: true } | { alone?: false; g: string; folder: number | null };
+/** A place things start in (@galaxia/ui/start-rules' Place, step 35): a folder of the list (null: its top), and the
+ * group picked where it is not the one that folder gives. One kept before step 35 ({g, folder}, {alone}) is handed on as
+ * it was kept: the Launcher reads it so. */
+export type Place = { folder: number | null; group?: string };
 
 const keptValue = (k: string): unknown => prefs.json(k);
 const keepValue = (k: string, v: unknown) => {
   prefs.keep(k, v);
 };
-/** The start pick as kept (a place of either shape, a harness's name; null: none), whether still there or not: the
- * Launcher's to weigh against the home (layout.new_tab's `start`). */
+/** The start pick as kept (a place, a harness's name; null: none), whether still there or not: the Launcher's to weigh
+ * against the home (layout.new_tab's `start`). */
 export function startPick(): { place: Place | null; harness: string | null } {
-  const p = keptValue(START_PLACE_KEY) as { alone?: unknown; g?: unknown; folder?: unknown } | null,
+  const p = keptValue(START_PLACE_KEY),
     h = keptValue(START_HARNESS_KEY);
-  const place: Place | null =
-    !p || typeof p !== "object"
-      ? null
-      : p.alone === true
-        ? { alone: true }
-        : typeof p.g === "string" && p.g
-          ? { g: p.g, folder: typeof p.folder === "number" ? p.folder : null }
-          : null;
-  return { place, harness: typeof h === "string" && h ? h : null };
+  return { place: p && typeof p === "object" ? (p as Place) : null, harness: typeof h === "string" && h ? h : null };
 }
 /** The start pick set (layout.set_start: the Launcher's, a place picked on its page or started in, a harness started
  * on); either left out, kept as it was. */
-export function setStart(pick: {
-  place?: { alone?: boolean; g?: string; folder?: number | null };
-  harness?: string;
-}): void {
+export function setStart(pick: { place?: { folder?: number | null; group?: string }; harness?: string }): void {
   const p = pick.place;
-  if (p) keepValue(START_PLACE_KEY, p.alone ? { alone: true } : { g: p.g, folder: p.folder ?? null });
+  if (p) keepValue(START_PLACE_KEY, { folder: p.folder ?? null, ...(p.group ? { group: p.group } : {}) });
   if (pick.harness) keepValue(START_HARNESS_KEY, pick.harness);
   tell();
 }

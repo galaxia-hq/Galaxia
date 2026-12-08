@@ -27,14 +27,13 @@ type StreamAnswer = (
 ) => () => void;
 
 const text = (v: unknown) => String(v ?? "");
-/** A place things start in, as layout.set_start gives it: {g, folder} (a folder's id, or null for the group's top) or
- * {alone: true}; else refused. */
+/** A place things start in, as layout.set_start gives it (step 35): {folder, group?} -- a folder's id, or null for the
+ * list's top, and the group picked where it is not the folder's (a group's name, "self:" on its own); else refused. */
 function placeOf(v: unknown): StartPlace {
-  const p = v as { alone?: unknown; g?: unknown; folder?: unknown };
-  if (p.alone === true) return { alone: true };
-  if (typeof p.g === "string" && p.g && (p.folder == null || Number.isInteger(p.folder)))
-    return { g: p.g, folder: p.folder == null ? null : Number(p.folder) };
-  throw failure("invalid", "place: {g, folder} or {alone: true}");
+  const p = v as { folder?: unknown; group?: unknown };
+  if ((p.folder == null || Number.isInteger(p.folder)) && (p.group == null || (typeof p.group === "string" && p.group)))
+    return { folder: p.folder == null ? null : Number(p.folder), ...(p.group ? { group: String(p.group) } : {}) };
+  throw failure("invalid", "place: {folder, group?}");
 }
 
 export const SHELL: Record<string, Answer> = {

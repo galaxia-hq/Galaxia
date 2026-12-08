@@ -1,6 +1,6 @@
 // What the list in React calls of the page (host.ts's ListHost): what a press, a key or a drag on a row does -- the
-// list's own modules' -- and what of a row the page still builds (a gatherer's and a folder's start menu, a harness's
-// mark, the form for a new actor), the panes' module's.
+// list's own modules' -- and what of a row the page still builds (a folder's start menu, a harness's mark, the form for
+// a new actor), the panes' module's.
 import { TASK_KINDS } from "@galaxia/ui/words";
 import { ago } from "@galaxia/ui/format";
 import { contributions } from "../frame/features";
@@ -35,16 +35,14 @@ import {
   startFolderEdit,
   toggleFolder,
 } from "./folders";
-import { GF, GFS, gPicks, pickGatherer } from "./gatherer-folders";
 import { aloneMenu, aloneOpening } from "./group-moves";
-import { startOf } from "./folder-groups";
 import { actorGroupMenu, folderGroupLine } from "./group-menus";
 import type { ListHost } from "./host";
 import { L, S, snap } from "./link";
-import { collapsed, CTX, renderAgents, setHidden, setSaved, toggleFold, toggleGatherer, togglePick } from "./list";
+import { CTX, renderAgents, setHidden, setSaved, toggleFold, togglePick } from "./list";
 import { listButtonsInfo, setListHidden, setListMode } from "./modes";
 import { listDrawing } from "./mount";
-import { endRename, nameBox, nameNote, retitle, startItemRename, startRename } from "./naming";
+import { endRename, nameBox, nameNote, startItemRename, startRename } from "./naming";
 import * as LG from "./groups";
 import * as LS from "./status";
 
@@ -55,15 +53,13 @@ function crewInfo(g: Parameters<ListHost["crew"]>[0], node: string): ReturnType<
   const shut = !!cg && !!there && LS.crewShut(CTX, cg, there);
   if (there && !shut) return null;
   if (!shut && !L.panes.startable().length) return null;
-  const place = LG.crewPlace(CTX, node, g),
+  const place = LG.crewPlace(CTX, node),
     what =
       node === "all"
         ? "every group's actors"
-        : node.startsWith("groups:")
-          ? `the actors of the groups in ${place}`
-          : node.startsWith("group:")
-            ? "this group's actors"
-            : `the actors in ${place}`;
+        : node.startsWith("group:")
+          ? `${place}'s actors`
+          : `the actors in ${place}`;
   const starting = S().starting;
   return {
     disabled: !!starting,
@@ -87,55 +83,40 @@ export const LIST_HOST: ListHost = {
   avatarSrc,
   nameNote,
   taskKind: (k) => (TASK_KINDS[k as string] || k) as string,
-  // its head (Head.tsx): a gatherer or a folder of gatherers dropped on it, at the list's top (gatherer-folders.ts)
-  outsideCan: () => drag.canOutside(),
-  outsideDrop: drag.outsideDropped,
-  newGroup: () => startFolderEdit(startOf(CTX, S().home!.gatherers)?.name ?? GF, null, null), // (step 35) a
-  //                folder of the start group, the list's top; none such: a group (gatherer-folders.ts)
-  aloneMenu, // an actor on its own (group-moves.ts)
+  // its head (Head.tsx): a folder made at the list's top; its "+", what starts there (group-moves.ts)
+  newFolder: () => startFolderEdit(null, null),
+  aloneMenu,
   aloneOpening,
   listButtons: () => listButtonsInfo(),
   setListMode,
   setListHidden,
   iconPath: (name) => H().ICONS[name] || name,
-  // a gatherer's and a folder's buttons (Menus.tsx): "+" (all that starts there: startMenu) and "⋯"
+  // a folder's buttons (Menus.tsx): "+" (all that starts there: startMenu) and "⋯"
   startMenu: (g, f) => L.panes.startMenu(g, f),
-  startOpening: (g, f) => {
+  startOpening: (f) => {
     L.panes.closePops();
-    aimStart(g.name, f ? f.id : null);
+    aimStart(f ? f.id : null);
   },
   closePops: () => L.panes.closePops(),
-  // a gatherer's "⋯": a new folder, rename, and hide
-  gathererMore: (g, title) => ({
-    head: title,
-    items: [
-      ...(snap()
-        ? []
-        : [
-            { icon: "folderNew", text: "New folder", run: () => startFolderEdit(g.name, null, null) },
-            { icon: "pencil", text: "Rename", run: () => retitle(g) },
-          ]),
-      { mark: H().hideIcon(), text: "Hide", run: () => void setHidden(g, true) },
-    ],
-  }),
-  // a folder's "⋯": a folder made in it, it renamed (F2), it deleted
-  folderMore: (g, f, crew) => ({
+  // a folder's "⋯": a folder made in it, it renamed (F2), hidden, deleted; its group setting (step 35)
+  folderMore: (f, crew) => ({
     head: f.name,
     items: [
-      { icon: "folderNew", text: "New folder", run: () => startFolderEdit(g.name, null, f.id) },
-      { icon: "pencil", text: "Rename", run: () => startFolderEdit(g.name, f.id) },
+      { icon: "folderNew", text: "New folder", run: () => startFolderEdit(null, f.id) },
+      { icon: "pencil", text: "Rename", run: () => startFolderEdit(f.id) },
+      { mark: H().hideIcon(), text: "Hide", run: () => void setHidden(f.id, true) },
       {
         icon: "bin",
         text: crew ? "Delete (its coordinator agent closes)" : "Delete",
-        run: () => void deleteFolder(g.name, f.id),
+        run: () => void deleteFolder(f.id),
       },
-      ...(snap() ? [] : folderGroupLine(g, f)), // (step 35)
+      ...(snap() ? [] : folderGroupLine(f)),
     ],
   }),
   actorGroupMenu: (g, a) => actorGroupMenu(g, a), // (step 35)
-  deleteFolder: (gname, id) => void deleteFolder(gname, id),
-  reopenFolder: (gname, id) => void reopenFolder(gname, id),
-  pressClose: (g, f) => pressClose(g, f, "list", renderAgents),
+  deleteFolder: (id) => void deleteFolder(id),
+  reopenFolder: (id) => void reopenFolder(id),
+  pressClose: (f) => pressClose(f, "list", renderAgents),
   newForm: () => L.panes.newForm(),
   formAt: () => JSON.stringify([S().adding, S().starting]),
   harnessLogo: (h) => H().harnessLogo(h),
@@ -150,7 +131,7 @@ export const LIST_HOST: ListHost = {
   adds: (g, k) => addInfo(g, k),
   contributed: (g, a, status) => {
     if (snap()) return [];
-    const t = taskOf(g.name, a);
+    const t = taskOf(a);
     const apps = new Set(t === null ? [] : taskApps(g, t).map((o) => o.app.name));
     const facts = { status, harness: a.harness || "", coordinator: a.role === "coordinator" };
     return contributions.at("actor.row", (app) => ({ ...facts, attached: apps.has(app) }), {
@@ -169,14 +150,10 @@ export const LIST_HOST: ListHost = {
   badges: (g, a) => (snap() ? [] : contributions.badges(g.name, a.channel)),
   contributionIcon: (name, size) => contributions.icon(name, size),
   addMenu: (g, k) => addItems(g, k),
-  toggleGatherer,
   toggleFolder,
   toggleFold,
-  openGatherer: (name) => {
-    if (collapsed.has(name)) toggleGatherer(name);
-  },
-  openFolder: (gname, id) => {
-    if (!isOpenFolder(gname, id)) toggleFolder(gname, id);
+  openFolder: (id) => {
+    if (!isOpenFolder(id)) toggleFolder(id);
   },
   pick: (gname, c, ev) => void L.panes.pick(gname, c, ev),
   pickBeside: (gname, c, ev) => L.panes.pickBeside(gname, c, ev),
@@ -189,7 +166,7 @@ export const LIST_HOST: ListHost = {
   saveTask: (gname, id, save) => void saveTask(gname, id, save),
   closeTask: (gname, id) => void closeTask(gname, id),
   closeApp: (gname, o) => void closeApp(gname, o),
-  setHidden: (g, hide) => void setHidden(g, hide),
+  setHidden: (id, hide) => void setHidden(id, hide),
   startFolderEdit,
   closeActor: (g, a, how) => void closeActor(g, a, how === "close" ? closeSession : () => discardSession(g, a)),
   startRename,
@@ -201,8 +178,8 @@ export const LIST_HOST: ListHost = {
     return (
       r && {
         value: r.value,
-        placeholder: r.c === null ? r.g : r.kind ? r.auto || "" : "Name this actor",
-        label: r.c === null ? "This group's name" : r.kind ? `This ${r.kind}'s name` : "This actor's name",
+        placeholder: r.kind ? r.auto || "" : "Name this actor",
+        label: r.kind ? `This ${r.kind}'s name` : "This actor's name",
       }
     );
   },
@@ -228,10 +205,10 @@ export const LIST_HOST: ListHost = {
   folderBlur: () => {
     if (!listDrawing() && document.hasFocus() && folderBox.ownsEdit()) endFolderEdit(true);
   },
-  closeAsk: (g, f) => closeAskSays(g, f),
-  closeFolderGo: (g, f) => {
+  closeAsk: (f) => closeAskSays(f),
+  closeFolderGo: (f) => {
     setFolderClosing(null);
-    void closeFolder(g, f);
+    void closeFolder(f);
   },
   closeAskCancel: () => {
     setFolderClosing(null);
@@ -242,9 +219,7 @@ export const LIST_HOST: ListHost = {
   },
   dragActor: (ev, g, a) => drag.startDrag(ev, g, { cs: drag.draggedWith(g, a) }),
   dragItems: (ev, g, items) => drag.startDrag(ev, g, { cs: items }),
-  dragFolder: (ev, g, f) => drag.startDrag(ev, g, { folder: f.id }),
-  dragGatherer: (ev, g) => drag.startDrag(ev, GFS, { gs: gPicks.has(g.name) ? [...gPicks] : [g.name] }),
-  pickGatherer: (ev, g) => pickGatherer(ev, g),
+  dragFolder: drag.dragFolder,
   dragEnd: () => drag.endDrag(),
   dropEnter: drag.dropEnter,
   dropOver: drag.dropOver,

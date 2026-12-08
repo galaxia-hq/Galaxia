@@ -1,8 +1,8 @@
-// Groups: Manage groups' rows (model/rows.ts: step 35, the groups alone), the words a merge says first
+// Groups: Manage groups' rows (model/rows.ts: step 35, the groups alone, no place in the list), the words a merge says first
 // (model/words.ts), and Manage groups drawn -- a merge asked first, made through tree.regroup's `from_group` and
 // followed by the page; a new group and a group's title named in place; Esc closing the box being named or the question
 // on top before the panel.
-import { listFrom, withTitle } from "@galaxia/ui/home/list";
+import { listFrom } from "@galaxia/ui/home/list";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { CTX } from "./ctx";
@@ -22,10 +22,7 @@ const demo = gatherer("demo", [
 const lone = gatherer("self:z1", [actor("z1")], { alone: true });
 const HOME = homeOf({
   gatherers: [demo, lab, lone],
-  ...listFrom({
-    folders: { demo: { folders: [{ id: 5, parent: null, name: "Work" }], filed: { d1: 5 } } },
-    places: { lab: { in: "demo", folder: 5 } },
-  }),
+  ...listFrom({ tree: { folders: [{ id: 5, parent: null, name: "Work", group: "demo" }], filed: { d1: 5, l1: 5 } } }),
 });
 
 afterEach(() => {
@@ -43,12 +40,12 @@ const mergeInto = (from: string, to: string) =>
   fireEvent.change(row(from).querySelector("select.mg-merge")!, { target: { value: to } });
 
 describe("Manage groups' rows", () => {
-  it("lists each group by its title -- not one on its own -- its counts, where its folder sits, a new one's box first", () => {
+  it("lists each group by its title -- not one on its own -- its counts, a new one's box first; no place in the list", () => {
     playHost(HOME, {}, { lab: [{ id: "n1" } as never] });
     const rows = buildManage(CTX, { naming: null });
-    expect(rows.map((r) => (r.kind === "group" ? [r.title, r.says, r.where] : [r.kind]))).toEqual([
-      ["demo", "2 actors", null], // its coordinator agent not counted
-      ["lab", "1 actor · 1 app", "demo / Work"],
+    expect(rows.map((r) => (r.kind === "group" ? [r.title, r.says] : [r.kind]))).toEqual([
+      ["demo", "2 actors"], // its coordinator agent not counted
+      ["lab", "1 actor · 1 app"],
     ]);
     const naming = buildManage(CTX, { naming: { g: null } });
     expect(naming.map((r) => r.key)).toEqual(["naming", "g:demo", "g:lab"]);
@@ -61,24 +58,31 @@ describe("what a merge says first", () => {
   const a1 = actor("a1", { name: { text: "Parser", by: "user" } }),
     a2 = actor("a2", { name: { text: "Lexer", by: "user" }, status: "running", running: true });
   const home = homeOf({
-    gatherers: [gatherer("g", [a1, a2]), gatherer("lab", [actor("b1")])],
-    ...listFrom({
-      titles: { lab: "Lab" },
-      folders: { lab: { folders: [{ id: 3, parent: null, name: "Work" }], filed: {} } },
-    }),
+    gatherers: [gatherer("g", [a1, a2]), gatherer("lab", [actor("b1")], { title: "Lab" })],
+    ...listFrom({ tree: { folders: [{ id: 3, parent: null, name: "Work" }], filed: {} } }),
   });
   const w = (): W.Words => ({ ctx: CTX, label: (x) => (x === "browser" ? "Browser" : x) });
-  it("the group removed, who joins whom from their next call, who rebuilds now, the apps, where its folder goes", () => {
+  it("the group removed, who joins whom from their next call, who rebuilds now, the apps; nothing moves in the list", () => {
     playHost(home);
     const [g, lab] = home.gatherers;
-    expect(W.mergeIntoLines(w(), g, lab, { folder: "g", into: null, apps: [{ id: "i", app: "browser" }] })).toEqual([
+    expect(W.mergeIntoLines(w(), g, lab, { apps: [{ id: "i", app: "browser" }] })).toEqual([
       "g will be removed. Its 2 actors and 1 app join Lab and share context with its 1 actor from their next call.",
       "1 of them is working now and will rebuild its context at the next call. The others rebuild when they next run.",
       "The app Browser goes with them.",
-      "In the list, g becomes a folder of Lab, named g, with everything in it, at the top of Lab. Each actor stays where it is filed in it.",
+      "Nothing moves in the list: each actor and app stays where it is filed.",
       "Its actors' history stays as it is.",
     ]);
-    expect(W.mergeIntoLines(w(), g, lab, { folder: "g", into: 3, apps: [] })[2]).toContain("in Work, where it was");
+  });
+  it("says what becomes of its coordinator agent: it joins the other's, or is closed for the other's own", () => {
+    playHost(home);
+    const [g, lab] = home.gatherers;
+    expect(W.mergeIntoLines(w(), g, lab, { apps: [], crew: "joins" })).toContain(
+      "Its coordinator agent becomes Lab's.",
+    );
+    expect(W.mergeIntoLines(w(), g, lab, { apps: [], crew: "closed" })).toContain(
+      "Its coordinator agent is closed: Lab's covers its actors.",
+    );
+    expect(W.mergeIntoLines(w(), g, lab, { apps: [] }).join(" ")).not.toContain("coordinator");
   });
   it("names those moving when they are more than one", () => {
     playHost(home);
@@ -88,20 +92,20 @@ describe("what a merge says first", () => {
 });
 
 describe("Manage groups", () => {
-  it("draws a row for each group, its counts and where it sits, and follows the home as it changes", () => {
+  it("draws a row for each group and its counts, and follows the home as it changes", () => {
     const p = playHost(HOME);
     render(<Groups />);
     act(() => openGroups());
     const panel = document.querySelector("dialog.mg-dialog")!;
     expect(panel.querySelector("h3")?.textContent).toBe("Manage groups");
     expect([...panel.querySelectorAll(".mg-row b")].map((b) => b.textContent)).toEqual(["demo", "lab"]);
-    expect(row("lab").querySelector(".mg-where")?.textContent).toBe("in demo / Work");
+    expect(row("lab").querySelector(".mg-where")).toBeNull(); // (step 35: a group has no place in the list)
     expect([...row("demo").querySelectorAll("select.mg-merge option")].map((o) => o.textContent)).toEqual([
       "Merge into…",
       "lab",
     ]);
     expect(panel.querySelector(".mg-switch, .mg-fold, [draggable]")).toBeNull(); // no tree, no switches, no drags
-    act(() => p.setHome({ ...HOME, ...withTitle(HOME, "lab", "The lab") }));
+    act(() => p.setHome({ ...HOME, gatherers: [demo, { ...lab, title: "The lab" }, lone] }));
     expect(row("The lab")).toBeTruthy();
   });
 
@@ -109,8 +113,8 @@ describe("Manage groups", () => {
     const p = playHost(HOME, {
       "tree.regroup": (_to: unknown, o: { plan?: boolean }) =>
         o.plan
-          ? { merge: { from: "lab", to: "demo", into: 5, folder: "lab", apps: [] } }
-          : { merged: { folder: 60, actors: ["l1"], apps: [], joined: {} } },
+          ? { merge: { from: "lab", to: "demo", apps: [] } }
+          : { merged: { actors: ["l1"], apps: [], joined: {} } },
     });
     render(<Groups />);
     act(() => openGroups());
@@ -122,6 +126,7 @@ describe("Manage groups", () => {
     expect(lines[0]).toBe(
       "lab will be removed. Its 1 actor joins demo and shares context with its 2 actors from its next call.",
     );
+    expect(lines).toContain("Nothing moves in the list: each actor and app stays where it is filed.");
     expect(lines).toContain("Its actors' history stays as it is.");
     const go = question()!.querySelector<HTMLButtonElement>("button[type=submit]")!;
     expect(go.textContent).toBe("Merge");
@@ -129,7 +134,7 @@ describe("Manage groups", () => {
     fireEvent.submit(question()!.querySelector("form")!);
     await flush();
     expect(p.made.at(-1)).toEqual({ call: "tree.regroup", args: ["demo", { from_group: "lab" }] });
-    expect(p.follows).toEqual([{ group: "lab", to: "demo", actors: ["l1"], apps: [], joined: {}, open: [5, 60] }]);
+    expect(p.follows).toEqual([{ group: "lab", to: "demo", actors: ["l1"], apps: [], joined: {} }]);
     expect(p.said).toEqual(["lab is merged into demo"]);
     expect(question()).toBeNull();
     expect(document.querySelector("dialog.mg-dialog")).toBeTruthy(); // over the panel, which stays
@@ -138,7 +143,7 @@ describe("Manage groups", () => {
   it("a refusal said in the question, its button there to press again; a plan refused says why", async () => {
     const p = playHost(HOME, {
       "tree.regroup": (_to: unknown, o: { plan?: boolean }) => {
-        if (o.plan) return { merge: { from: "demo", to: "lab", into: null, folder: "demo", apps: [] } };
+        if (o.plan) return { merge: { from: "demo", to: "lab", apps: [] } };
         throw new Error("not on the home's one database");
       },
     });
@@ -184,12 +189,7 @@ describe("Manage groups", () => {
   });
 
   it("names a new group at its head: Enter makes it through tree.make; Esc closes the box, not the panel", async () => {
-    const p = playHost(HOME, {
-      "tree.make": {
-        made: "group:Ideas",
-        nodes: [{ id: "group:Ideas", kind: "group", parent: null, name: "", hidden: null, closed: null }],
-      },
-    });
+    const p = playHost(HOME, { "tree.make": { made: "group:Ideas" } });
     render(<Groups />);
     act(() => openGroups());
     fireEvent.click(document.querySelector(".mg-new")!);
@@ -211,9 +211,7 @@ describe("Manage groups", () => {
     let done: (v: unknown) => void = () => {};
     const p = playHost(HOME, {
       "tree.regroup": (_to: unknown, o: { plan?: boolean }) =>
-        o.plan
-          ? { merge: { from: "lab", to: "demo", into: null, folder: "lab", apps: [] } }
-          : new Promise((r) => (done = r)),
+        o.plan ? { merge: { from: "lab", to: "demo", apps: [] } } : new Promise((r) => (done = r)),
     });
     render(<Groups />);
     act(() => openGroups());
@@ -227,7 +225,7 @@ describe("Manage groups", () => {
     fireEvent.submit(question()!.querySelector("form")!);
     fireEvent.keyDown(question()!, { key: "Escape" });
     expect(question()).toBeTruthy(); // under way: kept
-    await act(async () => done({ merged: { folder: 61, actors: [], apps: [] } }));
+    await act(async () => done({ merged: { actors: [], apps: [] } }));
     expect(question()).toBeNull();
     fireEvent.keyDown(document.querySelector("dialog.mg-dialog")!, { key: "Escape" });
     expect(p.closed).toBe(1);

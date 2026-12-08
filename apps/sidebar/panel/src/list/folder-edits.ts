@@ -1,13 +1,13 @@
-// What a change of the folders does to a tree (folders.py's, gatherer_folders.py's), as the page makes it at once before
-// the server answers (folders.ts's folderPost), and the words and names it checks first -- apart from the page.
+// What a change of the folders does to the list's tree (the platform's tree/folders.ts), as the page makes it at once
+// before the server answers (folders.ts's folderPost), and the words and names it checks first -- apart from the page.
 import { plural } from "@galaxia/ui/format";
-import type { Folder, Tree } from "./types";
+import type { ListTree as Tree } from "@galaxia/ui/home/list";
+import type { Folder } from "./types";
 
-/** A folder's name: as long as the server keeps (folders.py). */
+/** A folder's name: as long as the server keeps. */
 export const FOLDER_CHARS = 60;
 
-/** A closed folder something is put in (or made in) open again, and the closed folders it is in (folders.py's
- * `_opened`). */
+/** A closed folder something is put in (or made in) open again, and the closed folders it is in. */
 export function openUp(tree: Tree, id: number | null): void {
   for (let f = tree.folders.find((x) => x.id === id), n = 0; f && n < 500; n++) {
     f.closed = null;

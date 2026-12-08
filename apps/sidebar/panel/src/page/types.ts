@@ -131,12 +131,12 @@ export interface PageFields {
   /** live updates paused */
   paused: boolean;
   stream: PageStream | null;
-  /** the form open in the agent list: {gatherer: ""} a new gatherer's, {gatherer: G} a new session's in G */
-  adding: { gatherer: string } | null;
-  /** the actor, task, app or gatherer being named in the list */
+  /** the form for a new actor open in the list: in group G, under the line of the folder it starts in (null: the top) */
+  adding: { gatherer: string; folder: number | null } | null;
+  /** the actor, task or app being named in the list */
   renaming: Renaming | null;
-  /** a folder named in its line (features/list/folders.ts's startFolderEdit) */
-  folderEdit: { g: string; id: number | null; parent: number | null; value: string; group: boolean } | null;
+  /** a folder named in its line (list/folders.ts's startFolderEdit; `id` null: a new one, in `parent`) */
+  folderEdit: { id: number | null; parent: number | null; value: string } | null;
   starting: Starting | null;
 }
 

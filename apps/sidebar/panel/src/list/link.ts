@@ -27,10 +27,10 @@ export interface Starting {
 export interface PageState {
   home: PageHome | null;
   selected: At | null;
-  /** the name being typed in the list (list.ts's naming): an actor's, a task's or an app's (`kind`), a gatherer's (c null) */
+  /** the name being typed in the list (list.ts's naming): an actor's, a task's or an app's (`kind`) */
   renaming: { g: string; c: string | null; value: string; was: string; kind?: string; auto?: string } | null;
-  /** a folder named in its line (folders.ts's startFolderEdit) */
-  folderEdit: { g: string; id: number | null; parent: number | null; value: string; group: boolean } | null;
+  /** a folder named in its line (folders.ts's startFolderEdit; `id` null: a new one, in `parent`) */
+  folderEdit: { id: number | null; parent: number | null; value: string } | null;
   adding: unknown;
   starting: Starting | null;
   paused?: boolean;

@@ -2,7 +2,7 @@
 // and of the apps found (apps.list's): the server's own types, generated from its schema (@galaxia/ui's home/types.gen.ts,
 // named by @galaxia/ui/home/types' Schemas) -- and what Groups makes of them: an open instance with its manifest, and
 // what its derivations read besides.
-import type { AppManifest, Folder, Place, Schemas, Task, Tasks, Tree } from "@galaxia/ui/home/types";
+import type { AppManifest, Folder, Schemas, Task, Tasks } from "@galaxia/ui/home/types";
 
 /** A name the user or its harness gave. */
 export type Name = Schemas["Name"];
@@ -12,8 +12,8 @@ export type Session = Schemas["Session"];
 export type Actor = Schemas["Actor"];
 /** A group (a gatherer), with its actors. */
 export type Gatherer = Schemas["Gatherer"];
-/** A folder, a tree of them, a group's tasks, where a group is placed. */
-export type { Folder, Place, Task, Tasks, Tree };
+/** A folder of the list's tree, the tasks. */
+export type { Folder, Task, Tasks };
 /** An open instance of an app (home.watch's `instances`). */
 export type OpenInstance = Schemas["OpenInstance"];
 /** The home, as far as Groups follows it (frame.ts's TOPICS): whether it is one database and its groups always. */

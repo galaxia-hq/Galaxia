@@ -52,7 +52,7 @@ export async function selectApp(gname: string, o: AppItem, ev: Ev = null): Promi
     const k = P.taskKey(gname, appItem(o.id))!;
     retaskEntered(k); // (the task entered, the one it was just put in)
     if (P.selectedTask() !== k) {
-      const id = appTaskOf(gname, o.id),
+      const id = appTaskOf(o.id),
         lead = id === null ? null : taskLead(g, id);
       if (lead) await openTask(gname, id!);
       else P.enterAppTask(gname, k);
@@ -189,7 +189,7 @@ export async function showItem(g: string, item: string, keys: Keys, view: string
   }
   const n = taskNumber(item);
   if (n !== null) {
-    const known = () => !!state.home && !!listViews(state.home).tasks[g]?.tasks.some((t) => t.id === n);
+    const known = () => !!state.home && !!listViews(state.home).tasks.tasks.some((t) => t.id === n);
     if (!known()) await pageData.loadHome(); // (one made a moment ago, the page's follow not come with it yet: read now)
     if (!known()) throw failure("not_found", `${item}: no such task of ${g}`);
     return openTask(g, n, null, ev);

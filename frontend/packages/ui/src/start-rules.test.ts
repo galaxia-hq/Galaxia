@@ -10,10 +10,13 @@ import {
   folderClosed,
   folderPicks,
   foldersOf,
+  groupOfPlace,
+  groupSaid,
   lastPart,
   latestStart,
   opensWithAgent,
   placeCwd,
+  placeGroupName,
   placeName,
   placeNow,
   placesOf,
@@ -89,28 +92,28 @@ describe("start buttons", () => {
   });
 });
 
-// a home: groups demo (a folder "fixes" in it, "Deep" in that, and "old", closed, nothing used in it since) and side
-// (the reader's "Side work"), an actor on its own; the harnesses claude (runs, gives tools) and pi (not run here)
+// a home: groups demo (the reader's "Demo") and side (the reader's "Side work"), an actor on its own; the list's
+// folders "fixes" (new things in it start in demo), "Deep" in that, and "old", closed, nothing used in it since, and
+// "away", hidden; the harnesses claude (runs, gives tools) and pi (not run here)
 function home(over: Partial<StartHome> = {}): StartHome {
   return {
     gatherers: [
-      { name: "demo", last: 5, agents: [actor("a", "/h/demo", 5), actor("b", "/h/demo/sub", 2)] },
-      { name: "side", last: 9, agents: [actor("c", "/h/side", 9)] },
+      { name: "demo", title: "Demo", last: 5, agents: [actor("a", "/h/demo", 5), actor("b", "/h/demo/sub", 2)] },
+      { name: "side", title: "Side work", last: 9, agents: [actor("c", "/h/side", 9)] },
       { name: "self:d", alone: true, last: 1, agents: [actor("d", "/h/d", 1)] },
     ],
     ...listFrom({
-      folders: {
-        demo: {
-          folders: [
-            { id: 7, parent: null, name: "fixes" },
-            { id: 8, parent: 7, name: "Deep" },
-            { id: 9, parent: null, name: "old", closed: "2026-01-01T00:00:00Z" },
-          ],
-          filed: { b: 7 },
-        },
+      tree: {
+        folders: [
+          { id: 7, parent: null, name: "fixes", group: "demo" },
+          { id: 8, parent: 7, name: "Deep" },
+          { id: 9, parent: null, name: "old", closed: "2026-01-01T00:00:00Z" },
+          { id: 10, parent: null, name: "away", hidden: "hidden" },
+        ],
+        filed: { b: 7 },
       },
-      titles: { side: "Side work" },
     }),
+    start_group: "side",
     merged: true,
     cwd: "/h",
     home_dir: "/h",
@@ -148,54 +151,73 @@ describe("harnesses", () => {
   });
 });
 
-describe("places", () => {
-  it("a place as it is now: its group still there, its folder open; on its own while one can start so", () => {
+describe("places (step 35: a folder of the list, and the group picked where it is not the folder's)", () => {
+  it("a place as it is now: its folder still in the list (else the top); a group picked still there, unless the folder's", () => {
     const h = home();
-    expect(placeNow(h, { g: "demo", folder: 7 }, null)).toEqual({ g: "demo", folder: 7 });
-    expect(placeNow(h, { g: "demo", folder: 9 }, null)).toEqual({ g: "demo", folder: null }); // closed: the top
-    expect(placeNow(h, { g: "gone", folder: null }, null)).toBeNull();
-    expect(placeNow(h, { alone: true }, null)).toEqual({ alone: true });
-    expect(placeNow(home({ merged: false }), { alone: true }, null)).toBeNull();
+    expect(placeNow(h, { folder: 7 }, null)).toEqual({ folder: 7 });
+    expect(placeNow(h, { folder: 9 }, null)).toEqual({ folder: null }); // closed: the top
+    expect(placeNow(h, { folder: 10 }, null)).toEqual({ folder: null }); // hidden: the top
+    expect(placeNow(h, { folder: 8, group: "side" }, null)).toEqual({ folder: 8, group: "side" });
+    expect(placeNow(h, { folder: 8, group: "demo" }, null)).toEqual({ folder: 8 }); // (the folder's own)
+    expect(placeNow(h, { folder: null, group: "gone" }, null)).toBeNull(); // its group gone
+    expect(placeNow(h, { folder: null, group: "self:" }, null)).toEqual({ folder: null, group: "self:" });
+    expect(placeNow(home({ merged: false }), { folder: null, group: "self:" }, null)).toBeNull();
     expect(canAlone(home({ harnesses: [] }), null)).toBe(false);
   });
-  it("where things start: the place kept, else the selected actor's group, else the latest active", () => {
+  it("reads a place kept before step 35: a group's folder, or on its own", () => {
     const h = home();
-    expect(startPlace(h, { g: "demo", folder: 7 }, "side")).toEqual({ g: "demo", folder: 7 });
-    expect(startPlace(h, null, "demo")).toEqual({ g: "demo", folder: null });
-    expect(startPlace(h, null, null)).toEqual({ g: "side", folder: null });
-    expect(startPlace(home({ gatherers: [] }), null, null)).toBeNull();
+    expect(placeNow(h, { g: "demo", folder: 8 }, null)).toEqual({ folder: 8 });
+    expect(placeNow(h, { g: "demo", folder: null }, null)).toEqual({ folder: null, group: "demo" });
+    expect(placeNow(h, { alone: true }, null)).toEqual({ folder: null, group: "self:" });
   });
-  it("named by the reader's name for the group, then the folder", () => {
+  it("where things start: the place kept, else the top -- in the selected actor's group", () => {
     const h = home();
-    expect(placeName(h, { g: "demo", folder: 8 })).toBe("demo › Deep");
-    expect(placeName(h, { g: "side", folder: null })).toBe("Side work");
-    expect(placeName(h, { alone: true })).toBe("On its own");
-    expect(placeName(h, null)).toBe("No group yet");
+    expect(startPlace(h, { folder: 7 }, "side")).toEqual({ folder: 7 });
+    expect(startPlace(h, null, "demo")).toEqual({ folder: null, group: "demo" });
+    expect(startPlace(h, null, null)).toEqual({ folder: null });
+    expect(startPlace(h, { folder: 7, group: "gone" }, "demo")).toEqual({ folder: null, group: "demo" });
   });
-  it("a menu's: each group, its open folders under it by name, each at its depth", () => {
+  it("its group: the one picked, else the folder's setting, else the start group; said by its title", () => {
+    const h = home();
+    expect([{ folder: 8 }, { folder: 9 }, { folder: 8, group: "side" }].map((p) => placeGroupName(h, p))).toEqual([
+      "demo",
+      "side",
+      "side",
+    ]);
+    expect(groupOfPlace(h, { folder: 8 }, null)?.name).toBe("demo");
+    expect(groupOfPlace(h, { folder: null, group: "self:" }, h.gatherers[1])?.name).toBe("side"); // (run under)
+    expect([groupSaid(h, "demo"), groupSaid(h, "self:"), groupSaid(h, "gone")]).toEqual(["Demo", "On its own", "gone"]);
+  });
+  it("named by its folder's path, or the list's top", () => {
+    const h = home();
+    expect(placeName(h, { folder: 8 })).toBe("fixes › Deep");
+    expect(placeName(h, { folder: null })).toBe("Top of the list");
+    expect(placeName(h, null)).toBe("Top of the list");
+  });
+  it("a menu's: the top, then the folders in the list under it by name, each at its depth", () => {
     expect(placesOf(home()).map((p) => [p.name, p.depth])).toEqual([
-      ["demo", 0],
+      ["Top of the list", 0],
       ["fixes", 1],
       ["Deep", 2],
-      ["Side work", 0],
     ]);
   });
   it("a closed folder is shown closed until an actor in it is used after it was closed", () => {
     const h = home();
-    const old = listViews(h).folders.demo.folders[2];
-    expect(folderClosed(h, h.gatherers[0], old)).toBe(true);
+    const old = listViews(h).tree.folders.find((f) => f.id === 9)!;
+    expect(folderClosed(h, old)).toBe(true);
     h.items = { ...h.items, a: "folder:9" }; // a, last active before it was closed
-    expect(folderClosed(h, h.gatherers[0], old)).toBe(true);
+    expect(folderClosed(h, old)).toBe(true);
     h.gatherers[0].agents[0].last = Date.parse("2026-02-01T00:00:00Z") / 1000;
-    expect(folderClosed(h, h.gatherers[0], old)).toBe(false);
+    expect(folderClosed(h, old)).toBe(false);
   });
-  it("its directory: the place's latest active actor's, from the home folder; on its own, any actor's", () => {
+  it("its directory: its group's latest active actor's, from the home folder; on its own, any actor's", () => {
     const h = home();
-    expect(placeCwd(h, { g: "demo", folder: null }, null)).toBe("~/demo");
-    expect(placeCwd(h, { alone: true }, h.gatherers[1])).toBe("~/side");
+    expect(placeCwd(h, { folder: 7 }, null)).toBe("~/demo");
+    expect(placeCwd(h, { folder: null }, null)).toBe("~/side");
+    expect(placeCwd(h, { folder: null, group: "self:" }, h.gatherers[1])).toBe("~/side");
     expect(placeCwd(h, null, null)).toBe("~");
   });
-  it("the latest start: the session made last, not a coordinator's -- its group, its folder, its harness", () => {
+  it("the latest start: the session made last, not a coordinator's -- its folder, its group where not the folder's", () => {
     const h = home();
     expect(latestStart(h)).toBeNull();
     const started = (channel: string, at: string, more: Partial<StartActor> = {}): StartActor => ({
@@ -206,8 +228,8 @@ describe("places", () => {
     h.gatherers[0].agents.push(started("e", "2026-03-01T00:00:00Z"));
     h.gatherers[1].agents.push(started("f", "2026-03-02T00:00:00Z", { role: "coordinator" }));
     h.items = { ...h.items, e: "folder:7" };
-    expect(latestStart(h)).toEqual({ place: { g: "demo", folder: 7 }, harness: "claude", channel: "e" });
+    expect(latestStart(h)).toEqual({ place: { folder: 7 }, harness: "claude", channel: "e" });
     h.gatherers[2].agents.push(started("g", "2026-03-03T00:00:00Z"));
-    expect(latestStart(h)).toEqual({ place: { alone: true }, harness: "claude", channel: "g" });
+    expect(latestStart(h)).toEqual({ place: { folder: null, group: "self:" }, harness: "claude", channel: "g" });
   });
 });

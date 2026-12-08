@@ -87,7 +87,7 @@ function inSightAgain(p: Pane): void {
 function appsOf(p: Pane): string[] {
   const g = p.g ? gathererNamed(p.g) : null,
     a = g && p.c ? H.actorOf(g, p.c) : null;
-  const t = g && a ? H.taskOf(g.name, a) : null;
+  const t = g && a ? H.taskOf(a) : null;
   return g && t !== null ? [...new Set(H.taskApps(g, t).map((o) => o.app.name))].sort() : [];
 }
 /** What an agent pane's panel is told of its pane (ui.pane's item): with what its agent is made of and given (`own`:

@@ -221,7 +221,7 @@ export async function openTaskHereBeside(k: string): Promise<void> {
   if (!gg || id === undefined) return;
   const t = taskNumber(id);
   if (t !== null) {
-    if (!H.taskById(g, t)) return;
+    if (!H.taskById(t)) return;
     if (!H.taskLead(gg, t)) return openTaskApps(g, null, k, taskLayout(k)?.apps || null, true); // apps alone
     await I.openTask(g, t, null, { metaKey: true, inTabs: true });
     return;

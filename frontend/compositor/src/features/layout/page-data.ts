@@ -17,37 +17,21 @@ import { drawPane } from "./main-view";
 import { allPanes, paneSel } from "./pane-view";
 import { home as homeCalls, layout } from "./provide";
 
-let hidingMoved = false;
-/** The home taken: the groups this browser hid, kept here before the server kept them, moved there once. */
-async function took(home: PageHome): Promise<void> {
+/** The home taken. */
+function took(home: PageHome): void {
   homeCalls.takeHome(home);
-  if (!hidingMoved) {
-    hidingMoved = true;
-    await homeCalls.moveHidingToServer();
-  }
 }
 /** The home read now (the system tier's home.read: one made a moment ago, which the follow has not brought yet), and
  * taken; a snapshot's, its own. */
 export async function loadHome(): Promise<void> {
-  await took(SNAPSHOT ? SNAPSHOT.home : ((await galaxia.system.home.read()) as unknown as PageHome));
+  took(SNAPSHOT ? SNAPSHOT.home : ((await galaxia.system.home.read()) as unknown as PageHome));
 }
 /** What the home's parts were last drawn from (`drawn.agents`, the layout's home-drawn.ts keeps it), so a home that
- * brings them nothing new draws nothing. Not the clock: only what the time decides, the groups hidden for being
- * inactive (`staleNames`). */
+ * brings them nothing new draws nothing. Not the clock. */
 export const drawn: { agents: string | null } = { agents: null };
 export const listSignature = (): string => {
   const h = state.home as PageHome;
-  return signature([
-    h.gatherers,
-    h.hook_servers,
-    h.saved,
-    h.nodes,
-    h.items,
-    h.seen,
-    h.harnesses,
-    layout.paneSig(),
-    homeCalls.staleNames(),
-  ]);
+  return signature([h.gatherers, h.hook_servers, h.saved, h.nodes, h.items, h.seen, h.harnesses, layout.paneSig()]);
 };
 /** The home and the page's own pane's actor loaded again, and drawn (`userAction`: dimmed while it loads, and drawn
  * whole). */
@@ -65,7 +49,7 @@ export async function refresh(userAction = false): Promise<void> {
 }
 /** The page's first home (the follow's, stream.ts) taken and drawn whole. */
 export function firstHome(home: PageHome): void {
-  void took(home);
+  took(home);
   shown(true);
   document.getElementById("main")?.classList.remove("stale");
 }
@@ -74,9 +58,7 @@ function shown(userAction: boolean): void {
   const home = state.home as PageHome;
   if (!layoutState().checked) layout.restorePanes();
   if (!state.selected && !appWindowHere) {
-    const first =
-      home.gatherers.find((g) => g.agents.length && !homeCalls.isHidden(g)) ||
-      home.gatherers.find((g) => g.agents.length);
+    const first = home.gatherers.find((g) => g.agents.length);
     if (first) {
       state.selected = [first.name, homeCalls.firstAgent(first)!.channel];
       layout.setAutoShown(layout.taskKey(...state.selected)); // shown by itself: the tab's as if empty (features/layout/panes.js's viaTabs)

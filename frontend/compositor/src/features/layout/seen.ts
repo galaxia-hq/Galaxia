@@ -2,7 +2,6 @@
 // of actors is the Sidebar's (apps/sidebar, its frame following the home itself): each home the page reads or the stream
 // sends taken into the page's state, its actors keyed, the tasks taken from whichever answer is newest; what the reader
 // looks at in the page's panes and panels kept as seen, by the server.
-import { listViews } from "@galaxia/ui/home/list";
 import { galaxia } from "../../core/features";
 import { apps } from "../apps/provide";
 import { appItem, key } from "../../core/model/keys";
@@ -170,38 +169,6 @@ export function markSeen(): void {
   }
   void tellSeen(looked);
   if (shown) renderAgents();
-}
-
-// Groups this browser hid or showed before the server kept such choices (hiding.py, `home.hiding`): handed to the
-// server once (groups.hide), then dropped here.
-const HIDDEN_KEY = "ag-platform-hidden-gatherers";
-let hidingMoved = false;
-export async function moveHidingToServer(): Promise<void> {
-  const v = prefs.json(HIDDEN_KEY) as { hidden?: string[]; shown?: string[] } | null;
-  if (hidingMoved || snap() || !v || !state.home) return;
-  hidingMoved = true;
-  const had = listViews(state.home).hiding;
-  for (const [names, choice] of [
-    [v.hidden || [], "hidden"],
-    [v.shown || [], "shown"],
-  ] as const)
-    for (const name of names)
-      if (!had[name])
-        try {
-          // the group's node (a coordinator's key, "folder:<n>" / "groups:<n>" / "all", its node's)
-          const node =
-            name === "all" || /^(folder|task):\d+$/.test(name)
-              ? name
-              : /^groups:\d+$/.test(name)
-                ? `folder:${name.slice("groups:".length)}`
-                : `group:${name}`;
-          const got = (await galaxia.system.tree.hide(node, choice)) as unknown as Pick<PageHome, "nodes" | "items">;
-          if (newerTree(got)) Object.assign(state.home, { nodes: got.nodes, items: got.items });
-        } catch (err) {
-          pageData.setLive(`Not saved: ${(err as Error).message}`);
-        }
-  prefs.drop(HIDDEN_KEY);
-  renderAgents();
 }
 
 /** What this module does as the page starts: the page back in sight, what it shows seen and drawn again. */

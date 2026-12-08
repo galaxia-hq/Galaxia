@@ -1,6 +1,5 @@
 // What wants the reader, worked out apart (want.ts), in words (words.ts); the pop-ups that say it (Pops.tsx); and the
 // whole of it on a fake `galaxia` (notify.ts: the home followed, what is new popped up, said on the computer, opened).
-import { listFrom } from "@galaxia/ui/home/list";
 import { act, fireEvent } from "@testing-library/react";
 import { createRoot, type Root } from "react-dom/client";
 import { FakeGalaxia } from "@galaxia/kit/testing";
@@ -46,6 +45,7 @@ const home = (): Home => ({
         actorOf("c4", { status: "asking", session: sessionOf({ status: "running" }) }), // (its message running)
       ],
       {
+        title: "Group g",
         apps: {
           i1: {
             app: "notepad",
@@ -60,7 +60,6 @@ const home = (): Home => ({
     ),
   ],
   seen: { g: { "app:i1": 5 } },
-  ...listFrom({ titles: { g: "Group g" } }),
   instances: { i1: openInstanceOf("i1", "notepad", "g", { title: "g" }) },
 });
 

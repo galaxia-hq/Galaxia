@@ -187,7 +187,7 @@ function blockName(k: string): string {
   if (!gg || id === undefined) return "";
   const n = taskNumber(id);
   if (n !== null) {
-    const t = H.taskById(g, n);
+    const t = H.taskById(n);
     return t ? H.taskName(gg, t) : "A task";
   }
   if (H.isAppItem(id)) {
@@ -196,7 +196,7 @@ function blockName(k: string): string {
   }
   const a = gg.agents.find((x) => x.channel === id);
   if (!a) return id;
-  if (H.isCoordinator(a) && !a.name?.text) return a.over ? `${H.crewPlace(a.over, gg)} coordinator` : H.CREW_GROUP;
+  if (H.isCoordinator(a) && !a.name?.text) return a.over ? `${H.crewPlace(a.over)} coordinator` : H.CREW_GROUP;
   return H.actorTitle(a);
 }
 /** A block's faces, on its card's head: its task's actors' (three at most) and its apps' marks -- an actor's, an app's,

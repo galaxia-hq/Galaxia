@@ -1,7 +1,7 @@
 // What the Monitor reads of the home (home.watch's, of the fields it follows: home.ts's TOPICS): the server's own types,
 // generated from its schema (@galaxia/ui's home/types.gen.ts, named by @galaxia/ui/home/types' Schemas) -- each actor
 // given its key (home.ts) -- and of an actor's latest turn (its backend's `cards`: backend/src/cards.ts's `card`).
-import type { Folder, Schemas, Tree } from "@galaxia/ui/home/types";
+import type { Folder, Schemas } from "@galaxia/ui/home/types";
 import type { Work } from "@galaxia/ui/stage/model";
 
 /** A session the platform started or keeps (sessions.py's). */
@@ -12,8 +12,8 @@ export type Ask = Schemas["AskView"];
 export type Actor = Schemas["Actor"] & { key?: string };
 /** A group (gatherer) and its actors: one on its own (`alone`) a group of one. */
 export type Gatherer = Omit<Schemas["Gatherer"], "agents"> & { agents: Actor[] };
-/** A group's folders (folders.py's): the folders, and where each item is filed (an actor by its channel). */
-export type { Folder, Tree };
+/** A folder of the list's tree. */
+export type { Folder };
 /** A harness, as the home describes it (its harness_info): its name for a person, its mark (an SVG). */
 export type Harness = Schemas["HarnessInfo"];
 /** The home's fields the Monitor follows (home.ts's TOPICS), and `now` (the server's clock). */

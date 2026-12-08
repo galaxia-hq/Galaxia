@@ -12,14 +12,15 @@ import { discardable } from "./seen";
 import { closeActor, closeSession, discardSession } from "./task-acts";
 import type { Actor, Gatherer } from "./types";
 
-// "Move to…": the gatherer's top, each of its folders as a tree, or a new folder (at the top, then named in its line)
+// "Move to…": the list's top, each folder as a tree, or a new folder (at the top, then named in its line)
 function moveMenu(g: Gatherer, list: Actor[]): MenuInfo {
   const top = document.createElement("span");
   top.className = "top-mark";
   top.append(L.helpers.strokeIcon(L.helpers.ICONS.folder, 16));
-  const items: MenuItem[] = [{ mark: top, text: `Top of ${titleOf(g)}`, run: () => void movePicks(g, list, null) }];
+  const items: MenuItem[] = [{ mark: top, text: "Top of the list", run: () => void movePicks(g, list, null) }];
   const walk = (id: number | null, depth: number) => {
-    for (const f of kidFolders(g.name, id)) {
+    for (const f of kidFolders(id)) {
+      if (f.hidden === "hidden") continue;
       items.push({ icon: "folder", text: f.name, depth, run: () => void movePicks(g, list, f.id) });
       walk(f.id, depth + 1);
     }
@@ -30,10 +31,10 @@ function moveMenu(g: Gatherer, list: Actor[]): MenuInfo {
     text: "New folder…",
     note: "at the top, with the selected actors",
     run: async () => {
-      const got = await makeFolder(g.name, freeName(g.name, null, "New folder"), null);
+      const got = await makeFolder(freeName(null, "New folder"), null);
       if (got && got.made !== undefined) {
         await movePicks(g, list, got.made);
-        startFolderEdit(g.name, got.made);
+        startFolderEdit(got.made);
       }
     },
   });

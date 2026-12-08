@@ -73,29 +73,6 @@ button:disabled {
   gap: 8px;
   justify-content: flex-end;
 }
-/* outside every group: where a folder or an actor is dropped to leave every group, shown over the panel's top line
-   while one is dragged -- over it, so nothing moves mid-drag */
-.outside-drop {
-  display: none;
-  position: absolute;
-  inset: 3px 6px;
-  z-index: 3;
-  align-items: center;
-  justify-content: center;
-  border: 1px dashed var(--ring);
-  border-radius: 8px;
-  background: var(--side);
-  color: var(--muted);
-  font-size: var(--fs-meta);
-}
-body.drag-out .outside-drop {
-  display: flex;
-}
-.outside-drop.drop-on {
-  border-color: var(--warning);
-  color: var(--ink);
-  background: color-mix(in srgb, var(--warning) 14%, var(--side));
-}
 /* the overlay is the screen's own place, the page under it out of sight: Manage groups centred on the page's colour,
    no backdrop of its own -- the question over it dims it, as before */
 .mg-dim:not(.mv-dim) {

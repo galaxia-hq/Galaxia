@@ -1,8 +1,9 @@
 // THE START PIECES, in the Sidebar's frame (the page's were features/layout/starts.ts, StartBoxes.tsx and new-form.ts,
-// for its own list): what a group's or a folder's "+" holds -- a new agent, on the harness its line picks and (34b) the
-// Galaxia instances its "…" form picks to run, and run its commands, on (list/AgentLine.tsx), then the apps -- the hover card's "+ actor" and "+ ⋯", the list head's "+" for an
-// actor on its own, the list's form for a new actor under its group's row, and what starts each (agents.create -- with
-// the instances picked: its run, and its own executor, there from its start --, apps.start, apps.open). Worked out from the
+// for its own list): what a folder's "+" or the list head's holds -- a new agent, on the harness its line picks and
+// (34b) the Galaxia instances its "…" form picks to run, and run its commands, on (list/AgentLine.tsx), then the apps --
+// the hover card's "+ actor" and "+ ⋯", the list head's "+" for an actor on its own, the list's form for a new actor
+// under a folder's line, and what starts each (agents.create -- with the instances picked: its run, and its own
+// executor, there from its start --, apps.start, apps.open). Worked out from the
 // home by @galaxia/ui/start-rules, as the Launcher's are: the harnesses that run here, the directory a group's new actor
 // starts in (its latest active actor's), the apps offered and which open with an agent of their own, the folders a box
 // offers a click away. What is started is shown as a click on its row shows it (layout.show: in a tab of its own, its
@@ -26,11 +27,11 @@ import {
   tooledOf as tooledIn,
   type StartGroup,
 } from "@galaxia/ui/start-rules";
-import { aimStart, fileStarted, folderById, startIn } from "../list/folders";
+import { aimStart, fileStarted, fileStartedTask, startIn } from "../list/folders";
 import { ALONE_NEW } from "../list/Head";
 import type { MenuInfo, MenuItem, StartMenu } from "../list/host";
 import { L, snap } from "../list/link";
-import { collapsed, renderAgents, titleOf } from "../list/list";
+import { renderAgents, titleOf } from "../list/list";
 import { appInfo, readApps } from "../list/apps";
 import { buttonOf, focusBack, htmlOf, menuWire, openMenu, type HungFrom } from "../list/menu-popup";
 import { listMode, setListMode } from "../list/modes";
@@ -43,7 +44,7 @@ import { harnessBadge, harnessName } from "../page/harness";
 import { ICONS, strokeIcon } from "../page/icons";
 import { state } from "../page/state";
 import { agentItems, choices, crewItems, nextFace, pickedOr } from "./agent-line";
-import { inGroupLine } from "./start-in-group";
+import { crewLines, inGroupLine, placeKept } from "./start-in-group";
 import { folderOn, machinePicks, onMachine, onWords, type AppOpening } from "./app-machines";
 import { appMarkImg, appNamed, appsFound } from "./apps";
 import { galaxia } from "./features";
@@ -51,10 +52,11 @@ import { appsOnlyKey } from "./shown";
 
 export { agentItems, crewItems, nextFace, rowPop };
 
-/** The form for a new actor under a group's row (state.adding): its group, the directory, the harness, where it runs
- * and runs its commands (34b; none: this home), why not. */
+/** The form for a new actor under the line of the folder it starts in (state.adding; `folder` null: the list's top): its
+ * group, the directory, the harness, where it runs and runs its commands (34b; none: this home), why not. */
 interface Adding {
   gatherer: string;
+  folder: number | null;
   cwd?: string;
   harness?: string;
   /** (34b) where it runs, and where its commands run (StartWhere's) */
@@ -135,15 +137,6 @@ export const popButton = (): HTMLElement | null => rowPop.el;
 
 // ---------------------------------------------------------------- starting
 
-/** Where something started in group `gname` is kept as started in: in the folder aimed at (the list's startIn) or
- * `folder`, else its top; on its own. */
-function placeOf(gname: string, alone: boolean, folder?: number | null): Record<string, unknown> {
-  if (alone) return { alone: true };
-  const fid =
-    folder !== undefined ? folder : startIn.g === gname && folderById(gname, startIn.folder) ? startIn.folder : null;
-  return { g: gname, folder: fid };
-}
-/** This browser's start pick set (the page's: layout.set_start). */
 const keep = (pick: { place?: Record<string, unknown>; harness?: string }) =>
   void sys()
     .layout.setStart(pick)
@@ -178,11 +171,10 @@ export async function startSession(
   try {
     const opts = { cwd, harness, ...(alone ? { alone: true } : {}), ...createArgs(where, cwd) };
     s = (await sys().agents.create(gatherer, opts)) as unknown as { session_id: string; gatherer: string };
-    if (!join) keep({ place: placeOf(gatherer, alone) }); // (its harness not kept: a new one starts on the default)
+    if (!join) keep({ place: placeKept(gatherer, alone) }); // (its harness not kept: a new one starts on the default)
     if (join) await join(s);
-    else if (!alone) await fileStarted(gatherer, s.session_id);
+    else await fileStarted(s.gatherer, s.session_id);
     state.adding = null;
-    collapsed.delete(s.gatherer);
     void L.data.loadHome(); // (the home whole again: the new actor in it, as the server has it now)
     try {
       await shown(s.gatherer, s.session_id, {
@@ -221,12 +213,11 @@ async function startWithApp(
       instance: { id: string };
       session: { session_id: string; gatherer: string };
     };
-    keep({ place: placeOf(gatherer, !!opening.alone) });
+    keep({ place: placeKept(gatherer, !!opening.alone) });
     const at = got.session.session_id,
       g = opening.alone ? got.session.gatherer : gatherer; // (on its own: its group of one)
-    if (!opening.alone) await fileStarted(gatherer, at);
+    await fileStartedTask(g, at); // (with its app and its executor: one task)
     state.adding = null;
-    collapsed.delete(g);
     if (opening.alone) await L.data.loadHome(); // (its group of one listed before it is shown)
     try {
       await shown(g, at, { view: "files" });
@@ -239,13 +230,15 @@ async function startWithApp(
     renderAgents();
   }
 }
-/** An app opened in group `gname` at `folder`: shown as a click on its row shows it. `opening.alone` (step 31,
+/** An app opened in group `gname` at `folder`: a new instance filed in the folder whose "+" opened it (fileStarted), and
+ * shown as a click on its row shows it. `opening.alone` (step 31,
  * provisional): a new one on its own, in a group of one of its own (`self:app:<its id>`), listed before it is shown. */
 async function openAppTab(gname: string, name: string, folder: string | null, opening: AppOpening = {}): Promise<void> {
   const app = appNamed(name);
   if (!app || snap()) return;
   const at = folderOn(folder, opening, app),
     alone = !!opening.alone;
+  const known = (id: string) => !!(state.home as { instances?: Record<string, unknown> } | null)?.instances?.[id];
   let inst: { id: string; gatherer: string };
   try {
     inst = (await sys().apps.open(name, gname, {
@@ -259,6 +252,7 @@ async function openAppTab(gname: string, name: string, folder: string | null, op
   }
   const g = alone ? inst.gatherer : gname;
   if (alone) await L.data.loadHome();
+  else if (!known(inst.id)) await fileStarted(g, `app:${inst.id}`); // a new one filed where its "+" was, as an actor is
   await readApps(g, true);
   const o = appInfo(g, inst.id);
   if (o) await selectApp(g, o, {} as never);
@@ -273,9 +267,16 @@ async function addSession(g: Gatherer, harness: string, where: StartWhere = {}):
     try {
       return await startSession(g.name, cwd, harness, null, false, where);
     } catch (e) {
-      state.adding = { gatherer: g.name, cwd, harness, ...whereOf(where), error: said(e) } satisfies Adding;
+      state.adding = {
+        gatherer: g.name,
+        folder: startIn.folder,
+        cwd,
+        harness,
+        ...whereOf(where),
+        error: said(e),
+      } satisfies Adding;
     }
-  } else state.adding = { gatherer: g.name, cwd, harness, ...whereOf(where) } satisfies Adding;
+  } else state.adding = { gatherer: g.name, folder: startIn.folder, cwd, harness, ...whereOf(where) } satisfies Adding;
   if (listMode === "folded") setListMode("list"); // its form is the list's: in sight
   renderAgents();
   focusBack(document.querySelector<HTMLInputElement>(".newform input")); // (the keys asked of the page for it)
@@ -312,25 +313,22 @@ function moreStarts(g: Gatherer, hs: string[], key: string, at: HungFrom | null 
  * run under `g`, its box hung from the head's "+". */
 export const aloneStarts = (g: Gatherer, hs: string[]): MenuItem[] => moreStarts(g, hs, ALONE_NEW, null, true);
 
-/** What the list's "+" holds (a group's row's, or a folder's line's, `folder`: what it starts goes in it): everything
- * that can start there, in one menu -- a new agent (its harness and machine picked on its line), the coordinator
- * agent's line while it has none open (crewItems), then the apps -- headed by where (the folder, else the group) and
- * its directory. With nothing to start, its title says why. (Step 35) `over` "all": the list head's, its coordinator
- * agent's line the one over everything; each agent line's "…" its group, the place's to begin with. */
+/** What the list's "+" holds (a folder's line's, `folder`: what it starts is filed in it; none: the list head's, `over`
+ * "all"): everything that can start there, in one menu -- a new agent (its harness and machine picked on its line) in `g`
+ * to begin with (the folder's group; its "…" another), the coordinator agents' lines (crewLines), then the apps --
+ * headed by where and its directory. With nothing to start, its title says why. */
 export function startMenu(g: Gatherer, folder: Folder | null = null, over: "all" | null = null): StartMenu {
   const hs = startable(),
     dir = where(g);
   const fid = folder ? folder.id : null,
-    place = folder ? folder.name : g.name,
-    at = folder ? `:${fid}` : "";
-  const ours = !!state.starting && state.starting.gatherer === g.name;
-  const starting = ours && startIn.g === g.name && startIn.folder === fid ? String(state.starting!.harness) : "";
-  const key = `start:${g.name}${at}`;
+    place = folder ? folder.name : titleOf(g);
+  const starting = !!state.starting && startIn.folder === fid ? String(state.starting.harness) : "";
+  const key = `start:${fid === null ? "top" : fid}`;
   const items: MenuItem[] = [
     ...agentItems(hs, null, nextFace(g)).map((x) =>
       inGroupLine(x, g, folder, (p) => addSession(g, p.harness, whereOf(p))),
     ),
-    ...crewItems(over ? null : g, over ?? (folder ? `folder:${fid}` : `group:${g.name}`), hs),
+    ...crewLines(g, folder, over, hs),
     ...(hs.length ? [{ sep: true, text: "", run: () => {} }] : []),
     ...moreStarts(g, hs, key),
   ];
@@ -349,18 +347,18 @@ export function startMenu(g: Gatherer, folder: Folder | null = null, over: "all"
   };
 }
 
-// The "+ actor" and "+ ⋯" of a group's or a folder's hover card (the list's CardFolder; `f` null: the group's top): what
-// each says (cardStart), and what a press does (cardStartPress): "+ actor", a new actor there -- on the one harness at
-// once, or on the one picked from a drop-down -- in the directory of its group's latest active actor; with none (or
-// starting there failed), a box asks for the directory first. "+ ⋯": the "+" menu's apps.
-const railKey = (g: Gatherer, f: Folder | null = null) => `rail:${g.name}${f ? `:${f.id}` : ""}`;
-const railMoreKey = (g: Gatherer, f: Folder | null = null) => `railmore:${g.name}${f ? `:${f.id}` : ""}`;
+// The "+ actor" and "+ ⋯" of a folder's hover card (the list's CardFolder; `g` the group it starts in): what each says
+// (cardStart), and what a press does (cardStartPress): "+ actor", a new actor there -- on the one harness at once, or on
+// the one picked from a drop-down -- in the directory of its group's latest active actor; with none (or starting there
+// failed), a box asks for the directory first. "+ ⋯": the "+" menu's apps.
+const railKey = (f: Folder | null = null) => `rail:${f ? f.id : "top"}`;
+const railMoreKey = (f: Folder | null = null) => `railmore:${f ? f.id : "top"}`;
 export function cardStart(which: "new" | "more", g: Gatherer, f: Folder | null = null) {
   const hs = startable(),
     place = f ? f.name : titleOf(g),
     off = !!state.starting;
   if (which === "more") {
-    const key = railMoreKey(g, f),
+    const key = railMoreKey(f),
       others = moreStarts(g, hs, key);
     if (!others.length) return null;
     return {
@@ -383,14 +381,10 @@ export function cardStart(which: "new" | "more", g: Gatherer, f: Folder | null =
       haspopup: null,
       expanded: null,
     };
-  const key = railKey(g, f),
+  const key = railKey(f),
     cwd = startCwd(g),
     dir = where(g);
-  const busy =
-    !!state.starting &&
-    state.starting.gatherer === g.name &&
-    startIn.folder === (f ? f.id : null) &&
-    hs.includes(String(state.starting.harness));
+  const busy = !!state.starting && startIn.folder === (f ? f.id : null) && hs.includes(String(state.starting.harness));
   const pops = choices(hs) || !cwd;
   return {
     key,
@@ -407,15 +401,15 @@ export function cardStartPress(which: "new" | "more", g: Gatherer, f: Folder | n
     place = f ? f.name : titleOf(g),
     dir = where(g) || "";
   if (which === "more") {
-    aimStart(g.name, f ? f.id : null);
-    const key = railMoreKey(g, f);
+    aimStart(f ? f.id : null);
+    const key = railMoreKey(f);
     openPop(key, at, { menu: { head: `New in ${place}`, items: moreStarts(g, hs, key, at), title: dir, sub: dir } });
     return;
   }
-  const key = railKey(g, f),
+  const key = railKey(f),
     cwd = startCwd(g);
   if (rowPop.key === key) return closePop();
-  aimStart(g.name, f ? f.id : null);
+  aimStart(f ? f.id : null);
   if (!cwd) openPop(key, at, railNewBox(g, hs));
   else if (choices(hs))
     openPop(key, at, {
@@ -525,8 +519,8 @@ function appStartBox(g: Gatherer, hs: string[], app: AppManifest, opening: AppOp
   };
 }
 
-// The list's FORM FOR A NEW ACTOR, under its group's row (state.adding: the list asks for it, Boxes.tsx's NewForm, and
-// puts it in whole), opened by the "+" menu's Agent line: the directory, a button for each harness, and why it did not
+// The list's FORM FOR A NEW ACTOR, under the line of the folder it starts in (state.adding: the list asks for it,
+// Boxes.tsx's NewForm, and puts it in whole), opened by the "+" menu's Agent line: the directory, a button for each harness, and why it did not
 // start -- no app, each one the menu's own line, opening its own box. Enter starts the harness last chosen (the
 // primary), not the first of the buttons; with none chosen, no harness is marked, and Enter waits for a click.
 export function newForm(): HTMLFormElement {

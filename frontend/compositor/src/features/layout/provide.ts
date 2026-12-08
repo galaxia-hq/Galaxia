@@ -87,8 +87,5 @@ export const home = {
   takeHome: (h: PageHome) => seen.takeHome(h as unknown as Parameters<typeof seen.takeHome>[0]),
   markSeen: late(() => seen.markSeen),
   firstAgent: (g: PageGatherer) => H.firstAgent(asGroup(g)) as PageActor | undefined,
-  isHidden: (g: PageGatherer) => H.isHidden(asGroup(g)),
-  staleNames: late(() => H.staleNames),
-  moveHidingToServer: late(() => seen.moveHidingToServer),
   renderAgents: late(() => homeDrawn),
 };

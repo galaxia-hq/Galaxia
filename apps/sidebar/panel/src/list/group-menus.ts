@@ -1,15 +1,17 @@
-// (Step 35) "GROUP…": an actor's group changed where it is (tree.regroup), and a folder's group setting -- the group what
-// starts in it gets -- set (tree.set_group), with what is in it now moved too where asked. Each item says what changes
-// and when: an actor shares context with its new group's actors from its next call, its context rebuilt then, and stays
-// where it is filed.
+// (Step 35) "GROUP…": an actor's group changed where it is (tree.regroup); a folder's group setting -- the group what
+// starts in it gets -- set (tree.set_group); and the user's shortcut, everything in a folder put in one group (set_group's
+// `move`) instead of each actor's one by one. Each item says what changes and when: an actor shares context with its new
+// group's actors from its next call, its context rebuilt then, and stays where it is filed. The folder is no group's:
+// nothing ties them after (the untie).
 import { ALONE, startGroupOf } from "@galaxia/ui/home/folder-groups";
 import { as, sys } from "./calls";
 import type { MenuInfo, MenuItem } from "./host";
 import { L, S } from "./link";
 import { CTX, renderAgents, titleOf } from "./list";
 import { actorTitle } from "./tasks";
-import { actorsWithin } from "./tree";
-import type { Actor, Folder, Gatherer } from "./types";
+import { actorsWithin, appFolder, within } from "./tree";
+import type { TreeFolder } from "@galaxia/ui/home/list";
+import type { Actor, Gatherer } from "./types";
 
 const groupsShown = (): Gatherer[] =>
   S()
@@ -40,7 +42,7 @@ export function actorGroupMenu(g: Gatherer, a: Actor): MenuInfo {
   const items: MenuItem[] = groupsShown()
     .filter((x) => x.name !== g.name)
     .map((x) => ({
-      icon: "layers",
+      icon: "group",
       text: titleOf(x),
       note:
         `Shares context with ${titleOf(x)}'s ${actors(count(x))}` +
@@ -58,33 +60,54 @@ export function actorGroupMenu(g: Gatherer, a: Actor): MenuInfo {
   return { head: `Group of ${name}`, sub: now ? `Now in ${titleOf(now)}` : "Now on its own", items };
 }
 
-/** A folder's "Group…" lines (its "⋯" menu's): for each group, on its own, and unset -- what starts in it goes there;
- * under each, smaller, the same with what is in it now in the group it gives moved too. */
-export function folderGroupLine(g: Gatherer, f: Folder): MenuItem[] {
+/** Every group's actors (not a coordinator agent) and apps filed in folder `id`, or in a folder in it, not of group
+ * `to` -- what "Put everything in it in…" moves -- by their groups' titles. */
+function notIn(id: number, to: string): { actors: number; apps: number; from: string[] } {
+  const actors = actorsWithin(CTX, id).filter(({ g }) => g.name !== to);
+  const apps = S().home!.gatherers.flatMap((g) =>
+    g.name === to
+      ? []
+      : CTX.apps(g.name)
+          .filter((o) => !o.app.first_party)
+          .filter((o) => {
+            const at = appFolder(CTX, o.id);
+            return at !== null && within(CTX, at, id);
+          })
+          .map(() => g),
+  );
+  const from = [...new Set([...actors.map(({ g }) => g), ...apps])].map((g) => nameOf(g.name));
+  return { actors: actors.length, apps: apps.length, from };
+}
+const counted = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+
+/** A folder's "Group…" line (its "⋯" menu's): what starts in it, and everything in it put in one group -- a menu of its
+ * own (folderGroupItems). */
+export function folderGroupLine(f: TreeFolder): MenuItem[] {
   const home = S().home! as Parameters<typeof startGroupOf>[0];
   const now = startGroupOf(home, `folder:${f.id}`);
   return [
     { sep: true, text: "", run: () => {} },
     {
-      icon: "layers",
+      icon: "group",
       text: "Group…",
       note: `What starts in it goes ${now === ALONE ? "on its own" : `into ${nameOf(now)}`}`,
       run: (button: HTMLElement) =>
-        L.panes.openPop(`fgroup:${g.name}:${f.id}`, button, {
-          menu: { head: `What starts in ${f.name} goes into`, items: folderGroupItems(g, f).slice(1) },
+        L.panes.openPop(`fgroup:${f.id}`, button, {
+          menu: { head: `Groups in ${f.name}`, items: folderGroupItems(f).slice(1) },
         }),
     },
   ];
 }
 
-/** Its lines, in a menu of their own (folderGroupLine): */
-export function folderGroupItems(g: Gatherer, f: Folder): MenuItem[] {
+/** Its lines, in a menu of their own (folderGroupLine): for each group, on its own, and its parent's -- what starts in
+ * it from now on goes there (tree.set_group); then, the shortcut for its actors and apps, "Put everything in it in" each
+ * group (tree.set_group's `move`: whatever group each is in, each staying where it is filed), saying who changes. */
+export function folderGroupItems(f: TreeFolder): MenuItem[] {
   const home = S().home! as Parameters<typeof startGroupOf>[0];
   const node = `folder:${f.id}`;
   const now = startGroupOf(home, node);
   const own = (home.nodes ?? []).find((n) => n.id === node)?.group ?? null;
-  const parent = startGroupOf(home, f.parent === null ? `group:${g.name}` : `folder:${f.parent}`);
-  const inIt = actorsWithin(CTX, g, f.id).filter((a) => a.role !== "coordinator" && g.name === now).length;
+  const parent = startGroupOf(home, f.parent === null ? null : `folder:${f.parent}`);
   const set = (to: string | null, move: boolean, said: string) => () =>
     void done(said, async () => as(await sys().tree.setGroup(node, { group: to ?? "", move })));
   const out: MenuItem[] = [{ sep: true, text: "", run: () => {} }];
@@ -97,18 +120,28 @@ export function folderGroupItems(g: Gatherer, f: Folder): MenuItem[] {
     const gives = to ?? parent;
     if (gives === now && (to !== null || !own)) continue;
     out.push({
-      icon: "layers",
-      text: `Starts in: ${label}`,
+      icon: "group",
+      text: `New things start in: ${label}`,
       note: `What starts in ${f.name} from now on goes ${to === ALONE ? "on its own" : `into ${label}`}`,
       run: set(to, false, `What starts in ${f.name} goes into ${nameOf(gives)}`),
     });
-    if (inIt)
-      out.push({
-        small: true,
-        text: `…and move the ${actors(inIt)} in it now`,
-        note: "each stays where it is, its context rebuilt at its next call",
-        run: set(to, true, `${f.name}: ${actors(inIt)} moved to ${nameOf(gives)}`),
-      });
+  }
+  const puts = groupsShown()
+    .map((x) => [x, notIn(f.id, x.name)] as const)
+    .filter(([, w]) => w.actors + w.apps > 0);
+  if (puts.length) out.push({ sep: true, text: "", run: () => {} });
+  for (const [x, w] of puts) {
+    const what = [w.actors ? counted(w.actors, "actor") : null, w.apps ? counted(w.apps, "app") : null]
+      .filter(Boolean)
+      .join(" and ");
+    out.push({
+      icon: "group",
+      text: `Put everything in it in ${titleOf(x)}…`,
+      note:
+        `${what} (from ${w.from.join(", ")}) ${w.actors + w.apps === 1 ? "joins" : "join"} ${titleOf(x)} from ` +
+        `${w.actors + w.apps === 1 ? "its" : "their"} next call, each staying where it is filed`,
+      run: set(x.name, true, `Everything in ${f.name} is in ${titleOf(x)}`),
+    });
   }
   return out;
 }

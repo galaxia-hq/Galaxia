@@ -2,27 +2,26 @@
 // and `items` (the platform's relationships/tree/nodes.ts, `listOf`; the page reads them with @galaxia/ui/home/list),
 // built here, and put where the page reads the tree.
 //
-//     nodes   each folder, task, and group or the list's top ("all") with a place, title or hidden mark: {id, kind,
-//             parent (the node it is in; null: the list's top), name (a folder's or task's; a group's title, "": its
-//             own), hidden ("hidden" | "shown"; null: as its activity has it), closed (when a folder was closed; null:
-//             open)}
+//     nodes   each folder and task, and the list's top ("all") with a hidden mark: {id, kind, parent (the node it is
+//             in; null: the list's top), name (a folder's or task's), hidden ("hidden" | "shown"; null: none), closed
+//             (when a folder was closed; null: open), group? (a folder's own group setting: what starts in it gets)}
 //     items   {item: the node it is under}: an actor by its channel, an app window as "app:<instance id>" (`appItem`);
-//             an item in none, at its group's top
+//             an item in none, at the list's top
 //
-// Built -- each on the home, or a group's apps.list answer, it is given, changed: `withGroup` (a group's node: placed,
-// titled, hidden), `inFolder` (a folder, and what is filed in it), `inTask` (a task, and the actors and app windows in
-// it), `withNodes` (any nodes and items). Put: `treeAs` (set before the page opens) -- in the home the page follows and
+// One tree from the list's top, whatever group each item is in (step 35: a group has no node). Built -- each on the
+// home, or a group's apps.list answer, it is given, changed: `inFolder` (a folder, and what is filed in it), `inTask` (a
+// task, and the actors and app windows in it), `withNodes` (any nodes and items). Put: `treeAs` (set before the page opens) -- in the home the page follows and
 // reads, and in every group's apps.list on its own connection, which carries the tree too, read at its `now`: the page
 // takes whichever tree was read later and leaves the other, so a tree faked in one alone is replaced by the other's;
 // and `treeNow` -- the tree as a change of it answers (tree.*'s `nodes`, `items`, `now`), for a test that answers one
-// itself. Read: `groupOf` (the group a node is in).
+// itself.
 //
 //     await treeAs(page, (tree) => inTask(tree, 99, [channel, appItem(KEY)]));   // an actor and its app one task
 import type { Page } from "./pw";
 import { appsListedAs, pageHomeAs, type PageHome } from "./connection";
 import { GATHERER } from "./home";
 
-export type NodeKind = "folder" | "task" | "group" | "all";
+export type NodeKind = "folder" | "task" | "all";
 /** A node of the list's tree (module doc). */
 export interface TreeNode {
   id: string;
@@ -31,6 +30,7 @@ export interface TreeNode {
   name: string;
   hidden: string | null;
   closed: string | null;
+  group?: string;
 }
 /** What carries the list's tree: the home, a group's apps.list answer, a change's answer. */
 export interface Tree {
@@ -43,8 +43,6 @@ export type NodeGiven = { id: string } & Partial<Omit<TreeNode, "id">>;
 
 /** The list's top, as a node: a mark on the whole list ("hidden": the list's hidden part shown or not). */
 export const TOP = "all";
-/** Group `name`'s node (the test home's group, GATHERER, by default). */
-export const groupNode = (name: string = GATHERER): string => `group:${name}`;
 export const folderNode = (n: number): string => `folder:${n}`;
 export const taskNode = (n: number): string => `task:${n}`;
 /** An app window, as an item: its instance's id. */
@@ -53,16 +51,15 @@ export const appItem = (instance: string): string => `app:${instance}`;
 /** Node `id`'s kind, from the id. */
 function kindOf(id: string): NodeKind {
   if (id === TOP) return "all";
-  if (id.startsWith("group:")) return "group";
   const numbered = /^(folder|task):\d+$/.exec(id);
   if (numbered) return numbered[1] as NodeKind;
   throw new Error(
-    `not a node of the list's tree: ${JSON.stringify(id)} (folder:<n>, task:<n>, group:<name>, all)`,
+    `not a node of the list's tree: ${JSON.stringify(id)} (folder:<n>, task:<n>, all)`,
   );
 }
 
 /** `tree` with `nodes` -- each in place of the one of its id there, what it leaves out as that one had it (none there:
- * as a new one has it, NodeGiven) -- and each item of `items` under the node it names (null: in none, at its group's
+ * as a new one has it, NodeGiven) -- and each item of `items` under the node it names (null: in none, at the list's
  * top); the same object, changed. */
 export function withNodes<T extends Tree>(
   tree: T,
@@ -97,27 +94,19 @@ export function withNodes<T extends Tree>(
 const has = (tree: Tree, id: string): boolean =>
   (tree.nodes ?? []).some((n) => n.id === id);
 
-/** `tree` with group `name`'s node: in `parent` (null: the list's top; a folder there: the group placed in it -- a
- * folder of groups, or a folder of another group's), titled `title` ("": by its own name), its hidden mark `hidden`
- * ("hidden" | "shown"; null: as its activity has it) -- what is not given as it was. */
-export function withGroup<T extends Tree>(
-  tree: T,
-  name: string,
-  o: { parent?: string | null; title?: string; hidden?: string | null } = {},
-): T {
-  return withNodes(tree, [
-    { id: groupNode(name), parent: o.parent, name: o.title, hidden: o.hidden },
-  ]);
-}
-
-/** `tree` with folder `n` -- in `parent` (a new one: at the test group's top, by default; null: a folder of groups, at
- * the list's top), named `name` (a new one: "Folder <n>"), closed at `closed` (null: open) -- and `items` filed in
+/** `tree` with folder `n` -- in `parent` (a new one: at the list's top, by default), named `name` (a new one: "Folder
+ * <n>"), closed at `closed` (null: open), what starts in it given `group` (none: its parent's) -- and `items` filed in
  * it. */
 export function inFolder<T extends Tree>(
   tree: T,
   n: number,
   items: string[] = [],
-  o: { parent?: string | null; name?: string; closed?: string | null } = {},
+  o: {
+    parent?: string | null;
+    name?: string;
+    closed?: string | null;
+    group?: string;
+  } = {},
 ): T {
   const id = folderNode(n);
   const fresh = !has(tree, id);
@@ -126,17 +115,18 @@ export function inFolder<T extends Tree>(
     [
       {
         id,
-        parent: "parent" in o ? o.parent : fresh ? groupNode() : undefined,
+        parent: "parent" in o ? o.parent : fresh ? null : undefined,
         name: o.name ?? (fresh ? `Folder ${n}` : undefined),
         closed: o.closed,
+        group: o.group,
       },
     ],
     Object.fromEntries(items.map((item) => [item, id])),
   );
 }
 
-/** `tree` with task `n` -- in `parent` (a new one: where its first item is, as the platform makes one, else at the test
- * group's top), named `name` (a new one: "", the list names it by what is in it) -- and `items` in it: actors by their
+/** `tree` with task `n` -- in `parent` (a new one: where its first item is, as the platform makes one, else at the
+ * list's top), named `name` (a new one: "", the list names it by what is in it) -- and `items` in it: actors by their
  * channels, app windows as appItem(<instance id>). A task is where its items are: each under it. */
 export function inTask<T extends Tree>(
   tree: T,
@@ -156,26 +146,12 @@ export function inTask<T extends Tree>(
     [
       {
         id,
-        parent: o.parent ?? (fresh ? (first ?? groupNode()) : undefined),
+        parent: o.parent ?? (fresh ? first : undefined),
         name: o.name ?? (fresh ? "" : undefined),
       },
     ],
     Object.fromEntries(items.map((item) => [item, id])),
   );
-}
-
-/** The group node `node` is in -- the nearest "group:<name>" at or above it -- by its name; null: none (a folder of
- * groups, the list's top, a node not there). */
-export function groupOf(tree: Tree, node: string | null): string | null {
-  const parent = new Map((tree.nodes ?? []).map((n) => [n.id, n.parent]));
-  const seen = new Set<string>();
-  let at = node;
-  while (at && !seen.has(at)) {
-    seen.add(at);
-    if (at.startsWith("group:")) return at.slice("group:".length);
-    at = parent.get(at) ?? null;
-  }
-  return null;
 }
 
 /** What a test makes of a tree: changed in place (returning nothing), or another returned in its place. */

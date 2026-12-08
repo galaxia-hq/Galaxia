@@ -1,19 +1,18 @@
 // THE PAGE'S OWN HOME, as the layout reads it -- now that the list of actors is the Sidebar's (apps/sidebar, in its
 // frame): @galaxia/ui/home's rules (the ones the Sidebar, Groups and the Monitor read the same home by) over the page's
 // home (state.home), each read when asked, a group's open apps as group-apps.ts last read them, what the reader has seen
-// as the page keeps it. What a task holds and leads with, what an item is called and its state, a group's folders and
-// coordinator agents, what is hidden -- by the names the layout's modules call them by.
+// as the page keeps it. What a task holds and leads with, what an item is called and its state, a group's title and
+// coordinator agents -- by the names the layout's modules call them by.
 import * as HG from "@galaxia/ui/home/groups";
 import { APP, appItem, isApp } from "@galaxia/ui/home/keys";
 import * as HS from "@galaxia/ui/home/status";
 import * as HT from "@galaxia/ui/home/tasks";
-import * as HR from "@galaxia/ui/home/tree";
 import type { Ctx } from "@galaxia/ui/home/types";
 import { openedActor } from "./chat-frames";
 import { seen } from "./seen";
 import { appInfo, gathererApps } from "./group-apps";
 import { snap, state } from "./common";
-import type { Actor, AppItem, Folder, Gatherer, Status } from "./types";
+import type { Actor, AppItem, Gatherer, Status } from "./types";
 import * as harness from "../../core/page/harness";
 import * as dom from "../../core/page/dom";
 import * as icons from "../../core/page/icons";
@@ -42,10 +41,9 @@ export { APP as APP_ITEM, appInfo, appItem, isApp as isAppItem };
 export { gathererApps, readApps, appsKnown } from "./group-apps";
 
 // ---- tasks: what one holds, its lead, its name
-export const taskById = (gname: string, id: number | null | undefined): Task | null =>
-  HT.taskById(ctx, gname, id) as Task | null;
-export const taskOf = (gname: string, a: Actor): number | null => HT.taskOf(ctx, gname, a as never);
-export const appTaskOf = (gname: string, id: string): number | null => HT.appTaskOf(ctx, gname, id);
+export const taskById = (id: number | null | undefined): Task | null => HT.taskById(ctx, id) as Task | null;
+export const taskOf = (a: Actor): number | null => HT.taskOf(ctx, a as never);
+export const appTaskOf = (id: string): number | null => HT.appTaskOf(ctx, id);
 export const taskMembers = (g: Gatherer, id: number): Actor[] => HT.taskMembers(ctx, g as never, id) as Actor[];
 export const taskActors = (g: Gatherer, id: number): Actor[] => HT.taskActors(ctx, g as never, id) as Actor[];
 export const taskLead = (g: Gatherer, id: number): Actor | null => HT.taskLead(ctx, g as never, id) as Actor | null;
@@ -65,17 +63,12 @@ export const statusOf = (a: Actor): Status => HS.statusOf(ctx, a as never);
 /** An app instance's state: its newest notification not seen; none, null. */
 export const appStatusOf = (gname: string, id: string): Status | null => HS.appStatusOf(ctx, gname, id);
 
-// ---- groups: their names, which are hidden, their folders and coordinator agents
-export const titleOf = (g: Gatherer): string => HG.titleOf(ctx, g as never);
-export const isHidden = (g: Gatherer): boolean => HG.isHidden(ctx, g as never);
-export const staleNames = (): string[] => HG.staleNames(ctx);
-export const crewPlace = (node: string, g: Gatherer | null = null): string => HG.crewPlace(ctx, node, g as never);
+// ---- groups: their titles, their coordinator agents
+export const titleOf = (g: Gatherer): string => HG.titleOf(g as never);
+export const crewPlace = (node: string): string => HG.crewPlace(ctx, node);
 /** The actor a group opens on, none chosen: the newest not closed, else the newest. */
 export const firstAgent = (g: Gatherer): Actor | undefined =>
   g.agents.find((a) => a.status !== "closed") || g.agents[0];
-export const folderById = (gname: string, id: number | null | undefined): Folder | null =>
-  HR.folderById(ctx, gname, id) as Folder | null;
-export const shownClosed = (g: Gatherer, f: Folder): boolean => HR.shownClosed(ctx, g as never, f as never);
 /** A coordinator agent's name, where it is over everything (one over a node is named after it: crewPlace). */
 export const CREW_GROUP = "Coordinator agent";
 /** The harnesses a new actor can run on here. */

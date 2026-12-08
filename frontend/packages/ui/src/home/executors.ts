@@ -68,7 +68,7 @@ export function executorOf(ctx: Ctx, gname: string, a: Actor, isExecutor: (app: 
     via,
   });
   if (own) return at(own, "own");
-  const tasked = listViews(ctx.home).tasks[gname]?.tasked || {};
+  const tasked = listViews(ctx.home).tasks.tasked;
   const task = mine.map((c) => tasked[c]).find((t) => t !== undefined);
   const theirs = task === undefined ? undefined : open.find((i) => !i.agent && tasked[appItem(i.id)] === task);
   if (theirs) return at(theirs, "task");
@@ -164,7 +164,7 @@ export function appsGiven(
   isGroupApp: (app: string) => boolean = () => false,
 ): Schemas["OpenInstance"][] {
   const mine = channelsOf(a);
-  const tasked = listViews(ctx.home).tasks[gname]?.tasked || {};
+  const tasked = listViews(ctx.home).tasks.tasked;
   const task = mine.map((c) => tasked[c]).find((t) => t !== undefined);
   return Object.values(ctx.home.instances || {}).filter(
     (i) =>

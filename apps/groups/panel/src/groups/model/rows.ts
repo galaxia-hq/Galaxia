@@ -1,7 +1,7 @@
 // MANAGE GROUPS' ROWS (step 35: the groups alone -- where an actor or a folder is filed is the list's, its group changed
-// with "Group…" there): every group but an actor's on its own, by its title, each with how many actors and apps it has,
-// where its own folder sits (inside another group's folder: placeOf) and whether the list hides it; a new group's name
-// box first while one is named, a group being renamed with its box in place of its name.
+// with "Group…" there; a group has no place in the list): every group but an actor's on its own, by its title, each with
+// how many actors and apps it has; a new group's name box first while one is named, a group being renamed with its box
+// in place of its name.
 import * as H from "./home";
 import type { Ctx, Gatherer } from "./types";
 
@@ -12,9 +12,6 @@ export interface MgGroupRow {
   title: string;
   /** "3 actors · 2 apps" (its coordinator agent not counted) */
   says: string;
-  /** where its folder sits inside another group's ("lab / Work"); null: at the list's top */
-  where: string | null;
-  hidden: boolean;
   /** its title being typed in its box */
   renaming: boolean;
 }
@@ -39,19 +36,12 @@ export function buildManage(ctx: Ctx, mv: ManageView): MgRow[] {
     .map((g): MgGroupRow => {
       const actors = g.agents.filter((a) => !H.isCoordinator(a)).length,
         apps = ctx.apps(g.name).length;
-      const p = H.placeOf(ctx, g.name),
-        around = p ? H.gathererNamed(ctx, p.in) : null;
       return {
         kind: "group",
         key: `g:${g.name}`,
         g,
-        title: H.titleOf(ctx, g),
+        title: H.titleOf(g),
         says: [count(actors, "actor"), ...(apps ? [count(apps, "app")] : [])].join(" · "),
-        where:
-          p && around
-            ? [H.titleOf(ctx, around), ...(p.folder !== null ? [H.folderPath(ctx, p.in, p.folder)] : [])].join(" / ")
-            : null,
-        hidden: H.isHidden(ctx, g),
         renaming: !!mv.naming && mv.naming.rename === g.name,
       };
     })

@@ -1,4 +1,4 @@
-// TASKS (tasks.py, `home.tasks`: {gatherer: {tasks: [{id, name}], tasked: {item: task id}}}): what the reader works with
+// TASKS (the list's tree's: {tasks: [{id, name}], tasked: {item: task id}}, each one group's items): what the reader works with
 // at once -- actors and apps alike, its ITEMS: an actor by its channel, an app's instance by "app:<its id>" -- one row in
 // the list (RowViews.tsx's TaskRowView), a leaf: what is in it shown in its card (CardTask.tsx), and in its layout,
 // opened by a click (openTask). An item in none is a task of its own: an actor's row, an app's. Within a task every
@@ -13,14 +13,13 @@ import { pressed as pressedItem } from "../frame/shown";
 import { cardDraw, hover } from "./hover-card";
 import type { StartWhere } from "../frame/start-where";
 import type { AgentPicked } from "./card-wire";
-import { fileItems, folderOf, folderPost } from "./folders";
 import type { AddItem, AnyEvent } from "./host";
 import { L, S, inPane, snap } from "./link";
 import { CTX, renderAgents, setSaved } from "./list";
 import { takeTree } from "./seen";
 import { isCoordinator, savedAs } from "./status";
 import * as LK from "./tasks";
-import { appFolder } from "./tree";
+import { nodeOf } from "@galaxia/ui/home/list";
 import type { Actor, AppItem, Gatherer } from "./types";
 
 export const APP_ITEM = "app:";
@@ -161,8 +160,7 @@ export function addItems(g: Gatherer, k: string): { where: string; items: AddIte
   if (!w) return null;
   const { a, o, hs, apps } = w,
     id = LK.itemTaskOf(CTX, g, k);
-  const where =
-    id !== null ? LK.taskName(CTX, g, LK.taskById(CTX, g.name, id)!) : a ? LK.actorTitle(a) : LK.appTitle(o!);
+  const where = id !== null ? LK.taskName(CTX, g, LK.taskById(CTX, id)!) : a ? LK.actorTitle(a) : LK.appTitle(o!);
   return {
     where,
     items: [
@@ -212,22 +210,18 @@ async function addToTask(gname: string, k: string, harness: string, where?: Star
   if (!g || (!a && !o)) return;
   const cwd = (a ? L.panes.cwdOf(a) : o!.folder) || L.panes.startCwd(g);
   if (!cwd) return L.panes.paneNote("Can't add an agent: no directory to start it in");
-  const fid = a ? folderOf(gname, a) : appFolder(CTX, gname, o!.id),
-    to = LK.keptAs(CTX, g, k);
+  const to = LK.keptAs(CTX, g, k);
   await showItemsTask(g, k);
   try {
     // started as any actor is (startSession): listed, shown in Chat -- beside the one it is added to -- its task joined
-    // and its folder taken first; it runs, and runs its commands, on the instances picked on its line (34b)
+    // first, which files it where the task is (step 35: filed apart from it, an item leaves its task); it runs, and runs
+    // its commands, on the instances picked on its line (34b)
     await L.panes.startSession(
       gname,
       cwd,
       harness,
       async (s) => {
         takeTasks(await sys().tree.task(gname, [to, s.session_id]));
-        if (fid !== null)
-          await folderPost(gname, { do: "file", channels: [s.session_id], folder: fid }, (tree) => {
-            tree.filed[s.session_id] = fid;
-          });
         void readApps(gname, true);
       },
       where,
@@ -284,7 +278,7 @@ export async function takeOut(gname: string, k: string): Promise<void> {
     // out of it where it is: moved, without the task's others, into the folder the task is in
     const fid = LK.itemFolder(CTX, g, k);
     takeTasks(
-      await sys().tree.move(fid !== null ? `folder:${fid}` : `group:${gname}`, {
+      await sys().tree.move(nodeOf(fid), {
         items: [LK.keptAs(CTX, g, k)],
         group: gname,
       }),
@@ -296,26 +290,18 @@ export async function takeOut(gname: string, k: string): Promise<void> {
   renderAgents();
   if (hover.shown) cardDraw();
 }
-// Items put in item `k`'s task (dropped on its row): each out of its own, the task made if `k` is in none; filed where
-// `k` is
+// Items put in item `k`'s task (dropped on its row): each out of its own, the task made if `k` is in none -- each then
+// where that task is
 export async function joinTask(gname: string, k: string, items: string[]): Promise<void> {
   const g = named(gname);
   if (!g) return;
-  const a = isAppItem(k) ? null : LK.actorOf(g, k);
-  const fid = a ? folderOf(gname, a) : appFolder(CTX, gname, k.slice(APP_ITEM.length));
   try {
+    // (each in it filed where the task is: step 35's tree, a task's items under its node)
     takeTasks(await sys().tree.task(gname, [LK.keptAs(CTX, g, k), ...items.map((c) => LK.keptAs(CTX, g, c))]));
   } catch (e) {
     L.panes.paneNote(`Put in the task: ${(e as Error).message}`);
     return;
   }
-  const away = items.filter(
-    (c) =>
-      (isAppItem(c)
-        ? appFolder(CTX, gname, c.slice(APP_ITEM.length))
-        : ((m) => (m ? folderOf(gname, m) : fid))(LK.actorOf(g, c))) !== fid,
-  );
-  if (away.length) await fileItems(gname, away, fid);
   void readApps(gname, true);
   renderAgents();
 }

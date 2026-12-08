@@ -4,7 +4,8 @@
 // upper half, else above one at its bottom (the page turns it to the other side where there is no room). A popup hangs
 // where it opened: another row hovered, the card is a popup anew at that row's place (the page keeps a frame of the
 // popup's page loaded and waiting, so one opens at once); the same row's card drawn again, it is handed what it draws
-// now, as it stays. What it draws is made here (CardWire: the home as the card reads it -- its group's alone -- and the
+// now, as it stays. What it draws is made here (CardWire: the home as the card reads it -- its group's alone, a folder's
+// whole -- and the
 // answers to what it asks of the panel), and what the reader does in it comes back the same way (CardSaid): the card
 // host's call of that name, its arguments by id, run here as a press on the card in the panel's own page ran it.
 import type { GalaxiaPopup } from "@galaxia/kit/galaxia";
@@ -60,17 +61,15 @@ export const cardShown = (): boolean => !!want;
 
 /** The keys `TabLine` asks of the card, by its kind (Card.tsx's, CardTask.tsx's). */
 function tabKeys(w: CardWhat): string[] {
+  if (w.kind === "folder") return [];
   const g = w.g.name;
   if (w.kind === "actor") {
-    const t = taskOf(CTX, g, w.a);
+    const t = taskOf(CTX, w.a);
     return [key(g, t === null ? w.a.channel : taskId(t))];
   }
   if (w.kind === "task") return [key(g, taskId(w.t.id))];
-  if (w.kind === "app") {
-    const t = appTaskOf(CTX, g, w.o.id);
-    return [key(g, t === null ? appItem(w.o.id) : taskId(t))];
-  }
-  return [];
+  const t = appTaskOf(CTX, w.o.id);
+  return [key(g, t === null ? appItem(w.o.id) : taskId(t))];
 }
 /** The task card's "+": on its lead, else its first app (CardTask.tsx's TaskCard). */
 function firstOf(g: Gatherer, id: number): string | null {
@@ -85,9 +84,7 @@ const whatWire = (w: CardWhat): WhatWire =>
       ? { kind: "task", t: w.t.id }
       : w.kind === "app"
         ? { kind: "app", o: w.o.id }
-        : w.kind === "folder"
-          ? { kind: "folder", f: w.f.id, live: w.live, opened: [...w.opened], asking: w.asking, here: w.here }
-          : { kind: "gatherer", here: w.here, folded: w.folded };
+        : { kind: "folder", f: w.f.id, live: w.live, opened: [...w.opened], asking: w.asking, here: w.here };
 
 /** What the card's page draws for `m` (`h`, the card's host as the panel has it). */
 function wireOf(m: CardModel, live: boolean, label: string | null, h: CardHost): CardWire {
@@ -95,15 +92,17 @@ function wireOf(m: CardModel, live: boolean, label: string | null, h: CardHost):
     g = w.g;
   const tabs: CardWire["tabs"] = {};
   for (const k of tabKeys(w)) tabs[k] = h.tabAt(k);
-  const first = w.kind === "task" ? firstOf(g, w.t.id) : null;
-  const add = first !== null ? h.adds(g, first, "Add an agent or an app") : null;
-  const menu = first !== null && add ? h.addMenu(g, first) : null;
+  const first = w.kind === "task" ? firstOf(w.g, w.t.id) : null;
+  const add = first !== null && g ? h.adds(g, first, "Add an agent or an app") : null;
+  const menu = first !== null && add && g ? h.addMenu(g, first) : null;
   adding = menu ? menu.items : [];
   const f = w.kind === "folder" ? w.f : null;
-  const starts = w.kind === "folder" || w.kind === "gatherer";
+  const home = S().home!;
+  // a folder's card, its tree of every group's actors: the home whole; another's, its group's alone
+  const gatherers = f ? home.gatherers : g ? [g] : [];
   return {
-    home: { ...S().home!, gatherers: [g] },
-    g: g.name,
+    home: { ...home, gatherers },
+    g: g ? g.name : "",
     what: whatWire(w),
     edit: m.edit,
     live,
@@ -111,11 +110,11 @@ function wireOf(m: CardModel, live: boolean, label: string | null, h: CardHost):
     snapshot: h.snapshot,
     besideKey: h.besideKey,
     seenAt: CTX.seenAt as Record<string, number>,
-    opened: g.agents.filter((a) => !!a.key && CTX.opened(a)).map((a) => a.key!),
-    apps: CTX.apps(g.name),
+    opened: gatherers.flatMap((x) => x.agents.filter((a) => !!a.key && CTX.opened(a)).map((a) => a.key!)),
+    apps: g ? CTX.apps(g.name) : [],
     found: appsFound(),
     tabs,
-    nameNote: w.kind === "actor" ? h.nameNote(g, w.a) : "",
+    nameNote: w.kind === "actor" ? h.nameNote(w.g, w.a) : "",
     adds: add,
     addMenu: menu && {
       where: menu.where,
@@ -128,8 +127,8 @@ function wireOf(m: CardModel, live: boolean, label: string | null, h: CardHost):
         ...(it.picks ? { picks: it.picks } : {}),
       })),
     },
-    start: starts ? { new: h.startInfo("new", g, f), more: h.startInfo("more", g, f) } : { new: null, more: null },
-    closeAsk: w.kind === "folder" && w.asking && w.live ? h.closeAsk(g, w.f) : null,
+    start: f && g ? { new: h.startInfo("new", g, f), more: h.startInfo("more", g, f) } : { new: null, more: null },
+    closeAsk: w.kind === "folder" && w.asking && w.live ? h.closeAsk(w.f) : null,
   };
 }
 
@@ -264,24 +263,19 @@ const ACTS: Record<string, (h: CardHost, ...a: never[]) => void> = {
   editTyped: (h, v: string) => h.editTyped(v),
   editEnd: (h, keep: boolean) => h.editEnd(keep),
   editBlur: (h, n: number) => h.editBlur({ n } as CardEdit),
-  deleteFolder: (h, g: string, id: number) => h.deleteFolder(g, id),
-  reopenFolder: (h, g: string, id: number) => h.reopenFolder(g, id),
-  pressClose: (h, g: string, id: number) => {
-    const gg = G(g),
-      f = folderById(g, id);
-    if (gg && f) h.pressClose(gg, f);
+  deleteFolder: (h, id: number) => h.deleteFolder(id),
+  reopenFolder: (h, id: number) => h.reopenFolder(id),
+  pressClose: (h, id: number) => {
+    const f = folderById(id);
+    if (f) h.pressClose(f);
   },
-  setHidden: (h, g: string, hide: boolean) => {
-    const gg = G(g);
-    if (gg) h.setHidden(gg, hide);
-  },
-  railDrill: (h, at: { g: string; f: number | null }) => h.railDrill(at),
-  openInRail: (h, g: string, id: number) => h.openInRail(g, id),
+  setHidden: (h, id: number, hide: boolean) => h.setHidden(id, hide),
+  railDrill: (h, at: { f: number }) => h.railDrill(at),
+  openInRail: (h, id: number) => h.openInRail(id),
   treeToggle: (h, id: number) => h.treeToggle(id),
-  closeGo: (h, g: string, id: number) => {
-    const gg = G(g),
-      f = folderById(g, id);
-    if (gg && f) h.closeGo(gg, f);
+  closeGo: (h, id: number) => {
+    const f = folderById(id);
+    if (f) h.closeGo(f);
   },
   closeCancel: (h) => h.closeCancel(),
   askFocus: (h, which: string) => h.askFocus(which),
@@ -289,7 +283,7 @@ const ACTS: Record<string, (h: CardHost, ...a: never[]) => void> = {
   // a start button: what it opens hung where the card does (the card gone as it opens: one popup at a time)
   startPress: (h, which: "new" | "more", g: string, id: number | null) => {
     const gg = G(g);
-    if (gg) h.startPress(which, gg, id === null ? null : folderById(g, id), hungHere());
+    if (gg) h.startPress(which, gg, id === null ? null : folderById(id), hungHere());
   },
   // (step 25.3) an agent's executor: the picker of where it runs, hung where the card does
   executorPress: (h, g: string, c: string) => {

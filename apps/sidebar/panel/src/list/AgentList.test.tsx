@@ -21,20 +21,19 @@ function hostOf(more: Partial<ListHost> = {}): ListHost {
     nameNote: () => "",
     taskKind: (k) => k || "",
     avatarSrc: (a) => avatarSrc(a),
-    outsideCan: () => false,
     aloneMenu: () => null,
     listButtons: () => ({ mode: "list", hidden: false, pane: false }),
     iconPath: () => "M2 2h12",
     startMenu: () => ({
-      key: "start:g",
+      key: "start:1",
       busy: false,
       off: false,
-      title: "New in g",
-      label: "New in g",
-      head: "New in g",
+      title: "New in F",
+      label: "New in F",
+      head: "New in F",
       items: [{ text: "Claude Code", run: () => {} }],
     }),
-    gathererMore: () => ({ head: "g", items: [{ text: "Hide", run: () => {} }] }),
+    folderMore: () => ({ head: "F", items: [{ text: "Hide", run: () => {} }] }),
     newForm: () => document.createElement("form"),
     formAt: () => "",
     harnessLogo: () => span("logo"),
@@ -71,7 +70,7 @@ function draw(home: Parameters<typeof ctxOf>[0], host: ListHost, view = viewOf()
   return box;
 }
 
-describe("a group's and a folder's counts", () => {
+describe("a folder's counts", () => {
   const chips = (el: Element | null) =>
     [...(el?.querySelectorAll(".count") || [])].map((c) => [c.className, c.textContent, c.getAttribute("title")]);
   it("draw every state the top bar does, a coordinator agent over the folder counted, idle only when nothing else is", () => {
@@ -80,21 +79,16 @@ describe("a group's and a folder's counts", () => {
       actor("g", "b", { status: "background" }),
       actor("g", "i", {}),
       actor("g", "k", { role: "coordinator", over: "folder:1", status: "running" }),
-      actor("g", "q", { status: "asking" }), // at the group's top
+      actor("g", "q", { status: "asking" }), // at the list's top
     ]);
-    const folders = { g: { folders: [{ id: 1, parent: null, name: "F" }], filed: { r: 1, b: 1, i: 1 } } };
-    const aside = draw({ gatherers: [g], folders }, hostOf());
+    const tree = { folders: [{ id: 1, parent: null, name: "F" }], filed: { r: 1, b: 1, i: 1 } };
+    const aside = draw({ gatherers: [g], tree }, hostOf());
     expect(chips(aside.querySelector(".folder-line"))).toEqual([
       ["count running", "2", "2 of 4 agents running"],
       ["count background", "1", "1 of 4 agents running in the background"],
     ]);
-    expect(chips(aside.querySelector(".gatherer-row")).map(([cls, n]) => [cls, n])).toEqual([
-      ["count asking", "1"],
-      ["count running", "2"],
-      ["count background", "1"],
-    ]);
     const idle = gatherer("g", [actor("g", "i", {})]);
-    const at = draw({ gatherers: [idle], folders: { g: { ...folders.g, filed: { i: 1 } } } }, hostOf());
+    const at = draw({ gatherers: [idle], tree: { ...tree, filed: { i: 1 } } }, hostOf());
     expect(chips(at.querySelector(".folder-line"))).toEqual([["count idle", "1", "1 of 1 agent idle"]]);
   });
 });
@@ -102,18 +96,13 @@ describe("a group's and a folder's counts", () => {
 describe("the list in React", () => {
   const a1 = actor("g", "a1", { name: { text: "Parser", by: "user" }, created: 2 }),
     a2 = actor("g", "a2", { last_user_message: "fix it", created: 1, status: "running" });
-  const home = { gatherers: [gatherer("g", [a1, a2])] };
+  const home = { start_group: "g", gatherers: [gatherer("g", [a1, a2])] };
 
-  it("draws the head, a gatherer's row with its counts and buttons, and its rows each a box of buttons", () => {
+  it("draws the head, the top's rows each a box of buttons, and no group's box (step 35)", () => {
     const host = hostOf();
     const aside = draw(home, host);
     expect(aside.querySelector(".aside-head h2")?.textContent).toBe("Agents");
-    expect(aside.querySelector(".gatherer-row .gname")?.textContent).toBe("g");
-    expect(aside.querySelector(".gatherer-row .count")?.textContent).toBe("1"); // one running
-    expect([...aside.querySelectorAll(".g-acts > *")].map((n) => n.className)).toEqual([
-      "act start new-actor new-more",
-      "act row-more",
-    ]);
+    expect(aside.querySelector(".gatherer-row")).toBeNull();
     const rows = [...aside.querySelectorAll("div.agent")];
     expect(rows.map((r) => r.getAttribute("data-key"))).toEqual(["g/a1", "g/a2", "g/app:i1"]);
     expect(rows.map((r) => r.querySelector(":scope > button.a-main .name")?.className)).toEqual([
@@ -129,8 +118,27 @@ describe("the list in React", () => {
     expect(aside.querySelectorAll("button button, [role=button]")).toHaveLength(0);
   });
 
+  it("draws a folder's line with its buttons, and a row's group under its name where it differs from its folder's", () => {
+    const h1 = actor("h", "h1", { created: 3 });
+    const tree = { folders: [{ id: 1, parent: null, name: "F", group: "h" }], filed: { h1: 1, a2: 1 } };
+    const aside = draw(
+      { ...home, gatherers: [...home.gatherers, gatherer("h", [h1], { title: "Lab" })], tree },
+      hostOf(),
+      viewOf({ foldersOpen: new Set(["1"]) }),
+    );
+    expect(aside.querySelector(".folder-line .f-group")?.textContent).toBe("Lab");
+    expect([...aside.querySelectorAll(".folder-line .f-acts > *")].map((n) => n.className)).toEqual([
+      "act start new-actor new-more",
+      "act row-more",
+      "act folder-act close",
+    ]);
+    const said = (k: string) => aside.querySelector(`[data-key="${k}"] .row-sub`)?.textContent ?? null;
+    expect([said("h/h1"), said("g/a2"), said("g/a1")]).toEqual([null, "g", null]);
+    expect(aside.querySelector('[data-key="g/a2"] .row-group svg, [data-key="g/a2"] .row-group .icon')).not.toBeNull();
+  });
+
   it("offers in a task's menu what apps offer at the point `task`, for that task", () => {
-    const tasked = { ...home, tasks: { g: { tasks: [{ id: 3, name: "Pair" }], tasked: { a1: 3, a2: 3 } } } };
+    const tasked = { ...home, tasks: { tasks: [{ id: 3, name: "Pair" }], tasked: { a1: 3, a2: 3 } } };
     expect(draw(tasked, hostOf()).querySelector('[data-key="g/task:3"] .row-more')).toBeNull(); // none offered
     const run = vi.fn(() => Promise.resolve(null));
     const host = hostOf({
@@ -141,7 +149,7 @@ describe("the list in React", () => {
     expect(more?.getAttribute("aria-label")).toBe("Apps' commands");
   });
 
-  it("calls the page for a press: a row shows its actor, its bookmark saves it, its caret folds its gatherer", () => {
+  it("calls the page for a press: a row shows its actor, its bookmark saves it, a folder's caret folds it", () => {
     const host = hostOf();
     const aside = draw(home, host);
     fireEvent.click(aside.querySelector('[data-key="g/a1"] > .a-main')!);
@@ -151,8 +159,9 @@ describe("the list in React", () => {
     expect(calls(host).pick).toHaveBeenCalledTimes(1); // its own button: not the row's
     fireEvent.click(aside.querySelector('[data-key="g/a1"] > .a-main')!, { shiftKey: true });
     expect(calls(host).togglePick).toHaveBeenCalledWith(home.gatherers[0], a1);
-    fireEvent.click(aside.querySelector(".gatherer-row .name")!);
-    expect(calls(host).toggleGatherer).toHaveBeenCalledWith("g");
+    const filed = draw({ ...home, tree: { folders: [{ id: 1, parent: null, name: "F" }], filed: {} } }, host);
+    fireEvent.click(filed.querySelector(".folder-line .fbtn")!);
+    expect(calls(host).toggleFolder).toHaveBeenCalledWith(1);
   });
 
   it("keeps each row the same element as the list is drawn again: in focus, it stays so", () => {
@@ -161,7 +170,7 @@ describe("the list in React", () => {
     const row = aside.querySelector<HTMLElement>('[data-key="g/a2"]')!;
     const main = row.querySelector<HTMLElement>(":scope > .a-main")!;
     main.focus();
-    const later = { gatherers: [gatherer("g", [a1, { ...a2, status: "idle" }])] };
+    const later = { ...home, gatherers: [gatherer("g", [a1, { ...a2, status: "idle" }])] };
     draw(later, host);
     expect(aside.querySelector('[data-key="g/a2"]')).toBe(row);
     expect(document.activeElement).toBe(main);
@@ -193,11 +202,11 @@ describe("the list in React", () => {
     expect(fold.textContent).toBe("▸ 1 closed");
     expect(aside.querySelector('[data-key="g/s"]')).toBeNull();
     fireEvent.click(fold);
-    expect(calls(host).toggleFold).toHaveBeenCalledWith("Closed", "g");
+    expect(calls(host).toggleFold).toHaveBeenCalledWith("Closed", "top");
     draw(
       { gatherers: [gatherer("g", [a1, shut])] },
       host,
-      viewOf({ foldOpen: { Closed: new Set(["g"]), Saved: new Set() } }),
+      viewOf({ foldOpen: { Closed: new Set(["top"]), Saved: new Set() } }),
     );
     expect(aside.querySelector(".fold-line")?.textContent).toBe("▾ 1 closed");
     expect(aside.querySelector('[data-key="g/s"]')).not.toBeNull();

@@ -128,8 +128,8 @@ export function FolderBox({ host, max }: { host: ListHost; max: number }) {
 }
 
 /** A button starting a coordinator agent over a node that has none -- or opening its closed one, never a second: the
- * coordinator agents' icon (the list's head, a folder of groups; a group's and a folder's are in their "+" menus). None
- * while it has one open: its row is at the node's top, listed whenever the node is open. */
+ * coordinator agents' icon (a folder's are in its "+" menu). None while it has one open: its row is at the node's top,
+ * listed whenever the node is open. */
 export function CrewButton({ host, g, node }: { host: ListHost; g: Gatherer | null; node: string }) {
   const c = host.crew(g, node);
   if (!c) return null;
@@ -210,7 +210,6 @@ export function Face({ host, a }: { host: Pick<PageParts, "avatarSrc" | "harness
 /** A folder's × asking first, under its line or in its card: what closing it would close, end, take off -- "Close
  * folder", or Cancel (Esc). `focus`: its button now in focus; `out`, the focus gone from it. */
 export function AskClose({
-  g,
   f,
   said,
   where,
@@ -219,7 +218,6 @@ export function AskClose({
   focus,
   out,
 }: {
-  g: Gatherer;
   f: Folder;
   said: string;
   where: string;
@@ -250,7 +248,7 @@ export function AskClose({
       className="f-ask"
       role="alertdialog"
       aria-label={`Close ${f.name}?`}
-      data-key={`${g.name}/folder:${f.id}/ask`}
+      data-key={`folder:${f.id}/ask`}
       onClick={(ev) => ev.stopPropagation()}
       onKeyDown={(ev) => {
         if (ev.key === "Escape") {
@@ -269,38 +267,6 @@ export function AskClose({
         {button("go", "go", "Close folder", go)}
         {button("cancel", "", "Cancel", cancel)}
       </div>
-    </div>
-  );
-}
-
-/** The place to drop what is dragged outside every group -- over the list's head, and over Manage groups' top line --
- * shown while such a drag goes on (body.drag-out; drag.ts's showOutside says what it does there): `can`, whether what is
- * dragged may go there; `drop`, it dropped there. */
-export function OutsideDrop({ can, drop }: { can: () => boolean; drop: () => void }) {
-  return (
-    <div
-      className="outside-drop"
-      onDragEnter={(ev) => {
-        if (!can()) return;
-        ev.preventDefault();
-        ev.currentTarget.classList.add("drop-on");
-      }}
-      onDragOver={(ev) => {
-        if (!can()) return;
-        ev.preventDefault();
-        ev.dataTransfer.dropEffect = "move";
-      }}
-      onDragLeave={(ev) => {
-        if (!ev.currentTarget.contains(ev.relatedTarget as Node | null)) ev.currentTarget.classList.remove("drop-on");
-      }}
-      onDrop={(ev) => {
-        if (!can()) return;
-        ev.preventDefault();
-        ev.stopPropagation(); // the list's head it is over: not dropped there too
-        drop();
-      }}
-    >
-      At the list's top
     </div>
   );
 }

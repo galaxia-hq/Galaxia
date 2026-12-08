@@ -1,21 +1,20 @@
-// THE MONITOR'S VIEW-MODEL (every actor, full screen): every actor of the groups not hidden, a column for each group of
+// THE MONITOR'S VIEW-MODEL (every actor, full screen): every actor not in a hidden folder, a column for each group of
 // the list that has any -- those wanting the reader first, then those at work, then those at rest (MON_ORDER), Closed
 // last -- and in each, a card for each actor; Saved's under a heading for each folder. What a card shows of its actor's
 // turn is read (its backend's `cards`: backend/src/cards.ts) for the cards in sight (app.ts's): `got`, by key. Each card has a signature
 // of all it shows, so the view draws it again only when that changes (Monitor.tsx).
 import { plural } from "@galaxia/ui/format";
+import { folderOrder, listViews } from "@galaxia/ui/home/list";
 import {
-  byName,
-  filedAt,
+  folderOf,
   folderPath,
   GROUPS,
   groupOf,
+  hiddenAt,
   isCoordinator,
-  isHidden,
   key,
   savedAs,
   statusOf,
-  titleOf,
   type Group,
   type MonCtx,
 } from "./rules";
@@ -92,12 +91,14 @@ const savedCount = (n: number, m: number): string =>
 
 /** The monitor, from the home, what is shown and what was read. */
 export function buildMonitor(ctx: MonCtx, view: MonShown, mv: MonitorView): MonitorModel {
-  const shown = ctx.home.gatherers.filter((g) => !isHidden(ctx, g)),
+  // every actor not in a hidden folder (step 35), of the groups that have any
+  const shownOf = (g: Gatherer) => g.agents.filter((a) => !hiddenAt(ctx, folderOf(ctx, a)));
+  const shown = ctx.home.gatherers.filter((g) => shownOf(g).length),
     many = shown.length > 1;
   const by = new Map<Group, [Gatherer, Actor][]>(GROUPS.map((n) => [n, []]));
-  for (const g of shown) for (const a of g.agents) by.get(groupOf(ctx, g, a))!.push([g, a]);
+  for (const g of shown) for (const a of shownOf(g)) by.get(groupOf(ctx, g, a))!.push([g, a]);
   by.get("Closed")!.sort(([, x], [, y]) => (y.last || 0) - (x.last || 0));
-  const total = shown.reduce((n, g) => n + g.agents.length, 0);
+  const total = shown.reduce((n, g) => n + shownOf(g).length, 0);
   const columns: MonColumn[] = [];
   for (const n of MON_ORDER) {
     const list = by.get(n)!;
@@ -105,7 +106,7 @@ export function buildMonitor(ctx: MonCtx, view: MonShown, mv: MonitorView): Moni
     const open = !mv.folded.has(n);
     const savedAll =
       n === "Saved"
-        ? shown.reduce((k, g) => k + g.agents.filter((a) => !isCoordinator(a) && savedAs(ctx, g.name, a)).length, 0)
+        ? shown.reduce((k, g) => k + shownOf(g).filter((a) => !isCoordinator(a) && savedAs(ctx, g.name, a)).length, 0)
         : 0;
     columns.push({
       name: n,
@@ -114,9 +115,7 @@ export function buildMonitor(ctx: MonCtx, view: MonShown, mv: MonitorView): Moni
         (open ? `Fold ${n.toLowerCase()}` : `Show ${n.toLowerCase()}`) +
         (n === "Saved" ? ` · ${savedCount(list.length, savedAll)}` : ""),
       count: n === "Saved" ? `${list.length} of ${savedAll}` : String(list.length),
-      rows: open
-        ? rowsOf(ctx, n, list, many).map((r) => (r.kind === "folder" ? r : cardOf(ctx, view, mv, r, many)))
-        : [],
+      rows: open ? rowsOf(ctx, n, list).map((r) => (r.kind === "folder" ? r : cardOf(ctx, view, mv, r, many))) : [],
     });
   }
   return {
@@ -125,38 +124,31 @@ export function buildMonitor(ctx: MonCtx, view: MonShown, mv: MonitorView): Moni
   };
 }
 
-/** A column's cards in order, Saved's under a heading for each folder (its gatherer's, by path), those in none last;
- * one filed in another group's folder (step 35) under that folder's heading, as the list draws it. */
+/** A column's cards in order, Saved's under a heading for each folder they are filed in (step 35: the list's one tree,
+ * whatever their group), the folders in the list's order (a folder before those in it, each level in its place:
+ * folderOrder), those in none last. */
 function rowsOf(
   ctx: MonCtx,
   n: Group,
   list: [Gatherer, Actor][],
-  many: boolean,
 ): (MonFolderRow | { kind: "actor"; g: Gatherer; a: Actor })[] {
   if (n !== "Saved") return list.map(([g, a]) => ({ kind: "actor", g, a }));
-  const at = new Map(ctx.home.gatherers.map((g, i) => [g.name, i]));
-  // each with the group it is filed in (its host: its own, or another's) and its folder's path there
-  const of = list.map(([g, a]): [Gatherer, Actor, Gatherer, string | null] => {
-    const where = filedAt(ctx, g, a);
-    const host = ctx.home.gatherers.find((x) => x.name === where.group) || g;
-    return [g, a, host, where.id === null ? null : folderPath(ctx, host.name, where.id)];
-  });
-  of.sort(
-    ([, , g, f], [, , h, e]) =>
-      at.get(g.name)! - at.get(h.name)! || Number(!f) - Number(!e) || byName(String(f || ""), String(e || "")),
-  );
+  const order = folderOrder(listViews(ctx.home).tree);
+  const rank = (id: number | null) => (id === null ? Infinity : (order.get(id) ?? Infinity));
+  const placed = list.map(([g, a]): [Gatherer, Actor, number | null] => [g, a, folderOf(ctx, a)]);
+  placed.sort(([, , x], [, , y]) => (rank(x) === rank(y) ? 0 : rank(x) < rank(y) ? -1 : 1));
+  const of = placed.map(([g, a, id]): [Gatherer, Actor, string | null] => [
+    g,
+    a,
+    id === null ? null : folderPath(ctx, id),
+  ]);
   const out: (MonFolderRow | { kind: "actor"; g: Gatherer; a: Actor })[] = [];
   let last: string | null = null;
-  for (const [g, a, host, f] of of) {
-    const k = f ? `${host.name}\u0000${f}` : `${host.name}\u0000`;
+  for (const [g, a, f] of of) {
+    const k = f ?? "";
     // "In no folder" only after some folder
-    if (k !== last && (f || of.some(([, , h, e]) => h === host && e)))
-      out.push({
-        kind: "folder",
-        key: k,
-        text: `${f || "In no folder"}${many || host !== g ? ` · ${titleOf(ctx, host)}` : ""}`,
-        inFolder: !!f,
-      });
+    if (k !== last && (f || of.some(([, , e]) => e)))
+      out.push({ kind: "folder", key: `\u0000${k}`, text: f || "In no folder", inFolder: !!f });
     last = k;
     out.push({ kind: "actor", g, a });
   }

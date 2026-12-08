@@ -190,7 +190,7 @@ export function ActorRowView({ host, r }: { host: ListHost; r: ActorRow }) {
             {r.label.text}
           </div>
         )}
-        {r.guest ? <GuestOf group={r.guest} /> : null}
+        {r.groupSaid ? <RowSub group={r.groupSaid} host={host} /> : null}
         {bgLines(bg).map((l) => (
           <div
             key={l.left ? "left" : "bg"}
@@ -298,7 +298,7 @@ export function TaskRowView({ host, r }: { host: ListHost; r: TaskRow }) {
             {name}
           </div>
         )}
-        {r.guest ? <GuestOf group={r.guest} /> : null}
+        {r.groupSaid ? <RowSub group={r.groupSaid} host={host} /> : null}
       </div>
       <span className="t-faces">
         <TabMark at={r.tab} />
@@ -403,7 +403,7 @@ export function AppRowView({ host, r }: { host: ListHost; r: AppRow }) {
             {r.shownAs}
           </div>
         )}
-        {r.guest ? <GuestOf group={r.guest} /> : null}
+        {r.groupSaid ? <RowSub group={r.groupSaid} host={host} /> : null}
       </div>
       <span className="a-face">
         <TabMark at={r.tab} />
@@ -465,15 +465,19 @@ export function AppRowView({ host, r }: { host: ListHost; r: AppRow }) {
   );
 }
 
-/** (Step 35) A row filed under another group's folder than its own: its own group, said beside its name. */
-function GuestOf({ group }: { group: string }) {
+/** (Step 35) A row's muted line under its name: its group -- the group icon, its title -- where it differs from what
+ * starts in the folder it is drawn in (model.ts's groupSaid). */
+function RowSub({ group, host }: { group: string; host: Pick<ListHost, "icon"> }) {
   return (
-    <span
-      className="guest-of"
-      title={`In the group ${group}: it shares context with ${group}'s actors, wherever it is filed`}
-    >
-      {group}
-    </span>
+    <div className="row-sub">
+      <span
+        className="row-group"
+        title={`In the group ${group}: it shares context with ${group}'s actors, wherever it is filed`}
+      >
+        <Html node={host.icon("group", 11)} />
+        {group}
+      </span>
+    </div>
   );
 }
 
@@ -490,7 +494,7 @@ function GroupMenu({ host, g, a }: { host: ListHost; g: Gatherer; a: Actor }) {
       }}
       menu={() => host.actorGroupMenu(g, a)}
     >
-      <Html node={host.icon("layers", 13)} />
+      <Html node={host.icon("group", 13)} />
     </PageMenu>
   );
 }

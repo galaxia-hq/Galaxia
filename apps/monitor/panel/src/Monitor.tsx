@@ -234,7 +234,7 @@ const Card = memo(
                 <span data-ago={a.last || ""}>{ago(a.last)}</span>
               )}
               {size !== null && size !== undefined ? <span>{`${compact(size)} tokens`}</span> : null}
-              {r.many ? <span className="gname">{titleOf(host.ctx, g)}</span> : null}
+              {r.many ? <span className="gname">{titleOf(g)}</span> : null}
             </div>
           </div>
         </div>

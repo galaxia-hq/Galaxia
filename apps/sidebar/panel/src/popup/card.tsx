@@ -7,6 +7,7 @@ import type { GalaxiaPopupSelf } from "@galaxia/kit/galaxia";
 import { tildePath } from "@galaxia/ui/highlight";
 import { executorOf } from "@galaxia/ui/home/executors";
 import { folderById } from "@galaxia/ui/home/tree";
+import { startsIn } from "../list/folder-groups";
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -18,7 +19,7 @@ import { L } from "../list/link";
 import { LIST_HOST } from "../list/list-host";
 import { taskById } from "../list/tasks";
 import type { AnyEvent } from "../list/host";
-import type { Folder, ListCtx } from "../list/types";
+import type { ListCtx } from "../list/types";
 import { setPopupPage } from "../list/where";
 import { askingKeys, takeKeys } from "./keys";
 import { state } from "../page/state";
@@ -153,15 +154,15 @@ export function startCard(popup: GalaxiaPopupSelf): void {
       editBlur: (e) => {
         if (!drawing && !askingKeys() && document.hasFocus()) act("editBlur", e.n);
       },
-      deleteFolder: (g, id) => act("deleteFolder", g, id),
-      reopenFolder: (g, id) => act("reopenFolder", g, id),
-      pressClose: (g, f) => act("pressClose", g.name, f.id),
-      setHidden: (g, hide) => act("setHidden", g.name, hide),
+      deleteFolder: (id) => act("deleteFolder", id),
+      reopenFolder: (id) => act("reopenFolder", id),
+      pressClose: (f) => act("pressClose", f.id),
+      setHidden: (id, hide) => act("setHidden", id, hide),
       railDrill: (at) => act("railDrill", at),
-      openInRail: (g, id) => act("openInRail", g, id),
+      openInRail: (id) => act("openInRail", id),
       treeToggle: (id) => act("treeToggle", id),
       closeAsk: () => w.closeAsk || { said: "", where: "" },
-      closeGo: (g, f) => act("closeGo", g.name, f.id),
+      closeGo: (f) => act("closeGo", f.id),
       closeCancel: () => act("closeCancel"),
       askFocus: (which) => act("askFocus", which),
       askOut: (ev) => {
@@ -191,29 +192,35 @@ export function startCard(popup: GalaxiaPopupSelf): void {
 
 /** Which card the panel asked for, found in what it handed over (none: gone meanwhile). */
 function whatOf(w: CardWire, ctx: ListCtx): CardWhat | null {
+  const v = w.what;
+  if (v.kind === "folder") {
+    const f = folderById(ctx, v.f);
+    return f
+      ? {
+          kind: "folder",
+          g: startsIn(ctx, f.id),
+          f,
+          live: v.live,
+          opened: new Set(v.opened),
+          asking: v.asking,
+          here: v.here,
+        }
+      : null;
+  }
   const g = w.home.gatherers.find((x) => x.name === w.g);
   if (!g) return null;
-  const v = w.what;
   switch (v.kind) {
     case "actor": {
       const a = g.agents.find((x) => x.channel === v.a);
       return a ? { kind: "actor", g, a, shown: v.shown } : null;
     }
     case "task": {
-      const t = taskById(ctx, g.name, v.t);
+      const t = taskById(ctx, v.t);
       return t ? { kind: "task", g, t } : null;
     }
     case "app": {
       const o = w.apps.find((x) => x.id === v.o);
       return o ? { kind: "app", g, o } : null;
     }
-    case "folder": {
-      const f: Folder | null = folderById(ctx, g.name, v.f);
-      return f
-        ? { kind: "folder", g, f, live: v.live, opened: new Set(v.opened), asking: v.asking, here: v.here }
-        : null;
-    }
-    case "gatherer":
-      return { kind: "gatherer", g, here: v.here, folded: v.folded };
   }
 }

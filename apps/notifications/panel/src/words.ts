@@ -2,7 +2,6 @@
 // a group by the reader's name for it, an actor by its name or what it was last asked, an app instance by the user's
 // name for it or its kind and what it shows -- read from the home and the apps found, and the faces from the platform's
 // own origin (`origin`: an avatar, an app's mark) or the home's harnesses (a harness's mark).
-import { listViews } from "@galaxia/ui/home/list";
 import { askedFrom } from "@galaxia/ui/asked";
 import { askedOf } from "@galaxia/ui/envelope";
 import { firstLine } from "@galaxia/ui/format";
@@ -27,7 +26,7 @@ export class Words {
 
   /** The reader's name for a group, shown in place of its own; an actor on its own's. */
   titleOf(g: Group): string {
-    return g.alone ? "On its own" : listViews(this.home).titles[g.name] || g.name;
+    return g.alone ? "On its own" : g.title || g.name;
   }
 
   /** An actor by its name, else what it was last asked (an app's words in a message it wrote: their own; another

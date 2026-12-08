@@ -30,9 +30,7 @@ describe("the list's head", () => {
   const host = (more: Partial<ListHost> = {}) =>
     ({
       snapshot: false,
-      outsideCan: () => false,
-      outsideDrop: vi.fn(),
-      newGroup: vi.fn(),
+      newFolder: vi.fn(),
       aloneMenu: () => alone(),
       aloneOpening: vi.fn(),
       icon: () => span("icon"),
@@ -44,18 +42,17 @@ describe("the list's head", () => {
       ...more,
     }) as unknown as ListHost;
 
-  it('draws its title, the drop outside every group, a new group, its "+" and its own buttons', () => {
+  it('draws its title, a new folder at the top, its "+" and its own buttons', () => {
     const h = host();
     const { container } = render(<HeadParts host={h} merged={true} />);
     expect([...container.children].map((n) => n.tagName.toLowerCase() + "." + n.className)).toEqual([
       "h2.",
-      "div.outside-drop",
       "button.gf-new",
       "button.act start new-actor new-more alone-new", // a group's "+" (Menus.tsx's PlusMenu), its own class besides
       "span.list-btns",
     ]);
     fireEvent.click(container.querySelector(".gf-new")!);
-    expect(h.newGroup).toHaveBeenCalled();
+    expect(h.newFolder).toHaveBeenCalled();
     const plus = container.querySelector<HTMLButtonElement>(".alone-new")!;
     expect(plus.getAttribute("data-pop")).toBe("self:new");
     expect(plus.getAttribute("aria-haspopup")).toBe("menu"); // its menu, as a group's "+"

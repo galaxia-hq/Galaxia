@@ -22,7 +22,6 @@ import { setListPage, type PageHome } from "./list/link";
 import { renderAgents, start as startList } from "./list/list";
 import { start as startCarry } from "./list/carry";
 import { start as startDrag } from "./list/drag";
-import { start as startGathererFolders } from "./list/gatherer-folders";
 import { openFollowed } from "./list/group-moves";
 import { start as startModes } from "./list/modes";
 import { start as startPressed, whenUnpressed } from "./list/pressed";
@@ -68,7 +67,6 @@ async function boot(): Promise<void> {
   startList();
   startDrag();
   startCarry();
-  startGathererFolders();
   startModes();
   startClocks();
   followShown(() => {

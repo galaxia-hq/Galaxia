@@ -4,25 +4,14 @@
 /* its title gives way to its buttons where the list is narrow (the home's one log's head: a new folder, an actor on its own,
    the coordinator agent over everything, then fold, the page's hide over its corner), cut short, never under them */
 .aside-head h2 { margin: 0 auto 0 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.gatherer-row .act.add { font-size: 16px; }
-.gatherer-row .act:disabled { cursor: default; opacity: .45; }
-.gatherer-row .act:disabled:hover { background: none; color: var(--muted); }
-/* a start button: "+" and its harness's mark, the tooltip the button's (not the mark's own) */
-.gatherer-row .act.start { gap: 1px; padding: 0 4px; font-size: var(--fs-body); }
-.gatherer-row .act.start + .act.start { margin-left: 2px; }
-.gatherer-row .act.start .badge { width: 16px; height: 16px; display: block; pointer-events: none; }
-.gatherer-row .act.start.busy { opacity: 1; }
-.gatherer-row .act.start.busy .badge { animation: term-blink 1s ease-in-out infinite; }
-.gatherer-row .act.start:is(.new-actor, .new-more) svg { display: block; pointer-events: none; }
-.gatherer-row .act.start:is(.new-actor, .new-more).busy svg { animation: term-blink 1s ease-in-out infinite; }
-/* the button starting a coordinator agent over the list's head or a folder of groups while it has none, or opening its closed one: the coordinator agents' icon (a group's and a folder's are in their "+" menus; one open is its row, at its node's top) */
-:is(.gatherer-row, .folder-line, .aside-head) .act.start.crew { position: relative; }
-:is(.gatherer-row, .folder-line, .aside-head) .act.start.crew .crew-face { width: 18px; height: 18px; display: block; pointer-events: none; }
+/* the button starting a coordinator agent over a node while it has none, or opening its closed one: the coordinator agents' icon (a folder's are in its "+" menu; one open is its row, at its node's top) */
+:is(.folder-line, .aside-head) .act.start.crew { position: relative; }
+:is(.folder-line, .aside-head) .act.start.crew .crew-face { width: 18px; height: 18px; display: block; pointer-events: none; }
 /* a coordinator agent's row (its task's, sharing one with apps), wherever it is listed: a gold line at its side, as its badge is edged */
 .agent.coordinator { box-shadow: inset 2px 0 0 var(--t-gatherer); }
-:is(.gatherer-row, .folder-line, .aside-head) .act.start.crew .crew-face { filter: grayscale(.75); opacity: .8; }
-:is(.gatherer-row, .folder-line, .aside-head) .act.start.crew:hover .crew-face { filter: none; opacity: 1; }
-:is(.gatherer-row, .folder-line, .aside-head) .act.start.crew.busy .crew-face { animation: term-blink 1s ease-in-out infinite; }
+:is(.folder-line, .aside-head) .act.start.crew .crew-face { filter: grayscale(.75); opacity: .8; }
+:is(.folder-line, .aside-head) .act.start.crew:hover .crew-face { filter: none; opacity: 1; }
+:is(.folder-line, .aside-head) .act.start.crew.busy .crew-face { animation: term-blink 1s ease-in-out infinite; }
 .newform { margin: 4px 16px 12px; padding: 10px 12px; border: 1px solid var(--ring); border-radius: 8px; background: var(--page); display: grid; gap: 8px; }
 .newform label { display: grid; gap: 3px; font-size: var(--fs-meta); color: var(--ink-2); }
 .newform input, .newform select, .composer textarea { font: inherit; font-size: var(--fs-ui); color: var(--ink); background: var(--surface);
@@ -134,7 +123,7 @@ button:disabled { opacity: .5; cursor: default; }
 .folder-line .act { border: 0; border-radius: 6px; background: none; color: var(--muted); padding: 0 4px; height: 22px; line-height: 1;
   display: inline-flex; align-items: center; cursor: pointer; flex: none; }
 .folder-line .act:hover, .folder-line .act:focus-visible, .folder-line .act[aria-expanded="true"] { color: var(--ink); background: var(--wash); }
-.folder-line .f-acts .act { width: var(--ib); height: var(--ib); padding: 0; justify-content: center; border-radius: 7px; }   /* as a group's */
+.folder-line .f-acts .act { width: var(--ib); height: var(--ib); padding: 0; justify-content: center; border-radius: 7px; }
 .folder-line .act.start { gap: 1px; font-size: var(--fs-body); }
 .folder-line .act.start svg { display: block; pointer-events: none; }
 .folder-line .act.start.busy svg { animation: term-blink 1s ease-in-out infinite; }
@@ -149,7 +138,7 @@ button:disabled { opacity: .5; cursor: default; }
 /* the question a folder's x asks first (closeAsk): under its line, or in its card */
 .f-ask { margin: 2px 8px 6px 24px; padding: 8px 10px; border: 1px solid var(--ring); border-radius: 8px; background: var(--surface);
   font-size: var(--fs-meta); line-height: 1.4; color: var(--ink-2); }
-:is(.f-kids, .g-kids) > .f-ask { margin-left: 18px; }
+.f-kids > .f-ask { margin-left: 18px; }
 .f-ask p { margin: 0 0 8px; }
 .f-ask b { color: var(--ink); font-weight: 600; }
 .f-ask-btns { display: flex; gap: 6px; justify-content: flex-end; }
@@ -162,30 +151,24 @@ button:disabled { opacity: .5; cursor: default; }
 .actor-card .f-ask { margin: 6px 0 2px; }
 .folder-line.editing { gap: 6px; padding: 3px 8px 3px 20px; }
 .folder-line .folder-box { flex: 1 1 auto; min-width: 0; width: auto; margin: 0; font-size: var(--fs-ui); padding: 2px 6px; }
-/* what is in a folder (.f-kids) or a gatherer (.g-kids), set in under its line, its guide line under the caret's
-   middle (the line's margin + 4px padding + half the 10px caret): 14px a level, a gatherer's and a folder's alike */
-.g-kids { margin-left: 17px; border-left: 1px solid var(--grid); }
+/* what is in a folder (.f-kids), set in under its line, its guide line under the caret's middle (the line's margin + 4px
+   padding + half the 10px caret): 14px a level */
 .f-kids { margin-left: 13px; border-left: 1px solid var(--grid); }
-:is(.f-kids, .g-kids) .agent { margin-left: 4px; width: calc(100% - 12px); }
-:is(.f-kids, .g-kids) .folder-line { margin-left: 4px; }
-:is(.f-kids, .g-kids) > .agent-group { padding-left: 14px; }
+.f-kids .agent { margin-left: 4px; width: calc(100% - 12px); }
+.f-kids .folder-line { margin-left: 4px; }
+.f-kids > .agent-group { padding-left: 14px; }
 .f-kids.peek { border-left-style: dashed; }
 .f-empty { color: var(--muted); font-size: var(--fs-meta); font-style: italic; padding: 3px 0 5px 14px; }
-:is(.folder-line, .gatherer-row).drop-on { background: color-mix(in srgb, var(--s1) 14%, transparent);
+.folder-line.drop-on { background: color-mix(in srgb, var(--s1) 14%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--s1) 55%, transparent); }
 :is(.agent, .folder-line).dragging { opacity: .45; }
-/* FOLDERS OF GATHERERS (features/list/gatherer-folders.ts): made from the list's head (.gf-new), a line as a gatherer's folder's;
-   what is in one set in under it, its guide line under its caret (the line's margin + 4px padding + half the 10px
-   caret), 14px a level, a gatherer's own as in the list's top. The head, a gatherer dragged over it: lit, as a line is */
+/* the list head's folder button (.gf-new): a new folder at the list's top. The head, something dragged over it: lit, as a
+   line is (filed at the top) */
 .aside-head .gf-new { display: inline-grid; place-items: center; width: var(--ib); height: var(--ib); padding: 0; margin-left: -4px; border: 0;
   border-radius: 7px; background: none; color: var(--muted); }
 .aside-head .gf-new:hover { color: var(--ink); background: var(--wash); }
 .aside-head .gf-new svg { display: block; }
-/* a new folder outside every group is a group (features/list/gatherer-folders.ts's nameGroup): its line while ag makes it */
-.gf-line.making { padding: 0 8px 0 20px; color: var(--ink-2); }
-.gf-line.making .fill { margin-left: 8px; font-size: var(--fs-meta); color: var(--muted); }
-/* the head's "+" for an actor on its own (list/group-moves.ts's aloneMenu): a group's and a folder's "+" (page/layout.css's
-   .g-acts .act, .f-acts .act above) -- the page's icon button (core/page/base.css's --ib), bare, a wash under the pointer
+/* the head's "+" (list/group-moves.ts's aloneMenu): a folder's "+" (.f-acts .act above) -- the page's icon button (core/page/base.css's --ib), bare, a wash under the pointer
    and while its menu is open -- as the folder button beside it */
 .aside-head .alone-new { display: inline-grid; place-items: center; width: var(--ib); height: var(--ib); padding: 0; margin-left: -4px;
   border: 0; border-radius: 7px; background: none; color: var(--muted); cursor: pointer; }
@@ -196,15 +179,9 @@ button:disabled { opacity: .5; cursor: default; }
 .start-box.alone-box .note { color: var(--ink-2); font-size: var(--fs-meta); }
 .aside-head.drop-on { background: color-mix(in srgb, var(--s1) 14%, var(--side));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--s1) 55%, transparent); }
-.gf-kids { margin-left: 17px; border-left: 1px solid var(--grid); }
-.gf-kids .gf-kids { margin-left: 13px; }
-.gf-kids > .folder-line, .gf-kids > .gatherer > .gatherer-row { margin-left: 4px; }
-.gf-kids > .gatherer > .g-kids { margin-left: 13px; }
-.gf-kids > .agent { margin-left: 4px; width: calc(100% - 12px); }
-.gatherer-row.dragging { opacity: .45; }
 /* SELECTING several actors (Shift+click): tinted in its own colour, not the blue of the one shown; from two, a check on
    each one's avatar and a bar under the list */
-.agent.picked, .agent.picked:hover, .gatherer-row.picked, .gatherer-row.picked:hover { background: color-mix(in srgb, var(--pick) 15%, transparent);
+.agent.picked, .agent.picked:hover { background: color-mix(in srgb, var(--pick) 15%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pick) 55%, transparent); }
 /* (the check: a button of the row's own, beside its main one, at its face's top left corner: the face 24px, at the main
    button's right padding, centred on the row) */
@@ -316,27 +293,12 @@ button:disabled { opacity: .5; cursor: default; }
 .rail .r-task .r-group > .app-face { border-radius: 5px; }
 .r-group > .app-face img { width: 72%; height: 72%; }
 /* an item's row, something dragged over it to be put in its task */
-/* outside every group: where a folder or an actor is dropped to leave every group, shown over the list's head while one
-   is dragged -- over it, so nothing in the list moves mid-drag */
 .aside-head { position: relative; }
-.outside-drop { display: none; position: absolute; inset: 3px 6px; z-index: 3; align-items: center; justify-content: center;
-  border: 1px dashed var(--ring); border-radius: 8px; background: var(--side); color: var(--muted); font-size: var(--fs-meta); }
-body.drag-out .outside-drop { display: flex; }
-/* an actor on its own (features/list/group-moves.ts): its row alone, among the groups */
-.gatherer.alone { margin-top: 4px; }
-.rail .r-alone { padding-top: 4px; }
-/* the actors on their own that are closed: their lines at the list's end */
-.gatherer.alone.shut > .agent-group { padding-left: 10px; }
-.outside-drop.drop-on { border-color: var(--warning); color: var(--ink); background: color-mix(in srgb, var(--warning) 14%, var(--side)); }
 .agent.drop-on, .rail .r-actor.drop-on { background: color-mix(in srgb, var(--s1) 14%, transparent);
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--s1) 55%, transparent); }
 /* where a row's task is open (features/list/Parts.tsx's tabMark): its screen tab's number, for a screen reader only -- a boxed
    number by a face read as an unread count; the row's open bar shows it is open, its hover card which tab (.c-tab) */
 .agent .tab-no { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-/* A GROUP INSIDE ANOTHER GROUP'S FOLDER (features/list/group-moves.ts): its row set in where it is, drawn as a folder's line is --
-   the list says nothing of groups (Manage groups does) */
-.gatherer.nested { margin: 0; }
-.gatherer.nested > .gatherer-row .gname { font-size: var(--fs-ui); font-weight: 600; }
 /* the settings panel's Groups row: what Manage groups is for, its button (features/list/manage.ts's manageEntry) */
 #groups-cfg .groups-say, #apps-cfg .apps-say { color: var(--muted); font-size: var(--fs-meta); }
 /* (1.4) an actor's "⋯": what apps offer in its menu (RowViews.tsx's OfferedMenu), with its other buttons; the badges
@@ -351,16 +313,16 @@ body.drag-out .outside-drop { display: flex; }
    dimmed. (The pop-ups are Notifications', apps/notifications, in the screen's corner.) */
 :root { --notice: var(--s5); }
 .agent .dot.notified, .status.notified i { background: var(--notice); box-shadow: 0 0 0 2px color-mix(in srgb, var(--notice) 30%, transparent); }
-:is(.gatherer-row, .folder-line, .actor-card .c-counts, .rail .r-counts, .top-totals) .count.notified i { background: var(--notice); }
+:is(.folder-line, .actor-card .c-counts, .rail .r-counts, .top-totals) .count.notified i { background: var(--notice); }
 /* A GROUP'S, A FOLDER'S, THE RAIL'S AND A CARD'S COUNTS (Parts.tsx's StateChips), each marked as the top bar's are
    (base.css's .top-totals) and as a row's dot: running, the logo's dots going round; only in the background, green;
    finished and not yet seen, a finished row's colour; idle, grey */
-:is(.gatherer-row, .folder-line, .actor-card .c-counts, .rail .r-counts) .count.running i { width: 8px; height: 8px; border-radius: 0; background: none;
+:is(.folder-line, .actor-card .c-counts, .rail .r-counts) .count.running i { width: 8px; height: 8px; border-radius: 0; background: none;
   font-size: 12px; display: inline-grid; place-items: center; }
-:is(.gatherer-row, .folder-line, .actor-card .c-counts, .rail .r-counts) .count.running i::before { margin: -2px; }   /* (over its 8px box: the number stays) */
-:is(.gatherer-row, .folder-line, .actor-card .c-counts, .rail .r-counts) .count.background i { background: var(--good); }
-:is(.gatherer-row, .folder-line, .actor-card .c-counts, .rail .r-counts) .count.finished i { background: var(--s1); }
-:is(.gatherer-row, .folder-line, .actor-card .c-counts, .rail .r-counts) .count.idle i { background: var(--axis); }
+:is(.folder-line, .actor-card .c-counts, .rail .r-counts) .count.running i::before { margin: -2px; }   /* (over its 8px box: the number stays) */
+:is(.folder-line, .actor-card .c-counts, .rail .r-counts) .count.background i { background: var(--good); }
+:is(.folder-line, .actor-card .c-counts, .rail .r-counts) .count.finished i { background: var(--s1); }
+:is(.folder-line, .actor-card .c-counts, .rail .r-counts) .count.idle i { background: var(--axis); }
 .rail .r-actor .rd.notified { background: var(--notice); }
 .rail .r-app .r-pic { position: relative; }
 .actor-card .c-notices { display: grid; gap: 1px; padding-top: 4px; border-top: 1px solid var(--grid); }
@@ -373,9 +335,14 @@ body.drag-out .outside-drop { display: flex; }
 .actor-card .c-notice .nm .nt { color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .actor-card .c-notice:not(.new) .nm, .actor-card .c-notice:not(.new) .status { opacity: .62; }
 .actor-card .c-notice:not(.new) .status.notified i { box-shadow: none; }
-/* (step 35) a row filed under another group's folder: its own group beside its name; a folder's own group setting, faint */
-.guest-of { color: var(--muted); font-size: var(--fs-label); font-weight: 400; white-space: nowrap; overflow: hidden;
-  text-overflow: ellipsis; min-width: 0; }
+/* (step 35) a row's muted line under its name: its group (the group icon, its title) where it differs from what starts
+   in its folder -- parts " · " apart; a folder's own group setting, faint */
+.row-sub { display: flex; align-items: center; min-width: 0; color: var(--muted); font-size: var(--fs-label);
+  font-weight: 400; white-space: nowrap; overflow: hidden; }
+.row-sub > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.row-sub > * + *::before { content: " · "; }
+.row-group { display: inline-flex; align-items: center; gap: 3px; }
+.row-group svg { flex: none; opacity: .8; }
 .f-group { margin-left: 6px; color: var(--muted); opacity: .75; font-size: var(--fs-label); white-space: nowrap;
   overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .f-group::before { content: "· "; }

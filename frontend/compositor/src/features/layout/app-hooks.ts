@@ -227,7 +227,7 @@ async function appIntent(kind: string, data: Record<string, unknown> | null, g: 
   // any will do; for a file, the server's open picks the instance by its folder)
   if (kind === "open-url") {
     await H.readApps(into, true);
-    const free = H.gathererApps(into).find((o) => o.app.name === app.name && H.appTaskOf(into, o.id) === null);
+    const free = H.gathererApps(into).find((o) => o.app.name === app.name && H.appTaskOf(o.id) === null);
     const inst = instOf(free),
       p = inst && showAppPanel(app, inst);
     if (p) {

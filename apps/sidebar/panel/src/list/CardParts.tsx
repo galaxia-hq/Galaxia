@@ -2,6 +2,7 @@
 // (CardHost), and what each kind of card has -- a row's status, a card's own button, the tab it is open in, its name box.
 import { LOCAL, machineTrouble, type ExecutorAt } from "@galaxia/ui/home/executors";
 import { instanceName } from "@galaxia/ui/home/instances";
+import type { TreeFolder } from "@galaxia/ui/home/list";
 import { useCallback, type MouseEvent, type ReactNode } from "react";
 import { Html } from "../page/PageNode";
 import type { AddItem, ListHost, PageParts } from "./host";
@@ -16,29 +17,27 @@ export interface CardEdit {
   g: string;
   id?: number | null;
   parent?: number | null;
-  gatherer?: boolean;
   item?: string;
   kind?: string;
   auto?: string;
   value: string;
 }
 /** Which card shows: an actor's (`shown`: the one shown, in the list), a task's, an app's, a folder's (`live`: in the
- * rail, to use; `opened`, the folders opened in its tree; `asking`, its ×'s question; `here`, the rail drilled into it),
- * a gatherer's. */
+ * rail, to use; `opened`, the folders opened in its tree; `asking`, its ×'s question; `here`, the rail drilled into it;
+ * `g`, the group its "+" starts in to begin with, none: no group). */
 export type CardWhat =
   | { kind: "actor"; g: Gatherer; a: Actor; shown: boolean }
   | { kind: "task"; g: Gatherer; t: Task }
   | { kind: "app"; g: Gatherer; o: AppItem }
   | {
       kind: "folder";
-      g: Gatherer;
-      f: Folder;
+      g: Gatherer | null;
+      f: TreeFolder;
       live: boolean;
       opened: ReadonlySet<number>;
       asking: boolean;
       here: boolean;
-    }
-  | { kind: "gatherer"; g: Gatherer; here: boolean; folded: boolean };
+    };
 export interface CardModel {
   what: CardWhat;
   /** its name box, open in this card */
@@ -96,17 +95,17 @@ export interface CardHost
   editTyped(value: string): void;
   editEnd(keep: boolean): void;
   editBlur(e: CardEdit): void;
-  // -- a folder's and a gatherer's
-  deleteFolder(gname: string, id: number): void;
-  reopenFolder(gname: string, id: number): void;
-  pressClose(g: Gatherer, f: Folder): void;
-  setHidden(g: Gatherer, hide: boolean): void;
-  railDrill(at: { g: string; f: number | null }): void;
-  openInRail(gname: string, id: number): void;
+  // -- a folder's
+  deleteFolder(id: number): void;
+  reopenFolder(id: number): void;
+  pressClose(f: TreeFolder): void;
+  setHidden(id: number, hide: boolean): void;
+  railDrill(at: { f: number }): void;
+  openInRail(id: number): void;
   /** a folder in a folder's tree opened or folded, for as long as the card shows that folder */
   treeToggle(id: number): void;
-  closeAsk(g: Gatherer, f: Folder): { said: string; where: string };
-  closeGo(g: Gatherer, f: Folder): void;
+  closeAsk(f: TreeFolder): { said: string; where: string };
+  closeGo(f: TreeFolder): void;
   closeCancel(): void;
   askFocus(which: string): void;
   /** the focus gone from its question: taken back (a click elsewhere) */
@@ -182,7 +181,7 @@ export function TabLine({ host, k }: { host: CardHost; k: string }) {
 
 /** The card's name box, as the list's own box does (out of sight with the list folded): Enter, or leaving it, keeps what
  * is typed; Esc, or nothing typed, leaves it. Focused, all of it selected, as it opens. */
-export function EditBox({ host, e, gname }: { host: CardHost; e: CardEdit; gname: string }) {
+export function EditBox({ host, e }: { host: CardHost; e: CardEdit }) {
   const opened = useCallback((n: HTMLInputElement | null) => {
     if (!n) return;
     n.focus();
@@ -190,11 +189,9 @@ export function EditBox({ host, e, gname }: { host: CardHost; e: CardEdit; gname
   }, []);
   const what = e.kind
     ? `The ${e.kind}'s name`
-    : e.gatherer
-      ? "The group's name"
-      : e.id === null || e.id === undefined
-        ? "A new folder's name"
-        : "The folder's name";
+    : e.id === null || e.id === undefined
+      ? "A new folder's name"
+      : "The folder's name";
   return (
     <label className="c-edit">
       {what}
@@ -203,11 +200,11 @@ export function EditBox({ host, e, gname }: { host: CardHost; e: CardEdit; gname
         ref={opened}
         className="name-box c-box"
         type="text"
-        maxLength={e.gatherer || e.kind ? 120 : 60}
+        maxLength={e.kind ? 120 : 60}
         spellCheck="false"
         autoComplete="off"
-        placeholder={e.kind ? e.auto : e.gatherer ? gname : "Folder name"}
-        aria-label={e.kind ? `The ${e.kind}'s name` : e.gatherer ? "This group's name" : "The folder's name"}
+        placeholder={e.kind ? e.auto : "Folder name"}
+        aria-label={e.kind ? `The ${e.kind}'s name` : "The folder's name"}
         defaultValue={e.value}
         onInput={(ev) => host.editTyped(ev.currentTarget.value)}
         onKeyDown={(ev) => {

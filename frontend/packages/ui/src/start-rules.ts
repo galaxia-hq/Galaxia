@@ -2,17 +2,19 @@
 // things: the Launcher's new-tab page (apps/launcher), the page's start boxes and the list's form for a new actor (the
 // Sidebar's, once it is an app). The directory a new actor starts in, the folders a box offers a click away, what a start
 // button's value names, which apps open with an agent of their own, the harnesses that can start one here; and the
-// PLACES things start in -- a group (a folder of one), or on its own -- where one starts to begin with, and its name.
-import { listViews } from "./home/list";
+// PLACES things start in -- a folder of the list, or its top, and the group they start in -- where one starts to begin
+// with, and its name.
+import { ALONE, startGroupOf } from "./home/folder-groups";
+import { byName, byPlace, listViews, nodeOf, type TreeFolder } from "./home/list";
 import { tildePath } from "./highlight/command";
-import type { Actor, AppManifest, Folder, Group, Home } from "./home/types";
+import type { Actor, AppManifest, Group, Home } from "./home/types";
 
 /** An actor as the home lists it (the server's: home/types.ts's), as far as a caller has it. */
 export type StartActor = Actor;
 /** A group (gatherer) and its actors. */
 export type StartGroup = Group<StartActor>;
-/** A folder of a group's (folders.py): its id, the folder it is in, its name, when it was closed. */
-export type StartFolder = Folder;
+/** A folder of the list's tree: its id, the folder it is in, its name, when it was closed, its marks. */
+export type StartFolder = TreeFolder;
 /** The home as these rules read it: its groups, their folders, the reader's names for them, the harnesses -- as far as
  * a caller has it (a panel's home.watch of some topics). */
 export type StartHome = Home<StartGroup>;
@@ -113,16 +115,25 @@ export function runnableNames(home: StartHome | null | undefined, join: string):
 export const noHarness = (home: StartHome | null | undefined): string =>
   `None of ${runnableNames(home, "or")} is set up. Install one, or set its command under [cli.harnesses] in config.toml.`;
 
-// PLACES. A place things start in: a group (and a folder of it), or on its own -- an actor sharing context with no group
-// (groups.py's `start_alone`: on the home's one database only), run under a group of the home's.
-export type Place = { alone: true } | { alone?: false; g: string; folder: number | null };
+// PLACES. A place things start in (step 35's untie): a folder of the list (null: its top), where what starts is filed --
+// and the group it starts in where one was picked rather than the folder's (`group`; none: startGroupOf's), "self:" on
+// its own: an actor sharing context with no group (groups.py's `start_alone`), run under a group of the home's.
+export type Place = { folder: number | null; group?: string };
 
 /** The groups that are a group (not an actor on its own). */
 export const realGroups = (home: StartHome | null | undefined): StartGroup[] =>
   home ? home.gatherers.filter((g) => !g.alone) : [];
-/** The group a place is in: its own, or, on its own, the one it runs under (`under`). */
-export const groupOfPlace = (home: StartHome, p: Place | null, under: StartGroup | null): StartGroup | null =>
-  !p ? null : p.alone ? under : realGroups(home).find((g) => g.name === p.g) || null;
+/** The group what starts at place `p` gets, by its name: the one picked, else its folder's (a folder's setting, the
+ * start group at the top) -- ALONE: on its own. */
+export const placeGroupName = (home: StartHome, p: Place): string =>
+  p.group ?? startGroupOf(home as Parameters<typeof startGroupOf>[0], nodeOf(p.folder));
+/** The group a place starts things in: its own, or, on its own, the one it runs under (`under`); null: a group no
+ * longer there. */
+export function groupOfPlace(home: StartHome, p: Place | null, under: StartGroup | null): StartGroup | null {
+  if (!p) return null;
+  const name = placeGroupName(home, p);
+  return name === ALONE ? under : realGroups(home).find((g) => g.name === name) || null;
+}
 /** The group an actor on its own runs under: that of the actor selected (`selected`, its group's name), else the latest
  * active. */
 export function aloneUnder(home: StartHome, selected: string | null): StartGroup | null {
@@ -138,56 +149,76 @@ export const everyActor = (home: StartHome): { agents: StartActor[] } => ({
   agents: home.gatherers.flatMap((g) => g.agents),
 });
 
-const treeOf = (home: StartHome, gname: string) => listViews(home).folders[gname] || { folders: [], filed: {} };
-export const folderById = (home: StartHome, gname: string, id: number | null | undefined): StartFolder | null =>
-  id === null || id === undefined ? null : treeOf(home, gname).folders.find((f) => f.id === id) || null;
-/** The folders in folder `id` of group `gname` (null: its top). */
-export const kidFolders = (home: StartHome, gname: string, id: number | null): StartFolder[] =>
-  treeOf(home, gname).folders.filter((f) => (folderById(home, gname, f.parent) ? f.parent : null) === id);
+const treeOf = (home: StartHome) => listViews(home).tree;
+export const folderById = (home: StartHome, id: number | null | undefined): StartFolder | null =>
+  id === null || id === undefined ? null : treeOf(home).folders.find((f) => f.id === id) || null;
+/** The folders in folder `id` (null: the top), in their place, as the list has them (byPlace). */
+export const kidFolders = (home: StartHome, id: number | null): StartFolder[] =>
+  treeOf(home)
+    .folders.filter((f) => (folderById(home, f.parent) ? f.parent : null) === id)
+    .sort(byPlace);
 /** The folder an actor is filed in (its own channel's, or the one it was started under): its id, or null (the top). */
-export function folderOfActor(home: StartHome, gname: string, a: StartActor): number | null {
-  const filed = treeOf(home, gname).filed;
+export function folderOfActor(home: StartHome, a: StartActor): number | null {
+  const filed = treeOf(home).filed;
   const id = a.channel in filed ? filed[a.channel] : a.session?.started_as ? filed[a.session.started_as] : undefined;
-  return folderById(home, gname, id) ? (id as number) : null;
+  return folderById(home, id) ? (id as number) : null;
 }
 /** Whether folder `id` is folder `inside`, or in it at any depth. */
-function within(home: StartHome, gname: string, id: number | null, inside: number): boolean {
-  for (let f = folderById(home, gname, id), n = 0; f && n < 500; f = folderById(home, gname, f.parent), n++)
+function within(home: StartHome, id: number | null, inside: number): boolean {
+  for (let f = folderById(home, id), n = 0; f && n < 500; f = folderById(home, f.parent), n++)
     if (f.id === inside) return true;
   return false;
 }
-/** A folder CLOSED (folders.py's `close`), shown so while nothing in it is open again: no actor in it open and used
- * since it was closed (messaged: active; or its process started, since). */
-export function folderClosed(home: StartHome, g: StartGroup, f: StartFolder): boolean {
+/** A folder CLOSED, shown so while nothing in it is open again: no actor in it open and used since it was closed
+ * (messaged: active; or its process started, since). */
+export function folderClosed(home: StartHome, f: StartFolder): boolean {
   if (!f.closed) return false;
   const at = Date.parse(f.closed) / 1000;
-  return !g.agents.some((a) => {
-    if (a.role === "coordinator" || a.status === "closed") return false;
-    const in_ = folderOfActor(home, g.name, a);
-    return in_ !== null && within(home, g.name, in_, f.id) && ((a.last || 0) > at || (a.session?.since || 0) > at);
-  });
+  return !home.gatherers.some((g) =>
+    g.agents.some((a) => {
+      if (a.role === "coordinator" || a.status === "closed") return false;
+      const in_ = folderOfActor(home, a);
+      return in_ !== null && within(home, in_, f.id) && ((a.last || 0) > at || (a.session?.since || 0) > at);
+    }),
+  );
 }
-/** The reader's name for a group (titles.py), shown in place of its own. */
-export const groupTitle = (home: StartHome, g: StartGroup): string =>
-  g.alone ? "On its own" : listViews(home).titles[g.name] || g.name;
-/** A name for a person, by name (case aside), then as written. */
-export const byName = (x: string, y: string): number =>
-  x.localeCompare(y, undefined, { sensitivity: "base" }) || (x < y ? -1 : x > y ? 1 : 0);
+/** Whether a folder is out of the list: closed (folderClosed), or hidden, or in one hidden. */
+function shut(home: StartHome, f: StartFolder): boolean {
+  for (let x: StartFolder | null = f, n = 0; x && n < 500; x = folderById(home, x.parent), n++)
+    if (x.hidden === "hidden") return true;
+  return folderClosed(home, f);
+}
+/** The reader's title for a group (the home's `title`), shown in place of its own name. */
+export const groupTitle = (g: StartGroup): string => (g.alone ? "On its own" : g.title || g.name);
+export { byName };
+/** A group's name as said: its title, "On its own" for ALONE. */
+export function groupSaid(home: StartHome, name: string): string {
+  if (name === ALONE) return "On its own";
+  const g = realGroups(home).find((x) => x.name === name);
+  return g ? groupTitle(g) : name;
+}
 
-/** A place as it is now: its group still there, its folder still in it and not closed (else the group's top); on its
- * own, while an actor can be started so. null: none. */
+/** A place as it is now: its folder still there and in the list (else the top); its group picked still there -- on its
+ * own, while an actor can be started so -- and said where it is not the folder's. A place kept before step 35 ({g,
+ * folder}: a group's folder; {alone}) read so too. null: none, or its group gone. */
 export function placeNow(home: StartHome, p: unknown, selected: string | null): Place | null {
   if (!p || typeof p !== "object") return null;
-  const q = p as { alone?: boolean; g?: string; folder?: number | null };
-  if (q.alone) return canAlone(home, selected) ? { alone: true } : null;
-  const g = realGroups(home).find((x) => x.name === q.g);
-  if (!g) return null;
-  const f = folderById(home, g.name, q.folder);
-  return { g: g.name, folder: f && !folderClosed(home, g, f) ? f.id : null };
+  const q = p as { alone?: boolean; g?: string; folder?: number | null; group?: string };
+  const f = folderById(home, q.folder);
+  const folder = f && !shut(home, f) ? f.id : null;
+  const picked = q.alone ? ALONE : (q.group ?? q.g);
+  if (
+    picked !== undefined &&
+    !(picked === ALONE ? canAlone(home, selected) : realGroups(home).some((g) => g.name === picked))
+  )
+    return null; // (its group gone, or on its own where none can start so)
+  return picked === undefined || picked === startGroupOf(home as Parameters<typeof startGroupOf>[0], nodeOf(folder))
+    ? { folder }
+    : { folder, group: picked };
 }
 /** The latest start the home has -- of the actors the platform started (a session), the one made last, neither a
- * coordinator agent nor an app's own: where it started (its group, the folder it was filed in; on its own) and on what
- * harness, and its channel. null: none. */
+ * coordinator agent nor an app's own: where it started (the folder it was filed in, its group) and on what harness, and
+ * its channel. null: none. */
 export function latestStart(home: StartHome): { place: Place; harness: string; channel: string } | null {
   let best: { at: number; g: StartGroup; a: StartActor } | null = null;
   for (const g of home.gatherers)
@@ -198,49 +229,48 @@ export function latestStart(home: StartHome): { place: Place; harness: string; c
       if (!best || at > best.at) best = { at, g, a };
     }
   if (!best) return null;
-  const place: Place = best.g.alone
-    ? { alone: true }
-    : { g: best.g.name, folder: folderOfActor(home, best.g.name, best.a) };
+  const folder = folderOfActor(home, best.a),
+    group = best.g.alone ? ALONE : best.g.name;
+  const place: Place =
+    group === startGroupOf(home as Parameters<typeof startGroupOf>[0], nodeOf(folder)) ? { folder } : { folder, group };
   return { place, harness: String(best.a.session?.harness || ""), channel: best.a.channel };
 }
 /** Where things start to begin with: the place `kept` (the reader's pick, or what was started there last), else the
- * group of the actor selected (`selected`, its group's name), else the latest active group. */
+ * list's top -- in the group of the actor selected (`selected`, its group's name), where there is one. */
 export function startPlace(home: StartHome, kept: unknown, selected: string | null): Place | null {
   const was = placeNow(home, kept, selected);
   if (was) return was;
-  const gs = realGroups(home),
-    shown = selected ? gs.find((g) => g.name === selected) : undefined;
-  const g = shown || [...gs].sort((x, y) => (y.last || 0) - (x.last || 0))[0];
-  return g ? { g: g.name, folder: null } : null;
+  return placeNow(home, { folder: null, group: selected ?? undefined }, selected);
 }
-/** A place's name: its group's (the reader's name for it) and its folder's; on its own. */
+/** A place's name: its folder's path, or the list's top. */
 export function placeName(home: StartHome, p: Place | null): string {
-  if (!p) return "No group yet";
-  if (p.alone) return "On its own";
-  const g = realGroups(home).find((x) => x.name === p.g);
-  const title = g ? groupTitle(home, g) : p.g;
-  return title + (p.folder !== null ? ` › ${folderById(home, p.g, p.folder)?.name || ""}` : "");
+  if (!p || p.folder === null) return "Top of the list";
+  const names: string[] = [];
+  const seen = new Set<number>();
+  for (let f = folderById(home, p.folder); f && !seen.has(f.id); f = folderById(home, f.parent)) {
+    seen.add(f.id);
+    names.unshift(f.name);
+  }
+  return names.join(" › ");
 }
-/** The places a menu offers, in order: each group, its open folders under it (each at its depth), by name. */
+/** The places a menu offers, in order: the list's top, then its folders in the list (not closed nor hidden), each at its
+ * depth, in its place as the list has it. */
 export function placesOf(home: StartHome): { place: Place; name: string; depth: number; folder: boolean }[] {
-  const out: { place: Place; name: string; depth: number; folder: boolean }[] = [];
-  const folders = (g: StartGroup, id: number | null, depth: number) => {
-    for (const f of kidFolders(home, g.name, id)
-      .filter((x) => !folderClosed(home, g, x))
-      .sort((x, y) => byName(x.name, y.name))) {
-      out.push({ place: { g: g.name, folder: f.id }, name: f.name, depth, folder: true });
-      folders(g, f.id, depth + 1);
+  const out: { place: Place; name: string; depth: number; folder: boolean }[] = [
+    { place: { folder: null }, name: "Top of the list", depth: 0, folder: false },
+  ];
+  const folders = (id: number | null, depth: number) => {
+    for (const f of kidFolders(home, id).filter((x) => !shut(home, x))) {
+      out.push({ place: { folder: f.id }, name: f.name, depth, folder: true });
+      folders(f.id, depth + 1);
     }
   };
-  for (const g of realGroups(home)) {
-    out.push({ place: { g: g.name, folder: null }, name: groupTitle(home, g), depth: 0, folder: false });
-    folders(g, null, 1);
-  }
+  folders(null, 1);
   return out;
 }
 /** The directory a new actor at place `p` starts in: its group's latest active actor's (on its own: any actor's), else
  * the platform's own; from the home folder. */
 export function placeCwd(home: StartHome, p: Place | null, under: StartGroup | null): string {
-  const g = p && (p.alone ? everyActor(home) : groupOfPlace(home, p, under));
+  const g = p && (placeGroupName(home, p) === ALONE ? everyActor(home) : groupOfPlace(home, p, under));
   return tildePath((g && startCwd(g)) || home.cwd || "", home.home_dir);
 }

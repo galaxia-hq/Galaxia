@@ -63,31 +63,35 @@ describe("the rail", () => {
   beforeAll(() => loadRail()); // (its own chunk: loaded once the list is first drawn)
   const a1 = actor("g", "a1", { name: { text: "Parser", by: "user" } }),
     a2 = actor("g", "a2", { last_user_message: "fix it", status: "running" });
-  const home = { gatherers: [gatherer("g", [a1, a2])] };
+  const home = {
+    gatherers: [gatherer("g", [a1, a2])],
+    tree: { folders: [{ id: 1, parent: null, name: "F" }], filed: { a2: 1 } },
+  };
   const rv = {
-    show: { folders: false, saved: false, closed: false },
+    show: { folders: true, saved: false, closed: false },
     busyFolded: new Set<string>(),
     at: null,
-    dragging: null,
+    dragging: false,
   };
 
-  it("draws a gatherer's name over its tiles, the same tiles and corners from one draw to the next", () => {
+  it("draws a folder's name over its tiles, the same tiles and corners from one draw to the next", () => {
     const host = hostOf<RailHost>({ ctx: ctxOf(home) });
     drawRail(boxOf(), buildRail(ctxOf(home), viewOf(), rv), host);
-    expect(box.querySelector(".r-gname .nm")?.textContent).toBe("g");
+    expect(box.querySelector(".r-fhead .nm")?.textContent).toBe("F"); // (busy: open)
     const tiles = [...box.querySelectorAll(".r-actor")];
     const mains = tiles.map((t) => t.querySelector(":scope > button.r-main")!);
+    // (step 35) the top's tile above the folder's
     expect(mains.map((t) => t.getAttribute("aria-label"))).toEqual(["Parser, in g: Idle", "fix it, in g: Running"]);
     const bookmark = tiles[0].querySelector(":scope > button.save-btn");
     expect(box.querySelectorAll("button button, [role=button]")).toHaveLength(0); // none inside another
     drawRail(box, buildRail(ctxOf(home), viewOf({ focused: ["g", "a1"] }), rv), host);
-    expect(box.querySelector(".r-actor")).toBe(tiles[0]);
+    expect(box.querySelectorAll(".r-actor")[1]).toBe(tiles[1]);
     expect(mains[0].getAttribute("aria-current")).toBe("true");
     expect(tiles[0].querySelector(".save-btn")).toBe(bookmark);
     fireEvent.click(mains[1], { shiftKey: true });
     expect(calls(host).togglePick).toHaveBeenCalledWith(home.gatherers[0], a2);
-    fireEvent.click(box.querySelector(".r-gname")!);
-    expect(calls(host).toggleGatherer).toHaveBeenCalledWith("g");
+    fireEvent.click(box.querySelector(".r-fhead")!);
+    expect(calls(host).railFold).toHaveBeenCalledWith(1, true);
     fireEvent.click(box.querySelector('input[data-show="closed"]')!);
     expect(calls(host).setRailShow).toHaveBeenCalledWith("closed", true);
   });
@@ -110,8 +114,8 @@ describe("the top bar's counts", () => {
 describe("the hover card", () => {
   const a1 = actor("g", "a1", { name: { text: "Parser", by: "user" }, last_user_message: "fix the CSV" });
   const g = gatherer("g", [a1]);
-  const home = { gatherers: [g], folders: { g: { folders: [{ id: 1, parent: null, name: "F" }], filed: { a1: 1 } } } };
-  const f = home.folders.g.folders[0];
+  const home = { gatherers: [g], tree: { folders: [{ id: 1, parent: null, name: "F" }], filed: { a1: 1 } } };
+  const f = home.tree.folders[0];
   const parts = {
     nameNote: () => "",
     tabAt: () => null,
@@ -210,7 +214,7 @@ describe("the hover card", () => {
     ];
     const tasked = { a1: 1, "app:x1": 1, a2: 1, "app:x2": 1, "app:p1": 1 };
     const ctx = ctxOf(
-      { gatherers: [gg], machines, tasks: { g: { tasks: [{ id: 1, name: "Trip" }], tasked } } },
+      { gatherers: [gg], machines, tasks: { tasks: [{ id: 1, name: "Trip" }], tasked } },
       { apps: { g: [executor("x1"), executor("x2"), pad] } },
     );
     const where: Record<string, ExecutorAt> = {
@@ -251,7 +255,7 @@ describe("the hover card", () => {
   it("a folder's, live: its buttons and tree; its name box and its question stay the same elements, drawn again", () => {
     const host = hostOf<CardHost>({ ctx: ctxOf(home), ...parts });
     const w = { kind: "folder" as const, g, f, live: true, opened: new Set<number>(), asking: false, here: false };
-    const edit = { n: 1, g: "g", id: 1, parent: null, value: "F" };
+    const edit = { n: 1, g: "", id: 1, parent: null, value: "F" };
     drawCard(boxOf(), { what: w, edit }, host);
     const input = box.querySelector<HTMLInputElement>("input.c-box")!;
     expect(input).toBe(document.activeElement); // focused as it opens
@@ -263,16 +267,15 @@ describe("the hover card", () => {
     fireEvent.click(box.querySelector('[data-ask="cancel"]')!);
     expect(calls(host).closeCancel).toHaveBeenCalled();
     fireEvent.click(box.querySelector(".c-acts .act.new")!);
-    expect(calls(host).editIn).toHaveBeenCalledWith({ g: "g", id: null, parent: 1 });
+    expect(calls(host).editIn).toHaveBeenCalledWith({ g: "", id: null, parent: 1 });
   });
 
-  it("a folder's: another group's actor filed in it listed in its tree, as its row is in the list (step 35)", () => {
+  it("a folder's: every group's actors filed in it listed in its tree, as its rows are in the list (step 35)", () => {
     const b1 = actor("h", "b1", { name: { text: "Blog post", by: "user" } });
     const ctx = ctxOf({
       gatherers: [gatherer("g", []), gatherer("h", [b1])],
-      nodes: [{ id: "folder:1", kind: "folder", parent: "group:g", name: "Drafts", hidden: null, closed: null }],
-      items: { b1: "folder:1" },
-    } as never);
+      tree: { folders: [{ id: 1, parent: null, name: "Drafts", group: "g" }], filed: { b1: 1 } },
+    });
     const host = hostOf<CardHost>({ ctx, ...parts });
     const own = ctx.home.gatherers.find((x) => x.name === "g")!;
     const drafts = { id: 1, parent: null, name: "Drafts" };

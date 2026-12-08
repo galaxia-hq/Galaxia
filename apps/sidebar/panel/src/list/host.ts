@@ -4,6 +4,7 @@
 import type { MouseEvent, KeyboardEvent, DragEvent } from "react";
 import type { BadgeShown, Offered } from "../frame/contributions";
 import type { AgentPicked, AgentPicks } from "./card-wire";
+import type { TreeFolder } from "@galaxia/ui/home/list";
 import type { TaskRow } from "./rows";
 import type { Actor, AppItem, Folder, Gatherer } from "./types";
 
@@ -43,7 +44,7 @@ export interface MenuInfo {
   sub?: string | null;
   items: MenuItem[];
 }
-/** A gatherer's or a folder's "+": its menu, and its button -- its key (data-pop: what it opens a second step from), what
+/** A folder's "+", or the list head's: its menu, and its button -- its key (data-pop: what it opens a second step from), what
  * it says, starting (busy), something starting anywhere (off). No items: none can start there (`title` says why). */
 export interface StartMenu extends MenuInfo {
   key: string;
@@ -108,11 +109,9 @@ export interface ListHost extends PageParts {
   /** what runs in the background, by its kind */
   taskKind(kind: string | null | undefined): string;
 
-  // -- the list's head (Head.tsx): the drop outside every group, a new group, an actor on its own, the list's buttons
-  outsideCan(): boolean;
-  outsideDrop(): void;
-  newGroup(): void;
-  /** its "+" for an actor on its own, as a group's "+" (startMenu): its menu (none: no such "+" here) */
+  // -- the list's head (Head.tsx): a new folder at the top, what starts at the top, the list's buttons
+  newFolder(): void;
+  /** its "+", as a folder's (startMenu): its menu (none: no such "+" here) */
   aloneMenu(): StartMenu | null;
   /** that "+" pressed: any drop-down or box of the page's open, closed */
   aloneOpening(): void;
@@ -123,23 +122,23 @@ export interface ListHost extends PageParts {
   iconPath(name: string): string;
 
   // -- the page's own drawing, put in the list's elements as it builds it, afresh at each draw
-  /** the form for a new actor, under a gatherer's row; what it shows, in a word (made again when that changes) */
+  /** the form for a new actor, under a folder's line or the list's head; what it shows, in a word (made again when that
+   * changes) */
   newForm(): Node;
   formAt(): string;
 
-  // -- a gatherer's and a folder's buttons (Menus.tsx): "+" and "⋯", and a folder's own
+  // -- a folder's buttons (Menus.tsx): "+" (in `g` to begin with) and "⋯", and its own
   startMenu(g: Gatherer, f: Folder | null): StartMenu;
-  /** "+" pressed: what it starts goes there; any drop-down of the page's open, closed */
-  startOpening(g: Gatherer, f: Folder | null): void;
+  /** "+" pressed: what it starts is filed there; any drop-down of the page's open, closed */
+  startOpening(f: Folder | null): void;
   closePops(): void;
-  gathererMore(g: Gatherer, title: string): MenuInfo;
-  folderMore(g: Gatherer, f: Folder, crew: boolean): MenuInfo;
+  folderMore(f: TreeFolder, crew: boolean): MenuInfo;
   /** (step 35) an actor's "Group…": the groups it may go into, each saying what changes and when */
   actorGroupMenu(g: Gatherer, a: Actor): MenuInfo;
-  deleteFolder(gname: string, id: number): void;
-  reopenFolder(gname: string, id: number): void;
+  deleteFolder(id: number): void;
+  reopenFolder(id: number): void;
   /** a folder's ×: closed, or asked first */
-  pressClose(g: Gatherer, f: Folder): void;
+  pressClose(f: TreeFolder): void;
 
   // -- a button starting a coordinator agent, a "+" adding to a task
   crew(g: Gatherer | null, node: string): CrewInfo | null;
@@ -156,11 +155,9 @@ export interface ListHost extends PageParts {
   addMenu(g: Gatherer, k: string): { where: string; items: AddItem[] } | null;
 
   // -- what a press does
-  toggleGatherer(name: string): void;
-  /** a gatherer's or a folder's box opened, if it is folded (something held over it) */
-  openGatherer(name: string): void;
-  openFolder(gname: string, id: number): void;
-  toggleFolder(gname: string, id: number): void;
+  /** a folder opened, if it is folded (something held over it) */
+  openFolder(id: number): void;
+  toggleFolder(id: number): void;
   toggleFold(name: string, key: string): void;
   pick(gname: string, c: string, ev: AnyEvent): void;
   pickBeside(gname: string, c: string, ev: AnyEvent): void;
@@ -174,13 +171,14 @@ export interface ListHost extends PageParts {
   saveTask(gname: string, id: number, save: boolean): void;
   closeTask(gname: string, id: number): void;
   closeApp(gname: string, o: AppItem): void;
-  setHidden(g: Gatherer, hide: boolean): void;
-  startFolderEdit(gname: string, id: number | null, parent?: number | null): void;
+  /** folder `id` hidden, or shown again */
+  setHidden(id: number, hide: boolean): void;
+  startFolderEdit(id: number | null, parent?: number | null): void;
 
   // -- naming, in a box in its row
   startRename(g: Gatherer, a: Actor): void;
   startItemRename(g: Gatherer, k: string): void;
-  /** the box an actor, a task, an app or a gatherer is named in, and the folder's: what is typed, and how it ends */
+  /** the box an actor, a task or an app is named in, and the folder's: what is typed, and how it ends */
   renaming(): { value: string; placeholder: string; label: string } | null;
   nameRef(el: HTMLInputElement | null): void;
   nameTyped(value: string): void;
@@ -193,23 +191,20 @@ export interface ListHost extends PageParts {
   endFolderEdit(keep: boolean): void;
 
   // -- a folder's × asking first
-  closeAsk(g: Gatherer, f: Folder): { said: string; where: string };
-  closeFolderGo(g: Gatherer, f: Folder): void;
+  closeAsk(f: TreeFolder): { said: string; where: string };
+  closeFolderGo(f: TreeFolder): void;
   closeAskCancel(): void;
   askFocus(which: string): void;
 
-  // -- dragging rows, and dropping on them: into a folder (`id`; null, the gatherer's top) or into an item's task
+  // -- dragging rows, and dropping on them: into a folder (`id`; null, the list's top) or into an item's task
   dragActor(ev: AnyDrag, g: Gatherer, a: Actor): void;
   dragItems(ev: AnyDrag, g: Gatherer, items: string[]): void;
-  dragFolder(ev: AnyDrag, g: Gatherer, f: Folder): void;
-  dragGatherer(ev: AnyDrag, g: Gatherer): void;
-  /** a gatherer's row clicked with ⌘/Ctrl: selected to drag with others (true: the click is taken) */
-  pickGatherer(ev: MouseEvent, g: Gatherer): boolean;
+  dragFolder(ev: AnyDrag, f: TreeFolder): void;
   dragEnd(): void;
-  dropEnter(ev: AnyDrag, g: Gatherer, id: number | null, open: () => void): void;
-  dropOver(ev: AnyDrag, g: Gatherer, id: number | null): void;
+  dropEnter(ev: AnyDrag, id: number | null, open: () => void): void;
+  dropOver(ev: AnyDrag, id: number | null): void;
   dropLeave(ev: AnyDrag): void;
-  drop(ev: AnyDrag, g: Gatherer, id: number | null): void;
+  drop(ev: AnyDrag, id: number | null): void;
   joinEnter(ev: AnyDrag, g: Gatherer, k: string): void;
   joinOver(ev: AnyDrag, g: Gatherer, k: string): void;
   joinDrop(ev: AnyDrag, g: Gatherer, k: string): void;

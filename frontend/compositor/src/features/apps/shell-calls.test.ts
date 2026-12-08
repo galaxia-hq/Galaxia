@@ -194,20 +194,22 @@ describe("the page's answers to the system tier's calls of the page's", () => {
     }
   });
 
-  it("keep where this browser starts things next, for every start box of the page: a place of either shape", () => {
+  it("keep where this browser starts things next, for every start box of the page: a folder, and a group picked", () => {
     const kept: unknown[] = [];
     Object.assign(layout, { setStart: (p: unknown) => void kept.push(p) });
     const launcher = pane({ ...app({ capabilities: SHELL_CAPS }), slot: "new_tab" } as AppInfo);
-    checked(launcher, "layout.set_start", { place: { g: "demo", folder: 7 }, harness: "codex" });
-    SHELL["layout.set_start"](launcher, { place: { g: "demo", folder: 7 }, harness: "codex" });
-    SHELL["layout.set_start"](launcher, { place: { alone: true } });
+    checked(launcher, "layout.set_start", { place: { folder: 7 }, harness: "codex" });
+    SHELL["layout.set_start"](launcher, { place: { folder: 7 }, harness: "codex" });
+    SHELL["layout.set_start"](launcher, { place: { folder: null, group: "self:" } });
+    SHELL["layout.set_start"](launcher, { place: { g: "demo", folder: 3 } }); // (one kept before step 35: its folder)
     SHELL["layout.set_start"](launcher, { harness: "claude" });
     expect(kept).toEqual([
-      { place: { g: "demo", folder: 7 }, harness: "codex" },
-      { place: { alone: true }, harness: undefined },
+      { place: { folder: 7 }, harness: "codex" },
+      { place: { folder: null, group: "self:" }, harness: undefined },
+      { place: { folder: 3 }, harness: undefined },
       { place: undefined, harness: "claude" },
     ]);
-    expect(() => SHELL["layout.set_start"](launcher, { place: { folder: 7 } })).toThrow(/place: \{g, folder\}/);
+    expect(() => SHELL["layout.set_start"](launcher, { place: { folder: "x" } })).toThrow(/place: \{folder, group\?\}/);
     expect(() => checked(launcher, "layout.set_start", { harness: 1 })).toThrow(/harness is string/);
   });
 

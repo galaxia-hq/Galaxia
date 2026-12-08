@@ -31,7 +31,7 @@ describe("an agent's executor, as the home says it (step 25)", () => {
     x3: openInstanceOf("x3", "executor", "h", { folder: "/w/two", agent: "a2" }), // (another group's)
     p1: openInstanceOf("p1", "notepad", "g", { folder: "/w/two", agent: "a2" }),
   };
-  const tree = listFrom({ tasks: { g: { tasks: [{ id: 1, name: null }], tasked: { a2: 1, "app:x2": 1 } } } });
+  const tree = listFrom({ tasks: { tasks: [{ id: 1, name: null }], tasked: { a2: 1, "app:x2": 1 } } });
 
   it("is its own executor window, else its task's that is no agent's own, else the Local one at its folder", () => {
     const ctx = ctxOf({ instances, ...tree });

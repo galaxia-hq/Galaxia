@@ -2,7 +2,8 @@
 // and the list's form share) and this browser's start pick. To start with: the place the reader picked or last started
 // in from this browser -- on a new tab, or from the list's or the rail's start -- whatever starts elsewhere since (an
 // agent, another browser); else (none kept, or that place gone) the latest start the home has (anywhere), else the
-// group of the actor the list has selected, else the latest active group. The harness: the one a new agent starts on,
+// list's top, in the group of the actor the list has selected (step 35: a place is a folder of the list, and the group
+// picked where it is not the folder's). The harness: the one a new agent starts on,
 // the home's default (step 25: Settings -> General's, as the Sidebar's "+ Agent" starts) -- none kept from before. The
 // directory: the place's latest active actor's, as it was when the tab's page first had that place (takeDir). Each
 // changed on the tab's page, from its chip.
@@ -15,13 +16,15 @@ import {
   groupOfPlace,
   latestStart,
   placeCwd,
+  placeGroupName,
   placeNow,
   startable,
   startPlace,
   type Place,
   type StartGroup,
 } from "@galaxia/ui/start-rules";
-import { ALONE, startGroupOf } from "@galaxia/ui/home/folder-groups";
+import { startGroupOf } from "@galaxia/ui/home/folder-groups";
+import { nodeOf } from "@galaxia/ui/home/list";
 import { galaxia } from "./galaxia";
 import { useLauncher, type LauncherState, type NewTab } from "./store";
 
@@ -73,9 +76,10 @@ export function placeOf(s: LauncherState): Place | null {
   const kept = placeNow(h, s.tab.start.place, sel) ?? latestStart(h)?.place ?? null; // (this browser's, else the home's)
   return startPlace(h, kept, sel);
 }
-/** The place's group (on its own: the one it runs under). */
+/** The group a start goes into (the one picked on this tab's page, else the place's) as a group -- on its own: the one
+ * it runs under; null: none (a group not made yet). */
 export const groupOf = (s: LauncherState, p: Place | null): StartGroup | null =>
-  s.home ? groupOfPlace(s.home, p, under(s)) : null;
+  s.home && p ? groupOfPlace(s.home, { ...p, group: groupOfStart(s, p) ?? undefined }, under(s)) : null;
 /** The harnesses a new actor can run on here: the one a new agent starts on first (start-rules' `defaultHarness`). */
 export const harnesses = (s: LauncherState): string[] => startable(s.home);
 /** The harness: the one picked on this tab's page, else the one a new agent starts on (the home's default). */
@@ -90,7 +94,8 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 export function cwdOf(s: LauncherState, p: Place | null): string {
   if (s.cwd !== null) return s.cwd;
   if (!s.home) return "";
-  return s.suggested && same(s.suggested.place, p) ? s.suggested.dir : placeCwd(s.home, p, under(s));
+  const at = p && { ...p, group: groupOfStart(s, p) ?? undefined };
+  return s.suggested && same(s.suggested.place, at) ? s.suggested.dir : placeCwd(s.home, at, under(s));
 }
 /** The place's directory taken, once, as the one the line suggests: not again while the place stays (its group's latest
  * active actor changing, as its actors work, moves nothing while the reader types) -- anew for another place (one picked
@@ -99,20 +104,21 @@ export function cwdOf(s: LauncherState, p: Place | null): string {
 export function takeDir(): void {
   const s = useLauncher.getState();
   if (!s.home || s.cwd !== null) return;
-  const p = placeOf(s);
-  if (!p || (s.suggested && same(s.suggested.place, p))) return;
-  useLauncher.setState({ suggested: { place: p, dir: placeCwd(s.home, p, under(s)) } });
+  const p = placeOf(s),
+    at = p && { ...p, group: groupOfStart(s, p) ?? undefined };
+  if (!at || (s.suggested && same(s.suggested.place, at))) return;
+  useLauncher.setState({ suggested: { place: at, dir: placeCwd(s.home, at, under(s)) } });
 }
 
-/** (Step 35) The group place `p` gives what starts there (a folder's setting, its group's own, the start group at the
- * top), "self:" on its own; null: no place. */
-export function placeGroup(s: LauncherState, p: Place | null): string | null {
-  if (!s.home || !p) return null;
-  if (p.alone) return ALONE;
-  return startGroupOf(
-    s.home as Parameters<typeof startGroupOf>[0],
-    p.folder !== null ? `folder:${p.folder}` : `group:${p.g}`,
-  );
+/** (Step 35) The group place `p` gives what starts there: the one kept with it, else its folder's (a folder's setting,
+ * the start group at the top) -- "self:" on its own; null: no place. */
+export const placeGroup = (s: LauncherState, p: Place | null): string | null =>
+  s.home && p ? placeGroupName(s.home, p) : null;
+/** The place kept as started in: its folder, and the group a start went into where it is not the one that folder gives. */
+export function placeKept(s: LauncherState, p: Place): Place {
+  const into = groupOfStart(s, p);
+  const own = s.home ? startGroupOf(s.home as Parameters<typeof startGroupOf>[0], nodeOf(p.folder)) : null;
+  return into && into !== own ? { folder: p.folder, group: into } : { folder: p.folder };
 }
 /** (Step 35) The group a start goes into: the one picked on this tab's page, else the place's. */
 export const groupOfStart = (s: LauncherState, p: Place | null): string | null => s.group ?? placeGroup(s, p);

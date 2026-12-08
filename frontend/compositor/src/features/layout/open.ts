@@ -47,13 +47,13 @@ export const paneSig = () => [
 export function taskKey(g: string | null, c: string | null): string | null {
   if (!g || !c) return null;
   if (H.isAppItem(c)) {
-    const t = H.appTaskOf(g, c.slice(H.APP_ITEM.length));
+    const t = H.appTaskOf(c.slice(H.APP_ITEM.length));
     return key(g, t === null ? c : taskId(t));
   }
   const gg = gathererNamed(g);
   const a = gg && gg.agents.find((x) => x.channel === c);
   if (!a) return null;
-  const t = H.taskOf(g, a);
+  const t = H.taskOf(a);
   return key(g, t === null ? c : taskId(t));
 }
 /** The task an app's panel is of: its instance's. */

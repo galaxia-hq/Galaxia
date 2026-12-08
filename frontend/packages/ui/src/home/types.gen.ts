@@ -426,6 +426,11 @@ export interface components {
       error?: string;
       /** @description the avatar the next actor started in it is given (avatars.ts's `next_avatar`); none: no pictures */
       next_avatar?: string | null;
+      /** @description (step 35) the reader's title for it, shown in place of its name; none: its name */
+      title?: string;
+      /** @description (step 35) the folder its box became at the untie ("folder:<n>"): history only, to carry a browser's
+       *     folded state over once; none for the start group, one on its own, one made since */
+      became?: string;
     };
     /**
      * Handles
@@ -492,9 +497,9 @@ export interface components {
           [key: string]: string;
         };
       };
-      /** @description the list's tree (relationships/tree/nodes.ts's `listOf`): every folder, task, and group or the top with a place, title or hidden mark */
+      /** @description the list's tree (relationships/tree/nodes.ts's `listOf`): every folder and task, and the top with a hidden mark */
       nodes: components["schemas"]["ListNode"][];
-      /** @description {item: the node it is under}: an actor by its channel, an app window as "app:<id>"; none, its group's top */
+      /** @description {item: the node it is under}: an actor by its channel, an app window as "app:<id>"; none, the list's top */
       items: {
         [key: string]: string;
       };
@@ -559,10 +564,10 @@ export interface components {
     ListNode: {
       id: string;
       /** @enum {string} */
-      kind: "folder" | "task" | "group" | "all";
+      kind: "folder" | "task" | "all";
       /** @description the node it is in; null, the list's top */
       parent: string | null;
-      /** @description a folder's or task's name, a group's title ("": its own) */
+      /** @description a folder's or task's name */
       name: string;
       /** @description "hidden" | "shown"; null, as its activity has it */
       hidden: string | null;
@@ -573,6 +578,11 @@ export interface components {
        *     name, or "self:" (on its own); none: unset (a folder's, its parent's; a group's, its own)
        */
       group?: string;
+      /**
+       * @description (step 35) a folder's kept place among the folders beside it (the untie's, for a group's box made a
+       *     folder and the folders beside it), never changed after: those with one first, by it; then the rest by name
+       */
+      pos?: number;
     };
     /**
      * MenuListed
@@ -647,15 +657,6 @@ export interface components {
       used?: false;
       /** @description (machines 1.8, step 34c) a client with no window onto this home's page: no agent's run is placed there; absent: one with a window */
       window?: false;
-    };
-    /**
-     * Place
-     * @description Where a group is placed in another group (folders/in_groups.py's `places`): that group, and its folder there (None: its
-     *     top).
-     */
-    Place: {
-      in: string;
-      folder: number | null;
     };
     /**
      * PlanChange

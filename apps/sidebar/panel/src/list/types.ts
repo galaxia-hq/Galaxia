@@ -22,13 +22,10 @@ export type {
 /** What an actor waits on the reader for (data.py's `asking`), as the monitor says it. */
 export type Asking = api.Ask;
 
-/** A folder of a gatherer's tree (folders.py's), or of the gatherers' (gatherer_folders.py's). */
+/** A folder of the list's tree. */
 export type Folder = api.Folder;
 
-/** A tree of folders: the folders, and where each item is filed (an actor by its channel, an app by its item). */
-export type Tree = api.Folders;
-
-/** A gatherer's tasks (tasks.py's): its tasks, and the task each item is in. */
+/** The tasks: each task, and the task each item is in. */
 export type Task = api.Task;
 export type Tasks = api.Tasks;
 

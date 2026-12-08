@@ -1,19 +1,19 @@
-// THE LIST'S VIEW-MODEL, its shape (model.ts builds it): what aside#agents draws -- its nodes (gatherers, folders, folds,
-// the folders of gatherers) and its rows (actors, tasks, apps, terminals), each with what its row says -- and what it is
-// built from besides the home: the reader's choices, and what is shown (ListView).
-import type { Actor, AppItem, AppNotices, Folder, Gatherer, Status, Task } from "./types";
-import type { Counts, Totals } from "./groups";
+// THE LIST'S VIEW-MODEL, its shape (model.ts builds it): what aside#agents draws -- its nodes (folders, folds) and its
+// rows (actors, tasks, apps), each with what its row says -- one tree from the list's top, whatever group each row is
+// in (step 35's untie) -- and what it is built from besides the home: the reader's choices, and what is shown
+// (ListView).
+import type { TreeFolder } from "@galaxia/ui/home/list";
+import type { Actor, AppItem, AppNotices, Gatherer, Status, Task } from "./types";
+import type { Totals } from "./groups";
 import type { Tally } from "./tree";
 /** The group a coordinator agent's row is listed under (its row's data-group). */
 export const CREW_GROUP = "Coordinator agent";
 /** The folds of a box, each open or not by the box's key (foldKey): kept in this browser. */
 export type FoldName = "Closed" | "Saved";
-/** The key the folds of the actors on their own closed are kept by. */
-export const ALONE_KEY = "\u0000alone";
-/** A box's key, for its folds: a gatherer's top by its name, a folder's by its gatherer and id. */
-export const boxKey = (gname: string, id: number | null): string => (id === null ? gname : `${gname}\u0000f${id}`);
-/** A folder's key, for whether it is open: its gatherer and id. */
-export const folderKey = (gname: string, id: number): string => `${gname}\u0000${id}`;
+/** A box's key, for its folds: the list's top's "top", a folder's "f<id>". */
+export const boxKey = (id: number | null): string => (id === null ? "top" : `f${id}`);
+/** A folder's key, for whether it is open: its id. */
+export const folderKey = (id: number): string => String(id);
 
 /** Where a task is open in the screen tabs: its tab's number, and whether it is this one. */
 export interface TabAt {
@@ -22,28 +22,20 @@ export interface TabAt {
 }
 /** The reader's choices, and what is shown, as the list draws them. */
 export interface ListView {
-  /** the gatherers folded */
-  collapsed: ReadonlySet<string>;
   /** each fold opened, by its box's key */
   foldOpen: Readonly<Record<FoldName, ReadonlySet<string>>>;
   /** the folders opened, by folderKey */
   foldersOpen: ReadonlySet<string>;
-  /** the folders of gatherers folded, by id */
-  gfFolded: ReadonlySet<number>;
   /** the actors selected (Shift+click), of one gatherer */
   picks: { g: string | null; cs: ReadonlySet<string> };
-  /** the gatherers selected (⌘/Ctrl+click), to drag at once */
-  gPicks: ReadonlySet<string>;
-  /** an actor's, a gatherer's (c null) or an item's name being typed */
+  /** an actor's or an item's name being typed */
   renaming: { g: string; c: string | null } | null;
-  /** a folder's name being typed (id null: a new one, in `parent`) */
-  folderEdit: { g: string; id: number | null; parent: number | null } | null;
+  /** a folder's name being typed (id null: a new one, in `parent`; null, the top) */
+  folderEdit: { id: number | null; parent: number | null } | null;
   /** a folder's × asking first, in the list ("list") or a card */
-  folderClosing: { g: string; id: number; from: string } | null;
-  /** the form for a new actor, open under a gatherer's row */
-  adding: { gatherer: string } | null;
-  /** a group being made, named, till it is listed */
-  gfMaking: { text: string; parent: number | null } | null;
+  folderClosing: { id: number; from: string } | null;
+  /** the form for a new actor, open under the line of the folder it starts in (null: the list's top) */
+  adding: { folder: number | null } | null;
   /** the actors open in panes, this page's own first */
   open: readonly (readonly [string, string])[];
   /** the actor in focus */
@@ -95,8 +87,8 @@ export interface ActorRow {
   /** its task's key (its own, in none) */
   task: string;
   tab: TabAt | null;
-  /** (step 35) filed under another group's folder than its own: its own group's title, said beside it */
-  guest?: string;
+  /** (step 35) its group's title, said faintly beside it where it differs from what starts where it is (saysGroup) */
+  groupSaid?: string;
 }
 export interface TaskRow {
   kind: "task";
@@ -129,8 +121,8 @@ export interface TaskRow {
   /** its key, as the page keys a task */
   task: string;
   tab: TabAt | null;
-  /** (step 35) filed under another group's folder than its own: its own group's title */
-  guest?: string;
+  /** (step 35) its group's title, where it differs from what starts where it is */
+  groupSaid?: string;
 }
 export interface AppRow {
   kind: "app";
@@ -149,16 +141,18 @@ export interface AppRow {
   naming: boolean;
   task: string;
   tab: TabAt | null;
-  /** (step 35) filed under another group's folder than its own: its own group's title */
-  guest?: string;
+  /** (step 35) its group's title, where it differs from what starts where it is */
+  groupSaid?: string;
 }
 export type Row = ActorRow | TaskRow | AppRow;
 
 export interface FolderNode {
   kind: "folder";
   key: string;
-  g: Gatherer;
-  f: Folder;
+  /** the group what starts in it goes into by default (its "+"'s; on its own, or none there, the one it runs under);
+   * none: no group at all */
+  g: Gatherer | null;
+  f: TreeFolder;
   open: boolean;
   /** closed (shownClosed): greyed, in its parent's closed line */
   closed: boolean;
@@ -179,12 +173,14 @@ export interface FolderNode {
   peek: ActorRow[];
   /** (step 35) its own group setting, where it has one: the group's title ("on its own"), said faintly by its name */
   setting?: string;
+  /** the form for a new actor open under its line */
+  adding: boolean;
 }
 export interface FoldNode {
   kind: "fold";
   key: string;
   name: FoldName;
-  /** the key it is kept open by (its box's, or ALONE_KEY) */
+  /** the key it is kept open by (its box's) */
   foldKey: string;
   shown: boolean;
   /** "▸ 2 closed": its words, after its mark */
@@ -193,81 +189,29 @@ export interface FoldNode {
   /** what it shows: open, all in it; folded, those open in a pane */
   kids: Node[];
 }
-export interface GathererNode {
-  kind: "gatherer";
-  key: string;
-  g: Gatherer;
-  title: string;
-  open: boolean;
-  /** drawn inside another group's folder */
-  nested: boolean;
-  /** two or more of its actors selected */
-  picking: boolean;
-  /** selected (⌘/Ctrl+click), to drag */
-  gPicked: boolean;
-  /** dragged into a folder of gatherers, or another group */
-  draggable: boolean;
-  renaming: boolean;
-  counts: Counts;
-  /** the form for a new actor open under it */
-  adding: boolean;
-  error: string | null;
-  /** open: its coordinator agent's row, then its box */
-  kids: Node[];
-}
-export interface AloneNode {
-  kind: "alone";
-  key: string;
-  g: Gatherer;
-  kids: Row[];
-}
-export interface AloneShutNode {
-  kind: "alone-shut";
-  key: string;
-  folds: FoldNode[];
-}
-export interface GfFolderNode {
-  kind: "gf-folder";
-  key: string;
-  f: Folder;
-  open: boolean;
-  editing: boolean;
-  crew: boolean;
-  kids: Node[] | null;
-  empty: string | null;
-}
-/** A new folder's name typed: a gatherer's (`g`), or one of gatherers (GF). */
+/** A new folder's name typed. */
 export interface FolderNewNode {
   kind: "folder-new";
   key: string;
-  g: string;
 }
-export interface GfMakingNode {
-  kind: "gf-making";
-  key: string;
-  text: string;
-}
-export type Node =
-  Row | FolderNode | FoldNode | GathererNode | AloneNode | AloneShutNode | GfFolderNode | FolderNewNode | GfMakingNode;
+export type Node = Row | FolderNode | FoldNode | FolderNewNode;
 
+/** A hidden folder, in the list's line of them: shown again from there. */
 export interface HiddenRow {
-  g: Gatherer;
+  f: TreeFolder;
   title: string;
-  /** hidden by the reader, or inactive since (its last activity) */
-  hidden: boolean;
-  last: number | null;
 }
 export interface ListModel {
   home: string;
   merged: boolean;
   /** what the list says with nothing to list */
   empty: string | null;
-  /** the coordinator agent over everything, at the list's top */
-  overAll: Row | null;
-  /** the list's top level: its folders of gatherers and gatherers, then the actors on their own closed */
+  /** the list's top: its folders, its rows, its folds -- every group's (step 35) */
   top: Node[];
+  /** the form for a new actor open at the list's top */
+  adding: boolean;
   hidden: HiddenRow[];
-  /** the gatherers not hidden (a coordinator's own too), and their actors counted (the top bar's) */
+  /** the groups (their apps read for the list), and their actors counted (the top bar's) */
   visible: Gatherer[];
   totals: Totals;
 }

@@ -1,25 +1,22 @@
-// THE LIST'S HEAD, held at its top as it scrolls: its title; the place to drop what is dragged outside every group
-// (shown while such a drag goes on, in the home's one database); a new group, and "+" -- an actor on its own, the
-// coordinator agent over everything (none in a snapshot); the list's own buttons. A gatherer or a folder of gatherers dropped on it
-// goes to the list's top (AgentList.tsx's drops).
+// THE LIST'S HEAD, held at its top as it scrolls: its title; a new folder at the list's top, and "+" -- what starts at
+// the top (in the start group), the coordinator agent over everything (none in a snapshot); the list's own buttons. What
+// is dragged dropped on it is filed at the list's top (AgentList.tsx's drops).
 import { StrokeIcon } from "@galaxia/ui/Icon";
 import type { ListHost } from "./host";
 import { ListButtons } from "./ListButtons";
 import { PlusMenu } from "./Menus";
-import { OutsideDrop } from "./Parts";
 
 /** The key (its data-pop) of the head's "+" for an actor on its own, and of the box its menu's "Agent" opens
  * (frame/starts.ts's railNewBox). */
 export const ALONE_NEW = "self:new";
 
-export function HeadParts({ host, merged }: { host: ListHost; merged: boolean }) {
+export function HeadParts({ host }: { host: ListHost; merged: boolean }) {
   const snap = host.snapshot;
   return (
     <>
       <h2>Agents</h2>
-      {snap || !merged ? null : <OutsideDrop can={host.outsideCan} drop={host.outsideDrop} />}
       {snap ? null : (
-        <button className="gf-new" type="button" title="New folder" aria-label="New folder" onClick={host.newGroup}>
+        <button className="gf-new" type="button" title="New folder" aria-label="New folder" onClick={host.newFolder}>
           <StrokeIcon d={host.iconPath("folderNew")} size={15} />
         </button>
       )}
@@ -31,9 +28,9 @@ export function HeadParts({ host, merged }: { host: ListHost; merged: boolean })
   );
 }
 
-/** What starts outside every group: a "+" as a group's or a folder's (Menus.tsx's PlusMenu) -- its menu's "Agent" line,
- * a harness and a machine picked on it, opening the box for the directory an actor on its own works in, and the
- * coordinator agent over everything (group-moves.ts's aloneMenu); none can start: its title says why. */
+/** What starts at the list's top: a "+" as a folder's (Menus.tsx's PlusMenu) -- the start group's "+", its coordinator
+ * agent's line the one over everything; with the start group on its own, its menu's "Agent" line opening the box for
+ * the directory an actor on its own works in (group-moves.ts's aloneMenu); none can start: its title says why. */
 function AlonePlus({ host }: { host: ListHost }) {
   return <PlusMenu host={host} menu={host.aloneMenu} opening={host.aloneOpening} cls="alone-new" />;
 }

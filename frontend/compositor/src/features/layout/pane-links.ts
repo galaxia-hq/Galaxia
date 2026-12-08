@@ -183,7 +183,7 @@ export async function openAppLink(
   const a = c ? H.actorOf(g, c) : null;
   const here = a ? taskKey(gname, a.channel) : from.item ? taskKey(gname, from.item) : selectedTask();
   const shown = (id: string) => frames.apps.find((q) => !q.held && q.instance.id === id);
-  const elsewhere = (id: string) => H.appTaskOf(gname, id) !== null && taskKey(gname, H.appItem(id)) !== here;
+  const elsewhere = (id: string) => H.appTaskOf(id) !== null && taskKey(gname, H.appItem(id)) !== here;
   const machine = from.machine || null;
   const folder = (machine && from.folder) || (a && cwdOf(a)) || from.folder || null;
   const onMachine = (i: unknown) =>

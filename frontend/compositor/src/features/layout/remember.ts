@@ -147,7 +147,7 @@ export function taskFacts(k: string, focus: string | null = null): TaskFacts | n
   const mine = !!sel && !isAway() && !appsOnlyKey() && sel[0] === g && taskKey(...sel) === k && !tasksLaidOut.has(k);
   const base = { key: k, g, id, was, open, apps, mine, selected: sel && sel[0] === g ? sel[1] : null };
   if (n !== null) {
-    if (!H.taskById(g, n)) return null;
+    if (!H.taskById(n)) return null;
     const lead = H.taskLead(gg, n);
     return factsOf(
       {
@@ -175,7 +175,7 @@ export function keysNow(k: string): string[] {
     n = taskNumber(id);
   if (!state.home) return [k];
   if (n === null) return H.isAppItem(id) || taskKey(g, id) ? [keyNow(k)] : []; // (an actor gone: none)
-  const tasks = listViews(state.home).tasks[g] || { tasks: [], tasked: {} };
+  const tasks = listViews(state.home).tasks;
   return taskKeysNow(k, n, tasks, (store.layout().items || {})[k] || [], new Set(store.layout().open || []), (item) =>
     taskKey(g, item),
   );

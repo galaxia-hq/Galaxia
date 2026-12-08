@@ -5,9 +5,9 @@ import * as LS from "./status";
 import * as LK from "./tasks";
 import type { Actor, AppItem, Gatherer, Status, Task } from "./types";
 
-export const taskById = (gname: string, id: number | null | undefined): Task | null => LK.taskById(CTX, gname, id);
-export const taskOf = (gname: string, a: Actor): number | null => LK.taskOf(CTX, gname, a);
-export const appTaskOf = (gname: string, id: string): number | null => LK.appTaskOf(CTX, gname, id);
+export const taskById = (id: number | null | undefined): Task | null => LK.taskById(CTX, id);
+export const taskOf = (a: Actor): number | null => LK.taskOf(CTX, a);
+export const appTaskOf = (id: string): number | null => LK.appTaskOf(CTX, id);
 export const taskMembers = (g: Gatherer, id: number): Actor[] => LK.taskMembers(CTX, g, id);
 export const taskActors = (g: Gatherer, id: number): Actor[] => LK.taskActors(CTX, g, id);
 export const taskLead = (g: Gatherer, id: number): Actor | null => LK.taskLead(CTX, g, id);

@@ -1,88 +1,72 @@
 // What the list works out apart from the page for its presses and drags: what a drag may do and what its drop does, what
-// a change of the folders does to a tree, the looks and tasks a home brings (the words a move between groups says first:
-// Groups', features/groups/).
+// a change of the folders does to the tree, the looks and tasks a home brings.
 import { describe, expect, it } from "vitest";
 import * as DR from "./drag-rules";
 import * as FE from "./folder-edits";
-import { everySeen, newerTasks } from "./seen-model";
+import { everySeen } from "./seen-model";
 import { actor, app, ctxOf, gatherer } from "./testing";
-import type { Tree } from "./types";
+import type { ListTree, ListTree as Tree } from "@galaxia/ui/home/list";
 
-const drag = (more: Partial<DR.Drag>): DR.Drag => ({ g: "g", cs: null, gs: null, folder: null, ...more });
+const drag = (more: Partial<DR.Drag>): DR.Drag => ({ g: "g", cs: null, folder: null, ...more });
 
-describe("a drag of the list's rows", () => {
+describe("a drag of the list's rows (step 35: a drop only files)", () => {
   const a1 = actor("g", "a1"),
     a2 = actor("g", "a2"),
     crew = actor("g", "boss", { role: "coordinator" });
-  const folders: Tree = {
+  const tree: ListTree = {
     folders: [
       { id: 1, parent: null, name: "Work" },
       { id: 2, parent: 1, name: "Inner" },
     ],
-    filed: { a2: 1 },
+    filed: { a2: 1, b1: 2 },
   };
   const home = {
     gatherers: [gatherer("g", [a1, a2, crew]), gatherer("lab", [actor("lab", "b1")])],
-    folders: { g: folders },
-    tasks: { g: { tasks: [{ id: 7, name: null }], tasked: { a1: 7, "app:n1": 7 } } },
+    tree,
+    tasks: { tasks: [{ id: 7, name: null }], tasked: { a1: 7, "app:n1": 7 } },
     merged: true,
   };
   const rules = (more = {}): DR.Rules => ({
     ctx: ctxOf({ ...home, ...more }, { apps: { g: [app("g", "n1"), app("g", "n2")] } }),
-    ownKey: (a) => (a.channel === "a2" ? "n2" : null),
   });
-  const g = home.gatherers[0],
-    lab = home.gatherers[1];
+  const g = home.gatherers[0];
 
-  it("takes a task whole, and an app's own agent with its window", () => {
-    expect(DR.withOwn(rules(), g, ["a1"]).sort()).toEqual(["a1", "app:n1"]);
-    expect(DR.withOwn(rules(), g, ["a2"]).sort()).toEqual(["a2", "app:n2"]);
-    expect(DR.withOwn(rules(), g, ["app:n2"]).sort()).toEqual(["a2", "app:n2"]);
+  it("takes a task whole: every item in it, only that", () => {
+    expect(DR.dropOf(rules(), drag({ cs: ["a1"] }), 1)).toMatchObject({ items: ["a1", "app:n1"] });
+    expect(DR.dropOf(rules(), drag({ cs: ["app:n2"] }), 1)).toMatchObject({ items: ["app:n2"] }); // in no task: alone
   });
-  it("puts items in a folder they are not all in, a folder not into itself nor where it is", () => {
-    expect(DR.canDrop(rules(), drag({ cs: ["a2"] }), g, 1)).toBe(false); // there already
-    expect(DR.canDrop(rules(), drag({ cs: ["a2"] }), g, null)).toBe(true);
-    expect(DR.canDrop(rules(), drag({ folder: 1 }), g, 2)).toBe(false); // into one of its own
-    expect(DR.canDrop(rules(), drag({ folder: 2 }), g, 1)).toBe(false); // where it is
-    expect(DR.canDrop(rules(), drag({ folder: 2 }), g, null)).toBe(true);
-    expect(DR.canDrop(rules(), null, g, null)).toBe(false);
+  it("puts items in a folder they are not all in, whatever its group's -- a folder not into itself nor where it is", () => {
+    expect(DR.canDrop(rules(), drag({ cs: ["a2"] }), 1)).toBe(false); // there already
+    expect(DR.canDrop(rules(), drag({ cs: ["a2"] }), null)).toBe(true);
+    expect(DR.canDrop(rules(), drag({ cs: ["a2"] }), 2)).toBe(true); // where lab's b1 is
+    expect(DR.canDrop(rules(), drag({ g: "lab", cs: ["b1"] }), null)).toBe(true);
+    expect(DR.canDrop(rules(), drag({ g: "", folder: 1 }), 2)).toBe(false); // into one of its own
+    expect(DR.canDrop(rules(), drag({ g: "", folder: 2 }), 1)).toBe(false); // where it is
+    expect(DR.canDrop(rules(), drag({ g: "", folder: 2 }), null)).toBe(true);
+    expect(DR.canDrop(rules(), null, null)).toBe(false);
   });
-  it("puts an item in another's task, not in its own, nor a coordinator's", () => {
+  it("puts an item in another's task of its group, not in its own", () => {
     expect(DR.canJoin(rules(), drag({ cs: ["a2"] }), g, "a1")).toBe(true);
     expect(DR.canJoin(rules(), drag({ cs: ["a1"] }), g, "a1")).toBe(false);
     expect(DR.canJoin(rules(), drag({ cs: ["app:n1"] }), g, "a1")).toBe(false); // in its task already
     expect(DR.canJoin(rules(), drag({ g: "lab", cs: ["b1"] }), g, "a1")).toBe(false); // of another group
   });
-  it("moves between groups only in the home's one database, never a coordinator agent, nor a group's only app", () => {
-    expect(DR.canCross(rules(), drag({ cs: ["a2"] }), lab)).toBe(true); // its own app's window with it
-    expect(DR.canCross(rules({ merged: false }), drag({ cs: ["a2"] }), lab)).toBe(false);
-    expect(DR.canCross(rules(), drag({ cs: ["boss"] }), lab)).toBe(false);
-    expect(DR.canCross(rules(), drag({ cs: ["a1"] }), lab)).toBe(false); // its task's app stays with its group
-    expect(DR.canDrop(rules(), drag({ cs: ["a2"] }), lab, null)).toBe(true);
-  });
-  it("takes one actor, alone in its task, outside every group; not two", () => {
-    expect(DR.canOutside(rules(), drag({ cs: ["a2"] }))).toBe(true);
-    expect(DR.canOutside(rules(), drag({ cs: ["a1", "a2"] }))).toBe(false);
-    expect(DR.canOutside(rules({ merged: false }), drag({ cs: ["a2"] }))).toBe(false);
-  });
-  it("says what a drop does: items filed with their tasks, a folder moved, a move asked, a group merged", () => {
-    expect(DR.dropOf(rules(), drag({ cs: ["a1", "a2"] }), g, 1)).toEqual({
+  it("says what a drop does: items filed with their tasks, keeping their group; a folder moved", () => {
+    expect(DR.dropOf(rules(), drag({ cs: ["a1", "a2"] }), 1)).toEqual({
       do: "file",
+      g: "g",
       items: ["a1", "app:n1"],
       id: 1,
       picks: "actors",
     });
-    expect(DR.dropOf(rules(), drag({ folder: 2 }), g, null)).toEqual({ do: "folder", folder: 2, id: null });
-    expect(DR.dropOf(rules(), drag({ cs: ["a2"] }), lab, null)).toEqual({ do: "move", id: null });
-    expect(DR.dropOf(rules(), drag({ g: "/", gs: ["lab"] }), g, 1)).toEqual({
-      do: "merge",
-      name: "lab",
-      id: 1,
-      picks: "groups",
+    expect(DR.dropOf(rules(), drag({ g: "lab", cs: ["b1"] }), null)).toEqual({
+      do: "file",
+      g: "lab",
+      items: ["b1"],
+      id: null,
+      picks: null,
     });
-    expect(DR.outsideOf(drag({ folder: 1 }))).toBe("split");
-    expect(DR.outsideOf(drag({ g: "self:x", cs: ["x"] }))).toBe("place-alone");
-    expect(DR.outsideOf(drag({ cs: ["a1"] }))).toBe("alone");
+    expect(DR.dropOf(rules(), drag({ g: "", folder: 2 }), null)).toEqual({ do: "folder", folder: 2, id: null });
   });
 });
 
@@ -126,18 +110,9 @@ describe("a change of the folders, made at once", () => {
   });
 });
 
-describe("the looks and tasks a home brings", () => {
+describe("the looks a home brings", () => {
   it("takes every actor as seen as of what was kept, else as of its last activity", () => {
     const home = { gatherers: [gatherer("g", [actor("g", "a", { last: 5 }), actor("g", "b", { last: 9 })])] };
     expect(everySeen(home, { "g\u0000a": 3 })).toEqual({ "g\u0000a": 3, "g\u0000b": 9 });
-  });
-  it("keeps a gatherer's tasks read later than those that come", () => {
-    const read = new Map<string, number>();
-    const t = (id: number) => ({ tasks: [{ id, name: null }], tasked: {} });
-    let had = newerTasks(read, {}, { g: t(1) }, 10);
-    had = newerTasks(read, had, { g: t(2) }, 5); // read before: not taken
-    expect(had.g.tasks[0].id).toBe(1);
-    had = newerTasks(read, had, {}, 20); // none now: gone
-    expect(had).toEqual({});
   });
 });

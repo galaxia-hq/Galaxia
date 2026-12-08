@@ -18,7 +18,7 @@ export function ActorTile({ n, host }: { n: RActor; host: RailHost }) {
   const { g, a, name: nm } = n,
     [cls, label] = n.status;
   const snap = host.snapshot,
-    t = titleOf(host.ctx, g);
+    t = titleOf(g);
   const drag = snap || n.coordinator ? {} : drags(host, (ev) => host.dragActor(ev, g, a));
   const close =
     n.close &&
@@ -82,7 +82,7 @@ function RailApps({ host, apps }: { host: RailHost; apps: AppItem[] }) {
 export function TaskTile({ n, host }: { n: RTask; host: RailHost }) {
   const { g, t } = n,
     [cls, label] = n.status;
-  const gt = titleOf(host.ctx, g);
+  const gt = titleOf(g);
   const drag =
     n.first && !n.coordinator
       ? { ...drags(host, (ev) => host.dragItems(ev, g, n.items)), ...joins(host, g, n.first) }
@@ -142,7 +142,7 @@ export function TaskTile({ n, host }: { n: RTask; host: RailHost }) {
 
 export function AppTile({ n, host }: { n: RApp; host: RailHost }) {
   const { g, o, told } = n;
-  const gt = titleOf(host.ctx, g);
+  const gt = titleOf(g);
   return (
     <div
       className="r-actor r-app"

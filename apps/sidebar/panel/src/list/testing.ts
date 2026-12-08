@@ -18,14 +18,14 @@ export const gatherer = (name: string, agents: Actor[], more: Partial<Gatherer> 
   ...more,
 });
 
-/** The list's tree as the views had it (folders, folders of groups, places, tasks, titles, hiding), a test's way to
- * give it: the home's `nodes` and `items` made of them (@galaxia/ui's listFrom). */
-export type OldTree = Partial<ListViews>;
+/** The list's tree as its views have it (the tree, the tasks, the hidden marks), a test's way to give it: the home's
+ * `nodes` and `items` made of them (@galaxia/ui's listFrom). */
+export type ViewsGiven = Partial<ListViews>;
 
-/** The context of `home` -- the list's tree given as `nodes` and `items`, or as the views (OldTree) --: every actor seen
- * as of its last activity unless `seenAt` says otherwise; no turn opened ahead (`opened`), no apps unless given. */
+/** The context of `home` -- the list's tree given as `nodes` and `items`, or as the views (ViewsGiven) --: every actor
+ * seen as of its last activity unless `seenAt` says otherwise; no turn opened ahead (`opened`), no apps unless given. */
 export function ctxOf(
-  given: Partial<ListHome> & OldTree & { gatherers: Gatherer[] },
+  given: Partial<ListHome> & ViewsGiven & { gatherers: Gatherer[] },
   more: {
     seenAt?: Record<string, number>;
     opened?: string[];
@@ -33,8 +33,8 @@ export function ctxOf(
     snapshot?: boolean;
   } = {},
 ): ListCtx {
-  const { folders, gatherer_folders, places, tasks, titles, hiding, ...rest } = given;
-  const views = { folders, gatherer_folders, places, tasks, titles, hiding };
+  const { tree, tasks, hiding, ...rest } = given;
+  const views = { tree, tasks, hiding };
   const old = Object.values(views).some((v) => v !== undefined);
   const home = { ...rest, ...(old ? listFrom(views) : {}) } as Partial<ListHome> & { gatherers: Gatherer[] };
   const seenAt: Record<string, number> = {};
@@ -63,17 +63,13 @@ export const app = (g: string, id: string, more: Partial<AppItem> = {}): AppItem
 
 /** Nothing folded, opened, selected or shown; `more` over it. */
 export const viewOf = (more: Partial<ListView> = {}): ListView => ({
-  collapsed: new Set(),
   foldOpen: { Closed: new Set(), Saved: new Set() },
   foldersOpen: new Set(),
-  gfFolded: new Set(),
   picks: { g: null, cs: new Set() },
-  gPicks: new Set(),
   renaming: null,
   folderEdit: null,
   folderClosing: null,
   adding: null,
-  gfMaking: null,
   open: [],
   focused: null,
   selected: null,

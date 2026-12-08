@@ -29,14 +29,15 @@ const actor = (channel: string, cwd: string, last: number, more: Record<string, 
   status: "idle",
   ...more,
 });
-/** A home: groups demo (its folder "fixes") and side, both harnesses running, Claude Code's mark none. */
+/** A home: groups demo and side, the list's folder "fixes" (what starts in it: demo's), both harnesses running, Claude
+ * Code's mark none. */
 function home(over: Record<string, unknown> = {}) {
   return {
     gatherers: [
       { name: "demo", last: 5, agents: [actor("a", "/h/demo", 5)] },
       { name: "side", last: 9, agents: [actor("c", "/h/side", 9)] },
     ],
-    ...listFrom({ folders: { demo: { folders: [{ id: 7, parent: null, name: "fixes" }], filed: {} } } }),
+    ...listFrom({ tree: { folders: [{ id: 7, parent: null, name: "fixes", group: "demo" }], filed: {} } }),
     merged: false,
     cwd: "/h",
     home_dir: "/h",
@@ -140,12 +141,17 @@ afterEach(() => {
 });
 
 describe("a new tab's page", () => {
-  it("draws its tab's draft and where things start: the selected actor's group, its directory, the first harness", async () => {
+  it("draws its tab's draft and where things start: the list's top in the selected actor's group, its directory, the first harness", async () => {
     homeIs(home());
     tab({ draft: "half a thought" });
     await act(async () => {}); // (the apps read)
     expect(box().value).toBe("half a thought");
-    expect([chip("in"), chip("dir"), chip("on")]).toEqual(["demo", "~/demo", "Claude Code"]);
+    expect([chip("in"), chip("group"), chip("dir"), chip("on")]).toEqual([
+      "Top of the list",
+      "demo",
+      "~/demo",
+      "Claude Code",
+    ]);
     expect([...document.querySelectorAll(".nt-app")].map((b) => b.textContent)).toEqual([
       "DocWriter",
       "Notepad",
@@ -167,13 +173,8 @@ describe("a new tab's page", () => {
   it("starts an actor on Enter where its line says: filed in its folder, sent what was typed, shown in this tab", async () => {
     homeIs(home());
     tab();
-    act(() =>
-      useLauncher.setState({
-        place: { g: "demo", folder: 7 },
-        harness: "codex",
-      }),
-    ); // (picked from its chips)
-    expect(chip("in")).toBe("demo › fixes");
+    act(() => useLauncher.setState({ place: { folder: 7 }, harness: "codex" })); // (picked from its chips)
+    expect([chip("in"), chip("group")]).toEqual(["fixes", "demo"]); // (fixes': demo)
     fireEvent.change(box(), { target: { value: " Look at the parser " } });
     await enter();
     expect(order()).toEqual([
@@ -192,10 +193,10 @@ describe("a new tab's page", () => {
     expect(fake.made("agents.send")).toEqual([{ channel: NEW, text: "Look at the parser", group: "demo" }]);
     expect(box().value).toBe("");
     // the next new tab: where it started -- this browser's start pick, the page's -- on the home's default harness
-    expect(fake.made("layout.set_start")).toEqual([{ place: { g: "demo", folder: 7 } }]);
+    expect(fake.made("layout.set_start")).toEqual([{ place: { folder: 7 } }]);
     act(() => useLauncher.setState({ place: null, harness: null }));
     tab({ tab: "t2" });
-    expect([chip("in"), chip("on")]).toEqual(["demo › fixes", "Claude Code"]);
+    expect([chip("in"), chip("on")]).toEqual(["fixes", "Claude Code"]);
     // a start made since elsewhere (an agent, another browser): this browser's pick kept as it is
     const side = { ...home().gatherers[1] };
     side.agents = [
@@ -206,14 +207,14 @@ describe("a new tab's page", () => {
     ];
     homeIs(home({ gatherers: [home().gatherers[0], side] }));
     tab({ tab: "t3" });
-    expect([chip("in"), chip("on")]).toEqual(["demo › fixes", "Claude Code"]);
+    expect([chip("in"), chip("on")]).toEqual(["fixes", "Claude Code"]);
     // the place picked gone (its group): where the home started something last; a harness kept from before not read
-    tab({ tab: "t4", start: { place: { g: "gone", folder: null }, harness: "codex" } });
-    expect([chip("in"), chip("on")]).toEqual(["side", "Claude Code"]);
+    tab({ tab: "t4", start: { place: { folder: null, group: "gone" }, harness: "codex" } });
+    expect([chip("in"), chip("group"), chip("on")]).toEqual(["Top of the list", "side", "Claude Code"]);
     // the home's default harness Codex (Settings -> General's [start] harness, step 25): a new tab starts on it
     homeIs(home({ gatherers: [home().gatherers[0], side], start_harness: "codex" }));
     tab({ tab: "t5", start: { place: null, harness: null } });
-    expect([chip("in"), chip("on")]).toEqual(["side", "Codex"]);
+    expect([chip("group"), chip("on")]).toEqual(["side", "Codex"]);
   });
 
   it("keeps a place picked from its chip as this browser's pick; one an earlier Launcher kept moved to the page once", async () => {
@@ -221,9 +222,9 @@ describe("a new tab's page", () => {
     tab();
     await act(() => new Promise((r) => setTimeout(r, 5))); // (its box given the keyboard as the tab came: before)
     fireEvent.keyDown(document.querySelector('.nt-chip[data-pop="nt:in"]')!, { key: "Enter" });
-    const side = (await screen.findAllByRole("menuitem")).find((m) => m.textContent?.startsWith("side"))!;
-    fireEvent.click(side);
-    expect(fake.made("layout.set_start")).toEqual([{ place: { g: "side", folder: null } }]);
+    const fixes = (await screen.findAllByRole("menuitem")).find((m) => m.textContent?.startsWith("fixes"))!;
+    fireEvent.click(fixes);
+    expect(fake.made("layout.set_start")).toEqual([{ place: { folder: 7 } }]);
     // kept in its own storage by an earlier Launcher: moved into the page's pick where the page keeps none, then dropped
     stop();
     localStorage.setItem(
@@ -234,7 +235,7 @@ describe("a new tab's page", () => {
     tab({ tab: "t2", start: { place: null, harness: null } });
     expect(fake.made("layout.set_start").pop()).toEqual({ place: { g: "demo", folder: 7 } }); // (its harness not)
     expect(localStorage.getItem("launcher-start")).toBeNull();
-    expect([chip("in"), chip("on")]).toEqual(["demo › fixes", "Claude Code"]);
+    expect([chip("in"), chip("group"), chip("on")]).toEqual(["fixes", "demo", "Claude Code"]); // (read as step 35's)
   });
 
   it("says why nothing started, keeping what was typed: refused, no harness, no group", async () => {
@@ -254,9 +255,7 @@ describe("a new tab's page", () => {
     expect(document.querySelector(".nt-none")!.textContent).toBe("No harness here");
     homeIs(home({ gatherers: [] }));
     await enter();
-    expect(document.querySelector(".nt-err")!.textContent).toBe(
-      "Make a group first with the folder button at the top of the list.",
-    );
+    expect(document.querySelector(".nt-err")!.textContent).toBe("Make a group first in Manage groups.");
   });
 
   it("shows the actor started whatever comes of its first message: refused, said over the page once it is shown", async () => {
@@ -341,17 +340,17 @@ describe("a new tab's page", () => {
     expect(chip("dir")).toBe("~/demo/sub");
     homeIs(homeWith("a"));
     expect(chip("dir")).toBe("~/demo/sub");
-    act(() => useLauncher.setState({ place: { g: "side", folder: null }, cwd: null })); // (picked under In)
+    act(() => useLauncher.setState({ place: { folder: null, group: "side" }, cwd: null })); // (another place)
     expect(chip("dir")).toBe("~/side");
-    act(() => useLauncher.setState({ place: { g: "demo", folder: null }, cwd: null }));
+    act(() => useLauncher.setState({ place: { folder: null, group: "demo" }, cwd: null }));
     expect(chip("dir")).toBe("~/demo"); // another place, then this one again: taken anew
   });
 
   it("starts one on its own, on the home's one database: filed in no folder", async () => {
     homeIs(home({ merged: true }));
     tab();
-    act(() => useLauncher.setState({ place: { alone: true } }));
-    expect(chip("in")).toBe("On its own");
+    act(() => useLauncher.setState({ group: "self:" })); // (picked under Group)
+    expect([chip("in"), chip("group")]).toEqual(["Top of the list", "On its own"]);
     expect((document.querySelector(".nt-app") as HTMLButtonElement).disabled).toBe(true); // apps open in a group
     fireEvent.change(box(), { target: { value: "Something of its own" } });
     await enter();
@@ -365,7 +364,7 @@ describe("a new tab's page", () => {
     homeIs(home());
     tab();
     await act(async () => {});
-    act(() => useLauncher.setState({ place: { g: "demo", folder: 7 } }));
+    act(() => useLauncher.setState({ place: { folder: 7 } }));
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Notepad" })));
     expect(fake.made("apps.open")).toEqual([{ app: "notepad", group: "demo", folder: "~/demo" }]);
     expect(fake.made("tree.move")).toEqual([{ to: "folder:7", items: ["app:i9"], group: "demo" }]);
@@ -388,19 +387,27 @@ describe("a new tab's page", () => {
   it("follows the home's changes, and takes it whole again when they don't fit", async () => {
     homeIs(home());
     tab();
-    const titled = [
-      { kind: "home", id: [], set: { nodes: ["group:demo", "folder:7"] } },
+    act(() => useLauncher.setState({ place: { folder: 7 } }));
+    const renamed = [
       {
         kind: "node",
-        id: ["group:demo"],
-        put: { id: "group:demo", kind: "group", parent: null, name: "The demo", hidden: null, closed: null },
+        id: ["folder:7"],
+        put: {
+          id: "folder:7",
+          kind: "folder",
+          parent: null,
+          name: "Fixes 2",
+          hidden: null,
+          closed: null,
+          group: "demo",
+        },
       },
     ];
-    act(() => fake.push("home.watch", { v: 2, base: 1, changes: titled }));
-    expect(chip("in")).toBe("The demo");
+    act(() => fake.push("home.watch", { v: 2, base: 1, changes: renamed }));
+    expect(chip("in")).toBe("Fixes 2");
     const watches = fake.streams("home.watch").length;
     const was = fake.stream("home.watch");
-    act(() => was.push({ v: 9, base: 7, changes: titled })); // (not of the home it has)
+    act(() => was.push({ v: 9, base: 7, changes: renamed })); // (not of the home it has)
     expect(was.closed).toBe(true);
     await act(() => new Promise((r) => setTimeout(r, 0))); // (opened again at once: @galaxia/kit/home's followHome)
     expect(fake.streams("home.watch").length).toBe(watches + 1); // followed again, whole

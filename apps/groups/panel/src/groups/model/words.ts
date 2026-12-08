@@ -1,6 +1,7 @@
 // WHAT A MERGE SAYS before it is made (Manage groups' "Merge into…" asks it, ask.ts): the group removed, its actors and
 // apps joining the other and sharing context with its actors from their next call -- how many of them are working now
-// -- the apps that go with them, or close for the other group's own, and where its folder goes in the list; worked out
+// -- the apps that go with them, or close for the other group's own, its coordinator agent; nothing moves in the list
+// (step 35's untie: a group has no place in it); worked out
 // from the home and the server's plan (tree.regroup's `from_group`, with `plan`).
 import * as H from "./home";
 import type { Actor, Ctx, Gatherer } from "./types";
@@ -21,7 +22,7 @@ export interface PlanApp {
 }
 const WORKING = new Set(["Running", "Waiting for you", "Background"]); // groupOf's: working now
 export const mvCount = (n: number, one: string, many = one + "s"): string => `${n} ${n === 1 ? one : many}`;
-const title = (w: Words, g: Gatherer) => H.titleOf(w.ctx, g);
+const title = (_w: Words, g: Gatherer) => H.titleOf(g);
 
 /** The apps a move takes, said: "The app Browser goes with it." -- and one that closes for the group `to`'s own of its
  * app (`joins`): "Its Paper news closes because the lab group has its own. It will use that one." */
@@ -62,23 +63,22 @@ export function moveNames(from: Gatherer, channels: string[]): { shown: string[]
   const shown = moving.slice(0, 6);
   return { shown: shown.map(H.actorTitle), more: moving.length - shown.length };
 }
-/** The server's plan of a merge (tree.regroup's `from_group` with `plan`: groups.ts's mergePlan): the folder it makes in
- * `to`, named after the group, in `to`'s folder `into` (null: its top), and the apps that go. */
+/** The server's plan of a merge (tree.regroup's `from_group` with `plan`): the apps that go, and what becomes of the
+ * merged group's coordinator agent -- "joins", `to` having none: it becomes `to`'s; "closed", `to` having one (a group has
+ * one at most): it is closed; none, it has none. */
 export interface MergePlan {
-  folder: string;
-  into: number | null;
   apps: PlanApp[];
+  crew?: "joins" | "closed";
 }
 /** What "Merge into…" says of group `from` merged into `to` (`plan`): `from` removed, its actors and apps joining `to`,
- * sharing context with its actors from their next call, who of them rebuilds now; the apps; where its folder goes in
- * the list; its coordinator agent; its history kept. */
+ * sharing context with its actors from their next call, who of them rebuilds now; the apps; that nothing moves in the
+ * list; its coordinator agent; its history kept. */
 export function mergeIntoLines(w: Words, from: Gatherer, to: Gatherer, plan: MergePlan): string[] {
   const actors = from.agents.filter((a) => !H.isCoordinator(a)),
     n = actors.length,
     others = to.agents.filter((a) => !H.isCoordinator(a)).length;
   const apps = plan.apps.length;
   const joining = [...(n ? [mvCount(n, "actor")] : []), ...(apps ? [mvCount(apps, "app")] : [])].join(" and ");
-  const inside = plan.into === null ? null : H.folderById(w.ctx, to.name, plan.into);
   const one = n + apps === 1;
   const lines = [
     `${title(w, from)} will be removed.` +
@@ -103,11 +103,9 @@ export function mergeIntoLines(w: Words, from: Gatherer, to: Gatherer, plan: Mer
         .replace(/\{from\}/g, title(w, from))
         .replace(/\{to\}/g, title(w, to)),
     );
-  lines.push(
-    `In the list, ${title(w, from)} becomes a folder of ${title(w, to)}, named ${plan.folder}, with everything in it, ` +
-      `${inside ? `in ${inside.name}, where it was` : `at the top of ${title(w, to)}`}. Each actor stays where it is filed in it.`,
-  );
-  if (H.groupCrew(from)) lines.push("Its coordinator agent becomes the one over that folder.");
+  lines.push("Nothing moves in the list: each actor and app stays where it is filed.");
+  if (plan.crew === "joins") lines.push(`Its coordinator agent becomes ${title(w, to)}'s.`);
+  else if (plan.crew === "closed") lines.push(`Its coordinator agent is closed: ${title(w, to)}'s covers its actors.`);
   lines.push("Its actors' history stays as it is.");
   return lines;
 }

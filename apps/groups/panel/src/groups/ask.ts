@@ -1,11 +1,10 @@
 // WHAT MANAGE GROUPS DOES (step 35: the groups alone): a group merged into another ("Merge into…": askMergeInto), its
 // question saying first that the group goes, who joins whom and shares context from their next call, how many of them
-// are working now, the apps that go, where its folder goes in the list (model/words.ts), worked out with the server's
-// plan (tree.regroup's `from_group`, `plan`); then made, and followed by the page (the host's follow: its panes and
-// panels showing what moved shown in their new group, the list opened where it went). A new group, and a group's title,
+// are working now, the apps that go, that nothing moves in the list, its coordinator agent (model/words.ts), worked out
+// with the server's plan (tree.regroup's `from_group`, `plan`); then made, and followed by the page (the host's follow:
+// its panes and panels showing what moved shown in their new group). A new group, and a group's title,
 // named in place, made at once (tree.make, tree.rename): no one's context changes. Where an actor or a folder is filed,
 // and its group, are the list's ("Group…" there: tree.regroup, tree.set_group).
-import { listViews, type ListNode } from "@galaxia/ui/home/list";
 import { host, type Follow } from "./host";
 import { CTX } from "./ctx";
 import * as H from "./model/home";
@@ -73,9 +72,9 @@ async function followed(got: Done): Promise<void> {
 // ---------------------------------------------------------------- a group merged into another
 
 /** Group `from` merged into `to` ("Merge into…"): the plan asked, the question, then the merge (tree.regroup's
- * `from_group`) -- `from` gone, its actors and apps `to`'s, its folder a folder of `to`. The page shows where it went. */
+ * `from_group`) -- `from` gone, its actors and apps `to`'s, nothing moved in the list. The page follows what moved. */
 export async function askMergeInto(from: Gatherer, to: Gatherer): Promise<void> {
-  const title = `Merge ${H.titleOf(CTX, from)} into ${H.titleOf(CTX, to)}?`;
+  const title = `Merge ${H.titleOf(from)} into ${H.titleOf(to)}?`;
   askOpen("A group merged into another");
   askDraw({ title, note: "Working out what moves…" });
   let plan: W.MergePlan;
@@ -98,7 +97,7 @@ export async function askMergeInto(from: Gatherer, to: Gatherer): Promise<void> 
     goLabel: "Merge",
   };
   const go = goOf(shown, "Merging…", "Not merged", async () => {
-    type Merged = { folder: number; actors: string[]; apps?: string[]; joined?: Record<string, string> };
+    type Merged = { actors: string[]; apps?: string[]; joined?: Record<string, string> };
     const got = (await calls().tree.regroup(to.name, { from_group: from.name })) as { merged: Merged };
     const m = got.merged;
     return {
@@ -107,8 +106,7 @@ export async function askMergeInto(from: Gatherer, to: Gatherer): Promise<void> 
       actors: m.actors,
       apps: m.apps || [],
       joined: m.joined || {},
-      open: [...(plan.into === null ? [] : [plan.into]), m.folder],
-      said: `${H.titleOf(CTX, from)} is merged into ${H.titleOf(CTX, to)}`,
+      said: `${H.titleOf(from)} is merged into ${H.titleOf(to)}`,
     };
   });
   askDraw({ ...shown, go });
@@ -138,11 +136,11 @@ export function endNaming(keep: boolean): void {
   const text = tidyName(n.value);
   if (!text) return;
   const renamed = n.rename ? named(n.rename) : null;
-  const others = CTX.home.gatherers.filter((g) => !g.alone && g !== renamed).map((g) => H.titleOf(CTX, g));
+  const others = CTX.home.gatherers.filter((g) => !g.alone && g !== renamed).map((g) => H.titleOf(g));
   const refused = nameRefused(text, others);
   if (refused) return host().say(refused);
   if (renamed) {
-    if (text === H.titleOf(CTX, renamed)) return;
+    if (text === H.titleOf(renamed)) return;
     void now(async () => {
       await calls().tree.rename(`group:${renamed.name}`, text === renamed.name ? "" : text);
       return { said: "" };
@@ -150,8 +148,7 @@ export function endNaming(keep: boolean): void {
     return;
   }
   void now(async () => {
-    const got = (await calls().tree.make(text, { kind: "group" })) as { made: string; nodes: ListNode[] };
-    const made = got.made.slice("group:".length);
-    return { said: `Made the group ${listViews({ nodes: got.nodes }).titles[made] || made}` };
+    await calls().tree.make(text, { kind: "group" });
+    return { said: `Made the group ${text}` };
   }, "Not made");
 }

@@ -131,7 +131,7 @@ export function TaskCard({ host, g, t, edit }: { host: CardHost; g: Gatherer; t:
         <TaskFaces host={host} g={g} t={t} />
         <div className="tx">
           <div className="c-nm">{taskName(ctx, g, t)}</div>
-          <div className="c-sub">{`${titleOf(ctx, g)} · ${what || "nothing"}`}</div>
+          <div className="c-sub">{`${titleOf(g)} · ${what || "nothing"}`}</div>
         </div>
       </div>
       {host.snapshot ? null : (
@@ -145,7 +145,7 @@ export function TaskCard({ host, g, t, edit }: { host: CardHost; g: Gatherer; t:
           />
         </div>
       )}
-      {!host.snapshot && edit ? <EditBox host={host} e={edit} gname={g.name} /> : null}
+      {!host.snapshot && edit ? <EditBox host={host} e={edit} /> : null}
       <div className="c-tree">
         {all.map((a) => {
           const [cls, label] = statusOf(ctx, a),
@@ -232,7 +232,7 @@ export function placedOn(o: AppItem): string | null {
 
 export function AppCard({ host, g, o, edit }: { host: CardHost; g: Gatherer; o: AppItem; edit: CardEdit | null }) {
   const { ctx } = host;
-  const t = appTaskOf(ctx, g.name, o.id);
+  const t = appTaskOf(ctx, o.id);
   const notices = appNotices(ctx, g.name, o.id);
   return (
     <>
@@ -241,7 +241,7 @@ export function AppCard({ host, g, o, edit }: { host: CardHost; g: Gatherer; o: 
         <div className="tx">
           <div className="c-nm">{appShown(o)}</div>
           <div className="c-sub">
-            {[titleOf(ctx, g), o.app.label, o.name ? o.title : null, placedOn(o), o.folder].filter(Boolean).join(" · ")}
+            {[titleOf(g), o.app.label, o.name ? o.title : null, placedOn(o), o.folder].filter(Boolean).join(" · ")}
           </div>
         </div>
       </div>
@@ -264,7 +264,7 @@ export function AppCard({ host, g, o, edit }: { host: CardHost; g: Gatherer; o: 
           />
         </div>
       )}
-      {!host.snapshot && edit ? <EditBox host={host} e={edit} gname={g.name} /> : null}
+      {!host.snapshot && edit ? <EditBox host={host} e={edit} /> : null}
       {notices.length ? <Notices host={host} g={g} o={o} /> : <div className="c-st">No notifications</div>}
       <TabLine host={host} k={key(g.name, t === null ? appItem(o.id) : taskId(t))} />
       <div className="c-hint">Drag it onto an actor or task to add it there · double-click its name to rename it</div>
