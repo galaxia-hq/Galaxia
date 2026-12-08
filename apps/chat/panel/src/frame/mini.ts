@@ -160,13 +160,28 @@ function miniMe(p: Pane, info: PageActor | null, rest: { row_id?: number | null 
   );
 }
 
-/** The small form's height, told the page as it changes (ui.compact_height): the strip's, as it is drawn. */
+/** The small form's height, told the page as it changes (ui.compact_height): the strip's, as it is drawn -- the frame
+ * resized, and the strip itself grown or shrunk in a frame as it was (the box's lines typed, what the agent asks over
+ * the box, the line under it): told only as the frame changed, the page kept the frame as tall as before, and the strip,
+ * at its foot, lost its top past the frame's edge. */
 let toldHeight = 0;
+let watch: ResizeObserver | null = null,
+  watched: Element | null = null;
+// the strip, watched for its size from now (the one the card draws now: the same node from draw to draw)
+function strip(): HTMLElement | null {
+  const s = document.querySelector<HTMLElement>("#main > .chat.mini");
+  if (s && watch && s !== watched) {
+    if (watched) watch.unobserve(watched);
+    watch.observe(s);
+    watched = s;
+  }
+  return s;
+}
 export function tellHeight(): void {
   if (frameState.mode !== "compact") return;
-  const strip = document.querySelector<HTMLElement>("#main > .chat.mini");
-  if (!strip) return;
-  const h = Math.ceil(strip.getBoundingClientRect().height);
+  const s = strip();
+  if (!s) return;
+  const h = Math.ceil(s.getBoundingClientRect().height);
   if (!h || h === toldHeight) return;
   toldHeight = h;
   void galaxia.ui.compactHeight(h).catch(() => {});
@@ -178,7 +193,7 @@ export function start(): void {
   window.addEventListener("storage", (ev) => {
     if (ev.key === MINI_SPLIT_KEY || ev.key === null) setMiniSplit(keptMiniSplit());
   });
-  const watch = new ResizeObserver(() => tellHeight());
+  watch = new ResizeObserver(() => tellHeight());
   const main = document.getElementById("main");
   if (main) watch.observe(main);
 }

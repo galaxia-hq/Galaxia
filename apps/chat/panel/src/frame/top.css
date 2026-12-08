@@ -123,8 +123,12 @@ main:has(> .chat.mini) {
 .chat.mini > :is(.composer, .readonly) {
   padding-left: 10px;
 } /* off the edge */
+/* what the agent asks, over a minimized pane's box: no taller than leaves the strip within the most the page gives a
+   small form (240px: the page's COMPACT.most, compositor features/apps/host.ts) -- the box's row (55px) and the note's
+   margins taken from it, a few px kept; its body scrolls */
 .chat.mini .asking-note {
-  max-height: 360px;
+  max-height: 168px;
+  margin: 6px 16px;
 }
 .mini-x {
   display: inline-flex;
