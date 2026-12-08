@@ -49,7 +49,7 @@ test("shows the agent's commands among its messages, and folds or shows every tu
   await openActor(page, CLAUDE);
   const main = chat(page).locator("#main"),
     pane = chat(page).locator("#pane-here");
-  // in the pane's head, left of the view's switch, at all times: none over the conversation
+  // in the pane's head, left of the view's switch: none over the conversation
   const tools = chat(page).locator("#controls .fl-tools");
   await expect(tools).toBeVisible();
   await expect(main.locator(".fl-tools")).toHaveCount(0);
@@ -68,11 +68,11 @@ test("shows the agent's commands among its messages, and folds or shows every tu
   await expect(main.locator(".fl-step")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(tools.locator(".fl-kinds-pop")).toHaveCount(0);
-  // Collapse all and Expand all beside the switches: shown while the pointer is on the head
+  // the switches, and Collapse all and Expand all beside them: shown while the pointer is on the head
   await page.mouse.move(900, 600); // (on the conversation)
-  await expect(tools.locator(".fl-alls")).toHaveCSS("opacity", "0");
+  await expect(tools.locator(".fl-shown-at")).toHaveCSS("opacity", "0");
   await chat(page).locator("#pane-here > .pane-top").hover();
-  await expect(tools.locator(".fl-alls")).toHaveCSS("opacity", "1");
+  await expect(tools.locator(".fl-shown-at")).toHaveCSS("opacity", "1");
   await tools.getByRole("button", { name: "Expand all" }).click();
   await expect(main.locator(".fl-turn.folded")).toHaveCount(0);
   await tools.getByRole("button", { name: "Collapse all" }).click();

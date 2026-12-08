@@ -3,10 +3,10 @@
 // with kinds a list of them opened by the caret beside it, its box ticked while every kind shows, partly while some do,
 // not while none does -- the messages to and from other agents, the notices of apps and watches -- each a box ticked or
 // not (shown.ts), in the page's own greys; and, beside them, every turn folded or shown whole at once ("Collapse all",
-// "Expand all": store.ts), two icons shown while the pointer is on the bar.
-// In the pane's head, left of the switch between the views (Controls.tsx's ChatTools), shown at all times; with a panel
-// open above the panes, the head hidden, a row on top of the conversation instead, the head's own controls at its other
-// end as small icons (`acts`: PaneActs.tsx), its room the chat's.
+// "Expand all": store.ts), two icons. All of them shown while the pointer is on the bar (or a key on one of them).
+// In the pane's head, left of the switch between the views (Controls.tsx's ChatTools); with a panel open above the
+// panes, the head hidden, a row on top of the conversation instead, the head's own controls at its other end as small
+// icons (`acts`: PaneActs.tsx), its room the chat's.
 // The switches on one line, never two: where they don't fit (the room left beside the view's switch or the head's icons,
 // a narrow pane), folded into one button, "Show" and the marks of those on, that opens them as a list (ShownMenu; the CSS
 // picks which shows, by the room the switches and the two icons have: container "shown").
@@ -99,7 +99,7 @@ export function Tools({ actor, acts = null }: { actor: string; acts?: ReactNode 
           })}
         </span>
         <ShownMenu />
-        {/* every turn folded, or shown whole: two icons beside the switches, shown on the bar's hover */}
+        {/* every turn folded, or shown whole: two icons beside the switches */}
         <span className="fl-alls">
           <button
             type="button"

@@ -188,7 +188,7 @@ describe("what a turn shows", () => {
   it("draws the switches as boxes in the pane's head, Commands' kinds in a list under its caret", () => {
     const { page, host } = testPage(turns(2));
     const node = page.draw();
-    // in the pane's head, at all times: the conversation draws no bar of its own
+    // in the pane's head: the conversation draws no bar of its own
     expect(node.closest(".pane")!.querySelector(".fl-tools")).toBeNull();
     const bar = page.bar();
     expect(bar.className).toBe("fl-tools in-head");

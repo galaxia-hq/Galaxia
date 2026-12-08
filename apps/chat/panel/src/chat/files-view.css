@@ -698,8 +698,8 @@ svg.stage.arriving { transform-origin: 30% 90%; animation: w-arrive .55s cubic-b
 /* the bar of what each turn shows (Tools.tsx): the switches, then "Collapse all" and "Expand all" -- in the pane's head (in
    .chat-tools: Controls.tsx), left of the view's switch, taking the room there; split, on a line of its own under the
    head's (frame/panes.css). With a panel open above the panes, the head hidden: on top of the conversation (.with-acts),
-   the head's icons at its other end (PaneActs). Shown at all times; over the conversation (z-index), its lists too --
-   under the switches' container, .fl-shown-at, the stacking of its own. */
+   the head's icons at its other end (PaneActs). Over the conversation (z-index), its lists too -- under the switches'
+   container, .fl-shown-at, the stacking of its own. */
 :is(.files, .chat-tools) .fl-tools { flex: none; display: flex; align-items: center; gap: 4px 10px; min-width: 0;
   position: relative; z-index: 5; font-size: var(--fs-meta); container: tools / inline-size; }
 .files .fl-tools.with-acts { padding: 4px 8px 4px 10px; border-bottom: 1px solid var(--grid); }
@@ -709,6 +709,13 @@ svg.stage.arriving { transform-origin: 30% 90%; animation: w-arrive .55s cubic-b
 /* the switches on one line, or, where they don't fit, folded into one button that lists them (.fl-shown-menu) -- by the
    room they and Collapse/Expand all have (container "shown": the bar's but what the head's icons take) */
 :is(.files, .chat-tools) .fl-shown-at { flex: 1 1 0; min-width: 0; display: flex; align-items: center; container: shown / inline-size; }
+/* all of them shown while the pointer is on the bar -- the pane's head, or the row in its place -- or a key is on one of
+   them, or one of their lists is open; their room kept meanwhile (a screen with no pointer to hover: shown) */
+:is(.files, .chat-tools) .fl-shown-at { opacity: 0; transition: opacity .15s ease .1s; }
+:is(.pane-top, .fl-tools.with-acts):hover .fl-shown-at, :is(.files, .chat-tools) .fl-shown-at:has(:focus-visible, .fl-pop) {
+  opacity: 1; transition-delay: 0s; }
+@media (hover: none) { :is(.files, .chat-tools) .fl-shown-at { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { :is(.files, .chat-tools) .fl-shown-at { transition: none; } }
 :is(.files, .chat-tools) .fl-shown { display: inline-flex; align-items: center; flex-wrap: nowrap; gap: 2px 4px; min-width: 0; }
 :is(.files, .chat-tools) .fl-shown-menu { display: none; position: relative; }
 /* (the switches and the two icons on one line: 51.8em, their words at the bar's size) */
@@ -748,16 +755,11 @@ svg.stage.arriving { transform-origin: 30% 90%; animation: w-arrive .55s cubic-b
 :is(.files, .chat-tools) .fl-kind { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 5px; color: var(--ink); cursor: pointer; }
 :is(.files, .chat-tools) .fl-kind:hover { background: var(--wash); }
 :is(.files, .chat-tools) .fl-kind input { margin: 0; cursor: pointer; }
-/* beside the switches (or the "Show" button), Collapse all and Expand all: two icons, shown while the pointer is on the
-   bar -- the pane's head, or the row in its place -- or a key is on one of them; their room kept meanwhile */
-:is(.files, .chat-tools) .fl-alls { flex: none; display: inline-flex; align-items: center; gap: 2px; margin-left: 4px;
-  opacity: 0; transition: opacity .15s ease .1s; }
-:is(.pane-top, .fl-tools.with-acts):hover .fl-alls, :is(.files, .chat-tools) .fl-alls:has(:focus-visible) { opacity: 1;
-  transition-delay: 0s; }
+/* beside the switches (or the "Show" button), Collapse all and Expand all: two icons */
+:is(.files, .chat-tools) .fl-alls { flex: none; display: inline-flex; align-items: center; gap: 2px; margin-left: 4px; }
 :is(.files, .chat-tools) .fl-all { display: inline-grid; place-items: center; width: 24px; height: 24px; margin: 0; padding: 0;
   color: var(--muted); background: none; border: 0; border-radius: 6px; cursor: pointer; }
 :is(.files, .chat-tools) .fl-all:hover, :is(.files, .chat-tools) .fl-all:focus-visible { background: var(--wash); color: var(--ink); }
-@media (prefers-reduced-motion: reduce) { :is(.files, .chat-tools) .fl-alls { transition: none; } }
 /* a turn whose message is left out (another agent's, a notice) and shows nothing else: a line's room, as one */
 .files .fl-acts { flex: none; display: flex; align-items: center; gap: 2px; padding-left: 8px; border-left: 1px solid var(--grid); }
 .files .fl-act { display: inline-flex; align-items: center; justify-content: center; width: var(--ib); height: var(--ib); padding: 0;
