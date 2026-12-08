@@ -16,6 +16,9 @@ const filesOf = async (t: Locator) => {
   await t.locator(".fl-head").hover();
   await t.locator(".fl-head .fl-files-btn").click();
 };
+/** Two frames drawn in `n`'s frame: what follows a change of size (follow.ts, as the frame is drawn) done. */
+const frames = (n: Locator) =>
+  n.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
 /** A folded turn opened: by its files button, the files closed again by the panel's own. */
 const openTurn = async (page: Page, t: Locator) => {
   await filesOf(t);
@@ -140,13 +143,22 @@ test("shows a turn's earlier messages behind its +, and folds them again by its 
   await pull(page);
   await expect(chat(page).locator("#main .fl-earlier")).toHaveText("6 earlier turns · scroll up for more");
   const t = turn(page, 7);
-  await openTurn(page, t);
+  // opened by its files button: held by its message alone (step 36), read, and drawn under its message where it was --
+  // not the conversation's end followed as it grows (it fitted its box), the message moved up from under the pointer
+  const y = (await t.boundingBox())!.y;
+  await filesOf(t);
   const more = t.locator("button.fl-more");
   await expect(more).toHaveText("+2 earlier messages");
+  await frames(t);
+  expect((await t.boundingBox())!.y).toBeCloseTo(y, 0);
+  await chat(page).locator("#main .fl-side .fl-h .fold").click(); // the files closed
   await expect(more).toHaveAttribute("aria-expanded", "false");
   await expect(t.locator(".fl-minor > details.fl-reply")).toHaveCount(2);
+  const at = (await more.boundingBox())!.y;
   await more.click();
   await expect(more).toHaveText("−2 earlier messages");
+  await frames(t);
+  expect((await more.boundingBox())!.y).toBeCloseTo(at, 0); // the − where the + was, under the pointer
   await expect(t.locator(".fl-minor > details.fl-reply")).toHaveCount(4);
   await expect(t.locator("#fl-r-7-0 > summary .first")).toHaveText("watching");
   await expect(chat(page).locator("#main")).toHaveScreenshot("turns-more.png", { mask: masks(page) });

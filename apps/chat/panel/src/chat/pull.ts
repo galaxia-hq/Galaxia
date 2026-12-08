@@ -4,7 +4,7 @@
 // react-virtuoso, the turns put before its first (Turns.tsx's firstItemIndex).
 import { flushSync } from "react-dom";
 import { fetchEarlier, isBare, missing, readTurn } from "./earlier";
-import { placed, toTurnIn } from "./follow";
+import { placeAt, placed, placeOf, toTurnIn, type Place } from "./follow";
 import { TURNS_MORE, TURNS_SHOWN, foldsOf, shownOf } from "./store";
 import type { ChatFeed } from "./types";
 import { turnsOf } from "./view";
@@ -24,16 +24,24 @@ const keyOf = (talk: Element): string | null => {
 };
 const turnIn = (talk: HTMLElement | null, n: number) => talk?.querySelector<HTMLElement>(`#fl-turn-${n}`) ?? null;
 const top = (n: Element) => n.getBoundingClientRect().top;
+/** Whether turn `n` is drawn while it is read (Turn.tsx's `held`). */
+const reading = (key: string, n: number) => !!turnIn(talkNow(key), n)?.querySelector(".fl-reading");
 
 /**
  * A turn's files and commands, or its replies, shown or folded from its message (`change`: drawn at once, or -- a turn's
  * files loaded first -- once the page draws them): that message kept where it was on the screen -- not the turn picked
- * brought into view, as a new pick is (Turns's effect, by the store's `shown`).
+ * brought into view, as a new pick is (Turns's effect, by the store's `shown`). A turn held by its message alone (step
+ * 36) is read once shown, and grows as it comes: its message held where it is till then (`hold`) -- the conversation's
+ * end not followed meanwhile, as it would be where the turn's "Loading this turn…" still left it at its end, the message
+ * moved up from under the reader by what the turn did, and kept there as its + opened.
  */
 export async function keepTurn(key: string, n: number, change: () => unknown): Promise<void> {
   const talk = talkNow(key);
   const turn = turnIn(talk, n),
     y = talk && turn ? top(turn) - top(talk) : null;
+  const was = drawn.get(key);
+  const hold: Place | null = talk && y !== null && was && isBare(turnsOf(was)[n]) ? { end: false, turn: n, y } : null;
+  if (talk && hold) placeAt(talk, hold);
   let changed: unknown;
   flushSync(() => {
     changed = change();
@@ -41,6 +49,14 @@ export async function keepTurn(key: string, n: number, change: () => unknown): P
   await changed;
   const feed = drawn.get(key);
   if (feed?.data) foldsOf(key).getState().setShown(shownOf(feed.key, feed.picked));
+  if (hold) {
+    // shown, it is read (Turn.tsx's effect: the same read), then drawn whole; the reader's place theirs, if they moved it
+    if (reading(key, n)) {
+      await readTurn(key, n);
+      await until(() => (reading(key, n) ? null : true));
+    }
+    if (placeOf(key) !== hold) return;
+  }
   const now = talkNow(key),
     again = turnIn(now, n);
   if (y !== null && now && again) now.scrollTop += top(again) - top(now) - y;
