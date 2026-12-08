@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { after, describe, it } from "node:test";
-import { EXEC, EXEC_CALL, EXEC_ENDED } from "../src/agents/exec.ts";
+import { DESCRIBED, EXEC, EXEC_CALL, EXEC_ENDED, Programs, type Caller, type ProgramTool } from "../src/agents/exec.ts";
 import { Sandboxes } from "../src/agents/sandbox.ts";
 import { AgentTools } from "../src/agents/tools.ts";
 import { AG_TOOL_NAMES, CLI, PROGRAMS, PYTHON, SAY } from "../src/agents/told.ts";
@@ -134,6 +134,87 @@ describe("tools.ts: galaxia_exec, part of routing", () => {
       recs.length = 0;
       await g.call(ROWS, "c2", EXEC, { code: "import galaxia\ngalaxia.say('hi')" });
       assert.deepEqual([...new Set(recs.map((r) => r.channel))], ["c2"]);
+    },
+  );
+});
+
+describe("exec.ts: a command's description, the user's, never the executor's", () => {
+  const its = (name: string, properties: Record<string, object> = {}) => ({
+    name,
+    description: `${name}.`,
+    input_schema: { type: "object", required: ["command"], properties: { command: { type: "string" }, ...properties } },
+  });
+
+  it("is given the executor's run alone, last among its arguments, the platform's", async () => {
+    const executor = app("executor", { executor: true, tools: [its("run", { cwd: { type: "string" } }), its("read")] });
+    const { p } = parts({ rows: ROWS, apps: [executor] });
+    const g = new AgentTools({ ...p, jobs });
+    const machine = (await g.programTools(ROWS[0])).filter((t) => t.kind === "machine");
+    const run = machine.find((t) => t.tool === "run") as ProgramTool;
+    assert.deepEqual(Object.keys(run.inputSchema.properties ?? {}), ["command", "cwd", DESCRIBED]);
+    assert.equal(run.described, true);
+    assert.deepEqual(run.inputSchema.required, ["command"]); // (not required: as Bash's)
+    const read = machine.find((t) => t.tool === "read") as ProgramTool;
+    assert.ok(!(DESCRIBED in (read.inputSchema.properties ?? {})) && !read.described);
+  });
+
+  it(
+    "never changes what runs: the executor's arguments the same with it, without it, empty or long; its record keeps it",
+    { skip },
+    async () => {
+      const run: ProgramTool = {
+        name: "executor_run",
+        description: "run.",
+        inputSchema: {
+          type: "object",
+          required: ["command"],
+          properties: { command: { type: "string" }, cwd: { type: "string" }, [DESCRIBED]: { type: "string" } },
+        },
+        kind: "machine",
+        tool: "run",
+        described: true,
+      };
+      // an app's own argument of that name is its own: sent as given
+      const note: ProgramTool = {
+        name: "notes_add",
+        description: "add.",
+        inputSchema: { type: "object", properties: { description: { type: "string" } } },
+        kind: "app",
+        app: "notes",
+        tool: "add",
+      };
+      const sent: [string, Record<string, unknown>][] = [];
+      const call: Caller = async (name, args) => {
+        sent.push([name, args]);
+        return { content: [{ type: "text", text: JSON.stringify({ output: "ok\n", code: 0 }) }], isError: false };
+      };
+      const recs: Record<string, unknown>[] = [];
+      const recorder = {
+        record: (_k: string, payload: Record<string, unknown>) => void recs.push(payload),
+        flush: async () => {},
+      };
+      const code = [
+        "galaxia.machine.run('echo hi', cwd='/w')",
+        "galaxia.machine.run('echo hi', cwd='/w', description='Say hello')",
+        "galaxia.machine.run('echo hi', cwd='/w', description='')",
+        "galaxia.machine.run('echo hi', cwd='/w', description='x' * 5000)",
+        "galaxia.app('notes').add(description='its own')",
+      ].join("\n");
+      const got = await new Programs({ jobs }).run("c1", { code }, [run, note], call, undefined, recorder);
+      assert.equal(got.isError, false, JSON.stringify(got));
+      const runs = sent.filter(([name]) => name === "executor_run").map(([, args]) => args);
+      assert.equal(runs.length, 4);
+      const without = (a: Record<string, unknown>) => JSON.stringify({ ...a, call: null });
+      for (const a of runs) {
+        assert.ok(!(DESCRIBED in a), JSON.stringify(a));
+        assert.equal(without(a), without(runs[0])); // (the same bytes, but each call's own id)
+        assert.ok(typeof a.call === "string" && a.call.endsWith(":" + (runs.indexOf(a) + 1)));
+      }
+      assert.deepEqual(sent.find(([name]) => name === "notes_add")?.[1], { description: "its own" });
+      const inputs = recs
+        .filter((r) => r.tool === "executor_run")
+        .map((r) => (r.input as Record<string, unknown>)[DESCRIBED]);
+      assert.deepEqual(inputs, [undefined, "Say hello", "", "x".repeat(5000)]); // (the record keeps what the program gave)
     },
   );
 });

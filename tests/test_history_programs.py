@@ -117,6 +117,33 @@ class ProgramsTest(unittest.TestCase):
         self.assertEqual([(c["text"], c["files"]) for c in got["commands"]],
                          [("grep -c TODO a.py", ["/w/a.py"]), ("notes_add", [])])
 
+    def test_a_command_s_description_is_its_line_as_bash_s_is_in_a_program_and_in_a_codex_script_s(self):
+        # galaxia.machine.run(..., description=...): the user's (exec.ts's DESCRIBED), kept in its record's input, never
+        # the executor's: its view's description and Chat's line for it, as Bash's -- a Claude Code program's and one a
+        # Codex script runs (events.py's _programs_in) alike; a command given none, or an empty one, its own line
+        described = {**grep(), "input": {"command": "grep -c TODO a.py", "description": "Count the TODOs"}}
+        empty = {**grep(), "input": {"command": "grep -c TODO a.py", "description": "  "}}
+        self.add(("model_call", {"kind": "turn", "harness": "claude"}), files_test.asked("count the TODOs"),
+                 files_test.call("x1", EXEC, {"code": CODE}),
+                 *run_records("r1", CODE, [described, empty, notes()]),
+                 files_test.result("x1", "2\n"), files_test.said("Two."), channel="p10")
+        inner = self.result_part("p10", "x1")["files"]["inner"]
+        self.assertEqual(inner[0]["view"]["description"], "Count the TODOs")
+        self.assertNotIn("description", inner[1]["view"])
+        got = chat_backend.files("g", "p10", cwd="/w")["commands"]
+        self.assertEqual([c["text"] for c in got], ["Count the TODOs", "grep -c TODO a.py", "notes_add"])
+        source = f"const r = await tools.mcp__ag_apps__galaxia_exec({{code: {json.dumps(CODE)}}});\ntext(r);\n"
+        printed = json.dumps({"content": [{"type": "text", "text": "2\n"}], "isError": False})
+        self.add(("model_call", {"kind": "turn", "harness": "codex"}), files_test.asked("count the TODOs"),
+                 *run_records("r2", CODE, [described, notes()]),
+                 ("tool_call", {"type": "custom_tool_call", "call_id": "x2", "name": "exec", "input": source}),
+                 ("tool_output", {"type": "custom_tool_call_output", "call_id": "x2", "output": [
+                     {"type": "input_text", "text": "Script completed\nWall time 0.4 seconds\nOutput:\n"},
+                     {"type": "input_text", "text": printed}]}),
+                 files_test.said("Two."), channel="p11")
+        got = chat_backend.files("g", "p11", cwd="/w")["commands"]
+        self.assertEqual([c["text"] for c in got], ["Count the TODOs", "notes_add"])
+
     def test_a_cut_output_is_not_its_call_s_whole(self):
         cut = {**grep(), "output": '{"output": "2\\n' + "x" * 10 + '\n... [9000 characters cut] ...'}
         self.assertEqual(programs.cut(cut), True)

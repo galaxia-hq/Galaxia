@@ -189,7 +189,9 @@ export const AG_TOOLS: readonly ListedTool[] = [
       "galaxia.tools() lists every tool's name, help(galaxia.app(\"<app>\")) an app's, and help() of one what it " +
       "takes. Each call is checked as your own; a refused or failed one raises galaxia.ToolError. A result is the " +
       "tool's text, parsed where it is JSON. To keep something for a later run, write it to your machine with " +
-      "galaxia.machine.write. galaxia.show(path) shows you an image (PNG, JPEG, GIF, WebP) on your machine: it " +
+      "galaxia.machine.write. Give each galaxia.machine.run a description= for the user, a few words in the active " +
+      "voice ('Run the tests'): Chat shows it as the command's line. " +
+      "galaxia.show(path) shows you an image (PNG, JPEG, GIF, WebP) on your machine: it " +
       "comes back with what the program printed. galaxia.say(text, type) is chat_say: the user sees its message in " +
       "Chat when the program ends, beside the program's calls -- don't repeat it yourself.",
   },

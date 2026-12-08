@@ -355,7 +355,9 @@ def told_of_tools(h: harnesses.Harness, servers: List[str]) -> str:
 #: apply_patch).
 MACHINE_TOLD = ("Your harness's own tools for commands and files are turned off here, and any of them still in your "
                 "tool list is refused: reach your machine through {exec} alone. In its program, "
-                "galaxia.machine.run(command) runs a command, .read(path), .write(path, content), "
+                "galaxia.machine.run(command, description=...) runs a command -- its description, a few words for "
+                "the user ('Run the tests'), is its line in Chat, as a shell command's was -- .read(path), "
+                ".write(path, content), "
                 ".replace(path, old, new) and .grep(pattern, path) read, write, edit and search files, and "
                 "galaxia.show(path) shows you an image. Read what you need in one program, then edit and test in the "
                 "next.")

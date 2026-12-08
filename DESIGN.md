@@ -12978,6 +12978,23 @@ Each way an agent is started (a scratch home on this commit, `machine_tools = "g
 | the agent service's `start` alone | none | its own Bash | its own exec_command |
 | a client's run | on its client (`openOwn`) | not seen live here | not seen live here |
 
+**A command's description** (2026-12-07, the user's choice: one per command, as Bash's, over one per program or both).
+With `galaxia_exec` alone, Chat listed a program's commands by their raw lines. A program's `galaxia.machine.run` takes
+`description=` -- a few words for the user, in the active voice ("Run the tests") -- the platform's own argument
+(exec.ts's DESCRIBED), added last to the executor's `run` as a program is given it (tools.ts's `programTools`; marked
+`described`), so no position moves; not required, as Bash's is not. It is taken off before the call goes to the
+executor (exec.ts's `machineArgs`: with it, without it, empty or long, the executor's arguments are the same bytes) and
+kept in the exec_call record's input; programs.py's `view` puts it on the command's view, and calls.py's `label` -- which
+prefers a call's description -- makes it the command's line in Chat, a Claude Code program's and one a Codex script
+runs alike; one given none, or only spaces, keeps its command line. An app tool's own argument of that name is its own,
+sent as given. The tool's description and MACHINE_TOLD ask for one. Tests: exec_routing.test.ts (run alone given it,
+last; the executor's arguments the same bytes four ways; the record keeping each; an app's own `description` sent),
+test_history_programs (the line, in both paths; none and blank keep the command). Gateway conformance re-recorded (the
+description). Live (a scratch home, the bugfix task, Chat seen in headless Chromium): Claude Code's programs gave each
+command one -- Chat's rows "List project files", "Run the tests", "Run the tests and show the diff", its reads and edits
+their own lines -- and Codex's, from its scripts, "Inspect inventory and tests", "Run requested unittest suite"; both
+passed.
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --

@@ -31,7 +31,9 @@
 //                 it came back (n: its place among the program's calls, from 1). A machine call is made with `call`
 //                 `<run>:<n>` in its arguments (CALL_ID; any the program gave overridden, its input recorded as the
 //                 program gave it): the id its executor's records of it (file_touched, executor.ran) and the history's
-//                 row of it (knowledge/history/programs.py) share, so each is paired with its call
+//                 row of it (knowledge/history/programs.py) share, so each is paired with its call; and without the
+//                 `description` the platform gave its tool (DESCRIBED: a command's, for the user), which its input
+//                 keeps
 //     exec_ended  {run, code_sha256, ok, exit, took, calls}: the run, once it ended -- written, and flushed, before its
 //                 answer goes back: the history reader pairs a galaxia_exec call with the latest run of its code
 //                 before its result (knowledge/history/programs.py), so the run is there when the result is
@@ -121,6 +123,39 @@ export interface ProgramTool extends ListedTool {
   kind: "app" | "machine" | "agent" | "platform";
   app?: string;
   tool?: string;
+  /** Its `description` argument the platform's own (DESCRIBED: a command's, for the user), never the tool's: taken
+   * off before the call is made (`machineArgs`). */
+  described?: boolean;
+}
+
+/** The argument a program gives a command for the user (DESCRIBED_ARG: Bash's `description`, the user's choice
+ * 2026-12-07) -- what Chat shows as its line (knowledge/history/programs.py's `view`, calls.py's `label`); the
+ * platform's, added to the executor's `run` as a program is given it (`described`), recorded in the exec_call's input
+ * and never sent to the executor. */
+export const DESCRIBED = "description";
+const DESCRIBED_ARG = {
+  type: "string",
+  description:
+    "What the command does, in a few words for the user, in the active voice ('Run the tests'): Chat shows it as " +
+    "the command's line. Never sent to the executor.",
+};
+
+/** `schema` with DESCRIBED among its properties, last (a program's positions of the rest unchanged). */
+export function described(schema: unknown): ListedTool["inputSchema"] {
+  const s = (schema && typeof schema === "object" ? schema : { type: "object" }) as Record<string, unknown>;
+  const properties = (s.properties && typeof s.properties === "object" ? s.properties : {}) as Record<string, unknown>;
+  const out = { type: "object", ...s, properties: { ...properties, [DESCRIBED]: DESCRIBED_ARG } };
+  return out as unknown as ListedTool["inputSchema"];
+}
+
+/** The arguments a machine call is made with: the program's, its DESCRIBED taken off where the platform gave the tool
+ * it (`described`: the user's, never the executor's -- with it or without, the same arguments), and `call` its
+ * CALL_ID. */
+function machineArgs(given: Record<string, unknown>, tool: ProgramTool, id: string): Record<string, unknown> {
+  const out = { ...given };
+  if (tool.described) delete out[DESCRIBED];
+  out.call = id;
+  return out;
 }
 
 /** A call a program makes, made as its agent's (tools.ts's `call`). */
@@ -346,7 +381,8 @@ export class Programs {
       if (inFlight >= limits.inFlight)
         return refused(`${tool}: a program may have ${limits.inFlight} calls in flight at most`);
       inFlight += 1;
-      call(tool, listed.get(tool)?.kind === "machine" ? { ...given, call: CALL_ID(run, n) } : given, calls.signal)
+      const its = listed.get(tool);
+      call(tool, its?.kind === "machine" ? machineArgs(given, its, CALL_ID(run, n)) : given, calls.signal)
         .then((result) => {
           recorded(n, tool, given, !result.isError, resultText(result), since);
           send({ id, result });

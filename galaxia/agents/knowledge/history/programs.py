@@ -101,14 +101,17 @@ def _place(call: Dict[str, Any]) -> int:
 
 def view(call: Dict[str, Any]) -> Dict[str, Any]:
     """An exec_call's view, as a harness's own tool's is (harness_kit's Shape): a machine call's by its tool -- a
-    command, a file read, written or edited, a search; any other, its tool's name alone."""
+    command (with the description the program gave it, Bash's), a file read, written or edited, a search; any other,
+    its tool's name alone."""
     short: Any = call.get("short")
     given: Dict[str, Any] = cast(Dict[str, Any], call["input"]) if isinstance(call.get("input"), dict) else {}
     title = str(call.get("tool") or "")
     if call.get("kind") != "machine":
         return {"title": title}
-    if short == "run":
-        return {"shape": Shape.SHELL, "title": title, "command": given.get("command") or "", "cwd": given.get("cwd")}
+    if short == "run":                     # its description (exec.ts's DESCRIBED, for the user) its line, as Bash's
+        said = given.get("description")
+        return {"shape": Shape.SHELL, "title": title, "command": given.get("command") or "", "cwd": given.get("cwd"),
+                **({"description": said.strip()} if isinstance(said, str) and said.strip() else {})}
     if short == "read":
         return {"shape": Shape.READ, "title": title, "path": given.get("path")}
     if short == "write":

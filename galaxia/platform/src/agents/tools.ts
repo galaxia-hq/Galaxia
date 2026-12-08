@@ -62,7 +62,7 @@ import { asText, textOf } from "../shared/text.ts";
 import { truthy } from "../shared/arguments.ts";
 import { AG_TOOL_NAMES, AG_TOOLS, appsHelp, appsList, gone, GROUP, instructions, SAY, say, TASK } from "./told.ts";
 import { argumentsOf, said, toolsOf } from "./actor_tools.ts";
-import { EXEC, Programs, type Caller, type ProgramTool, type Recorder } from "./exec.ts";
+import { described, EXEC, Programs, type Caller, type ProgramTool, type Recorder } from "./exec.ts";
 import { EXECUTOR } from "./executors.ts";
 export { programRecords } from "./exec.ts"; // (main.ts's: a program's records, through the host's writer)
 
@@ -176,7 +176,8 @@ export class AgentTools implements AgentToolsOffered {
    * galaxia_exec), each with its kind -- an app's with the app and the tool -- and its executor's tools by name (but
    * stop_agent), as its translations call them: the executor rule as a translation's call takes it (serving.ts's
    * `machine`) -- its own or its task's executor window, else the Local executor, opened at its folder on its first
-   * call -- so a program reaches the executor its harness's translations would, one held or not yet. */
+   * call -- so a program reaches the executor its harness's translations would, one held or not yet. Its `run` takes a
+   * `description` too, the platform's, for the user (exec.ts's DESCRIBED), never the executor's. */
   async programTools(row: Row): Promise<ProgramTool[]> {
     const gatherer = textOf(row.gatherer);
     const platform = AG_TOOLS.filter((t) => t.name !== EXEC).map((t) => ({ ...t, kind: "platform" as const }));
@@ -200,9 +201,10 @@ export class AgentTools implements AgentToolsOffered {
       .map((t) => ({
         name: toolName(executor as string, t.name),
         description: t.description,
-        inputSchema: t.input_schema as ListedTool["inputSchema"],
+        inputSchema: t.name === "run" ? described(t.input_schema) : (t.input_schema as ListedTool["inputSchema"]),
         kind: "machine" as const,
         tool: t.name,
+        ...(t.name === "run" ? { described: true } : {}),
       }));
     return [...platform, ...agents, ...apps, ...machine];
   }
