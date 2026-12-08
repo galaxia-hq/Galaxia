@@ -37,7 +37,8 @@
 //                                             set); else what is in it stays in its group
 //     tree.regroup {items, to, plan?}         (step 35) actors and app windows put in group `to` ("self:": each actor
 //                                             on its own) -- the agent layer's move -- each kept where it is filed ->
-//                                             regrouped; `plan`: what it would move, to ask first
+//                                             regrouped; `plan`: what it would move, to ask first. Or {from_group,
+//                                             to}: a whole group into `to` (the merge: it gone, its folder `to`'s)
 //
 // Each is the reader's own (the page's, the Sidebar's, the Launcher's, Groups': never an agent's), so what it does to
 // an actor or a group's folder is marked touched as it is done (marks/touched.ts, step 26): a folder renamed or moved,
@@ -498,11 +499,35 @@ export class TreeCalls {
    * group's: {from, actors, ...}]}. Else -> {regrouped: {to, actors, apps}} and the tree. Mistake: no items, an item
    * no group holds, an app to be on its own. */
   async regroup(a: Row): Promise<Row> {
-    const items = listOf(a.items, "which items? `items`");
     const to = textOf(a.to).trim();
-    if (!items.length) throw new Mistake("regroup what? `items`");
+    const from = a.from_group === undefined || a.from_group === null ? "" : textOf(a.from_group).trim();
+    if (from) {
+      if (a.items !== undefined && a.items !== null)
+        throw new Mistake("regroup `items` or a whole group (`from_group`), not both");
+      if (!to) throw new Mistake("into which group? `to`");
+      return this.mergeGroup(from, to, !!a.plan);
+    }
+    const items = listOf(a.items, "which items? `items`");
+    if (!items.length) throw new Mistake("regroup what? `items`, or a whole group: `from_group`");
     if (!to) throw new Mistake("into which group? `to`");
     return this.regroupItems(items, to, !!a.plan);
+  }
+
+  /** (step 35) {from_group, to}: every actor and app window of group `from` put in `to` -- the agent layer's merge (its
+   * actors' history kept in the log as it was): `from` then gone from the list, its folder a folder of `to` named after
+   * it with everything in it -- where `from` is placed in a folder of `to`, there; else at `to`'s top. `plan`: what it
+   * would do, to ask first -> {merge: {from, to, into, folder, actors, before, apps}}. Else -> {merged} and the tree.
+   * Mistake: on its own on either side, the same group. */
+  private async mergeGroup(from: string, to: string, plan: boolean): Promise<Row> {
+    if (from.startsWith(ALONE) || to.startsWith(ALONE))
+      throw new Mistake("an actor on its own is no group to merge: regroup it by its channel (`items`)");
+    if (from === to) throw new Mistake("a group merges into another group, not into itself");
+    const s = this.d.nodes();
+    const at = s.nodes.get(groupNode(from))?.parent ?? null;
+    const into = at !== null && kindOf(at) === "folder" && s.groupOf(at) === to ? numberOf(at) : null;
+    const body = { gatherer: from, to, into };
+    if (plan) return { merge: await this.d.folders.groupChange({ ...body, do: "merge_plan" }) };
+    return this.answer(await this.d.folders.groupChange({ ...body, do: "merge" }));
   }
 
   private async regroupItems(items: readonly string[], to: string, plan: boolean): Promise<Row> {

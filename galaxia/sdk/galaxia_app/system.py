@@ -972,12 +972,22 @@ class SystemTree(parts.Part):
         (capability `organize`)"""
         return self._call("tree.set_group", {"node": node, "group": group, "move": move, "plan": plan})
 
-    def regroup(self, items: List[Any], to: str, plan: Optional[bool] = None) -> Dict[str, Any]:
+    def regroup(
+        self,
+        to: str,
+        items: Optional[List[Any]] = None,
+        plan: Optional[bool] = None,
+        from_group: Optional[str] = None,
+    ) -> Dict[str, Any]:
         """(step 35) actors (channels) and app windows ("app:<id>") put in group `to` -- the agent layer's move from
         the group each is in, each kept where it is filed -- or, `to` "self:", each actor on its own where it is
         -> {regrouped: {to, actors, apps}}, with the list's tree after it: {nodes, items, now}. `plan`: what it
-        would do, to ask first: {plans: [{from, actors, ...}]} (capability `organize`)"""
-        return self._call("tree.regroup", {"items": items, "to": to, "plan": plan})
+        would do, to ask first: {plans: [{from, actors, ...}]}. Or `from_group` in place of `items`: every actor
+        and app window of that group put in `to` -- the merge: it gone from the list (its actors' history kept),
+        its folder a folder of `to` named after it with everything in it, where it was placed in one of `to`'s
+        folders, else at `to`'s top -> {merged: {group, folder, name, actors, apps, joined, from}} and the tree;
+        `plan`: {merge: {from, to, into, folder, actors, before, apps}} (capability `organize`)"""
+        return self._call("tree.regroup", {"to": to, "items": items, "plan": plan, "from_group": from_group})
 
 
 class SystemUpdate(parts.Part):

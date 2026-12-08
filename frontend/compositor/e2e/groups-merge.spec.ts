@@ -1,15 +1,15 @@
-// A folder made outside every group is a group of its own, and a group dropped into another is a folder of it in Manage
-// groups, placed in it in the list (apps/sidebar/panel/src/list/gatherer-folders.ts's nameGroup;
-// apps/sidebar/panel/src/list/group-moves.ts's askMerge, Groups' features/groups/ask.ts's; groups.py's `make` and
-// `merge`): the list head's folder button names a new group in place -- a folder at the list's top is a group, by the
-// default rule -- and a group's row dragged onto another group is, in Manage groups, asked first, then merged into it;
-// in the list, placed inside it at once, keeping its own group (step 35: the list's drags only refile).
+// A folder made outside every group is a group of its own, and a group merged into another is a folder of it
+// (apps/sidebar/panel/src/list/gatherer-folders.ts's nameGroup; Groups' groups/ask.ts's askMergeInto; groups.py's
+// `make` and `merge`, tree.regroup's `from_group`): the list head's folder button names a new group in place -- a
+// folder at the list's top is a group, by the default rule. In Manage groups, a group's "Merge into…" asks first -- the
+// group removed, who joins whom, where its folder goes in the list -- then merges it; in the list, a group's row dragged
+// onto another is placed inside it at once, keeping its own group (step 35: the list's drags only refile).
 import type { Page } from "@playwright/test";
 import { expect, homeRouted, pageHomeRouted, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { listCalls } from "./list-calls";
 import { appsTreeAs, treeNow, withViews, type ListViews } from "./list-tree";
-import { closeManage, groupsCalls, groupsHome, manage, mgRow, question } from "./manage";
+import { groupsCalls, groupsHome, manage, mgRow, question } from "./manage";
 import { drag, side } from "./sidebar";
 
 const LAB = "lab";
@@ -91,20 +91,9 @@ test("a folder made at the list's top is a group of its own, named as typed", as
   await expect(side(page).locator("#agents .gf-line")).toHaveCount(0); // no folder of groups made
 });
 
-test("a group dragged onto another: in Manage groups asked first, a folder of it; in the list placed inside it at once, its own group still", async ({
-  page,
-}) => {
+test("a group dragged onto another in the list is placed inside it at once, its own group still", async ({ page }) => {
   const state = { made: null as string | null, placed: false };
   const tree = await home(page, state);
-  const calls = await groupsCalls(page, () => ({
-    from: GATHERER,
-    to: LAB,
-    into: null,
-    folder: GATHERER,
-    actors: 2,
-    before: { [GATHERER]: 2, [LAB]: 1 },
-    apps: [],
-  }));
   const asked = await listCalls(
     page,
     async () => {
@@ -112,31 +101,15 @@ test("a group dragged onto another: in Manage groups asked first, a folder of it
       return await treeNow(page, tree); // (the list's tree after it: demo inside lab)
     },
     /^tree\./,
-  ); // the list's
+  );
   await open(page);
   const dialog = question(page);
   await expect(groupRow(page, GATHERER)).toHaveAttribute("data-carry", "");
-  await manage(page); // in Manage groups: asked first
-  await mgRow(page, GATHERER).dragTo(mgRow(page, LAB));
-  await expect(dialog.locator("h3")).toHaveText(`Merge ${GATHERER} into ${LAB}?`);
-  await expect(dialog.locator(".mv-line").first()).toHaveText(
-    `${GATHERER} becomes a folder of ${LAB}, named ${GATHERER}, with everything in it.`,
-  );
-  await expect(dialog.locator(".mv-line").nth(1)).toHaveText(
-    `Its 2 actors and the 1 actor of ${LAB} will share context with each other.`,
-  );
-  await dialog.getByRole("button", { name: "Cancel" }).click();
-  expect(calls).toEqual([{ call: "tree.merge", node: `group:${GATHERER}`, into: `group:${LAB}`, plan: true }]); // asked
-  expect(asked).toEqual([]); // nothing merged
-  await closeManage(page);
-  await expect(groupRow(page, GATHERER)).toBeVisible();
-
-  await drag(page, groupRow(page, GATHERER), groupRow(page, LAB)); // in the list: placed there at once, no merge
+  await drag(page, groupRow(page, GATHERER), groupRow(page, LAB)); // placed there at once, no merge
   await expect
     .poll(() => asked.at(-1))
     .toEqual({ call: "tree.move", to: `group:${LAB}`, nodes: [`group:${GATHERER}`] });
   expect(asked.map((b) => b.call)).toEqual(["tree.move"]);
-  expect(calls).toEqual([{ call: "tree.merge", node: `group:${GATHERER}`, into: `group:${LAB}`, plan: true }]);
   await expect(dialog).toBeHidden();
   const lab = side(page).locator("#agents > .gatherer", {
     has: side(page).locator(":scope > .gatherer-row", { hasText: LAB }),
@@ -148,6 +121,58 @@ test("a group dragged onto another: in Manage groups asked first, a folder of it
   await expect(lab.locator(".folder-line", { hasText: GATHERER })).toHaveCount(0);
   await expect(side(page).locator("#agents > .gatherer > .gatherer-row", { hasText: GATHERER })).toHaveCount(0); // not at the top too
   for (const actor of [CLAUDE, CODEX]) await expect(demo.locator(".agent", { hasText: actor })).toBeVisible();
+});
+
+test("Manage groups: a group's Merge into… asks first, then merges it into the group chosen", async ({ page }) => {
+  const state = { made: null as string | null, placed: false };
+  await home(page, state);
+  const merged: string[] = []; // (demo's actors, by their channels)
+  const calls = await groupsCalls(page, (c) =>
+    c.plan
+      ? {
+          merge: {
+            from: GATHERER,
+            to: LAB,
+            into: null,
+            folder: GATHERER,
+            actors: 2,
+            before: { [GATHERER]: 2, [LAB]: 1 },
+            apps: [],
+          },
+        }
+      : { merged: { group: LAB, folder: 60, name: GATHERER, actors: merged, apps: [], joined: {}, from: GATHERER } },
+  );
+  await open(page);
+  for (const actor of [CLAUDE, CODEX])
+    merged.push(
+      (await side(page).locator("#agents .agent", { hasText: actor }).getAttribute("data-key"))!.slice(
+        GATHERER.length + 1,
+      ),
+    );
+  await manage(page);
+  const merge = mgRow(page, GATHERER).locator("select.mg-merge");
+  await expect(merge.locator("option")).toHaveText(["Merge into…", LAB]); // the other groups
+  await merge.selectOption(LAB);
+  const dialog = question(page);
+  await expect(dialog.locator("h3")).toHaveText(`Merge ${GATHERER} into ${LAB}?`);
+  expect(calls).toEqual([{ call: "tree.regroup", to: LAB, from_group: GATHERER, plan: true }]); // asked: nothing done
+  await expect(dialog.locator(".mv-line").first()).toHaveText(
+    `${GATHERER} will be removed. Its 2 actors join ${LAB} and share context with its 1 actor from their next call.`,
+  );
+  await expect(dialog.locator(".mv-line", { hasText: /^In the list,/ })).toHaveText(
+    `In the list, ${GATHERER} becomes a folder of ${LAB}, named ${GATHERER}, with everything in it, at the top of ` +
+      `${LAB}. Each actor stays where it is filed in it.`,
+  );
+  const names = dialog.locator(".mv-names li"); // who moves, by name
+  await expect(names).toHaveCount(2);
+  for (const actor of [CLAUDE, CODEX]) await expect(names.filter({ hasText: actor })).toHaveCount(1);
+  await dialog.getByRole("button", { name: "Merge" }).click();
+  await expect(dialog).toBeHidden();
+  expect(calls).toEqual([
+    { call: "tree.regroup", to: LAB, from_group: GATHERER, plan: true },
+    { call: "tree.regroup", to: LAB, from_group: GATHERER },
+  ]);
+  await expect(page.locator(".pane-note")).toHaveText(`${GATHERER} is merged into ${LAB}`); // (notify.say)
 });
 
 test("a group is not merged into itself, nor dragged at all with a database per gatherer", async ({ page }) => {

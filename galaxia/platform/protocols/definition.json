@@ -1480,11 +1480,11 @@
     },
     "tree.regroup": {
       "where": "both",
-      "params": {"items": "array", "to": "string", "plan?": "boolean"},
+      "params": {"to": "string", "items?": "array", "plan?": "boolean", "from_group?": "string"},
       "returns": "object",
       "capability": "organize",
       "stream": false,
-      "doc": "(step 35) actors (channels) and app windows (\"app:<id>\") put in group `to` -- the agent layer's move from the group each is in, each kept where it is filed -- or, `to` \"self:\", each actor on its own where it is -> {regrouped: {to, actors, apps}}, with the list's tree after it: {nodes, items, now}. `plan`: what it would do, to ask first: {plans: [{from, actors, ...}]}"
+      "doc": "(step 35) actors (channels) and app windows (\"app:<id>\") put in group `to` -- the agent layer's move from the group each is in, each kept where it is filed -- or, `to` \"self:\", each actor on its own where it is -> {regrouped: {to, actors, apps}}, with the list's tree after it: {nodes, items, now}. `plan`: what it would do, to ask first: {plans: [{from, actors, ...}]}. Or `from_group` in place of `items`: every actor and app window of that group put in `to` -- the merge: it gone from the list (its actors' history kept), its folder a folder of `to` named after it with everything in it, where it was placed in one of `to`'s folders, else at `to`'s top -> {merged: {group, folder, name, actors, apps, joined, from}} and the tree; `plan`: {merge: {from, to, into, folder, actors, before, apps}}"
     },
     "apps.open": {
       "where": "both",

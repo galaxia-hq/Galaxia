@@ -1,37 +1,37 @@
 // Groups, Galaxia's first party app of the overlay slot (apps/groups): Manage groups is its panel, in a frame of its own
 // over the screen below the top bar -- opened from the settings panel, closed by Esc (its frame's own, kept from the
 // page while a box or a question in it takes it) and by its × -- and what a change made there takes, the page follows
-// (layout.follow): the list reads its home again, shows open the folders it went into, and says what was done
-// (notify.say).
+// (layout.follow): the list reads its home again and says what was done (notify.say). (The folders it says to show
+// open, shown open in the list: groups-nested.spec.ts.)
 import type { Page } from "@playwright/test";
-import { atEnd, expect, test } from "./test";
-import { CLAUDE, GATHERER, open } from "./home";
-import { channelOf, newFolder, noFolders, treeOf } from "./folder-tree";
-import { groups, groupsCalls, groupsHome, manage, mgRow, panel, question } from "./manage";
+import { expect, test } from "./test";
+import { GATHERER, open } from "./home";
+import { newFolder, noFolders } from "./folder-tree";
+import { groupsCalls, groupsHome, manage, mgRow, panel, question } from "./manage";
 import { side } from "./sidebar";
 
 const LAB = "lab";
+const LAB_CHANNEL = "1ab00000-0000-4000-8000-0000000000a1";
 type Agent = { channel: string; harness?: string; [k: string]: unknown };
 
-// The home on its one database, with a second group, lab, of one actor; once `moved.channel` names one, it is lab's
-async function twoGroups(page: Page, moved: { channel: string | null }) {
+// The home on its one database, with a second group, lab, of one actor, "Lab"; once `merged.done`, lab merged into
+// demo: gone, its actor demo's
+async function twoGroups(page: Page, merged: { done: boolean }) {
   await groupsHome(page, (home) => {
     const demo = home.gatherers.find((x) => x.name === GATHERER)!;
     const codex = demo.agents.find((a: Agent) => a.harness === "codex")!;
     const lab: { name: string; agents: Agent[]; [k: string]: unknown } = {
       ...demo,
       name: LAB,
-      agents: [{ ...codex, channel: "1ab00000-0000-4000-8000-0000000000a1", name: null, last_user_message: "Lab" }],
+      agents: [{ ...codex, channel: LAB_CHANNEL, name: null, last_user_message: "Lab" }],
     };
-    if (moved.channel) {
-      lab.agents.push(...demo.agents.filter((a: Agent) => a.channel === moved.channel));
-      demo.agents = demo.agents.filter((a: Agent) => a.channel !== moved.channel);
-    }
-    home.gatherers.push(lab);
+    if (merged.done) demo.agents = [...demo.agents, ...lab.agents];
+    else home.gatherers.push(lab);
     home.merged = true;
     return home;
   });
 }
+const groupRow = (page: Page, name: string) => side(page).locator("#agents .gatherer-row", { hasText: name });
 const inGroup = (page: Page, name: string, text: string) =>
   side(page)
     .locator("#agents .gatherer", { has: side(page).locator(".gatherer-row", { hasText: name }) })
@@ -40,7 +40,7 @@ const inGroup = (page: Page, name: string, text: string) =>
 test("Manage groups is Groups' panel over the screen: opened from the settings panel, closed by Esc and its ×", async ({
   page,
 }) => {
-  await twoGroups(page, { channel: null });
+  await twoGroups(page, { done: false });
   await open(page);
   const overlay = page.locator("#slot-overlay");
   const pane = overlay.locator(".app-pane[data-app=groups]");
@@ -57,9 +57,8 @@ test("Manage groups is Groups' panel over the screen: opened from the settings p
   await expect(page.locator("html")).toHaveAttribute("data-overlay", "groups");
   await expect(mgRow(page, LAB)).toBeVisible();
   // Esc in a box being named closes that box; then Esc closes the overlay (Groups' own, as ui.close)
-  await mgRow(page, LAB).hover();
   await mgRow(page, LAB)
-    .getByRole("button", { name: `New folder in ${LAB}` })
+    .getByRole("button", { name: `Rename ${LAB}` })
     .click();
   const box = panel(page).locator(".mg-input");
   await expect(box).toBeFocused();
@@ -72,70 +71,50 @@ test("Manage groups is Groups' panel over the screen: opened from the settings p
   await expect(page.locator("html")).not.toHaveAttribute("data-overlay", "groups");
   // opened again: there as it was, and closed by its own ×
   await manage(page);
-  await expect(mgRow(page, CLAUDE)).toBeVisible();
+  await expect(mgRow(page, GATHERER)).toBeVisible();
   await panel(page).getByRole("button", { name: "Close", exact: true }).click();
   await expect(overlay).toBeHidden();
 });
 
-test("a move made in Manage groups is followed by the page: its list read again, what was done said", async ({
+test("a merge made in Manage groups is followed by the page: its list read again, what was done said", async ({
   page,
 }) => {
-  const moved = { channel: null as string | null };
-  await twoGroups(page, moved);
-  let claude = "";
+  const merged = { done: false };
+  await twoGroups(page, merged);
   const calls = await groupsCalls(page, (c) => {
-    if (c.call === "tree.move" && c.plan)
-      return { actors: c.items, from: GATHERER, to: LAB, folder: null, before: {}, after: {} };
-    moved.channel = claude;
-    return { moved: { actors: c.items, apps: [], joined: {}, from: GATHERER, to: LAB } };
+    if (c.plan) return { merge: { from: LAB, to: GATHERER, into: null, folder: LAB, actors: 1, before: {}, apps: [] } };
+    merged.done = true;
+    return {
+      merged: { group: GATHERER, folder: 60, name: LAB, actors: [LAB_CHANNEL], apps: [], joined: {}, from: LAB },
+    };
   });
   await open(page);
-  claude = (await side(page).locator("#agents .agent", { hasText: CLAUDE }).getAttribute("data-key"))!.slice(
-    GATHERER.length + 1,
-  );
-  await expect(inGroup(page, GATHERER, CLAUDE)).toBeVisible();
+  await expect(inGroup(page, LAB, "Lab")).toBeVisible();
   await manage(page);
-  await mgRow(page, CLAUDE).dragTo(mgRow(page, LAB));
-  await expect(question(page).locator("h3")).toHaveText(`Move to the ${LAB} group?`);
-  await question(page).getByRole("button", { name: "Move" }).click();
+  await mgRow(page, LAB).locator("select.mg-merge").selectOption(GATHERER);
+  await expect(question(page).locator("h3")).toHaveText(`Merge ${LAB} into ${GATHERER}?`);
+  await question(page).getByRole("button", { name: "Merge" }).click();
   await expect(question(page)).toHaveCount(0);
   expect(calls).toEqual([
-    { call: "tree.move", to: `group:${LAB}`, items: [claude], group: GATHERER, plan: true },
-    { call: "tree.move", to: `group:${LAB}`, items: [claude], group: GATHERER },
+    { call: "tree.regroup", to: GATHERER, from_group: LAB, plan: true },
+    { call: "tree.regroup", to: GATHERER, from_group: LAB },
   ]);
-  await expect(page.locator(".pane-note")).toHaveText(`Moved to the ${LAB} group`); // (notify.say)
-  await expect(inGroup(page, LAB, CLAUDE)).toBeVisible(); // the list's home read again (layout.follow)
-  await expect(inGroup(page, GATHERER, CLAUDE)).toHaveCount(0);
-  await expect(mgRow(page, CLAUDE)).toBeVisible(); // and Manage groups' own, lab's now
-  await expect(groups(page).locator(".mg-row.actor", { hasText: CLAUDE })).toHaveAttribute(
-    "data-key",
-    `${LAB}/${claude}`,
-  );
-});
-
-test("a move made in Manage groups into a folder folded in the list shows it open there, what moved in it (layout.follow's open)", async ({
-  page,
-}) => {
-  await groupsHome(page, (home) => ({ ...home, merged: true })); // (Manage groups: the home's one database)
-  atEnd(noFolders);
-  const [work, later] = [await newFolder(page, "Work"), await newFolder(page, "Later")];
-  await page.request.post("/api/folders", {
-    data: { gatherer: GATHERER, do: "file", channels: [await channelOf(page, "claude")], folder: work },
-  });
-  await open(page);
-  const fold = side(page).locator("#agents .folder-line", { hasText: "Work" }).locator(".fbtn");
-  await expect(fold).toHaveAttribute("aria-expanded", "false"); // folded (none opened it here): what is in it unseen
-  await expect(side(page).locator("#agents .f-kids .agent", { hasText: CLAUDE })).toHaveCount(0);
-  await manage(page);
-  await mgRow(page, "Later").dragTo(mgRow(page, "Work")); // (in Groups' frame: its own drag and drop) at once
-  await expect.poll(async () => (await treeOf(page)).folders.find((f) => f.id === later)?.parent).toBe(work);
-  await expect(fold).toHaveAttribute("aria-expanded", "true"); // shown open in the list, to show where it went
-  await expect(side(page).locator("#agents .f-kids .folder-line", { hasText: "Later" })).toBeVisible();
+  await expect(page.locator(".pane-note")).toHaveText(`${LAB} is merged into ${GATHERER}`); // (notify.say)
+  await expect(inGroup(page, GATHERER, "Lab")).toBeVisible(); // the list's home read again (layout.follow)
+  await expect(groupRow(page, LAB)).toHaveCount(0);
+  await expect(mgRow(page, LAB)).toHaveCount(0); // and Manage groups' own: lab gone, its actor demo's
+  await expect(mgRow(page, GATHERER).locator(".mg-n")).toHaveText("3 actors");
 });
 
 test("Manage groups, drawn out of sight, takes no keys as the home changes: the frame that has them keeps them", async ({
   page,
 }) => {
+  const made = { lab: false }; // (lab in the home, as the test makes it, once made)
+  await groupsHome(page, (home) => {
+    const demo = home.gatherers.find((x) => x.name === GATHERER)!;
+    if (made.lab) home.gatherers.push({ ...demo, name: LAB, agents: [] });
+    return home;
+  });
   await open(page);
   const focused = () =>
     page.evaluate(() => (document.activeElement?.closest(".app-pane") as HTMLElement | null)?.dataset.app ?? null);
@@ -143,11 +122,14 @@ test("Manage groups, drawn out of sight, takes no keys as the home changes: the 
   await side(page).locator("#agents .agent").first().click();
   await expect.poll(focused).toBe("sidebar");
   try {
-    // a row of Manage groups made, then taken out, as the home changes -- the panel out of sight all along
+    // a row of Manage groups made, then taken out, as the home changes -- the panel out of sight all along (each
+    // change of the home a folder of the server's, lab in it or not as the test says then)
+    made.lab = true;
     await newFolder(page, "Later");
-    await expect(mgRow(page, "Later")).toHaveCount(1);
+    await expect(mgRow(page, LAB)).toHaveCount(1);
+    made.lab = false;
     await noFolders(page);
-    await expect(mgRow(page, "Later")).toHaveCount(0);
+    await expect(mgRow(page, LAB)).toHaveCount(0);
     await page.waitForTimeout(200);
     expect(await focused()).toBe("sidebar");
   } finally {

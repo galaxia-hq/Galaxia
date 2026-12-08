@@ -312,7 +312,12 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
     capability: "organize",
     stream: false,
   },
-  "tree.regroup": { where: "both", params: ["items", "to", "plan?"], capability: "organize", stream: false },
+  "tree.regroup": {
+    where: "both",
+    params: ["to", "items?", "plan?", "from_group?"],
+    capability: "organize",
+    stream: false,
+  },
   "apps.open": {
     where: "both",
     params: ["app", "group", "folder?", "args?", "channel?", "reuse?", "machine?", "alone?"],
@@ -1283,7 +1288,7 @@ export const TYPED: Readonly<{
     },
     "tree.regroup": {
       where: "both",
-      params: { items: "array", to: "string", "plan?": "boolean" },
+      params: { to: "string", "items?": "array", "plan?": "boolean", "from_group?": "string" },
       returns: "object",
       capability: "organize",
       stream: false,

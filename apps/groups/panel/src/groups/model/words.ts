@@ -1,7 +1,7 @@
-// WHAT A MOVE BETWEEN GROUPS SAYS before it is made (Manage groups asks it, ask.ts): who moves, from which group to
-// which, how many others each has, how many of those moving are working now -- they rebuild their context at their next
-// call -- and the apps that go with them, or close for the other group's own; worked out from the home and the server's
-// plan (groups.move_plan, groups.merge_plan). The list's words (the page's features/list/move-plan.ts, the Sidebar's).
+// WHAT A MERGE SAYS before it is made (Manage groups' "Merge into…" asks it, ask.ts): the group removed, its actors and
+// apps joining the other and sharing context with its actors from their next call -- how many of them are working now
+// -- the apps that go with them, or close for the other group's own, and where its folder goes in the list; worked out
+// from the home and the server's plan (tree.regroup's `from_group`, with `plan`).
 import * as H from "./home";
 import type { Actor, Ctx, Gatherer } from "./types";
 
@@ -19,13 +19,6 @@ export interface PlanApp {
   title?: string;
   joins?: string;
 }
-/** The server's plan of a move (groups.py's `plan`): the actors that move, a folder moving, the apps. */
-export interface Plan {
-  actors: string[];
-  folder?: number | null;
-  apps: PlanApp[];
-}
-
 const WORKING = new Set(["Running", "Waiting for you", "Background"]); // groupOf's: working now
 export const mvCount = (n: number, one: string, many = one + "s"): string => `${n} ${n === 1 ? one : many}`;
 const title = (w: Words, g: Gatherer) => H.titleOf(w.ctx, g);
@@ -51,20 +44,6 @@ export function appsLine(w: Words, apps: PlanApp[] | null | undefined, many: boo
     );
   return out.join(" ");
 }
-/** The coordinator agents of `from` over folder `fid` or a folder in it: they go where it goes (groups.py's `_crews`). */
-export const crewsWithin = (ctx: Ctx, from: Gatherer, fid: number): Actor[] =>
-  from.agents.filter(
-    (a) =>
-      H.isCoordinator(a) &&
-      String(a.over || "").startsWith("folder:") &&
-      H.within(ctx, from.name, +a.over!.slice("folder:".length), fid),
-  );
-export const crewsSaid = (crews: Actor[], made: boolean): string | null =>
-  !crews.length
-    ? null
-    : crews.length === 1
-      ? `Its coordinator agent ${made ? "becomes the new group's" : "goes with it"}.`
-      : `The ${crews.length} coordinator agents over it and its folders go with it${made ? ", and the one over it becomes the new group's" : ""}.`;
 /** How many of `actors` (of group `from`) rebuild their context at their next call, working now. */
 export function rebuildLine(ctx: Ctx, from: Gatherer, actors: Actor[]): string {
   const working = actors.filter((a) => WORKING.has(H.groupOf(ctx, from, a))).length,
@@ -83,127 +62,52 @@ export function moveNames(from: Gatherer, channels: string[]): { shown: string[]
   const shown = moving.slice(0, 6);
   return { shown: shown.map(H.actorTitle), more: moving.length - shown.length };
 }
-/** What the dialog says of a move (`plan`) from group `from` into `g`: the page's own counts, as the list has them. */
-export function moveLines(w: Words, from: Gatherer, g: Gatherer, plan: Plan): string[] {
-  const moving = new Set(plan.actors),
-    actors = from.agents.filter((a) => moving.has(a.channel));
-  const others = (x: Gatherer) => x.agents.filter((a) => !H.isCoordinator(a) && !moving.has(a.channel)).length;
-  const f = plan.folder !== undefined && plan.folder !== null ? H.folderById(w.ctx, from.name, plan.folder) : null;
-  const n = actors.length,
-    one = !f && n === 1;
-  const what = f
-    ? n
-      ? `The folder ${f.name} and its ${mvCount(n, "actor")}`
-      : `The folder ${f.name}`
-    : one
-      ? H.actorTitle(actors[0])
-      : `${n} actors`;
-  const out = [
-    `${what} ${one ? "moves" : "move"} from the ${title(w, from)} group (${mvCount(others(from), "other")}) ` +
-      `to the ${title(w, g)} group (${mvCount(others(g), "other")}).`,
-  ];
-  if (!n) return out;
-  out.push(
-    `${one ? "It" : "They"} will share context with the actors of ${title(w, g)}, and no longer with those of ${title(w, from)}.`,
-  );
-  out.push(rebuildLine(w.ctx, from, actors));
-  const apps = appsLine(w, plan.apps, !one, g);
-  if (apps) out.push(apps);
-  return out;
+/** The server's plan of a merge (tree.regroup's `from_group` with `plan`: groups.ts's mergePlan): the folder it makes in
+ * `to`, named after the group, in `to`'s folder `into` (null: its top), and the apps that go. */
+export interface MergePlan {
+  folder: string;
+  into: number | null;
+  apps: PlanApp[];
 }
-/** What the dialog says of folder `f` of `g` made a group of its own -- in place (`here`), or at the list's top --
- * its actors (`inside`) leaving `g`, the apps going with it (`going`). */
-export function ownLines(
-  w: Words,
-  g: Gatherer,
-  f: { id: number; name: string },
-  here: boolean,
-  inside: string[],
-  going: PlanApp[],
-): string[] {
-  const actors = g.agents.filter((a) => inside.includes(a.channel)),
-    n = actors.length;
-  const others = g.agents.filter((a) => !H.isCoordinator(a) && !inside.includes(a.channel)).length;
-  const lines = [
-    (here
-      ? `${f.name} becomes a group of its own, in place, with the settings of ${title(w, g)}.`
-      : `The folder ${f.name} becomes a group of its own, with its contents at the top.`) +
-      (n
-        ? ` ${n === 1 ? "Its actor leaves" : `Its ${n} actors leave`} the ${title(w, g)} group (${mvCount(others, "other")}) for it.`
-        : here
-          ? " It has no actors yet. Actors started there will share context only with each other."
-          : ` It leaves the ${title(w, g)} group.`),
-  ];
-  if (n)
-    lines.push(
-      `${n === 1 ? "It" : "They"} will no longer share context with the actors of ${title(w, g)}` +
-        `${n === 1 ? "" : ", only with each other"}.`,
-      rebuildLine(w.ctx, g, actors),
-    );
-  const appsSaid = appsLine(w, going, n > 1),
-    crewSaid = crewsSaid(crewsWithin(w.ctx, g, f.id), true);
-  if (appsSaid) lines.push(appsSaid);
-  if (crewSaid) lines.push(crewSaid);
-  return lines;
-}
-/** What the dialog says of group `from` merged into `g` (into its folder `inside`), as the server's plan has it. */
-export function mergeLines(
-  w: Words,
-  from: Gatherer,
-  g: Gatherer,
-  inside: { name: string } | null,
-  plan: { folder: string; apps: PlanApp[] },
-): string[] {
+/** What "Merge into…" says of group `from` merged into `to` (`plan`): `from` removed, its actors and apps joining `to`,
+ * sharing context with its actors from their next call, who of them rebuilds now; the apps; where its folder goes in
+ * the list; its coordinator agent; its history kept. */
+export function mergeIntoLines(w: Words, from: Gatherer, to: Gatherer, plan: MergePlan): string[] {
   const actors = from.agents.filter((a) => !H.isCoordinator(a)),
-    n = actors.length;
-  const others = g.agents.filter((a) => !H.isCoordinator(a)).length;
+    n = actors.length,
+    others = to.agents.filter((a) => !H.isCoordinator(a)).length;
+  const apps = plan.apps.length;
+  const joining = [...(n ? [mvCount(n, "actor")] : []), ...(apps ? [mvCount(apps, "app")] : [])].join(" and ");
+  const inside = plan.into === null ? null : H.folderById(w.ctx, to.name, plan.into);
+  const one = n + apps === 1;
   const lines = [
-    `${title(w, from)} becomes a folder of ${title(w, g)}, named ${plan.folder}${inside ? `, in ${inside.name}` : ""}, ` +
-      "with everything in it.",
+    `${title(w, from)} will be removed.` +
+      (joining
+        ? ` Its ${joining} ${one ? "joins" : "join"} ${title(w, to)} and ${one ? "shares" : "share"} context with its ` +
+          `${mvCount(others, "actor")} from ${one ? "its" : "their"} next call.`
+        : ` It has no actors to join ${title(w, to)}.`),
   ];
-  if (n)
-    lines.push(
-      `Its ${mvCount(n, "actor")} and the ${mvCount(others, "actor")} of ${title(w, g)} will share context with each other.`,
-      rebuildLine(w.ctx, from, actors),
-    );
+  if (n) lines.push(rebuildLine(w.ctx, from, actors));
   const folded = (app: string) => (w.folded ? w.folded(app) : "");
-  const apps = appsLine(
+  const appsSaid = appsLine(
     w,
     plan.apps.filter((x) => !folded(x.app)),
     true,
-    g,
+    to,
   );
-  if (apps) lines.push(apps);
+  if (appsSaid) lines.push(appsSaid);
   for (const app of [...new Set(plan.apps.map((x) => x.app))].filter(folded))
     // as each app says it carries its own
     lines.push(
       folded(app)
         .replace(/\{from\}/g, title(w, from))
-        .replace(/\{to\}/g, title(w, g)),
+        .replace(/\{to\}/g, title(w, to)),
     );
-  if (H.groupCrew(from)) lines.push("Its coordinator agent becomes the one over the new folder.");
+  lines.push(
+    `In the list, ${title(w, from)} becomes a folder of ${title(w, to)}, named ${plan.folder}, with everything in it, ` +
+      `${inside ? `in ${inside.name}, where it was` : `at the top of ${title(w, to)}`}. Each actor stays where it is filed in it.`,
+  );
+  if (H.groupCrew(from)) lines.push("Its coordinator agent becomes the one over that folder.");
+  lines.push("Its actors' history stays as it is.");
   return lines;
-}
-/** What the dialog says of actor `a` of `from` put on its own -- `here`, staying in its folder (`where`), else taken
- * out of every group -- the apps going with it. */
-export function aloneLines(
-  w: Words,
-  from: Gatherer,
-  a: Actor,
-  here: boolean,
-  where: string,
-  going: PlanApp[],
-): string[] {
-  const name = H.actorTitle(a),
-    others = from.agents.filter((x) => !H.isCoordinator(x) && x.channel !== a.channel).length;
-  return [
-    `${name} leaves the ${title(w, from)} group (${mvCount(others, "other")}) and works on its own` +
-      (here ? `, staying in ${where}` : "") +
-      ". It won't share context with any other actor.",
-    appsLine(w, going, false),
-    here
-      ? `It has no coordinator agent. Use Manage groups to bring it back into ${title(w, from)}.`
-      : "It has no coordinator agent. Drag it into a group to bring it back.",
-    rebuildLine(w.ctx, from, [a]),
-  ].filter((x): x is string => !!x);
 }

@@ -135,21 +135,8 @@ dialog.mg-dialog {
 .mg-row:hover {
   background: var(--wash);
 }
-/* a row that starts a group of its own -- a group, at the top or inside a folder; an actor on its own -- highlighted:
-   where who shares with whom changes, at a glance */
-.mg-row.defines {
-  background: color-mix(in srgb, var(--s1) 11%, transparent);
-}
-.mg-row.defines:hover {
-  background: color-mix(in srgb, var(--s1) 17%, transparent);
-}
 .mg-row.group {
   margin-top: 6px;
-}
-.mg-row.shut {
-  color: var(--muted);
-  font-size: var(--fs-meta);
-  min-height: 22px;
 }
 .mg-name {
   flex: 1 1 auto;
@@ -169,45 +156,11 @@ dialog.mg-dialog {
   flex: none;
   color: var(--muted);
 }
-.mg-name .logo {
-  width: 18px;
-  height: 18px;
-  flex: none;
-}
 .mg-n {
   font-size: var(--fs-meta);
   color: var(--muted);
   font-weight: 400;
   white-space: nowrap;
-}
-/* a row's caret, folding what is under it (its name folds it too); the caret's room on a row with nothing under it */
-.mg-fold {
-  flex: none;
-  width: 12px;
-  margin-right: -3px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--muted);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-button.mg-fold {
-  cursor: pointer;
-}
-button.mg-fold:hover {
-  color: var(--ink);
-}
-.mg-fold .caret {
-  font-size: 9px;
-  transition: transform 0.15s;
-}
-.mg-fold[aria-expanded="true"] .caret {
-  transform: rotate(90deg);
-}
-.mg-name.foldable {
-  cursor: pointer;
 }
 /* making a folder: the head's button (at the top: a group), a row's own (seen while it is hovered), the box in place */
 .mg-form .br-title .mg-new {
@@ -218,99 +171,52 @@ button.mg-fold:hover {
   font-size: var(--fs-meta);
   padding: 3px 9px;
 }
-.mg-add {
-  flex: none;
-  display: inline-flex;
-  padding: 3px 4px;
-  border: 0;
-  background: none;
-  color: var(--muted);
-  cursor: pointer;
-  opacity: 0;
-}
-.mg-row:hover .mg-add,
-.mg-add:focus-visible {
-  opacity: 1;
-}
-.mg-add:hover {
-  color: var(--ink);
-}
 .mg-input {
   flex: 1 1 auto;
   min-width: 0;
   font-size: var(--fs-ui);
   padding: 3px 6px;
 }
-/* dragged and dropped as the list's rows are: what is dragged faded, where it would go lit -- into another group, as
-   the list marks it (asked first) */
-.mg-row.dragging {
-  opacity: 0.45;
-}
-.mg-row.drop-on {
-  background: color-mix(in srgb, var(--s1) 14%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--s1) 55%, transparent);
-}
-.mg-row.drop-on.drop-across {
-  background: color-mix(in srgb, var(--warning) 16%, transparent);
-  box-shadow: none;
-  outline: 1px dashed var(--warning);
-  outline-offset: -1px;
-}
 /* the outside area over the panel's top line while a row is dragged, as over the list's head */
 .mg-top {
   position: relative;
 }
-.mg-top .outside-drop {
-  inset: -3px 0;
-  background: var(--page);
-}
-.mg-top .outside-drop.drop-on {
-  background: color-mix(in srgb, var(--warning) 14%, var(--page));
-}
-.mg-switch {
-  flex: none;
-  display: inline-flex;
-  border-radius: 7px;
-  box-shadow: 0 0 0 1px var(--ring);
-  overflow: hidden;
-}
-.mg-switch .mg-opt {
-  border: 0;
-  border-radius: 0;
-  padding: 3px 9px;
+/* (step 35) Manage groups as the groups alone: where a group's box sits, hidden or not; its row's Rename and "Merge
+   into…", both always shown */
+.mg-where {
+  min-width: 0;
   font-size: var(--fs-meta);
-  background: none;
   color: var(--muted);
-  cursor: pointer;
-  max-width: 12em;
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.mg-row.group .mg-name b {
   white-space: nowrap;
-} /* a long group name ends in "…" */
-.mg-switch .mg-opt + .mg-opt {
-  box-shadow: -1px 0 0 var(--ring);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.mg-switch .mg-opt.on {
-  background: color-mix(in srgb, var(--s1) 16%, transparent);
+.mg-act {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border: 1px solid var(--line, rgba(127, 127, 127, 0.35));
+  border-radius: 6px;
+  background: none;
+  font-size: var(--fs-meta);
+  color: var(--muted);
+  cursor: pointer;
+}
+.mg-act:hover,
+.mg-act:focus-visible {
   color: var(--ink);
-  opacity: 1;
-  cursor: default;
 }
-.mg-switch .mg-opt:disabled:not(.on) {
-  opacity: 0.45;
-  cursor: default;
-}
-.mg-switch .mg-opt:not(:disabled):hover {
-  color: var(--ink);
-  background: var(--wash);
-}
-/* an actor's face with no avatar: its harness's mark, as the list draws it */
-.mg-name .logo.harness > svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-.mg-name .logo.none {
-  border-radius: 50%;
-  background: var(--wash);
+.mg-merge {
+  flex: none;
+  max-width: 14em;
+  padding: 2px 6px;
+  font-size: var(--fs-meta);
+  color: var(--muted);
 }

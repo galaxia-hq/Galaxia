@@ -662,7 +662,7 @@
     ],
     "tree.regroup": [
      "invalid",
-     "tree.regroup: items is required"
+     "tree.regroup: to is required"
     ],
     "tree.remove": [
      "invalid",

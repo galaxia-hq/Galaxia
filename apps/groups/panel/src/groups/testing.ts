@@ -49,19 +49,31 @@ export function playHost(
   const told = new Set<() => void>();
   const calls = {
     tree: Object.fromEntries(
-      ["make", "rename", "move", "task", "merge", "makeGroup", "alone", "remove", "close", "reopen", "hide"].map(
-        (c) => {
-          const full = `tree.${c.replace(/[A-Z]/g, (x) => "_" + x.toLowerCase())}`;
-          return [
-            c,
-            vi.fn(async (...args: unknown[]) => {
-              played.made.push({ call: full, args });
-              const a = answers[full];
-              return typeof a === "function" ? (a as (...x: unknown[]) => unknown)(...args) : (a ?? {});
-            }),
-          ];
-        },
-      ),
+      [
+        "make",
+        "rename",
+        "move",
+        "task",
+        "merge",
+        "makeGroup",
+        "alone",
+        "remove",
+        "close",
+        "reopen",
+        "hide",
+        "regroup",
+        "setGroup",
+      ].map((c) => {
+        const full = `tree.${c.replace(/[A-Z]/g, (x) => "_" + x.toLowerCase())}`;
+        return [
+          c,
+          vi.fn(async (...args: unknown[]) => {
+            played.made.push({ call: full, args });
+            const a = answers[full];
+            return typeof a === "function" ? (a as (...x: unknown[]) => unknown)(...args) : (a ?? {});
+          }),
+        ];
+      }),
     ),
   } as unknown as GroupsCalls;
   const kept = new Map<string, unknown>();

@@ -46,14 +46,14 @@ export function actorGroupMenu(g: Gatherer, a: Actor): MenuInfo {
         `Shares context with ${titleOf(x)}'s ${actors(count(x))}` +
         (now ? `, no longer ${titleOf(now)}'s` : "") +
         ", from its next call: its context is rebuilt then. It stays where it is.",
-      run: () => void done(`${name} is in ${titleOf(x)}`, () => sys().tree.regroup([a.channel], x.name)),
+      run: () => void done(`${name} is in ${titleOf(x)}`, () => sys().tree.regroup(x.name, { items: [a.channel] })),
     }));
   if (!g.alone)
     items.push({
       icon: "agent",
       text: "On its own",
       note: "Shares context with no one from its next call: its context is rebuilt then. It stays where it is.",
-      run: () => void done(`${name} is on its own`, () => sys().tree.regroup([a.channel], ALONE)),
+      run: () => void done(`${name} is on its own`, () => sys().tree.regroup(ALONE, { items: [a.channel] })),
     });
   return { head: `Group of ${name}`, sub: now ? `Now in ${titleOf(now)}` : "Now on its own", items };
 }

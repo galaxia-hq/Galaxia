@@ -1,9 +1,9 @@
 // Manage groups -- Groups' panel (apps/groups: a first party app of the overlay slot, in a frame of its own) -- as the
-// specs drive it: opened from the settings panel (the logo); its rows found by their names -- not their switches,
-// which name groups too -- and dragged as the list's are, a change of group asked first there (in the list, done at
-// once by the default rule). What it asks of the platform -- Galaxia's tree.*, on its panel's own connection -- taken
-// by the test (`groupsCalls`); the home it follows (home.watch) and the apps' manifests (apps.list) changed on their way
-// as the list's are (`groupsHome`).
+// specs drive it: opened from the settings panel (the logo); its rows, one a group (step 35: the groups alone), found
+// by the group's title -- not by its "Merge into…", which names the other groups. What it asks of the platform --
+// Galaxia's tree.*, on its panel's own connection -- taken by the test (`groupsCalls`); the home it follows (home.watch)
+// and the apps' manifests (apps.list) changed on their way as the list's are (`groupsHome`). And the list's own drag
+// outside every group (`dragOutside`).
 import type { FrameLocator, Locator, Page, WebSocketRoute } from "@playwright/test";
 import { applyHomePatch } from "@galaxia/protocol";
 import type { HomeChange } from "../src/core/model/types";
@@ -15,11 +15,13 @@ export const groups = (page: Page): FrameLocator =>
   page.frameLocator("#slot-overlay .app-pane[data-app=groups] iframe");
 export const panel = (page: Page) => groups(page).locator("dialog.mg-dialog");
 export const question = (page: Page) => groups(page).locator("dialog.mv-dialog");
-export const mgRow = (page: Page, text: string) =>
+/** `text` as a pattern matching it alone, whole. */
+const exactly = (text: string) => new RegExp("^" + text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "$");
+/** The row of the group titled `title` (its title in full, in its <b>: none while it is renamed). */
+export const mgRow = (page: Page, title: string) =>
   panel(page)
-    .locator(".mg-row")
-    .filter({ has: groups(page).locator(".mg-name", { hasText: text }) })
-    .first();
+    .locator(".mg-row.group")
+    .filter({ has: groups(page).locator(".mg-name > b", { hasText: exactly(title) }) });
 export async function manage(page: Page) {
   await page.locator("#about-btn").click();
   await page.locator("#manage-groups").click();
@@ -30,9 +32,9 @@ export async function closeManage(page: Page) {
   await panel(page).getByRole("button", { name: "Close", exact: true }).click();
   await expect(page.locator("#slot-overlay")).toBeHidden();
 }
-// `row` dragged by hand onto the "Outside every group" area of `where` (the panel, or the list's head), shown only once
-// a drag has started; `says`, what it says then. (The pointer moved onto it, not hovered there: while the Sidebar's drag
-// lasts, its pane takes drops over its frame, as any pane that takes them -- the pointer still the frame's, held.)
+// `row` dragged by hand onto the "Outside every group" area of `where` (the list's head), shown only once a drag has
+// started; `says`, what it says then. (The pointer moved onto it, not hovered there: while the Sidebar's drag lasts,
+// its pane takes drops over its frame, as any pane that takes them -- the pointer still the frame's, held.)
 export async function dragOutside(page: Page, row: Locator, where: Locator, says: string) {
   await row.hover();
   await page.mouse.down();

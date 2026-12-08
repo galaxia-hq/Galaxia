@@ -16,12 +16,14 @@ export interface MoveAsk {
   go: (() => void) | null;
   goLabel: string;
 }
-/** A new folder named in place: in folder `parent` of group `g` (g null: at the top, a group of its own). */
+/** A name typed in place: a new group's (`g` null), or -- `rename` -- that group's new title. (`parent`: unread since
+ * step 35, Manage groups no longer making folders.) */
 export interface Naming {
   g: string | null;
   parent: number | null;
   value: string;
   n: number;
+  rename?: string | null;
 }
 interface State {
   open: boolean;
@@ -70,6 +72,10 @@ let namings = 0;
 export function startNaming(g: string | null, parent: number | null, key: string | null): void {
   if (key) toggle(key, true);
   set({ naming: { g, parent, value: "", n: ++namings } });
+}
+/** Group `name`'s title typed in its row's box, `title` in it to begin with. */
+export function startRenaming(name: string, title: string): void {
+  set({ naming: { g: name, parent: null, value: title, n: ++namings, rename: name } });
 }
 export const naming = (): Naming | null => now().naming;
 export function typed(value: string): void {

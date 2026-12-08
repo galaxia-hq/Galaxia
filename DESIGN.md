@@ -13566,6 +13566,29 @@ General calls `[start] group` "Top-level group". Unchanged: Manage groups (Group
 group). **Phase 2c-1:** the Monitor's Saved column puts an actor filed in another group's folder under that folder's
 heading, as the list draws it (rules.ts `filedAt`), its card its own group's.
 
+**The untie (2c, revised with the user, 2026-12-07).** The user's words: "Allow setting groups based on folders, but
+they shouldn't be tied in the backend. That should just be a convenience for the UI for setting groups (i.e., instead
+of a user selecting and setting group one by one, it can click on a folder and say 'make all tasks inside this part of
+the same group')." The agent layer keeps its groups (who shares context with whom; it never knew folders); the
+platform's list becomes folders, tasks and items only, a folder's default group (what its "+" starts in) a property of
+the folder alone, group titles the platform's. In steps, each landable alone:
+- **S1, no data change.** Piece 1: tree/walk.ts's Tree read from the nodes (paths, labels, scopes, places), not each
+  group's folders. Piece 2: a group's folder changes made on the nodes (storage.ts's `change`), not on a copy of its old
+  tables. S1c: tree/folders.ts's Folders, a folder changed by its node, InGroups and OfGroups checking what they are
+  given and changing it there (a group placed in a deleted folder moves up with the rest, no longer left on it). Each
+  checked against the code before it, side by side, on the user's tree and on random ones.
+- **2c-2.** Manage groups (the Groups app) a list of groups: each its title, its actors and apps counted, where its box
+  sits, hidden or not, Rename and "Merge into…" (tree.regroup's `from_group`, asked first: the group removed, its
+  actors and apps the other's from their next call, and -- until the conversion -- its box a folder of the other
+  group, named after it, with everything in it, where it was placed in one of the other's folders, else at its top);
+  a new group made at its head. No tree, switches or drags there: where things are filed is the list's.
+- **2c-3.** tree.move refiles only; tree.merge, tree.make_group and tree.alone gone; groups.ts's group changes through
+  the list gone; `galaxia actors alone`, `actors move --group`, `groups folder own|parent`, `groups merge` kept and
+  re-pointed; the guides and the coordinator agents' instructions with them.
+- **S2, the conversion** (galaxia.db version 4): each group's node a folder of its title where it was, its default
+  the group, every member with no row filed there; titles and `changed` in a table of groups; the rehearsal on a copy.
+- **S3, the page** (no group boxes, a row's group as a chip, a folder's "Put everything in it in…"); **S5**, the checks.
+
 ## Browser tests in parallel
 
 Until 2026-12-03 the page's browser tests (`frontend/compositor/e2e/`, ~360 per engine) ran one at a time: one

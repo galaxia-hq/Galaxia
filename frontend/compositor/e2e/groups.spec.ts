@@ -1,28 +1,18 @@
-// Moves between groups (apps/sidebar/panel/src/list/group-moves.ts; Groups' features/groups/; groups.py): in the home's
-// one database, Manage groups asks first -- who moves, from which group to which -- and moves only once the reader says
-// so; the list's drags only refile (step 35): an actor dragged onto another group is filed there at once, keeping its
-// own group (drawn there, its group said under its name, not also in its own group's box), a folder carried there with
-// its app, keeping the group it gave (the app's pane as it was), an actor on its own dropped on a group placed there,
-// on its own still. A folder dragged outside every group is a group of its own, and an actor dragged there is on its own
-// (in the list at once, the test's home having no start group; in Manage groups, each asked first); a folder holding
-// its group's only one of an app stays in its group (an app's own agent takes that along: groups-app-agents.spec.ts);
-// with a database per gatherer, a drop into another group is refused, as every one was before.
+// Moves between groups in the list (apps/sidebar/panel/src/list/group-moves.ts; groups.py): in the home's one database,
+// the list's drags only refile (step 35): an actor dragged onto another group is filed there at once, keeping its own
+// group (drawn there, its group said under its name, not also in its own group's box), a folder carried there with its
+// app, keeping the group it gave (the app's pane as it was), an actor on its own dropped on a group placed there, on its
+// own still. A folder dragged outside every group is a group of its own, and an actor dragged there is on its own, at
+// once (the test's home having no start group); a folder holding its group's only one of an app stays in its group (an
+// app's own agent takes that along: groups-app-agents.spec.ts); with a database per gatherer, a drop into another group
+// is refused, as every one was before. (Manage groups moves no actor or folder: it merges a whole group,
+// groups-merge.spec.ts.)
 import type { Page } from "@playwright/test";
 import { expect, galaxiaAs, homeRouted, homeStill, oneProcess, test } from "./test";
 import { CLAUDE, GATHERER, open } from "./home";
 import { appsFoundAs, listAppsAs, listCalls } from "./list-calls";
 import { appsTreeAs, withViews, type ListViews } from "./list-tree";
-import {
-  closeManage,
-  dragOutside,
-  groupsCalls,
-  groupsHome,
-  manage,
-  mgRow,
-  panel,
-  question,
-  type Listed,
-} from "./manage";
+import { dragOutside, groupsHome, question, type Listed } from "./manage";
 import { drag, side } from "./sidebar";
 import { treeNow as treeNowOf } from "../../../galaxia/testing/e2e/tree";
 
@@ -73,7 +63,7 @@ const inGroup = (page: Page, name: string, text: string) =>
     .locator("#agents .gatherer", { has: side(page).locator(".gatherer-row", { hasText: name }) })
     .locator(".agent", { hasText: text });
 
-test("in the home's one database, an actor dragged onto another group is filed there at once in the list, keeping its group; asked first in Manage groups", async ({
+test("in the home's one database, an actor dragged onto another group is filed there at once in the list, keeping its group", async ({
   page,
 }) => {
   const filed = { channel: null as string | null };
@@ -86,44 +76,17 @@ test("in the home's one database, an actor dragged onto another group is filed t
       return { filed: { group: GATHERER, items: c.items, to: c.to } };
     },
     /^tree\./,
-  ); // the list's
-  const calls = await groupsCalls(page, (c) =>
-    c.call === "tree.move" && c.plan
-      ? {
-          actors: c.items,
-          from: GATHERER,
-          to: LAB,
-          folder: null,
-          before: { [GATHERER]: 2, [LAB]: 1 },
-          after: { [GATHERER]: 1, [LAB]: 2 },
-        }
-      : {},
   );
   await open(page);
   claude = (await row(page, CLAUDE).getAttribute("data-key"))!.slice(GATHERER.length + 1); // `${group}/${channel}`
   const dialog = question(page);
-
-  await manage(page); // in Manage groups: asked first, saying who starts and stops sharing
-  await mgRow(page, CLAUDE).dragTo(mgRow(page, LAB));
-  await expect(dialog.locator("h3")).toHaveText(`Move to the ${LAB} group?`);
-  await expect(dialog.locator(".mv-line").first()).toHaveText(
-    `${CLAUDE} moves from the ${GATHERER} group (1 other) to the ${LAB} group (1 other).`,
-  );
-  await expect(dialog.locator(".mv-line").nth(1)).toContainText(`share context with the actors of ${LAB}`);
-  await dialog.getByRole("button", { name: "Cancel" }).click();
-  await expect(dialog).toBeHidden();
-  const plan = { call: "tree.move", to: `group:${LAB}`, items: [claude], group: GATHERER, plan: true };
-  expect(calls).toEqual([plan]); // asked
-  expect(asked).toEqual([]); // nothing moved
-  await closeManage(page);
   await expect(inGroup(page, GATHERER, CLAUDE)).toBeVisible();
 
-  await drag(page, row(page, CLAUDE), groupRow(page, LAB)); // in the list: filed there at once, its group kept
+  await drag(page, row(page, CLAUDE), groupRow(page, LAB)); // filed there at once, its group kept
   await expect
     .poll(() => asked.at(-1))
     .toEqual({ call: "tree.move", to: `group:${LAB}`, items: [claude], group: GATHERER, keep: true });
   expect(asked.map((b) => b.call)).toEqual(["tree.move"]);
-  expect(calls).toEqual([plan]);
   await expect(dialog).toBeHidden();
   const guest = inGroup(page, LAB, CLAUDE); // drawn in lab's box, its own group said under its name
   await expect(guest.locator(".guest-of")).toHaveText(GATHERER);
@@ -147,7 +110,7 @@ test("with a database per gatherer, a drop into another group is refused, as bef
   expect(asked).toEqual([]);
 });
 
-test("in the home's one database, a folder dragged outside every group is a group of its own: at once in the list, asked first in Manage groups", async ({
+test("in the home's one database, a folder dragged outside every group is a group of its own, at once in the list", async ({
   page,
 }) => {
   const state = { split: false, claude: "" };
@@ -176,23 +139,10 @@ test("in the home's one database, a folder dragged outside every group is a grou
     },
     /^tree\./,
   );
-  const calls = await groupsCalls(page);
   await open(page);
   const outside = side(page).locator("#agents .outside-drop");
   await expect(outside).toBeHidden(); // shown only while a folder is dragged
   const dialog = question(page);
-  await manage(page); // in Manage groups: asked first
-  await dragOutside(page, mgRow(page, "Work"), panel(page), "Outside every group: a group of its own");
-  await expect(dialog.locator("h3")).toHaveText("Make Work a group of its own?");
-  await expect(dialog.locator(".mv-line").first()).toHaveText(
-    "The folder Work becomes a group of its own, with its contents at the top. " +
-      `Its actor leaves the ${GATHERER} group (1 other) for it.`,
-  );
-  await dialog.getByRole("button", { name: "Cancel" }).click();
-  expect(asked).toEqual([]);
-  expect(calls).toEqual([]); // asked, nothing made
-  await closeManage(page);
-  // in the list: at once
   await dragOutside(
     page,
     side(page).locator("#agents .folder-line", { hasText: "Work" }),
@@ -205,7 +155,7 @@ test("in the home's one database, a folder dragged outside every group is a grou
   await expect(outside).toBeHidden();
 });
 
-test("in the home's one database, an actor dragged outside every group is on its own: at once in the list, asked first in Manage groups; dropped on a group, placed there on its own still", async ({
+test("in the home's one database, an actor dragged outside every group is on its own, at once in the list; dropped on a group, placed there on its own still", async ({
   page,
 }) => {
   const state = { alone: false, claude: "" };
@@ -229,20 +179,8 @@ test("in the home's one database, an actor dragged outside every group is on its
     },
     /^tree\./,
   );
-  const calls = await groupsCalls(page);
   await open(page);
   const dialog = question(page);
-  await manage(page); // in Manage groups: asked first
-  await dragOutside(page, mgRow(page, CLAUDE), panel(page), "Outside every group: on its own");
-  await expect(dialog.locator("h3")).toHaveText("Take it out of every group?");
-  await expect(dialog.locator(".mv-line").first()).toContainText(
-    `${CLAUDE} leaves the ${GATHERER} group (1 other) and works on its own`,
-  );
-  await dialog.getByRole("button", { name: "Cancel" }).click();
-  expect(asked).toEqual([]);
-  expect(calls).toEqual([]); // asked, nothing done
-  await closeManage(page);
-  // in the list: at once
   await dragOutside(page, row(page, CLAUDE), side(page).locator("#agents"), "Outside every group: on its own");
   await expect.poll(() => asked).toEqual([{ call: "tree.alone", group: GATHERER, item: state.claude }]);
   await expect(dialog).toBeHidden();
@@ -445,7 +383,7 @@ async function openWork(page: Page) {
   await page.keyboard.press("Enter");
 }
 
-test("in the home's one database, an app in a folder that moves goes with it: asked in Manage groups; in the list carried at once, keeping its group, its pane as it was", async ({
+test("in the home's one database, an app in a folder dragged onto another group goes with it, carried at once in the list, keeping its group, its pane as it was", async ({
   page,
 }) => {
   const state = { carried: false, claude: "" };
@@ -460,30 +398,14 @@ test("in the home's one database, an app in a folder that moves goes with it: as
       };
     },
     /^tree\./,
-  ); // the list's
-  const calls = await groupsCalls(page, () => ({
-    actors: [state.claude],
-    apps: [{ id: "n1", app: "notepad", title: "Shopping list" }],
-    from: GATHERER,
-    to: LAB,
-    folder: 7,
-    before: {},
-    after: {},
-  }));
+  );
   await open(page);
   await openWork(page); // what is in it shown
   await side(page).locator("#agents .agent.app-row", { hasText: "Shopping list" }).click(); // its pane open
   const frame = page.locator("#top-row .app-frame"); // (its pane's, above the actors': not an agent pane's, Chat's)
   await expect(frame).toHaveAttribute("src", new RegExp(`gatherer=${GATHERER}&instance=n1`));
   const dialog = question(page);
-  await manage(page);
-  await mgRow(page, "Work").dragTo(mgRow(page, LAB));
-  await expect(dialog.locator("h3")).toHaveText(`Move to the ${LAB} group?`);
-  await expect(dialog.locator(".mv-line").last()).toHaveText("The app Notepad (Shopping list) goes with them.");
-  await dialog.getByRole("button", { name: "Cancel" }).click();
-  expect(calls).toEqual([{ call: "tree.move", to: `group:${LAB}`, nodes: ["folder:7"], plan: true }]);
-  await closeManage(page);
-  await drag(page, side(page).locator("#agents .folder-line", { hasText: "Work" }), groupRow(page, LAB)); // in the list: at once
+  await drag(page, side(page).locator("#agents .folder-line", { hasText: "Work" }), groupRow(page, LAB)); // at once
   await expect.poll(() => asked).toEqual([{ call: "tree.move", to: `group:${LAB}`, nodes: ["folder:7"], keep: true }]);
   await expect(dialog).toBeHidden();
   const lab = side(page).locator("#agents > .gatherer", {
