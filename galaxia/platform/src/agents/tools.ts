@@ -294,7 +294,11 @@ export class AgentTools implements AgentToolsOffered {
       if (name === EXEC) {
         // a program: each call it makes comes back here as this actor's, routed and checked as its own; what it did
         // recorded in this actor's channel (exec.ts's EXEC_TYPES), as an app_call is, where it can be
-        const asActor: Caller = (tool, given, cancel) => this.call(rows, actor, tool, given, cancel);
+        // -- each decided by the actor's row as it is THEN (`sessions` read again), never as it was when the program
+        // started: a lead made ordinary meanwhile is otherwise an unmarked "coordinator", its group's every instance
+        const { sessions } = this.p;
+        const asActor: Caller = async (tool, given, cancel) =>
+          this.call(sessions ? await sessions() : rows, actor, tool, given, cancel);
         const { record, flushRecords } = this.p;
         const group = textOf(row.gatherer);
         const channel = String(row.session_id);

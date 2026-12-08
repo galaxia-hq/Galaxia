@@ -338,6 +338,7 @@ export async function build(o: {
   // agents/' tools: what an agent is given and told of the apps, and its calls of them -- handed what they ask of the
   // others -- and AgentAPI's calls an agent may make, as tools asked of the agent service as that agent;
   // connections/mcp/: agents' way to them (an agent's MCP server, `galaxia apps`, the agent service's calls back)
+  const sessionRows = async () => (await agents.call("sessions", {})) as Record<string, unknown>[];
   const agentTools = new AgentTools({
     forAgents: () => apps.forAgents(),
     executors: () => apps.executors(),
@@ -348,11 +349,12 @@ export async function build(o: {
     agentCalls: () => AGENT_CALLS,
     ask: (op, args, signal) => agents.call(op, args, signal ? { signal } : {}),
     jobs, // (a galaxia_exec program runs as one: agents/exec.ts)
+    sessions: sessionRows, // (each call a program makes decided by its agent's row as it is then)
     ...programRecords(apps, () => clock.now()), // a program's records, in its agent's channel (step 33.2)
   });
   const mcp = new AgentRoutes({
     tools: agentTools,
-    sessions: async () => (await agents.call("sessions", {})) as Record<string, unknown>[],
+    sessions: sessionRows,
     now: () => clock.now(),
     runs: docs.needs.runs, // whose run a call's token is (step 32.2b): asked of the agent service, kept a while
   });

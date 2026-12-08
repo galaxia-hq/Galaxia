@@ -22,6 +22,8 @@ import {
 } from "../src/agents/exec.ts";
 import { Sandboxes } from "../src/agents/sandbox.ts";
 import { AgentTools } from "../src/agents/tools.ts";
+import { coordinatesGroup, type Row } from "../src/interfaces/agents.ts";
+import { LEAD_WHY } from "../src/relationships/access/access.ts";
 import { AG_TOOL_NAMES, AG_TOOLS, CLI, PROGRAMS, PYTHON, SAY } from "../src/agents/told.ts";
 import type { Jobs } from "../src/interfaces/services.ts";
 import { app, inst, parts, ROWS, text } from "./agent_tools_parts.ts";
@@ -148,6 +150,55 @@ describe("tools.ts: galaxia_exec, part of routing", () => {
       recs.length = 0;
       await g.call(ROWS, "c2", EXEC, { code: "import galaxia\ngalaxia.say('hi')" });
       assert.deepEqual([...new Set(recs.map((r) => r.channel))], ["c2"]);
+    },
+  );
+
+  it(
+    "reads its agent's row again at each call: a lead made ordinary while it runs is never taken for its group's coordinator agent",
+    { skip },
+    async () => {
+      // A lead's row says "coordinator" (step 26: relationships/' `marked` adds its `lead`, read from the leads'
+      // records then). Its subagent closed while its program runs: leads.ts's `release` sets its role back, then drops
+      // its record. A row read as the program started, its role still "coordinator", its record gone, was its group's
+      // coordinator agent's: every instance of the group (the 86 Browsers of 2026-12-07).
+      const [b1, b2] = [inst("b1", "book"), inst("b2", "book")];
+      const rows: Row[] = [{ session_id: "p1", gatherer: "g", cwd: "/w", harness: "claude", role: "coordinator" }];
+      const leads = ["p1"];
+      const { p, calls } = parts({
+        rows,
+        leads,
+        usable: (row) =>
+          coordinatesGroup(row)
+            ? [
+                [b1, LEAD_WHY],
+                [b2, LEAD_WHY],
+              ]
+            : [[b1, "your task (task:1)"]],
+      });
+      p.sessions = async () => rows.map((r) => ({ ...r })); // (each read the agent service's anew, as its answers are)
+      const call = p.call;
+      p.call = async (...a: Parameters<typeof call>) => {
+        const got = await call(...a);
+        if (calls.length === 1) {
+          rows[0].role = null; // its subagent closed after the program's first call: its role, then its record
+          leads.length = 0;
+        }
+        return got;
+      };
+      const g = new AgentTools({ ...p, jobs });
+      const code = [
+        "import galaxia",
+        "for i in range(2):",
+        "    try:",
+        "        print(galaxia.call('book_add'))",
+        "    except galaxia.ToolError as e:",
+        "        print(e)",
+      ].join("\n");
+      assert.equal(text(await g.call(await p.sessions(), "p1", EXEC, { code })), "book_add on b1\nbook_add on b1\n");
+      // a coordinator agent the user started still has every instance of its group, in a program as in a call
+      rows.push({ session_id: "c", gatherer: "g", cwd: "/w", harness: "claude", role: "coordinator" });
+      const asks = "import galaxia\nprint(galaxia.call('book_add', {'instance': 'b2'}))";
+      assert.equal(text(await g.call(await p.sessions(), "c", EXEC, { code: asks })), "book_add on b2\n");
     },
   );
 });

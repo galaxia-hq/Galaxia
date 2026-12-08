@@ -13,6 +13,7 @@ import type { Instance } from "../src/interfaces/apps.ts";
 import { AppError } from "../src/interfaces/dispatch.ts";
 import { APPS_SERVER, type Row } from "../src/interfaces/agents.ts";
 import type { Req } from "../src/interfaces/http.ts";
+import { GROUP_WHY, LEAD_WHY } from "../src/relationships/access/access.ts";
 
 /** A fake router keyed by path alone: a path's first route, or its POST (the MCP server's 405 to a GET is not it). */
 function posted(m: string | readonly string[], path: string, routes: Map<string, unknown>): boolean {
@@ -131,6 +132,33 @@ describe("tools.ts: the apps' tools for an agent", () => {
       1,
       ["notes /w c1"],
     ]); // another kind: as its `instances` says
+  });
+
+  it("asks which of many naming five, those through its task first, the rest counted", async () => {
+    const book = (n: number, why: string): [Instance, string] => [inst(`b${n}`, "book"), why];
+    const all = [1, 2, 3, 4, 5, 6, 7].map((n) => book(n, LEAD_WHY));
+    const mixed = [book(1, GROUP_WHY), book(2, GROUP_WHY), book(3, GROUP_WHY), book(4, GROUP_WHY), book(5, GROUP_WHY)];
+    mixed.push(book(6, "your task (task:1)"));
+    const { p } = parts({ usable: { lead: all, c1: mixed } });
+    const g = new AgentTools(p);
+    const named = (ns: number[]) => ns.map((n) => `Book (id b${n}) in /w`).join("; ");
+    assert.equal(
+      text(await g.call(ROWS, "lead", "book_add", {})),
+      "7 of Book you may use, as you coordinate this group: say which with `instance` (" +
+        named([1, 2, 3, 4, 5]) +
+        "; and 2 more: apps_mine lists them all)",
+    );
+    assert.equal(
+      text(await g.call(ROWS, "c1", "book_add", {})),
+      "6 of Book you may use: say which with `instance` (" +
+        named([6, 1, 2, 3, 4]) +
+        "; and 1 more: apps_mine lists them all)",
+    );
+    assert.ok(
+      text(await g.call(ROWS, "c1", "book_add", { instance: "b9" })).endsWith(
+        "; and 1 more: apps_mine lists them all.",
+      ),
+    );
   });
 
   it("takes `instance`, refusing one not its, or not there; asks which of several; a coordinator reaches all", async () => {

@@ -171,6 +171,10 @@ export interface AgentToolsParts {
   /** the instances the session `row` may use now (of `app`), as they were opened, each with why (access.py's
    * `usable`) */
   usable(row: Row, app?: string | null): Promise<[Instance, string][]>;
+  /** the sessions as the agent layer has them now (AgentAPI's `sessions`): each call a galaxia_exec program makes is
+   * decided by its agent's row read again from them -- its role, group and folder may change while it runs (a lead
+   * made ordinary again: step 26). None: the rows its program started with (a test's) */
+  sessions?(): Promise<Row[]>;
   /** an instance as an agent reads it: its app's label, its name, its id (access.py's `shown`) */
   shown(instance: Instance): string;
   /** the apps whose tools an agent is given by name, of those `on` (relationships/' serving.ts) */

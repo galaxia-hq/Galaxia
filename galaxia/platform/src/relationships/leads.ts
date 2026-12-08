@@ -7,8 +7,9 @@
 // none). Any other actor P that starts one LEADS a folder (`make`): the one made for it before, if it is still there,
 // else a new one, made where P is filed -- its group, in P's folder if it is in one -- named for P (its name; else
 // "Subagents of <its id's start>"). P is made that folder's coordinator agent: its node kept first (CoordinatorOver,
-// so no scope is worked out for it over its group meanwhile), then AgentAPI's `set_role`, then its scope set
-// (coordinators.ts's `follow`). The answer's `lead` says so, which the agent layer tells P. P stays filed where it was:
+// so no scope is worked out for it over its group meanwhile) and its record (below: so a row of its saying
+// "coordinator" is always marked a lead's, relationships.ts's `marked`, never taken for its group's coordinator agent),
+// then AgentAPI's `set_role`, then its scope set (coordinators.ts's `follow`). The answer's `lead` says so, which the agent layer tells P. P stays filed where it was:
 // the home says `lead` of it (in_home.ts), and the page draws it at its folder's top as any coordinator agent (the
 // user's, 2026-12-05: DESIGN.md, step 26, section 11) -- where it is filed again once it is ordinary.
 //
@@ -251,8 +252,8 @@ export class Leads {
 
   /** The agent `lead` (of group `group`, filed in `tree` as `filedAs`, called `name`) made the lead of a folder, inside
    * a change of the folders (`whole`, the caller's) -> the folder's id and its path in its group. The folder made for
-   * it before, if still there, else a new one where it is filed (module doc). Its node kept, then its role, then the
-   * scopes followed. Its role refused (the agent layer's error, thrown): nothing made, nothing kept. */
+   * it before, if still there, else a new one where it is filed (module doc). Its node and its record kept, then its
+   * role, then the scopes followed. Its role refused (the agent layer's error, thrown): nothing made, nothing kept. */
   async make(
     lead: string,
     group: string,
@@ -272,16 +273,19 @@ export class Leads {
     }
     const folder = fid as number;
     const before = over.overs()[lead] ?? null;
+    const was = records.folderOf(lead);
     over.setOver([lead], `folder:${folder}`); // (before its role: never taken for its group's meanwhile)
+    records.put(folder, lead); // (before its role too: a row of its, "coordinator" then, is always marked a lead's)
     try {
       await agents.setRole(lead, COORDINATOR);
     } catch (err) {
       over.setOver([lead], before); // as it was: nothing made
+      if (was === null) records.drop(folder);
+      else if (was !== folder) records.put(was, lead);
       if (madeFolder) inGroups.delete(group, folder);
       throw err;
     }
     coordinators.forget(lead); // (its scope the agent layer's anew: none, till it is set)
-    records.put(folder, lead);
     this.any = { kept: true, at: Date.now() };
     await coordinators.follow();
     return { folder, path: folderPath(tree, folder) ?? "" };

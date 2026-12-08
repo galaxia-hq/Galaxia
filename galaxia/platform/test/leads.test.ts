@@ -150,6 +150,40 @@ describe("where a subagent goes (step 26)", () => {
     );
   });
 
+  it("never takes a lead for its group's coordinator agent while it is made one or made ordinary again", async () => {
+    // Its record kept before its role is set (`make`), and its role set back before its record goes (`release`): a
+    // row read in between -- a call of its tools then -- is the actor it was, never its group's coordinator agent
+    // (relationships/' `marked`: a "coordinator" row with no record of a lead).
+    const rows: Row[] = [
+      { session_id: "p1", gatherer: "g", cwd: "" },
+      { session_id: "s1", gatherer: "g", cwd: "" },
+    ];
+    const p = home(rows);
+    const work = path.join(p.home, "work");
+    fs.mkdirSync(work);
+    await p.places.instances.open("pad", "g", work); // (a task's app, in no task: only a group's coordinator has it)
+    const seen: [string, string[]][] = [];
+    const agents = p.agents as unknown as { call: (op: string, a: Row) => Promise<unknown> };
+    const call = agents.call;
+    agents.call = async (op, a) => {
+      const got = await call(op, a);
+      if (op === "set_role" && a.agent === "p1") {
+        const row = (await p.places.agents.sessions()).find((r) => r.session_id === "p1") as Row;
+        seen.push([String(a.role), (await p.places.access.usable(row)).map(([, why]) => why)]);
+      }
+      return got;
+    };
+    const got = await p.places.application.place("p1", null, null, true);
+    await p.places.application.placed("p1", "s1", "g", got.then);
+    p.status.s1 = "closed";
+    await p.places.leads.settle();
+    assert.deepEqual(p.places.leads.leads(), new Set(), "ordinary again");
+    assert.deepEqual(seen, [
+      ["coordinator", []],
+      ["null", []],
+    ]);
+  });
+
   it("refuses a subagent to an actor on its own, saying why", async () => {
     const p = home([{ session_id: "solo", gatherer: "self:solo", cwd: "" }]);
     await assert.rejects(p.places.application.place("solo", null, null, true), /an actor on its own/);

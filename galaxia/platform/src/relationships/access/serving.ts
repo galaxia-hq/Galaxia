@@ -24,7 +24,7 @@ import { sortedStrings } from "../../shared/order.ts";
 import { truthy } from "../../shared/arguments.ts";
 import type { Host } from "../apps_seen.ts";
 import { appOf, type GroupTasks } from "../tasks.ts";
-import { channelsOf, coordinatesGroup, GROUP, GROUP_WHY } from "./access.ts";
+import { channelsOf, coordinatesGroup, GROUP, GROUP_WHY, LEAD_WHY } from "./access.ts";
 
 type Row = Record<string, unknown>;
 
@@ -112,6 +112,16 @@ export function heldExecutor(host: Host | null, row: Row, known: GroupTasks, wit
   return executorOf(own, windows, isExecutor, local);
 }
 
+/** The most instances a refusal names (`resolve`'s of a call that names none of several, `notYours`, `noneYours`): the
+ * rest only counted -- a coordinator agent of a group with 86 Browsers was once read all 86. */
+export const NAMED_MOST = 5;
+
+/** `lines`, at most NAMED_MOST of them, "; " between, the rest counted (`all`: what lists them all). */
+export function few(lines: readonly string[], all = ""): string {
+  if (lines.length <= NAMED_MOST) return lines.join("; ");
+  return `${lines.slice(0, NAMED_MOST).join("; ")}; and ${lines.length - NAMED_MOST} more${all ? `: ${all}` : ""}`;
+}
+
 export class Serving {
   private p: ServingParts;
 
@@ -177,12 +187,7 @@ export class Serving {
     if (m.access === GROUP && !head)
       return [app, tool, through.length === 1 ? through[0] : await this.groupS(row, m, mine), args];
     if (mine.length === 1) return [app, tool, mine[0][0], args];
-    if (mine.length)
-      throw new AppError(
-        `${mine.length} of ${m.label} you may use: say which with \`instance\` (` +
-          mine.map(([i]) => this.instanceLine(i)).join("; ") +
-          ")",
-      );
+    if (mine.length) throw new AppError(this.several(m, mine));
     if (head)
       return [app, tool, await this.p.open(app, gatherer, textOf(row.cwd) || null, {}, String(row.session_id)), args];
     throw new AppError(await this.noneYours(gatherer, m), 403);
@@ -289,13 +294,33 @@ export class Serving {
     return (
       `${m.label}: you may use none of its instances. ` +
       how +
-      (held.length ? `Open in your group: ${held.join("; ")}.` : "None is open in your group.")
+      (held.length ? `Open in your group: ${few(held)}.` : "None is open in your group.")
+    );
+  }
+
+  /** A call that names none of the several instances it may use, refused (`resolve`): those through its task named
+   * first, NAMED_MOST at most, the rest counted -- and, where its group's coordinator agent may use each, said why. */
+  private several(m: Manifest, mine: [Instance, string][]): string {
+    const anyOf = (w: string) => w === LEAD_WHY || w === GROUP_WHY;
+    const first = [...mine.filter(([, w]) => !anyOf(w)), ...mine.filter(([, w]) => anyOf(w))];
+    const why = mine.every(([, w]) => w === LEAD_WHY) ? ", as you coordinate this group" : "";
+    return (
+      `${mine.length} of ${m.label} you may use${why}: say which with \`instance\` (` +
+      few(
+        first.map(([i]) => this.instanceLine(i)),
+        "apps_mine lists them all",
+      ) +
+      ")"
     );
   }
 
   private async notYours(row: Row, m: Manifest, named: string, mine: [Instance, string][]): Promise<string> {
     const there = (await this.p.instancesOf(String(row.gatherer), m.name)).find((i) => i.id === named);
-    const yours = mine.map(([i, w]) => this.instanceLine(i, w)).join("; ") || "none";
+    const yours =
+      few(
+        mine.map(([i, w]) => this.instanceLine(i, w)),
+        "apps_mine lists them all",
+      ) || "none";
     if (there === undefined) return `${named}: no ${m.label} of your group has that id. Yours: ${yours}.`;
     return (
       `${named}: you may not use ${this.p.shown(there)}: it is not in your task. Yours: ${yours}` +

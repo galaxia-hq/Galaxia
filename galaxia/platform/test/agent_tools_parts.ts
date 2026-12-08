@@ -43,7 +43,9 @@ export function parts(
   o: {
     apps?: Manifest[];
     rows?: Row[];
-    usable?: Record<string, [Instance, string][]>;
+    /** what each session may use, by its id -- or, a function, by its row as the tools decide by it (its role, its
+     * `lead`: relationships/' access.ts's `why`) */
+    usable?: Record<string, [Instance, string][]> | ((row: Row) => [Instance, string][]);
     reusable?: Record<string, Instance>;
     agentCalls?: AgentCallsDefined;
     /** what the agent service answers a call (op, its arguments, its signal): a value, or an error thrown */
@@ -58,7 +60,7 @@ export function parts(
   const apps = new Map((o.apps ?? [app("book"), app("notes", { access: "group" })]).map((m) => [m.name, m]));
   const sp: ServingParts = {
     usable: async (row, which = null) =>
-      (o.usable?.[String(row.session_id)] ?? []).filter(
+      (typeof o.usable === "function" ? o.usable(row) : (o.usable?.[String(row.session_id)] ?? [])).filter(
         ([i]) => i.gatherer === row.gatherer && (which === null || i.app === which),
       ),
     holders: async (_g, a) => (a === "book" ? ["Book (id b1) on its own"] : []),
