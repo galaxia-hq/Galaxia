@@ -94,9 +94,10 @@ PLATFORM_VAR = "GALAXIA_PLATFORM"
 RUN_TOKEN_VAR = "GALAXIA_RUN_TOKEN"       # its run's token (galaxia/utils/run_token.py's VAR): what shows who asks
 NO_PLATFORM = "no platform serves this home ({home}: none named in its platform.json)"
 TIMEOUT = 120               # a message may open the actor's terminal first
-#: The list's own: what it keeps (its folders, the actors saved), asked of the galaxia app's tools actors_<op>; every
-#: other op the agent layer's, asked of the agent service
-PLATFORM_OPS = ("save", "unsave", "folders", "folder", "move", "alone")
+#: Asked of the galaxia app's tools actors_<op>: the list's own -- what it keeps (its folders, the actors saved) -- and
+#: (37.3b) the watches, which the app keeps; every other op the agent layer's, asked of the agent service (as the app
+#: makes them for an agent: the same rules, the same answer)
+PLATFORM_OPS = ("save", "unsave", "folders", "folder", "move", "alone", "when", "watches", "unwatch")
 CONNECT_WAIT = 5.0          # how long the agent service's socket is tried (one restarting: it answers again in seconds)
 WAIT_SECONDS = 600          # how long `wait` waits at most, by default
 WAIT_MORE = 60              # how much longer than that its call waits for the answer
@@ -234,12 +235,6 @@ def agent_layer(home: str, me: str, op: str, opts: argparse.Namespace, flagged: 
             return dict(client.actors_close(opts.actor))
         if op == "apps":
             return dict(client.actors_apps())
-        if op == "when":
-            return dict(client.actors_when(opts.actor, note=opts.note))
-        if op == "watches":
-            return dict(client.actors_watches())
-        if op == "unwatch":
-            return dict(client.actors_unwatch(opts.watch))
         raise ActorsError(f"no `galaxia actors {op}`")
     except rpc.Error as exc:
         raise ActorsError(exc.message) from None
@@ -260,6 +255,10 @@ def _body(op: str, me: str, opts: argparse.Namespace, flagged: Optional[str]) ->
     if op == "folder":
         body.update({"do": opts.do, "name": opts.name, **({"to": opts.to} if opts.do in ("rename", "move") else {}),
                      **({"group": opts.group} if getattr(opts, "group", None) else {})})
+    if op == "when":
+        body.update({"ref": opts.actor, "note": opts.note or ""})
+    if op == "unwatch":
+        body["watch"] = opts.watch
     if op == "move":
         if len(opts.actors) < 2:
             raise ActorsError("move which actors where? `galaxia actors move <actor>... <folder|top>`")

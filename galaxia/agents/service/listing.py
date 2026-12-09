@@ -210,12 +210,13 @@ def reach_of(coordination: Any, actor: str) -> Dict[str, Any]:
             "agents": [_plainly(coordination, a, sc) for a in sc.agents], "over": [a.id for a in sc.over]}
 
 
-def find(coordination: Any, actor: str, ref: str, ownable: bool = False) -> Dict[str, Any]:
+def find(coordination: Any, actor: str, ref: str, ownable: bool = False, shown: bool = False) -> Dict[str, Any]:
     """The agent `ref` names for the asker (`_target`: `coordinator` the nearest over it), as `reach` lists one;
-    `ownable`: never a coordinator agent, as saving and filing refuse one. CoordinationError for none."""
+    `ownable`: never a coordinator agent, as saving and filing refuse one; (10.35) `shown`: with `shown`, it as
+    `galaxia actors when` and `watches` show it (`as_shown`). CoordinationError for none."""
     sc = coordination.reacher.reach(actor)
     a = _ownable(coordination, sc, ref) if ownable else coordination.reacher.target(sc, ref)
-    return _plainly(coordination, a, sc)
+    return {**_plainly(coordination, a, sc), **({"shown": as_shown(a, sc.me)} if shown else {})}
 
 
 def _plainly(coordination: Any, a: HomeAgent, sc: Reach) -> Dict[str, Any]:

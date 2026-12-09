@@ -1,4 +1,4 @@
-"""agent_api 10.34's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
+"""agent_api 10.35's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -22,7 +22,7 @@ from galaxia.utils import rpc
 from galaxia.agents.model.plain import Base, new_dict, new_list, plain, typed
 
 INTERFACE = "agent_api"
-VERSION = "10.34"
+VERSION = "10.35"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -1671,6 +1671,7 @@ class ActorShown(TypedDict):
     changed: NotRequired[List[Any]]
     started_as: NotRequired[Optional[str]]
     coordinator: NotRequired[bool]
+    shown: NotRequired[Json]
 
 
 class WatchShown(TypedDict):
@@ -1907,6 +1908,11 @@ class WatchesHanded(TypedDict):
     handed: List[int]
 
 
+class SubagentsHandedOver(TypedDict):
+    """(10.34) `subagents_handover`."""
+    subagents: List[Json]
+
+
 #: what a change of groups did, told with the application's `groups_changed`: one of these, each naming itself by its
 #: tag
 GroupChange = Union[GroupMade, AgentsMoved, GroupMerged]
@@ -2074,10 +2080,12 @@ class Handlers(Protocol):
         names (service/callers.py)."""
         ...
 
-    def actors_find(self, ref: str, *, ownable: bool = False, actor: Optional[AgentId] = None) -> ActorShown:
+    def actors_find(self, ref: str, *, ownable: bool = False, shown: bool = False, actor: Optional[AgentId] = None
+                    ) -> ActorShown:
         """The agent `ref` names for the asker, as `actors_reach` lists one (`coordinator`: the nearest coordinator
-        agent over it); `ownable`: never a coordinator agent, as saving and filing refuse one. Asked as its caller: an
-        agent, itself (an `actor` refused); the platform, the agent `actor` names (service/callers.py)."""
+        agent over it); `ownable`: never a coordinator agent, as saving and filing refuse one; (10.35) `shown`: with
+        `shown`, it as `galaxia actors when` and `watches` show it, an app's own agent named by its app. Asked as its
+        caller: an agent, itself (an `actor` refused); the platform, the agent `actor` names (service/callers.py)."""
         ...
 
     def agents(self, *, group: Optional[str] = None, closed: bool = False, page: Optional[int] = None
@@ -2565,13 +2573,21 @@ class Handlers(Protocol):
 
     def watches_handover(self) -> WatchesHandedOver:
         """(10.31, for step 37.3b) The watches kept in the agent layer's table not yet told -- each {id, group, watcher,
-        target, note (word for word), created, seen_running, outcome} -- for the galaxia app to keep, and `next`: the
-        number after the highest any watch ever had here, so the app's numbers go on from it."""
+        target, note (word for word), created, seen_running, outcome} -- for the galaxia app to keep -- (10.32) (10.35)
+        each marked handing as it is handed out, not looked at by the agent service until the app keeps it or
+        HANDING_BOUND (120 s) passes, and `next`: the number after the highest any watch ever had here, so the app's
+        numbers go on from it."""
         ...
 
     def watches_handed(self, ids: Sequence[int]) -> WatchesHanded:
         """(10.31, for step 37.3b) The watches `ids`, handed over to the galaxia app: no longer looked at here (their
         outcome `handed`). Those already told or handed: left as they are. -> the ids marked now."""
+        ...
+
+    def subagents_handover(self) -> SubagentsHandedOver:
+        """(10.35, step 37.3b) The subagents open now not started to stay, and not touched by the user, for the galaxia
+        app to close once each has answered -- the agent service closes none itself from 37.3b on: {id, by, group} each,
+        `by` its starter."""
         ...
 
 
@@ -2870,12 +2886,13 @@ class Client:
         names (service/callers.py)."""
         return typed(Reach, self.rpc.call("actors_reach", plain({"actor": actor}), timeout=timeout))
 
-    def actors_find(self, ref: str, *, ownable: bool = False, actor: Optional[AgentId] = None,
+    def actors_find(self, ref: str, *, ownable: bool = False, shown: bool = False, actor: Optional[AgentId] = None,
                     timeout: Optional[float] = None) -> ActorShown:
         """The agent `ref` names for the asker, as `actors_reach` lists one (`coordinator`: the nearest coordinator
-        agent over it); `ownable`: never a coordinator agent, as saving and filing refuse one. Asked as its caller: an
-        agent, itself (an `actor` refused); the platform, the agent `actor` names (service/callers.py)."""
-        return typed(ActorShown, self.rpc.call("actors_find", plain({"ref": ref, "ownable": ownable, "actor": actor}),
+        agent over it); `ownable`: never a coordinator agent, as saving and filing refuse one; (10.35) `shown`: with
+        `shown`, it as `galaxia actors when` and `watches` show it, an app's own agent named by its app. Asked as its
+        caller: an agent, itself (an `actor` refused); the platform, the agent `actor` names (service/callers.py)."""
+        return typed(ActorShown, self.rpc.call("actors_find", plain({"ref": ref, "ownable": ownable, "shown": shown, "actor": actor}),
                                                               timeout=timeout))
 
     def state(self, agent: AgentId, *, timeout: Optional[float] = None) -> AgentNow:
@@ -3379,14 +3396,22 @@ class Client:
 
     def watches_handover(self, *, timeout: Optional[float] = None) -> WatchesHandedOver:
         """(10.31, for step 37.3b) The watches kept in the agent layer's table not yet told -- each {id, group, watcher,
-        target, note (word for word), created, seen_running, outcome} -- for the galaxia app to keep, and `next`: the
-        number after the highest any watch ever had here, so the app's numbers go on from it."""
+        target, note (word for word), created, seen_running, outcome} -- for the galaxia app to keep -- (10.32) (10.35)
+        each marked handing as it is handed out, not looked at by the agent service until the app keeps it or
+        HANDING_BOUND (120 s) passes, and `next`: the number after the highest any watch ever had here, so the app's
+        numbers go on from it."""
         return typed(WatchesHandedOver, self.rpc.call("watches_handover", {}, timeout=timeout))
 
     def watches_handed(self, ids: Sequence[int], *, timeout: Optional[float] = None) -> WatchesHanded:
         """(10.31, for step 37.3b) The watches `ids`, handed over to the galaxia app: no longer looked at here (their
         outcome `handed`). Those already told or handed: left as they are. -> the ids marked now."""
         return typed(WatchesHanded, self.rpc.call("watches_handed", plain({"ids": ids}), timeout=timeout))
+
+    def subagents_handover(self, *, timeout: Optional[float] = None) -> SubagentsHandedOver:
+        """(10.35, step 37.3b) The subagents open now not started to stay, and not touched by the user, for the galaxia
+        app to close once each has answered -- the agent service closes none itself from 37.3b on: {id, by, group} each,
+        `by` its starter."""
+        return typed(SubagentsHandedOver, self.rpc.call("subagents_handover", {}, timeout=timeout))
 
 
 def connect(path: str, **options: Any) -> Client:

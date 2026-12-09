@@ -31,8 +31,8 @@ them, or ends; a coordinator agent's, once the actor leaves its scope (`looks`, 
 
 import sqlite3
 import time
-from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Optional
+from dataclasses import dataclass, field, replace
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from galaxia.agents.service import listing, messages as messaging
 from galaxia.agents.organization import reach as reaching
@@ -55,6 +55,24 @@ WATCH_GRACE = 20.0              # a target never seen at work: over, this long a
 #: wakes it again when done (Claude Code's background commands, agents and monitors).
 BUSY = (status_words.RUNNING, status_words.ASKING, status_words.BACKGROUND)
 DUE = "due "                     # a watch's outcome while its watcher's box could not take it: "due <status>: why"
+HANDING = "handing "             # (37.3b) a watch's outcome while handed out to the galaxia app, not yet kept by it:
+#                                  "handing <when>|<its outcome before>" -- not looked at here for HANDING_BOUND
+HANDING_BOUND = 120.0            # seconds a hand-out the app has not kept holds the watch, before it is ours again
+
+
+def handing(w: Watch, now: Optional[float] = None) -> Tuple[bool, Watch]:
+    """(37.3b) Whether the watch `w` is handed out to the galaxia app now (HANDING, within HANDING_BOUND): its owner,
+    not this table's look -- and `w` as it was before it was handed out (its own outcome: a DUE's status kept)."""
+    outcome = w.outcome or ""
+    if not outcome.startswith(HANDING):
+        return False, w
+    when, _, before = outcome[len(HANDING):].partition("|")
+    try:
+        at = float(when)
+    except ValueError:
+        at = 0.0
+    held = (time.time() if now is None else now) - at < HANDING_BOUND
+    return held, replace(w, outcome=before or None)
 
 
 def over(status: Optional[str], seen_running: bool, since: float, now: float) -> bool:
@@ -124,7 +142,7 @@ class Watches:
         """The watches whose watcher was told now: their numbers. What each look found (`looks`), done here: the
         watches kept in this table (before step 37.3b's handover)."""
         now = time.time() if now is None else now
-        waiting = waiting_watches()
+        waiting = [w for held, w in (handing(w, now) for w in waiting_watches()) if not held]   # (37.3b: one owner)
         if not waiting:
             return []
         told: List[int] = []
@@ -364,6 +382,32 @@ def next_watch_number() -> int:
     finally:
         conn.close()
     return max(int(row[0]) if row and row[0] is not None else 0, int(top[0] or 0) if top else 0) + 1
+
+
+def hand_out(now: Optional[float] = None) -> List[Watch]:
+    """(37.3b) The watches still waiting, handed out to the galaxia app -- each marked HANDING in the same transaction,
+    so this table's look leaves it to the app (`check`), until the app says it keeps it (`hand_watches`) or
+    HANDING_BOUND passes -> each as it was before (its own outcome), word for word. One handed out before and not yet
+    kept: handed out again, its bound started anew."""
+    if not db.exists():
+        return []
+    t = time.time() if now is None else now
+    conn = _db()
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        out: List[Watch] = []
+        for r in conn.execute("SELECT * FROM watches WHERE fired = 0 ORDER BY id").fetchall():
+            _, w = handing(_watch(r), t)
+            conn.execute("UPDATE watches SET outcome = ? WHERE id = ? AND fired = 0",
+                         (f"{HANDING}{t}|{w.outcome or ''}", w.id))
+            out.append(w)
+        conn.execute("COMMIT")
+        return out
+    except Exception:
+        conn.execute("ROLLBACK")
+        raise
+    finally:
+        conn.close()
 
 
 def hand_watches(ids: List[int], now: Optional[float] = None) -> List[int]:

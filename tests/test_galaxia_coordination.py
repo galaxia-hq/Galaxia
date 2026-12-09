@@ -1,0 +1,262 @@
+"""(37.3b) The galaxia app's coordination (apps/galaxia/agent_tools/coordination.py, keeper.py), on fakes of the
+platform's coordinate calls: send, new, close, wait and the reads made as the calling agent, answered as the tool always
+answered; when, watches and unwatch the app's own, in today's words; its look -- a watch told once, a busy box given back
+and told later, a refused grant ending the watch; what it keeps read back after the app was down, a due watch told
+once then; the handover taken once, numbers going on after the highest; a subagent closed once it has answered, one
+the user touched not."""
+import json
+import os
+import stat
+import sys
+import tempfile
+import unittest
+from types import SimpleNamespace
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, "..", "apps", "galaxia"))
+
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
+from galaxia_app import Refused  # noqa: E402
+
+from agent_tools import coordination  # noqa: E402
+from agent_tools.keeper import Keeper  # noqa: E402
+from agent_tools.store import Store  # noqa: E402
+
+CALLER = SimpleNamespace(channel="c1", gatherer="g", call="k1")
+TARGET = {"id": "t1", "channel": "t1", "name": "Docs", "status": "running", "group": "g", "last": 5.0,
+          "harness": "claude", "you": False, "gatherer_agent": False}
+
+
+class Platform:
+    """The coordinate calls, faked: what each was asked kept; watches and subagents due as the test sets them."""
+
+    def __init__(self):
+        self.asked, self.due, self.busy, self.answered, self.refused = [], {}, set(), set(), set()
+        self.telling = set()
+        self.handing = {"watches": [], "subagents": [], "next": 1}
+        me = self
+
+        class Part:
+            def __init__(self, part):
+                self.part = part
+
+            def __getattr__(self, call):
+                def made(*args):
+                    me.asked.append((f"{self.part}.{call}",) + args)
+                    return me.answer(f"{self.part}.{call}", *args)
+                return made
+        self.actors, self.grants, self.watches, self.subagents = (Part("actors"), Part("grants"), Part("watches"),
+                                                                  Part("subagents"))
+
+    def answer(self, call, *args):
+        if call == "actors.call_as":
+            _, op, given = args
+            if op == "new" and given.get("subagent"):
+                return {"content": [{"type": "text", "text": '{"started":true}'}], "isError": False,
+                        "grant": "g1_sub", "subagent": "s1"}
+            if op == "list":
+                return {"content": [{"type": "text", "text": json.dumps({"actors": [TARGET]})}], "isError": False}
+            return {"content": [{"type": "text", "text": f"{op} done"}], "isError": False}
+        if call == "grants.mint":
+            if args[1] == "me":
+                raise Refused("that is you: your turn is over when you end it")
+            return {"grant": f"g1_{args[1]}", "target": TARGET, "group": "g", "status": "running"}
+        if call == "actors.shown":
+            return {"shown": [TARGET if r == "t1" else {"id": r} for r in args[1]]}
+        if call == "grants.revoke":
+            return {"revoked": args[1] not in self.telling}
+        if call == "grants.handover":
+            got, self.handing = self.handing, {"watches": [], "subagents": [], "next": self.handing["next"]}
+            return got
+        if call == "grants.handed":
+            return {"handed": args[0]}
+        if call == "watches.look":
+            looked = [{"id": w["id"], "group": w["group"], "seen_running": True, **self.due.get(w["id"], {})}
+                      for w in args[0] if w["id"] not in self.refused]
+            return {"looked": looked, "refused": [{"id": n, "why": "revoked (discarded)"} for n in self.refused
+                                                  if any(w["id"] == n for w in args[0])]}
+        if call == "watches.tell":
+            w = args[0]
+            if w["id"] in self.busy:
+                return {"told": False, "busy": "a dialog", "due": True, "look": {"tell": "idle"}}
+            return {"told": True, "due": True, "look": self.due.get(w["id"], {})}
+        if call == "subagents.look":
+            return {"looked": [{"id": s["id"], "group": "g", "answered": s["id"] in self.answered}
+                               for s in args[0] if s["id"] not in self.refused],
+                    "refused": [{"id": s["id"], "why": "revoked (touched by the user)"} for s in args[0]
+                                if s["id"] in self.refused]}
+        if call == "subagents.close":
+            return {"closed": True}
+        raise AssertionError(call)
+
+    def told(self):
+        return [a for a in self.asked if a[0] == "watches.tell"]
+
+
+def keeper(p, store=None, clock=None):
+    store = store or Store(os.path.join(tempfile.mkdtemp(prefix="galaxia-app-"), "coordination.db"))
+    k = Keeper(p, store, now=clock or (lambda: 1000.0))
+    k.handed_at = 1000.0                       # (no handover asked at its looks unless a test does)
+    return k, store
+
+
+def text(r):
+    return r.content[0]["text"]
+
+
+class ToolsTest(unittest.TestCase):
+    def test_send_new_close_wait_and_the_reads_are_made_as_the_calling_agent(self):
+        p = Platform()
+        k, _ = keeper(p)
+        h = coordination.handlers(k)
+        for op in coordination.PASSED:
+            got = h[f"actors_{op}"](p, {"ref": "t1"}, CALLER)
+            self.assertFalse(got.is_error)
+        self.assertEqual([a[:3] for a in p.asked], [("actors.call_as", "k1", op) for op in coordination.PASSED])
+        h["actors_new"](p, {"text": "Port it.", "subagent": True}, CALLER)       # its grant kept: closed once answered
+        self.assertEqual(k.subagents["s1"], {"id": "s1", "by": "c1", "grant": "g1_sub", "done": False})
+
+    def test_when_watches_and_unwatch_answer_in_today_s_words(self):
+        p = Platform()
+        p.handing["next"] = 8
+        k, _ = keeper(p)
+        k.handover()
+        h = coordination.handlers(k)
+        got = json.loads(text(h["actors_when"](p, {"ref": "t1", "note": "  then merge  "}, CALLER)))
+        self.assertEqual(got, {"watch": 8, "target": TARGET, "note": "then merge"})         # numbers on after 7
+        self.assertEqual(k.watches[8]["seen_running"], True)                                # running as it was asked
+        listed = json.loads(text(h["actors_watches"](p, {}, CALLER)))["watches"]
+        self.assertEqual(listed, [{"watch": 8, "note": "then merge", "created": 1000.0, "target": TARGET}])
+        self.assertIn(("actors.shown", "k1", ["t1"]), p.asked)
+        self.assertEqual(text(h["actors_unwatch"](p, {"watch": "x"}, CALLER)),
+                         "which watch? Its number, as `galaxia actors watches` lists it")
+        other = SimpleNamespace(channel="c2", gatherer="g", call="k2")
+        self.assertEqual(text(h["actors_unwatch"](p, {"watch": 8}, other)), "you have no watch 8 waiting")
+        self.assertEqual(json.loads(text(h["actors_unwatch"](p, {"watch": 8}, CALLER))), {"dropped": 8})
+        self.assertIn(("grants.revoke", "k1", "g1_t1"), p.asked)
+        self.assertEqual(json.loads(text(h["actors_watches"](p, {}, CALLER))), {"watches": []})
+        refused = h["actors_when"](p, {"ref": "me"}, CALLER)
+        self.assertEqual((refused.is_error, text(refused)), (True, "that is you: your turn is over when you end it"))
+
+
+class UnwatchRaceTest(unittest.TestCase):
+    def test_a_watch_being_told_is_not_dropped_too_and_one_dropped_is_not_told(self):
+        p = Platform()
+        k, _ = keeper(p)
+        h = coordination.handlers(k)
+        h["actors_when"](p, {"ref": "t1"}, CALLER)
+        p.telling.add("g1_t1")                                              # (the look's claim under way at the core)
+        got = h["actors_unwatch"](p, {"watch": 1}, CALLER)
+        self.assertEqual((got.is_error, text(got)), (True, "you have no watch 1 waiting"))
+        self.assertEqual(k.watches[1]["done"], False)                       # (its telling ends it: told)
+        h["actors_when"](p, {"ref": "t9"}, CALLER)                          # (another grant: none under way)
+        self.assertEqual(json.loads(text(h["actors_unwatch"](p, {"watch": 2}, CALLER))), {"dropped": 2})
+        k.end_watch(k.watches[2], "not told: grant refused")              # (a look that raced it: dropped kept)
+        self.assertEqual(k.watches[2]["outcome"], "dropped")
+
+
+class LookTest(unittest.TestCase):
+    def watched(self, p, k):
+        return coordination.handlers(k)["actors_when"](p, {"ref": "t1"}, CALLER)
+
+    def test_a_due_watch_is_told_once(self):
+        p = Platform()
+        k, _ = keeper(p)
+        self.watched(p, k)
+        k.look()
+        self.assertEqual(p.told(), [])                                    # not due yet
+        p.due[1] = {"tell": "idle"}
+        k.look()
+        k.look()
+        self.assertEqual(len(p.told()), 1)
+        self.assertEqual((k.watches[1]["done"], k.watches[1]["outcome"]), (True, "told"))
+
+    def test_a_busy_box_is_given_back_and_the_watch_told_at_a_later_look(self):
+        p = Platform()
+        k, _ = keeper(p)
+        self.watched(p, k)
+        p.due[1] = {"tell": "idle"}
+        p.busy.add(1)
+        k.look()
+        self.assertEqual((k.watches[1]["done"], k.watches[1]["outcome"]), (False, "due idle: a dialog"))
+        p.busy.clear()
+        k.look()
+        self.assertEqual(p.told()[-1][1]["outcome"], "due idle: a dialog")     # (the end it missed: told as then)
+        self.assertEqual(k.watches[1]["done"], True)
+
+    def test_a_refused_grant_ends_the_watch_untold(self):
+        p = Platform()
+        k, _ = keeper(p)
+        self.watched(p, k)
+        p.refused.add(1)
+        k.look()
+        self.assertEqual((k.watches[1]["done"], p.told()), (True, []))
+        self.assertIn("grant refused", k.watches[1]["outcome"])
+
+    def test_what_it_keeps_is_read_back_after_the_app_was_down_and_a_due_watch_told_once_then(self):
+        p = Platform()
+        k, store = keeper(p)
+        self.watched(p, k)
+        p.due[1] = {"tell": "idle"}                                        # its target ended while the app was down
+        again, _ = keeper(p, store)
+        again.read()
+        again.look()
+        again.look()
+        self.assertEqual(len(p.told()), 1)
+        self.assertEqual(again.next, 2)                                     # (its numbers go on)
+
+    def test_the_handover_is_taken_once_and_numbers_go_on_after_the_highest(self):
+        p = Platform()
+        w = {"id": 7, "group": "g", "watcher": "c1", "target": "t1", "note": "word for word", "created": 1.0,
+             "seen_running": False, "outcome": None, "grant": "g1_h7"}
+        p.handing = {"watches": [w], "subagents": [{"id": "s9", "by": "c1", "group": "g", "grant": "g1_s9"}],
+                     "next": 8}
+        k, _ = keeper(p)
+        self.assertEqual(k.handover(), {"watches": 1, "subagents": 1})
+        self.assertEqual(k.handover(), {"watches": 0, "subagents": 0})      # (the second takes nothing)
+        self.assertEqual([a for a in p.asked if a[0] == "grants.handed"], [("grants.handed", [7], ["s9"])])
+        self.assertEqual((k.watches[7]["note"], k.next), ("word for word", 8))
+
+    def test_a_subagent_is_closed_once_it_has_answered_and_one_the_user_touched_never(self):
+        p = Platform()
+        k, _ = keeper(p)
+        k.add_subagent("s1", "c1", "g1_s1")
+        k.add_subagent("s2", "c1", "g1_s2")
+        p.refused.add("s2")
+        k.look()
+        self.assertEqual([a for a in p.asked if a[0] == "subagents.close"], [])
+        p.answered.add("s1")
+        k.look()
+        k.look()
+        self.assertEqual([a for a in p.asked if a[0] == "subagents.close"], [("subagents.close", "s1", "c1", "g1_s1")])
+        self.assertEqual((k.subagents["s1"]["done"], k.subagents["s2"]["done"]), (True, True))
+
+
+class StoreTest(unittest.TestCase):
+    def test_each_is_kept_as_it_is_now_in_a_file_its_owner_alone_reads(self):
+        p = Platform()
+        k, store = keeper(p)
+        coordination.handlers(k)["actors_when"](p, {"ref": "t1", "note": "n"}, CALLER)
+        k.add_subagent("s1", "c1", "g1_s1")
+        k.end_watch(k.watches[1], "told")
+        watches, subagents = store.load()
+        self.assertEqual([(w["id"], w["done"], w["outcome"], w["grant"]) for w in watches], [(1, True, "told", "g1_t1")])
+        self.assertEqual(subagents, [{"id": "s1", "by": "c1", "grant": "g1_s1", "done": False}])
+        self.assertEqual(stat.S_IMODE(os.stat(store.path).st_mode), 0o600)
+
+    def test_a_told_watch_is_kept_told_before_it_is_forgotten(self):
+        """One told and then the app gone: read back told, never told again."""
+        p = Platform()
+        k, store = keeper(p)
+        coordination.handlers(k)["actors_when"](p, {"ref": "t1"}, CALLER)
+        p.due[1] = {"tell": "idle"}
+        k.look()
+        again, _ = keeper(p, store)
+        again.read()
+        again.look()
+        self.assertEqual(len(p.told()), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

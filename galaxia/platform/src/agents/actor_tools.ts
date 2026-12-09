@@ -102,6 +102,12 @@ export function toolOf(call: AgentCall, types: Types): ListedTool {
   };
 }
 
+/** (37.3b) The tool names apps name as written (exact_tool_names: the galaxia app's actors_*): theirs, not the
+ * platform's agent calls. */
+export const ownedBy = (
+  apps: readonly { exact_tool_names?: boolean; tools: readonly { name: string }[] }[],
+): Set<string> => new Set(apps.flatMap((m) => (m.exact_tool_names ? m.tools.map((t) => t.name) : [])));
+
 /** Every agent call as its tool. */
 export function toolsOf(defined: AgentCallsDefined): ListedTool[] {
   return defined.calls.map((c) => toolOf(c, defined.types));

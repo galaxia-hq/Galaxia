@@ -273,6 +273,8 @@ export interface SystemActors {
   listOp(call: string, op: string, options?: { args?: JSONObject }): Promise<JSONObject>;
   /** (1.15) the agent call actors_<op> -- send, new, close, wait, list, show, who, coordinators or apps, no other -- made as the agent whose tool call `call` names, while it is answered, with `args` as the tool takes them -> its result {content, isError} as the tool answers it; a new subagent not started to stay (`new`, subagent, not stay), or a follow-up its starter sends one closed once it answered (`send`), with its CLOSE_ANSWERED grant: `grant`, `subagent` (capability `coordinate`) */
   callAs(call: string, op: string, options?: { args?: JSONObject }): Promise<JSONObject>;
+  /** (1.15, step 37.3b) each agent of `refs` (their ids) as `galaxia actors watches` shows it to the agent whose tool call `call` names, while it is answered -- {id} alone for one it does not reach -> {shown} (capability `coordinate`) */
+  shown(call: string, refs: unknown[]): Promise<JSONObject>;
 }
 
 /** The system tier's calls (`system.at(here)`), Galaxia's own apps' alone: `agents.*`. */
@@ -565,14 +567,14 @@ export interface SystemContributions {
 
 /** The system tier's calls (`system.at(here)`), Galaxia's own apps' alone: `grants.*`. */
 export interface SystemGrants {
-  /** (1.15) a grant to tell the agent of `call` once `ref` -- as that agent reaches it -- is done (actors_when) -> {grant, target}: the grant's token, the platform's record keeping only its hash; refused for the agent itself, and for one it does not reach (capability `coordinate`) */
+  /** (1.15) a grant to tell the agent of `call` once `ref` -- as that agent reaches it -- is done (actors_when) -> {grant, target, group, status}: the grant's token, the platform's record keeping only its hash; (37.3b) `target` as `galaxia actors when` shows it to the agent, `group` and `status` its; refused for the agent itself, and for one it does not reach (capability `coordinate`) */
   mint(call: string, ref: string): Promise<JSONObject>;
   /** (1.15) a grant of the agent of `call` withdrawn (actors_unwatch) -> {revoked}; refused for another agent's (capability `coordinate`) */
   revoke(call: string, grant: string): Promise<JSONObject>;
-  /** (1.15, step 37.3b) the watches the agent layer kept waiting, each word for word with a grant minted here from its own watcher and target (the one other place that mints), once per watch -- again only until `grants.handed` says the app keeps it -> {watches, next}: `next` the number after the highest any had (capability `coordinate`) */
+  /** (1.15, step 37.3b) the watches the agent layer kept waiting, each word for word with a grant minted here from its own watcher and target, and the subagents open there not started to stay and not touched, each with a grant to close it once it has answered from its own starter (the one other place that mints) -- once each, again only until `grants.handed` says the app keeps it; a watch handed over before and no longer handed out (told by the agent layer meanwhile) has its grant revoked -> {watches, next, subagents}: `next` the number after the highest any watch had (capability `coordinate`) */
   handover(): Promise<JSONObject>;
-  /** (1.15, step 37.3b) the handed-over watches `ids` kept by the app: minted no more, no longer looked at by the agent layer -> {handed} (capability `coordinate`) */
-  handed(ids: unknown[]): Promise<JSONObject>;
+  /** (1.15, step 37.3b) the handed-over watches `ids`, and subagents `subagents` (their ids), kept by the app: minted no more; the watches no longer looked at by the agent layer -> {handed, subagents} (capability `coordinate`) */
+  handed(ids: unknown[], options?: { subagents?: unknown[] }): Promise<JSONObject>;
 }
 
 /** The system tier's calls (`system.at(here)`), Galaxia's own apps' alone: `history.*`. */

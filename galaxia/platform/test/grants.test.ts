@@ -110,4 +110,50 @@ describe("grants.ts: the galaxia app's grants to act once a call is over", () =>
     grants.done(grants.claim("galaxia", b.token, TELL_END, "t1"));
     assert.equal(grants.all().filter((g) => g.handed === 7).length, 2);
   });
+
+  it("(37.3b) revokes a handed-over grant not kept once the agent layer no longer hands its watch out", () => {
+    const { grants } = home();
+    const [a] = grants.handOver("galaxia", [{ id: 7, watcher: "w1", target: "t1" }]);
+    const [b] = grants.handOver("galaxia", [{ id: 8, watcher: "w1", target: "t2" }]); // (7 told there meanwhile)
+    assert.throws(() => grants.check("galaxia", a.token, TELL_END), refusal(/no longer handed out/));
+    assert.equal(grants.check("galaxia", b.token, TELL_END).handed, 8);
+    grants.handedOver("galaxia", [8]);
+    assert.deepEqual(grants.handOver("galaxia", []), []); // (a kept one is the app's: not revoked by an empty one)
+    assert.equal(grants.check("galaxia", b.token, TELL_END).acked, true);
+  });
+
+  it("(37.3b) hands open subagents over once: none the user touched, none the app holds a grant for already", () => {
+    const { grants } = home();
+    const minted = grants.mint("galaxia", CLOSE_ANSWERED, "lead", "s0"); // (in its starter's call)
+    const touched = new Set(["s2"]);
+    const subs = [
+      { id: "s0", by: "lead" },
+      { id: "s1", by: "lead" },
+      { id: "s2", by: "lead" },
+    ];
+    const [a] = grants.handOverSubagents("galaxia", subs, (id) => touched.has(id));
+    assert.equal(a.id, "s1");
+    const g = grants.find(a.token);
+    assert.deepEqual([g?.act, g?.asker, g?.target, g?.source], [CLOSE_ANSWERED, "lead", "s1", "handover"]);
+    const [b] = grants.handOverSubagents("galaxia", subs, (id) => touched.has(id)); // (not kept yet: anew)
+    assert.throws(() => grants.check("galaxia", a.token, CLOSE_ANSWERED), refusal(/handed over again/));
+    grants.handedOverSubagents("galaxia", ["s1"]);
+    assert.deepEqual(
+      grants.handOverSubagents("galaxia", subs, (id) => touched.has(id)),
+      [],
+    ); // (kept: minted no more)
+    assert.equal(grants.check("galaxia", b.token, CLOSE_ANSWERED).acked, true);
+    assert.equal(grants.check("galaxia", minted, CLOSE_ANSWERED).target, "s0");
+  });
+
+  it("(37.3b) lets its asker's withdrawal lose to a use under way, and the platform's revocation not", () => {
+    const { grants } = home();
+    const t = grants.mint("galaxia", TELL_END, "w1", "t1");
+    const claimed = grants.claim("galaxia", t, TELL_END, "t1"); // (being told)
+    assert.equal(grants.revoke("galaxia", t, "withdrawn", "w1").revoked_at, null); // (unwatch: no watch waiting)
+    grants.done(claimed);
+    const u = grants.mint("galaxia", TELL_END, "w1", "t2");
+    grants.claim("galaxia", u, TELL_END, "t2");
+    assert.notEqual(grants.revoke("galaxia", u, "discarded").revoked_at, null); // (the platform's: at once)
+  });
 });

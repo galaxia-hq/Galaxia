@@ -653,7 +653,7 @@ class WatchLookTest(WatchTest):
 
     def app_tells(self, n):
         """The watch `n` of the table, as the app keeps it, looked at and told through AgentAPI -> the look, told."""
-        [w] = [x for x in self.api.watches_handover()["watches"] if x["id"] == n]
+        [w] = [crew_watches.watch_dict(x) for x in crew_watches.waiting_watches() if x.id == n]   # (not handed out)
         [look] = self.api.watch_look([w])["looked"]
         if not (look.get("tell") or look.get("moved")):
             return look, None
@@ -752,6 +752,53 @@ class WatchLookTest(WatchTest):
         self.assertEqual(self.coordination.check(), [])                                    # no longer looked at here
         self.assertEqual(self.api.watches_handover()["watches"], [])
         self.assertEqual(self.api.watches_handover()["next"], n2 + 1)
+
+
+class HandingTest(WatchTest):
+    """(37.3b) The watches handed out to the galaxia app: one owner at every moment -- a watch handed out is not looked
+    at here until the app keeps it (then never) or HANDING_BOUND passes (then here again: a dead app loses nothing);
+    one whose target ends during the handover told once, by one side; its outcome before (a DUE's) kept."""
+
+    def test_a_watch_handed_out_is_the_app_s_alone_and_told_once(self):
+        self.status[self.b] = status_words.RUNNING
+        n = self.coordination.when(self.coordinator, self.b, "then merge")["watch"]
+        [w] = self.api.watches_handover()["watches"]
+        self.assertEqual((w["id"], w["note"], w["outcome"]), (n, "then merge", None))
+        self.status[self.b] = status_words.IDLE                                # its target ends during the handover
+        self.assertEqual(self.coordination.check(), [])                       # not looked at here: handed out
+        [look] = self.api.watch_look([w])["looked"]
+        self.assertEqual(self.api.watch_tell(w, tell=look["tell"]), {"told": True})   # the app's telling
+        self.assertEqual(self.api.watches_handed([n]), {"handed": [n]})
+        self.assertEqual(self.coordination.check(time.time() + 3600), [])     # never again here
+        self.assertEqual(len(self.until(lambda: [m for m in self.messages(self.coordinator) if f"watch {n})" in m])), 1)
+        time.sleep(0.3)
+        self.assertEqual(len([m for m in self.messages(self.coordinator) if f"watch {n})" in m]), 1)   # once
+
+    def test_find_shows_the_target_as_when_and_watches_show_it(self):
+        """(10.32) actors_find's `shown`: the galaxia app's when and watches answer it, word for word as these did."""
+        plain = lambda v: {k: x for k, x in v.items() if k != "last"}                 # noqa: E731 - (its clock's)
+        got = plain(self.api.actors_find(self.b, shown=True, actor=self.coordinator)["shown"])
+        self.assertEqual(got, plain(self.api.actors_when(self.b, actor=self.coordinator)["target"]))
+        self.assertEqual(got, plain(self.api.actors_watches(actor=self.coordinator)["watches"][0]["target"]))
+
+    def test_a_hand_out_not_kept_is_ours_again_after_the_bound(self):
+        self.status[self.b] = status_words.RUNNING
+        n = self.coordination.when(self.coordinator, self.b)["watch"]
+        self.api.watches_handover()
+        self.status[self.b] = status_words.IDLE
+        self.assertEqual(self.coordination.check(), [])                       # held by the hand-out
+        later = time.time() + crew_watches.HANDING_BOUND + 1
+        self.assertEqual(self.coordination.check(later), [n])                 # the app never kept it: told here
+        self.assertEqual(self.api.watches_handover()["watches"], [])           # told: nothing to hand out
+
+    def test_a_watch_handed_out_again_keeps_its_own_outcome(self):
+        self.status[self.b] = status_words.RUNNING
+        n = self.coordination.when(self.coordinator, self.b)["watch"]
+        crew_watches.mark_watch(n, outcome=f"{crew_watches.DUE}idle: a dialog")
+        [first] = self.api.watches_handover()["watches"]
+        [again] = self.api.watches_handover()["watches"]                       # handed out again, not yet kept
+        self.assertEqual((first["outcome"], again["outcome"]), (f"{crew_watches.DUE}idle: a dialog",) * 2)
+        self.assertEqual(self.api.watch_look([again])["looked"][0]["tell"], status_words.IDLE)   # as it was then
 
 
 class WaitTest(CoordinationBase):
@@ -965,6 +1012,20 @@ class SubagentCloseTest(CoordinationBase):
 
     def row(self, ch):
         return next(r.agent for r in self.s.list() if r.agent.id == ch)
+
+    def test_the_open_ones_are_handed_over_and_the_agent_service_closes_none_itself(self):
+        """(37.3b) `subagents_handover`: the subagents open now, not started to stay, not touched -- the galaxia app's
+        to close; the agent service's own look no longer closes any."""
+        sub = self.started()
+        stays = self.started("Port the lexer.", stay=True)
+        self.assertEqual(self.api.subagents_handover()["subagents"], [{"id": sub, "by": self.a, "group": "g"}])
+        self.assertNotIn(self.coordination.subagents_due, self.coordination.looks())
+        self.side.marked = {sub}                                           # the user touched it: not handed
+        self.assertEqual(self.api.subagents_handover()["subagents"], [])
+        self.side.marked = set()
+        self.s.stop(sub)
+        self.until(lambda: self.api.subagents_handover()["subagents"] == [])   # closed: not handed
+        self.assertTrue(stays)
 
     def test_the_app_s_look_finds_what_the_agent_service_s_own_closing_decides(self):
         """(37.3a) `subagents_look`: answered as `subagents_due` would close it -- the user's touch not looked at

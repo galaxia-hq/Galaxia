@@ -503,6 +503,33 @@ class Coordination:
             closed.append(look["id"])
         return closed
 
+    def subagents_open(self) -> List[Dict[str, Any]]:
+        """(37.3b) The subagents open now not started to stay and not touched by the user (the application's marks)
+        -> [{id, by, group}]: what the galaxia app is handed to close once each has answered (AgentAPI's
+        `subagents_handover`). A group whose marks cannot be read: none of its handed now (asked again next time)."""
+        started = self.started.list()
+        listed = {r.agent.id: r for r in started}
+        now_in = self.organization.now()
+        group_of = {ch: now_in.get(ch) or r.agent.group for ch, r in listed.items()}
+        self._read_starts(set(group_of.values()))
+        with self.lock:
+            due = {ch: by for ch, (by, stay) in self.subagents.items()
+                   if not stay and ch in listed and listed[ch].agent.status != RunPhase.STOPPED}
+        out: List[Dict[str, Any]] = []
+        touched_of: Dict[str, Optional[Set[str]]] = {}
+        for ch, by in sorted(due.items()):
+            g = group_of[ch]
+            if g not in touched_of:
+                try:
+                    touched_of[g] = set(self.application.touched(g) or ())
+                except Exception:  # noqa: BLE001 - not answered: none of the group handed now
+                    touched_of[g] = None
+            touched = touched_of[g]
+            if touched is None or ch in touched or (listed[ch].agent.started_as or ch) in touched:
+                continue
+            out.append({"id": ch, "by": by, "group": g})
+        return out
+
     def subagent_looks(self, due: Dict[str, str], now: Optional[float] = None,
                        started: Optional[List[Listed]] = None) -> List[Dict[str, Any]]:
         """What a look at each subagent of `due` ({its id: its starter's}) finds now, nothing done (37.3a: what
@@ -671,9 +698,14 @@ class Coordination:
                 continue
             self._put_role(r, want)
 
+    def looks(self) -> Tuple[Callable[[], Any], ...]:
+        """What each look does, in order: roles marked, the watches still kept here looked at, those closing themselves
+        closed -- (37.3b) not the subagents, which the galaxia app closes once each has answered."""
+        return (self._mark_roles, self.check, self.close_due)
+
     def _run(self) -> None:
         while not self.stop.wait(watching.WATCH_CHECK):
-            for step in (self._mark_roles, self.check, self.close_due, self.subagents_due):
+            for step in self.looks():
                 try:
                     step()
                 except Exception:  # noqa: BLE001 - never stop looking

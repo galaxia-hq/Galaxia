@@ -17,7 +17,8 @@ import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, befo
 from galaxia_app import Invalid  # noqa: E402
 from galaxia_interface import manifest  # noqa: E402
 
-from agent_tools import backend, tools  # noqa: E402
+from agent_tools import backend, coordination, tools  # noqa: E402
+from agent_tools.keeper import Keeper  # noqa: E402
 
 TOOL = lambda name, as_=None, respond=True: {"name": name, "as": as_ or name, "description": f"{name}.",  # noqa: E731
                                             "input_schema": {"type": "object", "properties": {}}, "respond": respond}
@@ -128,12 +129,15 @@ class ManifestTest(unittest.TestCase):
     def test_for_every_agent_its_tools_by_their_names_one_handler_each(self):
         m = manifest.load(os.path.join(HERE, "..", "apps", "galaxia"))
         self.assertEqual((m.access, m.exact_tool_names, m.capabilities.coordinate), ("all", True, True))
-        self.assertEqual(sorted(t.name for t in m.tools), sorted(tools.HANDLERS))
+        every = {**tools.HANDLERS, **coordination.handlers(Keeper(None, lambda events: None))}   # (37.3b: theirs too)
+        self.assertEqual(sorted(t.name for t in m.tools), sorted(every))
         self.assertEqual(m.agent_tool_name(m.tool("apps_list")), "apps_list")
         self.assertIn("instance", m.tool("apps_call").input_schema["properties"])   # (apps_call's own)
+        self.assertEqual([t.name for t in m.tools if t.waits], ["actors_wait"])       # (1.15: bounded, given its time)
         registered = []
-        backend.setup(SimpleNamespace(tools=SimpleNamespace(handle=lambda name, fn: registered.append(name))))
-        self.assertEqual(sorted(registered), sorted(tools.HANDLERS))
+        backend.setup(SimpleNamespace(tools=SimpleNamespace(handle=lambda name, fn: registered.append(name))),
+                      Keeper(None, lambda events: None))
+        self.assertEqual(sorted(registered), sorted(every))
 
 
 if __name__ == "__main__":

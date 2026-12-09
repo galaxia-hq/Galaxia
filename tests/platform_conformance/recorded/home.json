@@ -2035,6 +2035,249 @@
          "handled_by": "backend",
          "respond": true,
          "reply": "Done."
+        },
+        {
+         "name": "actors_list",
+         "description": "List the other actors of your group: each one's id, name, status, harness, directory, what it was last asked and its recap -- and the coordinator agents over you, the nearest first (a coordinator agent: the actors its scope covers). Use it to see who else works on what before you start something that may overlap theirs. `all`: closed actors too.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "all": {
+            "type": "boolean",
+            "default": false
+           }
+          }
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "actors_coordinators",
+         "description": "The coordinator agents over you, the nearest first (a coordinator agent: and those over folders inside yours). Use it to find who settles a conflict between you and another actor.",
+         "input_schema": {
+          "type": "object",
+          "properties": {}
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "actors_show",
+         "description": "One actor in detail: what it was asked, what it said last, what it is doing now, and the files its latest turn changed; one another agent started says whether the user has interacted with it (`touched`). `ref`: its id (or the start of it), its name, or `coordinator` for the coordinator agent over you. Use it to check on an actor before you message it, or on one you started.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "ref": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "ref"
+          ]
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "actors_who",
+         "description": "Which actors changed a file in the last day, the latest first (one of another group by its id and group alone). `path`: the file. Use it when a file you work on changed under you, to find whom to talk to.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "path": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "path"
+          ]
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "actors_send",
+         "description": "Send another actor a message: it gets it in its conversation now -- as a new turn, or in the one it is running -- saying it is from you. `ref`: its id, its name, or `coordinator` for the coordinator agent over you and the actors `with_actors` names. `text`: the message. `with_actors`: with `coordinator`, the ids of the other actors in a conflict with you. Use it to follow up with a subagent, to answer an actor, or to tell the coordinator agent of a conflict.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "ref": {
+            "type": "string"
+           },
+           "text": {
+            "type": "string"
+           },
+           "with_actors": {
+            "type": "array",
+            "items": {
+             "type": "string"
+            },
+            "default": []
+           }
+          },
+          "required": [
+           "ref",
+           "text"
+          ]
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "actors_new",
+         "description": "Start a new actor with a message. With `subagent` true it is your subagent: start one for an independent part of your task, several at once for parallel work; then wait on them (actors_wait) or go on and be told as each is done (actors_when). A subagent is closed once it has answered; with `stay` true it stays open, for your follow-ups (actors_send), until you close it (actors_close): close it yourself once you are done with it, unless the user has interacted with it (actors_show says `touched` true), which leaves it the user's to close. If the answer says you now lead your subagents' folder: wait on them, follow up, settle their conflicts, and go on with your own task. `text`: its first message -- the whole task as it needs it, since it does not see your conversation. `cwd`, `harness`, `model`: where and on what it runs (by default as the actor `like` names, else as you). `name`: its name in the list. `place`: a folder of the list (its path) to put it in. `group`: a coordinator agent over several groups, the group it starts in. `app`: the agent of a new instance of an app that starts an agent of its own (actors_apps lists them), working with the user in that app.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "text": {
+            "type": "string"
+           },
+           "cwd": {
+            "type": "string"
+           },
+           "harness": {
+            "type": "string"
+           },
+           "model": {
+            "type": "string"
+           },
+           "like": {
+            "type": "string"
+           },
+           "name": {
+            "type": "string"
+           },
+           "place": {
+            "type": "string"
+           },
+           "group": {
+            "type": "string"
+           },
+           "app": {
+            "type": "string"
+           },
+           "subagent": {
+            "type": "boolean",
+            "default": false
+           },
+           "stay": {
+            "type": "boolean",
+            "default": false
+           }
+          },
+          "required": [
+           "text"
+          ]
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "actors_apps",
+         "description": "The apps that start an agent of their own, each one's name and what it is: actors_new with `app` starts one, working with the user in that app.",
+         "input_schema": {
+          "type": "object",
+          "properties": {}
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "actors_when",
+         "description": "Be told in your conversation once an actor is done -- its turn over, closed, or stopped on an error -- with what it was asked and said last. `ref`: the actor. `note`: what to do then, said back to you. Use it to go on with your own work while a subagent or another actor works.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "ref": {
+            "type": "string"
+           },
+           "note": {
+            "type": "string",
+            "default": ""
+           }
+          },
+          "required": [
+           "ref"
+          ]
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "actors_watches",
+         "description": "What you asked to be told of (actors_when) and have not been yet, each watch by its number.",
+         "input_schema": {
+          "type": "object",
+          "properties": {}
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "actors_unwatch",
+         "description": "Drop one of your watches, so you are not told. `watch`: its number, as actors_watches lists it.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "watch": {}
+          },
+          "required": [
+           "watch"
+          ]
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "actors_wait",
+         "description": "Wait until each actor named is done, then get each one's status and its whole final reply. `refs`: their ids -- start several subagents, then wait on them all at once. `seconds`: the longest to wait (600 by default); one not done by then is said as it is, and you may wait again. Use it when you need their answers before you go on; to go on meanwhile, use actors_when. If Galaxia restarts while it waits, it answers where each one is and says to call it again; an error about Galaxia's connection or socket means the same: call it again.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "refs": {
+            "type": "array",
+            "items": {
+             "type": "string"
+            }
+           },
+           "seconds": {
+            "type": "number",
+            "default": 600
+           }
+          },
+          "required": [
+           "refs"
+          ]
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done.",
+         "waits": "seconds"
+        },
+        {
+         "name": "actors_close",
+         "description": "Close an actor. No `ref`: yourself, once your turn is over (a subagent need not: it is closed once it has answered, unless it was started to stay). `ref`: an actor you started -- a subagent you started with `stay` once you are done with it, or one you stop early, but not one the user has interacted with (actors_show says `touched` true): that one is the user's to close -- or, as a coordinator agent, one in your scope: closed now.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "ref": {
+            "type": "string"
+           }
+          }
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
         }
        ],
        "events": [],
@@ -4799,6 +5042,249 @@
          "handled_by": "backend",
          "respond": true,
          "reply": "Done."
+        },
+        {
+         "name": "actors_list",
+         "description": "List the other actors of your group: each one's id, name, status, harness, directory, what it was last asked and its recap -- and the coordinator agents over you, the nearest first (a coordinator agent: the actors its scope covers). Use it to see who else works on what before you start something that may overlap theirs. `all`: closed actors too.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "all": {
+            "type": "boolean",
+            "default": false
+           }
+          }
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "actors_coordinators",
+         "description": "The coordinator agents over you, the nearest first (a coordinator agent: and those over folders inside yours). Use it to find who settles a conflict between you and another actor.",
+         "input_schema": {
+          "type": "object",
+          "properties": {}
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "actors_show",
+         "description": "One actor in detail: what it was asked, what it said last, what it is doing now, and the files its latest turn changed; one another agent started says whether the user has interacted with it (`touched`). `ref`: its id (or the start of it), its name, or `coordinator` for the coordinator agent over you. Use it to check on an actor before you message it, or on one you started.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "ref": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "ref"
+          ]
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "actors_who",
+         "description": "Which actors changed a file in the last day, the latest first (one of another group by its id and group alone). `path`: the file. Use it when a file you work on changed under you, to find whom to talk to.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "path": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "path"
+          ]
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "actors_send",
+         "description": "Send another actor a message: it gets it in its conversation now -- as a new turn, or in the one it is running -- saying it is from you. `ref`: its id, its name, or `coordinator` for the coordinator agent over you and the actors `with_actors` names. `text`: the message. `with_actors`: with `coordinator`, the ids of the other actors in a conflict with you. Use it to follow up with a subagent, to answer an actor, or to tell the coordinator agent of a conflict.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "ref": {
+            "type": "string"
+           },
+           "text": {
+            "type": "string"
+           },
+           "with_actors": {
+            "type": "array",
+            "items": {
+             "type": "string"
+            },
+            "default": []
+           }
+          },
+          "required": [
+           "ref",
+           "text"
+          ]
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "actors_new",
+         "description": "Start a new actor with a message. With `subagent` true it is your subagent: start one for an independent part of your task, several at once for parallel work; then wait on them (actors_wait) or go on and be told as each is done (actors_when). A subagent is closed once it has answered; with `stay` true it stays open, for your follow-ups (actors_send), until you close it (actors_close): close it yourself once you are done with it, unless the user has interacted with it (actors_show says `touched` true), which leaves it the user's to close. If the answer says you now lead your subagents' folder: wait on them, follow up, settle their conflicts, and go on with your own task. `text`: its first message -- the whole task as it needs it, since it does not see your conversation. `cwd`, `harness`, `model`: where and on what it runs (by default as the actor `like` names, else as you). `name`: its name in the list. `place`: a folder of the list (its path) to put it in. `group`: a coordinator agent over several groups, the group it starts in. `app`: the agent of a new instance of an app that starts an agent of its own (actors_apps lists them), working with the user in that app.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "text": {
+            "type": "string"
+           },
+           "cwd": {
+            "type": "string"
+           },
+           "harness": {
+            "type": "string"
+           },
+           "model": {
+            "type": "string"
+           },
+           "like": {
+            "type": "string"
+           },
+           "name": {
+            "type": "string"
+           },
+           "place": {
+            "type": "string"
+           },
+           "group": {
+            "type": "string"
+           },
+           "app": {
+            "type": "string"
+           },
+           "subagent": {
+            "type": "boolean",
+            "default": false
+           },
+           "stay": {
+            "type": "boolean",
+            "default": false
+           }
+          },
+          "required": [
+           "text"
+          ]
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "actors_apps",
+         "description": "The apps that start an agent of their own, each one's name and what it is: actors_new with `app` starts one, working with the user in that app.",
+         "input_schema": {
+          "type": "object",
+          "properties": {}
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "actors_when",
+         "description": "Be told in your conversation once an actor is done -- its turn over, closed, or stopped on an error -- with what it was asked and said last. `ref`: the actor. `note`: what to do then, said back to you. Use it to go on with your own work while a subagent or another actor works.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "ref": {
+            "type": "string"
+           },
+           "note": {
+            "type": "string",
+            "default": ""
+           }
+          },
+          "required": [
+           "ref"
+          ]
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "actors_watches",
+         "description": "What you asked to be told of (actors_when) and have not been yet, each watch by its number.",
+         "input_schema": {
+          "type": "object",
+          "properties": {}
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "actors_unwatch",
+         "description": "Drop one of your watches, so you are not told. `watch`: its number, as actors_watches lists it.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "watch": {}
+          },
+          "required": [
+           "watch"
+          ]
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "actors_wait",
+         "description": "Wait until each actor named is done, then get each one's status and its whole final reply. `refs`: their ids -- start several subagents, then wait on them all at once. `seconds`: the longest to wait (600 by default); one not done by then is said as it is, and you may wait again. Use it when you need their answers before you go on; to go on meanwhile, use actors_when. If Galaxia restarts while it waits, it answers where each one is and says to call it again; an error about Galaxia's connection or socket means the same: call it again.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "refs": {
+            "type": "array",
+            "items": {
+             "type": "string"
+            }
+           },
+           "seconds": {
+            "type": "number",
+            "default": 600
+           }
+          },
+          "required": [
+           "refs"
+          ]
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done.",
+         "waits": "seconds"
+        },
+        {
+         "name": "actors_close",
+         "description": "Close an actor. No `ref`: yourself, once your turn is over (a subagent need not: it is closed once it has answered, unless it was started to stay). `ref`: an actor you started -- a subagent you started with `stay` once you are done with it, or one you stop early, but not one the user has interacted with (actors_show says `touched` true): that one is the user's to close -- or, as a coordinator agent, one in your scope: closed now.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "ref": {
+            "type": "string"
+           }
+          }
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
         }
        ],
        "events": [],
@@ -6368,11 +6854,11 @@
      "now": "<time>",
      "task": 2,
      "attached": {
-      "<uuid:2>": [
-       "<id:2>"
-      ],
       "<uuid:1>": [
        "<id:3>"
+      ],
+      "<uuid:2>": [
+       "<id:2>"
       ]
      },
      "nodes": [
@@ -6857,11 +7343,11 @@
      "now": "<time>",
      "task": 4,
      "attached": {
-      "<uuid:4>": [
-       "<id:4>"
-      ],
       "<uuid:3>": [
        "<id:5>"
+      ],
+      "<uuid:4>": [
+       "<id:4>"
       ]
      },
      "nodes": [
@@ -7345,11 +7831,11 @@
      "now": "<time>",
      "task": 6,
      "attached": {
-      "<uuid:5>": [
-       "<id:7>"
-      ],
       "<uuid:6>": [
        "<id:6>"
+      ],
+      "<uuid:5>": [
+       "<id:7>"
       ]
      },
      "nodes": [
@@ -8770,16 +9256,16 @@
     "type": "application/json",
     "body": {
      "9": {
-      "<uuid:5>": 100,
-      "<uuid:6>": 200
+      "<uuid:6>": 200,
+      "<uuid:5>": 100
      },
      "10": {
-      "<uuid:4>": 200,
-      "<uuid:3>": 100
+      "<uuid:3>": 100,
+      "<uuid:4>": 200
      },
      "g": {
-      "<uuid:2>": 200,
       "<uuid:1>": 100,
+      "<uuid:2>": 200,
       "c1": "<time>"
      }
     }
@@ -9056,7 +9542,7 @@
     {
      "gatherer": "9",
      "instructions": "The apps of this platform: each a panel the user may have open beside your conversation. What you do in one, the user sees there; what the user does there, you are told as a message from its stream. You may use an app's instance when it is in your task -- or, for an app every agent of your group shares, always -- and each call is checked when you make it. An app's tools are named <app>_<tool>; give `instance` when you may use more than one of its instances. For the apps themselves: apps_list (every app installed, and who may use it), apps_help (an app's instructions and tools), apps_mine (the instances you may use now, and why), apps_call (a tool of an app you may use but were not given by name: one put in your task after you started) and platform_ls (the platform's folders, tasks, actors and apps, walked like a directory). Your harness may show these tools, and the apps', with a prefix for this server (mcp__ag-apps__apps_list). Run them in your shell, where they reach the platform on this machine: `galaxia apps list`, `galaxia apps help <app>`, `galaxia apps mine`, `galaxia apps call <app>_<tool> '<JSON arguments>' [--instance ID]` and `galaxia tasks [path]`. From Python -- to loop over an app's tools, or keep what they return out of your context -- `import agapps` (on PYTHONPATH in your shell): `agapps.app(\"<app>\").<tool>(...)` calls <app>_<tool>, checked as any call is, and returns its text, or its JSON parsed; `help(agapps)` says the rest.\n\nInstalled:\n- Beacon (beacon): a beacon on the shared screen: commands, a badge, a status item, drags -- used by the agents in its task\n- Chat (chat): every agent's pane: its conversation, its terminal, its history and what Galaxia did for it -- used by every agent\n- Galaxia (galaxia): Galaxia's own tools: the apps you may use, the list of folders, tasks and actors, filing and saving actors -- used by every agent\n- Notepad (notepad): a notepad you and your agents share -- used by the agents in its task\n- Scribe (scribe): a writing desk with an agent of its own -- used by the agents in its task\n- Shelf (shelf): a folder's files, for every agent of the group -- used by every agent of the group\n\n## Chat (chat)\nThe user reads your replies in Chat, which draws their markdown -- and a ```mermaid block as the diagram it says: for a flowchart, a sequence of calls or a state machine, write Mermaid rather than drawing it in text. A ```html block it draws as a live page of its own (its scripts run, it may load from the internet, and its <html> says data-theme=\"light\" or \"dark\"): use one for a plot, a visualization or anything shown more easily in HTML than in text, and give it a <title> naming it in a few words: Chat lists it by that name under the conversation. To show HTML as code instead, write ```html source. Your turn's last message, after your last tool call, is your reply: Chat always shows it. To tell the user anything before then, while you still have tool calls to make, call chat_say with your words and their type, together with your next tool call, rather than writing them as a message: words written between tool calls may reach the user only as a short summary. Its type is persistent_message for what the user needs to know even if they didn't care how you did it or what you were doing at any point in time -- Chat always shows it -- or progress_update for what they would only want to know while waiting and watching you work -- Chat folds it once it is past.\n\n## Galaxia (galaxia)\nactors_folders, actors_save, actors_unsave, actors_move, actors_folder and actors_alone arrange the list as\n`galaxia actors` does: they file actors in folders and save them, which changes nothing of what anyone shares. A\n`group`, actors_folder's `split` and actors_alone change who shares context with whom: use them only when the user\nasks you to.\n\n## Shelf (shelf)\nShelf shows the user a folder's files. shelf_show points them at a file, at a line.\n\nLinks: whenever you refer to one of these in a reply (or in another app), link it -- `[its name](ag://shelf/file/<path...>)`, in one of these forms -- so the user opens it in Shelf with a click, rather than looking for it:\n- `ag://shelf/file/<path...>`: A file: its absolute path after file/. Add #L<line> for a line.\n- `ag://shelf/folder/<path...>`: A folder: its absolute path after folder/.\nAttached to more than one Shelf, add `?instance=<its id>` before any #.",
-     "installed": "Apps installed:\n- Beacon (beacon): a beacon on the shared screen: commands, a badge, a status item, drags. Used by the agents in its task. Tools: none.\n- Chat (chat): every agent's pane: its conversation, its terminal, its history and what Galaxia did for it. Used by every agent. Tools: chat_say.\n- Galaxia (galaxia): Galaxia's own tools: the apps you may use, the list of folders, tasks and actors, filing and saving actors. Used by every agent. Tools: apps_list, apps_help, apps_mine, apps_call, platform_ls, actors_folders, actors_save, actors_unsave, actors_move, actors_folder, actors_alone.\n- Notepad (notepad): a notepad you and your agents share. Used by the agents in its task. Tools: notepad_add, notepad_picked.\n- Scribe (scribe): a writing desk with an agent of its own. Used by the agents in its task. It can start with an agent of its own. Tools: scribe_write.\n- Shelf (shelf): a folder's files, for every agent of the group. Used by every agent of the group. Tools: shelf_show.\n\napps_help <app> gives one's instructions and its tools.",
+     "installed": "Apps installed:\n- Beacon (beacon): a beacon on the shared screen: commands, a badge, a status item, drags. Used by the agents in its task. Tools: none.\n- Chat (chat): every agent's pane: its conversation, its terminal, its history and what Galaxia did for it. Used by every agent. Tools: chat_say.\n- Galaxia (galaxia): Galaxia's own tools: the apps you may use, the list of folders, tasks and actors, filing and saving actors. Used by every agent. Tools: apps_list, apps_help, apps_mine, apps_call, platform_ls, actors_folders, actors_save, actors_unsave, actors_move, actors_folder, actors_alone, actors_list, actors_coordinators, actors_show, actors_who, actors_send, actors_new, actors_apps, actors_when, actors_watches, actors_unwatch, actors_wait, actors_close.\n- Notepad (notepad): a notepad you and your agents share. Used by the agents in its task. Tools: notepad_add, notepad_picked.\n- Scribe (scribe): a writing desk with an agent of its own. Used by the agents in its task. It can start with an agent of its own. Tools: scribe_write.\n- Shelf (shelf): a folder's files, for every agent of the group. Used by every agent of the group. Tools: shelf_show.\n\napps_help <app> gives one's instructions and its tools.",
      "apps": [
       {
        "name": "chat",
@@ -9295,6 +9781,212 @@
           }
          },
          "description": "An actor taken out of every group: it works on its own, sharing context with no one, staying where it is filed. Only when the user asks you to. JSON."
+        },
+        {
+         "name": "actors_list",
+         "inputSchema": {
+          "type": "object",
+          "properties": {
+           "all": {
+            "type": "boolean",
+            "default": false
+           }
+          }
+         },
+         "description": "List the other actors of your group: each one's id, name, status, harness, directory, what it was last asked and its recap -- and the coordinator agents over you, the nearest first (a coordinator agent: the actors its scope covers). Use it to see who else works on what before you start something that may overlap theirs. `all`: closed actors too."
+        },
+        {
+         "name": "actors_coordinators",
+         "inputSchema": {
+          "type": "object",
+          "properties": {}
+         },
+         "description": "The coordinator agents over you, the nearest first (a coordinator agent: and those over folders inside yours). Use it to find who settles a conflict between you and another actor."
+        },
+        {
+         "name": "actors_show",
+         "inputSchema": {
+          "type": "object",
+          "properties": {
+           "ref": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "ref"
+          ]
+         },
+         "description": "One actor in detail: what it was asked, what it said last, what it is doing now, and the files its latest turn changed; one another agent started says whether the user has interacted with it (`touched`). `ref`: its id (or the start of it), its name, or `coordinator` for the coordinator agent over you. Use it to check on an actor before you message it, or on one you started."
+        },
+        {
+         "name": "actors_who",
+         "inputSchema": {
+          "type": "object",
+          "properties": {
+           "path": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "path"
+          ]
+         },
+         "description": "Which actors changed a file in the last day, the latest first (one of another group by its id and group alone). `path`: the file. Use it when a file you work on changed under you, to find whom to talk to."
+        },
+        {
+         "name": "actors_send",
+         "inputSchema": {
+          "type": "object",
+          "properties": {
+           "ref": {
+            "type": "string"
+           },
+           "text": {
+            "type": "string"
+           },
+           "with_actors": {
+            "type": "array",
+            "items": {
+             "type": "string"
+            },
+            "default": []
+           }
+          },
+          "required": [
+           "ref",
+           "text"
+          ]
+         },
+         "description": "Send another actor a message: it gets it in its conversation now -- as a new turn, or in the one it is running -- saying it is from you. `ref`: its id, its name, or `coordinator` for the coordinator agent over you and the actors `with_actors` names. `text`: the message. `with_actors`: with `coordinator`, the ids of the other actors in a conflict with you. Use it to follow up with a subagent, to answer an actor, or to tell the coordinator agent of a conflict."
+        },
+        {
+         "name": "actors_new",
+         "inputSchema": {
+          "type": "object",
+          "properties": {
+           "text": {
+            "type": "string"
+           },
+           "cwd": {
+            "type": "string"
+           },
+           "harness": {
+            "type": "string"
+           },
+           "model": {
+            "type": "string"
+           },
+           "like": {
+            "type": "string"
+           },
+           "name": {
+            "type": "string"
+           },
+           "place": {
+            "type": "string"
+           },
+           "group": {
+            "type": "string"
+           },
+           "app": {
+            "type": "string"
+           },
+           "subagent": {
+            "type": "boolean",
+            "default": false
+           },
+           "stay": {
+            "type": "boolean",
+            "default": false
+           }
+          },
+          "required": [
+           "text"
+          ]
+         },
+         "description": "Start a new actor with a message. With `subagent` true it is your subagent: start one for an independent part of your task, several at once for parallel work; then wait on them (actors_wait) or go on and be told as each is done (actors_when). A subagent is closed once it has answered; with `stay` true it stays open, for your follow-ups (actors_send), until you close it (actors_close): close it yourself once you are done with it, unless the user has interacted with it (actors_show says `touched` true), which leaves it the user's to close. If the answer says you now lead your subagents' folder: wait on them, follow up, settle their conflicts, and go on with your own task. `text`: its first message -- the whole task as it needs it, since it does not see your conversation. `cwd`, `harness`, `model`: where and on what it runs (by default as the actor `like` names, else as you). `name`: its name in the list. `place`: a folder of the list (its path) to put it in. `group`: a coordinator agent over several groups, the group it starts in. `app`: the agent of a new instance of an app that starts an agent of its own (actors_apps lists them), working with the user in that app."
+        },
+        {
+         "name": "actors_apps",
+         "inputSchema": {
+          "type": "object",
+          "properties": {}
+         },
+         "description": "The apps that start an agent of their own, each one's name and what it is: actors_new with `app` starts one, working with the user in that app."
+        },
+        {
+         "name": "actors_when",
+         "inputSchema": {
+          "type": "object",
+          "properties": {
+           "ref": {
+            "type": "string"
+           },
+           "note": {
+            "type": "string",
+            "default": ""
+           }
+          },
+          "required": [
+           "ref"
+          ]
+         },
+         "description": "Be told in your conversation once an actor is done -- its turn over, closed, or stopped on an error -- with what it was asked and said last. `ref`: the actor. `note`: what to do then, said back to you. Use it to go on with your own work while a subagent or another actor works."
+        },
+        {
+         "name": "actors_watches",
+         "inputSchema": {
+          "type": "object",
+          "properties": {}
+         },
+         "description": "What you asked to be told of (actors_when) and have not been yet, each watch by its number."
+        },
+        {
+         "name": "actors_unwatch",
+         "inputSchema": {
+          "type": "object",
+          "properties": {
+           "watch": {}
+          },
+          "required": [
+           "watch"
+          ]
+         },
+         "description": "Drop one of your watches, so you are not told. `watch`: its number, as actors_watches lists it."
+        },
+        {
+         "name": "actors_wait",
+         "inputSchema": {
+          "type": "object",
+          "properties": {
+           "refs": {
+            "type": "array",
+            "items": {
+             "type": "string"
+            }
+           },
+           "seconds": {
+            "type": "number",
+            "default": 600
+           }
+          },
+          "required": [
+           "refs"
+          ]
+         },
+         "description": "Wait until each actor named is done, then get each one's status and its whole final reply. `refs`: their ids -- start several subagents, then wait on them all at once. `seconds`: the longest to wait (600 by default); one not done by then is said as it is, and you may wait again. Use it when you need their answers before you go on; to go on meanwhile, use actors_when. If Galaxia restarts while it waits, it answers where each one is and says to call it again; an error about Galaxia's connection or socket means the same: call it again."
+        },
+        {
+         "name": "actors_close",
+         "inputSchema": {
+          "type": "object",
+          "properties": {
+           "ref": {
+            "type": "string"
+           }
+          }
+         },
+         "description": "Close an actor. No `ref`: yourself, once your turn is over (a subagent need not: it is closed once it has answered, unless it was started to stay). `ref`: an actor you started -- a subagent you started with `stay` once you are done with it, or one you stop early, but not one the user has interacted with (actors_show says `touched` true): that one is the user's to close -- or, as a coordinator agent, one in your scope: closed now."
         }
        ],
        "usable": []

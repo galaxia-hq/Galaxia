@@ -93,6 +93,7 @@ export class ForApps {
     const coordinate = new Coordinate({
       forCall: (call, app) => this.p.tools.forCall(call, app),
       asAgent: (row, op, args, signal) => this.p.tools.asAgent(row, op, args, signal),
+      began: (call, app, what) => this.p.tools.began(call, app, what),
       askService: (op, args) => this.p.tools.askService(op, args),
       grants: this.p.grants,
       touched: (channel) => this.p.touched(channel),

@@ -1,11 +1,11 @@
-// agent_api 10.34's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
+// agent_api 10.35's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "agent_api";
-export const VERSION = "10.34";
+export const VERSION = "10.35";
 
 /** an agent's id: the session id its harness keeps it under (ag's channel) */
 export type AgentId = string;
@@ -1659,6 +1659,7 @@ export interface ActorShown {
 	changed?: unknown[];
 	started_as?: string | null;
 	coordinator?: boolean;
+	shown?: Json;
 	[key: string]: unknown;
 }
 
@@ -1965,6 +1966,11 @@ export interface WatchesHanded {
 	handed: number[];
 }
 
+/** (10.34) `subagents_handover`. */
+export interface SubagentsHandedOver {
+	subagents: Json[];
+}
+
 /** start's arguments. */
 export interface StartArgs {
 	spec: StartSpec;
@@ -2112,6 +2118,7 @@ export interface ActorsReachArgs {
 export interface ActorsFindArgs {
 	ref: string;
 	ownable?: boolean;
+	shown?: boolean;
 	actor?: AgentId | null;
 }
 
@@ -2628,6 +2635,10 @@ export interface WatchesHandedArgs {
 	ids: number[];
 }
 
+/** subagents_handover's arguments. */
+export interface SubagentsHandoverArgs {
+}
+
 /** agent_api's ops, typed, over client.ts's RpcClient: `AgentApiClient.connect(path)`, connected on its first call. A
  * call resolves with its answer, or rejects with an RpcError of the kind it is answered with.
  */
@@ -2821,8 +2832,9 @@ export class AgentApiClient {
 	}
 
 	/** The agent `ref` names for the asker, as `actors_reach` lists one (`coordinator`: the nearest coordinator agent over
-	 * it); `ownable`: never a coordinator agent, as saving and filing refuse one. Asked as its caller: an agent, itself
-	 * (an `actor` refused); the platform, the agent `actor` names (service/callers.py).
+	 * it); `ownable`: never a coordinator agent, as saving and filing refuse one; (10.35) `shown`: with `shown`, it as
+	 * `galaxia actors when` and `watches` show it, an app's own agent named by its app. Asked as its caller: an agent,
+	 * itself (an `actor` refused); the platform, the agent `actor` names (service/callers.py).
 	 */
 	actors_find(args: ActorsFindArgs, options: CallOptions = {}): Promise<ActorShown> {
 		return this.rpc.call("actors_find", args, options) as Promise<ActorShown>;
@@ -3409,8 +3421,9 @@ export class AgentApiClient {
 	}
 
 	/** (10.31, for step 37.3b) The watches kept in the agent layer's table not yet told -- each {id, group, watcher,
-	 * target, note (word for word), created, seen_running, outcome} -- for the galaxia app to keep, and `next`: the number
-	 * after the highest any watch ever had here, so the app's numbers go on from it.
+	 * target, note (word for word), created, seen_running, outcome} -- for the galaxia app to keep -- (10.32) (10.35) each
+	 * marked handing as it is handed out, not looked at by the agent service until the app keeps it or HANDING_BOUND (120
+	 * s) passes, and `next`: the number after the highest any watch ever had here, so the app's numbers go on from it.
 	 */
 	watches_handover(args: WatchesHandoverArgs = {}, options: CallOptions = {}): Promise<WatchesHandedOver> {
 		return this.rpc.call("watches_handover", args, options) as Promise<WatchesHandedOver>;
@@ -3421,6 +3434,14 @@ export class AgentApiClient {
 	 */
 	watches_handed(args: WatchesHandedArgs, options: CallOptions = {}): Promise<WatchesHanded> {
 		return this.rpc.call("watches_handed", args, options) as Promise<WatchesHanded>;
+	}
+
+	/** (10.35, step 37.3b) The subagents open now not started to stay, and not touched by the user, for the galaxia app to
+	 * close once each has answered -- the agent service closes none itself from 37.3b on: {id, by, group} each, `by` its
+	 * starter.
+	 */
+	subagents_handover(args: SubagentsHandoverArgs = {}, options: CallOptions = {}): Promise<SubagentsHandedOver> {
+		return this.rpc.call("subagents_handover", args, options) as Promise<SubagentsHandedOver>;
 	}
 }
 

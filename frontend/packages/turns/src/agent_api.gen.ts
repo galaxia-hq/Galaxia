@@ -1,4 +1,4 @@
-// agent_api 10.34's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
+// agent_api 10.35's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
 // by `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 // Each record an interface of its fields: one that may be left out optional (`?`), one that may be null
 // `| null`; an enum its values; a union of records its members, each naming itself by its `tag`.
@@ -1656,6 +1656,7 @@ export interface ActorShown {
   changed?: unknown[];
   started_as?: string | null;
   coordinator?: boolean;
+  shown?: Json;
   [key: string]: unknown;
 }
 
@@ -1960,4 +1961,9 @@ export interface WatchesHandedOver {
 /** (10.31) `watches_handed`. */
 export interface WatchesHanded {
   handed: number[];
+}
+
+/** (10.34) `subagents_handover`. */
+export interface SubagentsHandedOver {
+  subagents: Json[];
 }

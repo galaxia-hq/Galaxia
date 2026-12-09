@@ -7,15 +7,18 @@ the handover of the watches kept in its table before step 37.3b.
     watch_tell(watch, tell, moved, told_in)   its telling done; `busy` where the watcher's box cannot take it now
     subagents_look(subagents, now)    whether each has answered its starter (service/actors.py's `subagent_looks`)
     watches_handover() / watches_handed(ids)   the table's waiting watches, word for word, and the number after the
-                                      highest; those handed no longer looked at here
+                                      highest -- each marked handing, not looked at here meanwhile (37.3b); those the
+                                      app keeps no longer looked at here
+    subagents_handover()              (10.35) the subagents open now not started to stay and not touched: the app's to
+                                      close once each has answered (37.3b: the agent service closes none of them)
 """
 
 from typing import Any, Dict, List, Optional, cast
 
 from galaxia.agents.execution.runtime.errors import NotAtBox
 from galaxia.agents.model.errors import Refused
-from galaxia.agents.protocols.agent_api import (SubagentsLooked, WatchesHanded, WatchesHandedOver, WatchesLooked,
-                                                WatchTold)
+from galaxia.agents.protocols.agent_api import (SubagentsHandedOver, SubagentsLooked, WatchesHanded,
+                                                WatchesHandedOver, WatchesLooked, WatchTold)
 from galaxia.agents.service import watches as watching
 from galaxia.agents.service.handlers.parts import AgentParts
 
@@ -51,8 +54,15 @@ class WatchingCalls:
         return cast(SubagentsLooked, {"looked": got})
 
     def watches_handover(self) -> WatchesHandedOver:
-        return cast(WatchesHandedOver, {"watches": [watching.watch_dict(w) for w in watching.waiting_watches()],
+        """(37.3b) The waiting watches handed out (watches.py's `hand_out`: each marked handing, this table's look
+        leaving it to the app, until it says it keeps it or HANDING_BOUND passes)."""
+        return cast(WatchesHandedOver, {"watches": [watching.watch_dict(w) for w in watching.hand_out()],
                                         "next": watching.next_watch_number()})
 
     def watches_handed(self, ids: List[int]) -> WatchesHanded:
         return cast(WatchesHanded, {"handed": watching.hand_watches([int(n) for n in ids or []])})
+
+    def subagents_handover(self) -> SubagentsHandedOver:
+        """(10.35, 37.3b) The subagents open now not started to stay, and not touched by the user, for the galaxia app
+        to close once each has answered (coordination's `subagents_open`): {id, by, group} each."""
+        return cast(SubagentsHandedOver, {"subagents": self._coordination().subagents_open()})

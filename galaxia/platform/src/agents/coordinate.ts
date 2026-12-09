@@ -8,11 +8,14 @@
 //                                        tool answers it; a new subagent not started to stay, or a follow-up its
 //                                        starter sends it once closed so, given its CLOSE_ANSWERED grant (`grant`)
 //     grants.mint {call, ref}            a TELL_END grant: the call's agent told of `ref`'s end, once (actors_when);
-//                                        `target`: ref as the agent reaches it
+//                                        `target`: ref as `galaxia actors when` shows it to the agent, `group` its
+//     actors.shown {call, refs}          (37.3b) each agent as `galaxia actors watches` shows it to the call's agent
+//                                        ({id} alone for one it does not reach)
 //     grants.revoke {call, grant}        its own grant withdrawn (actors_unwatch)
-//     grants.handover {} / grants.handed {ids}   (37.3b) the agent layer's waiting watches, each with its TELL_END
-//                                        grant minted here (the one other place that mints), word for word; those the
-//                                        app keeps: minted no more, no longer looked at there
+//     grants.handover {} / grants.handed {ids, subagents}   (37.3b) the agent layer's waiting watches, each with its
+//                                        TELL_END grant minted here, word for word, and its open subagents (not to
+//                                        stay, not touched), each with its CLOSE_ANSWERED -- the one other place that
+//                                        mints; those the app keeps: minted no more, no longer looked at there
 //     watches.look {watches}             each watch (with its grant) looked at by the agent layer: its group, seen at
 //                                        work, due or not -- one whose grant is refused not looked at, said
 //     watches.tell {watch}               its telling, if the agent layer's look finds it due now: its grant claimed,
@@ -38,6 +41,8 @@ export interface CoordinateParts {
   forCall(call: string, app: string): Row;
   /** an agent call asked as the agent of `row` (tools.ts's `asAgent`) */
   asAgent(row: Row, op: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<ToolResult>;
+  /** (37.3b) what the app did for its call `call` (flights.ts): passed it on (the agent call's answer), or else */
+  began(call: string, app: string, what: { passed?: Promise<ToolResult>; effect?: boolean }): void;
   /** the agent service asked as the platform */
   askService(op: string, args: Record<string, unknown>): Promise<unknown>;
   grants: Grants;
@@ -62,6 +67,7 @@ export class Coordinate {
     return {
       "actors.call_as": (c, a) => this.callAs(c, a),
       "grants.mint": (c, a) => this.mint(c, a),
+      "actors.shown": (c, a) => this.shown(c, a),
       "grants.revoke": (c, a) => this.revoke(c, a),
       "grants.handover": (c) => this.handover(c),
       "grants.handed": (c, a) => this.handed(c, a),
@@ -81,7 +87,9 @@ export class Coordinate {
         403,
       );
     const args = isDict(a.args) ? a.args : {};
-    const got = await this.p.asAgent(row, `actors_${op}`, args, c.signal);
+    const asked = this.p.asAgent(row, `actors_${op}`, args, c.signal);
+    this.p.began(textOf(a.call), c.who.name, { passed: asked });
+    const got = await asked;
     const out: Dict = { ...got };
     if (got.isError || (op !== "new" && op !== "send")) return out;
     const me = actorOf(row);
@@ -105,15 +113,40 @@ export class Coordinate {
 
   private async mint(c: CallContext, a: Dict): Promise<Dict> {
     const me = actorOf(this.p.forCall(textOf(a.call), c.who.name));
-    const shown = (await this.p.askService("actors_find", { ref: textOf(a.ref), actor: me })) as Dict;
-    const target = textOf(shown.channel) || textOf(shown.id);
+    const found = (await this.p.askService("actors_find", { ref: textOf(a.ref), actor: me, shown: true })) as Dict;
+    const target = textOf(found.channel) || textOf(found.id);
     if (!target) throw new AppError(`${textOf(a.ref)}: no such actor`, 404);
     if (target === me) throw new AppError("that is you: your turn is over when you end it");
-    return { grant: this.p.grants.mint(c.who.name, TELL_END, me, target), target: shown };
+    this.p.began(textOf(a.call), c.who.name, { effect: true });
+    return {
+      grant: this.p.grants.mint(c.who.name, TELL_END, me, target),
+      target: found.shown,
+      group: found.group,
+      status: found.status,
+    };
+  }
+
+  /** (37.3b) Each of `refs` as `galaxia actors watches` shows it to the call's agent: {id} for one it does not reach. */
+  private async shown(c: CallContext, a: Dict): Promise<Dict> {
+    const me = actorOf(this.p.forCall(textOf(a.call), c.who.name));
+    const refs = (Array.isArray(a.refs) ? a.refs : []).map((r) => textOf(r)).filter(Boolean);
+    const out: Dict[] = [];
+    for (const ref of refs) {
+      try {
+        const found = (await this.p.askService("actors_find", { ref, actor: me, shown: true })) as Dict;
+        out.push(isDict(found.shown) && textOf(found.id) === ref ? found.shown : { id: ref });
+      } catch (err) {
+        const name = String((err as { name?: unknown })?.name);
+        if (err instanceof AppError || ["RpcError", "Refused", "AgentAPIError"].includes(name)) out.push({ id: ref });
+        else throw err; // (not reached, or gone: {id}, as the agent layer showed one -- any other trouble the call's)
+      }
+    }
+    return { shown: out };
   }
 
   private revoke(c: CallContext, a: Dict): Dict {
     const me = actorOf(this.p.forCall(textOf(a.call), c.who.name));
+    this.p.began(textOf(a.call), c.who.name, { effect: true });
     const g = this.p.grants.revoke(c.who.name, textOf(a.grant), "withdrawn", me);
     return { revoked: g.revoked_at !== null };
   }
@@ -125,18 +158,34 @@ export class Coordinate {
       got.watches.map((w) => ({ id: Number(w.id), watcher: textOf(w.watcher), target: textOf(w.target) })),
     );
     const grantOf = new Map(minted.map((m) => [m.id, m.token]));
+    const subs = ((await this.p.askService("subagents_handover", {})) as { subagents: Dict[] }).subagents;
+    const subGrants = new Map(
+      this.p.grants
+        .handOverSubagents(
+          c.who.name,
+          subs.map((s) => ({ id: textOf(s.id), by: textOf(s.by) })),
+          (id) => this.p.touched(id),
+        )
+        .map((m) => [m.id, m.token]),
+    );
     return {
       watches: got.watches
         .filter((w) => grantOf.has(Number(w.id)))
         .map((w) => ({ ...w, grant: grantOf.get(Number(w.id)) })),
       next: got.next,
+      subagents: subs
+        .filter((s) => subGrants.has(textOf(s.id)))
+        .map((s) => ({ ...s, grant: subGrants.get(textOf(s.id)) })),
     };
   }
 
   private async handed(c: CallContext, a: Dict): Promise<unknown> {
     const ids = (Array.isArray(a.ids) ? a.ids : []).map(Number).filter(Number.isInteger);
+    const subs = (Array.isArray(a.subagents) ? a.subagents : []).map((x) => textOf(x)).filter(Boolean);
     this.p.grants.handedOver(c.who.name, ids);
-    return this.p.askService("watches_handed", { ids });
+    this.p.grants.handedOverSubagents(c.who.name, subs);
+    const got = (await this.p.askService("watches_handed", { ids })) as Dict;
+    return { ...got, subagents: subs };
   }
 
   /** A watch's grant, for the app `app`: its TELL_END, about its target, for its watcher. */

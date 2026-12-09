@@ -146,6 +146,19 @@ export function cutShort(name: string): string {
   return `(Cut short: Galaxia restarted while ${name} waited. Call ${name} again to wait on those not done.)`;
 }
 
+/** (37.3b) A call of an app's tool whose app restarted before doing anything for it (flights.ts): never begun. */
+export function appRestarted(name: string): string {
+  return `${name}: not done -- its app restarted. Call it again in a few seconds.`;
+}
+
+/** (37.3b) A call of an app's tool whose app restarted once it had done something for it (flights.ts). */
+export function appUnknown(name: string): string {
+  return (
+    `${name}: its app restarted while this call was under way, and whether it was done is not known. Check before ` +
+    "doing it again (a watch: actors_watches lists yours)."
+  );
+}
+
 /** (37.3a) A call still under way when the platform's stop could wait no longer (drain.ts): it may have been done. */
 export function unknown(name: string): string {
   return (

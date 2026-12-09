@@ -116,7 +116,7 @@ export async function build(o: {
   const installer = new Installer({
     home: home.folder,
     built: at,
-    coreTools: () => coreToolNames(AGENT_CALLS.calls.map((c) => c.name)), // (1.14: no app's tool as written is one)
+    coreTools: () => coreToolNames([]), // (1.14: no app's tool as written is one; 37.3b: the agent calls the app's)
     clock,
     changes,
     agents,

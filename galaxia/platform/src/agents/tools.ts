@@ -79,8 +79,9 @@ import type { Instance, ToolResult } from "../interfaces/apps.ts";
 import { AppError } from "../interfaces/dispatch.ts";
 import { textOf } from "../shared/text.ts";
 import { AG_TOOL_NAMES, AG_TOOLS, gone, GROUP, instructions, TASK } from "./told.ts";
-import { argumentsOf, LONG, said, toolsOf } from "./actor_tools.ts";
+import { argumentsOf, LONG, ownedBy, said, toolsOf } from "./actor_tools.ts";
 import { Drain } from "./drain.ts";
+import { Flights } from "./flights.ts";
 import { described, EXEC, KILL, Programs, RUNNING, type Caller, type ProgramTool, type Recorder } from "./exec.ts";
 import { EXECUTOR } from "./executors.ts";
 export { programRecords } from "./exec.ts"; // (main.ts's: a program's records, through the host's writer)
@@ -121,8 +122,8 @@ export class AgentTools implements AgentToolsOffered {
   /** where the platform serves (http://127.0.0.1:<port>): "" until it listens */
   origin = "";
   private p: AgentToolsParts;
-  /** (1.14) the app tool calls being answered now, by their ids: whose (its row) and to which app (`forCall`) */
-  private inFlight = new Map<string, { row: Row; app: string }>();
+  /** (1.14) the app tool calls being answered now, by their ids: whose, to which app, what it did (flights.ts) */
+  private readonly flights = new Flights();
   /** (37.3a) the agents' own calls in flight, as the platform stops (drain.ts) */
   private readonly drains = new Drain();
   /** the programs galaxia_exec runs (exec.ts) */
@@ -184,7 +185,9 @@ export class AgentTools implements AgentToolsOffered {
     return this.agentCalls().find((c) => c.name === name);
   }
 
-  /** What agents ask of one another, as tools (actor_tools.ts): each agent call, as MCP lists it. */
+  /** What agents ask of one another, as tools (actor_tools.ts): each agent call, as MCP lists it, where agents always
+   * found it in the list -- (37.3b) one an app names as written (the galaxia app's actors_*, listed by it word for
+   * word: test galaxia_app_tools) answered by that app (`callOf`), the platform's only where no such app is on. */
   actorTools(): ListedTool[] {
     return toolsOf(this.p.agentCalls());
   }
@@ -364,8 +367,8 @@ export class AgentTools implements AgentToolsOffered {
       if (name === KILL) return await this.killFor(rows, actor, row, args);
       const quiet = this.noResponse(name);
       if (quiet !== null) return await this.answerItself(row, name, ...quiet, args);
-      const asked = this.agentCall(name);
-      if (asked !== undefined) return await this.askAs(row, asked, args, signal);
+      const asked = this.agentCall(name); // (37.3b: the platform's where no app names it as written)
+      if (asked !== undefined && !ownedBy(this.on()).has(name)) return await this.askAs(row, asked, args, signal);
       resolved = this.isMachine(name)
         ? await this.p.machine(this.executors(), row, name, args) // (an executor's: its translation's call)
         : await this.resolve(row, name, args);
@@ -391,8 +394,10 @@ export class AgentTools implements AgentToolsOffered {
       folder: textOf(row.cwd) || null,
       call: id,
     };
-    this.inFlight.set(id, { row, app });
-    return this.p.call(app, inst, tool, own, caller, coordinatesGroup(row)).finally(() => this.inFlight.delete(id));
+    const waits = this.on().some((m) => m.name === app && m.tools.some((t) => t.name === tool && t.waits));
+    return this.flights.run(id, row, app, tool, waits, () =>
+      this.p.call(app, inst, tool, own, caller, coordinatesGroup(row)),
+    );
   }
 
   // ---- what runs, the agent's own (galaxia_running, galaxia_kill: exec.ts's module doc)
@@ -469,14 +474,12 @@ export class AgentTools implements AgentToolsOffered {
   /** The row of the agent whose call of a tool of app `app`, with the id `id`, is being answered now -- what the
    * `coordinate` calls act for: never an agent the app names, nor one whose call is over. AppError (403) else. */
   forCall(id: string, app: string): Row {
-    const got = id ? this.inFlight.get(id) : undefined;
-    if (got === undefined || got.app !== app)
-      throw new AppError(
-        `${id || "(no call)"}: no call of a tool of ${app}'s is being answered with that id -- what it asks for an ` +
-          "agent, it asks while it answers that agent's call, by the id the call came with",
-        403,
-      );
-    return got.row;
+    return this.flights.forCall(id, app);
+  }
+
+  /** (37.3b) What the app did for its call `id` (flights.ts's `began`). */
+  began(id: string, app: string, what: { passed?: Promise<ToolResult>; effect?: boolean }): void {
+    this.flights.began(id, app, what);
   }
 
   /** What the agent of `row` is told of the apps, for its apps_list and apps_help: every app agents are told of

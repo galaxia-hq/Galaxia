@@ -168,10 +168,14 @@ class ActorsCalls:
         with _refused():
             return cast(Reach, listing.reach_of(self._coordination(), me))
 
-    def actors_find(self, ref: str, *, ownable: bool = False, actor: Optional[str] = None) -> ActorShown:
+    def actors_find(self, ref: str, *, ownable: bool = False, shown: bool = False,
+                    actor: Optional[str] = None) -> ActorShown:
         me = callers.asker(actor)
         with _refused():
-            return cast(ActorShown, listing.find(self._coordination(), me, str(ref or ""), bool(ownable)))
+            got = listing.find(self._coordination(), me, str(ref or ""), bool(ownable), bool(shown))
+            if shown:                              # (10.35: as `galaxia actors when` shows it, an app's agent named)
+                got["shown"] = self._labelled(got["shown"])
+            return cast(ActorShown, got)
 
     # -- what the application keeps of the agents shown
 

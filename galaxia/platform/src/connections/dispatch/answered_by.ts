@@ -30,6 +30,7 @@ const CALLS: Readonly<Record<string, string>> = {
   "tree.ls": "for_apps",
   "actors.list_op": "for_apps",
   "actors.call_as": "for_apps",
+  "actors.shown": "for_apps",
   "grants.mint": "for_apps",
   "grants.revoke": "for_apps",
   "grants.handover": "for_apps",

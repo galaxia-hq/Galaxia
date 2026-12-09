@@ -47,6 +47,12 @@ class SystemActors(parts.Part):
         its CLOSE_ANSWERED grant: `grant`, `subagent` (capability `coordinate`)"""
         return self._call("actors.call_as", {"call": call, "op": op, "args": args})
 
+    def shown(self, call: str, refs: List[Any]) -> Dict[str, Any]:
+        """(1.15, step 37.3b) each agent of `refs` (their ids) as `galaxia actors watches` shows it to the agent
+        whose tool call `call` names, while it is answered -- {id} alone for one it does not reach -> {shown}
+        (capability `coordinate`)"""
+        return self._call("actors.shown", {"call": call, "refs": refs})
+
 
 class SystemAgents(parts.Part):
     _part = "agents"
@@ -813,7 +819,8 @@ class SystemGrants(parts.Part):
 
     def mint(self, call: str, ref: str) -> Dict[str, Any]:
         """(1.15) a grant to tell the agent of `call` once `ref` -- as that agent reaches it -- is done (actors_when)
-        -> {grant, target}: the grant's token, the platform's record keeping only its hash; refused for the agent
+        -> {grant, target, group, status}: the grant's token, the platform's record keeping only its hash; (37.3b)
+        `target` as `galaxia actors when` shows it to the agent, `group` and `status` its; refused for the agent
         itself, and for one it does not reach (capability `coordinate`)"""
         return self._call("grants.mint", {"call": call, "ref": ref})
 
@@ -824,15 +831,18 @@ class SystemGrants(parts.Part):
 
     def handover(self) -> Dict[str, Any]:
         """(1.15, step 37.3b) the watches the agent layer kept waiting, each word for word with a grant minted here
-        from its own watcher and target (the one other place that mints), once per watch -- again only until
-        `grants.handed` says the app keeps it -> {watches, next}: `next` the number after the highest any had
-        (capability `coordinate`)"""
+        from its own watcher and target, and the subagents open there not started to stay and not touched, each
+        with a grant to close it once it has answered from its own starter (the one other place that mints) --
+        once each, again only until `grants.handed` says the app keeps it; a watch handed over before and no
+        longer handed out (told by the agent layer meanwhile) has its grant revoked -> {watches, next, subagents}:
+        `next` the number after the highest any watch had (capability `coordinate`)"""
         return self._call("grants.handover", {})
 
-    def handed(self, ids: List[Any]) -> Dict[str, Any]:
-        """(1.15, step 37.3b) the handed-over watches `ids` kept by the app: minted no more, no longer looked at by
-        the agent layer -> {handed} (capability `coordinate`)"""
-        return self._call("grants.handed", {"ids": ids})
+    def handed(self, ids: List[Any], subagents: Optional[List[Any]] = None) -> Dict[str, Any]:
+        """(1.15, step 37.3b) the handed-over watches `ids`, and subagents `subagents` (their ids), kept by the app:
+        minted no more; the watches no longer looked at by the agent layer -> {handed, subagents} (capability
+        `coordinate`)"""
+        return self._call("grants.handed", {"ids": ids, "subagents": subagents})
 
 
 class SystemHistory(parts.Part):

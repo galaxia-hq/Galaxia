@@ -1337,6 +1337,13 @@ export const TYPED: Readonly<{
       capability: "coordinate",
       stream: false,
     },
+    "actors.shown": {
+      where: "backend",
+      params: { call: "string", refs: "array" },
+      returns: "object",
+      capability: "coordinate",
+      stream: false,
+    },
     "grants.mint": {
       where: "backend",
       params: { call: "string", ref: "string" },
@@ -1354,7 +1361,7 @@ export const TYPED: Readonly<{
     "grants.handover": { where: "backend", params: {}, returns: "object", capability: "coordinate", stream: false },
     "grants.handed": {
       where: "backend",
-      params: { ids: "array" },
+      params: { ids: "array", "subagents?": "array" },
       returns: "object",
       capability: "coordinate",
       stream: false,

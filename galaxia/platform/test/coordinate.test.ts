@@ -26,6 +26,7 @@ function setUp(service: (op: string, args: Dict) => unknown = () => ({})) {
   const grants = new Grants(store);
   const asked: [string, Dict][] = [];
   const touched = new Set<string>();
+  const began: [string, string, string][] = [];
   const co = new Coordinate({
     forCall: (call, app) => {
       if (call !== "k1" || app !== "galaxia") throw new AppError(`${call || "(no call)"}: no call`, 403);
@@ -41,10 +42,11 @@ function setUp(service: (op: string, args: Dict) => unknown = () => ({})) {
     },
     grants,
     touched: (ch) => touched.has(ch),
+    began: (call, app, what) => began.push([call, app, what.passed ? "passed" : "effect"]),
   });
   const a = co.answers();
   const call = async (name: string, args: Dict, who = "galaxia") => (await a[name](ctx(who), args)) as Dict;
-  return { co, call, grants, asked, touched };
+  return { co, call, grants, asked, touched, began };
 }
 
 const refused = (why: RegExp) => (e: Error & { status?: number }) => why.test(e.message);
@@ -87,15 +89,31 @@ describe("coordinate.ts: the galaxia app's coordination, its grants checked here
   });
 
   it("mints a watch's grant in the asking call, for the target as it reaches it -- never itself, never without a call", async () => {
-    const { call, grants } = setUp((op, a) =>
-      op === "actors_find" ? { channel: a.ref === "me" ? "c1" : "t1", name: "T" } : {},
-    );
+    const asked: Dict[] = [];
+    const { call, grants } = setUp((op, a) => {
+      if (op !== "actors_find") return {};
+      asked.push(a);
+      const id = a.ref === "me" ? "c1" : a.ref === "gone" ? "" : "t1";
+      return { id, channel: id, name: "T", group: "g", status: "running", shown: { id, channel: id, name: "T" } };
+    });
     const got = await call("grants.mint", { call: "k1", ref: "T" });
-    assert.deepEqual((got.target as Dict).channel, "t1");
+    assert.deepEqual(got.target, { id: "t1", channel: "t1", name: "T" }); // (as `galaxia actors when` shows it)
+    assert.deepEqual([got.group, got.status, asked[0].shown, asked[0].actor], ["g", "running", true, "c1"]);
     const g = grants.find(String(got.grant));
     assert.deepEqual([g?.act, g?.asker, g?.target, g?.app], [TELL_END, "c1", "t1", "galaxia"]);
     await assert.rejects(call("grants.mint", { call: "k1", ref: "me" }), refused(/that is you/));
     await assert.rejects(call("grants.mint", { ref: "T" }), refused(/no call/));
+  });
+
+  it("(37.3b) shows each watched agent as `galaxia actors watches` shows it to the call's agent, {id} for one not reached", async () => {
+    const { call } = setUp((_op, a) => {
+      if (a.ref === "t2") throw Object.assign(new Error("t2: no such actor"), { name: "AgentAPIError" });
+      return { id: a.ref, shown: { id: a.ref, name: "T" } };
+    });
+    assert.deepEqual(await call("actors.shown", { call: "k1", refs: ["t1", "t2"] }), {
+      shown: [{ id: "t1", name: "T" }, { id: "t2" }],
+    });
+    await assert.rejects(call("actors.shown", { refs: ["t1"] }), refused(/no call/));
   });
 
   it("refuses a grant from another app, or for another act, target or asker", async () => {
@@ -149,21 +167,31 @@ describe("coordinate.ts: the galaxia app's coordination, its grants checked here
     assert.equal((told[0].watch as Dict).grant, undefined); // (the token never reaches the agent layer)
   });
 
-  it("hands each old watch over once, its grant from its own watcher and target", async () => {
+  it("hands each old watch and open subagent over once, each grant from its own asker and target", async () => {
     const watches = [
       { id: 7, group: "g", watcher: "c1", target: "t1", note: "word for word", created: 1, seen_running: false },
     ];
-    const { call, grants, asked } = setUp((op) => (op === "watches_handover" ? { watches, next: 9 } : { handed: [7] }));
+    const subagents = [{ id: "s1", by: "c1", group: "g" }];
+    const { call, grants, asked, touched } = setUp((op) =>
+      op === "watches_handover" ? { watches, next: 9 } : op === "subagents_handover" ? { subagents } : { handed: [7] },
+    );
+    touched.add("s9");
     const got = await call("grants.handover", {});
+    const [s] = got.subagents as Dict[];
+    assert.deepEqual(
+      [s.id, grants.find(String(s.grant))?.act, grants.find(String(s.grant))?.asker],
+      ["s1", CLOSE_ANSWERED, "c1"],
+    );
     assert.equal(got.next, 9);
     const [w] = got.watches as Dict[];
     assert.equal(w.note, "word for word");
     const g = grants.find(String(w.grant));
     assert.deepEqual([g?.source, g?.asker, g?.target, g?.handed], ["handover", "c1", "t1", 7]);
-    await call("grants.handed", { ids: [7] });
+    await call("grants.handed", { ids: [7], subagents: ["s1"] });
     assert.deepEqual(asked.at(-1), ["watches_handed", { ids: [7] }]);
-    assert.deepEqual((await call("grants.handover", {})).watches, []); // (a second handover mints nothing)
-    assert.equal(grants.all().length, 1);
+    const again = await call("grants.handover", {});
+    assert.deepEqual([again.watches, again.subagents], [[], []]); // (a second handover mints nothing)
+    assert.equal(grants.all().length, 2);
   });
 
   it("closes a subagent once the agent layer finds it answered -- never one the user touched, its grant revoked", async () => {

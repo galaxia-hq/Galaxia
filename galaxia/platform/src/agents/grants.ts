@@ -133,22 +133,30 @@ export class Grants {
 
   /** (37.3b) The watches kept in the agent layer, handed over to `app`: a TELL_END grant minted for each from its own
    * watcher and target -- once per old watch: one minted before and not yet kept by the app (`handedOver`) revoked
-   * and minted anew (the app went before it kept it), one it keeps minted no more -> [{id, token}] of those minted. */
+   * and minted anew (the app went before it kept it), one it keeps minted no more; and one handed over before, not
+   * kept, that the agent layer no longer hands out (told there once its hand-out ran out, or dropped) revoked -- one
+   * owner at every moment -> [{id, token}] of those minted. */
   handOver(app: string, watches: readonly Handed[]): { id: number; token: string }[] {
     return this.store.transaction(OWNER, [TABLE], (db) => {
       const out: { id: number; token: string }[] = [];
+      const now = this.now();
+      const revoke = (id: unknown, why: string) =>
+        db.prepare("UPDATE grants SET revoked_at = ?, why = ? WHERE id = ?").run(now, why, id as number);
+      const handing = new Set(watches.map((w) => w.id));
+      const unkept = db
+        .prepare(
+          "SELECT id, handed FROM grants WHERE app = ? AND act = ? AND source = 'handover' AND handed IS NOT NULL " +
+            "AND acked = 0 AND revoked_at IS NULL AND used_at IS NULL",
+        )
+        .all(app, TELL_END) as { id: number; handed: number }[];
+      for (const r of unkept) if (!handing.has(Number(r.handed))) revoke(r.id, "no longer handed out");
       for (const w of watches) {
         const was = db.prepare("SELECT * FROM grants WHERE handed = ? ORDER BY id").all(w.id) as Record<
           string,
           unknown
         >[];
         if (was.some((r) => Number(r.acked) === 1)) continue;
-        for (const r of was)
-          if (r.revoked_at === null && r.used_at === null)
-            db.prepare("UPDATE grants SET revoked_at = ?, why = 'handed over again' WHERE id = ?").run(
-              this.now(),
-              r.id as number,
-            );
+        for (const r of was) if (r.revoked_at === null && r.used_at === null) revoke(r.id, "handed over again");
         const token = `g1_${crypto.randomBytes(16).toString("base64url")}`;
         this.insert(db, token, app, TELL_END, w.watcher, w.target, "handover", w.id);
         out.push({ id: w.id, token });
@@ -162,6 +170,47 @@ export class Grants {
     this.store.transaction(OWNER, [TABLE], (db) => {
       for (const id of ids)
         db.prepare("UPDATE grants SET acked = 1 WHERE handed = ? AND app = ? AND revoked_at IS NULL").run(id, app);
+    });
+  }
+
+  /** (37.3b) The subagents open in the agent layer, handed over to `app` to close once each has answered: a
+   * CLOSE_ANSWERED grant minted for each from its own starter -- none for one the user touched (`touched`), nor for one
+   * the app holds a grant to close already (minted in its starter's call, or handed over and kept); one handed over
+   * before and not kept revoked and minted anew -> [{id, token}] of those minted. */
+  handOverSubagents(
+    app: string,
+    subagents: readonly { id: string; by: string }[],
+    touched: (id: string) => boolean,
+  ): { id: string; token: string }[] {
+    return this.store.transaction(OWNER, [TABLE], (db) => {
+      const out: { id: string; token: string }[] = [];
+      for (const s of subagents) {
+        if (touched(s.id)) continue;
+        const live = db
+          .prepare(
+            "SELECT id, source, acked FROM grants WHERE app = ? AND act = ? AND target = ? AND revoked_at IS NULL " +
+              "AND used_at IS NULL",
+          )
+          .all(app, CLOSE_ANSWERED, s.id) as { id: number; source: string; acked: number }[];
+        if (live.some((r) => r.source !== "handover" || Number(r.acked) === 1)) continue;
+        for (const r of live)
+          db.prepare("UPDATE grants SET revoked_at = ?, why = 'handed over again' WHERE id = ?").run(this.now(), r.id);
+        const token = `g1_${crypto.randomBytes(16).toString("base64url")}`;
+        this.insert(db, token, app, CLOSE_ANSWERED, s.by, s.id, "handover", null);
+        out.push({ id: s.id, token });
+      }
+      return out;
+    });
+  }
+
+  /** (37.3b) The app keeps the tokens of these subagents' handed-over grants: not minted again. */
+  handedOverSubagents(app: string, ids: readonly string[]): void {
+    this.store.transaction(OWNER, [TABLE], (db) => {
+      for (const id of ids)
+        db.prepare(
+          "UPDATE grants SET acked = 1 WHERE app = ? AND act = ? AND target = ? AND source = 'handover' " +
+            "AND revoked_at IS NULL",
+        ).run(app, CLOSE_ANSWERED, id);
     });
   }
 
@@ -214,16 +263,28 @@ export class Grants {
     );
   }
 
-  /** The grant revoked, `why` -- by its asker (`asker` given: refused for another's), else by the platform. */
+  /** The grant revoked, `why` -- by its asker (`asker` given: refused for another's), else by the platform. (37.3b)
+   * Its asker's own withdrawal (actors_unwatch) loses to a use under way: the watch being told, it is not revoked, as
+   * the agent layer's watch told first was no longer there to drop -- one answer, never both. */
   revoke(app: string, token: string, why: string, asker: string | null = null): Grant {
     const g = this.find(token);
     if (g === null) throw refused("no such grant");
     if (g.app !== app) throw refused("it is another app's");
     if (asker !== null && g.asker !== asker) throw refused("it is another agent's");
+    const now = this.now();
     this.store.transaction(OWNER, [TABLE], (db) =>
-      db
-        .prepare("UPDATE grants SET revoked_at = ?, why = ? WHERE id = ? AND revoked_at IS NULL AND used_at IS NULL")
-        .run(this.now(), why, g.id),
+      asker === null
+        ? db
+            .prepare(
+              "UPDATE grants SET revoked_at = ?, why = ? WHERE id = ? AND revoked_at IS NULL AND used_at IS NULL",
+            )
+            .run(now, why, g.id)
+        : db
+            .prepare(
+              "UPDATE grants SET revoked_at = ?, why = ? WHERE id = ? AND revoked_at IS NULL AND used_at IS NULL " +
+                "AND (claimed_at IS NULL OR claimed_at < ?)",
+            )
+            .run(now, why, g.id, now - CLAIM_STALE),
     );
     return this.find(token) as Grant;
   }

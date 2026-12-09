@@ -288,6 +288,10 @@
      "not_found",
      "actors.list_op: no call a panel makes"
     ],
+    "actors.shown": [
+     "not_found",
+     "actors.shown: no call a panel makes"
+    ],
     "agents.answer": [
      "invalid",
      "agents.answer: channel is required"

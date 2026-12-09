@@ -112,4 +112,17 @@ describe("the galaxia app's tools, and what the platform does for it (1.14)", ()
     // the call answered: its id no longer acts for anyone
     await assert.rejects(async () => box.fa?.["agents.told"](ctx("galaxia"), { call: held }), /no call of a tool/);
   });
+
+  it("(37.3b) leaves an agent call to the app that names it as written: listed and answered as the app's", async () => {
+    const { p, calls, asked } = parts({ apps: [GALAXIA_APP] }); // (its manifest names actors_* as written)
+    const g = new AgentTools(p);
+    const listed = (await g.tools("g", ["c1"])).filter((t) => t.name === "actors_send");
+    assert.equal(listed.length, 1); // (once: the app's, not the platform's too)
+    const names = (await g.tools("g", ["c1"])).map((t) => t.name);
+    const before = (await new AgentTools(parts({ apps: [] }).p).tools("g", ["c1"])).map((t) => t.name);
+    assert.deepEqual(names.slice(0, before.length), before); // (where agents always found them, in the same order)
+    await g.call(ROWS, "c1", "actors_send", { ref: "c2", text: "hi" });
+    assert.equal(calls.at(-1)?.[2], "actors_send"); // (to the app)
+    assert.ok(!asked.some(([op]) => op === "actors_send")); // (not the agent service)
+  });
 });
