@@ -81,6 +81,38 @@ describe("run_tokens.ts: whose run a call is", () => {
   });
 });
 
+describe("run_tokens.ts: a run that ended, its token retired (exec identity)", () => {
+  it("asks again, and refuses at once, a token kept from before its run's end, or once told the agent closed", async () => {
+    const asked: string[] = [];
+    const retired = new Set<string>();
+    const service = agentService(asked);
+    let now = 10_000;
+    const runs = new RunTokens({
+      ask: async (actor, token) => {
+        if (token && retired.has(token)) {
+          asked.push(`${actor} ${token}`);
+          throw new RpcError("refused", "this command's run token belongs to no agent's current run");
+        }
+        return service(actor, token);
+      },
+      now: () => now,
+    });
+    const t1 = { headers: { authorization: "Bearer t1" }, query: {} };
+    const t2 = { headers: { authorization: "Bearer t2" }, query: {} };
+    await runs.check("c1", t1, null);
+    await runs.check("c1", t1, 9_000); // (its run ended before the check: kept)
+    assert.deepEqual(asked, ["c1 t1"]);
+    now += 1_000;
+    retired.add("t1"); // its run ends now: its row says so
+    await assert.rejects(runs.check("c1", t1, now), { status: 403, message: /no agent's current run/ });
+    assert.deepEqual(asked, ["c1 t1", "c1 t1"]); // (asked again at once, not after PROVEN_MS)
+    await runs.check("c2", t2);
+    runs.forget("c2"); // told c2 closed (the agent layer's agent_closed)
+    retired.add("t2");
+    await assert.rejects(runs.check("c2", t2), { status: 403 });
+  });
+});
+
 describe("the routes made as an agent: its run's token", () => {
   function made() {
     const { p } = parts({ rows: ROWS, usable: { c1: [[inst("b1", "book"), "your task (task:1)"]] } });

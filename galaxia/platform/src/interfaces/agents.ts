@@ -280,5 +280,11 @@ export interface AgentToolsOffered {
 export interface RunCheck {
   /** resolves where a call carried by `req` may be made as `actor` (its run's token, or none where its run was given
    * none); throws an HttpError (403: another agent's run, or none where its run has one) else */
-  check(actor: string, req: { headers: Record<string, string>; query: Record<string, string> }): Promise<void>;
+  check(
+    actor: string,
+    req: { headers: Record<string, string>; query: Record<string, string> },
+    ended?: number | null,
+  ): Promise<void>;
+  /** what is kept of `actor`'s calls forgotten: its run closed, its token retired (asked again at its next) */
+  forget(actor: string): void;
 }

@@ -327,7 +327,10 @@ export async function build(o: {
       (await apps.backend(inst.app, inst)).call(inst, tool, args, { channel: null, gatherer: inst.gatherer }),
   });
   agentsPart.putAway.shown = () => theHome.shown(); // (an actor a page shows is never put away)
-  places.agentClosed = (agent) => stopCommandsOf(agentsPart.parts, agent); // (the platform closed it: its commands)
+  places.agentClosed = (agent) => {
+    docs.needs.runs.forget(agent); // (its run's token retired as it closed: refused at once, not after PROVEN_MS)
+    return stopCommandsOf(agentsPart.parts, agent); // (the platform closed it: its commands)
+  };
 
   places.register(gate, front, agents);
   theHome.register(gate, front);

@@ -140,7 +140,7 @@ export const text = (r: ToolResult) => (r.content[0] as { text: string }).text;
 
 /** A run check that lets every call through, as for agents whose runs were given no token (from before step 32.2b):
  * the routes' tests that are not about tokens (run_tokens.test.ts is). */
-export const OPEN_RUNS: RunCheck = { check: async () => undefined };
+export const OPEN_RUNS: RunCheck = { check: async () => undefined, forget: () => undefined };
 
 export const req = (path: string, body: unknown, actor = ""): Req => ({
   method: "POST",

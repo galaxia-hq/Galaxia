@@ -291,7 +291,7 @@ describe("edits.check (files/)", () => {
         },
         request: async () => ({ status: 200, body: Buffer.alloc(0) }),
         jobs: NO_JOBS,
-        runs: { check: async () => undefined },
+        runs: { check: async () => undefined, forget: () => undefined },
       },
       null,
       () => 0,

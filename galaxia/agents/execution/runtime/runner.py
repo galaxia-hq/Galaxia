@@ -354,11 +354,12 @@ class Runner:
                 raise SessionError(f"no session {sid} started from the platform")
             t = self.terminal
             if t is not None:
-                t.hang_up()
+                self._retire()                   # (closed as asked, its token retired first -- before its end is
+                t.hang_up()                      # recorded, rung, or the platform told: never proven again meanwhile)
             a = self.agent
             if t is None and s.kept and (a is None or not a.running()):
-                self._set(kept=0, ended=s.kept)   # kept, with no process: closed now, as asked
                 self._retire()
+                self._set(kept=0, ended=s.kept)   # kept, with no process: closed now, as asked
                 return self.listed()
             if t is None and s.turns and (a is None or not a.running()):
                 # one that ran, with no process of the platform's now -- listed Idle all the same, used since it
@@ -366,8 +367,8 @@ class Runner:
                 held = sessions.holder(s.group, sid)
                 if held is not None:
                     raise SessionError(f"the session is open in another process ({held.pid}). Close it there.")
-                self._set(ended=time.time())
                 self._retire()
+                self._set(ended=time.time())
                 return self.listed()
         if t is not None:                            # its end recorded by its reader, which takes the lock
             t.gone()
@@ -376,6 +377,7 @@ class Runner:
             a = self.agent
             if a is None or not a.running():
                 raise SessionError("the platform has no process open for this session")
+            self._retire()
             a.ended = True
             a.queue.clear()
             a.end_input()                        # the reader records its end: stopped
@@ -953,9 +955,10 @@ class Runner:
                 return
             self.terminal = None
             s = self.row()
+            self._retire()                           # (its terminal gone: its run over -- retired before its end is
+            #                                          recorded and rung; one started again: a new one)
             self._set(status=RunPhase.STOPPED, ended=time.time(), kept=time.time() if closing or t.kept else 0,
                       **({"turns": max(1, s.turns)} if s and sessions.has_calls(s.group, self.session_id) else {}))
-            self._retire()                           # (its terminal gone: its run over; one started again: a new one)
             if t.restart and code == 0 and not closing and s is not None:     # it updated itself (`_pick`)
                 threading.Thread(target=self._restart, args=(t,), daemon=True).start()
 

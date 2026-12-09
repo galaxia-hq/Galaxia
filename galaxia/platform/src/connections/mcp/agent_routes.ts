@@ -125,8 +125,10 @@ export class AgentRoutes {
   /** POST /mcp/<actor> (module doc). */
   async mcp(req: Req): Promise<Res> {
     const actor = req.params.actor;
+    let rows: Row[];
     try {
-      await this.runs.check(actor, req);
+      rows = await this.sessions();
+      await this.runs.check(actor, req, endedOf(rows, actor)); // (a run ended since a check: asked again)
     } catch (err) {
       if (err instanceof HttpError && err.status === 403)
         return answer({ jsonrpc: "2.0", id: null, error: { code: -32002, message: err.message } }, 403);
@@ -135,7 +137,7 @@ export class AgentRoutes {
     try {
       let row: Row;
       try {
-        row = this.tools.rowOf(await this.sessions(), actor);
+        row = this.tools.rowOf(rows, actor);
       } catch (err) {
         if (err instanceof AppError)
           return answer({ jsonrpc: "2.0", id: null, error: { code: -32001, message: err.message } }, 404);
@@ -174,8 +176,9 @@ export class AgentRoutes {
     const body = jsonBody(req.body);
     try {
       const [actor] = need(body, "actor");
-      await this.runs.check(actor, req);
-      return answer(await this.tools.listed(await this.sessions(), actor));
+      const rows = await this.sessions();
+      await this.runs.check(actor, req, endedOf(rows, actor));
+      return answer(await this.tools.listed(rows, actor));
     } catch (err) {
       if (err instanceof AppError) return failed(err);
       return asRoute(err);
@@ -187,16 +190,25 @@ export class AgentRoutes {
     const body = jsonBody(req.body);
     try {
       const [actor, tool] = need(body, "actor", "tool");
-      await this.runs.check(actor, req);
+      const rows = await this.sessions();
+      await this.runs.check(actor, req, endedOf(rows, actor));
       const given = body.args;
       const args =
         given && typeof given === "object" && !Array.isArray(given) ? (given as Record<string, unknown>) : {};
-      return answer(await this.tools.callOf(await this.sessions(), actor, tool, args, undefined, tokenOf(req)));
+      return answer(await this.tools.callOf(rows, actor, tool, args, undefined, tokenOf(req)));
     } catch (err) {
       if (err instanceof AppError) return failed(err);
       return asRoute(err);
     }
   }
+}
+
+/** When the run of the agent `actor` last ended, as its row says (ms): what a check kept from before is not used
+ * (RunTokens' `check`); null for none, or no row. */
+function endedOf(rows: readonly Row[], actor: string): number | null {
+  const row = rows.find((r) => r.session_id === actor || r.started_as === actor);
+  const ended = Number(row?.ended ?? 0);
+  return Number.isFinite(ended) && ended > 0 ? ended * 1000 : null;
 }
 
 /** MCP's answer to a GET or a DELETE of a server that takes JSON-RPC by POST alone (no stream, no session to end). */

@@ -14550,8 +14550,10 @@ actors_wait pending across the update both come through; the coordinator's own t
   its terminal gone -- so a command it left running (a process its executor's stop did not reach) acts as it no more:
   refused as an ended run's (STALE); the agent still one whose runs carry tokens (a call with none refused as before);
   its next run given a new one. Not a turn's own process (`codex exec`: one a turn), nor an update's hand-over (the
-  supervisor holds the run). The agent service refuses it at once; the platform's routes cache a check for PROVEN_MS
-  (60 s), so a retired token may be answered there that long after its run ended.
+  supervisor holds the run). Refused at once everywhere: the token retired before the run's end is recorded, rung or
+  the application told; the platform's routes use a check they kept (PROVEN_MS) only if it was made after the
+  agent's run last ended (its row's `ended`: RunTokens' `check`), and forget an agent's checks as they are told it
+  closed (`agent_closed`: RunTokens' `forget`).
 - **Live** (scratch home, a Haiku Claude Code agent): `galaxia actors list` from its galaxia_exec program answered as
   it; from a plain terminal, "which actor asks?" (and `--as` it, refused: no token); another agent's `executor_output`
   of its command refused; after it was closed, its run's token refused at once (`galaxia actors list`, `watches`,

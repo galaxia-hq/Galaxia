@@ -1027,6 +1027,19 @@ class SubagentCloseTest(CoordinationBase):
         self.until(lambda: self.api.subagents_handover()["subagents"] == [])   # closed: not handed
         self.assertTrue(stays)
 
+    def test_a_close_retires_its_run_s_token_before_it_returns(self):
+        """(exec identity) Closed as asked: its run's token retired by the time `stop` returns -- before its end is
+        recorded or the application told (`agent_closed`), so the platform never proves it again meanwhile."""
+        sub = self.started()
+
+        def hash_of():
+            with store.reading() as conn:
+                row = conn.execute("SELECT hash FROM run_tokens WHERE agent = ?", (sub,)).fetchone()
+            return row[0] if row else None
+        self.assertFalse(str(hash_of()).startswith("ended:"))
+        self.s.stop(sub)
+        self.assertTrue(str(hash_of()).startswith("ended:"))
+
     def test_the_app_s_look_finds_what_the_agent_service_s_own_closing_decides(self):
         """(37.3a) `subagents_look`: answered as `subagents_due` would close it -- the user's touch not looked at
         there (the application's: the platform's to check)."""

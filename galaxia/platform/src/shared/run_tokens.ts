@@ -11,8 +11,11 @@
 //     RunTokens({ask, now})     the check, `ask` AgentAPI's `run_of`: an answer kept a while (PROVEN_MS where a token
 //                               showed it, SAID_MS where taken as said: that run may be launched again with one), a
 //                               refusal never; `RunTokens.asking(agents)`, one asking the agent service's client
-//       .check(actor, req)      resolves where a call may be made as `actor`; throws HttpError 403 (the agent service's
-//                               refusal, in its words) or 400 (no actor) else
+//       .check(actor, req, ended?)  resolves where a call may be made as `actor`; throws HttpError 403 (the agent
+//                               service's refusal, in its words) or 400 (no actor) else -- an answer kept used only if
+//                               given after `ended`, the agent's run's last end as its row says it (ms): a run ended
+//                               since, its token retired, is asked again (refused at once)
+//       .forget(actor)          what is kept of `actor` forgotten: its run closed (the agent layer's `agent_closed`)
 //
 // The token is never written anywhere: not kept but as a key of what is remembered here, in memory, and never in a
 // refusal's words. (The platform logs no request line or url.)
@@ -50,8 +53,8 @@ export function tokenOf(req: { headers: Record<string, string>; query: Record<st
 export class RunTokens {
   private ask: (actor: string, token: string | null) => Promise<RunOf>;
   private now: () => number;
-  /** (actor, token) -> until when its answer holds */
-  private kept = new Map<string, number>();
+  /** (actor, token) -> until when its answer holds, and when it was given */
+  private kept = new Map<string, { until: number; at: number }>();
 
   /** One asking `agents`, the agent service's client (connections/services/'): none, every call refused. */
   static asking(agents: AgentCalls | null): RunTokens {
@@ -70,13 +73,17 @@ export class RunTokens {
   }
 
   /** Whether a call carried by `req` may be made as `actor` (module doc): resolves if so; HttpError else. */
-  async check(actor: string, req: { headers: Record<string, string>; query: Record<string, string> }): Promise<void> {
+  async check(
+    actor: string,
+    req: { headers: Record<string, string>; query: Record<string, string> },
+    ended: number | null = null,
+  ): Promise<void> {
     if (!actor) throw new HttpError(400, "actor: required");
     const token = tokenOf(req);
     const key = `${actor}\u0000${token ?? ""}`;
-    const until = this.kept.get(key);
+    const had = this.kept.get(key);
     const now = this.now();
-    if (until !== undefined && until > now) return;
+    if (had !== undefined && had.until > now && (ended === null || had.at > ended)) return;
     let got: RunOf;
     try {
       got = await this.ask(actor, token);
@@ -86,12 +93,17 @@ export class RunTokens {
       if (e?.kind === "invalid") throw new HttpError(400, String(e.message ?? "invalid"));
       throw err;
     }
-    this.keep(key, now + (got.proven ? PROVEN_MS : SAID_MS));
+    this.keep(key, now + (got.proven ? PROVEN_MS : SAID_MS), now);
   }
 
-  private keep(key: string, until: number): void {
+  /** What is kept of `actor`'s calls forgotten (its run closed: its token retired), so its next is asked again. */
+  forget(actor: string): void {
+    for (const key of [...this.kept.keys()]) if (key.startsWith(`${actor}\u0000`)) this.kept.delete(key);
+  }
+
+  private keep(key: string, until: number, at: number): void {
     this.kept.delete(key);
-    this.kept.set(key, until);
+    this.kept.set(key, { until, at });
     while (this.kept.size > KEPT) {
       const oldest = this.kept.keys().next().value;
       if (oldest === undefined) break;
