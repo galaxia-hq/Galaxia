@@ -20,7 +20,9 @@ import {
   isScript,
   keyword,
   savepointName,
+  socketFor,
 } from "../src/connections/services/db_client.ts";
+import { socketPath } from "../src/shared/home_folder.ts";
 
 // (these tests start services of their own, each found by its home -- not one GALAXIA_DB_SOCKET names: the
 // platform tests' own, test/db_service.ts's, or the Python suite's when tests/test_platform_ts.py runs them)
@@ -109,10 +111,10 @@ async function answers(sock: string, ms = 15_000): Promise<void> {
   }
 }
 
-async function home(extra: Record<string, string> = {}, keep = false) {
-  const h = fs.mkdtempSync(path.join(os.tmpdir(), "dbts-"));
+async function home(extra: Record<string, string> = {}, keep = false, at = os.tmpdir()) {
+  const h = fs.mkdtempSync(path.join(at, "dbts-"));
   const p = service(h, extra, keep);
-  const sock = path.join(h, "run", "db.sock");
+  const sock = socketPath(h, "db.sock");
   await answers(sock);
   return { home: h, proc: p, sock, file: path.join(h, "galaxia.db") };
 }
@@ -203,6 +205,28 @@ describe("db_client: as node:sqlite", { skip: NO_PYTHON }, () => {
     db.close();
     ro.close();
     await stopped(h.proc);
+  });
+});
+
+describe("db_client: where the service is", { skip: NO_PYTHON }, () => {
+  it("finds it where the log service serves it, in the temporary folder for a home too long for run/db.sock", async () => {
+    // (a home whose run/db.sock's real path is 104 bytes or more: a socket's path is at most 103 on macOS)
+    const deep = fs.mkdtempSync(path.join(os.tmpdir(), "dbts-long-"));
+    const at = path.join(deep, "x".repeat(Math.max(1, 110 - Buffer.byteLength(fs.realpathSync(deep)))));
+    fs.mkdirSync(at);
+    const h = await home({}, false, at);
+    assert.ok(Buffer.byteLength(path.join(fs.realpathSync(h.home), "run", "db.sock")) >= 104);
+    assert.notEqual(h.sock, path.join(h.home, "run", "db.sock")); // (its temporary folder's file)
+    assert.equal(socketFor(h.file, undefined, {}), h.sock);
+    assert.equal(socketFor(path.join(h.home, "agents", "context.db"), undefined, {}), h.sock);
+    const db = new SyncDb(h.file); // (no socket named: found as the platform's store finds it)
+    db.exec("CREATE TABLE t (x)");
+    db.prepare("INSERT INTO t (x) VALUES (?)").run(1);
+    assert.equal(db.prepare("SELECT x FROM t").get()?.x, 1);
+    db.close();
+    await stopped(h.proc);
+    const short = fs.mkdtempSync(path.join(os.tmpdir(), "dbts-"));
+    assert.equal(socketFor(path.join(short, "galaxia.db"), undefined, {}), path.join(short, "run", "db.sock"));
   });
 });
 
