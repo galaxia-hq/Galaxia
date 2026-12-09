@@ -26,7 +26,7 @@ actors.py's Coordination), whose Reacher says who reaches whom (organization/rea
 
 import os
 import time
-from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Set, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Tuple, cast
 
 from galaxia.agents.model.plain import NO_OBJECT, is_object
 from galaxia.agents.organization import reach as reaching, scopes
@@ -39,7 +39,7 @@ from galaxia.agents.model.home_agent import HomeAgent, LatestTurn
 from galaxia.agents import db as store
 from galaxia.agents.knowledge.agents.home import Given
 from galaxia.agents.knowledge.agents import agent_records, home_reads
-from galaxia.agents.knowledge.history import calls as readings, events, parts as view_parts
+from galaxia.agents.knowledge.history import call_files, calls as readings, events, parts as view_parts
 from galaxia.agents.knowledge.part import KNOWN
 from galaxia.agents.organization.part import ORGANIZED
 from galaxia.agents.model import event_types, message_types
@@ -79,8 +79,9 @@ def latest(group: GroupId, channel: str, cwd: Optional[str]) -> LatestTurn:
     that opens one, and what came after it): {turns (how many of its messages opened one), asked (that message's
     words), said (what it said since: its persistent messages and its last where that gave no type -- its reply
     (model/message_types.py's `kept`) -- where any, else the last it said), now (what it is doing: {kind: "call", id, text} for its latest call with no
-    result yet, {kind: "thinking"}; None: neither), changed (the files its calls since changed, as ag's hook found them
-    or, a call it did not check, as the call says: not in a temporary folder)}; {turns: 0} before its first.
+    result yet, {kind: "thinking"}; None: neither), changed (the files its calls since changed, as each says -- the
+    turn's files as Chat lists them, turn_files.py's, step 39b2 -- but in a temporary folder)}; {turns: 0} before its
+    first.
     What it said and did since its last model call -- its answer that no call has carried back as conversation yet
     (agent_records.py's `replies`) -- counts too: a turn's last answer, after its last call, is that alone until a
     next call carries it (step 26: an actors_wait's reply, a watch's news, read once the turn is over)."""
@@ -102,16 +103,8 @@ def latest(group: GroupId, channel: str, cwd: Optional[str]) -> LatestTurn:
     said: Any = None
     messages: List[Tuple[Optional[str], str]] = []   # what it said, in order: (the type it gave it, its words)
     now: Optional[Dict[str, Any]] = None
-    changed: Dict[str, None] = {}
-    touched: Set[Any] = set()
-    written: List[Tuple[Any, Any]] = []
     for e in got["events"]:
-        if e["type"] == "file_touched":
-            t: Dict[str, Any] = e["payload"] if is_object(e["payload"]) else {}
-            touched.add(t.get("call"))
-            if t.get("how") in ("created", "modified", "deleted") and isinstance(t.get("path"), str) \
-                    and not (e.get("reading") or NO_OBJECT).get("ags"):
-                changed.setdefault(t["path"])
+        if events.is_record(e["type"]):
             continue
         if asked is None and e["row"] == opens[-1]:
             asked = e["properties"].get("words")
@@ -119,8 +112,7 @@ def latest(group: GroupId, channel: str, cwd: Optional[str]) -> LatestTurn:
         for p in e["parts"]:
             kind = p.get("kind")
             if kind == "call":
-                now = {"kind": "call", "id": p.get("id"), "text": (p.get("files") or NO_OBJECT).get("label") or p.get("label")}
-                written.append((p.get("id"), (p.get("files") or NO_OBJECT).get("writes") or []))
+                now = {"kind": "call", "id": p.get("id"), "text": p.get("label")}
             elif kind == "result" and (now or NO_OBJECT).get("id") == p.get("id"):
                 now = None
             elif kind == "text" and p.get("role") == "assistant" and (p.get("text") or "").strip():
@@ -138,15 +130,20 @@ def latest(group: GroupId, channel: str, cwd: Optional[str]) -> LatestTurn:
                 messages.append((p.get("message_type"), p["text"]))
             elif kind == "thinking":
                 now = {"kind": "thinking"}
-    for cid, paths in written:                       # a call ag's hook did not check: the files it says it writes
-        if cid not in touched:
-            for path in paths:
-                changed.setdefault(path)
+    made = KNOWN.turn_files(group, channel, opens[-1], None, opens[-2] if len(opens) > 1 else 0, cwd=cwd or "",
+                            part="files")                    # (Chat's list of the turn's files: what its calls said)
+    changed: List[str] = []
+    listed: List[Any] = made.get("files") or []
+    for f in listed:
+        file: Dict[str, Any] = f if is_object(f) else {}
+        path, kinds = str(file.get("path") or ""), file.get("kinds")
+        if path and isinstance(kinds, list) and set(map(str, cast(List[Any], kinds))) & set(call_files.CHANGING) \
+                and not readings.temporary(path):
+            changed.append(path)
     kept = message_types.kept(messages)              # its persistent messages and its untyped last: where any
     if kept:
         said = "\n\n".join(kept)
-    return LatestTurn(turns=len(opens), asked=asked, asked_by=asked_by, now=now, said=said,
-                      changed=[p for p in changed if not readings.temporary(p)])
+    return LatestTurn(turns=len(opens), asked=asked, asked_by=asked_by, now=now, said=said, changed=changed)
 
 
 #: What `_latest` reads none of: the model calls, the tasks' activity, an answer's pieces as they came.

@@ -13,6 +13,8 @@ command changed without saying so (a build's output, a generator's, `git checkou
                                          it, where the call is one of its file tools (`executor_own`)
       .loaded(path, rows)                lines of a file given the agent ([(n, text)]: a memory file Claude Code loads)
     Touch                                {path, kind (read, hit, write, edit, delete), blocks, created, checked}
+    changed(part)                        [(path, how)]: the files a call says it changes, how (created, modified,
+                                         deleted) -- what `Reading.call` finds it changes, its words alone, fast
     executor_own(name)                   whether a call is the executor's own file tool: its records exact
     CHANGING                             the kinds that change a file
 
@@ -24,6 +26,7 @@ from typing import Any, Dict, List, Optional, Sequence, Set, Tuple, cast
 
 from galaxia.utils.files import readings
 from galaxia.utils.files.readings import Shape
+from galaxia.utils.files.shell import GLOB, resolve_path, shell_changes
 
 CONTEXT = 2                 # the lines known around a change shown with it
 COMMAND_OUTPUT = 4000       # the most of an edit's text sent where it is not placed
@@ -291,6 +294,36 @@ class Reading:
                 blocks.append({"t": "note", "text": "deleted"})
             out.append(_touch(file, RECORDED_KINDS[how], blocks, created=how == "created", checked=checked))
         return out
+
+
+#: What a command that changes a file holds, one of (shell.py's `shell_changes`): one with none of it changes none
+_WRITES = re.compile(r">|\btee\b|\bsed\b|\brm\b|\bunlink\b|\bmv\b|\bcp\b|python")
+#: How a command changed a file (shell_changes' `how`), as `changed` says it
+_SHELL_HOW = {"write": "created", "deleted": "deleted"}
+
+
+def changed(part: Dict[str, Any], cwd: str = "") -> List[Tuple[str, str]]:
+    """The files a call says it changes, their paths read from `cwd` (the session's; a command's own first): [(path, how)], how
+    "created" (a write of a file's whole text), "modified" or "deleted" -- what `Reading.call` finds it changes, but
+    with no lines worked out, and a command's parsed only where it may change a file (`_WRITES`): for a reader of many
+    calls (files.py's `writers`)."""
+    v = readings.view(part)
+    shape = v.get("shape")
+    if shape == Shape.WRITE and isinstance(v.get("path"), str) and v["path"]:
+        return [(resolve_path(v["path"], cwd), "created")]
+    if shape == Shape.EDIT and isinstance(v.get("path"), str) and v["path"]:
+        return [(resolve_path(v["path"], cwd), "modified")]
+    if shape == Shape.PATCH:
+        edits: List[Any] = readings.call_reading(part, cwd).get("edits") or []
+        return list(dict.fromkeys((str(e[0]), "created" if e[3] else "modified") for e in edits))
+    if shape == Shape.SHELL:
+        line, workdir = readings.command(part)
+        if not line or not _WRITES.search(line):
+            return []
+        here = resolve_path(workdir, cwd) if workdir else cwd
+        found: List[Tuple[Any, Any, Any]] = shell_changes(line, here)[0]
+        return [(str(p), _SHELL_HOW.get(str(how), "modified")) for p, how, _ in found if not GLOB.search(str(p))]
+    return []
 
 
 def _touch(path: str, kind: str, blocks: List[Dict[str, Any]], created: bool = False,

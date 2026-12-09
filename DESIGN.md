@@ -14600,7 +14600,7 @@ fe1ca912). (2) The index. Three parts, each its own commit:
 |---|---|
 | 39a | The index `events_conversation_type`; programs', agents' records' and deliveries' reads through it (no AgentAPI change) |
 | 39b1 | One reading of what a call did to files, from what the call says (galaxia/agents/knowledge/history/call_files.py), for Chat's turn_files; git attribution gone; AgentAPI 10.34: `reading` {} and `cwd` read for nothing (both taken away at 37.3c's 11.0) |
-| 39b2 | The other readers on it -- files.py's writers (`actors_who`, the Files app's "changed lately", LaTeX's who-changed) and `actors_show`'s changed files -- kept local until the user decides (the coordinator's, 2026-12-08) |
+| 39b2 | The other readers on it -- files.py's writers (`actors_who`, the Files app's "changed lately", LaTeX's who-changed) and `actors_show`'s changed files -- temporary folders left out (the user's choice, 2026-12-09) |
 | 39c | The commands cache kept on the session's own writes (and the deliveries and programs' records the build reads), and the agent service's connection kept open, no read transaction held between requests |
 
 **39a, as built.**
@@ -14674,6 +14674,31 @@ fe1ca912). (2) The index. Three parts, each its own commit:
   among them; a watcher's records are not read, the executor's are, exactly; an edit placed among the lines the turn
   saw, or not placed (git's tests gone); tests/test_history_programs.py -- a program's calls by Chat's commands (no
   `files` in a page's parts), the executor's records paired with its file tools' calls by `<run>:<n>`.
+
+**39b2, as built** (the user's choice, 2026-12-09: the readers switched, files in temporary folders left out).
+- **Who changed a file lately** (files.py's `writers`: `galaxia actors who`, the Files app's "changed lately",
+  LaTeX's who-changed, AgentAPI's `writers`): what each call said it changed -- call_files.py's `changed`, a call's own
+  words with no lines worked out (a write, an edit, a patch; a command's own writes, parsed only where it holds one of
+  them: `>`, `tee`, `sed`, `rm`, `unlink`, `mv`, `cp`, `python`), its paths from the session's folder (each event's
+  `p_cwd`) -- and, for the executor's file tools, its records, held until their call is read (a program's call is
+  recorded as it ends). A galaxia_exec program's commands by their exec_call records; a record of any other call
+  (File activity's watcher's) is not read. Not a file in a temporary folder (readings.py's `temporary`); Chat's
+  turn_files keeps showing those. Kept, by the database's file (`_Said`), and read on from the newest row read --
+  the fields of a record and of a program's call read alone (json_extract), not their payloads -- two days of it at
+  most. who.py's rule for a change no call names stays the library's, and no change is such now.
+- **An actor's latest turn's changed files** (listing.py's `latest`, `galaxia actors show`): the turn's files as
+  Chat lists them (AgentAPI's turn_files, part "files"), those a call changed, but in a temporary folder -- no
+  record's, no call's `files` (none since 39b1: that was what fell back to them).
+- **Measured** (the copy, the 24 hours to its newest row): `actors_who` of one file read every record of the day at
+  each call -- 1.6 s each (3.6 s the first); now the first in a process reads the day's calls, 4.9 s (the machine's
+  load near 50), and each after, on from the last row, 1 ms. Listed, every folder: 12,793 (agent, file) pairs, 6,069
+  outside temporary folders -> 259. Both: 214. Gone, 5,855: build output and `.git` (2,963), a work tree's files as
+  `git worktree add` or a checkout wrote them (2,847), others' pulls into a checkout and `~/.claude.json` (45). New, 45:
+  what a command said it wrote that the watcher missed (a log redirected, a memory file `cat >`, an `rm -rf`).
+- **Tests**: tests/test_home_db.py -- a command's own writes (`cat >`, `sed -i`, a redirect, `rm`) listed, a temporary
+  folder's not, nor a build's no call names (its watcher's record), the executor's tools by their records, read on
+  from what was read; who.py's rule on its own; tests/test_platform_coordination.py -- an actor's latest turn's
+  changed files, a temporary folder's left out.
 
 ## Browser tests in parallel
 

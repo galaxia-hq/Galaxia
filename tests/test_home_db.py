@@ -209,48 +209,78 @@ class MergedHomeTest(unittest.TestCase):
         self.assertTrue(group_view.find("a", "c3 question")["hits"])
 
 
-    def test_a_file_s_writers_are_read_once_each_under_its_own_gatherer(self):
-        for gatherer, channel, path in (("a", "c1", "/w/one.txt"), ("b", "c2", "/w/two.txt")):
-            insert(self.m, gatherer, ch(channel), [{"type": "file_touched", "id": f"touch:{channel}",
-                                                    "payload": {"path": path, "how": "modified"}}])
-        found = files.writers(["/w"], 0)
-        self.assertEqual({rel: [(w["gatherer"], w["channel"]) for w in ws] for rel, ws in found.items()},
-                         {"one.txt": [("a", "c1")], "two.txt": [("b", "c2")]})
+    def ran(self, gatherer, channel, *calls):
+        """Calls of `channel`'s, Claude Code's (`name`, `input`), each with its result; a record after one -- (None,
+        record) -- as the executor or File activity puts it in."""
+        insert(self.m, gatherer, ch(channel), [{"type": "model_call", "id": f"model_call:{channel}",
+                                                "payload": {"kind": "turn", "harness": "claude"}}])
+        for k, (name, given) in enumerate(calls):
+            n = f"{channel}-{len(self.calls)}"
+            self.calls.append(n)
+            if name is None:
+                insert(self.m, gatherer, ch(channel), [{"type": "file_touched", "id": f"file_touched:{n}", "payload": given}])
+                continue
+            insert(self.m, gatherer, ch(channel), [
+                {"type": "tool_call", "id": f"tool_call:{n}", "payload": {"role": "assistant", "content": [
+                    {"type": "tool_use", "id": given.pop("_id", n), "name": name, "input": given}]}},
+                {"type": "tool_output", "id": f"tool_output:{n}", "payload": {"role": "user", "content": [
+                    {"type": "tool_result", "tool_use_id": n, "content": "ok"}]}}])
 
-    def test_a_change_no_call_names_is_left_out_when_another_actor_s_call_that_names_it_made_it(self):
-        hunk = lambda old, new: {"hunks": [{"at": 1, "old": [old], "new": [new], "above": [], "below": []}]}  # noqa: E731
-        touches = [   # (gatherer, channel, path, how, named, detail)
-            ("a", "c1", "/w/x.py", "modified", True, hunk("a = 1", "a = 2")),      # c1's edit, and the same
-            ("a", "c3", "/w/x.py", "modified", False, hunk("a = 1", "a = 2")),     # change seen while c3's
-            ("b", "c2", "/w/x.py", "modified", False, hunk("a = 1", "a = 2")),     # commands ran: c1's alone
-            ("a", "c1", "/w/z.py", "modified", True, hunk("b = 1", "b = 2")),      # c3 reverting it: its own
-            ("a", "c3", "/w/z.py", "modified", False, hunk("b = 2", "b = 1")),
-            ("a", "c1", "/w/y.py", "modified", True, hunk("c = 1", "c = 2")),      # other lines: its own too
-            ("b", "c2", "/w/y.py", "modified", False, hunk("d = 1", "d = 2")),
-            ("b", "c2", "/w/out.txt", "created", False, {"lines": ["built"]}),    # no call names it: kept
-            ("a", "c1", "/w/gone.txt", "deleted", True, {}),                       # lines not known: the same kind
-            ("b", "c2", "/w/gone.txt", "deleted", False, {}),
-            ("a", "c1", "/w/pic.png", "modified", True, {}),
-            ("b", "c2", "/w/pic.png", "deleted", False, {}),                       # not the same kind: kept
-        ]
-        for i, (gatherer, channel, path, how, named, detail) in enumerate(touches):
-            insert(self.m, gatherer, ch(channel), [{"type": "file_touched", "id": f"touch:{i}",
-                                                    "payload": {"call": f"call{i}", "path": path, "how": how,
-                                                                "named": named, "detail": detail}}])
-        writers = lambda: {rel: sorted(w["channel"] for w in ws) for rel, ws in files.writers(["/w"], 0).items()}  # noqa: E731
-        self.assertEqual(writers(), {"x.py": ["c1"], "z.py": ["c1", "c3"], "y.py": ["c1", "c2"], "out.txt": ["c2"],
-                                     "gone.txt": ["c1"], "pic.png": ["c1", "c2"]})
-        from galaxia.utils.files import who                                       # the rule is the library's
-        with unittest.mock.patch.object(who, "GUESS_SPAN", -1.0):               # too far apart: each its own
-            self.assertEqual(writers()["x.py"], ["c1", "c2", "c3"])
+    calls: list = []
+
+    def test_a_file_s_writers_are_read_once_each_under_its_own_gatherer(self):
+        self.calls = []
+        files.forget()
+        self.ran("a", "c1", ("Bash", {"command": "echo hi > /w/one.txt"}))
+        self.ran("b", "c2", ("Edit", {"file_path": "/w/two.txt", "old_string": "a", "new_string": "b"}))
+        found = files.writers(["/w"], 0)
+        self.assertEqual({rel: [(w["gatherer"], w["channel"], w["how"]) for w in ws] for rel, ws in found.items()},
+                         {"one.txt": [("a", "c1", "created")], "two.txt": [("b", "c2", "modified")]})
+
+    def test_who_changed_a_file_is_what_its_calls_say_not_in_a_temporary_folder(self):
+        """Step 39b2: `galaxia actors who`, the Files app's "changed lately" and LaTeX's who-changed (files.py's
+        `writers`) list what each call said it changed -- a command's own writes (`cat >`, `sed -i`, a redirect, `rm`),
+        a write's or an edit's file -- and, for the executor's file tools, its records; not a file in a temporary
+        folder, nor one a call changed without saying so (File activity's watcher's records are not read)."""
+        self.calls = []
+        files.forget()
+        self.ran("a", "c1",
+                 ("Bash", {"command": "cat > /w/a.py <<'EOF'\nx = 1\nEOF"}),
+                 ("Bash", {"command": "sed -i 's/x/y/' /w/b.py && python3 -m unittest > /w/out.log"}),
+                 ("Bash", {"command": "rm /w/old.txt"}),
+                 ("Bash", {"command": "echo note > /tmp/scratch.txt"}),                    # a temporary folder's
+                 ("Bash", {"command": "npm run build"}),                                   # says it writes nothing
+                 (None, {"call": "c1-5", "path": "/w/dist/app.js", "how": "created", "named": False}),  # its watcher's
+                 ("mcp__ag-apps__executor_write", {"path": "/w/c.py", "content": "z = 3\n", "_id": "x1"}),
+                 (None, {"call": "x1", "path": "/w/c.py", "how": "created", "named": True, "checked": True}))
+        self.ran("b", "c2", ("mcp__ag-apps__executor_replace", {"path": "/w/c.py", "old": "z", "new": "w", "_id": "x2"}),
+                 (None, {"call": "x2", "path": "/w/c.py", "how": "modified", "named": True, "checked": True}))
+        got = {rel: [(w["channel"], w["how"]) for w in ws] for rel, ws in files.writers(["/w", "/tmp"], 0).items()}
+        self.assertEqual(got, {"a.py": [("c1", "created")], "b.py": [("c1", "modified")], "out.log": [("c1", "modified")],
+                               "old.txt": [("c1", "deleted")], "c.py": [("c2", "modified"), ("c1", "created")]})
+        self.ran("a", "c3", ("Bash", {"command": "echo more >> /w/out.log"}))           # read on from what was read
+        self.assertEqual([w["channel"] for w in files.writers(["/w"], 0)["out.log"]], ["c3", "c1"])
+
+    def test_the_library_s_rule_for_a_change_no_call_names(self):
+        """who.py's rule, for a reader with changes no call names (none of Galaxia's since step 39b2): one is left out
+        when another actor's call that names the file made it."""
+        from galaxia.utils.files import who
+        hunk = lambda old, new: who.touched_lines({"hunks": [{"old": [old], "new": [new]}]})  # noqa: E731
+        found = {"/w/x.py": [{"gatherer": "a", "channel": "c1", "at": 10.0, "how": "modified", "named": True,
+                              "lines": hunk("a = 1", "a = 2")},
+                             {"gatherer": "a", "channel": "c3", "at": 11.0, "how": "modified", "named": False,
+                              "lines": hunk("a = 1", "a = 2")}],
+                 "/w/out.txt": [{"gatherer": "b", "channel": "c2", "at": 12.0, "how": "created", "named": False,
+                                 "lines": (frozenset(), frozenset())}]}
+        got = {rel: [w["channel"] for w in ws] for rel, ws in who.writers(found, ["/w/"], 0).items()}
+        self.assertEqual(got, {"x.py": ["c1"], "out.txt": ["c2"]})
 
     def test_the_writers_of_folders_one_inside_another_come_in_one_order_in_every_process(self):
         """A file under several of the folders asked is listed by its path from each: by path, whatever order a
         process's string hashing would give the folders -- the same answer, byte for byte, under two hash seeds."""
-        for i, (gatherer, channel, path) in enumerate((("a", "c1", "/w/sub/deep/a.py"), ("b", "c2", "/w/sub/b.py"),
-                                                       ("a", "c3", "/w/c.py"))):
-            insert(self.m, gatherer, ch(channel), [{"type": "file_touched", "id": f"touch:{i}",
-                                                    "payload": {"path": path, "how": "modified"}}])
+        self.calls = []
+        for gatherer, channel, path in (("a", "c1", "/w/sub/deep/a.py"), ("b", "c2", "/w/sub/b.py"), ("a", "c3", "/w/c.py")):
+            self.ran(gatherer, channel, ("Bash", {"command": f"echo x > {path}"}))
         folders = ["/w/sub/deep", "/w", "/w/sub", "/w/"]
         script = ("import json, sys\nfrom galaxia.agents.knowledge.history import files\n"
                   "sys.stdout.write(json.dumps(files.writers(json.loads(sys.argv[1]), 0)))\n")
