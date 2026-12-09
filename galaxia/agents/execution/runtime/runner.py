@@ -39,7 +39,8 @@ from galaxia.agents.model.agent import Agent, Answered, GroupId, HarnessName, Li
     UnsentMessage
 from galaxia.agents.model.ask import Asked, Choice
 from galaxia.agents.model.ports import ToolServer
-from galaxia.agents.execution.runtime import actions, answers, facts, launch, on_machine, pending, run_tokens, sessions
+from galaxia.agents.execution.runtime import actions, answers, claims, facts, launch, on_machine, pending, run_tokens, \
+    sessions
 from galaxia.core import home
 from galaxia.agents.execution.runtime.drivers import held
 from galaxia.agents.execution.runtime.drivers.headless import HeadlessAgent
@@ -367,7 +368,8 @@ class Runner:
                 else:
                     held = sessions.holder(s.group, sid) if s.turns else None
                     if held is not None:
-                        raise SessionError(f"the session is open in another process ({held.pid}). Close it there first.")
+                        raise SessionError(f"the session is already open in another process: {claims.named(held.pid)}. "
+                                           f"Close it there, or go on in that one.")
                     self._exec(s, text)
                 return self.listed()
             if a is not None and a.kept and a.running():   # being put away: the process after it takes it
@@ -375,11 +377,12 @@ class Runner:
                 self._changed(s.group)
                 return self.listed()
             if a is not None and a.taken:
-                raise SessionError("another process took over the session. Close it there first.")
+                raise SessionError(self._taken_words())
             if a is None or not a.running():
                 held = sessions.holder(s.group, sid)
                 if held is not None:
-                    raise SessionError(f"the session is open in another process ({held.pid}). Close it there first.")
+                    raise SessionError(f"the session is already open in another process: {claims.named(held.pid)}. "
+                                       f"Close it there, or go on in that one.")
                 a = self._start(s)
             a.queue.append(text)
             if not a.busy or (a.driver is not None and a.driver.steers):   # a driver that steers: given at once, its
@@ -410,7 +413,8 @@ class Runner:
                 # ended (an app's note to it, say): closed now, as asked, unless a process outside has it open
                 held = sessions.holder(s.group, sid)
                 if held is not None:
-                    raise SessionError(f"the session is open in another process ({held.pid}). Close it there.")
+                    raise SessionError(f"the session is already open in another process: {claims.named(held.pid)}. "
+                                       f"Close it there, or go on in that one.")
                 self._retire()
                 self._set(ended=time.time())
                 return self.listed()
@@ -502,7 +506,8 @@ class Runner:
             if self.terminal is None:
                 held = sessions.holder(s.group, sid)
                 if held is not None:
-                    raise SessionError(f"the session is open in another process ({held.pid}). Close it there first.")
+                    raise SessionError(f"the session is already open in another process: {claims.named(held.pid)}. "
+                                       f"Close it there, or go on in that one.")
                 row = self._agent_now()
                 tools = launch.taken_tools(self.registry.contributions.launch(row.session()), row) if prompt else []
                 t = self._start_terminal(row, cols, rows, fullscreen, prompt, typed_later=bool(tools))
@@ -1247,6 +1252,13 @@ class Runner:
             return None
         return sessions.hold(s.group, self.session_id, a.pid, yields)
 
+    def _taken_words(self) -> str:
+        """Why a message is refused once another process took the session over: that one named, and what to do."""
+        s = self.row()
+        held = sessions.holder(s.group, self.session_id) if s is not None else None
+        who = f": {claims.named(held.pid)}" if held is not None else ""
+        return f"another process took over the session{who}. Close it there, or go on in that one."
+
     def _next(self, a: HeadlessAgent) -> None:
         """The next waiting message to its agent, as a turn (the lock held). One that was giving way stops first; if
         another process took the session meanwhile, the message is refused."""
@@ -1258,7 +1270,7 @@ class Runner:
                 dropped = list(a.queue)
                 a.queue.clear()
                 self._not_given(dropped, "another process took over the session", a.log)
-                self._set(status=RunPhase.FAILED, last_error="another process took over the session. Close it there first.")
+                self._set(status=RunPhase.FAILED, last_error=self._taken_words())
                 return
             a.yielding = False
         d = a.driver if a.driver is not None else drive.Driver(_rules(self._now("harness")))

@@ -31,7 +31,8 @@ from galaxia.agents.execution.runtime import sessions  # noqa: E402
 from test_platform import HomeBase  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
 
-LINUX = os.path.isdir("/proc")
+#: Where a process can be told, so claimed: Linux (/proc), macOS (its kernel: recorded.py, darwin.py, 2026-12-09).
+TOLD = sys.platform.startswith("linux") or sys.platform == "darwin"
 SID = "0b9e7a52-61b1-4c9b-9a3e-5d2f3a1c7e10"
 
 
@@ -40,7 +41,7 @@ def sleeper():
     return child, identity(child.pid)
 
 
-@unittest.skipUnless(LINUX, "no /proc: no process can be told")
+@unittest.skipUnless(TOLD, "neither Linux nor macOS: no process can be told")
 class ClaimTest(HomeBase):
     def test_one_running_process_per_session(self):
         child, other = sleeper()
@@ -68,6 +69,72 @@ class ClaimTest(HomeBase):
         self.assertEqual(child.wait(timeout=5), -15)                                 # stopped
         self.assertEqual(claims.holder("s1")["pid"], os.getpid())
         self.assertFalse(claims.hold("s1", other, False))                # its next turn: refused
+
+    def test_a_live_pid_with_another_start_is_not_the_claimer_and_never_signalled(self):
+        """A claim whose pid now runs another process (its start another): that one holds nothing -- the session is
+        free -- and is never stopped, though the claim said it gave way."""
+        child, other = sleeper()
+        self.addCleanup(child.kill)
+        reused = {"pid": child.pid, "started": "another start"}
+        claims.claim("s1", reused, "launcher")
+        self.assertTrue(claims.hold("s1", reused, True))                 # gave way, between turns
+        self.assertIsNone(claims.holder("s1"))                           # not the process that runs there now
+        got = claims.claim("s1", identity(os.getpid()), "launcher")
+        self.assertEqual(got, {"claimed": True})                         # taken, nothing taken over
+        time.sleep(0.2)
+        self.assertIsNone(child.poll())                                  # never signalled
+        self.assertEqual(claims.holder("s1")["pid"], os.getpid())
+
+    def test_a_holder_that_cannot_be_told_is_never_signalled(self):
+        """A holder that gave way, but whose running can't be told: refused as one that holds it, never stopped."""
+        child, other = sleeper()
+        self.addCleanup(child.kill)
+        claims.claim("s1", other, "launcher")
+        claims.hold("s1", other, True)
+        with unittest.mock.patch.object(claims, "_alive", return_value=None):
+            got = claims.claim("s1", identity(os.getpid()), "launcher")
+        self.assertEqual((got["claimed"], got["holder"]["pid"]), (False, child.pid))
+        time.sleep(0.2)
+        self.assertIsNone(child.poll())
+
+    def test_a_refusal_names_the_holder_and_what_to_do(self):
+        from galaxia.agents.execution.harnesses import launching
+        child, other = sleeper()
+        self.addCleanup(child.kill)
+        with unittest.mock.patch.object(claims, "told", return_value=True):
+            launching.claim(self.tmp.name, "g", "s1", child.pid)
+            with self.assertRaises(LaunchError) as refused:
+                launching.claim(self.tmp.name, "g", "s1", os.getpid())
+        said = str(refused.exception)
+        for words in (f"session s1 is already open in another process: {child.pid} (", "time.sleep(30)", "since ",
+                      "Close it there, or go on in that one"):
+            self.assertIn(words, said)
+        with unittest.mock.patch("galaxia.utils.processes.recorded.command", return_value=(
+                '/Users/u/.local/share/claude/versions/2.1.340/claude-code-binary --model haiku --mcp-config '
+                '{"mcpServers": {"ag-apps": {"type": "http", "alwaysLoad": true, "timeout": 900000}}} --allowedTools=' +
+                ",".join(["mcp__ag-apps__x"] * 9) + ' --resume 0b9e7a52-61b1-4c9b-9a3e-5d2f3a1c7e10')):
+            self.assertEqual(claims.named(42, "then"), "42 (claude-code-binary --model haiku --mcp-config ... --resume "
+                                                       "0b9e7a52-61b1-4c9b-9a3e-5d2f3a1c7e10), since then")
+
+    def test_a_client_s_node_keeps_no_claims(self):
+        """(32.3c2b) A client's node -- its server's services carried there -- keeps no claims: a run there is held by
+        its client's supervisor, and the node has no database service to keep them in. A launch there claims nothing,
+        at once (it waited for one, then failed: 2026-12-09)."""
+        from galaxia.agents.execution.harnesses import launching
+        from galaxia.core import home as homes
+        node = tempfile.mkdtemp(prefix="gx-node-")
+        self.addCleanup(__import__("shutil").rmtree, node, True)
+        os.makedirs(os.path.join(node, homes.RUN, homes.SERVER_RUN))
+        open(os.path.join(node, homes.RUN, homes.SERVER_RUN, homes.ENDPOINTS_SAID), "w").close()
+        child, other = sleeper()
+        self.addCleanup(child.kill)
+        self.assertTrue(claims.kept(self.tmp.name))
+        self.assertFalse(claims.kept(node))
+        begun = time.monotonic()
+        self.assertIsNone(launching.claim(node, "g", "s1", child.pid))
+        self.assertIsNone(launching.claim(node, "g", "s1", os.getpid()))         # a second one too: nothing kept
+        self.assertLess(time.monotonic() - begun, 1.0)
+        self.assertIsNone(claims.holder("s1"))
 
     def test_a_holder_that_stopped_giving_way_keeps_it(self):
         child, other = sleeper()
@@ -199,9 +266,22 @@ class HookRefusalTest(unittest.TestCase):
         out = self.call(client, {"pid": 1, "started": "b:1"}, claimed=False)
         self.assertIsInstance(out, Answer)
         self.assertEqual(out.status, 400)
-        self.assertIn("4242", out.body["error"]["message"])
+        self.assertIn("is already open in another process: 4242", out.body["error"]["message"])
+        self.assertIn("Close it there, or go on in that one", out.body["error"]["message"])
         self.assertEqual(self.claimed, [("sess", {"pid": 1, "started": "b:1"}, "call")])
         self.assertEqual(client.asked, [])                               # nothing stored, no context asked
+
+    def test_on_a_client_s_node_nothing_is_claimed(self):
+        from galaxia.core import home as homes
+        node = tempfile.mkdtemp(prefix="gx-node-")
+        self.addCleanup(__import__("shutil").rmtree, node, True)
+        os.makedirs(os.path.join(node, homes.RUN, homes.SERVER_RUN))
+        open(os.path.join(node, homes.RUN, homes.SERVER_RUN, homes.ENDPOINTS_SAID), "w").close()
+        client = self.Client()
+        with unittest.mock.patch.object(homes, "HOME", node):
+            out = self.call(client, {"pid": 1, "started": "b:1"}, claimed=False)
+        self.assertNotIsInstance(out, Answer)
+        self.assertEqual((self.claimed, client.asked[:1]), ([], ["rewrite"]))
 
     def test_claimed_or_not_told_it_goes_on(self):
         client = self.Client()
@@ -255,15 +335,18 @@ class AdoptTest(SessionsBase):
         self.assertEqual(run[run.index("--resume") + 1], SID)
         self.assertEqual(os.path.realpath([x for x in self.logged() if "argv" in x][0]["cwd"]), os.path.realpath(self.work))
 
-    @unittest.skipUnless(LINUX, "no /proc")
+    @unittest.skipUnless(TOLD, "neither Linux nor macOS")
     def test_a_session_open_elsewhere_is_not_messaged(self):
         child, other = sleeper()
         self.addCleanup(child.kill)
         self.gatherer_with(SID, self.work)
         claims.claim(SID, other, "launcher")
         self.s.adopt("g", SID)
-        with self.assertRaises(sessions.SessionError):
+        with self.assertRaises(sessions.SessionError) as refused:
             self.s.send(SID, "hello")
+        self.assertIn(f"already open in another process: {child.pid} (", str(refused.exception))
+        self.assertIn("time.sleep(30)", str(refused.exception))
+        self.assertIn("Close it there, or go on in that one.", str(refused.exception))
         self.assertFalse(os.path.exists(self.log))                        # no agent started
         child.kill()
         child.wait()
@@ -282,7 +365,7 @@ class AdoptTest(SessionsBase):
         self.assertEqual(os.path.realpath(run["cwd"]), os.path.realpath(self.work))
         self.assertEqual(self.session(SID)["status"], "terminal")
 
-    @unittest.skipUnless(LINUX and sessions.TERMINALS, "no /proc, or no pseudo-terminal")
+    @unittest.skipUnless(TOLD and sessions.TERMINALS, "neither Linux nor macOS, or no pseudo-terminal")
     def test_a_session_open_elsewhere_is_not_opened_in_a_terminal(self):
         child, other = sleeper()
         self.addCleanup(child.kill)

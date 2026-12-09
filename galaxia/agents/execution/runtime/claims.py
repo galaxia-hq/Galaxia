@@ -3,7 +3,8 @@ before): one per session, so two processes (a terminal, the platform's chat) nev
 launcher as it starts the harness on a known session (launching.py's `claim`), and by each model call of a process the
 relay could tell (Claude Code's hook), a holder that `yields` giving way to another's claim (`hold`: the runtime's,
 between a platform agent's turns). A row whose process has ended holds nothing; a process holds one session. Where a
-process cannot be told (no /proc: macOS), nothing is claimed (galaxia/utils/processes/recorded.py).
+process cannot be told (neither Linux nor macOS), nothing is claimed (galaxia/utils/processes/recorded.py; on macOS
+since 2026-12-09). A holder is stopped only when it is surely the one that claimed: its pid and start both still match.
 
     claim(session, process, by)          `process` opens `session`, unless a live holder that does not yield has it
     hold(session, process, yields)       the holder yields to another's claim (idle) or not (a turn begins)
@@ -11,6 +12,8 @@ process cannot be told (no /proc: macOS), nothing is claimed (galaxia/utils/proc
         (each `home=`: another home's -- a command run for a home it does not keep to: `galaxia <harness> --home`)
     told(group, home)                    a claim's change told to the home's change feed (the context service's
                                          `changed`, "open"): the agent service's follower hears it, the home read again
+    named(pid, since)                    a holder as a refusal names it: its pid, its command, since when
+    kept(home)                           whether a home keeps claims: not a client's node (32.3c2b)
 
 What the home shows of each holder is knowledge's to read (knowledge/agents/home_reads.py's `claimed`: this table, by
 its SQL). None of a home's claims outlives a full restart -- every process that held one ends with it -- so the table
@@ -23,7 +26,7 @@ import sqlite3
 import threading
 import time
 from datetime import datetime, timezone
-from typing import Any, Dict, Optional, Tuple, cast
+from typing import Any, Dict, List, Optional, Tuple, cast
 
 from galaxia.agents import db
 
@@ -38,6 +41,7 @@ db.table(TABLE, """CREATE TABLE IF NOT EXISTS claims (
 )""")
 
 WAIT = 0.25                     # the longest a change waits to be told: a connection's try (the change feed's own)
+LONG = 48                       # an argument longer than this is "..." where a refusal names a process (`named`)
 
 
 def now() -> str:
@@ -55,15 +59,18 @@ def claim(session: str, process: Dict[str, Any], by: str, home: Optional[str] = 
     """`process` ({"pid", "started"}) opens `session`: {"claimed": True}, and "took_over", the holder it stopped, when
     that one yielded (idle, `hold`). Refused while another process that still runs has it and does not yield:
     {"claimed": False, "holder": that one ({"pid", "started", "opened_at", "opened_by"})}, and nothing changes. A
-    process holds one session: one it held before is let go."""
+    holder that yields is stopped only when it surely runs (its pid and start match); one whose running can't be told
+    is never signalled, and refuses as one that does not yield. A process holds one session: one it held before is
+    let go."""
     pid, started = process["pid"], process["started"]
     out: Dict[str, Any] = {"claimed": True}
     with db.transaction(TABLE, root=home) as conn:     # read and write as one: two claims never both win
         row: Optional[Tuple[Any, ...]] = conn.execute(
             "SELECT pid, pid_started, opened_at, opened_by, yields FROM claims WHERE session = ?", (session,)).fetchone()
-        if row is not None and (row[0], row[1]) != (pid, started) and _alive(row[0], row[1]) is not False:
+        runs = _alive(row[0], row[1]) if row is not None and (row[0], row[1]) != (pid, started) else False
+        if row is not None and runs is not False:
             held: Dict[str, Any] = {"pid": row[0], "started": row[1], "opened_at": row[2], "opened_by": row[3]}
-            if not row[4]:
+            if not row[4] or runs is not True:      # (a signal only to the very process that claimed it)
                 return {"claimed": False, "holder": held}    # (nothing written: committed as it is)
             try:                                 # idle, and yields: stopped, under the lock (its `hold` waits)
                 os.kill(int(row[0]), signal.SIGTERM)
@@ -84,6 +91,36 @@ def hold(session: str, process: Dict[str, Any], yields: bool, home: Optional[str
         cur = conn.execute("UPDATE claims SET yields = ? WHERE session = ? AND pid = ? AND pid_started = ?",
                            (1 if yields else 0, session, process["pid"], process["started"]))
     return cur.rowcount == 1
+
+
+def kept(home: Optional[str] = None) -> bool:
+    """Whether `home` (the home's, by default) keeps claims: not a client's node, its server's services carried there
+    (32.3c2b) -- a run there is held by that client's supervisor, one process a session, and the node has no database
+    service of its own to keep them in (2026-12-09: a launch there waited for one, then failed)."""
+    from galaxia.core import home as homes
+    carried: bool = homes.carried(home or homes.galaxia())
+    return not carried
+
+
+def named(pid: Any, since: Optional[str] = None) -> str:
+    """A process that has a session open as a refusal names it: "1234 (claude --model haiku ... --resume <id>), since
+    <when>" -- its command as the system shows it (recorded.py's `command`), its long or JSON arguments shown as "..."
+    (a harness's --mcp-config, its allowed tools), when it opened the session where that is known."""
+    from galaxia.utils.processes import recorded        # (the supervisor's library: typed here, as read)
+    words: List[str] = []
+    depth = 0                                           # inside a JSON argument, split at its spaces as ps shows it
+    for n, word in enumerate(str(cast(Any, recorded).command(pid)).split()):
+        inside = depth > 0
+        depth = max(0, depth + sum(word.count(c) for c in "{[") - sum(word.count(c) for c in "}]"))
+        if n == 0 and len(word) > LONG:
+            word = os.path.basename(word)               # (the program, by its name)
+        elif inside or depth or len(word) > LONG or any(c in word for c in '{}[]"'):
+            word = "..."
+        if word != "..." or not words or words[-1] != "...":
+            words.append(word)
+    line = " ".join(words)
+    shown = f"{pid} ({line[:200]}{'...' if len(line) > 200 else ''})" if line else f"{pid}"
+    return f"{shown}, since {since}" if since else shown
 
 
 def holder(session: str, home: Optional[str] = None) -> Optional[Dict[str, Any]]:

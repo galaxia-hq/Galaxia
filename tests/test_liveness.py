@@ -29,18 +29,30 @@ from replies import answered, insert, turn  # noqa: E402
 from session_rows import listed, listed_all  # noqa: E402
 from test_state_step import event  # noqa: E402
 
-LINUX = os.path.isdir("/proc/net")
+#: Where the process can be told: Linux (/proc), macOS (its kernel: galaxia/utils/processes/darwin.py, 2026-12-09).
+TOLD = sys.platform.startswith("linux") or sys.platform == "darwin"
 
 
-@unittest.skipUnless(LINUX, "no /proc: the process cannot be told")
+@unittest.skipUnless(TOLD, "neither Linux nor macOS: the process cannot be told")
 class PeerTest(unittest.TestCase):
     def test_the_process_on_the_other_end_of_a_connection(self):
-        server = socket.socket()
-        server.bind(("127.0.0.1", 0))
+        self.connected("127.0.0.1", socket.AF_INET)
+
+    def test_over_ipv6_too(self):
+        try:
+            with socket.socket(socket.AF_INET6) as s:
+                s.bind(("::1", 0))
+        except OSError:
+            self.skipTest("no IPv6 loopback here")
+        self.connected("::1", socket.AF_INET6)
+
+    def connected(self, host, family):
+        server = socket.socket(family)
+        server.bind((host, 0))
         server.listen()
         self.addCleanup(server.close)
         child = subprocess.Popen([sys.executable, "-c", "import socket, sys, time; s = socket.create_connection("
-                                  f"('127.0.0.1', {server.getsockname()[1]})); print('up', flush=True); time.sleep(30)"],
+                                  f"('{host}', {server.getsockname()[1]})); print('up', flush=True); time.sleep(30)"],
                                  stdout=subprocess.PIPE, text=True)
         self.addCleanup(child.kill)
         self.assertEqual(child.stdout.readline().strip(), "up")
@@ -58,7 +70,8 @@ class PeerTest(unittest.TestCase):
     def test_a_pid_given_to_another_process_is_not_it(self):
         me = recorded.identity(os.getpid())
         self.assertFalse(recorded.alive(me["pid"], me["started"] + "0", start_unreadable=False))
-        self.assertFalse(recorded.alive(me["pid"], me["started"].split(":")[0] + ":1"))
+        other = me["started"].split(":")[0] + ":1" if ":" in me["started"] else "1.000000"     # (Linux's, macOS's)
+        self.assertFalse(recorded.alive(me["pid"], other))
         self.assertIsNone(recorded.alive(None, None))                        # nothing recorded
 
     def test_no_such_connection_no_process(self):
@@ -222,7 +235,7 @@ class AgentsTest(HomeBase):
         items.insert("g", user("and now?", 96), channel_id="c1")                      # a call in flight
         self.assertEqual(self.status()[1], False)
 
-    @unittest.skipUnless(LINUX, "no /proc")
+    @unittest.skipUnless(TOLD, "neither Linux nor macOS")
     def test_a_closed_process_is_closed_whatever_its_turn(self):
         child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
         self.addCleanup(child.kill)

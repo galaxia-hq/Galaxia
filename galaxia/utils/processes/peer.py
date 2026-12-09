@@ -1,14 +1,15 @@
 """Which process sent a request: the harness on the other end of a local TCP connection, as
-{"pid", "started"} (recorded.py's identity: `started` the process's start, the boot's id and its start time since
-boot, from /proc, so a later process given the same pid is not taken for it). Linux only (/proc); None elsewhere, for
-a connection from another machine or another user's process, or when it cannot be told. Standard library only.
+{"pid", "started"} (recorded.py's identity: `started` the process's start, so a later process given the same pid is
+not taken for it). Linux (/proc) and macOS (its kernel, through darwin.py: 2026-12-09); None elsewhere, for a
+connection from another machine or another user's process, or when it cannot be told. Standard library only.
 
     process_of(peer, local)     the process holding the client end of the connection from `peer`
                                 (host, port) to `local` (host, port)
 
 Whether that process still runs is recorded.py's `alive`. Finding the process means finding the connection's socket
-in /proc/net/tcp{,6} and then the process with that socket open among /proc/<pid>/fd: a scan, so the hook server does
-it once per connection (a harness keeps its connection open across calls), not once per request."""
+in /proc/net/tcp{,6} and then the process with that socket open among /proc/<pid>/fd -- on macOS each of the user's
+processes' TCP sockets, as libproc lists them: a scan, so the hook server does it once per connection (a harness keeps
+its connection open across calls), not once per request."""
 
 import ipaddress
 import os
@@ -55,6 +56,13 @@ def process_of(peer, local) -> Optional[dict]:
         peer, local = (str(peer[0]), int(peer[1])), (str(local[0]), int(local[1]))
     except (TypeError, ValueError, IndexError):
         return None
+    if recorded.SYSTEM == "darwin":
+        from . import darwin
+        try:
+            pid = darwin.holder(peer, local)
+        except OSError:
+            return None
+        return None if pid is None else recorded.identity(pid)
     inode = _inode(peer, local)
     if inode is None or inode == "0":
         return None

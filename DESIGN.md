@@ -7642,6 +7642,28 @@ test at AgentAPI 10).
   and hold gone -- context.json 2.0. *Carried over the restart: none.* Every process that held a claim ends with it,
   and on macOS none is ever made (no /proc); the user's home's `_open` was empty. A context.db of before keeps its
   `_open`, read by nothing.
+  **On macOS too (2026-12-09, the coordinator agent's, at the user's request).** Until then a Mac could tell no
+  process (no /proc), so nothing was claimed there: two processes could drive one Claude Code session, and the home
+  never saw a session's process end. galaxia/utils/processes/darwin.py asks macOS's kernel, in the process, through
+  ctypes: a process's start from sysctl's kinfo_proc (p_starttime, to the microsecond: `started` "<s>.<us>", stamped
+  at its fork and never changed after, so a later process given its pid -- after a reboot too -- is not taken for it),
+  and the user's process holding a TCP connection's client end from libproc (each process's sockets, as peer.py scans
+  /proc). recorded.py and peer.py take it where `SYSTEM` is darwin; every other system reads /proc as before. So a Mac
+  claims as Linux does: the launcher's claim (a second `galaxia claude --resume` refused, a yielding platform agent
+  taken over), the hook's (a call from a second process answered 400), the runtime's hold, the home's liveness. **A
+  client's node keeps none**, Linux's or macOS's (claims.py's `kept`: its server's services carried there, 32.3c2b's
+  rule made so): its runs are held by its client's supervisor, one process a session, and since step 38 the node has
+  no database service to keep them in -- a launch there on Linux waited for one, then failed (test_runs_on_clients'
+  Codex launch, as on Linux, found it once a Mac could tell its process). Two rules with it, on both: **a holder is
+  signalled only when it surely runs** -- its pid and its start both match (`_alive` True); one whose running can't be
+  told refuses as one that holds, and is never signalled. And **a refusal names the process and says what to do**: its
+  pid, its command, since when, "Close it there, or go on in that one" (claims.py's `named`: the launcher's
+  LaunchError, the hook's 400, the runner's SessionError). What was recorded before (no start) says what it said:
+  nothing changes for it (rehearsed on a copy of the user's home: every agent's status the same). Tests:
+  test_utils_processes' DarwinTest (the start `ps` says, a later start not it, the command), test_liveness's PeerTest
+  over IPv6 too, test_session_claims' a live pid of another start never the claimer nor signalled, one that can't be
+  told never signalled, the refusal's words; the /proc tests on any system (`SYSTEM` "linux"), the rest on Linux and
+  macOS alike.
 - **Removed, kept "for one release"** (nothing of before outlives the restart): context/legacy.py (the pool's front
   taking the JSON lines of before: the front is core's again), context/server.py and worker/, context/hook_server/
   (the relay's old place), context/home/'s forwarded names (its command line stays: the runtime's build and model,
@@ -12118,9 +12140,9 @@ it was): every run live then with no token.
 - **waiting:** a run the agent service holds (its registry's `live`: a terminal, or a headless process, those taken
   back after the update's restart among them). Answered as said until it is started again with a token.
 - **kept:** a run the home shows open that the agent service did not start (`galaxia <harness>` in a shell before
-  32.3a, another tool): at work, or idle and active within a day (macOS can't tell a process of another's: no claims
-  there). It can't be started again from here, so it keeps the old rule until it ends: the home shows it closed, or
-  nothing of it for a day, or it is started with a token.
+  32.3a, another tool): at work, or idle and active within a day (macOS couldn't tell a process of another's: no
+  claims there before 2026-12-09). It can't be started again from here, so it keeps the old rule until it ends: the
+  home shows it closed, or nothing of it for a day, or it is started with a token.
 - No run started later is listed: from then every run is given a token at its launch.
 
 **Started again, never cutting a turn** (old_rule.py's `due`, every 2 s in the agent service). A waiting run whose turn
@@ -12360,10 +12382,10 @@ through the server's platform restarting -- each turn ended there, the server's 
 and the next message worked.
 
 **Its user resuming it by hand there** (`claude --resume <id>` in their own terminal): nothing stops it and nothing
-warns them -- as on the home on a Mac (claims can't tell a process there; 32.3c2a) -- and Claude Code's own check
-covers its background sessions only. Checked: the hand-run turn went to Anthropic directly, and both processes wrote
-the session's transcript. A follow-up: the relay's follower of the session file (which reads its new lines) could say
-in the agent's Chat that a turn came from elsewhere.
+warns them -- as on the home on a Mac then (claims couldn't tell a process there before 2026-12-09) -- and Claude
+Code's own check covers its background sessions only. Checked: the hand-run turn went to Anthropic directly, and both
+processes wrote the session's transcript. A follow-up: the relay's follower of the session file (which reads its new
+lines) could say in the agent's Chat that a turn came from elsewhere.
 
 **Version skew, live:** after the scratch server moved to a new commit, the client's next run was refused with the
 words above; `galaxia client restart` there, then it launched and resumed its conversation.

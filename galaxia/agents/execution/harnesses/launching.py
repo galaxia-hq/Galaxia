@@ -346,23 +346,15 @@ def paired_channel(home: str, group: str, session: str) -> Optional[str]:
     return row[0] if row else None
 
 
-def shown_process(pid) -> str:
-    """` (its command line)`, as /proc has it; "" when it cannot be read."""
-    try:
-        with open(f"/proc/{int(pid)}/cmdline", "rb") as fh:
-            line = fh.read().replace(b"\0", b" ").decode(errors="replace").strip()
-    except (OSError, ValueError, TypeError):
-        return ""
-    return f" ({line[:160]})" if line else ""
-
-
 def claim(home: str, group: str, session: str, pid: int) -> Optional[str]:
     """Process `pid` -- the harness, once exec'd -- opens `session`, unless another process that still runs has it
     open (another terminal, the platform's agent mid-turn): then LaunchError. The platform's agent between its turns
     yields: it is stopped, and the session taken over (what is said of it, returned). Where a process cannot be told
-    (no /proc: macOS), nothing is recorded."""
+    (neither Linux nor macOS), or on a client's node (claims.py's `kept`), nothing is recorded."""
     import galaxia.agents.execution.runtime.claims as claims
     from galaxia.utils.processes.recorded import identity
+    if not claims.kept(home):
+        return None
     process = identity(pid)
     if process is None:
         return None
@@ -371,9 +363,9 @@ def claim(home: str, group: str, session: str, pid: int) -> Optional[str]:
         claims.told(group, home)
     if got.get("claimed") is False:
         held = got.get("holder") or {}
-        raise LaunchError(f"session {session} is open in another process, {held.get('pid')}"
-                          f"{shown_process(held.get('pid'))}, since {held.get('opened_at')}: close it there first "
-                          f"(the platform's chat gives it up once its turn is over)")
+        raise LaunchError(f"session {session} is already open in another process: "
+                          f"{claims.named(held.get('pid'), held.get('opened_at'))}. Close it there, or go on in that "
+                          f"one (the platform's chat gives a session up between its turns)")
     if got.get("took_over"):
         return f"session {session}: took it over from the platform's idle agent ({got['took_over'].get('pid')})"
     return None

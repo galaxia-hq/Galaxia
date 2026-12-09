@@ -152,7 +152,8 @@ class Request:
     upstream: Optional[str] = None              # where the request is forwarded (path_qs after it)
     state: dict = field(default_factory=dict)   # the hook's own, kept until its `measured` for this request
     process: Optional[dict] = None              # who sent it: {"pid", "started"} of the harness's process
-                                                # (galaxia/utils/processes/peer.py); None: not told (not Linux, not this machine)
+                                                # (galaxia/utils/processes/peer.py); None: not told (neither Linux nor
+                                                # macOS, not this machine)
     answer_started: Optional[float] = None      # when the answer's first bytes came back (time.time()):
                                                 # nothing it asks for can have run before
     answer_reached: str = "nothing"             # what of the answer had been relayed to the harness, in words

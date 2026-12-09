@@ -334,8 +334,9 @@ def logs(home: str) -> str:
 # own folder (agents/). HOME is the same folder: the context side's home, which was ag's (<home>/ag) until step 21.
 # GALAXIA and HOME are module attributes, so a test (or `--home`) can point them elsewhere: `point_at`.
 #
-# Of each read, the harness's process that made the call (`_reads.pid`, `pid_started`: the boot's id and the process's
-# start in clock ticks, as /proc gives them), which galaxia/utils/processes/recorded.py's `alive` tells still runs or not.
+# Of each read, the harness's process that made the call (`_reads.pid`, `pid_started`: when it started -- on Linux the
+# boot's id and its start in clock ticks, as /proc gives them; on macOS its start to the microsecond, as the kernel gives
+# it), which galaxia/utils/processes/recorded.py's `alive` tells still runs or not.
 
 ENV = "GALAXIA_HOME"                    # Galaxia's home, when it is not ~/.galaxia
 DEFAULT = "~/.galaxia"

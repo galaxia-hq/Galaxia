@@ -153,8 +153,8 @@ class HookServerTest(unittest.IsolatedAsyncioTestCase):
         await self.client.post("/v1/chat", json={"model": "m", "messages": ["hi"]})
         await self.client.post("/v1/chat", json={"model": "m", "messages": ["again"]})
         from galaxia.utils.processes import recorded
-        if not os.path.isdir("/proc/net"):
-            self.skipTest("no /proc: the process cannot be told")
+        if not (sys.platform.startswith("linux") or sys.platform == "darwin"):
+            self.skipTest("neither Linux nor macOS: the process cannot be told")
         me = recorded.identity(os.getpid())                     # the test's client is this process
         self.assertEqual([r.process for r in self.hook.seen[-2:]], [me, me])
 

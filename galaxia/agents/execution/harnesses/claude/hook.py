@@ -457,10 +457,13 @@ def _print(group: str, line: str) -> None:
 
 
 def _claimed(group: str, channel: str, process: dict) -> dict:
-    """The call's process claims its session (`refused`'s), the change told the home's feed once it is its."""
+    """The call's process claims its session (`refused`'s), the change told the home's feed once it is its; refused,
+    the holder as the refusal names it (`named`: its command read here, on the claim's thread)."""
     got = claims.claim(channel, process, "call")
     if got.get("claimed"):
         claims.told(group)
+    elif isinstance(got.get("holder"), dict):
+        got["named"] = claims.named(got["holder"].get("pid"), got["holder"].get("opened_at"))
     return got
 
 class ClaudeHook(ProxyHook):
@@ -606,8 +609,8 @@ class ClaudeHook(ProxyHook):
         """None when the call may go on: its process opens the session (execution's claims: runtime/claims.py, in
         agents.db, on a thread of its own -- a database's lock never holds up the relay), or it cannot be told. Else
         the hook server's Answer refusing it: another process that still runs has the session open -- after a /resume
-        to it, say -- and two must never write one session."""
-        if not process:
+        to it, say -- and two must never write one session. A client's node keeps none (claims.py's `kept`)."""
+        if not process or not claims.kept():
             return None
         begun = time.monotonic()
         try:
@@ -618,8 +621,9 @@ class ClaudeHook(ProxyHook):
         if not isinstance(answer, dict) or answer.get("claimed") is not False:
             return None
         held = answer.get("holder") or {}
-        why = (f"ag: session {channel} is open in another process ({held.get('pid')}, since "
-               f"{held.get('opened_at')}): close it there first, or resume another session")
+        named = answer.get("named") or f"{held.get('pid')}, since {held.get('opened_at')}"
+        why = (f"ag: session {channel} is already open in another process: {named}. Close it there, or go on in "
+               f"that one; here, resume another session")
         self.log(group, f"[{channel}] refused: {why}")
         return Answer(400, {"type": "error", "error": {"type": "invalid_request_error", "message": why}})
 
