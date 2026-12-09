@@ -452,6 +452,10 @@ describe("a panel's connection, as apps/ follows it", () => {
       });
       assert.equal(m.name, "fake");
     } finally {
+      // (its backend, started for the panel's hello -- panels.ts's panelOpened, not waited for -- had before the host
+      // closes: close lets go of the backends started, and one still starting, left out, would retry its supervisor
+      // forever once the test's is gone, the file's process never ending -- 2026-12-09)
+      await host.backend("fake").catch(() => {});
       await host.close();
       fs.rmSync(home, { recursive: true, force: true });
     }
