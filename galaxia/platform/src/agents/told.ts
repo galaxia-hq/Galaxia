@@ -35,11 +35,15 @@ export const ABOUT =
 export const CLI =
   "Run them in your shell, where they reach the platform on this machine: `galaxia apps list`, `galaxia apps help <app>`, " +
   "`galaxia apps mine`, `galaxia apps call <app>_<tool> '<JSON arguments>' [--instance ID]` and `galaxia tasks [path]`.";
-/** How a harness given no MCP server reaches the apps from its own Python (galaxia/cli/pylib/agapps.py). */
+/** How a harness given no MCP server reaches the apps from its own Python (galaxia/cli/pylib/agapps.py). On PYTHONPATH
+ * in the harness's own shell alone (launching.py's `with_pylib`): such a harness has no machine part, so its commands
+ * run there even where it is given an executor. A command an executor runs (galaxia.machine.run, Claude Code's or
+ * Codex's own commands sent there) has no agapps -- where `galaxia apps help` shows this to one of those, it says so. */
 export const PYTHON =
   "From Python -- to loop over an app's tools, or keep what they return out of your context -- `import agapps` " +
-  '(on PYTHONPATH in your shell): `agapps.app("<app>").<tool>(...)` calls <app>_<tool>, checked as any call ' +
-  "is, and returns its text, or its JSON parsed; `help(agapps)` says the rest.";
+  "(on PYTHONPATH in your harness's own shell, not in a command an executor runs: there, use galaxia_exec): " +
+  '`agapps.app("<app>").<tool>(...)` calls <app>_<tool>, checked as any call is, and returns its text, or its JSON ' +
+  "parsed; `help(agapps)` says the rest.";
 /** (step 33) What an agent given the apps' MCP server is told of galaxia_exec, in PYTHON's place. */
 export const PROGRAMS =
   "To call several tools in one step -- a loop, a filter, results combined -- write a Python program for " +

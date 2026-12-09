@@ -13165,7 +13165,16 @@ before its first model call, with nothing in the logs to say why. Codex X's seco
    galaxia/platform/test/exec_files.test.ts, on Python 3.9 and 3.13.
 3. **agapps is not importable in an executor's shell.** PYTHONPATH there lacks `galaxia/cli/pylib` (launching.py puts
    it in the harness session's environment alone), while PYTHON tells an agent it is on its shell's PYTHONPATH. With
-   the stand-ins alone, an agent has no way to call app tools from code.
+   the stand-ins alone, an agent has no way to call app tools from code. **Narrower than it read** (2026-12-09): no
+   agent on main is misled by it. An agent given the platform's MCP server (Claude Code, Codex) is told PROGRAMS,
+   `galaxia_exec`, not PYTHON; PYTHON goes to a harness given no MCP server (`instead`), which has no machine part --
+   its commands run in its own shell, agapps on its PYTHONPATH, even where it is given an executor (launch.py's
+   `machine_of`). The runs above that reached for agapps were S's, whose patch (33.3's C, never pushed) told an MCP
+   agent PYTHON while its commands ran on its executor. What remains: `galaxia apps help` shows PYTHON to whoever
+   runs it, one of those agents in a command its executor runs included. Not made importable there (its run's
+   token would have to be in every command's environment, and `galaxia_exec` is the way from code now); PYTHON says
+   instead that agapps is in the harness's own shell, not in a command an executor runs, where `galaxia_exec` is the
+   way (told.ts; test: agent_tools.test.ts).
 4. **Codex exited at its start** once in 9 runs, before its first model call, nothing logged.
 
 ##### As built (33.5, 2026-12-07): `galaxia_exec` alone, the harness's own machine tools a setting

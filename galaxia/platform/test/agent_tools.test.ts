@@ -77,6 +77,18 @@ describe("tools.ts: the apps' tools for an agent", () => {
     assert.doesNotMatch(words, /\[type=/, "no marker asked any more");
   });
 
+  it("tells a harness given no MCP server of agapps even where it has an executor: its commands run in its own shell", async () => {
+    // (it has no machine part: launch.py's machine_of; agapps is on its own shell's PYTHONPATH, launching.py's
+    // with_pylib) -- and says agapps is not in a command an executor runs, for `galaxia apps help` read from one
+    const { p } = parts({ apps: [app("book")] });
+    p.executorApp = async () => "executor";
+    const g = new AgentTools(p);
+    g.origin = "http://127.0.0.1:4999";
+    const instead = (await g.launchKit(ROWS[0])).tools[0].instead;
+    assert.ok(instead.includes("import agapps") && instead.includes("not in a command an executor runs"), instead);
+    assert.ok(!g.instructions().includes("import agapps")); // an agent given the server: galaxia_exec instead
+  });
+
   it("gives at launch the apps' server, a task's app's words and its edit guard; nothing without an origin", async () => {
     const { p } = parts({
       apps: [app("book", { capabilities: { edit_guard: true } }), app("notes", { access: "group" })],
