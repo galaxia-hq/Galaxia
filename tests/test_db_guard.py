@@ -33,10 +33,7 @@ ALLOWED = {
 
 #: The direct opens still to switch to the clients: file -> (its opens, the phase that switches it).
 TO_SWITCH = {
-    "galaxia/agents/context/building.py": (1, 4),               # context.db
-    "galaxia/agents/context/store/connection.py": (2, 4),
-    "galaxia/agents/context/store/overlay.py": (2, 4),
-    "galaxia/agents/context/ops.py": (1, 5),                    # log.db's readers
+    "galaxia/agents/context/ops.py": (1, 5),                    # log.db's readers (5)
     "galaxia/core/log/query.py": (2, 5),                        # and what opens through its `connect`: agents/db.py's
                                                                 # group_db and kept_group_db (step 39c: kept open)
     "galaxia/core/log/writes.py": (2, 5),

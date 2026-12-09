@@ -56,7 +56,7 @@ import os
 import shutil
 import sys
 import threading
-from typing import Any, Dict, Iterator, List, Optional, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Tuple, cast
 
 from galaxia.agents import settings
 from galaxia.agents.settings import context as group_settings
@@ -472,11 +472,18 @@ class Home:
         reads under the group it ran in. A gap in the read log (store's `record_gap`: a call whose read was cut off) was
         made by no policy, so it is passed over: else one gap would refuse every later request."""
         import sqlite3
+        from galaxia.core.db import client as db_client
         from .store import connection, reads
         db = paths.db_path(group)
         if not os.path.exists(db):
             return None
-        conn = sqlite3.connect(db)
+        try:                                            # (a session of the database service: step 38.4 --
+            conn = cast(sqlite3.Connection, db_client.connect(db, read_only=True, name="context.db policy",
+                                                              down_wait=connection.DOWN_WAIT))
+        except db_client.DbDown:                           # the service down said as it is, not taken for no policy)
+            raise
+        except sqlite3.Error:
+            return None
         try:
             try:
                 return reads.group_policy(conn, group)
@@ -488,6 +495,8 @@ class Home:
                 return reads.group_policy(made, group)
             finally:
                 made.close()
+        except db_client.DbDown:
+            raise
         except sqlite3.Error:
             return None
         finally:

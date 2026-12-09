@@ -13,6 +13,7 @@ import sqlite3
 from typing import Optional
 
 from galaxia.core.clients import log as client
+from galaxia.core.db import client as db_client
 from galaxia.core.log import writes
 from galaxia.core.log.schema import OutdatedDatabase
 
@@ -50,6 +51,8 @@ def call(op: str, **args) -> dict:
     except client.LogRefused as exc:
         kind, _, words = str(exc).partition(": ")
         raise _ERRORS.get(kind, NotWritten)(words if kind in _ERRORS else str(exc)) from None
+    finally:
+        db_client.schema_may_change()           # (a write there may add a column: a kept read's columns asked again)
 
 
 def file_of(conn: sqlite3.Connection) -> str:

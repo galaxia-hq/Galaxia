@@ -58,6 +58,7 @@ from typing import Any, Callable, Deque, Dict, Iterator, List, Optional, Sequenc
 from urllib.parse import quote
 
 from galaxia.core import home as homes
+from galaxia.core.db.overlay import Writes
 from galaxia.core.db.sql import DML, ENDS, READS, keyword, savepoint_name, statements, value_in, value_out
 from galaxia.utils import rpc
 from galaxia.utils.rpc.link import Link
@@ -148,6 +149,7 @@ class Database:
         self.watch: Optional[sqlite3.Connection] = None
         self.seen: Optional[int] = None                 # its data_version, as last read
         self.recorded = 0
+        self.commits_ready = False                      # its writes' records' table known to be there
 
     def take(self, s: "Session", timeout: float) -> None:
         """The turn for `s`, waited for in order (`timeout` seconds at most: "database is locked")."""
@@ -200,12 +202,17 @@ class Session:
     """One SQLite connection a client opened (module doc)."""
 
     def __init__(self, service: "Service", sid: int, db: Database, write: bool, attach: Sequence[Any], long: str,
-                 timeout: float, name: str):
+                 timeout: float, name: str, overlay: bool = False):
         self.service, self.id, self.db, self.write, self.long, self.timeout, self.name = \
             service, sid, db, write, long, timeout, name
+        if overlay and write:
+            raise rpc.Invalid("an overlay session is read only: its writes go to copies (overlay.py)")
         self.lock = threading.Lock()                    # one statement at a time
-        self.conn = sqlite3.connect(_uri(db.path, not write), uri=True, timeout=timeout, isolation_level=None,
-                                    check_same_thread=False)
+        # (an overlay session's connection begins its transactions as sqlite3's legacy control does -- after a
+        # statement is prepared, so the copies its writes make come before its transaction, as the context side's
+        # own connection had them; its client sends no BEGIN of its own: client.py)
+        self.conn = sqlite3.connect(_uri(db.path, not write), uri=True, timeout=timeout,
+                                    isolation_level=cast(Any, "" if overlay else None), check_same_thread=False)
         try:
             self.conn.execute(f"PRAGMA busy_timeout={int(timeout * 1000)}")
             for given in attach:
@@ -215,6 +222,11 @@ class Session:
                     raise rpc.Invalid(f"an attachment is {{db, as, write?}}, `as` a name: not {given!r}")
                 other = service.database(a["db"])
                 self.conn.execute(f"ATTACH DATABASE ? AS {alias}", (_uri(other.path, not a.get("write")),))
+            #: (step 38.4) its writes kept apart, in copies of the tables in its temp schema (overlay.py)
+            self.overlay: Optional[Writes] = Writes(self.conn) if overlay else None
+            if write and not db.commits_ready:         # (the writes' records' table made as the first write session
+                self._commits_table()                   # opens, not at a first write: what a client reads of the
+                db.commits_ready = True                 # file's schema then stays as it is: step 38.4)
         except BaseException:
             self.conn.close()
             raise
@@ -343,8 +355,16 @@ class Session:
         if many:
             if not isinstance(params, list):
                 raise rpc.Invalid("`many`: its parameters are a list of each statement's")
-            return self.conn.executemany(sql, [params_in(p) for p in cast(List[Any], params)])
-        return self.conn.execute(sql, params_in(params))
+            rows = [params_in(p) for p in cast(List[Any], params)]
+            if self.overlay is not None:
+                return cast(sqlite3.Cursor, self.overlay.again(self.conn.executemany, sql, rows))
+            return self.conn.executemany(sql, rows)
+        # (none given -- not even an empty list -- bound as sqlite3 binds none: unbound marks read as NULL, what
+        # an EXPLAIN of a statement with marks is asked with)
+        args = (sql,) if params is None else (sql, params_in(params))
+        if self.overlay is not None:
+            return cast(sqlite3.Cursor, self.overlay.again(self.conn.execute, *args))
+        return self.conn.execute(*args)
 
     def _answer(self, cur: sqlite3.Cursor, page: Optional[int]) -> Dict[str, Any]:
         cols = [d[0] for d in cur.description] if cur.description else None
@@ -409,6 +429,13 @@ class Session:
             self.rolled_back = why
         if changed:
             self.db.rang()
+
+    def _commits_table(self) -> None:
+        """The writes' records' table (COMMITS), made where the file has none yet."""
+        if self.conn.execute("SELECT 1 FROM main.sqlite_master WHERE type = 'table' AND name = ?",
+                             (COMMITS,)).fetchone() is None:
+            self.conn.execute(f"CREATE TABLE IF NOT EXISTS main.{COMMITS} (id TEXT PRIMARY KEY, at REAL NOT NULL, "
+                              "rowcount INTEGER, lastrowid INTEGER)")
 
     def _record(self, txid: str, rowcount: Optional[int], lastrowid: Optional[int]) -> None:
         conn = self.conn
@@ -531,10 +558,11 @@ class Service:
                 self.rung.set()                         # (watched from now on)
             return db
 
-    def open(self, db: str, write: bool, attach: Sequence[Any], long: str, timeout: float, name: str) -> Session:
+    def open(self, db: str, write: bool, attach: Sequence[Any], long: str, timeout: float, name: str,
+             overlay: bool = False) -> Session:
         d = self.database(db)
         sid = next(self.ids)
-        s = Session(self, sid, d, write, attach, long, timeout, name)
+        s = Session(self, sid, d, write, attach, long, timeout, name, overlay)
         with self.lock:
             self.sessions[sid] = s
         self.stats["sessions"] += 1
@@ -768,10 +796,10 @@ class Handlers:
         return s
 
     def open(self, db: str, write: bool = False, attach: Any = (), long: str = "", timeout: float = 8.0,
-             name: str = "") -> Dict[str, Any]:
+             name: str = "", overlay: bool = False) -> Dict[str, Any]:
         request = rpc.current()
         try:
-            s = self.service.open(db, write, attach or (), long, float(timeout), name)
+            s = self.service.open(db, write, attach or (), long, float(timeout), name, bool(overlay))
         except sqlite3.Error as exc:
             raise refused(exc) from None
         if request is not None:
@@ -865,7 +893,26 @@ class Running:
         self.service.stop()
 
 
+#: The files the service's process may hold open, at least: each session holds its database's file, its -wal and
+#: -shm, and those of what it attaches -- the macOS default of 256 is met by a few dozen sessions (a test run's
+#: hundreds of threads' connections, a busy home's workers): past it, "unable to open database file".
+OPEN_FILES = 10240
+
+
+def _more_files() -> None:
+    """The process's limit of open files raised to OPEN_FILES (or its hard limit, if lower) -- once, as it serves."""
+    try:
+        import resource
+        soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+        want = OPEN_FILES if hard == resource.RLIM_INFINITY else min(OPEN_FILES, hard)
+        if soft != resource.RLIM_INFINITY and soft < want:
+            resource.setrlimit(resource.RLIMIT_NOFILE, (want, hard))
+    except (ImportError, ValueError, OSError):
+        pass                                            # (as it was: said by SQLite when met)
+
+
 def _serve(service: Service, path: str) -> Running:
+    _more_files()
     server = rpc.Server(path, interface(), Handlers(service), name=NAME, on_closed=service.hung_up)
     server.start()
     for target, name in ((service.watch, "db-watch"), (service.monitor, "db-monitor")):

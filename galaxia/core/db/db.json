@@ -1,11 +1,11 @@
 {
   "interface": "db",
-  "version": "1.0",
+  "version": "1.1",
   "doc": "The database service (DESIGN.md, step 38; galaxia/core/db/server.py), served by the log service's process on run/db.sock: the one process that opens the home's databases -- log.db, agents/context.db, agents/agents.db, galaxia.db -- for every other process, which reads and writes them through SESSIONS: a session is one SQLite connection inside the service, opened by `open` on a client's connection and closed with it (`close`, or the connection ending: its transaction rolled back). Statements run as SQLite runs them -- many readers at once, one write transaction a database at a time -- with three rules of the service's own: a write session's transactions take the database's write lock in turn (a queue, first come first served, waited for `timeout` seconds at most, then \"database is locked\", SQLite's own words); a write transaction left idle, holding the lock while another waits, is rolled back after IDLE_LIMIT seconds unless its session was opened `long`; and each write carries an id (`txid`) recorded with its commit, so a client that lost the answer asks `committed` before it runs the write again. `db` names a database file of the service's home. An SQLite error is the kind `refused`, its details {\"sqlite\": its class's name}, its message SQLite's; a session the service no longer has (the connection ended, the service restarted) the kind `refused` with {\"lost\": true}; a transaction the service rolled back, with {\"rolled_back\": why}.",
   "types": {},
   "ops": {
     "open": {
-      "doc": "A session on database `db`: read-only unless `write`; `attach` [{db, as, write?}] other databases of the home attached to it under those names (read-only unless `write`); `long` why its transactions may stay open, idle, past IDLE_LIMIT while others wait (a migration, a conversion, a build; \"\": none); `timeout` how long its statements wait for the write lock, in seconds. -> {session, db, write}.",
+      "doc": "A session on database `db`: read-only unless `write`; `attach` [{db, as, write?}] other databases of the home attached to it under those names (read-only unless `write`); `long` why its transactions may stay open, idle, past IDLE_LIMIT while others wait (a migration, a conversion, a build; \"\": none); `timeout` how long its statements wait for the write lock, in seconds; `overlay` (1.1) read only, its writes kept apart in copies of the tables in its own temp schema, nothing of the file written (overlay.py: the context side's side calls). -> {session, db, write}.",
       "params": [
         {
           "name": "db",
@@ -37,6 +37,11 @@
           "name": "name",
           "type": "string",
           "default": ""
+        },
+        {
+          "name": "overlay",
+          "type": "boolean",
+          "default": false
         }
       ],
       "returns": "object"

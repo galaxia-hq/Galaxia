@@ -2,7 +2,9 @@
 (feed.ContextFollower), or, without them, a check of the files (feed.Fallback) -- and the home's agents kept between its
 reads (home_index.py). (The Python server's streams and their patches went with it, step 15.12a: the platform's are
 its own tests' and the conformance suite's.)"""
+import contextlib
 import os
+import sqlite3
 import sys
 import threading
 import time
@@ -107,10 +109,15 @@ class FallbackTest(HomeBase):
         fallback = feed.Fallback(hub, seconds=3600, log=log)   # checked by hand
         self.addCleanup(fallback.close)
         conn = self.m._conn("g")
+        log_file = {row[1]: row[2] for row in conn.execute("PRAGMA database_list")}["log"]
 
         def write(told: bool, row_told: bool = True, lost: bool = False, following: bool = True):
-            conn.execute("UPDATE events SET tokens = tokens + 1 WHERE row_id = 1")
-            conn.commit()
+            # (the log written as its service writes it, the file itself: the change its feed tells of. Through the
+            # context side's session (a database service's, step 38.4), the write's record of its commit is made in
+            # context.db, which no feed tells of: a ring of its own -- and the log is never written there where the
+            # log service runs)
+            with contextlib.closing(sqlite3.connect(log_file)) as direct, direct:
+                direct.execute("UPDATE events SET tokens = tokens + 1 WHERE row_id = 1")
             if told:
                 log.changes += 1
             if row_told:

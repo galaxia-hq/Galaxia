@@ -44,6 +44,7 @@ from urllib.request import pathname2url
 
 from galaxia.agents.context.interface import Event, EventType, Property
 from galaxia.agents.context.interface.event_types import CHAT_STORED, GROUP, USER_MESSAGE
+from galaxia.core.db.client import DbDown, kept_columns
 from galaxia.utils import rpc
 from galaxia.utils.rpc.server import UNKNOWN
 
@@ -375,8 +376,9 @@ class Ops:
               run: Optional[str] = None, stopped: Optional[Callable[[], bool]] = None) -> Dict[str, Any]:
         made: Manager = self.with_sources(manager if manager is not None else self.manager(group), cwd)
         more = {"stopped": stopped} if stopped is not None else {}
-        context, read_id, sizes = made.read_logged(group, row, properties=properties, limit=limit,
-                                                      preamble=preamble, process=process, run=run, **more)
+        with kept_columns(connection.connection(group)):           # (the log's columns asked once a read, not ~35 times: step 38.4)
+            context, read_id, sizes = made.read_logged(group, row, properties=properties, limit=limit,
+                                                          preamble=preamble, process=process, run=run, **more)
         return {"context": context, "read_id": read_id, **sizes}
 
     def _rewrite(self, group: str, properties: Dict[str, Any], cwd: Optional[str], events: Sequence[Any],
@@ -410,7 +412,8 @@ class Ops:
             note = f"insert failed: {exc!r}; messages unchanged"
             self.log(group, prefix + note)
             from .store import log_writes
-            if isinstance(exc, log_writes.LogDown):          # the log service down: nothing built, said as an error
+            if isinstance(exc, (log_writes.LogDown, DbDown)):   # the log service down (the database service with it,
+                #                                                 in its process): nothing built, said as an error
                 return {"error": f"the log service is down: {exc}", "context": None, "note": note}
             return {"context": None, "note": note}
         if last is None:

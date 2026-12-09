@@ -195,12 +195,13 @@ deps = ["agents.harnesses", "core"]
 paths = ["galaxia/agents/context/"]
 deps = [
   "agents.context.interface", "agents.context.models", "agents.context.sources", "agents.context.store",
-  "agents.settings", "agents.shared", "agents.context_client", "core", "core.log", "core.services", "utils", "utils.rpc",
+  "agents.settings", "agents.shared", "agents.context_client", "core", "core.db", "core.log", "core.services", "utils",
+  "utils.rpc",
 ]
 
 [parts."agents.context.store"]
 paths = ["galaxia/agents/context/store/"]
-deps = ["agents.context", "agents.context.interface", "core", "core.log"]
+deps = ["agents.context", "agents.context.interface", "core", "core.db", "core.log"]    # (core.db: step 38.4)
 
 [parts."agents.context.policies"]
 paths = ["galaxia/agents/context/policies/"]

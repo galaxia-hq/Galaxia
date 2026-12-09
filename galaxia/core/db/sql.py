@@ -5,6 +5,8 @@ only.
     keyword(sql)            its first word, upper case ("" for none), leading spaces and comments passed over
     savepoint_name(sql)     the savepoint a SAVEPOINT or RELEASE names, as SQLite compares them (no quotes, any case)
     value_out(v), value_in(v)   a blob as {"$b": base64}, a float JSON cannot write as {"$f": "inf"|"-inf"|"nan"}
+    expanded(sql, params)   the statement with its values written in place of its marks, as SQLite's trace tells it
+                            (sqlite3_expanded_sql: what sqlite3's set_trace_callback is given)
     statements(script)      a script's statements, each whole (a trigger's body, a quoted ";" kept inside its own),
                             in order; none that is only spaces and comments
     DML, READS, ENDS, LEGACY_DML   the kinds of statement the service and the clients tell apart
@@ -84,3 +86,44 @@ def statements(script: str) -> List[str]:
     if buf.strip() and keyword(buf):
         out.append(buf)
     return out
+
+
+def _literal(v: Any) -> str:
+    if v is None:
+        return "NULL"
+    if isinstance(v, bool):
+        return str(int(v))
+    if isinstance(v, (int, float)):
+        return repr(v)
+    if isinstance(v, (bytes, bytearray, memoryview)):
+        return "x'" + bytes(cast(Any, v)).hex() + "'"
+    return "'" + str(v).replace("'", "''") + "'"
+
+
+_MARK = re.compile(r"""'(?:[^']|'')*'|"(?:[^"]|"")*"|`[^`]*`|\[[^\]]*\]|--[^\n]*|/\*.*?\*/|\?(\d*)|[:@$]([A-Za-z_][A-Za-z0-9_]*)""",
+                   re.S)
+
+
+def expanded(sql: str, params: Any) -> str:
+    """`sql` with each mark (?, ?N, :name, @name, $name) replaced by its value as an SQL literal -- what SQLite's trace
+    says of a statement run with values (sqlite3's set_trace_callback is given this): quoted text, a blob as x'..',
+    NULL; a mark with no value left as it is."""
+    if not params:
+        return sql
+    seq = None if isinstance(params, dict) else list(params)
+    named = cast(Dict[str, Any], params) if isinstance(params, dict) else {}
+    at = [0]
+
+    def one(m: "re.Match[str]") -> str:
+        whole = m.group(0)
+        if whole[0] in "'\"`[-/":
+            return whole
+        if whole[0] == "?":
+            if seq is None:
+                return whole
+            n = int(m.group(1)) - 1 if m.group(1) else at[0]
+            at[0] = n + 1
+            return _literal(seq[n]) if 0 <= n < len(seq) else whole
+        name = m.group(2)
+        return _literal(named[name]) if name in named else whole
+    return _MARK.sub(one, sql)

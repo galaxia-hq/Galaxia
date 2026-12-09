@@ -6,7 +6,8 @@ own exceptions with SQLite's words -- so code written for a sqlite3 connection r
 galaxia.core and galaxia.utils alone.
 
     connect(database, read_only=False, timeout=8.0, isolation_level="", attach=(), long="", home=None,
-            socket=None, name="")  -> Connection: a session of the service on `database` (a file of its home)
+            socket=None, name="", overlay=False)  -> Connection: a session of the service on `database` (a file of its
+            home); `overlay` (db 1.1): read only, its writes kept apart in copies (galaxia/core/db/overlay.py)
     socket_for(database, home, env)   where the service is: GALAXIA_DB_SOCKET (ENV), else the home's run/db.sock
                                       (its home: `home`, else the database's folder -- agents/'s parent for the agent
                                       layer's)
@@ -31,18 +32,23 @@ So a write is never applied twice: a test kills the service between a commit and
 """
 
 import collections
+import contextlib
 import os
+import re
 import sqlite3
 import threading
 import time
 import uuid
-from typing import Any, Callable, Deque, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, cast
+from typing import (Any, Callable, ContextManager, Deque, Dict, Generator, Iterable, List, Mapping, Optional,
+                    Sequence, Tuple, cast)
 
 from galaxia.core import home as homes
-from galaxia.core.db.sql import DML, ENDS, LEGACY_DML, keyword, savepoint_name, value_in, value_out
+from galaxia.core.db.sql import DML, ENDS, LEGACY_DML, expanded, keyword, savepoint_name, value_in, value_out
 from galaxia.utils import rpc
 
 ENV = "GALAXIA_DB_SOCKET"
+_TABLE_INFO = re.compile(r"\s*PRAGMA\s+(?:[A-Za-z_][A-Za-z0-9_]*\.)?table_info\s*\(", re.I)
+_schema_epoch = 0                       # moved on by `schema_may_change`: every kept table's columns asked again
 INTERFACE, VERSION = "db", "1.0"        # db.json's
 CONNECT_WAIT = 0.5                      # how long one connect is tried for
 RECONNECT_WAIT = 3.0                    # how long a statement waits for the service to answer again: then DbDown
@@ -220,7 +226,7 @@ class Cursor:
         self._cursor: Optional[int] = None
         self._sid: Optional[int] = None
 
-    def execute(self, sql: str, parameters: Any = ()) -> "Cursor":
+    def execute(self, sql: str, parameters: Any = None) -> "Cursor":
         self.close()
         self._take(self.connection.statement_of_cursor(sql, parameters, False))
         return self
@@ -313,8 +319,10 @@ class Connection:
 
     def __init__(self, database: str, *, read_only: bool = False, timeout: float = 8.0,
                  isolation_level: Optional[str] = "", attach: Sequence[Mapping[str, Any]] = (), long: str = "",
-                 home: Optional[str] = None, socket: Optional[str] = None, name: str = ""):
+                 home: Optional[str] = None, socket: Optional[str] = None, name: str = "", overlay: bool = False,
+                 down_wait: float = RECONNECT_WAIT):
         self.database = os.path.abspath(database)
+        self._down_wait = down_wait             # how long it waits for the service to answer again: then DbDown
         self.socket = socket or socket_for(self.database, home)
         self.isolation_level = isolation_level
         self.row_factory: Any = None
@@ -323,6 +331,8 @@ class Connection:
                                       "timeout": float(timeout), "name": name,
                                       "attach": [{"db": os.path.abspath(str(a["db"])), "as": str(a["as"]),
                                                   "write": bool(a.get("write"))} for a in attach]}
+        if overlay:                                     # (db 1.1's; asked only where wanted, so a 1.0 service serves
+            self._opts["overlay"] = True                # every other session as before)
         self._rpc = _client(self.socket)
         self._lock = threading.RLock()
         self._sid: Optional[int] = None
@@ -331,12 +341,21 @@ class Connection:
         self._opened_by: Optional[str] = None
         self._changes = 0
         self._closed = False
+        self._trace: Optional[Callable[[str], Any]] = None
+        self._overlay = overlay
+        #: `PRAGMA table_info(...)` asked again in the same transaction, answered from here: its first answer read the
+        #: schema in the transaction's snapshot, which no other connection's change reaches until it ends (as SQLite's
+        #: own: tested), so only this session's own statements could change it -- any but a read empties it (an
+        #: overlay's write may make a copy in temp). A context read asked the same columns ~35 times, a round trip each.
+        self._columns: Dict[str, Dict[str, Any]] = {}
+        self._keeping = 0                       # `kept_columns` scopes open: the same kept outside a transaction too
+        self._epoch = _schema_epoch
         self._open()
 
     # -- the session
 
     def _open(self) -> None:
-        end = time.monotonic() + RECONNECT_WAIT
+        end = time.monotonic() + self._down_wait
         while True:
             try:
                 got = _call(self._rpc, self.socket, "open", self._opts, wait=max(0.0, end - time.monotonic()))
@@ -353,6 +372,24 @@ class Connection:
 
     def _tx_over(self) -> None:
         self._in_tx, self._txid, self._opened_by = False, None, None
+        if not self._keeping:
+            self._columns.clear()
+
+    @contextlib.contextmanager
+    def kept_columns(self) -> Generator[None, None, None]:
+        """Within it, a table's columns (`PRAGMA table_info`) asked once: as they were when first asked, as a snapshot
+        has them, its own changes and `schema_may_change` having them asked again. For one unit of work that asks the
+        same columns many times (a context read asked the log's events' ~35 times, a round trip each), begun after
+        what it must see."""
+        with self._lock:
+            self._keeping += 1
+        try:
+            yield
+        finally:
+            with self._lock:
+                self._keeping -= 1
+                if not self._keeping and not self._in_tx:
+                    self._columns.clear()
 
     def _outcome(self, txid: str) -> Dict[str, Any]:
         """Whether the write `txid` was committed: the service asked once it answers again (OUTCOME_WAIT)."""
@@ -389,6 +426,20 @@ class Connection:
                         txid = self._txid
             args: Dict[str, Any] = {"sql": sql, "params": _params(params) if not many else
                                     [_params(p) for p in params], "many": many, "script": script, "txid": txid}
+            columns = not script and not many and not params and _TABLE_INFO.match(sql) is not None
+            if self._epoch != _schema_epoch:
+                self._columns.clear()
+                self._epoch = _schema_epoch
+            if columns and (was_in or self._keeping) and sql in self._columns and self._sid is not None:
+                if self._trace is not None:
+                    self._trace(sql)
+                return dict(self._columns[sql], changes=self._changes, in_transaction=True, _session=self._sid)
+            if not columns and not (kw in ("SELECT", "VALUES", "EXPLAIN") or kw == "PRAGMA" and "=" not in sql):
+                self._columns.clear()                   # (a statement that may change the schema: asked again)
+            if self._trace is not None:                 # (sqlite3's set_trace_callback: each statement as it is run,
+                for each in ([params] if not many else list(params or [])):  # its values written in, as SQLite's
+                    self._trace(sql if script else expanded(sql, each))      # trace has it; executemany of none
+                #                                                              runs, and so tells, nothing)
             tries = 0
             while True:
                 tries += 1
@@ -398,7 +449,7 @@ class Connection:
                             raise _Gone("its session ended")
                         self._open()
                     args["session"] = self._sid
-                    got = _call(self._rpc, self.socket, "run", args)
+                    got = _call(self._rpc, self.socket, "run", args, wait=self._down_wait)
                     break
                 except _RolledBack as exc:
                     self._tx_over()
@@ -427,6 +478,8 @@ class Connection:
             if not now_in:
                 self._tx_over()
             self._in_tx = now_in
+            if columns and (was_in and now_in or self._keeping) and got.get("cursor") is None:
+                self._columns[sql] = got
             got["_session"] = self._sid
             return got
 
@@ -437,7 +490,8 @@ class Connection:
 
     def statement_of_cursor(self, sql: str, params: Any, many: bool) -> Dict[str, Any]:
         with self._lock:
-            if self.isolation_level is not None and not self._in_tx and keyword(sql) in LEGACY_DML:
+            if self.isolation_level is not None and not self._in_tx and keyword(sql) in LEGACY_DML \
+                    and not self._overlay:              # (an overlay session's: the service's connection begins it)
                 self._statement("BEGIN " + self.isolation_level, None)
             return self._statement(sql, params, many)
 
@@ -470,11 +524,16 @@ class Connection:
 
     # -- sqlite3's
 
+    def set_trace_callback(self, trace_callback: Optional[Callable[[str], Any]]) -> None:
+        """sqlite3's: `trace_callback` called with each statement's SQL as this connection runs it (None: no more) --
+        the statements the client sends; a trigger's are the service's, run inside the one that fired it."""
+        self._trace = trace_callback
+
     def cursor(self) -> Cursor:
         self._check()
         return Cursor(self)
 
-    def execute(self, sql: str, parameters: Any = ()) -> Cursor:
+    def execute(self, sql: str, parameters: Any = None) -> Cursor:
         return self.cursor().execute(sql, parameters)
 
     def executemany(self, sql: str, seq_of_parameters: Iterable[Any]) -> Cursor:
@@ -538,11 +597,25 @@ class Connection:
             pass
 
 
+def schema_may_change() -> None:
+    """Another way than a session's own statements may have changed a schema (a write sent to the log service, which
+    may add a column): every `kept_columns` scope's columns asked again."""
+    global _schema_epoch
+    _schema_epoch += 1
+
+
+def kept_columns(conn: Any) -> ContextManager[None]:
+    """`Connection.kept_columns` of a session; of anything else (a plain sqlite3 connection), nothing."""
+    keep = getattr(conn, "kept_columns", None)
+    return keep() if keep is not None else contextlib.nullcontext()
+
+
 def connect(database: str, read_only: bool = False, timeout: float = 8.0, isolation_level: Optional[str] = "",
             attach: Sequence[Mapping[str, Any]] = (), long: str = "", home: Optional[str] = None,
-            socket: Optional[str] = None, name: str = "") -> Connection:
+            socket: Optional[str] = None, name: str = "", overlay: bool = False,
+            down_wait: float = RECONNECT_WAIT) -> Connection:
     return Connection(database, read_only=read_only, timeout=timeout, isolation_level=isolation_level, attach=attach,
-                      long=long, home=home, socket=socket, name=name)
+                      long=long, home=home, socket=socket, name=name, overlay=overlay, down_wait=down_wait)
 
 
 # -------------------------------------------------------------------------------------------- the rest

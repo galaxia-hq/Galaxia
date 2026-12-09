@@ -14723,6 +14723,46 @@ database type alone.
   package.json's `--import`, serving every database under the temporary folder, as the Python suite's), each test
   store given its Opener; db_client.test.ts's own services found by their homes.
 
+##### As built (38.4): context.db
+
+- **The context side's connections** (agents/context/store/connection.py's `connect`: each lane's thread's, kept) are
+  sessions of the home's database service, the log attached by the service as the log's schema (read only where the
+  log service writes it), their pragmas and the schema made as before; building.py's group-policy read is a read-only
+  session (the service down raised as it is, not taken for no policy).
+- **The overlay** (a harness's side call reads through it, writing nothing of the file): its authorizer is a callback of
+  the connection, so it runs where the connection is -- galaxia/core/db/overlay.py, a session opened `overlay`
+  (db.json 1.1, asked only where wanted, so a 1.0 service serves every other session): read only, a write writes a
+  copy of its table in the session's temp schema, its transactions begun as sqlite3's legacy control begins them
+  (after the copy is made). agents/context/store/overlay.py is that session.
+- **What the context tests found of the service:** the writes' records' table is made as the first write session opens
+  a file (made at a first write, it moved a reader's schema_version under it); a statement given no parameters is
+  bound as sqlite3 binds none; the service raises its own open-files limit as it serves (OPEN_FILES 10240: each session
+  holds its file, its -wal and -shm and its attachments' -- past macOS's 256, "unable to open database file"). The
+  Python client has sqlite3's set_trace_callback, each statement told with its values written in as SQLite's trace
+  tells it (sql.py's `expanded`; an executemany of no rows tells nothing).
+- **The log service down:** the database service is in its process, so down with it. A context session waits
+  DOWN_WAIT (1 s; connection.py, the client's `down_wait`) for it to answer again, then DbDown, which a model call's
+  answer says as the log down (ops.py `_rewrite`: an error, the harness's own messages sent), as a failed insert was.
+- **A home built before Galaxia runs on it** (galaxia/testing/home.py `build`, the browser tests' server) runs the
+  context side's calls in its own process: a database service there for the while, where none is named or answers.
+- **A table's columns, asked once a read:** `PRAGMA table_info(...)` asked again is answered by the Python client's
+  session, without a round trip, (1) within a transaction, after its first answer -- the transaction's snapshot holds
+  the schema, as SQLite's own does (another connection's change reaches it only after it ends: tested) -- and (2)
+  within a `kept_columns()` scope, a unit of work begun after what it must see: the context read (ops.py `_read`, its
+  events already stored). Any statement of the session's own but a read, the transaction's end and a write sent to the
+  log service (log_writes.call -> client.schema_may_change: it may add a column) have them asked again. A context read
+  asked `PRAGMA table_info(events)` ~35 times (core/log/schema.py's `property_names`, from each of the store's
+  helpers): now ~10, those of the request's set-up, outside the read; its round trips ~158 -> ~116. (A first try, the
+  service saying each statement's schema_version, read it inside the session's transactions and so began their
+  snapshots early: an overlay missed what another connection wrote after its first write -- the context tests.)
+- **What it costs, measured** (the copy of the home, 48 model calls' context reads over 6 channels, twice each): p50
+  per read ~88 ms direct -> ~186 ms through the service (p95 ~190-330 -> ~370-440 ms); in one process, 52 -> 120 ms,
+  ~115 with the columns asked once. Most of it is rows: ~12 large `events` SELECTs return ~4,400-6,500 rows, ~7 MB of
+  JSON, each encoded, sent and decoded; batching the statements would save little. Landed as it is, the step's choice
+  being that latency is not yet a concern. **The remedies, planned:** reads served next to the data, or a client's
+  copy of the log (the network step after step 38) -- the cost goes with the copying; meanwhile, if wanted, a binary
+  encoding of a big answer's rows (a body of packed values beside its header, not JSON).
+
 #### Step 39: a turn's commands fast to read -- the log's index by type, files from what calls say, the plan
 
 **Why (measured 2026-12-08, the live home).** Chat's "Loading commands…" waited 1-21 s: over 5 minutes, 14 of 241 of

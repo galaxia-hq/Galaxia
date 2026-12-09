@@ -206,16 +206,17 @@ class SideReadTest(Home):
     def test_what_the_read_writes_it_reads_and_the_file_never_has(self):
         before = self.file()
         copies = []
-        made = Overlay.copy
+        closing = Overlay.close
 
-        def copy(overlay, table):
-            copies.append(table)
-            return made(overlay, table)
-        Overlay.copy = copy
+        def close(overlay):                     # (the copies are the database service's: step 38.4 -- each seen as
+            copies.extend(t for t in ("events", "_made_items", "_reads", "notes", "untouched")   # the side call ends)
+                          if overlay.has_copy(t))
+            return closing(overlay)
+        Overlay.close = close
         try:
             events, sizes = self.m.context_only("g", 3, properties={"channel": "c"})
         finally:
-            Overlay.copy = made
+            Overlay.close = closing
         self.assertEqual([e.get("payload") for e in events[:3]], [{"n": 0}, {"n": 1}, {"n": 2}])
         self.assertEqual(events[-1], {"type": "ag", "name": "note", "text": "read 1, kept seen 1"})
         self.assertEqual(self.file(), before)                                   # nothing of it written

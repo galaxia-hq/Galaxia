@@ -6,7 +6,9 @@ log's schema, its tables made where absent (schema.py's `create`) -- and this th
     opened(group)        this thread's connection, if `connection` has opened one
     left_open()          this thread's connections still in a transaction
     release()            this thread's connections closed: what a thread that ends does
-    attach_log(conn, read_only)     the log attached to a connection, as `connect` attaches it
+
+Since step 38.4 the file is never opened here: `connect` is a session of the home's database service (client.py),
+read and written as the sqlite3 connection it was, the log attached by the service as `connect` attached it.
 
 `group` names the database the context side opens for a group: one file for every group since step 21 (paths.py's
 `db_path`), so every group's connection is one connection.
@@ -15,36 +17,34 @@ log's schema, its tables made where absent (schema.py's `create`) -- and this th
 import os
 import sqlite3
 import threading
-from typing import List, Optional
-from urllib.parse import quote
+from typing import List, Optional, cast
 
 from galaxia.core.log import schema as events_schema
 
 from . import log_writes, schema
 from .paths import db_path, log_db
 
-
-def _uri(path: str, read_only: bool = False) -> str:
-    return f"file:{quote(path)}" + ("?mode=ro" if read_only else "")
-
-
-def attach_log(conn: sqlite3.Connection, read_only: bool) -> None:
-    """The log (log.db) attached to `conn` as the log's schema (events_schema.ATTACHED): its tables found by their
-    names, as they were when the two were one file -- read only where the log service writes it (no lock of it taken
-    by this connection's transactions), else read and written here."""
-    conn.execute("ATTACH DATABASE ? AS " + events_schema.ATTACHED, (_uri(log_db(), read_only),))
+#: How long a context session waits for the database service to answer again, then DbDown: it is in the log service's
+#: process, so down with it -- a model call's insert then fails at once (log_writes), and so does its session, soon,
+#: the call answered with an error and the harness's own messages sent (ops.py `_rewrite`), not held 3 s.
+DOWN_WAIT = 1.0
 
 
 def connect(group: str) -> sqlite3.Connection:
-    """Open the context side's database (agents/context.db: every group's), the log attached to it, creating the files,
-    their folders and their schema if absent. Where the log service writes the log, it makes the log's file first."""
+    """Open the context side's database (agents/context.db: every group's), the log attached to it as the log's schema
+    (events_schema.ATTACHED: its tables found by their names, as they were when the two were one file) -- read only
+    where the log service writes it (no lock of it taken by this connection's transactions), else read and written
+    here -- creating the files, their folders and their schema if absent. Where the log service writes the log, it
+    makes the log's file first. A session of the home's database service (step 38.4)."""
+    from galaxia.core.db import client
     path = db_path(group)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     served = log_writes.service() is not None
     if served and not os.path.exists(log_db()):
         log_writes.call("open", db=log_db(), create=True)
-    conn = sqlite3.connect(_uri(path), uri=True, timeout=8)
-    conn.execute("PRAGMA busy_timeout=8000")
+    conn = cast(sqlite3.Connection, client.connect(
+        path, timeout=8, attach=[{"db": log_db(), "as": events_schema.ATTACHED, "write": not served}],
+        name="context.db", down_wait=DOWN_WAIT))
     # WAL with synchronous=NORMAL: a commit does not wait for the disk (with
     # the rollback journal every insert, even a duplicate, paid for fsyncs).
     # A power loss can drop the last few commits, never corrupt the file. WAL
@@ -54,7 +54,6 @@ def connect(group: str) -> sqlite3.Connection:
     conn.execute("PRAGMA synchronous=NORMAL")
     # Per connection: every event's type must exist.
     conn.execute("PRAGMA foreign_keys=ON")
-    attach_log(conn, read_only=served)
     if not served:
         conn.execute(f"PRAGMA {events_schema.ATTACHED}.journal_mode=WAL")
         conn.execute(f"PRAGMA {events_schema.ATTACHED}.synchronous=NORMAL")

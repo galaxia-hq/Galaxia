@@ -209,6 +209,91 @@ class AsSqlite3Test(InProcess):
         self.assertEqual(self.count(), 3)
 
 
+    def test_an_overlay_session_writes_copies_and_never_the_file(self):
+        """(db 1.1) A session opened `overlay`: read only, a statement writing a table writes a copy of it in the
+        session's temp schema (its rows, indexes and triggers with it) -- read from then on in its place -- and nothing
+        of the file is written; the copies go with the session. (galaxia/core/db/overlay.py; the context side's
+        side calls: agents/context/store/overlay.py.)"""
+        w = self.connect(isolation_level=None)
+        w.execute("INSERT INTO t (name) VALUES ('kept')")
+        w.execute("CREATE TABLE log_of (n INTEGER)")
+        w.execute("CREATE TRIGGER noted AFTER INSERT ON t BEGIN INSERT INTO log_of VALUES (NEW.id); END")
+        o = db.connect(self.path, read_only=True, overlay=True)
+        self.addCleanup(o.close)
+        o.execute("INSERT INTO t (name) VALUES ('only here')")
+        self.assertEqual(sorted(r[0] for r in o.execute("SELECT name FROM t")), ["kept", "only here"])
+        self.assertEqual(o.execute("SELECT count(*) FROM log_of").fetchone(), (1,))     # (its trigger's table, too)
+        o.executemany("UPDATE t SET name = ? WHERE name = ?", [("renamed", "kept")])
+        self.assertEqual(self.count(), 1)                                                 # (the file: as it was)
+        self.assertEqual(self.count("name = 'kept'"), 1)
+        self.assertEqual(w.execute("SELECT count(*) FROM log_of").fetchone(), (0,))
+        o.close()
+        again = db.connect(self.path, read_only=True, overlay=True)
+        self.addCleanup(again.close)
+        self.assertEqual(again.execute("SELECT count(*) FROM t").fetchone(), (1,))       # (the copies went with it)
+        with self.assertRaises(sqlite3.Error):                                            # (read only: no write session)
+            db.connect(self.path, overlay=True)
+
+
+    def test_a_table_s_columns_asked_again_in_a_transaction_are_answered_by_the_client(self):
+        """PRAGMA table_info asked again in the same transaction: answered from the session, no round trip -- as
+        SQLite's own, the transaction's snapshot holds the schema, another connection's change not reaching it until
+        it ends; this session's own schema change, or the transaction's end, has it asked again."""
+        wal = sqlite3.connect(self.path)                            # (as Galaxia's databases are: readers and a
+        wal.execute("PRAGMA journal_mode=WAL")                      # writer at once)
+        wal.close()
+        c = self.connect(isolation_level=None)
+        reader = self.connect(read_only=True, isolation_level=None)
+        asked = []
+        real = db._call
+
+        def counted(cl, sock, op, args, *a, **k):
+            if op == "run":
+                asked.append(args.get("sql"))
+            return real(cl, sock, op, args, *a, **k)
+
+        def cols(conn=reader):
+            return [r[1] for r in conn.execute("PRAGMA table_info(t)")]
+        plain = sqlite3.connect(self.path, isolation_level=None)
+        plain.execute("BEGIN")
+        mine = [r[1] for r in plain.execute("PRAGMA table_info(t)")]
+        with mock.patch.object(db, "_call", counted):
+            self.assertEqual(cols(), cols())                        # outside a transaction: asked each time
+            self.assertEqual(asked.count("PRAGMA table_info(t)"), 2)
+            asked.clear()
+            reader.execute("BEGIN")
+            first = cols()
+            other = sqlite3.connect(self.path, isolation_level=None)   # another connection's change...
+            other.execute("ALTER TABLE t ADD COLUMN extra TEXT")
+            other.close()
+            self.assertEqual(cols(), first)                         # ... not in this transaction's snapshot
+            self.assertEqual([r[1] for r in plain.execute("PRAGMA table_info(t)")], mine)   # (nor in sqlite3's own)
+            self.assertEqual(asked.count("PRAGMA table_info(t)"), 1)
+            reader.execute("COMMIT")
+            self.assertIn("extra", cols())                          # the transaction over: asked again
+            self.assertEqual(asked.count("PRAGMA table_info(t)"), 2)
+            asked.clear()
+            c.execute("BEGIN")
+            self.assertNotIn("own", cols(c))
+            c.execute("ALTER TABLE t ADD COLUMN own TEXT")          # its own change: asked again
+            self.assertIn("own", cols(c))
+            self.assertEqual(asked.count("PRAGMA table_info(t)"), 2)
+            c.execute("ROLLBACK")
+            self.assertNotIn("own", cols(c))
+            asked.clear()
+            with reader.kept_columns():                             # a unit of work's: kept outside a transaction
+                first = cols()
+                self.assertEqual(cols(), first)
+                self.assertEqual(asked.count("PRAGMA table_info(t)"), 1)
+                db.schema_may_change()                              # (a write sent elsewhere: asked again)
+                self.assertEqual(cols(), first)
+                self.assertEqual(asked.count("PRAGMA table_info(t)"), 2)
+            cols()                                                  # the scope over: asked each time again
+            self.assertEqual(asked.count("PRAGMA table_info(t)"), 3)
+        plain.execute("COMMIT")
+        plain.close()
+
+
 class TurnsTest(InProcess):
     """The write lock in turn, and what is rolled back while others wait."""
 

@@ -148,7 +148,40 @@ def _store(group: str, actors: Sequence[Actor], cwd: str) -> None:
                 if name:
                     said.append(records.name(name, "user"))
                 ask({"op": "insert", "gatherer": group, "properties": props, "events": said})
-    _on_a_thread_of_its_own(store)
+    with _database_service():
+        _on_a_thread_of_its_own(store)
+
+
+@contextlib.contextmanager
+def _database_service():
+    """The home's database service while the home is built: the context side's sessions are its (step 38.4). The one
+    named (GALAXIA_DB_SOCKET: a test suite's) or answering at the home's socket, else one in this process for the
+    while -- a home built before Galaxia runs on it (the browser tests' server: galaxia/testing/serve.py)."""
+    import socket
+
+    from galaxia.core import home as homes
+    from galaxia.core.db import client as db_client
+    from galaxia.core.db import server as db_server
+    path = homes.db_socket(homes.galaxia())
+    if os.environ.get(db_client.ENV):
+        yield
+        return
+    probe = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        probe.connect(path)
+        answers = True
+    except OSError:
+        answers = False
+    finally:
+        probe.close()
+    if answers:
+        yield
+        return
+    running = db_server.start(homes.galaxia(), path=path)
+    try:
+        yield
+    finally:
+        running.stop()
 
 
 def _on_a_thread_of_its_own(fn) -> None:
