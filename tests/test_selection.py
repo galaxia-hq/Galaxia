@@ -351,6 +351,59 @@ class QuarantineTest(unittest.TestCase):
             self.assertEqual(judge([report("4.json", "flaky", "a real one")], entries=self.ENTRIES), 0)
 
 
+class SkippedTest(unittest.TestCase):
+    """A skip is no check: each suite's skipped tests said with why, in its summary and the run's -- so a run that
+    passed is not taken for one that checked them (pyright missing, the Browser app not beside Galaxia, no sandbox)."""
+
+    def test_the_python_runner_says_each_skip_and_why(self):
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder)
+        _write(folder, {"mod_s.py": """
+            import unittest
+            class T(unittest.TestCase):
+                def test_typed(self):
+                    self.skipTest("pyright is not installed")
+                def test_fine(self):
+                    pass
+            """})
+        sys.path.insert(0, folder)
+        self.addCleanup(sys.path.remove, folder)
+        self.addCleanup(sys.modules.pop, "mod_s", None)
+        env = os.environ.pop("GITHUB_STEP_SUMMARY", None)
+        self.addCleanup(lambda: env is None or os.environ.__setitem__("GITHUB_STEP_SUMMARY", env))
+        with redirect_stdout(io.StringIO()) as out, open(os.devnull, "w") as null, _stderr(null):
+            self.assertEqual(pyrun(["mod_s"], entries=[]), 0)
+        self.assertIn("- skipped (1): pyright is not installed -- `mod_s.T.test_typed`", out.getvalue())
+
+    def test_the_judge_says_each_skipped_browser_test_and_why(self):
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder)
+        path = os.path.join(folder, "r.json")
+        with open(path, "w") as fh:
+            json.dump({"stats": {"expected": 1, "skipped": 1}, "suites": [{"title": "b.spec.ts", "file": "b.spec.ts",
+                       "specs": [{"title": "drives the Browser app", "file": "b.spec.ts", "tests": [
+                           {"projectName": "chromium", "status": "skipped",
+                            "annotations": [{"type": "skip", "description": "set GALAXIA_BROWSER_APP"}]}]}]}]}, fh)
+        with redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(judge([path], entries=[]), 0)
+        self.assertIn("- skipped (1): set GALAXIA_BROWSER_APP -- `b.spec.ts › drives the Browser app`",
+                      out.getvalue())
+
+    def test_a_step_s_skips_are_read_from_its_output(self):
+        from selection import runners
+        r = runners.Runner()
+        said = ("printf '%s\\n' 'galaxia/platform test: ok 2 - runs a program # SKIP no sandbox here: bwrap' "
+                "'    ok 3 - nested # SKIP no Python' 'ok 4 - fine' '# skipped 2' "
+                "'apps/chat/panel test:       Tests  1 failed | 320 passed | 2 skipped (323)' "
+                "'- skipped (3): pyright is not installed -- `a`, `b`, `c`'")
+        with redirect_stdout(io.StringIO()):
+            step = r.sh("node test", ["sh", "-c", said], os.path.dirname(os.path.abspath(__file__)), dict(os.environ))
+        self.assertEqual(step.skipped, [("galaxia/platform: runs a program", "no sandbox here: bwrap", 1),
+                                        ("nested", "no Python", 1),
+                                        ("apps/chat/panel", "Vitest says no reason", 2),
+                                        ("`a`, `b`, `c`", "pyright is not installed", 3)])
+
+
 class SuiteGuardTest(unittest.TestCase):
     """The suite's guard (tests/_suite_home) runs as a process running tests starts -- `pyrun`'s command, as discovery
     does -- and never from pyrun called inside a run: there a module that read a home may already be imported (test_layers

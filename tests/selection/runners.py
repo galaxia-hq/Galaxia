@@ -1,6 +1,7 @@
 """Running a plan's tests: the Python suites with quarantine (`pyrun`, which CI's jobs run too), the browser tests'
 reports judged with it (`judge`), and the whole plan on this machine (`run_plan`: what a worker runs before landing)."""
 
+import io
 import json
 import os
 import re
@@ -78,6 +79,7 @@ class _Recording(unittest.TextTestResult):
     def __init__(self, *a, **k):
         super().__init__(*a, **k)
         self.outcomes: Dict[str, str] = {}
+        self.reasons: Dict[str, str] = {}           # each skipped test's reason
 
     def addSuccess(self, test):
         super().addSuccess(test)
@@ -94,6 +96,7 @@ class _Recording(unittest.TextTestResult):
     def addSkip(self, test, reason):
         super().addSkip(test, reason)
         self.outcomes[test.id()] = "skipped"
+        self.reasons[test.id()] = str(reason)
 
     def addSubTest(self, test, subtest, err):
         super().addSubTest(test, subtest, err)
@@ -167,11 +170,28 @@ def pyrun(names: List[str], failfast: bool = False, title: str = "Python tests",
     if held:
         lines += ["", "In quarantine (tests/quarantine.toml: run, not counted):"]
         lines += [f"- `{t}`: **{o}** -- {e['reason']}" for t, o, e in held]
+    lines += skipped_lines([(t, result.reasons.get(t, "")) for t, o in result.outcomes.items() if o == "skipped"])
     summary_out("\n".join(lines))
     if result.testsRun == 0:
         print("no test ran", file=sys.stderr)
         return 1
     return 1 if bad else 0
+
+
+def skipped_lines(found: List[Tuple[str, str]], examples: int = 3) -> List[str]:
+    """Tests skipped, said with why -- a skip is no check, and a run that passed must not be taken for one: a line per
+    reason, `- skipped (<n>): <reason> -- <a few of them>` (what SKIPPED reads back from a step's output)."""
+    if not found:
+        return []
+    by: Dict[str, List[str]] = {}
+    for test, reason in found:
+        by.setdefault(" ".join((reason or "no reason given").split()), []).append(test)
+    lines = ["", "Skipped -- not checked:"]
+    for reason, tests in sorted(by.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+        more = f", +{len(tests) - examples} more" if len(tests) > examples else ""
+        lines.append(f"- skipped ({len(tests)}): {reason} -- " + ", ".join(f"`{t}`" for t in sorted(tests)[:examples])
+                     + more)
+    return lines
 
 
 # ---------------------------------------------------------------------------------------------------- browser tests
@@ -191,6 +211,7 @@ def judge(reports: List[str], title: str = "Browser tests", entries: Optional[Li
     not start)."""
     entries = quarantine.load() if entries is None else entries
     bad, held, errors = [], [], []
+    skipped: List[Tuple[str, str]] = []
     stats: Dict[str, int] = {}
     if not reports:
         errors.append("no report")
@@ -211,6 +232,11 @@ def judge(reports: List[str], title: str = "Browser tests", entries: Optional[Li
             _walk(s, [], found)
         for spec_file, titles, t in found:
             status = t.get("status")
+            if status == "skipped":
+                notes = [*(t.get("annotations") or []),
+                         *[a for r in t.get("results") or [] for a in r.get("annotations") or []]]
+                why = next((a.get("description") for a in notes if a.get("type") in ("skip", "fixme")), "")
+                skipped.append((f"{spec_file} › {' › '.join(titles)}", why or ""))
             if status not in ("unexpected", "flaky"):
                 continue
             name = f"[{t.get('projectName')}] {spec_file} › {' › '.join(titles)}"
@@ -229,6 +255,7 @@ def judge(reports: List[str], title: str = "Browser tests", entries: Optional[Li
     if held:
         lines += ["", "Flaky, or in quarantine (tests/quarantine.toml: not counted):"]
         lines += [f"- {n}: **{s}**" + (f" -- {e['reason']}" if e else "") for n, s, e in held]
+    lines += skipped_lines(skipped)
     summary_out("\n".join(lines))
     return 1 if bad or errors else 0
 
@@ -240,6 +267,26 @@ def judge(reports: List[str], title: str = "Browser tests", entries: Optional[Li
 #: test runner's, Vitest's.
 FAILED_LINE = re.compile(r"^(FAIL|ERROR): \S+ \(.*\)$|^- `[^`]+` \((failed|error|unexpected success)\)$|^- \[\w[\w-]*\] .*"
                          r"|^\s*not ok \d+ - .*$|^\s*(×|FAIL)\s+\S.*$")
+#: Lines of a step's output that say tests were skipped, each tool's way -> (what, why, how many): the Python runner's
+#: and the judge's (`skipped_lines`); Node's test runner's TAP ("ok 3 - name # SKIP why", a pnpm package's prefix
+#: before it); Vitest's count (it says no why).
+SKIPPED = (
+    (re.compile(r"^- skipped \((\d+)\): (.*?) -- (.*)$"), lambda m: (m.group(3), m.group(2), int(m.group(1)))),
+    (re.compile(r"^(?:(\S+) test: )?\s*ok \d+ - (.*?) # SKIP\b\s*(.*)$"),
+     lambda m: ((m.group(1) + ": " if m.group(1) else "") + m.group(2), m.group(3) or "no reason given", 1)),
+    (re.compile(r"^(?:(\S+) test: )?\s*Tests\s+.*?\b(\d+) skipped\b"),
+     lambda m: (m.group(1) or "a package", "Vitest says no reason", int(m.group(2)))),
+)
+
+
+def skipped_in(line: str) -> Optional[Tuple[str, str, int]]:
+    """(what, why, how many) if `line` says tests were skipped (SKIPPED), else None."""
+    for pat, take in SKIPPED:
+        m = pat.match(line)
+        if m:
+            got = take(m)
+            return got if got[2] else None
+    return None
 
 
 class Step:
@@ -249,6 +296,7 @@ class Step:
     def __init__(self, name: str, count: int = 0):
         self.name, self.count, self.seconds, self.ok, self.failed = name, count, 0.0, True, []  # type: ignore
         self.left: List[Tuple[int, str]] = []
+        self.skipped: List[Tuple[str, str, int]] = []      # (what, why, how many), as its output said (SKIPPED)
 
 
 class Runner:
@@ -259,9 +307,22 @@ class Runner:
         self.dry, self.log, self.first_failure = dry, log, first_failure
         self.steps: List[Step] = []
         self.run = None                     # the run's own temporary folder (runfolder.Run), while the plan runs
+        self.not_run: List[Tuple[str, str, int]] = []      # tests selected and not run here (what, why, how many)
 
     def say(self, text: str) -> None:
         print(text, file=self.log or sys.stdout, flush=True)
+
+    def _seen(self, line: str, step: Step, failed: List[str]) -> None:
+        """A line of a step's output: passed on, and kept if it names a test that failed or says some were skipped."""
+        sink = self.log or sys.stdout
+        sink.write(line)
+        sink.flush()
+        line = line.rstrip()
+        if FAILED_LINE.match(line) and "recursive run" not in line and line not in failed:
+            failed.append(line)
+        got = skipped_in(line)
+        if got:
+            step.skipped.append(got)
 
     def sh(self, name: str, cmd: List[str], cwd: str, env: Dict[str, str], count: int = 0,
            judged=None) -> Step:
@@ -271,27 +332,25 @@ class Runner:
         self.say(f"\n$ (cd {os.path.relpath(cwd, ROOT) or '.'}) {' '.join(shlex.quote(c) for c in cmd)}")
         start = time.time()
         if not self.dry:
-            out = self.log if self.log else None
-            at = self.log.tell() if self.log else 0
-            rc = subprocess.run(cmd, cwd=cwd, env=env, stdout=out, stderr=subprocess.STDOUT if out else None).returncode
+            # its output passed on as it comes (to the terminal, or `log`), each line read for what failed and what
+            # was skipped; then the judge's, the same way
+            failed: List[str] = []
+            proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            assert proc.stdout is not None
+            for raw in iter(proc.stdout.readline, b""):
+                self._seen(raw.decode("utf-8", "replace"), step, failed)
+            proc.stdout.close()
+            rc = proc.wait()
             if judged is not None:
-                if self.log:
-                    from contextlib import redirect_stdout
-                    with redirect_stdout(self.log):
-                        rc = judged()
-                else:
+                from contextlib import redirect_stdout
+                said = io.StringIO()
+                with redirect_stdout(said):
                     rc = judged()
+                for line in said.getvalue().splitlines(keepends=True):
+                    self._seen(line, step, failed)
             step.ok = rc == 0
-            if self.log and not step.ok:
-                self.log.flush()
-                with open(self.log.name, encoding="utf-8", errors="replace") as fh:
-                    fh.seek(at)
-                    seen = []
-                    for line in fh:
-                        line = line.rstrip()
-                        if FAILED_LINE.match(line) and "recursive run" not in line and line not in seen:
-                            seen.append(line)
-                    step.failed = seen[:12]
+            if not step.ok:
+                step.failed = failed[:12]
         step.seconds = time.time() - start
         if self.run is not None:                # what the step left running from the run's folder: killed, said
             from . import runfolder
@@ -338,6 +397,11 @@ def run_plan(plan: Plan, suites: Optional[List[str]] = None, dry: bool = False, 
     leaving = [f"{s.name} ({len(s.left)})" for s in r.steps if s.left]
     if leaving:
         r.say("\nleft running, killed: " + ", ".join(leaving))
+    skips = [(s.name, *k) for s in r.steps for k in s.skipped] + [("not run here", *k) for k in r.not_run]
+    if skips:
+        r.say(f"\nskipped -- not checked ({sum(n for _, _, _, n in skips)}):")
+        for step_name, what, why, n in skips:
+            r.say(f"- {step_name}: {n} -- {why} ({what})")
     r.say("\n" + ("failed: " + ", ".join(failed) if failed else "all selected suites passed"))
     return 1 if failed else 0
 
@@ -415,6 +479,8 @@ def _run_plan(plan: Plan, r: Runner, suites: Optional[List[str]], failfast: bool
     if plan.chosen("desktop-e2e") and "desktop-e2e" not in want:
         r.say(f"\n(the desktop app's browser tests selected: {n['desktop-e2e']} -- `--suite desktop-e2e` on a Mac runs "
               "them)")
+        r.not_run.append(("the desktop app's browser tests", "`--suite desktop-e2e` on a Mac runs them",
+                          n["desktop-e2e"]))
     if "desktop-e2e" in want and sys.platform == "darwin" and n["desktop-e2e"]:
         report = os.path.join(ROOT, "frontend", "desktop", "test-results", "selection.json")
         step("desktop-e2e", [*pnpm, "--filter", "@galaxia/desktop", "e2e", "--reporter=list,json",
