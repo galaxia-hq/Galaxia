@@ -20,11 +20,22 @@
  *
  * DOWN. While the service does not answer, a call throws DbDownError at once (within RECONNECT_WAIT_MS: the platform's
  * thread is never held longer), its words plain; the next call tries again, and works once the service is back.
+ *
+ * STUCK. A service that takes a call and never answers it -- alive, its socket open, so nothing says it is down -- holds
+ * the platform's only thread no longer than the call's wait (`answerWait`): the session's own wait for the write lock
+ * (`timeout`) and STATEMENT_GRACE_MS more, 15 s as the store opens its sessions (galaxia.db is small: its slowest
+ * statement takes milliseconds); LONG_WAIT_MS for a session opened `long` (the schema steps at the platform's start).
+ * Then the call throws DbDownError, its words plain ("has not answered for 15 s: it is stuck or overloaded"; a write's
+ * saying whether it was saved is not known) -- TransactionLostError inside a transaction, which is rolled back, nothing
+ * of it saved -- and every call after it throws DbDownError at once, waiting on nothing, until the service answers
+ * again: the worker drops the connection (the service closes its sessions, so their transactions are rolled back and
+ * the write lock let go) and asks the service again, off the platform's thread, every PROBE_EVERY_MS (db_worker.ts).
+ * Deadlines on the monotonic clock (a machine's sleep is no wait).
  */
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { MessageChannel, type MessagePort, receiveMessageOnPort, Worker } from "node:worker_threads";
-import { DB_DOWN } from "../../shared/store.ts";
+import { DB_DOWN, DB_TRANSACTION_LOST } from "../../shared/store.ts";
 import { workerMain } from "./db_worker.ts";
 
 export const INTERFACE = "db";
@@ -36,12 +47,26 @@ export const RECONNECT_WAIT_MS = 1000;
 export const DOWN_MEMORY_MS = 2000;
 /** how long a connection's hello is waited for (a service that accepts and never answers: down) */
 const HELLO_WAIT_MS = 2000;
-/** how long a lost write's outcome is waited for */
+/** how long a lost write's outcome is waited for: the service started again */
 export const OUTCOME_WAIT_MS = 10_000;
-/** how long a statement's answer is waited for (a long statement -- a VACUUM, a migration -- runs on) */
-export const STATEMENT_WAIT_MS = 3_600_000;
+/** how long a call's answer is waited for past the session's own wait for the write lock: then the service is taken as
+ * stuck (the file's doc) */
+export const STATEMENT_GRACE_MS = 7000;
+/** ... a `long` session's call (the schema steps at the platform's start, a backup) */
+export const LONG_WAIT_MS = 120_000;
+/** how long a session's close is waited for */
+const CLOSE_WAIT_MS = 2000;
+/** while the service is taken as stuck: how often the worker asks it again, and how long each ask waits */
+export const PROBE_EVERY_MS = 1000;
+const PROBE_WAIT_MS = 1000;
 /** the turn's wait a session asks for by default: node:sqlite's `timeout`, as the store gives it (ms) */
 const DEFAULT_TIMEOUT_MS = 8000;
+
+/** How long a session's call is waited for (the file's doc, STUCK): its wait for the write lock and STATEMENT_GRACE_MS
+ * more, or LONG_WAIT_MS for one opened `long`. */
+export function answerWait(o: { timeout?: number; long?: string }): number {
+  return o.long ? LONG_WAIT_MS : (o.timeout ?? DEFAULT_TIMEOUT_MS) + STATEMENT_GRACE_MS;
+}
 
 const DML = new Set(["INSERT", "UPDATE", "DELETE", "REPLACE", "WITH"]);
 const ENDS = new Set(["COMMIT", "END"]);
@@ -53,7 +78,7 @@ export class DbDownError extends Error {
 
 /** The transaction was rolled back, not by its client: nothing of it was committed; run it again. */
 export class TransactionLostError extends Error {
-  readonly code = "ERR_DB_TRANSACTION_LOST";
+  readonly code = DB_TRANSACTION_LOST;
 }
 
 /** An SQLite error, as node:sqlite throws one. */
@@ -158,18 +183,24 @@ interface Answer {
   value?: unknown;
   down?: string;
   lost?: string;
+  stuck?: boolean;
   error?: string;
   message?: string;
   details?: Record<string, unknown>;
 }
 
-/** One a process (and socket): the worker, and the waiting on it. */
+const WAKE = 0;
+const STUCK = 1;
+
+/** One a process (and socket): the worker, and the waiting on it. `signal`: [WAKE] counted up by the worker as it
+ * answers, [STUCK] set while the service is taken as stuck (the file's doc). */
 class Bridge {
   private worker: Worker | null = null;
   private port: MessagePort | null = null;
-  private readonly signal = new Int32Array(new SharedArrayBuffer(4));
+  private readonly signal = new Int32Array(new SharedArrayBuffer(8));
   private next = 0;
   private downUntil = 0;
+  private stuckAt = 0;
   readonly socket: string;
 
   constructor(socket: string) {
@@ -188,6 +219,8 @@ class Bridge {
         interfaceName: INTERFACE,
         version: VERSION,
         helloMs: HELLO_WAIT_MS,
+        probeEveryMs: PROBE_EVERY_MS,
+        probeWaitMs: PROBE_WAIT_MS,
       },
       transferList: [port1],
     });
@@ -201,35 +234,56 @@ class Bridge {
   private stopped(): void {
     this.worker = null;
     this.port = null;
+    Atomics.store(this.signal, STUCK, 0); // (a new worker connects afresh)
   }
 
-  /** `op` answered, the calling thread waiting for it (the file's doc). */
-  call(op: string, args: unknown, timeoutMs: number): Answer {
+  /** How long the service has gone unanswered (ms), while it is taken as stuck; else null. */
+  stuckFor(): number | null {
+    if (Atomics.load(this.signal, STUCK) === 0) {
+      this.stuckAt = 0;
+      return null;
+    }
+    if (!this.stuckAt) this.stuckAt = performance.now();
+    return performance.now() - this.stuckAt;
+  }
+
+  /** `op` answered, the calling thread waiting for it (the file's doc): {stuck} past `timeoutMs`. */
+  call(op: string, args: unknown, timeoutMs: number, file?: string): Answer {
     this.start();
     const port = this.port as MessagePort;
     const id = ++this.next;
-    let seen = Atomics.load(this.signal, 0);
-    (this.worker as Worker).postMessage({ id, op, args, timeoutMs });
-    const deadline = Date.now() + timeoutMs + 1000;
+    let seen = Atomics.load(this.signal, WAKE);
+    (this.worker as Worker).postMessage({ id, op, args, timeoutMs, file });
+    const asked = performance.now();
+    const deadline = asked + HELLO_WAIT_MS + timeoutMs + 1000; // (a new connection's hello, its own wait, then the call's)
     for (;;) {
       for (let got = receiveMessageOnPort(port); got; got = receiveMessageOnPort(port)) {
         const a = got.message as Answer;
-        if (a.id === id) return a;
+        if (a.id !== id) continue;
+        if (a.stuck) this.stuckAt = asked;
+        return a;
       }
-      const left = deadline - Date.now();
-      if (left <= 0) return { id, lost: `no answer in ${timeoutMs} ms` };
-      Atomics.wait(this.signal, 0, seen, left);
-      seen = Atomics.load(this.signal, 0);
+      const left = deadline - performance.now();
+      if (left <= 0) {
+        void this.worker?.terminate(); // (its worker not answering either: a new one for the next call)
+        this.stopped();
+        return { id, lost: `no answer in ${timeoutMs} ms`, stuck: true };
+      }
+      Atomics.wait(this.signal, WAKE, seen, left);
+      seen = Atomics.load(this.signal, WAKE);
     }
   }
 
   /** `op` asked once the service answers: DbDownError past RECONNECT_WAIT_MS -- or after one try, while it was
-   * found down a moment ago (a try costs no wait where nothing listens: the platform's thread is not held again). */
-  connected(op: string, args: unknown, timeoutMs: number, waitMs = RECONNECT_WAIT_MS): Answer {
+   * found down a moment ago (a try costs no wait where nothing listens: the platform's thread is not held again) --
+   * and at once while it is taken as stuck. */
+  connected(op: string, args: unknown, timeoutMs: number, waitMs = RECONNECT_WAIT_MS, file?: string): Answer {
+    const unanswered = this.stuckFor();
+    if (unanswered !== null) throw stuckError(this.socket, unanswered);
     const once = Date.now() < this.downUntil && waitMs <= RECONNECT_WAIT_MS;
     const end = once ? 0 : Date.now() + waitMs;
     for (;;) {
-      const a = this.call(op, args, timeoutMs);
+      const a = this.call(op, args, timeoutMs, file);
       if (a.down === undefined) {
         this.downUntil = 0;
         return a;
@@ -252,6 +306,17 @@ function down(socket: string, why: string): DbDownError {
     `the database service does not answer at ${socket} (${why}): it is not running, or is starting again -- ` +
       "Galaxia's supervisor starts it again by itself; try again in a moment",
   );
+}
+
+/** what a write whose answer never came is said with */
+const NOT_KNOWN = "whether this change was saved is not known";
+
+function stuckWords(socket: string, ms: number): string {
+  return `the database service at ${socket} has not answered for ${Math.round(ms / 1000)} s: it is stuck or overloaded`;
+}
+
+function stuckError(socket: string, ms: number, also?: string): DbDownError {
+  return new DbDownError(`${stuckWords(socket, ms)}${also ? `; ${also}` : ""} -- try again in a moment`);
 }
 
 const bridges = new Map<string, Bridge>();
@@ -286,12 +351,15 @@ export function serviceOpener(file: string, o: { readOnly?: boolean; timeout?: n
 
 class Lost extends Error {}
 class Gone extends Error {}
+class Stuck extends Error {}
 
 export interface OpenOptions {
   /** read-only (node:sqlite's `readOnly`) */
   readOnly?: boolean;
   /** how long a statement waits for the write lock, ms (node:sqlite's `timeout`) */
   timeout?: number;
+  /** how long a call's answer is waited for, ms: answerWait's by default (the file's doc, STUCK) */
+  wait?: number;
   /** why its transactions may stay open, idle, while others wait (a migration, the list's conversion) */
   long?: string;
   /** other databases of the home attached under names */
@@ -317,6 +385,7 @@ export class SyncDb {
   readonly socket: string;
   private readonly bridge: Bridge;
   private readonly opts: Record<string, unknown>;
+  private readonly wait: number;
   private sid: number | null = null;
   private inTx = false;
   private txid: string | null = null;
@@ -327,6 +396,7 @@ export class SyncDb {
     this.file = path.resolve(file);
     this.socket = options.socket || socketFor(this.file, options.home);
     this.bridge = bridgeOf(this.socket);
+    this.wait = options.wait ?? answerWait(options);
     this.opts = {
       db: this.file,
       write: !options.readOnly,
@@ -363,9 +433,9 @@ export class SyncDb {
     const sid = this.sid;
     this.sid = null;
     this.inTx = false;
-    if (sid !== null) {
+    if (sid !== null && this.bridge.stuckFor() === null) {
       try {
-        this.bridge.call("close", { session: sid }, 5000);
+        this.bridge.call("close", { session: sid }, CLOSE_WAIT_MS, this.file);
       } catch {
         // (its session ends with the connection anyway)
       }
@@ -377,7 +447,8 @@ export class SyncDb {
   }
 
   private ask(op: string, args: Record<string, unknown>, waitMs?: number): unknown {
-    const a = this.bridge.connected(op, args, STATEMENT_WAIT_MS, waitMs);
+    const a = this.bridge.connected(op, args, this.wait, waitMs, this.file);
+    if (a.stuck) throw new Stuck(a.lost ?? "");
     if (a.lost !== undefined) throw new Lost(a.lost);
     if (a.error !== undefined) {
       const d = a.details || {};
@@ -405,6 +476,7 @@ export class SyncDb {
         this.sid = got.session;
         return;
       } catch (e) {
+        if (e instanceof Stuck) throw stuckError(this.socket, this.bridge.stuckFor() ?? this.wait);
         if (!(e instanceof Lost || e instanceof Gone) || Date.now() >= end) {
           if (e instanceof Lost || e instanceof Gone) throw down(this.socket, e.message);
           throw e;
@@ -419,13 +491,18 @@ export class SyncDb {
     this.openedBy = null;
   }
 
+  /** A lost write's outcome, as the service recorded it -- DbDownError, saying it is not known, where it does not
+   * answer. */
   private outcome(txid: string): { committed: boolean; rowcount: number | null; lastrowid: number | null } {
-    const got = this.ask("committed", { db: this.file, txid }, OUTCOME_WAIT_MS) as {
-      committed: boolean;
-      rowcount: number | null;
-      lastrowid: number | null;
-      settling: boolean;
-    };
+    let got: { committed: boolean; rowcount: number | null; lastrowid: number | null; settling: boolean };
+    try {
+      got = this.ask("committed", { db: this.file, txid }, OUTCOME_WAIT_MS) as typeof got;
+    } catch (e) {
+      if (e instanceof Stuck) throw stuckError(this.socket, this.bridge.stuckFor() ?? this.wait, NOT_KNOWN);
+      if (e instanceof Lost || e instanceof Gone) throw down(this.socket, `${e.message}; ${NOT_KNOWN}`);
+      if (e instanceof DbDownError) throw new DbDownError(`${e.message} (${NOT_KNOWN})`);
+      throw e;
+    }
     if (got.settling)
       throw new SqliteError("the database service is still settling a write whose answer was lost", 5, "SQLITE_BUSY");
     return got;
@@ -447,6 +524,13 @@ export class SyncDb {
       }
     }
     const args: Record<string, unknown> = { sql, params, many: false, script, txid, page: 1_000_000 };
+    const unanswered = this.bridge.stuckFor();
+    if (wasIn && unanswered !== null) {
+      // (its connection dropped as the service was taken as stuck: the service rolls its transaction back)
+      this.txOver();
+      this.sid = null;
+      throw this.stuckLost(unanswered);
+    }
     let got: Ran;
     for (let tries = 1; ; tries++) {
       try {
@@ -458,9 +542,15 @@ export class SyncDb {
         got = this.ask("run", args) as Ran;
         break;
       } catch (e) {
-        if (!(e instanceof Lost || e instanceof Gone)) throw e;
-        const lost = e instanceof Lost;
+        if (!(e instanceof Lost || e instanceof Gone || e instanceof Stuck)) throw e;
         this.sid = null;
+        if (e instanceof Stuck) {
+          const unheard = this.bridge.stuckFor() ?? this.wait;
+          if (wasIn) this.txOver();
+          if (wasIn && !ends) throw this.stuckLost(unheard);
+          throw stuckError(this.socket, unheard, ends || (txid && DML.has(kw)) ? NOT_KNOWN : undefined);
+        }
+        const lost = e instanceof Lost;
         if (wasIn) {
           this.txOver();
           if (ends && txid && lost && this.outcome(txid).committed) return this.asAnswer(-1, null);
@@ -483,6 +573,13 @@ export class SyncDb {
     if (!nowIn) this.txOver();
     this.inTx = nowIn;
     return got;
+  }
+
+  private stuckLost(unanswered: number): TransactionLostError {
+    return new TransactionLostError(
+      `${stuckWords(this.socket, unanswered)}: this transaction was rolled back, nothing of it saved -- ` +
+        "run it again in a moment",
+    );
   }
 
   private asAnswer(rowcount: number | null, lastrowid: number | null): Ran {

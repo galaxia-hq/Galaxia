@@ -17,7 +17,7 @@ import type { HomeParts, HomeRead, HomeView, HomeWatch } from "../interfaces/ove
 import type { Routes } from "../interfaces/http.ts";
 import type { Changes } from "../shared/changes.ts";
 import { answer, failure, unavailable } from "../shared/http_answers.ts";
-import { DB_DOWN } from "../shared/store.ts";
+import { DB_DOWN, DB_TRANSACTION_LOST } from "../shared/store.ts";
 import { answers } from "./calls.ts";
 import { AgentChanges, Hub } from "./hub.ts";
 import { streamRoute } from "./stream.ts";
@@ -203,7 +203,7 @@ export class Overview implements HomeView {
 export function notReadNow(err: unknown): boolean {
   if (!err || typeof err !== "object") return false;
   const code = (err as { code?: unknown }).code;
-  if (code === "ERR_SQLITE_ERROR" || code === DB_DOWN) return true; // (the database service starting again: step 38.3)
+  if (code === "ERR_SQLITE_ERROR" || code === DB_DOWN || code === DB_TRANSACTION_LOST) return true; // (step 38.3)
   const kind = (err as { kind?: unknown }).kind;
   return typeof kind === "string" && REFUSED.has(kind);
 }

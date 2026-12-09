@@ -48,6 +48,10 @@ export const TIMEOUT = 8;
  * DbDownError): it is not running, or is starting again. Its message says so plainly; the page is told it as it is
  * (http_answers.ts's `unavailable`), never a stack's name -- and the next call works once it is back. */
 export const DB_DOWN = "ERR_DB_DOWN";
+/** The code of the error a statement throws where its transaction was lost, not by its caller -- the database service
+ * started again, or taken as stuck (db_client.ts's TransactionLostError): nothing of it was committed. Said to the page
+ * as DB_DOWN is (http_answers.ts's `unavailable`). */
+export const DB_TRANSACTION_LOST = "ERR_DB_TRANSACTION_LOST";
 
 /** the version a file has with no step declared: the tables as they were first kept */
 export const SCHEMA_VERSION = 1;

@@ -14807,6 +14807,69 @@ records' +28, ~19 of the first read's +82, and almost nothing of a turn's files 
 **The order then, at the network step:** first fewer statements in turn_files (its one a call) and in the first read;
 then 38.5, with the binary encoding of big answers' rows (a body of packed values beside the header, not JSON).
 
+##### The platform's client never held long by a service that does not answer (after 38.3, 2026-12-09)
+
+**Why** (the test-reliability agent's find, 51c28df3; the coordinator's question). The platform's synchronous client
+waited an hour (STATEMENT_WAIT_MS) for each call's answer, on the platform's only thread. A service that is gone is said
+at once -- its socket closes or refuses -- but one alive and not answering held the platform an hour a call, and more:
+`open` and a lost write's `committed` waited the hour too, a lost write's outcome left unanswered escaped as the client's
+own Lost, and nothing marked the service, so the next call waited its hour again. No HTTP, no timers, every agent's
+tools held. The hour bought nothing: galaxia.db is small (0.76 MB on the live home), its slowest statement -- a
+VACUUM INTO, a schema step -- takes milliseconds, and the waits that may be long are bounded already: the write lock's
+(the session's `timeout`, 8 s, then "database is locked", as node:sqlite's busy timeout said it before 38.3) and
+SQLite's own busy wait in the service (the same). Read for deadlocks: the service's locks are taken session, then
+database, then service; the turn's Condition is let go while waiting, the idle monitor only tries a session's lock.
+
+**As built** (db_client.ts, db_worker.ts):
+- **A call's wait** (`answerWait`): the session's own wait for the write lock and STATEMENT_GRACE_MS (7 s) more -- 15 s
+  as the store opens its sessions -- or LONG_WAIT_MS (120 s) for a session opened `long` (the schema steps at the
+  platform's start); a lost write's `committed` the same, a close 2 s. Deadlines on the monotonic clock.
+- **Past it, one plain failure:** DbDownError, "the database service at S has not answered for 15 s: it is stuck or
+  overloaded -- try again in a moment"; a write's (a COMMIT, a write alone) adding "whether this change was saved is
+  not known"; inside a transaction TransactionLostError, "this transaction was rolled back, nothing of it saved" -- the
+  same for another session's transaction on the dropped connection, at its next statement. TransactionLostError's code
+  (store.ts's DB_TRANSACTION_LOST) is told the page as DB_DOWN is (http_answers.ts's `unavailable`: a 503 with its
+  words) and is a read failed for a moment (agents/errors.ts, overview.ts). The client's own Lost never escapes.
+- **The connection dropped, the service marked stuck:** the worker drops its connection -- the service closes its
+  sessions (their transactions rolled back, the write lock let go), and an answer come late is never taken for
+  another's -- and sets the shared STUCK flag: every call after it throws DbDownError at once, waiting on nothing,
+  until the worker's probe is answered. The probe runs off the platform's thread, every PROBE_EVERY_MS (1 s), on a
+  connection of its own: a read-only session of the file the call was for and a statement run in it, 1 s each (an
+  error answered counts: the service answers). Then the next call goes on, on the probe's connection.
+- **Tested** (test/db_client_stuck.test.ts, against a fake service on a worker thread, so no Python): a call unanswered
+  said stuck at its wait, the connection dropped, the calls after failing in ~0.01 ms (p50; max under 1 ms, a few ms
+  under load), the client answering again ~1 s after the service does; an answer come late never taken for another's;
+  a statement unanswered inside a transaction, another session's transaction, a COMMIT and a write alone; a lost
+  write's outcome unanswered; a service that takes a connection and never says hello (down, ~2 s). The real service's
+  behaviour, unchanged: db_client.test.ts.
+- **Measured** (a copy of the home; its galaxia.db through the service as the platform's client reads and writes it --
+  a row by key, 50 rows, a write transaction -- beside 0, 2, 4 and 8 processes each looping a model call's context read
+  through the same service, 20 s each; the machine loaded by other suites, load 13-24). Per call, ms:
+
+  | context reads at once | by key p50 / p95 / max | 50 rows p50 / p95 / max | a write p50 / p95 / max | a context read p50 |
+  |---|---|---|---|---|
+  | 0 | 0.17 / 0.39 / 11 | 0.18 / 0.38 / 9 | 0.69 / 1.6 / 561 | -- |
+  | 2 | 0.26 / 3.9 / 51 | 0.24 / 2.1 / 41 | 0.90 / 7.7 / 77 | 279 |
+  | 4 | 0.17 / 3.0 / 56 | 0.18 / 2.2 / 73 | 0.68 / 6.8 / 164 | 838 |
+  | 8 | 0.55 / 2.0 / 48 | 6.6 / 14 / 36 | 2.1 / 5.3 / 91 | 2,496 |
+  | 0, again | 0.15 / 0.32 / 5 | 0.17 / 0.31 / 9 | 0.64 / 1.5 / 92 | -- |
+
+  Slower beside the context reads -- the service's one process encodes their rows, ~7 MB a read -- but the slowest
+  call seen, 561 ms, is a thirtieth of the 15 s wait: a service merely busy is never taken as stuck.
+
+**Next** (the coordinator, 2026-12-09): the supervisor's health check -- db.sock's `stats` pinged; a log service's
+process alive and silent 30 s restarted, said in the supervisor's log -- so a stuck service is started again, and the
+Python clients' waits end with it (their socket closes).
+
+**Follow-ups, not now:**
+- *The service interrupting a statement whose client has gone* (an SQLite progress handler asking `_hung_up()`):
+  worth it once a slow statement no one waits for is seen holding a write lock others wait for (the service's `stats`:
+  turns_refused rising beside hung_up), or at the network step, where clients going away mid-call is common.
+- *The Python client's ordinary sessions given a short bound* (its STATEMENT_WAIT is 24 h; `long` sessions, the
+  context builds, keep theirs): worth it once a Python process's thread held on a call matters more than the
+  supervisor's 30 s (an agent service request others wait on), or at the network step, where a link can stall without
+  closing.
+
 #### Step 39: a turn's commands fast to read -- the log's index by type, files from what calls say, the plan
 
 **Why (measured 2026-12-08, the live home).** Chat's "Loading commands…" waited 1-21 s: over 5 minutes, 14 of 241 of
