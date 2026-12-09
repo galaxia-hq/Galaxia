@@ -1,11 +1,11 @@
-// agent_api 10.32's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
+// agent_api 10.33's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "agent_api";
-export const VERSION = "10.32";
+export const VERSION = "10.33";
 
 /** an agent's id: the session id its harness keeps it under (ag's channel) */
 export type AgentId = string;
@@ -2250,6 +2250,7 @@ export interface EventsArgs {
 	uncut?: string[] | null;
 	tail?: number | null;
 	openings?: boolean;
+	digests?: boolean;
 }
 
 /** event_body's arguments. */
@@ -2974,7 +2975,9 @@ export class AgentApiClient {
 	 * of these types, no body cut (records a reader reads whole). `group`: as the history calls'. `tail` (n): the latest
 	 * turn -- the one before `before` -- as Chat draws it (EventPage's `outline`; step 36's "Chat reads what it shows"):
 	 * its start, its n newest conversation events and what of the rest it draws, whole; the rest outlined. `openings`:
-	 * each turn's start beside the page (EventPage's `openings`).
+	 * each turn's start beside the page (EventPage's `openings`). `digests`: of its records, each whose message is stored
+	 * with its words' digest as matched (the agent's own messages to other actors before the latest turn too) -- a first
+	 * read's (step 36's B2).
 	 */
 	events(args: EventsArgs, options: CallOptions = {}): Promise<EventPage> {
 		return this.rpc.call("events", args, options) as Promise<EventPage>;

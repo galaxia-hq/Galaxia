@@ -81,6 +81,14 @@ export class Store {
     } else got.push(f);
   }
 
+  /** `f` in the place of the record of its row (one read again whole: agent.ts's `#sendsWhole`), else added. */
+  replaceFact(f: Fact): void {
+    const got = this.facts.get(f.type);
+    const k = got ? got.findIndex((g) => g.row === f.row) : -1;
+    if (k >= 0) got![k] = f;
+    else this.addFact(f);
+  }
+
   addUser(u: UserMessage): void {
     if (this.userAt.has(u.row)) return;
     this.userAt.set(u.row, u);

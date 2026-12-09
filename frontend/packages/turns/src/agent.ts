@@ -122,6 +122,10 @@ export class AgentView {
   counts = new Map<number, { calls: number; replied: boolean }>();
   /** Counted as what is kept changes: written to disk as it does (views.ts). */
   changed = 0;
+  /** Its records read with the words of those whose message is stored digests (`drawn`: drawn.py's `stored_words`) --
+   * its messages to other actors before its latest turn among them, read whole again as the turns there are
+   * (`#sendsWhole`). */
+  digested = false;
 
   constructor(agent: string) {
     this.agent = agent;
@@ -161,6 +165,7 @@ export class AgentView {
     this.replies = [];
     this.lastConv = this.next = this.readsNext = this.newest = 0;
     this.opened = false;
+    this.digested = false;
     this.counting = null;
     this.tests.clear();
     this.#turns = null;
@@ -331,6 +336,7 @@ export class AgentView {
     for (const list of s.facts.values()) for (const f of list) this.store.addFact(f);
     this.store.capped = s.capped;
     this.newest = Math.max(this.newest, s.newest);
+    this.digested = true;
     this.opened = true;
     // the turns before it held by their messages alone (another's message a row of the turn it came in, its words a
     // digest: folded, as the view's outlined replies are -- chat.ts)
@@ -347,7 +353,14 @@ export class AgentView {
     const read = new AgentView(agent);
     read.store.capped = NEWEST;
     for (let after = 0; ;) {
-      const page = await source.events({ after, types: [...FACT_TYPES], limit: MOST, preview: 0, newest: NEWEST });
+      const page = await source.events({
+        after,
+        types: [...FACT_TYPES],
+        limit: MOST,
+        preview: 0,
+        newest: NEWEST,
+        digests: true,
+      });
       await read.apply(page, source, false);
       if (!page.more) break;
       after = page.next;
@@ -523,7 +536,7 @@ export class AgentView {
   /** The turns from row `row` on (a turn held by its message alone, asked for) read whole -- its events up to the first
    * turn read whole, as a pass reads forward: not taken in yet (keep.ts reads them apart, and takes them in in turn).
    * Null: none to read (none held so, or held from a row before it). */
-  async extend(source: Source, row: number): Promise<{ row: number; before: number; evs: Ev[] } | null> {
+  async extend(source: Source, row: number): Promise<{ row: number; before: number; evs: Ev[]; sends: Fact[] } | null> {
     if (this.counting || !this.carry?.bare || row >= this.carry.row) return null;
     const before = this.carry.row;
     const evs: Ev[] = [];
@@ -533,13 +546,32 @@ export class AgentView {
       if (!page.more) break;
       after = page.next;
     }
-    return { row, before, evs };
+    return { row, before, evs, sends: await this.#sendsWhole(source, row, before) };
+  }
+
+  /** Its messages to other actors from row `from` to before `before` read whole, where its records were read with
+   * their words digests (`digested`): the turns read whole there draw them (pass-input.ts's `sentOf`). */
+  async #sendsWhole(source: Source, from: number, before: number): Promise<Fact[]> {
+    if (!this.digested) return [];
+    const out: Fact[] = [];
+    for (let after = from - 1; ;) {
+      const page = await source.events({ after, before, types: ["actor_message"], limit: MOST, uncut: UNCUT });
+      for (const e of page.events) {
+        const read = e.properties?.read_id;
+        const payload = (e.payload && typeof e.payload === "object" ? e.payload : {}) as Obj;
+        out.push({ row: e.row, type: e.type, at: e.at, payload, read: typeof read === "number" ? read : null });
+      }
+      if (!page.more) break;
+      after = page.next;
+    }
+    return out;
   }
 
   /** What `extend` read taken in: the turns from its row on whole, those before by their messages alone -- unless what
    * is kept moved on meanwhile (read again, or from another row). */
-  takeExtended(got: { row: number; before: number; evs: Ev[] } | null): void {
+  takeExtended(got: { row: number; before: number; evs: Ev[]; sends?: Fact[] } | null): void {
     if (!got || !this.carry?.bare || this.carry.row !== got.before) return;
+    for (const f of got.sends || []) this.store.replaceFact(f);
     this.conv = [...got.evs, ...this.conv.filter((e) => e.row! >= got.before)];
     this.others.sort((a, b) => a - b);
     ({ carry: this.carry, conv: this.conv } = bareTo(this.store, this.conv, got.row));
@@ -577,7 +609,7 @@ export class AgentView {
   /** The turns before the first read's read (module doc) -- their events and the read log before the first read's --
    * not taken in yet: none while the turns are not bare. What else is read meanwhile goes on (keep.ts reads them
    * apart, and takes them in in turn). */
-  async earlier(source: Source): Promise<{ before: number; evs: Ev[] } | null> {
+  async earlier(source: Source): Promise<{ before: number; evs: Ev[]; sends: Fact[] } | null> {
     if (this.counting || (!this.carry?.bare && !this.carry?.bareBefore)) return null; // (its window's turns alone)
     const before = this.carry.row;
     const known = this.store.readIds.length ? this.store.readIds[0] : Infinity;
@@ -594,13 +626,14 @@ export class AgentView {
       reads = page.reads_next;
       if (!page.reads_more || got.length < page.reads.length) break;
     }
-    return { before, evs: await this.#events(source, before) };
+    return { before, evs: await this.#events(source, before), sends: await this.#sendsWhole(source, 1, before) };
   }
 
   /** What `earlier` read taken in: the turns passed over from the session's start -- unless what is kept was made
    * again meanwhile (its first read again, or read again whole). */
-  takeEarlier(got: { before: number; evs: Ev[] } | null): void {
+  takeEarlier(got: { before: number; evs: Ev[]; sends?: Fact[] } | null): void {
     if (!got || !(this.carry?.bare || this.carry?.bareBefore) || this.carry.row !== got.before) return;
+    for (const f of got.sends || []) this.store.replaceFact(f);
     this.conv = [...got.evs, ...this.conv.filter((e) => e.row! >= got.before)];
     this.others.sort((a, b) => a - b);
     this.carry = null;
@@ -612,6 +645,7 @@ export class AgentView {
   async refill(source: Source): Promise<void> {
     this.others = [];
     const evs = await this.#events(source, this.next + 1);
+    for (const f of await this.#sendsWhole(source, 1, this.next + 1)) this.store.replaceFact(f);
     this.others.sort((a, b) => a - b);
     this.conv = evs;
     this.carry = null;
@@ -771,6 +805,7 @@ export class AgentView {
       replies: this.replies,
       tests: [...this.tests],
       counts: [...this.counts],
+      digested: this.digested,
     };
   }
 
@@ -797,6 +832,7 @@ export class AgentView {
     v.replies = (o.replies as Reply[]) || [];
     for (const id of (o.tests as string[]) || []) v.tests.add(id);
     for (const [row, c] of (o.counts as [number, { calls: number; replied: boolean }][]) || []) v.counts.set(row, c);
+    v.digested = !!o.digested;
     return v;
   }
 }

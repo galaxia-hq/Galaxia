@@ -360,6 +360,7 @@ export class Pane {
       // the latest turn as Chat draws it, the rest outlined; each turn's start (step 36: Chat reads what it shows)
       tail: wholeOrNone(a, "tail"),
       openings: truthy(a.openings),
+      digests: truthy(a.digests),
     })) as Row;
   }
 

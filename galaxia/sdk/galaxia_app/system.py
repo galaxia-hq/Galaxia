@@ -187,6 +187,7 @@ class SystemAgents(parts.Part):
         uncut: Optional[List[Any]] = None,
         tail: Optional[int] = None,
         openings: Optional[bool] = None,
+        digests: Optional[bool] = None,
     ) -> Dict[str, Any]:
         """a page of the agent's events (AgentAPI's events: its EventPage) -- after row `after` (its cursor), before
         row `before`, of `types` alone and none of `skip`, `limit` at most (2000), or from its `turns`-th newest
@@ -207,7 +208,8 @@ class SystemAgents(parts.Part):
         -- its start, its n newest conversation events and what of the rest it draws, whole, the rest outlined
         (`outline`: {types, names, ids, senders, events}; `tail_from`, `turn_count`); `openings`: each turn's
         start beside the page (`openings`: [{row, at, text, kind, sender}]) -- with `tail`, the user messages
-        before the turn that open none too (`others`: [[row, at, kind, words]]) (capability `chat`)"""
+        before the turn that open none too (`others`: [[row, at, kind, words]]); `digests`: of its records, each
+        whose message is stored with its words' digest (capability `chat`)"""
         return self._call("agents.events", {
             "channel": channel,
             "group": group,
@@ -228,6 +230,7 @@ class SystemAgents(parts.Part):
             "uncut": uncut,
             "tail": tail,
             "openings": openings,
+            "digests": digests,
         })
 
     def watch_events(

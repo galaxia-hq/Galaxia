@@ -281,7 +281,7 @@ step; "now" what changed.
 | `save_for_harness` | kind, made: dict, target; directory, harness, version | dict: the plan, or what was written | yes | new: what the History view's extracts did with harness_kit's `saves` (application_layer/server/extracts.py's `plan`, `save`), done where the harnesses are known (agent_layer/runtime/saves.py) |
 | `insert` | group, events: [dict]; agent, properties, types: [`EventTypeSpec`] | `v` | yes | gone, step 19: the platform writes apps' events to the log service itself, after its capability check (application_layer/server/events_log.py); before, types as AgentAPI's own `EventTypeSpec` (a name, its `PropertySpec`s: plain data), of which ag makes its EventTypes; the application made ag's types of the manifest's before, importing ag. Step 13b: written with ag's own code in the agent layer's process (`log/writer.py`), not `ag home insert` |
 | `app_events` | group, types; after, agent, agents, properties, limit | [`Event`] | yes | |
-| `events`, `event_body`, `agent_now` | agent, group; after, before, types, skip, turns, limit, preview, stored, reads_after, newest, spans, user_turns, uncut, tail, openings -- or a row and a path | `EventPage`, a value, `AgentNow` | new | step 11b: an agent's events from a cursor, one body of one whole, and what is its own beside them as the home lists it ("Step 11b: the plan"); step 36's 2b: of some types their newest alone, each text sent once; 2c: the turns counted as the user's, some types never cut; part A: the latest turn as Chat draws it, the rest outlined, and each turn's start; A2: the outline compact (10.30); part B: each turn's start with its words whole and their kind, and the user messages before the latest turn that open none (`others`, 10.32) ("Step 36") |
+| `events`, `event_body`, `agent_now` | agent, group; after, before, types, skip, turns, limit, preview, stored, reads_after, newest, spans, user_turns, uncut, tail, openings -- or a row and a path | `EventPage`, a value, `AgentNow` | new | step 11b: an agent's events from a cursor, one body of one whole, and what is its own beside them as the home lists it ("Step 11b: the plan"); step 36's 2b: of some types their newest alone, each text sent once; 2c: the turns counted as the user's, some types never cut; part A: the latest turn as Chat draws it, the rest outlined, and each turn's start; A2: the outline compact (10.30); part B: each turn's start with its words whole and their kind, and the user messages before the latest turn that open none (`others`, 10.32); B2: a first read's records with the words of those whose message is stored digests (`digests`, 10.33) ("Step 36") |
 | `turn_files`, `turn_file`, `turn_counts` | agent, group, start; next, floor, late, left_out, cwd, part -- a path; or starts, end | dict | new | step 36: a turn's files and commands as Chat's files panel shows them, read next to the data from ag's hook's touches of its calls -- the list without any file's lines, one file whole as it is opened ("Step 36") |
 | `config`, `set_defaults`, `save_config` | the file's text and version, or defaults | dict | yes | |
 | `set_model` | model; api_base, key_env | `ModelSet` | yes | |
@@ -14258,11 +14258,28 @@ turn_counts; no window read, no read from the session's start but its records.
   turns before it) and one subagent report from such a turn said `earlier` (as 2a's); no digest in any view; no
   outlined reply among what Chat draws of a latest turn, default switches or every one. Each turn's start (its words,
   kind, sender) against the view's at every moment of the recorded runs (test_drawn).
-- *Not yet*: the records, still read by their readers' newest (bfa7e4ca: 5.7 MB, ~0.8 s on a first read, alongside
-  the tail) -- by state (sends with no chat_stored, the newest few for take-backs and stops) as their own step.
+- *Not in it*: the records, still read by their readers' newest (bfa7e4ca: 5.7 MB, ~0.8 s on a first read, alongside
+  the tail): B2.
 
-**Next in this series.** The records by state. Then part D: the window, fromStart and the views kept of FORMAT 11
-retired; the readings Chat no longer asks for (`events`' `cwd` and `calls`) removed from the agent layer and AgentAPI.
+**B2: a first read's records, their words digests once their message is stored.** With the agent service having the
+latest turn kept, a first read of bfa7e4ca waited on its records (its tail 0.32 s, its records ~1 s). Read as before --
+of each type its readers' newest, so each reader's window is what it was -- but by state (drawn.py `stored_words`,
+AgentAPI 10.33's `events` `digests`): a send's record (chat_sent, delivered) once a chat_stored record names its id, the
+harness's records of messages held and sent once a user message of the same words as matched was stored at most a
+second before them (as chat.ts matches those), sent with their words' digest as matched, their sender's texts digests;
+the rest whole -- what Chat draws of a record is a message not stored yet (an opening, what waits), and those are. A
+send of a command (words beginning with "/") and a take-back's record whole. The agent's own messages to other actors
+before the latest turn (actor_message) digests too: the turns there are held by their messages, and as one is read
+whole (`extend`, `fill`, `refill`) its messages are read again whole (agent.ts `#sendsWhole`). Measured, bfa7e4ca: its
+records 3.97 -> 2.67 MB as a page sends them (texts once), 1.01 -> 0.45-0.60 s in the agent layer; 358fffcc 1.06 MB ->
+0.58 MB. Most of what is left is the harness's records of messages sent and held (1.6 MB): their words wrapped as sent
+(`<pasted_content>`), which Chat matches with no stored message's words, so neither may be digested without Chat's
+`storedAt` -- the latest turn's start as its sends say it -- in the agent layer: a step of its own if it is wanted.
+Parity: the views of every moment of every recorded run and every agent of the copy, read first and whole, as for (B);
+test_drawn: at every moment a send not stored yet is whole (the moments mid-send), others digested.
+
+**Next in this series.** Part D: the window, fromStart and the views kept of FORMAT 11 retired; the readings Chat no
+longer asks for (`events`' `cwd` and `calls`) removed from the agent layer and AgentAPI.
 
 #### Step 37: Galaxia's agent tools in a system app, and tools with no response, the plan
 

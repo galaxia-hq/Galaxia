@@ -43,6 +43,8 @@ export interface PageAsk {
   tail?: number;
   /** each turn's start beside the page (drawn.py's `opening_list`) */
   openings?: boolean;
+  /** of the records, each whose message is stored with its words' digest (drawn.py's `stored_words`: step 36's B2) */
+  digests?: boolean;
 }
 
 /** What is the agent's own now (agents.now: AgentAPI's AgentNow, generated -- its fields but its state's version, context

@@ -640,7 +640,7 @@ def page(conn: sqlite3.Connection, channel: str, after: int = 0, before: Optiona
          preview: Optional[int] = PREVIEW, stored: bool = False, reads_after: Optional[int] = None,
          cwd: Optional[str] = None, calls: Optional[Sequence[str]] = None, newest: Optional[Dict[str, int]] = None,
          spans: bool = False, user_turns: bool = False, uncut: Optional[Sequence[str]] = None,
-         tail: Optional[int] = None, openings: bool = False) -> Dict[str, Any]:
+         tail: Optional[int] = None, openings: bool = False, digests: bool = False) -> Dict[str, Any]:
     """A page of the channel's events (module doc): those after row `after` and before row `before` (None: to the
     newest), of `types` alone (None: any) and none of `skip`, `limit` at most -- from the `turns`-th newest message
     that opens a turn (`openings`), where that is later; a conversation's event its parts alone, or with its text and
@@ -656,7 +656,8 @@ def page(conn: sqlite3.Connection, channel: str, after: int = 0, before: Optiona
     no event_body asked for each). `tail` (n): the latest turn before `before`, as Chat draws it -- its start, its n
     newest conversation events and what of the rest it draws, whole; the rest outlined (drawn.py's `tail`); `openings`:
     each turn's start beside the page (drawn.py's `opening_list`) -- and, with `tail`, the user messages before the
-    turn that open none (`others`: drawn.py's `others_before`)."""
+    turn that open none (`others`: drawn.py's `others_before`). `digests`: of its records, each whose message is stored
+    with its words' digest (drawn.py's `stored_words`: a first read's, step 36's B2)."""
     after = max(0, int(after or 0))
     limit = max(1, min(int(limit), MOST))
     preview = None if preview is not None and preview <= 0 else preview      # (0: none cut, as with None)
@@ -705,6 +706,9 @@ def page(conn: sqlite3.Connection, channel: str, after: int = 0, before: Optiona
     kept = [r for r in rows if r[1] not in floors or r[0] >= floors[r[1]]]
     out.update(events=[_event(r, cols, channel, harness, cut_to(r), stored, reading, cwd) for r in kept], first=first,
                more=more, next=rows[-1][0] if more else max(after, upper), withdrawn=withdrawn(conn, channel))
+    if digests:
+        from galaxia.agents.knowledge.history import drawn     # (it reads with this module's readers)
+        drawn.stored_words(conn, channel, out["events"])
     if reads_after is not None:
         out["reads"], out["reads_next"], out["reads_more"] = reads(conn, channel, int(reads_after), first, limit)
     return _spanned(out) if spans else out
@@ -837,7 +841,7 @@ def events(group: GroupId, agent: str, after: int = 0, before: Optional[int] = N
            reads_after: Optional[int] = None, cwd: Optional[str] = None,
            calls: Optional[Sequence[str]] = None, newest: Optional[Dict[str, int]] = None,
            spans: bool = False, user_turns: bool = False, uncut: Optional[Sequence[str]] = None,
-           tail: Optional[int] = None, openings: bool = False) -> EventPage:
+           tail: Optional[int] = None, openings: bool = False, digests: bool = False) -> EventPage:
     """`page` of the group's database (store.py's: in the home's one database, every group's); a group with no
     database yet, an empty page."""
     conn = store.group_db(group)
@@ -846,7 +850,7 @@ def events(group: GroupId, agent: str, after: int = 0, before: Optional[int] = N
     try:
         got = page(conn, agent, after=after, before=before, types=types, skip=skip, turns=turns, limit=limit,
                    preview=preview, stored=stored, reads_after=reads_after, cwd=cwd, calls=calls, newest=newest,
-                   spans=spans, user_turns=user_turns, uncut=uncut, tail=tail, openings=openings)
+                   spans=spans, user_turns=user_turns, uncut=uncut, tail=tail, openings=openings, digests=digests)
     finally:
         conn.close()
     return EventPage.from_dict(got)

@@ -10,6 +10,8 @@ whole and the rest as an outline. AgentAPI's events page asks for these (`openin
                                          message's, where it is not none's)}
     others_before(conn, channel, row)    the user messages before a row that open no turn: [row, at, kind, words] --
                                          the user's own and those withdrawn whole, the rest their digest
+    stored_words(conn, channel, events)  a first read's records, those whose message is stored with their words'
+                                         digest (the agent's own messages before the latest turn too)
     tail(conn, channel, steps, ...)      a page of the latest turn (or the one a row is in) as Chat draws it: its start,
                                          its newest `steps` conversation events, every result's call among them, its
                                          persistent messages and its last message, whole (`events`) -- the rest of it
@@ -330,6 +332,98 @@ def _openings(conn: sqlite3.Connection, channel: str, k: _Kept, who: _Senders,
         others.append([row, when, k.kinds.get(row) or "user", words if whole else said_digest(words),
                        sender if whole or sender is None else _outlined_sender(sender), 1 if said else 0])
     return out, others
+
+
+#: The records Chat matches a message by the words of (chat.ts's record and meanwhile, sends.ts's sends, senders.ts's
+#: fromWhom): of these, each whose message is stored sent with its words' digest (`stored_words`).
+SAID_RECORDS = frozenset({"chat_sent", "message_queued", "message_sent", "delivered"})
+#: Of those, the records of a send by its id (`cid`): stored once a chat_stored record names it -- Chat links each send
+#: to the one message it was stored as (chat.ts's sortedOut), so another of the same words may be its own, not stored.
+BY_CID = frozenset({"chat_sent", "delivered"})
+#: The keys of a record's payload that hold its message's words.
+SAID_KEYS = ("text", "words")
+#: chat.ts's SENT_BEFORE: how long before a record's time its message may have been stored, at most.
+SENT_BEFORE = 1.0
+
+
+def stored_words(conn: sqlite3.Connection, channel: str, events: List[Dict[str, Any]]) -> None:
+    """A first read's records as Chat's backend is sent them (step 36's B2: "what is not stored yet, by state"): each
+    whose message is stored -- a send's (BY_CID) once a chat_stored record names it, the harness's records of messages
+    held and sent once a user message of the same words as matched (`said`), not left out, was stored at most
+    SENT_BEFORE before it, as Chat matches those -- with its words' digest as matched (`said_digest`), and its sender's
+    texts digests:
+    Chat matches it with a message it shows by them alone (outline.ts's `sameSaid`), and draws only those not stored (an
+    opening, what waits) -- sent whole. A send of a command (its words begin with "/", which Chat's sends leave out) and
+    a take-back's record whole. The agent's own messages to other actors before the latest turn (`actor_message`: rows
+    of turns Chat holds by their messages alone, read whole again once one is read -- agent.ts) their words' digest.
+    Changed in place."""
+    k = _kept(conn, channel)
+    who = _Senders(conn, channel)
+    gone = left_out(conn, channel)
+    harness: Optional[str] = None
+    started = _starts(conn, channel, k, who)
+    first = started[-1][0] if started else 1
+    stored: Dict[str, float] = {}                          # (each words' newest storing)
+    for row, words, at in k.words:
+        if row in gone or at is None:
+            continue
+        if _theirs(who.of(row, words, at)):
+            got = k.said.get(row)
+            if got is None:
+                harness = harness if harness is not None else (ev.agent_harness(conn, channel) or "")
+                got = k.said[row] = _said_by_user(conn, row, harness or None)
+            if not got:
+                continue                                   # (a note of its harness's own: no message Chat shows)
+        key = said(words)
+        stored[key] = max(stored.get(key, at), at)
+
+    def is_stored(text: str, at: Any) -> bool:
+        when = stored.get(said(text))
+        return when is not None and isinstance(at, (int, float)) and when >= at - SENT_BEFORE
+
+    linked = _linked(conn, channel)
+    for e in events:
+        if not isinstance(e.get("payload"), dict):
+            continue
+        p = _dict(e.get("payload"))
+        typ = e.get("type")
+        if typ == "actor_message":
+            if int(e.get("row") or 0) < first and isinstance(p.get("text"), str):
+                p["text"] = said_digest(p["text"])
+            continue
+        if typ not in SAID_RECORDS:
+            continue
+        texts: List[str] = [str(p[k]) for k in SAID_KEYS if isinstance(p.get(k), str)]
+        if not texts or any(x.strip().startswith("/") for x in texts):
+            continue
+        if typ in BY_CID:
+            if p.get("cid") not in linked:
+                continue                                   # (its message not stored as its send's yet)
+        elif not all(is_stored(x, p.get("at")) for x in texts):
+            continue
+        for key in SAID_KEYS:
+            if isinstance(p.get(key), str):
+                p[key] = said_digest(p[key])
+        if isinstance(p.get("sender"), dict):
+            p["sender"] = _outlined_sender(_dict(p.get("sender")))
+
+
+def _linked(conn: sqlite3.Connection, channel: str) -> Set[Any]:
+    """The ids of the channel's sends stored as a message (its chat_stored records' `cid`)."""
+    tid = query.type_ids(conn, ["chat_stored"]).get("chat_stored")
+    if tid is None:
+        return set()
+    out: Set[Any] = set()
+    for (raw,) in conn.execute(f"SELECT e.payload_json FROM events e WHERE ifnull(e.{ev.agent_log.CHANNEL}, '') = ? "
+                               f"AND +e.event_type_id = ?", (channel, tid)):
+        try:
+            got = json.loads(raw) if raw else None
+        except ValueError:
+            continue
+        cid = _dict(got).get("cid")
+        if cid is not None:
+            out.add(cid)
+    return out
 
 
 def tail(conn: sqlite3.Connection, channel: str, steps: int = TAIL, before: Optional[int] = None,

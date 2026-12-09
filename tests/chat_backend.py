@@ -102,7 +102,8 @@ def page(conn, channel: str, a: dict) -> dict:
                       newest={str(k): int(v) for k, v in a["newest"].items()} if a.get("newest") is not None else None,
                       spans=bool(a.get("spans")), user_turns=bool(a.get("user_turns")),
                       uncut=[str(x) for x in a["uncut"]] if a.get("uncut") is not None else None,
-                      tail=int(a["tail"]) if a.get("tail") is not None else None, openings=bool(a.get("openings")))
+                      tail=int(a["tail"]) if a.get("tail") is not None else None, openings=bool(a.get("openings")),
+                      digests=bool(a.get("digests")))
     return EventPage.from_dict(got).to_dict()
 
 

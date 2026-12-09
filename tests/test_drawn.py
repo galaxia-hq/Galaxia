@@ -217,6 +217,43 @@ class RecordedRuns(unittest.TestCase, Parity):
         print(f"({runs} runs, {moments} moments, {below} of them a row stored below the newest; after what was kept: "
               f"{came})", file=sys.stderr)
 
+    def test_at_each_moment_a_record_s_words_are_sent_whole_until_its_message_is_stored(self):
+        """(step 36's B2) A first read's records (`stored_words`): each whose message is stored with its words' digest,
+        the rest whole -- a send its message not stored yet (no chat_stored of its id: the moments mid-send) always
+        whole, its words what Chat draws as it waits. The views read so are the same as read fresh at every moment
+        (test_chat_backend's "drawn" and "whole")."""
+        whole = digested = mid_send = 0
+        for name, path in [(n, None) for n in chat_replay.names()] + sorted(chat_replay.recordings("esc_runs").items()):
+            if path is None:
+                run = chat_replay.load(name)
+            else:
+                with open(path) as fh:
+                    run = json.load(fh)
+            for k, m in enumerate(chat_replay.moments(run)):
+                if m.below:
+                    chat_replay.forget(m.conn)
+                got = events.page(m.conn, run["channel"], types=[*drawn.SAID_RECORDS, "chat_stored"], limit=5000,
+                                  preview=0, digests=True)
+                linked = {e["payload"].get("cid") for e in got["events"] if e["type"] == "chat_stored"}
+                for e in got["events"]:
+                    if e["type"] not in drawn.SAID_RECORDS:
+                        continue
+                    text = e["payload"].get("text")
+                    if isinstance(text, str) and text.startswith(drawn.DIGEST):
+                        digested += 1
+                        continue
+                    whole += 1
+                    if e["type"] == "chat_sent" and e["payload"].get("cid") not in linked:
+                        mid_send += 1
+                with self.subTest(name, moment=k):
+                    for e in got["events"]:
+                        if e["type"] == "chat_sent" and e["payload"].get("cid") not in linked:
+                            self.assertFalse(str(e["payload"].get("text")).startswith(drawn.DIGEST))
+        self.assertGreater(digested, 0)
+        self.assertGreater(mid_send, 0)
+        print(f"(records: {digested} sent as digests, {whole} whole, {mid_send} of them a send mid-send)",
+              file=sys.stderr)
+
     @staticmethod
     def arrived(conn, channel):
         """How many withdrawals, and records of each kind the starts read, the database holds now."""
