@@ -1,71 +1,52 @@
 """Who calls the agent service, and as whom a call is answered (DESIGN.md, "One API, two kinds of caller"; "As built
-(22.4b)"; "Step 32", 32.2b): the one place a call's caller is read. agent_api.json names two callers -- the platform,
-which may make every call, and an agent (its shell's `galaxia actors`), which may make the calls of the group "actors"
-alone -- and utils/rpc refuses a call its caller may not make (each op's `callers`). Here, the rest: an agent's call is
-answered as that agent.
+(22.4b)"; "Step 32", 32.2b; "Step 37", 37.3c): the one place a call's caller is read. Since AgentAPI 11.0 one caller
+-- the platform, which may make every call; an agent's `galaxia actors` asks the galaxia app's tools through it (the
+app makes the agent's calls as that agent, `actor`: coordinate's actors.call_as), so no agent connects here itself.
 
-    caller(hello, link)   the agent service's rpc `caller=`: a connection's hello read -- "platform", or "agent:<its
-                          id>" with its run's token (`token`: GALAXIA_RUN_TOKEN, galaxia/utils/run_token.py), the id
-                          kept on the connection once the token says it is that agent's run -- as the interface's kinds
-                          of caller; none, for a hello that names none (it may only ask whether the service answers:
-                          every call names its callers); Refused for any other, and for an agent's hello its token does
-                          not bear out
-    run_of(actor, token)  AgentAPI's `run_of`, the same rule for the platform's routes: as whom a call made as `actor`
-                          with `token` is answered (RunOf), or Refused
+    caller(hello, link)   the agent service's rpc `caller=`: a connection's hello read -- "platform"; none, for a hello
+                          that names none (it may only ask whether the service answers: every call names its callers);
+                          Refused for any other -- an agent's (`agent:<id>`, a `galaxia actors` of before 11.0) told
+                          to update its Galaxia
+    run_of(actor, token)  AgentAPI's `run_of`, for the platform's routes: as whom a call made as `actor` with `token`
+                          is answered (RunOf), or Refused (execution/runtime/run_tokens.py reads the rule)
     answering(request)    (a context manager) the call `request` asks answered as its caller: process.py's `_call`
-    asker(actor)          the agent a `galaxia actors` call asks as: an agent caller's own id -- an `actor` given
-                          besides refused, as no agent asks as another -- the platform's (or a call in this process,
-                          with no caller: a test's, the in-process platform's), the one `actor` names
-
-Who an agent caller is: since 32.2b, the run whose token its hello carries -- the agent service gives each run it
-launches one (execution/runtime/run_tokens.py, which reads the rule), and the agent the hello names must be that run's.
-A hello with no token is taken as it says, as before 32.2b -- the agent's id as its environment has it (its harness's
-session, else GALAXIA_AGENT) -- but never as an agent whose run was given one: a run started before the update, or
-not by the agent service, until the old rule goes (DESIGN.md, 32.2b, "The old rule"). The token is not kept on the
-connection once read.
+    asker(actor)          the agent a call asks as: the one `actor` names (the platform's, or a call in this process,
+                          with no caller: a test's, the in-process platform's)
 """
 
 import contextlib
 import contextvars
-import re
 from typing import Any, Dict, Generator, Optional, Tuple
 
 from galaxia.agents.execution.runtime import run_tokens
-from galaxia.agents.model.errors import AgentAPIError, Invalid, Refused
+from galaxia.agents.model.errors import Invalid
 from galaxia.agents.protocols.agent_api import RunOf
 from galaxia.utils import rpc
 
 PLATFORM, AGENT = "platform", "agent"
 AGENT_PREFIX = AGENT + ":"
-AGENT_ID = re.compile(r"[\w.:-]{1,200}")      # an agent's id as a hello names it (a session's, a thread's)
-TOKEN = "token"                               # the hello's field carrying an agent's run token
-#: Of the call being answered (`answering`): its caller's kind, and an agent's id
-_CALLER: "contextvars.ContextVar[Optional[Tuple[str, Optional[str]]]]" = contextvars.ContextVar("agent_service_caller",
-                                                                                                default=None)
+TOKEN = "token"                               # an agent's hello's run token, before 11.0: read and dropped
+#: Of the call being answered (`answering`): its caller's kind
+_CALLER: "contextvars.ContextVar[Optional[str]]" = contextvars.ContextVar("agent_service_caller", default=None)
+#: What an agent's hello of before 11.0 is told (a `galaxia actors` of an older Galaxia: a client machine's, over its
+#: link, or one run from an older checkout)
+AGENT_REFUSED = ("this agent service is AgentAPI 11.0, which agents' `galaxia actors` reach through the platform "
+                 "(the galaxia app's tools), not here: update Galaxia where this command runs, then run it again")
 
 
 def caller(hello: Dict[str, Any], link: Any) -> Optional[str]:
-    """A connection's caller, from its hello (module doc): PLATFORM, or AGENT with its id on the connection (its
-    `data["agent"]`); None for a hello that names none -- one that asks whether the service answers (core/services'
-    `ensure`, `galaxia status`: rpc's `ping`), which may make no call, every one naming its callers. Refused, the
-    connection closed, for a hello that names another, or an agent its run's token does not bear out."""
+    """A connection's caller, from its hello (module doc): PLATFORM; None for a hello that names none -- one that asks
+    whether the service answers (core/services' `ensure`, `galaxia status`: rpc's `ping`), which may make no call, every
+    one naming its callers. Refused, the connection closed, for a hello that names another."""
     said = hello.get("caller")
-    token = hello.pop(TOKEN, None)                  # (read once, not kept with the hello)
+    hello.pop(TOKEN, None)                          # (an older agent's: read once, never kept)
     if said is None:
         return None
     if said == PLATFORM:
         return PLATFORM
-    if isinstance(said, str) and said.startswith(AGENT_PREFIX) and AGENT_ID.fullmatch(said[len(AGENT_PREFIX):]):
-        agent = said[len(AGENT_PREFIX):]
-        if token is not None and not isinstance(token, str):
-            raise rpc.Refused("an agent's hello carries its run's token as text")
-        try:
-            run_tokens.check(agent, token or None)
-        except AgentAPIError as exc:
-            raise rpc.Refused(str(exc)) from None      # (run_tokens.py's words: why, and what to do instead)
-        link.data["agent"] = agent
-        return AGENT
-    raise rpc.Refused(f"the agent service answers the platform, or an agent as `agent:<its id>`, not {said}")
+    if isinstance(said, str) and said.startswith(AGENT_PREFIX):
+        raise rpc.Refused(AGENT_REFUSED)
+    raise rpc.Refused(f"the agent service answers the platform, not {said}")
 
 
 def run_of(actor: str, token: Optional[str] = None) -> RunOf:
@@ -85,8 +66,7 @@ def answering(request: Optional[Any]) -> Generator[None, None, None]:
     if request is None:
         yield
         return
-    kind = request.caller
-    token = _CALLER.set((kind, request.link.data.get("agent") if kind == AGENT else None))
+    token = _CALLER.set(request.caller)
     try:
         yield
     finally:
@@ -94,24 +74,15 @@ def answering(request: Optional[Any]) -> Generator[None, None, None]:
 
 
 def calling() -> Tuple[str, Optional[str]]:
-    """(the kind of caller of the call being answered, an agent caller's id): the platform's for a call made in this
-    process."""
-    return _CALLER.get() or (PLATFORM, None)
+    """(the kind of caller of the call being answered, None): the platform's, for a call made in this process too."""
+    return (_CALLER.get() or PLATFORM, None)
 
 
 def asker(actor: Optional[str]) -> str:
-    """The agent a `galaxia actors` call asks as (module doc). Refused: an agent naming another to ask as; Invalid: the
-    platform naming none."""
-    kind, agent = calling()
-    if kind == AGENT:
-        if actor is not None and actor != agent:
-            raise Refused("an agent asks as itself: `actor` is the platform's to name")
-        if not agent:
-            raise Refused("which agent asks? Its hello names none")
-        return agent
+    """The agent a call asks as (module doc). Invalid: none named."""
     if not actor:
         raise Invalid("which actor asks? `actor`: its id")
     return actor
 
 
-__all__ = ["AGENT", "PLATFORM", "answering", "asker", "caller", "calling", "run_of"]
+__all__ = ["AGENT", "AGENT_REFUSED", "PLATFORM", "answering", "asker", "caller", "calling", "run_of"]

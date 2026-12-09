@@ -21,7 +21,7 @@
 //                     contract's `callbacks`) answered by the part that registered it -- one not here yet answers so
 //   leave()           (37.3a) the platform stopping: a call not yet begun refused, never begun, not waited on
 //   close()           its connection ended, not the agent service
-//   AGENT_CALLS       the calls an agent may make itself (the contract's ops whose `callers` name "agent"), as the
+//   AGENT_CALLS       the calls an agent makes (11.0: the contract's ops with `for_agents`, made as it), as the
 //                     contract defines them, with its named types: read here for agents/' tools (actor_tools.ts), so
 //                     that a call added to the contract is an agent's tool with no change to the platform
 //
@@ -56,7 +56,7 @@ export const READS: ReadonlySet<string> = new Set([
   "agent_history", "event_parts", "job", "read_by_kind", "stored_events", "group_names",
   "has_calls", "runs_under", "writers", "home_agents", "listening", "snapshot",
   "start_options", "actors_list", "actors_coordinators", "actors_show", "actors_who", "actors_apps",
-  "actors_watches", "actors_reach", "actors_find", "run_of",
+  "actors_reach", "actors_find", "run_of",
 ]); // prettier-ignore
 
 /** The calls back each service of the contract answers (agent_api.json's `callbacks`). */
@@ -70,14 +70,14 @@ export const SERVICES: Readonly<Record<string, readonly string[]>> = Object.from
   ).map(([s, d]) => [s, Object.keys(d.ops)]),
 );
 
-/** A contract's calls an agent may make (`callers` naming "agent"), each as AgentCall has it -- what a model is told of
- * it its `for_agents` (else its `doc`) -- and its named types. */
+/** A contract's calls an agent makes (11.0: those with `for_agents`, made by the platform as that agent), each as
+ * AgentCall has it -- what a model is told of it its `for_agents` -- and its named types. */
 export function agentCalls(contract: {
   ops: Record<string, { doc?: string; for_agents?: string; params?: AgentCallParam[]; callers?: string[] }>;
   types?: Record<string, Record<string, unknown>>;
 }): AgentCallsDefined {
   const calls: AgentCall[] = Object.entries(contract.ops)
-    .filter(([, op]) => (op.callers ?? []).includes(AGENT))
+    .filter(([, op]) => Boolean(op.for_agents))
     .map(([name, op]) => ({
       name,
       about: (op.for_agents || op.doc || name).trim(),
@@ -85,9 +85,6 @@ export function agentCalls(contract: {
     }));
   return { calls, types: contract.types ?? {} };
 }
-
-/** the caller an agent is, as the contract's `callers` name it */
-const AGENT = "agent";
 
 /** The calls an agent may make itself, as agent_api.json defines them (module doc). */
 export const AGENT_CALLS: AgentCallsDefined = agentCalls(CONTRACT as Parameters<typeof agentCalls>[0]);

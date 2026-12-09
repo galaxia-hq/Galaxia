@@ -1,4 +1,4 @@
-"""agent_api 10.36's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
+"""agent_api 11.0's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -22,7 +22,7 @@ from galaxia.utils import rpc
 from galaxia.agents.model.plain import Base, new_dict, new_list, plain, typed
 
 INTERFACE = "agent_api"
-VERSION = "10.36"
+VERSION = "11.0"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -1692,14 +1692,6 @@ class ActorShown(TypedDict):
     shown: NotRequired[Json]
 
 
-class WatchShown(TypedDict):
-    """A watch an agent keeps (`galaxia actors watches`): its number, note, when made, whom it watches."""
-    watch: int
-    note: Optional[str]
-    created: Optional[Number]
-    target: ActorShown
-
-
 class AppStarter(TypedDict):
     """An app that starts an agent of its own (`galaxia actors apps`)."""
     name: str
@@ -1822,23 +1814,6 @@ class ActorStarted(TypedDict):
 class AppsOffered(TypedDict):
     """`galaxia actors apps`: the apps that start an agent of their own."""
     apps: List[AppStarter]
-
-
-class Watching(TypedDict):
-    """`galaxia actors when`: the watch's number, the actor watched, the note said back."""
-    watch: int
-    target: ActorShown
-    note: str
-
-
-class WatchesKept(TypedDict):
-    """`galaxia actors watches`: the asker's watches not told yet."""
-    watches: List[WatchShown]
-
-
-class Unwatched(TypedDict):
-    """`galaxia actors unwatch`: the watch dropped."""
-    dropped: int
 
 
 class ActorWaited(TypedDict):
@@ -2054,22 +2029,6 @@ class Handlers(Protocol):
         """`galaxia actors apps`: the apps that start an agent of their own (`actors_new`'s `app`), each its name, label
         and what it is. Asked as its caller: an agent, itself (an `actor` refused); the platform, the agent `actor`
         names (service/callers.py)."""
-        ...
-
-    def actors_when(self, ref: str, *, note: str = "", actor: Optional[AgentId] = None) -> Watching:
-        """`galaxia actors when <ref>`: a watch -- an update in the asker's conversation once the actor `ref` names is
-        done (`note`, said back then). Asked as its caller: an agent, itself (an `actor` refused); the platform, the
-        agent `actor` names (service/callers.py)."""
-        ...
-
-    def actors_watches(self, *, actor: Optional[AgentId] = None) -> WatchesKept:
-        """`galaxia actors watches`: the asker's watches not told yet. Asked as its caller: an agent, itself (an `actor`
-        refused); the platform, the agent `actor` names (service/callers.py)."""
-        ...
-
-    def actors_unwatch(self, watch: Any, *, actor: Optional[AgentId] = None) -> Unwatched:
-        """`galaxia actors unwatch <n>`: the asker's watch `watch` dropped. Asked as its caller: an agent, itself (an
-        `actor` refused); the platform, the agent `actor` names (service/callers.py)."""
         ...
 
     def actors_wait(self, refs: Sequence[str], *, seconds: float = 600, actor: Optional[AgentId] = None
@@ -2855,26 +2814,6 @@ class Client:
         and what it is. Asked as its caller: an agent, itself (an `actor` refused); the platform, the agent `actor`
         names (service/callers.py)."""
         return typed(AppsOffered, self.rpc.call("actors_apps", plain({"actor": actor}), timeout=timeout))
-
-    def actors_when(self, ref: str, *, note: str = "", actor: Optional[AgentId] = None, timeout: Optional[float] = None
-                    ) -> Watching:
-        """`galaxia actors when <ref>`: a watch -- an update in the asker's conversation once the actor `ref` names is
-        done (`note`, said back then). Asked as its caller: an agent, itself (an `actor` refused); the platform, the
-        agent `actor` names (service/callers.py)."""
-        return typed(Watching, self.rpc.call("actors_when", plain({"ref": ref, "note": note, "actor": actor}),
-                                                            timeout=timeout))
-
-    def actors_watches(self, *, actor: Optional[AgentId] = None, timeout: Optional[float] = None) -> WatchesKept:
-        """`galaxia actors watches`: the asker's watches not told yet. Asked as its caller: an agent, itself (an `actor`
-        refused); the platform, the agent `actor` names (service/callers.py)."""
-        return typed(WatchesKept, self.rpc.call("actors_watches", plain({"actor": actor}), timeout=timeout))
-
-    def actors_unwatch(self, watch: Any, *, actor: Optional[AgentId] = None, timeout: Optional[float] = None
-                       ) -> Unwatched:
-        """`galaxia actors unwatch <n>`: the asker's watch `watch` dropped. Asked as its caller: an agent, itself (an
-        `actor` refused); the platform, the agent `actor` names (service/callers.py)."""
-        return typed(Unwatched, self.rpc.call("actors_unwatch", plain({"watch": watch, "actor": actor}), timeout=timeout
-                                                                ))
 
     def actors_wait(self, refs: Sequence[str], *, seconds: float = 600, actor: Optional[AgentId] = None,
                     timeout: Optional[float] = None) -> ActorsWaited:

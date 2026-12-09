@@ -319,14 +319,14 @@ class ActorsCallsTest(AgentsBase):
         with self.assertRaisesRegex(Invalid, "which actor asks"):                 # the platform names one
             self.api.actors_list()
 
-    def test_an_agent_asks_as_itself_never_as_another(self):
+    def test_the_platform_names_whom_it_asks_as(self):
+        """(37.3c: the platform the one caller) the actor named, else refused as Invalid."""
         with unittest.mock.patch.object(view_actors, "show", return_value={"actor": "b"}) as show, \
-                callers.answering(_Request(callers.AGENT, "a7")):
-            self.api.actors_show("b")
-            self.api.actors_show("b", actor="a7")                                # (itself, named: the same)
-            with self.assertRaisesRegex(Refused, "an agent asks as itself"):
-                self.api.actors_show("b", actor="a1")
-        self.assertEqual([c.args for c in show.call_args_list], [(self.coordination, "a7", "b")] * 2)
+                callers.answering(_Request(callers.PLATFORM)):
+            self.api.actors_show("b", actor="a7")
+            with self.assertRaisesRegex(Invalid, "which actor asks"):
+                self.api.actors_show("b")
+        self.assertEqual([c.args for c in show.call_args_list], [(self.coordination, "a7", "b")])
         with callers.answering(_Request(callers.PLATFORM)):
             self.assertEqual(callers.asker("a1"), "a1")
         self.assertEqual(callers.calling(), (callers.PLATFORM, None))            # (none answered now: the platform's)
@@ -334,10 +334,8 @@ class ActorsCallsTest(AgentsBase):
     def test_a_hello_names_the_platform_or_an_agent(self):
         link = type("Link", (), {"data": {}})()
         self.assertEqual(callers.caller({"caller": "platform"}, link), "platform")
-        self.assertEqual(callers.caller({"caller": "agent:019a-b_c"}, link), "agent")
-        self.assertEqual(link.data["agent"], "019a-b_c")
         self.assertIsNone(callers.caller({}, link))                    # (one that only asks if it answers)
-        for said in ({"caller": "agent:"}, {"caller": "agent:a b"}, {"caller": "someone"}):
+        for said in ({"caller": "agent:019a-b_c"}, {"caller": "agent:"}, {"caller": "someone"}):   # (37.3c: no agent's)
             with self.subTest(said), self.assertRaises(rpc.Refused):
                 callers.caller(said, type("Link", (), {"data": {}})())
 

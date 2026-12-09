@@ -9,7 +9,6 @@ which are saved.
     actors_list, actors_coordinators, actors_show, actors_who      what the asker reaches, read
     actors_send, actors_new                                        a message to an actor, a new actor started with one
     actors_apps                                                    the apps that start an agent of their own
-    actors_when, actors_watches, actors_unwatch                    the asker's watches
     actors_reach, actors_find                                      whom it reaches, for the application's own answers
                                                                    to it (the list's folders; the platform's alone)
 
@@ -25,7 +24,7 @@ from typing import Any, Dict, Generator, List, Optional, Sequence, Set, cast
 from galaxia.agents.model.errors import Refused
 from galaxia.agents.organization.errors import CoordinationError
 from galaxia.agents.protocols.agent_api import (ActorMessaged, ActorShown, ActorStarted, ActorsListed, AppsOffered,
-                                                CoordinatorsShown, Reach, Unwatched, Watching, WatchesKept, WhoChanged)
+                                                CoordinatorsShown, Reach, WhoChanged)
 from galaxia.agents.service import callers, listing, messages as messaging
 from galaxia.agents.service.handlers.parts import AgentParts
 from galaxia.agents.service.handlers.today import today_errors
@@ -145,21 +144,6 @@ class ActorsCalls:
             return cast(AppsOffered, self._labelled(self._coordination().apps_offering()))
 
     # -- the watches
-
-    def actors_when(self, ref: str, *, note: str = "", actor: Optional[str] = None) -> Watching:
-        me = callers.asker(actor)
-        with _refused():
-            return cast(Watching, self._labelled(self._coordination().when(me, str(ref or ""), str(note or ""))))
-
-    def actors_watches(self, *, actor: Optional[str] = None) -> WatchesKept:
-        me = callers.asker(actor)
-        with _refused():
-            return cast(WatchesKept, self._labelled(self._coordination().watches(me)))
-
-    def actors_unwatch(self, watch: Any, *, actor: Optional[str] = None) -> Unwatched:
-        me = callers.asker(actor)
-        with _refused():
-            return cast(Unwatched, self._labelled(self._coordination().unwatch(me, watch)))
 
     # -- for the application's own answers (the list's folders)
 

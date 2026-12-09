@@ -557,248 +557,311 @@ class FolderReachTest(CoordinationBase):
         self.assertEqual([x["id"] for x in view_actors.coordinators_of(self.coordination, other)["over"]], [crew])
 
 
-class WatchTest(CoordinationBase):
+def _plain(v):
+    """`v` as the platform's answerText gives it: its nulls left out."""
+    if isinstance(v, dict):
+        return {k: _plain(x) for k, x in v.items() if x is not None}
+    if isinstance(v, list):
+        return [_plain(x) for x in v]
+    return v
+
+
+class AppWatches:
+    """(37.3c) What the galaxia app does of watches (apps/galaxia/agent_tools/keeper.py), against the agent layer's
+    AgentAPI as the platform asks it (the grants aside: the platform's to check): the watches kept here, looked at and
+    told by `watch_look` and `watch_tell` -- so what the agent layer looks at and tells is tested as the app uses it."""
+
+    def __init__(self, api):
+        self.api, self.kept, self.next = api, {}, 1
+
+    def when(self, watcher, ref, note=""):
+        found = self.api.actors_find(ref, shown=True, actor=watcher)
+        if found["id"] == watcher:
+            raise crew_reach.CoordinationError("that is you: your turn is over when you end it")
+        n, self.next = self.next, self.next + 1
+        self.kept[n] = {"id": n, "group": found.get("group") or "", "watcher": watcher, "target": found["id"],
+                        "note": (note or "").strip()[:crew_watches.NOTE_CHARS], "created": time.time(),
+                        "seen_running": found.get("status") in crew_watches.BUSY, "outcome": None, "done": False}
+        return {"watch": n, "target": found["shown"], "note": self.kept[n]["note"]}
+
+    def watches(self, watcher):
+        return {"watches": [{"watch": w["id"], "note": w["note"], "created": w["created"], "target": {"id": w["target"]}}
+                            for w in self.kept.values() if w["watcher"] == watcher and not w["done"]]}
+
+    def unwatch(self, watcher, n):
+        w = self.kept.get(int(n))
+        if w is None or w["watcher"] != watcher or w["done"]:
+            raise crew_reach.CoordinationError(f"you have no watch {n} waiting")
+        w.update(done=True, outcome="dropped")
+        return {"dropped": int(n)}
+
+    def check(self, now=None):
+        """One look: each open watch looked at, a due one told -> the numbers told (or ended by a move)."""
+        bare = lambda w: {k: x for k, x in w.items() if k != "done"}        # noqa: E731 - (as the app sends it)
+        open_ = [w for w in self.kept.values() if not w["done"]]
+        if not open_:
+            return []
+        told = []
+        for look in self.api.watch_look([bare(w) for w in open_], now=now)["looked"]:
+            w = self.kept[look["id"]]
+            w.update(group=look["group"], seen_running=bool(look["seen_running"]))
+            if not (look.get("tell") or look.get("moved")):
+                continue
+            got = self.api.watch_tell(bare(w), tell=look.get("tell"), moved=look.get("moved"),
+                                      told_in=look.get("told_in"))
+            if got.get("busy"):
+                w["outcome"] = f"{crew_watches.DUE}{look.get('tell')}: {got['busy']}"[:300]
+                continue
+            w.update(done=True, outcome="moved" if look.get("moved") else "told" if got.get("told") else
+                     f"not told: {got.get('failed')}")
+            told.append(w["id"])
+        return told
+
+
+class _FakePlatform:
+    """(37.3c) The platform as `galaxia actors` asks it (POST /api/apps/agent/call {actor, tool, args}): the run's token
+    checked by `run_of` (403 in its words, as the platform's routes), then the galaxia app's tool actors_<op> -- the
+    agent layer's call made as the agent (the app's actors.call_as: AgentAPI, the platform its caller), answered as the
+    tool answers (its JSON, nulls left out; a refusal the tool's error, in the agent layer's words); its watches the
+    app's own (AppWatches)."""
+
+    def __init__(self, api):
+        import http.server
+        import threading
+        from galaxia.agents.model.errors import AgentAPIError
+        from galaxia.agents.service import callers
+        from galaxia.utils import run_token as tokens
+        me = self
+        self.api, self.watching, self.asked = api, AppWatches(api), []
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *_a):
+                pass
+
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                said = (self.headers.get(tokens.HEADER) or "").split(" ", 1)
+                token = said[1] if len(said) == 2 and said[0].lower() == "bearer" else None
+                me.asked.append((self.path, body, token))
+                try:
+                    callers.run_of(body.get("actor") or "", token)
+                except AgentAPIError as exc:
+                    return self.answer(403, {"error": str(exc)})
+                op = str(body.get("tool") or "")[len("actors_"):]
+                args = dict(body.get("args") or {})
+                try:
+                    if op in ("when", "watches", "unwatch"):
+                        got = getattr(me.watching, op)(body["actor"], *args.values())
+                    else:
+                        got = getattr(me.api, f"actors_{op}")(**args, actor=body["actor"])
+                    text, error = json.dumps(_plain(got)), False
+                except (AgentAPIError, crew_reach.CoordinationError) as exc:
+                    text, error = str(exc), True
+                self.answer(200, {"content": [{"type": "text", "text": text}], "isError": error})
+
+            def answer(self, status, value):
+                raw = json.dumps(value).encode()
+                self.send_response(status)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def stop(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+class WatchBase(CoordinationBase):
     def setUp(self):
         super().setUp()
         self.coordinator = self.start_crew("g")["session_id"]
+        self.app = AppWatches(self.api)               # (37.3c: the galaxia app's, the agent layer's look and telling)
 
     def told(self):
         return [crew_senders.opened(m) for m in self.messages(self.coordinator)]
 
+
+class WatchTest(WatchBase):
+
     def test_the_watcher_is_told_once_the_actor_it_watches_ends_its_turn(self):
         self.status[self.b] = status_words.RUNNING
-        n = self.coordination.when(self.coordinator, self.b, "then tell A to rebase")["watch"]
-        self.assertEqual(self.coordination.check(), [])                                     # still at work
-        self.assertEqual([w["watch"] for w in self.coordination.watches(self.coordinator)["watches"]], [n])
+        n = self.app.when(self.coordinator, self.b, "then tell A to rebase")["watch"]
+        self.assertEqual(self.app.check(), [])                                     # still at work
+        self.assertEqual([w["watch"] for w in self.app.watches(self.coordinator)["watches"]], [n])
         self.status[self.b] = status_words.IDLE
-        self.assertEqual(self.coordination.check(), [n])
+        self.assertEqual(self.app.check(), [n])
         got = self.until(self.told)[0]
         self.assertEqual((got["from"], got["id"], got["name"], got["how"], got["watch"]),
                          ("update", self.b, "Write the docs", "its turn is over", n))
         self.assertIn("It said last: The docs are written.", got["text"])
         self.assertIn("Your note: then tell A to rebase", got["text"])
-        self.assertEqual(self.coordination.check(), [])                                     # once
-        self.assertEqual(self.coordination.watches(self.coordinator)["watches"], [])
+        self.assertEqual(self.app.check(), [])                                     # once
+        self.assertEqual(self.app.watches(self.coordinator)["watches"], [])
 
     def test_a_watch_whose_target_left_the_watcher_s_group_ends_and_says_only_that(self):
-        n = self.coordination.when(self.coordinator, self.b, "then tell A to rebase")["watch"]
+        n = self.app.when(self.coordinator, self.b, "then tell A to rebase")["watch"]
         with unittest.mock.patch.object(store_groups, 'now', return_value={self.b: "elsewhere", self.coordinator: "g"}):
-            self.assertEqual(self.coordination.check(), [n])
+            self.assertEqual(self.app.check(), [n])
         got = self.until(self.told)[0]
         self.assertEqual((got["from"], got["id"], got["how"], got["watch"]),
                          ("update", self.b, "it left your scope, so this watch has ended", n))
         self.assertEqual(got["text"], "")                                           # nothing of its work
-        self.assertEqual(self.coordination.watches(self.coordinator)["watches"], [])
+        self.assertEqual(self.app.watches(self.coordinator)["watches"], [])
 
     def test_a_watch_whose_target_and_watcher_moved_together_goes_with_them(self):
-        n = self.coordination.when(self.a, self.b)["watch"]
+        n = self.app.when(self.a, self.b)["watch"]
         with unittest.mock.patch.object(store_groups, 'now', return_value={self.a: "elsewhere", self.b: "elsewhere"}):
-            self.assertEqual(self.coordination.check(), [])
-        os.makedirs(os.path.dirname(store.path()), exist_ok=True)   # its own folder of the home
-        conn = sqlite3.connect(store.path())
-        try:
-            self.assertEqual(conn.execute("SELECT group_name, fired FROM watches WHERE id = ?", (n,)).fetchone(), ("elsewhere", 0))
-        finally:
-            conn.close()
+            self.assertEqual(self.app.check(), [])
+        self.assertEqual((self.app.kept[n]["group"], self.app.kept[n]["done"]), ("elsewhere", False))
 
     def test_an_actor_never_seen_at_work_is_over_after_the_grace(self):
-        n = self.coordination.when(self.coordinator, self.b)["watch"]
-        self.assertEqual(self.coordination.check(),
+        n = self.app.when(self.coordinator, self.b)["watch"]
+        self.assertEqual(self.app.check(),
                          [])                                     # a message may be on its way to it
-        self.assertEqual(self.coordination.check(time.time() + crew_watches.WATCH_GRACE + 1), [n])
+        self.assertEqual(self.app.check(time.time() + crew_watches.WATCH_GRACE + 1), [n])
 
     def test_an_actor_waiting_on_the_user_or_on_its_background_work_is_not_done(self):
-        n = self.coordination.when(self.coordinator, self.b)["watch"]
+        n = self.app.when(self.coordinator, self.b)["watch"]
         later = time.time() + crew_watches.WATCH_GRACE + 1
         for status in (status_words.ASKING, status_words.BACKGROUND):                               # its turn waits; or will be woken
             self.status[self.b] = status
-            self.assertEqual(self.coordination.check(later), [])
+            self.assertEqual(self.app.check(later), [])
         self.status[self.b] = status_words.ERROR
-        self.assertEqual(self.coordination.check(),
+        self.assertEqual(self.app.check(),
                          [n])                                    # seen at work: no grace needed
         self.assertEqual(self.until(self.told)[0]["how"], "its turn stopped on an error")
 
     def test_a_watcher_whose_box_cannot_take_it_is_told_later_of_the_end_it_missed(self):
         self.status[self.b] = status_words.RUNNING
-        n = self.coordination.when(self.coordinator, self.b)["watch"]
-        self.coordination.check()
+        n = self.app.when(self.coordinator, self.b)["watch"]
+        self.app.check()
         self.status[self.b] = status_words.IDLE
         busy = sessions.NotAtBox("a dialog has the keys", Box.AWAY)       # its terminal shows a dialog: nothing typed
         with unittest.mock.patch.object(self.s, "send", side_effect=busy):
-            self.assertEqual(self.coordination.check(), [])
-        self.assertEqual([w["watch"] for w in self.coordination.watches(self.coordinator)["watches"]],
+            self.assertEqual(self.app.check(), [])
+        self.assertEqual([w["watch"] for w in self.app.watches(self.coordinator)["watches"]],
                          [n])   # still to tell
         self.status[self.b] = status_words.RUNNING                                    # at work again meanwhile
-        self.assertEqual(self.coordination.check(),
+        self.assertEqual(self.app.check(),
                          [n])                              # the end it missed, told all the same
         got = self.until(self.told)[0]
         self.assertEqual((got["watch"], got["how"]), (n, "its turn is over"))
-        self.assertEqual(self.coordination.check(), [])                               # once
+        self.assertEqual(self.app.check(), [])                               # once
 
     def test_a_watch_is_dropped_by_its_watcher_alone(self):
-        n = self.coordination.when(self.coordinator, self.b)["watch"]
+        n = self.app.when(self.coordinator, self.b)["watch"]
         with self.assertRaisesRegex(crew_reach.CoordinationError, f"no watch {n}"):
-            self.coordination.unwatch(self.a, n)
-        self.assertEqual(self.coordination.unwatch(self.coordinator, n), {"dropped": n})
-        self.assertEqual(self.coordination.check(time.time() + 60), [])
+            self.app.unwatch(self.a, n)
+        self.assertEqual(self.app.unwatch(self.coordinator, n), {"dropped": n})
+        self.assertEqual(self.app.check(time.time() + 60), [])
         with self.assertRaisesRegex(crew_reach.CoordinationError, "that is you"):
-            self.coordination.when(self.b, self.b)
+            self.app.when(self.b, self.b)
 
 
-class WatchLookTest(WatchTest):
-    """(37.3a) The galaxia app's watches, through AgentAPI 10.31: a look at each (`watch_look`) and its telling
-    (`watch_tell`) -- what its watcher is told word for word what the agent service's own look tells it of the same
-    watch in the same state; a busy box said, nothing typed, the end it missed told at a later look; a closed watcher as
-    today; the handover of the table's waiting watches, notes word for word, numbers going on after the highest."""
+class WatchLookTest(WatchBase):
+    """(37.3a, 37.3c) The galaxia app's watches through AgentAPI: a look at each (`watch_look`) and its telling
+    (`watch_tell`) -- what its watcher is told word for word; a busy box said, nothing typed, the end it missed told at
+    a later look; a closed watcher opened again by the news, as any message to a closed actor opens it."""
 
-    def app_tells(self, n):
-        """The watch `n` of the table, as the app keeps it, looked at and told through AgentAPI -> the look, told."""
-        [w] = [crew_watches.watch_dict(x) for x in crew_watches.waiting_watches() if x.id == n]   # (not handed out)
-        [look] = self.api.watch_look([w])["looked"]
-        if not (look.get("tell") or look.get("moved")):
-            return look, None
-        return look, self.api.watch_tell(w, tell=look.get("tell"), moved=look.get("moved"), told_in=look.get("told_in"))
-
-    def last_two(self, sid):
-        got = self.until(lambda: len(self.messages(sid)) >= 2 and self.messages(sid))
-        return got[-2], got[-1]
-
-    def test_told_word_for_word_as_the_agent_service_tells_its_own(self):
+    def test_told_word_for_word_with_its_note_and_its_sender(self):
         self.status[self.b] = status_words.RUNNING
         note = "then tell A to rebase\n  -- and say the PR's number"
-        n = self.coordination.when(self.coordinator, self.b, note)["watch"]
-        look, _ = self.app_tells(n)
-        self.assertEqual((look.get("tell"), look["seen_running"]), (None, True))           # at work: nothing yet
+        n = self.app.when(self.coordinator, self.b, note)["watch"]
+        self.assertEqual(self.app.check(), [])                                             # at work: nothing yet
         self.status[self.b] = status_words.IDLE
-        look, told = self.app_tells(n)
-        self.assertEqual((look["tell"], told), (status_words.IDLE, {"told": True}))
-        self.assertEqual(self.coordination.check(), [n])                                  # the agent service's own
-        app, own = self.last_two(self.coordinator)
-        self.assertEqual(app, own)                                                        # word for word
-        self.assertIn("Your note: then tell A to rebase\n  -- and say the PR's number", app)
-        self.assertEqual(self.delivered[-2][1:], self.delivered[-1][1:])                  # and its sender alike
-
-    def test_an_error_and_a_move_are_told_word_for_word_too(self):
-        self.status[self.b] = status_words.RUNNING
-        n = self.coordination.when(self.coordinator, self.b)["watch"]
-        self.status[self.b] = status_words.ERROR
-        self.app_tells(n)
-        self.assertEqual(self.coordination.check(), [n])
-        app, own = self.last_two(self.coordinator)
-        self.assertEqual(app, own)
-        self.assertEqual(crew_senders.opened(app)["how"], "its turn stopped on an error")
-        m = self.coordination.when(self.coordinator, self.b)["watch"]
-        with unittest.mock.patch.object(store_groups, "now", return_value={self.b: "elsewhere", self.coordinator: "g"}):
-            look, told = self.app_tells(m)
-            self.assertEqual((look["moved"], look["told_in"], told),
-                             ("it left your scope, so this watch has ended", "g", {"told": True}))
-            self.assertEqual(self.coordination.check(), [m])
-        app, own = self.last_two(self.coordinator)
-        self.assertEqual(app, own)
+        self.assertEqual(self.app.check(), [n])
+        got = self.until(self.told)[0]
+        self.assertEqual((got["from"], got["watch"], got["how"]), ("update", n, "its turn is over"))
+        self.assertIn("Your note: then tell A to rebase\n  -- and say the PR's number", got["text"])
+        self.assertEqual(self.delivered[-1][2]["from"], "update")                          # its sender kept beside it
 
     def test_a_busy_box_is_said_nothing_typed_and_the_end_it_missed_told_at_a_later_look(self):
         self.status[self.b] = status_words.RUNNING
-        n = self.coordination.when(self.coordinator, self.b)["watch"]
-        [w] = self.api.watches_handover()["watches"]
-        w["seen_running"] = self.api.watch_look([w])["looked"][0]["seen_running"]
+        n = self.app.when(self.coordinator, self.b)["watch"]
+        self.app.check()
         self.status[self.b] = status_words.IDLE
-        [look] = self.api.watch_look([w])["looked"]
         busy = sessions.NotAtBox("a dialog has the keys", Box.AWAY)
         before = len(self.messages(self.coordinator))
         with unittest.mock.patch.object(self.s, "send", side_effect=busy):
-            told = self.api.watch_tell(w, tell=look["tell"])
-        self.assertEqual(told["told"], False)
-        self.assertIn("not delivered", told["busy"])
+            self.assertEqual(self.app.check(), [])
+        self.assertIn("not delivered", self.app.kept[n]["outcome"])
         self.assertEqual(len(self.messages(self.coordinator)), before)                     # nothing typed
-        w["outcome"] = f"{crew_watches.DUE}{look['tell']}: {told['busy']}"[:300]          # as the app keeps it
         self.status[self.b] = status_words.RUNNING                                         # at work again meanwhile
-        [later] = self.api.watch_look([w])["looked"]
-        self.assertEqual(later["tell"], status_words.IDLE)                                 # the end it missed
-        self.assertEqual(self.api.watch_tell(w, tell=later["tell"]), {"told": True})
+        self.assertEqual(self.app.check(), [n])                                            # the end it missed
         self.assertEqual(crew_senders.opened(self.until(lambda: self.messages(self.coordinator))[-1])["how"],
                          "its turn is over")
-        self.assertEqual(n, w["id"])
 
-    def test_a_closed_watcher_is_told_as_today(self):
-        """A watcher closed (not discarded) when its watch's news comes: today the message opens it again, as any
-        message to a closed actor does, and it is told; the app's telling does the same, word for word."""
+    def test_a_closed_watcher_is_opened_again_by_the_news_and_told(self):
+        """A watcher closed (not discarded) when its watch's news comes: the message opens it again, as any message
+        to a closed actor does, and it is told."""
         self.status[self.b] = status_words.RUNNING
-        first = self.coordination.when(self.coordinator, self.b)["watch"]
-        n = self.coordination.when(self.coordinator, self.b)["watch"]
+        first = self.app.when(self.coordinator, self.b)["watch"]
         self.status[self.b] = status_words.IDLE
-        self.assertEqual(self.app_tells(first)[1], {"told": True})
+        self.assertEqual(self.app.check(), [first])
         self.until(lambda: self.messages(self.coordinator))                                # it runs: told once
+        self.status[self.b] = status_words.RUNNING
+        n = self.app.when(self.coordinator, self.b)["watch"]
         self.s.stop(self.coordinator)                                                      # closed, kept
-        _, told = self.app_tells(n)
-        self.assertEqual(told, {"told": True})                                             # opened again, told
-        self.until(lambda: len(self.messages(self.coordinator)) >= 2)
-        self.s.stop(self.coordinator)
-        self.assertIn(n, self.coordination.check())                                        # the agent service's own
-        of_n = self.until(lambda: [x for x in self.messages(self.coordinator) if f"watch {n})" in x][1:] and
-                          [x for x in self.messages(self.coordinator) if f"watch {n})" in x])
-        self.assertEqual(len(of_n), 2)
-        self.assertEqual(of_n[0], of_n[1])                                                 # the app's, its own
-
-    def test_the_handover_gives_the_waiting_watches_word_for_word_and_where_numbers_go_on(self):
-        n1 = self.coordination.when(self.coordinator, self.b, "  a note,\n kept as written  ")["watch"]
-        n2 = self.coordination.when(self.a, self.b)["watch"]
-        self.coordination.unwatch(self.a, n2)                                              # dropped: not handed
-        got = self.api.watches_handover()
-        self.assertEqual([(w["id"], w["watcher"], w["target"], w["note"]) for w in got["watches"]],
-                         [(n1, self.coordinator, self.b, "a note,\n kept as written")])  # as `when` kept it
-        self.assertEqual(got["next"], n2 + 1)                                              # after the highest ever
-        self.assertEqual(self.api.watches_handed([n1, n2]), {"handed": [n1]})
-        self.status[self.b] = status_words.ERROR
-        self.assertEqual(self.coordination.check(), [])                                    # no longer looked at here
-        self.assertEqual(self.api.watches_handover()["watches"], [])
-        self.assertEqual(self.api.watches_handover()["next"], n2 + 1)
-
-
-class HandingTest(WatchTest):
-    """(37.3b) The watches handed out to the galaxia app: one owner at every moment -- a watch handed out is not looked
-    at here until the app keeps it (then never) or HANDING_BOUND passes (then here again: a dead app loses nothing);
-    one whose target ends during the handover told once, by one side; its outcome before (a DUE's) kept."""
-
-    def test_a_watch_handed_out_is_the_app_s_alone_and_told_once(self):
-        self.status[self.b] = status_words.RUNNING
-        n = self.coordination.when(self.coordinator, self.b, "then merge")["watch"]
-        [w] = self.api.watches_handover()["watches"]
-        self.assertEqual((w["id"], w["note"], w["outcome"]), (n, "then merge", None))
-        self.status[self.b] = status_words.IDLE                                # its target ends during the handover
-        self.assertEqual(self.coordination.check(), [])                       # not looked at here: handed out
-        [look] = self.api.watch_look([w])["looked"]
-        self.assertEqual(self.api.watch_tell(w, tell=look["tell"]), {"told": True})   # the app's telling
-        self.assertEqual(self.api.watches_handed([n]), {"handed": [n]})
-        self.assertEqual(self.coordination.check(time.time() + 3600), [])     # never again here
-        self.assertEqual(len(self.until(lambda: [m for m in self.messages(self.coordinator) if f"watch {n})" in m])), 1)
-        time.sleep(0.3)
-        self.assertEqual(len([m for m in self.messages(self.coordinator) if f"watch {n})" in m]), 1)   # once
-
-    def test_find_shows_the_target_as_when_and_watches_show_it(self):
-        """(10.32) actors_find's `shown`: the galaxia app's when and watches answer it, word for word as these did."""
-        plain = lambda v: {k: x for k, x in v.items() if k != "last"}                 # noqa: E731 - (its clock's)
-        got = plain(self.api.actors_find(self.b, shown=True, actor=self.coordinator)["shown"])
-        self.assertEqual(got, plain(self.api.actors_when(self.b, actor=self.coordinator)["target"]))
-        self.assertEqual(got, plain(self.api.actors_watches(actor=self.coordinator)["watches"][0]["target"]))
-
-    def test_a_hand_out_not_kept_is_ours_again_after_the_bound(self):
-        self.status[self.b] = status_words.RUNNING
-        n = self.coordination.when(self.coordinator, self.b)["watch"]
-        self.api.watches_handover()
         self.status[self.b] = status_words.IDLE
-        self.assertEqual(self.coordination.check(), [])                       # held by the hand-out
-        later = time.time() + crew_watches.HANDING_BOUND + 1
-        self.assertEqual(self.coordination.check(later), [n])                 # the app never kept it: told here
-        self.assertEqual(self.api.watches_handover()["watches"], [])           # told: nothing to hand out
+        self.assertEqual(self.app.check(), [n])                                            # opened again, told
+        self.until(lambda: [x for x in self.messages(self.coordinator) if f"watch {n})" in x])
 
-    def test_a_watch_handed_out_again_keeps_its_own_outcome(self):
-        self.status[self.b] = status_words.RUNNING
-        n = self.coordination.when(self.coordinator, self.b)["watch"]
+
+class HandingTest(WatchBase):
+    """(37.3b, 37.3c) The watches of a home from before 37.3b, in the agent layer's table, handed over to the galaxia
+    app: each once, word for word, its number kept; one handed out and not kept handed out again; the table dropped
+    once nothing waits in it (the last kept), never made again, a second start not failing on it."""
+
+    def made(self, watcher, target, note="", seen_running=False):
+        return crew_watches.add_watch("g", watcher, target, note, seen_running=seen_running)   # as one was kept then
+
+    def test_each_is_handed_over_once_word_for_word_and_told_once_by_the_app(self):
+        n1 = self.made(self.coordinator, self.b, "  a note,\n kept as written  ".strip(), seen_running=True)
+        got = self.api.watches_handover()
+        [w] = got["watches"]
+        self.assertEqual((w["id"], w["watcher"], w["target"], w["note"], w["seen_running"]),
+                         (n1, self.coordinator, self.b, "a note,\n kept as written", True))
+        self.assertEqual(got["next"], n1 + 1)                                              # where numbers go on
+        self.status[self.b] = status_words.IDLE                                            # its target ends meanwhile
+        self.app.kept[n1] = {**w, "done": False}                                           # the app keeps it
+        self.assertEqual(self.api.watches_handed([n1]), {"handed": [n1]})
+        self.assertEqual(self.app.check(), [n1])
+        self.assertEqual(self.app.check(), [])                                             # once
+        self.assertEqual(self.api.watches_handover()["watches"], [])                       # (handed: never again)
+        self.assertEqual(len(self.until(lambda: [m for m in self.messages(self.coordinator) if f"watch {n1})" in m])), 1)
+
+    def test_one_handed_out_and_not_kept_is_handed_out_again_its_outcome_kept(self):
+        n = self.made(self.coordinator, self.b)
         crew_watches.mark_watch(n, outcome=f"{crew_watches.DUE}idle: a dialog")
         [first] = self.api.watches_handover()["watches"]
-        [again] = self.api.watches_handover()["watches"]                       # handed out again, not yet kept
+        [again] = self.api.watches_handover()["watches"]                                   # not yet kept: again
         self.assertEqual((first["outcome"], again["outcome"]), (f"{crew_watches.DUE}idle: a dialog",) * 2)
         self.assertEqual(self.api.watch_look([again])["looked"][0]["tell"], status_words.IDLE)   # as it was then
+
+    def test_the_table_is_dropped_once_nothing_waits_in_it_and_never_made_again(self):
+        n1, n2 = self.made(self.coordinator, self.b), self.made(self.a, self.b)
+        self.api.watches_handover()
+        self.assertEqual(self.api.watches_handed([n1]), {"handed": [n1]})
+        self.assertTrue(crew_watches._there())                                             # n2 waits: kept
+        self.assertFalse(crew_watches.drop_if_done())
+        self.assertEqual(self.api.watches_handed([n2]), {"handed": [n2]})
+        self.assertFalse(crew_watches._there())                                            # the last kept: dropped
+        self.assertFalse(crew_watches.drop_if_done())                                      # a second start: nothing
+        self.assertEqual(self.api.watches_handover(), {"watches": [], "next": 1})
+        self.assertEqual(self.api.watches_handed([n1]), {"handed": []})
+        self.assertFalse(crew_watches._there())                                            # never made again
+
+    def test_find_shows_the_target_as_the_list_shows_it(self):
+        """(10.32) actors_find's `shown`: what the galaxia app's when and watches answer."""
+        shown = self.api.actors_find(self.b, shown=True, actor=self.coordinator)["shown"]
+        listed = next(a for a in self.api.actors_list(all=True, actor=self.coordinator)["actors"] if a["id"] == self.b)
+        for k in ("id", "channel", "link", "name", "status", "harness", "cwd"):
+            self.assertEqual(shown.get(k), listed.get(k), k)
 
 
 class WaitTest(CoordinationBase):
@@ -1189,18 +1252,17 @@ class SubagentCloseTest(CoordinationBase):
 
 
 class CommandTest(CoordinationBase):
-    """`galaxia actors` through the agent service, as an actor's shell runs it: the test's agent layer served where
-    agents' `galaxia actors` reach the home's agent service. (No platform answers: what the command asks of one -- the
-    list's folders -- is its own tests' and the platform's.)"""
+    """`galaxia actors`, as an actor's shell runs it: (37.3c) every op asked of the galaxia app's tools through the
+    platform -- here a stand-in for it (_FakePlatform: the run's token checked by `run_of`, the agent layer's call made
+    as the agent), the test's agent layer behind it. (The list's folders: the command's own tests' and the platform's.)"""
 
     def setUp(self):
         super().setUp()
-        self.url = "http://127.0.0.1:1"                                # (no platform)
-        from galaxia.agents.service import process as agent_service
-        self.here = agent_service.serve_here(self.api, home.agents_socket(home.HOME))
+        self.platform = _FakePlatform(self.api)
+        self.url = self.platform.url
 
     def tearDown(self):
-        self.here.stop(0.2)
+        self.platform.stop()
         super().tearDown()
 
     def run_cli(self, *args, env=None):
@@ -1306,28 +1368,26 @@ class CommandTest(CoordinationBase):
         self.assertEqual(err.strip(), "galaxia actors: no actor nobody in the group")
         code, _, err = self.run_cli("list", env={"CLAUDE_CODE_SESSION_ID": ""})
         self.assertIn("which actor asks?", err)
-        code, _, err = self.run_cli("folders", env={"GALAXIA_PLATFORM": "http://127.0.0.1:1"})   # (the platform's)
-        self.assertIn("no platform answers at http://127.0.0.1:1", err)
-        code, out, err = self.run_cli("list", env={"GALAXIA_PLATFORM": "http://127.0.0.1:1"})    # (the agent service's:
-        self.assertEqual((code, err), (0, ""))                                                     # no platform asked)
-        self.assertIn(f'{self.a} "Fix the editor" (you)', out)
-        self.here.stop(0.2)                                                      # no agent service answering, at once
-        with unittest.mock.patch.object(cli, "CONNECT_WAIT", 0.2):
-            code, _, err = self.run_cli("list")
-        self.assertEqual(code, 1)
-        self.assertIn("galaxia actors: no agent service answers for this home", err)
+        for op in ("folders", "list"):                                      # (37.3c: every op the platform's)
+            code, _, err = self.run_cli(op, env={"GALAXIA_PLATFORM": "http://127.0.0.1:1"})
+            self.assertEqual(code, 1)
+            self.assertIn("no platform answers at http://127.0.0.1:1", err)
 
-    def test_an_agent_service_of_another_version_is_said_in_its_words(self):
-        """An agent service of another AgentAPI refuses the command's hello: said, in rpc's words (the platform of
-        before asked in its place for one of AgentAPI 8, until step 22.5b's full restart)."""
-        from galaxia.utils import rpc
-        for version in ("8.0", "11.0"):
-            other = rpc.Mismatch(f"the server serves agent_api {version}, its client speaks 10.0",
-                                 {"server": {"version": version}})
-            with unittest.mock.patch.object(rpc, "Client", side_effect=other):
-                code, out, err = self.run_cli("list")
-            self.assertEqual((code, out, err.strip()),
-                             (1, "", f"galaxia actors: the server serves agent_api {version}, its client speaks 10.0"))
+    def test_no_op_opens_the_agent_service_s_socket(self):
+        """(37.3c) AgentAPI 11.0 answers the platform alone: the command asks only the platform, whatever the op."""
+        import socket
+        real = socket.socket
+
+        def only_tcp(family=socket.AF_INET, *a, **kw):
+            if family == socket.AF_UNIX:
+                raise AssertionError("galaxia actors opened a unix socket")
+            return real(family, *a, **kw)
+        with unittest.mock.patch.object(socket, "socket", side_effect=only_tcp):
+            for args in (("list",), ("show", self.b[:8]), ("send", self.b[:8], "hi"), ("coordinators",)):
+                code, _, err = self.run_cli(*args)
+                self.assertEqual((code, err), (0, ""), args)
+        self.assertEqual({b["tool"] for _, b, _ in self.platform.asked},
+                         {"actors_list", "actors_show", "actors_send", "actors_coordinators"})
 
     def test_a_sandbox_that_blocks_the_platform_is_named_with_the_way_around_it(self):
         import errno
@@ -1339,14 +1399,9 @@ class CommandTest(CoordinationBase):
         self.assertEqual(code, 1)
         self.assertIn("a sandbox keeps this command from reaching the platform", err)
         self.assertIn('sandbox_permissions "require_escalated"', err)
-        kept_out = PermissionError(errno.EPERM, "Operation not permitted")
-        started = time.monotonic()
-        with unittest.mock.patch.object(socket.socket, "connect", side_effect=kept_out):
-            code, _, err = self.run_cli("list")                        # the agent service's: on the home's socket
-        self.assertEqual(code, 1)
-        self.assertIn("a sandbox keeps this command from reaching the agent service", err)
-        self.assertIn('sandbox_permissions "require_escalated"', err)
-        self.assertLess(time.monotonic() - started, cli.CONNECT_WAIT)   # said at once: no waiting for a restart
+        with unittest.mock.patch.object(cli.urllib.request, "urlopen", side_effect=refused):
+            code, _, err = self.run_cli("list")                        # (37.3c: the platform's too)
+        self.assertIn("a sandbox keeps this command from reaching the platform", err)
 
     def test_the_agent_the_command_runs_in_is_the_platform_s_else_its_harness_s(self):
         """GALAXIA_AGENT first: the id every part of Galaxia knows the agent by. A codex thread's id is not the agent's

@@ -90,7 +90,7 @@ COMMAND = "galaxia"
 #: Never galaxia_exec, whose program may run any command on the agent's machine: its harness's own check reviews each
 #: program, in its permission mode, as it would a command of its own -- Claude Code's auto-mode classifier or its
 #: prompt, Codex's reviewer or its approvals (DESIGN.md, "Step 33": the user's, 2026-12-07).
-UNASKED = (*declared.AGENT_CALLS, message_types.SAY)
+UNASKED = (*declared.AGENT_TOOLS, message_types.SAY)
 #: The context code's command line (`home_command`): ag's home, on this Python, with no working directory on its path.
 HOME = ("-P", "-m", "galaxia.agents.context.home")
 _OWN: Dict[str, Optional[Dict[str, str]]] = {}      # this Python -> its own ag (`own_ag`), asked once

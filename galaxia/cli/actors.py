@@ -1,7 +1,7 @@
-"""`galaxia actors`: the other actors of this session's group, and the coordinator agents over them -- asked of the
-agent service that runs them (the home's: GALAXIA_HOME's, else ~/.galaxia), as this actor (DESIGN.md, "One API, two
-kinds of caller"); what the platform's list keeps -- its folders, the actors saved -- asked of the galaxia app's tools
-(actors_<op>: DESIGN.md, step 37.2) through the platform (GALAXIA_PLATFORM's), as `galaxia apps call` calls them.
+"""`galaxia actors`: the other actors of this session's group, and the coordinator agents over them -- each asked of
+the galaxia app's tools (actors_<op>: DESIGN.md, "Step 37") through the platform (GALAXIA_PLATFORM's), as this actor,
+as `galaxia apps call` calls them and the agent's own tools do: the app makes the agent layer's calls as it (37.3c:
+AgentAPI 11.0 answers the platform alone), and keeps its watches and the list's folders itself.
 
     galaxia actors [--all]                   the actors of the group that are not closed (--all: every one): each one's
                                         id, name, status, harness, directory, what it was last asked and its recap; and
@@ -68,12 +68,12 @@ over this one. Who asks is the
 agent the command's session was started as (GALAXIA_AGENT, which the platform sets in every session it starts: the id
 every part of Galaxia knows the agent by), else that session as its harness says (CLAUDE_CODE_SESSION_ID,
 CODEX_THREAD_ID: a harness the platform did not start -- a codex thread's id is not the agent's), else `--as <id>`: the
-agent service answers it as that agent (its hello's
-`agent:<id>`), and only with the agents it reaches -- where the run it asks from carries that agent's run token
-(GALAXIA_RUN_TOKEN, which the agent service gives each run it launches: its hello's `token`, and a bearer header on the
-platform's ops; step 32.2b), else not as one whose run was given one. Its socket is the home's (run/galaxia.sock: core's home.py
-`agents_socket`). The platform is GALAXIA_PLATFORM's (which it sets too), else the platform serving the home
-names itself there (<home>/platform.json: galaxia/agents/context/platform.py). `--json` prints its answer as JSON."""
+platform answers it as that agent, and only with the agents it reaches -- where the run it asks from carries that
+agent's run token (GALAXIA_RUN_TOKEN, which the agent service gives each run it launches: a bearer header on the
+platform's routes; step 32.2b), else not as one whose run was given one. The platform is GALAXIA_PLATFORM's (which it
+sets too), else the platform serving the home names itself there (<home>/platform.json:
+galaxia/agents/context/platform.py). `--json` prints its answer as JSON, as the tool answers it: a field that is null
+left out (37.3c)."""
 
 import argparse
 import errno
@@ -94,13 +94,12 @@ PLATFORM_VAR = "GALAXIA_PLATFORM"
 RUN_TOKEN_VAR = "GALAXIA_RUN_TOKEN"       # its run's token (galaxia/utils/run_token.py's VAR): what shows who asks
 NO_PLATFORM = "no platform serves this home ({home}: none named in its platform.json)"
 TIMEOUT = 120               # a message may open the actor's terminal first
-#: Asked of the galaxia app's tools actors_<op>: the list's own -- what it keeps (its folders, the actors saved) -- and
-#: (37.3b) the watches, which the app keeps; every other op the agent layer's, asked of the agent service (as the app
-#: makes them for an agent: the same rules, the same answer)
-PLATFORM_OPS = ("save", "unsave", "folders", "folder", "move", "alone", "when", "watches", "unwatch")
-CONNECT_WAIT = 5.0          # how long the agent service's socket is tried (one restarting: it answers again in seconds)
+#: Every op, asked of the galaxia app's tool actors_<op> (37.3c: none of the agent service itself)
+PLATFORM_OPS = ("list", "coordinators", "show", "who", "send", "new", "apps", "when", "watches", "unwatch", "wait",
+                "close", "save", "unsave", "folders", "folder", "move", "alone")
 WAIT_SECONDS = 600          # how long `wait` waits at most, by default
 WAIT_MORE = 60              # how much longer than that its call waits for the answer
+NOTE = "said"               # what a tool's answer says after its JSON (a wait cut short as Galaxia restarted), kept
 #: A connection refused by the sandbox the command runs in, not by the platform -- macOS's seatbelt and Linux's seccomp,
 #: as Codex runs its commands: no network, even to this machine.
 SANDBOXED = (errno.EPERM, errno.EACCES)
@@ -134,16 +133,16 @@ def platform_url(env=None) -> Optional[str]:
         return None
 
 
-def ask(url: str, op: str, body: dict, api: str = "actors") -> dict:
+def ask(url: str, op: str, body: dict, api: str = "actors", timeout: float = TIMEOUT) -> dict:
     """The platform's answer to `op` (of /api/<api>/: `galaxia actors`'s, or `galaxia apps`'s), its run's token (`run_token`)
-    carried as a bearer header; ActorsError with its error's text."""
+    carried as a bearer header, waited for `timeout` seconds at most; ActorsError with its error's text."""
     from galaxia.utils import run_token as tokens
     token = run_token()
     req = urllib.request.Request(f"{url}/api/{api}/{op}", data=json.dumps(body).encode("utf-8"), method="POST",
                                  headers={"Content-Type": "application/json",
                                           **({tokens.HEADER: tokens.bearer(token)} if token else {})})
     try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.loads(r.read() or b"{}")
     except urllib.error.HTTPError as exc:
         try:
@@ -160,91 +159,29 @@ def ask(url: str, op: str, body: dict, api: str = "actors") -> dict:
                           f"through the platform that runs them") from None
 
 
-def _sandboxed(path: str) -> bool:
-    """Whether the socket `path` is kept from this process by the sandbox it runs in (SANDBOXED), not by no one
-    listening."""
-    import socket
-    sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    try:
-        sock.connect(path)
-    except OSError as exc:
-        return exc.errno in SANDBOXED
-    finally:
-        sock.close()
-    return False
-
-
-def agent_layer(home: str, me: str, op: str, opts: argparse.Namespace, flagged: Optional[str]) -> dict:
-    """The agent service's answer to `op` (every op but PLATFORM_OPS), asked as the actor `me` -- AgentAPI's call of
-    that op (galaxia/agents/protocols/agent_api.py's Client). ActorsError in the words of its refusal."""
-    from galaxia.core import home as homes
-    from galaxia.agents.protocols import agent_api
-    from galaxia.utils import rpc
-    path = homes.agents_reached(home)           # (32.3c2: on a client, its server's, carried over the link)
-
-    token = run_token()                          # its run's: the agent service answers it as `me` by it (step 32.2b)
-
-    def connected(wait: float) -> "rpc.Client":
-        return rpc.Client(path, interface=agent_api.INTERFACE, version=agent_api.VERSION, caller=f"agent:{me}",
-                          hello={"token": token} if token else None, timeout=TIMEOUT, connect_wait=wait,
-                          reconnect=False, name="galaxia-actors")
-    try:
-        try:
-            link = connected(0.0)
-        except rpc.Lost:                         # none answers: a sandbox's (said at once), or one restarting (waited for)
-            if _sandboxed(path):
-                raise
-            link = connected(CONNECT_WAIT)
-    except rpc.Mismatch as exc:
-        raise ActorsError(exc.message) from None
-    except rpc.Refused as exc:                   # its hello refused: said as the agent service says why (not "none
-        raise ActorsError(exc.message) from None  # answers") -- a run token that does not show it is who it says
-    except rpc.Error as exc:
-        if _sandboxed(path):
-            raise ActorsError(f"a sandbox keeps this command from reaching the agent service at {path} ({exc.message}):"
-                              " run the same command again outside the sandbox -- in Codex, with sandbox_permissions "
-                              '"require_escalated" -- as it only talks to the agent service on this machine') from None
-        raise ActorsError(f"no agent service answers for this home ({home}: {exc.message}): actors reach one another "
-                          f"through the agent service that runs them") from None
-    client = agent_api.Client(link)
-    try:
-        if op == "list":
-            return dict(client.actors_list(all=bool(opts.all)))
-        if op == "coordinators":
-            return dict(client.actors_coordinators())
-        if op == "show":
-            return dict(client.actors_show(opts.actor))
-        if op == "who":
-            return dict(client.actors_who(os.path.abspath(os.path.expanduser(opts.file))))
-        if op == "send":
-            return dict(client.actors_send(opts.actor, _words(opts.message), with_actors=list(opts.with_)))
-        if op == "new":
-            if opts.app and flagged and opts.app != flagged:
-                raise ActorsError(f"an actor is one app's at most: --{flagged} or --app {opts.app}, not both")
-            given = {k: getattr(opts, k) for k in ("like", "cwd", "harness", "model", "name", "group")
-                     if getattr(opts, k)}
-            if given.get("cwd"):
-                given["cwd"] = os.path.abspath(os.path.expanduser(given["cwd"]))
-            return dict(client.actors_new(_words(opts.message), place=opts.folder or None,
-                                          app=opts.app or flagged or None, subagent=bool(opts.subagent),
-                                          stay=bool(opts.subagent and opts.stay), **given))
-        if op == "wait":                          # (its call waits as long as the wait, and then some)
-            return dict(client.actors_wait(list(opts.actors), seconds=opts.timeout,
-                                           timeout=max(opts.timeout, 0) + WAIT_MORE))
-        if op == "close":
-            return dict(client.actors_close(opts.actor))
-        if op == "apps":
-            return dict(client.actors_apps())
-        raise ActorsError(f"no `galaxia actors {op}`")
-    except rpc.Error as exc:
-        raise ActorsError(exc.message) from None
-    finally:
-        link.close()
-
-
 def _body(op: str, me: str, opts: argparse.Namespace, flagged: Optional[str]) -> dict:
-    """`op`'s arguments: {actor, ...} -- the list's folders' ops (PLATFORM_OPS), the galaxia app's tools actors_<op>."""
+    """`op`'s arguments: {actor, ...} -- as the galaxia app's tool actors_<op> takes them."""
     body: dict = {"actor": me}
+    if op == "list" and opts.all:
+        body["all"] = True
+    if op in ("show", "close") and getattr(opts, "actor", None):
+        body["ref"] = opts.actor
+    if op == "who":
+        body["path"] = os.path.abspath(os.path.expanduser(opts.file))
+    if op == "send":
+        body.update({"ref": opts.actor, "text": _words(opts.message), "with_actors": list(opts.with_)})
+    if op == "new":
+        if opts.app and flagged and opts.app != flagged:
+            raise ActorsError(f"an actor is one app's at most: --{flagged} or --app {opts.app}, not both")
+        given = {k: getattr(opts, k) for k in ("like", "cwd", "harness", "model", "name", "group") if getattr(opts, k)}
+        if given.get("cwd"):
+            given["cwd"] = os.path.abspath(os.path.expanduser(given["cwd"]))
+        body.update({"text": _words(opts.message), **given, **({"place": opts.folder} if opts.folder else {}),
+                     **({"app": opts.app or flagged} if (opts.app or flagged) else {}),
+                     **({"subagent": True} if opts.subagent else {}),
+                     **({"stay": True} if opts.subagent and opts.stay else {})})
+    if op == "wait":
+        body.update({"refs": list(opts.actors), "seconds": opts.timeout})
     if op in ("save", "unsave", "alone"):
         body["ref"] = opts.actor
     if op == "save":
@@ -275,15 +212,19 @@ def _platform(op: str, me: str, opts: argparse.Namespace, flagged: Optional[str]
                           "platform that runs them")
     body = _body(op, me, opts, flagged)
     body.pop("actor", None)
-    got = ask(url, "agent/call", {"actor": me, "tool": f"actors_{op}", "args": body}, api="apps")
+    waits = max(float(opts.timeout), 0) + WAIT_MORE if op == "wait" else TIMEOUT   # (its call: the wait, and more)
+    got = ask(url, "agent/call", {"actor": me, "tool": f"actors_{op}", "args": body}, api="apps", timeout=waits)
     said = "".join(str(c.get("text") or "") for c in got.get("content") or [] if isinstance(c, dict))
     if got.get("isError"):
         raise ActorsError(said or f"actors_{op}: the platform answered nothing")
     try:
-        answer = json.loads(said)
+        answer, end = json.JSONDecoder().raw_decode(said.strip())
     except ValueError:
         raise ActorsError(f"actors_{op}: not the JSON it answers ({said[:200]!r})") from None
-    return answer if isinstance(answer, dict) else {}
+    if not isinstance(answer, dict):
+        return {}
+    after = said.strip()[end:].strip()             # (a wait's words after its answer: cut short, waited its most)
+    return {**answer, NOTE: after} if after else answer
 
 
 def parser() -> argparse.ArgumentParser:
@@ -409,14 +350,14 @@ def main(argv: List[str]) -> int:
         if not me:
             raise ActorsError("which actor asks? Run it in an actor's shell, where its harness says which session it is "
                               "(or give --as <id>)")
-        if op in PLATFORM_OPS:
-            got = _platform(op, me, opts, flagged)
-        else:
-            got = agent_layer(config.home(), me, op, opts, flagged)
+        got = _platform(op, me, opts, flagged)
     except ActorsError as exc:
         print(f"galaxia actors: {exc}", file=sys.stderr)
         return 1
+    note = got.pop(NOTE, None) if not opts.json else None
     print(json.dumps(got, indent=2) if opts.json else shown(op, got))
+    if note:
+        print(note)
     return 0
 
 

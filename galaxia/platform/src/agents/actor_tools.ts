@@ -102,6 +102,24 @@ export function toolOf(call: AgentCall, types: Types): ListedTool {
   };
 }
 
+/** (37.3c) The tools agents always called by these names that the galaxia app answers alone (no agent call behind
+ * them since AgentAPI 11.0: its watches) -- listed where they always were, after actors_apps (`inOrder`). */
+export const APP_OWN = ["actors_when", "actors_watches", "actors_unwatch"];
+
+/** (37.3c) The agent calls' tools `agents` and the app's own of APP_OWN among `own`, in the order agents always had
+ * them -> [those, `own` less the ones placed]. */
+export function inOrder(agents: ListedTool[], own: ListedTool[]): [ListedTool[], ListedTool[]] {
+  const mine = new Map(own.filter((t) => APP_OWN.includes(t.name)).map((t) => [t.name, t]));
+  const out: ListedTool[] = [];
+  for (const t of agents) {
+    out.push(t);
+    if (t.name === "actors_apps")
+      for (const name of APP_OWN) if (mine.has(name)) out.push(mine.get(name) as ListedTool);
+  }
+  const placed = new Set(out.map((t) => t.name));
+  return [out, own.filter((t) => !placed.has(t.name))];
+}
+
 /** (37.3b) The tool names apps name as written (exact_tool_names: the galaxia app's actors_*): theirs, not the
  * platform's agent calls. */
 export const ownedBy = (

@@ -837,6 +837,12 @@ def start_watching(parts: "AgentParts") -> None:
     if parts.sessions is not None:                  # the runtime's facts: those of its start first, and every
         parts.sessions.record_stopped_at_start()    # session's from before facts were kept, once
         parts.sessions.keep_facts_of_all_once()
+    try:                                            # (37.3c) the watches table of before 37.3b: gone once nothing
+        from galaxia.agents.service import watches as watching   # waits in it (the galaxia app keeps them)
+        if watching.drop_if_done():
+            print("agent service: the watches table dropped: nothing waited in it", file=sys.stderr, flush=True)
+    except Exception as exc:  # noqa: BLE001 - asked again at the next `watches_handed`
+        print(f"agent service: the watches table not dropped now: {exc}", file=sys.stderr, flush=True)
     parts.log_follower = feed.LogFollower(parts.hub)
     parts.listener = feed.ContextFollower(parts.hub)
     parts.fallback = feed.Fallback(parts.hub, log=parts.log_follower, context=parts.listener)   # (theirs not again)

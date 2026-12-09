@@ -66,6 +66,24 @@ describe("coordinate.ts: the galaxia app's coordination, its grants checked here
     await assert.rejects(call("actors.call_as", { call: "k1", op: "send" }, "notes"), refused(/no call/));
   });
 
+  it("gives the app an agent call's answer whole: actors_send's SentTo, its `waits` (10.36) among it", async () => {
+    const waits =
+      "taken, not typed yet: it goes into its terminal once its harness has started and the messages before it have gone in";
+    const sent = {
+      sent: true,
+      to: { id: "t1", channel: "t1" },
+      session: { status: "starting", terminal: true, waits },
+    };
+    const { call } = setUp(() => sent);
+    const got = (await call("actors.call_as", {
+      call: "k1",
+      op: "send",
+      args: { ref: "t1", text: "hi" },
+    })) as ToolResult;
+    assert.deepEqual(JSON.parse(String((got.content[0] as { text: string }).text)), sent);
+    assert.equal((got as Dict).grant, undefined);
+  });
+
   it("gives a new subagent not started to stay its close-once-answered grant -- and a follow-up once it was used", async () => {
     const { call, grants } = setUp((op) =>
       op === "actors_new" ? { started: true, actor: { channel: "s1" } } : { sent: true, to: { channel: "s1" } },

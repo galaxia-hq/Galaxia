@@ -518,8 +518,8 @@ class StopTest(HomeBase):
                     time.sleep(0.2)
                 return step(*args, **kwargs)
             return look
-        patches = [unittest.mock.patch.object(coordination.Coordination, "check",
-                                              held("ag-watches", coordination.Coordination.check)),
+        patches = [unittest.mock.patch.object(coordination.Coordination, "close_due",   # (37.3c: its look's)
+                                              held("ag-watches", coordination.Coordination.close_due)),
                    unittest.mock.patch.object(crew_watches, 'WATCH_CHECK', 0.01)]
         for p in patches:
             p.start()

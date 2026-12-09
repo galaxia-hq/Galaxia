@@ -224,28 +224,21 @@ class HelloTest(HomeBase):
         self.links.append(link)
         return agent_api.Client(link)
 
-    def test_an_agent_s_hello_carries_its_run_s_token(self):
-        self.assertEqual(self.as_agent("a1", self.a1).actors_list()["you"], "a1")
-        self.assertEqual(self.as_agent("tmp-x", self.cx).actors_list()["you"], "tmp-x")
-        self.assertEqual(self.as_agent("old", None).actors_list()["you"], "old")    # (a run from before: as said)
-        for said, token, why in (("a1", None, "this command has none"), ("a1", self.cx, "runs in cx's shell"),
-                                 ("a1", "made-up", "no agent's current run")):
-            with self.subTest(said=said, token=token), self.assertRaisesRegex(rpc.Refused, why):
+    def test_an_agent_s_hello_is_refused_since_11_0_told_to_update(self):
+        """(37.3c) AgentAPI 11.0 answers the platform alone: an agent's hello (a `galaxia actors` of before 11.0, a
+        client machine's over its link) refused, with or without its run's token, told to update its Galaxia."""
+        for said, token in (("a1", self.a1), ("old", None)):
+            with self.subTest(said=said), self.assertRaisesRegex(rpc.Refused, "update Galaxia where this command runs"):
                 self.as_agent(said, token).actors_list()
 
     def test_galaxia_actors_as_an_agent_from_the_user_s_shell_says_why(self):
-        """`galaxia actors --as a1` in a shell with no run token: refused, saying why and what to do instead -- not
-        "no agent service answers" (its hello's refusal, before any call)."""
-        from galaxia.cli import actors
-        from galaxia.core import home as homes
-        env = {k: v for k, v in os.environ.items() if k != RUN_TOKEN_VAR}
-        with mock.patch.object(homes, "agents_socket", lambda _home: self.path), \
-                mock.patch.dict(os.environ, env, clear=True), self.assertRaises(actors.ActorsError) as refused:
-            actors.agent_layer(self.tmp.name, "a1", "list", mock.Mock(all=False), None)
+        """`galaxia actors --as a1` in a shell with no run token: the platform's routes refuse it by `run_of`, in its
+        words -- why, and what to do instead."""
+        with self.assertRaises(Refused) as refused:
+            callers.run_of("a1", None)
         said = str(refused.exception)
         self.assertTrue(said.startswith("a1's commands carry a1's own run token"), said)
         self.assertIn("run the command in a1's own shell", said)
-        self.assertNotIn("no agent service answers", said)
 
     def test_the_platform_asks_run_of(self):
         link = rpc.Client(self.path, interface=agent_api.INTERFACE, version=agent_api.VERSION, caller="platform",
@@ -255,17 +248,18 @@ class HelloTest(HomeBase):
         self.assertEqual(link.call("run_of", {"actor": "old"}), {"agent": "old", "proven": False})
         with self.assertRaisesRegex(rpc.Error, "this command has none"):
             link.call("run_of", {"actor": "a1"})
-        with self.assertRaisesRegex(rpc.Error, "not for agent to make"):
-            self.as_agent("a1", self.a1).rpc.call("run_of", {"actor": "a1", "token": self.a1})
 
     def test_the_token_outlives_the_agent_service_s_restart(self):
         self._stop()
         self.links = []
         db._made.clear()                                  # (nothing this process knew of the database kept)
         self.serve()                                      # the service again, on the same home
-        self.assertEqual(self.as_agent("a1", self.a1).actors_list()["you"], "a1")
-        with self.assertRaisesRegex(rpc.Refused, "this command has none"):
-            self.as_agent("a1", None).actors_list()
+        link = rpc.Client(self.path, interface=agent_api.INTERFACE, version=agent_api.VERSION, caller="platform",
+                          timeout=10.0, reconnect=False, name="test-platform")
+        self.links.append(link)
+        self.assertEqual(link.call("run_of", {"actor": "a1", "token": self.a1}), {"agent": "a1", "proven": True})
+        with self.assertRaisesRegex(rpc.Error, "this command has none"):
+            link.call("run_of", {"actor": "a1"})
         read = ("import sys; from galaxia.agents.execution.runtime import run_tokens; "
                 "print(run_tokens.agent_of(sys.argv[1]))")       # a process of its own reads it
         env = {**os.environ, "GALAXIA_HOME": self.tmp.name, "PYTHONPATH": ROOT}
@@ -405,21 +399,9 @@ class CarriedTest(HomeBase):
         self.assertIn("an app has it open", got.stdout, got.stderr)
         self.assertEqual(self.seen[0]["headers"].get("Authorization"), f"Bearer {self.a1}")
 
-    def test_galaxia_actors_says_it_in_its_hello_and_its_platform_ops(self):
+    def test_galaxia_actors_says_it_in_its_platform_ops(self):
+        """(37.3c: every op the platform's, none a hello of the agent service's) its run's token, a bearer header."""
         from galaxia.cli import actors
-        hellos: List[Dict[str, Any]] = []
-
-        class Client:
-            def __init__(self, *_a, **kw):
-                hellos.append({"caller": kw.get("caller"), **(kw.get("hello") or {})})
-
-            def close(self):
-                pass
-        with mock.patch.dict(os.environ, {RUN_TOKEN_VAR: self.a1}), mock.patch.object(rpc, "Client", Client), \
-                mock.patch.object(agent_api, "Client") as api:
-            api.return_value.actors_list.return_value = {}
-            actors.agent_layer(self.tmp.name, "a1", "list", mock.Mock(all=False), None)
-        self.assertEqual(hellos, [{"caller": "agent:a1", "token": self.a1}])
         url = self.recorder({"ok": True})
         with mock.patch.dict(os.environ, {RUN_TOKEN_VAR: self.a1}):
             actors.ask(url, "agent", {"actor": "a1"}, api="apps")

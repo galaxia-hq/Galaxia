@@ -695,9 +695,8 @@ class _Actors(_Local):
 
 
 class CallersTest(_Served):
-    """Who calls the agent service (agent_api.json's `callers`, callers.py): the platform every call; an agent -- its
-    shell's `galaxia actors`, `agent:<its id>` in its hello -- the calls of the group "actors" alone, each answered as
-    itself."""
+    """Who calls the agent service (agent_api.json's `callers`, callers.py): the platform, every call, naming whom it
+    asks as; (37.3c, AgentAPI 11.0) an agent's hello -- a `galaxia actors` of before -- refused, told to update."""
 
     def setUp(self):
         super().setUp()
@@ -711,16 +710,9 @@ class CallersTest(_Served):
         self.links.append(link)
         return agent_api.Client(link)
 
-    def test_an_agent_makes_its_own_calls_alone_each_as_itself(self):
-        agent = self.as_agent()
-        self.assertEqual(agent.actors_list()["you"], "a1")
-        self.assertEqual(agent.actors_show("a1")["you"], True)
-        with self.assertRaisesRegex(rpc.Refused, "an agent asks as itself"):
-            agent.actors_list(actor="a2")
-        for op, args in (("sessions", {}), ("send", {"agent": "a2", "text": "hi"}), ("attach", {}),
-                         ("actors_reach", {})):
-            with self.subTest(op), self.assertRaisesRegex(rpc.Refused, f"{op} is not for agent to make"):
-                agent.rpc.call(op, args)
+    def test_an_agent_s_hello_is_refused_told_to_update(self):
+        with self.assertRaisesRegex(rpc.Refused, "update Galaxia where this command runs"):
+            self.as_agent()
 
     def test_the_platform_names_whom_it_asks_as(self):
         link = self.connect()
@@ -729,8 +721,9 @@ class CallersTest(_Served):
             self.call(link, "actors_list", {})
 
     def test_a_hello_that_names_another_caller_is_refused_and_one_that_names_none_may_only_ask_if_it_answers(self):
-        for said in ("agent:", "agent:a b", "someone"):
-            with self.subTest(said), self.assertRaisesRegex(rpc.Refused, "answers the platform, or an agent"):
+        for said, why in (("agent:", "update Galaxia"), ("agent:a b", "update Galaxia"),
+                          ("someone", "answers the platform, not someone")):
+            with self.subTest(said), self.assertRaisesRegex(rpc.Refused, why):
                 self.as_agent(said)
         anyone = self.as_agent(None)                          # (core/services' `ensure`, `galaxia status`: a ping)
         self.assertTrue(anyone.rpc.ping()["pong"])

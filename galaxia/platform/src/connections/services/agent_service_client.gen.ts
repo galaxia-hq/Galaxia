@@ -1,11 +1,11 @@
-// agent_api 10.36's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
+// agent_api 11.0's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "agent_api";
-export const VERSION = "10.36";
+export const VERSION = "11.0";
 
 /** an agent's id: the session id its harness keeps it under (ag's channel) */
 export type AgentId = string;
@@ -1684,14 +1684,6 @@ export interface ActorShown {
 	[key: string]: unknown;
 }
 
-/** A watch an agent keeps (`galaxia actors watches`): its number, note, when made, whom it watches. */
-export interface WatchShown {
-	watch: number;
-	note: string | null;
-	created: number | null;
-	target: ActorShown;
-}
-
 /** An app that starts an agent of its own (`galaxia actors apps`). */
 export interface AppStarter {
 	name: string;
@@ -1867,23 +1859,6 @@ export interface ActorStarted {
 /** `galaxia actors apps`: the apps that start an agent of their own. */
 export interface AppsOffered {
 	apps: AppStarter[];
-}
-
-/** `galaxia actors when`: the watch's number, the actor watched, the note said back. */
-export interface Watching {
-	watch: number;
-	target: ActorShown;
-	note: string;
-}
-
-/** `galaxia actors watches`: the asker's watches not told yet. */
-export interface WatchesKept {
-	watches: WatchShown[];
-}
-
-/** `galaxia actors unwatch`: the watch dropped. */
-export interface Unwatched {
-	dropped: number;
 }
 
 /** An actor waited on (`actors_wait`): its id, name, status, whether it is done, and, done, its whole final reply (none:
@@ -2102,24 +2077,6 @@ export interface ActorsNewArgs {
 
 /** actors_apps's arguments. */
 export interface ActorsAppsArgs {
-	actor?: AgentId | null;
-}
-
-/** actors_when's arguments. */
-export interface ActorsWhenArgs {
-	ref: string;
-	note?: string;
-	actor?: AgentId | null;
-}
-
-/** actors_watches's arguments. */
-export interface ActorsWatchesArgs {
-	actor?: AgentId | null;
-}
-
-/** actors_unwatch's arguments. */
-export interface ActorsUnwatchArgs {
-	watch: unknown;
 	actor?: AgentId | null;
 }
 
@@ -2800,28 +2757,6 @@ export class AgentApiClient {
 	 */
 	actors_apps(args: ActorsAppsArgs = {}, options: CallOptions = {}): Promise<AppsOffered> {
 		return this.rpc.call("actors_apps", args, options) as Promise<AppsOffered>;
-	}
-
-	/** `galaxia actors when <ref>`: a watch -- an update in the asker's conversation once the actor `ref` names is done
-	 * (`note`, said back then). Asked as its caller: an agent, itself (an `actor` refused); the platform, the agent
-	 * `actor` names (service/callers.py).
-	 */
-	actors_when(args: ActorsWhenArgs, options: CallOptions = {}): Promise<Watching> {
-		return this.rpc.call("actors_when", args, options) as Promise<Watching>;
-	}
-
-	/** `galaxia actors watches`: the asker's watches not told yet. Asked as its caller: an agent, itself (an `actor`
-	 * refused); the platform, the agent `actor` names (service/callers.py).
-	 */
-	actors_watches(args: ActorsWatchesArgs = {}, options: CallOptions = {}): Promise<WatchesKept> {
-		return this.rpc.call("actors_watches", args, options) as Promise<WatchesKept>;
-	}
-
-	/** `galaxia actors unwatch <n>`: the asker's watch `watch` dropped. Asked as its caller: an agent, itself (an `actor`
-	 * refused); the platform, the agent `actor` names (service/callers.py).
-	 */
-	actors_unwatch(args: ActorsUnwatchArgs, options: CallOptions = {}): Promise<Unwatched> {
-		return this.rpc.call("actors_unwatch", args, options) as Promise<Unwatched>;
 	}
 
 	/** `galaxia actors wait <ref>...`: once every actor `refs` names is done, or `seconds` on: each one's id, name, status,

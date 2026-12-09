@@ -1,4 +1,4 @@
-// agent_api 10.36's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
+// agent_api 11.0's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
 // by `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 // Each record an interface of its fields: one that may be left out optional (`?`), one that may be null
 // `| null`; an enum its values; a union of records its members, each naming itself by its `tag`.
@@ -1681,14 +1681,6 @@ export interface ActorShown {
   [key: string]: unknown;
 }
 
-/** A watch an agent keeps (`galaxia actors watches`): its number, note, when made, whom it watches. */
-export interface WatchShown {
-  watch: number;
-  note: string | null;
-  created: number | null;
-  target: ActorShown;
-}
-
 /** An app that starts an agent of its own (`galaxia actors apps`). */
 export interface AppStarter {
   name: string;
@@ -1864,23 +1856,6 @@ export interface ActorStarted {
 /** `galaxia actors apps`: the apps that start an agent of their own. */
 export interface AppsOffered {
   apps: AppStarter[];
-}
-
-/** `galaxia actors when`: the watch's number, the actor watched, the note said back. */
-export interface Watching {
-  watch: number;
-  target: ActorShown;
-  note: string;
-}
-
-/** `galaxia actors watches`: the asker's watches not told yet. */
-export interface WatchesKept {
-  watches: WatchShown[];
-}
-
-/** `galaxia actors unwatch`: the watch dropped. */
-export interface Unwatched {
-  dropped: number;
 }
 
 /** An actor waited on (`actors_wait`): its id, name, status, whether it is done, and, done, its whole final reply (none:

@@ -7,12 +7,13 @@ the handover of the watches kept in its table before step 37.3b.
     watch_tell(watch, tell, moved, told_in)   its telling done; `busy` where the watcher's box cannot take it now
     subagents_look(subagents, now)    whether each has answered its starter (service/actors.py's `subagent_looks`)
     watches_handover() / watches_handed(ids)   the table's waiting watches, word for word, and the number after the
-                                      highest -- each marked handing, not looked at here meanwhile (37.3b); those the
-                                      app keeps no longer looked at here
+                                      highest -- each marked handing (37.3b); those the app keeps no longer handed out,
+                                      the table dropped once nothing waits in it (37.3c; these go in 12.0)
     subagents_handover()              (10.35) the subagents open now not started to stay and not touched: the app's to
                                       close once each has answered (37.3b: the agent service closes none of them)
 """
 
+import sys
 from typing import Any, Dict, List, Optional, cast
 
 from galaxia.agents.execution.runtime.errors import NotAtBox
@@ -60,7 +61,11 @@ class WatchingCalls:
                                         "next": watching.next_watch_number()})
 
     def watches_handed(self, ids: List[int]) -> WatchesHanded:
-        return cast(WatchesHanded, {"handed": watching.hand_watches([int(n) for n in ids or []])})
+        handed = watching.hand_watches([int(n) for n in ids or []])
+        if watching.drop_if_done():                   # (37.3c: the table gone once nothing waits in it)
+            print("agent service: the watches table dropped: its last waiting watch kept by the galaxia app",
+                  file=sys.stderr, flush=True)
+        return cast(WatchesHanded, {"handed": handed})
 
     def subagents_handover(self) -> SubagentsHandedOver:
         """(10.35, 37.3b) The subagents open now not started to stay, and not touched by the user, for the galaxia app

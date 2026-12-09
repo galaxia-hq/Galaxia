@@ -120,8 +120,16 @@ describe("the galaxia app's tools, and what the platform does for it (1.14)", ()
     const listed = (await g.tools("g", ["c1"])).filter((t) => t.name === "actors_send");
     assert.equal(listed.length, 1); // (once: the app's, not the platform's too)
     const names = (await g.tools("g", ["c1"])).map((t) => t.name);
-    const before = (await new AgentTools(parts({ apps: [] }).p).tools("g", ["c1"])).map((t) => t.name);
-    assert.deepEqual(names.slice(0, before.length), before); // (where agents always found them, in the same order)
+    const always = [
+      ...["list", "coordinators", "show", "who", "send", "new", "apps"],
+      ...["when", "watches", "unwatch"],
+    ]
+      .concat(["wait", "close"])
+      .map((op) => `actors_${op}`); // (where agents always found them, in the same order -- 37.3c: the watches the app's)
+    const at = names.indexOf("actors_list");
+    assert.deepEqual(names.slice(at, at + always.length), always);
+    const alone = (await new AgentTools(parts({ apps: [] }).p).tools("g", ["c1"])).map((t) => t.name);
+    assert.ok(!alone.includes("actors_when")); // (no app on: no watches -- 11.0, the agent layer keeps none)
     await g.call(ROWS, "c1", "actors_send", { ref: "c2", text: "hi" });
     assert.equal(calls.at(-1)?.[2], "actors_send"); // (to the app)
     assert.ok(!asked.some(([op]) => op === "actors_send")); // (not the agent service)

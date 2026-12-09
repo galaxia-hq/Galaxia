@@ -28,8 +28,8 @@ const asked = (r: { inputSchema: unknown }) =>
   r.inputSchema as { properties: Record<string, unknown>; required?: string[] };
 
 describe("actor_tools.ts: what agents ask of one another, as tools", () => {
-  const open = Object.keys(OPS).filter((n) => OPS[n].callers?.includes("agent"));
-  const alone = Object.keys(OPS).filter((n) => !OPS[n].callers?.includes("agent"));
+  const open = Object.keys(OPS).filter((n) => Boolean(OPS[n].for_agents)); // (11.0: the calls an agent makes)
+  const alone = Object.keys(OPS).filter((n) => !OPS[n].for_agents);
 
   it("lists each AgentAPI call open to agents, as agent_api.json defines it, and none of the platform's alone", async () => {
     assert.ok(
@@ -72,7 +72,6 @@ describe("actor_tools.ts: what agents ask of one another, as tools", () => {
           ],
         },
         platform_alone: { doc: "Not an agent's.", callers: ["platform"], params: [] },
-        undescribed: { doc: " What developers read. ", callers: ["agent"] },
       },
       types: TYPES,
     });
@@ -94,7 +93,6 @@ describe("actor_tools.ts: what agents ask of one another, as tools", () => {
           required: ["how"],
         },
       },
-      { name: "undescribed", description: "What developers read.", inputSchema: { type: "object", properties: {} } },
     ]);
     assert.deepEqual(schemaOf("AppShown", TYPES).required, ["name", "label"]);
     assert.deepEqual(schemaOf({ either: ["string", "null"] }, TYPES), {
@@ -113,6 +111,15 @@ describe("actor_tools.ts: what agents ask of one another, as tools", () => {
     });
     assert.deepEqual(seen, [["actors_list", { all: true, actor: "c2" }]]); // its session's id, not the one it gave
     assert.equal(answerText(null), "null");
+  });
+
+  it("gives actors_send's answer whole: what a message taken waits for (SentTo's `waits`, 10.36) said to the agent", async () => {
+    const waits = "taken, not given yet: it goes to the agent once its turn ends";
+    const sent = { sent: true, to: { id: "t1" }, session: { status: "running", terminal: false, waits } };
+    const { p } = parts({ answers: () => sent });
+    const got = await new AgentTools(p).call(ROWS, "tmp-2", "actors_send", { ref: "t1", text: "hi" });
+    assert.equal(got.isError, false);
+    assert.deepEqual(JSON.parse(text(got)), sent);
   });
 
   it("gives the agent layer's refusal as the tool's error, in its words", async () => {

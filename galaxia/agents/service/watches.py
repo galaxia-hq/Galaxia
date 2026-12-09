@@ -1,32 +1,26 @@
-"""What agents asked to be told of others (`galaxia actors when`, `watches`, `unwatch`), and the telling (DESIGN.md, "Step
-19b": coordination). The watches are kept here, their one owner: table `watches` of the agent layer's database
-(galaxia/agents/db.py), one row per watch, typed in and out as the model's Watch (`add_watch`, `waiting_watches`,
-`drop_watch`, `mark_watch`):
+"""What agents asked to be told of others, and the telling (DESIGN.md, "Step 19b": coordination; "Step 37", 37.3).
+Since 37.3c the galaxia app keeps the watches (apps/galaxia/agent_tools/keeper.py) and asks the agent layer, through
+the platform, what a look at each finds and to tell its watcher (`Watches`: `looks`, `tell_look`, `tell_moved`:
+AgentAPI's `watch_look`, `watch_tell`) -- so what a watcher is told, and when, is the agent layer's to say:
 
-    id            its number, by which it is dropped
-    gatherer      the group of both actors
-    watcher       the channel to tell
-    target        the channel watched
-    note          what the watcher asked to be reminded of when told ("" none)
-    created       when it was asked (epoch seconds)
-    seen_running  1 once the target was seen at work since
-    fired         when the watcher was told (epoch seconds); 0 not yet
-    outcome       what telling it did: "told", or why it could not be told; "due <status>: why" (fired still 0) while
-                  the watcher's message box could not take it
-
-`check` looks at them (actors.py's Coordination, every WATCH_CHECK seconds): a target is done once it no longer works --
-idle, closed, or stopped on an error; not while it waits on the user, nor while work it left running in the background
-(which wakes it again) goes on -- after it was seen at work, or WATCH_GRACE seconds after the watch was asked, never
-seen at work (idle already, and nothing woke it). The watcher is then sent what it asked to be told, with what the
-target was asked and said last. A watcher whose message box cannot take it then -- a dialog or a question open in its
-terminal, something typed there and not sent (sessions.py's NotAtBox) -- is told at each later look until it can be, of
-the end it missed, whatever its target does meanwhile. A watch whose target or watcher moved to another group goes with
-them, or ends; a coordinator agent's, once the actor leaves its scope (`looks`, which `check` acts on).
+A target is done once it no longer works -- idle, closed, or stopped on an error; not while it waits on the user, nor
+while work it left running in the background (which wakes it again) goes on -- after it was seen at work, or WATCH_GRACE
+seconds after the watch was asked, never seen at work (idle already, and nothing woke it). The watcher is then sent
+what it asked to be told, with what the target was asked and said last. A watcher whose message box cannot take it
+then -- a dialog or a question open in its terminal, something typed there and not sent (sessions.py's NotAtBox) -- is
+told at a later look until it can be, of the end it missed (its outcome DUE), whatever its target does meanwhile. A
+watch whose target or watcher moved to another group goes with them, or ends; a coordinator agent's, once the actor
+leaves its scope.
 
     Watches(reacher, deliver, organization)    `reacher`: organization's (protocols/organization.py's Reaching);
                                  `deliver(group, to, body, sender)`: a message typed into an agent's terminal, who it
                                  is from kept beside it (actors.py's: a watch's news, messages.py's `news`);
                                  `organization`: where each actor is now (its `now`)
+
+The table `watches` of the agent layer's database, where they were kept before 37.3b (one row a watch: id, group_name,
+watcher, target, note, created, seen_running, fired -- 0 while waiting -- and outcome), is read only to hand its
+waiting watches over to the app (`hand_out`, `hand_watches`: AgentAPI's `watches_handover`, `watches_handed`), once
+each, word for word; and dropped once nothing waits in it (`drop_if_done`), never made again. Those calls go in 12.0.
 """
 
 import sqlite3
@@ -34,14 +28,13 @@ import time
 from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from galaxia.agents.service import listing, messages as messaging
+from galaxia.agents.service import messages as messaging
 from galaxia.agents.organization import reach as reaching
 from galaxia.agents.model import status as status_words
 from galaxia.agents.model.agent import GroupId
 from galaxia.agents.model.home_agent import HomeAgent, LatestTurn
 from galaxia.agents.model.scope import COORDINATOR_NAME
 from galaxia.agents.model.watch import Watch
-from galaxia.agents.execution.runtime.errors import NotAtBox
 from galaxia.agents.model import agent as kept_agents
 from galaxia.agents.organization.part import ORGANIZED
 from galaxia.agents.protocols.organization import Organization, Reaching
@@ -56,7 +49,7 @@ WATCH_GRACE = 20.0              # a target never seen at work: over, this long a
 BUSY = (status_words.RUNNING, status_words.ASKING, status_words.BACKGROUND)
 DUE = "due "                     # a watch's outcome while its watcher's box could not take it: "due <status>: why"
 HANDING = "handing "             # (37.3b) a watch's outcome while handed out to the galaxia app, not yet kept by it:
-#                                  "handing <when>|<its outcome before>" -- not looked at here for HANDING_BOUND
+#                                  "handing <when>|<its outcome before>" (37.3b's look left it so for HANDING_BOUND)
 HANDING_BOUND = 120.0            # seconds a hand-out the app has not kept holds the watch, before it is ours again
 
 
@@ -112,72 +105,9 @@ class Watches:
                  organization: Organization = ORGANIZED):
         self.reacher, self.deliver, self.organization = reacher, deliver, organization
 
-    def when(self, actor: str, ref: str, note: str = "") -> Dict[str, Any]:
-        sc = self.reacher.reach(actor)
-        to = self.reacher.target(sc, ref)
-        if to.id == sc.me.id:
-            raise reaching.CoordinationError("that is you: your turn is over when you end it")
-        note = (note or "").strip()[:NOTE_CHARS]
-        n = add_watch(to.group or sc.g, sc.me.id, to.id, note, seen_running=to.status in BUSY)
-        return {"watch": n, "target": listing.as_shown(to, sc.me), "note": note}
-
-    def watches(self, actor: str) -> Dict[str, Any]:
-        sc = self.reacher.reach(actor)
-        by = {a.id: a for a in sc.agents}
-        return {"watches": [{"watch": w.id, "note": w.note, "created": w.created,
-                             "target": listing.as_shown(by[w.target], sc.me) if w.target in by else {"id": w.target}}
-                            for w in waiting_watches(sc.me.id)]}
-
-    def unwatch(self, actor: str, n: Any) -> Dict[str, Any]:
-        _, me, _ = self.reacher.asker(actor)
-        try:
-            n = int(n)
-        except (TypeError, ValueError):
-            raise reaching.CoordinationError("which watch? Its number, as `galaxia actors watches` lists it") from None
-        if not drop_watch(n, me.id):
-            raise reaching.CoordinationError(f"you have no watch {n} waiting")
-        return {"dropped": n}
-
-    def check(self, now: Optional[float] = None) -> List[int]:
-        """The watches whose watcher was told now: their numbers. What each look found (`looks`), done here: the
-        watches kept in this table (before step 37.3b's handover)."""
-        now = time.time() if now is None else now
-        waiting = [w for held, w in (handing(w, now) for w in waiting_watches()) if not held]   # (37.3b: one owner)
-        if not waiting:
-            return []
-        told: List[int] = []
-        by_id = {w.id: w for w in waiting}
-        for look in self.looks(waiting, now):
-            w = by_id[look.id]
-            if look.moved is not None:
-                self._mark(w.id, fired=now, outcome="moved")
-                try:
-                    self.tell_moved(w, look.moved, look.told_in or w.group)
-                except Exception as exc:  # noqa: BLE001 - one watcher's trouble is not the others'
-                    self._mark(w.id, outcome=f"moved, not told: {exc}"[:300])
-                told.append(w.id)
-                continue
-            if look.group != w.group:
-                self._mark(w.id, group=look.group)
-            if look.seen_running and not w.seen_running:
-                self._mark(w.id, seen_running=True)
-            if look.tell is None:
-                continue
-            self._mark(w.id, fired=now, outcome="telling")       # once: a slow message is not sent twice
-            try:
-                self._tell(w, look.target, look.tell)
-                self._mark(w.id, outcome="told")
-            except NotAtBox as exc:     # nothing typed: a dialog, a draft in its box -- told at a later look
-                self._mark(w.id, fired=0, outcome=f"{DUE}{look.tell}: {exc}"[:300])
-                continue
-            except Exception as exc:  # noqa: BLE001 - one watcher's trouble is not the others'
-                self._mark(w.id, outcome=f"not told: {exc}"[:300])
-            told.append(w.id)
-        return told
-
     def looks(self, waiting: List[Watch], now: float) -> List["Look"]:
-        """What a look at each watch of `waiting` finds now, nothing done (37.3a: what `check` does of it, and what the
-        galaxia app asks of the watches it keeps -- AgentAPI's `watch_look`). A target is done once it no longer works
+        """What a look at each watch of `waiting` finds now, nothing done (37.3a: what the galaxia app asks of the
+        watches it keeps -- AgentAPI's `watch_look`). A target is done once it no longer works
         (`over`); one before, its watcher's box busy then, is told now as it was then (`_due`). A watch whose target or
         watcher changed group since it was made: both in one group again, it goes with them (its `group`); apart, it
         ends, the watcher told only that (`moved`, `told_in`). A coordinator agent's: while its scope covers the actor
@@ -235,7 +165,7 @@ class Watches:
 
     def tell_look(self, w: Watch, tell: Optional[str], moved: Optional[str], told_in: Optional[str]) -> None:
         """A look's telling done (37.3a: AgentAPI's `watch_tell`, for a watch the galaxia app keeps): its target over,
-        `tell` its status, as `check` tells it -- what it was asked, what it said last, the watcher's note; or the watch
+        `tell` its status -- what it was asked, what it said last, the watcher's note; or the watch
         ended by a move, `moved` the words, told in `told_in`. NotAtBox where the watcher's box cannot take it."""
         if moved is not None:
             self.tell_moved(w, moved, told_in or w.group)
@@ -282,9 +212,6 @@ class Watches:
         self.deliver(g, self._watcher(w, g), messaging.update(w.id, target, name, how, told),
                      messaging.news(w.id, target, name, how, told))
 
-    def _mark(self, n: int, **values: Any) -> None:
-        mark_watch(n, **values)
-
 
 # ---------------------------------------------------------------- the table
 
@@ -319,7 +246,8 @@ def _db() -> sqlite3.Connection:
 
 def add_watch(group: GroupId, watcher: str, target: str, note: str = "", seen_running: bool = False,
         created: Optional[float] = None) -> int:
-    """A new watch, waiting -> its number."""
+    """A watch as one was kept here before step 37.3b -> its number: a home of then, as its table holds them (the tests'
+    and a rehearsal's own; since 37.3c nothing of the agent layer's makes one -- the galaxia app keeps the watches)."""
     conn = _db()
     try:
         return int(conn.execute("INSERT INTO watches (group_name, watcher, target, note, created, seen_running) "
@@ -330,9 +258,40 @@ def add_watch(group: GroupId, watcher: str, target: str, note: str = "", seen_ru
         conn.close()
 
 
+def _there() -> bool:
+    """(37.3c) Whether the table is still there: never made again once dropped (`drop_if_done`)."""
+    if not db.exists():
+        return False
+    with db.reading() as conn:
+        return conn is not None and db.has(conn, "watches")
+
+
+def drop_if_done() -> bool:
+    """(37.3c) The table dropped once nothing waits in it -- every watch of before 37.3b told, or handed over to the
+    galaxia app and kept by it (`hand_watches`) -> whether it was dropped now. One handed out and not yet kept still
+    waits: the table stays. Asked at the agent service's start and after each `watches_handed`; nothing once gone."""
+    if not _there():
+        return False
+    conn = _db()
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        if conn.execute("SELECT 1 FROM watches WHERE fired = 0 LIMIT 1").fetchone() is not None:
+            conn.execute("ROLLBACK")
+            return False
+        conn.execute("DROP TABLE watches")
+        conn.execute("COMMIT")
+        return True
+    except Exception:
+        if conn.in_transaction:
+            conn.execute("ROLLBACK")
+        raise
+    finally:
+        conn.close()
+
+
 def waiting_watches(watcher: Optional[str] = None) -> List[Watch]:
-    """The watches not yet told, oldest first: every one's, or `watcher`'s. [] while there is no database."""
-    if watcher is None and not db.exists():
+    """The watches not yet told, oldest first: every one's, or `watcher`'s. [] while there is no table (37.3c)."""
+    if not _there():
         return []
     conn = _db()
     try:
@@ -344,15 +303,6 @@ def waiting_watches(watcher: Optional[str] = None) -> List[Watch]:
     finally:
         conn.close()
     return [_watch(r) for r in rows]
-
-
-def drop_watch(n: int, watcher: str) -> bool:
-    """`watcher`'s watch `n`, still waiting, dropped -> whether there was one."""
-    conn = _db()
-    try:
-        return conn.execute("DELETE FROM watches WHERE id = ? AND watcher = ? AND fired = 0", (n, watcher)).rowcount > 0
-    finally:
-        conn.close()
 
 
 def mark_watch(n: int, **values: Any) -> None:
@@ -373,7 +323,7 @@ def mark_watch(n: int, **values: Any) -> None:
 def next_watch_number() -> int:
     """(37.3a) The number after the highest any watch ever had here (the table's AUTOINCREMENT's), 1 for none: where
     the galaxia app's numbers go on from, once the watches are handed over."""
-    if not db.exists():
+    if not _there():
         return 1
     conn = _db()
     try:
@@ -385,13 +335,13 @@ def next_watch_number() -> int:
 
 
 def hand_out(now: Optional[float] = None) -> List[Watch]:
-    """(37.3b) The watches still waiting, handed out to the galaxia app -- each marked HANDING in the same transaction,
-    so this table's look leaves it to the app (`check`), until the app says it keeps it (`hand_watches`) or
-    HANDING_BOUND passes -> each as it was before (its own outcome), word for word. One handed out before and not yet
-    kept: handed out again, its bound started anew."""
-    if not db.exists():
-        return []
+    """(37.3b) The watches still waiting, handed out to the galaxia app -- each marked HANDING in the same transaction
+    (its own outcome kept within it), until the app says it keeps it (`hand_watches`) -> each as it was before (its
+    own outcome), word for word. One handed out before and not yet kept: handed out again (37.3c: nothing here looks at
+    them meanwhile)."""
     t = time.time() if now is None else now
+    if not _there():
+        return []
     conn = _db()
     try:
         conn.execute("BEGIN IMMEDIATE")
@@ -413,7 +363,7 @@ def hand_out(now: Optional[float] = None) -> List[Watch]:
 def hand_watches(ids: List[int], now: Optional[float] = None) -> List[int]:
     """(37.3a) The watches `ids` still waiting marked handed over (fired now, outcome "handed"): no longer looked at
     here -> those marked."""
-    if not ids or not db.exists():
+    if not ids or not _there():
         return []
     conn = _db()
     try:

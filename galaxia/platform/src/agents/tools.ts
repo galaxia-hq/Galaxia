@@ -79,7 +79,7 @@ import type { Instance, ToolResult } from "../interfaces/apps.ts";
 import { AppError } from "../interfaces/dispatch.ts";
 import { textOf } from "../shared/text.ts";
 import { AG_TOOL_NAMES, AG_TOOLS, gone, GROUP, instructions, TASK } from "./told.ts";
-import { argumentsOf, LONG, ownedBy, said, toolsOf } from "./actor_tools.ts";
+import { APP_OWN, argumentsOf, inOrder, LONG, ownedBy, said, toolsOf } from "./actor_tools.ts";
 import { Drain } from "./drain.ts";
 import { Flights } from "./flights.ts";
 import { identified } from "./identity.ts";
@@ -196,14 +196,18 @@ export class AgentTools implements AgentToolsOffered {
   /** The tools for the apps themselves, what agents ask of one another, and the tools of the apps an agent of
    * `gatherer` is given (`offered`) -- but one an app names as one of the platform's is -- as MCP lists them. */
   async tools(gatherer: string, channels: readonly string[] = [], head = false): Promise<ListedTool[]> {
-    const platform = [...AG_TOOLS.map((t) => ({ ...t })), ...this.actorTools()];
-    const taken = new Set(platform.map((t) => t.name));
-    const own = (await this.offered(gatherer, channels, head))
+    const agents = this.actorTools();
+    const taken = new Set([...AG_TOOLS.map((t) => t.name), ...agents.map((t) => t.name)]);
+    const offered = (await this.offered(gatherer, channels, head))
       .flatMap((m) =>
-        m.tools.map((t) => toolMcp(t, m.name, m.label, m.exact_tool_names, m.access === ALL) as ListedTool),
+        m.tools.map((t) => {
+          const always = m.exact_tool_names && APP_OWN.includes(t.name); // (37.3c: words as agents always had them)
+          return toolMcp(t, m.name, always ? "" : m.label, m.exact_tool_names, m.access === ALL) as ListedTool;
+        }),
       )
       .filter((t) => !taken.has(t.name));
-    return [...platform, ...own];
+    const [inPlace, own] = inOrder(agents, offered); // (37.3c: the app's own watches where agents always found them)
+    return [...AG_TOOLS.map((t) => ({ ...t })), ...inPlace, ...own];
   }
 
   /** What a program of the actor of `row` may call, as it starts (exec.ts's start): its tools as MCP lists them (but

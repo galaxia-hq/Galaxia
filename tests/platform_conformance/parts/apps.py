@@ -171,9 +171,11 @@ def scenario_an_app_s_own_agent(s):
     import os
     desk = os.path.join(s.work, "desk")
     os.makedirs(desk, exist_ok=True)
-    s.shell(["actors", "apps"], "c1", "galaxia actors apps")
+    asker = s.actor_new("hello", harness="codex", cwd=s.work)["actor"]["id"]   # (37.3c: a session of the platform's,
+    #                                     whose `galaxia actors` the platform answers -- through the galaxia app's tools)
+    s.shell(["actors", "apps"], asker, "galaxia actors apps")
     got = s.shell(["actors", "--json", "new", "--scribe", "--harness", "codex", "--cwd", desk, "--name", "Writer",
-                   "write a line"], "c1", "galaxia actors new --scribe")
+                   "write a line"], asker, "galaxia actors new --scribe")
     made = json.loads(got["out"] or "{}")
     actor, key = (made.get("actor") or {}).get("id", ""), (made.get("app") or {}).get("key", "")
     inst = next((i for i in s.d.instances("g", "scribe") if i.id == key), None)
@@ -182,9 +184,9 @@ def scenario_an_app_s_own_agent(s):
     s.saw("its task and who is attached", {"tasks": listed.get("tasks"), "attached": listed.get("attached")})
     s.saw("its role", next((a.get("role") for g in s.d.get("/api/home").get("gatherers") or [] if g.get("name") == "g"
                             for a in g.get("agents") or [] if a.get("channel") == actor), None))
-    s.shell(["actors", "new", "--scribe", "--cwd", os.path.join(s.work, "nope"), "hi"], "c1",
+    s.shell(["actors", "new", "--scribe", "--cwd", os.path.join(s.work, "nope"), "hi"], asker,
             "galaxia actors new --scribe, a folder not there")
-    s.shell(["actors", "new", "--notepad", "hi"], "c1", "galaxia actors new --notepad")
+    s.shell(["actors", "new", "--notepad", "hi"], asker, "galaxia actors new --notepad")
     s.saw("Scribes", [i.folder for i in s.d.instances("g", "scribe")])
     page = os.path.join(s.work, "page")
     os.makedirs(page, exist_ok=True)

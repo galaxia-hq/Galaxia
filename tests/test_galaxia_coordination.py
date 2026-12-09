@@ -117,6 +117,17 @@ class ToolsTest(unittest.TestCase):
         h["actors_new"](p, {"text": "Port it.", "subagent": True}, CALLER)       # its grant kept: closed once answered
         self.assertEqual(k.subagents["s1"], {"id": "s1", "by": "c1", "grant": "g1_sub", "done": False})
 
+    def test_an_agent_call_s_answer_is_given_whole_a_send_s_waits_among_it(self):
+        """(10.36 in 11.0) actors_send's SentTo `waits`, as the platform's call_as gave it: the tool's text unchanged."""
+        sent = json.dumps({"sent": True, "to": TARGET, "session": {"status": "running", "terminal": False,
+                                                                  "waits": "taken, not given yet: it goes to the agent "
+                                                                           "once its turn ends"}})
+        p = Platform()
+        p.answer = lambda call, *args: {"content": [{"type": "text", "text": sent}], "isError": False}
+        k, _ = keeper(p)
+        got = coordination.handlers(k)["actors_send"](p, {"ref": "t1", "text": "hi"}, CALLER)
+        self.assertEqual((got.is_error, text(got)), (False, sent))
+
     def test_when_watches_and_unwatch_answer_in_today_s_words(self):
         p = Platform()
         p.handing["next"] = 8

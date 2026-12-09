@@ -13,9 +13,13 @@ again by them (model/plain.py's `typed`): the agent service its arguments, the p
                             registers (callbacks.py), each `<service>.<name>` on the wire
     AWAY                    {service: {name: rule}}: each call back's rule while no application is connected (the
                             data's `away`)
-    AGENT_CALLS             the calls an agent may make itself (the ops whose `callers` name "agent"), by name: the
-                            platform serves each as a tool of its MCP server by that name (DESIGN.md, "Step 26", 3),
-                            which a launch lets the agent call unasked (runtime/launch.py's `contributed_args`)
+    AGENT_CALLS             the calls an agent makes (the ops with `for_agents`: 11.0, made by the platform as that
+                            agent), by name: each a tool of the platform's MCP server by that name -- the galaxia app's
+                            since 37.3b (DESIGN.md, "Step 26", 3; "Step 37") -- which a launch lets the agent call
+                            unasked (runtime/launch.py's `contributed_args`)
+    APP_OWN_CALLS           (11.0) the tools agents always called unasked that the galaxia app answers alone, no call
+                            of the agent layer's behind them: its watches (37.3b)
+    AGENT_TOOLS             both, in the order agents always had them (a launch's unasked tools)
 
 Standard library only, but for the generated module and utils/rpc.
 """
@@ -109,7 +113,11 @@ def _call(protocol: type, op: rpc.Op) -> Call:
 
 CALLS: Dict[str, Call] = {name: _call(agent_api.Handlers, op) for name, op in _interface.ops.items()
                           if op.served and name not in SERVICE}
-AGENT_CALLS: Tuple[str, ...] = tuple(name for name, op in _interface.ops.items() if "agent" in (op.callers or ()))
+AGENT_CALLS: Tuple[str, ...] = tuple(name for name, op in _interface.ops.items() if op.for_agents)
+APP_OWN_CALLS: Tuple[str, ...] = ("actors_when", "actors_watches", "actors_unwatch")
+#: (37.3c) every tool agents always called by these names, in the order they always had: the app's own where they were
+AGENT_TOOLS: Tuple[str, ...] = tuple(x for name in AGENT_CALLS
+                                     for x in ((name, *APP_OWN_CALLS) if name == "actors_apps" else (name,)))
 OWN: Dict[str, Call] = {name: _call(agent_api.Handlers, _interface.ops[name]) for name in SERVICE}
 
 

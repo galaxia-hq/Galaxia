@@ -401,20 +401,7 @@ class Coordination:
         if self.ring is not None:
             self.ring(group, what="list")
 
-    # ---- the watches (watches.py)
-
-    def when(self, actor: str, ref: str, note: str = "") -> Dict[str, Any]:
-        return self.watching.when(actor, ref, note)
-
-    def watches(self, actor: str) -> Dict[str, Any]:
-        return self.watching.watches(actor)
-
-    def unwatch(self, actor: str, n: Any) -> Dict[str, Any]:
-        return self.watching.unwatch(actor, n)
-
-    def check(self, now: Optional[float] = None) -> List[int]:
-        """The watches whose watcher was told now: their numbers."""
-        return self.watching.check(now)
+    # ---- the watches: the galaxia app's (37.3c); its looks and tellings, watches.py's (`watching`)
 
     # ---- waiting on others (waits.py)
 
@@ -716,9 +703,9 @@ class Coordination:
             self._put_role(r, want)
 
     def looks(self) -> Tuple[Callable[[], Any], ...]:
-        """What each look does, in order: roles marked, the watches still kept here looked at, those closing themselves
-        closed -- (37.3b) not the subagents, which the galaxia app closes once each has answered."""
-        return (self._mark_roles, self.check, self.close_due)
+        """What each look does, in order: roles marked, those closing themselves closed -- (37.3b) not the subagents,
+        which the galaxia app closes once each has answered; (37.3c) nor the watches, which it keeps and tells."""
+        return (self._mark_roles, self.close_due)
 
     def _run(self) -> None:
         while not self.stop.wait(watching.WATCH_CHECK):

@@ -1,8 +1,8 @@
-"""`galaxia actors` (galaxia/cli/actors.py), where each op goes: (37.3b) when, watches and unwatch -- the watches the
-galaxia app keeps -- asked of its tools actors_<op> through the platform (POST /api/apps/agent/call), as the list's
-operations are; the rest of the agent service, as before. From an agent's shell its run token carried as the bearer
-header; from a plain shell none -- and with no actor given, refused as before, before anything is asked. What each
-prints is what it printed."""
+"""`galaxia actors` (galaxia/cli/actors.py): (37.3c) every op asked of the galaxia app's tool actors_<op> through the
+platform (POST /api/apps/agent/call) -- none of the agent service itself. From an agent's shell its run token carried
+as the bearer header; from a plain shell none -- and with no actor given, refused as before, before anything is asked.
+What each prints is what it printed; a wait's words after its answer (cut short as Galaxia restarted) printed after
+it; a wait's call given its time and a minute more."""
 import io
 import json
 import os
@@ -37,61 +37,81 @@ class Answer:
 
 
 def run(argv, env, answers):
-    """`galaxia actors argv` in `env`: (code, out, err, [(url, body, headers)] asked of the platform, ops asked of the
-    agent service)."""
-    asked, direct = [], []
+    """`galaxia actors argv` in `env`: (code, out, err, [(url, body, headers, timeout)] asked of the platform)."""
+    asked = []
 
     def urlopen(req, timeout=None):
         body = json.loads(req.data)
-        asked.append((req.full_url, body, dict(req.header_items())))
-        return Answer({"content": [{"type": "text", "text": json.dumps(answers[body["tool"]])}], "isError": False})
-
-    def agent_layer(home, me, op, opts, flagged):
-        direct.append((me, op))
-        return {"sent": True, "to": TARGET, "queued": False} if op == "send" else {}
+        asked.append((req.full_url, body, dict(req.header_items()), timeout))
+        got = answers[body["tool"]]
+        return Answer({"content": [{"type": "text", "text": got if isinstance(got, str) else json.dumps(got)}],
+                       "isError": False})
     out, err = io.StringIO(), io.StringIO()
     with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(actors.urllib.request, "urlopen", urlopen), \
-            mock.patch.object(actors, "agent_layer", agent_layer), redirect_stdout(out), redirect_stderr(err):
+            redirect_stdout(out), redirect_stderr(err):
         code = actors.main(argv)
-    return code, out.getvalue(), err.getvalue(), asked, direct
+    return code, out.getvalue(), err.getvalue(), asked
 
 
 AGENT_SHELL = {"GALAXIA_AGENT": "c1", "GALAXIA_RUN_TOKEN": "rt1", "GALAXIA_PLATFORM": "http://127.0.0.1:9"}
 PLAIN_SHELL = {"GALAXIA_PLATFORM": "http://127.0.0.1:9"}
+WAITED = {"actors": [{"id": "t1", "status": "running", "done": False}], "cut": "its agent service stopped"}
 ANSWERS = {"actors_when": {"watch": 12, "target": TARGET, "note": "then merge"},
+           "actors_send": {"sent": True, "to": TARGET, "queued": False},
+           "actors_wait": json.dumps(WAITED) + "\n(Cut short: Galaxia restarted while actors_wait waited. Call "
+                          "actors_wait again to wait on those not done.)",
            "actors_watches": {"watches": [{"watch": 12, "note": "then merge", "created": 1.0, "target": TARGET}]},
            "actors_unwatch": {"dropped": 12}}
 
 
 class RoutingTest(unittest.TestCase):
     def test_the_watches_are_asked_of_the_app_with_the_run_s_token_and_print_as_before(self):
-        code, out, err, asked, direct = run(["when", "t1", "--note", "then merge"], AGENT_SHELL, ANSWERS)
-        self.assertEqual((code, err, direct), (0, "", []))
-        url, body, headers = asked[0]
+        code, out, err, asked = run(["when", "t1", "--note", "then merge"], AGENT_SHELL, ANSWERS)
+        self.assertEqual((code, err), (0, ""))
+        url, body, headers, _ = asked[0]
         self.assertEqual((url, body), ("http://127.0.0.1:9/api/apps/agent/call",
                                        {"actor": "c1", "tool": "actors_when", "args": {"ref": "t1", "note": "then merge"}}))
         self.assertEqual(headers.get(tokens.HEADER.capitalize()), tokens.bearer("rt1"))
         self.assertEqual(out, "Watch 12: an update comes in your conversation once actor t1 is done (it is running now).\n")
-        code, out, _, asked, _ = run(["watches"], AGENT_SHELL, ANSWERS)
+        code, out, _, asked = run(["watches"], AGENT_SHELL, ANSWERS)
         self.assertEqual((asked[0][1]["tool"], asked[0][1]["args"]), ("actors_watches", {}))
         self.assertEqual(out, "- watch 12: actor t1's turn over -- then merge\n")
-        code, out, _, asked, _ = run(["unwatch", "12"], AGENT_SHELL, ANSWERS)
+        code, out, _, asked = run(["unwatch", "12"], AGENT_SHELL, ANSWERS)
         self.assertEqual((asked[0][1]["args"], out), ({"watch": 12}, "Watch 12 dropped.\n"))
 
     def test_from_a_plain_shell_no_token_is_carried_and_with_no_actor_nothing_is_asked(self):
-        code, out, err, asked, direct = run(["--as", "c1", "when", "t1"], PLAIN_SHELL, ANSWERS)
+        code, out, err, asked = run(["--as", "c1", "when", "t1"], PLAIN_SHELL, ANSWERS)
         self.assertEqual(code, 0)
         self.assertEqual(asked[0][1]["actor"], "c1")
         self.assertNotIn(tokens.HEADER.capitalize(), asked[0][2])      # (the platform's run check: as the agent service's)
-        code, out, err, asked, direct = run(["when", "t1"], PLAIN_SHELL, ANSWERS)
-        self.assertEqual((code, asked, direct), (1, [], []))
+        code, out, err, asked = run(["when", "t1"], PLAIN_SHELL, ANSWERS)
+        self.assertEqual((code, asked), (1, []))
         self.assertIn("which actor asks?", err)
 
-    def test_the_rest_is_the_agent_service_s_as_before(self):
-        code, _, _, asked, direct = run(["send", "t1", "hi"], AGENT_SHELL, ANSWERS)
-        self.assertEqual((code, asked, direct), (0, [], [("c1", "send")]))
-        self.assertEqual(set(actors.PLATFORM_OPS) & {"send", "new", "close", "wait", "list", "show", "who",
-                                                     "coordinators", "apps"}, set())
+    def test_every_op_is_the_app_s_and_a_wait_s_words_after_its_answer_are_printed_after_it(self):
+        """(37.3c) send, and every other op, the app's tool: none asks the agent service (no socket opened)."""
+        with mock.patch("socket.socket", side_effect=AssertionError("no op asks the agent service")):
+            code, out, _, asked = run(["send", "t1", "hi"], AGENT_SHELL, ANSWERS)
+        self.assertEqual((code, asked[0][1]["tool"], asked[0][1]["args"]),
+                         (0, "actors_send", {"ref": "t1", "text": "hi", "with_actors": []}))
+        code, out, _, asked = run(["wait", "t1", "--timeout", "30"], AGENT_SHELL, ANSWERS)
+        self.assertEqual((asked[0][1]["args"], asked[0][3]), ({"refs": ["t1"], "seconds": 30.0}, 90.0))
+        self.assertTrue(out.rstrip().endswith("Call actors_wait again to wait on those not done.)"), out)
+        self.assertIn("Actor t1 is not done yet (running)", out)
+        for op in ("list", "coordinators", "show", "who", "send", "new", "apps", "wait", "close"):
+            self.assertIn(op, actors.PLATFORM_OPS)
+
+    def test_a_send_s_answer_says_what_it_waits_for_as_on_main(self):
+        """(10.36, in 11.0) SentTo's `waits`, as the app's actors_send answers it: --json prints it; the words are main's."""
+        waits = "taken, not given yet: it goes to the agent once its turn ends"
+        sent = {"sent": True, "to": TARGET, "session": {"status": "running", "terminal": False, "waits": waits}}
+        code, out, err, _ = run(["--json", "send", "t1", "hi"], AGENT_SHELL, {**ANSWERS, "actors_send": sent})
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(json.loads(out)["session"], {"status": "running", "terminal": False, "waits": waits})
+        code, out, _, _ = run(["send", "t1", "hi"], AGENT_SHELL, {**ANSWERS, "actors_send": sent})
+        self.assertEqual(out, "Sent to actor t1: it gets your message now, as a new turn or during the one it is "
+                              "running.\n")
+
 
 if __name__ == "__main__":
     unittest.main()

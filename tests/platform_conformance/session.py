@@ -244,16 +244,16 @@ class Session:
     # -- the agent layer, as an actor asks it
 
     def actors(self, op: str, *args: Any, asker: str = "c1", **opts: Any) -> dict:
-        """`galaxia actors <op>` as the agent `asker` runs it: the agent service's actors_<op>, asked as that agent
-        (galaxia/cli/actors.py) -> its answer."""
+        """The agent service's actors_<op> made as the agent `asker` -> its answer: as the galaxia app makes an agent's
+        call (coordinate's actors.call_as; 37.3c: AgentAPI 11.0 answers the platform alone), the platform its caller,
+        naming the agent (`actor`) -- the asker an actor of the agent layer's, a session of the platform's or not."""
         from galaxia.agents.protocols import agent_api
         from galaxia.core import home as homes
         from galaxia.utils import rpc
         link = rpc.Client(homes.agents_socket(self.home), interface=agent_api.INTERFACE, version=agent_api.VERSION,
-                          caller=f"agent:{asker}", hello={"token": self.token(asker)}, timeout=60, connect_wait=10,
-                          reconnect=False, name="conformance")
+                          caller="platform", timeout=60, connect_wait=10, reconnect=False, name="conformance")
         try:
-            return dict(getattr(agent_api.Client(link), f"actors_{op}")(*args, **opts))
+            return dict(getattr(agent_api.Client(link), f"actors_{op}")(*args, actor=asker, **opts))
         finally:
             link.close()
 

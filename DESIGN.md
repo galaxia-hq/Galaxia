@@ -210,7 +210,7 @@ calls go as JSON lines over `~/.ag/agent.sock`.
 |---|---|
 | Agents | `start`, `send`, `stop`, `answer`, `close`, `reopen`, `discard`, `rename`; `agents`, `state`, `agent_now`, `detail`, `harnesses`, `models`; `run_of` (32.2b: whose run a call's token is); `old_rule` (32.3a: the runs still on the old rule) |
 | An agent's terminal | `open_terminal`, `type`, `resize`, `output` |
-| What agents ask of one another | `actors_list`, `actors_coordinators`, `actors_show`, `actors_who`, `actors_send`, `actors_new`, `actors_apps`, `actors_when`, `actors_watches`, `actors_unwatch`, `actors_wait`, `actors_close`; the platform's alone, `actors_reach`, `actors_find` -- an agent's galaxia actors, straight to the agent service, each answered as its asker (step 22.4b: actors_op gone); and, for the galaxia app's watches and subagents (step 37.3a, 10.31), `watch_look`, `watch_tell`, `subagents_look`, `watches_handover`, `watches_handed`, (10.35) `subagents_handover` -- the agent service's own look and telling, nothing kept here |
+| What agents ask of one another | `actors_list`, `actors_coordinators`, `actors_show`, `actors_who`, `actors_send`, `actors_new`, `actors_apps`, `actors_wait`, `actors_close`; `actors_reach`, `actors_find` -- the platform's alone since 11.0 (37.3c), each made as the agent it names: the galaxia app's actors_* tools pass the first nine through (coordinate's actors.call_as), as an agent's galaxia actors reaches them; and, for the galaxia app's watches and subagents (step 37.3a, 10.31), `watch_look`, `watch_tell`, `subagents_look`, `watches_handover`, `watches_handed`, (10.35) `subagents_handover` -- the agent service's own look and telling, nothing kept here (the three handovers go in 12.0) |
 | Organization | `make_group`, `rename_group`, `merge_groups`, `split_group`, `move`; `set_scope`, `scopes`, `covering`, `set_role`. A coordinator is `start` with `role="coordinator"`, then whom it coordinates `set_scope` (step 19b, phase 4: the list's folders are the platform's); a running agent made one, or ordinary again, `set_role` (step 26). |
 | History | `events`, `event_body`, `event`, `transcript`, `read`, `group_events`, `tasks`, `find`, `picked_events`, `turn_files`, `turn_file`, `turn_counts`, `image`, `build`, `complete`, `save_for_harness` |
 | Apps' events | `app_events` |
@@ -14666,6 +14666,66 @@ actors_wait pending across the update both come through; the coordinator's own t
   it; from a plain terminal, "which actor asks?" (and `--as` it, refused: no token); another agent's `executor_output`
   of its command refused; after it was closed, its run's token refused at once (`galaxia actors list`, `watches`,
   through the agent service); no token in any file of the home.
+
+##### As built (37.3c): AgentAPI 11.0, the platform the agent service's one caller
+
+- **The agent caller gone** (service/callers.py): the agent service answers the platform alone. An agent's hello --
+  a `galaxia actors` of before 11.0, a client machine's over its link, one run from an older checkout -- is refused,
+  told to update its Galaxia (callers.py's AGENT_REFUSED). `run_of` stays: the platform's routes check a call's run
+  token by it.
+- **`galaxia actors`** (cli/actors.py): every op asks the galaxia app's tool actors_<op> through the platform (POST
+  /api/apps/agent/call, the run's token its bearer), as the list's operations and the watches did since 37.2 and
+  37.3b -- the app makes the agent layer's calls as the agent (`actors.call_as`). What each prints is what it printed;
+  `--json` leaves a null field out, as the tools' answers do; a wait's call is given its time and a minute more, and the
+  words after its answer (cut short as Galaxia restarted) printed after it. From a plain shell: "which actor asks?" as
+  before, and `--as` an agent with no token refused in run_of's words, as before. One change: an actor the platform
+  does not run -- in a group's log, no session of the platform's (a harness started outside Galaxia, never adopted) --
+  is refused by the platform ("not an actor this platform runs"), as its MCP tools and `galaxia apps` already were.
+- **The ops**: actors_list, coordinators, show, who, send, new, apps, wait and close stay, the platform's alone, each
+  made as the agent it names; actors_when, actors_watches and actors_unwatch go (the app keeps the watches, 37.3b), and
+  their types. The calls an agent makes are those with `for_agents` (declared.py's AGENT_CALLS; agent_service.ts's),
+  not those with an agent caller; the app's own three are declared.py's APP_OWN_CALLS and actor_tools.ts's APP_OWN, so
+  a launch still lets the agent call all twelve unasked, in the order it always had them (AGENT_TOOLS), and the
+  platform lists the app's three where agents always found them, in the words they always had (`inOrder`): an agent's
+  tool list the same, name, order and word (conformance's gateway part, 0 differences).
+- **The agent service keeps no watches**: its look (`looks`) marks roles and closes those closing themselves, nothing
+  more; watches.py keeps the look and the telling the app asks (`watch_look`, `watch_tell`) and reads its table of
+  before 37.3b only to hand it over -- never written but by the handover's marks, never made again once dropped
+  (`drop_if_done`: at the agent service's start and after each `watches_handed`, once nothing waits in it; it says
+  so in its log).
+- **What an older client breaks on, and how it is told to update** (the break statement; D2's removals, stacked on
+  this in the same push, add theirs):
+  - Within one home nothing mixes: an update restarts the platform and the agent service together (the supervisor,
+    `galaxia restart`, the desktop app's update), so a 10.x platform never asks an 11.0 agent service there.
+  - A 10.x part reaching an 11.0 agent service -- another machine's platform over its link, a `galaxia actors` run
+    from a 10.x checkout against an 11.0 home -- is refused at its hello by rpc's rule for majors, in its words: "the
+    server at <socket> (pid N) serves agent_api 11.0, its client speaks 10.x: they refuse each other (a server serves
+    the same major, its minor or older)". The platform says so in its log ("not connected to the agent layer's agent
+    service yet: ...") and keeps asking; `galaxia actors` prints it and exits 1. The side on the older major is the one
+    to update; nothing is half done.
+  - The VM's test Galaxia (`~/.galaxia-livetest`, at d3253436, AgentAPI 10.x) runs a home of its own and reaches no
+    other home's agent service: it keeps working as it is, and moves to 11.0 whole when it is updated to this commit or
+    later (its supervisor restarting its platform and agent service together). Its open watches and subagents, kept
+    in its agents.db then, are handed to its galaxia app on that update, as on any home from before 37.3b.
+  - An agent's hello of 11.0's own code (none ships one): refused with AGENT_REFUSED's words, to update Galaxia.
+  - An actor the platform does not run -- no session of the platform's (a harness started outside Galaxia, never
+    adopted) -- can no longer use `galaxia actors`: the platform refuses it ("<id>: not an actor this platform runs"),
+    as it already refused its MCP tools and `galaxia apps`. Started from Galaxia (the list's +, `galaxia actors new`),
+    it can.
+- **10.36 into 11.0, one bump** (step 41, landed first): AgentNow's `unsent` and SentTo's `waits` come into 11.0 as
+  they were. An agent's actors_send and `galaxia actors send` give `session.waits` as the agent service answers it,
+  through the app's call_as, which passes an agent call's answer whole (`--json` prints it; the words are main's, as
+  before); Chat reads `unsent` from AgentNow, which 11.0 leaves as it was.
+- **Release 12.0 drops** `watches_handover`, `watches_handed` and `subagents_handover` (and the table's handover code,
+  and `add_watch`, kept for a home of before 37.3b and its tests): a home updated straight from before 37.3b to 11.x
+  hands its watches and subagents over through them first.
+- **Tests**: test_platform_coordination's watches through the app's way (AppWatches: `watch_look`, `watch_tell` as
+  the app asks them), the handover of a table of before (each once, word for word, handed again until kept, the table
+  dropped after the last ack and never made again), the command against a stand-in platform (its run check, the
+  app's pass-through; no op opens the agent service's socket); test_run_tokens (an agent's hello refused, told to
+  update); test_actors_command (every op the app's, a wait's words after its answer, a send's `waits`); actor_tools'
+  and coordinate's tests and the app's (actors_send's answer whole: through the tool, call_as and the app); conformance
+  through the platform caller (the app's call_as), its apps part as a platform session's shell.
 
 #### Step 38: one database service, the plan
 
