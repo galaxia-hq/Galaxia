@@ -172,7 +172,7 @@ export function openBeside(g: string, c: string, view: string | null = null): Pr
 // (29.3) Held by another window of the desktop app's -- a task in its tabs and none of this one's, an item it shows and this
 // one doesn't -- the click goes there (features/layout/windows.ts's viaWindows): "window", nothing more to do here.
 /** True: the task now shown where the click goes on as a plain one (⌘ having brought its tab forward); "window": shown
- * in another window of the app's. */
+ * in another window of the app's -- or the tab it went to left while it was shown: either way, nothing more to do here. */
 export async function viaTabs(
   k: string | null,
   ev: Click | null | undefined,
@@ -192,6 +192,10 @@ export async function viaTabs(
     tabs.take(k);
     if (at && at.here) await onlyTask(k);
   } else await tabs.route(k, chance);
+  // the tab this click went to left while it was being shown (its tasks' apps read) -- another tab pressed meanwhile:
+  // the click goes no further, never into the tab shown now
+  const went = tabs.where(k);
+  if (!ev.altKey && went && !went.here) return "window";
   if (shownPanels().some((s) => s.key === k)) {
     focusTask(k);
     const t = item && workPlacer.itemTab(k, item);

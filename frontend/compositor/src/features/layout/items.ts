@@ -56,14 +56,20 @@ export async function selectApp(gname: string, o: AppItem, ev: Ev = null): Promi
         lead = id === null ? null : taskLead(g, id);
       if (lead) await openTask(gname, id!);
       else P.enterAppTask(gname, k);
+      const entered = P.taskNow();
       await P.taskAppsOpening;
+      // the reader gone elsewhere while the group's apps were read ("+", another tab or task): this click's panel not
+      // shown there (a loaded machine's late read put it in the new tab: layout-tabs-kept:63, 2026-12-09)
+      if (P.taskNow() !== entered) return;
     }
   }
   let p: AppPanel | null | undefined = frames.apps.find((q) => q.instance.id === o.id);
   if (p)
     p = P.showAppPanel(o.app, p.instance); // (one held out of sight: shown)
   else {
+    const entered = P.taskNow();
     const inst = await appHost.instanceOf(o.app.name, gname, o.id).catch(() => null);
+    if (P.taskNow() !== entered) return; // (the same: the reader gone elsewhere while it was read)
     if (!inst) {
       P.paneNote(`${o.app.label}: closed`);
       void readApps(gname, true);

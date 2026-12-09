@@ -304,8 +304,18 @@ export async function enterTasks(keys: string[], focus: string | null): Promise<
   );
   void renderLayout(plan, !!facts.length && !!facts[0].first && facts[0].mine);
   if (plan.left) tooMany(plan.left);
-  await Promise.all(groups.map((g) => H.readApps(g, true).catch(() => {}))); // the apps as the server has them now
-  if (entering !== mine) return; // another tab shown meanwhile
+  // The tab shown at once: its switch (tabs.ts's `switching`, which every click waits on) not held for a round trip of
+  // its groups' apps -- a click made meanwhile was carried on into the next tab shown (layout-tabs:43 on a loaded
+  // machine, 2026-12-09); what that read says made into it after, unless the reader has gone elsewhere meanwhile
+  // (another tab, another task entered).
+  const now = taskNow();
+  void (async () => {
+    await Promise.all(groups.map((g) => H.readApps(g, true).catch(() => {}))); // the apps as the server has them now
+    if (entering !== mine || taskNow() !== now) return; // another tab or task shown meanwhile
+    reconcileTab(groups, facts, plan);
+  })();
+}
+function reconcileTab(groups: string[], facts: TaskFacts[], plan: ReturnType<typeof tabPlan>): void {
   const open = new Set(groups.flatMap((g) => (H.appsKnown.get(g)?.instances || []).map((i) => i.id)));
   appClosedSince(facts.flatMap((f) => f.apps.map((a) => a.id)).filter((id) => !open.has(id)));
   for (const k of plan.order) {
