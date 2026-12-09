@@ -3846,6 +3846,8 @@
     "features.multi_agent=false",
     "-c",
     "features.multi_agent_v2.disable_native_tools=true",
+    "-c",
+    "check_for_update_on_startup=false",
     "--approve-for-me",
     "--no-alt-screen"
    ]
@@ -4264,6 +4266,8 @@
     "features.multi_agent=false",
     "-c",
     "features.multi_agent_v2.disable_native_tools=true",
+    "-c",
+    "check_for_update_on_startup=false",
     "--approve-for-me",
     "--no-alt-screen"
    ]

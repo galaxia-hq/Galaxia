@@ -430,9 +430,11 @@ class RunTest(unittest.TestCase):
         self.assertEqual(CLAUDE.models(), {"models": [], "default": None})                               # its own default
 
     def test_codex_s_options(self):
+        off = ["-c", "check_for_update_on_startup=false"]      # its update check off: no update menu holds its messages
         self.assertEqual(CODEX.command("t1", permission_mode="auto", model="gpt-x", fullscreen=False),
-                         ["-m", "gpt-x", "--approve-for-me", "--no-alt-screen"])
-        self.assertEqual(CODEX.command("t1", resume=True, permission_mode="manual"), ["resume", "t1"])     # it asks
+                         [*off, "-m", "gpt-x", "--approve-for-me", "--no-alt-screen"])
+        self.assertEqual(CODEX.command("t1", resume=True, permission_mode="manual"), [*off, "resume", "t1"])  # it asks
+        self.assertNotIn("check_for_update_on_startup=false", CODEX.headless_args("t1"))  # (its app server shows none)
 
 
 class LookTest(unittest.TestCase):

@@ -131,6 +131,12 @@ WINDOW_SHARE = 0.9                                      # codex compacts past th
 #: catalog entry says `multi_agent_version = "v2"` (gpt-6-luna) gets the namespace `collaboration` -- spawn_agent,
 #: followup_task, send_message, wait_agent, ... -- whatever the features say, unless its native tools are off.
 SUBAGENTS_OFF = ("features.multi_agent=false", "features.multi_agent_v2.disable_native_tools=true")
+#: Its own update check off for the run (its config's `check_for_update_on_startup`, in 0.169.1's and 0.174.0's
+#: binaries): no "Update available" menu as it starts -- which held its first message, and every message after it, until
+#: someone picked Skip in its terminal or Chat, and whose "Update now" updates the machine's Codex -- and no look for a
+#: newer version written to its home's version.json. The user's config.toml is left as it is: updating Codex stays the
+#: user's. (terminal.py still reads the menu, should one show.)
+NO_UPDATE_CHECK = ("-c", "check_for_update_on_startup=false")
 
 
 def _chatgpt_login(codex_home: str) -> bool:
@@ -697,9 +703,9 @@ class CodexLauncher(LauncherBase):
     def command(self, session: str, resume: bool = False, model: Optional[str] = None,
                 permission_mode: Optional[str] = None, fullscreen: bool = True,
                 instructions: Optional[str] = None, cwd: Optional[str] = None) -> List[str]:
-        """Its own options (PERMISSIONS), its instructions, its classic inline screen where not `fullscreen`, and
-        `resume <thread>`."""
-        return [*(["-m", model] if model else []), *PERMISSIONS.get(permission_mode or "", []),
+        """Its update check off (NO_UPDATE_CHECK), its own options (PERMISSIONS), its instructions, its classic inline
+        screen where not `fullscreen`, and `resume <thread>`."""
+        return [*NO_UPDATE_CHECK, *(["-m", model] if model else []), *PERMISSIONS.get(permission_mode or "", []),
                 *(self.instruction_args(instructions) if instructions else []),
                 *([] if fullscreen else ["--no-alt-screen"]), *(["resume", session] if resume else [])]
 

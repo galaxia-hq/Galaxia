@@ -53,7 +53,8 @@ APPROVAL_FOOT = "Press enter to confirm or esc to cancel"
 
 
 #: A menu it shows as it starts (0.164), before its composer: "Update available · 0.164.0 → 0.169.0" (1. "Update now
-#: (runs `npm install -g @openai/codex`)", 2. "Skip", 3. "Skip until next version"; "enter continue · esc skip"), and
+#: (runs `npm install -g @openai/codex`)", 2. "Skip", 3. "Skip until next version"; "enter continue · esc skip"; not
+#: shown as the platform starts it, its update check off: launcher.py's NO_UPDATE_CHECK; read all the same), and
 #: "Folder access" in a git repository it does not trust yet (1. "Trust and continue", 2. "Quit"; "enter continue · esc
 #: quit"; 0.174.0's: 2. "Back to Agent Command Center", "enter continue · esc back · ⌃c quit", the last part where it
 #: fits, tests/menus/codex-0174-trust.json): numbered, "›" before the one the cursor is on. "Update now" ends it: the

@@ -479,6 +479,14 @@ change is a fact of the harness to move here, read by the platform through a fie
   Codex threads, which Galaxia does not know -- not its composer, not a menu -- so a first message waits there
   until the user leaves it in the terminal (runner.py's `_at_started_box` notes the wait in the agent's log, with
   the screen's last rows, after UNSEEN_NOTE). (2026-12-07)
+- A menu or a dialog only a terminal's screen shows (status.py's `shown_ask`: Codex's update menu or folder trust,
+  Claude Code's trust question, a permission no hook reported) is in AgentAPI's `agent_now` and the home's reads --
+  the Sidebar, Chat's card, `actors_list`/`actors_show`: **asking** -- but not in its `state` or `changes`, which read
+  the log alone. So the platform's `agents.state` and `agents.states`, which apps read, and `agents.interrupt`'s look
+  at whether it works, see such an agent running while its first message is fresh, then idle (step.py's
+  UNSEEN_SECONDS). A screen no rule knows (the sign-in screen and the Agent Command Center above) is asking nowhere:
+  only its log says a message waits behind it (runner.py's UNSEEN_NOTE). Codex's update menu is no longer shown where
+  the platform starts it (launcher.py's NO_UPDATE_CHECK). (2026-12-09)
 - Codex's app server (`codex/driver.py`): its `turn/completed` is taken as the end of the turn under way, whatever
   turn it names (`params.turn.id`), so a late end of an older turn would end the newer one and settle its asks.
   The driver holds messages until a turn ends, so it cannot start one while another ends; a turn Codex starts by

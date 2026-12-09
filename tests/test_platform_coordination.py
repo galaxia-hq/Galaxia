@@ -122,10 +122,11 @@ class InstructionsTest(unittest.TestCase):
                          ["--append-system-prompt", "Be the gatherer agent.", "--session-id", "s1"])
         self.assertEqual(claude.command("s1", resume=True), ["--resume", "s1"])      # none: nothing added
         got = codex.command("t1", resume=True, instructions='Say "hi"\nthen go.')
-        self.assertEqual(got[:2], ["-c", 'developer_instructions="Say \\"hi\\"\\nthen go."'])
+        given = got.index('developer_instructions="Say \\"hi\\"\\nthen go."')
+        self.assertEqual(got[given - 1], "-c")
         self.assertEqual(got[-2:], ["resume", "t1"])                               # its options before `resume`
         import tomllib
-        self.assertEqual(tomllib.loads(got[1])["developer_instructions"], 'Say "hi"\nthen go.')   # `-c` reads TOML
+        self.assertEqual(tomllib.loads(got[given])["developer_instructions"], 'Say "hi"\nthen go.')   # `-c` reads TOML
 
     def test_a_coordinator_agent_is_told_its_folder_and_the_commands(self):
         with unittest.mock.patch.object(store_groups, 'group_names', return_value=["making_ag"]):

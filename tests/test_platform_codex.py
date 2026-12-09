@@ -288,6 +288,7 @@ class TerminalTest(CodexBase):
         argv = self.logged()[0]["argv"]
         self.assertEqual(argv[:5], ["--group", "g", "--channel", sid, "codex"])
         self.assertEqual(argv[5:7], ["-c", 'projects={"%s"={trust_level="trusted"}}' % os.path.realpath(self.work)])
+        self.assertEqual(argv[argv.index("check_for_update_on_startup=false") - 1], "-c")    # no update menu as it starts
         self.assertEqual(argv[argv.index("-m") + 1], "gpt-5.6-luna")
         self.assertIn("--no-alt-screen", argv)
         self.assertNotIn("resume", argv)
@@ -303,6 +304,7 @@ class TerminalTest(CodexBase):
         again = self.logged()[1]["argv"]
         self.assertEqual(again[again.index("--channel") + 1], sid)
         self.assertEqual(again[-2:], ["resume", THREAD])
+        self.assertIn("check_for_update_on_startup=false", again)
         self.assertNotIn("--no-alt-screen", again)
         self.assertEqual(self.session(sid)["harness_id"], THREAD)            # kept on its row once known
 
