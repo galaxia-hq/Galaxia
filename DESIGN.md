@@ -15342,6 +15342,24 @@ run a context source of the tests' own, tests/context/apps/notices/ (a notice of
 folder), first party by GALAXIA_FIRST_PARTY_APPS and on by the test home's [groups] (tests/context/notice_source.py);
 context_lines.py's Service passes those two variables on.
 
+**40.1: a source's process left from before, stopped (2026-12-09).** Found after step 40 landed, on a scratch home of
+main: an update restarts the agent service, not the supervisor (no full restart), and the supervisor keeps a source's
+process ("always") -- so the process of a source whose app the update took out went on, asked by no worker (found.py's
+`runnable` lists it no more) but its record still saying it was on, and, once it died, was restarted from the folder that
+is gone every 30 s without end (exit 127; the supervisor's backoff): the three-crashes turn-off is its host's, and it had
+none. The user's home would have kept File activity's that way (`galaxia update --plan`: no full restart, nothing of it
+stopped). Now, as the agent service's host starts (hosting.py's `leftovers`), each process named source-<name> on the
+home's own supervisor that no host there runs -- its app found no more, or refused -- is stopped (`stop_listed`: not
+restarted, waited for, collected), then its record and socket removed, one line in the agent service's log for each
+("context source file_activity: stopped (pid N), left from before: its app is found no more"); one not stopped in time
+is said, its record kept. Never an app's backend (app-<name>), nor a source still run, nor another home's. A client's
+copy no host keeps (clients.py's `look`) the same way: stopped there, then its record and splice removed -- before, they
+alone were, and its process went on there, also after a restart that found no run of the client's live -- and while that
+client is not reached, kept and tried again every RETRY seconds, said once; `follow` runs while any is left, though no
+source runs here. Tests (test_context_sources): a source whose app is gone, one restarting from that folder, one refused
+now, each stopped as a host starts again, with an app's backend and a source still found the same processes; a client's
+copy whose app is gone (kept while the client is not reached), and one with no run live there now.
+
 #### Step 41: a message taken in an update's restart window, given once or said not sent
 
 Found live (7133bca3, 2026-12-09): a subagent started 0.5 s before `galaxia restart --log --machines --agents --context

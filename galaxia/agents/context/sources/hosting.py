@@ -19,6 +19,12 @@ a thread of the host's:
                       seconds back: each found by a few lookups by row, whatever the log's size)
     its crashes       three restarts in a minute: stopped, and its record says it is off (and why); the workers skip it
                       from then on. Said in the agent service's log, as is each start.
+    its leftovers     (step 40.1) a source's process the home's supervisor runs from before that no host here runs --
+                      its app found no more (an update took it out: the supervisor kept it, and restarted it from the
+                      folder that is gone, without end, if it died) or refused -- stopped as the host starts
+                      (`leftovers`), its record and socket removed once it has ended, one line said for each. Only a
+                      process named source-<name> on the home's own supervisor: never an app's backend (app-<name>).
+                      A client's copy no host keeps: clients.py's `look`, the same way.
 
     Hosting(home, feed, say)   .start() (under a supervisor: else none runs, said), .close() (the processes left)"""
 
@@ -77,8 +83,47 @@ _DROPPED_ENV = ("GALAXIA_APP", "GALAXIA_AGENT", "GALAXIA_AGENT", "CLAUDE_CODE_SE
                 "GALAXIA_CONTEXT_SOCKET")
 
 
+PREFIX = "source-"                  # a source's process on a supervisor: source-<its app's name>
+KIND = "context_source"             # its label `kind`
+
+
 def process_name(name: str) -> str:
-    return f"source-{name}"
+    return f"{PREFIX}{name}"
+
+
+def stop_listed(client: "sv.Client", process: str) -> Optional[Dict[str, Any]]:
+    """(step 40.1) Process `process` stopped on supervisor `client` -- not restarted, waited for, its entry collected
+    -> its entry as it was listed (None: none was). RuntimeError where it has not ended in time (left listed); the
+    client's own errors (not reached) raised as they are."""
+    listed = next((p for p in client.list() if p["name"] == process), None)
+    if listed is None:
+        return None
+    client.stop(process, STOP_WAIT)
+    client.wait(process, STOP_WAIT + 5.0)
+    still = next((p for p in client.list() if p["name"] == process), None)
+    if still is not None and still.get("state") != "exited":
+        raise RuntimeError(f"it has not ended in {STOP_WAIT + 5.0:.0f} s")
+    if still is not None:
+        client.collect(process)
+    return listed
+
+
+def forget(home: str, name: str, machine: Optional[str] = None) -> None:
+    """A source's record and socket in run/ removed (`machine`: its copy's on that client, and its splice here)."""
+    for path in (homes.source_record(home, name, machine), homes.source_socket(home, name, machine)):
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+
+
+def stopped_said(listed: Dict[str, Any]) -> str:
+    """How a process stopped was, in a few words: its pid where it ran, else that it did not (and its restarts: one
+    restarted from a folder that is gone ends at once, every time)."""
+    if listed.get("state") in ("running", "stopping"):
+        return f"pid {listed.get('pid')}"
+    n = listed.get("restarts") or 0
+    return f"not running, restarted {n}x" if n else "not running"
 
 
 class _Conn:
@@ -118,7 +163,7 @@ def source_service(source: found.Source, sock: str, data: str, log: str, token: 
     path = os.pathsep.join([root, sdk] + [p for p in base.get("PYTHONPATH", "").split(os.pathsep)
                                           if p and p not in (root, sdk)])
     return Service(process_name(source.name), "galaxia_app.context_source", os.path.basename(sock), restart="always",
-                   stop_wait=STOP_WAIT, log=log, labels={"kind": "context_source", "app": source.name},
+                   stop_wait=STOP_WAIT, log=log, labels={"kind": KIND, "app": source.name},
                    argv=("--folder", source.folder, "--entry", source.entry, "--socket", sock, "--name", source.name),
                    env={"PYTHONPATH": path, "PYTHONUNBUFFERED": "1", "GALAXIA_SOURCE_TOKEN": token,
                         "GALAXIA_SOURCE_DATA": data, "GALAXIA_SOURCE_NAME": source.name},
@@ -423,6 +468,7 @@ class Hosting:
         self.clients = clients
         self.sources: Dict[str, found.Source] = {}               # those run here: the ones a client's copy may be of
         self.client_hosts: Dict[Tuple[str, str], SourceHost] = {}
+        self.leftover_tries: Dict[Tuple[str, str], float] = {}  # (step 40.1) a copy left there not reached: its last try
         self._placed: Tuple[float, Dict[str, Tuple[str, bool]]] = (0.0, {})
         self._placed_lock = threading.Lock()
 
@@ -465,27 +511,60 @@ class Hosting:
         from galaxia.core.clients import supervisor as sv
         self.client = sv.current()
         every = found.find(self.home)
-        if not every:
-            return
         if self.client is None:
-            self.say(f"context sources: none runs, no supervisor here ({', '.join(sorted(every))})")
+            if every:
+                self.say(f"context sources: none runs, no supervisor here ({', '.join(sorted(every))})")
             return
+        refused: Dict[str, str] = {}
         for name, s in sorted(every.items()):
             why = s.refusal()
             if why:
                 self.say(f"context source {name}: not run ({why})")
+                refused[name] = why
                 continue
             host = self.hosts[name] = SourceHost(self, s)
             self.sources[name] = s
             threading.Thread(target=host.run, name=f"source-host-{name}", daemon=True).start()
-        if self.clients is not None and self.sources:
+        threading.Thread(target=self.leftovers, args=(refused,), name="source-leftovers", daemon=True).start()
+        if self.clients is not None:
             from galaxia.agents.context.sources import clients
-            threading.Thread(target=clients.follow, args=(self,), name="source-clients", daemon=True).start()
+            if self.sources or clients.kept_copies(self.home):     # (none run here: the copies left there stopped)
+                threading.Thread(target=clients.follow, args=(self,), name="source-clients", daemon=True).start()
         if any(h.s.watches for h in self.hosts.values()):
             from galaxia.core.clients import log as log_client
             path = log_client.socket_of()
             if path:
                 self.follower = log_client.follow(path, self._changed)
+
+    def leftovers(self, refused: Dict[str, str]) -> List[str]:
+        """(step 40.1; module doc) Each process named source-<name> on the home's own supervisor that no host here runs
+        -- its app found no more, or refused (`refused`: why, by name) -- stopped, then its record and socket removed,
+        one line said for each -> the names stopped. One not stopped is said, its record kept: looked at again as the
+        agent service next starts."""
+        client = self.supervisor()
+        try:
+            listed = client.list()
+        except Exception as exc:  # noqa: BLE001 - said: the next start looks again
+            self.say(f"context sources: the supervisor's processes not read ({exc!r}): none left from before stopped")
+            return []
+        stopped: List[str] = []
+        for p in listed:
+            process = str(p.get("name") or "")
+            name = process[len(PREFIX):] if process.startswith(PREFIX) else ""
+            labels = as_object(p.get("labels")) or {}
+            if not name or name in self.hosts or labels.get("kind", KIND) != KIND:
+                continue
+            why = f"not run here ({refused[name]})" if name in refused else "its app is found no more"
+            try:
+                was = stop_listed(client, process)
+            except Exception as exc:  # noqa: BLE001 - said, its record kept
+                self.say(f"context source {name}: left running from before ({why}), not stopped: {exc}")
+                continue
+            forget(self.home, name)
+            if was is not None:
+                self.say(f"context source {name}: stopped ({stopped_said(was)}), left from before: {why}")
+                stopped.append(name)
+        return stopped
 
     def _changed(self, change: Dict[str, Any]) -> None:
         if change.get("kind") in ("rows", "revived"):

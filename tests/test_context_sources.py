@@ -1,9 +1,12 @@
 """Context sources (protocol 1.5; DESIGN.md "Steps 16-21", 3.6): the SDK's process and its wire, the agent layer's asks
 before a call -- in time, late, failing; marks; texts and resets -- and its host under a supervisor: the process
-started, taken back, handed what it watches, its inserts checked, turned off after three crashes in a minute."""
+started, taken back, handed what it watches, its inserts checked, turned off after three crashes in a minute, and
+stopped as a host starts again once its app is gone or refused (step 40.1), on the home and on a client."""
 
 import json
 import os
+import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -91,11 +94,11 @@ class Plain(Policy):
         return Context([r.payload for r in rows], [store.Ref(r.row_id, None) for r in rows], None)
 
 
-def _app(folder: str) -> str:
-    app = os.path.join(folder, "echo")
+def _app(folder: str, name: str = "echo") -> str:
+    app = os.path.join(folder, name)
     os.makedirs(app)
     with open(os.path.join(app, "app.toml"), "w") as fh:
-        fh.write(MANIFEST)
+        fh.write(MANIFEST.replace('name = "echo"', f'name = "{name}"'))
     with open(os.path.join(app, "echo_source.py"), "w") as fh:
         fh.write(SOURCE)
     return app
@@ -444,6 +447,82 @@ class HostingTest(unittest.TestCase):
         self.assertIn("turned off", record)
         self.assertEqual(asking.Asker(self.home).on_in("g"), [])
 
+    # -- (step 40.1) a source left running from before that no host runs
+
+    def listed(self, process):
+        return [p for p in self.client.list() if p["name"] == process]
+
+    def pids(self, process):
+        return [p["pid"] for p in self.listed(process) if p["state"] == "running" and p["pid"]]
+
+    def backend(self):
+        """An app's backend on the same supervisor, as the platform runs one (app-echo): never a source's to stop."""
+        self.client.start({"name": "app-echo", "argv": [sys.executable, "-c", "import time; time.sleep(300)"],
+                           "restart": "always", "labels": {"kind": "app", "app": "echo"}})
+        return self.wait(lambda: self.pids("app-echo"))[0]
+
+    def running_then_closed(self, feed):
+        """The sources run by a host, which then closes (the agent service stopping): their processes left running."""
+        h = self.hosting(feed)
+        pid = self.wait(lambda: self.pids("source-echo"))[0]
+        self.wait(lambda: os.path.exists(homes.source_socket(self.home, "echo")) and
+                  os.path.exists(homes.source_record(self.home, "echo")))
+        h.close()
+        return pid
+
+    def stopped(self):
+        """source-echo stopped and collected, its record and socket gone -- and not started again."""
+        self.wait(lambda: not self.listed("source-echo"), seconds=20)
+        self.assertFalse(os.path.exists(homes.source_record(self.home, "echo")))
+        self.assertFalse(os.path.exists(homes.source_socket(self.home, "echo")))
+        time.sleep(1.5)
+        self.assertEqual(self.listed("source-echo"), [])
+        return [x for x in self.said if x.startswith(("context source echo: stopped", "context source echo: left"))]
+
+    def test_a_source_whose_app_is_gone_is_stopped_as_a_host_starts_again(self):
+        """An update takes a source's app out, and starts the agent service again (the supervisor going on): the
+        process left running is stopped, then its record and socket removed, said in one line; an app's backend and a
+        source still found go on, the same processes."""
+        _app(os.path.dirname(self.app), "keep")
+        backend = self.backend()
+        feed = FakeFeed(os.path.join(self.home, "x.db"))
+        echo = self.running_then_closed(feed)
+        keep = self.wait(lambda: self.pids("source-keep"))[0]
+        self.wait(lambda: os.path.exists(homes.source_record(self.home, "keep")))
+        shutil.rmtree(self.app)                                   # (the update's pull: the app's folder gone)
+        self.hosting(feed)
+        said = self.stopped()
+        self.assertEqual(said, [f"context source echo: stopped (pid {echo}), left from before: its app is found no more"])
+        self.assertEqual(self.pids("source-keep"), [keep])
+        self.assertTrue(os.path.exists(homes.source_record(self.home, "keep")))
+        self.assertEqual(self.pids("app-echo"), [backend])
+
+    def test_one_restarted_from_a_folder_that_is_gone_is_stopped(self):
+        """The same, the process having died since: the supervisor restarts it from the folder that is gone, failing,
+        every while without end (its backoff) -- until a host starts and stops it."""
+        feed = FakeFeed(os.path.join(self.home, "x.db"))
+        echo = self.running_then_closed(feed)
+        shutil.rmtree(self.app)
+        os.kill(echo, signal.SIGKILL)
+        self.wait(lambda: [p for p in self.listed("source-echo") if (p.get("restarts") or 0) >= 2], seconds=20)
+        self.hosting(feed)
+        said = self.stopped()
+        self.assertEqual(len(said), 1, said)
+        self.assertRegex(said[0], r"^context source echo: stopped \((pid \d+|not running, restarted \d+x)\), "   # (pid:
+                                  r"left from before: its app is found no more$")                  # a restart's moment)
+
+    def test_a_source_refused_now_is_stopped_as_a_host_starts_again(self):
+        """Its app still found, but no more first party (an app installed from its own repository): not run, and the
+        process left running from when it was, stopped."""
+        feed = FakeFeed(os.path.join(self.home, "x.db"))
+        echo = self.running_then_closed(feed)
+        elsewhere = os.path.join(self.tmp.name, "elsewhere")
+        os.environ[found.FIRST_PARTY_ENV] = found.SHIPPED = elsewhere
+        self.hosting(feed)
+        said = self.stopped()
+        self.assertEqual(said[-1], f"context source echo: stopped (pid {echo}), left from before: not run here "
+                                   f"(not first party: another app's source waits for the platform to grant what it asks)")
+
 
 class FakeClients:
     """(32.3d2) What the agent service tells the hosting of its clients (sources/clients.py's Clients): one client,
@@ -616,6 +695,51 @@ class ClientCopiesTest(HostingTest):
         asker = asking.Asker(self.home)
         asker._look()
         self.assertIsNone(asker._for("echo", "m1", {"name": "echo", "socket": "home"}))
+
+    def test_a_copy_whose_app_is_gone_is_stopped_there_kept_while_its_client_is_not_reached(self):
+        """(step 40.1) A copy left on a client from before whose source no host runs now (its app gone): stopped there,
+        then its record and splice removed -- while the client is not reached, kept and tried again, said once."""
+        self.clients.agents = {"m1": ("mac", True)}
+        feed = FeedOf(os.path.join(self.home, "x.db"))
+        h = self.hosting(feed)
+        self.wait(self.there)
+        path, splice = homes.source_record(self.home, "echo", "mac"), homes.source_socket(self.home, "echo", "mac")
+        self.wait(lambda: os.path.exists(splice) and os.path.exists(path))
+        self.wait(lambda: os.path.exists(homes.source_socket(self.node, "echo")))   # (the copy serving there: loaded)
+        h.close()
+        shutil.rmtree(self.app)
+        self.clients.reachable = False
+        self.hosting(feed)
+        self.wait(lambda: [x for x in self.said if x.startswith("context source echo on mac: left running from before")])
+        time.sleep(1.0)                                                  # (several looks: FOLLOW 0.2 s, RETRY 0.3 s)
+        self.assertTrue(self.there())
+        self.assertTrue(os.path.exists(path))
+        self.assertEqual(len([x for x in self.said if "echo on mac: left running" in x]), 1, self.said)
+        self.clients.reachable = True
+        self.wait(lambda: not self.there())
+        self.wait(lambda: not os.path.exists(path) and not os.path.exists(splice))
+        stopped = [x for x in self.said if x.startswith("context source echo on mac: stopped")]
+        self.assertEqual(len(stopped), 1, self.said)
+        self.assertRegex(stopped[0], r"^context source echo on mac: stopped \(pid \d+\), left from before: its source "
+                                     r"is run here no more$")
+
+    def test_a_copy_left_from_before_with_no_run_live_there_now_is_stopped_there(self):
+        """(step 40.1) Its source still run here, but the client's run ended while no agent service ran: no host takes
+        the copy back, so it is stopped there (before, its record alone was removed, its process left running)."""
+        self.clients.agents = {"m1": ("mac", True)}
+        feed = FeedOf(os.path.join(self.home, "x.db"))
+        h = self.hosting(feed)
+        self.wait(self.there)
+        self.wait(lambda: os.path.exists(homes.source_socket(self.home, "echo", "mac")))
+        self.wait(lambda: os.path.exists(homes.source_socket(self.node, "echo")))
+        h.close()
+        self.clients.agents = {"m1": ("mac", False)}
+        self.hosting(feed)
+        self.wait(lambda: not self.there())
+        self.wait(lambda: not os.path.exists(homes.source_record(self.home, "echo", "mac")))
+        self.assertTrue([x for x in self.said if x.startswith("context source echo on mac: stopped")
+                         and x.endswith("no run of its there now")], self.said)
+        self.assertTrue(self.pids("source-echo"))                      # (the home's copy: run, as before)
 
     def test_a_source_not_in_the_client_s_galaxia_is_refused_plainly(self):
         from galaxia.agents.context.sources import there

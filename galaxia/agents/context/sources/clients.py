@@ -14,8 +14,11 @@ copy of each source on each client with a live run, its host the agent service, 
                              (core/home.py's `source_socket`) -- its record run/source-<name>@<machine>.json saying the
                              agents it serves, which asking.py picks it for
     follow(hosting)          a thread: a copy started for each client with a live run, stopped -- its process there,
-                             its record and splice here -- once it has none or the home lists it no more, and the
-                             records of copies no host keeps (from before the agent service started again) removed
+                             its record and splice here -- once it has none or the home lists it no more; and a
+                             copy no host keeps (from before the agent service started again: its source run here no
+                             more, or no live run of the client's now) stopped there, then its record and splice
+                             removed -- while that client is not reached, kept and tried again every RETRY seconds,
+                             said once (step 40.1; a client the home lists no more: its record removed alone)
 
 A CLIENT NOT REACHED. Its copy's record says it is off, and why; asks skip it (never the home's copy instead: that one
 looks at the home's files); it is tried again every RETRY seconds, quietly -- one line said as it goes off, one as it
@@ -27,11 +30,12 @@ import os
 import secrets
 import socket
 import threading
+import time
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Protocol, Set, Tuple
 
 from galaxia.agents.context.sources import found
 from galaxia.agents.model.plain import as_object
-from galaxia.agents.context.sources.hosting import STOP_WAIT, SourceHost
+from galaxia.agents.context.sources.hosting import STOP_WAIT, SourceHost, forget, process_name, stop_listed, stopped_said
 from galaxia.core import home as homes
 
 if TYPE_CHECKING:
@@ -259,18 +263,7 @@ def _pump(src: socket.socket, dst: socket.socket) -> None:
             s.close()
 
 
-def forget(home: str, name: str, machine: str) -> None:
-    """A copy's record and splice here removed."""
-    for path in (homes.source_record(home, name, machine), homes.source_socket(home, name, machine)):
-        try:
-            os.unlink(path)
-        except FileNotFoundError:
-            pass
-        except OSError:
-            pass
-
-
-def _kept_copies(home: str) -> Set[Tuple[str, str]]:
+def kept_copies(home: str) -> Set[Tuple[str, str]]:
     """The copies on clients a record in run/ says: {(source, machine)}."""
     out: Set[Tuple[str, str]] = set()
     for path in homes.source_records(home):
@@ -309,15 +302,43 @@ def look(h: "Hosting") -> None:
                   f"{'no run of its there now' if key[1] in listed else 'the home lists that machine no more'})")
             host.stop()
             del h.client_hosts[key]
-    for name, machine in _kept_copies(h.home) - set(h.client_hosts):
+    for name, machine in sorted(kept_copies(h.home) - set(h.client_hosts)):
+        if machine in listed and not _left_stopped(h, name, machine):
+            continue                                     # (its client not reached now: kept, tried again)
         forget(h.home, name, machine)
 
 
+def _left_stopped(h: "Hosting", name: str, machine: str) -> bool:
+    """(step 40.1) A copy left there from before that no host here keeps, stopped there, said -> True once it has
+    (or none runs there), False while that client is not reached: tried again every RETRY seconds, said once."""
+    assert h.clients is not None
+    key = (name, machine)
+    tried = h.leftover_tries.get(key)
+    if tried is not None and time.monotonic() - tried < RETRY:
+        return False
+    why = "no run of its there now" if name in h.sources else "its source is run here no more"
+    try:
+        was = stop_listed(h.clients.supervisor(machine), process_name(name))
+    except Exception as exc:  # noqa: BLE001 - not reached now: tried again, said once
+        if tried is None:
+            h.say(f"context source {name} on {machine}: left running from before ({why}), not stopped yet ({exc}); "
+                  f"tried again every {RETRY:.0f} s")
+        h.leftover_tries[key] = time.monotonic()
+        return False
+    h.leftover_tries.pop(key, None)
+    if was is not None:
+        h.say(f"context source {name} on {machine}: stopped ({stopped_said(was)}), left from before: {why}")
+    return True
+
+
 def follow(h: "Hosting") -> None:
-    """`look`, every FOLLOW seconds, until the hosting closes."""
+    """`look`, every FOLLOW seconds, until the hosting closes -- or, where no source runs here, until no copy left
+    there from before remains (step 40.1)."""
     while not h.closed.is_set():
         try:
             look(h)
         except Exception as exc:  # noqa: BLE001 - said, and looked again
             h.say(f"context sources on clients: {exc!r}")
+        if not h.sources and not kept_copies(h.home):
+            return
         h.closed.wait(FOLLOW)
