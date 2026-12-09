@@ -11,6 +11,10 @@ nothing the program does reaches it.
 - **Its child's memory, watched**: every POLL seconds, macOS's footprint of it (libproc's proc_pid_rusage, else ps --
   macOS holds neither rlimit), Linux's resident size of it and every process under it (the sandbox's, /proc); past the
   limit the child is killed, and MEMORY said on stderr -- the job's log, which the platform reads (exec.ts).
+- **Its child's time, watched** (`wall`: seconds): past it the child is killed, and TIME said on stderr. The platform
+  stops a program at its own time first (exec.ts: `wall` is its timeout and LIMITS.beyond more); this one holds where
+  the platform is gone meanwhile (restarted), its job left running with nothing to stop it -- a program waiting uses no
+  CPU, so its CPU limit never comes (6 such programs ran on for up to 21 hours, 2026-12-08).
 
 Its stdin and stdout are the program's (inherited): it writes nothing there. Its child is given its environment less
 any GALAXIA_* variable (the supervisor marks its processes so). It ends with its child: its exit code, or
@@ -28,6 +32,8 @@ from typing import Callable, List, Optional
 
 #: What the watcher says on stderr when it killed its child for its memory (exec.ts reads it).
 MEMORY = "galaxia_exec: stopped: memory"
+#: What it says when it killed its child past its time (`wall`).
+TIME = "galaxia_exec: stopped: time"
 #: Seconds between two reads of the child's memory.
 POLL = 0.1
 #: Linux's address-space backstop: this many times the memory limit (a thread's reserved arenas count there).
@@ -105,6 +111,15 @@ def _footprint_reader() -> Callable[[int], Optional[int]]:
         return by_ps
 
 
+def _killed(child: "subprocess.Popen[bytes]", said: str) -> int:
+    """`child` killed, and why said on stderr -> the watcher's exit code (128 + SIGKILL)."""
+    child.kill()
+    child.wait()
+    sys.stderr.write(said + "\n")
+    sys.stderr.flush()
+    return 137
+
+
 def main(argv: List[str]) -> int:
     if len(argv) < 4 or argv[2] != "--":
         sys.stderr.write("usage: watch.py '<limits JSON>' -- <command ...>\n")
@@ -113,17 +128,19 @@ def main(argv: List[str]) -> int:
     own = {k: v for k, v in os.environ.items() if not k.startswith("GALAXIA")}   # (the supervisor's marks: not the program's)
     child = subprocess.Popen(argv[3:], preexec_fn=_limited(limits), close_fds=False, env=own)
     memory = limits.get("memory")
+    footprint: Optional[Callable[[int], Optional[int]]] = None
     if isinstance(memory, int) and sys.platform in ("darwin", "linux"):
         footprint = _footprint_reader() if sys.platform == "darwin" else _resident_under
-        while child.poll() is None:
+    wall = limits.get("wall")
+    deadline = time.monotonic() + wall if isinstance(wall, (int, float)) and wall > 0 else None
+    while (footprint is not None or deadline is not None) and child.poll() is None:
+        if footprint is not None:
             used = footprint(child.pid)
-            if used is not None and used > memory:
-                child.kill()
-                child.wait()
-                sys.stderr.write(MEMORY + "\n")
-                sys.stderr.flush()
-                return 137
-            time.sleep(POLL)
+            if used is not None and isinstance(memory, int) and used > memory:
+                return _killed(child, MEMORY)
+        if deadline is not None and time.monotonic() >= deadline:
+            return _killed(child, TIME)
+        time.sleep(POLL)
     code = child.wait()
     return code if code >= 0 else 128 - code
 

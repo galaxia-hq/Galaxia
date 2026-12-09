@@ -19,9 +19,17 @@ supervisor does not (each command's labels say what it was started as).
         printed is read; `cut`, bytes lost before what is shown (the ring keeps its last KEEP bytes)
     input {id, text, end?}  `text` to its stdin; `end`: its stdin closed after -> {id}
     stop {id}               its process group told to stop (TERM; KILL after STOP_WAIT s) -> {id, code}
+                            -- `input` and `stop` asked by an agent: only a command its own channel started, another
+                            agent's refused as no command is (`_own`, 2026-12-08); the user's and the platform's (no
+                            agent asking: a panel, Monitor, closed_commands.ts) any of the instance's
     stop_agent {agents}     every command of the instance that agent (its ids) started and that still runs, stopped,
                             its end recorded and told no one -- the platform's, as that agent is closed; never
                             another agent's -> {stopped: [{id, code}]}
+    running {agents?}       every command of the instance the agent asking started and that still runs -- asked by
+                            no agent (the platform), those of the agents `agents` names; never another agent's ->
+                            {commands: [{id, command, cwd, started, seconds, background, call}]}, the oldest first
+                            (the platform's galaxia_running and galaxia_kill, and a program's end: its commands found
+                            by their `call`)
 
 A `run` given the agent's `call` (its tool call's id) is ASKED AGAIN safely: the same call of the same agent, of the same
 command, answers the command it started -- waited for again while it runs, its answer as it was once it ended (kept KEPT_ANSWERED s)
@@ -344,8 +352,18 @@ class Commands:
             self._ended(here, labels, code)
         return out
 
+    @staticmethod
+    def _own(cid: str, labels: Dict[str, Any], caller) -> None:
+        """`input` and `stop` asked by an agent (`caller`'s channel): the command `cid` must be one its own channel
+        started -- another agent's, in an executor they share, refused as no command is (NotFound, `_command`'s words),
+        so an id says nothing of whose it is. Asked by no agent (the user's panel, the platform): any of the instance's."""
+        asking = getattr(caller, "channel", None)
+        if asking is not None and labels.get("channel") != asking:
+            raise NotFound(f"{cid}: no command of this executor's")
+
     def input(self, here, args: dict, caller) -> dict:
-        cid, _ = self._command(here, args)
+        cid, labels = self._command(here, args)
+        self._own(cid, labels, caller)
         text = args.get("text")
         if text is not None and not isinstance(text, str):
             raise Invalid("text: what to write to its input")
@@ -357,6 +375,7 @@ class Commands:
 
     def stop(self, here, args: dict, caller) -> dict:
         cid, labels = self._command(here, args)
+        self._own(cid, labels, caller)
         self._call(lambda c: c.stop(cid, STOP_WAIT))
         code = self._call(lambda c: c.wait(cid, STOP_WAIT + 5))
         if code is not None:
@@ -394,6 +413,32 @@ class Commands:
                 self._ended(here, labels, code)
             stopped.append({"id": name, "code": code})
         return {"stopped": stopped}
+
+    def running(self, here, args: dict, caller) -> dict:
+        """The commands of this instance that the agent asking started and that still run -- asked by no agent (the
+        platform), those of the agents `agents` names (their ids); an agent may name only itself, and never sees another
+        agent's in an executor they share -> {commands: [{id, command, cwd, started, seconds, background, call}]}, the
+        oldest first: `command` as its agent gave it (`shown`), `call` the id of the tool call that started it."""
+        asking = getattr(caller, "channel", None)
+        agents = args.get("agents")
+        if agents is None and asking is not None:
+            agents = [asking]
+        if not isinstance(agents, list) or not agents or not all(isinstance(a, str) and a for a in agents):
+            raise Invalid("agents: the agents' ids, a list (asked by no agent)")
+        if asking is not None and any(a != asking for a in agents):
+            raise Refused("running: an agent may name only itself")
+        now, out = time.time(), []
+        for p in self._call(lambda c: c.list()):
+            labels = p.get("labels") or {}
+            if (labels.get(LABEL) == "command" and labels.get("instance") == here.instance.id
+                    and labels.get("channel") in agents and p.get("state") in ("running", "stopping")):
+                started = labels.get("started")
+                began = started if isinstance(started, (int, float)) else None
+                out.append({"id": p["name"], "command": labels.get("command") or "", "cwd": labels.get("cwd"),
+                            "started": began, "seconds": round(now - began, 1) if began is not None else None,
+                            "background": bool(labels.get("background")), "call": labels.get("call")})
+        out.sort(key=lambda c: c["started"] or 0.0)
+        return {"commands": out}
 
     # -- what is kept
 

@@ -25,7 +25,10 @@
 //                                  app's own words are the agent's own instructions (`launchKit`), when it may use one
 //                                  as it starts
 //     call(actor, name, args)      a tool called by an actor: one of AG_TOOLS; galaxia_exec, a program whose every
-//                                  call comes back here as the actor's (exec.ts: step 33); a tool with no response
+//                                  call comes back here as the actor's (exec.ts: step 33); galaxia_running and
+//                                  galaxia_kill, the actor's own programs (exec.ts's `running`, `kill`) and the
+//                                  commands it started in its executor (its `running`, `stop`, called as the actor) --
+//                                  the actor the call's, never one an argument names; a tool with no response
 //                                  (1.13: Chat's chat_say), its arguments checked against its schema and answered
 //                                  here, no app asked (`answerItself`); an agent call, asked of the agent service as
 //                                  that actor (actor_tools.ts); else an app's, to the instance it may use (`resolve`)
@@ -77,7 +80,7 @@ import { AppError } from "../interfaces/dispatch.ts";
 import { textOf } from "../shared/text.ts";
 import { AG_TOOL_NAMES, AG_TOOLS, gone, GROUP, instructions, TASK } from "./told.ts";
 import { argumentsOf, said, toolsOf } from "./actor_tools.ts";
-import { described, EXEC, Programs, type Caller, type ProgramTool, type Recorder } from "./exec.ts";
+import { described, EXEC, KILL, Programs, RUNNING, type Caller, type ProgramTool, type Recorder } from "./exec.ts";
 import { EXECUTOR } from "./executors.ts";
 export { programRecords } from "./exec.ts"; // (main.ts's: a program's records, through the host's writer)
 
@@ -89,6 +92,12 @@ const NONE = (): LaunchKit => ({ tools: [], hooks: [], instructions: "", pollers
 /** MCP's result of a text (ToolResult.text, .error). */
 const text = (t: string): ToolResult => ({ content: [{ type: "text", text: t }], isError: false });
 const failed = (t: string): ToolResult => ({ content: [{ type: "text", text: t }], isError: true });
+/** A tool result's text: its first text part. */
+const textPart = (got: ToolResult): string => {
+  for (const p of got.content ?? [])
+    if (p && typeof p === "object" && (p as Row).type === "text") return String((p as Row).text ?? "");
+  return "";
+};
 
 /** urllib.parse.urlencode's form of a query: quote_plus of each key and value (letters, digits and `_.-~` kept, a
  * space a "+", every other byte of its UTF-8 %XX). */
@@ -213,10 +222,17 @@ export class AgentTools implements AgentToolsOffered {
         }))
         .filter((t) => !taken.has(t.name)),
     );
+    return [...platform, ...agents, ...apps, ...(await this.machineTools(row))];
+  }
+
+  /** The executor's tools a program of the actor of `row` is given (`programTools`), and galaxia_running and
+   * galaxia_kill call as it: its executor's by the executor rule as a translation's call takes it, else the Local one
+   * where it has a folder -- each but stop_agent. */
+  async machineTools(row: Row): Promise<ProgramTool[]> {
     const held = await this.p.executorApp(this.executors(), row);
     const executor = held ?? (textOf(row.cwd) && this.executors().some((m) => m.name === EXECUTOR) ? EXECUTOR : null);
     const own = this.executors().find((m) => m.name === executor);
-    const machine = (own === undefined ? [] : own.tools)
+    return (own === undefined ? [] : own.tools)
       .filter((t) => t.name !== "stop_agent")
       .map((t) => ({
         name: toolName(executor as string, t.name),
@@ -226,7 +242,6 @@ export class AgentTools implements AgentToolsOffered {
         tool: t.name,
         ...(t.name === "run" ? { described: true } : {}),
       }));
-    return [...platform, ...agents, ...apps, ...machine];
   }
 
   /** What every agent is told of the apps (told.ts): `cli`, with `galaxia apps`; `head`, for its coordinator. */
@@ -323,6 +338,8 @@ export class AgentTools implements AgentToolsOffered {
         const tools = await this.programTools(row);
         return await this.programs.run(actorOf(row), { ...args }, tools, asActor, signal, recorder);
       }
+      if (name === RUNNING) return await this.runningOf(rows, actor, row);
+      if (name === KILL) return await this.killFor(rows, actor, row, args);
       const quiet = this.noResponse(name);
       if (quiet !== null) return await this.answerItself(row, name, ...quiet, args);
       const asked = this.agentCall(name);
@@ -354,6 +371,75 @@ export class AgentTools implements AgentToolsOffered {
     };
     this.inFlight.set(id, { row, app });
     return this.p.call(app, inst, tool, own, caller, coordinatesGroup(row)).finally(() => this.inFlight.delete(id));
+  }
+
+  // ---- what runs, the agent's own (galaxia_running, galaxia_kill: exec.ts's module doc)
+
+  /** galaxia_running for the actor `actor` (of `row`): its programs running now and the commands it started in its
+   * executor that still run -> {programs, commands}, and `commands_unread` where its executor could not say. */
+  private async runningOf(rows: readonly Row[], actor: string, row: Row): Promise<ToolResult> {
+    const programs = this.programs.running(actorOf(row));
+    const { commands, unread } = await this.commandsOf(rows, actor, row);
+    const got = { programs, commands, ...(unread ? { commands_unread: unread } : {}) };
+    return { content: [{ type: "text", text: JSON.stringify(got, null, 1) }], isError: false };
+  }
+
+  /** The commands the actor started in its executor that still run: its executor's `running`, called as the actor
+   * (so the executor's own rule: the commands of the caller's channel alone). */
+  private async commandsOf(
+    rows: readonly Row[],
+    actor: string,
+    row: Row,
+  ): Promise<{ commands: Record<string, unknown>[]; unread: string }> {
+    const listing = (await this.machineTools(row)).find((t) => t.tool === "running");
+    if (listing === undefined) return { commands: [], unread: "no executor runs commands for you" };
+    const got = await this.call(rows, actor, listing.name, {});
+    const text = textPart(got);
+    if (got.isError) return { commands: [], unread: text };
+    try {
+      const listed = (JSON.parse(text) as { commands?: unknown }).commands;
+      return { commands: Array.isArray(listed) ? (listed as Record<string, unknown>[]) : [], unread: "" };
+    } catch {
+      return { commands: [], unread: "its executor's answer was not JSON" };
+    }
+  }
+
+  /** galaxia_kill for the actor `actor` (of `row`): its program `id` stopped as Esc stops one (exec.ts's `kill`), else
+   * its command `id` -- one its executor's `running` lists for it -- stopped with the executor's `stop`; another's,
+   * or none, refused alike. */
+  private async killFor(
+    rows: readonly Row[],
+    actor: string,
+    row: Row,
+    args: Record<string, unknown>,
+  ): Promise<ToolResult> {
+    const id = typeof args.id === "string" ? args.id.trim() : "";
+    if (!id) return failed(`${KILL}: \`id\`, a program's or a command's, as ${RUNNING} lists it`);
+    const done = (got: Record<string, unknown>): ToolResult => ({
+      content: [{ type: "text", text: JSON.stringify(got) }],
+      isError: false,
+    });
+    const program = await this.programs.kill(actorOf(row), id);
+    if (program !== null) return done(program ? { id, stopped: "program" } : { id, stopping: "program" });
+    const { commands, unread } = await this.commandsOf(rows, actor, row);
+    if (commands.some((c) => c.id === id)) {
+      const stopping = (await this.machineTools(row)).find((t) => t.tool === "stop");
+      if (stopping === undefined) return failed(`${KILL}: ${id}: your executor stops no command`);
+      const got = await this.call(rows, actor, stopping.name, { id });
+      if (got.isError) return got;
+      let code: unknown = null;
+      try {
+        code = (JSON.parse(textPart(got)) as { code?: unknown }).code ?? null;
+      } catch {
+        // (its answer said as it is: the command stopped all the same)
+      }
+      return done({ id, stopped: "command", code });
+    }
+    return failed(
+      `${KILL}: ${id}: no program or command of yours runs with that id` +
+        (unread ? ` (your commands could not be read: ${unread})` : "") +
+        ` -- ${RUNNING} lists them`,
+    );
   }
 
   // ---- (1.14) what an app answering an agent's own tools asks for it (the system capability `coordinate`: for_apps.ts)

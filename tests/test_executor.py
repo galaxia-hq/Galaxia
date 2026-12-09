@@ -588,6 +588,56 @@ class CommandsTest(Case):
         self.assertEqual([r for r in self.fake.rows if r["type"] == "context_stream"], [])
         self.assertEqual(self.call("stop_agent", {"agents": ["c1"]}, caller=None), {"stopped": []})
 
+    def test_an_agent_stops_and_writes_to_its_own_commands_alone(self):
+        """`stop` and `input` asked by an agent: only a command its own channel started -- another agent's, in the
+        executor they share, refused as no command is (its words the same), and left running; asked by no agent (the
+        user's panel, the platform), any of the instance's."""
+        self.fake.attach(self.inst, "c2")
+        theirs = self.call("run", {"command": "cat", "background": True, "call": "t1"}, caller="c2")
+        self.addCleanup(lambda: self.fake.tool(self.inst, "stop", {"id": theirs["id"]}, None))
+        for tool, args in (("stop", {"id": theirs["id"]}), ("input", {"id": theirs["id"], "text": "x\n"})):
+            with self.assertRaises(NotFound) as refused:
+                self.call(tool, args, caller="c1")
+            self.assertEqual(str(refused.exception), f"{theirs['id']}: no command of this executor's")
+        self.assertEqual(self.mine()[theirs["id"]]["state"], "running")
+        with self.assertRaises(NotFound) as none:                            # (the words of an id of none)
+            self.call("stop", {"id": "executor-000000000000"}, caller="c1")
+        self.assertEqual(str(none.exception).split(":")[1:], str(refused.exception).split(":")[1:])
+        self.assertEqual(self.call("input", {"id": theirs["id"], "text": "hi\n", "end": True}, caller="c2"),
+                         {"id": theirs["id"]})                               # its own agent's: written, its input closed
+        self.assertEqual(self.until_ended(theirs["id"]), ("hi\n", 0))
+        mine = self.call("run", {"command": "sleep 30", "background": True, "call": "s1"})
+        self.assertIsNotNone(self.call("stop", {"id": mine["id"]})["code"])  # its own: stopped
+        other = self.call("run", {"command": "sleep 30", "background": True, "call": "t2"}, caller="c2")
+        self.assertIsNotNone(self.call("stop", {"id": other["id"]}, caller=None)["code"])   # the user's: any
+
+    def test_running_lists_the_asking_agent_s_own_commands_alone(self):
+        """`running` (the platform's galaxia_running and galaxia_kill, and a program's end): the commands the agent
+        asking started that still run, the oldest first, each with the call that started it -- another agent's, in the
+        executor they share, never listed; the platform's call names the agents, and an agent may name only itself."""
+        self.fake.attach(self.inst, "c2")
+        first = self.call("run", {"command": "sleep 30", "background": True, "call": "s1"})
+        second = self.call("run", {"command": "exec sleep 30", "shown": "Wait", "background": True, "call": "s2"})
+        theirs = self.call("run", {"command": "sleep 30", "background": True, "call": "t1"}, caller="c2")
+        done = self.call("run", {"command": "true", "call": "s3"})
+        for got, who in ((first, "c1"), (second, "c1"), (theirs, "c2")):
+            self.addCleanup(lambda i=got["id"], w=who: self.fake.tool(self.inst, "stop", {"id": i}, w))
+        listed = self.call("running", {})["commands"]
+        self.assertEqual([(c["id"], c["call"], c["command"]) for c in listed],
+                         [(first["id"], "s1", "sleep 30"), (second["id"], "s2", "Wait")])
+        self.assertTrue(all(c["background"] and c["cwd"] == self.folder for c in listed))
+        self.assertTrue(0 <= listed[0]["seconds"] < WAIT and listed[0]["started"] <= listed[1]["started"])
+        self.assertNotIn(done["id"], [c["id"] for c in listed])               # (ended: not running)
+        self.assertEqual([c["id"] for c in self.call("running", {}, caller="c2")["commands"]], [theirs["id"]])
+        with self.assertRaises(Refused):
+            self.call("running", {"agents": ["c2"]}, caller="c1")
+        with self.assertRaises(Invalid):
+            self.call("running", {}, caller=None)                             # (the platform names whose)
+        both = self.call("running", {"agents": ["c1", "c2"]}, caller=None)["commands"]
+        self.assertEqual({c["id"] for c in both}, {first["id"], second["id"], theirs["id"]})
+        self.call("stop", {"id": first["id"]})
+        self.assertEqual([c["id"] for c in self.call("running", {})["commands"]], [second["id"]])
+
     def test_its_output_after_the_backend_restarts(self):
         got = self.call("run", {"command": "echo one; sleep 1; echo two", "background": True})
         self.fake.close()                                          # the backend gone; the command runs on

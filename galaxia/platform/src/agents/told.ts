@@ -1,7 +1,7 @@
 // What an agent is told of the apps (moved from the tool gateway's tools.ts, DESIGN.md "Step 15b", step 4): the
 // apps' MCP server's instructions (Claude Code adds them to its system prompt), `galaxia apps`'s words for a harness
-// given no MCP server, and the platform's own tool (AG_TOOLS: galaxia_exec, a program that calls the agent's tools:
-// exec.ts). The tools for the apps themselves -- apps_list, apps_help, apps_mine, apps_call, platform_ls -- are the
+// given no MCP server, and the platform's own tools (AG_TOOLS: galaxia_exec, a program that calls the agent's tools:
+// exec.ts; galaxia_running and galaxia_kill, the agent's own programs and commands still running, and one stopped). The tools for the apps themselves -- apps_list, apps_help, apps_mine, apps_call, platform_ls -- are the
 // galaxia app's (apps/galaxia, step 37.2), which asks the platform what they show (for_apps.ts). How Chat shows an agent's replies, and chat_say for a message to the user before a
 // turn's last one, are Chat's own (apps/chat/app.toml: its instructions, and its tool with no response, 1.13). Each a function of the apps an agent may be told of (apps/'
 // forAgents); agents/tools.ts gives them to agents. And what an agent is told of a call of the agent layer's cut short
@@ -9,7 +9,7 @@
 // (agent_api.json's `for_agents`).
 import { ALL, told, type Manifest } from "@galaxia/protocol";
 import type { ListedTool } from "../interfaces/agents.ts";
-import { EXEC } from "./exec.ts";
+import { EXEC, KILL, RUNNING } from "./exec.ts";
 
 export const TASK = "task";
 export const GROUP = "group";
@@ -75,7 +75,11 @@ export const AG_TOOLS: readonly ListedTool[] = [
             "What the program does, in a few words for the user, in the active voice ('Read the test files'): " +
             "Chat shows it as the program's line. Never given to the program.",
         },
-        timeout: { type: "number", description: "Seconds it may run: 120 by default, 600 at most." },
+        timeout: {
+          type: "number",
+          description:
+            "Seconds it may run: 120 by default, 600 at most. It runs that long even where you stop waiting.",
+        },
       },
     },
     description:
@@ -98,10 +102,34 @@ export const AG_TOOLS: readonly ListedTool[] = [
       "still running when its timeout passes, runs on and answers its id: give it waited_on=True if you need its " +
       "result (tests, a build), even if you end your turn meanwhile, False only if it is meant to keep running " +
       "after your work is done (a server, a watcher). You are told in your conversation when it ends, so don't poll " +
-      "for it; galaxia.machine.output(id) reads what it printed. " +
+      "for it; galaxia.machine.output(id) reads what it printed. Don't wait inside a program either (a loop that " +
+      "sleeps and checks): start what you wait for with background=True, waited_on=True instead. A program runs " +
+      "until it ends or its timeout passes, even where your harness stops waiting for it (Claude Code moves a call " +
+      `past 120 s to the background): ${RUNNING} lists your programs and commands still running, ${KILL} stops one. ` +
       "galaxia.show(path) shows you an image (PNG, JPEG, GIF, WebP) on your machine: it " +
       "comes back with what the program printed. galaxia.say(text, type) is chat_say: the user sees its message in " +
       "Chat when the program ends, beside the program's calls -- don't repeat it yourself.",
+  },
+  {
+    name: RUNNING,
+    inputSchema: { type: "object", properties: {} },
+    description:
+      `Your programs (${EXEC}) and the commands you started on your machine (through your executor) that are still ` +
+      "running, as JSON: each program's id, description, seconds it has run, its timeout, the calls it made, its " +
+      "latest and whether it is waiting on one now; each command's id, command line, folder, seconds it has run, " +
+      `whether it runs in the background, and the call that started it. Only yours. ${KILL} stops one by its id.`,
+  },
+  {
+    name: KILL,
+    inputSchema: {
+      type: "object",
+      required: ["id"],
+      properties: { id: { type: "string", description: `A program's or a command's id, as ${RUNNING} lists it.` } },
+    },
+    description:
+      `Stop one of your programs or commands still running, by its id (${RUNNING} lists them). A program is stopped ` +
+      `as Esc stops it -- its call answers with what it printed and '(stopped: ${KILL})', and a command it was ` +
+      "running is stopped with it; a command, its whole process group. Only yours: any other id is refused.",
   },
 ];
 export const AG_TOOL_NAMES: readonly string[] = AG_TOOLS.map((t) => t.name);

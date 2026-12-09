@@ -1263,7 +1263,7 @@
         },
         {
          "name": "input",
-         "description": "Write `text` to a command's input; `end` closes it after.",
+         "description": "Write `text` to a command's input; `end` closes it after. An agent may write to a command it started alone: another's id is refused as none is.",
          "input_schema": {
           "type": "object",
           "required": [
@@ -1294,7 +1294,7 @@
         },
         {
          "name": "stop",
-         "description": "Stop a command (its whole process group). Answers {id, code}.",
+         "description": "Stop a command (its whole process group). Answers {id, code}. An agent may stop a command it started alone: another's id is refused as none is.",
          "input_schema": {
           "type": "object",
           "required": [
@@ -1332,6 +1332,32 @@
              "type": "string"
             },
             "description": "the agent's ids (its session's, and the one it was started as)"
+           },
+           "at": {
+            "type": "string",
+            "description": "the folder its caller learned this executor's to be: refused where this one's is another (another executor serves the caller now)"
+           },
+           "call": {
+            "type": "string"
+           }
+          }
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "running",
+         "description": "The commands of this instance that the agent asking started and that still run, the oldest first: {commands: [{id, command, cwd, started, seconds, background, call}]} (`call`: the id of the tool call that started it). Asked by no agent (the platform), those of the agents `agents` names; an agent may name only itself.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "agents": {
+            "type": "array",
+            "items": {
+             "type": "string"
+            },
+            "description": "the agents' ids: the platform's call names them (an agent asking may name only itself)"
            },
            "at": {
             "type": "string",
@@ -4101,7 +4127,7 @@
         },
         {
          "name": "input",
-         "description": "Write `text` to a command's input; `end` closes it after.",
+         "description": "Write `text` to a command's input; `end` closes it after. An agent may write to a command it started alone: another's id is refused as none is.",
          "input_schema": {
           "type": "object",
           "required": [
@@ -4132,7 +4158,7 @@
         },
         {
          "name": "stop",
-         "description": "Stop a command (its whole process group). Answers {id, code}.",
+         "description": "Stop a command (its whole process group). Answers {id, code}. An agent may stop a command it started alone: another's id is refused as none is.",
          "input_schema": {
           "type": "object",
           "required": [
@@ -4170,6 +4196,32 @@
              "type": "string"
             },
             "description": "the agent's ids (its session's, and the one it was started as)"
+           },
+           "at": {
+            "type": "string",
+            "description": "the folder its caller learned this executor's to be: refused where this one's is another (another executor serves the caller now)"
+           },
+           "call": {
+            "type": "string"
+           }
+          }
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "running",
+         "description": "The commands of this instance that the agent asking started and that still run, the oldest first: {commands: [{id, command, cwd, started, seconds, background, call}]} (`call`: the id of the tool call that started it). Asked by no agent (the platform), those of the agents `agents` names; an agent may name only itself.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "agents": {
+            "type": "array",
+            "items": {
+             "type": "string"
+            },
+            "description": "the agents' ids: the platform's call names them (an agent asking may name only itself)"
            },
            "at": {
             "type": "string",
@@ -7005,11 +7057,11 @@
      "now": "<time>",
      "task": 4,
      "attached": {
-      "<uuid:4>": [
-       "<id:4>"
-      ],
       "<uuid:3>": [
        "<id:5>"
+      ],
+      "<uuid:4>": [
+       "<id:4>"
       ]
      },
      "nodes": [
@@ -8922,13 +8974,13 @@
       "<uuid:6>": 200
      },
      "10": {
-      "<uuid:4>": 200,
-      "<uuid:3>": 100
+      "<uuid:3>": 100,
+      "<uuid:4>": 200
      },
      "g": {
       "<uuid:1>": 100,
-      "c1": "<time>",
-      "<uuid:2>": 200
+      "<uuid:2>": 200,
+      "c1": "<time>"
      }
     }
    }

@@ -12552,8 +12552,8 @@ apps, `galaxia apps`, the executor translations).
 1. **The agent calls `galaxia_exec`** over its MCP server, `/mcp/<agent>`, with its run's token (32.2b). The route's
    `runs.check` proves the agent, as for any call.
 2. **`call` takes it as a program** (exec.ts's `run(row, code, timeout, signal)`). Refused before anything starts: a
-   `galaxia_exec` from inside a program, more programs at once than the limits allow, a machine where the sandbox
-   can't be made (section 4).
+   `galaxia_exec` from inside a program, a machine where the sandbox can't be made (section 4). (Programs at once
+   were limited too until 2026-12-08: "What runs, the agent's own", below.)
 3. **The platform starts the program:** a new process of Galaxia's own Python, isolated (`-I`: no user site, no
    PYTHONPATH), in the sandbox (section 4), its working folder a temporary folder of its own, its standard output and
    error read by the platform, and one more pipe (fd 3) for its calls. Its environment holds nothing of the agent's:
@@ -12613,8 +12613,9 @@ network connection, the loopback's too; starting a process; the user's environme
   `galaxia_exec`: its agents are not told of it, and the platform's start says why. A program never runs unsandboxed.
 - **Limits** (settings, `[exec]` in the home's config): wall time 120 s by default, `timeout` up to 600 s (Bash's), CPU
   time the same; memory 1 GB (Linux: RLIMIT_AS; macOS does not enforce it, so the platform watches the process's
-  resident size and kills it past the limit); printed output MAX_OUTPUT; 1,000 calls a program, 8 in flight; 2
-  programs at once an agent, 16 in all. A call past one of these is refused, saying which.
+  resident size and kills it past the limit); printed output MAX_OUTPUT; 1,000 calls a program, 8 in flight. A call
+  past one of these is refused, saying which. No limit on programs at once since 2026-12-08 (it was 2 an agent, 16 in
+  all: "What runs, the agent's own", below).
 - **Nothing persists.** Each program is a new process with a new folder, both gone at its end. To keep something, a
   program writes it to the agent's machine (`galaxia.machine.write`), and a later program reads it back.
 
@@ -13244,6 +13245,54 @@ the ask, a Notes line carrying the user's words and a coordinator agent's messag
 newest; read and index alike, GALAXIA_HOME_INDEX_CHECK=1). Live, the scratch home's agents read by this code: the
 five a note had woken (Claude Code and Codex) titled by their notes before, by the user's requests now, index and
 full read alike.
+
+##### What runs, the agent's own (2026-12-08): galaxia_running, galaxia_kill, and no program past its time
+
+**Why.** An agent waiting on a 20-minute test run waited in programs: a loop reading the log every 10 s, `timeout`
+590. Claude Code moves an MCP call still running after 120 s to the background ("moved to the background as task
+...; to stop it, use TaskStop"), and its turn goes on -- while the program runs on, and held one of the agent's 2
+programs at once. Two such, and every new `galaxia_exec` was refused ("you have 2 programs running already"): an
+agent reaching its machine through `galaxia_exec` alone (33.5) had no other way to run a command, and no TaskStop (33.5
+takes it away). It called both "stuck", and asked a subagent to read the log. Both ended on their own, at 566 s. The
+same look found 6 programs of the user's home left by platform restarts, sleeping for up to 21 hours: the platform held
+a program's time alone (Jobs' `wait`), and the watcher only CPU and memory -- a program that waits uses no CPU.
+
+**What changed** (the user's, 2026-12-08):
+- **No limit on programs at once**, an agent's or in all (LIMITS' `perAgent` and `all` gone): each ends at its time,
+  and its agent can see and stop its own. (The coordinator agent's trade-off, put to the user: with no cap, one agent can
+  hold the machine's programs; the user chose none.)
+- **`galaxia_running`** (told.ts): the calling agent's programs running now -- id, description, seconds, timeout, calls,
+  its latest, whether one is in flight (exec.ts's `running`) -- and the commands it started in its executor that still
+  run (the executor's new `running`: its caller's channel's commands alone; the platform's call names the agents, an
+  agent only itself), each with the call that started it.
+- **`galaxia_kill(id)`**: one of them stopped. A program as Esc stops one (exec.ts's `kill`): its call answered with what
+  it printed and "(stopped: galaxia_kill)", its exec_ended `stopped: "killed"` (Esc's "cancelled", "time", "memory" now
+  said there too). A command by the executor's `stop`, once its `running` lists it for the agent. The agent is the
+  call's (its run token's route), never an argument: another's id is refused as no id is.
+- **A program's command in flight ends with it**, however it ends (killed, Esc, its time, done with a call still out):
+  its executor `run`, not left in the background, found by its call's id (`<run>:<n>`) among `running` and stopped; else
+  its answer says why not ("its executor lists none"). Before, it ran on to its own timeout and then in the background,
+  with no task to show it. A command left running on purpose (`background=True`) is its agent's task: left running.
+- **The watcher holds the time too**: `wall`, the program's timeout and LIMITS.beyond (10 s) more; past it the child is
+  killed and TIME said (exec.ts answers it as past its time). So a program outlives no platform restart by more than
+  that.
+- **The executor's `stop` and `input`, an agent's own commands alone** (the coordinator agent's, as this found any
+  agent sharing an executor could stop another's by its id): asked by an agent, only a command its own channel
+  started; another's refused as no command is (commands.py's `_own`). The user's and the platform's calls (no agent
+  asking: a panel, closed_commands.ts) any; a closed agent's commands go through `stop_agent`, unchanged. `output`
+  unchanged.
+- **What agents are told** (galaxia_exec's description): don't wait inside a program -- start what you wait for with
+  `background=True, waited_on=True`, and you are told when it ends; a program runs to its timeout even where the harness
+  stops waiting (Claude Code's 120 s); galaxia_running and galaxia_kill.
+
+Tests: exec.test.ts (an agent's programs listed and killed, another's id none; Esc's and the kill's record; a command in
+flight stopped on a kill and past its time, a background one left running, an executor that lists none said; the
+watcher alone stopping its child where no platform does, and a program it stopped answered as past its time; four of one
+agent's programs at once), exec_routing.test.ts (through tools.ts's `call`: c1's program, its call still open as a
+harness that moved it to the background leaves it, listed with c1's command; c2 sees and stops none of them; c1 kills
+both, its program's place free), tests/test_executor.py (`running`: the asker's commands alone, the platform's call
+naming agents, an agent naming another refused; another agent's `stop` and `input` refused, as an id of none is, its
+own and the user's working). Each fails without its change.
 
 #### Step 34: Galaxia instances -- found on machines, and decided on by instance
 

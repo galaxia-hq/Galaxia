@@ -359,15 +359,17 @@ describe("exec.ts: the limits, and cancelling", () => {
     );
   });
 
-  it("refuses an agent's program past its programs at once", { skip }, async () => {
-    const programs = new Programs({ jobs, limits: { perAgent: 1 } });
-    const first = run("import time\ntime.sleep(1)\nprint('first')", { programs });
-    await new Promise((r) => setTimeout(r, 200));
-    const second = await run("print('second')", { programs });
-    assert.equal(text(second), `${EXEC}: you have 1 programs running already; wait for one to end`);
-    assert.equal(text(await first), "first\n");
-    assert.equal(text(await run("print('third')", { programs })), "third\n");
-  });
+  it(
+    "runs as many of an agent's programs at once as it starts: no limit on them (the user's, 2026-12-08)",
+    { skip },
+    async () => {
+      const programs = new Programs({ jobs });
+      const got = await Promise.all(
+        [1, 2, 3, 4].map((i) => run(`import time\ntime.sleep(0.5)\nprint(${i})`, { programs })),
+      );
+      assert.deepEqual(got.map(text), ["1\n", "2\n", "3\n", "4\n"]);
+    },
+  );
 
   it("is killed when its call is cancelled (Esc), a call it waits on cancelled with it", { skip }, async () => {
     const esc = new AbortController();
