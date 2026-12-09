@@ -38,6 +38,7 @@ export const layout = {
   watchTop: late(() => panes.watchTop),
   setAutoShown: late(() => panes.setAutoShown),
   startTabs: late(() => panes.startTabs),
+  enterSkipped: late(() => panes.enterSkipped),
   startPlacing: late(() => panes.startPlacing),
   showActorsApp: late(() => panes.showActorsApp),
   restoreAppPanes: late(() => panes.restoreAppPanes),

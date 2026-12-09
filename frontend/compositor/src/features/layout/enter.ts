@@ -284,6 +284,17 @@ export async function clearWork(): Promise<void> {
  * on what each pane loads to show (a Chat at times slow): a click while a tab is shown waits for this (viaTabs). The apps
  * the page does not know yet opened once read, if the tab is still the one shown. */
 let entering: object | null = null;
+/** The tab entered last (`mine`, its `entering`) and the groups of its tasks it skipped, not in the page's home then. */
+let skipped: { mine: object; groups: string[] } | null = null;
+/** A home taken (the page's first, each the follow brings, one read now): the tab entered last with tasks skipped for
+ * lack of their groups entered again, once the home has every one of them -- if it is still the tab entered (2026-12-09:
+ * a tab dropped in before the page's first home came was left showing nothing of it). */
+export function enterSkipped(): void {
+  const s = skipped;
+  if (!s || entering !== s.mine || !s.groups.every((g) => gathererNamed(g))) return;
+  skipped = null;
+  void workPlacer?.tabs.again();
+}
 export async function enterTasks(keys: string[], focus: string | null): Promise<void> {
   const all = [focus, ...keys].filter((k, i, them): k is string => !!k && them.indexOf(k) === i);
   // an app's among them: its group's apps read first -- a tab shown at a reload, before the page read them, would skip
@@ -296,6 +307,10 @@ export async function enterTasks(keys: string[], focus: string | null): Promise<
   const mine = (entering = {});
   const facts = all.map((k) => taskFacts(k)).filter((f): f is TaskFacts => !!f),
     keys2 = new Set(facts.map((f) => f.key));
+  // a task of a group the page's home has not brought yet (a tab shown, or dropped in from another window, before the
+  // page's first home; a group made a moment ago): skipped now, the tab entered again once the home has it
+  const lacking = [...new Set(all.map((k) => parseKey(k).group).filter((g) => !!g && !gathererNamed(g)))];
+  skipped = lacking.length ? { mine, groups: lacking } : null;
   const plan = tabPlan(
     facts,
     focus,

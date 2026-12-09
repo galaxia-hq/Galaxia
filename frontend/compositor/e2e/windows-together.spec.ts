@@ -6,7 +6,7 @@
 // this one's tabs' bar is put there, shown, and closed where it came from; the only tab of a window of its own taken so,
 // that window closes.
 import type { Page } from "@playwright/test";
-import { closePanel, expect, oneProcess, test } from "./test";
+import { closePanel, expect, galaxiaHeld, oneProcess, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { addNotepad } from "./task-home";
 import { side } from "./sidebar";
@@ -54,6 +54,28 @@ test("what a window holds told; a click on what another holds goes there, nothin
   await expect(selected(page)).toContainText(CODEX);
   expect((await app.said()).filter((s) => s.startsWith("go "))).toHaveLength(1);
   await other.close();
+});
+
+/** How late the page's own home comes in the test below: longer than any wait of its (each expect's 4 s). */
+const HOME_LATE_MS = 9000;
+
+test("a row clicked before the page's home came, a tab dropped while the click read it: the tab shown with its task, the click going nowhere", async ({
+  page,
+}) => {
+  // (the page's own home late, as a loaded machine has it -- the list's, the Sidebar's own, come first -- and the
+  // click's own read of it (home.read: the actor not known to the page yet) a second late: the drop comes meanwhile)
+  const app = await desktopWindows(page);
+  await galaxiaHeld(page, (call) => (call === "home.watch" ? HOME_LATE_MS : call === "home.read" && 1000));
+  await open(page);
+  await row(page, CLAUDE).click();
+  await dropTab(page, { id: "tx", tasks: [codexTask] });
+  // the dropped tab's task entered once the click's read brought its group -- not only when the page's home comes --
+  // and the click, done after the reader went to that tab, not shown in it
+  await expect(selected(page)).toContainText(CODEX, { timeout: 4000 });
+  await expect(tabs(page).last()).toHaveAttribute("aria-selected", "true");
+  await expect.poll(() => app.said(), { timeout: 4000 }).toContain("in tx");
+  await page.waitForTimeout(HOME_LATE_MS); // (the page's own home come by now: still so)
+  await expect(selected(page)).toContainText(CODEX);
 });
 
 test("what wants the reader pops up only from the window in front: nothing from one another is in front of", async ({

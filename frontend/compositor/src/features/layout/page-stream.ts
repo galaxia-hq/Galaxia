@@ -69,6 +69,7 @@ function take(home: PageHome): void {
       return;
     }
     homeCalls.takeHome(home);
+    layout.enterSkipped(); // (a tab's tasks skipped for lack of their groups: entered now, if they have come)
     if (!state.selected && !appWindowHere) {
       // the first agent to appear: shown (not in an app's window of its own: core/page/window.ts)
       const g = home.gatherers.find((x) => x.agents.length);

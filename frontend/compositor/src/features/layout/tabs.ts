@@ -442,6 +442,13 @@ export class Tabs {
 
   /** (29.3) A tab of another window of the app's (`tasks`, its tasks' records there) put here at place `at` among the
    * tabs, and shown -- its tasks out of any other tab here -- the tab shown kept as it is first. */
+  /** The tab shown entered again, as it is (enter.ts's enterSkipped: tasks it skipped, their groups not in the home
+   * yet, now there) -- once a tab being shown is. */
+  async again(): Promise<void> {
+    if (this.switching) await this.settling;
+    await this.enter();
+  }
+
   async takeIn(tab: M.Tab, tasks: Record<string, M.TaskLayout>, at: number): Promise<void> {
     if (this.switching) await this.settling;
     this.leave();

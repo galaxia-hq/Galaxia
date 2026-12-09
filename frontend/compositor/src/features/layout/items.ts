@@ -183,11 +183,17 @@ function retaskEntered(k: string | null): void {
  * pick, then its pane on `view`) -- one the page has not had yet read with the home first. None such: not_found. */
 export async function showItem(g: string, item: string, keys: Keys, view: string | null): Promise<void> {
   const ev = click(keys);
+  // a read it waits on first (the page's home, a group's apps): the reader gone to another tab meanwhile -- one shown,
+  // one dropped in from another window -- this click goes no further, never into that tab (2026-12-09: a row clicked
+  // before the page's first home came, a tab dropped while its read went, put the row's actor in the dropped tab)
+  const tab = tabNow(),
+    moved = () => tabNow() !== tab;
   if (isAppItem(item)) {
     const id = item.slice(APP_ITEM.length);
     let o = appInfo(g, id);
     if (!o) {
       await readApps(g, true);
+      if (moved()) return;
       o = appInfo(g, id);
     }
     if (!o) throw failure("not_found", `${item}: no such app open in ${g}`);
@@ -197,15 +203,20 @@ export async function showItem(g: string, item: string, keys: Keys, view: string
   if (n !== null) {
     const known = () => !!state.home && !!listViews(state.home).tasks.tasks.some((t) => t.id === n);
     if (!known()) await pageData.loadHome(); // (one made a moment ago, the page's follow not come with it yet: read now)
+    if (moved()) return;
     if (!known()) throw failure("not_found", `${item}: no such task of ${g}`);
     return openTask(g, n, null, ev);
   }
   const has = () => !!named(g)?.agents.some((a) => a.channel === item);
   if (!has()) await pageData.loadHome(); // (one started a moment ago, the page's follow not come with it yet: read now)
+  if (moved()) return;
   if (!has()) throw failure("not_found", `${item}: no such actor of ${g}`);
   await P.pick(g, item, ev as never);
   if (view) await P.show(g, item, view);
 }
+
+/** The tab shown ("": no tabs). */
+const tabNow = (): string => P.workPlacer?.tabs.shownTab().id ?? "";
 
 /** An item's panes and panels closed wherever the page shows them, as its row's × closes them there (the screen tabs:
  * enter.ts's closedInTabs) -- a task's whole. */

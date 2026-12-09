@@ -20,6 +20,7 @@ import { home as homeCalls, layout } from "./provide";
 /** The home taken. */
 function took(home: PageHome): void {
   homeCalls.takeHome(home);
+  layout.enterSkipped();
 }
 /** The home read now (the system tier's home.read: one made a moment ago, which the follow has not brought yet), and
  * taken; a snapshot's, its own. */
