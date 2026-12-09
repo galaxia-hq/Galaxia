@@ -3,15 +3,18 @@ a platform on it with the app folders given installed, and the browser tests' ho
 itself with no app (DESIGN.md, "Apps: plan" C; Galaxia comes with none since E but its own, Settings): its own flows
 work with no app installed; and a file a process app answers its panel with, served by the platform from disk, ranges and all,
 only from the folders the app may serve."""
+import io
 import json
 import os
 import shutil
+import signal
 import socket
 import subprocess
 import sys
 import tempfile
 import time
 import unittest
+import unittest.mock
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -240,6 +243,105 @@ class ServeTest(unittest.TestCase):
         self.assertEqual(proc.wait(60), 0)
         self.assertFalse(os.path.exists(home))
 
+    def test_a_platform_that_does_not_stop_in_time_is_killed_with_all_its_supervisor_runs(self):
+        """Its web server not stopping (held with SIGSTOP: a stop slower than any wait), its standard input closed: the
+        supervisor kills it after its own wait (the web server's stop_wait), and serve.py, waiting longer, ends then --
+        nothing of its home left running. (serve.py once gave up first, at the same 30 s, and killed the supervisor's
+        process group: the supervisor alone, each of its processes a session of its own -- the web server left running,
+        its parent pid 1.)"""
+        from galaxia.cli.supervised import WEB
+        from galaxia.core.clients import supervisor as sv
+        env = {k: v for k, v in os.environ.items() if k not in ("GALAXIA_PLATFORM", "GALAXIA_AGENT", "GALAXIA_APPS_PATH",
+                                                                INDEX_ENV, "GALAXIA_HOME")}
+        env["PYTHONPATH"] = ROOT
+        ready = os.path.join(tempfile.mkdtemp(prefix="serve-ready-"), "address")
+        self.addCleanup(shutil.rmtree, os.path.dirname(ready), True)
+        proc = subprocess.Popen([sys.executable, "-m", "galaxia.testing.serve", "--port", "0",
+                                 "--ready-file", ready, "--watch-stdin"], cwd=ROOT, env=env, stdin=subprocess.PIPE,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, start_new_session=True)
+        self.addCleanup(lambda: proc.poll() is None and (proc.terminate(), proc.wait(60)))
+        self.assertTrue(until(lambda: os.path.isfile(ready) or proc.poll() is not None, 120, 0.1))
+        self.assertIsNone(proc.poll(), proc.stderr.read().decode() if proc.poll() is not None else "")
+        with open(ready, encoding="utf-8") as fh:
+            url = fh.read().strip()
+        with urllib.request.urlopen(f"{url}/api/home") as r:
+            home = json.load(r)["home"]
+        client = sv.connect(home)
+        try:
+            listed = {p["name"]: p for p in client.list()}
+        finally:
+            client.close()
+        running = [int(p["pid"]) for p in listed.values() if p.get("pid") and p["state"] == "running"]
+        web = int(listed[WEB]["pid"])
+        self.addCleanup(_killed, running)                       # (whatever happens: none left running)
+        os.kill(web, signal.SIGSTOP)
+        proc.stdin.close()
+        proc.wait(120)
+        left = [p for p in running if _alive(p)]
+        self.assertEqual(left, [], f"left running by its supervisor's end: {left} (the web server: {web})")
+
+    def test_kill_supervised_kills_every_process_under_the_supervisor(self):
+        """A supervisor stuck (SIGSTOP), its processes each a session of its own: killed, nothing of it left."""
+        from galaxia.testing.platform import kill_supervised
+        home, sup = self.fake_supervisor()
+        under = _under(sup.pid)
+        self.addCleanup(_killed, [sup.pid, *under])
+        os.kill(sup.pid, signal.SIGSTOP)
+        self.assertTrue(kill_supervised(sup.pid, home))
+        sup.wait(30)
+        self.assertTrue(until(lambda: not any(_alive(p) for p in under), 10, 0.05),
+                        [p for p in under if _alive(p)])
+
+    def test_kill_supervised_leaves_alone_a_process_that_is_not_the_home_s_supervisor(self):
+        """A pid that is not the home's supervisor -- gone and given to another process, or another home's -- is left
+        alone, and what it is said: never the user's own supervisor and all it runs."""
+        from galaxia.testing.platform import kill_supervised
+        other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(600)"], start_new_session=True)
+        self.addCleanup(_killed, [other.pid])
+        home, sup = self.fake_supervisor()
+        under = _under(sup.pid)
+        self.addCleanup(_killed, [sup.pid, *under])
+        elsewhere = tempfile.mkdtemp(prefix="gx-other-home-")
+        self.addCleanup(shutil.rmtree, elsewhere, True)
+        with unittest.mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+            self.assertFalse(kill_supervised(other.pid, home))          # another command line
+            self.assertFalse(kill_supervised(sup.pid, elsewhere))       # a supervisor, of another home
+        self.assertIn(f"pid {other.pid} is not the supervisor of {home}", err.getvalue())
+        for p in (other.pid, sup.pid, *under):
+            self.assertTrue(_alive(p) and not _stopped(p), p)
+
+    def fake_supervisor(self):
+        """A process run as the supervisor's script with --home (a home of its own), running one process as a
+        session of its own, that runs another -> (the home, the process)."""
+        folder = tempfile.mkdtemp(prefix="gx-fake-sup-")
+        self.addCleanup(shutil.rmtree, folder, True)
+        home = os.path.join(folder, "home")
+        os.makedirs(home)
+        script = os.path.join(folder, "supervisor.py")
+        with open(script, "w") as fh:
+            fh.write("import subprocess, sys, time\n"
+                     "c = subprocess.Popen([sys.executable, '-c', 'import subprocess, sys, time; "
+                     "subprocess.Popen([sys.executable, \"-c\", \"import time; time.sleep(600)\"]); time.sleep(600)'], "
+                     "start_new_session=True)\n"
+                     "print(c.pid, flush=True)\n"
+                     "time.sleep(600)\n")
+        sup = subprocess.Popen([sys.executable, script, "--home", home], stdout=subprocess.PIPE, text=True,
+                               start_new_session=True)
+        self.addCleanup(lambda: sup.poll() is None and (_killed([sup.pid]), sup.wait(10)))
+        child = int(sup.stdout.readline())
+        self.assertTrue(until(lambda: len(_under(sup.pid)) >= 2, 30, 0.05), _under(sup.pid))
+        self.assertIn(child, _under(sup.pid))
+        return home, sup
+
+    def test_the_harness_waits_longer_than_the_supervisor_does(self):
+        """The harness's give-up longer than the supervisor's own wait before it kills the web server: the supervisor,
+        not the harness, ends what it runs."""
+        from galaxia.cli import supervised
+        from galaxia.testing import platform, serve
+        web = supervised.web(tempfile.gettempdir(), "127.0.0.1", 0, [], ROOT, {}, ["true"])
+        self.assertGreater(platform.SUPERVISOR_WAIT, web.stop_wait)
+        self.assertGreater(serve.STOP_WAIT, web.stop_wait)
+
     def test_the_playwright_helpers_are_where_it_says(self):
         got = subprocess.run([sys.executable, "-m", "galaxia.testing.e2e_path"], cwd=ROOT,
                              env={**os.environ, "PYTHONPATH": ROOT}, capture_output=True, text=True, check=True)
@@ -247,6 +349,30 @@ class ServeTest(unittest.TestCase):
         self.assertEqual(folder, e2e_path.E2E)
         for name in ("test.ts", "home.ts", "app-panels.ts", "pw.ts"):
             self.assertTrue(os.path.isfile(os.path.join(folder, name)), name)
+
+
+def _alive(pid: int) -> bool:
+    """Whether `pid` runs (a zombie, ended but not reaped yet, does not)."""
+    got = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True)
+    return got.returncode == 0 and bool(got.stdout.strip()) and not got.stdout.strip().startswith("Z")
+
+
+def _stopped(pid: int) -> bool:
+    got = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True)
+    return got.stdout.strip().startswith("T")
+
+
+def _under(pid: int) -> list:
+    from galaxia.testing.platform import descendants
+    return descendants(pid)
+
+
+def _killed(pids) -> None:
+    for p in pids:
+        try:
+            os.kill(p, signal.SIGKILL)
+        except OSError:
+            pass
 
 
 if __name__ == "__main__":

@@ -59,6 +59,10 @@ APPS_PATH_ENV = "GALAXIA_APPS_PATH"           # the folders apps are found in, b
 INDEX_ENV = "GALAXIA_APPS_INDEX"         # Galaxia's index of apps read from this file instead ("": none)
 START_WAIT = 60.0                        # seconds the server has to listen
 STOP_WAIT = 30.0                         # and to stop, its apps with it, before it is killed
+#: How long a supervisor has to end once told to, before it is killed with all it runs: longer than the longest wait it
+#: gives a process of its own before it kills it (the web server's stop_wait, 30 s: galaxia/cli/supervised.py), so
+#: that it, not this harness, ends what it runs -- the harness killing it first would leave its processes running.
+SUPERVISOR_WAIT = 45.0
 #: What the server says as it starts, not shown: where it listens, and that its page is not built (the Python tests
 #: need none) or older than frontend/.
 QUIET = ("platform: http", "galaxia: the platform's page")
@@ -118,16 +122,16 @@ def supervised(home: str, port: int, passed: List[str], live_updates: bool = Fal
         finally:
             client.close()
     except BaseException:
-        _end(proc)
+        _end(proc, home, web_first=False)
         raise
     return proc, web
 
 
-def _end(proc: subprocess.Popen, home: str = "") -> None:
-    """A supervisor started here ended: the web server stopped first (`home`'s: its apps with it, while the services
-    it talks to still answer), then the supervisor's standard input closed (it stops everything else it runs, then
-    itself), waited for, else killed with everything it runs."""
-    if home and proc.poll() is None:
+def _end(proc: subprocess.Popen, home: str, web_first: bool = True) -> None:
+    """`home`'s supervisor, started here, ended: its web server stopped first (`web_first`: its apps with it, while the
+    services it talks to still answer), then the supervisor's standard input closed (it stops everything else it runs,
+    then itself), waited for, else killed with everything it runs."""
+    if web_first and proc.poll() is None:
         from galaxia.cli.supervised import WEB
         from galaxia.core.clients import supervisor as sv
         try:
@@ -145,13 +149,74 @@ def _end(proc: subprocess.Popen, home: str = "") -> None:
     except OSError:
         pass
     try:
-        proc.wait(STOP_WAIT)
+        proc.wait(SUPERVISOR_WAIT)
     except subprocess.TimeoutExpired:
+        kill_supervised(proc.pid, home)
+        proc.wait()
+
+
+def kill_supervised(pid: int, home: str) -> bool:
+    """`home`'s supervisor, process `pid`, killed with everything it runs -> whether it was. Each of its processes is a
+    session of its own (the supervisor starts each with setsid), so its process group is itself alone: killed alone, it
+    would leave them running, their parent then pid 1. So it is held still first (SIGSTOP: it starts nothing more),
+    every process under it (its children, theirs, ...) found and killed, then it. Only if `pid` is that supervisor, its
+    command line said right before (`is_supervisor`): a pid gone and given to another process -- the user's own
+    Galaxia's supervisor, say -- is left alone, and said so."""
+    if not is_supervisor(pid, home):
+        sys.stderr.write(f"galaxia.testing: pid {pid} is not the supervisor of {home} (now: {command_of(pid)!r}): "
+                         "nothing killed\n")
+        return False
+    try:
+        os.kill(pid, signal.SIGSTOP)
+    except OSError:
+        return False
+    for p in [*descendants(pid), pid]:
         try:
-            os.killpg(proc.pid, signal.SIGKILL)
+            os.kill(p, signal.SIGKILL)
         except OSError:
             pass
-        proc.wait()
+    return True
+
+
+def command_of(pid: int) -> str:
+    """Process `pid`'s command line, as `ps` says it now ("" where there is none)."""
+    try:
+        got = subprocess.run(["ps", "-ww", "-o", "command=", "-p", str(pid)], capture_output=True, text=True,
+                             timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return got.stdout.strip() if got.returncode == 0 else ""
+
+
+def is_supervisor(pid: int, home: str) -> bool:
+    """Whether process `pid` is `home`'s supervisor: its command line the supervisor's script with --home `home`
+    (galaxia/core/clients/supervisor.py's `start`: the home's absolute path; the same folder however it is spelled)."""
+    words = command_of(pid).split()
+    script = any(os.path.basename(w) == "supervisor.py" for w in words)
+    homes = [words[i + 1] for i, w in enumerate(words[:-1]) if w == "--home"]
+    return bool(home) and script and any(os.path.realpath(h) == os.path.realpath(home) for h in homes)
+
+
+def descendants(pid: int) -> List[int]:
+    """Every process under `pid` (its children, theirs, ...), as `ps` lists them now; none if it can't say."""
+    try:
+        out = subprocess.run(["ps", "-A", "-o", "pid=,ppid="], capture_output=True, text=True, timeout=30).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    kids: dict = {}
+    for line in out.splitlines():
+        try:
+            child, parent = (int(x) for x in line.split())
+        except ValueError:
+            continue
+        kids.setdefault(parent, []).append(child)
+    found, todo = [], list(kids.get(pid, []))
+    while todo:
+        p = todo.pop()
+        if p not in found and p != pid:
+            found.append(p)
+            todo += kids.get(p, [])
+    return found
 
 
 def server_env() -> dict:
@@ -177,14 +242,11 @@ def ended_left(home: str) -> None:
             client.close()
         except sv.Refused:
             pass
-        end = time.time() + STOP_WAIT
+        end = time.time() + SUPERVISOR_WAIT
         while sv.running(home) and time.time() < end:
             time.sleep(0.05)
         if sv.running(home) and pid > 0:
-            try:
-                os.killpg(pid, signal.SIGKILL)
-            except OSError:
-                pass
+            kill_supervised(pid, home)
     if agent_service.running(home):
         agent_service.stop(home)
 

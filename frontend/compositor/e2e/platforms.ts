@@ -26,7 +26,7 @@ const FIRST_PARTY = path.join(ROOT, "tests", "first_party_apps");
 /** The TypeScript platform's bundle (galaxia/platform/build.mjs builds it). */
 export const TS_PLATFORM = path.join(ROOT, "galaxia", "platform", "dist", "platform.mjs");
 const START_WAIT = 150_000; // ms a platform has to answer (a loaded machine's)
-const STOP_WAIT = 45_000; // and to stop, its apps with it (serve.py's own wait is 30 s), before it is killed
+const STOP_WAIT = 60_000; // and to stop, its apps with it, before it is killed: longer than serve.py's own 45 s
 
 /** What would tie a test's platform to the session it was started from (an agent's shell: the live platform's
  * sockets, its supervisor, its agent): never passed on. */

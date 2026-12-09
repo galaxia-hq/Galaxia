@@ -38,9 +38,11 @@ from galaxia_app.app import CLOCK_ENV
 
 from . import home as homes
 from .apps import installed
-from .platform import INDEX_ENV, STUB_ENV, supervised
+from .platform import INDEX_ENV, STUB_ENV, kill_supervised, supervised
 
-STOP_WAIT = 30.0                # seconds the platform has to stop, its apps with it, before it is killed
+STOP_WAIT = 45.0                # seconds the platform has to stop, its apps with it, before it is killed with all its
+                                # supervisor runs: longer than the supervisor's own wait before it kills the platform
+                                # (platform.py's SUPERVISOR_WAIT says why)
 START_WAIT = 120.0              # and to listen (a loaded machine's start, a checkout's page built first)
 
 
@@ -139,7 +141,7 @@ def serve(port: int, apps: Sequence[str] = (), home: Optional[str] = None,
                 supervisor.stdin.close()               # it ends everything it runs, then itself
                 supervisor.wait(STOP_WAIT)
             except (OSError, subprocess.TimeoutExpired):
-                os.killpg(supervisor.pid, signal.SIGKILL)
+                kill_supervised(supervisor.pid, where)  # (and all it runs: each a session of its own)
                 supervisor.wait()
         for sig, was in stopping.items():
             signal.signal(sig, was)
