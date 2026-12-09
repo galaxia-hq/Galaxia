@@ -177,7 +177,22 @@ def rows_of(conn: sqlite3.Connection, channel: str, name: str) -> Tuple[EventRow
         held = _ROWS.get(key) if path else None
     sel = (f"SELECT e.row_id, e.inserted_at, e.payload_json, {col('p_read_id')}, {col('p_kind')}, {col('p_words')}, "
            f"e.text FROM events e JOIN event_types t ON {agent_log.BY_CHANNEL} WHERE ")
-    if held is not None and held[0] <= top and top - held[0] <= NEWEST_NEAR:
+    indexed = agent_log.type_index(conn)
+    if indexed:                                    # the channel's of the type alone, by its index of them (step 39)
+        tid = query.type_ids(conn, [name]).get(name)
+        after = (max(held[0], held[1][-1][ROW_ID] if held[1] else 0)
+                 if held is not None and held[0] <= top else None)
+        by_index = (f"SELECT e.row_id, e.inserted_at, e.payload_json, {col('p_read_id')}, {col('p_kind')}, "
+                    f"{col('p_words')}, e.text FROM events e{indexed} WHERE ifnull(e.{agent_log.CHANNEL}, '') = ? "
+                    f"AND e.event_type_id = ?")
+        if tid is None:
+            rows = ()
+        elif after is not None and held is not None:
+            rows = held[1] + tuple(tuple(r) for r in conn.execute(
+                by_index + " AND e.row_id > ? ORDER BY e.row_id", (channel, tid, after)))
+        else:
+            rows = tuple(tuple(r) for r in conn.execute(by_index + " ORDER BY e.row_id", (channel, tid)))
+    elif held is not None and held[0] <= top and top - held[0] <= NEWEST_NEAR:
         after = max(held[0], held[1][-1][ROW_ID] if held[1] else 0)
         rows = held[1] + tuple(tuple(r) for r in conn.execute(
             sel + f"e.row_id > ? AND ifnull(+e.{agent_log.CHANNEL}, '') = ? AND t.name = ? ORDER BY e.row_id", (after, channel, name)))
@@ -447,7 +462,21 @@ def newest_facts(conn: sqlite3.Connection, channel: str, types: List[str], n: in
     with _NEWEST_LOCK:
         held = _NEWEST.get(key) if path else None
     marks = ", ".join("?" * len(types))
-    if held is not None and held[0] <= top and top - held[0] <= NEWEST_NEAR:
+    indexed = agent_log.type_index(conn)
+    if indexed:                                  # each type's newest by the channel's index of them (step 39): a seek each
+        names = {i: t for t, i in query.type_ids(conn, types).items()}
+        after = held[0] if held is not None and held[0] <= top else None
+        got = [(r[0], names[i], r[1]) for i in names for r in conn.execute(
+            f"SELECT e.row_id, e.payload_json FROM events e{indexed} WHERE ifnull(e.{agent_log.CHANNEL}, '') = ? "
+            f"AND e.event_type_id = ?" + (" AND e.row_id > ?" if after is not None else "")
+            + " ORDER BY e.row_id DESC LIMIT ?", (channel, i, *([after] if after is not None else []), n))]
+        if after is not None and held is not None:
+            seen = {r[0] for r in held[1]}       # (read whole then, it may have had some after its newest row)
+            new = sorted((r for r in got if r[0] not in seen), key=lambda r: -r[0])[:n]
+            rows = tuple(new) + held[1][:max(0, n - len(new))]
+        else:
+            rows = tuple(sorted(got, key=lambda r: -r[0])[:n])
+    elif held is not None and held[0] <= top and top - held[0] <= NEWEST_NEAR:
         seen = {r[0] for r in held[1]}           # (read whole then, it may have had some after its newest row)
         new = [r for r in conn.execute(
             f"SELECT e.row_id, t.name, e.payload_json FROM events e JOIN event_types t ON t.event_type_id = e.event_type_id "

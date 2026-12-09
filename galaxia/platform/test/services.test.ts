@@ -13,7 +13,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, describe, it } from "node:test";
 import { AgentService, READS, SERVICES, type Ring } from "../src/connections/services/agent_service.ts";
-import { LogService } from "../src/connections/services/log_service.ts";
+import { LogService, WRITE_WAIT_MS } from "../src/connections/services/log_service.ts";
 import { Home } from "../src/shared/home_folder.ts";
 
 type Header = Record<string, unknown>;
@@ -391,3 +391,26 @@ describe(
     });
   },
 );
+
+describe("the log service's link", () => {
+  it("waits for a write past an index's build on a log from before it, for any other call as before (step 39)", async () => {
+    const log = new LogService(new Home(fs.mkdtempSync(path.join(os.tmpdir(), "gx-logwait-"))));
+    const asked: [string, unknown][] = [];
+    (log.client.rpc as unknown as { call: unknown }).call = async (op: string, _a: unknown, options: unknown) => {
+      asked.push([op, options]);
+      return {};
+    };
+    for (const op of ["insert", "declare", "withdraw", "counts", "open", "query", "stats"]) await log.call(op);
+    assert.deepEqual(asked, [
+      ["insert", { timeoutMs: WRITE_WAIT_MS }],
+      ["declare", { timeoutMs: WRITE_WAIT_MS }],
+      ["withdraw", { timeoutMs: WRITE_WAIT_MS }],
+      ["counts", { timeoutMs: WRITE_WAIT_MS }],
+      ["open", { timeoutMs: WRITE_WAIT_MS }],
+      ["query", {}],
+      ["stats", {}],
+    ]);
+    assert.ok(WRITE_WAIT_MS >= 3 * 30_000);
+    log.close();
+  });
+});

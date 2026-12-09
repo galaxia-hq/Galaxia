@@ -9,6 +9,8 @@ these are the agent layer's words for its rows.
     NOT_RECORD, BY_CHANNEL, TOLD_SQL, kept(tables, alias)
                                                  SQL: an event of the conversation; a channel's records by type on its
                                                  own index; what is told; an event not taken back (`_withdrawn`)
+    type_index(conn)                             " INDEXED BY ..." for a read of one channel's events of a type, where
+                                                 the log has its index of them (step 39); "" where it has not yet
     columns(conn, table), tables(conn), channels_kept(conn), file_of(conn)
     seconds(value), parsed(raw), readable(payload_json)
     NOTHING_YET, HOME_SOURCE, say(line)          what a view says of a group with nothing stored; the home's one
@@ -51,6 +53,25 @@ BY_CHANNEL = "t.event_type_id = +e.event_type_id"
 #: its environment (`environment_update`) -- kept in its channel until a model call of it carries them.
 TOLD = event_types.TOLD
 TOLD_SQL = ", ".join(f"'{t}'" for t in TOLD)
+
+
+#: The log's index of each channel's events by type (core's schema.CONVERSATION_TYPE_INDEX over the channel, the log's
+#: one identifying property), as made: what `type_index` looks for.
+TYPE_INDEX_SQL = f"ON events (ifnull({CHANNEL}, ''), event_type_id, row_id)"
+
+
+def type_index(conn: sqlite3.Connection) -> str:
+    """" INDEXED BY events_conversation_type" -- the log's index of each channel's events by type, then by row (step 39)
+    -- for a read of one channel's events of one type (`ifnull(e.p_channel, '') = ? AND e.event_type_id = ?`, a range
+    of rows after): named, so that a read that cannot use it fails, never reads every row unseen. "" where the log has
+    no such index (one the log service has not given it yet: its first commit since does), or one over other
+    properties too: the read as it was before it, then."""
+    from galaxia.core.log import schema
+    found = conn.execute(f"SELECT sql FROM {schema.where(conn)}.sqlite_master WHERE type = 'index' AND name = ?",
+                         (schema.CONVERSATION_TYPE_INDEX,)).fetchone()
+    if found is None or not str(found[0]).endswith(TYPE_INDEX_SQL):
+        return ""
+    return f" INDEXED BY {schema.CONVERSATION_TYPE_INDEX}"
 
 
 def columns(conn: sqlite3.Connection, table: str) -> Set[str]:

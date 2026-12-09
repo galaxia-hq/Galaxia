@@ -15,8 +15,8 @@ count on, and the events side's tables as the log service makes and upgrades the
     property_names(conn) the properties the file has columns for, in the order they were added
     identifying_names(conn)  those of them some type declares `identifies`: an event's identity, with its id
     events_index(conn)   the unique index that is the identity rule, (re)made where it differs (OutdatedDatabase where
-                         the events stored break it) -- and the conversations' index over the same properties
-                         (`conversation_index_sql`)
+                         the events stored break it) -- and the conversations' indexes over the same properties
+                         (`conversation_index_sql`, `conversation_type_index_sql`)
 
 The context side's tables of the same file (until step 21's split: the read log, made items, preambles, the policy's
 own) are ag's (galaxia/agents/context/store/schema.py), which makes them beside these.
@@ -197,8 +197,9 @@ def statements(script: str) -> List[str]:
 
 def create(conn: sqlite3.Connection) -> None:
     """The events side's tables made where absent, an older file's upgraded (its columns added since), and the identity's
-    index and the conversations' made where the file lacks one (`events_index`: on a file from before the
-    conversations' index, built once -- it reads every event, under the write lock). Idempotent.
+    index and the conversations' two made where the file lacks one (`events_index`: on a file from before one of the
+    conversations' indexes, built once -- it reads every event, under the write lock: the log service's first commit
+    after it starts, the writes queued meanwhile; 22 s on a log of 5.5 GB for the one by type). Idempotent.
 
     Raises:
         OutdatedDatabase: the file predates the events table.
@@ -218,9 +219,9 @@ def create(conn: sqlite3.Connection) -> None:
         add_column(conn, "events", "counted INTEGER")                 # ... from before counts were set
     if "identifies" not in {c[1] for c in conn.execute("PRAGMA table_info(event_type_properties)")}:
         add_column(conn, "event_type_properties", "identifies INTEGER NOT NULL DEFAULT 0")
-    made = {n for (n,) in conn.execute(f"SELECT name FROM {w}.sqlite_master WHERE type = 'index' AND name IN (?, ?)",
-                                       ("events_id", CONVERSATION_INDEX))}
-    if len(made) < 2:
+    made = {n for (n,) in conn.execute(f"SELECT name FROM {w}.sqlite_master WHERE type = 'index' AND name IN (?, ?, ?)",
+                                       EVENTS_INDEXES)}
+    if len(made) < len(EVENTS_INDEXES):
         events_index(conn)                          # (checked again there, under the write lock)
 
 
@@ -257,6 +258,24 @@ def conversation_index_sql(conn: sqlite3.Connection) -> str:
     return f"CREATE INDEX {CONVERSATION_INDEX} ON events ({keys}row_id, event_type_id) WHERE event_id IS NOT NULL"
 
 
+#: The conversations' index by type (`conversation_type_index_sql`).
+CONVERSATION_TYPE_INDEX = "events_conversation_type"
+
+
+def conversation_type_index_sql(conn: sqlite3.Connection) -> str:
+    """Each conversation's events by type, each type's in the order stored: its identifying properties' values, ifnull'd
+    as `events_id` has them, then the type, then the row -- of every event, with an id or not (a record has none). Where
+    a conversation's newest events of one type are found, or its events of a type between two rows, reading those and no
+    more: by `events_type` SQLite read every conversation's events of the type, and by `events_id` every event of the
+    conversation (DESIGN.md, step 39)."""
+    keys = "".join(f"ifnull({column(n)}, ''), " for n in identifying_names(conn))
+    return f"CREATE INDEX {CONVERSATION_TYPE_INDEX} ON events ({keys}event_type_id, row_id)"
+
+
+#: The indexes `events_index` makes, by name: what `create` looks for.
+EVENTS_INDEXES = ("events_id", CONVERSATION_INDEX, CONVERSATION_TYPE_INDEX)
+
+
 def events_index(conn: sqlite3.Connection) -> None:
     """(Re)make the unique index on events that is the identity rule -- one row per event id per combination of
     identifying properties (`identifying_names`) -- where it differs. ifnull() because SQLite treats NULLs as distinct in
@@ -288,7 +307,8 @@ def events_index(conn: sqlite3.Connection) -> None:
 def _events_index(conn: sqlite3.Connection) -> None:
     """`events_index`, within a transaction that holds the write lock."""
     w = where(conn)
-    for name, sql in (("events_id", events_index_sql(conn)), (CONVERSATION_INDEX, conversation_index_sql(conn))):
+    for name, sql in (("events_id", events_index_sql(conn)), (CONVERSATION_INDEX, conversation_index_sql(conn)),
+                      (CONVERSATION_TYPE_INDEX, conversation_type_index_sql(conn))):
         found = conn.execute(f"SELECT sql FROM {w}.sqlite_master WHERE type = 'index' AND name = ?", (name,)).fetchone()
         if found is not None and found[0] == sql:
             continue

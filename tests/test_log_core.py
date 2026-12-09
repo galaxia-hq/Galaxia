@@ -169,6 +169,22 @@ class ProtocolTest(ServiceBase):
         self.assertLess(time.monotonic() - began, 1.0)
 
 
+class ClientWaitTest(unittest.TestCase):
+    def test_a_write_waits_past_an_index_build_any_other_call_as_before(self):
+        """Step 39: a write waits at least 3x an index's build on a log from before it (the log service's first commit
+        after a restart), so that none times out meanwhile and is sent again -- the first still committed."""
+        client = log_client.Client("/nowhere")
+        asked = {}
+        client.rpc = mock.Mock(connected=True, call=lambda op, args, timeout: asked.update({op: timeout}) or {})
+        for op in ("open", "declare", "insert", "withdraw", "counts", "query", "body", "stats"):
+            client.call(op)
+        client.call("insert", timeout=5.0)
+        self.assertEqual(asked, {"open": log_client.WRITE_WAIT, "declare": log_client.WRITE_WAIT,
+                                 "insert": 5.0, "withdraw": log_client.WRITE_WAIT, "counts": log_client.WRITE_WAIT,
+                                 "query": log_client.CALL_WAIT, "body": log_client.CALL_WAIT, "stats": log_client.CALL_WAIT})
+        self.assertGreaterEqual(log_client.WRITE_WAIT, 3 * 30)
+
+
 class ReadSchemaTest(unittest.TestCase):
     def test_the_schema_as_declared_is_what_a_file_has(self):
         conn = sqlite3.connect(":memory:")

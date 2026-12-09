@@ -14520,6 +14520,67 @@ database type alone.
   go on. Tested (test_db_service.py's BesideTheLogTest): its socket's place taken, the log takes writes and says so, and
   the service starts once the place is free; a failing session, then the log and the service each going on. Without
   `Beside` the first fails: the log service ends with the service's start.
+#### Step 39: a turn's commands fast to read -- the log's index by type, files from what calls say, the plan
+
+**Why (measured 2026-12-08, the live home).** Chat's "Loading commands…" waited 1-21 s: over 5 minutes, 14 of 241 of
+Chat's requests for a turn's commands (step 36's `turn_files`) took over a second, all of one session's (41118096). A
+warm build is 8-36 ms; the seconds were reads of the whole 5.1 GB log, not the turn:
+- **git attribution** (calls.py's `touch_reading`, `worktrees`): for a file made in a worktree git made, every session's
+  tool calls (107,753) read for `worktree`, 2.8-7 s, again at nearly every request (its cache kept on the log's newest
+  row, which moves twice a second);
+- **a program's records** (programs.py's `_latest`): every session's `exec_ended`/`exec_call` in the span, by
+  `events_type`, 50-220 ms a program;
+- **another session's harness** (agent_records.py's `newest_facts`): that session's every row, 0.3-0.9 s;
+- **who sent each message** (senders.py): every `delivered` record of the log, a process's first read 0.04-1.9 s.
+
+The log has no index of a conversation's events by type: `events_type` reads every conversation's of the type, and
+`events_id`/`events_conversation` every event of the conversation.
+
+**The user's, 2026-12-08.** (1) A call's files from known tools only: what the call says it reads and changes, no
+git check, nothing from the watcher; and an installed Galaxia runs without File activity (moved to a private repo:
+fe1ca912). (2) The index. Three parts, each its own commit:
+
+| Part | What |
+|---|---|
+| 39a | The index `events_conversation_type`; programs', agents' records' and deliveries' reads through it (no AgentAPI change) |
+| 39b | One reading of what a call did to files, from what the call says (galaxia/agents/knowledge/history/), for Chat's turn_files, files.py's writers (`actors_who`, the Files app's "changed lately", LaTeX's who-changed) and `actors_show`; git attribution gone; AgentAPI's `reading` left {} (removed at 37.3c's 11.0) |
+| 39c | The commands cache kept on the session's own writes (and the deliveries and programs' records the build reads), and the agent service's connection kept open, no read transaction held between requests |
+
+**39a, as built.**
+- **The index** (core's schema.py, `conversation_type_index_sql`): the identifying properties ifnull'd as `events_id`
+  has them, then `event_type_id`, then `row_id`, over every event (a record has no id, so not partial as
+  `events_conversation` is). `events_index` makes it with the other two, made again as the identity changes; `create`
+  makes it on a file without it -- the log service's first commit after it starts (an update restarts it: the change
+  is core.log's), the writes queued meanwhile. On the live home: (ifnull(p_channel, ''), event_type_id, row_id).
+- **A write while it builds**: queued in the log service, answered once the build's commit ends. A writer that gave up
+  before then would lose nothing -- utils/rpc's server runs a request on though its client stopped waiting, so it is
+  committed -- but two would write it again: the platform holds a write that timed out and sends it every 2 s
+  (event_writes.ts), the agent service's writer tries again for RETRY_FOR (core/log/writer.py); an event with no id
+  sent twice is stored twice. The context service would not (its model call goes out without context management,
+  logged; its events are stored by the first request). So a write waits WRITE_WAIT, 120 s -- at least 3x the build --
+  in both clients (core/clients/log.py's WRITES, log_service.ts's): the platform's 30 s and the Python client's 60 s
+  stay any other call's.
+- **The reads** name it, `INDEXED BY` (agents/log.py's `type_index`): one that cannot use it fails rather than reads
+  every row unseen. Where the log has no such index yet (or one over more than the channel), each read is as it was.
+  programs.py's `_latest` (a program's run and its calls), agent_records.py's `newest_facts` (an agent's newest records:
+  a seek a type, whole or on from what was kept) and `rows_of` (its events of one type), and senders.py's `deliveries`,
+  `delivered_rows`, `firings` for named channels (each channel's own `delivered` and `chat_stored` records, kept by
+  channel, KEPT_CHANNEL: a delivery's `chat_stored` is in the channel it was delivered to -- 1,887 of 1,887 on the live
+  log); every channel's still read as before for a read of every channel.
+- **Tests**: tests/test_type_index.py -- each read's statements name the index and their plans search it by channel and
+  type, none scans; the same answers with and without it, whole and read on; the index follows the identity, and a file
+  from before gets it.
+- **Measured** (copies of the live log, 1.39M events, 5.5 GB):
+  - *The build*: 12.5-14.6 s alone (+71 MB); in a rehearsal, the worktree's log service on a copy, its first commit
+    10.3 s, while writers of each kind wrote through their own clients -- the agent service's (core/log/writer.py, 120 s),
+    the context service's (the log client, 60 s: a model call's 20 events a request), the platform's (its 30 s) -- and
+    the agent layer read: no write failed, each waited 10.5 s at most (once), the 1,100 rows they were answered for all
+    stored; reads meanwhile 0.93 s at most.
+  - *The answers*: the last 3 turns of 27 sessions (the most active, and the slow ones), with and without the index:
+    every turn's files and commands, every agent's newest records and messages, every sender the same.
+  - *The time*: a process's first build of those 3 turns, median 0.25 -> 0.22 s, slowest 15.6 -> 10.2 s; warm 59 ->
+    47 ms; agents' newest records, the 27 together, 0.68 -> 0.10 s. The slow first builds stay (41118096: 8.3 -> 8.4 s):
+    their time is git attribution's, 39b's.
 
 ## Browser tests in parallel
 

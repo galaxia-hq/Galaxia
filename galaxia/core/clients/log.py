@@ -10,7 +10,8 @@ own. Standard library, galaxia.core and galaxia.utils alone.
     shared(path)         the process's client of the service at `path` (one each)
     Client(path)         .call(op, timeout=, **args) -> the answer (log.json's op's); LogDown where the service cannot
                          be reached or went away before it answered (at once where its socket is not there; else
-                         within CONNECT_WAIT), LogRefused where it answered an error (its words)
+                         within CONNECT_WAIT), LogRefused where it answered an error (its words). A write (WRITES)
+                         waits WRITE_WAIT by default, any other call CALL_WAIT
     follow(path, on_change, on_lost)   a thread that follows the service: each change told, `on_lost(why)` when the
                          feed ends (the service restarted: followed again; `Feed.close` ends it)
     ping(path)           whether a service answers there
@@ -30,6 +31,13 @@ from galaxia.utils.rpc.link import Link
 ENV = "GALAXIA_LOG_SOCKET"
 CONNECT_WAIT = 0.5          # how long a connect may take: a service down is told at once, never waited for
 CALL_WAIT = 60.0            # how long a call waits for its answer (a commit waits for the write lock: 8 s at most)
+#: How long a write waits for its answer: a commit waits for the write lock (8 s at most) -- and, once, for an index
+#: built on a log from before it (schema.py's `create`: the log service's first commit after a restart that brings one;
+#: step 39's, 10-15 s on a log of 5.5 GB, more as it grows): at least 3x that, so that no write times out meanwhile and
+#: is sent again -- a request answered too late is still committed (utils/rpc's server runs it on), and a writer that
+#: tries again (the agent service's writer, `RETRY_FOR`) would write an event with no id twice.
+WRITE_WAIT = 120.0
+WRITES = frozenset({"open", "declare", "insert", "withdraw", "counts"})
 INTERFACE, VERSION = "log", "2.0"      # log.json's (log_client.py's: named here, so a writer loads no more)
 #: The errors that say the service was not there for the request (nothing known to be written): LogDown.
 DOWN = (rpc.Lost, rpc.Unavailable, rpc.Mismatch)
@@ -60,7 +68,9 @@ class Client:
         self.rpc = rpc.Client(path, interface=INTERFACE, version=VERSION, timeout=CALL_WAIT,
                               connect_wait=connect_wait, lazy=True, name="log-client")
 
-    def call(self, op: str, timeout: float = CALL_WAIT, **args: Any) -> Dict[str, Any]:
+    def call(self, op: str, timeout: Optional[float] = None, **args: Any) -> Dict[str, Any]:
+        if timeout is None:
+            timeout = WRITE_WAIT if op in WRITES else CALL_WAIT
         if not self.rpc.connected and not os.path.exists(self.path):     # (no socket at all: told at once)
             raise LogDown(f"the log service does not answer at {self.path}: no socket")
         try:

@@ -79,6 +79,10 @@ FIRED_CUT = 200
 
 
 KEPT: Dict[Tuple[str, int], Read] = {}
+#: ... of one channel alone, by the database's file, the types' ids and the channel: what a read of a channel's own
+#: reads, by the log's index of each channel's events by type (step 39) -- not every channel's records
+KEPT_CHANNEL: Dict[Tuple[str, int, str], Read] = {}
+KEPT_CHANNELS = 4096                                              # channels kept so, the least recently read let go
 LOCK = threading.Lock()
 
 
@@ -119,9 +123,11 @@ def opened(text: Optional[str]) -> Optional[Sender]:
     return {"from": senders.ACTOR, "id": m.group(3), "name": name, "text": m.group(6)}
 
 
-def _read(conn: sqlite3.Connection) -> Optional[Read]:
+def _read(conn: sqlite3.Connection, channel: Optional[str] = None) -> Optional[Read]:
     """The `delivered` and `chat_stored` records stored since the last read, taken into what is kept of them (KEPT, by
-    the database's file); None where the database has no `delivered` record. Call under LOCK."""
+    the database's file) -- of `channel` alone (KEPT_CHANNEL), where one is named and the log has its index of each
+    channel's events by type (step 39): every channel's, read whole, cost a process's first read 0.3-3 s on a log of
+    5 GB. None where the database has no `delivered` record. Call under LOCK."""
     found = conn.execute("SELECT event_type_id FROM event_types WHERE name = ?", (event_types.DELIVERED,)).fetchone()
     if found is None or agent_log.CHANNEL not in agent_log.columns(conn, "events"):
         return None
@@ -129,12 +135,21 @@ def _read(conn: sqlite3.Connection) -> Optional[Read]:
     stored_type = int(linked[0]) if linked is not None else -1
     path = next((str(r[2]) for r in conn.execute("PRAGMA database_list") if r[1] == "main"), "")
     top = conn.execute("SELECT max(row_id) FROM events").fetchone()[0] or 0
-    kept = KEPT.get((path, found[0])) if path else None
+    indexed = agent_log.type_index(conn) if channel is not None else ""
+    kept = (KEPT_CHANNEL.pop((path, found[0], str(channel)), None) if indexed else KEPT.get((path, found[0]))) \
+        if path else None
     if kept is None or kept.row > top:
         kept = Read()
-    for row_id, type_id, channel, raw in conn.execute(
+    if indexed:                     # (a delivery's chat_stored record is in the channel it was delivered to, as it is)
+        rows = conn.execute(
+            f"SELECT e.row_id, e.event_type_id, ifnull(e.{agent_log.CHANNEL}, ''), e.payload_json FROM events e{indexed} "
+            f"WHERE ifnull(e.{agent_log.CHANNEL}, '') = ? AND e.event_type_id IN (?, ?) AND e.row_id > ? "
+            f"ORDER BY e.row_id", (channel, found[0], stored_type, kept.row))
+    else:
+        rows = conn.execute(
             f"SELECT e.row_id, e.event_type_id, ifnull(e.{agent_log.CHANNEL}, ''), e.payload_json FROM events e WHERE "
-            f"e.event_type_id IN (?, ?) AND e.row_id > ? ORDER BY e.row_id", (found[0], stored_type, kept.row)):
+            f"e.event_type_id IN (?, ?) AND e.row_id > ? ORDER BY e.row_id", (found[0], stored_type, kept.row))
+    for row_id, type_id, of, raw in rows:
         kept.row = max(kept.row, int(row_id))
         payload: Any = agent_log.parsed(raw)
         if not is_object(payload):
@@ -150,16 +165,31 @@ def _read(conn: sqlite3.Connection) -> Optional[Read]:
         if senders.is_sender(given) and isinstance(text, str) and given.get("from") == senders.SCHEDULE:
             fired_at: Any = payload.get("at")                     # (a prompt it scheduled: by its words and when)
             if isinstance(fired_at, (int, float)):
-                kept.fired.setdefault(str(channel), {}).setdefault(said(text), []).append(
+                kept.fired.setdefault(str(of), {}).setdefault(said(text), []).append(
                     (float(fired_at), cast(Sender, dict(given)), len(text.encode("utf-16-le")) // 2 >= FIRED_CUT))
             continue
         if senders.is_sender(given) and isinstance(text, str):
-            kept.by_channel.setdefault(str(channel), {})[said(text)] = cast(Sender, dict(given))
+            kept.by_channel.setdefault(str(of), {})[said(text)] = cast(Sender, dict(given))
             if isinstance(cid, str) and cid:
-                kept.by_cid[cid] = (str(channel), cast(Sender, dict(given)))
-    if path:
+                kept.by_cid[cid] = (str(of), cast(Sender, dict(given)))
+    if path and indexed:
+        KEPT_CHANNEL[(path, found[0], str(channel))] = kept       # (the latest read last)
+        while len(KEPT_CHANNEL) > KEPT_CHANNELS:
+            KEPT_CHANNEL.pop(next(iter(KEPT_CHANNEL)))
+    elif path:
         KEPT[(path, found[0])] = kept
     return kept
+
+
+def _reads(conn: sqlite3.Connection, channels: Optional[Iterable[str]]) -> Optional[List[Read]]:
+    """What is kept of the records of `channels` (None: every one's): one read of every channel's (`_read`), or, where
+    the log has its index by type, one of each channel's own. None where the database has no `delivered` record.
+    Call under LOCK."""
+    if channels is not None and agent_log.type_index(conn):
+        got = [_read(conn, c) for c in dict.fromkeys(channels)]
+        return None if any(r is None for r in got) else [r for r in got if r is not None]
+    one = _read(conn)
+    return None if one is None else [one]
 
 
 def deliveries(conn: sqlite3.Connection, channels: Optional[Iterable[str]] = None) -> Dict[str, Dict[str, Sender]]:
@@ -169,12 +199,15 @@ def deliveries(conn: sqlite3.Connection, channels: Optional[Iterable[str]] = Non
     channel, and reading them whole each time cost 5 ms a page with 889 records in a 3.7 GB log; a database made again
     (fewer rows than read), read again whole."""
     with LOCK:
-        kept = _read(conn)
-        if kept is None:
+        reads = _reads(conn, channels)
+        if reads is None:
             return {}
-        got = kept.by_channel
-        wanted = got if channels is None else [c for c in set(channels) if c in got]
-        return {c: dict(got[c]) for c in wanted}
+        out: Dict[str, Dict[str, Sender]] = {}
+        for kept in reads:
+            got = kept.by_channel
+            wanted = got if channels is None else [c for c in set(channels) if c in got]
+            out.update({c: dict(got[c]) for c in wanted})
+        return out
 
 
 def delivered_rows(conn: sqlite3.Connection, channels: Optional[Iterable[str]] = None) -> Dict[str, Dict[int, Sender]]:
@@ -182,15 +215,16 @@ def delivered_rows(conn: sqlite3.Connection, channels: Optional[Iterable[str]] =
     `delivered` record's `cid` and the `chat_stored` record of the same `cid` (module doc); a delivery not stored yet,
     or from before such records, is not in it (`deliveries` knows it by its words). Kept as `deliveries` is."""
     with LOCK:
-        kept = _read(conn)
-        if kept is None:
+        reads = _reads(conn, channels)
+        if reads is None:
             return {}
         wanted = None if channels is None else set(channels)
         out: Dict[str, Dict[int, Sender]] = {}
-        for cid, (channel, given) in kept.by_cid.items():
-            stored_row = kept.stored.get(cid)
-            if stored_row is not None and (wanted is None or channel in wanted):
-                out.setdefault(channel, {})[stored_row] = dict(given)
+        for kept in reads:
+            for cid, (channel, given) in kept.by_cid.items():
+                stored_row = kept.stored.get(cid)
+                if stored_row is not None and (wanted is None or channel in wanted):
+                    out.setdefault(channel, {})[stored_row] = dict(given)
         return out
 
 
@@ -201,12 +235,15 @@ def firings(conn: sqlite3.Connection,
     its record's words at Claude Code's cap (FIRED_CUT), perhaps the prompt's first alone; {} where the database has
     none. Kept as `deliveries` is."""
     with LOCK:
-        kept = _read(conn)
-        if kept is None:
+        reads = _reads(conn, channels)
+        if reads is None:
             return {}
-        got = kept.fired
-        wanted = got if channels is None else [c for c in set(channels) if c in got]
-        return {c: {w: list(f) for w, f in got[c].items()} for c in wanted}
+        out: Dict[str, Dict[str, List[Tuple[float, Sender, bool]]]] = {}
+        for kept in reads:
+            got = kept.fired
+            wanted = got if channels is None else [c for c in set(channels) if c in got]
+            out.update({c: {w: list(f) for w, f in got[c].items()} for c in wanted})
+        return out
 
 
 def fired_of(fired: Optional[Mapping[str, Sequence[Tuple[float, Sender, bool]]]],

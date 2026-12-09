@@ -66,13 +66,23 @@ def _latest(conn: sqlite3.Connection, kind: str, channel: str, before: int, afte
     (the log's events_type), the channel's own passed over (`+`: events_id, by event id, read for a span of rows, reads
     every row the channel has -- 80 ms a lookup on a session of 45,000 rows, two for each galaxia_exec call a page
     holds, where a run is a few rows before its result); one row a query (LIMIT 1), so that none past it is read --
-    sqlite3 steps on to the next row as it hands one over, which here would read back through the whole span."""
+    sqlite3 steps on to the next row as it hands one over, which here would read back through the whole span.
+    Where the log has its index of each channel's events by type (`agent_log.type_index`, step 39), through that: the
+    channel's own of the type alone -- by the types' index every channel's of them in the span were read, 50-220 ms a
+    program on a log of 5 GB, as many lookups as a turn has programs."""
+    by_type = agent_log.type_index(conn)
     while True:
-        got = conn.execute(
-            f"SELECT e.row_id, e.payload_json FROM events e WHERE e.event_type_id = "
-            f"(SELECT event_type_id FROM event_types WHERE name = ?) AND e.row_id < ? AND e.row_id >= ? "
-            f"AND ifnull(+e.{agent_log.CHANNEL}, '') = ? ORDER BY e.row_id DESC LIMIT 1",
-            (kind, before, after, channel)).fetchone()
+        if by_type:
+            got = conn.execute(
+                f"SELECT e.row_id, e.payload_json FROM events e{by_type} WHERE ifnull(e.{agent_log.CHANNEL}, '') = ? "
+                f"AND e.event_type_id = (SELECT event_type_id FROM event_types WHERE name = ?) AND e.row_id < ? "
+                f"AND e.row_id >= ? ORDER BY e.row_id DESC LIMIT 1", (channel, kind, before, after)).fetchone()
+        else:
+            got = conn.execute(
+                f"SELECT e.row_id, e.payload_json FROM events e WHERE e.event_type_id = "
+                f"(SELECT event_type_id FROM event_types WHERE name = ?) AND e.row_id < ? AND e.row_id >= ? "
+                f"AND ifnull(+e.{agent_log.CHANNEL}, '') = ? ORDER BY e.row_id DESC LIMIT 1",
+                (kind, before, after, channel)).fetchone()
         if got is None:
             return
         before = got[0]

@@ -7,6 +7,13 @@ import type { Feed, LogCalls } from "../../interfaces/services.ts";
 import type { Home } from "../../shared/home_folder.ts";
 import { LogClient } from "./log_service_client.gen.ts";
 
+/** How long a write waits for its answer (core/clients/log.py's WRITE_WAIT, the same): past the 30 s of any other call,
+ * at least 3x an index's build on a log from before it (the log service's first commit after a restart that brings one;
+ * step 39's, 10-15 s on a log of 5.5 GB) -- a write timed out is held and sent again (event_writes.ts), while the one
+ * sent first is still committed (utils/rpc's server runs it on): an event with no id written twice. */
+export const WRITE_WAIT_MS = 120_000;
+export const WRITES = new Set(["open", "declare", "insert", "withdraw", "counts"]);
+
 export class LogService implements LogCalls {
   readonly client: LogClient;
 
@@ -15,7 +22,7 @@ export class LogService implements LogCalls {
   }
 
   call(op: string, args: Record<string, unknown> = {}): Promise<unknown> {
-    return this.client.rpc.call(op, args);
+    return this.client.rpc.call(op, args, WRITES.has(op) ? { timeoutMs: WRITE_WAIT_MS } : {});
   }
 
   async feed(op: string, args: Record<string, unknown> = {}): Promise<Feed> {

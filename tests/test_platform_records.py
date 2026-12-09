@@ -8,6 +8,7 @@ import tempfile
 import time
 import unittest
 import unittest.mock
+from typing import List
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -28,6 +29,7 @@ from galaxia.agents.knowledge.agents import home as view_home
 from galaxia.agents.knowledge.history import reads as view_reads
 from galaxia.agents.execution.runtime import sessions  # noqa: E402
 from galaxia.agents import db as store  # noqa: E402
+from galaxia.agents import log as agent_log  # noqa: E402
 from galaxia.agents.execution.harnesses.base import Fact, Facts  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
 
@@ -280,30 +282,42 @@ class RecordsTest(unittest.TestCase):
 
     def test_one_actor_s_records_are_found_by_its_channel_not_by_their_type(self):
         """Searched by type, each actor's would go through every actor's records newer than its own last event: the
-        actor list slowed with every record in the gatherer."""
+        actor list slowed with every record in the gatherer. By the channel's index, read on from what was kept, or --
+        since step 39 -- by the log's index of each channel's events by type: never every actor's of a type."""
         read = self.turn([user("count the rows")])
         self.reply("msg_1", [TEXT, CALL], "tool_use", read)
         self.record(records.call_failed(read, 529, "overloaded_error: Overloaded"))
-        conn, plans = store.group_db("g"), []
+        conn = store.group_db("g")
+        self.assertEqual(agent_log.type_index(conn), " INDEXED BY events_conversation_type")
+        plans: List[str] = []
 
         class Planned:                                                       # the plan of each query on events
             def execute(self, sql, args=()):
-                if " FROM events e JOIN event_types t" in sql:
+                if " FROM events e JOIN event_types t" in sql or " FROM events e INDEXED BY" in sql:
                     plans.append(" ".join(r[3] for r in conn.execute("EXPLAIN QUERY PLAN " + sql, args)))
                 return conn.execute(sql, args)
 
             def __getattr__(self, name):
                 return getattr(conn, name)
-        agent_records.replies(Planned(), "s")
-        agent_records.harness_in(Planned(), "s")
-        agent_records.newest_reads(Planned(), "s", 2)
+        each = {}
+        for name, read_it in (("replies", lambda: agent_records.replies(Planned(), "s")),
+                              ("harness_in", lambda: agent_records.harness_in(Planned(), "s")),
+                              ("newest_reads", lambda: agent_records.newest_reads(Planned(), "s", 2))):
+            plans.clear()
+            read_it()
+            each[name] = list(plans)
+        plans.clear()
         with unittest.mock.patch.object(store, "group_db", lambda g: Planned()):   # (closes `conn` after)
             agent_records.result_of("g", "s", "permission:0a1b")                # a permission's answer: no tool's result carries it
+        each["result_of"] = list(plans)
         conn.close()
-        self.assertEqual(len(plans), 4)
-        for plan in plans:                                                   # by the channel's index, or read on
-            self.assertTrue("events_id" in plan or "INTEGER PRIMARY KEY (rowid>?)" in plan, plan)   # by the rows
-            self.assertNotIn("events_type", plan)                            # after the last read's, never by type
+        for name, got in each.items():
+            self.assertTrue(got, name)
+            for plan in got:                     # by a channel's index (the identity's, or its events' by type:
+                self.assertTrue("events_id" in plan or "events_conversation_type (<expr>=?" in plan   # its own, of a
+                                or "INTEGER PRIMARY KEY (rowid>?)" in plan, plan)    # type or not), or read on by the
+                                                                     # rows after the last read's
+                self.assertNotIn("events_type", plan)                        # never by type alone
 
     def test_a_failed_call_a_recap_and_a_name(self):
         read = self.turn([user("count the rows")])
