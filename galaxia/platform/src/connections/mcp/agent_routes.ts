@@ -37,6 +37,7 @@ import {
 import type { Req, Res, Routes } from "../../interfaces/http.ts";
 import { AppError } from "../../interfaces/dispatch.ts";
 import { answer, failure, HttpError, jsonBody } from "../../shared/http_answers.ts";
+import { tokenOf } from "../../shared/run_tokens.ts";
 import { Calls, endpoint as mcpEndpoint, handle, Listings } from "./mcp.ts";
 
 export const PART = "mcp";
@@ -150,7 +151,7 @@ export class AgentRoutes {
         {
           tools,
           call: async (name, args, signal) => ({
-            ...(await this.tools.callOf(await this.sessions(), actor, name, args, signal)),
+            ...(await this.tools.callOf(await this.sessions(), actor, name, args, signal, tokenOf(req))),
           }),
           name: APPS_SERVER,
           at: endpoint(actor),
@@ -190,7 +191,7 @@ export class AgentRoutes {
       const given = body.args;
       const args =
         given && typeof given === "object" && !Array.isArray(given) ? (given as Record<string, unknown>) : {};
-      return answer(await this.tools.callOf(await this.sessions(), actor, tool, args));
+      return answer(await this.tools.callOf(await this.sessions(), actor, tool, args, undefined, tokenOf(req)));
     } catch (err) {
       if (err instanceof AppError) return failed(err);
       return asRoute(err);

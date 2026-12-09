@@ -13,6 +13,9 @@ known by it still.
                              table was (step 32.2b's update), or never by the agent service (`galaxia <harness>` in a
                              shell)
     forget(conn, agent)      its row gone, in `conn`'s transaction: the agent discarded (agents.py's `discard`)
+    end(agent)               its latest run ended (closed, its terminal or process gone, not an update's hand-over):
+                             its token retired, so a command its run left running acts as it no more (STALE) -- the
+                             agent still one whose runs carry tokens, so a call with none is refused as before
     check(said, token)       the rule (below): the agent a caller saying it is `said` is answered as; Refused else
 
 THE RULE, the one place it is read (service/callers.py's hello, AgentAPI's `run_of` for the platform's routes):
@@ -95,6 +98,17 @@ def tokened(agents: Iterable[str]) -> Set[str]:
             return set()
         marks = ", ".join("?" * len(wanted))
         return {str(r[0]) for r in conn.execute(f"SELECT agent FROM run_tokens WHERE agent IN ({marks})", wanted)}
+
+
+#: What a retired token's row keeps (`end`): its hash, marked, so no token matches it and it stays unique.
+ENDED = "ended:"
+
+
+def end(agent: str, home: Optional[str] = None) -> bool:
+    """`agent`'s latest run ended (module doc): its token retired -> whether one was. `home`: another home's."""
+    with db.transaction(TABLE, root=home) as conn:
+        return conn.execute("UPDATE run_tokens SET hash = ? || hash WHERE agent = ? AND hash NOT LIKE ?",
+                            (ENDED, agent, ENDED + "%")).rowcount > 0
 
 
 def forget(conn: sqlite3.Connection, agent: str) -> None:

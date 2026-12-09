@@ -458,11 +458,11 @@ class CommandsTest(Case):
         """The supervisor's processes the backend started (its client's), by name."""
         return {p["name"]: p for p in self.owner.list() if p["owner"] == "executor-backend"}
 
-    def until_ended(self, cid, fake=None, inst=None):
+    def until_ended(self, cid, fake=None, inst=None, caller="c1"):
         out, at = "", 0
         deadline = time.time() + WAIT
         while time.time() < deadline:
-            got = self.call("output", {"id": cid, "after": at, "wait": 1.0}, fake=fake, inst=inst)
+            got = self.call("output", {"id": cid, "after": at, "wait": 1.0}, fake=fake, inst=inst, caller=caller)
             out, at = out + got["output"], got["next"]
             if "code" in got:
                 return out, got["code"]
@@ -595,7 +595,9 @@ class CommandsTest(Case):
         self.fake.attach(self.inst, "c2")
         theirs = self.call("run", {"command": "cat", "background": True, "call": "t1"}, caller="c2")
         self.addCleanup(lambda: self.fake.tool(self.inst, "stop", {"id": theirs["id"]}, None))
-        for tool, args in (("stop", {"id": theirs["id"]}), ("input", {"id": theirs["id"], "text": "x\n"})):
+        for tool, args in (("stop", {"id": theirs["id"]}), ("input", {"id": theirs["id"], "text": "x\n"}),
+                           ("output", {"id": theirs["id"]})):   # (exec identity: its output, which may print its
+            #                                                      environment -- its agent's run token -- another's not)
             with self.assertRaises(NotFound) as refused:
                 self.call(tool, args, caller="c1")
             self.assertEqual(str(refused.exception), f"{theirs['id']}: no command of this executor's")
@@ -605,7 +607,7 @@ class CommandsTest(Case):
         self.assertEqual(str(none.exception).split(":")[1:], str(refused.exception).split(":")[1:])
         self.assertEqual(self.call("input", {"id": theirs["id"], "text": "hi\n", "end": True}, caller="c2"),
                          {"id": theirs["id"]})                               # its own agent's: written, its input closed
-        self.assertEqual(self.until_ended(theirs["id"]), ("hi\n", 0))
+        self.assertEqual(self.until_ended(theirs["id"], caller="c2"), ("hi\n", 0))
         mine = self.call("run", {"command": "sleep 30", "background": True, "call": "s1"})
         self.assertIsNotNone(self.call("stop", {"id": mine["id"]})["code"])  # its own: stopped
         other = self.call("run", {"command": "sleep 30", "background": True, "call": "t2"}, caller="c2")

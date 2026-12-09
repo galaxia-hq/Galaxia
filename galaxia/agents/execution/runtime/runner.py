@@ -358,6 +358,7 @@ class Runner:
             a = self.agent
             if t is None and s.kept and (a is None or not a.running()):
                 self._set(kept=0, ended=s.kept)   # kept, with no process: closed now, as asked
+                self._retire()
                 return self.listed()
             if t is None and s.turns and (a is None or not a.running()):
                 # one that ran, with no process of the platform's now -- listed Idle all the same, used since it
@@ -366,6 +367,7 @@ class Runner:
                 if held is not None:
                     raise SessionError(f"the session is open in another process ({held.pid}). Close it there.")
                 self._set(ended=time.time())
+                self._retire()
                 return self.listed()
         if t is not None:                            # its end recorded by its reader, which takes the lock
             t.gone()
@@ -953,6 +955,7 @@ class Runner:
             s = self.row()
             self._set(status=RunPhase.STOPPED, ended=time.time(), kept=time.time() if closing or t.kept else 0,
                       **({"turns": max(1, s.turns)} if s and sessions.has_calls(s.group, self.session_id) else {}))
+            self._retire()                           # (its terminal gone: its run over; one started again: a new one)
             if t.restart and code == 0 and not closing and s is not None:     # it updated itself (`_pick`)
                 threading.Thread(target=self._restart, args=(t,), daemon=True).start()
 
@@ -1011,6 +1014,15 @@ class Runner:
         a.reader = threading.Thread(target=self._follow_turn, args=(a,), name="ag-headless", daemon=True)
         a.reader.start()
         return a
+
+    def _retire(self) -> None:
+        """Its run over -- closed as asked, its terminal gone -- the lock held: its token retired (run_tokens.py's
+        `end`), so a command it left running acts as it no more; its next run is given a new one."""
+        self.run_token = None
+        try:
+            run_tokens.end(self.session_id)
+        except Exception:  # noqa: BLE001 - not retired: good until its next run, as before
+            pass
 
     def _token(self, fresh: bool) -> str:
         """Its run's token (step 32.2b: run_tokens.py), the lock held: a new one for a new run -- its terminal, its
@@ -1174,6 +1186,8 @@ class Runner:
             s = self.row()
             if a.ended and a.busy and s and not s.turns and sessions.has_calls(s.group, sid):
                 self._set(turns=1)                   # cut off in its first turn, after a call: Claude Code kept it, resumed
+            if a.ended:                              # (closed as asked: its run over -- not a turn's own process)
+                self._retire()
             self._set(status=RunPhase.STOPPED if ok else "failed", ended=time.time(),
                       kept=time.time() if (closing or a.kept) and not a.taken else 0,
                       **({} if ok else {"last_error": sessions.why_ended(sid) or

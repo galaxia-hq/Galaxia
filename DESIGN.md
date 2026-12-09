@@ -14533,6 +14533,30 @@ actors_wait pending across the update both come through; the coordinator's own t
   grants.handed's `subagents`; grants.mint's `group`, `status`), additive, for the apps that come with Galaxia, which
   ship with the platform.
 
+##### As built (after 37.3b): a program's command runs as its agent
+
+- **Who a program's command runs as** (agents/identity.ts): a command a galaxia_exec program runs through its executor
+  (`run`) is given its agent's identity in its environment, as its harness's own commands already were (Claude Code's
+  shell, translated into the executor's run: model_calls/machines.py's `carrying`) -- GALAXIA_AGENT, GALAXIA_RUN_TOKEN
+  (the token the agent's own galaxia_exec call carried, checked at its route: the caller's own, never one the program
+  gave, never another agent's; none, unset, where the call carried none) and GALAXIA_PLATFORM -- so `galaxia actors`
+  and `galaxia apps` in it act as that agent. In that one command's environment alone: the executor keeps `env` in no
+  record (executor.ran), output or listing; the program's record of its call is of the arguments the program gave. A
+  command on another machine's executor is given none of it.
+- **Another agent's command**: the executor's `output`, like `input` and `stop`, answers an agent only of a command it
+  started (its channel) -- another agent's, in an executor they share, refused as no command is; `running` already
+  listed an agent's own alone.
+- **A run's end** (run_tokens.py's `end`, the runner's `_retire`): its token retired as the run ends -- closed as asked,
+  its terminal gone -- so a command it left running (a process its executor's stop did not reach) acts as it no more:
+  refused as an ended run's (STALE); the agent still one whose runs carry tokens (a call with none refused as before);
+  its next run given a new one. Not a turn's own process (`codex exec`: one a turn), nor an update's hand-over (the
+  supervisor holds the run). The agent service refuses it at once; the platform's routes cache a check for PROVEN_MS
+  (60 s), so a retired token may be answered there that long after its run ended.
+- **Live** (scratch home, a Haiku Claude Code agent): `galaxia actors list` from its galaxia_exec program answered as
+  it; from a plain terminal, "which actor asks?" (and `--as` it, refused: no token); another agent's `executor_output`
+  of its command refused; after it was closed, its run's token refused at once (`galaxia actors list`, `watches`,
+  through the agent service); no token in any file of the home.
+
 #### Step 38: one database service, the plan
 
 **The user's, 2026-12-08.** Every Galaxia database -- log.db, agents/context.db, agents/agents.db, galaxia.db -- is opened

@@ -82,6 +82,7 @@ import { AG_TOOL_NAMES, AG_TOOLS, gone, GROUP, instructions, TASK } from "./told
 import { argumentsOf, LONG, ownedBy, said, toolsOf } from "./actor_tools.ts";
 import { Drain } from "./drain.ts";
 import { Flights } from "./flights.ts";
+import { identified } from "./identity.ts";
 import { described, EXEC, KILL, Programs, RUNNING, type Caller, type ProgramTool, type Recorder } from "./exec.ts";
 import { EXECUTOR } from "./executors.ts";
 export { programRecords } from "./exec.ts"; // (main.ts's: a program's records, through the host's writer)
@@ -323,8 +324,9 @@ export class AgentTools implements AgentToolsOffered {
     name: string,
     args: Record<string, unknown>,
     signal?: AbortSignal,
+    token: string | null = null,
   ): Promise<ToolResult> {
-    return this.drains.enter(name, () => this.call(rows, actor, name, args, signal));
+    return this.drains.enter(name, () => this.call(rows, actor, name, args, signal, { token }));
   }
 
   /** (37.3a) The platform stopping gracefully (main.ts's stop, before it stops listening): no new call of an agent's
@@ -334,12 +336,15 @@ export class AgentTools implements AgentToolsOffered {
     await this.drains.drain(ms);
   }
 
+  /** `via`: (exec identity) the run token the agent's own call carried (its route's, checked there), and whether this
+   * call is one its program makes -- whose executor `run` is given the agent's identity (`identified`). */
   async call(
     rows: readonly Row[],
     actor: string,
     name: string,
     args: Record<string, unknown>,
     signal?: AbortSignal,
+    via: { token?: string | null; program?: boolean } = {},
   ): Promise<ToolResult> {
     let row: Row;
     let resolved: [string, string, Instance, Record<string, unknown>];
@@ -352,7 +357,10 @@ export class AgentTools implements AgentToolsOffered {
         // started: a lead made ordinary meanwhile is otherwise an unmarked "coordinator", its group's every instance
         const { sessions } = this.p;
         const asActor: Caller = async (tool, given, cancel) =>
-          this.call(sessions ? await sessions() : rows, actor, tool, given, cancel);
+          this.call(sessions ? await sessions() : rows, actor, tool, given, cancel, {
+            token: via.token,
+            program: true,
+          });
         const { record, flushRecords } = this.p;
         const group = textOf(row.gatherer);
         const channel = String(row.session_id);
@@ -372,6 +380,7 @@ export class AgentTools implements AgentToolsOffered {
       resolved = this.isMachine(name)
         ? await this.p.machine(this.executors(), row, name, args) // (an executor's: its translation's call)
         : await this.resolve(row, name, args);
+      if (via.program && this.isMachine(name)) resolved = identified(resolved, row, this.origin, via.token ?? null);
     } catch (err) {
       if (err instanceof AppError) return failed(err.message);
       throw err;

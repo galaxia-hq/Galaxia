@@ -341,6 +341,7 @@ class Commands:
 
     def output(self, here, args: dict, caller) -> dict:
         cid, labels = self._command(here, args)
+        self._own(cid, labels, caller)          # (another agent's: none, as `input` and `stop` say)
         after = max(0, int(args.get("after") or 0))
         wait = max(0.0, min(float(args.get("wait") or 0), MOST_WAIT))
         data, start, end, reset, code = self._call(lambda c: c.output(cid, after, wait, OUTPUT_MOST))
@@ -354,7 +355,7 @@ class Commands:
 
     @staticmethod
     def _own(cid: str, labels: Dict[str, Any], caller) -> None:
-        """`input` and `stop` asked by an agent (`caller`'s channel): the command `cid` must be one its own channel
+        """`output`, `input` and `stop` asked by an agent (`caller`'s channel): the command `cid` must be one it
         started -- another agent's, in an executor they share, refused as no command is (NotFound, `_command`'s words),
         so an id says nothing of whose it is. Asked by no agent (the user's panel, the platform): any of the instance's."""
         asking = getattr(caller, "channel", None)

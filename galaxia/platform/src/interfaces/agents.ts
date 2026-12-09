@@ -260,6 +260,7 @@ export interface AgentToolsOffered {
     name: string,
     args: Record<string, unknown>,
     signal?: AbortSignal,
+    token?: string | null,
   ): Promise<ToolResult>;
   /** (37.3a) the platform stopping: no new call taken, a long one in flight cut short and answered, the rest given
    * `ms` to finish */

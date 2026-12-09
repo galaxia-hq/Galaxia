@@ -155,6 +155,20 @@ class RuleTest(HomeBase):
         self.assertEqual(run_tokens.agent_of(self.cx), "cx")
         self.assertIsNone(executor.registered(self.tmp.name, "a1"), "its raw token's one copy on disk, gone too")
 
+    def test_an_ended_run_s_token_is_refused_and_the_agent_still_needs_one(self):
+        """(exec identity) Its run over (`end`): a command it left running, its token in its environment, acts as it no
+        more -- refused as an ended run's; a call with no token refused as before; its next run given a good one."""
+        self.assertTrue(run_tokens.end("a1"))
+        self.assertFalse(run_tokens.end("a1"))                               # (once)
+        with self.assertRaisesRegex(Refused, "no agent's current run"):
+            run_tokens.check("a1", self.a1)
+        self.assertIn("a1", run_tokens.tokened(["a1"]))
+        with self.assertRaisesRegex(Refused, "this command has none"):
+            run_tokens.check("a1", None)
+        again = run_tokens.mint("a1")
+        self.assertEqual(run_tokens.check("a1", again), "a1")
+        self.assertEqual(run_tokens.check("cx", self.cx), "cx")              # (another agent's untouched)
+
     def test_run_of_answers_the_platform_by_the_same_rule(self):
         self.assertEqual(callers.run_of("a1", self.a1), agent_api.RunOf(agent="a1", proven=True))
         self.assertEqual(callers.run_of("old", None), agent_api.RunOf(agent="old", proven=False))
@@ -326,6 +340,12 @@ class LaunchTest(HomeBase):
         self.assertNotEqual(second, first)
         self.assertEqual(run_tokens.agent_of(second), "a1")
         self.assertIsNone(run_tokens.agent_of(first))
+        with r.lock:
+            r._retire()                                           # its run over (closed, its terminal gone)
+        self.assertIsNone(run_tokens.agent_of(second))
+        third = r._token(fresh=False)                             # its next run: a new one, never the retired
+        self.assertNotEqual(third, second)
+        self.assertEqual(run_tokens.agent_of(third), "a1")
 
 
 class _Recorder(http.server.BaseHTTPRequestHandler):
