@@ -191,6 +191,33 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
+class StartTest(unittest.TestCase):
+    """A test platform's start: waited for longer than the platform waits for its agent service (so the harness's wait
+    never runs out inside the platform's), and, where it does not finish, where it was said."""
+
+    def test_its_wait_is_longer_than_the_platform_s_own_for_the_agent_service(self):
+        import re
+        from galaxia.testing import platform
+        with open(os.path.join(ROOT, "galaxia", "platform", "src", "connections", "services", "agent_service.ts"),
+                  encoding="utf-8") as fh:
+            ms = int(re.search(r"export const START_WAIT = ([0-9_]+);", fh.read()).group(1).replace("_", ""))
+        self.assertGreater(platform.START_WAIT, ms / 1000)
+
+    def test_a_start_that_did_not_finish_is_said_where_it_was(self):
+        from galaxia.testing.platform import started_so_far
+        home = tempfile.mkdtemp(prefix="gx-start-")
+        self.addCleanup(shutil.rmtree, home, True)
+        os.makedirs(os.path.join(home, "logs"))
+        with open(os.path.join(home, "logs", "agents.log"), "w") as fh:
+            fh.write("".join(f"line {i}\n" for i in range(20)) + "agents: waiting for the database service\n")
+        said = started_so_far(home)
+        self.assertIn("its supervisor did not answer", said)
+        self.assertIn("agents socket: not there", said)
+        self.assertIn("logs/agents.log:", said)
+        self.assertIn("agents: waiting for the database service", said)
+        self.assertNotIn("line 3\n", said + "\n")                      # (each log's end alone)
+
+
 class ServeTest(unittest.TestCase):
     """`python -m galaxia.testing.serve`: the browser tests' home, served with the app folders given and no
     other, Galaxia's index read as none; and where Galaxia's Playwright helpers are."""

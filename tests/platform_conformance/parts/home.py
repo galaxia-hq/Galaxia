@@ -17,6 +17,8 @@ import json
 import re
 import time
 
+from ..session import answered
+
 
 def _home(s) -> dict:
     return s.d.get("/api/home")
@@ -254,6 +256,20 @@ def _ordered(v):
 _KEYED = ("saved", "nodes", "items", "seen")
 
 
+def _actors_in_made_order(said, order):
+    """`galaxia actors folders`' answer, each level's actors in `order` (their channels' places in it): it lists them
+    the latest first, and two of a group made a moment apart are as late as each other only if their starts fell in
+    one second (kept to the second) -- else the second one first, by where a second's turn fell."""
+    def level(v):
+        if isinstance(v, dict):
+            return {k: (sorted(x, key=lambda a: order.get(a.get("channel") if isinstance(a, dict) else a, len(order)))
+                        if k == "actors" and isinstance(x, list) else level(x)) for k, x in v.items()}
+        if isinstance(v, list):
+            return [level(x) for x in v]
+        return v
+    return level(said)
+
+
 def _but_apps(listed, order=None):
     """An apps' listing but the manifests' (each app its name alone): its instances, those attached -- each instance's
     agents in `order` (their channels' places in it), not by their random ids: an agent's executor in a task of two
@@ -284,7 +300,12 @@ def scenario_groups_and_an_instance_named_as_numbers(s):
         # in one second listed "10" first, and in two, "9": either, by where a second's turn fell. Now "9" first.
         if made:
             time.sleep(1.05 - time.time() % 1)
-        for _ in range(2):
+        for k in range(2):
+            if group == "9" and k:
+                # ... and "9"'s two in two seconds, always: a loaded machine's start does that by chance, and every
+                # listing of them that is by start alone (`galaxia actors folders`' latest first) then flipped; each is
+                # read in the order they were made (2026-12-09)
+                time.sleep(1.05 - time.time() % 1)
             _, got = s.http("POST", "/api/sessions", {"gatherer": group, "cwd": s.work, "harness": "codex"})
             made.setdefault(group, []).append((got or {}).get("session_id"))
     folders = {}
@@ -342,5 +363,7 @@ def scenario_groups_and_an_instance_named_as_numbers(s):
         if isinstance(got, dict) and isinstance(got.get("said"), list):     # (an actor's id, its first 8 letters)
             got = {**got, "said": [re.sub(r"^- [0-9a-f]{8} -- ", "- <actor> -- ", line) for line in got["said"]]}
         s.saw(label, [status, _ordered(got)])
-    s.list_op(me, "folders")                                    # (the galaxia app's actors_folders: step 37.2)
+    path, body = "/api/apps/agent/call", {"actor": me, "tool": "actors_folders", "args": {}}   # (actors_folders: 37.2)
+    status, got, _ = s.d.ask("POST", path, body, headers=s.carried(path, body))
+    s.saw("galaxia actors folders", {"status": status, **_actors_in_made_order(answered(got), made_order)})
     s.saw("GET /api/apps?gatherer=10", _ordered(_but_apps(s.d.get("/api/apps?gatherer=10"), made_order)))

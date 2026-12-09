@@ -57,7 +57,11 @@ from .apps import installed
 SERVER_ENV = "GALAXIA_TEST_SERVER"
 APPS_PATH_ENV = "GALAXIA_APPS_PATH"           # the folders apps are found in, besides the home's own (the installer's)
 INDEX_ENV = "GALAXIA_APPS_INDEX"         # Galaxia's index of apps read from this file instead ("": none)
-START_WAIT = 60.0                        # seconds the server has to listen
+#: Seconds the server has to listen: its supervisor's log service, agent service and web server started -- 1-5 s at
+#: load 40-66 (the agent service's socket 70-90% of it), more where the machine is loaded harder -- and above the
+#: platform's own wait for the agent service (agent_service.ts's 60 s), so the harness's never runs out inside it.
+#: serve.py's is the same.
+START_WAIT = 120.0
 STOP_WAIT = 30.0                         # and to stop, its apps with it, before it is killed
 #: How long a supervisor has to end once told to, before it is killed with all it runs: longer than the longest wait it
 #: gives a process of its own before it kills it (the web server's stop_wait, 30 s: galaxia/cli/supervised.py), so
@@ -219,6 +223,36 @@ def descendants(pid: int) -> List[int]:
     return found
 
 
+def started_so_far(home: str) -> str:
+    """Where a test platform's start is, said: what its supervisor runs and how each is, which of the home's sockets
+    are there, and the end of each log of the home -- what a start that did not finish needs said (the web server
+    prints nothing until it listens)."""
+    from galaxia.core import home as homes
+    from galaxia.core.clients import supervisor as sv
+    lines = []
+    try:
+        client = sv.connect(home)
+        try:
+            for p in client.list():
+                lines.append(f"  {p['name']}: {p.get('state')} (pid {p.get('pid')}, exit {p.get('code')})")
+        finally:
+            client.close()
+    except Exception as e:                              # (its supervisor not answering: said)
+        lines.append(f"  its supervisor did not answer: {e}")
+    for name, path in (("log", homes.log_socket(home)), ("database", homes.db_socket(home)),
+                       ("agents", homes.agents_socket(home))):
+        lines.append(f"  {name} socket: {'there' if os.path.exists(path) else 'not there'} ({path})")
+    logs = os.path.join(home, "logs")
+    for name in sorted(os.listdir(logs)) if os.path.isdir(logs) else []:
+        try:
+            with open(os.path.join(logs, name), encoding="utf-8", errors="replace") as fh:
+                tail = fh.read().splitlines()[-8:]
+        except OSError:
+            continue
+        lines += [f"  logs/{name}:", *[f"    {t[:300]}" for t in tail]]
+    return "\n".join(lines)
+
+
 def temporary(path: str) -> bool:
     """Whether `path` is in the computer's temporary folder: this process's (a test run's own, tests/selection/
     runfolder.py), or the system's that one was made in (GALAXIA_TESTS_TMP_ROOT) -- a test's, never the user's home."""
@@ -322,7 +356,8 @@ class Platform:
                 raise RuntimeError(f"the server under test ended before it listened (its supervisor with it):\n"
                                    f"{self.said()[-4000:]}")
             if time.time() > end:
-                raise TimeoutError(f"the server under test did not listen in {START_WAIT:g} s:\n{self.said()[-4000:]}")
+                raise TimeoutError(f"the server under test did not listen in {START_WAIT:g} s:\n{self.said()[-4000:]}"
+                                   f"\n-- where its start was:\n{started_so_far(self.home)}")
             time.sleep(0.02)
         with open(ready, encoding="utf-8") as fh:
             return fh.read().strip()
