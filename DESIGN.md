@@ -10740,7 +10740,7 @@ the group's to make, messaged, kept or closed -- on any harness.
 
 | Piece | Where | What |
 |---|---|---|
-| Placement | relationships/commands/actors.ts `placeNew`/`fileNew` | `subagent`: the coordinator agent's folder (over a group: its top; above groups: `group` named); else a new folder where P is filed, P its lead |
+| Placement | relationships/commands/actors.ts `placeNew`/`fileNew` | `subagent`: the coordinator agent's folder (over a group or above groups: the folder it is filed in, else the top; above groups: `group` named); else a new folder where P is filed, P its lead |
 | Lifetime | relationships/ (folders, coordinators.ts) | on a subagent closed: its folder with no open actor and not touched -> deleted, P's role dropped; P closed -> its untouched subagents closed |
 | Touched | relationships/marks | a mark on a folder (renamed, moved, an actor started or dragged in) and on an actor (messaged, answered, renamed, saved, moved) by the user; not opening its Chat or Terminal |
 | The executor | agents/starts.ts (step 25.2's start) | a subagent's executor on its starter's machine, at its starter's folder |

@@ -244,18 +244,25 @@ describe("galaxia actors, on one tree (step 35's untie)", () => {
   });
 
   it("places a new actor in the asker's group: in its folder, the one it names, and a coordinator's over everything by the folder's setting", async () => {
-    const p = home([...rows(), { session_id: "ca", gatherer: "self:ca", cwd: "", role: "coordinator" }], {
-      reach: (asker) =>
-        asker === "ca"
-          ? {
-              gatherer: "self:ca",
-              you: "ca",
-              coordinator: true,
-              agents: [{ channel: "ca", id: "ca", coordinator: true }],
-            }
-          : undefined,
-      start: "g",
-    });
+    const p = home(
+      [
+        ...rows(),
+        { session_id: "ca", gatherer: "self:ca", cwd: "", role: "coordinator" },
+        { session_id: "cg", gatherer: "g", cwd: "", role: "coordinator" },
+      ],
+      {
+        reach: (asker) =>
+          asker === "ca"
+            ? {
+                gatherer: "self:ca",
+                you: "ca",
+                coordinator: true,
+                agents: [{ channel: "ca", id: "ca", coordinator: true }],
+              }
+            : undefined,
+        start: "g",
+      },
+    );
     p.places.over.setOver(["ca"], "all");
     const work = mk(p, "Work");
     fileIn(p, ["a1"], work);
@@ -272,6 +279,21 @@ describe("galaxia actors, on one tree (step 35's untie)", () => {
     assert.equal((await p.places.actors.placeNew("ca", "Lab/Sub", null)).group, "h", "the folder's setting");
     assert.equal((await p.places.actors.placeNew("ca", "Lab/Sub/New", null)).group, "h", "a folder still to be made");
     assert.equal((await p.places.actors.placeNew("ca", null, "h")).group, "h");
+    // a coordinator agent over a group, or over everything, starts its actors where it is filed itself: beside it
+    assert.deepEqual(await p.places.actors.placeNew("cg", null, null), { group: "g", folder: null }, "filed nowhere");
+    fileIn(p, ["cg"], work);
+    assert.deepEqual(await p.places.actors.placeNew("cg", null, null), { group: "g", folder: work }, "its folder");
+    fileIn(p, ["ca"], lab);
+    assert.deepEqual(
+      await p.places.actors.placeNew("ca", null, null),
+      { group: "h", folder: lab },
+      "its folder's setting",
+    );
+    assert.deepEqual(
+      await p.places.actors.placeSubagent("cg", null, null),
+      { group: "g", folder: work },
+      "a subagent too",
+    );
     // (step 35) the list waiting to be made plain folders: an agent's new actor and subagent start all the same, their
     // group as where the asker is, filed nowhere, no folder made or led
     p.places.filing.paused = () => true;

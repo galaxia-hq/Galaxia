@@ -25,8 +25,9 @@
 //               folder, if one is named (made if new), or at the root's top (`unfiled`); `unsave`, no longer saved
 //     alone     an actor taken out of every group (groups.ts's `alone`): on its own, staying where it is filed
 //     placeNew, fileNew   where a new actor an agent starts goes (`galaxia actors new`, the agent layer's): in the
-//               folder at the path `folder` if given (made if new); else a folder's coordinator agent's folder, an
-//               actor's own (where it is filed), anyone else's the top -- in the asker's group (`startGroupFor`);
+//               folder at the path `folder` if given (made if new); else where the asker is -- a folder's coordinator
+//               agent's folder; anyone else's (an actor, a coordinator agent over a group or over everything) the
+//               folder it is filed in, the top where it is in none -- in the asker's group (`startGroupFor`);
 //               then, started, filed there
 //     placeSubagent, fileSubagent   the same for a subagent (`--subagent`, step 26: leads.ts): a coordinator agent's
 //               where any of its actors goes; any other asker made the lead of a folder of its own first, then as a
@@ -188,11 +189,10 @@ export class Asker {
     return node;
   }
 
-  /** Where the asker itself is: a folder's coordinator agent, its folder; an actor, the folder it is filed in (null:
-   * the top); anyone else, the top. */
+  /** Where the asker itself is: a folder's coordinator agent, its folder; anyone else -- an actor, a coordinator agent
+   * over a group or over everything -- the folder it is filed in (null: the top), so what it starts goes beside it. */
   ownPlace(): string | null {
     if (kind(this.node) === "folder") return this.root();
-    if (this.node !== null) return null;
     const s = this.read();
     return filedIn(s, itemOf(s, this.me));
   }

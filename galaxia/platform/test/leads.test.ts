@@ -91,7 +91,7 @@ describe("where a subagent goes (step 26)", () => {
     assert.equal(got.lead && (got.lead as Row).folder, "Subagents of 01234567 2");
   });
 
-  it("puts a coordinator agent's subagents where its actors go: its folder, its group's top, the group it names", async () => {
+  it("puts a coordinator agent's subagents where its actors go: its folder, where it is filed, the group it names", async () => {
     const rows: Row[] = [
       { session_id: "cf", gatherer: "g", cwd: "", role: "coordinator" },
       { session_id: "cg", gatherer: "g", cwd: "", role: "coordinator" },
@@ -116,6 +116,17 @@ describe("where a subagent goes (step 26)", () => {
     assert.deepEqual(await p.places.application.place("ca", null, "h", true), {
       group: "h",
       then: { folder: null, subagent: true },
+    });
+    // over a group or over everything, filed in a folder: there, beside it
+    const lab = mk(p, "Lab");
+    fileIn(p, ["cg", "ca"], lab);
+    assert.deepEqual(await p.places.application.place("cg", null, null, true), {
+      group: "g",
+      then: { folder: lab, subagent: true },
+    });
+    assert.deepEqual(await p.places.application.place("ca", null, "h", true), {
+      group: "h",
+      then: { folder: lab, subagent: true },
     });
     assert.deepEqual(p.asked("set_role"), [], "no lead made of a coordinator agent");
     assert.equal((await p.places.application.placed("cg", "x", "g", { folder: null, subagent: true })) !== null, true);

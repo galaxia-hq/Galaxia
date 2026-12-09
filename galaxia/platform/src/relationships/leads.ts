@@ -2,9 +2,9 @@
 // that lasts -- the platform's side of AgentAPI's `actors_new` with `subagent` (callbacks.ts's `place` and `placed`,
 // commands/actors.ts's `placeSubagent` and `fileSubagent`).
 //
-// WHERE. A coordinator agent's subagent goes where any actor it starts goes (actors.ts's `where`): over a folder, its
-// folder; over a group, the group's top; above groups, the group it names (refused, saying to name one, where it names
-// none). Any other actor P that starts one LEADS a folder (`make`): the one made for it before, if it is still there,
+// WHERE. A coordinator agent's subagent goes where any actor it starts goes (actors.ts's `ownPlace`): over a folder,
+// its folder; over a group or above groups, the folder it is filed in (none: the list's top) -- above groups, in the
+// group it names, else the one that folder's setting gives (refused, saying to name one, where neither does). Any other actor P that starts one LEADS a folder (`make`): the one made for it before, if it is still there,
 // else a new one, made where P is filed -- in P's folder if it is in one, else at the list's top -- named for P (its name; else
 // "Subagents of <its id's start>"). P is made that folder's coordinator agent: its node kept first (CoordinatorOver,
 // so no scope is worked out for it over its group meanwhile) and its record (below: so a row of its saying
