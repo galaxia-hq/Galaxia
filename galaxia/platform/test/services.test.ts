@@ -236,7 +236,8 @@ describe("the link to a fake agent service", () => {
     const home = scratchHome();
     const fake = new Fake(home.agentSocket);
     await fake.start();
-    const link = new AgentService({ home, say: () => {}, retry: 20 });
+    const said: string[] = [];
+    const link = new AgentService({ home, say: (t: string) => void said.push(t), retry: 20 });
     try {
       fake.ops.send = (_a, sock, id) => {
         fake.send(sock, { id, error: "unavailable", message: "the server at galaxia.sock is stopping" });
@@ -254,7 +255,12 @@ describe("the link to a fake agent service", () => {
       assert.ok(Date.now() - t0 < 1_000, "refused at once, not waited on");
       assert.equal(fake.asked.filter((op) => op === "send").length, 1); // (never asked again)
       await fake.stop(); // the agent service gone: a call made now is refused, not waited on
-      await sleep(300); // (its connection seen ended)
+      // (its connection seen ended: waited for as the link says it, not a fixed 300 ms)
+      for (let end = Date.now() + 30_000; !said.some((t) => /went away/.test(t)) && Date.now() < end;) await sleep(20);
+      assert.ok(
+        said.some((t) => /went away/.test(t)),
+        `the link said: ${JSON.stringify(said)}`,
+      );
       await assert.rejects(
         link.call("send", { group: "g", channel: "c1", text: "again" }),
         (e: Error & { kind?: string }) => /not done/.test(e.message),

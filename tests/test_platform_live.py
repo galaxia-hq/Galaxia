@@ -162,7 +162,7 @@ class FallbackTest(HomeBase):
         hub.take()
         db = platform_home.home_db()
 
-        def until(what: str, seconds: float = 3.0) -> list:
+        def until(what: str, seconds: float = 30.0) -> list:
             got, end = [], time.time() + seconds
             while time.time() < end and not any(r[2] == what for r in got):
                 hub.more.wait(0.1)
@@ -172,6 +172,13 @@ class FallbackTest(HomeBase):
                                                                "text": "told", "properties": {"channel": "c1"}}],
                                      add_types=True, given=[], tag={"gatherer": "g"})
         self.assertIn(("g", "c1", "events"), until("events"))                    # told by its feed
+        # ... and a check of the fallback's done since it was told: one under way as the feed's notice came may ring
+        # the write as unknown (it counted the feed's changes before it, the file after); one begun after, never
+        end = time.time() + 30
+        while fallback.counted.get("log") != (follower.breaks, follower.changes) and time.time() < end:
+            time.sleep(0.02)
+        self.assertEqual(fallback.counted.get("log"), (follower.breaks, follower.changes))
+        hub.take()
         time.sleep(0.6)                                                           # (three checks of the fallback)
         self.assertNotIn((None, None, "file"), hub.take())                        # not again
         conn = self.m._conn("g")

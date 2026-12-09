@@ -170,14 +170,17 @@ class SessionsBase(unittest.TestCase):
         with open(self.log) as fh:
             return [json.loads(line) for line in fh]
 
-    def until(self, check, timeout=10.0):
-        end = time.time() + timeout
+    def until(self, check, timeout=60.0):
+        """`check()`'s answer once it is true -- waited for 60 s at most (a process started, a message delivered: 0.06 s
+        here at a median, 0.24 s at most at load ~50, but a loaded machine stalls for seconds), as soon as it is --
+        else failed, saying what it last answered."""
+        end, got = time.time() + timeout, None
         while time.time() < end:
             got = check()
             if got:
                 return got
             time.sleep(0.05)
-        self.fail("timed out")
+        self.fail(f"timed out after {timeout:g} s; last: {got!r}")
 
     def held(self):
         """What the runtime asked of the context code, `ag home ...`'s way: each `hold`."""

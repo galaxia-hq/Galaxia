@@ -93,13 +93,26 @@ function ctx(signal: AbortSignal): CallContext {
 }
 
 const tick = (ms = 30) => new Promise((ok) => setTimeout(ok, ms));
+/** `p`, waited for 30 s at most: a watch's item that never comes fails the test, naming `what` -- not a file held till
+ * the run's own limit (one run, under load, sat 9 min here with nothing to say which wait it was in). */
+async function within<T>(p: Promise<T>, what: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>(
+    (_, no) => (timer = setTimeout(() => no(new Error(`pane_events: no ${what} in 30 s`)), 30_000)),
+  );
+  try {
+    return await Promise.race([p, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 async function follow(parts: AgentsParts, channel: string) {
   const ac = new AbortController();
   const answers = new Pane(parts).answers();
   const s = (await answers["agents.watch_events"](ctx(ac.signal), { channel, reads_after: 0 })) as Streamed;
   const it = s.items[Symbol.asyncIterator]();
-  const first = (await it.next()).value as { page: Row };
+  const first = (await within(it.next(), "first page")).value as { page: Row };
   return {
     first,
     next: () => it.next() as Promise<IteratorResult<{ page: Row }>>,
@@ -161,13 +174,13 @@ describe("agents.watch_events, woken by the hub", () => {
       await tick();
       assert.equal(readsOf("a") - before, concerned ? 1 : 0, `${what}: ${concerned ? "read again" : "not read"}`);
       if (sent) {
-        const got = await pending;
+        const got = await within(pending, `page after "${what}"`);
         assert.ok(!got.done, what);
         pending = f.next();
       }
     }
     f.stop();
-    await pending;
+    await within(pending, "end of the watch, stopped");
   });
 
   it("reads its agent's page again at each KEEPALIVE, no change rung: a ring lost", async () => {
@@ -177,7 +190,7 @@ describe("agents.watch_events, woken by the hub", () => {
     const f = await follow(partsOf(hub, s, 0.05), "a");
     const before = s.asked.get("a") ?? 0;
     s.add("a", "agent_message", "written, its ring lost");
-    const got = await f.next();
+    const got = await within(f.next(), "page at the KEEPALIVE");
     assert.ok((s.asked.get("a") ?? 0) > before);
     assert.deepEqual(
       (got.value.page.events as Row[]).map((r) => r.text),

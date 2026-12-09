@@ -68,7 +68,7 @@ class Panel:
     how long each wait is."""
 
     def __init__(self, d: Any = None, app: str = "", instance: Any = None, port: Optional[int] = None,
-                 origin: Optional[str] = None, timeout: float = 10.0):
+                 origin: Optional[str] = None, timeout: float = 30.0):
         from wsproto import ConnectionType, WSConnection
         from wsproto.events import Request
         from galaxia_app import PROTOCOL_VERSION
@@ -96,7 +96,7 @@ class Panel:
         self.id = str((self.hello or {}).get("hello", {}).get("conn") or "")
 
     @classmethod
-    def page(cls, d: Any, origin: Optional[str] = None, timeout: float = 10.0) -> "Panel":
+    def page(cls, d: Any, origin: Optional[str] = None, timeout: float = 30.0) -> "Panel":
         """The page's own connection to platform `d` (module doc): from `origin` (the platform's own, by default)."""
         return cls(port=d.port, origin=origin or d.url, timeout=timeout)
 

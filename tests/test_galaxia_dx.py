@@ -72,7 +72,7 @@ def folder(toml: str = TOML) -> str:
     return where
 
 
-def until(test, timeout: float = 10.0):
+def until(test, timeout: float = 60.0):     # (as soon as it is: 60 s at most, for a loaded machine's)
     end = time.time() + timeout
     while time.time() < end:
         got = test()

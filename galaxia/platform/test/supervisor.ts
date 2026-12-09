@@ -29,14 +29,20 @@ export interface TestSupervisor {
 export async function startSupervisor(prefix = "gx-sup-"): Promise<TestSupervisor> {
   const home = fs.mkdtempSync(path.join(TMP, prefix));
   const sup = spawn(
-    process.env.GALAXIA_TEST_PYTHON || "python3",
+    process.env.GALAXIA_TEST_PYTHON || process.env.GALAXIA_PYTHON || "python3", // (the run's: db_service.ts's)
     ["-I", "-S", SCRIPT, "--home", home, "--watch-stdin"],
     {
       stdio: ["pipe", "ignore", "inherit"],
     },
   );
   const pidFile = path.join(home, "run", "supervisor.pid");
-  for (let i = 0; i < 200 && !fs.existsSync(pidFile); i++) await new Promise((ok) => setTimeout(ok, 50));
+  // its start waited for (60 s at most: a loaded machine's; as soon as it is), or its end said
+  let ended: string | null = null;
+  sup.on("exit", (code, signal) => (ended = signal ? `signal ${signal}` : `exit ${code}`));
+  const end = Date.now() + 60_000;
+  while (!fs.existsSync(pidFile) && ended === null && Date.now() < end) await new Promise((ok) => setTimeout(ok, 50));
+  if (!fs.existsSync(pidFile))
+    throw new Error(`the test's supervisor did not start (${ended ? `it ended: ${ended}` : "no pid file in 60 s"})`);
   const said = JSON.parse(fs.readFileSync(pidFile, "utf8")) as { socket: string };
   const at = { socket: said.socket, token: fs.readFileSync(path.join(home, "run", "supervisor.token"), "utf8").trim() };
   const client = new Supervisor(at);

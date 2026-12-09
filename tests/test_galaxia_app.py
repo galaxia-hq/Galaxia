@@ -393,7 +393,7 @@ class ReattachTest(unittest.TestCase):
             return exc
 
     @staticmethod
-    def _until(fn, wait=10.0):
+    def _until(fn, wait=60.0):          # (as soon as it is: 60 s at most, for a loaded machine's)
         end = time.time() + wait
         while not fn() and time.time() < end:
             time.sleep(0.02)

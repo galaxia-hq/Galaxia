@@ -197,11 +197,17 @@ describe("notices, contributions, settings, schedules, a file served", () => {
     const watching = (async () => {
       for await (const now of c.watch(control.signal)) seen.push(now.badges.length);
     })();
-    await new Promise((r) => setTimeout(r, 20));
+    // (each change waited for as the watch sees it, not a fixed 20 ms: a slow loop merged changes it had not seen yet)
+    const saw = async (n: number) => {
+      const end = Date.now() + 30_000;
+      while (seen.length < n && Date.now() < end) await new Promise((r) => setTimeout(r, 5));
+      assert.equal(seen.length, n, `the watch saw ${JSON.stringify(seen)}`);
+    };
+    await saw(1);
     c.setBadge("fake", inst(), "b", "c1", "3", "three");
-    await new Promise((r) => setTimeout(r, 20));
+    await saw(2);
     c.closed(inst().id);
-    await new Promise((r) => setTimeout(r, 20));
+    await saw(3);
     control.abort();
     await watching;
     assert.deepEqual(seen, [0, 1, 0]);

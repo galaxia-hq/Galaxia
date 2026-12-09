@@ -226,6 +226,18 @@ class TimeoutsTest(unittest.TestCase):
         self.assertEqual(short, [])
 
 
+class StoppedNotKilledTest(unittest.TestCase):
+    def test_playwright_stops_the_test_platform_it_started_and_does_not_kill_it(self):
+        """A Playwright config whose webServer is serve.py stops it as Ctrl-C would (SIGTERM: it ends its platform
+        and removes its home), not kills it -- killed, its platform's processes were left stopping after the run
+        (the selection's run folder found them, 2026-12-09)."""
+        for path in ("tests/apps/notepad/playwright.config.ts", "galaxia/testing/README.md"):
+            with open(os.path.join(ROOT, path), encoding="utf-8") as fh:
+                text = fh.read()
+            self.assertIn("galaxia.testing.serve", text, path)
+            self.assertIn('gracefulShutdown: { signal: "SIGTERM"', text, path)
+
+
 class StartTest(unittest.TestCase):
     """A test platform's start: waited for longer than the platform waits for its agent service (so the harness's wait
     never runs out inside the platform's), and, where it does not finish, where it was said."""

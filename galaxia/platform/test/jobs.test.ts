@@ -41,7 +41,9 @@ describe("a job of the supervisor", () => {
 
   it("is killed past its time", async () => {
     const began = Date.now();
-    const got = await sup.jobs.run(["/bin/sh", "-c", "echo before; sleep 30"], { wait: 0.5 });
+    // (3 s: room for the shell's start and its echo on a loaded machine, which 0.5 s was not; its sleep, 30, still
+    // ends only by the kill)
+    const got = await sup.jobs.run(["/bin/sh", "-c", "echo before; sleep 30"], { wait: 3 });
     assert.equal(got.timedOut, true);
     assert.equal(got.code, null); // (a signal ended it)
     assert.equal(got.stdout, "before\n");

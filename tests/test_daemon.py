@@ -103,7 +103,7 @@ class DaemonBase(unittest.TestCase):
         except OSError:
             return ""
 
-    def until(self, check, timeout=20.0, what="it"):
+    def until(self, check, timeout=60.0, what="it"):     # (a daemon's start: its log service 5 s at load ~50)
         end = time.time() + timeout
         while time.time() < end:
             got = check()

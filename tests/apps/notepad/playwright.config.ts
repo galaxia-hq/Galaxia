@@ -44,5 +44,8 @@ export default defineConfig({
     timeout: 120_000,
     stdout: "ignore",
     stderr: "pipe",
+    // stopped as Ctrl-C stops it -- it stops its platform and removes its home -- not killed, which left the platform's
+    // processes stopping after the run (2026-12-09)
+    gracefulShutdown: { signal: "SIGTERM", timeout: 60_000 },
   },
 });

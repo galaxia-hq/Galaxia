@@ -6,7 +6,9 @@ nothing, and nothing reaches the apps' repositories. Its clock is an hour after 
 as the tests hold the page's, so every run draws the same page. What a Playwright config's webServer starts:
 
     webServer: { command: `${python} -m galaxia.testing.serve --app . --port ${PORT}`,
-                 url: `http://127.0.0.1:${PORT}/api/home` }
+                 url: `http://127.0.0.1:${PORT}/api/home`,
+                 gracefulShutdown: { signal: "SIGTERM", timeout: 60_000 } }   // (stopped, not killed: it ends its
+                                                                              // platform and removes its home)
 
 The platform is the server under test -- Galaxia's, the TypeScript one (platform.py's `server_command`;
 GALAXIA_TEST_SERVER names another) -- in a process of its own, its clock held (--clock-behind), run as `galaxia start`

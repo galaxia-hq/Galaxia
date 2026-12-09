@@ -219,7 +219,9 @@ installed; they load Playwright from the app's own `node_modules`. The steps:
      workers: 1,
      projects: [/* chromium, firefox, webkit */],
      webServer: { command: `${PYTHON} -m galaxia.testing.serve --app . --port ${PORT}`,
-                  url: `http://127.0.0.1:${PORT}/api/home` },
+                  url: `http://127.0.0.1:${PORT}/api/home`,
+                  // stopped, not killed: it ends its platform and removes its home
+                  gracefulShutdown: { signal: "SIGTERM", timeout: 60_000 } },
      use: { baseURL: `http://127.0.0.1:${PORT}` },
    });
    ```

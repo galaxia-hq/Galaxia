@@ -341,11 +341,13 @@ describe("tools.ts: galaxia_running and galaxia_kill, the calling agent's own", 
       const code = "import time\nprint('started', flush=True)\ntime.sleep(60)\nprint('never')";
       const going = g.call(ROWS, "c1", EXEC, { code, description: "Wait on the run", timeout: 300 });
       let listed: Record<string, unknown> = {};
-      for (let i = 0; i < 100; i++) {
+      for (const end = Date.now() + 60_000; Date.now() < end;) {
+        // (60 s at most, as soon as it is: a program's start, 1.5 s with many at once on a loaded machine)
         listed = await json("c1", RUNNING);
         if ((listed.programs as unknown[]).length) break;
-        await new Promise((r) => setTimeout(r, 100));
+        await new Promise((r) => setTimeout(r, 50));
       }
+      assert.equal((listed.programs as unknown[]).length, 1, `listed: ${JSON.stringify(listed)}`);
       const [program] = listed.programs as Record<string, unknown>[];
       assert.deepEqual([program.description, program.timeout], ["Wait on the run", 300]);
       assert.deepEqual(

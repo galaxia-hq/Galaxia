@@ -300,6 +300,55 @@ describe("db_client: the service killed, down, and back", { skip: NO_PYTHON }, (
   });
 });
 
+/** A plain local round trip, timed `n` times as the client's calls are made -- a worker holding a Unix socket to a
+ * Python process (an echo), the calling thread waiting on Atomics -- the least a call through the service can cost on
+ * this machine now: what its cost is measured against, a loaded machine slowing both alike. -> each one's ms. */
+async function plainRoundTrips(n: number): Promise<number[]> {
+  const { Worker } = await import("node:worker_threads");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dbts-echo-"));
+  const sock = path.join(dir, "e.sock");
+  const echo = spawn(
+    PYTHON,
+    [
+      "-c",
+      // (each connection in turn: `answers`' own first, then the worker's)
+      "import socket, sys\ns = socket.socket(socket.AF_UNIX)\ns.bind(sys.argv[1])\ns.listen(4)\nwhile True:\n" +
+        "    c, _ = s.accept()\n    while True:\n        d = c.recv(65536)\n        if not d:\n            break\n" +
+        "        c.sendall(d)\n    c.close()\n",
+      sock,
+    ],
+    { stdio: "ignore" },
+  );
+  try {
+    await answers(sock);
+    const flag = new Int32Array(new SharedArrayBuffer(8)); // [0] calls asked (-1: the end), [1] calls answered
+    const worker = new Worker(
+      `const { workerData: { sock, flag } } = require("node:worker_threads");
+       const c = require("node:net").createConnection(sock);
+       let asked = 0;
+       c.on("data", () => { Atomics.store(flag, 1, asked); Atomics.notify(flag, 1); });
+       (async () => { for (;;) { await Atomics.waitAsync(flag, 0, asked).value; const k = Atomics.load(flag, 0);
+         if (k < 0) { c.end(); return; } if (k !== asked) { asked = k; c.write("x"); } } })();`,
+      { eval: true, workerData: { sock, flag } },
+    );
+    const each: number[] = [];
+    for (let k = 1; k <= n + 200; k++) {
+      const t0 = process.hrtime.bigint();
+      Atomics.store(flag, 0, k);
+      Atomics.notify(flag, 0);
+      while (Atomics.load(flag, 1) !== k) Atomics.wait(flag, 1, k - 1, 10_000);
+      if (k > 200) each.push(Number(process.hrtime.bigint() - t0) / 1e6); // (the first 200 warming it)
+    }
+    Atomics.store(flag, 0, -1);
+    Atomics.notify(flag, 0);
+    await worker.terminate();
+    return each;
+  } finally {
+    echo.kill();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 describe("db_client: its cost, and the bundle", { skip: NO_PYTHON }, () => {
   it("costs a local round trip a call (measured beside node:sqlite's)", async (t) => {
     const h = await home();
@@ -307,6 +356,11 @@ describe("db_client: its cost, and the bundle", { skip: NO_PYTHON }, () => {
     ours.exec("CREATE TABLE t (id INTEGER PRIMARY KEY, s TEXT)");
     for (let i = 0; i < 100; i++) ours.prepare("INSERT INTO t (s) VALUES (?)").run(`row ${i}`);
     const theirs = new DatabaseSync(h.file, { readOnly: true });
+    const spread = (each: number[]) => {
+      each.sort((a, b) => a - b);
+      const n = each.length;
+      return { p50: each[Math.floor(n * 0.5)], p95: each[Math.floor(n * 0.95)], max: each[n - 1] };
+    };
     const time = (db: SyncDb | DatabaseSync, n: number) => {
       const each: number[] = [];
       for (let i = 0; i < n; i++) {
@@ -314,17 +368,22 @@ describe("db_client: its cost, and the bundle", { skip: NO_PYTHON }, () => {
         db.prepare("SELECT * FROM t WHERE id = ?").get((i % 100) + 1);
         each.push(Number(process.hrtime.bigint() - t0) / 1e6);
       }
-      each.sort((a, b) => a - b);
-      return { p50: each[Math.floor(n * 0.5)], p95: each[Math.floor(n * 0.95)], max: each[n - 1] };
+      return spread(each);
     };
     time(ours, 200); // (warmed)
     const a = time(ours, 2000);
     const b = time(theirs, 2000);
+    const plain = spread(await plainRoundTrips(2000)); // (the same moment's machine: its load slowing both alike)
     t.diagnostic(
       `per call, ms -- through the service: p50 ${a.p50.toFixed(3)} p95 ${a.p95.toFixed(3)} max ${a.max.toFixed(1)}; ` +
-        `node:sqlite: p50 ${b.p50.toFixed(3)} p95 ${b.p95.toFixed(3)}`,
+        `a plain round trip: p50 ${plain.p50.toFixed(3)} p95 ${plain.p95.toFixed(3)}; ` +
+        `node:sqlite: p50 ${b.p50.toFixed(3)} p95 ${b.p95.toFixed(3)}; load ${os.loadavg()[0].toFixed(1)}`,
     );
-    assert.ok(a.p95 < 5, `p95 ${a.p95} ms`);
+    // about a plain round trip -- not a fixed 5 ms, missed at load ~60 by the machine, not by the client -- a call
+    // that takes two, or waits on a poll, well past it
+    const said = `through the service p50 ${a.p50} p95 ${a.p95}; plain p50 ${plain.p50} p95 ${plain.p95} (ms)`;
+    assert.ok(a.p50 < 4 * plain.p50 + 0.3, said);
+    assert.ok(a.p95 < 4 * plain.p95 + 1, said);
     ours.close();
     theirs.close();
     await stopped(h.proc);
