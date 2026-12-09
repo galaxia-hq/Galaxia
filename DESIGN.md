@@ -14695,6 +14695,34 @@ database type alone.
   GALAXIA_DB_SOCKET names it; one that names anything else (the user's own home's, from a shell) is replaced, as
   GALAXIA_HOME is. A test of a home's own service finds that one by its home (test_db_service.py's `own_service`).
 
+##### As built (38.3): galaxia.db
+
+- **The store opens no file** (galaxia/platform/src/shared/store.ts): `read`, `write`, `transaction`, `told` and
+  `upgrade` open sessions by the Opener the Store is given -- `SqlDb`, what the store and the tables' code use of
+  node:sqlite's DatabaseSync (prepare's run/get/all, exec, isTransaction, close), so relationships/tree/nodes.ts,
+  migrations.ts and relationships/leads.ts are typed by it and otherwise unchanged. main.ts gives it
+  connections/services/db_client.ts's `serviceOpener` (shared/ imports no part: the store cannot reach the client
+  itself). `upgrade()`'s schema steps and their backup (VACUUM INTO, by the session) run in a session opened `long`.
+- **The service down, said plainly** (the coordinator's 5): a statement throws db_client.ts's DbDownError (code
+  ERR_DB_DOWN: shared/store.ts's DB_DOWN), whose words say the service is not running or is starting again; what the
+  platform reads through the agent service meets the Python client's DbDown there, which the agent service answers as
+  a refusal with the same words and details {unavailable: "database"} (client.py's `rpc_kind`, `rpc_details`;
+  service/process.py's `rpc_error`; knowledge/agents/home.py's reads let it through, not made a refusal of their own)
+  -- not the kind "unavailable", which the platform reads as the agent service itself stopping and asks again
+  elsewhere (37.3a). shared/http_answers.ts's `unavailable` knows them all: connections/http and the home read
+  (overview.ts) answer 503 with the words ({error, unavailable}), the page's calls the kind "unavailable" with them --
+  not a stack's name, nor a 500; the home's wakes read it again (`notReadNow`). The next request works once the
+  service is back. Rehearsed on a copy of the user's home: the supervisor held, the service killed --
+  a folder made answers "unavailable" with the words in 0.6 s (the next at once), and is made 0.3 s after it is back.
+- **A script in a transaction** (galaxia/core/db/sql.py's `statements`, server.py's `_script`): node:sqlite's exec of
+  several statements runs them in the open transaction; the service ran a script by Python's executescript, which
+  commits an open transaction first -- the untie's test (a trigger made inside a transaction) caught it. The service
+  now runs a script's statements one by one in the session's own transaction; Python's client sends the COMMIT first
+  itself, as sqlite3's executescript does. Tested both ways (test_db_service.py).
+- **The platform's tests:** one database service for the run (galaxia/platform/test/db_service.ts, imported first by
+  package.json's `--import`, serving every database under the temporary folder, as the Python suite's), each test
+  store given its Opener; db_client.test.ts's own services found by their homes.
+
 #### Step 39: a turn's commands fast to read -- the log's index by type, files from what calls say, the plan
 
 **Why (measured 2026-12-08, the live home).** Chat's "Loading commands…" waited 1-21 s: over 5 minutes, 14 of 241 of

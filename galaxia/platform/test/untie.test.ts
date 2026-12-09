@@ -9,6 +9,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import { Store, version } from "../src/shared/store.ts";
+import { open } from "./db_service.ts";
 import { nodesOf, Snapshot, UNTIE_BACKUP, type NodeRow } from "../src/relationships/tree/nodes.ts";
 import { untie, type Members } from "../src/relationships/tree/untie.ts";
 import { listOf } from "../src/relationships/tree/list_tree.ts";
@@ -73,7 +74,7 @@ function home(before?: (file: string) => void): Store {
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, "galaxia.db");
   before?.(file);
-  const store = new Store(file);
+  const store = new Store(file, open);
   nodesOf(store, () => 1000);
   new CoordinatorOver(store); // (its table declared, as relationships/ has it)
   return store;

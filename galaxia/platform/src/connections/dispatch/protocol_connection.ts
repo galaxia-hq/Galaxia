@@ -30,6 +30,7 @@ import {
   type Principal,
   type Transport,
 } from "../../interfaces/dispatch.ts";
+import { unavailable } from "../../shared/http_answers.ts";
 import { COMPOSITOR, Dispatch, kindOf, panelCalls, SERVED, VERSION } from "./dispatch.ts";
 
 type Message = Record<string, unknown>;
@@ -179,8 +180,8 @@ export class ProtocolConnection implements Connection {
       else
         await this.send({
           reply: rid,
-          error: "error",
-          message: `${call} failed: ${(err as Error)?.name || typeof err}`,
+          error: unavailable(err) === null ? "error" : "unavailable",
+          message: unavailable(err) ?? `${call} failed: ${(err as Error)?.name || typeof err}`,
         });
       return;
     }
@@ -206,8 +207,8 @@ export class ProtocolConnection implements Connection {
             ? { stream: rid, error: kindOf(err), message: err.message }
             : {
                 stream: rid,
-                error: "error",
-                message: `${call} failed: ${(err as Error)?.name || typeof err}`,
+                error: unavailable(err) === null ? "error" : "unavailable",
+                message: unavailable(err) ?? `${call} failed: ${(err as Error)?.name || typeof err}`,
               },
         );
     } finally {

@@ -85,6 +85,7 @@ import { Home, homeFolder, UPLOADS } from "./shared/home_folder.ts";
 import { lifeline } from "./shared/lifeline.ts";
 import { Store } from "./shared/store.ts";
 import { stopper } from "./shared/stopping.ts";
+import { serviceOpener } from "./connections/services/db_client.ts";
 
 const say = (line: string): void => void process.stderr.write(`${line}\n`);
 
@@ -103,7 +104,7 @@ export async function build(o: {
   const at = built(o.root ?? rootFrom(import.meta.dirname));
   const clock = new Clock(o.clockBehind ?? 0);
   const changes = new Changes();
-  const store = new Store(home.database);
+  const store = new Store(home.database, serviceOpener); // (step 38.3: its sessions the database service's)
   const gate = new Dispatch();
   const agents = new AgentService({ home, say: o.say });
   const log = new LogService(home);

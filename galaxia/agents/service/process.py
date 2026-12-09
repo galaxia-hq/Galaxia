@@ -148,6 +148,9 @@ def rpc_error(exc: BaseException) -> rpc.Error:
         return exc
     if isinstance(exc, AgentAPIError):
         return rpc.Error(str(exc), exc.details, kind=exc.kind)
+    kind = getattr(exc, "rpc_kind", None)           # (the database service not answering: its kind and details,
+    if isinstance(kind, str) and kind:              # client.py's DbDown -- said so to the platform, step 38.3)
+        return rpc.Error(str(exc), dict(getattr(exc, "rpc_details", None) or {}), kind=kind)
     return rpc.Error(str(exc), {}, kind=AgentAPIError.kind)
 
 

@@ -27,7 +27,7 @@
 // discarded (shared/store.ts's `discardActor`: closed is not discarded -- a watch on one that closes fires), and a
 // subagent's CLOSE_ANSWERED once the user has touched it (for_apps.ts, as it is used).
 import crypto from "node:crypto";
-import type { DatabaseSync } from "node:sqlite";
+import type { SqlDb } from "../shared/store.ts";
 import { AppError } from "../interfaces/dispatch.ts";
 import type { Store } from "../shared/store.ts";
 
@@ -321,7 +321,7 @@ export class Grants {
   }
 
   private insert(
-    db: DatabaseSync,
+    db: SqlDb,
     token: string,
     app: string,
     act: Act,
@@ -336,7 +336,7 @@ export class Grants {
   }
 
   /** Every grant naming `actor` (its asker or its target) not used, revoked `why` -- in the store's transaction. */
-  private revokedIn(db: DatabaseSync, actor: string, why: string): void {
+  private revokedIn(db: SqlDb, actor: string, why: string): void {
     db.prepare(
       "UPDATE grants SET revoked_at = ?, why = ? WHERE (asker = ? OR target = ?) AND revoked_at IS NULL AND used_at IS NULL",
     ).run(this.now(), why, actor, actor);
@@ -354,6 +354,6 @@ export class Grants {
   }
 }
 
-function hasTable(db: DatabaseSync): boolean {
+function hasTable(db: SqlDb): boolean {
   return db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(TABLE) !== undefined;
 }

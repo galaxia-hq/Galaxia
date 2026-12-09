@@ -17,6 +17,7 @@ import type { AgentCalls } from "../src/interfaces/services.ts";
 import { Clock } from "../src/shared/clock.ts";
 import { Home } from "../src/shared/home_folder.ts";
 import { Store } from "../src/shared/store.ts";
+import { open } from "./db_service.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const TMP = os.tmpdir();
@@ -132,7 +133,7 @@ describe("note_follow.ts: an executor's note followed to its agent's turn's end"
       },
       agents,
       log: { call: async () => ({ rows: [] }), feed: async () => ({}) as never },
-      store: new Store(path.join(fs.mkdtempSync(path.join(TMP, "gx-follow-db-")), "galaxia.db")),
+      store: new Store(path.join(fs.mkdtempSync(path.join(TMP, "gx-follow-db-")), "galaxia.db"), open),
       serve: async () => null,
       callsServed: () => [],
       origin: () => null,
@@ -192,7 +193,7 @@ function hosted(toml: string, l: ReturnType<typeof layer>, events: Record<string
     },
     agents: l.agents,
     log: { call: async () => ({ rows: [] }), feed: async () => ({}) as never },
-    store: new Store(path.join(fs.mkdtempSync(path.join(TMP, "gx-wakes-db-")), "galaxia.db")),
+    store: new Store(path.join(fs.mkdtempSync(path.join(TMP, "gx-wakes-db-")), "galaxia.db"), open),
     serve: async () => null,
     callsServed: () => [],
     origin: () => null,

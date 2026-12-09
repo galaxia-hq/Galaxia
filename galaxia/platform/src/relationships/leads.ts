@@ -35,7 +35,7 @@
 // agent's `actors_close`) while any lead is kept -- once things have been quiet for SETTLE_WAIT seconds, SETTLE_MOST at
 // most after the first asked -- and as the platform starts (`atStart`), so nothing is left from before a restart. Each
 // look reads it all again: a repeat changes nothing.
-import type { DatabaseSync } from "node:sqlite";
+import type { SqlDb } from "../shared/store.ts";
 import { isoNow } from "../shared/clock.ts";
 import { has, type Store } from "../shared/store.ts";
 import { channelsOf } from "../interfaces/agents.ts";
@@ -97,7 +97,7 @@ export class LeadRecords {
     });
   }
 
-  private read<T>(table: string, fn: (db: DatabaseSync) => T, none: T): T {
+  private read<T>(table: string, fn: (db: SqlDb) => T, none: T): T {
     return this.store.reading((db) => (db && has(db, table) ? fn(db) : none));
   }
 

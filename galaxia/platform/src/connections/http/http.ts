@@ -21,7 +21,7 @@ import type { InstalledApps } from "../../interfaces/installer.ts";
 import type { MachinesOffered } from "../../interfaces/machines.ts";
 import type { Built } from "../../shared/build_paths.ts";
 import type { Home } from "../../shared/home_folder.ts";
-import { dumps, failure, HttpError, send } from "../../shared/http_answers.ts";
+import { dumps, failure, HttpError, send, unavailable } from "../../shared/http_answers.ts";
 import { desktopLink, NO_NATIVE_LINK, type NativeLink } from "./desktop_link.ts";
 import { addPageFiles } from "./page_files.ts";
 import { APP_MAX_BODY, framed, panelFiles, plain, typeOf } from "./app_origins.ts";
@@ -207,7 +207,7 @@ export class Http implements Routes {
       const key = this.ports.nameAt(req.socket.localPort ?? 0); // (an app's port: its key, C4b)
       answered = key ? await this.appRequest(key, req) : await this.pageRequest(req);
     } catch (err) {
-      answered = failure(500, `${(err as Error)?.name || "Error"}: ${(err as Error)?.message ?? err}`);
+      answered = failedWith(err);
     }
     if (answered.stream) {
       made(); // (a stream: never "being made" -- the front closing ends it)
@@ -322,7 +322,7 @@ export class Http implements Routes {
       return await this.router.handle(r);
     } catch (err) {
       if (err instanceof HttpError) return failure(err.status, err.message, err.more);
-      return failure(500, `${(err as Error)?.name || "Error"}: ${(err as Error)?.message ?? err}`);
+      return failedWith(err);
     } finally {
       req.socket.removeListener("close", close);
     }
@@ -472,3 +472,11 @@ function readBody(req: http.IncomingMessage, limit: number): Promise<Buffer> {
 }
 
 export { HOST, dumps };
+
+/** A request's error answered: a service it needs not answering (the database service: step 38.3), 503 and its
+ * plain words -- not a stack's name; the next request works once it is back; any other, 500 and its name and message. */
+function failedWith(err: unknown): Res {
+  const down = unavailable(err);
+  if (down !== null) return failure(503, down, { unavailable: true });
+  return failure(500, `${(err as Error)?.name || "Error"}: ${(err as Error)?.message ?? err}`);
+}

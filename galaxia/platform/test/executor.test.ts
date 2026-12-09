@@ -37,6 +37,7 @@ import type { AgentCalls } from "../src/interfaces/services.ts";
 import { Clock } from "../src/shared/clock.ts";
 import { Home } from "../src/shared/home_folder.ts";
 import { Store } from "../src/shared/store.ts";
+import { open } from "./db_service.ts";
 
 const TMP = fs.realpathSync(process.env.TMPDIR || os.tmpdir());
 /** The checkout's root (apps/executor's manifest read from it). */
@@ -447,7 +448,7 @@ describe("an executor's note of a command's end (apps/apps.ts, own_agents.ts)", 
         },
         agents,
         log: { call: async () => ({ rows: [] }), feed: async () => ({}) as never },
-        store: new Store(path.join(fs.mkdtempSync(path.join(TMP, "gx-wake-db-")), "galaxia.db")),
+        store: new Store(path.join(fs.mkdtempSync(path.join(TMP, "gx-wake-db-")), "galaxia.db"), open),
         serve: async () => null,
         callsServed: () => [],
         origin: () => null,

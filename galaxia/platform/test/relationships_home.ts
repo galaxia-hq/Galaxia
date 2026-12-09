@@ -11,6 +11,7 @@ import { Instances } from "../src/apps/instances.ts";
 import type { AppsHost, Instance } from "../src/interfaces/relationships.ts";
 import { Changes } from "../src/shared/changes.ts";
 import { Store } from "../src/shared/store.ts";
+import { open } from "./db_service.ts";
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "gxp-")));
 let n = 0;
@@ -102,7 +103,7 @@ export function platform(
   const home = o.home ?? path.join(tmp, `home${++n}`);
   fs.mkdirSync(home, { recursive: true });
   o.before?.(path.join(home, "galaxia.db"));
-  const store = new Store(path.join(home, "galaxia.db"));
+  const store = new Store(path.join(home, "galaxia.db"), open);
   const changes = new Changes();
   const agents = agentService(o);
   const installed = {

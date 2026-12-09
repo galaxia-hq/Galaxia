@@ -81,12 +81,20 @@ class Given:
 NOTHING = Given()                       # a read given nothing: no follower, no titles, no scope's names (a test)
 
 
+def _down(exc: BaseException) -> None:
+    """The database service not answering (step 38: the client's DbDown, which says its kind for the rpc, `rpc_kind`):
+    raised as it is, not made a refusal -- the agent service answers it "unavailable", and the platform says so."""
+    if getattr(exc, "rpc_kind", None):
+        raise exc
+
+
 def agents(registry: Optional["Started"], known: Optional["Kept"], given: Given = NOTHING) -> Dict[str, Any]:
     """Refused: the platform's database stayed locked (sqlite's OperationalError), the home not read now. (Read with
     no change of groups half made: the agent service's to wait for, organization's `settled`.)"""
     try:
         return home(who.sessions(registry), known, given)
     except sqlite3.OperationalError as exc:
+        _down(exc)
         raise Refused(str(exc)) from exc
 
 
@@ -301,6 +309,7 @@ def agent_now(registry: Optional["Started"], group: GroupId, agent: AgentId, giv
     try:
         found = entries(group, {agent}, who.sessions(registry), given)
     except sqlite3.Error as exc:
+        _down(exc)
         raise Refused(f"{group}'s records were not read: {exc}") from exc
     if not found:
         raise NotFound(f"no agent {agent} in {group}")
@@ -314,6 +323,7 @@ def home_records(registry: Optional["Started"], group: GroupId, agents: Sequence
     try:
         return actors(group, set(agents), who.sessions(registry), given)
     except sqlite3.Error as exc:
+        _down(exc)
         raise Refused(f"{group}'s records were not read: {exc}") from exc
 
 

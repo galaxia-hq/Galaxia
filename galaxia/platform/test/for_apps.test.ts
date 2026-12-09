@@ -10,6 +10,7 @@ import path from "node:path";
 import { ForApps } from "../src/agents/for_apps.ts";
 import { Grants } from "../src/agents/grants.ts";
 import { Store } from "../src/shared/store.ts";
+import { open } from "./db_service.ts";
 import type { ToolResult } from "../src/interfaces/apps.ts";
 import type { Answer, CallContext } from "../src/interfaces/dispatch.ts";
 import { app, GALAXIA_APP, inst, parts, ROWS, text } from "./agent_tools_parts.ts";
@@ -68,7 +69,7 @@ describe("the galaxia app's tools, and what the platform does for it (1.14)", ()
       tools: g,
       treeText: (actor, at) => p.treeText(actor, at),
       listOp: async (actor, op, body) => ({ actor, op, body }),
-      grants: new Grants(new Store(path.join(fs.mkdtempSync(path.join(os.tmpdir(), "fa-")), "galaxia.db"))),
+      grants: new Grants(new Store(path.join(fs.mkdtempSync(path.join(os.tmpdir(), "fa-")), "galaxia.db"), open)),
       touched: () => false,
     }).answers();
     await g.call(ROWS, "c1", "platform_ls", {});

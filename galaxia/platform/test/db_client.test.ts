@@ -22,8 +22,8 @@ import {
   savepointName,
 } from "../src/connections/services/db_client.ts";
 
-// (these tests start services of their own, each found by its home -- not one GALAXIA_DB_SOCKET names: the Python
-// suite's, tests/_suite_home/db.py, when tests/test_platform_ts.py runs them)
+// (these tests start services of their own, each found by its home -- not one GALAXIA_DB_SOCKET names: the
+// platform tests' own, test/db_service.ts's, or the Python suite's when tests/test_platform_ts.py runs them)
 delete process.env.GALAXIA_DB_SOCKET;
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..", "..");

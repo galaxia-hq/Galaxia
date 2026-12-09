@@ -58,7 +58,7 @@ from typing import Any, Callable, Deque, Dict, Iterator, List, Optional, Sequenc
 from urllib.parse import quote
 
 from galaxia.core import home as homes
-from galaxia.core.db.sql import DML, ENDS, READS, keyword, savepoint_name, value_in, value_out
+from galaxia.core.db.sql import DML, ENDS, READS, keyword, savepoint_name, statements, value_in, value_out
 from galaxia.utils import rpc
 from galaxia.utils.rpc.link import Link
 
@@ -329,8 +329,9 @@ class Session:
             self._take()
         before = conn.total_changes
         try:
-            conn.executescript(sql)
-        finally:
+            for statement in statements(sql):           # (one by one in the session's own transaction: never the
+                conn.execute(statement)                 # COMMIT executescript makes first -- a client wanting that,
+        finally:                                        # Python's, sends it: client.py's script_of_cursor)
             if not conn.in_transaction:
                 self._ended(None)
         if conn.total_changes != before:

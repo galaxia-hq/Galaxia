@@ -3,6 +3,7 @@
 // a body, its type as given (no charset added), not kept by the browser unless said; JSON as JSON.stringify writes it.
 
 import type { Res } from "../interfaces/http.ts";
+import { DB_DOWN } from "./store.ts";
 
 export type { Res };
 
@@ -69,4 +70,17 @@ export function jsonBody(body: Buffer): Record<string, unknown> {
   }
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new HttpError(400, "a JSON object, please");
   return value as Record<string, unknown>;
+}
+
+/** `err`'s plain words where it is a service the platform needs not answering -- the database service, met by its
+ * client here (db_client.ts's DbDownError: code DB_DOWN) or by the agent service, which refuses saying so (details
+ * {unavailable: "database"}: client.py's DbDown, step 38.3); or the agent service's own "unavailable" (Galaxia
+ * restarting: 37.3a) -- else null. What a request or a page's call is answered with then (503; the kind
+ * "unavailable"), never a stack's name; the next one works once the service is back. */
+export function unavailable(err: unknown): string | null {
+  const e = err as { code?: unknown; kind?: unknown; message?: unknown; details?: unknown } | null;
+  if (!e) return null;
+  const said = (e.details as { unavailable?: unknown } | null | undefined)?.unavailable;
+  if (e.code === DB_DOWN || e.kind === "unavailable" || said === "database") return String(e.message ?? "");
+  return null;
 }

@@ -24,6 +24,7 @@
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { MessageChannel, type MessagePort, receiveMessageOnPort, Worker } from "node:worker_threads";
+import { DB_DOWN } from "../../shared/store.ts";
 import { workerMain } from "./db_worker.ts";
 
 export const INTERFACE = "db";
@@ -47,7 +48,7 @@ const ENDS = new Set(["COMMIT", "END"]);
 
 /** The service does not answer: it is not running, or is starting again. */
 export class DbDownError extends Error {
-  readonly code = "ERR_DB_DOWN";
+  readonly code = DB_DOWN;
 }
 
 /** The transaction was rolled back, not by its client: nothing of it was committed; run it again. */
@@ -273,6 +274,12 @@ export function socketFor(file: string, home?: string, env: NodeJS.ProcessEnv = 
     h = path.basename(folder) === "agents" ? path.dirname(folder) : folder;
   }
   return path.join(h, "run", "db.sock");
+}
+
+/** The platform store's Opener (shared/store.ts; step 38.3): each of its sessions one of the service's, `timeout` in
+ * seconds as the store says it. */
+export function serviceOpener(file: string, o: { readOnly?: boolean; timeout?: number; long?: string }): SyncDb {
+  return new SyncDb(file, { readOnly: o.readOnly, timeout: (o.timeout ?? 8) * 1000, long: o.long, name: "galaxia.db" });
 }
 
 // -------------------------------------------------------------------------------------------- the database

@@ -13,6 +13,7 @@ import { CLOSE_ANSWERED, Grants, TELL_END } from "../src/agents/grants.ts";
 import type { ToolResult } from "../src/interfaces/apps.ts";
 import { AppError, type CallContext } from "../src/interfaces/dispatch.ts";
 import { Store } from "../src/shared/store.ts";
+import { open } from "./db_service.ts";
 
 type Dict = Record<string, unknown>;
 const ctx = (name = "galaxia") =>
@@ -22,7 +23,7 @@ const ok = (v: unknown): ToolResult => ({ content: [{ type: "text", text: JSON.s
 /** A Coordinate on a store of its own: the call "k1" in flight for agent c1 (of the galaxia app), agent calls and the
  * agent service answered as `service` says, each kept. */
 function setUp(service: (op: string, args: Dict) => unknown = () => ({})) {
-  const store = new Store(path.join(fs.mkdtempSync(path.join(os.tmpdir(), "coord-")), "galaxia.db"));
+  const store = new Store(path.join(fs.mkdtempSync(path.join(os.tmpdir(), "coord-")), "galaxia.db"), open);
   const grants = new Grants(store);
   const asked: [string, Dict][] = [];
   const touched = new Set<string>();

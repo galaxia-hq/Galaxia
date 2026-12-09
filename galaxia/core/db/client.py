@@ -55,7 +55,13 @@ _SQLITE: Dict[str, type] = {n: getattr(sqlite3, n) for n in (
 
 
 class DbDown(sqlite3.OperationalError):
-    """The database service did not answer (module doc)."""
+    """The database service did not answer (module doc). Over a service's rpc it goes as a refusal saying so
+    (`rpc_kind`, `rpc_details`: the agent service's rpc_error) -- not the kind "unavailable", which the platform reads
+    as the agent service itself stopping and asks again elsewhere (37.3a) -- and the platform says it as the
+    database service's absence, a 503 with these words (http_answers.ts's `unavailable`)."""
+
+    rpc_kind = "refused"
+    rpc_details = {"unavailable": "database"}
 
 
 class TransactionLost(sqlite3.OperationalError):

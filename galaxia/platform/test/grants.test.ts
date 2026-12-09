@@ -10,11 +10,12 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { CLAIM_STALE, CLOSE_ANSWERED, CLOSE_SELF, Grants, TELL_END } from "../src/agents/grants.ts";
 import { Store } from "../src/shared/store.ts";
+import { open } from "./db_service.ts";
 
 function home(): { file: string; store: Store; clock: { t: number }; grants: Grants } {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "grants-"));
   const file = path.join(dir, "galaxia.db");
-  const store = new Store(file);
+  const store = new Store(file, open);
   const clock = { t: 2_000_000_000 };
   return { file, store, clock, grants: new Grants(store, () => clock.t) };
 }
@@ -46,7 +47,7 @@ describe("grants.ts: the galaxia app's grants to act once a call is over", () =>
     const token = grants.mint("galaxia", TELL_END, "w1", "t1");
     grants.done(grants.claim("galaxia", token, TELL_END, "t1"));
     assert.throws(() => grants.claim("galaxia", token, TELL_END, "t1"), refusal(/already used/));
-    const again = new Grants(new Store(store.file), () => clock.t); // (the platform started again: the rows kept)
+    const again = new Grants(new Store(store.file, open), () => clock.t); // (the platform started again: the rows kept)
     assert.throws(() => again.claim("galaxia", token, TELL_END, "t1"), refusal(/already used/));
     assert.equal(again.all().length, 1);
   });

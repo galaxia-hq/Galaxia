@@ -42,7 +42,7 @@
 // After each, a task left with fewer than two items is gone, its last item where the task was (`tidyTasks`).
 import fs from "node:fs";
 import path from "node:path";
-import type { DatabaseSync } from "node:sqlite";
+import type { SqlDb } from "../../shared/store.ts";
 import { columns, has, type Store } from "../../shared/store.ts";
 import { isoUtc } from "../../shared/clock.ts";
 import { FolderError } from "../errors.ts";
@@ -239,7 +239,7 @@ export class Snapshot {
 }
 
 /** The tree as `db` has it now; empty while it has none (a database or table not there yet: nothing kept). */
-export function snapshotOf(db: DatabaseSync | null): Snapshot {
+export function snapshotOf(db: SqlDb | null): Snapshot {
   const s = new Snapshot();
   if (!db || !has(db, "nodes")) return s;
   const cols = columns(db, "nodes");
@@ -272,10 +272,10 @@ export function snapshotOf(db: DatabaseSync | null): Snapshot {
 
 /** The tree changed in `db`'s open transaction, `at` the time each change is kept with. */
 export class Writer {
-  readonly db: DatabaseSync;
+  readonly db: SqlDb;
   readonly at: string;
 
-  constructor(db: DatabaseSync, at: string) {
+  constructor(db: SqlDb, at: string) {
     this.db = db;
     this.at = at;
   }

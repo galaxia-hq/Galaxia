@@ -13,6 +13,7 @@ import type { AppPlaces, Instance } from "../src/interfaces/apps.ts";
 import type { Transport } from "../src/interfaces/dispatch.ts";
 import type { Found, InstalledApps } from "../src/interfaces/installer.ts";
 import { Store } from "../src/shared/store.ts";
+import { open } from "./db_service.ts";
 
 const TMP = fs.realpathSync(process.env.TMPDIR || os.tmpdir());
 
@@ -71,7 +72,7 @@ after(() => fs.rmSync(dir, { recursive: true, force: true }));
 const made = (name: string) => {
   const folder = path.join(dir, name);
   fs.mkdirSync(path.join(folder, "apps"), { recursive: true });
-  const store = new Store(path.join(folder, "galaxia.db"));
+  const store = new Store(path.join(folder, "galaxia.db"), open);
   return { store, apps: path.join(folder, "apps") };
 };
 

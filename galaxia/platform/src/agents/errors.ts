@@ -2,6 +2,7 @@
 // kind its status -- not_found 404, refused 403, gone 410, invalid 400, any other 502; api/common.py's Errors: a
 // route's 400 {error, ...its details}), and Python's names of the errors it says in its messageOf.
 import { AppError, type Answer } from "../interfaces/dispatch.ts";
+import { DB_DOWN } from "../shared/store.ts";
 
 /** An error of the agent service's (connections/services/'s RpcError, or a Refused of the platform's own made as
  * AgentAPI's): its
@@ -58,5 +59,6 @@ export function messageOf(err: unknown): string {
 
 /** Whether the home could not be read now (calls.py's `_page_home`: AgentAPIError or sqlite3's OperationalError). */
 export function notReadNow(err: unknown): boolean {
-  return agentError(err) !== null || (err as { code?: unknown })?.code === "ERR_SQLITE_ERROR";
+  const code = (err as { code?: unknown })?.code;
+  return agentError(err) !== null || code === "ERR_SQLITE_ERROR" || code === DB_DOWN; // (DB_DOWN: step 38.3)
 }

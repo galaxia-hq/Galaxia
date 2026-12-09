@@ -28,6 +28,7 @@ import { AppError, type Bound, type Principal, type Transport } from "../src/int
 import { Clock } from "../src/shared/clock.ts";
 import { Home } from "../src/shared/home_folder.ts";
 import { Store } from "../src/shared/store.ts";
+import { open } from "./db_service.ts";
 import { NO_SUPERVISOR } from "../src/interfaces/services.ts";
 import { PYTHON_ENV } from "../src/shared/app_python.ts";
 import { startSupervisor, type TestSupervisor } from "./supervisor.ts";
@@ -370,7 +371,7 @@ function hostOf(home: string): { host: Apps; panels: Panels; m: Manifest; instan
       feed: async () => ({ cancel() {}, [Symbol.asyncIterator]: async function* () {} }) as never,
     },
     log: { call: async () => ({ rows: [] }), feed: async () => ({}) as never },
-    store: new Store(path.join(home, "galaxia.db")),
+    store: new Store(path.join(home, "galaxia.db"), open),
     serve: async () => null,
     callsServed: () => [],
     origin: () => null,

@@ -182,6 +182,32 @@ class AsSqlite3Test(InProcess):
         with self.assertRaisesRegex(sqlite3.OperationalError, "readonly"):
             c.execute("INSERT INTO ev.events (text) VALUES ('no')")
 
+    def test_a_script_runs_in_the_session_s_own_transaction_never_committing_it(self):
+        """A script as the platform runs one (node:sqlite's exec: no COMMIT first): its statements, a trigger's body
+        whole, in the open transaction -- rolled back with it. (Python's client commits first itself, as sqlite3's
+        executescript does.)"""
+        raw = rpc.Client(self.running.path, interface=db.INTERFACE, version=db.VERSION)
+        self.addCleanup(raw.close)
+        sid = raw.call("open", {"db": self.path, "write": True, "attach": [], "long": "", "timeout": 2.0,
+                                "name": "script"})["session"]
+
+        def run(sql, script=False):
+            return raw.call("run", {"session": sid, "sql": sql, "params": [], "many": False, "script": script,
+                                    "txid": None, "page": 10})
+        run("BEGIN IMMEDIATE")
+        got = run("CREATE TRIGGER boom BEFORE INSERT ON t WHEN NEW.name = 'q' BEGIN SELECT RAISE(ABORT, 'boom'); END;"
+                  " INSERT INTO t (name) VALUES ('a;b');", script=True)
+        self.assertTrue(got["in_transaction"])
+        run("ROLLBACK")
+        self.assertEqual(self.count(), 0)
+        c = self.connect(isolation_level=None)
+        self.assertEqual(c.execute("SELECT count(*) FROM sqlite_master WHERE type = 'trigger'").fetchone(), (0,))
+        c.execute("BEGIN")
+        c.execute("INSERT INTO t (name) VALUES ('kept')")
+        c.executescript("INSERT INTO t (name) VALUES ('x'); INSERT INTO t (name) VALUES ('y');")
+        self.assertFalse(c.in_transaction)                  # (sqlite3's executescript: committed first)
+        self.assertEqual(self.count(), 3)
+
 
 class TurnsTest(InProcess):
     """The write lock in turn, and what is rolled back while others wait."""

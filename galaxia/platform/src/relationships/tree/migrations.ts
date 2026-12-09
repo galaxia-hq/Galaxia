@@ -1,7 +1,7 @@
 // galaxia.db's steps for the list's tree (nodes.ts): version 2, the tables before carried into `nodes` and `items`;
 // 3 (step 35), the nodes' group settings; 4 (S2 of step 35's untie), the groups' titles in their own table and the untie
 // marked pending on a file from before.
-import type { DatabaseSync } from "node:sqlite";
+import type { SqlDb } from "../../shared/store.ts";
 import { columns, has, version } from "../../shared/store.ts";
 import { isoUtc } from "../../shared/clock.ts";
 import {
@@ -21,11 +21,11 @@ import {
 
 type Old = Record<string, unknown>;
 
-function rows(db: DatabaseSync, table: string, sql: string): Old[] {
+function rows(db: SqlDb, table: string, sql: string): Old[] {
   return has(db, table) ? (db.prepare(sql).all() as Old[]) : [];
 }
 
-function sequence(db: DatabaseSync, table: string): number {
+function sequence(db: SqlDb, table: string): number {
   if (!has(db, "sqlite_sequence")) return 0;
   const r = db.prepare("SELECT seq FROM sqlite_sequence WHERE name = ?").get(table) as { seq: number } | undefined;
   return r ? Number(r.seq) : 0;
@@ -35,7 +35,7 @@ function sequence(db: DatabaseSync, table: string): number {
  * `items`, once, in the store's transaction; they are left as they were, unread (an older platform still starts on
  * them). A folder of groups is numbered after the folders in groups (`groups:<n>` -> folder n + the highest of
  * theirs), and the coordinator agents and hidden marks naming one follow. */
-export function migrate(db: DatabaseSync): void {
+export function migrate(db: SqlDb): void {
   for (const statement of SCHEMA) db.exec(statement);
   if ((db.prepare("SELECT count(*) AS n FROM nodes").get() as { n: number }).n) return; // carried over already
   const w = new Writer(db, isoUtc(Date.now() / 1000));
@@ -144,7 +144,7 @@ export function migrate(db: DatabaseSync): void {
 /** (step 35) galaxia.db's step to version 3: the nodes given their group settings (`grp`), every one unset -- a
  * folder's group its parent's, a group's its own, as before. Only a column added: nothing is moved, renamed or
  * renumbered, so the list reads as it did. Again on a file that has the column: nothing. */
-export function withGroups(db: DatabaseSync): void {
+export function withGroups(db: SqlDb): void {
   if (!has(db, "nodes")) return; // (made at the version, with the column: SCHEMA)
   if (!columns(db, "nodes").includes("grp")) db.exec("ALTER TABLE nodes ADD COLUMN grp TEXT");
 }
@@ -153,7 +153,7 @@ export function withGroups(db: DatabaseSync): void {
  * a file from before (one of version 1 or more), the untie marked still to be done (`untie_pending`), for the
  * platform to do as it starts, once the agent service answers (Nodes's `untie`); the folders' kept places (`pos`) a
  * column, none set. A new file is made untied. Nothing else is moved: until the untie is done, the tree is read untied (Nodes's `read`). Again: nothing. */
-export function toUntie(db: DatabaseSync): void {
+export function toUntie(db: SqlDb): void {
   const old = version(db) >= 1;
   for (const statement of SCHEMA) db.exec(statement);
   if (!columns(db, "nodes").includes("pos")) db.exec("ALTER TABLE nodes ADD COLUMN pos INTEGER"); // (the folders' kept places)
