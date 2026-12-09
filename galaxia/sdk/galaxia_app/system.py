@@ -206,7 +206,8 @@ class SystemAgents(parts.Part):
         turns; `uncut`: of these types, no body cut; `tail` (n): the latest turn before `before` as Chat draws it
         -- its start, its n newest conversation events and what of the rest it draws, whole, the rest outlined
         (`outline`: {types, names, ids, senders, events}; `tail_from`, `turn_count`); `openings`: each turn's
-        start beside the page (`openings`: [{row, at, text, sender}]) (capability `chat`)"""
+        start beside the page (`openings`: [{row, at, text, kind, sender}]) -- with `tail`, the user messages
+        before the turn that open none too (`others`: [[row, at, kind, words]]) (capability `chat`)"""
         return self._call("agents.events", {
             "channel": channel,
             "group": group,

@@ -45,6 +45,8 @@ export class Entry {
   readonly listeners = new Set<() => void>();
   watching = 0;
   /** The earlier turns being read (`#fill`): one read for all who wait on it. */
+  /** The latest turn's outlined events being read whole (keep.ts's `#whole`). */
+  wholeRead: Promise<void> | null = null;
   filling: Promise<void> | null = null;
   /** An earlier turn asked for being read back to (`#extended`): the turn asked for, how many turns the read has come
    * back over, and how many it reads in all -- said in its view (`reading`). */

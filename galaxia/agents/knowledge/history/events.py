@@ -655,7 +655,8 @@ def page(conn: sqlite3.Connection, channel: str, after: int = 0, before: Optiona
     another agent sent a row of one -- step 36's 2c). `uncut`: of these types, no body cut (records a reader reads whole:
     no event_body asked for each). `tail` (n): the latest turn before `before`, as Chat draws it -- its start, its n
     newest conversation events and what of the rest it draws, whole; the rest outlined (drawn.py's `tail`); `openings`:
-    each turn's start beside the page (drawn.py's `opening_list`)."""
+    each turn's start beside the page (drawn.py's `opening_list`) -- and, with `tail`, the user messages before the
+    turn that open none (`others`: drawn.py's `others_before`)."""
     after = max(0, int(after or 0))
     limit = max(1, min(int(limit), MOST))
     preview = None if preview is not None and preview <= 0 else preview      # (0: none cut, as with None)
@@ -671,7 +672,7 @@ def page(conn: sqlite3.Connection, channel: str, after: int = 0, before: Optiona
             got = drawn.tail(conn, channel, steps=max(1, int(tail)), before=before, preview=preview, uncut=uncut,
                              reads_after=reads_after)
             if openings:
-                got["openings"] = drawn.opening_list(conn, channel)
+                got["openings"], got["others"] = drawn.openings_and_others(conn, channel, got["first"])
             return _spanned(got) if spans else got
         out["openings"] = drawn.opening_list(conn, channel)
     first = after + 1

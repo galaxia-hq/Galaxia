@@ -124,6 +124,31 @@ class Parity:
         view = be.view(conn, channel, session, at, mode="fresh", start=0, stop=1 << 30)
         return [t.get("row_id") for t in view.get("turns") or []], [r for r, _ in drawn.starts(conn, channel)]
 
+    def openings_apart(self, be, conn, channel, at, session=None):
+        """Each turn's start as the agent layer gives it (`opening_list`) against the view's turns read fresh: its row,
+        words whole, kind and sender (step 36's (B): what Chat draws of a turn it holds by its message alone); and the
+        user messages before the latest turn that open none (`others_before`), every one -- each the user's own or
+        withdrawn whole, else its words' digest. [] where they agree."""
+        view = be.view(conn, channel, session, at, mode="fresh", start=0, stop=1 << 30)
+        turns = view.get("turns") or []
+        got = drawn.opening_list(conn, channel)
+        out = []
+        if len(got) != len(turns):
+            return [f"{len(got)} openings, {len(turns)} turns"]
+        for o, t in zip(got, turns):
+            want = {"row": t.get("row_id"), "text": t.get("text"), "kind": t.get("kind") or "user",
+                    "sender": t.get("sender")}
+            have = {"row": o["row"], "text": o["text"], "kind": o["kind"], "sender": o.get("sender")}
+            if want != have:
+                out.append(f"turn {t.get('n')}: {have} != {want}")
+        first = got[-1]["row"] if got else 1
+        opens = {o["row"] for o in got}
+        users = [u[0] for u in drawn._user_words(conn, channel) if u[0] < first and u[0] not in opens]  # noqa: SLF001
+        others = drawn.others_before(conn, channel, first)
+        if [x[0] for x in others] != users:
+            out.append(f"others {[x[0] for x in others]} != {users}")
+        return out
+
     def tail_apart(self, be, conn, channel, steps=drawn.TAIL):
         """(differences, drawn steps outlined, the page) of the latest turn read from its tail of `steps` newest events
         (the view kept already)."""
@@ -183,6 +208,7 @@ class RecordedRuns(unittest.TestCase, Parity):
                     diff, bad, _ = self.tail_apart(self.backend, m.conn, run["channel"])
                     self.assertEqual(diff, [])
                     self.assertEqual(bad, [])
+                    self.assertEqual(self.openings_apart(self.backend, m.conn, run["channel"], m.at, session), [])
                 self.backend.forget(run["channel"])
         self.assertGreater(runs, 5)
         self.assertGreater(moments, runs)
@@ -361,6 +387,14 @@ class Digests(unittest.TestCase):
         self.assertEqual(drawn.digest(" \n"), "")
         self.assertEqual(drawn.digest(None), None)
         self.assertTrue(drawn.digest("ok").startswith(drawn.DIGEST))
+
+    def test_a_message_s_words_digest_is_of_them_as_they_are_matched(self):
+        # (step 36's (B)) another's message held outlined: matched with a send's or a held message's words by this
+        # digest (@galaxia/turns' outline.ts `sameSaid`, its own test the same digests)
+        self.assertEqual(drawn.said_digest("  hello \t  world\n"), drawn.digest("hello world"))
+        self.assertEqual(drawn.said_digest("!ls"), drawn.digest("! ls"))
+        self.assertEqual(drawn.said("!  git   status"), "! git status")
+        self.assertEqual(drawn.said_digest(None), None)
 
 
 if __name__ == "__main__":

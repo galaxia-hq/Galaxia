@@ -9,6 +9,9 @@
 //           "restart"   as "follow", what was kept written out and read back first (as Chat's data folder keeps it)
 //           "back"      as "restart", its earlier turns not read again: the view a restart shows first
 //           "asked"     a first read, the turns from `from` on read as Chat's backend reads one asked for (step 36)
+//           "drawn"     a first read of what Chat draws (agent.ts's `drawn`: step 36's (B)) alone: the latest turn's
+//                       far events outlined, its earlier turns by their messages
+//           "whole"     as "drawn", then its outlined events read whole and its earlier turns read
 //         {id, op: "forget", agent}                                       nothing kept of it any more
 //         {id, op: "turns", agent}                                        its kept carry's state: {carried, conv, bare}
 //         {id, op: "steps", tail, step}                                   what is kept moved on by these (heads.ts)
@@ -160,7 +163,7 @@ async function handle(m: Obj): Promise<unknown> {
     return { ...turns, turn: got.plan.pick, files: made.files, commands: made.commands, home: os.homedir() };
   }
   const mode = String(m.mode || "follow");
-  let v = mode === "first" || mode === "fresh" || mode === "asked" ? undefined : views.get(agent);
+  let v = ["first", "fresh", "asked", "drawn", "whole"].includes(mode) ? undefined : views.get(agent);
   if (v && (mode === "restart" || mode === "back"))
     v = AgentView.fromJSON(JSON.parse(JSON.stringify(v.toJSON())) as Obj) || undefined;
   if (!v) v = new AgentView(agent);
@@ -168,7 +171,8 @@ async function handle(m: Obj): Promise<unknown> {
   const ask = { now: (m.now as AgentNow) || null, at: Number(m.at), from: m.from as number, to: m.to as number };
   spent.ms = spent.asked = 0;
   const t = performance.now();
-  await v.ready(source);
+  if (mode === "drawn" || mode === "whole") await v.drawn(source, typeof m.tail === "number" ? m.tail : undefined);
+  else await v.ready(source);
   const ready = performance.now() - t;
   // what each turn held by its message alone did, counted by the agent layer (keep.ts's #count)
   const want = v.countsWanted(WINDOW);
@@ -185,7 +189,11 @@ async function handle(m: Obj): Promise<unknown> {
   }
   let view = await v.viewOf(source, ask);
   const shown = performance.now() - t;
-  if (mode !== "first" && mode !== "back" && (v.bare || v.partial)) {
+  if (mode === "whole" && v.outlined) {
+    v.takeWhole(await v.readWhole(source)); // the latest turn's outlined events read whole (keep.ts, once drawn)
+    view = await v.viewOf(source, ask);
+  }
+  if (mode !== "first" && mode !== "back" && mode !== "drawn" && (v.bare || v.partial)) {
     await v.fill(source); // the earlier turns read (keep.ts: after the first view), the view of them all
     view = await v.viewOf(source, ask);
   }

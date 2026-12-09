@@ -281,7 +281,7 @@ step; "now" what changed.
 | `save_for_harness` | kind, made: dict, target; directory, harness, version | dict: the plan, or what was written | yes | new: what the History view's extracts did with harness_kit's `saves` (application_layer/server/extracts.py's `plan`, `save`), done where the harnesses are known (agent_layer/runtime/saves.py) |
 | `insert` | group, events: [dict]; agent, properties, types: [`EventTypeSpec`] | `v` | yes | gone, step 19: the platform writes apps' events to the log service itself, after its capability check (application_layer/server/events_log.py); before, types as AgentAPI's own `EventTypeSpec` (a name, its `PropertySpec`s: plain data), of which ag makes its EventTypes; the application made ag's types of the manifest's before, importing ag. Step 13b: written with ag's own code in the agent layer's process (`log/writer.py`), not `ag home insert` |
 | `app_events` | group, types; after, agent, agents, properties, limit | [`Event`] | yes | |
-| `events`, `event_body`, `agent_now` | agent, group; after, before, types, skip, turns, limit, preview, stored, reads_after, newest, spans, user_turns, uncut, tail, openings -- or a row and a path | `EventPage`, a value, `AgentNow` | new | step 11b: an agent's events from a cursor, one body of one whole, and what is its own beside them as the home lists it ("Step 11b: the plan"); step 36's 2b: of some types their newest alone, each text sent once; 2c: the turns counted as the user's, some types never cut; part A: the latest turn as Chat draws it, the rest outlined, and each turn's start; A2: the outline compact (10.30) ("Step 36") |
+| `events`, `event_body`, `agent_now` | agent, group; after, before, types, skip, turns, limit, preview, stored, reads_after, newest, spans, user_turns, uncut, tail, openings -- or a row and a path | `EventPage`, a value, `AgentNow` | new | step 11b: an agent's events from a cursor, one body of one whole, and what is its own beside them as the home lists it ("Step 11b: the plan"); step 36's 2b: of some types their newest alone, each text sent once; 2c: the turns counted as the user's, some types never cut; part A: the latest turn as Chat draws it, the rest outlined, and each turn's start; A2: the outline compact (10.30); part B: each turn's start with its words whole and their kind, and the user messages before the latest turn that open none (`others`, 10.32) ("Step 36") |
 | `turn_files`, `turn_file`, `turn_counts` | agent, group, start; next, floor, late, left_out, cwd, part -- a path; or starts, end | dict | new | step 36: a turn's files and commands as Chat's files panel shows them, read next to the data from ag's hook's touches of its calls -- the list without any file's lines, one file whole as it is opened ("Step 36") |
 | `config`, `set_defaults`, `save_config` | the file's text and version, or defaults | dict | yes | |
 | `set_model` | model; api_base, key_env | `ModelSet` | yes | |
@@ -14154,7 +14154,7 @@ agent of the copy; (B) Chat's backend's view from them (FORMAT 12, the old views
   leftOutRows, here `left_out`: agent_records.withdrawn_reads with every record), the first with words of the user's in
   its parts whoever wrote it, then each the user's own as `_read` says whose a message is (a delivery's row, its words,
   a firing of a prompt it scheduled); a message's parts read only where it would start one by who wrote it.
-  `opening_list`: each start's row, time, its words' first 300 characters, the first's sender. `tail(n)`: the latest
+  `opening_list`: each start's row, time, its words (whole since (B), which draws a turn held by its message from them), their kind, and its sender where it has one. `tail(n)`: the latest
   turn, its start and its n newest conversation events whole -- reaching back to the LATEST (12) newest steps Chat may
   draw at a turn's end (a message, a thought with words, another's message: laid.ts draws the latest 2, a minimized
   pane's card the latest 10), with every result's call among them, each persistent message and its last message -- and
@@ -14221,9 +14221,48 @@ messages used, what it asked; thinking runs, echoes and repeats): kept as an out
   a prompt's firing stored after its message was kept; the bound. The latest turn through Chat's pass against it read
   whole, every agent of the copy, as for part A.
 
-**Next in this series.** The readings Chat no longer asks for (`events`' `cwd` and `calls`: each call's `files`, each
-touch's `reading`) removed from the agent layer and AgentAPI, as the series' last commit. Then step 2: the
-conversation's first read -- the open turn's events in full, the others by their messages with counts (agents.counts).
+**Part B (with C): Chat's first read is what it draws.** Chat's backend reads an agent first (nothing kept, or kept in
+another FORMAT) from part A's reads alone (@galaxia/turns' agent.ts `drawn`, FORMAT 12): one events page -- the latest
+turn as drawn (`tail`: its start, its 60 newest events and what else of it Chat draws whole, the rest outlined) with
+each turn's start (`openings`, now their words whole and their kind: a turn held by its message draws them) and the
+user messages before it that open none (`others`: the user's own and those withdrawn whole, another's words and its
+sender's texts digests) -- the answer's pieces after its newest event, and the records (as before: of each type its
+readers' newest). The turns before the latest are held by their messages alone (a bare carry, as 2a's), counted by
+turn_counts; no window read, no read from the session's start but its records.
+- *What the page is sent* (chat.ts `foldTurns`, outline.ts `foldOutlined`): between a turn's first and last reply made
+  of an outlined event, every reply but a persistent message or a page it made becomes one `outlined` reply -- {after,
+  n, steps: [[its kind, message type, sender without its words, a subagent's id], how many]}. The panel puts them back
+  as as many steps (view.ts `unfold`), so its + counts, its switches and its runs (laid.ts) are what they were; none is
+  ever drawn: a step of them to be drawn (its fold opened, Expand all, a link into it, a switch showing more, the
+  minimized card opened past its latest) reads the turn whole first (keep.ts `#whole`: agent.ts `readWhole`), "Loading
+  this turn…" in its place. bfa7e4ca's view 3.7 MB -> 206 KB (its latest turn's 1,489 replies: 52 whole, one
+  outlined run standing for the other 1,437); 358fffcc 80 -> 21 KB.
+- *What the tail keeps whole beside A's* (drawn.py `_kept_whole`), each found by the parity below: a message taken
+  back (withdrawn: its words read for what it was), every call whose result has not come (what the turn is doing, its
+  helpers: work.ts reads a call's kind from it whole) and the calls of its newest results back to one that is no error
+  (how its calls last ended, how many failed), a command's printed output and an app's note (what a turn's head draws,
+  who a note is from, read from their own text); a subagent's report or another session's message counts among the
+  steps Chat may draw at its end. Another's message held outlined is matched with a send or a held message by its
+  words' digest as they are matched (drawn.py `said_digest`, outline.ts `sameSaid`; chat.ts compares so throughout).
+- *The latest two answered drawn whole as before*: the one before the latest is held by its message at first, and read
+  as it is drawn whole (2a's readTurn: "Loading this turn…" a moment). Folding every earlier turn on a reload (the
+  user's "you can also start from the collapsed view") was tried and left out: it changes what every pane shows, not a
+  reload's alone, and its own step can ask for it.
+- *Kept on disk*: a view of another FORMAT is set aside as <agent>.v<FORMAT>.json (disk.ts `setAside`), not let go of:
+  `trimKept` and `warm` pass over them; part D removes them, with a line in the update log.
+- *Parity*: the view read first as drawn and then whole (driver.ts "drawn", "whole") against read fresh, at every
+  moment of every recorded run -- the tail holding 1, 3 or 60 newest events, the latest steps 1 or 12 -- and along the
+  long session; every agent of the copy (649, 6,278 turns; tail 60 and 2): read whole, no difference; read first, its
+  turns held by their messages compared by what they show and each outlined reply by its kind, no difference but 19
+  agents' artifacts list (pages made in a turn held by its message: listed once it is read -- as a first read's earlier
+  turns before it) and one subagent report from such a turn said `earlier` (as 2a's); no digest in any view; no
+  outlined reply among what Chat draws of a latest turn, default switches or every one. Each turn's start (its words,
+  kind, sender) against the view's at every moment of the recorded runs (test_drawn).
+- *Not yet*: the records, still read by their readers' newest (bfa7e4ca: 5.7 MB, ~0.8 s on a first read, alongside
+  the tail) -- by state (sends with no chat_stored, the newest few for take-backs and stops) as their own step.
+
+**Next in this series.** The records by state. Then part D: the window, fromStart and the views kept of FORMAT 11
+retired; the readings Chat no longer asks for (`events`' `cwd` and `calls`) removed from the agent layer and AgentAPI.
 
 #### Step 37: Galaxia's agent tools in a system app, and tools with no response, the plan
 

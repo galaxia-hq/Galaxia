@@ -29,6 +29,7 @@ describe("Chat's backend's view of an agent as it changes", () => {
     const answers = fake.platform.answers;
     answers["agents.events"] = (a: PageAsk) => log.page(a);
     answers["agents.event_body"] = () => ({ value: null });
+    answers["agents.turn_counts"] = (a: { starts?: number[]; end?: number }) => log.counts(a);
     answers["agents.watch_events"] = (a: PageAsk) => ({ page: log.page(a) });
     answers["agents.now"] = () => ({ now: NOW });
     return fake;
@@ -37,7 +38,18 @@ describe("Chat's backend's view of an agent as it changes", () => {
     const s = await fake.request(null, "GET", `chat/${AGENT}/watch`, { query: { group: "g", ...query } });
     return (s.items as AsyncIterable<unknown>)[Symbol.asyncIterator]();
   };
-  type View = { turns_count: number; current: { state: string; turn: number }; turns: { replies: unknown[] }[] };
+  type View = {
+    turns_count: number;
+    current: { state: string; turn: number };
+    turns: { replies: unknown[]; bare?: boolean; replied?: boolean }[];
+  };
+  /** A pane's first view, and the one after it once its earlier turns held by their messages are counted (step 36's
+   * (B): what each did, the agent layer's turn_counts, drawn as it comes) -- its frames as a pane takes them. */
+  const counted = async (next: () => Promise<View>): Promise<View> => {
+    let v = await next();
+    while (v.turns.some((t) => t.bare && t.replied === undefined)) v = await next();
+    return v;
+  };
   beforeEach(() => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), "chat-watch-"));
     log = new Log();
@@ -56,7 +68,7 @@ describe("Chat's backend's view of an agent as it changes", () => {
     const fake = await start();
     const items = await watch(fake);
     const next = viewsOf<View>(items);
-    const first = await next();
+    const first = await counted(next);
     assert.equal(first.turns_count, 2);
     log.user("And now?");
     fake.platform.shell.push("agents.watch_events", { page: log.page({ after: 4, skip: ["file_touched"] }) });
@@ -76,8 +88,10 @@ describe("Chat's backend's view of an agent as it changes", () => {
     const fake = await start();
     const [a, b] = [await watch(fake), await watch(fake)];
     const [nextA, nextB] = [viewsOf<View>(a), viewsOf<View>(b)];
+    const opened = frames.length;
+    assert.deepEqual([(await counted(nextA)).turns_count, (await counted(nextB)).turns_count], [2, 2]);
+    assert.ok(frames.slice(opened).filter((f) => "view" in f).length === 2); // (each pane's first whole)
     const sent = frames.length;
-    assert.deepEqual([(await nextA()).turns_count, (await nextB()).turns_count], [2, 2]);
     log.add("agent_message", [{ kind: "text", role: "assistant", text: "And a third." }]);
     fake.platform.shell.push("agents.watch_events", { page: log.page({ after: 4, skip: ["file_touched"] }) });
     const [gotA, gotB] = [await nextA(), await nextB()];
@@ -85,8 +99,9 @@ describe("Chat's backend's view of an agent as it changes", () => {
     assert.equal(gotA.turns[1].replies.length, 2);
     assert.deepEqual(
       frames.slice(sent).map((f) => Object.keys(f)[0]),
-      ["view", "view", "patch", "patch"],
+      ["patch", "patch"],
     );
+
     await a.return?.(undefined);
     await b.return?.(undefined);
   });
@@ -95,7 +110,7 @@ describe("Chat's backend's view of an agent as it changes", () => {
     const fake = await start();
     const items = await watch(fake);
     const next = viewsOf<View>(items);
-    assert.equal((await next()).turns_count, 2);
+    assert.equal((await counted(next)).turns_count, 2);
     const prompt = "Check the test log and report.";
     const asked = log.user(prompt); // (Claude Code sends a prompt it fired as the user's words)
     fake.platform.shell.push("agents.watch_events", { page: log.page({ after: 4, skip: ["file_touched"] }) });

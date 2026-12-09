@@ -1,14 +1,54 @@
 // What the conversation shows now: the server's view of it (types.ts's ChatView, chat_view.py's), and the page's own sends
 // the view does not have yet (the feed's `mine`: the platform has each from the moment it is sent, so a send is in the
 // view a moment later, by its id). Nothing here matches messages by their words or times: the view did that once.
-import type { ChatFeed, Current, Opening, Turn, Waits } from "./types";
+import type { ChatFeed, Current, Opening, Reply, Turn, Waits } from "./types";
 
 /** The states of a turn at work: a message sent from here waits for the agent's next step. */
 export const AT_WORK: ReadonlySet<string> = new Set(["opening", "working", "asking"]);
 
 /** The turns: the view's -- before it has come for this actor, the page's files feed's, drawn with no state; none before
- * either has come (an actor shown for the first time, or the page's first draw after a reload: Chat says "Loading…"). */
-export const turnsOf = (feed: ChatFeed): Turn[] => feed.view?.turns ?? feed.data?.turns ?? [];
+ * either has come (an actor shown for the first time, or the page's first draw after a reload: Chat says "Loading…").
+ * Each as the panel draws it (`unfold`). */
+export function turnsOf(feed: ChatFeed): Turn[] {
+  const turns = feed.view?.turns ?? feed.data?.turns ?? [];
+  if (!turns.some(holdsOutlined)) return turns;
+  let got = UNFOLDED.get(turns);
+  if (!got) UNFOLDED.set(turns, (got = turns.map(unfold)));
+  return got;
+}
+
+/** What the view sends in the place of a run of a turn's replies read as outlines (step 36's (B): @galaxia/turns'
+ * outline.ts `foldOutlined` -- the far part of a long latest turn, its words not read): what each of them is, and how
+ * many -- {kind, after, n, steps: [[its kind, message type, sender, id], how many]}. */
+export const OUTLINED = "outlined";
+type Steps = [Reply, number][];
+const holdsOutlined = (t: Turn): boolean => (t.replies || []).some((r) => r.kind === OUTLINED);
+const UNFOLDED = new WeakMap<Turn[], Turn[]>();
+const UNFOLDED_TURN = new WeakMap<Turn, Turn>();
+
+/** A turn as the panel draws it: each run of replies the view sent outlined put back as as many replies, each its
+ * kind, type and sender alone, said so (`outline`) -- counted and folded behind its + as the steps they stand for, and
+ * never drawn: its turn read whole first (Turn.tsx). A turn with none, as it is. */
+export function unfold(t: Turn): Turn {
+  if (!holdsOutlined(t)) return t;
+  let got = UNFOLDED_TURN.get(t);
+  if (got) return got;
+  const replies = (t.replies || []).flatMap((r): Reply[] => {
+    if (r.kind !== OUTLINED) return [r];
+    const o = r as unknown as { after?: number; steps?: Steps };
+    return (o.steps || []).flatMap(([s, n]) =>
+      Array.from({ length: n }, () => ({ ...s, after: o.after ?? 0, outline: true }) as unknown as Reply),
+    );
+  });
+  UNFOLDED_TURN.set(t, (got = { ...t, replies }));
+  return got;
+}
+
+/** Whether a reply is one the view sent outlined (`unfold`): its words not read, drawn once its turn is read whole. */
+export const isOutline = (r: Reply | null | undefined): boolean => !!r && (r as { outline?: boolean }).outline === true;
+
+/** Whether a turn holds replies the view sent outlined (`unfold`). */
+export const isOutlined = (t: Turn | null | undefined): boolean => !!t && (t.replies || []).some(isOutline);
 
 /** The turn sent and not stored yet: the view's; else a send from here the view does not have yet, while the actor is
  * not at work (at work, it waits). Null: none. */

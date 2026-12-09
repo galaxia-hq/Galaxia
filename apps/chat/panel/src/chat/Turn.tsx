@@ -34,7 +34,7 @@ import {
   type Step,
 } from "./TurnFiles";
 import type { Command, Reply as ReplyData, Stopped, Turn as TurnData } from "./types";
-import { pickedOf, turnsOf } from "./view";
+import { isOutline, pickedOf, turnsOf } from "./view";
 import { Todos } from "./Todos";
 import { Finished, StoppedLine, Working } from "./Working";
 
@@ -138,6 +138,19 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
       : [...stepsOf(said, cmds, cmdShown), { c: behind, ci: calls - 1 }]; // (calls made at once: the latest after them)
   const lay = laid(steps);
   const allShown = folds.opened.has(t.n) !== (folds.all === "expanded");
+  // (step 36's (B)) a step the view sent outlined (its words not read: view.ts's `unfold`) that is to be drawn -- its
+  // fold opened, "Expand all", a link into it, a switch showing more: the turn read whole, "Loading…" in its place
+  const shownOf = (run: Step[], shown: number) => run.slice(allShown ? 0 : hiddenOf(run.length, shown));
+  const outlineShown =
+    whole &&
+    !held &&
+    !cmdsDue &&
+    [...lay.runs.map((run) => shownOf(run.minor, run.shown)), shownOf(lay.after, LATEST_SHOWN)].some((run) =>
+      run.some((x) => "r" in x && isOutline(x.r)),
+    );
+  useEffect(() => {
+    if (outlineShown) void readTurn(feed.key, t.n);
+  }, [outlineShown, feed.key, t.n]);
   const lastCall = call && cmdShown(call) && !among ? call : null;
   // its message -- the user's, another agent's, a notice -- always drawn, whatever the switches: the message the turn
   // began with (the switches leave out messages not the user's among its rows alone)
@@ -181,7 +194,7 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
   const whole1 = (x: Step) => ("r" in x ? <Reply key={`m${x.i}`} r={x.r} i={x.i} n={t.n} main /> : step(x));
   const minor = (run: Step[], shown: number) => {
     if (!run.length) return null;
-    const extra = shown && run.length <= shown + 1 ? 0 : Math.max(0, run.length - shown); // behind the +, or under the −
+    const extra = hiddenOf(run.length, shown); // behind the +, or under the −
     const hidden = allShown ? 0 : extra;
     const extraCmds = run.slice(0, extra).filter((x) => "c" in x).length,
       extraSaid = extra - extraCmds;
@@ -207,10 +220,23 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
             {extraWords}
           </button>
         ) : null}
-        {run.slice(hidden).map(step)}
+        {drawnSteps(run.slice(hidden))}
       </div>
     );
   };
+  // the steps drawn, those sent outlined (not read yet: read once drawn, above) one line saying so in their place
+  const drawnSteps = (xs: Step[]) =>
+    xs.flatMap((x, k) =>
+      !("r" in x && isOutline(x.r))
+        ? [step(x)]
+        : k && "r" in xs[k - 1] && isOutline((xs[k - 1] as { r: ReplyData }).r)
+          ? []
+          : [
+              <div key={`o${k}`} className="fl-reply fl-loading fl-reading">
+                Loading this turn…
+              </div>,
+            ],
+    );
   return (
     <div
       className={
@@ -291,6 +317,10 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
     </div>
   );
 }
+
+/** How many of a run of `n` steps fold behind its + (or under its −): all but the latest `shown`, unless they are all
+ * but one -- not a + for one step alone where some are shown. */
+export const hiddenOf = (n: number, shown: number): number => (shown && n <= shown + 1 ? 0 : Math.max(0, n - shown));
 
 /** What an opened turn held by its message alone says while it is read (step 36): how far the read has come, where it
  * reads more than a few turns (the backend's `reading`, of the turns from the one asked for on). */

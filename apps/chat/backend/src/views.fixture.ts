@@ -45,8 +45,25 @@ export class Log {
       properties: { kind: "user", words: text },
     });
   }
+  /** What each turn held by its message alone did, as the agent layer counts it (turn_counts): its calls, and whether
+   * the agent said or thought anything in it -- each turn from its start to the next's (the last, to `end`). */
+  counts(a: { starts?: number[]; end?: number }): { counts: { row: number; calls: number; replied: boolean }[] } {
+    const starts = a.starts || [];
+    return {
+      counts: starts.map((row, k) => {
+        const upto = k + 1 < starts.length ? starts[k + 1] : (a.end ?? Infinity);
+        const of = this.events.filter((e) => e.row > row && e.row < upto);
+        return {
+          row,
+          calls: of.reduce((n, e) => n + e.parts.filter((p) => p.kind === "call").length, 0),
+          replied: of.some((e) => e.type === "agent_message" || e.type === "agent_reasoning"),
+        };
+      }),
+    };
+  }
   page(a: PageAsk): Page {
     this.asked.push(a);
+    if (a.tail !== undefined) return tailOf(this, a);
     const newest = this.events.length;
     let first = (a.after || 0) + 1;
     if (a.turns !== undefined) {
@@ -96,8 +113,83 @@ export class Log {
       tail_from: null,
       turn_count: null,
       openings: null,
+      others: null,
     };
   }
+}
+
+/** The rows of the messages that open the log's turns, as the agent layer starts them (drawn.py's `starts`): the
+ * first whoever wrote it, then each with no sender (the user's own). */
+function opens(events: Event[]): Event[] {
+  const users = events.filter((e) => e.type === "user_message");
+  return users.filter((e, k) => k === 0 || !senderOf(events, e));
+}
+
+/** Who a user message is from, as the agent layer's `_read` says it (senders.py): its part's, else a delivery's record
+ * of its words (a prompt the agent scheduled, firing). */
+function senderOf(events: Event[], e: Event): Record<string, unknown> | null {
+  const own = e.parts[0]?.sender as unknown as Record<string, unknown> | undefined;
+  if (own) return own;
+  const words = String(e.properties?.words ?? e.parts[0]?.text ?? "");
+  const got = events.find(
+    (d) => d.type === "delivered" && (d.payload as Record<string, unknown> | null)?.text === words,
+  );
+  return ((got?.payload as Record<string, unknown> | null)?.sender as Record<string, unknown>) ?? null;
+}
+
+/** `e` as the agent layer pages it: its first part saying who it is from, where a delivery says so. */
+function withSender(events: Event[], e: Event): Event {
+  if (e.type !== "user_message" || e.parts[0]?.sender) return e;
+  const sender = senderOf(events, e);
+  return sender
+    ? { ...e, parts: [{ ...e.parts[0], sender } as unknown as Event["parts"][number], ...e.parts.slice(1)] }
+    : e;
+}
+
+/** The records, and what a first read reads none of (kinds.ts's SKIP_FIRST): none in a turn's page (drawn.py's SKIP). */
+const NOT_IN_TAIL =
+  /^(chat_|message_|turn_stopped|session_file|asked|ask_settled|task_|call_failed|actor_message|delivered|file_touched|model_call|reply_|exec_|app_call)/;
+
+/** The latest turn as the agent layer reads it for Chat (drawn.py's `tail`): every event of it whole (the fixture
+ * outlines none), each turn's start and the user's messages before it that open none (`openings`, `others`). */
+function tailOf(log: Log, a: PageAsk): Page {
+  const newest = log.events.length;
+  const starts = opens(log.events);
+  const first = starts.length ? starts[starts.length - 1].row : 1;
+  const words = (e: Event) => String(e.properties?.words ?? e.parts[0]?.text ?? "");
+  const startRows = new Set(starts.map((e) => e.row));
+  return {
+    events: structuredClone(
+      log.events.filter((e) => e.row >= first && !NOT_IN_TAIL.test(e.type)).map((e) => withSender(log.events, e)),
+    ),
+    first,
+    next: newest,
+    more: false,
+    newest,
+    remade: false,
+    withdrawn: [],
+    reads: log.reads.filter((r) => (r.row || 0) >= first),
+    reads_next: log.reads.length ? log.reads[log.reads.length - 1].id : 0,
+    reads_more: false,
+    spans: [],
+    outline: null,
+    tail_from: first,
+    turn_count: starts.length,
+    openings: a.openings
+      ? starts.map((e) => ({
+          row: e.row,
+          at: e.at,
+          text: words(e),
+          kind: String(e.properties?.kind ?? "user"),
+          sender: senderOf(log.events, e),
+        }))
+      : null,
+    others: a.openings
+      ? log.events
+          .filter((e) => e.type === "user_message" && e.row < first && !startRows.has(e.row))
+          .map((e) => [e.row, e.at, String(e.properties?.kind ?? "user"), words(e), senderOf(log.events, e), 1])
+      : null,
+  } as unknown as Page;
 }
 
 export const NOW = {

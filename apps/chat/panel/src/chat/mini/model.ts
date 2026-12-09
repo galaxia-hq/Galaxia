@@ -193,6 +193,7 @@ export function stepsOf(t: Turn, cmds: readonly Command[], finalAt: number): Ste
     const upto = Math.min(typeof r.after === "number" ? r.after : cmds.length, cmds.length);
     while (i < upto) out.push({ c: cmds[i], i: i++ });
     if (j === finalAt || r.kind === "thinking") return;
+    if ((r as { outline?: boolean }).outline) return; // (sent outlined, its words not read: the card's history reads it)
     if ((r.kind === "text" && str(r.text).trim()) || r.kind === "report" || r.kind === "peer") out.push({ r, j });
   });
   while (i < cmds.length) out.push({ c: cmds[i], i: i++ });

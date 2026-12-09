@@ -11,6 +11,7 @@ import { inkOf } from "@galaxia/ui/stage/model";
 import type { GalaxiaPopup } from "@galaxia/kit/galaxia";
 import { galaxia } from "../../core/features";
 import { isBare, readTurn } from "../earlier";
+import { isOutlined } from "../view";
 import { filesClient, keptFiles, loadFiles, wantLine, wantWhole, type FilesOf } from "../files";
 import { harnessName } from "../harnesses";
 import { P, paneActor, type Pane } from "../link";
@@ -242,6 +243,8 @@ function fill(): void {
     const n = mini.files.turn,
       cmds = mini.files.commands;
     wanted(latest, n, cmds, opened.has(`t${n}`) ? 0 : Math.max(0, cmds.length - MINI_STEPS));
+    // its steps opened past the latest, some sent outlined (step 36's (B)): the turn read whole
+    if (opened.has(`t${n}`) && isOutlined(mini.turns[n])) void readTurn(P().paneKey(p) || "", n);
   }
   const earlier: [string, readonly Command[] | null][] = [...fetched].map(([k, v]) => {
     if (v instanceof Promise) return [k, null];

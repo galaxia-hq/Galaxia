@@ -1,4 +1,4 @@
-// agent_api 10.31's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
+// agent_api 10.32's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
 // by `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 // Each record an interface of its fields: one that may be left out optional (`?`), one that may be null
 // `| null`; an enum its values; a union of records its members, each naming itself by its `tag`.
@@ -389,7 +389,9 @@ export interface Span {
  * {types, names, ids, senders, events}, each event [row, its type's index, at, the properties the passes read (0:
  * none), its parts' outlines], every text a digest, a part's call name, call id and sender an index into the tables
  * beside them -- step 36's A2), `tail_from` the first row of its newest, `turn_count` the turns up to it; asked for
- * (`openings`), each turn's start (an Opening).
+ * (`openings`), each turn's start (an Opening) -- and with a turn as drawn, the user messages before it that open none
+ * (`others`: each [row, at, kind, words], the user's own and those withdrawn whole, the rest a digest -- step 36's
+ * (B)).
  */
 export interface EventPage {
   events: Event[];
@@ -407,6 +409,7 @@ export interface EventPage {
   tail_from: number | null;
   turn_count: number | null;
   openings: Opening[] | null;
+  others: Json | null;
 }
 
 /** A change rung on the agent layer's hub (the `rings` feed): of `group` (None: of any), for `agent` (None: of any of
@@ -1896,13 +1899,16 @@ export interface Reach {
 }
 
 /** A turn's start, as Chat's view starts its turns (`events`' `openings`; galaxia/agents/knowledge/history/drawn.py):
- * the row of the message that starts it, when it was stored, its words' first 300 characters, and -- the session's
- * first, another's -- who it is from.
+ * the row of the message that starts it, when it was stored, its words (whole: what Chat draws of a turn it holds by
+ * its message alone, and matches the sends with -- step 36's (B)), their kind (the harness's rules': "user", a command
+ * typed...), and -- one not none's (the session's first, another's; an app's carrying the user's words) -- who it is
+ * from.
  */
 export interface Opening {
   row: number;
   at: number | null;
   text: string;
+  kind: string;
   sender: Json | null;
 }
 

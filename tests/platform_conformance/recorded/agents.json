@@ -3734,7 +3734,8 @@
      "outline": null,
      "tail_from": null,
      "turn_count": null,
-     "openings": null
+     "openings": null,
+     "others": null
     }
    }
   ],
@@ -3897,7 +3898,8 @@
      "outline": null,
      "tail_from": null,
      "turn_count": null,
-     "openings": null
+     "openings": null,
+     "others": null
     }
    }
   ],
@@ -3955,7 +3957,8 @@
      "outline": null,
      "tail_from": null,
      "turn_count": null,
-     "openings": null
+     "openings": null,
+     "others": null
     }
    }
   ],
@@ -4117,7 +4120,8 @@
        "outline": null,
        "tail_from": null,
        "turn_count": null,
-       "openings": null
+       "openings": null,
+       "others": null
       }
      }
     ]

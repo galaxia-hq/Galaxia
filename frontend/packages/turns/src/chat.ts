@@ -9,7 +9,8 @@ import { HarnessRecord, interrupts, onEsc, recordOf, sentAgain, stopOn, takenBac
 import { RECEIVED, type Head, type Held } from "./heads.ts";
 import { FACTS_READ, type Store } from "./store.ts";
 import { linked, linksOf, RECORD_READ, sends, type Send } from "./sends.ts";
-import { said, strip } from "./text.ts";
+import { strip } from "./text.ts";
+import { foldOutlined, sameSaid } from "./outline.ts";
 import { sessionArtifacts } from "./artifacts.ts";
 import { fromWhom, ownSender, whose } from "./senders.ts";
 import type { AgentNow, Obj } from "./types.ts";
@@ -134,10 +135,8 @@ export function took(
   if (b.withdrawn !== null && b.withdrawn !== undefined) return b.reached === "nothing" && !!b.withdrawn;
   if (!shown.some((m) => m[0] === b.row)) return b.reached === "nothing";
   if (!takesBack || !(b.reached === "nothing" || b.reached === null || b.reached === undefined)) return false;
-  const again = prompts.some((p) => said(p.text) === said(words) && p.sent > b.at);
-  const newer = shown.some(
-    ([row, text]) => row !== null && b.row !== null && row > b.row && said(text) === said(words),
-  );
+  const again = prompts.some((p) => sameSaid(p.text, words) && p.sent > b.at);
+  const newer = shown.some(([row, text]) => row !== null && b.row !== null && row > b.row && sameSaid(text, words));
   return again && !newer;
 }
 
@@ -159,7 +158,7 @@ function messages(turns: Head[]): Message[] {
 const stored = (q: { text: string; queued: unknown }, shown: Message[]): boolean =>
   q.queued !== null &&
   q.queued !== undefined &&
-  shown.some(([, text, at]) => said(text) === said(q.text) && at !== null && at >= (q.queued as number) - SENT_BEFORE);
+  shown.some(([, text, at]) => sameSaid(text, q.text) && at !== null && at >= (q.queued as number) - SENT_BEFORE);
 
 /** Which send each message shown came of, and which sends Esc took back: by the links the calls that stored them put
  * in (`links`); a message none names (stored before links were) by its words and when. */
@@ -177,7 +176,7 @@ function sortedOut(
     let got = b.row !== null ? linked(links0.get(b.row), sendOf, used, b.at) : undefined;
     for (let k = sendList.length - 1; k >= 0 && !got; k--) {
       const x = sendList[k];
-      if (!used.has(x.cid) && x.at <= b.at && said(x.text) === said(b.words)) {
+      if (!used.has(x.cid) && x.at <= b.at && sameSaid(x.text, b.words)) {
         got = x;
         break;
       }
@@ -202,7 +201,7 @@ function sortedOut(
   );
   for (const [row, text, at] of order) {
     if (links.has(row)) continue;
-    const same = sendList.filter((x) => !used.has(x.cid) && said(x.text) === said(text));
+    const same = sendList.filter((x) => !used.has(x.cid) && sameSaid(x.text, text));
     let got: Send | undefined;
     if (lastBack.has(row)) got = same.find((x) => x.at >= lastBack.get(row)!);
     else
@@ -353,14 +352,12 @@ export function view(s: Store, allTurns: Head[], ask: ViewAsk): Obj {
     const b = lastBack.get(t.row_id ?? null);
     let again: number | null;
     if (b) {
-      const prompt = prompts.find((p) => said(p.text) === said(t.text as string) && p.sent >= b.at);
+      const prompt = prompts.find((p) => sameSaid(p.text, t.text as string) && p.sent >= b.at);
       again = prompt ? prompt.sent : readAfter(s, b.read, b.row);
     } else {
       const prompt = prompts.find(
         (p) =>
-          said(p.text) === said(t.text as string) &&
-          t.at !== null &&
-          Math.abs(p.sent - (t.at as number)) <= SENT_BEFORE,
+          sameSaid(p.text, t.text as string) && t.at !== null && Math.abs(p.sent - (t.at as number)) <= SENT_BEFORE,
       );
       again = prompt ? prompt.sent : null;
     }
@@ -392,7 +389,7 @@ export function view(s: Store, allTurns: Head[], ask: ViewAsk): Obj {
   if (back !== null) {
     let x: Send | undefined;
     for (let k = sendList.length - 1; k >= 0; k--)
-      if (tookBy.has(sendList[k].cid) && said(sendList[k].text) === said(back.text as string)) {
+      if (tookBy.has(sendList[k].cid) && sameSaid(sendList[k].text, back.text as string)) {
         x = sendList[k];
         break;
       }
@@ -409,7 +406,7 @@ export function view(s: Store, allTurns: Head[], ask: ViewAsk): Obj {
   for (const b of backs)
     if (b.took) {
       for (let i = prompts.length - 1; i >= 0; i--)
-        if (!gone.has(i) && prompts[i].sent <= b.at && said(prompts[i].text) === said(b.words)) {
+        if (!gone.has(i) && prompts[i].sent <= b.at && sameSaid(prompts[i].text, b.words)) {
           gone.add(i);
           break;
         }
@@ -418,21 +415,21 @@ export function view(s: Store, allTurns: Head[], ask: ViewAsk): Obj {
     (p, i) =>
       !gone.has(i) &&
       p.sent > storedAt + 0.001 &&
-      !turns.some((t) => said(p.text) === said(t.text as string) && t.at !== null && (t.at as number) >= p.sent - 1),
+      !turns.some((t) => sameSaid(p.text, t.text as string) && t.at !== null && (t.at as number) >= p.sent - 1),
   );
   let opening: Obj | null = null;
   const waiting: Obj[] = [];
   const from = fromWhom(s, now);
   for (const x of pending) {
-    if ([...held, ...dropped].some((q) => said(q.text) === said(x.text))) continue;
+    if ([...held, ...dropped].some((q) => sameSaid(q.text, x.text))) continue;
     if (opening === null && !atWork) {
-      const seen = fresh.some((p) => said(p.text) === said(x.text));
+      const seen = fresh.some((p) => sameSaid(p.text, x.text));
       const unseen = !seen && at - x.at > UNSEEN_SECONDS;
       opening = { text: x.text, cid: x.cid, began: x.at, seen, unseen, ...whose(from, x.cid, x.text) };
     } else waiting.push({ text: x.text, cid: x.cid, how: "chat", ...whose(from, x.cid, x.text) });
   }
   if (opening === null && !atWork) {
-    const p = fresh.find((p) => !sendList.some((x) => said(p.text) === said(x.text)));
+    const p = fresh.find((p) => !sendList.some((x) => sameSaid(p.text, x.text)));
     if (p)
       opening = { text: p.text, cid: null, began: p.sent, seen: true, unseen: false, ...whose(from, null, p.text) };
   }
@@ -440,7 +437,7 @@ export function view(s: Store, allTurns: Head[], ask: ViewAsk): Obj {
   opening = opened;
   back = back || stoppedBack;
   for (const q of held) {
-    const x = pending.find((x) => said(x.text) === said(q.text));
+    const x = pending.find((x) => sameSaid(x.text, q.text));
     waiting.push({ text: q.text, cid: x ? x.cid : null, how: "queued", ...whose(from, x?.cid, q.text) });
   }
   for (const m of meanwhile(s)) {
@@ -449,9 +446,9 @@ export function view(s: Store, allTurns: Head[], ask: ViewAsk): Obj {
       m.sent !== null &&
       m.sent > storedAt - SENT_BEFORE &&
       !lost(m.written) &&
-      !shown.some(([, text, when]) => said(text) === said(w) && when !== null && when >= m.sent! - SENT_BEFORE)
+      !shown.some(([, text, when]) => sameSaid(text, w) && when !== null && when >= m.sent! - SENT_BEFORE)
     ) {
-      const x = pending.find((x) => said(x.text) === said(w));
+      const x = pending.find((x) => sameSaid(x.text, w));
       waiting.push({ text: w, cid: x ? x.cid : null, how: "queued", ...whose(from, x?.cid, w) });
     }
   }
@@ -463,7 +460,8 @@ export function view(s: Store, allTurns: Head[], ask: ViewAsk): Obj {
   const wakes = [lookAgain, unseenAt].filter((w): w is number => typeof w === "number" && w >= at);
   return windowed(
     {
-      turns,
+      // (the replies made of outlined events -- a first read's, never drawn -- folded to what the panel counts them by)
+      turns: foldTurns(turns),
       artifacts: sessionArtifacts(turns),
       opening,
       current,
@@ -483,6 +481,14 @@ export function view(s: Store, allTurns: Head[], ask: ViewAsk): Obj {
     wakes.length ? Math.min(...wakes) : null,
   );
 }
+
+/** Turns as the view sends them (step 36's (B)): each one's replies made of outlined events -- a first read's, never
+ * drawn -- folded to what the panel counts them by (outline.ts's `foldOutlined`). */
+export const foldTurns = (turns: Head[]): Head[] =>
+  turns.map((t) => {
+    const replies = foldOutlined((t.replies as Obj[]) || []);
+    return replies === t.replies ? t : { ...t, replies };
+  });
 
 /** `out` with only its turns `start` to `stop` -- null: the latest WINDOW, and to the end (files.py's `windowed`);
  * `wake`, when the time alone changes it (none: null), beside it (a View's `wake`). */

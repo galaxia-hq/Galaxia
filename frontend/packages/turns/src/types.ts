@@ -38,6 +38,11 @@ export interface PageAsk {
   user_turns?: boolean;
   /** of these types, no body cut (UNCUT: the records read whole) */
   uncut?: string[];
+  /** the latest turn (before `before`) as Chat draws it: its n newest conversation events and what of the rest it
+   * draws, whole, the rest outlined (the agent layer's drawn.py `tail`: step 36's (A)) */
+  tail?: number;
+  /** each turn's start beside the page (drawn.py's `opening_list`) */
+  openings?: boolean;
 }
 
 /** What is the agent's own now (agents.now: AgentAPI's AgentNow, generated -- its fields but its state's version, context

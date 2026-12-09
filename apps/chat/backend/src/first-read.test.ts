@@ -23,6 +23,7 @@ describe("Chat's backend's first read as a session starts", () => {
     const answers = fake.platform.answers;
     answers["agents.events"] = (a: PageAsk) => log.page(a);
     answers["agents.event_body"] = () => ({ value: null });
+    answers["agents.turn_counts"] = (a: { starts?: number[]; end?: number }) => log.counts(a);
     answers["agents.watch_events"] = (a: PageAsk) => ({ page: log.page(a) });
     answers["agents.now"] = () => ({ now: NOW });
     return fake;
@@ -75,7 +76,7 @@ describe("Chat's backend's first read as a session starts", () => {
     const shape = (v: View) => v.turns.map((t) => [t.n, t.text, t.replies.map((r) => r.text), t.calls]);
     const first = await next();
     assert.deepEqual(shape(first), [
-      [0, "Hello.", ["Hi."], 0],
+      [0, "Hello.", [], 0], // (held by its message alone: step 36's (B))
       [1, "List the files.", ["Two files."], 1],
     ]);
     log.add("file_touched");
@@ -85,7 +86,7 @@ describe("Chat's backend's first read as a session starts", () => {
     let got = await next();
     while (got.turns_count < 3) got = await next();
     assert.deepEqual(shape(got), [
-      [0, "Hello.", ["Hi."], 0],
+      [0, "Hello.", [], 0],
       [1, "List the files.", ["Two files."], 1],
       [2, "And the third?", ["Three."], 0],
     ]);

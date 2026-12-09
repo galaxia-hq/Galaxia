@@ -167,12 +167,14 @@ class Backend:
                 return m.get("value")
 
     def view(self, conn, channel: str, session: Optional[dict], at: float, mode: str = "follow",
-             start: Optional[int] = None, stop: Optional[int] = None, now: Optional[dict] = None) -> dict:
+             start: Optional[int] = None, stop: Optional[int] = None, now: Optional[dict] = None,
+             tail: Optional[int] = None) -> dict:
         """The backend's view (driver.ts's modes); `now`, the agent's own now (AgentNow, JSON) where it was made
-        already, else made here (`agent_now`: the reducer replayed over the channel)."""
+        already, else made here (`agent_now`: the reducer replayed over the channel). `tail`: a first read of what Chat
+        draws ("drawn", "whole") holding that many of the latest turn's newest events whole (agent.ts's TAIL)."""
         now = agent_now(conn, channel, session, at) if now is None else now
         return self.request(conn, channel, {"op": "view", "at": at, "now": now, "mode": mode, "from": start,
-                                            "to": stop})
+                                            "to": stop, **({"tail": tail} if tail is not None else {})})
 
     def files(self, conn, channel: str, turn: Optional[int] = None, cwd: str = "", turns: bool = False,
               whole: bool = False) -> dict:
@@ -251,12 +253,44 @@ def differences(want: dict, got: dict, own=OWN) -> List[str]:
 HELD = ("n", "row_id", "at", "text", "kind", "sender", "more", "calls")
 
 
+def unfolded(view: dict) -> dict:
+    """`view` with each run of a turn's replies it sent outlined (step 36's (B): @galaxia/turns' outline.ts
+    `foldOutlined`) put back as the panel puts them (view.ts's `unfold`): each its kind, type and sender alone; and
+    each reply compared with one so (`OUTLINED`) by those alone."""
+    out = dict(view)
+    turns = []
+    for t in view.get("turns") or []:
+        rs = []
+        for r in t.get("replies") or []:
+            if r.get("kind") == "outlined":
+                rs += [dict(s, after=r.get("after"), outline=True) for s, n in r.get("steps") or [] for _ in range(n)]
+            else:
+                rs.append(r)
+        turns.append(dict(t, replies=rs) if rs != (t.get("replies") or []) else t)
+    out["turns"] = turns
+    return out
+
+
+#: What a reply sent outlined holds (`unfolded`): what the panel folds and counts it by (its place among the
+#: commands, `after`, its run's first's: the same run of steps).
+OUTLINED = ("kind", "message_type", "id")
+
+
 def held(want: dict, got: dict) -> tuple:
     """`want` and `got`, each turn `got` holds by its message alone (`bare`) compared by what it shows (HELD) -- the
     agent layer's count of its commands the same as the turn's read whole; whether it said anything, too."""
     w, g = dict(want), dict(got)
     w["turns"], g["turns"] = list(want.get("turns") or []), list(got.get("turns") or [])
     for i, t in enumerate(g["turns"]):
+        rs = t.get("replies") or []
+        if i < len(w["turns"]) and any(r.get("outline") for r in rs) and len(rs) == len(w["turns"][i].get("replies") or []):
+            # each reply sent outlined (`unfolded`) by what it holds; a subagent's report from a turn held by its
+            # message alone said to be so (heads.ts's `earlier`, as a first read says it)
+            ws = [({k: r.get(k) for k in OUTLINED} if o.get("outline") else r)
+                  for r, o in zip(w["turns"][i].get("replies") or [], rs)]
+            gs = [({k: o.get(k) for k in OUTLINED} if o.get("outline") else o) for o in rs]
+            w["turns"][i] = dict(w["turns"][i], replies=ws)
+            g["turns"][i] = dict(t, replies=gs)
         if t.get("bare") and i < len(w["turns"]):
             whole = w["turns"][i]
             w["turns"][i] = {**{k: whole.get(k) for k in HELD}, "said": bool(whole.get("replies"))}

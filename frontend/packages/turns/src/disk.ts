@@ -40,13 +40,29 @@ export function keptFormat(file: string): number | null {
   }
 }
 
-/** Of the views kept on disk under `root` (<group>/<agent>.json), all but the `most` latest written let go of. */
+/** A view kept on disk in another FORMAT (one written before it changed) set aside beside it, not let go of: as
+ * <agent>.v<its FORMAT>.json -- what a version that reads it again (a rollback) puts back, and none trims (`trimKept`). */
+export function setAside(file: string): void {
+  const format = keptFormat(file);
+  if (format === null || !file.endsWith(".json")) return;
+  try {
+    fs.renameSync(file, `${file.slice(0, -".json".length)}.v${format}.json`);
+  } catch {
+    // (none there, or the folder not writable: it is written over in its place, as before)
+  }
+}
+
+/** A view set aside (`setAside`): <agent>.v<FORMAT>.json. */
+export const SET_ASIDE = /\.v\d+\.json$/;
+
+/** Of the views kept on disk under `root` (<group>/<agent>.json), all but the `most` latest written let go of -- none
+ * set aside (`setAside`). */
 export function trimKept(root: string, most: number): void {
   const files: [string, number][] = [];
   for (const g of fs.readdirSync(root, { withFileTypes: true }))
     if (g.isDirectory())
       for (const f of fs.readdirSync(`${root}/${g.name}`))
-        if (f.endsWith(".json")) {
+        if (f.endsWith(".json") && !SET_ASIDE.test(f)) {
           const p = `${root}/${g.name}/${f}`;
           files.push([p, fs.statSync(p).mtimeMs]);
         }

@@ -45,6 +45,8 @@ export interface Ev {
   stored: [string, string] | null;
   cuts?: Record<string, number>;
   failed?: Record<number, boolean>;
+  /** Read as an outline (outline.ts: its texts digests): what a turn holds of it not to be drawn (step 36's (B)). */
+  outline?: boolean;
 }
 
 /** A message the harness held (data.py's `meanwhile`). */

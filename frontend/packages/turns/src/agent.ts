@@ -36,6 +36,7 @@ import { contextOf, keptBy, pendingOf, sentOf } from "./pass-input.ts";
 import type { FilesPlan } from "./turn-files.ts";
 import type { Event, Obj, Page, PageAsk, Source } from "./types.ts";
 import { lighter } from "./disk.ts";
+import { fromOutline } from "./outline.ts";
 import { isRecord, REPLIES, SKIP_FIRST, SKIP_FOLLOW, TOLD, type Reply } from "./kinds.ts";
 
 export { isRecord, RECORDS, SKIP_FIRST, SKIP_FOLLOW, TOLD } from "./kinds.ts";
@@ -53,6 +54,9 @@ export const LIMIT = 5000;
  * after (`#fact`: bfa7e4ca's first read fetched 262 so, step 36's 2c) -- but turn_stopped, whose error it clips itself. */
 export const UNCUT = FACT_TYPES.filter((t) => t !== "turn_stopped");
 export const MOST = 20000;
+/** How many of the latest turn's newest conversation events a first read holds whole (`drawn`: the agent layer's
+ * drawn.py TAIL) -- with what else of it Chat draws, the rest outlined. */
+export const TAIL = 60;
 /** What is kept on disk changes in a way nothing else would tell (3: a message's sender, step 22.4b -- what was kept
  * before is read again, so that every message another agent sent says who it is from; 4: a message written while a turn
  * ran a turn of its own, step 30 -- the turns kept before had it stacked on the turn's message; 5: an app's
@@ -63,8 +67,11 @@ export const MOST = 20000;
  * the agent sent another actor a row of its turn where it sent it, not a list of the turn's; 10: a galaxia_exec
  * program's calls each counted, a page's preview never cutting their list -- its messages placed among them where they
  * came, not too early with the rest after its reply; 11: a first read's turns before its latest answered two held by their
- * messages alone, with what each did counted, read once asked for -- step 36's step 2). */
-export const FORMAT = 11;
+ * messages alone, with what each did counted, read once asked for -- step 36's step 2; 12: a first read of what Chat
+ * draws, the latest turn's far events outlined and those before it held by their messages, the user's messages but
+ * the turns' starts and those of the latest turn kept as the agent layer gives them -- step 36's (B): one kept before
+ * set aside, disk.ts's `setAside`). */
+export const FORMAT = 12;
 
 /** What is kept no longer holds: the session's events are to be read again from its start (`refill`). */
 export class NeedsRefill extends Error {}
@@ -189,7 +196,9 @@ export class AgentView {
     }
     const last = this.conv.length ? this.conv[this.conv.length - 1].row! : this.carry ? this.carry.row - 1 : 0;
     if (e.row <= last) return; // (read already)
-    this.conv.push(await this.#lean(e, source));
+    const ev = await this.#lean(e, source);
+    if ((e as { outline?: boolean }).outline) ev.outline = true; // (its texts digests: drawn once read whole)
+    this.conv.push(ev);
   }
 
   async #fact(e: Event, source: Source): Promise<Fact> {
@@ -269,6 +278,130 @@ export class AgentView {
   async first(source: Source): Promise<void> {
     await this.window(source);
     await this.takeFromStart(await this.fromStart(source));
+  }
+
+  /** A first read of what Chat draws (step 36's (B), "Chat reads what it shows"): the latest turn as the agent layer
+   * reads it for Chat to draw (its `tail`: its start, its TAIL newest events and what else of it Chat draws, whole; the
+   * rest outlined) and each turn's start (`openings`) -- the turns before the latest held by their messages alone (a
+   * bare carry), what each did counted once asked (`countsWanted`) -- with the answer's pieces after its newest event,
+   * and its records (`readRecords`). No turn read whole but what Chat draws: the latest's outlined events read whole once
+   * one is to be drawn (`readWhole`), an earlier turn once asked for (`extend`, `fill`). */
+  async drawn(source: Source, tail = TAIL): Promise<void> {
+    const records = AgentView.readRecords(this.agent, source); // (alongside the turn: it depends on nothing it reads)
+    void records.catch(() => {});
+    this.reset();
+    const page = await source.events({ tail, openings: true, uncut: UNCUT, reads_after: -1 });
+    const first = page.first;
+    for (const o of page.openings || [])
+      if (o.row < first)
+        this.store.addUser({
+          row: o.row,
+          at: o.at ?? null,
+          said: [o.text],
+          kind: o.kind || "user",
+          words: o.text,
+          ...(o.sender ? { sender: o.sender as UserMessage["sender"] } : {}),
+        });
+    // the messages before it that open none: the user's own and those withdrawn whole, the rest a digest (what is read
+    // of them: their words, beside a take-back's -- esc.ts's sentAgain, withdrawnReads; the view's hang-ups)
+    type Other = [number, number | null, string, string, Obj | null, number];
+    for (const [row, at, kind, words, sender, said] of (page.others as Other[] | null) || [])
+      this.store.addUser({
+        row,
+        at,
+        said: said ? [words] : [], // (a note of its harness's own: none of the user's words, no turn)
+        kind,
+        words,
+        ...(sender ? { sender: sender as unknown as UserMessage["sender"] } : {}),
+      });
+    for (const e of fromOutline(page as unknown as Obj)) await this.#take(e, source, true);
+    this.store.withdrawn = page.withdrawn || [];
+    if (page.reads?.length) this.store.addReads(page.reads);
+    this.next = page.next;
+    this.readsNext = page.reads_next;
+    this.newest = Math.max(this.newest, page.newest || 0);
+    for (let from = this.lastConv; from < this.next;) {
+      // the answer's pieces and the model calls after the conversation's newest event
+      const got = await source.events({ after: from, before: this.next + 1, types: REPLIES, limit: LIMIT });
+      await this.apply(got, source);
+      if (!got.more) break;
+      from = got.next;
+    }
+    const s = await records;
+    for (const list of s.facts.values()) for (const f of list) this.store.addFact(f);
+    this.store.capped = s.capped;
+    this.newest = Math.max(this.newest, s.newest);
+    this.opened = true;
+    // the turns before it held by their messages alone (another's message a row of the turn it came in, its words a
+    // digest: folded, as the view's outlined replies are -- chat.ts)
+    const users = usersOf(this.store);
+    if (users.some((u) => u.row! < first))
+      ({ carry: this.carry, conv: this.conv } = bareTo(this.store, this.conv, first, false, users));
+    this.#turns = null;
+    this.changed++;
+  }
+
+  /** The session's records from its start (`readFromStart`'s, but its user's messages: a first read of what Chat draws
+   * knows each turn's start from the agent layer -- `drawn`), read into a store of their own; the newest row read. */
+  static async readRecords(agent: string, source: Source): Promise<Store & { newest: number }> {
+    const read = new AgentView(agent);
+    read.store.capped = NEWEST;
+    for (let after = 0; ;) {
+      const page = await source.events({ after, types: [...FACT_TYPES], limit: MOST, preview: 0, newest: NEWEST });
+      await read.apply(page, source, false);
+      if (!page.more) break;
+      after = page.next;
+    }
+    return Object.assign(read.store, { newest: read.newest });
+  }
+
+  /** Whether a turn holds events read as outlines (`drawn`): none of them drawn until it is read whole (`readWhole`). */
+  get outlined(): boolean {
+    return this.conv.some((e) => e.outline);
+  }
+
+  /** The number of the turn holding the events read as outlines (`drawn`): the turn a fold of which opened has it read
+   * whole (keep.ts's `view`). Null: none outlined (or what is kept no longer holds: made again at the next view). */
+  outlinedTurn(): number | null {
+    const row = this.conv.find((e) => e.outline)?.row;
+    if (row === undefined || row === null) return null;
+    try {
+      const turns = this.turns();
+      for (let k = turns.length - 1; k >= 0; k--) if ((turns[k].row_id ?? Infinity) <= row) return k;
+      return turns.length ? 0 : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** The events read as outlines read whole (`drawn`): every conversation event from the first outlined one's turn's
+   * start (the carry's row; none, the first read) up to the cursor -- not taken in yet (keep.ts reads them apart, and
+   * takes them in in turn). Null: none outlined. */
+  async readWhole(source: Source): Promise<{ from: number; upto: number; evs: Ev[] } | null> {
+    if (!this.outlined) return null;
+    const from = this.carry ? this.carry.row : this.conv[0].row!;
+    const upto = this.next;
+    const evs: Ev[] = [];
+    for (let after = from - 1; ;) {
+      const page = await source.events({ after, before: upto + 1, skip: SKIP_FIRST, limit: LIMIT });
+      for (const e of page.events) if (!isRecord(e.type)) evs.push(await this.#lean(e, source));
+      if (!page.more) break;
+      after = page.next;
+    }
+    return { from, upto, evs };
+  }
+
+  /** What `readWhole` read taken in -- unless what is kept moved on meanwhile (read again, or carried past it). */
+  takeWhole(got: { from: number; upto: number; evs: Ev[] } | null): void {
+    if (!got || !this.outlined || (this.carry ? this.carry.row : this.conv[0].row!) !== got.from) return;
+    this.conv = [
+      ...this.conv.filter((e) => e.row! < got.from),
+      ...got.evs,
+      ...this.conv.filter((e) => e.row! > got.upto),
+    ];
+    this.others = [...new Set(this.others)].sort((a, b) => a - b);
+    this.#turns = null;
+    this.changed++;
   }
 
   /** A first read's latest window (module doc): its latest turns' events and the answer's pieces after them, its view

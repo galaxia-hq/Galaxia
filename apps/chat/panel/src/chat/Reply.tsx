@@ -13,7 +13,7 @@ import { Html } from "./Hosted";
 import { CallLabel, CallView } from "./side/CallView";
 import { foldsOf } from "./store";
 import type { CallRun, Reply as ReplyData, Turn } from "./types";
-import { currentOf } from "./view";
+import { currentOf, isOutline } from "./view";
 import { livePages } from "./page-errors";
 import { turnsOf } from "./view";
 import { ArtifactCard } from "./artifacts/ArtifactCard";
@@ -47,8 +47,9 @@ export const SENT = "sent";
 export const fromOther = (r: ReplyData): boolean => r.kind === APP_NOTE || r.kind === RECEIVED;
 
 /** Whether a reply is drawn: a message, a note, a subagent, an artifact, an app's note, a message sent another actor,
- * or thinking with something to read (encrypted thinking has nothing). */
+ * or thinking with something to read (encrypted thinking has nothing) -- or one sent outlined, which stands for one. */
 export const drawn = (r: ReplyData): boolean =>
+  isOutline(r) || // (one the view sent outlined: drawn as the step it stands for, once its turn is read: view.ts)
   r.kind === "text" ||
   noted(r.kind) ||
   (fromOther(r) && !!r.sender) ||

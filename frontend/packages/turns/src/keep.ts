@@ -19,13 +19,14 @@ import path from "node:path";
 import os from "node:os";
 
 import { AgentView, FORMAT, SKIP_FOLLOW, UNCUT } from "./agent.ts";
-import { WINDOW, windowed } from "./chat.ts";
+import { foldTurns, WINDOW, windowed } from "./chat.ts";
+import type { Head } from "./heads.ts";
 import { contextOf } from "./pass-input.ts";
 import { commandsFirst } from "./work.ts";
 import { restored, SpanError } from "./spans.ts";
 import { fileChanges, spanOf, type FilesPlan, type TurnSpan } from "./turn-files.ts";
 import type { AgentNow, Agents, FilesAsk, Obj, Page, Source } from "./types.ts";
-import { keptFormat, trimKept } from "./disk.ts";
+import { keptFormat, SET_ASIDE, setAside, trimKept } from "./disk.ts";
 import { Entry, FOLLOW_AGAIN, letGo } from "./entry.ts";
 
 export type { Agents, Followed } from "./types.ts";
@@ -120,12 +121,8 @@ export class Chats {
         if (!e.view) e.view = await this.#load(e);
         if (e.view.opened) await e.view.catchUp(source);
         else {
-          // a first read: its records and messages from the session's start read alongside its latest window (step 36:
-          // its view waits for both, its turns numbered from the start), taken in after it (`#fromStart`)
-          const early = AgentView.readFromStart(e.agent, source).catch(() => null);
-          void early.catch(() => {});
-          e.early = early;
-          await e.view.window(source);
+          await e.view.drawn(source); // a first read: what Chat draws (step 36's (B): agent.ts's `drawn`)
+          this.#saveSoon(e); // (kept as read: a restart reads on from it)
         }
       });
       this.#follow(e, source);
@@ -267,9 +264,11 @@ export class Chats {
   }
 
   async #load(e: Entry): Promise<AgentView> {
+    const file = await this.#file(e);
     try {
-      const got = AgentView.fromJSON(JSON.parse(fs.readFileSync(await this.#file(e), "utf8")));
+      const got = AgentView.fromJSON(JSON.parse(fs.readFileSync(file, "utf8")));
       if (got && got.agent === e.agent) return got;
+      setAside(file);
     } catch {
       // (none kept, or not readable: read anew)
     }
@@ -330,7 +329,8 @@ export class Chats {
       count: made.count ?? 0,
     };
     // the view's latest turns with them, unless the asker has them (`turns` false: its view's stream): how many alone
-    const turns = withTurns === false ? { turns_count: got.turns.length } : windowed({ turns: got.turns });
+    const turns =
+      withTurns === false ? { turns_count: got.turns.length } : windowed({ turns: foldTurns(got.turns as Head[]) });
     return { ...turns, turn: got.plan.pick, ...out, home };
   }
 
@@ -392,7 +392,7 @@ export class Chats {
       for (const g of fs.readdirSync(root, { withFileTypes: true }))
         if (g.isDirectory())
           for (const f of fs.readdirSync(path.join(root, g.name)))
-            if (f.endsWith(".json")) {
+            if (f.endsWith(".json") && !SET_ASIDE.test(f)) {
               const file = path.join(root, g.name, f);
               kept.push([g.name, f.slice(0, -5), fs.statSync(file).mtimeMs, file]);
             }
@@ -420,7 +420,30 @@ export class Chats {
     const c = e.view?.carry;
     const k = c?.bareBefore || (c?.bare ? c.heads.length : 0); // (the turns before it: their messages alone)
     if (k && from !== null && from !== undefined && from < k) await this.#extended(e, from); // (earlier than it kept whole)
+    // the latest turn asked for, its far events read as outlines (a first read's): read whole first (a fold of it
+    // opened, Expand all, a link into it -- the panel's readTurn)
+    const n = from !== null && from !== undefined && e.view?.outlined ? e.view.outlinedTurn() : null;
+    if (n !== null && from! <= n && (to === null || to === undefined || to > n)) await this.#whole(e);
     return this.#made(e, from, to);
+  }
+
+  /** The latest turn's events read as outlines (a first read's, agent.ts's `drawn`) read whole, apart, then taken in
+   * in turn (agent.ts's `readWhole`, `takeWhole`): one read at a time, for all who wait on it, its watchers told. */
+  async #whole(e: Entry): Promise<void> {
+    const v = e.view;
+    if (!v?.outlined) return;
+    e.wholeRead ||= v
+      .readWhole(this.source(e.agent, e.group))
+      .then((got) =>
+        e.locked(async () => {
+          if (e.view !== v) return;
+          v.takeWhole(got);
+          this.#saveSoon(e);
+          e.changed();
+        }),
+      )
+      .finally(() => (e.wholeRead = null));
+    await e.wholeRead;
   }
 
   #made(e: Entry, from?: number | null, to?: number | null): Promise<Obj> {

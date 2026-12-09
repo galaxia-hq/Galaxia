@@ -51,9 +51,10 @@ class RecordedRuns(unittest.TestCase):
         cls.backend.close()
         cls.fresh.close()
 
-    def replay(self, name, run, mode, **how):
+    def replay(self, name, run, mode, tail=None, **how):
         """Each moment of the run, the backend's view kept by `mode` beside the view read fresh: [(moment, its
-        differences)] of those that differ."""
+        differences)] of those that differ. `tail`: a first read of what Chat draws holding that many of its latest
+        turn's newest events whole ("drawn": its turns held by their messages compared by what they show)."""
         be, out = self.backend, []
         be.forget(run["channel"])
         for k, m in enumerate(chat_replay.moments(run, **how)):
@@ -61,7 +62,9 @@ class RecordedRuns(unittest.TestCase):
             if m.below:                                    # (a row stored below the newest: ag never does)
                 be.forget(run["channel"])
             want = self.fresh.view(m.conn, run["channel"], session, m.at, mode="fresh")
-            got = be.view(m.conn, run["channel"], session, m.at, mode=mode)
+            got = be.view(m.conn, run["channel"], session, m.at, mode=mode, tail=tail)
+            if mode == "drawn":
+                want, got = chat_backend.held(want, chat_backend.unfolded(got))
             d = chat_backend.differences(want, got)
             if d:
                 out.append((k, d[:5]))
@@ -78,6 +81,20 @@ class RecordedRuns(unittest.TestCase):
             for mode in ("first", "fresh", "restart"):
                 with self.subTest(name, mode=mode):
                     self.assertEqual(self.replay(name, run, mode), [])
+
+    def test_each_moment_read_first_as_drawn_and_then_whole(self):
+        # (step 36's (B)) a first read of what Chat draws: its latest turn's far events outlined -- held to the view read
+        # fresh once read whole, and, read first, by what it shows (each outlined reply by its kind) -- however few of
+        # its newest events it holds whole
+        from galaxia.agents.knowledge.history import drawn
+        latest = drawn.LATEST
+        self.addCleanup(setattr, drawn, "LATEST", latest)
+        for name, run in runs():
+            for tail, steps in ((1, 1), (3, 1), (None, latest)):  # (of the steps it may draw at its end, so many whole)
+                drawn.LATEST = steps
+                for mode in ("drawn", "whole"):
+                    with self.subTest(name, mode=mode, tail=tail, steps=steps):
+                        self.assertEqual(self.replay(name, run, mode, tail=tail), [])
 
     def test_what_is_kept_moved_on_every_turn(self):
         self.backend.steps(1, 1)
@@ -162,6 +179,28 @@ class LongSession(unittest.TestCase):
         for at in (0, got["turns_count"] // 2, got["turns_count"] - 15):  # one asked for: read forward from it (step 36)
             seen = self.same("asked", at, at + 5)
             self.assertFalse([t["n"] for t in seen["turns"] if t.get("bare")], at)
+
+    def test_read_first_as_drawn_its_latest_turn_outlined(self):
+        # (step 36's (B)) its latest turn's far events outlined: none of them drawn at first, each counted by its kind
+        # where it stood; read whole, the same as read fresh -- then grown on from there
+        from galaxia.agents.knowledge.history import drawn
+        self.grow(self.top)
+        latest = drawn.LATEST
+        self.addCleanup(setattr, drawn, "LATEST", latest)
+        drawn.LATEST = 1                                   # (of the steps Chat may draw at its end, the newest alone)
+        for tail in (2, 10):
+            drawn.forget()
+            self.backend.forget(self.channel)
+            first = self.backend.view(self.conn, self.channel, None, 2e9, mode="drawn", tail=tail)
+            latest = first["turns"][-1]
+            folded = [r for r in latest["replies"] if r.get("kind") == "outlined"]
+            self.assertTrue(folded, tail)
+            self.assertNotIn(json.dumps("\u0000#")[1:-1], json.dumps(first))     # no digest sent
+            want = self.fresh.view(self.conn, self.channel, None, 2e9, mode="fresh")
+            w, g = chat_backend.held(want, chat_backend.unfolded(first))
+            self.assertEqual(chat_backend.differences(w, g), [], tail)
+            self.same("whole")
+        self.same()
 
     def test_an_earlier_event_withdrawn_and_no_longer(self):
         self.grow(self.top)
