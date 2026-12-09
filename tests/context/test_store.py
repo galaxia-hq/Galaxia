@@ -273,7 +273,7 @@ class TextTest(StoreTest):
         got = {r["event_id"]: r for r in self.rows()}
         self.assertEqual((got["a"]["text"], got["b"]["text"]), ("hi", None))
         self.assertEqual(got["a"]["tokens"], self.m.tokenizer.count("hi"))
-        self.assertEqual(got["b"]["tokens"], self.m.tokenizer.count(json.dumps(payload, sort_keys=True, ensure_ascii=False)))
+        self.assertEqual(got["b"]["tokens"], self.m.tokenizer.count(json.dumps(payload, ensure_ascii=False)))
         self.assertEqual(got["c"]["tokens"], 7)
         rows = {r.event_id: r for r in store.rows(self.m._conn("s"))}
         self.assertEqual((rows["a"].text, store.text(rows["a"])), ("hi", "hi"))

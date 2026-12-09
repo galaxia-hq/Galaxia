@@ -350,7 +350,7 @@ class Database:
             if not isinstance(raw, str):
                 if "payload" not in e:
                     raise Refused(f"an event with no payload: {str(e)[:120]}")
-                raw = json.dumps(e["payload"], sort_keys=True, ensure_ascii=False)
+                raw = json.dumps(e["payload"], ensure_ascii=False)   # its keys as given (events.py's row_of)
             text = e.get("text") if isinstance(e.get("text"), str) else None
             tokens = e.get("tokens")
             if not isinstance(tokens, int) or isinstance(tokens, bool):

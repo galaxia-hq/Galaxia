@@ -13116,8 +13116,7 @@ before its first model call, with nothing in the logs to say why. Codex X's seco
   in a program took about 7 s. Its review of a program took 0.04-0.26 s past the program's own time.
 - **Cost even ($0.51 a run), by cache writes.** In both X runs, the 3rd and 4th model calls read only the first call's
   38,938 cached tokens and wrote 11-12k again that the 2nd had cached; S's cached prefix grew call by call. About 22k
-  tokens are written again a run, about $0.18 at these rates: something in the request changes after a program's
-  result. Its cause is not found yet.
+  tokens are written again a run, about $0.18 at these rates: Galaxia's own doing, found 1 below.
 - **In S, Claude Code reached for agapps** in both runs, as PYTHON tells it to, and got `No module named 'agapps'`
   (below). It then made the six pages with `notes_add`, the 142 lines in its own output, right both times.
 - **Codex loops over MCP tools in its own code mode** (S's scripts called `notes_add` in a loop), so `galaxia_exec`
@@ -13126,7 +13125,29 @@ before its first model call, with nothing in the logs to say why. Codex X's seco
   pages made from its own script, 9 in 25 s. X 1 beat both S runs on time, calls, sent and output.
 
 **Found**, each a step of its own:
-1. **The cache written again after a program's result** (Claude Code, X), above.
+1. **The cache written again after a program's result** (Claude Code, X), above. **The cause, Galaxia's** (2026-12-09,
+   a Haiku lab on a scratch home on main, its hook server's `log_dir` and `trace_root` set and the API's cache
+   `diagnostics` asked of each call): the context store wrote an event's payload with its keys sorted
+   (store/events.py's `row_of`, and the log service's two writes of a payload given as a dict), and the Claude hook
+   sends every earlier message from the store -- only the newest as Claude Code sent it. A model reads a tool call's
+   arguments in the order they are sent, so a tool_use whose input the model wrote out of alphabetical order
+   (`galaxia_exec`'s `{description, code}`) reached it reordered (`{code, description}`) from the call after it on,
+   and the prompt changed there: the API said `messages_changed` (no thinking block dropped), and each call read the
+   cache no further than the last one whose newest tool_use had been alphabetical already. Claude Code's own
+   requests were append-only throughout; so were the stand-ins' (Bash's `{command, description}` is alphabetical).
+   It was every Claude Code agent's, on any tool whose arguments come out of that order (Edit, Write, Read with an
+   offset, many MCP tools'); Codex's arguments are a string, and its calls were not touched. **The fix:** a payload
+   stored with its keys in the order given, at all three. An event is the same event by its id and identifying
+   properties, never by that text (the harnesses' ids hash a piece with its keys sorted, as before; the dedupe keys
+   too), so one stored sorted before and the same sent again after are one event; events stored before stay sorted,
+   and go out the same on every call. Tests: tests/context/test_key_order.py (the store's round trip; one event
+   across the change; a three-call `galaxia_exec` loop through the hook and the real context server, each request
+   starting with the one before, byte for byte as sent) and tests/test_log_key_order.py (the service's insert and the
+   writer with no service). The conformance's `agents` part recorded again: its recording held a payload's own JSON
+   text where no reading of it is made (a Codex developer message), now in the order given; nothing else in it
+   changed but keys' order. Live, the same lab on the fix: the cache read grew on each call (43,173, 46,482, 46,883,
+   47,127 read; 3,309, 401, 244, 207 written), and the diagnostics were null on every call; before it, 43,077 read
+   on every call and `messages_changed` from the 3rd. The lab cost $0.08 (Haiku, 48 calls).
 2. **A program's file access fails silently.** The sandbox holds none of the agent's files, and Python's `os.walk` or
    `Path.rglob` of a path that is not there yields nothing and raises nothing; nothing in the program tells it to
    read through `galaxia.machine`.

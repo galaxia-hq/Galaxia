@@ -39,9 +39,13 @@ def row_of(event: Event, values: tuple, tokenizer: Tokenizer, at: Optional[str] 
     """The values for one INSERT, in `insert_sql`'s column order; `values`
     are its properties' (`property_values`).
 
-    The payload is serialized with sorted keys. An empty event id is stored
-    as NULL. The event's tokens are its own `tokens` if given, else the
-    tokenizer's count of its text -- of the JSON, if it has none -- taken
+    The payload is serialized with its keys in the order given: a model reads a tool call's arguments in the
+    order they are sent, so the stored event, sent back on every later call, keeps the order its harness sent
+    it in. Sorted, an input written out of alphabetical order (galaxia_exec's description before its code,
+    Edit's old_string before its new_string) changed once it was no longer the newest, and the model's prompt
+    cache read no further than the call before it. An event is the same event by its id (and identifying
+    properties), never by this text. An empty event id is stored as NULL. The event's tokens are its own
+    `tokens` if given, else the tokenizer's count of its text -- of the JSON, if it has none -- taken
     here, once. Stored now, or `at` (UTC, ISO): when what it records happened, where that was before.
 
     Raises:
@@ -49,7 +53,7 @@ def row_of(event: Event, values: tuple, tokenizer: Tokenizer, at: Optional[str] 
             its payload is not JSON-serializable.
     """
     check(event)
-    raw = json.dumps(event.payload, sort_keys=True, ensure_ascii=False)
+    raw = json.dumps(event.payload, ensure_ascii=False)
     text = event.text if isinstance(event.text, str) else None
     tokens = event.tokens if event.tokens is not None else tokenizer.count(raw if text is None else text)
     return (at or clock.now(), event.id or None, event.type_id, raw, tokens, text, *values)

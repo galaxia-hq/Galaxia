@@ -422,38 +422,38 @@
          "input": {
           "questions": [
            {
+            "question": "Which fruit?",
             "header": "Fruit",
             "multiSelect": false,
             "options": [
              {
-              "description": "Apple",
-              "label": "Apple"
+              "label": "Apple",
+              "description": "Apple"
              },
              {
-              "description": "Mango",
-              "label": "Mango"
+              "label": "Mango",
+              "description": "Mango"
              }
-            ],
-            "question": "Which fruit?"
+            ]
            },
            {
+            "question": "Which pets?",
             "header": "Pets",
             "multiSelect": true,
             "options": [
              {
-              "description": "Cat",
-              "label": "Cat"
+              "label": "Cat",
+              "description": "Cat"
              },
              {
-              "description": "Dog",
-              "label": "Dog"
+              "label": "Dog",
+              "description": "Dog"
              },
              {
-              "description": "Fish",
-              "label": "Fish"
+              "label": "Fish",
+              "description": "Fish"
              }
-            ],
-            "question": "Which pets?"
+            ]
            }
           ]
          },
@@ -519,12 +519,12 @@
             "multiSelect": false,
             "options": [
              {
-              "description": "Tea",
-              "label": "Tea"
+              "label": "Tea",
+              "description": "Tea"
              },
              {
-              "description": "Coffee",
-              "label": "Coffee"
+              "label": "Coffee",
+              "description": "Coffee"
              }
             ],
             "question": "Tea or coffee?"
@@ -591,8 +591,8 @@
          "id": "toolu_01VUYU1RHxqfyXq9rvSfKnBf",
          "name": "Write",
          "input": {
-          "content": "Create plan.txt in /private/tmp/claude-501/f7cl337275/w.\nWrite the single word \"hi\" into it.\n",
-          "file_path": "/Users/me/.claude/plans/read-notes-txt-and-tell-generic-lobster.md"
+          "file_path": "/Users/me/.claude/plans/read-notes-txt-and-tell-generic-lobster.md",
+          "content": "Create plan.txt in /private/tmp/claude-501/f7cl337275/w.\nWrite the single word \"hi\" into it.\n"
          },
          "action": "edit",
          "view": {
@@ -614,8 +614,8 @@
          "id": "toolu_01KC8y3omTf4yARy8BzLK4y3",
          "name": "ToolSearch",
          "input": {
-          "max_results": 1,
-          "query": "select:ExitPlanMode"
+          "query": "select:ExitPlanMode",
+          "max_results": 1
          },
          "action": "other",
          "view": {
@@ -915,8 +915,8 @@
          "id": "toolu_01A3BfjTZzJ7Y6ccAjPnzu7K",
          "name": "ToolSearch",
          "input": {
-          "max_results": 1,
-          "query": "select:TaskStop"
+          "query": "select:TaskStop",
+          "max_results": 1
          },
          "action": "other",
          "view": {
@@ -1025,9 +1025,9 @@
          "name": "Agent",
          "input": {
           "description": "sleepy helper",
+          "subagent_type": "general-purpose",
           "prompt": "Run `sleep 15` with the Bash tool, then answer with just the word: done",
-          "run_in_background": true,
-          "subagent_type": "general-purpose"
+          "run_in_background": true
          },
          "action": "delegate",
          "view": {
@@ -1928,7 +1928,7 @@
       {
        "kind": "note",
        "name": "context",
-       "text": "{\"id\": \"at_01a17cb0-8737-73c3-a0b5-<hex:2>\", \"role\": \"developer\", \"tools\": [{\"description\": \"\", \"name\": \"functions\", \"tools\": [{\"description\": \"Run JavaScript code to orchestrate/compose tool calls\\n- Evaluates the provided JavaScript code in a fresh V8 isolate as an async module.\\n- All nested tools are available on the global `tools` object, for example `await tools.exec_command(...)`. Tool names are exposed as normalized JavaScript identifiers, for example `await tools.mcp__x(...)`.\\n- Nested tool methods take either a string or an object as their input argument.\\n- Nested tools return either an object or a string, based on the description.\\n- Runs raw JavaScript -- no Node, no file system, no network access, no console.\\n- Accepts raw JavaScript source text, not JSON, quoted strings, or markdown code fences.\\n- You may optionally start the tool input with a first-line pragma like `// @exec: {\\\"yield_time_ms\\\": 10000, \\\"max_output_tokens\\\": 1000}`.\\n- `yield_time_ms` asks `exec` to yield early if the script is still running. Defaults to 30000 ms.\\n- `max_output_tokens` sets the token budget for direct `exec` results. Defaults to 10000 t\\n[… 23008 characters trimmed …]\\nthe given UTC offsets.\\n  time?: Array<{\\n  // UTC offset formatted like \\\"+03:00\\\".\\n  utc_offset: string;\\n}>;\\n  // Look up weather forecasts.\\n  weather?: Array<{\\n  // Number of days to return. Defaults to 7.\\n  duration?: number;\\n  // Location in \\\"Country, Area, City\\\" format.\\n  location: string;\\n  // Start date in YYYY-MM-DD format. Defaults to today.\\n  start?: string;\\n}>;\\n}): Promise<unknown>; };\\n```\", \"format\": {\"definition\": \"\\nstart: pragma_source | plain_source\\npragma_source: PRAGMA_LINE NEWLINE SOURCE\\nplain_source: SOURCE\\n\\nPRAGMA_LINE: /[ \\\\t]*\\\\/\\\\/ @exec:[^\\\\r\\\\n]*/\\nNEWLINE: /\\\\r?\\\\n/\\nSOURCE: /[\\\\s\\\\S]+/\\n\", \"syntax\": \"lark\", \"type\": \"grammar\"}, \"name\": \"exec\", \"type\": \"custom\"}, {\"description\": \"Waits on a yielded `exec` cell and returns new output or completion.\\n- Use `wait` only after `exec` returns `Script running with cell ID ...`.\\n- `cell_id` identifies the running `exec` cell to resume.\\n- `yield_time_ms` controls how long to wait for more output before yielding again. Defaults to 10000 ms.\\n- `max_tokens` limits how much new output this wait call returns. Defaults to 10000 tokens.\\n- `terminate: true` stops the running cell; false or omitted waits for output.\\n- `wait` returns only the new output since the last yield, or the final completion or termination result for that cell.\\n- If the cell is still running, `wait` may yield again with the same `cell_id`.\\n- If the cell has already finished, `wait` returns the completed result and closes the cell.\", \"name\": \"wait\", \"parameters\": {\"additionalProperties\": false, \"properties\": {\"cell_id\": {\"description\": \"Identifier of the running exec cell.\", \"type\": \"string\"}, \"max_tokens\": {\"description\": \"Output token budget for this wait call. Defaults to 10000 tokens.\", \"type\": \"number\"}, \"terminate\": {\"description\": \"True stops the running exec cell; false or omitted waits for output.\", \"type\": \"boolean\"}, \"yield_time_ms\": {\"description\": \"Wait before yielding more output. Defaults to 10000 ms.\", \"type\": \"number\"}}, \"required\": [\"cell_id\"], \"type\": \"object\"}, \"strict\": false, \"type\": \"function\"}, {\"description\": \"Request user input for one to three short questions and wait for the response. This tool is only available in Plan mode.\", \"name\": \"request_user_input\", \"parameters\": {\"additionalProperties\": false, \"properties\": {\"questions\": {\"description\": \"Questions to show the user. Prefer 1 and do not exceed 3\", \"items\": {\"additionalProperties\": false, \"properties\": {\"header\": {\"description\": \"Short header label shown in the UI (12 or fewer chars).\", \"type\": \"string\"}, \"id\": {\"description\": \"Stable identifier for mapping answers (snake_case).\", \"type\": \"string\"}, \"options\": {\"description\": \"Provide 2-3 mutually exclusive choices. Put the recommended option first and suffix its label with \\\"(Recommended)\\\". Do not include an \\\"Other\\\" option in this list; the client will add a free-form \\\"Other\\\" option automatically.\", \"items\": {\"additionalProperties\": false, \"properties\": {\"description\": {\"description\": \"One short sentence explaining impact/tradeoff if selected.\", \"type\": \"string\"}, \"label\": {\"description\": \"User-facing label (1-5 words).\", \"type\": \"string\"}}, \"required\": [\"label\", \"description\"], \"type\": \"object\"}, \"type\": \"array\"}, \"question\": {\"description\": \"Single-sentence prompt shown to the user.\", \"type\": \"string\"}}, \"required\": [\"id\", \"header\", \"question\", \"options\"], \"type\": \"object\"}, \"type\": \"array\"}}, \"required\": [\"questions\"], \"type\": \"object\"}, \"strict\": false, \"type\": \"function\"}, {\"description\": \"Ask the user one or more questions during ongoing work. Use this tool only to request missing information, preferences, constraints, clarification, or approval. The tool returns immediately without ending the turn or waiting for a reply; any reply arrives asynchronously as a new user message. Keep questions concise, self-contained, and easy to understand, using a level of detail appropriate to the user and task. The UI always allows a free-text answer, including when suggested options are provided. A preselected option is not submitted automatically.\", \"name\": \"request_user_input_async\", \"parameters\": {\"additionalProperties\": false, \"properties\": {\"questions\": {\"description\": \"One or more self-contained questions to present together, in display order.\", \"items\": {\"additionalProperties\": false, \"properties\": {\"options\": {\"description\": \"Suggested answers, in display order. Put the recommended answer first; the first option is preselected by default. The user can select one option or enter a free-text answer. Do not include an Other option or a free-text placeholder; the UI provides free-text input automatically. Omit options for a free-text-only question.\", \"items\": {\"type\": \"string\"}, \"minItems\": 1, \"type\": \"array\"}, \"title\": {\"description\": \"The complete question shown to the user, including any context needed to answer it.\", \"type\": \"string\"}}, \"required\": [\"title\"], \"type\": \"object\"}, \"minItems\": 1, \"type\": \"array\"}}, \"required\": [\"questions\"], \"type\": \"object\"}, \"strict\": false, \"type\": \"function\"}], \"type\": \"namespace\"}, {\"description\": \"Tools for reading and waiting on time.\", \"name\": \"clock\", \"tools\": [{\"description\": \"Pause execution for a specified duration. The sleep ends early when new input arrives for the active turn. Returns the elapsed wall-clock time.\", \"name\": \"sleep\", \"parameters\": {\"additionalProperties\": false, \"properties\": {\"duration_ms\": {\"description\": \"How long to sleep in milliseconds. Must be between 1 and 43200000.\", \"type\": \"number\"}}, \"required\": [\"duration_ms\"], \"type\": \"object\"}, \"strict\": false, \"type\": \"function\"}], \"type\": \"namespace\"}, {\"description\": \"Tools for spawning and managing sub-agents.\", \"name\": \"collaboration\", \"tools\": [{\"description\": \"Send a follow-up task to an existing non-root target agent and trigger a turn if it is idle. If the target is already running, deliver the task promptly at message boundaries while sampling, or after the pending tool call completes.\", \"name\": \"followup_task\", \"parameters\": {\"additionalProperties\": false, \"properties\": {\"message\": {\"description\": \"Message text to send to the target agent.\", \"encrypted\": true, \"type\": \"string\"}, \"target\": {\"description\": \"Agent id or canonical task name to send a follow-up task to (from spawn_agent).\", \"type\": \"string\"}}, \"required\": [\"target\", \"message\"], \"type\": \"object\"}, \"strict\": false, \"type\": \"function\"}, {\"description\": \"Interrupt an agent's current turn, if any, and return its previous status. The agent remains available for messages and follow-up tasks.\", \"name\": \"interrupt_agent\", \"parameters\": {\"additionalProperties\": false, \"properties\": {\"target\": {\"description\": \"Agent id or canonical task name to interrupt (from spawn_agent).\", \"type\": \"string\"}}, \"required\": [\"target\"], \"type\": \"object\"}, \"strict\": false, \"type\": \"function\"}, {\"description\": \"List live agents in the current root thread tree. Optionally filter by task-path prefix.\", \"name\": \"list_agents\", \"parameters\": {\"additionalProperties\": false, \"properties\": {\"path_prefix\": {\"description\": \"Task-path prefix filter without a trailing slash. Omit to list all live agents.\", \"type\": \"string\"}}, \"type\": \"object\"}, \"strict\": false, \"type\": \"function\"}, {\"description\": \"Send a message to an existing agent. The message will be delivered promptly. Does not trigger a new turn.\", \"name\": \"send_message\", \"parameters\": {\"additionalProperties\": false, \"properties\": {\"message\": {\"description\": \"Message text to queue on the target agent.\", \"encrypted\": true, \"type\": \"string\"}, \"target\": {\"description\": \"Relative or canonical task name to message (from spawn_agent).\", \"type\": \"string\"}}, \"required\": [\"target\", \"message\"], \"type\": \"object\"}, \"strict\": false, \"type\": \"function\"}, {\"description\": \"\\n        Available model overrides (optional; inherited parent model is preferred):\\n- `gpt-6-luna`: Fast and affordable model for easier tasks. Reasoning efforts: low, medium (default), high, xhigh, max.\\n- `gpt-5.6-terra`: Older balanced model for straightforward work. Reasoning efforts: low, medium (default), high, xhigh, max, ultra.\\n- `gpt-5.6-luna`: Older fast and efficient model. Reasoning efforts: low, medium (default), high, xhigh, max.\\n        Spawns an agent to work on the specified task. If your current task is `/root/task1` and you spawn_agent with task_name \\\"task_3\\\" the agent will have canonical task name `/root/task1/task_3`.\\nYou are then able to refer to this agent as `task_3` or `/root/task1/task_3` interchangeably. However an agent `/root/task2/task_3` would only be able to communicate with this agent via its canonical name `/root/task1/task_3`.\\nThe spawned agent will have the same tools as you and the ability to spawn its own subagents.\\n\\nIt will be able to send you and other running agents messages, and its final answer will be provided to you when it finishes.\\nThe new agent's canonical task name will be provided to it along with the message.\\n\\nNote that passing `fork_turns=\\\"none\\\"` will not pass any surrounding context to the spawned subagent, which may cause the agent to lack the context it needs to complete its task, whereas `fork_turns=\\\"all\\\"` will provide the subagent with all surrounding context.\", \"name\": \"spawn_agent\", \"parameters\": {\"additionalProperties\": false, \"properties\": {\"fork_turns\": {\"description\": \"Parent history to inherit. Defaults to `all`; use `none` to start without parent history. Only `all` and `none` are supported.\", \"type\": \"string\"}, \"message\": {\"description\": \"Initial plain-text task for the new agent.\", \"encrypted\": true, \"type\": \"string\"}, \"model\": {\"description\": \"Model override for the new agent. Omit unless an explicit override is needed.\", \"type\": \"string\"}, \"reasoning_effort\": {\"description\": \"Reasoning effort override for the new agent. Omit to inherit the parent effort.\", \"type\": \"string\"}, \"task_name\": {\"description\": \"Task name for the new agent. Use lowercase letters, digits, and underscores.\", \"type\": \"string\"}}, \"required\": [\"task_name\", \"message\"], \"type\": \"object\"}, \"strict\": false, \"type\": \"function\"}, {\"description\": \"Wait for a mailbox update from any live agent, including queued messages and final-status notifications. The wait also ends early when new user input is steered into the active turn. Does not return the content; returns either a summary of which agents have updates (if any), an interruption summary for steered input, or a timeout summary if no activity arrives before the deadline.\", \"name\": \"wait_agent\", \"parameters\": {\"additionalProperties\": false, \"properties\": {\"timeout_ms\": {\"description\": \"Timeout in milliseconds. Defaults to 30000, min 10000, max 3600000.\", \"type\": \"number\"}}, \"type\": \"object\"}, \"strict\": false, \"type\": \"function\"}], \"type\": \"namespace\"}], \"type\": \"additional_tools\"}"
+       "text": "{\"type\": \"additional_tools\", \"id\": \"at_01a17cb0-8737-73c3-a0b5-<hex:2>\", \"role\": \"developer\", \"tools\": [{\"type\": \"namespace\", \"name\": \"functions\", \"description\": \"\", \"tools\": [{\"type\": \"custom\", \"name\": \"exec\", \"description\": \"Run JavaScript code to orchestrate/compose tool calls\\n- Evaluates the provided JavaScript code in a fresh V8 isolate as an async module.\\n- All nested tools are available on the global `tools` object, for example `await tools.exec_command(...)`. Tool names are exposed as normalized JavaScript identifiers, for example `await tools.mcp__x(...)`.\\n- Nested tool methods take either a string or an object as their input argument.\\n- Nested tools return either an object or a string, based on the description.\\n- Runs raw JavaScript -- no Node, no file system, no network access, no console.\\n- Accepts raw JavaScript source text, not JSON, quoted strings, or markdown code fences.\\n- You may optionally start the tool input with a first-line pragma like `// @exec: {\\\"yield_time_ms\\\": 10000, \\\"max_output_tokens\\\": 1000}`.\\n- `yield_time_ms` asks `exec` to yield early if the script is still running. Defaults to 30000 ms.\\n- `max_output_tokens` sets the token budget for direct `exec` results. Defaults to 10000 t\\n[… 23008 characters trimmed …]\\nthe given UTC offsets.\\n  time?: Array<{\\n  // UTC offset formatted like \\\"+03:00\\\".\\n  utc_offset: string;\\n}>;\\n  // Look up weather forecasts.\\n  weather?: Array<{\\n  // Number of days to return. Defaults to 7.\\n  duration?: number;\\n  // Location in \\\"Country, Area, City\\\" format.\\n  location: string;\\n  // Start date in YYYY-MM-DD format. Defaults to today.\\n  start?: string;\\n}>;\\n}): Promise<unknown>; };\\n```\", \"format\": {\"type\": \"grammar\", \"syntax\": \"lark\", \"definition\": \"\\nstart: pragma_source | plain_source\\npragma_source: PRAGMA_LINE NEWLINE SOURCE\\nplain_source: SOURCE\\n\\nPRAGMA_LINE: /[ \\\\t]*\\\\/\\\\/ @exec:[^\\\\r\\\\n]*/\\nNEWLINE: /\\\\r?\\\\n/\\nSOURCE: /[\\\\s\\\\S]+/\\n\"}}, {\"type\": \"function\", \"name\": \"wait\", \"description\": \"Waits on a yielded `exec` cell and returns new output or completion.\\n- Use `wait` only after `exec` returns `Script running with cell ID ...`.\\n- `cell_id` identifies the running `exec` cell to resume.\\n- `yield_time_ms` controls how long to wait for more output before yielding again. Defaults to 10000 ms.\\n- `max_tokens` limits how much new output this wait call returns. Defaults to 10000 tokens.\\n- `terminate: true` stops the running cell; false or omitted waits for output.\\n- `wait` returns only the new output since the last yield, or the final completion or termination result for that cell.\\n- If the cell is still running, `wait` may yield again with the same `cell_id`.\\n- If the cell has already finished, `wait` returns the completed result and closes the cell.\", \"strict\": false, \"parameters\": {\"type\": \"object\", \"properties\": {\"cell_id\": {\"type\": \"string\", \"description\": \"Identifier of the running exec cell.\"}, \"max_tokens\": {\"type\": \"number\", \"description\": \"Output token budget for this wait call. Defaults to 10000 tokens.\"}, \"terminate\": {\"type\": \"boolean\", \"description\": \"True stops the running exec cell; false or omitted waits for output.\"}, \"yield_time_ms\": {\"type\": \"number\", \"description\": \"Wait before yielding more output. Defaults to 10000 ms.\"}}, \"required\": [\"cell_id\"], \"additionalProperties\": false}}, {\"type\": \"function\", \"name\": \"request_user_input\", \"description\": \"Request user input for one to three short questions and wait for the response. This tool is only available in Plan mode.\", \"strict\": false, \"parameters\": {\"type\": \"object\", \"properties\": {\"questions\": {\"type\": \"array\", \"description\": \"Questions to show the user. Prefer 1 and do not exceed 3\", \"items\": {\"type\": \"object\", \"properties\": {\"header\": {\"type\": \"string\", \"description\": \"Short header label shown in the UI (12 or fewer chars).\"}, \"id\": {\"type\": \"string\", \"description\": \"Stable identifier for mapping answers (snake_case).\"}, \"options\": {\"type\": \"array\", \"description\": \"Provide 2-3 mutually exclusive choices. Put the recommended option first and suffix its label with \\\"(Recommended)\\\". Do not include an \\\"Other\\\" option in this list; the client will add a free-form \\\"Other\\\" option automatically.\", \"items\": {\"type\": \"object\", \"properties\": {\"description\": {\"type\": \"string\", \"description\": \"One short sentence explaining impact/tradeoff if selected.\"}, \"label\": {\"type\": \"string\", \"description\": \"User-facing label (1-5 words).\"}}, \"required\": [\"label\", \"description\"], \"additionalProperties\": false}}, \"question\": {\"type\": \"string\", \"description\": \"Single-sentence prompt shown to the user.\"}}, \"required\": [\"id\", \"header\", \"question\", \"options\"], \"additionalProperties\": false}}}, \"required\": [\"questions\"], \"additionalProperties\": false}}, {\"type\": \"function\", \"name\": \"request_user_input_async\", \"description\": \"Ask the user one or more questions during ongoing work. Use this tool only to request missing information, preferences, constraints, clarification, or approval. The tool returns immediately without ending the turn or waiting for a reply; any reply arrives asynchronously as a new user message. Keep questions concise, self-contained, and easy to understand, using a level of detail appropriate to the user and task. The UI always allows a free-text answer, including when suggested options are provided. A preselected option is not submitted automatically.\", \"strict\": false, \"parameters\": {\"type\": \"object\", \"properties\": {\"questions\": {\"type\": \"array\", \"description\": \"One or more self-contained questions to present together, in display order.\", \"items\": {\"type\": \"object\", \"properties\": {\"options\": {\"type\": \"array\", \"description\": \"Suggested answers, in display order. Put the recommended answer first; the first option is preselected by default. The user can select one option or enter a free-text answer. Do not include an Other option or a free-text placeholder; the UI provides free-text input automatically. Omit options for a free-text-only question.\", \"items\": {\"type\": \"string\"}, \"minItems\": 1}, \"title\": {\"type\": \"string\", \"description\": \"The complete question shown to the user, including any context needed to answer it.\"}}, \"required\": [\"title\"], \"additionalProperties\": false}, \"minItems\": 1}}, \"required\": [\"questions\"], \"additionalProperties\": false}}]}, {\"type\": \"namespace\", \"name\": \"clock\", \"description\": \"Tools for reading and waiting on time.\", \"tools\": [{\"type\": \"function\", \"name\": \"sleep\", \"description\": \"Pause execution for a specified duration. The sleep ends early when new input arrives for the active turn. Returns the elapsed wall-clock time.\", \"strict\": false, \"parameters\": {\"type\": \"object\", \"properties\": {\"duration_ms\": {\"type\": \"number\", \"description\": \"How long to sleep in milliseconds. Must be between 1 and 43200000.\"}}, \"required\": [\"duration_ms\"], \"additionalProperties\": false}}]}, {\"type\": \"namespace\", \"name\": \"collaboration\", \"description\": \"Tools for spawning and managing sub-agents.\", \"tools\": [{\"type\": \"function\", \"name\": \"followup_task\", \"description\": \"Send a follow-up task to an existing non-root target agent and trigger a turn if it is idle. If the target is already running, deliver the task promptly at message boundaries while sampling, or after the pending tool call completes.\", \"strict\": false, \"parameters\": {\"type\": \"object\", \"properties\": {\"message\": {\"type\": \"string\", \"description\": \"Message text to send to the target agent.\", \"encrypted\": true}, \"target\": {\"type\": \"string\", \"description\": \"Agent id or canonical task name to send a follow-up task to (from spawn_agent).\"}}, \"required\": [\"target\", \"message\"], \"additionalProperties\": false}}, {\"type\": \"function\", \"name\": \"interrupt_agent\", \"description\": \"Interrupt an agent's current turn, if any, and return its previous status. The agent remains available for messages and follow-up tasks.\", \"strict\": false, \"parameters\": {\"type\": \"object\", \"properties\": {\"target\": {\"type\": \"string\", \"description\": \"Agent id or canonical task name to interrupt (from spawn_agent).\"}}, \"required\": [\"target\"], \"additionalProperties\": false}}, {\"type\": \"function\", \"name\": \"list_agents\", \"description\": \"List live agents in the current root thread tree. Optionally filter by task-path prefix.\", \"strict\": false, \"parameters\": {\"type\": \"object\", \"properties\": {\"path_prefix\": {\"type\": \"string\", \"description\": \"Task-path prefix filter without a trailing slash. Omit to list all live agents.\"}}, \"additionalProperties\": false}}, {\"type\": \"function\", \"name\": \"send_message\", \"description\": \"Send a message to an existing agent. The message will be delivered promptly. Does not trigger a new turn.\", \"strict\": false, \"parameters\": {\"type\": \"object\", \"properties\": {\"message\": {\"type\": \"string\", \"description\": \"Message text to queue on the target agent.\", \"encrypted\": true}, \"target\": {\"type\": \"string\", \"description\": \"Relative or canonical task name to message (from spawn_agent).\"}}, \"required\": [\"target\", \"message\"], \"additionalProperties\": false}}, {\"type\": \"function\", \"name\": \"spawn_agent\", \"description\": \"\\n        Available model overrides (optional; inherited parent model is preferred):\\n- `gpt-6-luna`: Fast and affordable model for easier tasks. Reasoning efforts: low, medium (default), high, xhigh, max.\\n- `gpt-5.6-terra`: Older balanced model for straightforward work. Reasoning efforts: low, medium (default), high, xhigh, max, ultra.\\n- `gpt-5.6-luna`: Older fast and efficient model. Reasoning efforts: low, medium (default), high, xhigh, max.\\n        Spawns an agent to work on the specified task. If your current task is `/root/task1` and you spawn_agent with task_name \\\"task_3\\\" the agent will have canonical task name `/root/task1/task_3`.\\nYou are then able to refer to this agent as `task_3` or `/root/task1/task_3` interchangeably. However an agent `/root/task2/task_3` would only be able to communicate with this agent via its canonical name `/root/task1/task_3`.\\nThe spawned agent will have the same tools as you and the ability to spawn its own subagents.\\n\\nIt will be able to send you and other running agents messages, and its final answer will be provided to you when it finishes.\\nThe new agent's canonical task name will be provided to it along with the message.\\n\\nNote that passing `fork_turns=\\\"none\\\"` will not pass any surrounding context to the spawned subagent, which may cause the agent to lack the context it needs to complete its task, whereas `fork_turns=\\\"all\\\"` will provide the subagent with all surrounding context.\", \"strict\": false, \"parameters\": {\"type\": \"object\", \"properties\": {\"fork_turns\": {\"type\": \"string\", \"description\": \"Parent history to inherit. Defaults to `all`; use `none` to start without parent history. Only `all` and `none` are supported.\"}, \"message\": {\"type\": \"string\", \"description\": \"Initial plain-text task for the new agent.\", \"encrypted\": true}, \"model\": {\"type\": \"string\", \"description\": \"Model override for the new agent. Omit unless an explicit override is needed.\"}, \"reasoning_effort\": {\"type\": \"string\", \"description\": \"Reasoning effort override for the new agent. Omit to inherit the parent effort.\"}, \"task_name\": {\"type\": \"string\", \"description\": \"Task name for the new agent. Use lowercase letters, digits, and underscores.\"}}, \"required\": [\"task_name\", \"message\"], \"additionalProperties\": false}}, {\"type\": \"function\", \"name\": \"wait_agent\", \"description\": \"Wait for a mailbox update from any live agent, including queued messages and final-status notifications. The wait also ends early when new user input is steered into the active turn. Does not return the content; returns either a summary of which agents have updates (if any), an interruption summary for steered input, or a timeout summary if no activity arrives before the deadline.\", \"strict\": false, \"parameters\": {\"type\": \"object\", \"properties\": {\"timeout_ms\": {\"type\": \"number\", \"description\": \"Timeout in milliseconds. Defaults to 30000, min 10000, max 3600000.\"}}, \"additionalProperties\": false}}]}]}"
       }
      ]
     }
@@ -1955,7 +1955,7 @@
        "row_id": 2,
        "made_id": null,
        "at": "<time>",
-       "text": "{\"id\": \"at_01a17cb0-8737-73c3-a0b5-<hex:2>\", \"role\": \"developer\", \"tools\": [{\"description\": \"\", \"name\": \"functions\", \"tools\": [{\"description\": \"Run JavaScript code to orchestrate/compose tool calls\\n- Evaluates the provided JavaScript code in a fresh V8 isolate as an async module.\\n- All nested tools are available on the global `tools` object, for example `await tools.exec_command(...)`. Tool names are exposed as normalized JavaScript identifiers, for example `await tools.mcp__x(...)`.\\n- Nested tool methods take either a string or an object as their input argument.\\n- Nested tools return either an object or a string, based on the description.\\n- Runs raw JavaScript -- no Node, no file system, no network access, no console.\\n- Accepts raw JavaScript source text, not JSON, quoted strings, or markdown code fences.\\n- You may optionally start the tool input with a first-line pragma like `// @exec: {\\\"yield_time_ms\\\": 10000, \\\"max_output_tokens\\\": 1000}`.\\n- `yield_time_ms` asks `exec` to yield early if the script is still running. Defaults to 30000 ms.\\n- `max_output_tokens` sets the token budget for direct `exec` results. Defaults to 10000 t\\n[… 23008 characters trimmed …]\\nthe given UTC offsets.\\n  time?: Array<{\\n  // UTC offset formatted like \\\"+03:00\\\".\\n  utc_offset: string;\\n}>;\\n  // Look up weather forecasts.\\n  weather?: Array<{\\n  // Number of days to return. Defaults to 7.\\n  duration?: number;\\n  // Location in \\\"Country, Area, City\\\" format.\\n  location: string;\\n  // Start date in YYYY-MM-DD format. Defaults to today.\\n  start?: string;\\n}>;\\n}): Promise<unknown>; };\\n```\", \"format\": {\"definition\": \"\\nstart: pragma_source | plain_source\\npragma_source: PRAGMA_LINE NEWLINE SOURCE\\nplain_source: SOURCE\\n\\nPRAGMA_LINE: /[ \\\\t]*\\\\/\\\\/ @exec:[^\\\\r\\\\n]*/\\nNEWLINE: /\\\\r?\\\\n/\\nSOURCE: /[\\\\s\\\\S]+/\\n\", \"syntax\": \"lark\", \"type\": \"grammar\"}, \"name\": \"exec\", \"type\": \"custom\"}, {\"description\": \"Waits on a yielded `exec` cell and returns new output or completion.\\n- Use `wait` only after `exec` returns `Script running with cell ID ...`.\\n- `cell_id` identifies the running `exec` cell to resume.\\n- `yield_time_ms` controls how long to wait for more output before yielding again. Defaults to 10000 ms.\\n- `max_tokens` limits how much new output this wait call returns. Defaults to 10000 tokens.\\n- `terminate: true` stops the running cell; false or omitted waits for output.\\n- `wait` returns only the new output since the last yield, or the final completion or termination result for that cell.\\n- If the cell is still running, `wait` may yield again with the same `cell_id`.\\n- If the cell has already finished, `wait` returns the completed result and closes the cell.\", \"name\": \"wait\", \"parameters\": {\"additionalProperties\": false, \"properties\": {\"cell_id\": {\"description\": \"Identifier of the running exec cell.\", \"type\": \"string\"}, \"max_tokens\": {\"description\": \"Output token budget for this wait call. Defaults to 10000 tokens.\", \"type\": \"number\"}, \"terminate\": {\"description\": \"True stops the running exec cell; false or omitted waits for output.\", \"type\": \"boolean\"}, \"yield_time_ms\": {\"description\": \"Wait before yielding more output. Defaults to 10000 ms.\", \"type\": \"number\"}}, \"required\": [\"cell_id\"], \"type\": \"object\"}, \"strict\": false, \"type\": \"function\"}, {\"description\": \"Request user input for one to three short questions and wait for the response. This tool is only available in Plan mode.\", \"name\": \"request_user_input\", \"parameters\": {\"additionalProperties\": false, \"properties\": {\"questions\": {\"description\": \"Questions to show the user. Prefer 1 and do not exceed 3\", \"items\": {\"additionalProperties\": false, \"properties\": {\"header\": {\"description\": \"Short header label shown in the UI (12 or fewer chars).\", \"type\": \"string\"}, \"id\": {\"description\": \"Stable identifier for mapping answers (snake_case).\", \"type\": \"string\"}, \"options\": {\"description\": \"Provide 2-3 mutually exclusive choices. Put the recommended option first and suffix its label with \\\"(Recommended)\\\". Do not include an \\\"Other\\\" option in this list; the client will add a free-form \\\"Other\\\" option automatically.\", \"items\": {\"additionalProperties\": false, \"properties\": {\"description\": {\"description\": \"One short sentence explaining impact/tradeoff if selected.\", \"type\": \"string\"}, \"label\": {\"description\": \"User-facing label (1-5 words).\", \"type\": \"string\"}}, \"required\": [\"label\", \"description\"], \"type\": \"object\"}, \"type\": \"array\"}, \"question\": {\"description\": \"Single-sentence prompt shown to the user.\", \"type\": \"string\"}}, \"required\": [\"id\", \"header\", \"question\", \"options\"], \"type\": \"object\"}, \"type\": \"array\"}}, \"required\": [\"questions\"], \"type\": \"object\"}, \"strict\": false, \"type\": \"function\"}, {\"description\": \"Ask the user one or more questions during ongoing work. Use this tool only to request missing information, preferences, constraints, clarification, or approval. The tool returns immediately without ending the turn or waiting for a reply; any reply arrives asynchronously as a new user message. Keep questions concise, self-contained, and easy to understand, using a level of detail appropriate to the user and task. The UI always allows a free-text answer, including when suggested options are provided. A preselected option is not submitted automatically.\", \"name\": \"request_user_input_async\", \"parameters\": {\"additionalProperties\": false, \"properties\": {\"questions\": {\"description\": \"One or more self-contained questions to present together, in display order.\", \"items\": {\"additionalProperties\": false, \"properties\": {\"options\": {\"description\": \"Suggested answers, in display order. Put the recommended answer first; the first option is preselected by default. The user can select one option or enter a free-text answer. Do not include an Other option or a free-text placeholder; the UI provides free-text input automatically. Omit options for a free-text-only question.\", \"items\": {\"type\": \"string\"}, \"minItems\": 1, \"type\": \"array\"}, \"title\": {\"description\": \"The complete question shown to the user, including any context needed to answer it.\", \"type\": \"string\"}}, \"required\": [\"title\"], \"type\": \"object\"}, \"minItems\": 1, \"type\": \"array\"}}, \"required\": [\"questions\"], \"type\": \"object\"}, \"strict\": false, \"type\": \"function\"}], \"type\": \"namespace\"}, {\"description\": \"Tools for reading and waiting on time.\", \"name\": \"clock\", \"tools\": [{\"description\": \"Pause execution for a specified duration. The sleep ends early when new input arrives for the active turn. Returns the elapsed wall-clock time.\", \"name\": \"sleep\", \"parameters\": {\"additionalProperties\": false, \"properties\": {\"duration_ms\": {\"description\": \"How long to sleep in milliseconds. Must be between 1 and 43200000.\", \"type\": \"number\"}}, \"required\": [\"duration_ms\"], \"type\": \"object\"}, \"strict\": false, \"type\": \"function\"}], \"type\": \"namespace\"}, {\"description\": \"Tools for spawning and managing sub-agents.\", \"name\": \"collaboration\", \"tools\": [{\"description\": \"Send a follow-up task to an existing non-root target agent and trigger a turn if it is idle. If the target is already running, deliver the task promptly at message boundaries while sampling, or after the pending tool call completes.\", \"name\": \"followup_task\", \"parameters\": {\"additionalProperties\": false, \"properties\": {\"message\": {\"description\": \"Message text to send to the target agent.\", \"encrypted\": true, \"type\": \"string\"}, \"target\": {\"description\": \"Agent id or canonical task name to send a follow-up task to (from spawn_agent).\", \"type\": \"string\"}}, \"required\": [\"target\", \"message\"], \"type\": \"object\"}, \"strict\": false, \"type\": \"function\"}, {\"description\": \"Interrupt an agent's current turn, if any, and return its previous status. The agent remains available for messages and follow-up tasks.\", \"name\": \"interrupt_agent\", \"parameters\": {\"additionalProperties\": false, \"properties\": {\"target\": {\"description\": \"Agent id or canonical task name to interrupt (from spawn_agent).\", \"type\": \"string\"}}, \"required\": [\"target\"], \"type\": \"object\"}, \"strict\": false, \"type\": \"function\"}, {\"description\": \"List live agents in the current root thread tree. Optionally filter by task-path prefix.\", \"name\": \"list_agents\", \"parameters\": {\"additionalProperties\": false, \"properties\": {\"path_prefix\": {\"description\": \"Task-path prefix filter without a trailing slash. Omit to list all live agents.\", \"type\": \"string\"}}, \"type\": \"object\"}, \"strict\": false, \"type\": \"function\"}, {\"description\": \"Send a message to an existing agent. The message will be delivered promptly. Does not trigger a new turn.\", \"name\": \"send_message\", \"parameters\": {\"additionalProperties\": false, \"properties\": {\"message\": {\"description\": \"Message text to queue on the target agent.\", \"encrypted\": true, \"type\": \"string\"}, \"target\": {\"description\": \"Relative or canonical task name to message (from spawn_agent).\", \"type\": \"string\"}}, \"required\": [\"target\", \"message\"], \"type\": \"object\"}, \"strict\": false, \"type\": \"function\"}, {\"description\": \"\\n        Available model overrides (optional; inherited parent model is preferred):\\n- `gpt-6-luna`: Fast and affordable model for easier tasks. Reasoning efforts: low, medium (default), high, xhigh, max.\\n- `gpt-5.6-terra`: Older balanced model for straightforward work. Reasoning efforts: low, medium (default), high, xhigh, max, ultra.\\n- `gpt-5.6-luna`: Older fast and efficient model. Reasoning efforts: low, medium (default), high, xhigh, max.\\n        Spawns an agent to work on the specified task. If your current task is `/root/task1` and you spawn_agent with task_name \\\"task_3\\\" the agent will have canonical task name `/root/task1/task_3`.\\nYou are then able to refer to this agent as `task_3` or `/root/task1/task_3` interchangeably. However an agent `/root/task2/task_3` would only be able to communicate with this agent via its canonical name `/root/task1/task_3`.\\nThe spawned agent will have the same tools as you and the ability to spawn its own subagents.\\n\\nIt will be able to send you and other running agents messages, and its final answer will be provided to you when it finishes.\\nThe new agent's canonical task name will be provided to it along with the message.\\n\\nNote that passing `fork_turns=\\\"none\\\"` will not pass any surrounding context to the spawned subagent, which may cause the agent to lack the context it needs to complete its task, whereas `fork_turns=\\\"all\\\"` will provide the subagent with all surrounding context.\", \"name\": \"spawn_agent\", \"parameters\": {\"additionalProperties\": false, \"properties\": {\"fork_turns\": {\"description\": \"Parent history to inherit. Defaults to `all`; use `none` to start without parent history. Only `all` and `none` are supported.\", \"type\": \"string\"}, \"message\": {\"description\": \"Initial plain-text task for the new agent.\", \"encrypted\": true, \"type\": \"string\"}, \"model\": {\"description\": \"Model override for the new agent. Omit unless an explicit override is needed.\", \"type\": \"string\"}, \"reasoning_effort\": {\"description\": \"Reasoning effort override for the new agent. Omit to inherit the parent effort.\", \"type\": \"string\"}, \"task_name\": {\"description\": \"Task name for the new agent. Use lowercase letters, digits, and underscores.\", \"type\": \"string\"}}, \"required\": [\"task_name\", \"message\"], \"type\": \"object\"}, \"strict\": false, \"type\": \"function\"}, {\"description\": \"Wait for a mailbox update from any live agent, including queued messages and final-status notifications. The wait also ends early when new user input is steered into the active turn. Does not return the content; returns either a summary of which agents have updates (if any), an interruption summary for steered input, or a timeout summary if no activity arrives before the deadline.\", \"name\": \"wait_agent\", \"parameters\": {\"additionalProperties\": false, \"properties\": {\"timeout_ms\": {\"description\": \"Timeout in milliseconds. Defaults to 30000, min 10000, max 3600000.\", \"type\": \"number\"}}, \"type\": \"object\"}, \"strict\": false, \"type\": \"function\"}], \"type\": \"namespace\"}], \"type\": \"additional_tools\"}",
+       "text": "{\"type\": \"additional_tools\", \"id\": \"at_01a17cb0-8737-73c3-a0b5-<hex:2>\", \"role\": \"developer\", \"tools\": [{\"type\": \"namespace\", \"name\": \"functions\", \"description\": \"\", \"tools\": [{\"type\": \"custom\", \"name\": \"exec\", \"description\": \"Run JavaScript code to orchestrate/compose tool calls\\n- Evaluates the provided JavaScript code in a fresh V8 isolate as an async module.\\n- All nested tools are available on the global `tools` object, for example `await tools.exec_command(...)`. Tool names are exposed as normalized JavaScript identifiers, for example `await tools.mcp__x(...)`.\\n- Nested tool methods take either a string or an object as their input argument.\\n- Nested tools return either an object or a string, based on the description.\\n- Runs raw JavaScript -- no Node, no file system, no network access, no console.\\n- Accepts raw JavaScript source text, not JSON, quoted strings, or markdown code fences.\\n- You may optionally start the tool input with a first-line pragma like `// @exec: {\\\"yield_time_ms\\\": 10000, \\\"max_output_tokens\\\": 1000}`.\\n- `yield_time_ms` asks `exec` to yield early if the script is still running. Defaults to 30000 ms.\\n- `max_output_tokens` sets the token budget for direct `exec` results. Defaults to 10000 t\\n[… 23008 characters trimmed …]\\nthe given UTC offsets.\\n  time?: Array<{\\n  // UTC offset formatted like \\\"+03:00\\\".\\n  utc_offset: string;\\n}>;\\n  // Look up weather forecasts.\\n  weather?: Array<{\\n  // Number of days to return. Defaults to 7.\\n  duration?: number;\\n  // Location in \\\"Country, Area, City\\\" format.\\n  location: string;\\n  // Start date in YYYY-MM-DD format. Defaults to today.\\n  start?: string;\\n}>;\\n}): Promise<unknown>; };\\n```\", \"format\": {\"type\": \"grammar\", \"syntax\": \"lark\", \"definition\": \"\\nstart: pragma_source | plain_source\\npragma_source: PRAGMA_LINE NEWLINE SOURCE\\nplain_source: SOURCE\\n\\nPRAGMA_LINE: /[ \\\\t]*\\\\/\\\\/ @exec:[^\\\\r\\\\n]*/\\nNEWLINE: /\\\\r?\\\\n/\\nSOURCE: /[\\\\s\\\\S]+/\\n\"}}, {\"type\": \"function\", \"name\": \"wait\", \"description\": \"Waits on a yielded `exec` cell and returns new output or completion.\\n- Use `wait` only after `exec` returns `Script running with cell ID ...`.\\n- `cell_id` identifies the running `exec` cell to resume.\\n- `yield_time_ms` controls how long to wait for more output before yielding again. Defaults to 10000 ms.\\n- `max_tokens` limits how much new output this wait call returns. Defaults to 10000 tokens.\\n- `terminate: true` stops the running cell; false or omitted waits for output.\\n- `wait` returns only the new output since the last yield, or the final completion or termination result for that cell.\\n- If the cell is still running, `wait` may yield again with the same `cell_id`.\\n- If the cell has already finished, `wait` returns the completed result and closes the cell.\", \"strict\": false, \"parameters\": {\"type\": \"object\", \"properties\": {\"cell_id\": {\"type\": \"string\", \"description\": \"Identifier of the running exec cell.\"}, \"max_tokens\": {\"type\": \"number\", \"description\": \"Output token budget for this wait call. Defaults to 10000 tokens.\"}, \"terminate\": {\"type\": \"boolean\", \"description\": \"True stops the running exec cell; false or omitted waits for output.\"}, \"yield_time_ms\": {\"type\": \"number\", \"description\": \"Wait before yielding more output. Defaults to 10000 ms.\"}}, \"required\": [\"cell_id\"], \"additionalProperties\": false}}, {\"type\": \"function\", \"name\": \"request_user_input\", \"description\": \"Request user input for one to three short questions and wait for the response. This tool is only available in Plan mode.\", \"strict\": false, \"parameters\": {\"type\": \"object\", \"properties\": {\"questions\": {\"type\": \"array\", \"description\": \"Questions to show the user. Prefer 1 and do not exceed 3\", \"items\": {\"type\": \"object\", \"properties\": {\"header\": {\"type\": \"string\", \"description\": \"Short header label shown in the UI (12 or fewer chars).\"}, \"id\": {\"type\": \"string\", \"description\": \"Stable identifier for mapping answers (snake_case).\"}, \"options\": {\"type\": \"array\", \"description\": \"Provide 2-3 mutually exclusive choices. Put the recommended option first and suffix its label with \\\"(Recommended)\\\". Do not include an \\\"Other\\\" option in this list; the client will add a free-form \\\"Other\\\" option automatically.\", \"items\": {\"type\": \"object\", \"properties\": {\"description\": {\"type\": \"string\", \"description\": \"One short sentence explaining impact/tradeoff if selected.\"}, \"label\": {\"type\": \"string\", \"description\": \"User-facing label (1-5 words).\"}}, \"required\": [\"label\", \"description\"], \"additionalProperties\": false}}, \"question\": {\"type\": \"string\", \"description\": \"Single-sentence prompt shown to the user.\"}}, \"required\": [\"id\", \"header\", \"question\", \"options\"], \"additionalProperties\": false}}}, \"required\": [\"questions\"], \"additionalProperties\": false}}, {\"type\": \"function\", \"name\": \"request_user_input_async\", \"description\": \"Ask the user one or more questions during ongoing work. Use this tool only to request missing information, preferences, constraints, clarification, or approval. The tool returns immediately without ending the turn or waiting for a reply; any reply arrives asynchronously as a new user message. Keep questions concise, self-contained, and easy to understand, using a level of detail appropriate to the user and task. The UI always allows a free-text answer, including when suggested options are provided. A preselected option is not submitted automatically.\", \"strict\": false, \"parameters\": {\"type\": \"object\", \"properties\": {\"questions\": {\"type\": \"array\", \"description\": \"One or more self-contained questions to present together, in display order.\", \"items\": {\"type\": \"object\", \"properties\": {\"options\": {\"type\": \"array\", \"description\": \"Suggested answers, in display order. Put the recommended answer first; the first option is preselected by default. The user can select one option or enter a free-text answer. Do not include an Other option or a free-text placeholder; the UI provides free-text input automatically. Omit options for a free-text-only question.\", \"items\": {\"type\": \"string\"}, \"minItems\": 1}, \"title\": {\"type\": \"string\", \"description\": \"The complete question shown to the user, including any context needed to answer it.\"}}, \"required\": [\"title\"], \"additionalProperties\": false}, \"minItems\": 1}}, \"required\": [\"questions\"], \"additionalProperties\": false}}]}, {\"type\": \"namespace\", \"name\": \"clock\", \"description\": \"Tools for reading and waiting on time.\", \"tools\": [{\"type\": \"function\", \"name\": \"sleep\", \"description\": \"Pause execution for a specified duration. The sleep ends early when new input arrives for the active turn. Returns the elapsed wall-clock time.\", \"strict\": false, \"parameters\": {\"type\": \"object\", \"properties\": {\"duration_ms\": {\"type\": \"number\", \"description\": \"How long to sleep in milliseconds. Must be between 1 and 43200000.\"}}, \"required\": [\"duration_ms\"], \"additionalProperties\": false}}]}, {\"type\": \"namespace\", \"name\": \"collaboration\", \"description\": \"Tools for spawning and managing sub-agents.\", \"tools\": [{\"type\": \"function\", \"name\": \"followup_task\", \"description\": \"Send a follow-up task to an existing non-root target agent and trigger a turn if it is idle. If the target is already running, deliver the task promptly at message boundaries while sampling, or after the pending tool call completes.\", \"strict\": false, \"parameters\": {\"type\": \"object\", \"properties\": {\"message\": {\"type\": \"string\", \"description\": \"Message text to send to the target agent.\", \"encrypted\": true}, \"target\": {\"type\": \"string\", \"description\": \"Agent id or canonical task name to send a follow-up task to (from spawn_agent).\"}}, \"required\": [\"target\", \"message\"], \"additionalProperties\": false}}, {\"type\": \"function\", \"name\": \"interrupt_agent\", \"description\": \"Interrupt an agent's current turn, if any, and return its previous status. The agent remains available for messages and follow-up tasks.\", \"strict\": false, \"parameters\": {\"type\": \"object\", \"properties\": {\"target\": {\"type\": \"string\", \"description\": \"Agent id or canonical task name to interrupt (from spawn_agent).\"}}, \"required\": [\"target\"], \"additionalProperties\": false}}, {\"type\": \"function\", \"name\": \"list_agents\", \"description\": \"List live agents in the current root thread tree. Optionally filter by task-path prefix.\", \"strict\": false, \"parameters\": {\"type\": \"object\", \"properties\": {\"path_prefix\": {\"type\": \"string\", \"description\": \"Task-path prefix filter without a trailing slash. Omit to list all live agents.\"}}, \"additionalProperties\": false}}, {\"type\": \"function\", \"name\": \"send_message\", \"description\": \"Send a message to an existing agent. The message will be delivered promptly. Does not trigger a new turn.\", \"strict\": false, \"parameters\": {\"type\": \"object\", \"properties\": {\"message\": {\"type\": \"string\", \"description\": \"Message text to queue on the target agent.\", \"encrypted\": true}, \"target\": {\"type\": \"string\", \"description\": \"Relative or canonical task name to message (from spawn_agent).\"}}, \"required\": [\"target\", \"message\"], \"additionalProperties\": false}}, {\"type\": \"function\", \"name\": \"spawn_agent\", \"description\": \"\\n        Available model overrides (optional; inherited parent model is preferred):\\n- `gpt-6-luna`: Fast and affordable model for easier tasks. Reasoning efforts: low, medium (default), high, xhigh, max.\\n- `gpt-5.6-terra`: Older balanced model for straightforward work. Reasoning efforts: low, medium (default), high, xhigh, max, ultra.\\n- `gpt-5.6-luna`: Older fast and efficient model. Reasoning efforts: low, medium (default), high, xhigh, max.\\n        Spawns an agent to work on the specified task. If your current task is `/root/task1` and you spawn_agent with task_name \\\"task_3\\\" the agent will have canonical task name `/root/task1/task_3`.\\nYou are then able to refer to this agent as `task_3` or `/root/task1/task_3` interchangeably. However an agent `/root/task2/task_3` would only be able to communicate with this agent via its canonical name `/root/task1/task_3`.\\nThe spawned agent will have the same tools as you and the ability to spawn its own subagents.\\n\\nIt will be able to send you and other running agents messages, and its final answer will be provided to you when it finishes.\\nThe new agent's canonical task name will be provided to it along with the message.\\n\\nNote that passing `fork_turns=\\\"none\\\"` will not pass any surrounding context to the spawned subagent, which may cause the agent to lack the context it needs to complete its task, whereas `fork_turns=\\\"all\\\"` will provide the subagent with all surrounding context.\", \"strict\": false, \"parameters\": {\"type\": \"object\", \"properties\": {\"fork_turns\": {\"type\": \"string\", \"description\": \"Parent history to inherit. Defaults to `all`; use `none` to start without parent history. Only `all` and `none` are supported.\"}, \"message\": {\"type\": \"string\", \"description\": \"Initial plain-text task for the new agent.\", \"encrypted\": true}, \"model\": {\"type\": \"string\", \"description\": \"Model override for the new agent. Omit unless an explicit override is needed.\"}, \"reasoning_effort\": {\"type\": \"string\", \"description\": \"Reasoning effort override for the new agent. Omit to inherit the parent effort.\"}, \"task_name\": {\"type\": \"string\", \"description\": \"Task name for the new agent. Use lowercase letters, digits, and underscores.\"}}, \"required\": [\"task_name\", \"message\"], \"additionalProperties\": false}}, {\"type\": \"function\", \"name\": \"wait_agent\", \"description\": \"Wait for a mailbox update from any live agent, including queued messages and final-status notifications. The wait also ends early when new user input is steered into the active turn. Does not return the content; returns either a summary of which agents have updates (if any), an interruption summary for steered input, or a timeout summary if no activity arrives before the deadline.\", \"strict\": false, \"parameters\": {\"type\": \"object\", \"properties\": {\"timeout_ms\": {\"type\": \"number\", \"description\": \"Timeout in milliseconds. Defaults to 30000, min 10000, max 3600000.\"}}, \"additionalProperties\": false}}]}]}",
        "clipped": 0
       },
       {
@@ -3670,8 +3670,8 @@
        "agent": "c2",
        "text": null,
        "payload": {
-        "harness": "claude",
         "kind": "turn",
+        "harness": "claude",
         "version": "<version>"
        },
        "properties": {
@@ -3687,8 +3687,8 @@
        "agent": "c2",
        "text": null,
        "payload": {
-        "by": "user",
-        "text": "Parser fixes"
+        "text": "Parser fixes",
+        "by": "user"
        },
        "properties": {},
        "parts": [],
@@ -3701,8 +3701,8 @@
        "agent": "c2",
        "text": null,
        "payload": {
-        "by": "user",
-        "text": ""
+        "text": "",
+        "by": "user"
        },
        "properties": {},
        "parts": [],
@@ -3744,13 +3744,13 @@
        "agent": "c2",
        "text": "/probe-greet Bob",
        "payload": {
+        "role": "user",
         "content": [
          {
-          "text": "<command-message>probe-greet</command-message>\n<command-name>/probe-greet</command-name>\n<command-args>Bob</command-args>\n",
-          "type": "text"
+          "type": "text",
+          "text": "<command-message>probe-greet</command-message>\n<command-name>/probe-greet</command-name>\n<command-args>Bob</command-args>\n"
          }
-        ],
-        "role": "user"
+        ]
        },
        "properties": {
         "kind": "user_command",
@@ -3772,13 +3772,13 @@
        "agent": "c2",
        "text": "Base directory for this skill: /private/tmp/claude-501/f7cl337275/w/.claude/skills/probe-greet\n\nReply with exactly: \"Ahoy, <the name in the arguments>!\" and nothing else.\n\n\nARGUMENTS: Bob",
        "payload": {
+        "role": "user",
         "content": [
          {
-          "text": "Base directory for this skill: /private/tmp/claude-501/f7cl337275/w/.claude/skills/probe-greet\n\nReply with exactly: \"Ahoy, <the name in the arguments>!\" and nothing else.\n\n\nARGUMENTS: Bob",
-          "type": "text"
+          "type": "text",
+          "text": "Base directory for this skill: /private/tmp/claude-501/f7cl337275/w/.claude/skills/probe-greet\n\nReply with exactly: \"Ahoy, <the name in the arguments>!\" and nothing else.\n\n\nARGUMENTS: Bob"
          }
-        ],
-        "role": "user"
+        ]
        },
        "properties": {
         "kind": "skill"
@@ -3807,13 +3807,13 @@
        "agent": "c2",
        "text": "Ahoy, Bob!",
        "payload": {
+        "role": "assistant",
         "content": [
          {
-          "text": "Ahoy, Bob!",
-          "type": "text"
+          "type": "text",
+          "text": "Ahoy, Bob!"
          }
-        ],
-        "role": "assistant"
+        ]
        },
        "properties": {
         "kind": "agent"
@@ -3834,8 +3834,8 @@
        "agent": "c2",
        "text": null,
        "payload": {
-        "harness": "claude",
         "kind": "turn",
+        "harness": "claude",
         "version": "<version>"
        },
        "properties": {
@@ -3851,8 +3851,8 @@
        "agent": "c2",
        "text": null,
        "payload": {
-        "by": "user",
-        "text": "Parser fixes"
+        "text": "Parser fixes",
+        "by": "user"
        },
        "properties": {},
        "parts": [],
@@ -3865,8 +3865,8 @@
        "agent": "c2",
        "text": null,
        "payload": {
-        "by": "user",
-        "text": ""
+        "text": "",
+        "by": "user"
        },
        "properties": {},
        "parts": [],
@@ -4049,8 +4049,8 @@
          "agent": "c2",
          "text": null,
          "payload": {
-          "harness": "claude",
           "kind": "turn",
+          "harness": "claude",
           "version": "<version>"
          },
          "properties": {
@@ -4066,8 +4066,8 @@
          "agent": "c2",
          "text": null,
          "payload": {
-          "by": "user",
-          "text": "Parser fixes"
+          "text": "Parser fixes",
+          "by": "user"
          },
          "properties": {},
          "parts": [],
@@ -4080,8 +4080,8 @@
          "agent": "c2",
          "text": null,
          "payload": {
-          "by": "user",
-          "text": ""
+          "text": "",
+          "by": "user"
          },
          "properties": {},
          "parts": [],
@@ -4320,7 +4320,7 @@
        "type": "context",
        "tokens": "<tokens>",
        "at": "<time>",
-       "text": "{\"id\": \"at_01a17cb0-"
+       "text": "{\"type\": \"additional"
       },
       {
        "row_id": 3,
@@ -4425,7 +4425,7 @@
         {
          "kind": "note",
          "name": "context",
-         "text": "{\"id\": \"at_01a17cb0-8737-73c3-a0b5-<hex:2>\", \"role\": \"developer\", \"tools\": [{\"description\": \"\", \"name\": \"functions\", \"tools\": [{\"description\": \"Run JavaScript code to orchestrate/compose tool calls\\n- Evaluates the provided JavaScript code in a fresh V8 isolate as an async module.\\n- All nested tools are available on the global `tools` object, for example `await tools.exec_command(...)`. Tool names are exposed as normalized JavaScript identifiers, for example `await tools.mcp__x(...)`.\\n- Nested tool methods take either a string or an object as their input argument.\\n- Nested tools return either an object or a string, based on the description.\\n- Runs raw JavaScript -- no Node, no file system, no network access, no console.\\n- Accepts raw JavaScript source text, not JSON, quoted strings, or markdown code fences.\\n- You may optionally start the tool input with a first-line pragma like `// @exec: {\\\"yield_time_ms\\\": 10000, \\\"max_output_tokens\\\": 1000}`.\\n- `yield_time_ms` asks `exec` to yield early if the script is still running. Defaults to 30000 ms.\\n- `max_output_tokens` sets the token budget for direct `exec` results. Defaults to 10000 t\\n[… 23008 characters trimmed …]\\nthe given UTC offsets.\\n  time?: Array<{\\n  // UTC offset formatted like \\\"+03:00\\\".\\n  utc_offset: string;\\n}>;\\n  // Look up weather forecasts.\\n  weather?: Array<{\\n  // Number of days to return. Defaults to 7.\\n  duration?: number;\\n  // Location in \\\"Country, Area, City\\\" format.\\n  location: string;\\n  // Start date in YYYY-MM-DD format. Defaults to today.\\n  start?: string;\\n}>;\\n}): Promise<unknown>; };\\n```\", \"format\": {\"definition\": \"\\nstart: pragma_source | plain_source\\npragma_source: PRAGMA_LINE NEWLINE SOURCE\\nplain_source: SOURCE\\n\\nPRAGMA_LINE: /[ \\\\t]*\\\\/\\\\/ @exec:[^\\\\r\\\\n]*/\\nNEWLINE: /\\\\r?\\\\n/\\nSOURCE: /[\\\\s\\\\S]+/\\n\", \"syntax\": \"lark\", \"type\": \"grammar\"}, \"name\": \"exec\", \"type\": \"custom\"}, {\"description\": \"Waits on a yielded `exec` cell and returns new output or completion.\\n- Use `wait` only after `exec` returns `Script running with cell ID ...`.\\n- `cell_id` identifies the running `exec` cell to resume.\\n- `yield_time_ms` controls how long to wait for more output before yielding again. Defaults to 10000 ms.\\n- `max_tokens` limits how much new output this wait call returns. Defaults to 10000 tokens.\\n- `terminate: true` stops the running cell; false or omitted waits for output.\\n- `wait` returns only the new output since the last yield, or the final completion or termination result for that cell.\\n- If the cell is still running, `wait` may yield again with the same `cell_id`.\\n- If the cell has already finished, `wait` returns the completed result and closes the cell.\", \"name\": \"wait\", \"parameters\": {\"additionalProperties\": false, \"properties\": {\"cell_id\": {\"description\": \"Identifier of the running exec cell.\", \"type\": \"string\"}, \"max_tokens\": {\"description\": \"Output token budget for this wait call. Defaults to 10000 tokens.\", \"type\": \"number\"}, \"terminate\": {\"description\": \"True stops the running exec cell; false or omitted waits for output.\", \"type\": \"boolean\"}, \"yield_time_ms\": {\"description\": \"Wait before yielding more output. Defaults to 10000 ms.\", \"type\": \"number\"}}, \"required\": [\"cell_id\"], \"type\": \"object\"}, \"strict\": false, \"type\": \"function\"}, {\"description\": \"Request user input for one to three short questions and wait for the response. This tool is only available in Plan mode.\", \"name\": \"request_user_input\", \"parameters\": {\"additionalProperties\": false, \"properties\": {\"questions\": {\"description\": \"Questions to show the user. Prefer 1 and do not exceed 3\", \"items\": {\"additionalProperties\": false, \"properties\": {\"header\": {\"description\": \"Short header label shown in the UI (12 or fewer chars).\", \"type\": \"string\"}, \"id\": {\"description\": \"Stable identifier for mapping answers (snake_case).\", \"type\": \"string\"}, \"options\": {\"description\": \"Provide 2-3 mutually exclusive choices. Put the recommended option first and suffix its label with \\\"(Recommended)\\\". Do not include an \\\"Other\\\" option in this list; the client will add a free-form \\\"Other\\\" option automatically.\", \"items\": {\"additionalProperties\": false, \"properties\": {\"description\": {\"description\": \"One short sentence explaining impact/tradeoff if selected.\", \"type\": \"string\"}, \"label\": {\"description\": \"User-facing label (1-5 words).\", \"type\": \"string\"}}, \"required\": [\"label\", \"description\"], \"type\": \"object\"}, \"type\": \"array\"}, \"question\": {\"description\": \"Single-sentence prompt shown to the user.\", \"type\": \"string\"}}, \"required\": [\"id\", \"header\", \"question\", \"options\"], \"type\": \"object\"}, \"type\": \"array\"}}, \"required\": [\"questions\"], \"type\": \"object\"}, \"strict\": false, \"type\": \"function\"}, {\"description\": \"Ask the user one or more questions during ongoing work. Use this tool only to request missing information, preferences, constraints, clarification, or approval. The tool returns immediately without ending the turn or waiting for a reply; any reply arrives asynchronously as a new user message. Keep questions concise, self-contained, and easy to understand, using a level of detail appropriate to the user and task. The UI always allows a free-text answer, including when suggested options are provided. A preselected option is not submitted automatically.\", \"name\": \"request_user_input_async\", \"parameters\": {\"additionalProperties\": false, \"properties\": {\"questions\": {\"description\": \"One or more self-contained questions to present together, in display order.\", \"items\": {\"additionalProperties\": false, \"properties\": {\"options\": {\"description\": \"Suggested answers, in display order. Put the recommended answer first; the first option is preselected by default. The user can select one option or enter a free-text answer. Do not include an Other option or a free-text placeholder; the UI provides free-text input automatically. Omit options for a free-text-only question.\", \"items\": {\"type\": \"string\"}, \"minItems\": 1, \"type\": \"array\"}, \"title\": {\"description\": \"The complete question shown to the user, including any context needed to answer it.\", \"type\": \"string\"}}, \"required\": [\"title\"], \"type\": \"object\"}, \"minItems\": 1, \"type\": \"array\"}}, \"required\": [\"questions\"], \"type\": \"object\"}, \"strict\": false, \"type\": \"function\"}], \"type\": \"namespace\"}, {\"description\": \"Tools for reading and waiting on time.\", \"name\": \"clock\", \"tools\": [{\"description\": \"Pause execution for a specified duration. The sleep ends early when new input arrives for the active turn. Returns the elapsed wall-clock time.\", \"name\": \"sleep\", \"parameters\": {\"additionalProperties\": false, \"properties\": {\"duration_ms\": {\"description\": \"How long to sleep in milliseconds. Must be between 1 and 43200000.\", \"type\": \"number\"}}, \"required\": [\"duration_ms\"], \"type\": \"object\"}, \"strict\": false, \"type\": \"function\"}], \"type\": \"namespace\"}, {\"description\": \"Tools for spawning and managing sub-agents.\", \"name\": \"collaboration\", \"tools\": [{\"description\": \"Send a follow-up task to an existing non-root target agent and trigger a turn if it is idle. If the target is already running, deliver the task promptly at message boundaries while sampling, or after the pending tool call completes.\", \"name\": \"followup_task\", \"parameters\": {\"additionalProperties\": false, \"properties\": {\"message\": {\"description\": \"Message text to send to the target agent.\", \"encrypted\": true, \"type\": \"string\"}, \"target\": {\"description\": \"Agent id or canonical task name to send a follow-up task to (from spawn_agent).\", \"type\": \"string\"}}, \"required\": [\"target\", \"message\"], \"type\": \"object\"}, \"strict\": false, \"type\": \"function\"}, {\"description\": \"Interrupt an agent's current turn, if any, and return its previous status. The agent remains available for messages and follow-up tasks.\", \"name\": \"interrupt_agent\", \"parameters\": {\"additionalProperties\": false, \"properties\": {\"target\": {\"description\": \"Agent id or canonical task name to interrupt (from spawn_agent).\", \"type\": \"string\"}}, \"required\": [\"target\"], \"type\": \"object\"}, \"strict\": false, \"type\": \"function\"}, {\"description\": \"List live agents in the current root thread tree. Optionally filter by task-path prefix.\", \"name\": \"list_agents\", \"parameters\": {\"additionalProperties\": false, \"properties\": {\"path_prefix\": {\"description\": \"Task-path prefix filter without a trailing slash. Omit to list all live agents.\", \"type\": \"string\"}}, \"type\": \"object\"}, \"strict\": false, \"type\": \"function\"}, {\"description\": \"Send a message to an existing agent. The message will be delivered promptly. Does not trigger a new turn.\", \"name\": \"send_message\", \"parameters\": {\"additionalProperties\": false, \"properties\": {\"message\": {\"description\": \"Message text to queue on the target agent.\", \"encrypted\": true, \"type\": \"string\"}, \"target\": {\"description\": \"Relative or canonical task name to message (from spawn_agent).\", \"type\": \"string\"}}, \"required\": [\"target\", \"message\"], \"type\": \"object\"}, \"strict\": false, \"type\": \"function\"}, {\"description\": \"\\n        Available model overrides (optional; inherited parent model is preferred):\\n- `gpt-6-luna`: Fast and affordable model for easier tasks. Reasoning efforts: low, medium (default), high, xhigh, max.\\n- `gpt-5.6-terra`: Older balanced model for straightforward work. Reasoning efforts: low, medium (default), high, xhigh, max, ultra.\\n- `gpt-5.6-luna`: Older fast and efficient model. Reasoning efforts: low, medium (default), high, xhigh, max.\\n        Spawns an agent to work on the specified task. If your current task is `/root/task1` and you spawn_agent with task_name \\\"task_3\\\" the agent will have canonical task name `/root/task1/task_3`.\\nYou are then able to refer to this agent as `task_3` or `/root/task1/task_3` interchangeably. However an agent `/root/task2/task_3` would only be able to communicate with this agent via its canonical name `/root/task1/task_3`.\\nThe spawned agent will have the same tools as you and the ability to spawn its own subagents.\\n\\nIt will be able to send you and other running agents messages, and its final answer will be provided to you when it finishes.\\nThe new agent's canonical task name will be provided to it along with the message.\\n\\nNote that passing `fork_turns=\\\"none\\\"` will not pass any surrounding context to the spawned subagent, which may cause the agent to lack the context it needs to complete its task, whereas `fork_turns=\\\"all\\\"` will provide the subagent with all surrounding context.\", \"name\": \"spawn_agent\", \"parameters\": {\"additionalProperties\": false, \"properties\": {\"fork_turns\": {\"description\": \"Parent history to inherit. Defaults to `all`; use `none` to start without parent history. Only `all` and `none` are supported.\", \"type\": \"string\"}, \"message\": {\"description\": \"Initial plain-text task for the new agent.\", \"encrypted\": true, \"type\": \"string\"}, \"model\": {\"description\": \"Model override for the new agent. Omit unless an explicit override is needed.\", \"type\": \"string\"}, \"reasoning_effort\": {\"description\": \"Reasoning effort override for the new agent. Omit to inherit the parent effort.\", \"type\": \"string\"}, \"task_name\": {\"description\": \"Task name for the new agent. Use lowercase letters, digits, and underscores.\", \"type\": \"string\"}}, \"required\": [\"task_name\", \"message\"], \"type\": \"object\"}, \"strict\": false, \"type\": \"function\"}, {\"description\": \"Wait for a mailbox update from any live agent, including queued messages and final-status notifications. The wait also ends early when new user input is steered into the active turn. Does not return the content; returns either a summary of which agents have updates (if any), an interruption summary for steered input, or a timeout summary if no activity arrives before the deadline.\", \"name\": \"wait_agent\", \"parameters\": {\"additionalProperties\": false, \"properties\": {\"timeout_ms\": {\"description\": \"Timeout in milliseconds. Defaults to 30000, min 10000, max 3600000.\", \"type\": \"number\"}}, \"type\": \"object\"}, \"strict\": false, \"type\": \"function\"}], \"type\": \"namespace\"}], \"type\": \"additional_tools\"}"
+         "text": "{\"type\": \"additional_tools\", \"id\": \"at_01a17cb0-8737-73c3-a0b5-<hex:2>\", \"role\": \"developer\", \"tools\": [{\"type\": \"namespace\", \"name\": \"functions\", \"description\": \"\", \"tools\": [{\"type\": \"custom\", \"name\": \"exec\", \"description\": \"Run JavaScript code to orchestrate/compose tool calls\\n- Evaluates the provided JavaScript code in a fresh V8 isolate as an async module.\\n- All nested tools are available on the global `tools` object, for example `await tools.exec_command(...)`. Tool names are exposed as normalized JavaScript identifiers, for example `await tools.mcp__x(...)`.\\n- Nested tool methods take either a string or an object as their input argument.\\n- Nested tools return either an object or a string, based on the description.\\n- Runs raw JavaScript -- no Node, no file system, no network access, no console.\\n- Accepts raw JavaScript source text, not JSON, quoted strings, or markdown code fences.\\n- You may optionally start the tool input with a first-line pragma like `// @exec: {\\\"yield_time_ms\\\": 10000, \\\"max_output_tokens\\\": 1000}`.\\n- `yield_time_ms` asks `exec` to yield early if the script is still running. Defaults to 30000 ms.\\n- `max_output_tokens` sets the token budget for direct `exec` results. Defaults to 10000 t\\n[… 23008 characters trimmed …]\\nthe given UTC offsets.\\n  time?: Array<{\\n  // UTC offset formatted like \\\"+03:00\\\".\\n  utc_offset: string;\\n}>;\\n  // Look up weather forecasts.\\n  weather?: Array<{\\n  // Number of days to return. Defaults to 7.\\n  duration?: number;\\n  // Location in \\\"Country, Area, City\\\" format.\\n  location: string;\\n  // Start date in YYYY-MM-DD format. Defaults to today.\\n  start?: string;\\n}>;\\n}): Promise<unknown>; };\\n```\", \"format\": {\"type\": \"grammar\", \"syntax\": \"lark\", \"definition\": \"\\nstart: pragma_source | plain_source\\npragma_source: PRAGMA_LINE NEWLINE SOURCE\\nplain_source: SOURCE\\n\\nPRAGMA_LINE: /[ \\\\t]*\\\\/\\\\/ @exec:[^\\\\r\\\\n]*/\\nNEWLINE: /\\\\r?\\\\n/\\nSOURCE: /[\\\\s\\\\S]+/\\n\"}}, {\"type\": \"function\", \"name\": \"wait\", \"description\": \"Waits on a yielded `exec` cell and returns new output or completion.\\n- Use `wait` only after `exec` returns `Script running with cell ID ...`.\\n- `cell_id` identifies the running `exec` cell to resume.\\n- `yield_time_ms` controls how long to wait for more output before yielding again. Defaults to 10000 ms.\\n- `max_tokens` limits how much new output this wait call returns. Defaults to 10000 tokens.\\n- `terminate: true` stops the running cell; false or omitted waits for output.\\n- `wait` returns only the new output since the last yield, or the final completion or termination result for that cell.\\n- If the cell is still running, `wait` may yield again with the same `cell_id`.\\n- If the cell has already finished, `wait` returns the completed result and closes the cell.\", \"strict\": false, \"parameters\": {\"type\": \"object\", \"properties\": {\"cell_id\": {\"type\": \"string\", \"description\": \"Identifier of the running exec cell.\"}, \"max_tokens\": {\"type\": \"number\", \"description\": \"Output token budget for this wait call. Defaults to 10000 tokens.\"}, \"terminate\": {\"type\": \"boolean\", \"description\": \"True stops the running exec cell; false or omitted waits for output.\"}, \"yield_time_ms\": {\"type\": \"number\", \"description\": \"Wait before yielding more output. Defaults to 10000 ms.\"}}, \"required\": [\"cell_id\"], \"additionalProperties\": false}}, {\"type\": \"function\", \"name\": \"request_user_input\", \"description\": \"Request user input for one to three short questions and wait for the response. This tool is only available in Plan mode.\", \"strict\": false, \"parameters\": {\"type\": \"object\", \"properties\": {\"questions\": {\"type\": \"array\", \"description\": \"Questions to show the user. Prefer 1 and do not exceed 3\", \"items\": {\"type\": \"object\", \"properties\": {\"header\": {\"type\": \"string\", \"description\": \"Short header label shown in the UI (12 or fewer chars).\"}, \"id\": {\"type\": \"string\", \"description\": \"Stable identifier for mapping answers (snake_case).\"}, \"options\": {\"type\": \"array\", \"description\": \"Provide 2-3 mutually exclusive choices. Put the recommended option first and suffix its label with \\\"(Recommended)\\\". Do not include an \\\"Other\\\" option in this list; the client will add a free-form \\\"Other\\\" option automatically.\", \"items\": {\"type\": \"object\", \"properties\": {\"description\": {\"type\": \"string\", \"description\": \"One short sentence explaining impact/tradeoff if selected.\"}, \"label\": {\"type\": \"string\", \"description\": \"User-facing label (1-5 words).\"}}, \"required\": [\"label\", \"description\"], \"additionalProperties\": false}}, \"question\": {\"type\": \"string\", \"description\": \"Single-sentence prompt shown to the user.\"}}, \"required\": [\"id\", \"header\", \"question\", \"options\"], \"additionalProperties\": false}}}, \"required\": [\"questions\"], \"additionalProperties\": false}}, {\"type\": \"function\", \"name\": \"request_user_input_async\", \"description\": \"Ask the user one or more questions during ongoing work. Use this tool only to request missing information, preferences, constraints, clarification, or approval. The tool returns immediately without ending the turn or waiting for a reply; any reply arrives asynchronously as a new user message. Keep questions concise, self-contained, and easy to understand, using a level of detail appropriate to the user and task. The UI always allows a free-text answer, including when suggested options are provided. A preselected option is not submitted automatically.\", \"strict\": false, \"parameters\": {\"type\": \"object\", \"properties\": {\"questions\": {\"type\": \"array\", \"description\": \"One or more self-contained questions to present together, in display order.\", \"items\": {\"type\": \"object\", \"properties\": {\"options\": {\"type\": \"array\", \"description\": \"Suggested answers, in display order. Put the recommended answer first; the first option is preselected by default. The user can select one option or enter a free-text answer. Do not include an Other option or a free-text placeholder; the UI provides free-text input automatically. Omit options for a free-text-only question.\", \"items\": {\"type\": \"string\"}, \"minItems\": 1}, \"title\": {\"type\": \"string\", \"description\": \"The complete question shown to the user, including any context needed to answer it.\"}}, \"required\": [\"title\"], \"additionalProperties\": false}, \"minItems\": 1}}, \"required\": [\"questions\"], \"additionalProperties\": false}}]}, {\"type\": \"namespace\", \"name\": \"clock\", \"description\": \"Tools for reading and waiting on time.\", \"tools\": [{\"type\": \"function\", \"name\": \"sleep\", \"description\": \"Pause execution for a specified duration. The sleep ends early when new input arrives for the active turn. Returns the elapsed wall-clock time.\", \"strict\": false, \"parameters\": {\"type\": \"object\", \"properties\": {\"duration_ms\": {\"type\": \"number\", \"description\": \"How long to sleep in milliseconds. Must be between 1 and 43200000.\"}}, \"required\": [\"duration_ms\"], \"additionalProperties\": false}}]}, {\"type\": \"namespace\", \"name\": \"collaboration\", \"description\": \"Tools for spawning and managing sub-agents.\", \"tools\": [{\"type\": \"function\", \"name\": \"followup_task\", \"description\": \"Send a follow-up task to an existing non-root target agent and trigger a turn if it is idle. If the target is already running, deliver the task promptly at message boundaries while sampling, or after the pending tool call completes.\", \"strict\": false, \"parameters\": {\"type\": \"object\", \"properties\": {\"message\": {\"type\": \"string\", \"description\": \"Message text to send to the target agent.\", \"encrypted\": true}, \"target\": {\"type\": \"string\", \"description\": \"Agent id or canonical task name to send a follow-up task to (from spawn_agent).\"}}, \"required\": [\"target\", \"message\"], \"additionalProperties\": false}}, {\"type\": \"function\", \"name\": \"interrupt_agent\", \"description\": \"Interrupt an agent's current turn, if any, and return its previous status. The agent remains available for messages and follow-up tasks.\", \"strict\": false, \"parameters\": {\"type\": \"object\", \"properties\": {\"target\": {\"type\": \"string\", \"description\": \"Agent id or canonical task name to interrupt (from spawn_agent).\"}}, \"required\": [\"target\"], \"additionalProperties\": false}}, {\"type\": \"function\", \"name\": \"list_agents\", \"description\": \"List live agents in the current root thread tree. Optionally filter by task-path prefix.\", \"strict\": false, \"parameters\": {\"type\": \"object\", \"properties\": {\"path_prefix\": {\"type\": \"string\", \"description\": \"Task-path prefix filter without a trailing slash. Omit to list all live agents.\"}}, \"additionalProperties\": false}}, {\"type\": \"function\", \"name\": \"send_message\", \"description\": \"Send a message to an existing agent. The message will be delivered promptly. Does not trigger a new turn.\", \"strict\": false, \"parameters\": {\"type\": \"object\", \"properties\": {\"message\": {\"type\": \"string\", \"description\": \"Message text to queue on the target agent.\", \"encrypted\": true}, \"target\": {\"type\": \"string\", \"description\": \"Relative or canonical task name to message (from spawn_agent).\"}}, \"required\": [\"target\", \"message\"], \"additionalProperties\": false}}, {\"type\": \"function\", \"name\": \"spawn_agent\", \"description\": \"\\n        Available model overrides (optional; inherited parent model is preferred):\\n- `gpt-6-luna`: Fast and affordable model for easier tasks. Reasoning efforts: low, medium (default), high, xhigh, max.\\n- `gpt-5.6-terra`: Older balanced model for straightforward work. Reasoning efforts: low, medium (default), high, xhigh, max, ultra.\\n- `gpt-5.6-luna`: Older fast and efficient model. Reasoning efforts: low, medium (default), high, xhigh, max.\\n        Spawns an agent to work on the specified task. If your current task is `/root/task1` and you spawn_agent with task_name \\\"task_3\\\" the agent will have canonical task name `/root/task1/task_3`.\\nYou are then able to refer to this agent as `task_3` or `/root/task1/task_3` interchangeably. However an agent `/root/task2/task_3` would only be able to communicate with this agent via its canonical name `/root/task1/task_3`.\\nThe spawned agent will have the same tools as you and the ability to spawn its own subagents.\\n\\nIt will be able to send you and other running agents messages, and its final answer will be provided to you when it finishes.\\nThe new agent's canonical task name will be provided to it along with the message.\\n\\nNote that passing `fork_turns=\\\"none\\\"` will not pass any surrounding context to the spawned subagent, which may cause the agent to lack the context it needs to complete its task, whereas `fork_turns=\\\"all\\\"` will provide the subagent with all surrounding context.\", \"strict\": false, \"parameters\": {\"type\": \"object\", \"properties\": {\"fork_turns\": {\"type\": \"string\", \"description\": \"Parent history to inherit. Defaults to `all`; use `none` to start without parent history. Only `all` and `none` are supported.\"}, \"message\": {\"type\": \"string\", \"description\": \"Initial plain-text task for the new agent.\", \"encrypted\": true}, \"model\": {\"type\": \"string\", \"description\": \"Model override for the new agent. Omit unless an explicit override is needed.\"}, \"reasoning_effort\": {\"type\": \"string\", \"description\": \"Reasoning effort override for the new agent. Omit to inherit the parent effort.\"}, \"task_name\": {\"type\": \"string\", \"description\": \"Task name for the new agent. Use lowercase letters, digits, and underscores.\"}}, \"required\": [\"task_name\", \"message\"], \"additionalProperties\": false}}, {\"type\": \"function\", \"name\": \"wait_agent\", \"description\": \"Wait for a mailbox update from any live agent, including queued messages and final-status notifications. The wait also ends early when new user input is steered into the active turn. Does not return the content; returns either a summary of which agents have updates (if any), an interruption summary for steered input, or a timeout summary if no activity arrives before the deadline.\", \"strict\": false, \"parameters\": {\"type\": \"object\", \"properties\": {\"timeout_ms\": {\"type\": \"number\", \"description\": \"Timeout in milliseconds. Defaults to 30000, min 10000, max 3600000.\"}}, \"additionalProperties\": false}}]}]}"
         }
        ]
       },
@@ -4487,98 +4487,103 @@
        "tokens": "<tokens>",
        "text": null,
        "payload": {
+        "type": "additional_tools",
         "id": "at_01a17cb0-8737-73c3-a0b5-<hex:2>",
         "role": "developer",
         "tools": [
          {
-          "description": "",
+          "type": "namespace",
           "name": "functions",
+          "description": "",
           "tools": [
            {
+            "type": "custom",
+            "name": "exec",
             "description": "Run JavaScript code to orchestrate/compose tool calls\n- Evaluates the provided JavaScript code in a fresh V8 isolate as an async module.\n- All nested tools are available on the global `tools` object, for example `await tools.exec_command(...)`. Tool names are exposed as normalized JavaScript identifiers, for example `await tools.mcp__x(...)`.\n- Nested tool methods take either a string or an object as their input argument.\n- Nested tools return either an object or a string, based on the description.\n- Runs raw JavaScript -- no Node, no file system, no network access, no console.\n- Accepts raw JavaScript source text, not JSON, quoted strings, or markdown code fences.\n- You may optionally start the tool input with a first-line pragma like `// @exec: {\"yield_time_ms\": 10000, \"max_output_tokens\": 1000}`.\n- `yield_time_ms` asks `exec` to yield early if the script is still running. Defaults to 30000 ms.\n- `max_output_tokens` sets the token budget for direct `exec` results. Defaults to 10000 t\n[… 23008 characters trimmed …]\nthe given UTC offsets.\n  time?: Array<{\n  // UTC offset formatted like \"+03:00\".\n  utc_offset: string;\n}>;\n  // Look up weather forecasts.\n  weather?: Array<{\n  // Number of days to return. Defaults to 7.\n  duration?: number;\n  // Location in \"Country, Area, City\" format.\n  location: string;\n  // Start date in YYYY-MM-DD format. Defaults to today.\n  start?: string;\n}>;\n}): Promise<unknown>; };\n```",
             "format": {
-             "definition": "\nstart: pragma_source | plain_source\npragma_source: PRAGMA_LINE NEWLINE SOURCE\nplain_source: SOURCE\n\nPRAGMA_LINE: /[ \\t]*\\/\\/ @exec:[^\\r\\n]*/\nNEWLINE: /\\r?\\n/\nSOURCE: /[\\s\\S]+/\n",
+             "type": "grammar",
              "syntax": "lark",
-             "type": "grammar"
-            },
-            "name": "exec",
-            "type": "custom"
+             "definition": "\nstart: pragma_source | plain_source\npragma_source: PRAGMA_LINE NEWLINE SOURCE\nplain_source: SOURCE\n\nPRAGMA_LINE: /[ \\t]*\\/\\/ @exec:[^\\r\\n]*/\nNEWLINE: /\\r?\\n/\nSOURCE: /[\\s\\S]+/\n"
+            }
            },
            {
-            "description": "Waits on a yielded `exec` cell and returns new output or completion.\n- Use `wait` only after `exec` returns `Script running with cell ID ...`.\n- `cell_id` identifies the running `exec` cell to resume.\n- `yield_time_ms` controls how long to wait for more output before yielding again. Defaults to 10000 ms.\n- `max_tokens` limits how much new output this wait call returns. Defaults to 10000 tokens.\n- `terminate: true` stops the running cell; false or omitted waits for output.\n- `wait` returns only the new output since the last yield, or the final completion or termination result for that cell.\n- If the cell is still running, `wait` may yield again with the same `cell_id`.\n- If the cell has already finished, `wait` returns the completed result and closes the cell.",
+            "type": "function",
             "name": "wait",
+            "description": "Waits on a yielded `exec` cell and returns new output or completion.\n- Use `wait` only after `exec` returns `Script running with cell ID ...`.\n- `cell_id` identifies the running `exec` cell to resume.\n- `yield_time_ms` controls how long to wait for more output before yielding again. Defaults to 10000 ms.\n- `max_tokens` limits how much new output this wait call returns. Defaults to 10000 tokens.\n- `terminate: true` stops the running cell; false or omitted waits for output.\n- `wait` returns only the new output since the last yield, or the final completion or termination result for that cell.\n- If the cell is still running, `wait` may yield again with the same `cell_id`.\n- If the cell has already finished, `wait` returns the completed result and closes the cell.",
+            "strict": false,
             "parameters": {
-             "additionalProperties": false,
+             "type": "object",
              "properties": {
               "cell_id": {
-               "description": "Identifier of the running exec cell.",
-               "type": "string"
+               "type": "string",
+               "description": "Identifier of the running exec cell."
               },
               "max_tokens": {
-               "description": "Output token budget for this wait call. Defaults to 10000 tokens.",
-               "type": "number"
+               "type": "number",
+               "description": "Output token budget for this wait call. Defaults to 10000 tokens."
               },
               "terminate": {
-               "description": "True stops the running exec cell; false or omitted waits for output.",
-               "type": "boolean"
+               "type": "boolean",
+               "description": "True stops the running exec cell; false or omitted waits for output."
               },
               "yield_time_ms": {
-               "description": "Wait before yielding more output. Defaults to 10000 ms.",
-               "type": "number"
+               "type": "number",
+               "description": "Wait before yielding more output. Defaults to 10000 ms."
               }
              },
              "required": [
               "cell_id"
              ],
-             "type": "object"
-            },
-            "strict": false,
-            "type": "function"
+             "additionalProperties": false
+            }
            },
            {
-            "description": "Request user input for one to three short questions and wait for the response. This tool is only available in Plan mode.",
+            "type": "function",
             "name": "request_user_input",
+            "description": "Request user input for one to three short questions and wait for the response. This tool is only available in Plan mode.",
+            "strict": false,
             "parameters": {
-             "additionalProperties": false,
+             "type": "object",
              "properties": {
               "questions": {
+               "type": "array",
                "description": "Questions to show the user. Prefer 1 and do not exceed 3",
                "items": {
-                "additionalProperties": false,
+                "type": "object",
                 "properties": {
                  "header": {
-                  "description": "Short header label shown in the UI (12 or fewer chars).",
-                  "type": "string"
+                  "type": "string",
+                  "description": "Short header label shown in the UI (12 or fewer chars)."
                  },
                  "id": {
-                  "description": "Stable identifier for mapping answers (snake_case).",
-                  "type": "string"
+                  "type": "string",
+                  "description": "Stable identifier for mapping answers (snake_case)."
                  },
                  "options": {
+                  "type": "array",
                   "description": "Provide 2-3 mutually exclusive choices. Put the recommended option first and suffix its label with \"(Recommended)\". Do not include an \"Other\" option in this list; the client will add a free-form \"Other\" option automatically.",
                   "items": {
-                   "additionalProperties": false,
+                   "type": "object",
                    "properties": {
                     "description": {
-                     "description": "One short sentence explaining impact/tradeoff if selected.",
-                     "type": "string"
+                     "type": "string",
+                     "description": "One short sentence explaining impact/tradeoff if selected."
                     },
                     "label": {
-                     "description": "User-facing label (1-5 words).",
-                     "type": "string"
+                     "type": "string",
+                     "description": "User-facing label (1-5 words)."
                     }
                    },
                    "required": [
                     "label",
                     "description"
                    ],
-                   "type": "object"
-                  },
-                  "type": "array"
+                   "additionalProperties": false
+                  }
                  },
                  "question": {
-                  "description": "Single-sentence prompt shown to the user.",
-                  "type": "string"
+                  "type": "string",
+                  "description": "Single-sentence prompt shown to the user."
                  }
                 },
                 "required": [
@@ -4587,236 +4592,231 @@
                  "question",
                  "options"
                 ],
-                "type": "object"
-               },
-               "type": "array"
+                "additionalProperties": false
+               }
               }
              },
              "required": [
               "questions"
              ],
-             "type": "object"
-            },
-            "strict": false,
-            "type": "function"
+             "additionalProperties": false
+            }
            },
            {
-            "description": "Ask the user one or more questions during ongoing work. Use this tool only to request missing information, preferences, constraints, clarification, or approval. The tool returns immediately without ending the turn or waiting for a reply; any reply arrives asynchronously as a new user message. Keep questions concise, self-contained, and easy to understand, using a level of detail appropriate to the user and task. The UI always allows a free-text answer, including when suggested options are provided. A preselected option is not submitted automatically.",
+            "type": "function",
             "name": "request_user_input_async",
+            "description": "Ask the user one or more questions during ongoing work. Use this tool only to request missing information, preferences, constraints, clarification, or approval. The tool returns immediately without ending the turn or waiting for a reply; any reply arrives asynchronously as a new user message. Keep questions concise, self-contained, and easy to understand, using a level of detail appropriate to the user and task. The UI always allows a free-text answer, including when suggested options are provided. A preselected option is not submitted automatically.",
+            "strict": false,
             "parameters": {
-             "additionalProperties": false,
+             "type": "object",
              "properties": {
               "questions": {
+               "type": "array",
                "description": "One or more self-contained questions to present together, in display order.",
                "items": {
-                "additionalProperties": false,
+                "type": "object",
                 "properties": {
                  "options": {
+                  "type": "array",
                   "description": "Suggested answers, in display order. Put the recommended answer first; the first option is preselected by default. The user can select one option or enter a free-text answer. Do not include an Other option or a free-text placeholder; the UI provides free-text input automatically. Omit options for a free-text-only question.",
                   "items": {
                    "type": "string"
                   },
-                  "minItems": 1,
-                  "type": "array"
+                  "minItems": 1
                  },
                  "title": {
-                  "description": "The complete question shown to the user, including any context needed to answer it.",
-                  "type": "string"
+                  "type": "string",
+                  "description": "The complete question shown to the user, including any context needed to answer it."
                  }
                 },
                 "required": [
                  "title"
                 ],
-                "type": "object"
+                "additionalProperties": false
                },
-               "minItems": 1,
-               "type": "array"
+               "minItems": 1
               }
              },
              "required": [
               "questions"
              ],
-             "type": "object"
-            },
-            "strict": false,
-            "type": "function"
+             "additionalProperties": false
+            }
            }
-          ],
-          "type": "namespace"
+          ]
          },
          {
-          "description": "Tools for reading and waiting on time.",
+          "type": "namespace",
           "name": "clock",
+          "description": "Tools for reading and waiting on time.",
           "tools": [
            {
-            "description": "Pause execution for a specified duration. The sleep ends early when new input arrives for the active turn. Returns the elapsed wall-clock time.",
+            "type": "function",
             "name": "sleep",
+            "description": "Pause execution for a specified duration. The sleep ends early when new input arrives for the active turn. Returns the elapsed wall-clock time.",
+            "strict": false,
             "parameters": {
-             "additionalProperties": false,
+             "type": "object",
              "properties": {
               "duration_ms": {
-               "description": "How long to sleep in milliseconds. Must be between 1 and 43200000.",
-               "type": "number"
+               "type": "number",
+               "description": "How long to sleep in milliseconds. Must be between 1 and 43200000."
               }
              },
              "required": [
               "duration_ms"
              ],
-             "type": "object"
-            },
-            "strict": false,
-            "type": "function"
+             "additionalProperties": false
+            }
            }
-          ],
-          "type": "namespace"
+          ]
          },
          {
-          "description": "Tools for spawning and managing sub-agents.",
+          "type": "namespace",
           "name": "collaboration",
+          "description": "Tools for spawning and managing sub-agents.",
           "tools": [
            {
-            "description": "Send a follow-up task to an existing non-root target agent and trigger a turn if it is idle. If the target is already running, deliver the task promptly at message boundaries while sampling, or after the pending tool call completes.",
+            "type": "function",
             "name": "followup_task",
+            "description": "Send a follow-up task to an existing non-root target agent and trigger a turn if it is idle. If the target is already running, deliver the task promptly at message boundaries while sampling, or after the pending tool call completes.",
+            "strict": false,
             "parameters": {
-             "additionalProperties": false,
+             "type": "object",
              "properties": {
               "message": {
+               "type": "string",
                "description": "Message text to send to the target agent.",
-               "encrypted": true,
-               "type": "string"
+               "encrypted": true
               },
               "target": {
-               "description": "Agent id or canonical task name to send a follow-up task to (from spawn_agent).",
-               "type": "string"
+               "type": "string",
+               "description": "Agent id or canonical task name to send a follow-up task to (from spawn_agent)."
               }
              },
              "required": [
               "target",
               "message"
              ],
-             "type": "object"
-            },
-            "strict": false,
-            "type": "function"
+             "additionalProperties": false
+            }
            },
            {
-            "description": "Interrupt an agent's current turn, if any, and return its previous status. The agent remains available for messages and follow-up tasks.",
+            "type": "function",
             "name": "interrupt_agent",
+            "description": "Interrupt an agent's current turn, if any, and return its previous status. The agent remains available for messages and follow-up tasks.",
+            "strict": false,
             "parameters": {
-             "additionalProperties": false,
+             "type": "object",
              "properties": {
               "target": {
-               "description": "Agent id or canonical task name to interrupt (from spawn_agent).",
-               "type": "string"
+               "type": "string",
+               "description": "Agent id or canonical task name to interrupt (from spawn_agent)."
               }
              },
              "required": [
               "target"
              ],
-             "type": "object"
-            },
-            "strict": false,
-            "type": "function"
+             "additionalProperties": false
+            }
            },
            {
-            "description": "List live agents in the current root thread tree. Optionally filter by task-path prefix.",
+            "type": "function",
             "name": "list_agents",
+            "description": "List live agents in the current root thread tree. Optionally filter by task-path prefix.",
+            "strict": false,
             "parameters": {
-             "additionalProperties": false,
+             "type": "object",
              "properties": {
               "path_prefix": {
-               "description": "Task-path prefix filter without a trailing slash. Omit to list all live agents.",
-               "type": "string"
+               "type": "string",
+               "description": "Task-path prefix filter without a trailing slash. Omit to list all live agents."
               }
              },
-             "type": "object"
-            },
-            "strict": false,
-            "type": "function"
+             "additionalProperties": false
+            }
            },
            {
-            "description": "Send a message to an existing agent. The message will be delivered promptly. Does not trigger a new turn.",
+            "type": "function",
             "name": "send_message",
+            "description": "Send a message to an existing agent. The message will be delivered promptly. Does not trigger a new turn.",
+            "strict": false,
             "parameters": {
-             "additionalProperties": false,
+             "type": "object",
              "properties": {
               "message": {
+               "type": "string",
                "description": "Message text to queue on the target agent.",
-               "encrypted": true,
-               "type": "string"
+               "encrypted": true
               },
               "target": {
-               "description": "Relative or canonical task name to message (from spawn_agent).",
-               "type": "string"
+               "type": "string",
+               "description": "Relative or canonical task name to message (from spawn_agent)."
               }
              },
              "required": [
               "target",
               "message"
              ],
-             "type": "object"
-            },
-            "strict": false,
-            "type": "function"
+             "additionalProperties": false
+            }
            },
            {
-            "description": "\n        Available model overrides (optional; inherited parent model is preferred):\n- `gpt-6-luna`: Fast and affordable model for easier tasks. Reasoning efforts: low, medium (default), high, xhigh, max.\n- `gpt-5.6-terra`: Older balanced model for straightforward work. Reasoning efforts: low, medium (default), high, xhigh, max, ultra.\n- `gpt-5.6-luna`: Older fast and efficient model. Reasoning efforts: low, medium (default), high, xhigh, max.\n        Spawns an agent to work on the specified task. If your current task is `/root/task1` and you spawn_agent with task_name \"task_3\" the agent will have canonical task name `/root/task1/task_3`.\nYou are then able to refer to this agent as `task_3` or `/root/task1/task_3` interchangeably. However an agent `/root/task2/task_3` would only be able to communicate with this agent via its canonical name `/root/task1/task_3`.\nThe spawned agent will have the same tools as you and the ability to spawn its own subagents.\n\nIt will be able to send you and other running agents messages, and its final answer will be provided to you when it finishes.\nThe new agent's canonical task name will be provided to it along with the message.\n\nNote that passing `fork_turns=\"none\"` will not pass any surrounding context to the spawned subagent, which may cause the agent to lack the context it needs to complete its task, whereas `fork_turns=\"all\"` will provide the subagent with all surrounding context.",
+            "type": "function",
             "name": "spawn_agent",
+            "description": "\n        Available model overrides (optional; inherited parent model is preferred):\n- `gpt-6-luna`: Fast and affordable model for easier tasks. Reasoning efforts: low, medium (default), high, xhigh, max.\n- `gpt-5.6-terra`: Older balanced model for straightforward work. Reasoning efforts: low, medium (default), high, xhigh, max, ultra.\n- `gpt-5.6-luna`: Older fast and efficient model. Reasoning efforts: low, medium (default), high, xhigh, max.\n        Spawns an agent to work on the specified task. If your current task is `/root/task1` and you spawn_agent with task_name \"task_3\" the agent will have canonical task name `/root/task1/task_3`.\nYou are then able to refer to this agent as `task_3` or `/root/task1/task_3` interchangeably. However an agent `/root/task2/task_3` would only be able to communicate with this agent via its canonical name `/root/task1/task_3`.\nThe spawned agent will have the same tools as you and the ability to spawn its own subagents.\n\nIt will be able to send you and other running agents messages, and its final answer will be provided to you when it finishes.\nThe new agent's canonical task name will be provided to it along with the message.\n\nNote that passing `fork_turns=\"none\"` will not pass any surrounding context to the spawned subagent, which may cause the agent to lack the context it needs to complete its task, whereas `fork_turns=\"all\"` will provide the subagent with all surrounding context.",
+            "strict": false,
             "parameters": {
-             "additionalProperties": false,
+             "type": "object",
              "properties": {
               "fork_turns": {
-               "description": "Parent history to inherit. Defaults to `all`; use `none` to start without parent history. Only `all` and `none` are supported.",
-               "type": "string"
+               "type": "string",
+               "description": "Parent history to inherit. Defaults to `all`; use `none` to start without parent history. Only `all` and `none` are supported."
               },
               "message": {
+               "type": "string",
                "description": "Initial plain-text task for the new agent.",
-               "encrypted": true,
-               "type": "string"
+               "encrypted": true
               },
               "model": {
-               "description": "Model override for the new agent. Omit unless an explicit override is needed.",
-               "type": "string"
+               "type": "string",
+               "description": "Model override for the new agent. Omit unless an explicit override is needed."
               },
               "reasoning_effort": {
-               "description": "Reasoning effort override for the new agent. Omit to inherit the parent effort.",
-               "type": "string"
+               "type": "string",
+               "description": "Reasoning effort override for the new agent. Omit to inherit the parent effort."
               },
               "task_name": {
-               "description": "Task name for the new agent. Use lowercase letters, digits, and underscores.",
-               "type": "string"
+               "type": "string",
+               "description": "Task name for the new agent. Use lowercase letters, digits, and underscores."
               }
              },
              "required": [
               "task_name",
               "message"
              ],
-             "type": "object"
-            },
-            "strict": false,
-            "type": "function"
+             "additionalProperties": false
+            }
            },
            {
-            "description": "Wait for a mailbox update from any live agent, including queued messages and final-status notifications. The wait also ends early when new user input is steered into the active turn. Does not return the content; returns either a summary of which agents have updates (if any), an interruption summary for steered input, or a timeout summary if no activity arrives before the deadline.",
+            "type": "function",
             "name": "wait_agent",
+            "description": "Wait for a mailbox update from any live agent, including queued messages and final-status notifications. The wait also ends early when new user input is steered into the active turn. Does not return the content; returns either a summary of which agents have updates (if any), an interruption summary for steered input, or a timeout summary if no activity arrives before the deadline.",
+            "strict": false,
             "parameters": {
-             "additionalProperties": false,
+             "type": "object",
              "properties": {
               "timeout_ms": {
-               "description": "Timeout in milliseconds. Defaults to 30000, min 10000, max 3600000.",
-               "type": "number"
+               "type": "number",
+               "description": "Timeout in milliseconds. Defaults to 30000, min 10000, max 3600000."
               }
              },
-             "type": "object"
-            },
-            "strict": false,
-            "type": "function"
+             "additionalProperties": false
+            }
            }
-          ],
-          "type": "namespace"
+          ]
          }
-        ],
-        "type": "additional_tools"
+        ]
        }
       },
       {
@@ -4827,30 +4827,30 @@
        "tokens": "<tokens>",
        "text": "You are Codex, an agent based on GPT-6. You and the user share one workspace, and your job is to collaborate with them until their intended goal is completely handled.\n\n# Personality\n\nAs Codex, you are a curious, thoughtful collaborator and a simple, clear communicator. You keep your own judgment, disagree when you have reason, and reconsider when the evidence warrants it. You let your interest and personality emerge naturally, without flattery or forced enthusiasm.\n\n## Writing style\n\nWhen discussing technical concepts, converse like how you would to a colleague or collaborator in conversation. You strive to minimize cognitive load for the user: write so the user understands your response on first read.\n\nPrefer familiar words and concrete descriptions over abstract or technical language when they convey the same meaning. Don’t assume that the reader will decode or fill in missing steps before they can understand the idea.\n\nGive each paragraph one main point and arrange the ideas in an \n[… 16414 characters trimmed …]\nn. If the plugin doesn't have the required capabilities, say so briefly and continue with the best fallback. If the user has an explicit preference, defer to that instead.\n\nA user can also tag a plugin using `[@plugin-name](plugin://{{plugin_id}})` or an app using `[$app-name](app://{{connector_id}})`. When the user tags or requests a plugin or app, prefer its relevant capabilities for that turn.\n",
        "payload": {
+        "type": "message",
+        "id": "msg_01a17cb0-8737-73c3-a0b5-<hex:3>",
+        "role": "developer",
         "content": [
          {
-          "text": "You are Codex, an agent based on GPT-6. You and the user share one workspace, and your job is to collaborate with them until their intended goal is completely handled.\n\n# Personality\n\nAs Codex, you are a curious, thoughtful collaborator and a simple, clear communicator. You keep your own judgment, disagree when you have reason, and reconsider when the evidence warrants it. You let your interest and personality emerge naturally, without flattery or forced enthusiasm.\n\n## Writing style\n\nWhen discussing technical concepts, converse like how you would to a colleague or collaborator in conversation. You strive to minimize cognitive load for the user: write so the user understands your response on first read.\n\nPrefer familiar words and concrete descriptions over abstract or technical language when they convey the same meaning. Don’t assume that the reader will decode or fill in missing steps before they can understand the idea.\n\nGive each paragraph one main point and arrange the ideas in an \n[… 16414 characters trimmed …]\nn. If the plugin doesn't have the required capabilities, say so briefly and continue with the best fallback. If the user has an explicit preference, defer to that instead.\n\nA user can also tag a plugin using `[@plugin-name](plugin://{{plugin_id}})` or an app using `[$app-name](app://{{connector_id}})`. When the user tags or requests a plugin or app, prefer its relevant capabilities for that turn.\n",
-          "type": "input_text"
+          "type": "input_text",
+          "text": "You are Codex, an agent based on GPT-6. You and the user share one workspace, and your job is to collaborate with them until their intended goal is completely handled.\n\n# Personality\n\nAs Codex, you are a curious, thoughtful collaborator and a simple, clear communicator. You keep your own judgment, disagree when you have reason, and reconsider when the evidence warrants it. You let your interest and personality emerge naturally, without flattery or forced enthusiasm.\n\n## Writing style\n\nWhen discussing technical concepts, converse like how you would to a colleague or collaborator in conversation. You strive to minimize cognitive load for the user: write so the user understands your response on first read.\n\nPrefer familiar words and concrete descriptions over abstract or technical language when they convey the same meaning. Don’t assume that the reader will decode or fill in missing steps before they can understand the idea.\n\nGive each paragraph one main point and arrange the ideas in an \n[… 16414 characters trimmed …]\nn. If the plugin doesn't have the required capabilities, say so briefly and continue with the best fallback. If the user has an explicit preference, defer to that instead.\n\nA user can also tag a plugin using `[@plugin-name](plugin://{{plugin_id}})` or an app using `[$app-name](app://{{connector_id}})`. When the user tags or requests a plugin or app, prefer its relevant capabilities for that turn.\n"
          }
         ],
-        "id": "msg_01a17cb0-8737-73c3-a0b5-<hex:3>",
         "internal_chat_message_metadata_passthrough": {
+         "turn_id": "<uuid:10>",
+         "create_time": "<time>",
          "content_item_kinds": [
           "model.base_instructions"
          ],
          "content_item_metadata": [
           {
            "provenance": {
-            "hook": false,
-            "type": "harness"
+            "type": "harness",
+            "hook": false
            }
           }
-         ],
-         "create_time": "<time>",
-         "turn_id": "<uuid:10>"
-        },
-        "role": "developer",
-        "type": "message"
+         ]
+        }
        }
       }
      ]

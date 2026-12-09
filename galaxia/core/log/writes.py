@@ -163,7 +163,7 @@ class Writes:
                         store.revive(conn, sp, values, e["id"])
                         rows.append(None)
                         continue
-                    raw = json.dumps(e["payload"], sort_keys=True, ensure_ascii=False)
+                    raw = json.dumps(e["payload"], ensure_ascii=False)   # its keys as given (events.py's row_of)
                     text = e.get("text")
                     tokens = e.get("tokens") if isinstance(e.get("tokens"), int) else \
                         store.rough_tokens(raw if text is None else text)
