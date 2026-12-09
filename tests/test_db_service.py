@@ -35,6 +35,15 @@ def _env(extra=None):
     return env
 
 
+def own_service(test):
+    """`test`'s clients find the service by its home, as a home's processes do -- not the suite's (_suite_home/db.py),
+    which GALAXIA_DB_SOCKET names for the rest of the suite."""
+    patch = mock.patch.dict(os.environ)
+    patch.start()
+    test.addCleanup(patch.stop)
+    os.environ.pop(db.ENV, None)
+
+
 def start_service(home, extra=None):
     """The home's log service, and with it the database service, in a process of its own."""
     log = open(os.path.join(home, f"service-{time.monotonic_ns()}.log"), "w")
@@ -50,6 +59,7 @@ class InProcess(unittest.TestCase):
     """The service in this process (its rules patched where a test needs them short), its clients over its socket."""
 
     def setUp(self):
+        own_service(self)
         self.home = tempfile.mkdtemp(prefix="dbsvc-")
         self.stopping = threading.Event()
         self.running = db_server.start(self.home, self.stopping)
@@ -385,6 +395,7 @@ class KilledTest(unittest.TestCase):
     """The service killed: between a commit and its answer, before a commit, and down a while."""
 
     def setUp(self):
+        own_service(self)
         self.home = tempfile.mkdtemp(prefix="dbkill-")
         self.mark = os.path.join(self.home, "exit-mark")
         self.proc = None
@@ -504,6 +515,7 @@ class BesideTheLogTest(unittest.TestCase):
     alone, the log and the service going on."""
 
     def setUp(self):
+        own_service(self)
         self.home = tempfile.mkdtemp(prefix="dbbeside-")
         self.proc = None
         self.addCleanup(self._end)

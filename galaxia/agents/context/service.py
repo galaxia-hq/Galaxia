@@ -141,6 +141,7 @@ def make(started: Any, factory: Optional[Callable[[str], Any]] = None, own: bool
     from galaxia.core.clients import log as log_client
     if own if environment is None else environment:
         os.environ[log_client.ENV] = homes.log_socket(started.home)   # events written through the log service alone
+        os.environ["GALAXIA_DB_SOCKET"] = homes.db_socket(started.home)  # (step 38) its databases through the home's
         os.environ.pop(ENV, None)                                     # (its own clients: none of this service's)
     if own:
         h = building.home()

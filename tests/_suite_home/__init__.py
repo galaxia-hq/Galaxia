@@ -64,6 +64,11 @@ def _guard() -> None:
 
 
 _guard()
+# Every database the tests open through a database service, the suite's own (db.py; DESIGN.md, step 38), as every
+# process of a home goes through its home's.
+from . import db as _db  # noqa: E402
+
+_db.start()
 # Every read of the home's index (galaxia/agents/knowledge/agents/home_index.py) checked against the SQL read of the
 # same agents, in the suite and every process it starts: the two differing fails the read.
 os.environ.setdefault("GALAXIA_HOME_INDEX_CHECK", "1")

@@ -129,7 +129,7 @@ deps = ["agents.model"]
 
 [parts."agents.shared"]
 paths = ["galaxia/agents/__init__.py", "galaxia/agents/db.py", "galaxia/agents/log.py"]
-deps = ["agents.model", "core", "core.log"]
+deps = ["agents.model", "core", "core.db", "core.log"]          # (agents.db through the database service: step 38.2)
 
 [parts."agents.organization"]
 paths = ["galaxia/agents/organization/"]
@@ -231,7 +231,7 @@ paths = ["galaxia/agents/service/", "galaxia/agents/service/coordinator.md"]   #
 deps = [
   "agents.context", "agents.context.sources", "agents.harnesses", "agents.knowledge", "agents.model",
   "agents.organization", "agents.protocols", "agents.runtime", "agents.shared", "contract.agent_api", "core",
-  "core.log", "core.machines.kept", "core.services", "utils.processes", "utils.rpc", "utils.terminal",
+  "core.db", "core.log", "core.machines.kept", "core.services", "utils.processes", "utils.rpc", "utils.terminal",
 ]
 
 # ---------------------------------------------------------------------------------------------------- core, utils, command

@@ -25,6 +25,12 @@ their modules declared (each table knows its `owner`, the module that declared i
 tells the application, which moves its own in its own database. A table that names a group (a `group_name` column) must
 say what a merge does to it: there is no default, so one added later is decided, not forgotten.
 
+Opened through the home's database service (DESIGN.md, step 38.2; galaxia/core/db/client.py), never as a file: each
+`read()` and `write()` a session there, read and written as a sqlite3 connection. The service down, a statement
+raises the client's DbDown (an sqlite3.OperationalError, as a lock waited for too long does); a transaction the service
+rolled back -- it restarted, or the link dropped -- raises TransactionLost, nothing of it committed: a `with
+transaction(...)` block is not run again by itself (its body is the caller's), so it raises as a lock timeout does.
+
 A table is made when it is first written to (`write`, `transaction`), not before -- some tell "never kept" by its
 absence (seen.py's) -- and, once made, given the columns added since, once per database a process opens. Read with
 `read()`, read-only, None while the file does not exist, and `has()`: a missing file or table is nothing kept; any
@@ -40,7 +46,8 @@ import sys
 import threading
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, Generator, Iterable, Iterator, List, Optional, Sequence, Set, Tuple, Union
+from typing import (Any, Callable, Dict, Generator, Iterable, Iterator, List, Optional, Sequence, Set, Tuple, Union,
+                    cast)
 
 from galaxia.agents.model.agent import GroupId
 
@@ -123,11 +130,19 @@ def columns(conn: sqlite3.Connection, name: str) -> Set[str]:
     return {str(r[1]) for r in conn.execute(f"PRAGMA table_info({name})")}
 
 
+def _session(root: Optional[str], read_only: bool, timeout: float) -> sqlite3.Connection:
+    """A session of the home's database service on the database (step 38: galaxia/core/db/client.py), read and
+    written as a sqlite3 connection is -- autocommit, as `isolation_level=None` makes one -- so typed as one."""
+    from galaxia.core.db import client
+    return cast(sqlite3.Connection, client.connect(path(root), read_only=read_only, timeout=timeout,
+                                                   isolation_level=None, home=root, name="agents.db"))
+
+
 def read(rows: bool = False, root: Optional[str] = None) -> Optional[sqlite3.Connection]:
     """The database, read-only (`rows`: as sqlite3.Row); None while the file does not exist."""
     if not os.path.exists(path(root)):
         return None
-    conn = sqlite3.connect(f"file:{path(root)}?mode=ro", uri=True, timeout=TIMEOUT)
+    conn = _session(root, True, TIMEOUT)
     if rows:
         conn.row_factory = sqlite3.Row
     return conn
@@ -148,7 +163,7 @@ def write(*tables: str, rows: bool = False, timeout: float = TIMEOUT, root: Opti
     """The database for a change (autocommit; `transaction` for several statements as one), `tables` made first;
     waiting `timeout` seconds at most on another's lock. `root`: another home's (`path`)."""
     os.makedirs(os.path.dirname(path(root)), exist_ok=True)
-    conn = sqlite3.connect(path(root), timeout=timeout, isolation_level=None)
+    conn = _session(root, False, timeout)
     if rows:
         conn.row_factory = sqlite3.Row
     try:

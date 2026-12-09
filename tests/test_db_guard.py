@@ -33,7 +33,6 @@ ALLOWED = {
 
 #: The direct opens still to switch to the clients: file -> (its opens, the phase that switches it).
 TO_SWITCH = {
-    "galaxia/agents/db.py": (2, 2),                             # agents.db
     "galaxia/platform/src/shared/store.ts": (4, 3),             # galaxia.db
     "galaxia/agents/context/building.py": (1, 4),               # context.db
     "galaxia/agents/context/store/connection.py": (2, 4),

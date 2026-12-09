@@ -4,7 +4,7 @@
 // (said plainly, never hung), its cost per call beside node:sqlite's, and the client as the platform's one bundled
 // file would carry it. The service itself: tests/test_db_service.py.
 import assert from "node:assert/strict";
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
@@ -22,9 +22,44 @@ import {
   savepointName,
 } from "../src/connections/services/db_client.ts";
 
+// (these tests start services of their own, each found by its home -- not one GALAXIA_DB_SOCKET names: the Python
+// suite's, tests/_suite_home/db.py, when tests/test_platform_ts.py runs them)
+delete process.env.GALAXIA_DB_SOCKET;
+
 const ROOT = path.resolve(import.meta.dirname, "..", "..", "..");
-const VENV = path.join(ROOT, ".venv", "bin", "python");
-const PYTHON = process.env.GALAXIA_TEST_PYTHON || (fs.existsSync(VENV) ? VENV : "python3");
+
+/** The Python the service runs on, found as the rest of the selection finds it (tests/selection/runners.py: the
+ * worktree's own .venv, else the Python the selection runs on, which it names in GALAXIA_PYTHON): the first of
+ * GALAXIA_TEST_PYTHON, GALAXIA_PYTHON, this checkout's .venv, python3.13, python3 of Galaxia's version (3.11 or newer:
+ * macOS's own python3 is 3.9) that imports this checkout's log service -- else null, and these tests are skipped saying why,
+ * never failed for want of one. */
+function galaxiaPython(): string | null {
+  const candidates = [
+    process.env.GALAXIA_TEST_PYTHON,
+    process.env.GALAXIA_PYTHON,
+    path.join(ROOT, ".venv", "bin", "python"),
+    "python3.13",
+    "python3",
+  ].filter((p): p is string => !!p);
+  for (const py of candidates) {
+    // (Galaxia's version, pyproject's requires-python: an older one imports these, then fails as the service runs)
+    const check =
+      "import sys; assert sys.version_info >= (3, 11); import galaxia.core.log.service, galaxia.core.db.server";
+    const ran = spawnSync(py, ["-c", check], {
+      cwd: ROOT,
+      env: { ...process.env, PYTHONPATH: ROOT },
+      stdio: "ignore",
+      timeout: 30_000,
+    });
+    if (ran.status === 0) return py;
+  }
+  return null;
+}
+const FOUND = galaxiaPython();
+const PYTHON = FOUND ?? "python3";
+const NO_PYTHON = FOUND
+  ? false
+  : "no Python here runs Galaxia's log service (GALAXIA_TEST_PYTHON, GALAXIA_PYTHON, .venv, python3.13, python3 tried)";
 
 function env(extra: Record<string, string> = {}): NodeJS.ProcessEnv {
   const out: NodeJS.ProcessEnv = {};
@@ -101,7 +136,7 @@ describe("db_client: statements' words", () => {
   });
 });
 
-describe("db_client: as node:sqlite", () => {
+describe("db_client: as node:sqlite", { skip: NO_PYTHON }, () => {
   it("answers as node:sqlite does: rows, blobs, named parameters, none, errors", async () => {
     const h = await home();
     const ours = new SyncDb(h.file);
@@ -171,7 +206,7 @@ describe("db_client: as node:sqlite", () => {
   });
 });
 
-describe("db_client: the service killed, down, and back", () => {
+describe("db_client: the service killed, down, and back", { skip: NO_PYTHON }, () => {
   it("lands a write killed between its commit and its answer once", async () => {
     const mark = path.join(os.tmpdir(), `db-exit-${process.pid}-${Date.now()}`);
     const h = await home({ GALAXIA_DB_TEST_EXIT: "after_commit", GALAXIA_DB_TEST_EXIT_MARK: mark }, true);
@@ -241,7 +276,7 @@ describe("db_client: the service killed, down, and back", () => {
   });
 });
 
-describe("db_client: its cost, and the bundle", () => {
+describe("db_client: its cost, and the bundle", { skip: NO_PYTHON }, () => {
   it("costs a local round trip a call (measured beside node:sqlite's)", async (t) => {
     const h = await home();
     const ours = new SyncDb(h.file);

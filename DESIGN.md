@@ -14598,6 +14598,34 @@ database type alone.
   go on. Tested (test_db_service.py's BesideTheLogTest): its socket's place taken, the log takes writes and says so, and
   the service starts once the place is free; a failing session, then the log and the service each going on. Without
   `Beside` the first fails: the log service ends with the service's start.
+
+##### As built (38.2): agents.db
+
+- **Its two opens** (galaxia/agents/db.py's `read` and `write`, `transaction` and `reading` theirs) are sessions of
+  the home's database service (`_session`: client.connect, autocommit as isolation_level=None made it, typed as the
+  sqlite3 connection it reads and writes as). Every table's code -- execution's sessions, claims, run tokens, the old
+  rule; organization's scopes; knowledge's caches and git_found's; the agent service's watches until step 37.3 takes
+  them -- is unchanged: it takes a connection. Nothing of 37.3's was ported (the switch is the opener's).
+- **What its file is:** made by the service's session where it is not yet (os.makedirs of agents/ first, as before);
+  `read()` still None while the file is not there (an exists-check, no open); the service's commit records
+  (`_db_service_commits`) a table of the file from its first write through the service -- db.py's `_present` lists
+  only declared tables, so no move, merge or discard touches it.
+- **Down, or lost:** a statement while the service is down raises DbDown, an sqlite3.OperationalError as a lock waited
+  for past TIMEOUT is; a transaction the service rolled back (it restarted, the link dropped) raises TransactionLost,
+  nothing of it committed. A `with transaction(...)` block is the caller's, so it is not run again by db.py: it raises
+  as a lock timeout does, and a write on its own is retried by the client only where the service says it was not
+  committed (38.1).
+- **Which service:** the one GALAXIA_DB_SOCKET names, else the home's run/db.sock (client.py's `socket_for`, by the
+  database's home: `root`'s for a command run for another home). The agent service sets GALAXIA_DB_SOCKET to its home's
+  as it ensures the log service (service/process.py, beside GALAXIA_LOG_SOCKET), and the context service as it starts
+  (context/service.py): what they start -- agents, their hooks, executors, the relays -- inherits it. A process started
+  before the update opens the file itself still, beside the service: SQLite's lock the rule (38.1, required 2).
+- **The suite's service** (tests/_suite_home/db.py): the tests' homes are throwaway folders with no services, so as
+  the suite starts one service is started for the test process and what it starts -- galaxia/core/db/server.py's
+  `main`, serving every database under the temporary folder (`--root`), ending with its parent -- and
+  GALAXIA_DB_SOCKET names it; one that names anything else (the user's own home's, from a shell) is replaced, as
+  GALAXIA_HOME is. A test of a home's own service finds that one by its home (test_db_service.py's `own_service`).
+
 #### Step 39: a turn's commands fast to read -- the log's index by type, files from what calls say, the plan
 
 **Why (measured 2026-12-08, the live home).** Chat's "Loading commands…" waited 1-21 s: over 5 minutes, 14 of 241 of

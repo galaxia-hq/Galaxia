@@ -313,6 +313,10 @@ class Daemon:
                     f"the log service it started (pid {self.own_log.pid}) did not answer at {path}; its log: "
                     f"{spec['log']}")
         os.environ[log_client.ENV] = path
+        # (step 38) the home's databases read and written through its database service, served by the same process:
+        # this one's and what it starts (agents, their hooks and executors) -- the home's, whatever this was started with
+        from galaxia.core.db import client as db_client
+        os.environ[db_client.ENV] = homes.db_socket(self.home)
         if said:
             say(said)
 

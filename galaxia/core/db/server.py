@@ -42,6 +42,8 @@ connection commits -- a session's, or another process's on the file.
     start(home, stopping)     the service on the home's db socket: its server and threads, until stopped (`stop()`)
     Beside(home, stop, said)  the same in the log service's process, never in the log's way: one that cannot
                               start said in the log and tried again every DB_RETRY seconds
+    main()                    the service on its own, for every database under a folder: the test suite's
+                              (`python -P -m galaxia.core.db.server --root F --socket S --parent P`)
     Service, Database, Session, Handlers
 """
 
@@ -862,17 +864,22 @@ class Running:
         self.service.stop()
 
 
+def _serve(service: Service, path: str) -> Running:
+    server = rpc.Server(path, interface(), Handlers(service), name=NAME, on_closed=service.hung_up)
+    server.start()
+    for target, name in ((service.watch, "db-watch"), (service.monitor, "db-monitor")):
+        threading.Thread(target=target, name=name, daemon=True).start()
+    return Running(service, server, path)
+
+
 def start(home: str, stopping: Optional[threading.Event] = None, path: Optional[str] = None) -> Running:
     """The database service for `home` on `path` (its db socket by default), answering from now on (module doc)."""
     service = Service(home, stopping or threading.Event())
     homes.run(home, make=True)
     path = path or homes.db_socket(home)
-    server = rpc.Server(path, interface(), Handlers(service), name=NAME, on_closed=service.hung_up)
-    server.start()
-    for target, name in ((service.watch, "db-watch"), (service.monitor, "db-monitor")):
-        threading.Thread(target=target, name=name, daemon=True).start()
+    running = _serve(service, path)
     say(f"serving {path} for {home} (db {interface().version})")
-    return Running(service, server, path)
+    return running
 
 
 class Beside:
@@ -924,3 +931,42 @@ class Beside:
                 running.stop()
             except Exception as exc:  # noqa: BLE001 - the log's stop goes on
                 self.said(f"the database service's stop: {type(exc).__name__}: {exc}")
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    """The service on its own, for every database under a folder -- the test suite's (tests/_suite_home): its homes are
+    throwaway folders of the temporary folder, with no log service of their own, so one service serves them all.
+    A home's own service is its log service's process's (`start`).
+
+        python -P -m galaxia.core.db.server --root FOLDER --socket PATH [--parent PID]
+
+    It ends on SIGTERM or SIGINT, and once the process `--parent` names is no longer its parent."""
+    import argparse
+    import signal
+    a = argparse.ArgumentParser(prog="galaxia.core.db.server")
+    a.add_argument("--root", required=True, help="the folder whose databases it serves")
+    a.add_argument("--socket", required=True, help="the socket it serves on")
+    a.add_argument("--parent", type=int, default=0, help="end once this process is no longer its parent")
+    args = a.parse_args(argv)
+    stopping = threading.Event()
+
+    def stop(_sig: int, _frame: Any) -> None:
+        stopping.set()
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(sig, stop)
+    root = os.path.realpath(args.root)
+    running = _serve(Service(root, stopping), args.socket)
+    say(f"serving {args.socket} for every database under {root} (db {interface().version})")
+    while not stopping.wait(0.5):
+        if args.parent and os.getppid() != args.parent:
+            break
+    running.stop()
+    try:
+        os.unlink(args.socket)
+    except OSError:
+        pass
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
