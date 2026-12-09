@@ -51,10 +51,13 @@ def _interrupt(signum, frame):
 
 
 def _stdin_watched() -> None:
-    """This process stopped as a SIGTERM stops it once its standard input closes (--watch-stdin)."""
+    """This process stopped as a SIGTERM stops it once its standard input closes (--watch-stdin). Read from its file
+    descriptor, not sys.stdin's buffer: a daemon thread blocked in the buffer's read holds its lock, and the
+    interpreter, ending while it does, aborts (SIGABRT, "could not acquire lock for <stdin> at interpreter shutdown":
+    app-drawn:113's platform, 38.2)."""
     def watch() -> None:
         try:
-            while sys.stdin.buffer.read(4096):
+            while os.read(0, 4096):
                 pass
         except (OSError, ValueError):
             pass

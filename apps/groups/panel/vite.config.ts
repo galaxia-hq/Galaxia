@@ -11,6 +11,9 @@ export default defineConfig({
   test: {
     include: ["src/**/*.test.{ts,tsx}"],
     environment: "jsdom",
+    // a test drawn in jsdom, given 20 s: the default 5 s was missed by real work on a loaded machine (a Patched
+    // view test at 5.1 s, load ~124, 2026-12-09); a test that hangs still fails, named
+    testTimeout: 20_000,
     passWithNoTests: true,
   },
 });

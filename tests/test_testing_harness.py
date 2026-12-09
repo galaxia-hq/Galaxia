@@ -191,6 +191,41 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
+class StdinWatchTest(unittest.TestCase):
+    def test_a_process_watching_its_input_ends_cleanly_while_the_input_is_still_open(self):
+        """serve.py's --watch-stdin thread, still waiting on an open input as the process ends: a clean exit, not the
+        interpreter's abort on the input's lock (SIGABRT, exit 134)."""
+        code = ("import sys, time\n"
+                "from galaxia.testing import serve\n"
+                "serve._stdin_watched()\n"
+                "time.sleep(0.3)\n"
+                "sys.exit(0)\n")
+        p = subprocess.Popen([sys.executable, "-c", code], cwd=ROOT, env={**os.environ, "PYTHONPATH": ROOT},
+                             stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        try:
+            ended = p.wait(60)                                          # (its input kept open all along)
+            err = p.stderr.read().decode()
+        finally:
+            p.stdin.close()
+            p.stderr.close()
+        self.assertEqual(ended, 0, err)
+
+
+class TimeoutsTest(unittest.TestCase):
+    def test_every_test_drawn_in_jsdom_has_room_for_a_loaded_machine(self):
+        """Vitest's 5 s default for a test was missed by real work at load ~124: every package testing in jsdom gives
+        its tests 20 s (a hang still fails, named)."""
+        import glob
+        import re
+        configs = [f for pat in ("apps/*/panel/vite.config.ts", "frontend/*/vite.config.ts",
+                                 "frontend/packages/*/vitest.config.ts") for f in glob.glob(os.path.join(ROOT, pat))]
+        jsdom = [f for f in configs if 'environment: "jsdom"' in open(f, encoding="utf-8").read()]
+        self.assertGreater(len(jsdom), 5)
+        short = [os.path.relpath(f, ROOT) for f in jsdom
+                 if not re.search(r"testTimeout: 20_000\b", open(f, encoding="utf-8").read())]
+        self.assertEqual(short, [])
+
+
 class StartTest(unittest.TestCase):
     """A test platform's start: waited for longer than the platform waits for its agent service (so the harness's wait
     never runs out inside the platform's), and, where it does not finish, where it was said."""
