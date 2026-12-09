@@ -36,7 +36,7 @@ const sup = await startSupervisor("gx-routing-");
 after(() => sup.stop());
 const jobs = sup.jobs;
 const made = await new Sandboxes({ jobs }).made();
-const skip = "why" in made ? `no sandbox here: ${made.why}` : false;
+const skip = "why" in made ? `not run: no sandbox here: ${made.why}` : false; // (selection/runners.py's NOT_RUN)
 
 describe("tools.ts: galaxia_exec, part of routing", () => {
   it("gives a program its executor's tools where no executor window is held yet: the Local one, as a translation's", async () => {

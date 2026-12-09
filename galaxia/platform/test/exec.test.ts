@@ -22,7 +22,7 @@ const sup = await startSupervisor("gx-exec-");
 after(() => sup.stop());
 const jobs = sup.jobs;
 const made = await new Sandboxes({ jobs }).made();
-const skip = "why" in made ? `no sandbox here: ${made.why}` : false;
+const skip = "why" in made ? `not run: no sandbox here: ${made.why}` : false; // (selection/runners.py's NOT_RUN)
 
 const tool = (name: string, kind: ProgramTool["kind"], more: Partial<ProgramTool> = {}): ProgramTool => ({
   name,

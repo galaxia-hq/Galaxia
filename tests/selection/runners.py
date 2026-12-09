@@ -179,19 +179,32 @@ def pyrun(names: List[str], failfast: bool = False, title: str = "Python tests",
     return 1 if bad else 0
 
 
+#: A skip's reason that says a check the selection is meant to run could not run here -- its tool missing (pyright, a
+#: sandbox) -- not a test that does not apply here: said apart, as NOT RUN, never among the ordinary skips.
+NOT_RUN = "not run:"
+
+
+def not_run(reason: str) -> bool:
+    return reason.strip().lower().startswith(NOT_RUN)
+
+
 def skipped_lines(found: List[Tuple[str, str]], examples: int = 3) -> List[str]:
     """Tests skipped, said with why -- a skip is no check, and a run that passed must not be taken for one: a line per
     reason, `- skipped (<n>): <reason> -- <a few of them>` (what SKIPPED reads back from a step's output)."""
     if not found:
         return []
-    by: Dict[str, List[str]] = {}
-    for test, reason in found:
-        by.setdefault(" ".join((reason or "no reason given").split()), []).append(test)
-    lines = ["", "Skipped -- not checked:"]
-    for reason, tests in sorted(by.items(), key=lambda kv: (-len(kv[1]), kv[0])):
-        more = f", +{len(tests) - examples} more" if len(tests) > examples else ""
-        lines.append(f"- skipped ({len(tests)}): {reason} -- " + ", ".join(f"`{t}`" for t in sorted(tests)[:examples])
-                     + more)
+    lines: List[str] = []
+    for title, these in (("NOT RUN -- a check whose tool is missing here:", [f for f in found if not_run(f[1])]),
+                         ("Skipped -- not checked:", [f for f in found if not not_run(f[1])])):
+        by: Dict[str, List[str]] = {}
+        for test, reason in these:
+            by.setdefault(" ".join((reason or "no reason given").split()), []).append(test)
+        if by:
+            lines += ["", title]
+        for reason, tests in sorted(by.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+            more = f", +{len(tests) - examples} more" if len(tests) > examples else ""
+            lines.append(f"- skipped ({len(tests)}): {reason} -- "
+                         + ", ".join(f"`{t}`" for t in sorted(tests)[:examples]) + more)
     return lines
 
 
@@ -437,11 +450,17 @@ def run_plan(plan: Plan, suites: Optional[List[str]] = None, dry: bool = False, 
     if leaving:
         r.say("\nleft running, killed: " + ", ".join(leaving))
     skips = [(s.name, *k) for s in r.steps for k in s.skipped] + [("not run here", *k) for k in r.not_run]
-    if skips:
-        r.say(f"\nskipped -- not checked ({sum(n for _, _, _, n in skips)}):")
-        for step_name, what, why, n in skips:
-            r.say(f"- {step_name}: {n} -- {why} ({what})")
-    r.say("\n" + ("failed: " + ", ".join(failed) if failed else "all selected suites passed"))
+    missing = [k for k in skips if not_run(k[2])]
+    for title, these in (("NOT RUN -- checks whose tool is missing here", missing),
+                         ("skipped -- not checked", [k for k in skips if not not_run(k[2])])):
+        if these:
+            r.say(f"\n{title} ({sum(n for _, _, _, n in these)}):")
+            for step_name, what, why, n in these:
+                r.say(f"- {step_name}: {n} -- {why} ({what})")
+    ended = "failed: " + ", ".join(failed) if failed else "all selected suites passed"
+    if missing:
+        ended += f" -- but {sum(n for _, _, _, n in missing)} checks did not run, their tool missing here (above)"
+    r.say("\n" + ended)
     return 1 if failed else 0
 
 

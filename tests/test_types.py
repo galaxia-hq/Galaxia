@@ -24,7 +24,7 @@ def _settings() -> dict:
 class TypesTest(unittest.TestCase):
     def setUp(self):
         if importlib.util.find_spec("pyright") is None:
-            self.skipTest('pyright is not installed: pip install -e ".[dev]"')
+            self.skipTest('not run: pyright is not installed: pip install -e ".[dev]"')
 
     def test_the_parts_converted_check_clean(self):
         run = subprocess.run([sys.executable, "-m", "pyright", "--outputjson", "--pythonpath", sys.executable],

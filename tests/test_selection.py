@@ -389,6 +389,27 @@ class SkippedTest(unittest.TestCase):
         self.assertIn("- skipped (1): set GALAXIA_BROWSER_APP -- `b.spec.ts › drives the Browser app`",
                       out.getvalue())
 
+    def test_a_check_whose_tool_is_missing_is_said_as_not_run_not_as_a_skip(self):
+        """A check the selection is meant to run whose tool is missing here (pyright, a sandbox) skips saying "not run:"
+        -- said apart, NOT RUN, and on the run's last line, never taken for an ordinary skip, nor a pass for a check."""
+        from selection import runners
+        lines = runners.skipped_lines([("test_types.T.test_a", "not run: pyright is not installed"),
+                                        ("test_x.T.test_b", "no /proc")])
+        at = lines.index("NOT RUN -- a check whose tool is missing here:")
+        self.assertIn("- skipped (1): not run: pyright is not installed -- `test_types.T.test_a`", lines[at + 1])
+        self.assertLess(at, lines.index("Skipped -- not checked:"))
+        r = runners.Runner(dry=True)
+        step = runners.Step("python")
+        step.skipped = [("`a`", "not run: pyright is not installed", 3), ("`b`", "no /proc", 2)]
+        r.steps.append(step)
+        with unittest.mock.patch.object(runners, "_run_plan", lambda *a, **k: None), \
+                redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(runners.run_plan(None, dry=True, runner=r), 0)  # type: ignore[arg-type]
+        said = out.getvalue()
+        self.assertIn("NOT RUN -- checks whose tool is missing here (3):", said)
+        self.assertIn("skipped -- not checked (2):", said)
+        self.assertIn("all selected suites passed -- but 3 checks did not run, their tool missing here", said)
+
     def test_a_step_s_skips_are_read_from_its_output(self):
         from selection import runners
         r = runners.Runner()
