@@ -6,26 +6,21 @@ harness: plain parts in, plain data out.
     view(part), command(part), shown(result)   a call's view; a shell call's command and the directory it runs in; a
                                                result's output as the call printed it
     call_reading(part, cwd, inner)             what a call says it does to files, its paths read from `cwd` -- {label?,
-                                               read, edits, search, shell, git, trees, writes}; a script's calls each
+                                               read, edits, search, shell, writes}; a script's calls each
                                                read as itself (`inner`: [(call, None)], the harness's split of it)
     result_reading(call, result, cwd, inner)   what a call's result says of the files: {lines, reads, hits}; a script's
                                                calls each with its own result (`inner`: [(call, result)])
     says_writes(part, cwd)                     the files a call says it changes
     temporary(path), ags(path)                 rules.json's marks: a temporary folder's; a folder whose changes are no
                                                call's unless written (Galaxia's home, ~/.claude, ~/.codex)
-    git_tree(raw, call, path, how)             the work tree a `.git` file made marks (`gitdir: ...`), or None
-    TOUCH_ID, CHANGES                          a file touch's id ("file_touched:<call>:<how>:<path>"); the touches that
-                                               change a file
+    CHANGES                                    the touches that change a file
 
 Standard library only (and the other utilities): knows nothing of agents."""
-import json
-import os
-import re
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from galaxia.utils.files import rules
 from galaxia.utils.files.shell import (
-    GLOB, GREP_PATH_LINE, READ_LINE, _patch_files, resolve_path, runs_git, shell_changes, shell_reads, worktrees_added)
+    GLOB, GREP_PATH_LINE, READ_LINE, _patch_files, resolve_path, shell_changes, shell_reads)
 
 SHELL, READ, WRITE, EDIT, PATCH, SEARCH = "shell", "read", "write", "edit", "patch", "search"
 #: How changes are told by a touch (its `how`): what changes a file.
@@ -119,12 +114,6 @@ def _own(part: Dict[str, Any], cwd: str) -> Dict[str, Any]:
         out["shell"] = {"here": here, "changes": [[p, how, list(what) if how == "pairs" else what]
                                                    for p, how, what in changes if not GLOB.search(p)],
                         "reads": [[p, how, n, got] for p, how, n, got in reads if not GLOB.search(p)]}
-    if runs_git(line):
-        out["git"] = True
-    if "worktree" in line:
-        trees = worktrees_added(line, resolve_path(workdir, cwd) if workdir else cwd)
-        if trees:
-            out["trees"] = sorted({p for t in trees for p in (t, os.path.realpath(t))})
     writes = says_writes(part, cwd)
     if writes:
         out["writes"] = sorted(writes)
@@ -135,8 +124,7 @@ def call_reading(part: Dict[str, Any], cwd: str, inner: Optional[List[Tuple[Any,
     """What a call says it does to files, its paths read from `cwd` (the session's directory, as the reader names it):
     {read (a Read's file), edits ([[path, old, new, whole]]: a write's, an edit's, a patch's), search (a search's
     folder), shell ({here, changes: shell.py's shell_changes, [[path, how, what]], a pattern's left out; reads: its
-    shell_reads with no output yet}), git (it runs git so as to change a checkout's files), trees (the work trees it
-    adds), writes (the files it says it changes)} -- and a script's calls (`inner`: [(call, result)], the harness's
+    shell_reads with no output yet}), writes (the files it says it changes)} -- and a script's calls (`inner`: [(call, result)], the harness's
     split of it; None or one, the call itself), each read as itself: `inner` [{id, name, input, view, action, files}],
     none yet with its result."""
     if not inner or (len(inner) == 1 and inner[0][0] is part):
@@ -190,27 +178,3 @@ def result_reading(call: Optional[Dict[str, Any]], result: Dict[str, Any], cwd: 
     return {"inner": [{**{k: q.get(k) for k in ("id", "name", "input", "view", "action")}, "files": _own(q, cwd),
                        "result": None if r is None else {k: r.get(k) for k in ("text", "error", "printed")},
                        "found": {} if r is None else _found(q, r, cwd)} for q, r in inner]}
-
-
-#: ag's hook's id of a file touched (file_touches' `touched`): the call, how, the file -- what `_git`'s first read of a
-#: database reads its touches by, from the index of ids alone (`_git_far`), not their records.
-TOUCH_ID = re.compile(r"^file_touched:(.*?):(read|hit|created|modified|deleted|-):(.*)$", re.S)
-
-
-def git_tree(raw: Any, cid: Any, path: Any, how: Any) -> Optional[str]:
-    """The root of the work tree a touch (its record `raw`) found made, by the `.git` file created there; else None."""
-    t = _parsed(raw) if raw else None
-    lines = t["detail"].get("lines") if isinstance(t, dict) and isinstance(t.get("detail"), dict) else None
-    if lines and how == "created" and cid and isinstance(path, str) and path.endswith("/.git") \
-            and str(lines[0]).startswith("gitdir: "):
-        return path[:-len("/.git")]
-    return None
-
-
-
-
-def _parsed(raw):
-    try:
-        return json.loads(raw) if isinstance(raw, str) else raw
-    except ValueError:
-        return None

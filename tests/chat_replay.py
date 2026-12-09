@@ -8,11 +8,8 @@ a process of their own), the session as the platform has it, or the new-task che
 process). Not ag's conversation, its reads and its withdrawals: ag writes them in order, one call's after another's,
 and the hook records how a call ended after them -- one read of the gatherer finds them as they were.
 
-A replay is made in a home of its own (`own_home`, which a module of replayed tests enters as it is set up): the agent
-layer keeps what it finds of a gatherer as it reads a turn's files -- readings.py's `git`, what git did, in its home's
-agent.db (galaxia/utils/files/git_found.py), by the database's path -- and a replay's database is a file of the
-replays' scratch folder, gone as the process exits. Kept in the home the suite runs on, or the user's, its rows would
-name files that are gone, a run's worth each time.
+A replay is made in a home of its own (`own_home`, which a module of replayed tests enters as it is set up): a
+replay's database is a file of the replays' scratch folder, gone as the process exits.
 """
 
 import atexit
@@ -284,14 +281,12 @@ def _sent_rows(run: dict, types: Dict[int, str]) -> List[tuple]:
 
 def forget(conn: sqlite3.Connection) -> None:
     """What the agent layer keeps of the database `conn`, read on from its newest row, forgotten (agent_records.py's newest
-    facts, readings.py's git found, drawn.py's turns): a replay puts a source stored late in below the newest rows, with their own rows,
+    facts, drawn.py's turns): a replay puts a source stored late in below the newest rows, with their own rows,
     which ag never does."""
     from galaxia.agents.knowledge.agents import agent_records
     from galaxia.agents.knowledge.history import drawn
-    from galaxia.utils.files import git_found
     path = next((r[2] for r in conn.execute("PRAGMA database_list") if r[1] == "main"), "")
     agent_records.forget_newest(path)
-    git_found.forget(path)
     drawn.forget(path)
 
 

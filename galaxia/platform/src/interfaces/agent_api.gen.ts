@@ -1,4 +1,4 @@
-// agent_api 10.33's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
+// agent_api 10.34's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
 // by `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 // Each record an interface of its fields: one that may be left out optional (`?`), one that may be null
 // `| null`; an enum its values; a union of records its members, each naming itself by its `tag`.
@@ -333,8 +333,8 @@ export interface Event {
   parts: Part[];
   /** where `events` cut its bodies to a preview: fetched whole by `event_body` */
   cut: Cut[];
-  /** what the agent layer reads of a record beside its payload, asked for with `events`' `cwd`: a file touch's {ags,
-   * changed, trees} (readings.py's touch_reading); {} for none
+  /** {} since 10.34 (step 39), until 11.0 takes it away: what the agent layer read of a record beside its payload, a
+   * file touch's {ags, changed, trees}
    */
   reading: Reading;
 }
@@ -1680,10 +1680,9 @@ export interface SentTo {
   terminal: boolean;
 }
 
-/** What the agent layer reads of a record beside its payload, asked for with `events`' `cwd`: a file touch's
- * (knowledge's calls.py `touch_reading`) -- whether the file is in ag's home (ag's own write), git's changes of the
- * same kind to it in other calls ([when, in this session]), the work trees git made it is in ([root, when, by this
- * call, the session's own]); {} for none.
+/** What the agent layer read of a record beside its payload, until 10.34: a file touch's -- whether the file is in ag's
+ * home, git's changes of the same kind to it in other calls, the work trees git made it is in. {} always since (step
+ * 39: no git's read), until 11.0 takes it away.
  */
 export interface Reading {
   ags?: boolean;
@@ -1702,9 +1701,10 @@ export interface Snapshot {
   contexts: Record<string, ReadItems | Failed>;
 }
 
-/** what a call did to files, as knowledge's calls.py reads it, asked for with `events`' `cwd` (Chat's backend's
- * files-read.ts reads it): its one-line label; a script's calls' own (`inner`); a shell command's reads and changes
- * (`shell`: where it ran, what it changed and read); an edit's; and, of a result, what was found
+/** (none since 10.34: step 39's turn_files reads what a call did to files, call_files.py) what a call did to files, as
+ * knowledge's calls.py read it, asked for with `events`' `cwd`: its one-line label; a script's calls' own (`inner`); a
+ * shell command's reads and changes (`shell`: where it ran, what it changed and read); an edit's; and, of a result,
+ * what was found
  */
 export type CallFiles = Record<string, unknown>;
 
@@ -1727,8 +1727,8 @@ export interface AppEvent {
   parts: Part[];
   /** where `events` cut its bodies to a preview: fetched whole by `event_body` */
   cut: Cut[];
-  /** what the agent layer reads of a record beside its payload, asked for with `events`' `cwd`: a file touch's {ags,
-   * changed, trees} (readings.py's touch_reading); {} for none
+  /** {} since 10.34 (step 39), until 11.0 takes it away: what the agent layer read of a record beside its payload, a
+   * file touch's {ags, changed, trees}
    */
   reading: Reading;
 }

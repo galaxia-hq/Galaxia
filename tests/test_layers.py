@@ -752,13 +752,12 @@ class AgentPartsTest(unittest.TestCase):
 
 
 #: What the agent layer may know of files (step 20): knowledge reads the file activity app's records (`file_touched`)
-#: and hands them on, a call's files read by the library (readings, who; what git did, as it found it, kept by
-#: git_found), and a call's words read for its line and the files it says it changes (shell: knowledge's calls.py,
+#: and hands them on, a call's files read by the library (readings, who), and a call's words read for its line and
+#: the files it says it changes (shell: knowledge's calls.py, call_files.py,
 #: codex's code-mode scripts in its facts) -- nothing makes a file record, watches a folder or tells a file's change:
 #: the app does (apps/file_activity/). The kind of work a call does is Chat's backend's (step 22.4c).
 FILES_READ_BY = {"galaxia.utils.files.readings": ("galaxia/agents/knowledge/history/",),
                  "galaxia.utils.files.who": ("galaxia/agents/knowledge/history/",),
-                 "galaxia.utils.files.git_found": ("galaxia/agents/knowledge/history/",),
                  "galaxia.utils.files.shell": ("galaxia/agents/knowledge/history/", "galaxia/agents/execution/harnesses/")}
 #: Where the agent layer names the app's records: knowledge (reading them), the log's words (the record types), the
 #: catalog, and the hooks' records' list.

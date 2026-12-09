@@ -328,8 +328,8 @@ def _read(typ: str, parts: List[Dict[str, Any]], properties: Dict[str, Any], tex
     `waited`); a user's message stored before ag kept its kind and words, those as its harness's rules read its text
     (its `kind` and `words` properties, as if stored); a message another agent sent, or a watch's news, who it is
     from (its first part of the user's words' `sender`: senders.py's `sender` -- its delivery's record, or a message of
-    before, its envelope). Read in the session's directory `cwd` (None: not), what a call says it does to files and
-    what its result says of them (readings.py's `call_reading`, `result_reading`): each part's `files`. What an agent
+    before, its envelope). (`cwd`, the session's directory, is read for nothing since step 39: what a call did to files
+    is call_files.py's, for Chat's turn_files.) What an agent
     made for the user to look at, a result's (by its call) or its reply text's: each part's `artifacts` (artifacts.py's
     `found`), none put in where none. A call of the platform's chat_say is the agent's message (parts.py), and its result
     -- the platform's "Shown." -- is left out of `parts`: no command was run. `lean`: no call's line nor the files it
@@ -358,8 +358,6 @@ def _read(typ: str, parts: List[Dict[str, Any]], properties: Dict[str, Any], tex
                 writes = readings.writes(p)
                 if writes:
                     p["writes"] = writes
-            if cwd is not None:
-                p["files"] = readings.call_reading({**p, "ran": ran} if ran else p, cwd, rules)
             if calls is not None:
                 calls.take(p)
         elif p.get("kind") == "result" and p.get("id") and rules is not None and calls is not None:
@@ -401,8 +399,6 @@ def _read(typ: str, parts: List[Dict[str, Any]], properties: Dict[str, Any], tex
             made_for_user = artifacts.found(p, started, rules)
             if made_for_user:
                 p["artifacts"] = made_for_user
-            if cwd is not None:
-                p["files"] = readings.result_reading(p, started, cwd, rules)
         elif p.get("kind") == "text" and p.get("role") == "assistant":
             made_for_user = artifacts.found(p, None, rules)
             if made_for_user:
@@ -431,8 +427,8 @@ def _event(r: Sequence[Any], cols: _Columns, channel: str, harness: Optional[str
     """One row (`_Columns.select`'s) as an event (module doc), its bodies cut to `preview` (None: none); a
     conversation's event with its text and payload as stored (`stored`), else its parts alone. A record's parts are
     none -- but an answer's piece recorded as it came (`reply_part`): that piece's, as the conversation's event of its
-    type would have them (agent_records.py's `replies`). Each with what `_read` puts in -- and, read in the session's directory
-    `cwd`, a file touch with what readings.py's `touch_reading` says beside it (its `reading`). `lean`: as `_read`'s."""
+    type would have them (agent_records.py's `replies`). Each with what `_read` puts in, and `reading` {} (step 39: no
+    git's beside a file touch; `cwd` unused). `lean`: as `_read`'s."""
     typ = cols.names.get(r[1]) or "?"
     raw: Any = r[4]
     text: Any = r[3]
@@ -449,8 +445,7 @@ def _event(r: Sequence[Any], cols: _Columns, channel: str, harness: Optional[str
         parts = view_parts.parts(str(payload.get("type") or "?"), json.dumps(payload.get("payload")), payload.get("text"),
                            None, harness)
     _read(typ, parts, properties, text, harness, calls, r[0], cwd, agent_log.seconds(r[2]), lean)
-    reading = readings.touch_reading(calls.conn, payload, channel, cwd, harness) \
-        if typ == "file_touched" and cwd is not None and calls is not None and is_object(payload) else {}
+    reading: Dict[str, Any] = {}        # (none since step 39: AgentAPI's field, always {}, until 11.0)
     if not (record or stored):
         text = None
     cuts: List[Dict[str, Any]] = []
@@ -647,8 +642,7 @@ def page(conn: sqlite3.Connection, channel: str, after: int = 0, before: Optiona
     payload as stored too (`stored`). {events, first, next, more, newest, remade, withdrawn, reads,
     reads_next, reads_more}: `next` the cursor -- every event of the channel from `first` to it is in this page --,
     `more` whether events past `limit` come before `before`; `reads` the channel's model calls after `reads_after`
-    (`reads`; None: none read). Read in the session's directory `cwd` (None: not), each call's reading of files too
-    (`_read`, `_event`). `calls`: the file touches of these calls alone, wherever they were stored (`_touches`), the
+    (`reads`; None: none read). `cwd` is read for nothing since step 39 (a call's files are call_files.py's). `calls`: the file touches of these calls alone, wherever they were stored (`_touches`), the
     page's cursor where it was. `newest` ({type: n}): of each type named, its newest n alone, up to the page's bound
     (module doc; `_floors`). `spans`: each text once, the page's `spans` saying where the others were (`_spanned`).
     `user_turns`: `turns` counted over the user's own messages alone (`user_openings`: Chat's view's turns, a message

@@ -658,7 +658,8 @@ def in_place(command: str, cwd: str) -> set:
 def shell_changes(command: str, cwd: str):
     """What a shell command changed: [(path, how, what)] -- "write" (what: the whole new text),
     "append" (what: the text added at its end), "pairs" (what: [(old, new)], from a Python script's
-    replacements), "changed" (what: how it was changed, not which lines) -- and whether that is all it
+    replacements), "changed" (what: how it was changed, not which lines: `sed -i`, a file `cp` or `mv`
+    wrote), "deleted" (what: the command: `rm`, and a file `mv` moved away) -- and whether that is all it
     did: a script, or a command that also ran something else, is a command as well. A path may be a
     pattern (`sed -i ... *.py`): what the shell made of it is not known here; one that is not known
     at all (a variable the command did not set) is left out."""
@@ -721,6 +722,19 @@ def shell_changes(command: str, cwd: str):
                 k += 1
             for f in files_:
                 out.append((_path(f, cwd), "changed", f"sed -i {script or ''}".strip()))
+            continue
+        if cmd in ("rm", "unlink", "mv", "cp"):           # (a folder's files: what the shell made of it not known)
+            args = [w for w in words[1:] if not w.startswith("-")]
+            if cmd in ("rm", "unlink"):
+                out += [(_path(a, cwd), "deleted", cmd) for a in args]
+            elif len(args) >= 2:
+                into = len(args) > 2 or args[-1].endswith("/")       # (`mv a b c/`: into a folder)
+                for a in args[:-1]:
+                    dest = _path(os.path.join(args[-1], os.path.basename(a.rstrip("/"))) if into else args[-1], cwd)
+                    if cmd == "mv":
+                        out.append((_path(a, cwd), "deleted", f"mv to {dest}"))
+                    out.append((dest, "changed", f"{cmd} from {_path(a, cwd)}"))
+            out += [(path, "changed", " ".join(words)[:200]) for _, path in to]
             continue
         pure = False
         if re.fullmatch(r"python[\d.]*", cmd):

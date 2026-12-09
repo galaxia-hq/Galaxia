@@ -1,11 +1,11 @@
-// agent_api 10.33's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
+// agent_api 10.34's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "agent_api";
-export const VERSION = "10.33";
+export const VERSION = "10.34";
 
 /** an agent's id: the session id its harness keeps it under (ag's channel) */
 export type AgentId = string;
@@ -337,8 +337,8 @@ export interface Event {
 	parts: Part[];
 	/** where `events` cut its bodies to a preview: fetched whole by `event_body` */
 	cut: Cut[];
-	/** what the agent layer reads of a record beside its payload, asked for with `events`' `cwd`: a file touch's {ags,
-	 * changed, trees} (readings.py's touch_reading); {} for none
+	/** {} since 10.34 (step 39), until 11.0 takes it away: what the agent layer read of a record beside its payload, a file
+	 * touch's {ags, changed, trees}
 	 */
 	reading: Reading;
 }
@@ -1683,10 +1683,9 @@ export interface SentTo {
 	terminal: boolean;
 }
 
-/** What the agent layer reads of a record beside its payload, asked for with `events`' `cwd`: a file touch's
- * (knowledge's calls.py `touch_reading`) -- whether the file is in ag's home (ag's own write), git's changes of the
- * same kind to it in other calls ([when, in this session]), the work trees git made it is in ([root, when, by this
- * call, the session's own]); {} for none.
+/** What the agent layer read of a record beside its payload, until 10.34: a file touch's -- whether the file is in ag's
+ * home, git's changes of the same kind to it in other calls, the work trees git made it is in. {} always since (step
+ * 39: no git's read), until 11.0 takes it away.
  */
 export interface Reading {
 	ags?: boolean;
@@ -1705,9 +1704,10 @@ export interface Snapshot {
 	contexts: Record<string, ReadItems | Failed>;
 }
 
-/** what a call did to files, as knowledge's calls.py reads it, asked for with `events`' `cwd` (Chat's backend's
- * files-read.ts reads it): its one-line label; a script's calls' own (`inner`); a shell command's reads and changes
- * (`shell`: where it ran, what it changed and read); an edit's; and, of a result, what was found
+/** (none since 10.34: step 39's turn_files reads what a call did to files, call_files.py) what a call did to files, as
+ * knowledge's calls.py read it, asked for with `events`' `cwd`: its one-line label; a script's calls' own (`inner`); a
+ * shell command's reads and changes (`shell`: where it ran, what it changed and read); an edit's; and, of a result,
+ * what was found
  */
 export type CallFiles = Record<string, unknown>;
 
@@ -1730,8 +1730,8 @@ export interface AppEvent {
 	parts: Part[];
 	/** where `events` cut its bodies to a preview: fetched whole by `event_body` */
 	cut: Cut[];
-	/** what the agent layer reads of a record beside its payload, asked for with `events`' `cwd`: a file touch's {ags,
-	 * changed, trees} (readings.py's touch_reading); {} for none
+	/** {} since 10.34 (step 39), until 11.0 takes it away: what the agent layer read of a record beside its payload, a file
+	 * touch's {ags, changed, trees}
 	 */
 	reading: Reading;
 }
@@ -2963,21 +2963,21 @@ export class AgentApiClient {
 	 * its text and payload too with `stored`), every body longer than `preview` characters cut to it (None: none), but the
 	 * user's and the model's words and its thinking. With them the agent's events withdrawn now, and its model calls after
 	 * read `reads_after` (-1: from the one before the page's first row; None: none). A message another agent sent, or a
-	 * watch's news: who it is from, as its first part of the user's words' `sender` (a Sender). Read in the session's
-	 * directory `cwd`, each call's reading of files too (`files` in its parts, a file touch's `reading`). `calls`: the
-	 * file touches of these calls alone, wherever they were stored. `newest` ({type: n}): of each type it names, the
-	 * newest n alone, up to the page's bound -- that type's rows before them left out of the page, its cursor as it was (a
-	 * reader that takes a type's newest n reads the same rows as from them all: Chat's backend's records, step 36).
-	 * `spans`: each text sent once -- in an event, a string of 64 characters or more found in its longest string sent
-	 * empty, the page's `spans` saying where it was and where in the longest it is (in UTF-16 code units), for its reader
-	 * to put back. `user_turns`: `turns` counted over the user's own messages alone, beside the session's first -- the
-	 * turns as Chat's view counts them, a message another agent sent a row of the turn it came in (step 36's 2c). `uncut`:
-	 * of these types, no body cut (records a reader reads whole). `group`: as the history calls'. `tail` (n): the latest
-	 * turn -- the one before `before` -- as Chat draws it (EventPage's `outline`; step 36's "Chat reads what it shows"):
-	 * its start, its n newest conversation events and what of the rest it draws, whole; the rest outlined. `openings`:
-	 * each turn's start beside the page (EventPage's `openings`). `digests`: of its records, each whose message is stored
-	 * with its words' digest as matched (the agent's own messages to other actors before the latest turn too) -- a first
-	 * read's (step 36's B2).
+	 * watch's news: who it is from, as its first part of the user's words' `sender` (a Sender). `cwd`: read for nothing
+	 * since 10.34 (step 39: what a call did to files is turn_files', from what the call says; no `files` in its parts, a
+	 * file touch's `reading` {}), until 11.0 takes it away. `calls`: the file touches of these calls alone, wherever they
+	 * were stored. `newest` ({type: n}): of each type it names, the newest n alone, up to the page's bound -- that type's
+	 * rows before them left out of the page, its cursor as it was (a reader that takes a type's newest n reads the same
+	 * rows as from them all: Chat's backend's records, step 36). `spans`: each text sent once -- in an event, a string of
+	 * 64 characters or more found in its longest string sent empty, the page's `spans` saying where it was and where in
+	 * the longest it is (in UTF-16 code units), for its reader to put back. `user_turns`: `turns` counted over the user's
+	 * own messages alone, beside the session's first -- the turns as Chat's view counts them, a message another agent sent
+	 * a row of the turn it came in (step 36's 2c). `uncut`: of these types, no body cut (records a reader reads whole).
+	 * `group`: as the history calls'. `tail` (n): the latest turn -- the one before `before` -- as Chat draws it
+	 * (EventPage's `outline`; step 36's "Chat reads what it shows"): its start, its n newest conversation events and what
+	 * of the rest it draws, whole; the rest outlined. `openings`: each turn's start beside the page (EventPage's
+	 * `openings`). `digests`: of its records, each whose message is stored with its words' digest as matched (the agent's
+	 * own messages to other actors before the latest turn too) -- a first read's (step 36's B2).
 	 */
 	events(args: EventsArgs, options: CallOptions = {}): Promise<EventPage> {
 		return this.rpc.call("events", args, options) as Promise<EventPage>;
@@ -2991,17 +2991,18 @@ export class AgentApiClient {
 	}
 
 	/** A turn's files and commands as Chat's files panel shows them (galaxia/agents/knowledge/history/turn_files.py): every
-	 * file the turn's calls touched, as ag's hook recorded them, without its lines (each source's `blocks` left out,
-	 * `created` said), and every call it made -- {files, commands}. The turn: its message's row `start`, the next turn's
-	 * `next` (None: the latest turn), the turn before's `floor` (notes stored ahead of its message are read back to it),
-	 * `late` the row its calls' late results are looked for up to (None: the newest), `left_out` the rows the context
-	 * leaves out (events the harness took back: none read but the agent's own); paths read from the session's directory
-	 * `cwd`. `group`: as the history calls'. `part`: "all" (the default) -- that, and `count`, how many commands; "head"
-	 * -- what Chat draws first: {commands, count}, the latest 2 commands by their lines and each one before them by its
-	 * kind alone ({have: "kind", shape, loaded}); "lines" -- {commands, first, count}, the commands `first` to `last`
-	 * (None: the end) each by its line alone ({have: "line", text, error, running, changed, exit, took, loaded, call:
-	 * {name, view: {shape, description}}}); "one" -- {command, index, count}, the command `index` whole (null: none);
-	 * "files" -- {files, count}. The turn read once for them, kept until the database has a newer row.
+	 * file the turn's calls touched, as each call says (call_files.py: its words and result, the executor's records of its
+	 * file tools; step 39), without its lines (each source's `blocks` left out, `created` said), and every call it made --
+	 * {files, commands}. The turn: its message's row `start`, the next turn's `next` (None: the latest turn), the turn
+	 * before's `floor` (notes stored ahead of its message are read back to it), `late` the row its calls' late results are
+	 * looked for up to (None: the newest), `left_out` the rows the context leaves out (events the harness took back: none
+	 * read but the agent's own); paths read from the session's directory `cwd`. `group`: as the history calls'. `part`:
+	 * "all" (the default) -- that, and `count`, how many commands; "head" -- what Chat draws first: {commands, count}, the
+	 * latest 2 commands by their lines and each one before them by its kind alone ({have: "kind", shape, loaded}); "lines"
+	 * -- {commands, first, count}, the commands `first` to `last` (None: the end) each by its line alone ({have: "line",
+	 * text, error, running, changed, exit, took, loaded, call: {name, view: {shape, description}}}); "one" -- {command,
+	 * index, count}, the command `index` whole (null: none); "files" -- {files, count}. The turn read once for them, kept
+	 * until the database has a newer row.
 	 */
 	turn_files(args: TurnFilesArgs, options: CallOptions = {}): Promise<Json> {
 		return this.rpc.call("turn_files", args, options) as Promise<Json>;

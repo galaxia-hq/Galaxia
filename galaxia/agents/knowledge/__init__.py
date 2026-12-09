@@ -16,9 +16,8 @@ has the agent service puts beside its own.
     history/   an agent's events a page at a time and a group's, a call's parts, its files and images, the read log
                (reads.py) and the tasks (tasks.py: both read by the context side's own SQL until 22.6 asks the context
                service), the files a shell call says it changes (calls.py's `writes`: what tells Chat's backend a
-               script that writes files -- the kind of work each call does is Chat's, since step 22.4c), the files git
-               commands changed (calls.py's `git`: found in the records, kept by galaxia/utils/files/git_found.py),
-               what the context sources are handed (watched.py: context/sources/' in 22.6)
+               script that writes files -- the kind of work each call does is Chat's, since step 22.4c), what a
+               call did to files (call_files.py: what the call says, step 39), what the context sources are handed (watched.py: context/sources/' in 22.6)
     feed       the agent layer's own change feed: the hub every change is rung on -- counted, told to what knowledge
                keeps of it and to the state follower -- and what rings it (the log service's feed, the context
                service's, a check of the files); the page's streams wait on the platform's hub, which these changes

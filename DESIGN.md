@@ -14599,7 +14599,8 @@ fe1ca912). (2) The index. Three parts, each its own commit:
 | Part | What |
 |---|---|
 | 39a | The index `events_conversation_type`; programs', agents' records' and deliveries' reads through it (no AgentAPI change) |
-| 39b | One reading of what a call did to files, from what the call says (galaxia/agents/knowledge/history/), for Chat's turn_files, files.py's writers (`actors_who`, the Files app's "changed lately", LaTeX's who-changed) and `actors_show`; git attribution gone; AgentAPI's `reading` left {} (removed at 37.3c's 11.0) |
+| 39b1 | One reading of what a call did to files, from what the call says (galaxia/agents/knowledge/history/call_files.py), for Chat's turn_files; git attribution gone; AgentAPI 10.34: `reading` {} and `cwd` read for nothing (both taken away at 37.3c's 11.0) |
+| 39b2 | The other readers on it -- files.py's writers (`actors_who`, the Files app's "changed lately", LaTeX's who-changed) and `actors_show`'s changed files -- kept local until the user decides (the coordinator's, 2026-12-08) |
 | 39c | The commands cache kept on the session's own writes (and the deliveries and programs' records the build reads), and the agent service's connection kept open, no read transaction held between requests |
 
 **39a, as built.**
@@ -14637,6 +14638,42 @@ fe1ca912). (2) The index. Three parts, each its own commit:
   - *The time*: a process's first build of those 3 turns, median 0.25 -> 0.22 s, slowest 15.6 -> 10.2 s; warm 59 ->
     47 ms; agents' newest records, the 27 together, 0.68 -> 0.10 s. The slow first builds stay (41118096: 8.3 -> 8.4 s):
     their time is git attribution's, 39b's.
+
+**39b1, as built.**
+- **call_files.py** (galaxia/agents/knowledge/history/): what a call did to files, from what it says -- the one reading,
+  for Chat's turn files. `Reading(cwd)` reads a turn's calls in order, each `.call(part, result, recorded)` ->
+  [{path, kind (read, hit, write, edit, delete), blocks, created, checked}]: a read's file and the lines its output
+  shows; a write's, an edit's or a patch's file and its text, an edit placed among the lines the turn's calls saw of the
+  file (`place`, files.py's of before step 36); a shell command's own writes (galaxia/utils/files/shell.py's
+  `shell_changes`: `>`, `>>`, `tee`, `sed -i`, a Python script's replacements -- and, new, `rm`, `mv`, `cp`) and the
+  files its output prints (`shell_reads`); a search's matches. The executor's records (`file_touched`) are read for its
+  own file tools alone (`executor_own`: executor_read, _write, _replace, ...: exactly what each did); a command's
+  record -- File activity's, what it found on disk as the command ran -- is not. The parsing stays the library's
+  (galaxia/utils/files: readings.py, shell.py): no log there.
+- **turn_files.py** reads each call through it -- a call not the turn's too, for the lines it knows -- and the
+  executor's records of the turn's executor calls alone. Gone: git attribution (`_by_git`, calls.py's `touch_reading`,
+  `worktrees`, `git` and its readers, galaxia/utils/files/git_found.py and its tables' keeping in agents.db -- a home's
+  file keeps them, unread), the hook's "named" fallback, the "changed while this ran" and "changed by git" notes;
+  readings.py's `git`, `trees`, `git_tree`, `TOUCH_ID`. A file's `git` is [] and a command's `git` none (AgentAPI's
+  fields until 11.0).
+- **AgentAPI 10.34**: events' `cwd` read for nothing (no call's `files`, no touch's `reading`: {}), documented so;
+  turn_files' doc says where its files come from. Chat's page is unchanged: its "by git" marks have nothing to mark.
+- **Measured** (the copy of the live log, 1.39M events; the 112 turns of the 12 sessions with the most file records
+  in the last 300,000 rows -- 4,325 commands): main's code (before 39a) against 39a + 39b1.
+  - *Time*, a turn's build alone, each first in its process's pass: p50 38 -> 17 ms, p95 7.6 s -> 93 ms, slowest
+    36 s -> 0.35 s.
+  - *What Chat shows*: files listed 9,040 -> 1,844. Of what each command did: 2,316 reads and 1,063 changes the same;
+    3,362 files git attribution had marked git's, not the call's (never counted) gone; 5,245 changes and 9 reads
+    the watcher found and no call said, gone -- by kind of command: builds and test runs 2,472 (45 commands: a
+    formatter's or a generator's rewrite, a build's output -- `pnpm exec prettier --write`, `pnpm gen:`), scripts 1,238
+    (17: a venv made, a dashboard's assets built), git commands 902 (32: `git commit`, a rebase's files), services and
+    tools 621 (11: a test home's databases), other 12 (4). Newly said: 322 changes (an `rm -rf`, an `mv`, a redirect
+    the watcher missed) and 166 reads (`sed -n`'s lines, a `grep -n`'s matches, from the output), and 2 edits and 2
+    reads whose records were missing.
+- **Tests**: tests/test_platform_files.py -- a command's files are those it says it changes, `rm` and `mv` and `cp`
+  among them; a watcher's records are not read, the executor's are, exactly; an edit placed among the lines the turn
+  saw, or not placed (git's tests gone); tests/test_history_programs.py -- a program's calls by Chat's commands (no
+  `files` in a page's parts), the executor's records paired with its file tools' calls by `<run>:<n>`.
 
 ## Browser tests in parallel
 
