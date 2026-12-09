@@ -88,6 +88,7 @@
 .files .fl-pending { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; }
 .files .fl-pending .fl-user { opacity: .55; }
 .files .fl-pending .lbl { color: var(--muted); font-size: var(--fs-meta); margin-left: 4px; }
+.files .fl-unsent .lbl { color: var(--warning); }
 .files .fl-pending .to-term { font-size: inherit; padding: 0; border: 0; background: none; color: var(--term-link); text-decoration: underline; }
 /* a turn begun, its message sent, that ag has not stored yet: in full, as the latest turn shows it, not yet one to pick */
 .files .fl-turn.opened .fl-user .tx { -webkit-line-clamp: unset; }

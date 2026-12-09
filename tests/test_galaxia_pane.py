@@ -30,6 +30,7 @@ from galaxia_interface.errors import Refused  # noqa: E402
 from galaxia_interface.manifest import load, parse  # noqa: E402
 from galaxia_app.testing import FakeGalaxia  # noqa: E402
 from galaxia.core.home import db_path  # noqa: E402
+from galaxia.agents.execution.runtime import runner  # noqa: E402
 
 PANE = [c for c in definition.SYSTEM.values() if c.capability == "chat"    # an agent's pane (the shell's apps':
         and c.where != definition.PANEL]                                  # test_galaxia_shell.py), served by the
@@ -452,8 +453,10 @@ class PlatformTest(HomeBase):
         self.assertEqual((sent["channel"], sent["terminal"]), (agent, True))         # a terminal it opened
         now = self.page_chat(agent)                                                  # (Chat's backend's view)
         self.assertEqual(((now.get("opening") or {}).get("cid"), now["current"]["state"]), ("k-1", "opening"))
-        self.assertTrue(until(lambda: self.kept_sends(agent) == ["k-1"]         # what a send writes: its chat_sent, and
-                              and "terminal" in self.kept_states(agent)))       # the runtime's fact of its terminal
+        self.assertTrue(until(lambda: "terminal" in self.kept_states(agent)))    # the runtime's fact of its terminal,
+        self.assertTrue(until(lambda: self.kept(agent, "chat_sending")))          # what a send writes as it is taken,
+        self.assertTrue(until(lambda: self.kept_sends(agent) == ["k-1"],          # and its chat_sent once typed (step 41):
+                              runner.TOOLS_WAIT + 10))                          # the stub lists no tools
 
     def test_the_view_lists_the_agent_as_the_home_does_as_it_changes(self):
         sid = self.stream("agents.view", {"channel": "c2", "actor": True})

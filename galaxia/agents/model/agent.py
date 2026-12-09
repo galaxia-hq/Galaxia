@@ -150,13 +150,28 @@ class SentMessage:
 
 
 @dataclass
+class UnsentMessage:
+    """A message the runtime took and never gave its harness -- its terminal ended first, a key that stops a turn took
+    it back, its agent was stopped -- or the agent service stopped while it was being sent, and it may not have reached
+    the agent: as Chat says it, so the user can send it again. A SentMessage's fields, and what came of it (`why`, the
+    page's words: "not sent: <why>", or that it may not have reached the agent)."""
+    cid: Optional[str]
+    text: str
+    at: float
+    why: str
+    sender: Optional[Dict[str, Any]] = None
+
+
+@dataclass
 class Running:
     """What the runtime holds of an agent now, beside its row (runtime/registry.py's `list`): its messages waiting for its
     turn's end (`queued`), whether a terminal runs it and that terminal's state -- when anything was last typed there,
     when a key that stops a turn alone was (`stopped_at`), the dialog its screen shows that no hook reported (`shown`,
     its terminal's own description of it), what its message box shows since that key (`box`), whether it runs its
-    harness's full screen -- the last answer typed from the page, its process and since when, and its latest messages
-    from Chat as each came (`sent`)."""
+    harness's full screen -- the last answer typed from the page, its process and since when, its latest messages
+    from Chat as each came (`sent`), how many of them it has taken and not given its harness yet (`holding`: its first
+    message, or one held, before it is typed; one waiting for its agent's turn to end), and those it never gave
+    (`unsent`)."""
     queued: List[str] = field(default_factory=new_list)
     terminal: bool = False
     answer: Optional[Answered] = None
@@ -168,6 +183,8 @@ class Running:
     pid: Optional[int] = None
     since: Optional[float] = None
     sent: List[SentMessage] = field(default_factory=new_list)
+    holding: int = 0
+    unsent: List[UnsentMessage] = field(default_factory=new_list)
 
 
 #: What the runtime holds of an agent it runs nothing for: nothing (one, shared -- never changed).

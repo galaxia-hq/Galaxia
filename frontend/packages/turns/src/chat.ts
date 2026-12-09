@@ -3,7 +3,7 @@
 // status is the one the home lists, not a reducer of Chat's own; Chat adds its own: a send shown before it is stored,
 // a turn Esc took back.
 //
-//   {turns, turns_from, turns_count, opening, current, waiting, taken_back, version}: as chat_view.py's module doc says;
+//   {turns, turns_from, turns_count, opening, current, waiting, taken_back, unsent, version}: as chat_view.py's module doc says;
 //   and `artifacts`, what the agent made for the user to look at in all its turns (artifacts.ts's sessionArtifacts).
 import { HarnessRecord, interrupts, onEsc, recordOf, sentAgain, stopOn, takenBack, HUNG_UP, ESC_FACTS } from "./esc.ts";
 import { RECEIVED, type Head, type Held } from "./heads.ts";
@@ -467,6 +467,7 @@ export function view(s: Store, allTurns: Head[], ask: ViewAsk): Obj {
       current,
       waiting,
       taken_back: back,
+      unsent: now?.unsent || [],
       version: [
         ask.newest ?? 0,
         s.withdrawn.length,
@@ -474,6 +475,7 @@ export function view(s: Store, allTurns: Head[], ask: ViewAsk): Obj {
         (now?.queued || []).length,
         sendList.length,
         !!(opening && opening.unseen),
+        (now?.unsent || []).length,
       ],
     },
     ask.from,
@@ -538,6 +540,7 @@ export function unstored(now: AgentNow | null, at: number): Obj {
     asking: menu,
     stopped,
   };
+  const unsent = now?.unsent || [];
   const got: Obj = {
     turns: [],
     turns_from: 0,
@@ -546,7 +549,8 @@ export function unstored(now: AgentNow | null, at: number): Obj {
     current,
     waiting,
     taken_back: back,
-    version: [0, 0, now?.ended || null, waiting.length, sent.length, !!(opening && opening.unseen)],
+    unsent,
+    version: [0, 0, now?.ended || null, waiting.length, sent.length, !!(opening && opening.unseen), unsent.length],
   };
   const unseenAt = opening && !opening.unseen ? (opening.began as number) + UNSEEN_SECONDS : null;
   Object.defineProperty(got, "wake", {

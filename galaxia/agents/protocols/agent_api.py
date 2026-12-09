@@ -1,4 +1,4 @@
-"""agent_api 10.35's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
+"""agent_api 10.36's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -22,7 +22,7 @@ from galaxia.utils import rpc
 from galaxia.agents.model.plain import Base, new_dict, new_list, plain, typed
 
 INTERFACE = "agent_api"
-VERSION = "10.35"
+VERSION = "10.36"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -268,6 +268,21 @@ class SentShown(TypedDict):
     """who it is from: another agent's message, or a watch's news (none: the user's)"""
 
 
+class UnsentShown(TypedDict):
+    """A message the runtime took and never gave its harness (DESIGN.md, "Step 41"): its terminal ended first, a key
+    that stops a turn took it back, its agent was stopped -- or the agent service stopped while it was being sent, and
+    it may not have reached the agent -- as Chat says it, so the person can send it again: its send's id, words, when,
+    what came of it -- and, one another agent sent or a watch's news, who it is from."""
+    cid: Optional[str]
+    text: str
+    at: Number
+    why: str
+    """what came of it, a statement in the page's words: "not sent: <why>", or that the agent service stopped while it
+    was being sent and it may not have reached the agent"""
+    sender: NotRequired[Sender]
+    """who it is from: another agent's message, or a watch's news (none: the user's)"""
+
+
 @dataclass
 class AgentNow(Base):
     """What is an agent's now and not an event: its status in the page's words and its state's own code, how its turn
@@ -304,6 +319,9 @@ class AgentNow(Base):
     """the runtime's queue for its terminal"""
     sent: List[SentShown] = field(default_factory=new_list)
     """the messages sent from Chat, as the runtime had each: {cid, text, at}"""
+    unsent: List[UnsentShown] = field(default_factory=new_list)
+    """(10.36) the messages the runtime took and never gave its harness, the newest ten, until the user's next message:
+    {cid, text, at, why}"""
     ended: float = 0.0
     """when the runtime's process for it last ended (0: never)"""
     terminal: AgentTerminal = field(default_factory=AgentTerminal)
@@ -1690,9 +1708,13 @@ class AppStarter(TypedDict):
 
 
 class SentTo(TypedDict):
-    """How a message sent was taken: the agent's runtime status, and whether a terminal runs it."""
+    """How a message sent was taken: the agent's runtime status, whether a terminal runs it, and (10.36) where it waits
+    to be given its harness, what for."""
     status: str
     terminal: bool
+    waits: NotRequired[str]
+    """(10.36) taken, not given yet: what it waits for -- its harness to start (its terminal's first message, or one
+    held behind it), or its agent's turn to end. None: given at once"""
 
 
 class Snapshot(TypedDict):

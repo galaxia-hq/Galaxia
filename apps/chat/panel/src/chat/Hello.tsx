@@ -4,7 +4,7 @@
 import { Fragment } from "react";
 import { Greeting } from "@galaxia/ui/stage/Stage";
 import { useChat } from "./context";
-import { OpenedTurn, Pending, waiting } from "./Pending";
+import { OpenedTurn, Pending, Unsent, waiting } from "./Pending";
 import { openingOf } from "./view";
 
 export function FirstTurns({ interrupting }: { interrupting: boolean }) {
@@ -27,6 +27,11 @@ function Hello() {
       {w ? (
         <div className="fl-turn">
           <Pending w={w} />
+        </div>
+      ) : null}
+      {feed.view?.unsent?.length ? (
+        <div className="fl-turn">
+          <Unsent />
         </div>
       ) : null}
       <div className="fl-hello">

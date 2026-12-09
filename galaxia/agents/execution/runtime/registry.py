@@ -235,7 +235,7 @@ class Sessions:
             box=t.box() if t is not None and t.stopped else None,
             fullscreen=bool(t and t.fullscreen), pid=t.pid if t else a.pid if a else None,
             since=t.since if t else a.since if a else None,
-            sent=list(runner.sent)))
+            sent=list(runner.sent), holding=len(runner.later), unsent=list(runner.unsent)))
 
     def output(self, session_id: str, since: int, wait: float = 0.0) -> Optional[ptys.Printed]:
         """What the session's terminal printed after byte `since`, waiting up to `wait` seconds for
@@ -322,12 +322,15 @@ class Sessions:
         terminal opened (`cols` x `rows`, `fullscreen` as `terminal` takes it) with the message its first
         prompt, or a turn of its agent -- now, or, while one runs, after it -- the agent started if it is not
         running. A turn of the agent's running or waiting takes it in either mode. The session as `list` has it;
-        the message kept in its group as sent from Chat (actions.py's `chat_sent`) -- and, before it is typed or queued,
-        as being sent (`chat_sending`: what the call storing it links it by; `chat_not_sent` where it failed). `cid`:
+        the message kept in its group as sent from Chat (actions.py's `chat_sent`) once its harness has it -- typed,
+        on its command line, given its agent (the runner's `_given`) -- and, before it is typed or queued, as being sent
+        (`chat_sending`: what the call storing it links it by; `chat_not_sent` where it failed, or was never given: the
+        runner's `_not_given`). `cid`:
         the send's id, as the page that sent it knows it (one made here if none): kept with it, before it is typed (`sent`), and with
         `chat_sent` -- Chat's view tells the message it became by it. `sender`: who it is from, another agent's message
         or a watch's news (model/sender.py's Sender: its envelope is `text`) -- kept with it, and in the group beside
-        `chat_sent` as the record readers know it by (actions.py's `delivered`); None: the user's, from Chat."""
+        `chat_sent` as the record readers know it by (actions.py's `delivered`), when it is given; None: the user's, from
+        Chat -- whose next message leaves the ones not sent unsaid (the runner's `unsent`: the user has had them)."""
         sent = SentMessage(cid=str(cid or f"chat:{uuid.uuid4().hex}")[:80], text=(text or "").strip(), at=time.time(),
                            sender=sender)
         kept = row = None
@@ -338,10 +341,13 @@ class Sessions:
                 with kept.lock:
                     kept.sent.append(sent)
                     del kept.sent[:-SENT_KEPT]
+                    if sender is None:
+                        kept.unsent.clear()
                 self._changed(row.group, session_id)
-                actions.chat_sending(row.group, row.id, sent.text, sent.at, sent.cid)   # before the harness can have it
+                actions.chat_sending(row.group, row.id, sent.text, sent.at, sent.cid,   # before the harness can have it
+                                     sender)
         try:
-            got = self._send(session_id, text, cols, rows, fullscreen)
+            got = self._send(session_id, text, cols, rows, fullscreen, sent if kept is not None else None)
         except Exception:
             if kept is not None:                 # not sent: not kept
                 with kept.lock:
@@ -350,19 +356,17 @@ class Sessions:
             if row is not None:
                 actions.chat_not_sent(row.group, row.id, sent.cid)
             raise
-        actions.chat_sent(got.agent.group, got.agent.id, sent.text, sent.at, sent.cid)
-        if sender is not None:
-            actions.delivered(got.agent.group, got.agent.id, sent.text, sender, sent.at, sent.cid)
         return got
 
-    def _send(self, session_id: str, text: str, cols: int, rows: int, fullscreen: bool) -> Listed:
+    def _send(self, session_id: str, text: str, cols: int, rows: int, fullscreen: bool,
+              sent: Optional[SentMessage] = None) -> Listed:
         text = (text or "").strip()
         if not text:
             raise SessionError("the message is empty")
         runner = self._runner_of(session_id)
         if runner is None:
             raise SessionError(f"no session {session_id} started from the platform")
-        return runner.call(runner.send, text, cols, rows, fullscreen)
+        return runner.call(runner.send, text, cols, rows, fullscreen, sent)
 
     def stop(self, session_id: str) -> Listed:
         """The session's agent ended: its stdin closed, so it exits and the session shows Closed until

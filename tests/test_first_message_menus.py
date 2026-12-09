@@ -94,6 +94,7 @@ class Waiting:
         row = SimpleNamespace(harness=harness, group="g", id="s1", session=lambda: "s1")
         self.runner = runner.Runner.__new__(runner.Runner)          # its runner's methods, the rest stood in for
         self.runner.terminal, self.runner.lock, self.runner.sent = t, threading.RLock(), []
+        self.runner.later, self.runner.unsent, self.runner.closing = [], [], False
         self.runner.row = lambda: row
         self.runner.registry = SimpleNamespace(contributions=SimpleNamespace(listed=lambda s, x: None))
         t.draining, t.first = True, "hello"                        # (as `open_terminal` starts it)

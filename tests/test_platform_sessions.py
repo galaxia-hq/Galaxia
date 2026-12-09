@@ -35,7 +35,6 @@ from galaxia.agents.execution import harnesses  # noqa: E402
 from galaxia.agents.execution.harnesses.base import Box  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
 from galaxia.agents.knowledge.agents.agents import session_of  # noqa: E402
-from galaxia.agents.model.agent import Agent, Listed  # noqa: E402
 
 # A fake `ag`: writes its arguments, then each message it is sent, to $FAKE_AG_LOG; headless, speaks Claude Code's
 # stream-json control protocol as its driver drives it (the stub's `claude_driven`: each message answered after
@@ -256,15 +255,18 @@ class AgentTest(SessionsBase):
         self.assertTrue(os.path.exists(sessions.log_path(sid)))
 
     def test_a_send_is_kept_with_its_id_before_it_is_typed_and_recorded_with_it(self):
+        """Kept with its id as it is taken; recorded as sent (`chat_sent`) once its harness has it -- given its agent
+        here, run headless (step 41: the runner's `_given`)."""
         sid = self.s.create("g", self.work, harness="claude").id
         rang = []
         self.s.on_change = lambda g, c: rang.append((g, c))
+        real = self.s._send
         with unittest.mock.patch.object(actions, "chat_sent") as kept, \
-                unittest.mock.patch.object(self.s, "_send", wraps=self.s._send) as typed:
+                unittest.mock.patch.object(self.s, "_send") as typed:
             def seen(*a, **k):
                 self.assertEqual([x["text"] for x in session_of(self.s.listed(sid))["sent"]], ["hello"])   # kept before
-                return Listed(Agent(id=sid, group="g", harness="claude", cwd="/", permission_mode="auto",
-                                    created_at=""))
+                kept.assert_not_called()                                                                  # not sent yet
+                return real(*a, **k)
             typed.side_effect = seen
             self.s.send(sid, "hello", cid="page-1")
         self.assertIn(("g", sid), rang)                                     # Chat's view has it at once
@@ -278,11 +280,9 @@ class AgentTest(SessionsBase):
         the runtime's `delivered` -- what Chat, `galaxia actors` and the policies know the message by."""
         sid = self.s.create("g", self.work, harness="claude").id
         sender = {"from": "actor", "id": "a1", "name": None, "text": "hi"}
-        listed = Listed(Agent(id=sid, group="g", harness="claude", cwd="/", permission_mode="auto", created_at=""))
         with unittest.mock.patch.object(actions, "chat_sent"), \
-                unittest.mock.patch.object(actions, "delivered") as delivered, \
-                unittest.mock.patch.object(self.s, "_send", return_value=listed):
-            self.s.send(sid, "Message from actor a1 (...):\n\nhi", cid="c-1", sender=sender)
+                unittest.mock.patch.object(actions, "delivered") as delivered:
+            self.s.send(sid, "Message from actor a1 (...):\n\nhi", cid="c-1", sender=sender)   # given its agent at once
             self.s.send(sid, "the user's own")
         [x, _] = session_of(self.s.listed(sid))["sent"]
         self.assertEqual(x["sender"], sender)

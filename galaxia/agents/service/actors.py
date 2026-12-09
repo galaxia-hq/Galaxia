@@ -107,6 +107,24 @@ GROUP = event_types.GROUP                           # an actor's group record
 STARTED_BY = event_types.STARTED_BY                 # who started an actor, in its channel
 
 
+
+#: What a message taken and not given yet waits for (`sent_to`'s `waits`, AgentAPI 10.36): a terminal's, then a headless
+#: agent's -- so the sender is told it is taken, not that its words are in yet (DESIGN.md, "Step 41").
+WAITS_TERMINAL = ("taken, not typed yet: it goes into its terminal once its harness has started and the messages "
+                  "before it have gone in")
+WAITS_TURN = "taken, not given yet: it goes to the agent once its turn ends"
+
+
+def sent_to(got: Listed) -> Dict[str, Any]:
+    """How the actor's session took a message (AgentAPI's SentTo): its status, whether a terminal runs it, and -- one it
+    took and has not given its harness yet (its runtime's `holding`) -- what it waits for (`waits`)."""
+    now = got.now
+    out: Dict[str, Any] = {"status": got.agent.status, "terminal": bool(now is not None and now.terminal)}
+    if now is not None and now.holding:
+        out["waits"] = WAITS_TERMINAL if now.terminal else WAITS_TURN
+    return out
+
+
 class Coordination:
     """What actors ask the platform (module doc), and the watches: `started`, the platform's sessions, which run the
     actors; `ring(gatherer)`, told when a group's actors changed; `application`, the application's side (module
@@ -276,8 +294,7 @@ class Coordination:
         said = self.reacher.sender(sc)
         got = self._deliver(to.group or sc.g, to, messaging.envelope(said, text), messaging.sender_of(said, text))
         self._keep(sc.g, sc.me.id, "send", to, text)
-        return {"sent": True, "to": listing.as_shown(to, sc.me),
-                "session": {"status": got.agent.status, "terminal": bool(got.now is not None and got.now.terminal)}}
+        return {"sent": True, "to": listing.as_shown(to, sc.me), "session": sent_to(got)}
 
     def new(self, actor: str, text: str, cwd: Optional[str] = None, harness: Optional[str] = None,
             model: Optional[str] = None, like: Optional[str] = None, name: Optional[str] = None,

@@ -77,7 +77,7 @@ export function waitsOf(feed: ChatFeed): Waits[] {
   return [...(feed.view?.waiting ?? []), ...mine.map((m): Waits => ({ text: m.text, cid: m.cid, how: "chat" }))];
 }
 
-/** Every send's id the view has: in a turn, opening one, waiting, or taken back. */
+/** Every send's id the view has: in a turn, opening one, waiting, taken back, or not sent. */
 export function cidsOf(view: ChatFeed["view"]): Set<string> {
   const out = new Set<string>();
   if (!view) return out;
@@ -91,6 +91,7 @@ export function cidsOf(view: ChatFeed["view"]): Set<string> {
   add(view.opening?.cid);
   for (const w of view.waiting) add(w.cid);
   add(view.taken_back?.cid);
+  for (const u of view.unsent ?? []) add(u.cid);
   return out;
 }
 

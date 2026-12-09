@@ -2,8 +2,10 @@
 in this process (galaxia/core/log/writer.py: what `ag home insert` did), as naming.py keeps a name -- so what the
 harness then did can be checked against what the reader did:
 
-    chat_sent        text, cid: a message sent from Chat (typed into the session's terminal, or held for its next
-                     turn), and the send's id; shown as pending until the harness has it (agent_records.py's `typed`)
+    chat_sent        text, cid: a message sent from Chat, once its harness has it -- typed into the session's
+                     terminal, on its command line as it was launched, or given its agent run headless (DESIGN.md,
+                     "Step 41": not when it is taken, held or queued) -- and the send's id; shown as pending until the
+                     harness has stored it (agent_records.py's `typed`)
     answer_given     call, summary, expect: an answer to what the harness asks, typed into its terminal; what it
                      records is checked against `expect` (agent_records.py's `answer_of`)
     terminal_input   keys typed into the session's terminal from the page: the first after QUIET_SECONDS of none --
@@ -11,9 +13,9 @@ harness then did can be checked against what the reader did:
     delivered        text, cid, sender: a message from another agent, or a watch's news, as it was typed (its envelope:
                      what the receiving model reads) and who it is from (model/sender.py's Sender) -- what Chat, `galaxia
                      actors` and the policies know such a message by (DESIGN.md, "As built (22.4b)")
-    chat_sending     cid, text, at: any of those, recorded BEFORE it is typed or queued -- waited for, so the call that
-                     stores it finds it there and links it to its send (the context service's `chat_stored`); {cid,
-                     failed} where it could not be sent
+    chat_sending     cid, text, at (sender, another's): any of those, recorded BEFORE it is typed or queued -- waited
+                     for, so the call that stores it finds it there and links it to its send (the context service's
+                     `chat_stored`); {cid, failed} where it could not be sent, or was taken and never given
 
 and, of what the harness asked, what its own record or calls would say once they could: a permission answered here
 whose dialog the terminal then showed closed -- the tool it allowed may run long before its next call says so --
@@ -139,13 +141,16 @@ def chat_sent(group: GroupId, channel: str, text: str, at: Optional[float] = Non
                                       **({"cid": cid} if cid else {}))])
 
 
-def chat_sending(group: GroupId, channel: str, text: str, at: float, cid: str) -> None:
+def chat_sending(group: GroupId, channel: str, text: str, at: float, cid: str,
+                 sender: Optional[Dict[str, Any]] = None) -> None:
     """A message about to be typed into the session's terminal or queued for it (module doc): put in at once, before
     it is -- so the call that stores it, however soon, finds it -- but tried once: a group with no database yet (its
-    first call makes it), or a log that did not take it, gets it in the background, as the rest are."""
+    first call makes it), or a log that did not take it, gets it in the background, as the rest are. `sender`: who it
+    is from, another's (as `delivered` has it): what an agent service that never said it gave it says of it after
+    (runner.py's `_lost_since`)."""
     if not ENABLED or not group or not channel:
         return
-    events = [new_event(CHAT_SENDING, text=text, at=at, cid=cid)]
+    events = [new_event(CHAT_SENDING, text=text, at=at, cid=cid, **({"sender": sender} if sender is not None else {}))]
     try:
         writer.insert(home.galaxia(), store_groups.runs_under(group), events, {"channel": channel})
     except (writer.NoLog, writer.NotWritten, ValueError):

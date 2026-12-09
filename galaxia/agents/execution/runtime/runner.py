@@ -25,19 +25,21 @@ import dataclasses
 import contextlib
 import os
 import shlex
+import sqlite3
 import subprocess
 import sys
 import threading
 import uuid
 import time
-from typing import Any, Callable, Dict, List, Optional, TextIO, Tuple, TypeVar, cast
+from typing import Any, Callable, Dict, List, Optional, Set, TextIO, Tuple, TypeVar, cast
 
 from galaxia.agents.execution import harnesses
 from galaxia.agents.execution.harnesses import driver as drive
-from galaxia.agents.model.agent import Agent, Answered, GroupId, HarnessName, Listed, RunPhase, SentMessage
+from galaxia.agents.model.agent import Agent, Answered, GroupId, HarnessName, Listed, RunPhase, SentMessage, \
+    UnsentMessage
 from galaxia.agents.model.ask import Asked, Choice
 from galaxia.agents.model.ports import ToolServer
-from galaxia.agents.execution.runtime import actions, answers, facts, launch, on_machine, run_tokens, sessions
+from galaxia.agents.execution.runtime import actions, answers, facts, launch, on_machine, pending, run_tokens, sessions
 from galaxia.core import home
 from galaxia.agents.execution.runtime.drivers import held
 from galaxia.agents.execution.runtime.drivers.headless import HeadlessAgent
@@ -58,6 +60,13 @@ BOX_POLL = 0.25                    # how often a first message looks again for i
 UNSEEN_NOTE = 15.0                 # a message waiting on a screen with neither a menu nor a box its harness's rules know,
                                    # its harness not started: noted in its log once after this long (`_at_started_box`)
 SHOWN_ROWS, SHOWN_WIDTH = 4, 120   # what that note says of its screen: its last rows that are not blank, each cut to this
+UNSENT_KEPT = 10                   # the messages it never gave its harness that Chat says (`unsent`), the newest kept
+#: What came of a message the agent service before took and never said it gave, that service having ended without
+#: letting go of its process (`_lost_since`): Chat's words. Whether it was typed just before is not known, so a resend
+#: is no surprise duplicate.
+LOST = "the agent service stopped while it was being sent; it may not have reached the agent"
+LOST_BEFORE = 60.0                 # a send taken this long before its process started is one it may have been for
+LOST_READ = 200                    # the newest sends' records read for it
 
 
 def _rules(harness: Optional[HarnessName]) -> harnesses.Harness:
@@ -72,6 +81,19 @@ def _ask_key(ask: "drive.Ask") -> str:
     """The key the platform records what a headless agent asks under (its `asked`, its answer's call): its driver's id
     for the request."""
     return f"headless:{ask.id}"
+
+
+def _records(kept: Dict[str, Any], key: str) -> List[Dict[str, Any]]:
+    """The objects of a kept file's list `key` (pending.py's): none where it holds none."""
+    got = kept.get(key)
+    items = cast(List[Any], got) if isinstance(got, list) else []
+    return [cast(Dict[str, Any], e) for e in items if isinstance(e, dict)]
+
+
+def _sender(record: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Who a kept message is from (model/sender.py's Sender): None, the user's own."""
+    got = record.get("sender")
+    return cast(Dict[str, Any], got) if isinstance(got, dict) else None
 
 
 def _write(log: Any, text: str) -> None:
@@ -113,6 +135,10 @@ class Runner:
         self.rename_held: Optional[str] = None   # the command naming it, held for its turn's end (`rename`)
         self.sent: List[SentMessage] = []        # its latest messages from Chat, kept as each came,
         #                                          before it was typed: Chat's view (agents.now's sent) knows them at once
+        self.later: List[SentMessage] = []       # of those, the ones taken and not given its harness yet, in order (its
+        #                                          first message typed later, one held, one waiting for its agent's turn):
+        #                                          recorded as sent (chat_sent, delivered) once given (`_given`)
+        self.unsent: List[UnsentMessage] = []    # those it never gave, and why (`_not_given`): Chat says them
         self.closing = False                     # the platform's end: commands refused
         self.ending: Tuple[Optional[Terminal], Optional[HeadlessAgent]] = (None, None)   # what it ended (`begin_close`)
         self._commands: "collections.deque[_Command]" = collections.deque()
@@ -282,9 +308,26 @@ class Runner:
         self._changed(group)
         return taken
 
-    def send(self, text: str, cols: int, rows: int, fullscreen: bool) -> Listed:
+    def send(self, text: str, cols: int, rows: int, fullscreen: bool, sent: Optional[SentMessage] = None) -> Listed:
         """The registry's `send`, its message not empty: typed into its terminal's message box, or its terminal opened
-        with it, or a turn of its agent -- now, or after the one that runs."""
+        with it, or a turn of its agent -- now, or after the one that runs. `sent`: the send as Chat knows it (the
+        registry's SentMessage; None for a command of the harness's, `/...`): taken (`later`) until it is given its
+        harness, and recorded as sent then (`_given`) -- not before: a message never given is never recorded as sent
+        or delivered. Refused: not taken."""
+        if sent is not None:
+            with self.lock:
+                self.later.append(sent)
+        try:
+            return self._take(text, cols, rows, fullscreen)
+        except BaseException:
+            if sent is not None:
+                with self.lock:
+                    if sent in self.later:
+                        self.later.remove(sent)
+            raise
+
+    def _take(self, text: str, cols: int, rows: int, fullscreen: bool) -> Listed:
+        """`send`'s message given its harness, or held, or queued for its agent's turn."""
         sid = self.session_id
         t = self.terminal
         if t is not None and t.kept:                 # its terminal being put away: once it has ended, a process of its own
@@ -314,6 +357,7 @@ class Runner:
                 if clear is None:
                     clear = sessions.takes_back(s.harness) and sessions.took_back(s.group, sid, t.stopped)
                 t.paste(text, clear=clear)
+                self._given(text)
                 return self.listed()
             a = self.agent
             if sessions.headless_of(s.harness) == "turn":     # a process per turn: this one now, or after the one running
@@ -379,7 +423,9 @@ class Runner:
                 raise SessionError("the platform has no process open for this session")
             self._retire()
             a.ended = True
+            dropped = list(a.queue)
             a.queue.clear()
+            self._not_given(dropped, "its agent was stopped", a.log)
             a.end_input()                        # the reader records its end: stopped
             if a.busy:                           # mid-turn: it would finish the turn first
                 a.cut_off()
@@ -681,7 +727,8 @@ class Runner:
         t.reader = threading.Thread(target=self._follow_terminal, args=(t,), name="ag-terminal", daemon=True)
         t.reader.start()
         # its launch, once its reader is there: what its process says, launched or not, is read before it ends
-        threading.Thread(target=self._launch, args=(dataclasses.replace(s), args, env, pid, later, log, told, len(first)),
+        threading.Thread(target=self._launch, args=(dataclasses.replace(s), args, env, pid, later, log, told, len(first),
+                                                    prompt if prompt and not typed_later else None),
                          name="ag-launch", daemon=True).start()
         return t
 
@@ -718,12 +765,13 @@ class Runner:
         t.reader = threading.Thread(target=self._follow_terminal, args=(t,), name="ag-terminal", daemon=True)
         t.reader.start()
         threading.Thread(target=self._launch_there, args=(dataclasses.replace(s), there, args, env, got["pid"], name,
-                                                          log, told, len(first)),
+                                                          log, told, len(first),
+                                                          prompt if prompt and not typed_later else None),
                          name="ag-launch-there", daemon=True).start()
         return t
 
     def _launch_there(self, s: Agent, there: "on_machine.There", args: List[str], env: Dict[str, str], pid: int,
-                      name: str, log: TextIO, told: Optional[str], first: int) -> None:
+                      name: str, log: TextIO, told: Optional[str], first: int, given: Optional[str] = None) -> None:
         """(32.3c2) `_launch` for a run on a client: made there (launch_there.py), which hands it to the run's later.py
         itself; its notes logged here. Where it was not made there, its later.py told why, through that machine's
         supervisor, so its terminal says it and ends."""
@@ -741,10 +789,14 @@ class Runner:
             _write(log, "".join(f"ag: {line}\n" for line in str(exc).splitlines()))
             print(f"agent {self.session_id[:8]} on {s.machine}: not launched: {exc}", file=sys.stderr, flush=True)
             there.tell_later(name, str(exc))
+            if given:
+                self._not_given([given], "its harness could not be launched", log)
             return
         _write(log, "".join(f"--- {line}\n" for line in (*out.get("warnings", []), *out.get("notes", []))) +
                f"--- {sessions.timestamp()} launched on {s.machine}, in {out.get('cwd')}"
                f"{' -- <the message sent>' if first else ''}\n")
+        if given:                                    # on its command line: given as it is launched
+            self._given(given)
 
     def _labels(self, kind: str, s: Agent, fullscreen: bool = False) -> Dict[str, Any]:
         """What the supervisor keeps of a process it holds for this session (drivers/held.py), to take it back by
@@ -762,7 +814,7 @@ class Runner:
 
     def _launch(self, s: Agent, args: List[str], env: Dict[str, str], pid: int, later: Later, log: TextIO,
                 told: Optional[str],
-                first: int) -> None:
+                first: int, given: Optional[str] = None) -> None:
         """The session `s` launched by its harness's class (launch.py's `launched`) for its process `pid`, which waits for
         it (`later`) -- on a thread of its own, the terminal there meanwhile -- then exec'd with what the launch gives,
         its command line and notes logged; or, where it cannot be started, its process told why, which says it in its
@@ -772,15 +824,21 @@ class Runner:
         except SessionError as exc:
             _write(log, "".join(f"ag: {line}\n" for line in str(exc).splitlines()))
             later.fail(str(exc))
+            if given:
+                self._not_given([given], "its harness could not be launched", log)
             return
         except Exception as exc:  # noqa: BLE001 - a launch's own trouble: its process never left waiting
             _write(log, f"ag: could not launch {s.harness}: {exc!r}\n")
             later.fail(f"could not launch {s.harness}: {exc!r}")
+            if given:
+                self._not_given([given], "its harness could not be launched", log)
             return
         shown = launch.unsaid(out.argv[:len(out.argv) - first] if first else out.argv, told)
         _write(log, "".join(f"--- {line}\n" for line in (*out.warnings, *out.notes)) +
                f"--- {sessions.timestamp()} launched {shlex.join(shown)}{' -- <the message sent>' if first else ''}\n")
         later.go(out.argv, out.env)
+        if given:                                    # its first message on its command line: given as it is launched
+            self._given(given)
 
     def _first_message(self, t: Terminal, text: str, tools: List[ToolServer]) -> None:
         """`text`, the first message of the terminal `t` just started, typed into it once the harness has its tools:
@@ -798,10 +856,15 @@ class Runner:
         message from Chat had none of its browser tools). A harness with no rule for its box (its terminal's
         `reads_box`): as soon as its tools are there. On a thread of its own, not a command: what is typed into the
         terminal meanwhile (a dialog answered) goes in; what it waits on noted in its log, once each."""
+        def listed(s: Agent, server: ToolServer) -> float:
+            try:
+                return self.registry.contributions.listed(s.session(), server) or 0
+            except Exception:  # noqa: BLE001 - the application away (an update's restart): not listed, as far as known
+                return 0
+
         def late(s: Agent) -> List[str]:              # its servers not listed since its start, or only just
             now = time.time()
-            return [server.url for server in tools
-                    if not t.since <= (self.registry.contributions.listed(s.session(), server) or 0) <= now - TOOLS_TAKEN]
+            return [server.url for server in tools if not t.since <= listed(s, server) <= now - TOOLS_TAKEN]
         shown = None                                 # when its box first had the keys, its harness started
         noted: List[Optional[str]] = [None]          # the dialog or menu it was last noted waiting on
         while True:
@@ -821,17 +884,19 @@ class Runner:
                 break
             time.sleep(0.05)
         with self.lock:
-            if self.terminal is not t or t.exited is not None:
-                return
-            taken_back = t.take_first() is None      # (Esc from the page meanwhile: `type`)
+            if self.terminal is not t or t.exited is not None or self.closing:
+                return                               # (let go of: kept for the one that takes it back, `detach`)
+            taken_back = t.take_first() is None      # (Esc from the page meanwhile: `type`; or kept, `detach`)
             if not taken_back:
                 t.paste(text, clear=bool(clear))
+                self._given(text)
         if taken_back:
             self._type_held(t)
             return
         t.note(f"its tools not listed {TOOLS_WAIT:g}s after its message box showed ({', '.join(missing)}): the "
                f"message sent without them" if missing else
-               f"its tools listed {time.time() - t.since:.2f}s after its start: the message sent")
+               f"its tools listed {time.time() - t.since:.2f}s after its start: the message sent" if tools else
+               "the message sent, its message box with the keys")
         self._type_held(t)                           # then what was sent meanwhile, in order
 
     def _at_started_box(self, t: Terminal, s: Agent, noted: List[Any], what: str
@@ -913,28 +978,75 @@ class Runner:
                 time.sleep(BOX_POLL)
                 continue
             with self.lock:
-                if self.terminal is not t or t.exited is not None:
-                    return
+                if self.terminal is not t or t.exited is not None or self.closing:
+                    return                           # (let go of: kept for the one that takes it back, `detach`)
                 with t.held_lock:
                     text = t.held.pop(0) if t.held else None
                 if text is not None:
                     t.paste(text, clear=bool(clear))
+                    self._given(text)
             if text is not None:
                 t.note("a held message sent")
 
     def _unsent(self, t: Terminal, texts: List[str], why: str) -> None:
-        """Messages that were held for the terminal `t` and are not sent (`why`): out of what Chat's view has as sent
-        and not yet had (`sent`), and said in its log."""
+        """Messages that were held for the terminal `t` and are not sent (`why`): `_not_given`, said in its log."""
+        self._not_given(texts, why, t.log)
+
+    def _given(self, text: str) -> None:
+        """`text` given its harness now -- typed into its terminal, on its command line as it was launched, or given its
+        agent: the oldest send of its words it took (`later`) recorded as sent (actions.py's `chat_sent`; another's,
+        `delivered` too) -- the record a send has once its harness has it, never before. Nothing for one it did not
+        take as a send (a command of the harness's, `/...`; a plan's answer)."""
+        said = text.strip()
+        with self.lock:
+            m = next((m for m in self.later if m.text == said), None)
+            if m is None:
+                return
+            self.later.remove(m)
+            group = self._now("group")
+        actions.chat_sent(group, self.session_id, m.text, m.at, m.cid)
+        if m.sender is not None:
+            actions.delivered(group, self.session_id, m.text, m.sender, m.at, m.cid)
+
+    def _not_given(self, texts: List[str], why: str, log: Optional[TextIO]) -> None:
+        """Messages it took and never gave its harness (`why`, in Chat's words): each send of them (`later`) recorded as
+        not sent (actions.py's `chat_not_sent`: never linked to one stored) and said in Chat (`unsent`, the newest
+        UNSENT_KEPT: "not sent: <why>") -- out of what Chat's view has as sent and not yet had (`sent`); how many, said in its log (`log`:
+        its terminal's or agent's, while open; None: its log file) -- never their words."""
         if not texts:
             return
+        gone: List[SentMessage] = []
         with self.lock:
             for text in texts:
-                m = next((m for m in reversed(self.sent) if m.text == text.strip()), None)
+                said = text.strip()
+                m = next((m for m in self.later if m.text == said), None)
                 if m is not None:
-                    self.sent.remove(m)
+                    self.later.remove(m)
+                    gone.append(m)
+                    self.unsent.append(UnsentMessage(cid=m.cid, text=m.text, at=m.at, why=f"not sent: {why}",
+                                                     sender=m.sender))
+                shown = next((x for x in reversed(self.sent) if x.text == said), None)
+                if shown is not None:
+                    self.sent.remove(shown)
+            del self.unsent[:-UNSENT_KEPT]
+            group = self._now("group")
+        for m in gone:
+            actions.chat_not_sent(group, self.session_id, m.cid)
         n = len(texts)
-        t.note(f"{n} waiting message{'' if n == 1 else 's'} not sent: {why}")
-        self._changed(self._now("group") or t.group or "")
+        self._note(log, f"{n} waiting message{'' if n == 1 else 's'} not sent: {why}")
+        self._changed(group or "")
+
+    def _note(self, log: Optional[TextIO], line: str) -> None:
+        """A line of the platform's own in its log: on `log`, while it is open; None: its log file."""
+        text = f"--- {sessions.timestamp()} {line}\n"
+        if log is not None:
+            _write(log, text)
+            return
+        try:
+            with open(sessions.log_path(self.session_id), "a", encoding="utf-8") as fh:
+                fh.write(text)
+        except OSError:
+            pass
 
     def _follow_terminal(self, t: Terminal) -> None:
         """Its terminal's reader: what it prints, until it exits (its driver's `follow`); then its end recorded. Not
@@ -1013,6 +1125,7 @@ class Runner:
         a.busy = True
         self.agent = a
         a.give_last(h.headless_message(text))
+        self._given(text)
         self._set(status=RunPhase.RUNNING, last_error=None, kept=0)
         a.reader = threading.Thread(target=self._follow_turn, args=(a,), name="ag-headless", daemon=True)
         a.reader.start()
@@ -1120,6 +1233,10 @@ class Runner:
             if a.queue and not a.ended and not self.registry.closing:     # what was sent meanwhile: the next turn
                 b = self._exec(self._agent_now(), a.queue.pop(0))
                 b.queue = a.queue
+            elif a.queue:
+                dropped = list(a.queue)
+                a.queue.clear()
+                self._not_given(dropped, "the platform closed" if self.registry.closing else "its agent ended", a.log)
 
     def _hold(self, a: HeadlessAgent, yields: bool) -> Optional[bool]:
         """Its agent's process gives way to another opening the session (`yields`), or stops giving way (the context
@@ -1138,7 +1255,9 @@ class Runner:
         if a.yielding:
             if self._hold(a, False) is False:
                 a.taken = True
+                dropped = list(a.queue)
                 a.queue.clear()
+                self._not_given(dropped, "another process took over the session", a.log)
                 self._set(status=RunPhase.FAILED, last_error="another process took over the session. Close it there first.")
                 return
             a.yielding = False
@@ -1153,6 +1272,7 @@ class Runner:
                 self._set(status=RunPhase.FAILED, last_error=f"the agent is gone: {exc}")
                 return
             a.given.append((a.keys, text, a.busy))  # into a turn under way: it waits until taken in
+            self._given(text)
             a.busy = True
             if not d.steers:
                 break
@@ -1200,8 +1320,14 @@ class Runner:
                     b = self._start(self._agent_now())
                     b.queue = a.queue
                     self._next(b)
-                except SessionError:
-                    pass
+                except SessionError as exc:
+                    dropped = list(a.queue)
+                    a.queue.clear()
+                    self._not_given(dropped, f"its agent could not be started again ({exc})", None)
+            elif a.queue:
+                dropped = list(a.queue)
+                a.queue.clear()
+                self._not_given(dropped, "another process took over the session" if a.taken else "its agent ended", None)
 
     def _read(self, a: HeadlessAgent, facts: List[Dict[str, Any]]) -> None:
         """What its driver read of a line it printed (driver.py's facts), the lock held: a reply its protocol needs
@@ -1291,6 +1417,13 @@ class Runner:
         self.reattach(newest)
 
     def reattach(self, listing: held.Listing) -> None:
+        """The process the supervisor held for this session while no agent service was there (`listing`) taken back
+        (`_take_back`), then what the agent service that let go of it had taken for it and not given it, given it once
+        (`_carry`)."""
+        self._take_back(listing)
+        self._carry(listing.since)
+
+    def _take_back(self, listing: held.Listing) -> None:
         """The process the supervisor held for this session while no agent service was there (`listing`, held.py's
         `held`) taken back: its terminal -- what its ring keeps read now, its screen drawn from it, then drawn whole by
         its harness again (`redraw_whole`) before the platform types into it -- or its headless agent, read on from
@@ -1337,7 +1470,8 @@ class Runner:
 
     def detach(self) -> None:
         """This process lets go of its agents (the agent service stopping, under a supervisor that holds them): its
-        commands refused from now on, none waited for; its readers end as the supervisor's connection closes."""
+        commands refused from now on, none waited for; its readers end as the supervisor's connection closes; what it
+        has taken and not given its harness kept for the one that takes them back (`_keep`)."""
         with self._waiting:
             self.closing = True
             dropped = list(self._commands)
@@ -1346,6 +1480,168 @@ class Runner:
         for command in dropped:
             command.error = SessionError(CLOSING)
             command.done.set()
+        self._keep()
+
+    def _keep(self) -> None:
+        """(`detach`) What it has taken and not given its harness, in order -- its terminal's first message and those
+        held, its agent's waiting ones -- taken from them here, the lock held, so that none of its own threads gives one
+        after; each with its send as Chat knows it (`later`); and those it never gave (`unsent`): kept for the agent
+        service that takes its process back (pending.py; `_carry`). Kept for every process it has, nothing waiting
+        too: the one that takes it back then knows it was let go of, not left (`_lost_since`)."""
+        with self.lock:
+            self.closing = True
+            t, a = self.terminal, self.agent
+            if t is None and a is None and not self.unsent:
+                return
+            first = t.first if t is not None else None
+            texts = t.take_pending() if t is not None else []
+            queued = list(a.queue) if a is not None else []
+            if a is not None:
+                a.queue.clear()
+            later = list(self.later)
+            messages: List[Dict[str, Any]] = []
+            for i, text in enumerate(texts + queued):
+                m = next((x for x in later if x.text == text.strip()), None)
+                if m is not None:
+                    later.remove(m)
+                messages.append({"text": text, "cid": m.cid if m else None, "at": m.at if m else None,
+                                 "sender": m.sender if m else None, "first": first is not None and i == 0,
+                                 "queued": i >= len(texts)})
+            unsent = [dataclasses.asdict(u) for u in self.unsent]
+        try:
+            pending.write(self.session_id, {"messages": messages, "unsent": unsent, "at": time.time()})
+        except OSError as exc:
+            self._note(None, f"what it has yet to give not kept for the agent service after ({exc}): that one says "
+                             f"what it never gave not sent")
+            return
+        if messages:
+            n = len(messages)
+            self._note(None, f"{n} message{'' if n == 1 else 's'} it has yet to give kept for the agent service that "
+                             f"takes it back")
+
+    def _carry(self, since: Optional[float]) -> None:
+        """(`reattach`) What the agent service that let go of its process kept for it (`_keep`; pending.py's `take`):
+        each message once -- one whose send this runner has already (its cid) not again -- given its harness as it
+        would have been: its terminal's first message once its tools are listed and its message box has the keys
+        (`_first_message`), the rest after it, in order (`_type_held`); its agent's at its turn's end (`_next`); and those
+        it never gave, said again. Its process gone meanwhile: not sent, said. Nothing kept: that agent service ended
+        without letting go, and what it had taken since `since` is said not sent (`_lost_since`)."""
+        kept = pending.take(self.session_id)
+        if kept is None:
+            self._lost_since(since)
+            return
+        first: Optional[str] = None
+        texts: List[str] = []
+        gone: List[str] = []
+        with self.lock:
+            have = {m.cid for m in (*self.later, *self.sent) if m.cid}
+            for e in _records(kept, "messages"):
+                text, cid = str(e.get("text") or ""), str(e.get("cid") or "")
+                if not text.strip() or (cid and cid in have):
+                    continue
+                if cid:
+                    m = SentMessage(cid=cid, text=text.strip(), at=float(e.get("at") or time.time()), sender=_sender(e))
+                    self.later.append(m)
+                    self.sent.append(m)
+                    have.add(cid)
+                if e.get("first") and first is None and not texts:
+                    first = text
+                else:
+                    texts.append(text)
+            told = {u.cid for u in self.unsent if u.cid}
+            for u in _records(kept, "unsent"):
+                cid = str(u.get("cid") or "") or None
+                if str(u.get("text") or "").strip() and not (cid and cid in told):
+                    self.unsent.append(UnsentMessage(cid=cid, text=str(u["text"]), at=float(u.get("at") or 0),
+                                                     why=str(u.get("why") or ""), sender=_sender(u)))
+            del self.unsent[:-UNSENT_KEPT]
+            t, a = self.terminal, self.agent
+            typing = None
+            if first is None and not texts:
+                pass
+            elif t is not None and t.exited is None:
+                with t.held_lock:
+                    t.held = texts + t.held
+                    if first is not None:
+                        t.first = first
+                    start = not t.draining
+                    t.draining = True
+                if start:
+                    typing = (self._resume_first, (t, first)) if first is not None else (self._type_held, (t,))
+            elif a is not None and a.running():
+                a.queue = ([first] if first is not None else []) + texts + a.queue
+                if not a.busy or (a.driver is not None and a.driver.steers):
+                    self._next(a)
+            else:
+                gone = ([first] if first is not None else []) + texts
+            group = self._now("group")
+        if typing is not None:
+            threading.Thread(target=typing[0], args=typing[1], name="ag-carried", daemon=True).start()
+        n = (1 if first is not None else 0) + len(texts) - len(gone)
+        if n > 0:
+            self._note(None, f"{n} message{'' if n == 1 else 's'} the agent service before had yet to give taken on, "
+                             f"to be given in order")
+        if gone:
+            self._not_given(gone, "its process ended before it was typed", None)
+        self._changed(group or "")
+
+    def _resume_first(self, t: Terminal, text: str) -> None:
+        """(`_carry`) Its terminal's first message, carried: typed as `_first_message` types one, once the tools it is
+        given are listed -- none, where the application cannot say now (its restart)."""
+        try:
+            row = self._agent_now()
+            tools = launch.taken_tools(self.registry.contributions.launch(row.session()), row)
+        except Exception as exc:  # noqa: BLE001 - the application away: its tools not waited for
+            t.note(f"its tools not known as it was taken back ({type(exc).__name__}): its first message typed once its "
+                   f"message box has the keys")
+            tools = []
+        self._first_message(t, text, tools)
+
+    def _lost_since(self, since: Optional[float]) -> None:
+        """(`_carry`, nothing kept) What the agent service before took for it since its process started (`since`, less
+        LOST_BEFORE: a first message is taken just before) and never said it gave: each send it recorded as being sent
+        (chat_sending) with no record of its having been sent (chat_sent), of its failing, or of the harness having
+        stored it (chat_stored) -- said not sent (`LOST`), never typed again: whether it went in before that agent
+        service ended is not known."""
+        s = self.row()
+        if s is None or not s.group:
+            return
+        from galaxia.agents.knowledge.agents import agent_records
+        try:
+            conn = store.group_db(s.group)
+            if conn is None:
+                return
+            try:
+                facts = agent_records.facts_of(conn, self.session_id, ("chat_sending", "chat_sent", "chat_stored"),
+                                               LOST_READ)
+            finally:
+                conn.close()
+        except sqlite3.Error:
+            return
+        sending: Dict[str, Dict[str, Any]] = {}
+        settled: Set[str] = set()
+        for kind, p in facts:
+            cid = str(p.get("cid") or "")
+            if not cid:
+                continue
+            if kind != "chat_sending" or p.get("failed"):
+                settled.add(cid)
+            elif isinstance(p.get("at"), (int, float)) and (since is None or p["at"] >= since - LOST_BEFORE):
+                sending[cid] = p
+        lost = [p for cid, p in sending.items() if cid not in settled and str(p.get("text") or "").strip()]
+        if not lost:
+            return
+        with self.lock:
+            for p in lost:
+                self.unsent.append(UnsentMessage(cid=str(p["cid"]), text=str(p["text"]).strip(), at=float(p["at"]),
+                                                 why=LOST, sender=_sender(p)))
+            del self.unsent[:-UNSENT_KEPT]
+        for p in lost:
+            actions.chat_not_sent(s.group, self.session_id, str(p["cid"]))
+        n = len(lost)
+        self._note(None, f"{n} message{'' if n == 1 else 's'} the agent service before took and never said it gave: "
+                         f"not sent, said in Chat")
+        self._changed(s.group)
 
     # -- the platform's end
 
@@ -1366,7 +1662,9 @@ class Runner:
             if t is not None:
                 t.hang_up()
             if a is not None:
+                dropped = list(a.queue)
                 a.queue.clear()          # nothing more to send: not started again
+                self._not_given(dropped, "the platform closed", a.log)
         if a is not None:
             try:
                 a.proc.stdin.close()

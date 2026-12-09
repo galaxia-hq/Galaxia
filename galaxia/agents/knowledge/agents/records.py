@@ -146,7 +146,7 @@ def now_of(group: GroupId, record: Dict[str, Any], said: Optional[AgentState] = 
                     background=list(record.get("background") or []), taken_back=record.get("taken_back"),
                     todos=list(record.get("todos") or []), todos_at=record.get("todos_at"),
                     queued=[str(q) for q in queued], sent=list(s.get("sent") or []),
-                    ended=float(s.get("ended") or 0.0),
+                    unsent=list(s.get("unsent") or []), ended=float(s.get("ended") or 0.0),
                     terminal=AgentTerminal(open=bool(s.get("terminal")), shown=s.get("shown"), box=s.get("box"),
                                            stopped_at=s.get("stopped_at"), typed=s.get("typed")),
                     harness=record.get("harness") or None, esc_takes_back=bool(state.get("takes_back")),

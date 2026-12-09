@@ -63,6 +63,29 @@ export function Pending({ w }: { w: Waiting }) {
   );
 }
 
+/** The messages the actor's runtime took and never gave it (the view's `unsent`: its terminal ended first, Esc, the agent
+ * stopped -- or the agent service stopped while it was being sent, and it may not have reached the agent), each and what
+ * came of it (its `why`, a statement: "not sent: ...") -- said, so the user can send it again; until the user's next
+ * message. None: nothing drawn. */
+export function Unsent() {
+  const { feed } = useChat();
+  const u = feed.view?.unsent ?? [];
+  if (!u.length) return null;
+  const whys = [...new Set(u.map((m) => m.why).filter(Boolean))];
+  const said = whys.length ? whys.join("; ") : "not sent";
+  const it = u.length > 1 ? "them" : "it";
+  return (
+    <div className="fl-pending fl-unsent">
+      {u.map((m, i) => (
+        <Bubble key={m.cid || i} text={m.text} sender={m.sender ?? null} title={m.why || "not sent"} />
+      ))}
+      <span className="lbl">
+        {said.charAt(0).toUpperCase() + said.slice(1)}. Send {it} again if you still want {it}.
+      </span>
+    </div>
+  );
+}
+
 /** The turn a message opened, not stored yet (view.ts's openingOf): its message in full, as the terminal shows it; the
  * actor at work under it, from when it was sent -- or, the session not having had it for long (`unseen`), that, and the
  * way to its terminal, which may be asking something first; or how it stopped, Esc stopping it before the harness
@@ -85,6 +108,7 @@ export function OpenedTurn({ o, interrupting }: { o: Opening; interrupting: bool
         <Bubble text={o.text} sender={o.sender} title="Stopped in the terminal before the agent received it" />
         <StoppedLine t={{ n: -1, text: o.text, stopped: o.stopped }} latest={true} />
         {w ? <Pending w={w} /> : null}
+        <Unsent />
       </div>
     );
   return (
@@ -115,6 +139,7 @@ export function OpenedTurn({ o, interrupting }: { o: Opening; interrupting: bool
           <Working last={Math.max(o.began, feed.info.last || 0)} at={o.began} now={now} />
         )}
         {w ? <Pending w={w} /> : null}
+        <Unsent />
       </div>
       {o.unseen || held ? null : <Status work={{}} now={now} />}
     </>

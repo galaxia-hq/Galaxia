@@ -14957,6 +14957,47 @@ run a context source of the tests' own, tests/context/apps/notices/ (a notice of
 folder), first party by GALAXIA_FIRST_PARTY_APPS and on by the test home's [groups] (tests/context/notice_source.py);
 context_lines.py's Service passes those two variables on.
 
+#### Step 41: a message taken in an update's restart window, given once or said not sent
+
+Found live (7133bca3, 2026-12-09): a subagent started 0.5 s before `galaxia restart --log --machines --agents --context
+--hooks --web` never ran its first message, though the log had `chat_sent` and `delivered` for it. Reproduced with
+the stub harness (GALAXIA_STUB_HARNESS=1) for Claude Code and Codex alike: a message sent, the restart 0.3 s after.
+
+Why. A new terminal's first message is typed later -- once its message box has the keys and its tools are listed
+(TOOLS_WAIT, 10 s) -- by a thread of the agent service's runner (`_first_message`); so are the messages held while its
+harness starts (`_type_held`) and those waiting for a headless agent's turn (`agent.queue`). An update restarts the
+agent service while the supervisor holds the processes: the runner that had them stops, and `reattach` took the
+terminal back with nothing to type, its harness left at an empty box. And the registry recorded `chat_sent` (and
+`delivered`, another's) as it took the message, before any of it was typed.
+
+The rule now:
+1. **Recorded once given.** `chat_sent` and `delivered` are recorded when the harness is given the message (runner.py's
+   `_given`): typed into its terminal, on its command line once its launch went (`_launch`), or given its agent
+   (`_next`, `_exec`) -- not when it is taken, held or queued. `chat_sending` stays at the take (it links the stored
+   message), with who it is from. A message never given is never recorded as sent or delivered.
+2. **Carried across the restart.** `detach` (after 37.3a's drain) takes, under the runner's lock, what it has yet to
+   give -- the terminal's first message and those held, the agent's queue -- so none of its threads gives one after,
+   and keeps it, each with its send (cid, when, who from), with the messages it never gave, in
+   `<home>/agents/pending/<agent>.json` (runtime/pending.py: 0600 in a 0700 folder, written whole then renamed; the
+   words never in a log). `reattach` takes it -- claimed by a rename, so two takes never both have it -- and gives each
+   message once, as it would have been given: the first once its tools are listed, the rest in order after it, the
+   agent's at its turn's end. A message whose send the runner has already (its cid) is not taken again.
+3. **Said when not given.** A message taken and never given -- its terminal ended first, Esc, its agent stopped, its
+   harness not launched, another process took the session, the platform closed -- is recorded as not sent
+   (`chat_sending` failed), counted in the agent's log, and said in Chat (AgentNow's `unsent`, AgentAPI 10.36: the
+   newest ten, with why, until the user's next message; Pending.tsx's `Unsent`). An agent service that ended without
+   letting go (no file for a process taken back): what it took since that process started and never said it gave --
+   `chat_sending` with no `chat_sent`, no failure and no `chat_stored` -- is recorded not sent and never typed again;
+   Chat says "the agent service stopped while it was being sent; it may not have reached the agent": whether it was
+   typed just before is not known, so a resend is no surprise duplicate. (Chat says each as a statement: "not sent:
+   <why>" where it surely was not.)
+4. **The sender told the truth.** `galaxia actors send`'s `session.waits` (AgentAPI 10.36's SentTo) says a message was
+   taken and not given yet, and what it waits for: its harness to start, or its agent's turn to end. `sent` stays
+   true: it was taken, and will be given or said not sent.
+
+Not covered: a message the agent service before this step took and lost (its `chat_sent` recorded at the take) is
+not found after the update that brings this step.
+
 ## Browser tests in parallel
 
 Until 2026-12-03 the page's browser tests (`frontend/compositor/e2e/`, ~360 per engine) ran one at a time: one

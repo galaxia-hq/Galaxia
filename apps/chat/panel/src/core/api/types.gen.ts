@@ -1377,6 +1377,8 @@ export interface components {
       waiting: components["schemas"]["Waits"][];
       /** @description the message Esc took back, before any of its answer came */
       taken_back: components["schemas"]["TakenBack"] | null;
+      /** @description the messages the actor's runtime took and never gave it, and why (AgentAPI 10.36's AgentNow `unsent`) */
+      unsent?: components["schemas"]["Unsent"][];
       version: unknown[];
       /** @description what the agent made for the user to look at in all its turns, the latest said first */
       artifacts?: components["schemas"]["Artifact"][];
@@ -2476,6 +2478,18 @@ export interface components {
       since: number | null;
       /** @description the send it was, from Chat (Chat's view's) */
       cid?: string | null;
+    };
+    /**
+     * Unsent
+     * @description A message the actor's runtime took and never gave it (AgentAPI's UnsentShown): its send, words, when, why --
+     *     and, another's, who it is from.
+     */
+    Unsent: {
+      cid?: string | null;
+      text: string;
+      at: number;
+      why: string;
+      sender?: components["schemas"]["Sender"];
     };
     /**
      * TakenBackNow

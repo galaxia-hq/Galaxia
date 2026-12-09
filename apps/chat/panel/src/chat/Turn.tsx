@@ -16,7 +16,7 @@ import { Fragment, useEffect, useState } from "react";
 import { plural } from "@galaxia/ui/format";
 import { appSenderOf, bashOutput, Bubble, envelopeOf } from "./Bubble";
 import { useChat } from "./context";
-import { Pending, seenKey, useGrowing, waiting } from "./Pending";
+import { Pending, Unsent, seenKey, useGrowing, waiting } from "./Pending";
 import { LATEST_SHOWN, laid } from "./laid";
 import { isBare, readTurn } from "./earlier";
 import { keepTurn } from "./pull";
@@ -312,6 +312,7 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
           {latest ? <Todos since={t.at} live={live} /> : null}
           {done ? <Finished t={t} /> : null}
           {waits ? <Pending w={waits} /> : null}
+          {latest ? <Unsent /> : null}
         </>
       )}
     </div>

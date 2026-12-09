@@ -1,11 +1,11 @@
-// agent_api 10.35's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
+// agent_api 10.36's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "agent_api";
-export const VERSION = "10.35";
+export const VERSION = "10.36";
 
 /** an agent's id: the session id its harness keeps it under (ag's channel) */
 export type AgentId = string;
@@ -107,6 +107,10 @@ export interface AgentNow {
 	queued: string[];
 	/** the messages sent from Chat, as the runtime had each: {cid, text, at} */
 	sent: SentShown[];
+	/** (10.36) the messages the runtime took and never gave its harness, the newest ten, until the user's next message:
+	 * {cid, text, at, why}
+	 */
+	unsent: UnsentShown[];
 	/** when the runtime's process for it last ended (0: never) */
 	ended: number;
 	terminal: AgentTerminal;
@@ -740,6 +744,23 @@ export interface SentShown {
 	cid: string | null;
 	text: string;
 	at: number;
+	/** who it is from: another agent's message, or a watch's news (none: the user's) */
+	sender?: Sender;
+}
+
+/** A message the runtime took and never gave its harness (DESIGN.md, "Step 41"): its terminal ended first, a key that
+ * stops a turn took it back, its agent was stopped -- or the agent service stopped while it was being sent, and it may
+ * not have reached the agent -- as Chat says it, so the person can send it again: its send's id, words, when, what came
+ * of it -- and, one another agent sent or a watch's news, who it is from.
+ */
+export interface UnsentShown {
+	cid: string | null;
+	text: string;
+	at: number;
+	/** what came of it, a statement in the page's words: "not sent: <why>", or that the agent service stopped while it was
+	 * being sent and it may not have reached the agent
+	 */
+	why: string;
 	/** who it is from: another agent's message, or a watch's news (none: the user's) */
 	sender?: Sender;
 }
@@ -1678,10 +1699,16 @@ export interface AppStarter {
 	about: string | null;
 }
 
-/** How a message sent was taken: the agent's runtime status, and whether a terminal runs it. */
+/** How a message sent was taken: the agent's runtime status, whether a terminal runs it, and (10.36) where it waits to
+ * be given its harness, what for.
+ */
 export interface SentTo {
 	status: string;
 	terminal: boolean;
+	/** (10.36) taken, not given yet: what it waits for -- its harness to start (its terminal's first message, or one held
+	 * behind it), or its agent's turn to end. None: given at once
+	 */
+	waits?: string;
 }
 
 /** What the agent layer read of a record beside its payload, until 10.34: a file touch's -- whether the file is in ag's
