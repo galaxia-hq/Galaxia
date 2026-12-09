@@ -378,7 +378,7 @@ export class AgentTools implements AgentToolsOffered {
             ? { record: (kind, payload) => record(group, channel, kind, payload), flush: () => flushRecords() }
             : undefined;
         const tools = await this.programTools(row);
-        return await this.programs.run(actorOf(row), { ...args }, tools, asActor, signal, recorder);
+        return await this.programs.run(actorOf(row), programArgs(args), tools, asActor, signal, recorder);
       }
       if (name === RUNNING) return await this.runningOf(rows, actor, row);
       if (name === KILL) return await this.killFor(rows, actor, row, args);
@@ -662,3 +662,11 @@ export class AgentTools implements AgentToolsOffered {
 
 /** An app's instance as an item of a task (tasks.py's app_item): "app:<its id>". */
 const APP = "app:";
+
+/** galaxia_exec's arguments as its program takes them: the program given as `program` (a name a model reaches for in
+ * place of `code`, seen in a Codex run) taken as `code` where `code` is not given. */
+export function programArgs(args: Record<string, unknown>): Record<string, unknown> {
+  if (typeof args.code === "string" || typeof args.program !== "string") return { ...args };
+  const { program, ...rest } = args;
+  return { ...rest, code: program };
+}

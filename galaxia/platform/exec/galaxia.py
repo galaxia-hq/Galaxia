@@ -19,7 +19,9 @@ takes.
 
 The program runs in a sandbox that exists only for this run: it reaches no file, network or command itself, and nothing
 it makes is kept. To keep something for a later run, write it to your machine (galaxia.machine.write). Only what it
-prints comes back.
+prints comes back. None of your files is in it: a path it does not hold raises, in NOT_HERE's words -- open() and
+os.listdir their own OSError, os.scandir (os.walk, pathlib's glob and rglob, glob.glob) galaxia.NotHere, which those
+don't take for an empty folder.
 
 How it runs (the platform's agents/exec.ts starts it, a job of the supervisor; agents/sandbox.ts makes its sandbox):
 this file is Python's main module, isolated (-I -S -B: the standard library alone), its stdin and stdout the platform's
@@ -34,6 +36,7 @@ Python 3.9 on (sandbox.ts's OLDEST).
 """
 
 import base64
+import errno
 import inspect
 import itertools
 import json
@@ -46,7 +49,7 @@ import traceback
 import types
 from typing import Any, Callable, Dict, List, Optional
 
-__all__ = ["ToolError", "Image", "app", "machine", "actors", "say", "show", "call", "tools"]
+__all__ = ["ToolError", "NotHere", "Image", "app", "machine", "actors", "say", "show", "call", "tools"]
 
 #: Where the platform's answers come (stdin), and where the run's messages go: its stdout as it started (the run's
 #: `_main` puts the program's own fds 1 and 2 on a pipe of its own).
@@ -377,6 +380,70 @@ def _no_processes() -> None:
         raise OSError(ctypes.get_errno(), "seccomp")
 
 
+class NotHere(Exception):
+    """A folder a program listed (os.scandir: os.walk, pathlib's glob and rglob, glob.glob) that its sandbox does not
+    hold -- none of your files is there. Not an OSError: those take one for an empty folder and go on, so a walk of
+    your folder found nothing, said nothing, and the program went on as if it were empty."""
+
+
+#: What a program is told where it reaches for a path its sandbox does not hold.
+NOT_HERE = ("{path}: not in this program's sandbox -- a program starts in an empty folder of its own and has none of "
+            "your files; read, list and search them with galaxia.machine (read, list, grep, run)")
+_probing = threading.local()
+#: The errors of a path the sandbox does not hold: not there (as the sandbox shows it), or not to be read.
+_NOT_THERE = (errno.ENOENT, errno.EACCES, errno.EPERM)
+
+
+def _files_here() -> None:
+    """An audit hook (sys.addaudithook: a program can't take it off) on Python's os.scandir, os.listdir and open,
+    whatever calls them: the call made once more with the hook off, and where that fails, its OSError raised in
+    NOT_HERE's words -- os.scandir's as NotHere. What the call can reach -- its own folder, Python's library, whatever
+    the sandbox lets it read -- goes on untouched; a file opened to write is left to fail as it does (loudly), and a
+    FIFO is opened without waiting. And a pathlib Path's glob and rglob of a folder not there: NotHere."""
+    def tried(event: str, args: tuple) -> None:
+        path = args[0] if args else None
+        if isinstance(path, int):
+            return                                    # an open file descriptor: nothing named
+        if event == "os.scandir":
+            os.scandir(path if path is not None else ".").close()
+        elif event == "os.listdir":
+            os.listdir(path if path is not None else ".")
+        elif path is not None:
+            mode, flags = (list(args[1:]) + [None, None])[:2]
+            if isinstance(mode, str) and any(m in mode for m in "wax+"):
+                return
+            if isinstance(flags, int) and flags & (os.O_WRONLY | os.O_RDWR | os.O_CREAT):
+                return
+            os.close(os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0)))
+
+    def hook(event: str, args: tuple) -> None:
+        if event not in ("os.scandir", "os.listdir", "open") or getattr(_probing, "on", False):
+            return
+        _probing.on = True
+        try:
+            tried(event, args)
+        except OSError as exc:
+            if exc.errno not in _NOT_THERE:
+                return                                # (a file listed as a folder, and the like: as it was)
+            named = args[0] if args and isinstance(args[0], (str, bytes, os.PathLike)) else "."
+            words = NOT_HERE.format(path=os.fsdecode(named))
+            if event == "os.scandir":
+                raise NotHere(words) from None
+            raise type(exc)(exc.errno, words) from None
+        except Exception:  # noqa: BLE001 - a call this can't try again is left as it is
+            return
+        finally:
+            _probing.on = False
+    sys.addaudithook(hook)
+    import pathlib                                    # Python before 3.12: a Path's glob of a folder not there looks
+    for name in ("glob", "rglob"):                    # first and lists nothing -- no os.scandir for the hook to see
+        def checked(self, *args, _globbed=getattr(pathlib.Path, name), **kwargs):
+            if not os.path.exists(self):
+                raise NotHere(NOT_HERE.format(path=os.fspath(self)))
+            return _globbed(self, *args, **kwargs)
+        setattr(pathlib.Path, name, checked)
+
+
 def _site_builtins() -> None:
     """help(), exit() and quit(), which `site` gives Python's builtins and -S leaves out."""
     import builtins
@@ -444,6 +511,7 @@ def _main() -> int:
     threading.Thread(target=_answers, args=(answers,), name="galaxia answers", daemon=True).start()
     _given(start.get("tools") or [])
     _site_builtins()
+    _files_here()
     code = _run(str(start.get("code") or ""))
     for stream in (sys.stdout, sys.stderr):
         try:

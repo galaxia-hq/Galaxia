@@ -13150,7 +13150,19 @@ before its first model call, with nothing in the logs to say why. Codex X's seco
    on every call and `messages_changed` from the 3rd. The lab cost $0.08 (Haiku, 48 calls).
 2. **A program's file access fails silently.** The sandbox holds none of the agent's files, and Python's `os.walk` or
    `Path.rglob` of a path that is not there yields nothing and raises nothing; nothing in the program tells it to
-   read through `galaxia.machine`.
+   read through `galaxia.machine`. **Made loud** (2026-12-09): the runner (exec/galaxia.py's `_files_here`) puts an
+   audit hook (sys.addaudithook, which a program can't take off) on os.scandir, os.listdir and open: the call is
+   tried once more with the hook off, and where that fails as a path not there or not to be read (ENOENT, EACCES,
+   EPERM), it raises in NOT_HERE's words -- the path, that a program starts in an empty folder of its own with none
+   of the agent's files, and to read, list and search them with `galaxia.machine`. os.listdir and open raise their
+   own OSError (a program that catches FileNotFoundError still does); os.scandir -- under os.walk, pathlib's glob and
+   rglob, glob.glob, which take an OSError for an empty folder and go on -- raises `galaxia.NotHere`, no OSError, so
+   a walk of the agent's folder stops the program, saying why, where it found nothing before. A Path's glob and
+   rglob of a folder not there (before 3.12 they look first, and never list it) raise NotHere too. What the sandbox
+   holds -- the program's own folder, Python's library -- works as before, and a file opened to write is left to
+   fail as it did. The tool's description says the agent's files are not there; and a program given as `program`
+   (a name a model reached for) is taken as `code` where `code` is not given (tools.ts's `programArgs`). Tests:
+   galaxia/platform/test/exec_files.test.ts, on Python 3.9 and 3.13.
 3. **agapps is not importable in an executor's shell.** PYTHONPATH there lacks `galaxia/cli/pylib` (launching.py puts
    it in the harness session's environment alone), while PYTHON tells an agent it is on its shell's PYTHONPATH. With
    the stand-ins alone, an agent has no way to call app tools from code.

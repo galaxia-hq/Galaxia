@@ -103,7 +103,7 @@
           }
          }
         },
-        "description": "Run a Python program that calls your tools: loops, conditions, filtering and combining results, with no round trip to you between calls -- only what it prints comes back. Give it a description, a few words for the user in the active voice ('Read the test files'): Chat shows it as the program's line. It runs in a sandbox that exists only for that run: it can't reach files, the network or commands itself, and nothing is kept between runs. `galaxia` is already loaded (import galaxia works too). In it, galaxia.app(\"<app>\").<tool>(...) calls an app's tool -- your tool <app>_<tool>, its arguments as a Python function's: by position (required ones first, then the rest, as help() lists them) or by name -- galaxia.actors.<call>(...) one of your actors_<call> tools, galaxia.call(\"<tool name>\", {...}) any tool by its name, and galaxia.machine.<tool>(...) acts on your machine through your executor: run(command, cwd=, env=, timeout=, background=) -> {output, code}, read(path, offset=, length=) -> {content, sha256, ...}, write(path, content, encoding=, if_sha256=), replace(path, old, new, all=, if_sha256=), list(path=) -> {entries}, grep(pattern, path=, glob=, ignore_case=, files=) -> {matches: [{path, line, text}]}, glob(pattern, path=) -> {files}. galaxia.tools() lists every tool's name, help(galaxia.app(\"<app>\")) an app's, and help() of one what it takes. Each call is checked as your own; a refused or failed one raises galaxia.ToolError. A result is the tool's text, parsed where it is JSON. To keep something for a later run, write it to your machine with galaxia.machine.write. Give each galaxia.machine.run a description= for the user, a few words in the active voice ('Run the tests'): Chat shows it as the command's line. A command run with background=True, or one still running when its timeout passes, runs on and answers its id: give it waited_on=True if you need its result (tests, a build), even if you end your turn meanwhile, False only if it is meant to keep running after your work is done (a server, a watcher). You are told in your conversation when it ends, so don't poll for it; galaxia.machine.output(id) reads what it printed. Don't wait inside a program either (a loop that sleeps and checks): start what you wait for with background=True, waited_on=True instead. A program runs until it ends or its timeout passes, even where your harness stops waiting for it (Claude Code moves a call past 120 s to the background): galaxia_running lists your programs and commands still running, galaxia_kill stops one. galaxia.show(path) shows you an image (PNG, JPEG, GIF, WebP) on your machine: it comes back with what the program printed. galaxia.say(text, type) is chat_say: the user sees its message in Chat when the program ends, beside the program's calls -- don't repeat it yourself."
+        "description": "Run a Python program that calls your tools: loops, conditions, filtering and combining results, with no round trip to you between calls -- only what it prints comes back. Give it a description, a few words for the user in the active voice ('Read the test files'): Chat shows it as the program's line. It runs in a sandbox that exists only for that run: it can't reach files, the network or commands itself, and nothing is kept between runs. Your files are not in it: open, os and pathlib see only the program's own empty folder, and raise for anything else (galaxia.NotHere where a walk or a glob would find nothing) -- read, list and search your files with galaxia.machine. `galaxia` is already loaded (import galaxia works too). In it, galaxia.app(\"<app>\").<tool>(...) calls an app's tool -- your tool <app>_<tool>, its arguments as a Python function's: by position (required ones first, then the rest, as help() lists them) or by name -- galaxia.actors.<call>(...) one of your actors_<call> tools, galaxia.call(\"<tool name>\", {...}) any tool by its name, and galaxia.machine.<tool>(...) acts on your machine through your executor: run(command, cwd=, env=, timeout=, background=) -> {output, code}, read(path, offset=, length=) -> {content, sha256, ...}, write(path, content, encoding=, if_sha256=), replace(path, old, new, all=, if_sha256=), list(path=) -> {entries}, grep(pattern, path=, glob=, ignore_case=, files=) -> {matches: [{path, line, text}]}, glob(pattern, path=) -> {files}. galaxia.tools() lists every tool's name, help(galaxia.app(\"<app>\")) an app's, and help() of one what it takes. Each call is checked as your own; a refused or failed one raises galaxia.ToolError. A result is the tool's text, parsed where it is JSON. To keep something for a later run, write it to your machine with galaxia.machine.write. Give each galaxia.machine.run a description= for the user, a few words in the active voice ('Run the tests'): Chat shows it as the command's line. A command run with background=True, or one still running when its timeout passes, runs on and answers its id: give it waited_on=True if you need its result (tests, a build), even if you end your turn meanwhile, False only if it is meant to keep running after your work is done (a server, a watcher). You are told in your conversation when it ends, so don't poll for it; galaxia.machine.output(id) reads what it printed. Don't wait inside a program either (a loop that sleeps and checks): start what you wait for with background=True, waited_on=True instead. A program runs until it ends or its timeout passes, even where your harness stops waiting for it (Claude Code moves a call past 120 s to the background): galaxia_running lists your programs and commands still running, galaxia_kill stops one. galaxia.show(path) shows you an image (PNG, JPEG, GIF, WebP) on your machine: it comes back with what the program printed. galaxia.say(text, type) is chat_say: the user sees its message in Chat when the program ends, beside the program's calls -- don't repeat it yourself."
        },
        {
         "name": "galaxia_running",
@@ -263,7 +263,6 @@
        },
        {
         "name": "actors_when",
-        "description": "Be told in your conversation once an actor is done -- its turn over, closed, or stopped on an error -- with what it was asked and said last. `ref`: the actor. `note`: what to do then, said back to you. Use it to go on with your own work while a subagent or another actor works.",
         "inputSchema": {
          "type": "object",
          "properties": {
@@ -278,19 +277,19 @@
          "required": [
           "ref"
          ]
-        }
+        },
+        "description": "Be told in your conversation once an actor is done -- its turn over, closed, or stopped on an error -- with what it was asked and said last. `ref`: the actor. `note`: what to do then, said back to you. Use it to go on with your own work while a subagent or another actor works."
        },
        {
         "name": "actors_watches",
-        "description": "What you asked to be told of (actors_when) and have not been yet, each watch by its number.",
         "inputSchema": {
          "type": "object",
          "properties": {}
-        }
+        },
+        "description": "What you asked to be told of (actors_when) and have not been yet, each watch by its number."
        },
        {
         "name": "actors_unwatch",
-        "description": "Drop one of your watches, so you are not told. `watch`: its number, as actors_watches lists it.",
         "inputSchema": {
          "type": "object",
          "properties": {
@@ -299,7 +298,8 @@
          "required": [
           "watch"
          ]
-        }
+        },
+        "description": "Drop one of your watches, so you are not told. `watch`: its number, as actors_watches lists it."
        },
        {
         "name": "actors_wait",
@@ -687,7 +687,7 @@
           }
          }
         },
-        "description": "Run a Python program that calls your tools: loops, conditions, filtering and combining results, with no round trip to you between calls -- only what it prints comes back. Give it a description, a few words for the user in the active voice ('Read the test files'): Chat shows it as the program's line. It runs in a sandbox that exists only for that run: it can't reach files, the network or commands itself, and nothing is kept between runs. `galaxia` is already loaded (import galaxia works too). In it, galaxia.app(\"<app>\").<tool>(...) calls an app's tool -- your tool <app>_<tool>, its arguments as a Python function's: by position (required ones first, then the rest, as help() lists them) or by name -- galaxia.actors.<call>(...) one of your actors_<call> tools, galaxia.call(\"<tool name>\", {...}) any tool by its name, and galaxia.machine.<tool>(...) acts on your machine through your executor: run(command, cwd=, env=, timeout=, background=) -> {output, code}, read(path, offset=, length=) -> {content, sha256, ...}, write(path, content, encoding=, if_sha256=), replace(path, old, new, all=, if_sha256=), list(path=) -> {entries}, grep(pattern, path=, glob=, ignore_case=, files=) -> {matches: [{path, line, text}]}, glob(pattern, path=) -> {files}. galaxia.tools() lists every tool's name, help(galaxia.app(\"<app>\")) an app's, and help() of one what it takes. Each call is checked as your own; a refused or failed one raises galaxia.ToolError. A result is the tool's text, parsed where it is JSON. To keep something for a later run, write it to your machine with galaxia.machine.write. Give each galaxia.machine.run a description= for the user, a few words in the active voice ('Run the tests'): Chat shows it as the command's line. A command run with background=True, or one still running when its timeout passes, runs on and answers its id: give it waited_on=True if you need its result (tests, a build), even if you end your turn meanwhile, False only if it is meant to keep running after your work is done (a server, a watcher). You are told in your conversation when it ends, so don't poll for it; galaxia.machine.output(id) reads what it printed. Don't wait inside a program either (a loop that sleeps and checks): start what you wait for with background=True, waited_on=True instead. A program runs until it ends or its timeout passes, even where your harness stops waiting for it (Claude Code moves a call past 120 s to the background): galaxia_running lists your programs and commands still running, galaxia_kill stops one. galaxia.show(path) shows you an image (PNG, JPEG, GIF, WebP) on your machine: it comes back with what the program printed. galaxia.say(text, type) is chat_say: the user sees its message in Chat when the program ends, beside the program's calls -- don't repeat it yourself."
+        "description": "Run a Python program that calls your tools: loops, conditions, filtering and combining results, with no round trip to you between calls -- only what it prints comes back. Give it a description, a few words for the user in the active voice ('Read the test files'): Chat shows it as the program's line. It runs in a sandbox that exists only for that run: it can't reach files, the network or commands itself, and nothing is kept between runs. Your files are not in it: open, os and pathlib see only the program's own empty folder, and raise for anything else (galaxia.NotHere where a walk or a glob would find nothing) -- read, list and search your files with galaxia.machine. `galaxia` is already loaded (import galaxia works too). In it, galaxia.app(\"<app>\").<tool>(...) calls an app's tool -- your tool <app>_<tool>, its arguments as a Python function's: by position (required ones first, then the rest, as help() lists them) or by name -- galaxia.actors.<call>(...) one of your actors_<call> tools, galaxia.call(\"<tool name>\", {...}) any tool by its name, and galaxia.machine.<tool>(...) acts on your machine through your executor: run(command, cwd=, env=, timeout=, background=) -> {output, code}, read(path, offset=, length=) -> {content, sha256, ...}, write(path, content, encoding=, if_sha256=), replace(path, old, new, all=, if_sha256=), list(path=) -> {entries}, grep(pattern, path=, glob=, ignore_case=, files=) -> {matches: [{path, line, text}]}, glob(pattern, path=) -> {files}. galaxia.tools() lists every tool's name, help(galaxia.app(\"<app>\")) an app's, and help() of one what it takes. Each call is checked as your own; a refused or failed one raises galaxia.ToolError. A result is the tool's text, parsed where it is JSON. To keep something for a later run, write it to your machine with galaxia.machine.write. Give each galaxia.machine.run a description= for the user, a few words in the active voice ('Run the tests'): Chat shows it as the command's line. A command run with background=True, or one still running when its timeout passes, runs on and answers its id: give it waited_on=True if you need its result (tests, a build), even if you end your turn meanwhile, False only if it is meant to keep running after your work is done (a server, a watcher). You are told in your conversation when it ends, so don't poll for it; galaxia.machine.output(id) reads what it printed. Don't wait inside a program either (a loop that sleeps and checks): start what you wait for with background=True, waited_on=True instead. A program runs until it ends or its timeout passes, even where your harness stops waiting for it (Claude Code moves a call past 120 s to the background): galaxia_running lists your programs and commands still running, galaxia_kill stops one. galaxia.show(path) shows you an image (PNG, JPEG, GIF, WebP) on your machine: it comes back with what the program printed. galaxia.say(text, type) is chat_say: the user sees its message in Chat when the program ends, beside the program's calls -- don't repeat it yourself."
        },
        {
         "name": "galaxia_running",
@@ -847,7 +847,6 @@
        },
        {
         "name": "actors_when",
-        "description": "Be told in your conversation once an actor is done -- its turn over, closed, or stopped on an error -- with what it was asked and said last. `ref`: the actor. `note`: what to do then, said back to you. Use it to go on with your own work while a subagent or another actor works.",
         "inputSchema": {
          "type": "object",
          "properties": {
@@ -862,19 +861,19 @@
          "required": [
           "ref"
          ]
-        }
+        },
+        "description": "Be told in your conversation once an actor is done -- its turn over, closed, or stopped on an error -- with what it was asked and said last. `ref`: the actor. `note`: what to do then, said back to you. Use it to go on with your own work while a subagent or another actor works."
        },
        {
         "name": "actors_watches",
-        "description": "What you asked to be told of (actors_when) and have not been yet, each watch by its number.",
         "inputSchema": {
          "type": "object",
          "properties": {}
-        }
+        },
+        "description": "What you asked to be told of (actors_when) and have not been yet, each watch by its number."
        },
        {
         "name": "actors_unwatch",
-        "description": "Drop one of your watches, so you are not told. `watch`: its number, as actors_watches lists it.",
         "inputSchema": {
          "type": "object",
          "properties": {
@@ -883,7 +882,8 @@
          "required": [
           "watch"
          ]
-        }
+        },
+        "description": "Drop one of your watches, so you are not told. `watch`: its number, as actors_watches lists it."
        },
        {
         "name": "actors_wait",
@@ -1323,7 +1323,7 @@
           }
          }
         },
-        "description": "Run a Python program that calls your tools: loops, conditions, filtering and combining results, with no round trip to you between calls -- only what it prints comes back. Give it a description, a few words for the user in the active voice ('Read the test files'): Chat shows it as the program's line. It runs in a sandbox that exists only for that run: it can't reach files, the network or commands itself, and nothing is kept between runs. `galaxia` is already loaded (import galaxia works too). In it, galaxia.app(\"<app>\").<tool>(...) calls an app's tool -- your tool <app>_<tool>, its arguments as a Python function's: by position (required ones first, then the rest, as help() lists them) or by name -- galaxia.actors.<call>(...) one of your actors_<call> tools, galaxia.call(\"<tool name>\", {...}) any tool by its name, and galaxia.machine.<tool>(...) acts on your machine through your executor: run(command, cwd=, env=, timeout=, background=) -> {output, code}, read(path, offset=, length=) -> {content, sha256, ...}, write(path, content, encoding=, if_sha256=), replace(path, old, new, all=, if_sha256=), list(path=) -> {entries}, grep(pattern, path=, glob=, ignore_case=, files=) -> {matches: [{path, line, text}]}, glob(pattern, path=) -> {files}. galaxia.tools() lists every tool's name, help(galaxia.app(\"<app>\")) an app's, and help() of one what it takes. Each call is checked as your own; a refused or failed one raises galaxia.ToolError. A result is the tool's text, parsed where it is JSON. To keep something for a later run, write it to your machine with galaxia.machine.write. Give each galaxia.machine.run a description= for the user, a few words in the active voice ('Run the tests'): Chat shows it as the command's line. A command run with background=True, or one still running when its timeout passes, runs on and answers its id: give it waited_on=True if you need its result (tests, a build), even if you end your turn meanwhile, False only if it is meant to keep running after your work is done (a server, a watcher). You are told in your conversation when it ends, so don't poll for it; galaxia.machine.output(id) reads what it printed. Don't wait inside a program either (a loop that sleeps and checks): start what you wait for with background=True, waited_on=True instead. A program runs until it ends or its timeout passes, even where your harness stops waiting for it (Claude Code moves a call past 120 s to the background): galaxia_running lists your programs and commands still running, galaxia_kill stops one. galaxia.show(path) shows you an image (PNG, JPEG, GIF, WebP) on your machine: it comes back with what the program printed. galaxia.say(text, type) is chat_say: the user sees its message in Chat when the program ends, beside the program's calls -- don't repeat it yourself."
+        "description": "Run a Python program that calls your tools: loops, conditions, filtering and combining results, with no round trip to you between calls -- only what it prints comes back. Give it a description, a few words for the user in the active voice ('Read the test files'): Chat shows it as the program's line. It runs in a sandbox that exists only for that run: it can't reach files, the network or commands itself, and nothing is kept between runs. Your files are not in it: open, os and pathlib see only the program's own empty folder, and raise for anything else (galaxia.NotHere where a walk or a glob would find nothing) -- read, list and search your files with galaxia.machine. `galaxia` is already loaded (import galaxia works too). In it, galaxia.app(\"<app>\").<tool>(...) calls an app's tool -- your tool <app>_<tool>, its arguments as a Python function's: by position (required ones first, then the rest, as help() lists them) or by name -- galaxia.actors.<call>(...) one of your actors_<call> tools, galaxia.call(\"<tool name>\", {...}) any tool by its name, and galaxia.machine.<tool>(...) acts on your machine through your executor: run(command, cwd=, env=, timeout=, background=) -> {output, code}, read(path, offset=, length=) -> {content, sha256, ...}, write(path, content, encoding=, if_sha256=), replace(path, old, new, all=, if_sha256=), list(path=) -> {entries}, grep(pattern, path=, glob=, ignore_case=, files=) -> {matches: [{path, line, text}]}, glob(pattern, path=) -> {files}. galaxia.tools() lists every tool's name, help(galaxia.app(\"<app>\")) an app's, and help() of one what it takes. Each call is checked as your own; a refused or failed one raises galaxia.ToolError. A result is the tool's text, parsed where it is JSON. To keep something for a later run, write it to your machine with galaxia.machine.write. Give each galaxia.machine.run a description= for the user, a few words in the active voice ('Run the tests'): Chat shows it as the command's line. A command run with background=True, or one still running when its timeout passes, runs on and answers its id: give it waited_on=True if you need its result (tests, a build), even if you end your turn meanwhile, False only if it is meant to keep running after your work is done (a server, a watcher). You are told in your conversation when it ends, so don't poll for it; galaxia.machine.output(id) reads what it printed. Don't wait inside a program either (a loop that sleeps and checks): start what you wait for with background=True, waited_on=True instead. A program runs until it ends or its timeout passes, even where your harness stops waiting for it (Claude Code moves a call past 120 s to the background): galaxia_running lists your programs and commands still running, galaxia_kill stops one. galaxia.show(path) shows you an image (PNG, JPEG, GIF, WebP) on your machine: it comes back with what the program printed. galaxia.say(text, type) is chat_say: the user sees its message in Chat when the program ends, beside the program's calls -- don't repeat it yourself."
        },
        {
         "name": "galaxia_running",
@@ -1483,7 +1483,6 @@
        },
        {
         "name": "actors_when",
-        "description": "Be told in your conversation once an actor is done -- its turn over, closed, or stopped on an error -- with what it was asked and said last. `ref`: the actor. `note`: what to do then, said back to you. Use it to go on with your own work while a subagent or another actor works.",
         "inputSchema": {
          "type": "object",
          "properties": {
@@ -1498,19 +1497,19 @@
          "required": [
           "ref"
          ]
-        }
+        },
+        "description": "Be told in your conversation once an actor is done -- its turn over, closed, or stopped on an error -- with what it was asked and said last. `ref`: the actor. `note`: what to do then, said back to you. Use it to go on with your own work while a subagent or another actor works."
        },
        {
         "name": "actors_watches",
-        "description": "What you asked to be told of (actors_when) and have not been yet, each watch by its number.",
         "inputSchema": {
          "type": "object",
          "properties": {}
-        }
+        },
+        "description": "What you asked to be told of (actors_when) and have not been yet, each watch by its number."
        },
        {
         "name": "actors_unwatch",
-        "description": "Drop one of your watches, so you are not told. `watch`: its number, as actors_watches lists it.",
         "inputSchema": {
          "type": "object",
          "properties": {
@@ -1519,7 +1518,8 @@
          "required": [
           "watch"
          ]
-        }
+        },
+        "description": "Drop one of your watches, so you are not told. `watch`: its number, as actors_watches lists it."
        },
        {
         "name": "actors_wait",
@@ -1872,7 +1872,7 @@
           }
          }
         },
-        "description": "Run a Python program that calls your tools: loops, conditions, filtering and combining results, with no round trip to you between calls -- only what it prints comes back. Give it a description, a few words for the user in the active voice ('Read the test files'): Chat shows it as the program's line. It runs in a sandbox that exists only for that run: it can't reach files, the network or commands itself, and nothing is kept between runs. `galaxia` is already loaded (import galaxia works too). In it, galaxia.app(\"<app>\").<tool>(...) calls an app's tool -- your tool <app>_<tool>, its arguments as a Python function's: by position (required ones first, then the rest, as help() lists them) or by name -- galaxia.actors.<call>(...) one of your actors_<call> tools, galaxia.call(\"<tool name>\", {...}) any tool by its name, and galaxia.machine.<tool>(...) acts on your machine through your executor: run(command, cwd=, env=, timeout=, background=) -> {output, code}, read(path, offset=, length=) -> {content, sha256, ...}, write(path, content, encoding=, if_sha256=), replace(path, old, new, all=, if_sha256=), list(path=) -> {entries}, grep(pattern, path=, glob=, ignore_case=, files=) -> {matches: [{path, line, text}]}, glob(pattern, path=) -> {files}. galaxia.tools() lists every tool's name, help(galaxia.app(\"<app>\")) an app's, and help() of one what it takes. Each call is checked as your own; a refused or failed one raises galaxia.ToolError. A result is the tool's text, parsed where it is JSON. To keep something for a later run, write it to your machine with galaxia.machine.write. Give each galaxia.machine.run a description= for the user, a few words in the active voice ('Run the tests'): Chat shows it as the command's line. A command run with background=True, or one still running when its timeout passes, runs on and answers its id: give it waited_on=True if you need its result (tests, a build), even if you end your turn meanwhile, False only if it is meant to keep running after your work is done (a server, a watcher). You are told in your conversation when it ends, so don't poll for it; galaxia.machine.output(id) reads what it printed. Don't wait inside a program either (a loop that sleeps and checks): start what you wait for with background=True, waited_on=True instead. A program runs until it ends or its timeout passes, even where your harness stops waiting for it (Claude Code moves a call past 120 s to the background): galaxia_running lists your programs and commands still running, galaxia_kill stops one. galaxia.show(path) shows you an image (PNG, JPEG, GIF, WebP) on your machine: it comes back with what the program printed. galaxia.say(text, type) is chat_say: the user sees its message in Chat when the program ends, beside the program's calls -- don't repeat it yourself."
+        "description": "Run a Python program that calls your tools: loops, conditions, filtering and combining results, with no round trip to you between calls -- only what it prints comes back. Give it a description, a few words for the user in the active voice ('Read the test files'): Chat shows it as the program's line. It runs in a sandbox that exists only for that run: it can't reach files, the network or commands itself, and nothing is kept between runs. Your files are not in it: open, os and pathlib see only the program's own empty folder, and raise for anything else (galaxia.NotHere where a walk or a glob would find nothing) -- read, list and search your files with galaxia.machine. `galaxia` is already loaded (import galaxia works too). In it, galaxia.app(\"<app>\").<tool>(...) calls an app's tool -- your tool <app>_<tool>, its arguments as a Python function's: by position (required ones first, then the rest, as help() lists them) or by name -- galaxia.actors.<call>(...) one of your actors_<call> tools, galaxia.call(\"<tool name>\", {...}) any tool by its name, and galaxia.machine.<tool>(...) acts on your machine through your executor: run(command, cwd=, env=, timeout=, background=) -> {output, code}, read(path, offset=, length=) -> {content, sha256, ...}, write(path, content, encoding=, if_sha256=), replace(path, old, new, all=, if_sha256=), list(path=) -> {entries}, grep(pattern, path=, glob=, ignore_case=, files=) -> {matches: [{path, line, text}]}, glob(pattern, path=) -> {files}. galaxia.tools() lists every tool's name, help(galaxia.app(\"<app>\")) an app's, and help() of one what it takes. Each call is checked as your own; a refused or failed one raises galaxia.ToolError. A result is the tool's text, parsed where it is JSON. To keep something for a later run, write it to your machine with galaxia.machine.write. Give each galaxia.machine.run a description= for the user, a few words in the active voice ('Run the tests'): Chat shows it as the command's line. A command run with background=True, or one still running when its timeout passes, runs on and answers its id: give it waited_on=True if you need its result (tests, a build), even if you end your turn meanwhile, False only if it is meant to keep running after your work is done (a server, a watcher). You are told in your conversation when it ends, so don't poll for it; galaxia.machine.output(id) reads what it printed. Don't wait inside a program either (a loop that sleeps and checks): start what you wait for with background=True, waited_on=True instead. A program runs until it ends or its timeout passes, even where your harness stops waiting for it (Claude Code moves a call past 120 s to the background): galaxia_running lists your programs and commands still running, galaxia_kill stops one. galaxia.show(path) shows you an image (PNG, JPEG, GIF, WebP) on your machine: it comes back with what the program printed. galaxia.say(text, type) is chat_say: the user sees its message in Chat when the program ends, beside the program's calls -- don't repeat it yourself."
        },
        {
         "name": "galaxia_running",
@@ -2032,7 +2032,6 @@
        },
        {
         "name": "actors_when",
-        "description": "Be told in your conversation once an actor is done -- its turn over, closed, or stopped on an error -- with what it was asked and said last. `ref`: the actor. `note`: what to do then, said back to you. Use it to go on with your own work while a subagent or another actor works.",
         "inputSchema": {
          "type": "object",
          "properties": {
@@ -2047,19 +2046,19 @@
          "required": [
           "ref"
          ]
-        }
+        },
+        "description": "Be told in your conversation once an actor is done -- its turn over, closed, or stopped on an error -- with what it was asked and said last. `ref`: the actor. `note`: what to do then, said back to you. Use it to go on with your own work while a subagent or another actor works."
        },
        {
         "name": "actors_watches",
-        "description": "What you asked to be told of (actors_when) and have not been yet, each watch by its number.",
         "inputSchema": {
          "type": "object",
          "properties": {}
-        }
+        },
+        "description": "What you asked to be told of (actors_when) and have not been yet, each watch by its number."
        },
        {
         "name": "actors_unwatch",
-        "description": "Drop one of your watches, so you are not told. `watch`: its number, as actors_watches lists it.",
         "inputSchema": {
          "type": "object",
          "properties": {
@@ -2068,7 +2067,8 @@
          "required": [
           "watch"
          ]
-        }
+        },
+        "description": "Drop one of your watches, so you are not told. `watch`: its number, as actors_watches lists it."
        },
        {
         "name": "actors_wait",
@@ -5257,7 +5257,7 @@
           }
          }
         },
-        "description": "Run a Python program that calls your tools: loops, conditions, filtering and combining results, with no round trip to you between calls -- only what it prints comes back. Give it a description, a few words for the user in the active voice ('Read the test files'): Chat shows it as the program's line. It runs in a sandbox that exists only for that run: it can't reach files, the network or commands itself, and nothing is kept between runs. `galaxia` is already loaded (import galaxia works too). In it, galaxia.app(\"<app>\").<tool>(...) calls an app's tool -- your tool <app>_<tool>, its arguments as a Python function's: by position (required ones first, then the rest, as help() lists them) or by name -- galaxia.actors.<call>(...) one of your actors_<call> tools, galaxia.call(\"<tool name>\", {...}) any tool by its name, and galaxia.machine.<tool>(...) acts on your machine through your executor: run(command, cwd=, env=, timeout=, background=) -> {output, code}, read(path, offset=, length=) -> {content, sha256, ...}, write(path, content, encoding=, if_sha256=), replace(path, old, new, all=, if_sha256=), list(path=) -> {entries}, grep(pattern, path=, glob=, ignore_case=, files=) -> {matches: [{path, line, text}]}, glob(pattern, path=) -> {files}. galaxia.tools() lists every tool's name, help(galaxia.app(\"<app>\")) an app's, and help() of one what it takes. Each call is checked as your own; a refused or failed one raises galaxia.ToolError. A result is the tool's text, parsed where it is JSON. To keep something for a later run, write it to your machine with galaxia.machine.write. Give each galaxia.machine.run a description= for the user, a few words in the active voice ('Run the tests'): Chat shows it as the command's line. A command run with background=True, or one still running when its timeout passes, runs on and answers its id: give it waited_on=True if you need its result (tests, a build), even if you end your turn meanwhile, False only if it is meant to keep running after your work is done (a server, a watcher). You are told in your conversation when it ends, so don't poll for it; galaxia.machine.output(id) reads what it printed. Don't wait inside a program either (a loop that sleeps and checks): start what you wait for with background=True, waited_on=True instead. A program runs until it ends or its timeout passes, even where your harness stops waiting for it (Claude Code moves a call past 120 s to the background): galaxia_running lists your programs and commands still running, galaxia_kill stops one. galaxia.show(path) shows you an image (PNG, JPEG, GIF, WebP) on your machine: it comes back with what the program printed. galaxia.say(text, type) is chat_say: the user sees its message in Chat when the program ends, beside the program's calls -- don't repeat it yourself."
+        "description": "Run a Python program that calls your tools: loops, conditions, filtering and combining results, with no round trip to you between calls -- only what it prints comes back. Give it a description, a few words for the user in the active voice ('Read the test files'): Chat shows it as the program's line. It runs in a sandbox that exists only for that run: it can't reach files, the network or commands itself, and nothing is kept between runs. Your files are not in it: open, os and pathlib see only the program's own empty folder, and raise for anything else (galaxia.NotHere where a walk or a glob would find nothing) -- read, list and search your files with galaxia.machine. `galaxia` is already loaded (import galaxia works too). In it, galaxia.app(\"<app>\").<tool>(...) calls an app's tool -- your tool <app>_<tool>, its arguments as a Python function's: by position (required ones first, then the rest, as help() lists them) or by name -- galaxia.actors.<call>(...) one of your actors_<call> tools, galaxia.call(\"<tool name>\", {...}) any tool by its name, and galaxia.machine.<tool>(...) acts on your machine through your executor: run(command, cwd=, env=, timeout=, background=) -> {output, code}, read(path, offset=, length=) -> {content, sha256, ...}, write(path, content, encoding=, if_sha256=), replace(path, old, new, all=, if_sha256=), list(path=) -> {entries}, grep(pattern, path=, glob=, ignore_case=, files=) -> {matches: [{path, line, text}]}, glob(pattern, path=) -> {files}. galaxia.tools() lists every tool's name, help(galaxia.app(\"<app>\")) an app's, and help() of one what it takes. Each call is checked as your own; a refused or failed one raises galaxia.ToolError. A result is the tool's text, parsed where it is JSON. To keep something for a later run, write it to your machine with galaxia.machine.write. Give each galaxia.machine.run a description= for the user, a few words in the active voice ('Run the tests'): Chat shows it as the command's line. A command run with background=True, or one still running when its timeout passes, runs on and answers its id: give it waited_on=True if you need its result (tests, a build), even if you end your turn meanwhile, False only if it is meant to keep running after your work is done (a server, a watcher). You are told in your conversation when it ends, so don't poll for it; galaxia.machine.output(id) reads what it printed. Don't wait inside a program either (a loop that sleeps and checks): start what you wait for with background=True, waited_on=True instead. A program runs until it ends or its timeout passes, even where your harness stops waiting for it (Claude Code moves a call past 120 s to the background): galaxia_running lists your programs and commands still running, galaxia_kill stops one. galaxia.show(path) shows you an image (PNG, JPEG, GIF, WebP) on your machine: it comes back with what the program printed. galaxia.say(text, type) is chat_say: the user sees its message in Chat when the program ends, beside the program's calls -- don't repeat it yourself."
        },
        {
         "name": "galaxia_running",
@@ -5417,7 +5417,6 @@
        },
        {
         "name": "actors_when",
-        "description": "Be told in your conversation once an actor is done -- its turn over, closed, or stopped on an error -- with what it was asked and said last. `ref`: the actor. `note`: what to do then, said back to you. Use it to go on with your own work while a subagent or another actor works.",
         "inputSchema": {
          "type": "object",
          "properties": {
@@ -5432,19 +5431,19 @@
          "required": [
           "ref"
          ]
-        }
+        },
+        "description": "Be told in your conversation once an actor is done -- its turn over, closed, or stopped on an error -- with what it was asked and said last. `ref`: the actor. `note`: what to do then, said back to you. Use it to go on with your own work while a subagent or another actor works."
        },
        {
         "name": "actors_watches",
-        "description": "What you asked to be told of (actors_when) and have not been yet, each watch by its number.",
         "inputSchema": {
          "type": "object",
          "properties": {}
-        }
+        },
+        "description": "What you asked to be told of (actors_when) and have not been yet, each watch by its number."
        },
        {
         "name": "actors_unwatch",
-        "description": "Drop one of your watches, so you are not told. `watch`: its number, as actors_watches lists it.",
         "inputSchema": {
          "type": "object",
          "properties": {
@@ -5453,7 +5452,8 @@
          "required": [
           "watch"
          ]
-        }
+        },
+        "description": "Drop one of your watches, so you are not told. `watch`: its number, as actors_watches lists it."
        },
        {
         "name": "actors_wait",

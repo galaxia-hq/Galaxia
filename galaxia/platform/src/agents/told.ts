@@ -87,7 +87,9 @@ export const AG_TOOLS: readonly ListedTool[] = [
       "round trip to you between calls -- only what it prints comes back. Give it a description, a few words for " +
       "the user in the active voice ('Read the test files'): Chat shows it as the program's line. It runs in a " +
       "sandbox that exists only for that run: it can't reach files, the network or commands itself, and nothing is " +
-      "kept between runs. " +
+      "kept between runs. Your files are not in it: open, os and pathlib see only the program's own empty folder, " +
+      "and raise for anything else (galaxia.NotHere where a walk or a glob would find nothing) -- read, list and " +
+      "search your files with galaxia.machine. " +
       '`galaxia` is already loaded (import galaxia works too). In it, galaxia.app("<app>").<tool>(...) calls an ' +
       "app's tool -- your tool <app>_<tool>, its arguments as a Python function's: by position (required ones " +
       "first, then the rest, as help() lists them) or by name -- " +
