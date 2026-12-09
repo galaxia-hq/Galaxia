@@ -19,6 +19,7 @@ import unittest.mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
+import galaxia  # noqa: E402
 from galaxia.agents.execution.runtime import launch, sessions  # noqa: E402
 from galaxia.agents.model.agent import Agent  # noqa: E402
 from galaxia.core import home  # noqa: E402
@@ -125,16 +126,17 @@ class OwnAgTest(OwnAgBase):
     def test_an_agent_s_ag_is_this_one(self):
         """`agent_env`: first on its PATH a folder of `ag` alone (no python or pip of Galaxia's to take for its
         project's), which runs this Python's own; no other ag on its PYTHONPATH -- the checkout, its modules for an
-        agent's Python -- the rest of it kept, in order. This checkout holds ag too (since step 16): kept where it is
-        this Python's own ag's (Galaxia installed editable from it), another ag where Galaxia is installed apart."""
+        agent's Python -- the rest of it kept, in order. This checkout holds ag too (since step 16): kept, as the code
+        this process runs (launch.py's RUNNING) -- whether or not it is this Python's own ag's (Galaxia installed
+        editable from it, or apart: a worktree's tests on the main checkout's venv)."""
         env = sessions.agent_env()
         folder = env["PATH"].split(os.pathsep)[0]
         self.assertEqual(folder, own.agent_bin_folder())
         self.assertEqual(os.listdir(folder), [launch.COMMAND])                 # `galaxia`, Galaxia's one command
         self.assertEqual(shutil.which(launch.COMMAND, path=env["PATH"]), os.path.join(folder, launch.COMMAND))
         self.assertEqual(env["PATH"].split(os.pathsep)[1:], os.environ["PATH"].split(os.pathsep))
-        ours = os.path.realpath(launch.own_ag()["package"]) == os.path.realpath(os.path.join(ROOT, "galaxia"))
-        self.assertEqual(env["PYTHONPATH"], os.pathsep.join([ROOT, self.mine] if ours else [self.mine]))
+        self.assertEqual(launch.RUNNING, os.path.realpath(os.path.join(ROOT, "galaxia")))   # (the code it runs)
+        self.assertEqual(env["PYTHONPATH"], os.pathsep.join([ROOT, self.mine]))
         done = subprocess.run(["sh", "-c", f"{launch.COMMAND} --help"], capture_output=True, text=True, timeout=60,
                               cwd=self.decoy["checkout"], env=env)
         self.assertEqual((done.returncode, done.stdout), (0, self.usage()), done.stderr)
@@ -151,6 +153,16 @@ class OwnAgTest(OwnAgBase):
         self.assertFalse(launch._another_ag(os.path.dirname(package), package))
         self.assertTrue(launch._another_ag(self.decoy["checkout"], package))
         self.assertTrue(launch._another_ag(self.decoy["pylib"], package))
+
+    def test_the_folder_of_the_galaxia_this_process_runs_is_no_other_whoever_s_own_this_python_has(self):
+        """`_another_ag`: a checkout's code run on a Python whose own ag is another checkout's (a worktree's tests on the
+        main checkout's venv): the folder holding the galaxia this process runs is kept -- its agents and `ag model` run
+        what it runs (test_local_api_settings' `ag model` once wrote the main checkout's template) -- and a checkout
+        holding another ag still is another's."""
+        running = os.path.dirname(os.path.dirname(os.path.realpath(galaxia.__file__)))
+        elsewhere = os.path.join(self.decoy["checkout"], "galaxia")        # this Python's own ag, as if it were that
+        self.assertFalse(launch._another_ag(running, elsewhere))
+        self.assertTrue(launch._another_ag(self.decoy["checkout"], launch.own_ag()["package"]))
 
     def test_its_script_is_written_again_where_it_is_not_this_python_s(self):
         path = os.path.join(launch.ag_folder(), launch.COMMAND)

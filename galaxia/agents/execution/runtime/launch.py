@@ -44,6 +44,7 @@ import threading
 from typing import Callable, Dict, List, Optional, Set, Tuple
 from urllib.parse import urlsplit
 
+import galaxia
 from galaxia.agents.execution import harnesses
 from galaxia.agents.execution.harnesses import executor, launching, stub
 from galaxia.agents.execution.harnesses.executor import Machine
@@ -193,13 +194,20 @@ def ag_folder() -> Optional[str]:
     return folder
 
 
+#: The galaxia package this process runs (a folder of PYTHONPATH holding it is this ag, never another's): where it is not
+#: this Python's own -- a checkout's code run on a Python whose own ag is another checkout's (a worktree's tests on the
+#: main checkout's venv, Galaxia installed editable from there) -- what its agents and `galaxia` commands run is what
+#: it runs, not the other checkout's (an `ag model` of a worktree's test writing the main checkout's config.toml).
+RUNNING = os.path.dirname(os.path.realpath(galaxia.__file__ or ""))
+
+
 def _another_ag(folder: str, own: str) -> bool:
     """Whether a folder of PYTHONPATH holds an ag other than this Python's own (`own`: its package's folder), which an
     agent's ag would import before it: a checkout of one (its `ag` or `harness_kit` package) -- not the one this
-    Python's own ag is from (Galaxia's checkout, installed editable, which the daemon's PYTHONPATH names) -- or the
-    modules an ag gives an agent's own Python (its galaxia/cli/pylib: agapps), which would come before those of this ag (ag
-    puts its own last)."""
-    if os.path.realpath(os.path.join(folder, "galaxia")) == os.path.realpath(own):
+    Python's own ag is from (Galaxia's checkout, installed editable, which the daemon's PYTHONPATH names), nor the one
+    this process runs (RUNNING) -- or the modules an ag gives an agent's own Python (its galaxia/cli/pylib: agapps),
+    which would come before those of this ag (ag puts its own last)."""
+    if os.path.realpath(os.path.join(folder, "galaxia")) in (os.path.realpath(own), RUNNING):
         return False
     return any(os.path.isfile(os.path.join(folder, *part)) for part in
                (("galaxia", "cli", "__init__.py"), ("ag", "__init__.py"), ("harness_kit", "__init__.py"), ("agapps.py",)))
