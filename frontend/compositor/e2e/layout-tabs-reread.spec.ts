@@ -3,9 +3,10 @@
 // meeting the converted list, emptied every task's tab it had shown, and they went) -- and once the home has the task
 // again, the tab shows it, its face too; a page whose platform restarted on another page script keeps nothing of its
 // layout from then on, and asks to be reloaded (features/update/stale.ts); and a tab's box of an app has its mark after a
-// reload, its group's apps asked for once (work-area.ts's appsFor), whatever the tab shown.
+// reload, its group's apps taken from the page's home (work-area.ts's appsFor: not waiting on a read), whatever the tab
+// shown.
 import type { Page, WebSocketRoute } from "@playwright/test";
-import { expect, homeAs, isPageOwn, test } from "./test";
+import { expect, galaxiaHeld, homeAs, isPageOwn, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { addNotepad } from "./task-home";
 import { side } from "./sidebar";
@@ -114,6 +115,9 @@ test("a tab of an app has its mark after a reload, its group's apps not read yet
   await expect(mark).toHaveAttribute("src", "/apps/mark/scribe.svg");
   await page.locator(".lay-tab-add").click(); // a new tab, shown: nothing of the app's group in sight
   await expect(tabs(page)).toHaveCount(2);
+  // the page's reads of the group's apps held back from here (each answered only after 30 s): its mark comes all the
+  // same, from the page's home (its open instances)
+  await galaxiaHeld(page, (call, args) => (call === "apps.list" && args.group === GATHERER ? 30_000 : false));
   await page.reload();
   await expect(tabs(page)).toHaveCount(2);
   await expect(tabs(page).nth(1)).toHaveAttribute("aria-selected", "true");

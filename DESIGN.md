@@ -14134,6 +14134,22 @@ First opens, 5 alternating pairs (load 4.6-5.7): bfa7e4ca 2.30 -> 2.12 s (median
 Found on the way, not Chat's: the Sidebar reads each group's apps (apps.list, ~96 KB each: every manifest) as its list is
 drawn (apps/sidebar/panel/src/list/apps.ts's readApps, at most every 2 s a group) -- 13 groups, ~1.3 MB at each change of
 the home.
+**A group's apps with the home.** That re-ask, measured on a read-only copy of the user's home (VACUUM INTO; the same
+replay into the coordinator's channel, 12 steps): the Sidebar asked apps.list of each of the 13 groups it drew on 9 of
+the 12 steps, ~244 KB each (every app's manifest, ~160 KB; the list's tree, ~82 KB; the group's instances and their
+agents) -- ~3.2 MB a change -- and the page one group's (~297 KB) as its agents started or stopped working (app-panels.ts's
+appsAtWork, the host's attachedTo): 23-31 MB over the 12 steps, all but ~37 KB of what the page received. What the two
+used of it -- each group's open instances, the agents attached to each -- the home they follow has already
+(`instances`, in the group `app_groups` names), sent by home.watch as it changes. Now the Sidebar takes each group's
+apps from each home (list/apps.ts's appsFromHome) and the page from its own where it would have read them (a tab's map
+of a group not yet shown, a group whose instance closed: group-apps.ts's appsFromHome; a working agent's apps:
+attachedHere); a group's apps.list is asked only after the list's or the page's own act (an app opened into a task,
+one taken out or renamed) -- of a read and a home, the one read later on the server (its `now`) kept, so a home read
+before an act's read never undoes it (core/model/home-read.ts's tookApps, the Sidebar's `took`) -- or of a home without
+`instances` (a platform before them), as before. Alternating before (main 6daebd5b) and after, 3 pairs, load 5-13:
+apps.list 23.4-30.5 MB -> 0 B over the 12 steps; everything the page received 23.5-30.6 MB -> 36-37 KB; the Sidebar
+frame's main thread a change, above its idle work, ~72-106 -> ~47-50 ms. A reload with a tab of an app: its mark drawn
+with its group's apps' reads held back (on main, not till they come).
 
 **Drawn as its view comes, its files after.** Timed stage by stage (the backend's reads, each hop, the view made, the
 frame to the page, the draw), a Chat's open waited 1.0-1.7 s more after its view had come: its frame (ChatMain.tsx) drew

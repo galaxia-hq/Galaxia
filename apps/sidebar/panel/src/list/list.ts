@@ -192,7 +192,8 @@ export function renderAgents(): void {
   carryOver(S().home!); // (step 35: what this browser kept by group, once)
   L.data.drawn.agents = L.data.listSignature(); // what render() compares a home's with
   const model = buildList(CTX, listView());
-  for (const g of model.visible) void readApps(g.name); // the apps its actors are attached to
+  // the apps its actors are attached to: the home's (seen.ts's takeHome) -- of a home without them, read as it is drawn
+  if (!S().home!.instances) for (const g of model.visible) void readApps(g.name);
   renderFolded();
   drawTotals(model.totals); // in the top bar, whatever shape the list is in
   const aside = document.getElementById("agents")!;

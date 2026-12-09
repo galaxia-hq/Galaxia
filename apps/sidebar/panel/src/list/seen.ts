@@ -5,7 +5,7 @@ import { shown } from "../frame/shown";
 import { appItem, key } from "@galaxia/ui/home/keys";
 import { sessionStatus } from "@galaxia/ui/home/session";
 import * as prefs from "../page/prefs";
-import { appsFollowHome, appsGone } from "./apps";
+import { appsFollowHome, appsFromHome, appsGone } from "./apps";
 import { sys } from "./calls";
 import { L, S, inPane, snap, type PageHome } from "./link";
 import { CTX, renderAgents } from "./list";
@@ -123,9 +123,11 @@ const taken = new WeakSet<object>();
 export function takeHome(home: PageHome): void {
   const state = S();
   homesTaken++;
+  // each group's apps as the home has them (one read since kept); of a home without them, one opened or closed since the
+  // last home (its app itself, another page) read at once: its row there, or gone
+  if (!appsFromHome(home)) appsGone(home);
   appsFollowHome(home); // an app moved with its task: in its new group, as its task is --
   //                       before anything draws the list for this home
-  appsGone(home); // one closed since the last home (its app itself, another page): its row gone at once
   if (state.home && (home.now || 0) < treeRead) {
     home.nodes = state.home.nodes; // the tree the page has: read after this home was
     home.items = state.home.items;

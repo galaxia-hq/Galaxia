@@ -6,7 +6,7 @@
 // thrown (refused: a Refused's kind, else "refused").
 import type { Page } from "@playwright/test";
 import { panelRouted } from "./panel-as";
-import { appsListedAs, isPageOwn, pageRouted, PASS, type CallGo } from "./test";
+import { appsListedAs, isPageOwn, pageHomeRouted, pageRouted, PASS, type CallGo } from "./test";
 
 export { PASS };
 /** A call of the list's as it was made: its name and its arguments, by name. */
@@ -51,15 +51,72 @@ export async function listCalls(
   return asked;
 }
 
+type Loose = Record<string, unknown>;
+type Open = Loose & { id: string; gatherer?: string; attached?: string[] };
+/** `home` with its open instances (`instances`, each with its agents attached, in the group `app_groups` names) as a
+ * group's apps' list would be changed by `change`: each group's made an answer of apps.list of it ({instances,
+ * attached}, with the home's tree and `now`), changed, and put back -- what the list, and the page, take a group's apps
+ * from (apps/sidebar/panel/src/list/apps.ts's appsFromHome; features/layout/group-apps.ts's). */
+export function homeAppsAs(home: Loose, change: (got: Loose, group: string) => unknown): Loose {
+  const all = (home.instances || {}) as Record<string, Open>;
+  const where = (home.app_groups || {}) as Record<string, string>;
+  const groups = new Set([
+    ...((home.gatherers || []) as { name: string }[]).map((g) => g.name),
+    ...Object.keys(all).map((id) => where[id] ?? all[id].gatherer ?? ""),
+  ]);
+  const instances: Record<string, Open> = {},
+    groupOf: Record<string, string> = {};
+  for (const g of groups) {
+    if (!g) continue;
+    const mine = Object.entries(all).filter(([id, i]) => (where[id] ?? i.gatherer) === g);
+    const asked: Loose = {
+      apps: [],
+      broken: [],
+      instances: mine.map(([, i]) => {
+        const one: Open = { ...i, gatherer: g };
+        delete one.attached; // (apart, in `attached`)
+        return one;
+      }),
+      attached: Object.fromEntries(mine.map(([id, i]) => [id, i.attached || []])),
+      nodes: home.nodes,
+      items: home.items,
+      now: home.now,
+    };
+    const got = (change(structuredClone(asked), g) || asked) as {
+      instances?: Open[];
+      attached?: Record<string, string[]>;
+    };
+    for (const i of got.instances || []) {
+      if (instances[i.id]) continue; // (one in two groups' lists: the first's)
+      const at = i.gatherer || g;
+      instances[i.id] = {
+        name: "",
+        data: {},
+        folder: null,
+        title: "",
+        ...i,
+        gatherer: at,
+        attached: (got.attached || {})[i.id] || [],
+      };
+      groupOf[i.id] = at;
+    }
+  }
+  return { ...home, instances, app_groups: groupOf };
+}
+
 /** A group's apps as the list reads them (the Sidebar's apps.list of it) and the page does (the apps' host's apps.list of
  * it, on the page's own connection: its open instances, the agents attached to each, its tasks) changed on their way:
- * fn(answer, group) -> the answer. */
+ * fn(answer, group) -> the answer -- and the open instances of the homes they follow, which they take each group's apps
+ * from, changed as those answers are (homeAppsAs). */
 export async function listAppsAs(page: Page, change: (got: Record<string, unknown>, group: string) => unknown) {
-  (await panelRouted(page, "sidebar")).replies.push((call, args, value) =>
+  const list = await panelRouted(page, "sidebar");
+  list.replies.push((call, args, value) =>
     call === "apps.list" && typeof args.group === "string" && value && typeof value === "object"
       ? change(structuredClone(value) as Record<string, unknown>, args.group)
       : value,
   );
+  list.change.push((home) => homeAppsAs(home, change));
+  (await pageHomeRouted(page)).change.push((home) => homeAppsAs(home, change));
   await appsListedAs(page, (got, group) => (group === undefined ? got : change(got, group)));
 }
 

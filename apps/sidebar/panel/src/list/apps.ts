@@ -1,6 +1,10 @@
-// THE APPS of each gatherer (apps.list of its group: the host's): its open instances, and its tasks with them (which an app is in) --
-// read again as the list is drawn, at most every APPS_READ ms (`now`: at once; -> once read) -- the list drawn again if
-// they changed.
+// THE APPS of each gatherer: its open instances, and the agents attached to each -- taken from the home the Sidebar
+// follows (its `instances`, each with its agents attached, in the group its `app_groups` says), which home.watch sends
+// again only as they change (appsFromHome); read of the host (apps.list of the group: with the list's tree, and every
+// app's manifest) only where the list needs them at once -- after its own act: an app opened into a task, taken out,
+// renamed (`now`; -> once read) -- or of a home without them (a platform before it had them), as the list is drawn, at
+// most every APPS_READ ms. Of a home and a read, the one read later on the server (its `now`) is kept: a home read before
+// an act's read does not undo it. The list drawn again where they changed.
 import type { Apps, Instance } from "../core/api/types";
 import { as } from "./calls";
 import { L, S, inPane, snap, type PageHome } from "./link";
@@ -19,6 +23,17 @@ export interface Known {
 const APPS_READ = 2000;
 export const appsKnown = new Map<string, Known>();
 const appsRead = new Map<string, number>();
+/** When each group's apps known were read on the server (a home's or a read's `now`): one read before is not taken. */
+const appsAt = new Map<string, number>();
+/** Group `gname`'s apps, read on the server at `at`, taken -- unless those known were read later -> whether they changed. */
+function took(gname: string, known: Known, at: number): boolean {
+  if (at < (appsAt.get(gname) || 0)) return false;
+  appsAt.set(gname, at);
+  const is = JSON.stringify(known);
+  if (JSON.stringify(appsKnown.get(gname) || null) === is) return false;
+  appsKnown.set(gname, JSON.parse(is) as Known);
+  return true;
+}
 export function readApps(gname: string, now = false): Promise<void> {
   if (inPane() || snap()) return Promise.resolve();
   // none found: none installed, or not read yet -- a reload's home can come first, a tab's apps then asked of a list
@@ -33,12 +48,11 @@ export function readApps(gname: string, now = false): Promise<void> {
       if (!answer) return;
       const got = as<Apps>(answer);
       const state = S();
-      const is = JSON.stringify({ instances: got.instances || [], attached: got.attached || {} });
       const had = JSON.stringify([state.home!.nodes || [], state.home!.items || {}]);
       takeTree(got); // the list's tree as it was read with the apps, unless the page's is newer
       const moved = had !== JSON.stringify([state.home!.nodes || [], state.home!.items || {}]);
-      if (!moved && JSON.stringify(appsKnown.get(gname) || null) === is) return;
-      appsKnown.set(gname, JSON.parse(is) as Known);
+      const changed = took(gname, { instances: got.instances || [], attached: got.attached || {} }, got.now || 0);
+      if (!moved && !changed) return;
       appsFollowHome(state.home!); // read before a move the home has since: where the home has it
       renderAgents();
     })
@@ -46,13 +60,34 @@ export function readApps(gname: string, now = false): Promise<void> {
       /* none known: none shown */
     });
 }
-// The instances a home's `app_groups` has (the host's open ones), as the last home had them: one there then and not now
-// was closed -- by its app itself (galaxia's instances.close), another page, a group's merge -- and its group's apps
-// are read again at once, its row gone as the reader's × makes it go (its panel, where one shows it, closed by its own
-// stream's word: apps/host.ts's `closed`); one there now and not then was opened -- by the page (an intent, a link),
-// an agent, another page -- and its group's apps read again at once too, its row there as it opens (not once the list
-// is next drawn more than APPS_READ after its last read). Only what went from one home to the next: a home read as the
-// host starts does not have every group's yet.
+/** Each group's apps as `home` has them (its `instances`, each in the group its `app_groups` says, its agents attached
+ * apart), taken where none were read later (module doc) -> whether the home has them: false, a home without them (read
+ * then as the list is drawn, and again as one opens or closes: appsGone). */
+export function appsFromHome(home: PageHome): boolean {
+  const all = home && home.instances;
+  if (!all || inPane() || snap()) return false;
+  const where = home.app_groups || {};
+  const none = (): Known => ({ instances: [], attached: {} });
+  const by = new Map<string, Known>([...appsKnown.keys()].map((g) => [g, none()])); // (one none now: emptied)
+  for (const g of home.gatherers) by.set(g.name, none());
+  for (const [id, one] of Object.entries(all)) {
+    const { attached, ...instance } = one;
+    const g = where[id] ?? instance.gatherer;
+    if (!by.has(g)) by.set(g, none());
+    const known = by.get(g)!;
+    known.instances.push({ ...instance, gatherer: g } as Instance);
+    known.attached[id] = attached || [];
+  }
+  for (const [g, known] of by) took(g, known, home.now || 0);
+  return true;
+}
+// (Of a home without `instances`: appsFromHome takes a home's own.) The instances a home's `app_groups` has (the host's
+// open ones), as the last home had them: one there then and not now was closed -- by its app itself (galaxia's
+// instances.close), another page, a group's merge -- and its group's apps are read again at once, its row gone as the
+// reader's × makes it go (its panel, where one shows it, closed by its own stream's word: apps/host.ts's `closed`); one
+// there now and not then was opened -- by the page (an intent, a link), an agent, another page -- and its group's apps
+// read again at once too, its row there as it opens (not once the list is next drawn more than APPS_READ after its last
+// read). Only what went from one home to the next: a home read as the host starts does not have every group's yet.
 let groupsBefore: Record<string, string> | null = null;
 export function appsGone(home: PageHome): void {
   const where = home && home.app_groups;

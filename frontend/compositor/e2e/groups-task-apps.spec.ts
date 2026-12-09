@@ -46,7 +46,21 @@ async function taskWithApp(page: Page, state: { moved: boolean; claude: string; 
     }
     home.gatherers.push(lab);
     home.merged = true;
-    home.app_groups = { n1: state.moved ? LAB : GATHERER };
+    const at = state.moved ? LAB : GATHERER;
+    home.app_groups = { n1: at };
+    // (and open in it, its agent attached, as the home lists its open instances: what the list takes its apps from)
+    home.instances = {
+      n1: {
+        id: "n1",
+        app: "notepad",
+        gatherer: at,
+        folder: null,
+        title: APP,
+        data: {},
+        name: "",
+        attached: [claude.channel],
+      },
+    };
     return withTask(home);
   });
   const listed = (got: Record<string, unknown>, g: string | null) => {

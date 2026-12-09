@@ -1,0 +1,61 @@
+// A GROUP'S APPS COME WITH THE HOME: the Sidebar's list (apps/sidebar/panel/src/list/apps.ts) and the page
+// (features/layout/group-apps.ts) take each group's open instances, and the agents attached to each, from the home they
+// follow (its `instances`, in the group `app_groups` names) -- home.watch sends them again only as they change -- and
+// read a group's of the apps' host (apps.list of it: every app's manifest, the list's tree) only after an act of their
+// own. So the home changing reads no group's apps, on any connection; and an app opened, renamed, put in a task and
+// closed elsewhere (another page, an agent, the API) is in the list at once all the same.
+import type { Page } from "@playwright/test";
+import { expect, galaxiaHeld, test } from "./test";
+import { CLAUDE, GATHERER, open } from "./home";
+import { panelRouted } from "./panel-as";
+import { side } from "./sidebar";
+
+type Args = Record<string, unknown>;
+/** Every read of a group's apps from now on: the Sidebar's (its own connection) and the page's (its own, and its panes'). */
+async function groupReads(page: Page): Promise<{ sidebar: Args[]; page: Args[] }> {
+  const asked = { sidebar: [] as Args[], page: [] as Args[] };
+  (await panelRouted(page, "sidebar")).takers.push((call, args) => {
+    if (call === "apps.list" && args.group) asked.sidebar.push(args);
+    return false; // (passed on)
+  });
+  await galaxiaHeld(page, (call, args) => {
+    if (call === "apps.list" && args.group) asked.page.push(args);
+    return false;
+  });
+  return asked;
+}
+
+test("an app opened, renamed, put in a task and closed elsewhere is in the list at once, no group's apps read for it", async ({
+  page,
+  request,
+}) => {
+  const asked = await groupReads(page);
+  await open(page);
+  const home = await (await request.get("/api/home")).json();
+  const claude = home.gatherers
+    .find((g: { name: string }) => g.name === GATHERER)
+    .agents.find((a: { name?: string; harness: string }) => a.harness === "claude").channel as string;
+  await expect(side(page).locator("#agents .agent", { hasText: CLAUDE })).toHaveCount(1);
+  await page.waitForTimeout(2500); // (past the 2 s a group's apps were read again in, as the list was drawn)
+  const before = { sidebar: asked.sidebar.length, page: asked.page.length };
+
+  const r = await request.post("/api/apps/open", {
+    data: { app: "scribe", gatherer: GATHERER, folder: "/w/elsewhere" },
+  });
+  expect(r.ok()).toBe(true);
+  const id = ((await r.json()) as { id: string }).id;
+  const own = side(page).locator("#agents .agent.app-row", { hasText: "elsewhere" });
+  await expect(own).toHaveCount(1); // opened: its row
+  await request.post("/api/apps/rename", { data: { gatherer: GATHERER, instance: id, name: "Named elsewhere" } });
+  await expect(side(page).locator("#agents .agent.app-row", { hasText: "Named elsewhere" })).toHaveCount(1); // renamed
+  await request.post("/api/apps/attach", { data: { gatherer: GATHERER, instance: id, channel: claude } });
+  const task = side(page).locator("#agents .agent.task", { hasText: CLAUDE });
+  await expect(task.locator(".t-faces .t-app")).toHaveCount(1); // attached: in Claude's task, its mark among its faces
+  await expect(side(page).locator("#agents .agent.app-row")).toHaveCount(0); // not a row of its own
+  await request.post("/api/apps/close", { data: { gatherer: GATHERER, instance: id } });
+  await expect(side(page).locator("#agents .agent.task .t-app")).toHaveCount(0); // closed: gone
+  await expect(side(page).locator("#agents .agent", { hasText: "Named elsewhere" })).toHaveCount(0);
+
+  expect(asked.sidebar.slice(before.sidebar)).toEqual([]); // (the home's, each time)
+  expect(asked.page.slice(before.page)).toEqual([]);
+});

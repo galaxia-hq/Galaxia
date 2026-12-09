@@ -277,10 +277,17 @@ test("a page a panel asks for opens in an app beside it; its panel closed, that 
     if (made) (got.instances as unknown[]).push(scribe);
     return got;
   });
-  // (and in the home the list follows, once made, as the server lists an instance: the list reads its group's apps)
+  // (and in the home the list follows, once made, as the server lists an instance -- read after it opened, as the
+  // server's next home is: the list takes a group's apps from the home read last, listAppsAs's open instances in it)
   const list = await panelRouted(page, "sidebar");
   list.change.push((home) =>
-    made ? { ...home, app_groups: { ...(home.app_groups as Record<string, string>), [KEY]: GATHERER } } : home,
+    made
+      ? {
+          ...home,
+          now: Number(home.now || 0) + 1,
+          app_groups: { ...(home.app_groups as Record<string, string>), [KEY]: GATHERER },
+        }
+      : home,
   );
   await openActor(page, CLAUDE);
   await raise(page, "open-url", { url: LINK });

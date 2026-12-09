@@ -38,7 +38,7 @@ export const CTX = {
 const ctx = CTX as unknown as Ctx;
 
 export { APP as APP_ITEM, appInfo, appItem, isApp as isAppItem };
-export { gathererApps, readApps, appsKnown } from "./group-apps";
+export { appsFromHome, gathererApps, readApps, appsKnown } from "./group-apps";
 
 // ---- tasks: what one holds, its lead, its name
 export const taskById = (id: number | null | undefined): Task | null => HT.taskById(ctx, id) as Task | null;

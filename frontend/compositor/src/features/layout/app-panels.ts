@@ -10,6 +10,7 @@
 // agent is at work (appNeeded). Each MINIMIZED as an actor's pane is (the work area's rules, work.ts: appMinimized,
 // setAppMin), drawn so by its pane (host.ts's `minimized`).
 import { framesActors } from "./chat-frames";
+import { attachedHere } from "./group-apps";
 import { appFrame, appGone, appOpened } from "../../core/page/frames";
 import { appActor, frameHooks } from "./app-hooks";
 import { closedInTabs } from "./enter";
@@ -376,7 +377,7 @@ export async function appsAtWork(): Promise<void> {
     for (const [g, c] of working) {
       let held: Instance[];
       try {
-        held = await appHost.attachedTo(g, c);
+        held = attachedHere(g, c) ?? (await appHost.attachedTo(g, c)); // (the home's: read of a home without them)
       } catch {
         continue;
       }
