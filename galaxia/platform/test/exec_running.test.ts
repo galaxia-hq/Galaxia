@@ -113,10 +113,12 @@ describe("exec.ts: what runs, the agent's own (galaxia_running, galaxia_kill)", 
         record: (k: string, p: Record<string, unknown>) => void recs.push([k, p]),
         flush: async () => {},
       };
+      // (what it prints before its call reaches the platform before the call, so is in the answer once the call is
+      // counted: printed after it, a kill could come before the print did -- 2026-12-09)
       const long = programs.run(
         "c1",
         {
-          code: "import galaxia, time\ngalaxia.actors.list()\nprint('started', flush=True)\ntime.sleep(60)\nprint('never')",
+          code: "import galaxia, time\nprint('started', flush=True)\ngalaxia.actors.list()\ntime.sleep(60)\nprint('never')",
           description: "Wait  a\nminute",
           timeout: 120,
         },
@@ -153,11 +155,15 @@ describe("exec.ts: what runs, the agent's own (galaxia_running, galaxia_kill)", 
       assert.deepEqual([ended.ok, ended.stopped, ended.run], [false, "killed", listed.id]);
       assert.deepEqual(programs.running("c1"), []); // its place free: nothing left of it
       assert.equal(await programs.kill("c1", listed.id), null);
-      // Esc's record says it too
+      // Esc's record says it too (Esc pressed as the program's call comes: it runs, not at a fixed time)
       const esc = new AbortController();
-      setTimeout(() => esc.abort(), 300);
+      const pressing: Caller = (name, args, signal) => {
+        setImmediate(() => esc.abort());
+        return answers(name, args, signal);
+      };
       recs.length = 0;
-      await programs.run("c1", { code: "import time\ntime.sleep(60)" }, TOOLS, answers, esc.signal, recorder);
+      const code = "import galaxia, time\ngalaxia.actors.list()\ntime.sleep(60)";
+      await programs.run("c1", { code }, TOOLS, pressing, esc.signal, recorder);
       assert.equal(recs.find(([k]) => k === EXEC_ENDED)?.[1].stopped, "cancelled");
     },
   );

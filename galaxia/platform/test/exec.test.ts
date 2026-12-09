@@ -374,20 +374,26 @@ describe("exec.ts: the limits, and cancelling", () => {
   it("is killed when its call is cancelled (Esc), a call it waits on cancelled with it", { skip }, async () => {
     const esc = new AbortController();
     let cancelled = false;
+    let pressed = 0;
+    // Esc pressed once the program waits on its call -- what it printed before it in, the call made -- not at a fixed
+    // time: a sandbox slow to start (a loaded machine) had not reached it by then. And so what it printed before its call
+    // is in the answer: sent before the call (galaxia.py's `_printed`), not after it, where Esc dropped it (2026-12-09)
     const call: Caller = (_name, _args, signal) =>
       new Promise((resolve) => {
         signal.addEventListener("abort", () => {
           cancelled = true;
           resolve(said("cancelled"));
         });
+        setImmediate(() => {
+          pressed = Date.now();
+          esc.abort();
+        });
       });
-    setTimeout(() => esc.abort(), 500);
-    const started = Date.now();
     const got = await run("import galaxia\nprint('waiting', flush=True)\ngalaxia.actors.list()\nprint('never')", {
       call,
       signal: esc.signal,
     });
-    assert.ok(Date.now() - started < 5000);
+    assert.ok(pressed > 0 && Date.now() - pressed < 5000); // (ended within 5 s of the Esc)
     assert.equal(text(got), "waiting\n\n(stopped: its call was cancelled)");
     assert.equal(got.isError, true);
     assert.ok(cancelled);

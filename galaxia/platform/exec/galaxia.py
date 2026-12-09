@@ -27,7 +27,8 @@ line protocol, under the watcher (watch.py) that holds its limits from outside. 
 the program, the tools the agent may call -- and, on Linux, the run puts on the filter that refuses starting a process
 (the kernel's to hold, once on) before the program's first line. Its stdout carries {"id", "tool", "args"}, a call -- answered on its stdin by {"id", "result": {content,
 isError}} (or {"id", "error"}): the platform calls it as the agent whose galaxia_exec call this is, as that agent's own
--- and {"print": text}, what the program printed (its fds 1 and 2 a pipe of the run's), and {"show": {mime, data}}, an
+-- and {"print": text}, what the program printed (its fds 1 and 2 a pipe of the run's; all printed before a call sent
+before it), and {"show": {mime, data}}, an
 image galaxia.show gives (base64: the platform holds its limits and puts it in the answer). Standard library only,
 Python 3.9 on (sandbox.ts's OLDEST).
 """
@@ -86,6 +87,12 @@ _lock = threading.Lock()
 _slots = threading.BoundedSemaphore(MOST_IN_FLIGHT)
 _ids = itertools.count(1)
 _closed: List[str] = []                        # why the platform stopped answering, once it has
+#: What the program prints, sent on in the order it was printed among its calls: its pipe's read end (`_main`'s, -1
+#: before), read and sent under `_printing` alone -- by the relay (`_prints`) as it comes, and by a call before it is sent
+#: (`_printed`) -- so no chunk is ever read and not yet sent while a call goes out (2026-12-09: a line printed just
+#: before a call reached the platform after it, dropped once its Esc or galaxia_kill had come).
+_printing = threading.Lock()
+_pipe: List[Any] = [-1, None]                  # the read end, its decoder
 
 
 def _send(message: Dict[str, Any]) -> None:
@@ -122,7 +129,14 @@ def call(name: str, args: Optional[Dict[str, Any]] = None, **more: Any) -> Any:
         n = next(_ids)
         waiting: List[Any] = [threading.Event(), None]
         _waiting[n] = waiting
-        _send({"id": n, "tool": name, "args": given})
+        for stream in (sys.stdout, sys.stderr):      # (Python's buffers into the pipe: not under `_printing`, which
+            try:                                      # the relay takes to read it -- a full pipe waits on the relay)
+                stream.flush()
+            except (OSError, ValueError):
+                pass
+        with _printing:
+            _printed()                                # (what it printed before the call, sent before it)
+            _send({"id": n, "tool": name, "args": given})
         waiting[0].wait()
     got = waiting[1]
     if got is None:
@@ -379,17 +393,32 @@ def _program_trace(exc: BaseException) -> str:
     return "".join(shown.format())
 
 
-def _prints(read_end: int) -> None:
-    """What the program prints (its fds 1 and 2), sent on as {"print"} messages, as it comes."""
-    import codecs
-    decode = codecs.getincrementaldecoder("utf-8")("replace")
+def _printed() -> bool:
+    """What the program printed so far, its pipe read to empty, sent on as {"print"} messages -> whether the pipe is at
+    its end. Under `_printing`; never writing to the pipe (a full one waits on this read)."""
+    read_end, decode = _pipe
+    if read_end < 0:
+        return False
     while True:
-        chunk = os.read(read_end, 65536)
+        try:
+            chunk = os.read(read_end, 65536)
+        except BlockingIOError:                       # (nothing more printed yet)
+            return False
         text = decode.decode(chunk, final=not chunk)
         if text:
             _send({"print": text})
         if not chunk:
-            return
+            return True
+
+
+def _prints() -> None:
+    """What the program prints (its fds 1 and 2), sent on as {"print"} messages, as it comes."""
+    import select
+    while True:
+        select.select([_pipe[0]], [], [])
+        with _printing:
+            if _printed():
+                return
 
 
 def _main() -> int:
@@ -402,12 +431,15 @@ def _main() -> int:
     except Exception as exc:  # noqa: BLE001 - nothing runs with a process allowed: said, and the run ends
         _send({"print": "galaxia_exec: the program was not started: {}\n".format(exc)})
         return 70
+    import codecs
     read_end, write_end = os.pipe()
     os.dup2(write_end, 1)
     os.dup2(write_end, 2)
     os.close(write_end)
+    os.set_blocking(read_end, False)                  # (read to empty by `_printed`, the relay waiting in select)
+    _pipe[:] = [read_end, codecs.getincrementaldecoder("utf-8")("replace")]
     sys.stdout.reconfigure(line_buffering=True)       # type: ignore[attr-defined] - each line on as it is printed
-    printing = threading.Thread(target=_prints, args=(read_end,), name="galaxia prints", daemon=True)
+    printing = threading.Thread(target=_prints, name="galaxia prints", daemon=True)
     printing.start()
     threading.Thread(target=_answers, args=(answers,), name="galaxia answers", daemon=True).start()
     _given(start.get("tools") or [])

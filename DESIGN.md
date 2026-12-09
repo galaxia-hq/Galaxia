@@ -13294,6 +13294,14 @@ both, its program's place free), tests/test_executor.py (`running`: the asker's 
 naming agents, an agent naming another refused; another agent's `stop` and `input` refused, as an id of none is, its
 own and the user's working). Each fails without its change.
 
+**What it printed, before its calls** (2026-12-09, the coordinator agent's: exec.test.ts's Esc test failed about 1 run in
+3, more on a loaded machine). Its answer lost "waiting", printed just before the call Esc came on: the library relayed
+the program's pipe from a thread of its own, while a call went out at once, so a line printed before a call could reach
+the platform after it -- and exec.ts drops what comes after Esc or galaxia_kill. Now a call flushes Python's buffers into
+the pipe, then reads the pipe to empty and sends it before the call, under a lock the relay reads and sends under too
+(galaxia.py's `_printing`, `_printed`): no chunk is read and not yet sent as a call goes out. The flush comes before the
+lock: a full pipe waits on the relay, which reads under it. The test presses Esc as the call arrives, not at 500 ms.
+
 #### Step 34: Galaxia instances -- found on machines, and decided on by instance
 
 **The user's decisions (2026-12-07).** Every decision about where something runs is made on Galaxia instances, not
