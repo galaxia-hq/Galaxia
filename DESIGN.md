@@ -14579,7 +14579,7 @@ carried (step 32.2a's endpoints).
 | 38.2 | agents.db: agents/db.py's opener and transactions, git_found's -- what is still there then: step 37.3 takes the watches table and the actors_* writes of agents/service out (37.3b, 37.3c), so ask the coordinator or 7133bca3 first, and port none of what is about to go | agents.db |
 | 38.3 | galaxia.db: the platform's store (store.ts) on the synchronous client; its backups | galaxia.db |
 | 38.4 | context.db: the context workers' connection (store/connection.py, overlay.py, building.py) and the agent service's reads of it | context.db |
-| 38.5 | log.db's direct readers (core/log/query.py, writes.py, knowledge/feed.py, placement.py, watched.py, organization/members.py, launching.py, `galaxia config`, the test harness's homes) and the readers through query.py's connection -- knowledge/history/events.py and step 36's drawn.py (its `span`, AgentAPI 10.29's `events` tail and openings) among them; step 39's held log connection (the agent service's one holder, kept open between requests), taken over; the guard then whole | log.db |
+| 38.5 | log.db's direct readers (core/log/query.py, writes.py, knowledge/feed.py, placement.py, watched.py, organization/members.py, launching.py, `galaxia config`, the test harness's homes) and the readers through query.py's connection -- knowledge/history/events.py and step 36's drawn.py (its `span`, AgentAPI 10.29's `events` tail and openings) among them; step 39's held log connection (the agent service's one holder, kept open between requests), taken over; the guard then whole -- **waits for the network step** (below) | log.db |
 
 Beside the work in progress (the coordinator, 2026-12-08; nobody waits): step 36's new reads (36 A: drawn.py, events.py's
 `span`) take their connection from core/log/query.py, which 38.5 switches after they land, drawn.py with them; step 37's watches copy reads agents.db through
@@ -14762,6 +14762,34 @@ database type alone.
   being that latency is not yet a concern. **The remedies, planned:** reads served next to the data, or a client's
   copy of the log (the network step after step 38) -- the cost goes with the copying; meanwhile, if wanted, a binary
   encoding of a big answer's rows (a body of packed values beside its header, not JSON).
+
+##### 38.5 waits for the network step (the user, 2026-12-09)
+
+Step 38 stops at 38.4. agents.db, galaxia.db and context.db are opened by the service alone; log.db's direct readers
+(38.5's row above) still open it themselves -- tests/test_db_guard.py's TO_SWITCH keeps them listed -- until the
+network step after step 38.
+
+**Why: Chat's reads, measured through the service** (a copy of the home, 1.47 M events; Chat's own reads with its
+arguments -- frontend/packages/turns' FACT_TYPES, SKIP_FIRST, SKIP_FOLLOW, NEWEST, LIMIT, MOST -- on 7 sessions, the
+longest among them; 8 runs each way, direct and through the service alternated; load 3.4-4.7; no code changed). p50
+and p95, direct -> through the service:
+
+| Chat's read | p50 (ms) | p95 (ms) |
+|---|---|---|
+| a conversation's first read | 37 -> 119 | 103 -> 336 |
+| its records | 96 -> 124 | 513 -> 573 |
+| catching up on new events | 6 -> 15 | 12 -> 21 |
+| an earlier turn, read whole | 7 -> 11 | 48 -> 183 |
+| a turn's files, first opened | 41 -> 69 | 303 -> 1,077 |
+| ... opened again | 1.6 -> 2.2 | 8.3 -> 8.7 |
+
+The cost is statements, not bytes. A first read sends ~950 statements; a turn's files 1,500-2,300, several thousand
+on the biggest turns (turn_files reads one statement a call: N+1); each is a round trip of a few hundredths of a ms. A
+binary encoding of the answers (Python's marshal timed as its stand-in, so an upper bound) would save ~24 ms of the
+records' +28, ~19 of the first read's +82, and almost nothing of a turn's files at p95; the bytes shrink ~5%.
+
+**The order then, at the network step:** first fewer statements in turn_files (its one a call) and in the first read;
+then 38.5, with the binary encoding of big answers' rows (a body of packed values beside the header, not JSON).
 
 #### Step 39: a turn's commands fast to read -- the log's index by type, files from what calls say, the plan
 
