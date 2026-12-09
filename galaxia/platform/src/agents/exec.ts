@@ -250,6 +250,8 @@ interface Live {
   last: string | null;
   inFlight: number;
   kill: () => void;
+  /** galaxia_kill came before its job had started (`kill` not yet the job's): stopped as soon as it has */
+  killed: boolean;
   done: Promise<void>;
 }
 
@@ -432,7 +434,8 @@ export class Programs {
       calls: 0,
       last: null,
       inFlight: 0,
-      kill: () => {},
+      kill: () => void (live.killed = true), // (its job not started yet: `start` stops it once it has)
+      killed: false,
       done: new Promise<void>((r) => (ended = r)),
     };
     this.live.set(run, live);
@@ -505,6 +508,7 @@ export class Programs {
     };
     const cancel = () => stop("cancelled");
     live.kill = () => stop("killed");
+    if (live.killed) stop("killed"); // (galaxia_kill while its job was starting)
     signal?.addEventListener("abort", cancel, { once: true });
     if (signal?.aborted) cancel();
     job.io.on("error", () => {}); // (written to after its end: the program is gone)

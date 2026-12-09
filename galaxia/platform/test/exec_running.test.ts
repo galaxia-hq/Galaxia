@@ -97,12 +97,42 @@ const MACHINE: ProgramTool[] = [
     inputSchema: { type: "object", required: ["id"], properties: { id: { type: "string" } } },
   }),
 ];
+/** `ok()` come true, waited for (60 s at most: a program's start -- its sandbox, Python, the library -- takes 1.5 s with
+ * many at once on a loaded machine, so a cap of a few seconds was missed; it returns as soon as it is). */
 const until = async (ok: () => boolean, what: string) => {
-  for (let i = 0; i < 100 && !ok(); i++) await new Promise((r) => setTimeout(r, 100));
+  const end = Date.now() + 60_000;
+  while (!ok() && Date.now() < end) await new Promise((r) => setTimeout(r, 50));
   assert.ok(ok(), what);
 };
 
 describe("exec.ts: what runs, the agent's own (galaxia_running, galaxia_kill)", () => {
+  it("stops a program killed while its job is still starting, once it has started", { skip }, async () => {
+    // (a program is listed before its job starts: galaxia_kill in that window -- its job's start slowed here, as a
+    // loaded machine slows it -- was lost, the program run on and the kill answered `stopping` after its wait)
+    const slow = {
+      ...jobs,
+      run: jobs.run.bind(jobs),
+      stream: jobs.stream.bind(jobs),
+      talk: async (argv: readonly string[], o: Parameters<typeof jobs.talk>[1]) => {
+        await new Promise((r) => setTimeout(r, 1000));
+        return jobs.talk(argv, o);
+      },
+    };
+    const programs = new Programs({ jobs: slow, sandboxes: new Sandboxes({ jobs }) });
+    const going = programs.run(
+      "c1",
+      { code: "import time\nprint('started', flush=True)\ntime.sleep(60)\nprint('never')", timeout: 120 },
+      TOOLS,
+      answers,
+    );
+    await until(() => programs.running("c1").length === 1, "it listed");
+    const [listed] = programs.running("c1");
+    assert.equal(await programs.kill("c1", listed.id), true); // (its job not started yet as it is killed)
+    const said = text(await going);
+    assert.ok(said.endsWith(`(stopped: ${KILL})`) && !said.includes("never"), said);
+    assert.deepEqual(programs.running("c1"), []);
+  });
+
   it(
     "lists an agent's own programs and stops one as Esc does, its record saying so; another's id is none",
     { skip },
@@ -195,11 +225,13 @@ describe("exec.ts: what runs, the agent's own (galaxia_running, galaxia_kill)", 
       // past its time: the same
       const late = await programs.run(
         "c1",
-        { code: "galaxia.machine.run('sleep 100')", timeout: 1 },
+        // (its time counted from its job's start: the sandbox, Python and the library first -- 0.4 s alone, 1.5 s
+        // with 24 at once on a loaded machine (2026-12-09) -- so 1 s was often over before its call was made)
+        { code: "galaxia.machine.run('sleep 100')", timeout: 5 },
         MACHINE,
         machine.call,
       );
-      assert.equal(text(late), "(no output)\n(stopped: it ran past its 1 s)\n(its command stopped with it: sleep 100)");
+      assert.equal(text(late), "(no output)\n(stopped: it ran past its 5 s)\n(its command stopped with it: sleep 100)");
       assert.deepEqual(machine.stopped, ["executor-2", "executor-3"]);
     },
   );
@@ -249,13 +281,13 @@ describe("watch.py: no program past its time", () => {
       };
       const got = await new Programs({ jobs, limits: { beyond: -0.5 } }).run(
         "c1",
-        { code: "print('started', flush=True)\nimport time\ntime.sleep(60)", timeout: 1.5 },
+        { code: "print('started', flush=True)\nimport time\ntime.sleep(60)", timeout: 5 }, // (its start first)
         TOOLS,
         answers,
         undefined,
         recorder,
       );
-      assert.equal(text(got), "started\n\n(stopped: it ran past its 1.5 s)");
+      assert.equal(text(got), "started\n\n(stopped: it ran past its 5 s)");
       assert.equal(recs.find(([k]) => k === EXEC_ENDED)?.[1].stopped, "time");
     },
   );

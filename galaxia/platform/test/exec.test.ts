@@ -300,9 +300,10 @@ describe("sandbox.ts: what a program can't reach", () => {
 
 describe("exec.ts: the limits, and cancelling", () => {
   it("stops a program past its time, cuts what it prints, counts its calls", { skip }, async () => {
-    const slow = await run("print('started', flush=True)\nwhile True:\n    pass", { timeout: 1 });
+    // (its time counted from its job's start: the sandbox's and Python's start first -- 1.5 s on a loaded machine)
+    const slow = await run("print('started', flush=True)\nwhile True:\n    pass", { timeout: 5 });
     assert.equal(slow.isError, true);
-    assert.equal(text(slow), "started\n\n(stopped: it ran past its 1 s)");
+    assert.equal(text(slow), "started\n\n(stopped: it ran past its 5 s)");
     const loud = await run("print('x' * 500)", { programs: new Programs({ jobs, limits: { output: 100 } }) });
     assert.equal(text(loud), `${"x".repeat(50)}\n... [401 characters cut] ...\n${"x".repeat(49)}\n`);
     const many = await run(
