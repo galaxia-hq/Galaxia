@@ -80,7 +80,9 @@ export async function startPlatform(kind: HomeKind, log: string): Promise<Platfo
   const env: Record<string, string | undefined> = { ...process.env };
   for (const name of NOT_PASSED) delete env[name];
   env.GALAXIA_TEST_SERVER = platformCommand();
-  Object.assign(env, { PYTHONPATH: ROOT, GALAXIA_APPS_INDEX: "" }, added);
+  // (GALAXIA_SERVE_SAY_LOGS: its home's logs said on its output as it ends -- the worker's log, which the selection shows
+  // for a worker with a failure: serve.py's doc)
+  Object.assign(env, { PYTHONPATH: ROOT, GALAXIA_APPS_INDEX: "", GALAXIA_SERVE_SAY_LOGS: "1" }, added);
   fs.mkdirSync(path.dirname(log), { recursive: true });
   const out = fs.openSync(log, "w");
   const python = process.env.GALAXIA_PYTHON || "python3";

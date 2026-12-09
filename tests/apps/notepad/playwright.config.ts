@@ -47,5 +47,7 @@ export default defineConfig({
     // stopped as Ctrl-C stops it -- it stops its platform and removes its home -- not killed, which left the platform's
     // processes stopping after the run (2026-12-09)
     gracefulShutdown: { signal: "SIGTERM", timeout: 60_000 },
+    // its home's logs said on its output as it ends (serve.py's doc): what a failure's reader needs, the home gone
+    env: { GALAXIA_SERVE_SAY_LOGS: "1" },
   },
 });

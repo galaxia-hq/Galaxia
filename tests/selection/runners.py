@@ -6,6 +6,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import threading
@@ -219,6 +220,34 @@ def _walk(suite: dict, titles: List[str], out: List[Tuple[str, List[str], dict]]
         _walk(s, titles + ([s["title"]] if s.get("title") and not s["title"].endswith(".ts") else []), out)
 
 
+#: Lines of a failing test's worker's platform log said in the summary.
+LOG_LINES = 40
+#: Where the platform logs of the workers with a failure are kept, beside the report (the workers' own, in each
+#: project's test-results, go as the next run starts).
+KEPT_LOGS = "platform-logs"
+
+
+def _worker_log(report: dict, t: dict) -> Optional[Tuple[str, str]]:
+    """(the worker's name -- its project's and index -- its platform's log) of test `t`'s last run, as the browser
+    tests' fixture writes it (frontend/compositor/e2e/test.ts: <project's outputDir>/platform-w<workerIndex>.log)."""
+    results = t.get("results") or []
+    worker = results[-1].get("workerIndex") if results else None
+    project = str(t.get("projectName") or "")
+    out = next((p.get("outputDir") for p in (report.get("config") or {}).get("projects") or []
+                if p.get("name") == project), None)
+    if not isinstance(worker, int) or not out:
+        return None
+    return f"{project}-w{worker}", os.path.join(out, f"platform-w{worker}.log")
+
+
+def _tail(path: str, n: int) -> List[str]:
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            return [line.rstrip("\n") for line in fh.readlines()[-n:]]
+    except OSError:
+        return []
+
+
 def judge(reports: List[str], title: str = "Browser tests", entries: Optional[List[dict]] = None) -> int:
     """Playwright's JSON reports (scripts/e2e.mjs': playwright-report/<run>.json) judged with the quarantine: 1 if a
     test failed that is not in it, a report is missing, or a run had an error outside its tests (a platform that did
@@ -227,8 +256,11 @@ def judge(reports: List[str], title: str = "Browser tests", entries: Optional[Li
     bad, held, errors = [], [], []
     skipped: List[Tuple[str, str]] = []
     stats: Dict[str, int] = {}
+    logs: Dict[str, Tuple[str, str]] = {}           # a worker with a failure: (its platform's log, where it is kept)
     if not reports:
         errors.append("no report")
+    for folder in {os.path.join(os.path.dirname(os.path.abspath(r)), KEPT_LOGS) for r in reports}:
+        shutil.rmtree(folder, ignore_errors=True)   # (a run before's: these are this run's alone)
     for path in reports:
         try:
             with open(path, encoding="utf-8") as fh:
@@ -254,6 +286,11 @@ def judge(reports: List[str], title: str = "Browser tests", entries: Optional[Li
             if status not in ("unexpected", "flaky"):
                 continue
             name = f"[{t.get('projectName')}] {spec_file} › {' › '.join(titles)}"
+            w = _worker_log(report, t)
+            if w:                                   # its worker's platform log: kept, and said below
+                kept = os.path.join(os.path.dirname(os.path.abspath(path)), KEPT_LOGS, f"{w[0]}.log")
+                logs[w[0]] = (w[1], kept)
+                name += f" (worker {w[0]})"
             e = quarantine.for_playwright(spec_file, titles, entries)
             if e:
                 held.append((name, status, e))
@@ -269,6 +306,14 @@ def judge(reports: List[str], title: str = "Browser tests", entries: Optional[Li
     if held:
         lines += ["", "Flaky, or in quarantine (tests/quarantine.toml: not counted):"]
         lines += [f"- {n}: **{s}**" + (f" -- {e['reason']}" if e else "") for n, s, e in held]
+    for worker, (log, kept) in sorted(logs.items()):
+        if os.path.isfile(log):
+            os.makedirs(os.path.dirname(kept), exist_ok=True)
+            shutil.copyfile(log, kept)
+        tail = _tail(log, LOG_LINES)
+        where = kept if tail else "none: " + log
+        lines += ["", f"Worker {worker}'s platform log ({where}), its last {len(tail)} lines:"]
+        lines += ["```", *tail, "```"] if tail else []
     lines += skipped_lines(skipped)
     summary_out("\n".join(lines))
     return 1 if bad or errors else 0

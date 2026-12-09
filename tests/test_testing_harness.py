@@ -226,6 +226,53 @@ class TimeoutsTest(unittest.TestCase):
         self.assertEqual(short, [])
 
 
+class HomeLogsSaidTest(unittest.TestCase):
+    def test_its_home_s_logs_are_said_on_its_output_before_the_home_goes(self):
+        """serve.py, stopping a home of its own: the end of each of its logs said on its output -- a browser test's
+        worker keeps that output (its platform-w<N>.log) after the home, a temporary one, is gone."""
+        from galaxia.testing import serve
+        home = tempfile.mkdtemp(prefix="gx-logs-")
+        self.addCleanup(shutil.rmtree, home, True)
+        os.makedirs(os.path.join(home, "logs"))
+        os.makedirs(os.path.join(home, "apps", "notepad"))
+        with open(os.path.join(home, "logs", "platform.log"), "w") as fh:
+            fh.write("".join(f"p {i}\n" for i in range(serve.LOG_LINES + 50)))
+        with open(os.path.join(home, "apps", "notepad", "log"), "w") as fh:
+            fh.write("notepad: started\n")
+        with unittest.mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+            serve._said(home)
+        said = out.getvalue()
+        self.assertIn("-- serve: its home's apps/notepad/log, its last 1 lines:\nnotepad: started", said)
+        self.assertIn(f"-- serve: its home's logs/platform.log, its last {serve.LOG_LINES} lines:", said)
+        self.assertNotIn("p 49\n", said)
+        self.assertIn(f"p {serve.LOG_LINES + 49}", said)
+
+
+class HomeLogsAskedForTest(unittest.TestCase):
+    def test_without_the_variable_serve_py_says_none_of_its_home_s_logs(self):
+        """serve.py is the harness apps' own tests run too: a home's logs said only where asked (GALAXIA_SERVE_SAY_LOGS,
+        Galaxia's own browser tests'), never by default."""
+        env = {k: v for k, v in os.environ.items() if k not in ("GALAXIA_PLATFORM", "GALAXIA_AGENT", "GALAXIA_APPS_PATH",
+                                                                INDEX_ENV, "GALAXIA_HOME", "GALAXIA_SERVE_SAY_LOGS")}
+        env["PYTHONPATH"] = ROOT
+        said = {}
+        for asked in (False, True):
+            ready = os.path.join(tempfile.mkdtemp(prefix="serve-ready-"), "address")
+            self.addCleanup(shutil.rmtree, os.path.dirname(ready), True)
+            proc = subprocess.Popen([sys.executable, "-m", "galaxia.testing.serve", "--port", "0", "--ready-file", ready,
+                                     "--watch-stdin"], cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                    stderr=subprocess.STDOUT, start_new_session=True,
+                                    env={**env, **({"GALAXIA_SERVE_SAY_LOGS": "1"} if asked else {})})
+            self.addCleanup(lambda p=proc: p.poll() is None and (p.terminate(), p.wait(60)))
+            self.assertTrue(until(lambda: os.path.isfile(ready) or proc.poll() is not None, 120, 0.1))
+            proc.stdin.close()
+            said[asked] = proc.stdout.read().decode(errors="replace")
+            proc.wait(60)
+            proc.stdout.close()
+        self.assertNotIn("-- serve: its home's", said[False])
+        self.assertIn("-- serve: its home's logs/supervisor.log", said[True])
+
+
 class StoppedNotKilledTest(unittest.TestCase):
     def test_playwright_stops_the_test_platform_it_started_and_does_not_kill_it(self):
         """A Playwright config whose webServer is serve.py stops it as Ctrl-C would (SIGTERM: it ends its platform

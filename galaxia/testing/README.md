@@ -222,6 +222,7 @@ installed; they load Playwright from the app's own `node_modules`. The steps:
                   url: `http://127.0.0.1:${PORT}/api/home`,
                   // stopped, not killed: it ends its platform and removes its home
                   gracefulShutdown: { signal: "SIGTERM", timeout: 60_000 } },
+     // (optional: env: { GALAXIA_SERVE_SAY_LOGS: "1" } -- the end of its home's logs said on its output as it stops)
      use: { baseURL: `http://127.0.0.1:${PORT}` },
    });
    ```

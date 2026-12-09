@@ -329,6 +329,40 @@ class QuarantineTest(unittest.TestCase):
             self.assertEqual(pyrun(["mod_q"], entries=[]), 1)                  # not quarantined
         self.assertIn("In quarantine", out.getvalue())
 
+    def test_a_failing_browser_test_s_worker_is_named_and_its_platform_log_kept_and_shown(self):
+        """A test that failed: its worker named, the last LOG_LINES of that worker's platform log in the summary, and
+        the log kept beside the report (platform-logs/) -- the worker's own, in its project's test-results, goes as the
+        next run starts, and the home it served, with its platform's logs, as the worker ends."""
+        from selection import runners
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder)
+        out = os.path.join(folder, "test-results", "chromium")
+        os.makedirs(out)
+        with open(os.path.join(out, "platform-w3.log"), "w") as fh:
+            fh.write("".join(f"line {i}\n" for i in range(100)) + "notepad: its backend did not say hello\n")
+        report = os.path.join(folder, "playwright-report", "e2e.json")
+        os.makedirs(os.path.dirname(report))
+        os.makedirs(os.path.join(folder, "playwright-report", "platform-logs"))
+        with open(os.path.join(folder, "playwright-report", "platform-logs", "old.log"), "w") as fh:
+            fh.write("a run before's")
+        with open(report, "w") as fh:
+            json.dump({"config": {"projects": [{"name": "chromium", "outputDir": out}]},
+                       "stats": {"expected": 1, "unexpected": 1},
+                       "suites": [{"title": "a.spec.ts", "file": "a.spec.ts", "specs": [
+                           {"title": "a panel shown", "file": "a.spec.ts", "tests": [
+                               {"projectName": "chromium", "status": "unexpected",
+                                "results": [{"workerIndex": 3, "status": "failed"}]}]}]}]}, fh)
+        with redirect_stdout(io.StringIO()) as said:
+            self.assertEqual(judge([report], entries=[]), 1)
+        text = said.getvalue()
+        kept = os.path.join(folder, "playwright-report", "platform-logs", "chromium-w3.log")
+        self.assertIn("- [chromium] a.spec.ts › a panel shown (worker chromium-w3)", text)
+        self.assertIn(f"Worker chromium-w3's platform log ({kept}), its last {runners.LOG_LINES} lines:", text)
+        self.assertIn("notepad: its backend did not say hello", text)
+        self.assertNotIn("line 59\n", text)                                # (its end alone)
+        self.assertTrue(os.path.isfile(kept))
+        self.assertFalse(os.path.exists(os.path.join(folder, "playwright-report", "platform-logs", "old.log")))
+
     def test_browser_reports_judged(self):
         folder = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, folder)

@@ -20,6 +20,10 @@ held_clock). `--home DIR`: build it there instead (kept after); `--empty`: a hom
 as a first run finds it, no group and no model set; `--as-is` (with `--home`): that home served as it is -- not
 built, on the computer's clock, its streams live -- as the desktop app's tests serve the homes they make.
 
+GALAXIA_SERVE_SAY_LOGS=1 (Galaxia's own browser tests set it; off by default): as it ends a home of its own, the end of
+each of that home's logs -- its services', its apps' backends' -- said on its output first, where the test's runner
+keeps it (a Playwright worker's platform-w<N>.log, which the test selection shows for a worker with a failure).
+
 `--port 0`: any free port, and `--ready-file FILE`: the platform's address (http://127.0.0.1:<port>) written there once
 its page answers -- what a Playwright worker's own platform is started with (frontend/compositor/e2e/platforms.ts: one
 platform per worker, each on a home and ports of its own); `--watch-stdin`: stopped, as Ctrl-C stops it, once this
@@ -86,6 +90,38 @@ def _address(file: str, ended: Callable[[], Optional[str]], wait: float = START_
     raise SystemExit(f"serve: the platform did not listen in {wait:g} s")
 
 
+#: Lines of each of its home's logs said as it stops, before the home goes -- if asked (SAY_LOGS_ENV: module doc).
+LOG_LINES = 200
+SAY_LOGS_ENV = "GALAXIA_SERVE_SAY_LOGS"
+
+
+def _said(home: str) -> None:
+    """The end of each log of `home` -- its services' (logs/*.log: the platform's, the agent, log and context services',
+    the supervisor's) and its apps' backends' (apps/<name>/log) -- said on this process's output, where a browser
+    test's worker keeps it (its platform-w<N>.log, which the selection's summary shows for a worker with a failure),
+    since the home, a temporary one, goes now."""
+    found = []
+    for folder, pick in ((os.path.join(home, "logs"), lambda n: n.endswith(".log")),
+                         (os.path.join(home, "apps"), None)):
+        try:
+            names = sorted(os.listdir(folder))
+        except OSError:
+            continue
+        for name in names:
+            if pick is None:                        # (an app's folder: its backend's log in it)
+                found.append((f"apps/{name}/log", os.path.join(folder, name, "log")))
+            elif pick(name):
+                found.append((f"logs/{name}", os.path.join(folder, name)))
+    for label, path in found:
+        try:
+            with open(path, encoding="utf-8", errors="replace") as fh:
+                tail = fh.read().splitlines()[-LOG_LINES:]
+        except OSError:
+            continue
+        if tail:
+            print(f"-- serve: its home's {label}, its last {len(tail)} lines:", *tail, sep="\n", flush=True)
+
+
 def _ready(file: Optional[str], url: str) -> None:
     """`url` written to `file` (--ready-file), whole or not at all."""
     if file:
@@ -150,6 +186,8 @@ def serve(port: int, apps: Sequence[str] = (), home: Optional[str] = None,
                 supervisor.wait()
         for sig, was in stopping.items():
             signal.signal(sig, was)
+        if not home and os.environ.get(SAY_LOGS_ENV) == "1":    # (a home of its own, removed now: what its services
+            _said(where)                                        # said first -- asked for: module doc)
         shutil.rmtree(tmp, ignore_errors=True)
 
 
