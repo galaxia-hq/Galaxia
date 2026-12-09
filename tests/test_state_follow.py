@@ -10,6 +10,7 @@ import io
 import json
 import os
 import sqlite3
+from contextlib import closing
 import sys
 import tempfile
 import time
@@ -220,7 +221,7 @@ class FollowTest(HomeTest):
         self.addCleanup(conn.close)
         context = [row[2] for row in conn.execute("PRAGMA database_list") if row[1] == "context"]
         self.assertTrue(context and context[0])
-        with sqlite3.connect(context[0]) as w:                       # the read log's time a quarter second before
+        with closing(sqlite3.connect(context[0])) as w, w:          # the read log's time a quarter second before
             w.execute("UPDATE _reads SET read_at = strftime('%Y-%m-%dT%H:%M:%f+00:00', read_at, '-0.25 seconds')")
         late = self.agents()["late"]
         self.assertEqual(late["user_turn_last"], late["last"])

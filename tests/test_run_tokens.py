@@ -141,7 +141,7 @@ class RuleTest(HomeBase):
             kept = fh.read()
         self.assertNotIn(self.a1.encode(), kept)
         self.assertIn(run_token.hashed(self.a1).encode(), kept)
-        with sqlite3.connect(db.path()) as conn:
+        with contextlib.closing(sqlite3.connect(db.path())) as conn, conn:
             self.assertEqual(conn.execute("SELECT hash FROM run_tokens WHERE agent = 'a1'").fetchone()[0],
                              run_token.hashed(self.a1))
 

@@ -1213,6 +1213,23 @@ class CommandTest(CoordinationBase):
             code = cli.main(list(args))
         return code, out.getvalue(), err.getvalue()
 
+    def test_the_command_leaves_no_database_unclosed(self):
+        """`galaxia actors` in a process of its own, as an actor's shell runs it, every warning of a resource left
+        open shown and the garbage collected before it ends: none -- a connection left to the collector says so on
+        the command's stderr at a moment no one chose (what made CommandTest's `err == ""` fail at random)."""
+        import subprocess
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        run = ("import gc, sys; from galaxia.cli import actors as cli; code = cli.main(sys.argv[1:]); "
+               "gc.collect(); sys.exit(code)")
+        env = {k: v for k, v in os.environ.items() if k not in ("CODEX_THREAD_ID", "GALAXIA_AGENT", "GALAXIA_RUN_TOKEN")}
+        env.update({"GALAXIA_PLATFORM": self.url, "CLAUDE_CODE_SESSION_ID": self.a, "GALAXIA_HOME": home.HOME,
+                    "PYTHONPATH": root})
+        for args in ([], ["--json", "list"], ["show", self.b[:8]]):
+            done = subprocess.run([sys.executable, "-W", "always::ResourceWarning", "-X", "tracemalloc=10", "-c", run,
+                                   *args], env=env, capture_output=True, text=True, timeout=60)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertNotIn("ResourceWarning", done.stderr, args)
+
     def test_an_actor_lists_and_messages_the_others_from_its_shell(self):
         code, out, err = self.run_cli()
         self.assertEqual((code, err), (0, ""))

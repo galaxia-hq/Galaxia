@@ -26,6 +26,7 @@ Every test runs on a home of its own, never the user's."""
 
 import os
 import sqlite3
+from contextlib import closing
 import sys
 import tempfile
 import time
@@ -436,7 +437,7 @@ class RestartTest(unittest.TestCase):
                     os.makedirs(os.path.dirname(record), exist_ok=True)
                     with open(record, "w") as fh:
                         fh.write(json.dumps({"type": "user", "sessionId": sid}) + "\n")
-                with sqlite3.connect(db.path()) as conn:               # their runs from before: no token
+                with closing(sqlite3.connect(db.path())) as conn, conn:   # their runs from before: no token
                     conn.execute("DELETE FROM run_tokens")
                 inner.assertTrue(old_rule.take({lead: "g", sub: "g", busy: "g"}, {}))
                 status = {lead: "idle", sub: "idle", busy: "running"}
@@ -490,7 +491,7 @@ class RestartTest(unittest.TestCase):
                 os.makedirs(os.path.dirname(record), exist_ok=True)
                 with open(record, "w") as fh:                           # Claude Code's record of it: it has run
                     fh.write(json.dumps({"type": "user", "sessionId": sid}) + "\n")
-                with sqlite3.connect(db.path()) as conn:               # its run from before: no token
+                with closing(sqlite3.connect(db.path())) as conn, conn:   # its run from before: no token
                     conn.execute("DELETE FROM run_tokens")
                 inner.assertTrue(old_rule.take({sid: "g"}, {}))
                 due = old_rule.Due(held=s.run_now, status=lambda g, a: {"status": "idle"}, put_away=s.put_away,
