@@ -1,6 +1,7 @@
 """Your tools, from a galaxia_exec program (DESIGN.md, "Step 33").
 
-    galaxia.app("<app>").<tool>(**args)   an app's tool (`instance=`, where you may use several of its instances)
+    galaxia.app("<app>").<tool>(**args)   an app's tool, by its short name (read) or its full one (notes_read)
+                                          (`instance=`, where you may use several of its instances)
     galaxia.machine.<tool>(**args)        your machine's, through your executor: run, read, write, replace, grep, ...
     galaxia.actors.<call>(**args)         the other agents: list, send, new, wait, ...
     galaxia.say(text, type)               chat_say: a message to the user, shown in Chat when the program ends
@@ -215,9 +216,13 @@ def _function(listed: Dict[str, Any], short: str) -> Callable[..., Any]:
     return tool
 
 
-def _space(title: str, doc: str, fns: Dict[str, Callable[..., Any]], missing: str) -> types.ModuleType:
+def _space(title: str, doc: str, fns: Dict[str, Callable[..., Any]], missing: str,
+           full: Optional[Dict[str, str]] = None) -> types.ModuleType:
     """A set of tools as a module (help() lists each with what it takes); a name not one of them, AttributeError
-    saying which are."""
+    saying which are. `full`: a tool's full name (its MCP name, notes_add) -> its short one (add), a name it answers
+    as well -- the one a model knows from its tool list, and writes as often as the short one -- and the error says
+    both."""
+    full = {f: s for f, s in (full or {}).items() if f != s and s in fns}
     space = types.ModuleType(title, doc)
     for short, fn in fns.items():
         fn.__module__ = title
@@ -225,8 +230,12 @@ def _space(title: str, doc: str, fns: Dict[str, Callable[..., Any]], missing: st
     setattr(space, "__all__", sorted(fns))                 # (what help() lists of it)
 
     def unknown(attr: str) -> Any:
-        raise AttributeError("{} has no {!r} ({}): {}".format(title, attr, missing,
-                                                              ", ".join(sorted(fns)) or "none you may call now"))
+        if attr in full:
+            return fns[full[attr]]
+        names = ", ".join(sorted(fns)) or "none you may call now"
+        if full:
+            names += " -- or by their full names: " + ", ".join(sorted(full))
+        raise AttributeError("{} has no {!r} ({}): {}".format(title, attr, missing, names))
     setattr(space, "__getattr__", unknown)
     setattr(space, "__dir__", lambda: sorted(fns))
     return space
@@ -246,7 +255,8 @@ def machine_tool(short: str) -> str:
 
 
 def app(name: str) -> types.ModuleType:
-    """The app `name`'s tools you may call now, each a function: galaxia.app("notes").read(page="To dos")."""
+    """The app `name`'s tools you may call now, each a function: galaxia.app("notes").read(page="To dos") -- or by its
+    full name, galaxia.app("notes").notes_read(page="To dos")."""
     if name not in _apps:
         known = sorted(_apps)
         raise ToolError("no app {!r} among those whose tools you may call now: {}".format(name, ", ".join(known) or
@@ -309,6 +319,7 @@ def _given(listed_tools: List[Dict[str, Any]]) -> None:
     """The tools the start lists, as galaxia.app(...), galaxia.machine and galaxia.actors."""
     global machine, actors
     by_app: Dict[str, Dict[str, Callable[..., Any]]] = {}
+    full_names: Dict[str, Dict[str, str]] = {}              # an app's tools' full names -> their short ones
     mine: Dict[str, Callable[..., Any]] = {}
     theirs: Dict[str, Callable[..., Any]] = {}
     for listed in listed_tools:
@@ -320,12 +331,14 @@ def _given(listed_tools: List[Dict[str, Any]]) -> None:
         if kind == APP and listed.get("app"):
             short = str(listed.get("tool") or name)
             by_app.setdefault(str(listed["app"]), {})[short] = _function(listed, short)
+            full_names.setdefault(str(listed["app"]), {})[name] = short
         elif kind == MACHINE and listed.get("tool"):
             mine[str(listed["tool"])] = _function(listed, str(listed["tool"]))
         if kind in (AGENT, APP) and name.startswith(ACTORS):     # (step 37.2: the galaxia app's actors_* too)
             theirs[name[len(ACTORS):]] = _function(listed, name[len(ACTORS):])
     for name, fns in by_app.items():
-        _apps[name] = _space("galaxia.app({!r})".format(name), "The tools of the app {}.".format(name), fns, "not its tool")
+        _apps[name] = _space("galaxia.app({!r})".format(name), "The tools of the app {}.".format(name), fns,
+                             "not its tool", full_names.get(name))
     machine = _space("galaxia.machine", "Your machine's tools, through your executor.", mine,
                      "not your executor's tool" if mine else "you have no executor")
     actors = _space("galaxia.actors", "The other agents (the actors_* tools).", theirs, "not an agent call")

@@ -191,6 +191,32 @@ describe("exec.ts: a program's calls, what it prints", () => {
       assert.ok(text(got).endsWith("(exit code 1)"));
     },
   );
+
+  it(
+    "answers an app's tool by its full name (notes_read) as by its short one; its AttributeError says both",
+    { skip },
+    async () => {
+      const { calls, call } = caller();
+      const got = await run(
+        [
+          "import galaxia",
+          "n = galaxia.app('notes')",
+          "print(n.notes_read(page='Plan')['page'], n.notes_read is n.read, dir(n), getattr(n, 'notes_fail') is n.fail)",
+          "try:",
+          "    n.notes_add",
+          "except AttributeError as e:",
+          "    print(e)",
+        ].join("\n"),
+        { call },
+      );
+      assert.equal(got.isError, false, text(got));
+      assert.deepEqual(text(got).split("\n").filter(Boolean), [
+        "Plan True ['fail', 'read'] True",
+        "galaxia.app('notes') has no 'notes_add' (not its tool): fail, read -- or by their full names: notes_fail, notes_read",
+      ]);
+      assert.deepEqual(calls, [["notes_read", { page: "Plan" }]]);
+    },
+  );
 });
 
 describe("sandbox.ts: what a program can't reach", () => {
