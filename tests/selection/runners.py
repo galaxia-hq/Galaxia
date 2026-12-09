@@ -8,6 +8,7 @@ import re
 import shlex
 import subprocess
 import sys
+import threading
 import time
 import unittest
 from typing import Dict, List, Optional, Tuple
@@ -289,6 +290,14 @@ def skipped_in(line: str) -> Optional[Tuple[str, str, int]]:
     return None
 
 
+#: How long a step may run before it is taken for hung: its processes killed, it failed so ("hung after N min"), the run
+#: going on -- so one hang never holds a run for hours (apps.test.ts's never-ending file held two for 35 min). Each
+#: suite's own limits come first (node --test-timeout's 5 min a file, Playwright's 30 s a test); this is the backstop,
+#: above the longest step seen on a loaded machine (the Python suite's 54 min at load ~200). GALAXIA_TESTS_STEP_WAIT
+#: (seconds) sets another.
+STEP_WAIT = 2 * 3600.0
+
+
 class Step:
     """One step of a run: its name, how many tests it was given, how long it took, how it ended, what failed, and what
     it left running (killed: the run's folder's `left`)."""
@@ -297,6 +306,7 @@ class Step:
         self.name, self.count, self.seconds, self.ok, self.failed = name, count, 0.0, True, []  # type: ignore
         self.left: List[Tuple[int, str]] = []
         self.skipped: List[Tuple[str, str, int]] = []      # (what, why, how many), as its output said (SKIPPED)
+        self.hung = False                                   # killed at its deadline (STEP_WAIT)
 
 
 class Runner:
@@ -325,9 +335,10 @@ class Runner:
             step.skipped.append(got)
 
     def sh(self, name: str, cmd: List[str], cwd: str, env: Dict[str, str], count: int = 0,
-           judged=None) -> Step:
+           judged=None, wait: Optional[float] = None) -> Step:
         """`cmd` run as the step `name`; `judged`: a function that says, after it, whether it passed (the browser
-        tests' reports with the quarantine) -- else its exit status does."""
+        tests' reports with the quarantine) -- else its exit status does. Past `wait` seconds (STEP_WAIT) it is taken
+        for hung: it and every process under it killed, the step failed."""
         step = Step(name, count)
         self.say(f"\n$ (cd {os.path.relpath(cwd, ROOT) or '.'}) {' '.join(shlex.quote(c) for c in cmd)}")
         start = time.time()
@@ -337,10 +348,26 @@ class Runner:
             failed: List[str] = []
             proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
             assert proc.stdout is not None
-            for raw in iter(proc.stdout.readline, b""):
-                self._seen(raw.decode("utf-8", "replace"), step, failed)
-            proc.stdout.close()
-            rc = proc.wait()
+            wait = float(os.environ.get("GALAXIA_TESTS_STEP_WAIT") or STEP_WAIT) if wait is None else wait
+
+            def hung() -> None:
+                from . import runfolder
+                step.hung = True
+                runfolder.kill([(proc.pid, "")])            # (it, and every process under it)
+            watchdog = threading.Timer(wait, hung)
+            watchdog.daemon = True
+            watchdog.start()
+            try:
+                for raw in iter(proc.stdout.readline, b""):
+                    self._seen(raw.decode("utf-8", "replace"), step, failed)
+                proc.stdout.close()
+                rc = proc.wait()
+            finally:
+                watchdog.cancel()
+            if step.hung:
+                self.say(f"\nhung: {name} ran past its {wait / 60:g} min, killed with all it ran")
+                failed.append(f"hung: {name}, killed after {wait / 60:g} min")
+                rc = rc or 1
             if judged is not None:
                 from contextlib import redirect_stdout
                 said = io.StringIO()
@@ -348,7 +375,7 @@ class Runner:
                     rc = judged()
                 for line in said.getvalue().splitlines(keepends=True):
                     self._seen(line, step, failed)
-            step.ok = rc == 0
+            step.ok = rc == 0 and not step.hung
             if not step.ok:
                 step.failed = failed[:12]
         step.seconds = time.time() - start
@@ -366,6 +393,18 @@ class Runner:
 
 class _Stop(Exception):
     pass
+
+
+#: The platform's own tests' package: a node step running it runs what tests/test_platform_ts.py would run again.
+PLATFORM_PACKAGE = "@galaxia/platform"
+
+
+def python_extra(jobs: Dict[str, str], want) -> Dict[str, str]:
+    """What the Python step is told: that the node step has run the platform's own tests
+    (GALAXIA_TESTS_PLATFORM_SUITE_RAN -- test_platform_ts.py then runs only the files needing what it gives: its home,
+    Galaxia's Python)."""
+    ran = "node" in want and PLATFORM_PACKAGE in (jobs.get("node") or "").split()
+    return {"GALAXIA_TESTS_PLATFORM_SUITE_RAN": "1"} if ran else {}
 
 
 def run_plan(plan: Plan, suites: Optional[List[str]] = None, dry: bool = False, failfast: bool = False,
@@ -441,7 +480,8 @@ def _run_plan(plan: Plan, r: Runner, suites: Optional[List[str]], failfast: bool
             ("app-e2e" in want and jobs["app_e2e"]):
         step("build", ["node", "build.mjs"])                # (the page, the apps, the platform a test starts)
     if "python" in want and jobs["python"]:
-        step("python", [py, "-m", "selection", "pyrun", *ff, *jobs["python"].split()], tests_dir, count=n["python"])
+        step("python", [py, "-m", "selection", "pyrun", *ff, *jobs["python"].split()], tests_dir, count=n["python"],
+             extra=python_extra(jobs, want))
     if "context" in want and jobs["context"]:
         step("context", [py, "-m", "selection", "pyrun", *ff, *jobs["context"].split()],
              tests_dir, count=len(jobs["context"].split()))

@@ -137,6 +137,8 @@ jobs:
         working-directory: tests
         env:
           TESTS: ${{ needs.plan.outputs.python }}
+          # the node job runs the platform's own tests: test_platform_ts.py runs only those needing its home
+          GALAXIA_TESTS_PLATFORM_SUITE_RAN: ${{ contains(needs.plan.outputs.node, '@galaxia/platform') && '1' || '' }}
         run: |
           # shellcheck disable=SC2086 # (the plan's lists split into words on purpose)
           PYTHONPATH=.. python -m selection pyrun $TESTS

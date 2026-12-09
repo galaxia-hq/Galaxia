@@ -404,6 +404,35 @@ class SkippedTest(unittest.TestCase):
                                         ("`a`, `b`, `c`", "pyright is not installed", 3)])
 
 
+class StepWaitTest(unittest.TestCase):
+    """A step that hangs is killed at its deadline, with all it runs, and failed so -- the run goes on."""
+
+    def test_a_step_past_its_wait_is_killed_and_failed_so(self):
+        from selection import runners
+        r = runners.Runner()
+        code = ("import subprocess, sys, time; c = subprocess.Popen(['sleep', '60']); print(c.pid, flush=True); "
+                "time.sleep(60)")
+        start = time.time()
+        with redirect_stdout(io.StringIO()) as out:
+            step = r.sh("sleeper", [sys.executable, "-c", code], os.path.dirname(os.path.abspath(__file__)),
+                        dict(os.environ), wait=1.5)
+        took = time.time() - start
+        child = int(next(line for line in out.getvalue().splitlines() if line.strip().isdigit()))
+        self.addCleanup(_kill, child)
+        self.assertTrue(step.hung)
+        self.assertFalse(step.ok)
+        self.assertLess(took, 20)
+        self.assertIn("hung: sleeper ran past its 0.025 min", out.getvalue())
+        self.assertTrue(until(lambda: not _alive(child), 10))              # (what it ran, too)
+
+    def test_the_python_step_is_told_when_the_node_step_ran_the_platform_s_tests(self):
+        from selection import runners
+        jobs = {"node": "@galaxia/app @galaxia/platform", "python": "test_platform_ts"}
+        self.assertEqual(runners.python_extra(jobs, {"node", "python"}), {"GALAXIA_TESTS_PLATFORM_SUITE_RAN": "1"})
+        self.assertEqual(runners.python_extra(jobs, {"python"}), {})        # (Python alone: the whole suite there)
+        self.assertEqual(runners.python_extra({"node": "@galaxia/app"}, {"node", "python"}), {})
+
+
 class SuiteGuardTest(unittest.TestCase):
     """The suite's guard (tests/_suite_home) runs as a process running tests starts -- `pyrun`'s command, as discovery
     does -- and never from pyrun called inside a run: there a module that read a home may already be imported (test_layers

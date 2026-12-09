@@ -10,6 +10,7 @@ not holding the platform's other calls was LargeMergeTest here until the live do
 galaxia-fileedit's now, whose backend keeps them.)"""
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -25,6 +26,31 @@ import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, befo
 from test_rpc_ts import node  # noqa: E402
 
 PLATFORM = os.path.join(ROOT, "galaxia", "platform")
+#: Set by a run whose node step ran the platform's tests already (the selection's `run`, CI's node job): here, only the
+#: files that need what this test gives them -- its built home, Galaxia's Python (each says "tests/test_platform_ts.py
+#: gives one" where it skips without) -- not the whole suite a second time.
+NODE_RAN = "GALAXIA_TESTS_PLATFORM_SUITE_RAN"
+GIVES = "tests/test_platform_ts.py gives one"
+#: Each test's limit, and each file's (node --test-timeout; the package's own test script has the same): a file that
+#: never ends -- its tests passed, a timer or a child keeping it alive -- fails, named, in place of holding the run.
+#: 5 min: ten times the slowest file (services.test.ts, 30 s on a loaded machine), above the tests' own 60 s limits.
+TEST_TIMEOUT_MS = 300_000
+
+
+def failures(out: str, most: int = 12000) -> str:
+    """Each test the node runner's TAP output says failed ("not ok"), with its error block -- what a failure message
+    needs, where the output's tail alone may hold none of them."""
+    lines, said, keep = out.splitlines(), [], 0
+    for line in lines:
+        if re.match(r"^\s*not ok \d+ - ", line):
+            keep = 40
+        if keep:
+            said.append(line)
+            keep -= 1
+            if line.strip() == "...":
+                keep = 0
+    text = "\n".join(said)
+    return text[:most] + ("\n..." if len(text) > most else "")
 
 
 class PlatformTest(unittest.TestCase):
@@ -52,11 +78,34 @@ class PlatformTest(unittest.TestCase):
         env.update(PLATFORM_TEST_HOME=home, GALAXIA_TEST_PYTHON=sys.executable, GALAXIA_STUB_HARNESS="1",
                    GALAXIA_APPS_INDEX="", PYTHONPATH=os.pathsep.join([ROOT, env.get("PYTHONPATH", "")]).rstrip(os.pathsep))
         tests = sorted(os.path.join("test", n) for n in os.listdir(os.path.join(PLATFORM, "test")) if n.endswith(".test.ts"))
-        run = subprocess.run([found, "--test", "--experimental-strip-types", "--no-warnings", *tests], cwd=PLATFORM,
-                             env=env, capture_output=True, text=True, timeout=600)
-        self.assertEqual(run.returncode, 0, run.stdout[-6000:] + run.stderr[-3000:])
+        if os.environ.get(NODE_RAN) == "1":
+            tests = [t for t in tests if GIVES in open(os.path.join(PLATFORM, t), encoding="utf-8").read()]
+            self.assertTrue(tests, f"no test file says {GIVES!r}")
+        run = subprocess.run([found, "--test", f"--test-timeout={TEST_TIMEOUT_MS}", "--experimental-strip-types",
+                              "--no-warnings", *tests], cwd=PLATFORM, env=env, capture_output=True, text=True,
+                             timeout=900)
+        self.assertEqual(run.returncode, 0, "failed:\n" + failures(run.stdout) + "\n-- its output's end:\n"
+                         + run.stdout[-3000:] + run.stderr[-3000:])
         self.assertIn("# fail 0", run.stdout)
         self.assertNotIn("# pass 0\n", run.stdout)
+
+
+class FailuresTest(unittest.TestCase):
+    def test_each_failed_test_is_said_with_its_error(self):
+        out = "\n".join(["ok 1 - fine", "# Subtest: a file", "    not ok 3 - stops it past its time", "      ---",
+                          "      error: 'Expected values to be strictly equal'", "      ...", "    ok 4 - next",
+                          "not ok 2 - test/a.test.ts", "  ---", "  error: 'test failed'", "  ...", *["ok"] * 500])
+        said = failures(out)
+        self.assertIn("not ok 3 - stops it past its time", said)
+        self.assertIn("Expected values to be strictly equal", said)
+        self.assertIn("not ok 2 - test/a.test.ts", said)
+        self.assertNotIn("ok 4 - next", said)
+
+    def test_the_platform_s_test_script_has_a_timeout(self):
+        import json
+        with open(os.path.join(PLATFORM, "package.json"), encoding="utf-8") as fh:
+            script = json.load(fh)["scripts"]["test"]
+        self.assertIn(f"--test-timeout={TEST_TIMEOUT_MS}", script)
 
 
 class FrameConformanceTest(unittest.TestCase):

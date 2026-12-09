@@ -9,7 +9,7 @@
   "scripts": {
     "build": "node build.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "node --test --experimental-strip-types --no-warnings --import ./test/db_service.ts test/*.test.ts",
+    "test": "node --test --test-timeout=300000 --experimental-strip-types --no-warnings --import ./test/db_service.ts test/*.test.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
