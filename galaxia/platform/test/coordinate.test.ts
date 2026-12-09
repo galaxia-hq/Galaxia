@@ -79,9 +79,9 @@ describe("coordinate.ts: the galaxia app's coordination, its grants checked here
       call: "k1",
       op: "send",
       args: { ref: "t1", text: "hi" },
-    })) as ToolResult;
+    })) as unknown as ToolResult;
     assert.deepEqual(JSON.parse(String((got.content[0] as { text: string }).text)), sent);
-    assert.equal((got as Dict).grant, undefined);
+    assert.equal((got as unknown as Dict).grant, undefined);
   });
 
   it("gives a new subagent not started to stay its close-once-answered grant -- and a follow-up once it was used", async () => {
