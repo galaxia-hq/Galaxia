@@ -14817,6 +14817,38 @@ fe1ca912). (2) The index. Three parts, each its own commit:
   from what was read; who.py's rule on its own; tests/test_platform_coordination.py -- an actor's latest turn's
   changed files, a temporary folder's left out.
 
+**39c, as built.**
+- **A turn's read kept on its own channel's rows** (turn_files.py's `listed`, `_changed`): kept until its channel has a
+  newer row (its newest row and when it was stored: a database made again at the path is another), or the database's
+  withdrawals change (`_withdrawn`: rows taken back, and sent again, add or change no row). Every row the read reads is
+  the channel's -- its events, its calls' results and the executor's records of them, its programs' `exec_ended` and
+  `exec_call` (programs.py reads them by `p_channel`), the deliveries into it (senders.py, by its channel since 39a),
+  its harness's facts (agent_records.py) -- whoever wrote them: another agent's rows change none of it, so its writes
+  (about two rows a second, live) no longer throw a turn's read away. Its own do: a running turn is read again as it
+  grows, from the whole turn (an incremental read stays for later, if timings call for it). The channel's newest row
+  is one search of the 39a index (`events_conversation_type`'s prefix, covering): 0-2 ms for bfa7e4ca's 43,778 rows.
+- **The agent service's connection kept open** (agents/db.py's `kept_group_db`, the one place: step 38's phase 5
+  moves it to the database service; test_db_guard.py notes it beside query.py's `connect`, which it opens through): turn_files, turn_file and turn_counts borrow a connection kept between asks -- SQLite's page
+  cache warm, no file opened and the context side's attached each time -- one thread at a time, at most KEPT_CONNS (4)
+  kept idle. Given back holding no read (a transaction rolled back; its statements reset by sqlite3 as they end), so
+  the WAL's checkpoints are never held back by it. Opened again where the log is another file (its inode: made again
+  at its path), where a read through it raised, or where the home is another (one home a process: the others' closed);
+  the context side's database attached once there is one. A log service restarting changes none of this: the file
+  stays, and SQLite reads it without the service.
+- **Measured** (the copy of the live log; Chat asking the latest turn of 5 sessions -- bfa7e4ca, 7133bca3, 41118096,
+  ddf3a399, 65eb6f10 -- 60 times each while another agent writes two rows between asks; main 639de294 against 39c,
+  twice each, alternated): every ask after the first, p50 21 ms -> 0.1 ms, p95 45 ms -> 2 ms, the slowest 53 ms -> 3
+  ms; 41118096's p95 47 ms -> 0.2 ms. A first ask is unchanged by 39c (20-100 ms; 41118096's 48 ms, 6-28 s before
+  39b1). The WAL was checkpointed to nothing after each run.
+- **Tests**: tests/test_turn_files_kept.py -- every turn, at every moment of every recorded run (9 runs, 368
+  moments, 478 reads of a turn, 155 of them read from what a moment before kept), the same as read with nothing kept;
+  another agent's rows, even its change of the same file, keep a turn's read, the agent's own and a withdrawal do not;
+  a kept connection lent again holding no read while 2,000 commits are made beside it, the WAL then checkpointed whole
+  (truncated to nothing), the context side's database attached once made, and the log made again at its path read
+  through a new connection. What is kept is closed as a test home goes: where.py's `point_at` closes it (the agent
+  layer pointed at another home), and test_platform's home, which points core's alone, beside the context side's
+  `connection.release()`.
+
 #### Step 40: File activity out of Galaxia
 
 **What (the user's, 2026-12-08).** File activity -- which files agents' calls read and changed, found on disk as they

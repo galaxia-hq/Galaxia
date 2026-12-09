@@ -36,7 +36,10 @@ absence (seen.py's) -- and, once made, given the columns added since, once per d
 `read()`, read-only, None while the file does not exist, and `has()`: a missing file or table is nothing kept; any
 other error (the database locked past TIMEOUT seconds) is raised, never taken for nothing kept.
 
-`gatherer(name)` opens a group's database (ag's: the home's one, or the group's own), read-only."""
+`gatherer(name)` opens a group's database (ag's: the home's one, or the group's own), read-only; `kept_group_db(name)`
+lends one kept open between asks (step 39c: SQLite's own page cache warm, no file opened and attached each time) --
+the one place a process keeps such connections. Both open the log and context.db themselves (core's query.py's
+`connect`), not through the database service as agents.db is: step 38's phase 5 switches them (test_db_guard.py)."""
 import importlib
 import os
 import random
@@ -325,3 +328,67 @@ def group_db(name: str) -> Optional[sqlite3.Connection]:
         return None
     conn = query.connect(p, TIMEOUT)
     return conn
+
+
+#: Connections to the log kept open between asks (`kept_group_db`), by its file: each lent to one thread at a time.
+_KEPT_CONNS: Dict[str, List[Tuple[sqlite3.Connection, int]]] = {}
+_KEPT_CONNS_LOCK = threading.Lock()
+KEPT_CONNS = 4                   # the most kept open, idle, for one file (more lent at once: closed as each is given back)
+
+
+@contextmanager
+def kept_group_db(name: str) -> Generator[Optional[sqlite3.Connection], None, None]:
+    """`group_db`'s connection, kept open between asks (module doc): lent here, given back after -- the same
+    connection's SQLite page cache warm for the next ask, no file opened and attached each time. Given back holding no
+    read: a statement left open, or a transaction, would keep the log's WAL from being checkpointed past it (a read
+    held open stops the WAL's checkpoints). Opened again where the file is another than it was (the log made again at
+    its path: a new inode) or a read through it failed; the context side's database attached once there is one; None
+    while there is no log. What reads through it reads as
+    through `group_db`'s, and does not close it."""
+    from galaxia.core.log import query
+    p = home.db_path(name)
+    try:
+        inode = os.stat(p).st_ino
+    except FileNotFoundError:
+        yield None
+        return
+    conn: Optional[sqlite3.Connection] = None
+    with _KEPT_CONNS_LOCK:
+        for other in [o for o in _KEPT_CONNS if o != p]:   # another home's log (one home a process): none kept
+            for c, _ in _KEPT_CONNS.pop(other):
+                c.close()
+        idle = _KEPT_CONNS.setdefault(p, [])
+        while idle and conn is None:
+            c, was = idle.pop()
+            if was == inode:
+                conn = c
+            else:
+                c.close()
+    if conn is None:
+        conn = query.connect(p, TIMEOUT)
+    else:
+        query.attach_context(conn, p)            # (the context side's database, made since it was opened)
+    ok = False
+    try:
+        yield conn
+        ok = True
+    finally:
+        if conn.in_transaction:
+            conn.rollback()
+        with _KEPT_CONNS_LOCK:
+            idle = _KEPT_CONNS.setdefault(p, [])
+            if ok and len(idle) < KEPT_CONNS:
+                idle.append((conn, inode))
+                conn = None
+        if conn is not None:
+            conn.close()
+
+
+def close_kept() -> None:
+    """Every connection `kept_group_db` keeps, closed: the agent layer pointed at another home (where.py's
+    `point_at`: a test's home taken away), a test home's tearDown beside the context side's `connection.release()`."""
+    with _KEPT_CONNS_LOCK:
+        for idle in _KEPT_CONNS.values():
+            for c, _ in idle:
+                c.close()
+        _KEPT_CONNS.clear()

@@ -291,13 +291,14 @@ def _sent_rows(run: dict, types: Dict[int, str]) -> List[tuple]:
 
 def forget(conn: sqlite3.Connection) -> None:
     """What the agent layer keeps of the database `conn`, read on from its newest row, forgotten (agent_records.py's newest
-    facts, drawn.py's turns): a replay puts a source stored late in below the newest rows, with their own rows,
-    which ag never does."""
+    facts, drawn.py's turns, turn_files.py's reads): a replay puts a source stored late in below the newest rows, with
+    their own rows, which ag never does."""
     from galaxia.agents.knowledge.agents import agent_records
-    from galaxia.agents.knowledge.history import drawn
+    from galaxia.agents.knowledge.history import drawn, turn_files
     path = next((r[2] for r in conn.execute("PRAGMA database_list") if r[1] == "main"), "")
     agent_records.forget_newest(path)
     drawn.forget(path)
+    turn_files.forget(path)
 
 
 def at_end(run: dict) -> sqlite3.Connection:

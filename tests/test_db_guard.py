@@ -38,7 +38,8 @@ TO_SWITCH = {
     "galaxia/agents/context/store/connection.py": (2, 4),
     "galaxia/agents/context/store/overlay.py": (2, 4),
     "galaxia/agents/context/ops.py": (1, 5),                    # log.db's readers
-    "galaxia/core/log/query.py": (2, 5),
+    "galaxia/core/log/query.py": (2, 5),                        # and what opens through its `connect`: agents/db.py's
+                                                                # group_db and kept_group_db (step 39c: kept open)
     "galaxia/core/log/writes.py": (2, 5),
     "galaxia/agents/knowledge/feed.py": (1, 5),
     "galaxia/agents/knowledge/agents/placement.py": (1, 5),

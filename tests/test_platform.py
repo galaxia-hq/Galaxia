@@ -82,6 +82,7 @@ class HomeBase(unittest.TestCase):
         for h in getattr(self, "hosts", []):              # apps' hosts (app_host.py): written, and their backends
             h.close()                                     # stopped (once: a server's close closes its own too)
         connection.release()                              # this thread's connections to the home: its files closed
+        dstore.close_kept()                               # and the agent layer's kept open between asks
         paths.TRACE_DIR, paths.HOME = self.saved
         platform_home.point_at(self.saved_home)
         self.tmp.cleanup()

@@ -33,6 +33,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, FrozenSet, List, Optional, Sequence, Set, Tuple, cast
 
 from galaxia.agents import db as store
+from galaxia.agents import log as agent_log
 from galaxia.agents.execution import harnesses
 from galaxia.agents.knowledge.history import call_files, calls as readings, events, parts as view_parts, programs
 from galaxia.agents.model import agent as kept_agents
@@ -565,20 +566,42 @@ LATE_TURNS = 2
 #: The commands "head" gives by their lines: the turn's latest, as Chat shows them outside its "+" (laid.ts's
 #: LATEST_SHOWN), folded -- each whole once opened ("one").
 HEAD = 2
-#: How many turns' reads are kept (`listed`), each until the database has a newer row: a "+" or a command opened on a
-#: turn read a moment before reads none of it again.
+#: How many turns' reads are kept (`listed`), each until its agent's channel has a newer row, or a row of the database
+#: is taken back or sent again (`_withdrawn`): a "+" or a command opened on a turn read a moment before reads none of it
+#: again -- nor does one asked while another agent works (step 39c: every row a turn's read reads is of its channel).
 KEPT = 8
 _KEPT: "Dict[Tuple[Any, ...], Dict[str, Any]]" = {}
 _KEPT_LOCK = threading.Lock()
 
 
+def _changed(conn: sqlite3.Connection, channel: str) -> Tuple[Any, ...]:
+    """What tells a turn's read of `channel` (`listed`) changed since: the channel's newest row and when it was stored
+    (a database made again at the path: another), and what is withdrawn (`_withdrawn`: rows taken back, and sent again,
+    change no row). Every row the read reads is of the channel -- its events, its calls' results and the executor's
+    records of them, its programs' records (programs.py), the messages delivered to it (senders.py), its harness's
+    facts (agent_records.py) -- whoever wrote it: another channel's rows change none of it."""
+    top = conn.execute(f"SELECT max(row_id) FROM events WHERE ifnull({agent_log.CHANNEL}, '') = ?", (channel,)).fetchone()[0]
+    at = conn.execute("SELECT inserted_at FROM events WHERE row_id = ?", (top,)).fetchone() if top is not None else None
+    try:
+        withdrawn = tuple(conn.execute("SELECT count(*), total(row_id) FROM _withdrawn").fetchone())
+    except sqlite3.OperationalError:            # (a database from before rows were withdrawn: none)
+        withdrawn = ()
+    return top, at[0] if at else None, withdrawn
+
+
+def forget(path: Optional[str] = None) -> None:
+    """The turns' reads kept (`listed`) forgotten: those of the database `path`, or all -- for one that had rows put in
+    below its newest (a recorded run's replay), which `_changed` does not tell."""
+    with _KEPT_LOCK:
+        for key in [k for k in _KEPT if path is None or k[0] == path]:
+            del _KEPT[key]
+
+
 def listed(conn: sqlite3.Connection, channel: str, span: Span, cwd: str) -> Dict[str, Any]:
-    """The turn's files, without their lines, and its commands (module doc) -- kept (KEPT) while the database has no
-    newer row (and its newest is the same: not a database made again at its path); what it gives is shared: read, never
-    changed."""
+    """The turn's files, without their lines, and its commands (module doc) -- kept (KEPT) while its channel has no
+    newer row and nothing more is withdrawn (`_changed`); what it gives is shared: read, never changed."""
     path = next((r[2] for r in conn.execute("PRAGMA database_list") if r[1] == "main"), "")
-    top = conn.execute("SELECT row_id, inserted_at FROM events ORDER BY row_id DESC LIMIT 1").fetchone()
-    key = (path, channel, span, cwd, tuple(top) if top else None)   # (its newest row, and when: a database made again)
+    key = (path, channel, span, cwd, _changed(conn, channel))
     with _KEPT_LOCK:
         got = _KEPT.get(key) if path else None
     if got is not None:
@@ -660,13 +683,10 @@ def counts(conn: sqlite3.Connection, channel: str, starts: Sequence[int], end: O
 def turn_counts(group: GroupId, agent: str, starts: Sequence[int], end: Optional[int] = None,
                 left_out: Optional[Sequence[int]] = None) -> Dict[str, Any]:
     """`counts` of the group's database, as `turn_files`: {counts}."""
-    conn = store.group_db(group)
-    if conn is None:
-        return {"counts": [{"row": r, "calls": 0, "replied": False} for r in starts]}
-    try:
+    with store.kept_group_db(group) as conn:
+        if conn is None:
+            return {"counts": [{"row": r, "calls": 0, "replied": False} for r in starts]}
         return {"counts": counts(conn, agent, starts, end, frozenset(left_out or ()))}
-    finally:
-        conn.close()
 
 
 def file(conn: sqlite3.Connection, channel: str, span: Span, cwd: str, path: str) -> Dict[str, Any]:
@@ -683,23 +703,17 @@ def turn_files(group: GroupId, agent: str, start: int, next: Optional[int] = Non
     row `start` (Span's), the part of it `part` says; a group with no database yet, none."""
     if part not in PARTS:
         raise ValueError(f"turn_files: part is one of {', '.join(PARTS)}, not {part!r}")
-    conn = store.group_db(group)
-    if conn is None:
-        return {"files": [], "commands": [], "count": 0}
-    try:
+    with store.kept_group_db(group) as conn:          # (kept open between asks: step 39c)
+        if conn is None:
+            return {"files": [], "commands": [], "count": 0}
         return files(conn, agent, Span(start, next, floor, late, frozenset(left_out or ())), cwd, part, first, last, index)
-    finally:
-        conn.close()
 
 
 def turn_file(group: GroupId, agent: str, start: int, next: Optional[int] = None, floor: int = 0,
               late: Optional[int] = None, cwd: str = "", left_out: Optional[Sequence[int]] = None,
               path: str = "") -> Dict[str, Any]:
     """`file` of the group's database, as `turn_files`."""
-    conn = store.group_db(group)
-    if conn is None:
-        return {"path": path, "sources": None}
-    try:
+    with store.kept_group_db(group) as conn:
+        if conn is None:
+            return {"path": path, "sources": None}
         return file(conn, agent, Span(start, next, floor, late, frozenset(left_out or ())), cwd, path)
-    finally:
-        conn.close()
