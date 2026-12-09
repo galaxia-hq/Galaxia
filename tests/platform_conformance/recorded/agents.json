@@ -3465,6 +3465,7 @@
        "taken_back": null,
        "queued": [],
        "sent": [],
+       "unsent": [],
        "ended": 0,
        "terminal": {
         "open": false,

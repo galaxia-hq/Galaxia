@@ -175,7 +175,7 @@ describe("an agent's own now", () => {
       running: true,
       harness: "claude",
       state: { code: "running", takes_back: true, cut_off: null, as_of: 12 },
-      session: { queued: [1, "x"], sent: [{ at: 1 }], ended: 2.5, terminal: true, box: "hi" },
+      session: { queued: [1, "x"], sent: [{ at: 1 }], unsent: [{ cid: "c" }], ended: 2.5, terminal: true, box: "hi" },
     });
     assert.deepEqual(Object.keys(now), [
       "agent",
@@ -194,6 +194,7 @@ describe("an agent's own now", () => {
       "taken_back",
       "queued",
       "sent",
+      "unsent",
       "ended",
       "terminal",
       "harness",
@@ -204,17 +205,16 @@ describe("an agent's own now", () => {
       "todos_at",
     ]);
     assert.equal(now.turn_over, true);
-    assert.deepEqual(now.queued, ["1", "x"]);
+    assert.deepEqual([now.queued, now.unsent], [["1", "x"], [{ cid: "c" }]]); // (step 41: `unsent`, what Chat says)
     assert.deepEqual(now.terminal, { open: true, shown: null, box: "hi", stopped_at: null, typed: null });
     assert.equal(now.esc_takes_back, true);
     assert.equal(now.as_of, 12); // the events its status came of: through row 12
     const bare = recordNow("g", { channel: "b", status: "background", turn_over: false });
     assert.equal(bare.code, "background");
     assert.equal(bare.turn_over, false);
-    assert.equal(bare.ended, 0);
     assert.equal(bare.harness, null);
     assert.equal(bare.as_of, 0); // (a record of before it said)
-    assert.deepEqual([bare.todos, bare.todos_at], [[], null]); // (step 30: none, a record of before it said)
+    assert.deepEqual([bare.ended, bare.todos, bare.todos_at, bare.unsent], [0, [], null, []]); // (steps 30, 41: the same)
     const listed = recordNow("g", {
       channel: "c",
       todos: [{ id: "1", text: "Read", active_form: null, status: "pending" }],

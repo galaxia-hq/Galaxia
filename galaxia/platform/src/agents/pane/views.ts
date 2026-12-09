@@ -285,6 +285,7 @@ export function recordNow(group: string, record: Row): Row {
     taken_back: get(record, "taken_back"),
     queued: truthy(s.queued) ? listOf(s.queued).map(asText) : [],
     sent: truthy(s.sent) ? listOf(s.sent) : [],
+    unsent: truthy(s.unsent) ? listOf(s.unsent) : [], // (step 41) taken, never given its harness: Chat says each
     ended: truthy(s.ended) ? decimal(s.ended) : 0.0,
     terminal: {
       open: truthy(s.terminal),
