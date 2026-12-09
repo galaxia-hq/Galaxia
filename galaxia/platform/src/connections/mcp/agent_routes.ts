@@ -38,7 +38,7 @@ import type { Req, Res, Routes } from "../../interfaces/http.ts";
 import { AppError } from "../../interfaces/dispatch.ts";
 import { answer, failure, HttpError, jsonBody } from "../../shared/http_answers.ts";
 import { tokenOf } from "../../shared/run_tokens.ts";
-import { Calls, endpoint as mcpEndpoint, handle, Listings } from "./mcp.ts";
+import { Calls, endpoint as mcpEndpoint, handle, Listings, refusing, result } from "./mcp.ts";
 
 export const PART = "mcp";
 
@@ -60,6 +60,14 @@ function need(body: Record<string, unknown>, ...keys: string[]): string[] {
  * layer's refusal 400 {error, ...its details}; a ValueError's 400 -- each thrown as an HttpError for connections/http/
  * to answer;
  * any other, thrown on (500). */
+/** (37.3c) Whether `err` refuses a call before it began -- the platform stopping (the agent service's client's `leave`),
+ * or its agent service restarting with no next one in time: rpc's "unavailable", never begun. Such a call is answered
+ * in MCP's terms (mcp.ts's `refusing`: a tool's error saying to call again in a few seconds), never an HTTP error. */
+function notBegun(err: unknown): boolean {
+  const e = err as { name?: string; kind?: unknown } | null;
+  return !!e && (e.name === "RpcError" || e.name === "Refused") && e.kind === "unavailable";
+}
+
 function asRoute(err: unknown): never {
   const e = err as { name?: string; kind?: unknown; message?: string; details?: unknown };
   if (e && (e.name === "RpcError" || e.name === "Refused") && typeof e.kind === "string")
@@ -132,6 +140,7 @@ export class AgentRoutes {
     } catch (err) {
       if (err instanceof HttpError && err.status === 403)
         return answer({ jsonrpc: "2.0", id: null, error: { code: -32002, message: err.message } }, 403);
+      if (notBegun(err)) return this.refused(req.body); // (37.3c: Galaxia restarting -- in MCP's terms)
       throw err;
     }
     try {
@@ -152,9 +161,14 @@ export class AgentRoutes {
         req.body,
         {
           tools,
-          call: async (name, args, signal) => ({
-            ...(await this.tools.callOf(await this.sessions(), actor, name, args, signal, tokenOf(req))),
-          }),
+          call: async (name, args, signal) => {
+            try {
+              return { ...(await this.tools.callOf(await this.sessions(), actor, name, args, signal, tokenOf(req))) };
+            } catch (err) {
+              if (notBegun(err)) return result(this.tools.restarting(name), true); // (37.3c: its words, not rpc's)
+              throw err;
+            }
+          },
           name: APPS_SERVER,
           at: endpoint(actor),
           instructions,
@@ -167,8 +181,16 @@ export class AgentRoutes {
       );
       return got !== null ? answer(got, status) : { status, headers: {}, body: Buffer.alloc(0) };
     } catch (err) {
+      if (notBegun(err)) return this.refused(req.body);
       return asRoute(err);
     }
+  }
+
+  /** (37.3c) A POST to an agent's MCP server Galaxia refused before it began (`notBegun`): each message answered in
+   * MCP's terms (mcp.ts's `refusing`), the tool's words saying to call it again in a few seconds. */
+  private refused(body: Buffer): Res {
+    const [status, got] = refusing(body, (name) => this.tools.restarting(name));
+    return got !== null ? answer(got, status) : { status, headers: {}, body: Buffer.alloc(0) };
   }
 
   /** POST /api/apps/agent {actor}: what `galaxia apps` lists for an actor. */
@@ -198,6 +220,7 @@ export class AgentRoutes {
       return answer(await this.tools.callOf(rows, actor, tool, args, undefined, tokenOf(req)));
     } catch (err) {
       if (err instanceof AppError) return failed(err);
+      if (notBegun(err)) return answer(result(this.tools.restarting(String(body.tool ?? "the call")), true)); // (37.3c)
       return asRoute(err);
     }
   }

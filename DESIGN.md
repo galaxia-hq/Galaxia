@@ -14736,6 +14736,31 @@ actors_wait pending across the update both come through; the coordinator's own t
   they were. An agent's actors_send and `galaxia actors send` give `session.waits` as the agent service answers it,
   through the app's call_as, which passes an agent call's answer whole (`--json` prints it; the words are main's, as
   before); Chat reads `unsent` from AgentNow, which 11.0 leaves as it was.
+- **A call refused as Galaxia restarts** (its own commit after 11.0): one refused before it began -- the platform
+  stopping (the agent service's client's `leave`), its agent service restarting with no next one in time: rpc's
+  "unavailable" -- is answered in MCP's terms (mcp.ts's `refusing`, agent_routes.ts): a tool's call its tool's error,
+  "<tool>: not done -- Galaxia is restarting. Call it again in a few seconds."; another request a JSON-RPC error
+  (NOT_BEGUN, -32003) in the same words; `galaxia actors`' call (/api/apps/agent/call) the tool's error, answered 200.
+  Before, the route's read of the sessions threw it, answered HTTP 500, which a harness showed as its own failure
+  ("Error POSTing to endpoint: ..."). The wait cut short says to call again in a few seconds, not at once (told.ts's
+  `cutShort`).
+- **The stop window, after 11.0** (the coordinator, 2026-12-09): an agent's call made as the platform restarts is
+  refused (its drain), then meets no listener (measured 0.4 s idle, on `galaxia restart --web` and on one with the
+  agent service). Count those refusals across real updates (the log's tool outputs saying "not done -- Galaxia is
+  restarting"); if agents still trip on them, hold them instead with the listening-socket handoff, batched with the
+  next full restart (a change of the supervisor's own is one: every agent ends once):
+  - the supervisor keeps the platform's main listening socket (127.0.0.1:<port>) for the web service's restarts -- it
+    takes descriptors at `start` (spec `fds`) but closes them after the launch -- and passes it at each start;
+    supervised.py's web start opens it;
+  - the platform listens on it (app_ports.ts: `listen({fd})`; the panels' own ports as now), and its stop closes its
+    listener and its idle keep-alive connections first, before `agents.leave()` and the drain: a new connection then
+    waits in the kernel's backlog (2048) for the next platform, which answers it once up (its agent service up by
+    then: an update restarts that before the platform);
+  - the risk: a platform that never comes back leaves those calls waiting until the harness's own timeout (Codex's
+    MCP tool timeout, 60 s by default) rather than refused at once -- bounded by the supervisor closing its copy as
+    soon as it stops the web service for good or gives up restarting it, which refuses them then; a request already
+    on a keep-alive connection the old platform closes may still be reset (Codex's client asks it again; Claude
+    Code's does not for a POST: the error actors_wait's words say means a restart).
 - **Release 12.0 drops** `watches_handover`, `watches_handed` and `subagents_handover` (and the table's handover code,
   and `add_watch`, kept for a home of before 37.3b and its tests): a home updated straight from before 37.3b to 11.x
   hands its watches and subagents over through them first.

@@ -8,6 +8,12 @@ import { Drain, WHERE_WAIT, type Ask } from "../src/agents/drain.ts";
 import { cutShort, restarting, unknown, waitedMost } from "../src/agents/told.ts";
 import { WAIT_MOST } from "../src/agents/actor_tools.ts";
 import type { ToolResult } from "../src/interfaces/apps.ts";
+import { AgentRoutes } from "../src/connections/mcp/agent_routes.ts";
+import { NOT_BEGUN } from "../src/connections/mcp/mcp.ts";
+import { AgentTools } from "../src/agents/tools.ts";
+import type { Req, Res } from "../src/interfaces/http.ts";
+import { RpcError } from "../../utils/rpc/client.ts";
+import { OPEN_RUNS, parts, req, ROWS } from "./agent_tools_parts.ts";
 
 const said = (r: ToolResult) => (r.content[0] as { text: string }).text;
 const ok = (t: string): ToolResult => ({ content: [{ type: "text", text: t }], isError: false });
@@ -141,5 +147,101 @@ describe("drain.ts: the agents' calls as the platform stops", () => {
     const refused: Ask = () => Promise.reject(Object.assign(new Error("c9: no such actor"), { kind: "not_found" }));
     const got = await d.long(refused, "actors_wait", { refs: ["c9"], seconds: 5 }, false, "seconds");
     assert.deepEqual([got.isError, said(got)], [true, "c9: no such actor"]);
+  });
+});
+
+describe("(37.3c) a call refused before it began, Galaxia restarting: answered in MCP's terms, never an HTTP error", () => {
+  /** The agent's routes, their sessions read as `sessions` answers: the agent service's client refusing as the
+   * platform stops (its `leave`: rpc's "unavailable", never begun) -> each route by its path. */
+  function routes(sessions: () => Promise<Record<string, unknown>[]>) {
+    const tools = new AgentTools(parts({ rows: ROWS }).p);
+    const gw = new AgentRoutes({ tools, sessions, now: () => 77, runs: OPEN_RUNS });
+    const got = new Map<string, (r: Req) => Promise<Res>>();
+    gw.register(
+      {
+        add: (m, at, h) => void ((m === "POST" || (Array.isArray(m) && m.includes("POST"))) && got.set(at, h as never)),
+      },
+      { answer: () => undefined },
+      () => undefined,
+    );
+    return (path: string) => got.get(path) as (r: Req) => Promise<Res>;
+  }
+  const leaving = () =>
+    Promise.reject(
+      new RpcError("unavailable", "the call: not done -- Galaxia is restarting. Call it again in a few seconds."),
+    );
+  const json = (r: Res) => JSON.parse(r.body.toString());
+
+  it("a tool's call its tool's error, in its words; any other request a JSON-RPC error; a notification nothing", async () => {
+    const mcp = routes(leaving)("/mcp/{actor}");
+    const called = await mcp(
+      req(
+        "/mcp/c1",
+        { jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "actors_watches", arguments: {} } },
+        "c1",
+      ),
+    );
+    assert.equal(called.status, 200); // (not 500: a harness says "Error POSTing to endpoint" of that, not the words)
+    assert.deepEqual(json(called), {
+      jsonrpc: "2.0",
+      id: 7,
+      result: { content: [{ type: "text", text: restarting("actors_watches") }], isError: true },
+    });
+    assert.match(
+      restarting("actors_watches"),
+      /^actors_watches: not done -- Galaxia is restarting\. Call it again in a few seconds\.$/,
+    );
+    const listed = await mcp(req("/mcp/c1", { jsonrpc: "2.0", id: 8, method: "tools/list" }, "c1"));
+    assert.equal(listed.status, 200);
+    assert.deepEqual(json(listed).error, { code: NOT_BEGUN, message: restarting("tools/list") });
+    const told = await mcp(req("/mcp/c1", { jsonrpc: "2.0", method: "notifications/initialized" }, "c1"));
+    assert.equal(told.status, 202);
+    const batch = await mcp(
+      req(
+        "/mcp/c1",
+        [
+          { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "actors_list" } },
+          { jsonrpc: "2.0", id: 2, method: "ping" },
+        ],
+        "c1",
+      ),
+    );
+    assert.deepEqual(
+      json(batch).map((a: { id: number }) => a.id),
+      [1, 2],
+    );
+  });
+
+  it("the same where only the call's own read of the sessions is refused (its tool listed first)", async () => {
+    let n = 0;
+    const mcp = routes(() => (n++ === 0 ? Promise.resolve(ROWS) : leaving()))("/mcp/{actor}");
+    const called = await mcp(
+      req(
+        "/mcp/c1",
+        { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "actors_list", arguments: {} } },
+        "c1",
+      ),
+    );
+    assert.equal(called.status, 200);
+    assert.deepEqual(json(called).result, {
+      content: [{ type: "text", text: restarting("actors_list") }],
+      isError: true,
+    });
+  });
+
+  it("`galaxia actors` and agapps' call: its tool's error, answered 200, the words for the command to print", async () => {
+    const call = routes(leaving)("/api/apps/agent/call");
+    const got = await call(req("/api/apps/agent/call", { actor: "c1", tool: "actors_list", args: {} }));
+    assert.equal(got.status, 200);
+    assert.deepEqual(json(got), { content: [{ type: "text", text: restarting("actors_list") }], isError: true });
+  });
+
+  it("any other failure of the agent service as before: not taken for Galaxia restarting", async () => {
+    const lost = () => Promise.reject(new RpcError("lost", "the connection ended"));
+    const mcp = routes(lost)("/mcp/{actor}");
+    await assert.rejects(
+      mcp(req("/mcp/c1", { jsonrpc: "2.0", id: 1, method: "tools/list" }, "c1")),
+      /the connection ended/,
+    );
   });
 });

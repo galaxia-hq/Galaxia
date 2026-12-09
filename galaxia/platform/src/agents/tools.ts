@@ -78,7 +78,7 @@ import {
 import type { Instance, ToolResult } from "../interfaces/apps.ts";
 import { AppError } from "../interfaces/dispatch.ts";
 import { textOf } from "../shared/text.ts";
-import { AG_TOOL_NAMES, AG_TOOLS, gone, GROUP, instructions, TASK } from "./told.ts";
+import { AG_TOOL_NAMES, AG_TOOLS, gone, GROUP, instructions, restarting, TASK } from "./told.ts";
 import { APP_OWN, argumentsOf, inOrder, LONG, ownedBy, said, toolsOf } from "./actor_tools.ts";
 import { Drain } from "./drain.ts";
 import { Flights } from "./flights.ts";
@@ -336,6 +336,11 @@ export class AgentTools implements AgentToolsOffered {
   /** (37.3a) The platform stopping gracefully (main.ts's stop, before it stops listening): no new call of an agent's
    * taken (`callOf`); each long one in flight (an actors_wait) cut short and answered -- where each actor is, and to
    * call again (`askLong`); the rest given `ms` to finish, each answered as ever. */
+  /** (37.3c) What a call refused before it began is told (interfaces/agents.ts). */
+  restarting(name: string): string {
+    return restarting(name);
+  }
+
   async drain(ms?: number): Promise<void> {
     await this.drains.drain(ms);
   }

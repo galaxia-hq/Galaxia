@@ -265,6 +265,9 @@ export interface AgentToolsOffered {
   /** (37.3a) the platform stopping: no new call taken, a long one in flight cut short and answered, the rest given
    * `ms` to finish */
   drain(ms?: number): Promise<void>;
+  /** (37.3c) what a call of `name` refused before it began -- the platform stopping, its agent service restarting --
+   * is told: not done, to call it again in a few seconds (told.ts's `restarting`) */
+  restarting(name: string): string;
   /** what an agent is told of a call of a tool it isn't given now */
   gone(name: string): string;
   /** whether `name` is an executor's tool: called by an agent's translations, listed to none */

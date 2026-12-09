@@ -39,6 +39,9 @@ export const PROTOCOL = "2025-06-18"; // the version answered to a client that n
 /** a server's name, where none is given (`handle`): its tools' names, as harnesses show them, carry it -- the apps'
  * gateway is given its own (tools.ts's NAME) */
 export const NAME = "ag-platform";
+/** (37.3c) the JSON-RPC error of a request not begun, Galaxia restarting (`refusing`): beside agent_routes.ts's -32001
+ * (an actor not run here) and -32002 (a call its run's token does not bear out) */
+export const NOT_BEGUN = -32003;
 
 /** An answer to one message: a result, or an error (`id` null where the message gave none to answer by). */
 export type Answer =
@@ -198,6 +201,35 @@ export async function handle(
     return answers.length ? [200, answers] : [202, null];
   }
   const answer = await one(message, served, listings, calls);
+  return answer !== null ? [200, answer] : [202, null];
+}
+
+/** (37.3c) A POST's messages each answered in MCP's own terms, none of them begun -- the platform stopping, its agent
+ * service restarting under it (agent_routes.ts): a tool's call its tool's error, `said(its name)`, for the model to
+ * read; any other request a JSON-RPC error, `said(its method)`; a notification nothing -> [status, answer]: never an
+ * HTTP error, which a harness shows as its own failure ("Error POSTing to endpoint"), not as the words. */
+export function refusing(body: Buffer, said: (name: string) => string): [number, Answer | Answer[] | null] {
+  let message: unknown;
+  try {
+    message = JSON.parse(body.length ? body.toString("utf8") : "null");
+  } catch {
+    return [400, error(null, -32700, "not JSON")];
+  }
+  const each = (m: unknown): Answer | null => {
+    if (!isDict(m) || m.jsonrpc !== "2.0") return error(null, -32600, "not a JSON-RPC 2.0 message");
+    if (!("id" in m)) return null;
+    const mid = m.id as RequestId;
+    if (m.method === "tools/call") {
+      const name = isDict(m.params) ? m.params.name : undefined;
+      return ok(mid, result(said(typeof name === "string" ? name : "the call"), true));
+    }
+    return error(mid, NOT_BEGUN, said(typeof m.method === "string" ? m.method : "the request"));
+  };
+  if (Array.isArray(message)) {
+    const answers = message.map(each).filter((a): a is Answer => a !== null);
+    return answers.length ? [200, answers] : [202, null];
+  }
+  const answer = each(message);
   return answer !== null ? [200, answer] : [202, null];
 }
 
