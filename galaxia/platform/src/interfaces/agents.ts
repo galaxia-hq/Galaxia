@@ -252,6 +252,18 @@ export interface AgentToolsOffered {
     args: Record<string, unknown>,
     signal?: AbortSignal,
   ): Promise<ToolResult>;
+  /** (37.3a) `call`, as an agent's own call comes in (its MCP server, `galaxia`): refused, never begun, once the platform
+   * stops (`drain`) */
+  callOf(
+    rows: readonly Row[],
+    actor: string,
+    name: string,
+    args: Record<string, unknown>,
+    signal?: AbortSignal,
+  ): Promise<ToolResult>;
+  /** (37.3a) the platform stopping: no new call taken, a long one in flight cut short and answered, the rest given
+   * `ms` to finish */
+  drain(ms?: number): Promise<void>;
   /** what an agent is told of a call of a tool it isn't given now */
   gone(name: string): string;
   /** whether `name` is an executor's tool: called by an agent's translations, listed to none */

@@ -133,13 +133,18 @@ export class Backend {
     await this.value("detached", { instance: instanceDict(instance), channel });
   }
 
-  async call(instance: Instance, tool: string, args: Record<string, unknown>, caller: Caller): Promise<ToolResult> {
-    const got = await this.value("tool", {
-      instance: instanceDict(instance),
-      tool,
-      args: { ...args },
-      caller: callerDict(caller),
-    });
+  async call(
+    instance: Instance,
+    tool: string,
+    args: Record<string, unknown>,
+    caller: Caller,
+    wait: number = CALL_WAIT, // (1.15: a tool that waits, longer)
+  ): Promise<ToolResult> {
+    const got = await this.value(
+      "tool",
+      { instance: instanceDict(instance), tool, args: { ...args }, caller: callerDict(caller) },
+      wait,
+    );
     const d = got as Record<string, unknown> | null;
     if (!d || typeof d !== "object" || !Array.isArray(d.content))
       throw new AppError(`${tool}: ${this.name} answered no tool result`, 502);

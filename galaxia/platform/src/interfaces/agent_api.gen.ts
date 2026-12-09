@@ -1,4 +1,4 @@
-// agent_api 10.30's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
+// agent_api 10.31's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
 // by `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 // Each record an interface of its fields: one that may be left out optional (`?`), one that may be null
 // `| null`; an enum its values; a union of records its members, each naming itself by its `tag`.
@@ -1866,6 +1866,10 @@ export interface ActorWaited {
 /** `galaxia actors wait`: each actor waited on, in the order named. */
 export interface ActorsWaited {
   actors: ActorWaited[];
+  /** (10.31) why it ended before its time with an actor not done: its agent service stopping gracefully (the wait ended
+   * where each one is, its answer still given) -- the caller's to ask again
+   */
+  cut?: string;
 }
 
 /** `galaxia actors close`: whether the actor was closed now, or is to be once its turn is over (`pending`: the asker's
@@ -1900,4 +1904,54 @@ export interface Opening {
   at: number | null;
   text: string;
   sender: Json | null;
+}
+
+/** (10.31) `watch_look`: each watch looked at, in the order given. */
+export interface WatchesLooked {
+  looked: WatchLooked[];
+}
+
+/** (10.31) One watch looked at (`watch_look`). */
+export interface WatchLooked {
+  id: number;
+  group: string;
+  seen_running: boolean;
+  /** its target over: the status its watcher is told of */
+  tell?: string | null;
+  /** the watch ended by a move: what its watcher is told */
+  moved?: string | null;
+  /** the group its watcher is told in (moved) */
+  told_in?: string | null;
+}
+
+/** (10.31) `watch_tell`: told, or why not. */
+export interface WatchTold {
+  told: boolean;
+  /** not told: its watcher's box cannot take it now -- told at a later look */
+  busy?: string | null;
+  /** not told, and not tried again */
+  failed?: string | null;
+}
+
+/** (10.31) `subagents_look`: each subagent looked at. */
+export interface SubagentsLooked {
+  looked: SubagentLooked[];
+}
+
+/** (10.31) One subagent looked at (`subagents_look`). */
+export interface SubagentLooked {
+  id: AgentId;
+  group: string;
+  answered: boolean;
+}
+
+/** (10.31) `watches_handover`. */
+export interface WatchesHandedOver {
+  watches: Json[];
+  next: number;
+}
+
+/** (10.31) `watches_handed`. */
+export interface WatchesHanded {
+  handed: number[];
 }

@@ -117,6 +117,17 @@ export function readTool(r: Reader, app: string, i: number, d: Dict, exact = fal
   const reply = r.string(d, "reply", DEFAULT_REPLY, at);
   if (respond && has(d, "reply"))
     r.fail(at + "reply", "a tool's reply is the platform's, for a tool with no response (respond = false)");
+  const waits = has(d, "waits") ? r.string(d, "waits", null, at) : null; // (1.15) its argument saying how long
+  if (waits !== null) {
+    const arg = isDict(props) ? get(props, waits) : undefined;
+    const kind = isDict(arg) ? get(arg, "type") : undefined;
+    if (kind !== "number" && kind !== "integer")
+      r.fail(
+        at + "waits",
+        `${strRepr(waits)}: a number argument of its input_schema, which says how many seconds it may wait`,
+      );
+    if (!respond) r.fail(at + "waits", "a tool with no response waits for nothing");
+  }
   return {
     name,
     description: r.string(d, "description", null, at),
@@ -124,6 +135,7 @@ export function readTool(r: Reader, app: string, i: number, d: Dict, exact = fal
     handled_by: handledBy,
     respond,
     reply,
+    ...(waits !== null ? { waits } : {}),
   };
 }
 

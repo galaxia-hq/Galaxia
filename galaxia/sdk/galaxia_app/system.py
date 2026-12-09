@@ -39,6 +39,14 @@ class SystemActors(parts.Part):
         `coordinate`)"""
         return self._call("actors.list_op", {"call": call, "op": op, "args": args})
 
+    def call_as(self, call: str, op: str, args: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """(1.15) the agent call actors_<op> -- send, new, close, wait, list, show, who, coordinators or apps, no
+        other -- made as the agent whose tool call `call` names, while it is answered, with `args` as the tool
+        takes them -> its result {content, isError} as the tool answers it; a new subagent not started to stay
+        (`new`, subagent, not stay), or a follow-up its starter sends one closed once it answered (`send`), with
+        its CLOSE_ANSWERED grant: `grant`, `subagent` (capability `coordinate`)"""
+        return self._call("actors.call_as", {"call": call, "op": op, "args": args})
+
 
 class SystemAgents(parts.Part):
     _part = "agents"
@@ -796,6 +804,33 @@ class SystemContributions(parts.Part):
         return self._call("contributions.watch", {})
 
 
+class SystemGrants(parts.Part):
+    _part = "grants"
+
+    def mint(self, call: str, ref: str) -> Dict[str, Any]:
+        """(1.15) a grant to tell the agent of `call` once `ref` -- as that agent reaches it -- is done (actors_when)
+        -> {grant, target}: the grant's token, the platform's record keeping only its hash; refused for the agent
+        itself, and for one it does not reach (capability `coordinate`)"""
+        return self._call("grants.mint", {"call": call, "ref": ref})
+
+    def revoke(self, call: str, grant: str) -> Dict[str, Any]:
+        """(1.15) a grant of the agent of `call` withdrawn (actors_unwatch) -> {revoked}; refused for another agent's
+        (capability `coordinate`)"""
+        return self._call("grants.revoke", {"call": call, "grant": grant})
+
+    def handover(self) -> Dict[str, Any]:
+        """(1.15, step 37.3b) the watches the agent layer kept waiting, each word for word with a grant minted here
+        from its own watcher and target (the one other place that mints), once per watch -- again only until
+        `grants.handed` says the app keeps it -> {watches, next}: `next` the number after the highest any had
+        (capability `coordinate`)"""
+        return self._call("grants.handover", {})
+
+    def handed(self, ids: List[Any]) -> Dict[str, Any]:
+        """(1.15, step 37.3b) the handed-over watches `ids` kept by the app: minted no more, no longer looked at by
+        the agent layer -> {handed} (capability `coordinate`)"""
+        return self._call("grants.handed", {"ids": ids})
+
+
 class SystemHistory(parts.Part):
     _part = "history"
 
@@ -1066,6 +1101,21 @@ class SystemNotify(parts.Part):
         return self._call("notify.settle", {"group": group, "id": id, "which": which})
 
 
+class SystemSubagents(parts.Part):
+    _part = "subagents"
+
+    def look(self, subagents: List[Any]) -> Dict[str, Any]:
+        """(1.15) each subagent the app keeps ({id, by, grant}) looked at by the agent layer: whether it has answered
+        its starter's turn and is done -> {looked, refused}: one the user touched refused, its grant revoked
+        (capability `coordinate`)"""
+        return self._call("subagents.look", {"subagents": subagents})
+
+    def close(self, id: str, by: str, grant: str) -> Dict[str, Any]:
+        """(1.15) the subagent closed, if the agent layer finds it answered and the user has not touched it -- its
+        grant used -> {closed} (capability `coordinate`)"""
+        return self._call("subagents.close", {"id": id, "by": by, "grant": grant})
+
+
 class SystemTools(parts.Part):
     _part = "tools"
 
@@ -1220,6 +1270,24 @@ class SystemUpdate(parts.Part):
         return self._call("update.progress", {})
 
 
+class SystemWatches(parts.Part):
+    _part = "watches"
+
+    def look(self, watches: List[Any]) -> Dict[str, Any]:
+        """(1.15) each watch the app keeps ({id, group, watcher, target, note, created, seen_running, outcome,
+        grant}) looked at by the agent layer: its group and whether its target was seen at work as they are now,
+        and whether it is due (`tell`, or `moved`, `told_in`) -> {looked, refused}: one whose grant is refused not
+        looked at, said why (capability `coordinate`)"""
+        return self._call("watches.look", {"watches": watches})
+
+    def tell(self, watch: Dict[str, Any]) -> Dict[str, Any]:
+        """(1.15) the watch told, if the agent layer's look finds it due now -- its grant claimed, used once told (or
+        once it cannot be told at all, as the agent layer's own watches), given back where its watcher's box
+        cannot take it now (`busy`: told at a later look) -> {told, due, busy?, failed?, look} (capability
+        `coordinate`)"""
+        return self._call("watches.tell", {"watch": watch})
+
+
 class System:
     """The system tier's calls of one instance (`at`), part by part."""
 
@@ -1230,13 +1298,16 @@ class System:
     commands: SystemCommands
     config: SystemConfig
     contributions: SystemContributions
+    grants: SystemGrants
     history: SystemHistory
     home: SystemHome
     machines: SystemMachines
     notify: SystemNotify
+    subagents: SystemSubagents
     tools: SystemTools
     tree: SystemTree
     update: SystemUpdate
+    watches: SystemWatches
 
     def __init__(self, session: Any, instance: Any) -> None:
         self.access = SystemAccess(session, instance)
@@ -1246,13 +1317,16 @@ class System:
         self.commands = SystemCommands(session, instance)
         self.config = SystemConfig(session, instance)
         self.contributions = SystemContributions(session, instance)
+        self.grants = SystemGrants(session, instance)
         self.history = SystemHistory(session, instance)
         self.home = SystemHome(session, instance)
         self.machines = SystemMachines(session, instance)
         self.notify = SystemNotify(session, instance)
+        self.subagents = SystemSubagents(session, instance)
         self.tools = SystemTools(session, instance)
         self.tree = SystemTree(session, instance)
         self.update = SystemUpdate(session, instance)
+        self.watches = SystemWatches(session, instance)
 
 
 def at(here: Any) -> System:

@@ -64,11 +64,11 @@ class SubagentCalls:
                     actor: Optional[str] = None) -> ActorsWaited:
         """Once every actor `refs` names is done, or `seconds` on (coordination's `wait`: waits.py): each one's id,
         name, status, whether it is done, and, done, its whole final reply. Ended early, each where it is, once its
-        request is stopped (its client gone, or it cancelled: rpc's `current`). Refused for an actor the asker does
-        not reach, and for none named."""
+        request is stopped (its client gone, or it cancelled: rpc's `current`), or the agent service stops (its
+        `ending`: answered before it goes). Refused for an actor the asker does not reach, and for none named."""
         me = callers.asker(actor)
-        request = rpc.current()
-        stopped: Callable[[], bool] = request.stopped if request is not None else (lambda: False)
+        request = rpc.current()                     # ended where it is once hung up on, or the agent service stops
+        stopped: Callable[[], bool] = request.ending if request is not None else (lambda: False)   # (rpc's `ending`)
         with _refused():
             return cast(ActorsWaited, self._coordination().wait(me, [str(r) for r in refs or ()], float(seconds),
                                                                 stopped))

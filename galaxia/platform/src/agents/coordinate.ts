@@ -1,0 +1,252 @@
+// (37.3a, DESIGN.md "Step 37": coordination as the galaxia app) What the `coordinate` capability adds for the galaxia
+// app's coordination tools (for_apps.ts registers them): an agent call made as the agent whose call the app answers,
+// and the grants that let the app act for an agent once that call is over (grants.ts) -- every rule of who reaches whom,
+// what an agent is told, and when a watch or a subagent is due, the agent layer's (AgentAPI 10.31), every grant checked
+// here.
+//
+//     actors.call_as {call, op, args}    one of CALL_AS's agent calls (actors_<op>) as the call's agent, answered as its
+//                                        tool answers it; a new subagent not started to stay, or a follow-up its
+//                                        starter sends it once closed so, given its CLOSE_ANSWERED grant (`grant`)
+//     grants.mint {call, ref}            a TELL_END grant: the call's agent told of `ref`'s end, once (actors_when);
+//                                        `target`: ref as the agent reaches it
+//     grants.revoke {call, grant}        its own grant withdrawn (actors_unwatch)
+//     grants.handover {} / grants.handed {ids}   (37.3b) the agent layer's waiting watches, each with its TELL_END
+//                                        grant minted here (the one other place that mints), word for word; those the
+//                                        app keeps: minted no more, no longer looked at there
+//     watches.look {watches}             each watch (with its grant) looked at by the agent layer: its group, seen at
+//                                        work, due or not -- one whose grant is refused not looked at, said
+//     watches.tell {watch}               its telling, if the agent layer's look finds it due now: its grant claimed,
+//                                        used once told (or not tellable at all, as today), given back where its
+//                                        watcher's box is busy (told at a later look)
+//     subagents.look {subagents}         each subagent (with its grant) looked at: answered or not; one the user
+//                                        touched: its grant revoked, said
+//     subagents.close {id, grant}        closed, if the agent layer finds it answered and the user has not touched it
+//
+// A grant is presented by the app it was minted for alone (`who`), for its act, target and asker alone.
+import type { ToolResult } from "../interfaces/apps.ts";
+import { actorOf, type Row } from "../interfaces/agents.ts";
+import { AppError, type CallContext } from "../interfaces/dispatch.ts";
+import { textOf } from "../shared/text.ts";
+import { CLOSE_ANSWERED, type Grant, type Grants, TELL_END } from "./grants.ts";
+
+/** The agent calls an app may make as the agent whose call it answers (actors.call_as): actors_<op>. */
+export const CALL_AS = ["send", "new", "close", "wait", "list", "show", "who", "coordinators", "apps"];
+
+/** What the coordinate calls ask of the rest of the platform. */
+export interface CoordinateParts {
+  /** the agent whose call of a tool of `app` with the id `call` is answered now (tools.ts's `forCall`) */
+  forCall(call: string, app: string): Row;
+  /** an agent call asked as the agent of `row` (tools.ts's `asAgent`) */
+  asAgent(row: Row, op: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<ToolResult>;
+  /** the agent service asked as the platform */
+  askService(op: string, args: Record<string, unknown>): Promise<unknown>;
+  grants: Grants;
+  /** whether the user touched the agent `channel` (relationships/marks/touched.ts) */
+  touched(channel: string): boolean;
+}
+
+type Dict = Record<string, unknown>;
+const isDict = (v: unknown): v is Dict => typeof v === "object" && v !== null && !Array.isArray(v);
+const textPart = (r: ToolResult): string => (r.content[0] as { text?: string } | undefined)?.text ?? "";
+/** a watch as the agent layer takes it: without its grant */
+const bare = (w: Dict): Dict => Object.fromEntries(Object.entries(w).filter(([k]) => k !== "grant"));
+
+export class Coordinate {
+  private p: CoordinateParts;
+
+  constructor(parts: CoordinateParts) {
+    this.p = parts;
+  }
+
+  answers(): Record<string, (c: CallContext, a: Dict) => unknown> {
+    return {
+      "actors.call_as": (c, a) => this.callAs(c, a),
+      "grants.mint": (c, a) => this.mint(c, a),
+      "grants.revoke": (c, a) => this.revoke(c, a),
+      "grants.handover": (c) => this.handover(c),
+      "grants.handed": (c, a) => this.handed(c, a),
+      "watches.look": (c, a) => this.look(c, a),
+      "watches.tell": (c, a) => this.tell(c, a),
+      "subagents.look": (c, a) => this.subagentsLook(c, a),
+      "subagents.close": (c, a) => this.subagentClose(c, a),
+    };
+  }
+
+  private async callAs(c: CallContext, a: Dict): Promise<Dict> {
+    const row = this.p.forCall(textOf(a.call), c.who.name);
+    const op = textOf(a.op);
+    if (!CALL_AS.includes(op))
+      throw new AppError(
+        `${op || "(none)"}: not an agent call an app makes for its agent (${CALL_AS.join(", ")})`,
+        403,
+      );
+    const args = isDict(a.args) ? a.args : {};
+    const got = await this.p.asAgent(row, `actors_${op}`, args, c.signal);
+    const out: Dict = { ...got };
+    if (got.isError || (op !== "new" && op !== "send")) return out;
+    const me = actorOf(row);
+    let answer: Dict;
+    try {
+      answer = JSON.parse(textPart(got)) as Dict;
+    } catch {
+      return out;
+    }
+    if (op === "new" && args.subagent === true && args.stay !== true) {
+      const sub = textOf((answer.actor as Dict | undefined)?.channel);
+      if (sub) Object.assign(out, { grant: this.p.grants.mint(c.who.name, CLOSE_ANSWERED, me, sub), subagent: sub });
+    } else if (op === "send") {
+      const to = textOf((answer.to as Dict | undefined)?.channel) || textOf((answer.to as Dict | undefined)?.id);
+      const was = to ? this.p.grants.latest(c.who.name, CLOSE_ANSWERED, me, to) : null;
+      if (was !== null && was.used_at !== null && was.revoked_at === null)
+        Object.assign(out, { grant: this.p.grants.mint(c.who.name, CLOSE_ANSWERED, me, to), subagent: to });
+    }
+    return out;
+  }
+
+  private async mint(c: CallContext, a: Dict): Promise<Dict> {
+    const me = actorOf(this.p.forCall(textOf(a.call), c.who.name));
+    const shown = (await this.p.askService("actors_find", { ref: textOf(a.ref), actor: me })) as Dict;
+    const target = textOf(shown.channel) || textOf(shown.id);
+    if (!target) throw new AppError(`${textOf(a.ref)}: no such actor`, 404);
+    if (target === me) throw new AppError("that is you: your turn is over when you end it");
+    return { grant: this.p.grants.mint(c.who.name, TELL_END, me, target), target: shown };
+  }
+
+  private revoke(c: CallContext, a: Dict): Dict {
+    const me = actorOf(this.p.forCall(textOf(a.call), c.who.name));
+    const g = this.p.grants.revoke(c.who.name, textOf(a.grant), "withdrawn", me);
+    return { revoked: g.revoked_at !== null };
+  }
+
+  private async handover(c: CallContext): Promise<Dict> {
+    const got = (await this.p.askService("watches_handover", {})) as { watches: Dict[]; next: number };
+    const minted = this.p.grants.handOver(
+      c.who.name,
+      got.watches.map((w) => ({ id: Number(w.id), watcher: textOf(w.watcher), target: textOf(w.target) })),
+    );
+    const grantOf = new Map(minted.map((m) => [m.id, m.token]));
+    return {
+      watches: got.watches
+        .filter((w) => grantOf.has(Number(w.id)))
+        .map((w) => ({ ...w, grant: grantOf.get(Number(w.id)) })),
+      next: got.next,
+    };
+  }
+
+  private async handed(c: CallContext, a: Dict): Promise<unknown> {
+    const ids = (Array.isArray(a.ids) ? a.ids : []).map(Number).filter(Number.isInteger);
+    this.p.grants.handedOver(c.who.name, ids);
+    return this.p.askService("watches_handed", { ids });
+  }
+
+  /** A watch's grant, for the app `app`: its TELL_END, about its target, for its watcher. */
+  private watchGrant(app: string, w: Dict, claim: boolean): Grant {
+    const g = claim
+      ? this.p.grants.claim(app, textOf(w.grant), TELL_END, textOf(w.target))
+      : this.p.grants.check(app, textOf(w.grant), TELL_END, textOf(w.target));
+    if (g.asker !== textOf(w.watcher)) {
+      if (claim) this.p.grants.release(g);
+      throw new AppError("grant refused: it is another agent's", 403, "refused");
+    }
+    return g;
+  }
+
+  private async look(c: CallContext, a: Dict): Promise<Dict> {
+    const watches = (Array.isArray(a.watches) ? a.watches : []).filter(isDict);
+    const valid: Dict[] = [];
+    const refused: Dict[] = [];
+    for (const w of watches) {
+      try {
+        this.watchGrant(c.who.name, w, false);
+        valid.push(bare(w));
+      } catch (err) {
+        refused.push({ id: w.id, why: (err as Error).message });
+      }
+    }
+    const looked = valid.length
+      ? ((await this.p.askService("watch_look", { watches: valid })) as { looked: Dict[] }).looked
+      : [];
+    return { looked, refused };
+  }
+
+  private async tell(c: CallContext, a: Dict): Promise<Dict> {
+    const w = isDict(a.watch) ? a.watch : {};
+    const g = this.watchGrant(c.who.name, w, true);
+    let told: Dict;
+    let look: Dict | undefined;
+    try {
+      [look] = ((await this.p.askService("watch_look", { watches: [bare(w)] })) as { looked: Dict[] }).looked;
+      if (look === undefined || (!look.tell && !look.moved)) {
+        this.p.grants.release(g);
+        return { told: false, due: false, look: look ?? null };
+      }
+      told = (await this.p.askService("watch_tell", {
+        watch: bare(w),
+        tell: look.tell ?? null,
+        moved: look.moved ?? null,
+        told_in: look.told_in ?? null,
+      })) as Dict;
+    } catch (err) {
+      this.p.grants.release(g); // (not asked: tried at a later look)
+      throw err;
+    }
+    if (typeof told.busy === "string") this.p.grants.release(g);
+    else this.p.grants.done(g); // (told -- or not tellable at all, as today: not tried again)
+    return { ...told, due: true, look };
+  }
+
+  /** A subagent's grant, for the app `app`: its CLOSE_ANSWERED, about it, for its starter. */
+  private subGrant(app: string, s: Dict, claim: boolean): Grant {
+    const g = claim
+      ? this.p.grants.claim(app, textOf(s.grant), CLOSE_ANSWERED, textOf(s.id))
+      : this.p.grants.check(app, textOf(s.grant), CLOSE_ANSWERED, textOf(s.id));
+    if (g.asker !== textOf(s.by)) {
+      if (claim) this.p.grants.release(g);
+      throw new AppError("grant refused: it is another agent's", 403, "refused");
+    }
+    if (this.p.touched(textOf(s.id))) {
+      if (claim) this.p.grants.release(g);
+      this.p.grants.revoke(app, textOf(s.grant), "touched by the user");
+      throw new AppError("grant refused: revoked (touched by the user)", 403, "refused");
+    }
+    return g;
+  }
+
+  private async subagentsLook(c: CallContext, a: Dict): Promise<Dict> {
+    const subs = (Array.isArray(a.subagents) ? a.subagents : []).filter(isDict);
+    const asked: Record<string, string> = {};
+    const refused: Dict[] = [];
+    for (const s of subs) {
+      try {
+        this.subGrant(c.who.name, s, false);
+        asked[textOf(s.id)] = textOf(s.by);
+      } catch (err) {
+        refused.push({ id: s.id, why: (err as Error).message });
+      }
+    }
+    const looked = Object.keys(asked).length
+      ? ((await this.p.askService("subagents_look", { subagents: asked })) as { looked: Dict[] }).looked
+      : [];
+    return { looked, refused };
+  }
+
+  private async subagentClose(c: CallContext, a: Dict): Promise<Dict> {
+    const s = { id: a.id, by: a.by, grant: a.grant };
+    const g = this.subGrant(c.who.name, s, true);
+    try {
+      const got = (await this.p.askService("subagents_look", { subagents: { [g.target]: g.asker } })) as {
+        looked: Dict[];
+      };
+      if (!got.looked.some((l) => l.id === g.target && l.answered === true)) {
+        this.p.grants.release(g);
+        return { closed: false };
+      }
+      await this.p.askService("stop", { agent: g.target });
+    } catch (err) {
+      this.p.grants.release(g);
+      throw err;
+    }
+    this.p.grants.done(g);
+    return { closed: true };
+  }
+}

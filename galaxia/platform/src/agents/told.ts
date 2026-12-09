@@ -140,6 +140,25 @@ export function waitedMost(name: string, most: number): string {
   return `(One call of ${name} waits ${most} s at most. To wait longer for those not done, call ${name} again.)`;
 }
 
+/** (37.3a) A long call ended before its time by Galaxia stopping or restarting under it (tools.ts's `drain`; the agent
+ * service's graceful stop), each actor where it was then: what to do. */
+export function cutShort(name: string): string {
+  return `(Cut short: Galaxia restarted while ${name} waited. Call ${name} again to wait on those not done.)`;
+}
+
+/** (37.3a) A call still under way when the platform's stop could wait no longer (drain.ts): it may have been done. */
+export function unknown(name: string): string {
+  return (
+    `${name}: Galaxia restarted while this call was under way, and whether it was done is not known. Check before ` +
+    "doing it again (a message: actors_show of whom you sent it to says what it was asked last)."
+  );
+}
+
+/** (37.3a) A call refused while the platform stops (tools.ts's `drain`): never begun. */
+export function restarting(name: string): string {
+  return `${name}: not done -- Galaxia is restarting. Call it again in a few seconds.`;
+}
+
 /** What an agent is told of a call of a tool it isn't given now: one it was given when its session started, its app
  * uninstalled (or updated without it) since -- the agent's list of tools is only read again then. `apps`: those an
  * agent is told of (apps/' forAgents). */

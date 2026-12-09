@@ -1,0 +1,195 @@
+// (37.3a) What `coordinate` adds for the galaxia app's coordination (agents/coordinate.ts): an agent call as the agent
+// whose call it answers -- one of an allowlist alone, only while that call is answered; the grants to act once the call
+// is over -- minted in the asking call, presented by their app alone, for their act, target and asker alone, used once;
+// a watch told only when the agent layer's own look finds it due, its grant given back where the watcher's box is busy;
+// the handover minting once per old watch; a subagent the user touched never closed, its grant revoked.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { describe, it } from "node:test";
+import { CALL_AS, Coordinate } from "../src/agents/coordinate.ts";
+import { CLOSE_ANSWERED, Grants, TELL_END } from "../src/agents/grants.ts";
+import type { ToolResult } from "../src/interfaces/apps.ts";
+import { AppError, type CallContext } from "../src/interfaces/dispatch.ts";
+import { Store } from "../src/shared/store.ts";
+
+type Dict = Record<string, unknown>;
+const ctx = (name = "galaxia") =>
+  ({ who: { name }, instance: null, seat: "", panel: null, signal: new AbortController().signal }) as CallContext;
+const ok = (v: unknown): ToolResult => ({ content: [{ type: "text", text: JSON.stringify(v) }], isError: false });
+
+/** A Coordinate on a store of its own: the call "k1" in flight for agent c1 (of the galaxia app), agent calls and the
+ * agent service answered as `service` says, each kept. */
+function setUp(service: (op: string, args: Dict) => unknown = () => ({})) {
+  const store = new Store(path.join(fs.mkdtempSync(path.join(os.tmpdir(), "coord-")), "galaxia.db"));
+  const grants = new Grants(store);
+  const asked: [string, Dict][] = [];
+  const touched = new Set<string>();
+  const co = new Coordinate({
+    forCall: (call, app) => {
+      if (call !== "k1" || app !== "galaxia") throw new AppError(`${call || "(no call)"}: no call`, 403);
+      return { session_id: "c1", gatherer: "g" };
+    },
+    asAgent: async (row, op, args) => {
+      asked.push([op, { ...args, as: row.session_id }]);
+      return ok(service(op, args));
+    },
+    askService: async (op, args) => {
+      asked.push([op, args]);
+      return service(op, args);
+    },
+    grants,
+    touched: (ch) => touched.has(ch),
+  });
+  const a = co.answers();
+  const call = async (name: string, args: Dict, who = "galaxia") => (await a[name](ctx(who), args)) as Dict;
+  return { co, call, grants, asked, touched };
+}
+
+const refused = (why: RegExp) => (e: Error & { status?: number }) => why.test(e.message);
+
+describe("coordinate.ts: the galaxia app's coordination, its grants checked here", () => {
+  it("makes an agent call as the call's agent: an allowed one alone, only while that call is answered", async () => {
+    const { call, asked } = setUp(() => ({ sent: true }));
+    for (const op of CALL_AS) await call("actors.call_as", { call: "k1", op, args: {} });
+    assert.deepEqual(
+      asked.map(([op, a]) => [op, a.as]),
+      CALL_AS.map((op) => [`actors_${op}`, "c1"]),
+    );
+    for (const op of ["when", "unwatch", "reach", "find", "set_scope", "stop", ""])
+      await assert.rejects(call("actors.call_as", { call: "k1", op }), refused(/not an agent call an app makes/));
+    await assert.rejects(call("actors.call_as", { op: "send" }), refused(/no call/));
+    await assert.rejects(call("actors.call_as", { call: "k1", op: "send" }, "notes"), refused(/no call/));
+  });
+
+  it("gives a new subagent not started to stay its close-once-answered grant -- and a follow-up once it was used", async () => {
+    const { call, grants } = setUp((op) =>
+      op === "actors_new" ? { started: true, actor: { channel: "s1" } } : { sent: true, to: { channel: "s1" } },
+    );
+    const stays = await call("actors.call_as", {
+      call: "k1",
+      op: "new",
+      args: { text: "t", subagent: true, stay: true },
+    });
+    assert.equal(stays.grant, undefined);
+    const got = await call("actors.call_as", { call: "k1", op: "new", args: { text: "t", subagent: true } });
+    assert.equal(got.subagent, "s1");
+    const g = grants.find(String(got.grant));
+    assert.deepEqual([g?.act, g?.asker, g?.target], [CLOSE_ANSWERED, "c1", "s1"]);
+    assert.equal(
+      (await call("actors.call_as", { call: "k1", op: "send", args: { ref: "s1", text: "more" } })).grant,
+      undefined,
+    );
+    grants.done(grants.claim("galaxia", String(got.grant), CLOSE_ANSWERED, "s1")); // (closed once it answered)
+    const again = await call("actors.call_as", { call: "k1", op: "send", args: { ref: "s1", text: "more" } });
+    assert.equal(grants.find(String(again.grant))?.used_at, null); // (its follow-up: closed again once answered)
+  });
+
+  it("mints a watch's grant in the asking call, for the target as it reaches it -- never itself, never without a call", async () => {
+    const { call, grants } = setUp((op, a) =>
+      op === "actors_find" ? { channel: a.ref === "me" ? "c1" : "t1", name: "T" } : {},
+    );
+    const got = await call("grants.mint", { call: "k1", ref: "T" });
+    assert.deepEqual((got.target as Dict).channel, "t1");
+    const g = grants.find(String(got.grant));
+    assert.deepEqual([g?.act, g?.asker, g?.target, g?.app], [TELL_END, "c1", "t1", "galaxia"]);
+    await assert.rejects(call("grants.mint", { call: "k1", ref: "me" }), refused(/that is you/));
+    await assert.rejects(call("grants.mint", { ref: "T" }), refused(/no call/));
+  });
+
+  it("refuses a grant from another app, or for another act, target or asker", async () => {
+    const { call, grants } = setUp(() => ({ looked: [] }));
+    const tell = grants.mint("galaxia", TELL_END, "c1", "t1");
+    const close = grants.mint("galaxia", CLOSE_ANSWERED, "c1", "s1");
+    const w = { id: 3, group: "g", watcher: "c1", target: "t1", note: "", created: 1, seen_running: false };
+    await assert.rejects(call("watches.tell", { watch: { ...w, grant: tell } }, "notes"), refused(/another app's/));
+    await assert.rejects(call("watches.tell", { watch: { ...w, grant: close } }), refused(/for close_answered/));
+    await assert.rejects(
+      call("watches.tell", { watch: { ...w, target: "t2", grant: tell } }),
+      refused(/another agent/),
+    );
+    await assert.rejects(
+      call("watches.tell", { watch: { ...w, watcher: "c9", grant: tell } }),
+      refused(/another agent's/),
+    );
+    const looked = await call("watches.look", {
+      watches: [
+        { ...w, grant: close },
+        { ...w, id: 4, grant: tell },
+      ],
+    });
+    assert.deepEqual(
+      (looked.refused as Dict[]).map((r) => r.id),
+      [3],
+    );
+    assert.equal(grants.find(tell)?.claimed_at, null); // (a refusal claims nothing)
+  });
+
+  it("tells a watch only when the agent layer's look finds it due; used once told, given back when its box is busy", async () => {
+    let due = false;
+    let busy = true;
+    const { call, grants, asked } = setUp((op) => {
+      if (op === "watch_look")
+        return { looked: [{ id: 3, group: "g", seen_running: true, ...(due ? { tell: "idle" } : {}) }] };
+      if (op === "watch_tell") return busy ? { told: false, busy: "a dialog" } : { told: true };
+      return {};
+    });
+    const grant = grants.mint("galaxia", TELL_END, "c1", "t1");
+    const w = { id: 3, group: "g", watcher: "c1", target: "t1", note: "n", created: 1, seen_running: false, grant };
+    assert.equal((await call("watches.tell", { watch: w })).due, false); // (not due: nothing told, the grant kept)
+    due = true;
+    assert.equal((await call("watches.tell", { watch: w })).busy, "a dialog");
+    assert.equal(grants.find(grant)?.used_at, null); // (given back: told at a later look)
+    busy = false;
+    assert.equal((await call("watches.tell", { watch: w })).told, true);
+    await assert.rejects(call("watches.tell", { watch: w }), refused(/already used/));
+    const told = asked.filter(([op]) => op === "watch_tell").map(([, a]) => a);
+    assert.equal(told.length, 2);
+    assert.equal((told[0].watch as Dict).grant, undefined); // (the token never reaches the agent layer)
+  });
+
+  it("hands each old watch over once, its grant from its own watcher and target", async () => {
+    const watches = [
+      { id: 7, group: "g", watcher: "c1", target: "t1", note: "word for word", created: 1, seen_running: false },
+    ];
+    const { call, grants, asked } = setUp((op) => (op === "watches_handover" ? { watches, next: 9 } : { handed: [7] }));
+    const got = await call("grants.handover", {});
+    assert.equal(got.next, 9);
+    const [w] = got.watches as Dict[];
+    assert.equal(w.note, "word for word");
+    const g = grants.find(String(w.grant));
+    assert.deepEqual([g?.source, g?.asker, g?.target, g?.handed], ["handover", "c1", "t1", 7]);
+    await call("grants.handed", { ids: [7] });
+    assert.deepEqual(asked.at(-1), ["watches_handed", { ids: [7] }]);
+    assert.deepEqual((await call("grants.handover", {})).watches, []); // (a second handover mints nothing)
+    assert.equal(grants.all().length, 1);
+  });
+
+  it("closes a subagent once the agent layer finds it answered -- never one the user touched, its grant revoked", async () => {
+    let answered = false;
+    const { call, grants, touched, asked } = setUp((op) =>
+      op === "subagents_look" ? { looked: [{ id: "s1", group: "g", answered }] } : {},
+    );
+    const grant = grants.mint("galaxia", CLOSE_ANSWERED, "c1", "s1");
+    assert.deepEqual(await call("subagents.close", { id: "s1", by: "c1", grant }), { closed: false });
+    answered = true;
+    assert.deepEqual(await call("subagents.close", { id: "s1", by: "c1", grant }), { closed: true });
+    assert.deepEqual(asked.at(-1), ["stop", { agent: "s1" }]);
+    const other = grants.mint("galaxia", CLOSE_ANSWERED, "c1", "s2");
+    touched.add("s2");
+    const looked = await call("subagents.look", { subagents: [{ id: "s2", by: "c1", grant: other }] });
+    assert.match(String((looked.refused as Dict[])[0].why), /touched by the user/);
+    assert.equal(grants.find(other)?.why, "touched by the user");
+    await assert.rejects(call("subagents.close", { id: "s2", by: "c1", grant: other }), refused(/revoked/));
+  });
+
+  it("withdraws a watch's grant for its asker alone", async () => {
+    const { call, grants } = setUp();
+    const mine = grants.mint("galaxia", TELL_END, "c1", "t1");
+    const theirs = grants.mint("galaxia", TELL_END, "c2", "t1");
+    assert.deepEqual(await call("grants.revoke", { call: "k1", grant: mine }), { revoked: true });
+    await assert.rejects(call("grants.revoke", { call: "k1", grant: theirs }), refused(/another agent's/));
+    assert.equal(grants.find(theirs)?.revoked_at, null);
+  });
+});

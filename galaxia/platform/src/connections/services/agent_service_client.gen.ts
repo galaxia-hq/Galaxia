@@ -1,11 +1,11 @@
-// agent_api 10.30's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
+// agent_api 10.31's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "agent_api";
-export const VERSION = "10.30";
+export const VERSION = "10.31";
 
 /** an agent's id: the session id its harness keeps it under (ag's channel) */
 export type AgentId = string;
@@ -1869,6 +1869,10 @@ export interface ActorWaited {
 /** `galaxia actors wait`: each actor waited on, in the order named. */
 export interface ActorsWaited {
 	actors: ActorWaited[];
+	/** (10.31) why it ended before its time with an actor not done: its agent service stopping gracefully (the wait ended
+	 * where each one is, its answer still given) -- the caller's to ask again
+	 */
+	cut?: string;
 }
 
 /** `galaxia actors close`: whether the actor was closed now, or is to be once its turn is over (`pending`: the asker's
@@ -1903,6 +1907,56 @@ export interface Opening {
 	at: number | null;
 	text: string;
 	sender: Json | null;
+}
+
+/** (10.31) `watch_look`: each watch looked at, in the order given. */
+export interface WatchesLooked {
+	looked: WatchLooked[];
+}
+
+/** (10.31) One watch looked at (`watch_look`). */
+export interface WatchLooked {
+	id: number;
+	group: string;
+	seen_running: boolean;
+	/** its target over: the status its watcher is told of */
+	tell?: string | null;
+	/** the watch ended by a move: what its watcher is told */
+	moved?: string | null;
+	/** the group its watcher is told in (moved) */
+	told_in?: string | null;
+}
+
+/** (10.31) `watch_tell`: told, or why not. */
+export interface WatchTold {
+	told: boolean;
+	/** not told: its watcher's box cannot take it now -- told at a later look */
+	busy?: string | null;
+	/** not told, and not tried again */
+	failed?: string | null;
+}
+
+/** (10.31) `subagents_look`: each subagent looked at. */
+export interface SubagentsLooked {
+	looked: SubagentLooked[];
+}
+
+/** (10.31) One subagent looked at (`subagents_look`). */
+export interface SubagentLooked {
+	id: AgentId;
+	group: string;
+	answered: boolean;
+}
+
+/** (10.31) `watches_handover`. */
+export interface WatchesHandedOver {
+	watches: Json[];
+	next: number;
+}
+
+/** (10.31) `watches_handed`. */
+export interface WatchesHanded {
+	handed: number[];
 }
 
 /** start's arguments. */
@@ -2536,6 +2590,35 @@ export interface VersionArgs {
 export interface ListedArgs {
 	url: string;
 	at: number;
+}
+
+/** watch_look's arguments. */
+export interface WatchLookArgs {
+	watches: Json[];
+	now?: number | null;
+}
+
+/** watch_tell's arguments. */
+export interface WatchTellArgs {
+	watch: Json;
+	tell?: string | null;
+	moved?: string | null;
+	told_in?: string | null;
+}
+
+/** subagents_look's arguments. */
+export interface SubagentsLookArgs {
+	subagents: Record<string, string>;
+	now?: number | null;
+}
+
+/** watches_handover's arguments. */
+export interface WatchesHandoverArgs {
+}
+
+/** watches_handed's arguments. */
+export interface WatchesHandedArgs {
+	ids: number[];
 }
 
 /** agent_api's ops, typed, over client.ts's RpcClient: `AgentApiClient.connect(path)`, connected on its first call. A
@@ -3280,6 +3363,51 @@ export class AgentApiClient {
 	 */
 	listed(args: ListedArgs, options: CallOptions = {}): Promise<void> {
 		return this.rpc.tell("listed", args, { key: args.url ?? undefined, ...options });
+	}
+
+	/** (10.31) What a look at each watch the galaxia app keeps finds now, nothing done (service/watches.py's `looks`: what
+	 * the agent service's own look at its table does): each one's group and whether its target was seen at work, as they
+	 * are now; its target over -- `tell`, the status its watcher is told of (one over before, its watcher's box busy then:
+	 * as it was then) -- or the watch ended by a move of its target or watcher (`moved`: what its watcher is told, in
+	 * `told_in`). Each watch as the app keeps it: {id, group, watcher, target, note, created, seen_running, outcome}.
+	 */
+	watch_look(args: WatchLookArgs, options: CallOptions = {}): Promise<WatchesLooked> {
+		return this.rpc.call("watch_look", args, options) as Promise<WatchesLooked>;
+	}
+
+	/** (10.31) A look's telling done, for a watch the galaxia app keeps -- as the agent service tells its own: its target
+	 * over (`tell`: its status), what it was asked, what it said last, the watcher's note; or the watch ended by a move
+	 * (`moved`: the words, told in `told_in`). Typed into the watcher's terminal, a watch's news beside it. Not told --
+	 * `busy`, why -- where its box cannot take it now (nothing typed: told at a later look); `failed`, why, where it could
+	 * not be told at all (as the agent service's own: not tried again).
+	 */
+	watch_tell(args: WatchTellArgs, options: CallOptions = {}): Promise<WatchTold> {
+		return this.rpc.call("watch_tell", args, options) as Promise<WatchTold>;
+	}
+
+	/** (10.31) What a look at each subagent the galaxia app keeps finds now, nothing done (service/actors.py's
+	 * `subagent_looks`: what the agent service's own closing of subagents decides by): whether it has answered a turn its
+	 * starter opened and is done -- not at work, nothing on its way to it, not opened again by the user since it was
+	 * closed, its latest turn opened by its starter's message, with an answer. One closed, never run, or not run here: not
+	 * listed. Whether the user touched it is the application's to say. `subagents`: {its id: its starter's}.
+	 */
+	subagents_look(args: SubagentsLookArgs, options: CallOptions = {}): Promise<SubagentsLooked> {
+		return this.rpc.call("subagents_look", args, options) as Promise<SubagentsLooked>;
+	}
+
+	/** (10.31, for step 37.3b) The watches kept in the agent layer's table not yet told -- each {id, group, watcher,
+	 * target, note (word for word), created, seen_running, outcome} -- for the galaxia app to keep, and `next`: the number
+	 * after the highest any watch ever had here, so the app's numbers go on from it.
+	 */
+	watches_handover(args: WatchesHandoverArgs = {}, options: CallOptions = {}): Promise<WatchesHandedOver> {
+		return this.rpc.call("watches_handover", args, options) as Promise<WatchesHandedOver>;
+	}
+
+	/** (10.31, for step 37.3b) The watches `ids`, handed over to the galaxia app: no longer looked at here (their outcome
+	 * `handed`). Those already told or handed: left as they are. -> the ids marked now.
+	 */
+	watches_handed(args: WatchesHandedArgs, options: CallOptions = {}): Promise<WatchesHanded> {
+		return this.rpc.call("watches_handed", args, options) as Promise<WatchesHanded>;
 	}
 }
 

@@ -79,7 +79,8 @@ import type { Instance, ToolResult } from "../interfaces/apps.ts";
 import { AppError } from "../interfaces/dispatch.ts";
 import { textOf } from "../shared/text.ts";
 import { AG_TOOL_NAMES, AG_TOOLS, gone, GROUP, instructions, TASK } from "./told.ts";
-import { argumentsOf, said, toolsOf } from "./actor_tools.ts";
+import { argumentsOf, LONG, said, toolsOf } from "./actor_tools.ts";
+import { Drain } from "./drain.ts";
 import { described, EXEC, KILL, Programs, RUNNING, type Caller, type ProgramTool, type Recorder } from "./exec.ts";
 import { EXECUTOR } from "./executors.ts";
 export { programRecords } from "./exec.ts"; // (main.ts's: a program's records, through the host's writer)
@@ -92,7 +93,6 @@ const NONE = (): LaunchKit => ({ tools: [], hooks: [], instructions: "", pollers
 /** MCP's result of a text (ToolResult.text, .error). */
 const text = (t: string): ToolResult => ({ content: [{ type: "text", text: t }], isError: false });
 const failed = (t: string): ToolResult => ({ content: [{ type: "text", text: t }], isError: true });
-/** A tool result's text: its first text part. */
 const textPart = (got: ToolResult): string => {
   for (const p of got.content ?? [])
     if (p && typeof p === "object" && (p as Row).type === "text") return String((p as Row).text ?? "");
@@ -123,6 +123,8 @@ export class AgentTools implements AgentToolsOffered {
   private p: AgentToolsParts;
   /** (1.14) the app tool calls being answered now, by their ids: whose (its row) and to which app (`forCall`) */
   private inFlight = new Map<string, { row: Row; app: string }>();
+  /** (37.3a) the agents' own calls in flight, as the platform stops (drain.ts) */
+  private readonly drains = new Drain();
   /** the programs galaxia_exec runs (exec.ts) */
   readonly programs: Programs;
 
@@ -309,6 +311,26 @@ export class AgentTools implements AgentToolsOffered {
 
   /** A tool called by an actor (its id): MCP's result, {content, isError} -- a refusal one too, for the agent to
    * read. `signal` aborted (its harness cancelled the call): an agent call cancelled at the agent service. */
+  /** (37.3a) An agent's own call, as its MCP server and `galaxia` take it (agent_routes.ts): `call`, while the platform
+   * takes calls; once it stops (`drain`), refused, never begun, saying to call again -- so a call is either answered or
+   * not done, never cut halfway (a program's calls, of a call already in flight, go on). */
+  async callOf(
+    rows: readonly Row[],
+    actor: string,
+    name: string,
+    args: Record<string, unknown>,
+    signal?: AbortSignal,
+  ): Promise<ToolResult> {
+    return this.drains.enter(name, () => this.call(rows, actor, name, args, signal));
+  }
+
+  /** (37.3a) The platform stopping gracefully (main.ts's stop, before it stops listening): no new call of an agent's
+   * taken (`callOf`); each long one in flight (an actors_wait) cut short and answered -- where each actor is, and to
+   * call again (`askLong`); the rest given `ms` to finish, each answered as ever. */
+  async drain(ms?: number): Promise<void> {
+    await this.drains.drain(ms);
+  }
+
   async call(
     rows: readonly Row[],
     actor: string,
@@ -519,6 +541,18 @@ export class AgentTools implements AgentToolsOffered {
     return this.call([row], actorOf(row), tool, args, signal);
   }
 
+  /** (37.3a) The agent call `op` asked as the agent of `row` (`askAs`): coordinate's actors.call_as. */
+  async asAgent(row: Row, op: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<ToolResult> {
+    const call = this.agentCall(op);
+    if (call === undefined) throw new AppError(`${op}: no such agent call`, 404);
+    return this.askAs(row, call, args, signal);
+  }
+
+  /** (37.3a) The agent service asked as the platform: what coordinate's watch and subagent calls ask of it. */
+  askService(op: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<unknown> {
+    return this.p.ask(op, args, signal);
+  }
+
   /** An agent call by the actor of `row` (actor_tools.ts): asked of the agent service as that actor, its answer the
    * text the model reads; the agent layer's refusal the tool's error, in its words; cancelled there once `signal` is
    * aborted (an actors_wait then ends). */
@@ -529,6 +563,9 @@ export class AgentTools implements AgentToolsOffered {
     signal?: AbortSignal,
   ): Promise<ToolResult> {
     const [asked, cut] = argumentsOf(call, args, String(row.session_id));
+    const bound = LONG[call.name];
+    if (bound !== undefined)
+      return this.drains.long((op, a, s) => this.p.ask(op, a, s), call.name, asked, cut, bound, signal);
     let answer: unknown;
     try {
       answer = await this.p.ask(call.name, asked, signal);

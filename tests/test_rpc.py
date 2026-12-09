@@ -471,6 +471,34 @@ class StopTest(Base):
         self.assertFalse(os.path.exists(self.path))
         self.assertIsNone(rpc.ping(self.path, 0.2))
 
+    def test_a_graceful_stop_ends_a_waiting_request_where_it_is_and_waits_for_no_feed(self):
+        """(37.3a) A handler that waits on something ends where it is once its server stops gracefully (`ending`), its
+        answer still sent; a feed (`feeds` False) is ended, not waited for."""
+        class Ending(Echo):
+            def wait(self, seconds: float, key: Optional[str] = None) -> Any:
+                request = rpc.current()
+                assert request is not None
+                end = time.time() + seconds
+                while time.time() < end and not request.ending():
+                    time.sleep(0.01)
+                return {"stopped": request.stopped(), "why": "ending" if request.ending() else "", "pid": os.getpid(),
+                        "worker": self.worker}
+
+        server = self.serve(Ending())
+        c, f = self.echo(), self.echo()
+        answer: List[Any] = []
+        t = threading.Thread(target=lambda: answer.append(c.wait(30)))
+        t.start()
+        items = iter(f.count(100_000, every=0.05))                # a feed that does not end soon
+        self.assertEqual(next(items), 0)
+        until(lambda: server.pending() >= 2)
+        began = time.monotonic()
+        server.stop(10.0, feeds=False)
+        self.assertLess(time.monotonic() - began, 3.0)             # neither the wait's 30 s nor the feed waited out
+        t.join(3)
+        self.assertEqual((answer[0]["stopped"], answer[0]["why"]), (False, "ending"))   # answered, not hung up on
+        self.assertFalse(os.path.exists(self.path))
+
 
 class AsyncTest(Base):
     def test_the_asyncio_client(self):

@@ -210,7 +210,7 @@ calls go as JSON lines over `~/.ag/agent.sock`.
 |---|---|
 | Agents | `start`, `send`, `stop`, `answer`, `close`, `reopen`, `discard`, `rename`; `agents`, `state`, `agent_now`, `detail`, `harnesses`, `models`; `run_of` (32.2b: whose run a call's token is); `old_rule` (32.3a: the runs still on the old rule) |
 | An agent's terminal | `open_terminal`, `type`, `resize`, `output` |
-| What agents ask of one another | `actors_list`, `actors_coordinators`, `actors_show`, `actors_who`, `actors_send`, `actors_new`, `actors_apps`, `actors_when`, `actors_watches`, `actors_unwatch`, `actors_wait`, `actors_close`; the platform's alone, `actors_reach`, `actors_find` -- an agent's galaxia actors, straight to the agent service, each answered as its asker (step 22.4b: actors_op gone) |
+| What agents ask of one another | `actors_list`, `actors_coordinators`, `actors_show`, `actors_who`, `actors_send`, `actors_new`, `actors_apps`, `actors_when`, `actors_watches`, `actors_unwatch`, `actors_wait`, `actors_close`; the platform's alone, `actors_reach`, `actors_find` -- an agent's galaxia actors, straight to the agent service, each answered as its asker (step 22.4b: actors_op gone); and, for the galaxia app's watches and subagents (step 37.3a, 10.31), `watch_look`, `watch_tell`, `subagents_look`, `watches_handover`, `watches_handed` -- the agent service's own look and telling, nothing kept here |
 | Organization | `make_group`, `rename_group`, `merge_groups`, `split_group`, `move`; `set_scope`, `scopes`, `covering`, `set_role`. A coordinator is `start` with `role="coordinator"`, then whom it coordinates `set_scope` (step 19b, phase 4: the list's folders are the platform's); a running agent made one, or ordinary again, `set_role` (step 26). |
 | History | `events`, `event_body`, `event`, `transcript`, `read`, `group_events`, `tasks`, `find`, `picked_events`, `turn_files`, `turn_file`, `turn_counts`, `image`, `build`, `complete`, `save_for_harness` |
 | Apps' events | `app_events` |
@@ -14333,6 +14333,84 @@ Group row and Manage groups call tree.regroup and tree.set_group, not /api/group
   installer.test.ts (names as written refused: not first party, a core tool's, another app's, a prefix, a twin);
   tests/test_galaxia_agent_tools.py (the words, by the call's id alone; the manifest and its handlers); the protocol's
   vectors in both languages; tests/selection's part `app.galaxia`.
+
+##### Plan (37.3): coordination into the app
+
+What moves (the coordinator's and the user's split): the galaxia app OWNS every actors_* tool (names, wording), but
+send, new, close, wait and the reads (list, show, who, coordinators, apps) PASS THROUGH -- coordinate's
+`actors.call_as`, the agent call asked as the call's agent, exactly as actor_tools.ts asks it today: reach rules, the
+envelope, a new actor's harness and folder, close permissions and an agent closing itself once its turn is over stay the
+agent layer's. What MOVES, being state and a loop that must fire once and survive a move of the server: the WATCHES
+(the app's records in the log, its look, the handover of the agent layer's), CLOSING A SUBAGENT ONCE IT HAS ANSWERED,
+and `galaxia groups`. When a watch or a subagent is due, and what a watcher is told, stay the agent layer's
+(AgentAPI 10.31's looks and tellings: the agent service's own `check` and `subagents_due` split into a look and an
+act, so the app's are its own word for word).
+
+**Acting after the call is over: GRANTS** (agents/grants.ts). A watch fires, a subagent is closed once it has answered,
+and an agent closing itself is closed once its turn is over -- each after the call that asked for it ended: no call id
+binds them (37.2's rule). The core mints a grant for each while the asking call is answered (actors_when: TELL_END;
+actors_new --subagent: CLOSE_ANSWERED; actors_close of itself, at work: CLOSE_SELF), its asker the call's agent, its
+target exact. A grant is a row of galaxia.db's `grants` (platform only), the authority; the app holds an unguessable
+token (128 bits), the core keeps only its SHA-256 -- no key to keep or lose; never shown to agents (the app's own log
+records may hold it: no context policy or Chat view shows them). Presented by its app alone, for its act and target
+alone; used once -- claimed, the act done, then used; a use whose act could not be done now (the watcher's box busy)
+given back -- a replay refused, after a restart too (the rows kept, used and revoked alike). Revoked at the core: by its
+asker (actors_unwatch), its asker or target discarded (closed is not: a watch on one that closes fires), a subagent's
+CLOSE_ANSWERED once the user touched it. Refused grants are said, never acted on otherwise. The one other place that
+mints: the handover of a watch kept in agents.db before 37.3b (37.3b), from the stored watch's own watcher and target,
+once per old watch -- minted again only until the app says it keeps the token, so an app that went mid-handover loses
+nothing and a second handover mints nothing.
+
+**Stopping without cutting a call** (agents/drain.ts; utils/rpc's `ending`). A Galaxia update restarts the platform
+and the agent service; an agent's call is either answered or not done, never cut halfway. The platform, stopping: no
+new agent call taken (refused, never begun: "not done -- Galaxia is restarting. Call it again in a few seconds."); a
+long call in flight (actors_wait) cancelled and answered as an ordinary answer, where each actor is now and to call
+again; the rest given DRAIN_WAIT (8 s) to finish -- 8 + 2 (listening) + 20 (apps' backends) within the 30 s the
+supervisor and `galaxia restart` give it. The agent service, stopping: its calls drained before it lets go of its
+agents (rpc's Server.stop(8 s, feeds=False)): a request read after is refused Unavailable -- never begun, so the
+platform asks it of the next agent service once the connection ends; a wait ends where it is (Request.ending) and says
+so (ActorsWaited's `cut`, AgentAPI 10.31); a feed is not waited for. A crash (kill -9) answers nothing: actors_wait's
+words say an error about Galaxia's connection means it restarted, to call again.
+
+**Where the app keeps them**: the app's own records in the log (events.insert, its event types galaxia.watch,
+galaxia.watch_fired, galaxia.unwatched, galaxia.started_sub), read back when it starts: shared data, so a move of the
+server moves them, and one instance (37.2) fires each once.
+
+**Phases**, each landable on its own:
+
+| Step | What | Versions |
+|---|---|---|
+| 37.3a | Additive, nothing switched: AgentAPI `deliver` (a full Sender, the `actor_message` record kept for an agent sender, `at_box`: refused rather than queued), StartSpec `started_by`, `coordination` (the states above, for agents the asker reaches), `watches_handover`; `coordinate` gains agents.send_as, agents.start_as, agents.close_as, actors.read (list/show/who/coordinators/apps), agents.coordination, grants (minted in-call, used after); a long tool (`waits`: the argument giving how long it may wait) | AgentAPI next free (10.30 is step 36's A2), apps 1.15 |
+| 37.3b | The app answers the coordination tools and `galaxia groups` (tools named `group_*`: `groups_*` would start with the Manage groups app's name, refused since 37.2); its loop fires watches and closes subagents; the open watches handed over from agents.db (`watches_handover`, idempotent by their ids, asked at start and at each look until 37.3c, so one set the old way during the update is not lost); `galaxia actors` and `galaxia groups` call only the app's tools; actor_tools.ts and /api/groups/manage go | -- |
+| 37.3c | AgentAPI 11.0: actors_* write ops, the `agent` caller and the watches table gone; what an older client breaks on (the VM's test Galaxia among them) and how it is told to update | AgentAPI 11.0 |
+
+Rehearsals (the coordinator's conditions): on a copy of the whole home holding open watches, every watch survives once
+-- none lost, none fired twice, one set during the update kept; an agent mid-turn calling actors_send and an
+actors_wait pending across the update both come through; the coordinator's own tools keep their names.
+
+##### As built (37.3a): nothing switched
+
+- **Stopping without cutting a call** (above): platform agents/drain.ts, `callOf`/`drain` (main.ts's stop); the agent
+  service's `_stop` drains first (rpc's `Server.stop(wait, feeds=False)`, `Request.ending`); the platform asks a call
+  refused `unavailable` of the next agent service (connections/services/agent_service.ts); ActorsWaited's `cut`.
+- **AgentAPI 10.31** (platform only): `watch_look`, `watch_tell`, `subagents_look`, `watches_handover`,
+  `watches_handed`; service/watches.py's `check` = `looks` + acting on each (`tell_look`, `tell_moved`),
+  service/actors.py's `subagents_due` = `subagent_looks` + closing, so the agent service's own watches and the app's
+  are told by the same code; handlers/watching.py.
+- **Grants** (agents/grants.ts; galaxia.db `grants`, owner "agents"): TELL_END and CLOSE_ANSWERED (CLOSE_SELF declared,
+  unused: self-close stays the agent layer's).
+- **Apps protocol 1.15**: a tool's `waits` (first party alone; apps/tools.ts bounds it at 600 s and gives its backend
+  660 s); `coordinate`'s actors.call_as (allowlist), grants.mint / revoke / handover / handed, watches.look / tell,
+  subagents.look / close (agents/coordinate.ts, answered by the part for_apps).
+- **Tests**: platform drain, grants, coordinate (allowlist, no call, another app / act / target / asker, used once,
+  given back on a busy box, handover once, touched revoked), app_tools_waits, services (unavailable re-asked); Python
+  test_rpc StopTest (ending; feeds not waited), WaitTest (`cut`), WatchLookTest (told word for word as the agent
+  service's own -- end, error, move, a closed watcher; a busy box: nothing typed, the end it missed told later; the
+  handover's notes word for word, numbers going on after the highest), SubagentCloseTest (the look as the closing
+  decides); vectors for `waits`; conformance's instance-id placeholder (an id of digits alone: "<id:N>").
+- **Look interval**: the agent service looks at its watches every WATCH_CHECK (3 s); the app's look (37.3b) is the
+  same 3 s, one `watches.look` call a look for all its watches -- a watcher told 0-3 s after its target's turn ends,
+  as today.
 
 #### Step 38: one database service, the plan
 

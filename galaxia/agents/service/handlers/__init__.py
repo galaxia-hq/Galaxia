@@ -28,11 +28,12 @@ from galaxia.agents.service.handlers.organization import OrganizationCalls
 from galaxia.agents.service.handlers.parts import AgentParts
 from galaxia.agents.service.handlers.settings import SettingsCalls
 from galaxia.agents.service.handlers.subagents import SubagentCalls
+from galaxia.agents.service.handlers.watching import WatchingCalls
 from galaxia.agents.service.handlers.terminal import TerminalCalls
 
 
-class LocalAgentAPI(AgentsCalls, ActorsCalls, SubagentCalls, TerminalCalls, OrganizationCalls, HistoryCalls, EventsCalls,
-                    AppEventsCalls, SettingsCalls, FeedsCalls, LifecycleCalls):
+class LocalAgentAPI(AgentsCalls, ActorsCalls, SubagentCalls, WatchingCalls, TerminalCalls, OrganizationCalls,
+                    HistoryCalls, EventsCalls, AppEventsCalls, SettingsCalls, FeedsCalls, LifecycleCalls):
     """AgentAPI over today's code (module doc)."""
 
     def __init__(self, parts: AgentParts):

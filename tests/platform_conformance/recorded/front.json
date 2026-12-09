@@ -299,7 +299,7 @@
        ],
        "tokens": "<tokens>",
        "can": [
-        "answering agents' own tools for them -- what apps they may use, the list as they see it, filing and saving actors, a tool called as theirs -- each for the agent whose call it answers, and only while it does (only an app that comes with Galaxia may ask it)"
+        "answering agents' own tools for them -- what apps they may use, the list as they see it, filing and saving actors, a tool or a message to another agent as theirs, telling them when another agent is done -- each for the agent whose call it answers, and only while it does, or as a grant made in that call lets it (only an app that comes with Galaxia may ask it)"
        ],
        "adds": [],
        "own_process": true,
@@ -723,7 +723,7 @@
        ],
        "tokens": "<tokens>",
        "can": [
-        "answering agents' own tools for them -- what apps they may use, the list as they see it, filing and saving actors, a tool called as theirs -- each for the agent whose call it answers, and only while it does (only an app that comes with Galaxia may ask it)"
+        "answering agents' own tools for them -- what apps they may use, the list as they see it, filing and saving actors, a tool or a message to another agent as theirs, telling them when another agent is done -- each for the agent whose call it answers, and only while it does, or as a grant made in that call lets it (only an app that comes with Galaxia may ask it)"
        ],
        "adds": [],
        "own_process": true,
@@ -5612,9 +5612,10 @@
   [
    "the page's hello",
    {
-    "protocol": "1.14",
+    "protocol": "1.15",
     "calls": [
      "access.usable",
+     "actors.call_as",
      "actors.list_op",
      "agents.answer",
      "agents.close",
@@ -5681,6 +5682,10 @@
      "config.read",
      "config.save",
      "contributions.watch",
+     "grants.handed",
+     "grants.handover",
+     "grants.mint",
+     "grants.revoke",
      "history.build",
      "history.complete",
      "history.job",
@@ -5722,6 +5727,8 @@
      "notify.say",
      "notify.settle",
      "notify.system",
+     "subagents.close",
+     "subagents.look",
      "tools.call_as",
      "tree.close",
      "tree.hide",
@@ -5742,7 +5749,9 @@
      "ui.theme",
      "update.plan",
      "update.progress",
-     "update.start"
+     "update.start",
+     "watches.look",
+     "watches.tell"
     ],
     "conn": "<conn>"
    }

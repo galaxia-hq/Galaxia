@@ -17,7 +17,9 @@ Linux's) -> "<a folder's size>"; the machine's user, as a `user` -> "<user>"; wh
 its home says nothing (step 27: "This Mac" on a Mac, else the host's name), as a `label` -> "<this machine>"; an `id`
 of 12 to 40 hexadecimal digits
 that happen to be digits alone (a notice's, made at random) -> "<hex:N>", as one with a letter among them, and the
-same placeholder where text says such an id once taken (a refusal's message: "<hex:N>: no request waiting")."""
+same placeholder where text says such an id once taken (a refusal's message: "<hex:N>: no request waiting") -- but one
+of 16, an app instance's id that happens to have no letter (about 1 in 1,850 of them), "<id:N>" as in text, whatever
+key holds it."""
 
 import getpass
 import re
@@ -85,8 +87,8 @@ class Norm:
             return "<user>"
         if key == "label" and isinstance(v, str) and v == _MACHINE:
             return "<this machine>"
-        if key == "id" and isinstance(v, str) and re.fullmatch(r"[0-9]{12,40}", v):
-            return self._named("hex", v)
+        if key == "id" and isinstance(v, str) and re.fullmatch(r"[0-9]{12,40}", v) and len(v) != 16:
+            return self._named("hex", v)            # (16 digits: an instance's id with no letter, by chance: as text)
         if key.endswith("_tokens") and isinstance(v, (int, float)) and not isinstance(v, bool):
             return "<tokens>"
         if isinstance(v, dict):

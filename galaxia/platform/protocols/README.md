@@ -351,6 +351,10 @@ no schema says:
   name, one a name of whose is one of the platform's own tools (`galaxia_exec`, an agent call), another app's tool's as
   agents see it, another such app's, or starts with another app's name and `_`. A name as written is 64 characters at
   most.
+- (1.15) A tool's `waits`: the name of its number argument saying how many seconds it may wait (the galaxia app's
+  `actors_wait`). The platform bounds one call at 600 s (the agent calls again to wait on), gives the call that long,
+  and, as it stops, answers it cut short rather than cutting it off. Only a first party app may: installing refuses any
+  other. It names a `number` or `integer` argument of the tool's own; a tool with no response waits for nothing.
 - (1.4) Contributions: commands, badges and status items each named once; a `[[menus]]` entry's `command`, and a status
   item's, one of its `[[commands]]`, a command offered at one point once; a `when` that is one ("Contributions" below),
   testing only facts its point has; `[[commands]]` need a `[backend]` (the handler runs there).
@@ -494,6 +498,16 @@ platform keeps only while the call is answered. The system capability `coordinat
 is: never for one the app names, never with an id of another app's call, never once the call is answered (`refused`).
 `tools.call_as` routes and checks the tool as the agent's own, and refuses `galaxia_exec` and the asking app's own
 tools. What the agent may use, reach and file stays the platform's to decide; the app says it in its tools' words.
+
+**(1.15) Coordinating for an agent, and grants.** `actors.call_as` makes one of the agent calls send, new, close, wait,
+list, show, who, coordinators or apps -- no other -- as the agent whose call it answers. What lets the app act for an
+agent once that call is over (a watch told, a subagent closed once it has answered) is a GRANT: minted while the asking
+call is answered (`grants.mint`; a new subagent's with `actors.call_as`'s `new`) -- or, once, by the handover of a watch
+the agent layer kept (`grants.handover`) -- and kept as the platform's record, its token hashed. A grant is presented by
+the app it was minted for alone, for its act, target and asker alone, and used once (`watches.tell`,
+`subagents.close`: claimed, the act done, used; given back where the act cannot be done now); it is revoked by its
+asker (`grants.revoke`), by a discard of its asker or target, and, a subagent's, once the user touched it. When a watch
+or a subagent is due is the agent layer's to say (`watches.look`, `subagents.look`), and what a watcher is told.
 
 **First party**: an app read from a folder of its own directly in the folder where Galaxia keeps the apps it ships (the
 repository's `apps/`; the installer's `finding.SHIPPED`), or, for tests, in a folder `GALAXIA_FIRST_PARTY_APPS` names.

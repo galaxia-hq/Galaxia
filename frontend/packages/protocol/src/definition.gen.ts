@@ -5,8 +5,8 @@
 // stale. Not edited by hand.
 import type { CallDef, HandlerDef, TypedCall } from "./definition.ts";
 
-/** Protocol 1.14: within a major version only additions. */
-export const PROTOCOL = "1.14";
+/** Protocol 1.15: within a major version only additions. */
+export const PROTOCOL = "1.15";
 /** Each call a panel makes. */
 export const CALLS: Readonly<Record<string, CallDef>> = {
   "agents.attached": { where: "both", params: [], capability: null, stream: false },
@@ -1324,6 +1324,63 @@ export const TYPED: Readonly<{
     "actors.list_op": {
       where: "backend",
       params: { call: "string", op: "string", "args?": "object" },
+      returns: "object",
+      capability: "coordinate",
+      stream: false,
+    },
+    "actors.call_as": {
+      where: "backend",
+      params: { call: "string", op: "string", "args?": "object" },
+      returns: "object",
+      capability: "coordinate",
+      stream: false,
+    },
+    "grants.mint": {
+      where: "backend",
+      params: { call: "string", ref: "string" },
+      returns: "object",
+      capability: "coordinate",
+      stream: false,
+    },
+    "grants.revoke": {
+      where: "backend",
+      params: { call: "string", grant: "string" },
+      returns: "object",
+      capability: "coordinate",
+      stream: false,
+    },
+    "grants.handover": { where: "backend", params: {}, returns: "object", capability: "coordinate", stream: false },
+    "grants.handed": {
+      where: "backend",
+      params: { ids: "array" },
+      returns: "object",
+      capability: "coordinate",
+      stream: false,
+    },
+    "watches.look": {
+      where: "backend",
+      params: { watches: "array" },
+      returns: "object",
+      capability: "coordinate",
+      stream: false,
+    },
+    "watches.tell": {
+      where: "backend",
+      params: { watch: "object" },
+      returns: "object",
+      capability: "coordinate",
+      stream: false,
+    },
+    "subagents.look": {
+      where: "backend",
+      params: { subagents: "array" },
+      returns: "object",
+      capability: "coordinate",
+      stream: false,
+    },
+    "subagents.close": {
+      where: "backend",
+      params: { id: "string", by: "string", grant: "string" },
       returns: "object",
       capability: "coordinate",
       stream: false,

@@ -5,9 +5,11 @@ connection reading its frames, and the requests answered on threads of a pool, e
 only.
 
     serve(path, interface, handlers, ...) -> Server     started: listening, answering
-    Server.wait(timeout) / .stop(wait)                  until stopped / stopped gracefully: no new connection; each
-                                                        request already read answered (`wait` seconds at most), every
-                                                        later one Unavailable; then the connections closed
+    Server.wait(timeout) / .stop(wait, feeds)           until stopped / stopped gracefully: no new connection; each
+                                                        request already read told to end (its `ending()`) and answered
+                                                        (`wait` seconds at most) -- `feeds` False: its feeds ended at
+                                                        once, not waited for -- every later one Unavailable; then the
+                                                        connections closed
     Server.running(lane)                                the request being answered in a lane now (to stop it: `stop`)
     Server.adopt(sock, buffered)                        a connection accepted elsewhere, served
     Server(..., on_closed=f)                            f(link) told as each connection ends (what a service kept
@@ -15,6 +17,7 @@ only.
     Server.incoming(link, header, body) / .ended(link)  a message of a connection that speaks another protocol, made
                                                         a request; that connection's end
     current()                                           the request being answered on this thread: its `stopped()`,
+                                                        `ending()`,
                                                         `key`, `lane`, `caller`, its connection (`link`: a call back)
     Request                                             one request: header, body, args (parsed once, when first read)
     LanePolicy, HeaderLanes                             which lane a request runs in (below)
@@ -49,7 +52,9 @@ takes it, answered by the thread that commits, no thread between (one handed a r
 
 HANGING UP. A request is told when its client is no longer there for its answer -- the connection closed, or the
 request cancelled ({"cancel": id}) -- by `stopped()` turning true; it runs on regardless (a write still made), its
-answer dropped. A feed ends at its next item once stopped. Every request but a tell is answered by exactly one last
+answer dropped. ENDING: `ending()` turns true too once its server stops gracefully (`stop`) -- a handler that waits on
+something (an agent service's actors_wait) ends where it is and answers, its answer sent: what a graceful stop of the
+server waits for. A feed ends at its next item once stopped. Every request but a tell is answered by exactly one last
 message -- an answer, an error, a feed's end or error -- whatever came of it: what routes requests (a pool's front)
 counts on it.
 """
@@ -106,7 +111,7 @@ class Request:
     """One request read: its header, its body, and what the server knows of it (module doc)."""
 
     __slots__ = ("id", "op", "key", "lane", "header", "body", "link", "caller", "tell", "read", "_args", "_stop",
-                 "why", "_answerer", "_later")
+                 "why", "_answerer", "_later", "_end")
 
     def __init__(self, link: Link, header: Header, body: bytes, caller: Optional[str] = None):
         self.id: Any = header.get("id")
@@ -118,6 +123,7 @@ class Request:
         self.read = time.monotonic()
         self._args: Any = None
         self._stop = False                          # (a flag: read where the request runs, set by its connection)
+        self._end = False                           # (its server stopping gracefully: `ending`)
         self.why = ""
         self._answerer: Optional["Answerer"] = None
         self._later = False
@@ -153,6 +159,11 @@ class Request:
     def stopped(self) -> bool:
         """Whether its client is no longer there for its answer: hung up, or cancelled it."""
         return self._stop
+
+    def ending(self) -> bool:
+        """Whether it should end now, where it is: its client no longer there (`stopped`), or its server stopping
+        gracefully (Server.stop) -- its answer then still sent (module doc, ENDING)."""
+        return self._stop or self._end
 
     def stop(self, why: str = "stopped") -> None:
         if not self._stop:
@@ -770,16 +781,25 @@ class Server:
 
     def pending(self) -> int:
         """How many requests read are not answered yet."""
+        return len(self._pending())
+
+    def _pending(self) -> List[Request]:
         with self._lock:
             links = list(self.links)
-        return sum(len(cast(Dict[Any, Request], link.data.get("pending", {}))) for link in links)
+        return [r for link in links for r in list(cast(Dict[Any, Request], link.data.get("pending", {})).values())]
+
+    def _feed(self, request: Request) -> bool:
+        op = self.answerer.op(request.op)
+        return bool(op is not None and op.feed)
 
     def wait(self, timeout: Optional[float] = None) -> bool:
         """Until it has stopped (`timeout` seconds at most): whether it has."""
         return self.stopped.wait(timeout)
 
-    def stop(self, wait: float = STOP_WAIT) -> None:
-        """Stopped gracefully (module doc)."""
+    def stop(self, wait: float = STOP_WAIT, feeds: bool = True) -> None:
+        """Stopped gracefully (module doc): each request read told to end (`ending`) and answered, `wait` seconds at
+        most -- `feeds` False: a feed (an op the interface declares one) ended at once, its client told it ended, not
+        waited for (one that never ends: a feed of changes)."""
         with self._lock:
             if self.stopping:
                 already = True
@@ -799,8 +819,15 @@ class Server:
                 os.unlink(self.path)
             except OSError:
                 pass
+        for request in self._pending():
+            request._end = True                     # pyright: ignore[reportPrivateUsage]
+            if not feeds and self._feed(request):
+                request.stop("the server stopped")
+
+        def waited() -> bool:
+            return any(feeds or not self._feed(r) for r in self._pending())
         end = time.monotonic() + wait
-        while time.monotonic() < end and (self.pending() or not self.lanes.idle()):
+        while time.monotonic() < end and (waited() or feeds and not self.lanes.idle()):
             time.sleep(0.01)
         with self._lock:
             links = list(self.links)

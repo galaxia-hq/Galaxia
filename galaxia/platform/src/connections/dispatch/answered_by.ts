@@ -29,6 +29,15 @@ const CALLS: Readonly<Record<string, string>> = {
   "tools.call_as": "for_apps",
   "tree.ls": "for_apps",
   "actors.list_op": "for_apps",
+  "actors.call_as": "for_apps",
+  "grants.mint": "for_apps",
+  "grants.revoke": "for_apps",
+  "grants.handover": "for_apps",
+  "grants.handed": "for_apps",
+  "watches.look": "for_apps",
+  "watches.tell": "for_apps",
+  "subagents.look": "for_apps",
+  "subagents.close": "for_apps",
 };
 
 /** a call's prefix -> the part that answers its calls (CALLS: those that are another's) */

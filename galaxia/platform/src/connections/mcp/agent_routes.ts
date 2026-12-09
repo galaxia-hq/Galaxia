@@ -150,7 +150,7 @@ export class AgentRoutes {
         {
           tools,
           call: async (name, args, signal) => ({
-            ...(await this.tools.call(await this.sessions(), actor, name, args, signal)),
+            ...(await this.tools.callOf(await this.sessions(), actor, name, args, signal)),
           }),
           name: APPS_SERVER,
           at: endpoint(actor),
@@ -190,7 +190,7 @@ export class AgentRoutes {
       const given = body.args;
       const args =
         given && typeof given === "object" && !Array.isArray(given) ? (given as Record<string, unknown>) : {};
-      return answer(await this.tools.call(await this.sessions(), actor, tool, args));
+      return answer(await this.tools.callOf(await this.sessions(), actor, tool, args));
     } catch (err) {
       if (err instanceof AppError) return failed(err);
       return asRoute(err);

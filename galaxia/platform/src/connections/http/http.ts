@@ -32,6 +32,9 @@ import { serveFile } from "./file_ranges.ts";
 import { FilesThere } from "./files_there.ts";
 import { follow, SocketTransport } from "./socket_frames.ts";
 
+/** (37.3a) ms an answer being written as the front closes is given to finish, before its connection is closed */
+export const CLOSE_GRACE = 1500;
+
 export const PATH = "/_galaxia/ws";
 /** (step 28, C4b) a connected app's port's key in app_ports.json, before its name: no installed app's name (an app's
  * name has no colon), so a connected app never gets a port an installed app ever had -- an uninstalled app's line is
@@ -146,17 +149,32 @@ export class Http implements Routes {
     return { app, m: installed.has(app) ? null : (this.o.connected?.manifests().get(app) ?? null), connected: true };
   }
 
-  close(): Promise<void> {
+  /** Stopped listening: (37.3a) an answer still being made or written given `graceMs` to finish, every connection
+   * closed the moment none is (at once where none is: no wait for nothing), or once `graceMs` is out. */
+  /** (37.3a) answers being made or written now (`request`); told as each is (`madeOne`) once the front closes */
+  private making = 0;
+  private madeOne: () => void = () => undefined;
+
+  close(graceMs = CLOSE_GRACE): Promise<void> {
     for (const ws of this.wss.clients) ws.terminate();
-    return Promise.all(
-      this.servers.map(
-        (s) =>
-          new Promise<void>((resolve) => {
-            s.close(() => resolve());
-            s.closeAllConnections();
-          }),
-      ),
-    ).then(() => undefined);
+    const closed = Promise.all(this.servers.map((s) => new Promise<void>((resolve) => s.close(() => resolve())))).then(
+      () => undefined,
+    );
+    const all = () => {
+      for (const s of this.servers) s.closeAllConnections();
+    };
+    if (this.making === 0) all();
+    else {
+      const timer = setTimeout(all, graceMs);
+      timer.unref();
+      this.madeOne = () => {
+        if (this.making === 0) {
+          clearTimeout(timer);
+          all();
+        }
+      };
+    }
+    return closed;
   }
 
   private server(): http.Server {
@@ -175,6 +193,15 @@ export class Http implements Routes {
   // -- HTTP
 
   private async request(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+    this.making += 1; // (37.3a) an answer being made, till it is written (a stream's: till it starts)
+    let counted = true;
+    const made = () => {
+      if (!counted) return;
+      counted = false;
+      this.making -= 1;
+      this.madeOne();
+    };
+    res.once("close", made);
     let answered: Res & { close?: boolean };
     try {
       const key = this.ports.nameAt(req.socket.localPort ?? 0); // (an app's port: its key, C4b)
@@ -182,7 +209,10 @@ export class Http implements Routes {
     } catch (err) {
       answered = failure(500, `${(err as Error)?.name || "Error"}: ${(err as Error)?.message ?? err}`);
     }
-    if (answered.stream) return this.streamed(res, answered);
+    if (answered.stream) {
+      made(); // (a stream: never "being made" -- the front closing ends it)
+      return this.streamed(res, answered);
+    }
     if (answered.file) {
       try {
         if (answered.file.there)

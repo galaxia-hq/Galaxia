@@ -13,6 +13,11 @@ import { g } from "./backends/connection.ts";
 
 export const PAGE_WAIT = 30; // seconds a tool its panel answers waits for a panel of the instance to be open
 export const TOOL_WAIT = 120; // and for the panel's answer
+/** (1.15) seconds one call of a tool that waits (its manifest's `waits`) waits at most: its argument bounded so (agents
+ * call again to wait on) -- below how long a harness waits on a tool call (900 s) */
+export const WAITS_MOST = 600;
+/** (1.15) and how long its backend is given to answer one: what it waits, and a minute more */
+export const WAITS_CALL_WAIT = WAITS_MOST + 60;
 
 /** What a tool call needs of the host. */
 export interface ToolHost {
@@ -52,11 +57,16 @@ export class Tools {
     if (caller.channel && !reachesAll && !(await this.host.mayUse(instance, caller)))
       return toolError(`you may not use this ${m.label}: it is not in your task`);
     let got: ToolResult;
+    const given = { ...args };
+    const waits = t.waits; // (1.15) a tool that waits: bounded at WAITS_MOST, given that long
+    if (waits !== undefined && typeof given[waits] === "number" && given[waits] > WAITS_MOST) given[waits] = WAITS_MOST;
     try {
       got =
         t.handled_by === "panel"
-          ? await this.askPanel(m.label, instance, tool, { ...args }, caller, pageWait ?? this.pageWait)
-          : await (await this.host.backend(name, instance)).call(instance, tool, { ...args }, caller);
+          ? await this.askPanel(m.label, instance, tool, given, caller, pageWait ?? this.pageWait)
+          : await (
+              await this.host.backend(name, instance)
+            ).call(instance, tool, given, caller, waits !== undefined ? WAITS_CALL_WAIT : undefined);
     } catch (err) {
       if (err instanceof AppError) got = toolError(err.message);
       else got = toolError(`${tool} failed: ${(err as Error)?.name ?? "Error"}: ${(err as Error)?.message ?? err}`);

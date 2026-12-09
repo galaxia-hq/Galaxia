@@ -9,7 +9,9 @@
 //                     told again where it was told. Mismatch: it speaks another version of agent_api.
 //   call(op, args)    over the connection now, waited for (CONNECT_WAIT) while it is made again; a read (READS) asked
 //                     again on the next connection where the one it was asked on ends first (ASKED_AGAIN at most) --
-//                     a call that changes something is never asked twice: it may have been done; its `signal` aborted,
+//                     a call that changes something is never asked twice: it may have been done -- but one refused
+//                     "unavailable" (the agent service stopping gracefully: never begun), asked of the next one once
+//                     its connection has ended (37.3a); its `signal` aborted,
 //                     cancelled there (utils/rpc's cancel: its request `stopped()`, which ends an actors_wait)
 //   rings(since)      the agent service's changes, across connections: each after the version it said it was at as it
 //                     was attached -- after one change of everything at that version, on every connection but the
@@ -17,6 +19,7 @@
 //   tell(op, args)    an op answered by nothing (the gateway's `listed`), while connected: dropped while not
 //   answer(service, calls)   what the agent service calls back (`<service>.<call>`): each call of the service (the
 //                     contract's `callbacks`) answered by the part that registered it -- one not here yet answers so
+//   leave()           (37.3a) the platform stopping: a call not yet begun refused, never begun, not waited on
 //   close()           its connection ended, not the agent service
 //   AGENT_CALLS       the calls an agent may make itself (the contract's ops whose `callers` name "agent"), as the
 //                     contract defines them, with its named types: read here for agents/' tools (actor_tools.ts), so
@@ -103,6 +106,9 @@ export class Refused extends RpcError {
 }
 
 const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+/** (37.3a) A call refused as the platform stops, never begun at the agent service (`leave`). */
+const notBegun = (op: string) =>
+  new RpcError("unavailable", `${op}: not done -- Galaxia is restarting. Call it again in a few seconds.`);
 
 export interface AgentServiceOptions {
   home: Home;
@@ -125,6 +131,10 @@ export class AgentService implements AgentCalls, Callbacks {
   private reconnecting = false;
   private why = "not connected yet";
   private servedAt: string | null = null;
+  /** (37.3a) the platform stopping (`leave`): a call not yet begun refused, not waited on */
+  private leaving = false;
+  private gone: () => void = () => undefined;
+  private readonly going = new Promise<void>((ok) => (this.gone = ok));
   private asClient = false;
   /** connections made so far (the first is 1) */
   connections = 0;
@@ -293,6 +303,7 @@ export class AgentService implements AgentCalls, Callbacks {
       if (this.ended) throw new Refused("this platform's connection to the agent layer is closed");
       const c = this.client;
       if (c && c.isConnected) return c;
+      if (this.leaving) throw notBegun("the call"); // (37.3a: the platform stopping -- not waited on)
       const left = end - Date.now();
       if (left <= 0)
         throw new Refused(`the agent layer's agent service for ${this.o.home.folder} is not reachable (${this.why})`);
@@ -333,6 +344,14 @@ export class AgentService implements AgentCalls, Callbacks {
         });
       } catch (err) {
         if (err instanceof RpcError && err.kind === "lost" && again > 0 && READS.has(op) && !this.ended) continue;
+        if (err instanceof RpcError && err.kind === "unavailable" && again > 0 && !this.ended) {
+          // (37.3a) the agent service stopping (rpc's graceful stop): refused unread -- never begun, a send or a read
+          // alike -- so asked again of the next one, once this connection has ended (CONNECT_WAIT at most)
+          if (this.leaving) throw notBegun(op);
+          await Promise.race([client.ended(), sleep(CONNECT_WAIT), this.going]);
+          if (this.leaving) throw notBegun(op); // (the platform stopping meanwhile: never begun, said so)
+          continue;
+        }
         throw err;
       }
     }
@@ -388,6 +407,16 @@ export class AgentService implements AgentCalls, Callbacks {
   }
 
   /** Its connection ended, and its feeds; the agent service goes on. */
+  /** (37.3a) The platform stopping (main.ts's stop, before its agents' calls are drained): a call not yet begun at the
+   * agent service -- waiting for it to be connected again, or refused `unavailable` by one stopping -- refused now,
+   * never begun ("not done"), rather than waited on past the platform's own end: so an agent's call is answered or
+   * not done, never begun with no answer. A call already asked is answered as ever. */
+  leave(): void {
+    this.leaving = true;
+    this.gone();
+    for (const w of this.waiters.splice(0)) w();
+  }
+
   close(): void {
     if (this.ended) return;
     this.ended = true;

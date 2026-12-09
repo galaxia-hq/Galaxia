@@ -1,4 +1,4 @@
-"""agent_api 10.30's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
+"""agent_api 10.31's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -22,7 +22,7 @@ from galaxia.utils import rpc
 from galaxia.agents.model.plain import Base, new_dict, new_list, plain, typed
 
 INTERFACE = "agent_api"
-VERSION = "10.30"
+VERSION = "10.31"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -1825,6 +1825,9 @@ class ActorWaited(TypedDict):
 class ActorsWaited(TypedDict):
     """`galaxia actors wait`: each actor waited on, in the order named."""
     actors: List[ActorWaited]
+    cut: NotRequired[str]
+    """(10.31) why it ended before its time with an actor not done: its agent service stopping gracefully (the wait
+    ended where each one is, its answer still given) -- the caller's to ask again"""
 
 
 class ActorClosed(TypedDict):
@@ -1846,6 +1849,56 @@ class Reach(TypedDict):
     label: Optional[str]
     agents: List[ActorShown]
     over: List[str]
+
+
+class WatchLooked(TypedDict):
+    """(10.31) One watch looked at (`watch_look`)."""
+    id: int
+    group: str
+    seen_running: bool
+    tell: NotRequired[Optional[str]]
+    """its target over: the status its watcher is told of"""
+    moved: NotRequired[Optional[str]]
+    """the watch ended by a move: what its watcher is told"""
+    told_in: NotRequired[Optional[str]]
+    """the group its watcher is told in (moved)"""
+
+
+class WatchesLooked(TypedDict):
+    """(10.31) `watch_look`: each watch looked at, in the order given."""
+    looked: List[WatchLooked]
+
+
+class WatchTold(TypedDict):
+    """(10.31) `watch_tell`: told, or why not."""
+    told: bool
+    busy: NotRequired[Optional[str]]
+    """not told: its watcher's box cannot take it now -- told at a later look"""
+    failed: NotRequired[Optional[str]]
+    """not told, and not tried again"""
+
+
+class SubagentLooked(TypedDict):
+    """(10.31) One subagent looked at (`subagents_look`)."""
+    id: AgentId
+    group: str
+    answered: bool
+
+
+class SubagentsLooked(TypedDict):
+    """(10.31) `subagents_look`: each subagent looked at."""
+    looked: List[SubagentLooked]
+
+
+class WatchesHandedOver(TypedDict):
+    """(10.31) `watches_handover`."""
+    watches: List[Json]
+    next: int
+
+
+class WatchesHanded(TypedDict):
+    """(10.31) `watches_handed`."""
+    handed: List[int]
 
 
 #: what a change of groups did, told with the application's `groups_changed`: one of these, each naming itself by its
@@ -2468,6 +2521,44 @@ class Handlers(Protocol):
     def listed(self, url: str, at: float) -> None:
         """one of the application's tool servers listed its tools to an agent (the server by its url), which the daemon
         keeps and answers `listed` from (Answered by nothing; told in order for each `url`.)"""
+        ...
+
+    def watch_look(self, watches: Sequence[Json], *, now: Optional[float] = None) -> WatchesLooked:
+        """(10.31) What a look at each watch the galaxia app keeps finds now, nothing done (service/watches.py's
+        `looks`: what the agent service's own look at its table does): each one's group and whether its target was seen
+        at work, as they are now; its target over -- `tell`, the status its watcher is told of (one over before, its
+        watcher's box busy then: as it was then) -- or the watch ended by a move of its target or watcher (`moved`: what
+        its watcher is told, in `told_in`). Each watch as the app keeps it: {id, group, watcher, target, note, created,
+        seen_running, outcome}."""
+        ...
+
+    def watch_tell(self, watch: Json, *, tell: Optional[str] = None, moved: Optional[str] = None,
+                   told_in: Optional[str] = None) -> WatchTold:
+        """(10.31) A look's telling done, for a watch the galaxia app keeps -- as the agent service tells its own: its
+        target over (`tell`: its status), what it was asked, what it said last, the watcher's note; or the watch ended
+        by a move (`moved`: the words, told in `told_in`). Typed into the watcher's terminal, a watch's news beside it.
+        Not told -- `busy`, why -- where its box cannot take it now (nothing typed: told at a later look); `failed`,
+        why, where it could not be told at all (as the agent service's own: not tried again)."""
+        ...
+
+    def subagents_look(self, subagents: Dict[str, str], *, now: Optional[float] = None) -> SubagentsLooked:
+        """(10.31) What a look at each subagent the galaxia app keeps finds now, nothing done (service/actors.py's
+        `subagent_looks`: what the agent service's own closing of subagents decides by): whether it has answered a turn
+        its starter opened and is done -- not at work, nothing on its way to it, not opened again by the user since it
+        was closed, its latest turn opened by its starter's message, with an answer. One closed, never run, or not run
+        here: not listed. Whether the user touched it is the application's to say. `subagents`: {its id: its starter's}.
+        """
+        ...
+
+    def watches_handover(self) -> WatchesHandedOver:
+        """(10.31, for step 37.3b) The watches kept in the agent layer's table not yet told -- each {id, group, watcher,
+        target, note (word for word), created, seen_running, outcome} -- for the galaxia app to keep, and `next`: the
+        number after the highest any watch ever had here, so the app's numbers go on from it."""
+        ...
+
+    def watches_handed(self, ids: Sequence[int]) -> WatchesHanded:
+        """(10.31, for step 37.3b) The watches `ids`, handed over to the galaxia app: no longer looked at here (their
+        outcome `handed`). Those already told or handed: left as they are. -> the ids marked now."""
         ...
 
 
@@ -3234,6 +3325,49 @@ class Client:
         """one of the application's tool servers listed its tools to an agent (the server by its url), which the daemon
         keeps and answers `listed` from (Answered by nothing; told in order for each `url`.)"""
         self.rpc.tell("listed", plain({"url": url, "at": at}), key=url)
+
+    def watch_look(self, watches: Sequence[Json], *, now: Optional[float] = None, timeout: Optional[float] = None
+                   ) -> WatchesLooked:
+        """(10.31) What a look at each watch the galaxia app keeps finds now, nothing done (service/watches.py's
+        `looks`: what the agent service's own look at its table does): each one's group and whether its target was seen
+        at work, as they are now; its target over -- `tell`, the status its watcher is told of (one over before, its
+        watcher's box busy then: as it was then) -- or the watch ended by a move of its target or watcher (`moved`: what
+        its watcher is told, in `told_in`). Each watch as the app keeps it: {id, group, watcher, target, note, created,
+        seen_running, outcome}."""
+        return typed(WatchesLooked, self.rpc.call("watch_look", plain({"watches": watches, "now": now}), timeout=timeout
+                                                                ))
+
+    def watch_tell(self, watch: Json, *, tell: Optional[str] = None, moved: Optional[str] = None,
+                   told_in: Optional[str] = None, timeout: Optional[float] = None) -> WatchTold:
+        """(10.31) A look's telling done, for a watch the galaxia app keeps -- as the agent service tells its own: its
+        target over (`tell`: its status), what it was asked, what it said last, the watcher's note; or the watch ended
+        by a move (`moved`: the words, told in `told_in`). Typed into the watcher's terminal, a watch's news beside it.
+        Not told -- `busy`, why -- where its box cannot take it now (nothing typed: told at a later look); `failed`,
+        why, where it could not be told at all (as the agent service's own: not tried again)."""
+        return typed(WatchTold, self.rpc.call("watch_tell", plain({"watch": watch, "tell": tell, "moved": moved, "told_in": told_in}),
+                                                            timeout=timeout))
+
+    def subagents_look(self, subagents: Dict[str, str], *, now: Optional[float] = None, timeout: Optional[float] = None
+                       ) -> SubagentsLooked:
+        """(10.31) What a look at each subagent the galaxia app keeps finds now, nothing done (service/actors.py's
+        `subagent_looks`: what the agent service's own closing of subagents decides by): whether it has answered a turn
+        its starter opened and is done -- not at work, nothing on its way to it, not opened again by the user since it
+        was closed, its latest turn opened by its starter's message, with an answer. One closed, never run, or not run
+        here: not listed. Whether the user touched it is the application's to say. `subagents`: {its id: its starter's}.
+        """
+        return typed(SubagentsLooked, self.rpc.call("subagents_look", plain({"subagents": subagents, "now": now}),
+                                                                      timeout=timeout))
+
+    def watches_handover(self, *, timeout: Optional[float] = None) -> WatchesHandedOver:
+        """(10.31, for step 37.3b) The watches kept in the agent layer's table not yet told -- each {id, group, watcher,
+        target, note (word for word), created, seen_running, outcome} -- for the galaxia app to keep, and `next`: the
+        number after the highest any watch ever had here, so the app's numbers go on from it."""
+        return typed(WatchesHandedOver, self.rpc.call("watches_handover", {}, timeout=timeout))
+
+    def watches_handed(self, ids: Sequence[int], *, timeout: Optional[float] = None) -> WatchesHanded:
+        """(10.31, for step 37.3b) The watches `ids`, handed over to the galaxia app: no longer looked at here (their
+        outcome `handed`). Those already told or handed: left as they are. -> the ids marked now."""
+        return typed(WatchesHanded, self.rpc.call("watches_handed", plain({"ids": ids}), timeout=timeout))
 
 
 def connect(path: str, **options: Any) -> Client:

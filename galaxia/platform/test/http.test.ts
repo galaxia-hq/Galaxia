@@ -86,6 +86,7 @@ const connected = {
 };
 
 let front: Http;
+let frontOf: () => Http;
 let base = "";
 before(async () => {
   const gate = new Dispatch();
@@ -93,39 +94,41 @@ before(async () => {
   const home = new Home(path.join(tmp, "home"));
   fs.mkdirSync(path.dirname(home.portsFile), { recursive: true });
   fs.writeFileSync(home.portsFile, JSON.stringify({ gone: 1 })); // (an app uninstalled: its line kept, as ports.ts keeps it)
-  front = new Http({
-    host: "127.0.0.1",
-    port: 0,
-    home,
-    built: {
-      root: tmp,
-      static: path.join(tmp, "static"),
-      index: path.join(tmp, "static", "index.html"),
-      kit: path.join(tmp, "kit"),
-      shipped: path.join(tmp, "apps"),
-    },
-    installed,
-    sockets: {
-      page: (t) => pageConnection(gate, t),
-      panel: (app, instance, t, origin) =>
-        panelConnection(gate, t, {
-          app,
-          who: {
-            name: app,
-            manifest: { name: app, label: "Pane", capabilities: { chat: true } },
-            firstParty: true,
-            instanced: false,
-            serves: null,
-          },
-          instance,
-          origin,
-          system: ["chat"],
-        }),
-      app: (t) => ({ receive: (m) => void t.send({ echoed: m }), closed: () => {} }), // (step 28: a connected app's)
-    },
-    instances: gate.instances,
-    connected,
-  });
+  frontOf = () =>
+    new Http({
+      host: "127.0.0.1",
+      port: 0,
+      home,
+      built: {
+        root: tmp,
+        static: path.join(tmp, "static"),
+        index: path.join(tmp, "static", "index.html"),
+        kit: path.join(tmp, "kit"),
+        shipped: path.join(tmp, "apps"),
+      },
+      installed,
+      sockets: {
+        page: (t) => pageConnection(gate, t),
+        panel: (app, instance, t, origin) =>
+          panelConnection(gate, t, {
+            app,
+            who: {
+              name: app,
+              manifest: { name: app, label: "Pane", capabilities: { chat: true } },
+              firstParty: true,
+              instanced: false,
+              serves: null,
+            },
+            instance,
+            origin,
+            system: ["chat"],
+          }),
+        app: (t) => ({ receive: (m) => void t.send({ echoed: m }), closed: () => {} }), // (step 28: a connected app's)
+      },
+      instances: gate.instances,
+      connected,
+    });
+  front = frontOf();
   front.add("POST", "/api/echo", (req) => answer({ got: JSON.parse(req.body.toString()) }), "test");
   base = await front.start();
 });
@@ -235,7 +238,7 @@ describe("the sockets", () => {
     const got = await socket(ws, base);
     assert.ok(typeof got !== "string");
     const hello = got.first.hello as { calls: string[]; protocol: string };
-    assert.equal(hello.protocol, "1.14");
+    assert.equal(hello.protocol, "1.15");
     assert.ok(hello.calls.includes("home.read"));
     got.ws.send(JSON.stringify({ id: 1, call: "agents.harnesses", args: {} }));
     assert.deepEqual(await new Promise((ok) => got.ws.once("message", (d) => ok(JSON.parse(String(d))))), {
@@ -362,5 +365,30 @@ describe("an app's origin", () => {
     assert.match((await ask("GET", "/api/count", undefined, {}, port)).body, /pane's backend: none here/);
     assert.equal((await ask("GET", "/", undefined, { host: "rebound.example" }, port)).status, 403);
     assert.ok(fs.readFileSync(front.o.home.portsFile, "utf8").includes(`"pane": ${port}`));
+  });
+});
+
+describe("(37.3a) the front closing", () => {
+  it("lets an answer already being made finish, and closes its connection then", async () => {
+    const own = frontOf();
+    let made = () => undefined as void;
+    const making = new Promise<void>((ok) => (made = ok));
+    own.add(
+      "POST",
+      "/api/slow",
+      async () => {
+        made();
+        await new Promise((ok) => setTimeout(ok, 150));
+        return answer({ done: true });
+      },
+      "test",
+    );
+    const at = new URL(await own.start());
+    const got = ask("POST", "/api/slow", "{}", { "content-type": "application/json" }, Number(at.port));
+    await Promise.race([making, got]); // (refused before its handler: no wait for it)
+    const closing = own.close(); // (as the platform stops: its answer is being made)
+    const { status, body } = await got;
+    assert.deepEqual({ status, body }, { status: 200, body: JSON.stringify({ done: true }) });
+    await closing;
   });
 });

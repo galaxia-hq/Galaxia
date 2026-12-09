@@ -67,3 +67,14 @@ class NormaliseTest(unittest.TestCase):
         n = Norm()
         n.value({"id": "451727378435"})
         self.assertEqual(n.value({"file": "chat-1790874000123.json"}), {"file": "chat-1790874000123.json"})
+
+
+class NormaliseTest(unittest.TestCase):
+    def test_an_instance_s_id_of_digits_alone_is_an_id_wherever_it_is(self):
+        """An app instance's id (16 hexadecimal digits) that by chance has no letter: "<id:N>" as an `id` and in text,
+        as one with a letter is -- not "<hex:N>" as an `id` alone (37.3a: the gateway part's flake, `usable[0].id`)."""
+        from platform_conformance.normalise import Norm
+        got = Norm().value({"usable": [{"id": "1234567890123456"}], "said": "instance 1234567890123456",
+                            "other": {"id": "0123456789abcdef"}})
+        self.assertEqual(got, {"usable": [{"id": "<id:1>"}], "said": "instance <id:1>", "other": {"id": "<id:2>"}})
+        self.assertEqual(Norm().value({"id": "123456789012"}), {"id": "<hex:1>"})      # a notice's, digits alone

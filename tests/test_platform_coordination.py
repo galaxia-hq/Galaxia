@@ -644,6 +644,115 @@ class WatchTest(CoordinationBase):
             self.coordination.when(self.b, self.b)
 
 
+class WatchLookTest(WatchTest):
+    """(37.3a) The galaxia app's watches, through AgentAPI 10.31: a look at each (`watch_look`) and its telling
+    (`watch_tell`) -- what its watcher is told word for word what the agent service's own look tells it of the same
+    watch in the same state; a busy box said, nothing typed, the end it missed told at a later look; a closed watcher as
+    today; the handover of the table's waiting watches, notes word for word, numbers going on after the highest."""
+
+    def app_tells(self, n):
+        """The watch `n` of the table, as the app keeps it, looked at and told through AgentAPI -> the look, told."""
+        [w] = [x for x in self.api.watches_handover()["watches"] if x["id"] == n]
+        [look] = self.api.watch_look([w])["looked"]
+        if not (look.get("tell") or look.get("moved")):
+            return look, None
+        return look, self.api.watch_tell(w, tell=look.get("tell"), moved=look.get("moved"), told_in=look.get("told_in"))
+
+    def last_two(self, sid):
+        got = self.until(lambda: len(self.messages(sid)) >= 2 and self.messages(sid))
+        return got[-2], got[-1]
+
+    def test_told_word_for_word_as_the_agent_service_tells_its_own(self):
+        self.status[self.b] = status_words.RUNNING
+        note = "then tell A to rebase\n  -- and say the PR's number"
+        n = self.coordination.when(self.coordinator, self.b, note)["watch"]
+        look, _ = self.app_tells(n)
+        self.assertEqual((look.get("tell"), look["seen_running"]), (None, True))           # at work: nothing yet
+        self.status[self.b] = status_words.IDLE
+        look, told = self.app_tells(n)
+        self.assertEqual((look["tell"], told), (status_words.IDLE, {"told": True}))
+        self.assertEqual(self.coordination.check(), [n])                                  # the agent service's own
+        app, own = self.last_two(self.coordinator)
+        self.assertEqual(app, own)                                                        # word for word
+        self.assertIn("Your note: then tell A to rebase\n  -- and say the PR's number", app)
+        self.assertEqual(self.delivered[-2][1:], self.delivered[-1][1:])                  # and its sender alike
+
+    def test_an_error_and_a_move_are_told_word_for_word_too(self):
+        self.status[self.b] = status_words.RUNNING
+        n = self.coordination.when(self.coordinator, self.b)["watch"]
+        self.status[self.b] = status_words.ERROR
+        self.app_tells(n)
+        self.assertEqual(self.coordination.check(), [n])
+        app, own = self.last_two(self.coordinator)
+        self.assertEqual(app, own)
+        self.assertEqual(crew_senders.opened(app)["how"], "its turn stopped on an error")
+        m = self.coordination.when(self.coordinator, self.b)["watch"]
+        with unittest.mock.patch.object(store_groups, "now", return_value={self.b: "elsewhere", self.coordinator: "g"}):
+            look, told = self.app_tells(m)
+            self.assertEqual((look["moved"], look["told_in"], told),
+                             ("it left your scope, so this watch has ended", "g", {"told": True}))
+            self.assertEqual(self.coordination.check(), [m])
+        app, own = self.last_two(self.coordinator)
+        self.assertEqual(app, own)
+
+    def test_a_busy_box_is_said_nothing_typed_and_the_end_it_missed_told_at_a_later_look(self):
+        self.status[self.b] = status_words.RUNNING
+        n = self.coordination.when(self.coordinator, self.b)["watch"]
+        [w] = self.api.watches_handover()["watches"]
+        w["seen_running"] = self.api.watch_look([w])["looked"][0]["seen_running"]
+        self.status[self.b] = status_words.IDLE
+        [look] = self.api.watch_look([w])["looked"]
+        busy = sessions.NotAtBox("a dialog has the keys", Box.AWAY)
+        before = len(self.messages(self.coordinator))
+        with unittest.mock.patch.object(self.s, "send", side_effect=busy):
+            told = self.api.watch_tell(w, tell=look["tell"])
+        self.assertEqual(told["told"], False)
+        self.assertIn("not delivered", told["busy"])
+        self.assertEqual(len(self.messages(self.coordinator)), before)                     # nothing typed
+        w["outcome"] = f"{crew_watches.DUE}{look['tell']}: {told['busy']}"[:300]          # as the app keeps it
+        self.status[self.b] = status_words.RUNNING                                         # at work again meanwhile
+        [later] = self.api.watch_look([w])["looked"]
+        self.assertEqual(later["tell"], status_words.IDLE)                                 # the end it missed
+        self.assertEqual(self.api.watch_tell(w, tell=later["tell"]), {"told": True})
+        self.assertEqual(crew_senders.opened(self.until(lambda: self.messages(self.coordinator))[-1])["how"],
+                         "its turn is over")
+        self.assertEqual(n, w["id"])
+
+    def test_a_closed_watcher_is_told_as_today(self):
+        """A watcher closed (not discarded) when its watch's news comes: today the message opens it again, as any
+        message to a closed actor does, and it is told; the app's telling does the same, word for word."""
+        self.status[self.b] = status_words.RUNNING
+        first = self.coordination.when(self.coordinator, self.b)["watch"]
+        n = self.coordination.when(self.coordinator, self.b)["watch"]
+        self.status[self.b] = status_words.IDLE
+        self.assertEqual(self.app_tells(first)[1], {"told": True})
+        self.until(lambda: self.messages(self.coordinator))                                # it runs: told once
+        self.s.stop(self.coordinator)                                                      # closed, kept
+        _, told = self.app_tells(n)
+        self.assertEqual(told, {"told": True})                                             # opened again, told
+        self.until(lambda: len(self.messages(self.coordinator)) >= 2)
+        self.s.stop(self.coordinator)
+        self.assertIn(n, self.coordination.check())                                        # the agent service's own
+        of_n = self.until(lambda: [x for x in self.messages(self.coordinator) if f"watch {n})" in x][1:] and
+                          [x for x in self.messages(self.coordinator) if f"watch {n})" in x])
+        self.assertEqual(len(of_n), 2)
+        self.assertEqual(of_n[0], of_n[1])                                                 # the app's, its own
+
+    def test_the_handover_gives_the_waiting_watches_word_for_word_and_where_numbers_go_on(self):
+        n1 = self.coordination.when(self.coordinator, self.b, "  a note,\n kept as written  ")["watch"]
+        n2 = self.coordination.when(self.a, self.b)["watch"]
+        self.coordination.unwatch(self.a, n2)                                              # dropped: not handed
+        got = self.api.watches_handover()
+        self.assertEqual([(w["id"], w["watcher"], w["target"], w["note"]) for w in got["watches"]],
+                         [(n1, self.coordinator, self.b, "a note,\n kept as written")])  # as `when` kept it
+        self.assertEqual(got["next"], n2 + 1)                                              # after the highest ever
+        self.assertEqual(self.api.watches_handed([n1, n2]), {"handed": [n1]})
+        self.status[self.b] = status_words.ERROR
+        self.assertEqual(self.coordination.check(), [])                                    # no longer looked at here
+        self.assertEqual(self.api.watches_handover()["watches"], [])
+        self.assertEqual(self.api.watches_handover()["next"], n2 + 1)
+
+
 class WaitTest(CoordinationBase):
     """Step 26's `actors_wait`: an agent waits on others until each is done -- as a watch decides it -- or a time given;
     each one's whole final reply."""
@@ -698,14 +807,19 @@ class WaitTest(CoordinationBase):
         self.assertGreaterEqual(took, 0.3)
         self.assertEqual([(x["id"], x["status"], x["done"], x["reply"]) for x in got],
                          [(self.b, status_words.RUNNING, False, None)])
+        self.assertNotIn("cut", self.api.actors_wait([self.b], seconds=0.1, actor=self.a))   # its time: no more said
         with unittest.mock.patch.object(self.coordination.stop, "is_set", return_value=True):
-            (got,), took = self.wait(self.b)                              # the agent service stopping: at once
-        self.assertLess(took, 0.2)
-        self.assertFalse(got["done"])
+            begun = time.time()
+            whole = self.api.actors_wait([self.b], seconds=5, actor=self.a)   # the agent service stopping: at once
+        self.assertLess(time.time() - begun, 0.2)
+        self.assertFalse(whole["actors"][0]["done"])
+        from galaxia.agents.service import waits
+        self.assertEqual(whole.get("cut"), waits.CUT)                     # (10.31) said cut: its caller asks again
 
     def test_it_ends_once_its_request_is_stopped(self):
         """Its caller no longer there for its answer -- the platform cancelled the call (a harness's Esc on the tool
-        call), or hung up -- (utils/rpc's `current().stopped()`): it ends at its next look, saying where each one is."""
+        call), or hung up -- or the agent service stopping gracefully (37.3a) (utils/rpc's `current().ending()`): it
+        ends at its next look, saying where each one is."""
         from galaxia.utils import rpc
         self.status[self.b] = status_words.RUNNING
         until = time.time() + 0.2
@@ -713,6 +827,9 @@ class WaitTest(CoordinationBase):
         class Request:                                  # the call as utils/rpc's server answers it
             def stopped(self):
                 return time.time() >= until
+
+            def ending(self):
+                return self.stopped()
         with unittest.mock.patch.object(rpc, "current", return_value=Request()):
             (got,), took = self.wait(self.b, seconds=5)
         self.assertGreaterEqual(took, 0.2)
@@ -847,6 +964,22 @@ class SubagentCloseTest(CoordinationBase):
 
     def row(self, ch):
         return next(r.agent for r in self.s.list() if r.agent.id == ch)
+
+    def test_the_app_s_look_finds_what_the_agent_service_s_own_closing_decides(self):
+        """(37.3a) `subagents_look`: answered as `subagents_due` would close it -- the user's touch not looked at
+        there (the application's: the platform's to check)."""
+        sub = self.started()
+        self.status[sub] = status_words.RUNNING
+        self.assertEqual(self.api.subagents_look({sub: self.a})["looked"],
+                         [{"id": sub, "group": "g", "answered": False}])
+        self.status[sub] = status_words.IDLE
+        self.answered(sub, None)                                          # the user's turn, from Chat: not its own
+        self.assertEqual(self.api.subagents_look({sub: self.a})["looked"][0]["answered"], False)
+        self.answered(sub, self.a)
+        self.lasts[sub] = time.time() + 1
+        self.assertEqual(self.api.subagents_look({sub: self.a})["looked"][0]["answered"], True)
+        self.assertEqual(self.coordination.subagents_due(), [sub])                        # the agent service's: alike
+        self.until(lambda: self.api.subagents_look({sub: self.a})["looked"] == [])         # closed: not listed
 
     def test_closed_once_it_has_answered_its_starter_s_turn_and_its_reply_whole_in_a_wait(self):
         sub = self.started()

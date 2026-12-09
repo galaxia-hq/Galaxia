@@ -1,6 +1,6 @@
 {
   "$schema": "./definition.schema.json",
-  "protocol": "1.14",
+  "protocol": "1.15",
   "added": {
     "1.1": "ui.request_focus; a request's answer may be a file the platform serves (`file`: Response.file_at)",
     "1.2": "ui.native_stills, ui.native_drawn: a native page's still picture, drawn by its panel while it is covered; agents.harnesses; agents.list's agents with their hue, said, last and harness; ui.actors; agents.send to \"gatherer\": the group's coordinator agent, started if it has none; events.subscribe's channel; data.home; settings.get and the settings_changed handler (the app's own [[settings]]); the panel_opened and panel_closed handlers, and the panel a request (`panel`) or a tool call (its caller's `panel`) came from; the error kind \"busy\" (a refusal that may pass later: an agent's terminal busy); a request answered with frames (Response.stream: each {head, data}); the capability `context`, which events.insert of a context type (context_stream, environment_update) needs",
@@ -15,7 +15,8 @@
     "1.11": "apps saying what their messages are (DESIGN.md, step 30, part 2): agents.send's `kind` and `fields` -- a kind of the sending app's [[messages]], its data -- keep the message as the app's (a Sender of from \"app\", `by_user` as its manifest says), whichever way it reaches the agent; [[messages]]' `by_user` (its words the user's own: the message counts as the user's) and two shapes: \"yours\" (the user's words it carries, its `words` field, drawn as the user's message, `line` the source above them) and \"inline\" (never in the conversation: the app draws it where it belongs). A manifest whose `galaxia` asks a newer protocol is refused as that before anything else of it is read",
     "1.12": "an app's notes that wake its agent (DESIGN.md, step 30, part 3): a [[messages]] entry's `wakes` -- a context_stream note saying that kind (its `said`) starts the next turn of an agent whose turn is over, as the message it is, and is carried by the next model call of one at work, followed to its turn's end so one stored as its last call ran is sent then (as an executor's notes of a command's end are); the app needs the capability message_agents, its manifest refused without it",
     "1.13": "tools with no response and apps for every agent (DESIGN.md, step 37, 37.1): a tool's `respond` false -- no app answers it: the platform checks a call's arguments against its input_schema and answers its `reply` (default \"Done.\") itself, the app learning of each call from the caller's records, so it needs no [backend] or [panel] and takes no `instance`; the manifest's access \"all\" -- every agent, whatever its group or task: its tools offered to and its instructions told to every agent, its on_task never \"join\" -- an app that comes with Galaxia's alone, any other refused at install",
-    "1.14": "Galaxia's own tools as an app's (DESIGN.md, step 37, 37.2): the manifest's `exact_tool_names` -- its tools named as written, an app that comes with Galaxia's alone, a name another app's or the platform's own refused; the tool handler's caller's `call`, the id of the call it answers; and the system capability `coordinate` -- agents.told, access.usable, tools.call_as, tree.ls and actors.list_op, each for the agent whose call that id names, while it is answered"
+    "1.14": "Galaxia's own tools as an app's (DESIGN.md, step 37, 37.2): the manifest's `exact_tool_names` -- its tools named as written, an app that comes with Galaxia's alone, a name another app's or the platform's own refused; the tool handler's caller's `call`, the id of the call it answers; and the system capability `coordinate` -- agents.told, access.usable, tools.call_as, tree.ls and actors.list_op, each for the agent whose call that id names, while it is answered",
+    "1.15": "coordination as the galaxia app's (DESIGN.md, step 37, 37.3a): a tool's `waits` -- the number argument saying how long it may wait (an app that comes with Galaxia's alone): bounded at 600 s a call, cut short and answered as the platform stops; and the system capability coordinate's actors.call_as (an agent call as the agent whose call it answers: send, new, close, wait, list, show, who, coordinators, apps), its grants to act once that call is over (grants.mint, grants.revoke, grants.handover, grants.handed) and what they let it do (watches.look, watches.tell, subagents.look, subagents.close) -- each grant the platform's record, presented by its app alone, for its act, target and asker alone, used once"
   },
   "frames": "application/vnd.galaxia.frames",
   "system_capabilities": ["chat", "home", "organize", "regroup", "layout", "config", "manage_apps", "notifications", "coordinate", "contributions"],
@@ -1425,6 +1426,78 @@
       "capability": "coordinate",
       "stream": false,
       "doc": "(1.14) one of `galaxia actors`' list operations for the agent of `call` -- folders, folder, move, save, unsave, alone, with its arguments as the command gives them (ref, folder, unfiled, do, name, to, group, refs) -- what it may file, reach and name decided as for that agent -> its answer"
+    },
+    "actors.call_as": {
+      "where": "backend",
+      "params": {"call": "string", "op": "string", "args?": "object"},
+      "returns": "object",
+      "capability": "coordinate",
+      "stream": false,
+      "doc": "(1.15) the agent call actors_<op> -- send, new, close, wait, list, show, who, coordinators or apps, no other -- made as the agent whose tool call `call` names, while it is answered, with `args` as the tool takes them -> its result {content, isError} as the tool answers it; a new subagent not started to stay (`new`, subagent, not stay), or a follow-up its starter sends one closed once it answered (`send`), with its CLOSE_ANSWERED grant: `grant`, `subagent`"
+    },
+    "grants.mint": {
+      "where": "backend",
+      "params": {"call": "string", "ref": "string"},
+      "returns": "object",
+      "capability": "coordinate",
+      "stream": false,
+      "doc": "(1.15) a grant to tell the agent of `call` once `ref` -- as that agent reaches it -- is done (actors_when) -> {grant, target}: the grant's token, the platform's record keeping only its hash; refused for the agent itself, and for one it does not reach"
+    },
+    "grants.revoke": {
+      "where": "backend",
+      "params": {"call": "string", "grant": "string"},
+      "returns": "object",
+      "capability": "coordinate",
+      "stream": false,
+      "doc": "(1.15) a grant of the agent of `call` withdrawn (actors_unwatch) -> {revoked}; refused for another agent's"
+    },
+    "grants.handover": {
+      "where": "backend",
+      "params": {},
+      "returns": "object",
+      "capability": "coordinate",
+      "stream": false,
+      "doc": "(1.15, step 37.3b) the watches the agent layer kept waiting, each word for word with a grant minted here from its own watcher and target (the one other place that mints), once per watch -- again only until `grants.handed` says the app keeps it -> {watches, next}: `next` the number after the highest any had"
+    },
+    "grants.handed": {
+      "where": "backend",
+      "params": {"ids": "array"},
+      "returns": "object",
+      "capability": "coordinate",
+      "stream": false,
+      "doc": "(1.15, step 37.3b) the handed-over watches `ids` kept by the app: minted no more, no longer looked at by the agent layer -> {handed}"
+    },
+    "watches.look": {
+      "where": "backend",
+      "params": {"watches": "array"},
+      "returns": "object",
+      "capability": "coordinate",
+      "stream": false,
+      "doc": "(1.15) each watch the app keeps ({id, group, watcher, target, note, created, seen_running, outcome, grant}) looked at by the agent layer: its group and whether its target was seen at work as they are now, and whether it is due (`tell`, or `moved`, `told_in`) -> {looked, refused}: one whose grant is refused not looked at, said why"
+    },
+    "watches.tell": {
+      "where": "backend",
+      "params": {"watch": "object"},
+      "returns": "object",
+      "capability": "coordinate",
+      "stream": false,
+      "doc": "(1.15) the watch told, if the agent layer's look finds it due now -- its grant claimed, used once told (or once it cannot be told at all, as the agent layer's own watches), given back where its watcher's box cannot take it now (`busy`: told at a later look) -> {told, due, busy?, failed?, look}"
+    },
+    "subagents.look": {
+      "where": "backend",
+      "params": {"subagents": "array"},
+      "returns": "object",
+      "capability": "coordinate",
+      "stream": false,
+      "doc": "(1.15) each subagent the app keeps ({id, by, grant}) looked at by the agent layer: whether it has answered its starter's turn and is done -> {looked, refused}: one the user touched refused, its grant revoked"
+    },
+    "subagents.close": {
+      "where": "backend",
+      "params": {"id": "string", "by": "string", "grant": "string"},
+      "returns": "object",
+      "capability": "coordinate",
+      "stream": false,
+      "doc": "(1.15) the subagent closed, if the agent layer finds it answered and the user has not touched it -- its grant used -> {closed}"
     },
     "agents.coordinator": {
       "where": "both",

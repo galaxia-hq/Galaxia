@@ -3053,6 +3053,140 @@
       ],
       "refused": "tools[0].input_schema",
       "by": "rule"
+    },
+    {
+      "about": "(1.15) a tool that waits: its number argument saying how long",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.15\"",
+        "[backend]",
+        "command = [\"probe\"]",
+        "[[tools]]",
+        "name = \"wait\"",
+        "description = \"Wait on it.\"",
+        "waits = \"seconds\"",
+        "[tools.input_schema]",
+        "type = \"object\"",
+        "[tools.input_schema.properties.seconds]",
+        "type = \"number\""
+      ],
+      "accepted": {
+        "name": "probe",
+        "label": "probe",
+        "version": "0",
+        "description": "",
+        "instances": "one",
+        "access": "task",
+        "on_task": "join",
+        "exact_tool_names": false,
+        "instructions": "",
+        "agent": {
+          "offered": false,
+          "name": "{app} \u00b7 {folder}"
+        },
+        "asked": {
+          "when": "",
+          "pattern": "",
+          "otherwise": ""
+        },
+        "messages": [],
+        "mark": false,
+        "backend": {
+          "python": null,
+          "command": [
+            "probe"
+          ]
+        },
+        "panel": null,
+        "compact": false,
+        "popups": [],
+        "tools": [
+          {
+            "name": "wait",
+            "description": "Wait on it.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "seconds": {
+                  "type": "number"
+                }
+              }
+            },
+            "handled_by": "backend",
+            "respond": true,
+            "reply": "Done.",
+            "waits": "seconds"
+          }
+        ],
+        "events": [],
+        "pollers": [],
+        "handles": [],
+        "links": [],
+        "replaces": [],
+        "folded": "",
+        "schedules": [],
+        "settings": [],
+        "slot": "panel",
+        "commands": [],
+        "menus": [],
+        "badges": [],
+        "status": [],
+        "capabilities": {
+          "native_view": false,
+          "reads": [],
+          "files": false,
+          "commands": false,
+          "message_agents": false,
+          "transcript": false,
+          "edit_guard": false,
+          "docs": false,
+          "actors": false,
+          "notify": false,
+          "message_actors": false,
+          "context": false,
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "regroup": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false,
+          "coordinate": false,
+          "contributions": false
+        }
+      }
+    },
+    {
+      "about": "(1.15) a tool waits by a number argument of its own: not a text",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.15\"",
+        "[backend]",
+        "command = [\"probe\"]",
+        "[[tools]]",
+        "name = \"wait\"",
+        "description = \"Wait on it.\"",
+        "waits = \"seconds\"",
+        "input_schema = { type = \"object\", properties = { seconds = { type = \"string\" } } }"
+      ],
+      "refused": "tools[0].waits",
+      "by": "rule"
+    },
+    {
+      "about": "(1.15) a tool with no response waits for nothing",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.15\"",
+        "[[tools]]",
+        "name = \"wait\"",
+        "description = \"Wait on it.\"",
+        "respond = false",
+        "waits = \"seconds\"",
+        "input_schema = { type = \"object\", properties = { seconds = { type = \"number\" } } }"
+      ],
+      "refused": "tools[0].waits",
+      "by": "rule"
     }
   ]
 }

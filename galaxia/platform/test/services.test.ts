@@ -208,6 +208,63 @@ describe("the link to a fake agent service", () => {
     }
   });
 
+  it("asks a call refused as unavailable (its agent service stopping: never begun) of the next one, a change too", async () => {
+    const home = scratchHome();
+    const fake = new Fake(home.agentSocket);
+    await fake.start();
+    const link = new AgentService({ home, say: () => {}, retry: 20 });
+    try {
+      let n = 0;
+      fake.ops.send = (_a, sock, id) => {
+        if (n++ > 0) return { sent: true };
+        fake.send(sock, { id, error: "unavailable", message: "the server at galaxia.sock is stopping" });
+        setTimeout(() => fake.drop(), 50); // (37.3a: the agent service's graceful stop, then its connections closed)
+        return undefined;
+      };
+      await link.open();
+      const sent = await link.call("send", { group: "g", channel: "c1", text: "hi" });
+      assert.deepEqual(sent, { sent: true }); // asked again of the next one: never begun on the first
+      assert.equal(fake.asked.filter((op) => op === "send").length, 2);
+      assert.equal(link.connections, 2);
+    } finally {
+      link.close();
+      await fake.stop();
+    }
+  });
+
+  it("refuses, as the platform stops, a call not yet begun: never waited on past its end (37.3a)", async () => {
+    const home = scratchHome();
+    const fake = new Fake(home.agentSocket);
+    await fake.start();
+    const link = new AgentService({ home, say: () => {}, retry: 20 });
+    try {
+      fake.ops.send = (_a, sock, id) => {
+        fake.send(sock, { id, error: "unavailable", message: "the server at galaxia.sock is stopping" });
+        return undefined; // (its connection kept open: the platform would wait for it to end)
+      };
+      await link.open();
+      const sent = link.call("send", { group: "g", channel: "c1", text: "hi" });
+      await until(() => fake.asked.includes("send"));
+      const t0 = Date.now();
+      link.leave();
+      await assert.rejects(
+        sent,
+        (e: Error & { kind?: string }) => e.kind === "unavailable" && /not done/.test(e.message),
+      );
+      assert.ok(Date.now() - t0 < 1_000, "refused at once, not waited on");
+      assert.equal(fake.asked.filter((op) => op === "send").length, 1); // (never asked again)
+      await fake.stop(); // the agent service gone: a call made now is refused, not waited on
+      await sleep(300); // (its connection seen ended)
+      await assert.rejects(
+        link.call("send", { group: "g", channel: "c1", text: "again" }),
+        (e: Error & { kind?: string }) => /not done/.test(e.message),
+      );
+    } finally {
+      link.close();
+      await fake.stop();
+    }
+  });
+
   it("goes on with `rings` across connections: one change of everything at the version attached, then the new one's", async () => {
     const home = scratchHome();
     const fake = new Fake(home.agentSocket);

@@ -28,14 +28,16 @@ from galaxia.agents.organization import reach as reaching
 from galaxia.agents.service import watches as watching
 
 LOOK = 1.0                     # how often the actors waited on are looked at
+CUT = "its agent service stopped"   # (AgentAPI 10.31) why one ended before its time, an actor not done: `cut`
 SECONDS = 600.0                # how long a wait lasts at most, by default
 MOST_SECONDS = 24 * 3600.0     # and at the very most
 
 
 def wait(coordination: Any, actor: str, refs: Sequence[str], seconds: float = SECONDS,
          stopped: Callable[[], bool] = lambda: False) -> Dict[str, Any]:
-    """{actors: [{id, name, status, done, reply}]}, in the order `refs` names them (each once) -- once every one is done,
-    or `seconds` on, or stopped (module doc). CoordinationError: none named, one the asker does not reach, or itself."""
+    """{actors: [{id, name, status, done, reply}], cut?}, in the order `refs` names them (each once) -- once every one
+    is done, or `seconds` on, or stopped (module doc): stopped first with one not done, `cut` says why (10.31).
+    CoordinationError: none named, one the asker does not reach, or itself."""
     sc = coordination.reacher.reach(actor)
     named = [str(r).strip() for r in refs or () if str(r or "").strip()]
     if not named:
@@ -50,17 +52,24 @@ def wait(coordination: Any, actor: str, refs: Sequence[str], seconds: float = SE
     begun = time.time()
     end = begun + min(max(float(seconds or 0), 0.0), MOST_SECONDS)
     seen = {t.id: t.status in watching.BUSY for t in targets}
+    cut: Optional[str] = None
     now_of = {t.id: t for t in targets}
     while True:
         now = time.time()
         done = {t.id: _done(now_of[t.id], seen[t.id], coordination.delivered_at(t.id), now) for t in targets}
-        if all(done.values()) or now >= end or stopped() or coordination.stop.is_set():
+        if all(done.values()) or now >= end:
+            break
+        if stopped() or coordination.stop.is_set():
+            cut = CUT                                # (10.31) ended before its time: said, for the caller to ask again
             break
         coordination.stop.wait(min(LOOK, max(end - now, 0.0)))
         for t, a in _looked(coordination, targets, sc.g).items():
             now_of[t] = a
             seen[t] = seen[t] or a.status in watching.BUSY
-    return {"actors": [_said(coordination, sc.g, now_of[t.id], done[t.id]) for t in targets]}
+    out: Dict[str, Any] = {"actors": [_said(coordination, sc.g, now_of[t.id], done[t.id]) for t in targets]}
+    if cut and not all(done.values()):
+        out["cut"] = cut
+    return out
 
 
 def _done(a: HomeAgent, seen: bool, delivered: Optional[float], now: float) -> bool:

@@ -1578,6 +1578,18 @@
       "manifest": {"name": "probe", "label": "Probe", "exact_tool_names": true},
       "first_party": true,
       "result": "allowed"
+    },
+    {
+      "about": "(1.15) a tool that waits, not first party",
+      "manifest": {"name": "probe", "label": "Probe", "backend": {"command": ["probe"]}, "tools": [{"name": "wait", "description": "Wait on it.", "input_schema": {"type": "object", "properties": {"seconds": {"type": "number"}}}, "waits": "seconds"}]},
+      "first_party": false,
+      "result": "refused"
+    },
+    {
+      "about": "(1.15) a tool that waits, first party",
+      "manifest": {"name": "probe", "label": "Probe", "backend": {"command": ["probe"]}, "tools": [{"name": "wait", "description": "Wait on it.", "input_schema": {"type": "object", "properties": {"seconds": {"type": "number"}}}, "waits": "seconds"}]},
+      "first_party": true,
+      "result": "allowed"
     }
   ]
 }

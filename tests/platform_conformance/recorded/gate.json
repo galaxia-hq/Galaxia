@@ -3,7 +3,7 @@
   [
    "notepad's hello",
    {
-    "protocol": "1.14",
+    "protocol": "1.15",
     "calls": [
      "agents.answer",
      "agents.attach",
@@ -59,7 +59,7 @@
   [
    "shelf's hello",
    {
-    "protocol": "1.14",
+    "protocol": "1.15",
     "calls": [
      "agents.answer",
      "agents.attach",
@@ -279,6 +279,10 @@
     "access.usable": [
      "not_found",
      "access.usable: no call a panel makes"
+    ],
+    "actors.call_as": [
+     "not_found",
+     "actors.call_as: no call a panel makes"
     ],
     "actors.list_op": [
      "not_found",
@@ -526,6 +530,22 @@
      "config.save: text is required"
     ],
     "contributions.watch": "streams",
+    "grants.handed": [
+     "not_found",
+     "grants.handed: no call a panel makes"
+    ],
+    "grants.handover": [
+     "not_found",
+     "grants.handover: no call a panel makes"
+    ],
+    "grants.mint": [
+     "not_found",
+     "grants.mint: no call a panel makes"
+    ],
+    "grants.revoke": [
+     "not_found",
+     "grants.revoke: no call a panel makes"
+    ],
     "history.build": [
      "invalid",
      "history.build: channel is required"
@@ -684,6 +704,14 @@
      "not_found",
      "notify.system: no call a panel makes"
     ],
+    "subagents.close": [
+     "not_found",
+     "subagents.close: no call a panel makes"
+    ],
+    "subagents.look": [
+     "not_found",
+     "subagents.look: no call a panel makes"
+    ],
     "tools.call_as": [
      "not_found",
      "tools.call_as: no call a panel makes"
@@ -761,6 +789,14 @@
     "update.start": [
      "invalid",
      "update.start: to is required"
+    ],
+    "watches.look": [
+     "not_found",
+     "watches.look: no call a panel makes"
+    ],
+    "watches.tell": [
+     "not_found",
+     "watches.tell: no call a panel makes"
     ]
    }
   ],

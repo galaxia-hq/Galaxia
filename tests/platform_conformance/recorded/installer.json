@@ -196,7 +196,7 @@
        ],
        "tokens": "<tokens>",
        "can": [
-        "answering agents' own tools for them -- what apps they may use, the list as they see it, filing and saving actors, a tool called as theirs -- each for the agent whose call it answers, and only while it does (only an app that comes with Galaxia may ask it)"
+        "answering agents' own tools for them -- what apps they may use, the list as they see it, filing and saving actors, a tool or a message to another agent as theirs, telling them when another agent is done -- each for the agent whose call it answers, and only while it does, or as a grant made in that call lets it (only an app that comes with Galaxia may ask it)"
        ],
        "adds": [],
        "own_process": true,
@@ -653,7 +653,7 @@
        ],
        "tokens": "<tokens>",
        "can": [
-        "answering agents' own tools for them -- what apps they may use, the list as they see it, filing and saving actors, a tool called as theirs -- each for the agent whose call it answers, and only while it does (only an app that comes with Galaxia may ask it)"
+        "answering agents' own tools for them -- what apps they may use, the list as they see it, filing and saving actors, a tool or a message to another agent as theirs, telling them when another agent is done -- each for the agent whose call it answers, and only while it does, or as a grant made in that call lets it (only an app that comes with Galaxia may ask it)"
        ],
        "adds": [],
        "own_process": true,
@@ -1223,7 +1223,7 @@
        ],
        "tokens": "<tokens>",
        "can": [
-        "answering agents' own tools for them -- what apps they may use, the list as they see it, filing and saving actors, a tool called as theirs -- each for the agent whose call it answers, and only while it does (only an app that comes with Galaxia may ask it)"
+        "answering agents' own tools for them -- what apps they may use, the list as they see it, filing and saving actors, a tool or a message to another agent as theirs, telling them when another agent is done -- each for the agent whose call it answers, and only while it does, or as a grant made in that call lets it (only an app that comes with Galaxia may ask it)"
        ],
        "adds": [],
        "own_process": true,
@@ -1750,7 +1750,7 @@
     "status": 400,
     "type": "application/json",
     "body": {
-     "error": "Notepad is written for Galaxia's app protocol 9.0, and this Galaxia speaks 1.14: a different major version. Update Galaxia to run it."
+     "error": "Notepad is written for Galaxia's app protocol 9.0, and this Galaxia speaks 1.15: a different major version. Update Galaxia to run it."
     }
    }
   ],
@@ -2160,7 +2160,7 @@
        ],
        "tokens": "<tokens>",
        "can": [
-        "answering agents' own tools for them -- what apps they may use, the list as they see it, filing and saving actors, a tool called as theirs -- each for the agent whose call it answers, and only while it does (only an app that comes with Galaxia may ask it)"
+        "answering agents' own tools for them -- what apps they may use, the list as they see it, filing and saving actors, a tool or a message to another agent as theirs, telling them when another agent is done -- each for the agent whose call it answers, and only while it does, or as a grant made in that call lets it (only an app that comes with Galaxia may ask it)"
        ],
        "adds": [],
        "own_process": true,
@@ -2861,7 +2861,7 @@
        ],
        "tokens": "<tokens>",
        "can": [
-        "answering agents' own tools for them -- what apps they may use, the list as they see it, filing and saving actors, a tool called as theirs -- each for the agent whose call it answers, and only while it does (only an app that comes with Galaxia may ask it)"
+        "answering agents' own tools for them -- what apps they may use, the list as they see it, filing and saving actors, a tool or a message to another agent as theirs, telling them when another agent is done -- each for the agent whose call it answers, and only while it does, or as a grant made in that call lets it (only an app that comes with Galaxia may ask it)"
        ],
        "adds": [],
        "own_process": true,
@@ -3320,7 +3320,7 @@
        ],
        "tokens": "<tokens>",
        "can": [
-        "answering agents' own tools for them -- what apps they may use, the list as they see it, filing and saving actors, a tool called as theirs -- each for the agent whose call it answers, and only while it does (only an app that comes with Galaxia may ask it)"
+        "answering agents' own tools for them -- what apps they may use, the list as they see it, filing and saving actors, a tool or a message to another agent as theirs, telling them when another agent is done -- each for the agent whose call it answers, and only while it does, or as a grant made in that call lets it (only an app that comes with Galaxia may ask it)"
        ],
        "adds": [],
        "own_process": true,
@@ -3849,7 +3849,7 @@
        ],
        "tokens": "<tokens>",
        "can": [
-        "answering agents' own tools for them -- what apps they may use, the list as they see it, filing and saving actors, a tool called as theirs -- each for the agent whose call it answers, and only while it does (only an app that comes with Galaxia may ask it)"
+        "answering agents' own tools for them -- what apps they may use, the list as they see it, filing and saving actors, a tool or a message to another agent as theirs, telling them when another agent is done -- each for the agent whose call it answers, and only while it does, or as a grant made in that call lets it (only an app that comes with Galaxia may ask it)"
        ],
        "adds": [],
        "own_process": true,
@@ -4383,7 +4383,7 @@
        ],
        "tokens": "<tokens>",
        "can": [
-        "answering agents' own tools for them -- what apps they may use, the list as they see it, filing and saving actors, a tool called as theirs -- each for the agent whose call it answers, and only while it does (only an app that comes with Galaxia may ask it)"
+        "answering agents' own tools for them -- what apps they may use, the list as they see it, filing and saving actors, a tool or a message to another agent as theirs, telling them when another agent is done -- each for the agent whose call it answers, and only while it does, or as a grant made in that call lets it (only an app that comes with Galaxia may ask it)"
        ],
        "adds": [],
        "own_process": true,
@@ -4866,7 +4866,7 @@
        ],
        "tokens": "<tokens>",
        "can": [
-        "answering agents' own tools for them -- what apps they may use, the list as they see it, filing and saving actors, a tool called as theirs -- each for the agent whose call it answers, and only while it does (only an app that comes with Galaxia may ask it)"
+        "answering agents' own tools for them -- what apps they may use, the list as they see it, filing and saving actors, a tool or a message to another agent as theirs, telling them when another agent is done -- each for the agent whose call it answers, and only while it does, or as a grant made in that call lets it (only an app that comes with Galaxia may ask it)"
        ],
        "adds": [],
        "own_process": true,
@@ -5443,7 +5443,7 @@
        ],
        "tokens": "<tokens>",
        "can": [
-        "answering agents' own tools for them -- what apps they may use, the list as they see it, filing and saving actors, a tool called as theirs -- each for the agent whose call it answers, and only while it does (only an app that comes with Galaxia may ask it)"
+        "answering agents' own tools for them -- what apps they may use, the list as they see it, filing and saving actors, a tool or a message to another agent as theirs, telling them when another agent is done -- each for the agent whose call it answers, and only while it does, or as a grant made in that call lets it (only an app that comes with Galaxia may ask it)"
        ],
        "adds": [],
        "own_process": true,
@@ -6120,7 +6120,7 @@
        ],
        "tokens": "<tokens>",
        "can": [
-        "answering agents' own tools for them -- what apps they may use, the list as they see it, filing and saving actors, a tool called as theirs -- each for the agent whose call it answers, and only while it does (only an app that comes with Galaxia may ask it)"
+        "answering agents' own tools for them -- what apps they may use, the list as they see it, filing and saving actors, a tool or a message to another agent as theirs, telling them when another agent is done -- each for the agent whose call it answers, and only while it does, or as a grant made in that call lets it (only an app that comes with Galaxia may ask it)"
        ],
        "adds": [],
        "own_process": true,

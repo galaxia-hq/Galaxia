@@ -4,7 +4,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { AgentTools } from "../src/agents/tools.ts";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { ForApps } from "../src/agents/for_apps.ts";
+import { Grants } from "../src/agents/grants.ts";
+import { Store } from "../src/shared/store.ts";
 import type { ToolResult } from "../src/interfaces/apps.ts";
 import type { Answer, CallContext } from "../src/interfaces/dispatch.ts";
 import { app, GALAXIA_APP, inst, parts, ROWS, text } from "./agent_tools_parts.ts";
@@ -63,6 +68,8 @@ describe("the galaxia app's tools, and what the platform does for it (1.14)", ()
       tools: g,
       treeText: (actor, at) => p.treeText(actor, at),
       listOp: async (actor, op, body) => ({ actor, op, body }),
+      grants: new Grants(new Store(path.join(fs.mkdtempSync(path.join(os.tmpdir(), "fa-")), "galaxia.db"))),
+      touched: () => false,
     }).answers();
     await g.call(ROWS, "c1", "platform_ls", {});
     const told = got.told as { apps: { name: string; tools: { as: string }[] }[]; offered: string[] };

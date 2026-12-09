@@ -79,6 +79,7 @@ LOG = "agents.log"          # in the home's logs/
 
 START_WAIT = 60.0           # how long `ensure` waits for one it started to answer (it builds the agent side first)
 STOP_WAIT = 30.0            # how long the supervisor gives it to let go of its agents
+DRAIN_WAIT = 8.0            # (37.3a) how long a stop lets the calls already read finish (`_stop`): within STOP_WAIT
 LOCK_WAIT = 2.0             # how long a starting daemon tries for the home's lock (another may only be looking at it)
 STOPS_WITH_PLATFORM = "GALAXIA_DAEMON_STOPS_WITH_PLATFORM"   # the tests': "1", stopped with its last platform
 ALONE_GRACE = 5.0           # how long such a daemon waits for a platform to connect again before it stops
@@ -487,15 +488,17 @@ class Daemon:
                 self.stopping.set()
 
     def _stop(self) -> None:
+        if self.server is not None:                 # (37.3a) its calls drained first, its agents still driven: no new
+            began, held = time.monotonic(), self.server.pending()
+            self.server.stop(DRAIN_WAIT, feeds=False)  # one taken (Unavailable: the platform asks the next one); a
+            #                                         wait ended where it is and answered (rpc's `ending`); a send
+            #                                         finished; its feeds ended, not waited for; its socket gone
+            say(f"stopping: {held} call(s) held, drained in {time.monotonic() - began:.2f} s")
         if self.supervisor is not None and self.local is not None:
             say("stopping: its connections closed, its agents left to the supervisor")
             self.local.parts.execution.detach()     # none ended, no end recorded: the next one takes them back
         else:
             say("stopping: its connections closed, its agents ended")
-        if self.server is not None:
-            for link in list(self.server.links):    # (their feeds ended: none is waited for)
-                link.close("the agent layer's daemon stopped")
-            self.server.stop(0.2)                   # its socket gone with it
         if self.sources is not None:                # (their processes the supervisor's: left running)
             self.sources.close()
         if self.local is not None:

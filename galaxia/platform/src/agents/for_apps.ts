@@ -11,7 +11,10 @@
 //                      galaxia_exec, nor a tool of the asking app's own
 //     tree.ls          one place of the list as it sees it (relationships/commands/ls.ts: platform_ls, `galaxia tasks`)
 //     actors.list_op   one of `galaxia actors`' list operations as it asks it (commands/actors.ts's `answer`)
+//     (37.3a) actors.call_as, grants.*, watches.*, subagents.*   coordination's: coordinate.ts
 import type { AgentTools } from "./tools.ts";
+import { Coordinate } from "./coordinate.ts";
+import type { Grants } from "./grants.ts";
 import { AG_TOOL_NAMES } from "./told.ts";
 import { actorOf, type Row } from "../interfaces/agents.ts";
 import { AppError, type Answer, type CallContext } from "../interfaces/dispatch.ts";
@@ -36,6 +39,10 @@ export interface ForAppsParts {
   treeText(actor: string, at: string): Promise<string>;
   /** one of `galaxia actors`' list operations, as the actor asks it */
   listOp(actor: string, op: string, body: Row): Promise<Row>;
+  /** (37.3a) the grants to act once a call is over (grants.ts) */
+  grants: Grants;
+  /** (37.3a) whether the user touched the agent `channel` */
+  touched(channel: string): boolean;
 }
 
 const isDict = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -58,11 +65,15 @@ export function forApps(
     treeText(actor: string, at: string): Promise<string>;
     answer(actor: string, op: string, body: Row): Promise<Row>;
   },
+  grants: Grants,
+  touched: (channel: string) => boolean,
 ): Record<string, Answer> {
   return new ForApps({
     tools,
     treeText: (actor, at) => actors.treeText(actor, at),
     listOp: (actor, op, body) => actors.answer(actor, op, body),
+    grants,
+    touched,
   }).answers();
 }
 
@@ -79,7 +90,20 @@ export class ForApps {
   }
 
   answers(): Record<string, Answer> {
+    const coordinate = new Coordinate({
+      forCall: (call, app) => this.p.tools.forCall(call, app),
+      asAgent: (row, op, args, signal) => this.p.tools.asAgent(row, op, args, signal),
+      askService: (op, args) => this.p.tools.askService(op, args),
+      grants: this.p.grants,
+      touched: (channel) => this.p.touched(channel),
+    });
     return {
+      ...Object.fromEntries(
+        Object.entries(coordinate.answers()).map(([name, fn]) => [
+          name,
+          (c: CallContext, a: Record<string, unknown>) => said(() => Promise.resolve(fn(c, a))),
+        ]),
+      ),
       "agents.told": (c, a) => this.p.tools.told(this.row(c, a)),
       "access.usable": (c, a) => this.p.tools.usableOf(this.row(c, a)),
       "tools.call_as": (c, a) => {

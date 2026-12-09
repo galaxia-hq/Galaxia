@@ -206,6 +206,7 @@ class Tool:
     handled_by: str = "backend"
     respond: bool = True
     reply: str = DEFAULT_REPLY
+    waits: Optional[str] = None                  # (1.15) its argument saying how many seconds it may wait: first party
 
     def mcp(self, app: str, label: str = "", exact: bool = False, single: bool = False) -> dict:
         """The tool as an MCP server lists it (`tools/list`): its schema with the host's `instance` argument added --
@@ -612,7 +613,8 @@ class Manifest:
             "compact": self.compact,
             "popups": list(self.popups),
             "tools": [{"name": t.name, "description": t.description, "input_schema": t.input_schema,
-                       "handled_by": t.handled_by, "respond": t.respond, "reply": t.reply} for t in self.tools],
+                       "handled_by": t.handled_by, "respond": t.respond, "reply": t.reply,
+                       **({"waits": t.waits} if t.waits is not None else {})} for t in self.tools],
             "events": [{"name": e.name, "properties": [{"name": p.name, "required": p.required,
                                                           "identifies": p.identifies} for p in e.properties]}
                        for e in self.events],
@@ -976,8 +978,16 @@ def _tool(r: _Reader, app: str, i: int, d: dict, exact: bool = False, access: st
     reply = r.string(d, "reply", DEFAULT_REPLY, at=at)
     if respond and "reply" in d:
         r.fail(at + "reply", "a tool's reply is the platform's, for a tool with no response (respond = false)")
+    waits = r.string(d, "waits", at=at) if "waits" in d else None     # (1.15) its argument saying how long
+    if waits is not None:
+        arg = (schema.get("properties") or {}).get(waits)
+        if not isinstance(arg, dict) or arg.get("type") not in ("number", "integer"):
+            r.fail(at + "waits",
+                   f"{waits!r}: a number argument of its input_schema, which says how many seconds it may wait")
+        if not respond:
+            r.fail(at + "waits", "a tool with no response waits for nothing")
     return Tool(name=name, description=r.string(d, "description", at=at), input_schema=schema, handled_by=handled_by,
-                respond=respond, reply=reply)
+                respond=respond, reply=reply, waits=waits)
 
 
 def _event(r: _Reader, app: str, i: int, d: dict) -> EventDef:

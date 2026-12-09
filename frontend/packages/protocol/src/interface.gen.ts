@@ -263,6 +263,11 @@ export const MANIFEST_SCHEMA = {
           type: "string",
           default: "Done.",
         },
+        waits: {
+          description:
+            "(1.15) a tool that waits (an app that comes with Galaxia's alone): the name of its number argument saying how many seconds it may wait -- the platform bounds one call at 600 s (another call waits on), gives it that long, and, as it stops, answers it cut short rather than cutting it off",
+          type: "string",
+        },
       },
     },
     event: {
@@ -705,7 +710,7 @@ export const CAPABILITIES_DATA = {
     coordinate: {
       value: "boolean",
       tier: "system",
-      says: "answering agents' own tools for them -- what apps they may use, the list as they see it, filing and saving actors, a tool called as theirs -- each for the agent whose call it answers, and only while it does (only an app that comes with Galaxia may ask it)",
+      says: "answering agents' own tools for them -- what apps they may use, the list as they see it, filing and saving actors, a tool or a message to another agent as theirs, telling them when another agent is done -- each for the agent whose call it answers, and only while it does, or as a grant made in that call lets it (only an app that comes with Galaxia may ask it)",
     },
     contributions: {
       value: "boolean",

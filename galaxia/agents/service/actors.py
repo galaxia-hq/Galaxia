@@ -476,39 +476,60 @@ class Coordination:
         if not listed:
             return []
         now_in = self.organization.now()
-        group_of = {ch: now_in.get(ch) or r.agent.group for ch, r in listed.items()}
-        self._read_starts(set(group_of.values()))
+        self._read_starts({now_in.get(ch) or r.agent.group for ch, r in listed.items()})
         with self.lock:
-            due = {ch: by for ch, (by, stay) in self.subagents.items()
-                   if not stay and ch in listed and listed[ch].agent.status != RunPhase.STOPPED}   # (closed, or never run)
-        by_group: Dict[str, List[str]] = {}
-        for ch in due:
-            by_group.setdefault(group_of[ch], []).append(ch)
-        t = time.time() if now is None else now
+            due = {ch: by for ch, (by, stay) in self.subagents.items() if not stay}
         closed: List[str] = []
+        touched_of: Dict[str, Optional[Set[str]]] = {}
+        for look in self.subagent_looks(due, now, started):
+            if not look["answered"]:
+                continue
+            g = look["group"]
+            if g not in touched_of:
+                try:                             # what the user touched stays (the application's marks)
+                    touched_of[g] = set(self.application.touched(g) or ())
+                except Exception:  # noqa: BLE001 - not answered: none of the group closed now, asked again next time
+                    touched_of[g] = None
+            touched = touched_of[g]
+            r = listed[look["id"]]
+            if touched is None or look["id"] in touched or (r.agent.started_as or look["id"]) in touched:
+                continue
+            try:
+                self.started.stop(look["id"])
+            except Exception:  # noqa: BLE001 - said in its log; looked at again next time
+                continue
+            with self.lock:
+                self.closing.pop(look["id"], None)
+            closed.append(look["id"])
+        return closed
+
+    def subagent_looks(self, due: Dict[str, str], now: Optional[float] = None,
+                       started: Optional[List[Listed]] = None) -> List[Dict[str, Any]]:
+        """What a look at each subagent of `due` ({its id: its starter's}) finds now, nothing done (37.3a: what
+        `subagents_due` does of it, and what the galaxia app asks of the subagents it keeps -- AgentAPI's
+        `subagents_look`): {id, group, answered} -- answered: it has answered a turn its starter opened and is done
+        (`_answered`); one closed, or never run, or not started here, none (not listed). Whether the user touched it
+        is the application's to say (its marks): not looked at here."""
+        started = self.started.list() if started is None else started
+        listed = {r.agent.id: r for r in started}
+        now_in = self.organization.now()
+        live = {ch: by for ch, by in due.items()
+                if ch in listed and listed[ch].agent.status != RunPhase.STOPPED}   # (closed, or never run)
+        by_group: Dict[str, List[str]] = {}
+        for ch in live:
+            by_group.setdefault(now_in.get(ch) or listed[ch].agent.group, []).append(ch)
+        t = time.time() if now is None else now
+        out: List[Dict[str, Any]] = []
         for g, channels in by_group.items():
             try:
                 found = self.reacher.records.of(g, set(channels), started)
             except Exception:  # noqa: BLE001 - looked at again next time
                 continue
-            ready = [a for a in found if a.id in due and self._answered(g, a, listed[a.id], due[a.id], t)]
-            if not ready:
-                continue
-            try:                                 # what the user touched stays (the application's marks)
-                touched = set(self.application.touched(g) or ())
-            except Exception:  # noqa: BLE001 - not answered: none closed now, asked again next time
-                continue
-            for a in ready:
-                if a.id in touched or (listed[a.id].agent.started_as or a.id) in touched:
-                    continue
-                try:
-                    self.started.stop(a.id)
-                except Exception:  # noqa: BLE001 - said in its log; looked at again next time
-                    continue
-                with self.lock:
-                    self.closing.pop(a.id, None)
-                closed.append(a.id)
-        return closed
+            for a in found:
+                if a.id in live:
+                    out.append({"id": a.id, "group": g,
+                                "answered": self._answered(g, a, listed[a.id], live[a.id], t)})
+        return out
 
     def _read_starts(self, groups: Iterable[GroupId]) -> None:
         """Who started each agent of `groups`, as their `started_by` records say (Records' `starts`), read once a

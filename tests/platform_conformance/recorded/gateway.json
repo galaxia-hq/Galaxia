@@ -303,7 +303,7 @@
        },
        {
         "name": "actors_wait",
-        "description": "Wait until each actor named is done, then get each one's status and its whole final reply. `refs`: their ids -- start several subagents, then wait on them all at once. `seconds`: the longest to wait (600 by default); one not done by then is said as it is, and you may wait again. Use it when you need their answers before you go on; to go on meanwhile, use actors_when.",
+        "description": "Wait until each actor named is done, then get each one's status and its whole final reply. `refs`: their ids -- start several subagents, then wait on them all at once. `seconds`: the longest to wait (600 by default); one not done by then is said as it is, and you may wait again. Use it when you need their answers before you go on; to go on meanwhile, use actors_when. If Galaxia restarts while it waits, it answers where each one is and says to call it again; an error about Galaxia's connection or socket means the same: call it again.",
         "inputSchema": {
          "type": "object",
          "properties": {
@@ -887,7 +887,7 @@
        },
        {
         "name": "actors_wait",
-        "description": "Wait until each actor named is done, then get each one's status and its whole final reply. `refs`: their ids -- start several subagents, then wait on them all at once. `seconds`: the longest to wait (600 by default); one not done by then is said as it is, and you may wait again. Use it when you need their answers before you go on; to go on meanwhile, use actors_when.",
+        "description": "Wait until each actor named is done, then get each one's status and its whole final reply. `refs`: their ids -- start several subagents, then wait on them all at once. `seconds`: the longest to wait (600 by default); one not done by then is said as it is, and you may wait again. Use it when you need their answers before you go on; to go on meanwhile, use actors_when. If Galaxia restarts while it waits, it answers where each one is and says to call it again; an error about Galaxia's connection or socket means the same: call it again.",
         "inputSchema": {
          "type": "object",
          "properties": {
@@ -1523,7 +1523,7 @@
        },
        {
         "name": "actors_wait",
-        "description": "Wait until each actor named is done, then get each one's status and its whole final reply. `refs`: their ids -- start several subagents, then wait on them all at once. `seconds`: the longest to wait (600 by default); one not done by then is said as it is, and you may wait again. Use it when you need their answers before you go on; to go on meanwhile, use actors_when.",
+        "description": "Wait until each actor named is done, then get each one's status and its whole final reply. `refs`: their ids -- start several subagents, then wait on them all at once. `seconds`: the longest to wait (600 by default); one not done by then is said as it is, and you may wait again. Use it when you need their answers before you go on; to go on meanwhile, use actors_when. If Galaxia restarts while it waits, it answers where each one is and says to call it again; an error about Galaxia's connection or socket means the same: call it again.",
         "inputSchema": {
          "type": "object",
          "properties": {
@@ -2072,7 +2072,7 @@
        },
        {
         "name": "actors_wait",
-        "description": "Wait until each actor named is done, then get each one's status and its whole final reply. `refs`: their ids -- start several subagents, then wait on them all at once. `seconds`: the longest to wait (600 by default); one not done by then is said as it is, and you may wait again. Use it when you need their answers before you go on; to go on meanwhile, use actors_when.",
+        "description": "Wait until each actor named is done, then get each one's status and its whole final reply. `refs`: their ids -- start several subagents, then wait on them all at once. `seconds`: the longest to wait (600 by default); one not done by then is said as it is, and you may wait again. Use it when you need their answers before you go on; to go on meanwhile, use actors_when. If Galaxia restarts while it waits, it answers where each one is and says to call it again; an error about Galaxia's connection or socket means the same: call it again.",
         "inputSchema": {
          "type": "object",
          "properties": {
@@ -4835,7 +4835,7 @@
        },
        {
         "name": "actors_wait",
-        "description": "Wait until each actor named is done, then get each one's status and its whole final reply. `refs`: their ids -- start several subagents, then wait on them all at once. `seconds`: the longest to wait (600 by default); one not done by then is said as it is, and you may wait again. Use it when you need their answers before you go on; to go on meanwhile, use actors_when.",
+        "description": "Wait until each actor named is done, then get each one's status and its whole final reply. `refs`: their ids -- start several subagents, then wait on them all at once. `seconds`: the longest to wait (600 by default); one not done by then is said as it is, and you may wait again. Use it when you need their answers before you go on; to go on meanwhile, use actors_when. If Galaxia restarts while it waits, it answers where each one is and says to call it again; an error about Galaxia's connection or socket means the same: call it again.",
         "inputSchema": {
          "type": "object",
          "properties": {

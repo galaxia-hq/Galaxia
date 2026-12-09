@@ -240,6 +240,10 @@
           "description": "(1.13) What the platform answers a call of a tool with no response (`respond` false)",
           "type": "string",
           "default": "Done."
+        },
+        "waits": {
+          "description": "(1.15) a tool that waits (an app that comes with Galaxia's alone): the name of its number argument saying how many seconds it may wait -- the platform bounds one call at 600 s (another call waits on), gives it that long, and, as it stops, answers it cut short rather than cutting it off",
+          "type": "string"
         }
       }
     },

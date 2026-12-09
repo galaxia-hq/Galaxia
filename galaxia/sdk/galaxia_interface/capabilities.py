@@ -113,6 +113,8 @@ def _first_party_only(manifest: Any) -> str:
         asked.append('access "all" (every agent)')
     if getattr(manifest, "exact_tool_names", False):
         asked.append("tools named as written (exact_tool_names)")
+    if _waits(manifest):
+        asked.append("tools that wait (a tool's waits)")
     return f"{manifest.label} asks for {', '.join(asked)}, which only an app that comes with Galaxia may have"
 
 
@@ -123,7 +125,12 @@ def _for_every_agent(manifest: Any) -> bool:
 
 def _asks_first_party(manifest: Any) -> bool:
     return (any(_has(manifest, c) for c in FIRST_PARTY_ONLY) or _system_slot(manifest) is not None
-            or _for_every_agent(manifest) or bool(getattr(manifest, "exact_tool_names", False)))
+            or _for_every_agent(manifest) or bool(getattr(manifest, "exact_tool_names", False)) or _waits(manifest))
+
+
+def _waits(manifest: Any) -> bool:
+    """(1.15) Whether a tool of the app waits (its `waits`), which only an app that comes with Galaxia's may."""
+    return any(getattr(t, "waits", None) is not None for t in getattr(manifest, "tools", ()) or ())
 
 
 def _system_refusal(manifest: Any, call: str, system: "definition.Call", first_party: bool) -> str:

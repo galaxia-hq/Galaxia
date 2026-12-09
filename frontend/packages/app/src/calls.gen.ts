@@ -9,8 +9,8 @@ import type { GalaxiaStream } from "@galaxia/protocol";
 
 export type JSONObject = Record<string, unknown>;
 
-/** Protocol 1.14: within a major version only additions. */
-export const PROTOCOL = "1.14";
+/** Protocol 1.15: within a major version only additions. */
+export const PROTOCOL = "1.15";
 /** The media type of a stream of frames (a request answered with Response.stream). */
 export const FRAMES = "application/vnd.galaxia.frames";
 /** The calls of the unbound object: the app's own, not one instance's. */
@@ -271,6 +271,8 @@ export interface SystemAccess {
 export interface SystemActors {
   /** (1.14) one of `galaxia actors`' list operations for the agent of `call` -- folders, folder, move, save, unsave, alone, with its arguments as the command gives them (ref, folder, unfiled, do, name, to, group, refs) -- what it may file, reach and name decided as for that agent -> its answer (capability `coordinate`) */
   listOp(call: string, op: string, options?: { args?: JSONObject }): Promise<JSONObject>;
+  /** (1.15) the agent call actors_<op> -- send, new, close, wait, list, show, who, coordinators or apps, no other -- made as the agent whose tool call `call` names, while it is answered, with `args` as the tool takes them -> its result {content, isError} as the tool answers it; a new subagent not started to stay (`new`, subagent, not stay), or a follow-up its starter sends one closed once it answered (`send`), with its CLOSE_ANSWERED grant: `grant`, `subagent` (capability `coordinate`) */
+  callAs(call: string, op: string, options?: { args?: JSONObject }): Promise<JSONObject>;
 }
 
 /** The system tier's calls (`system.at(here)`), Galaxia's own apps' alone: `agents.*`. */
@@ -560,6 +562,18 @@ export interface SystemContributions {
   watch(each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
 }
 
+/** The system tier's calls (`system.at(here)`), Galaxia's own apps' alone: `grants.*`. */
+export interface SystemGrants {
+  /** (1.15) a grant to tell the agent of `call` once `ref` -- as that agent reaches it -- is done (actors_when) -> {grant, target}: the grant's token, the platform's record keeping only its hash; refused for the agent itself, and for one it does not reach (capability `coordinate`) */
+  mint(call: string, ref: string): Promise<JSONObject>;
+  /** (1.15) a grant of the agent of `call` withdrawn (actors_unwatch) -> {revoked}; refused for another agent's (capability `coordinate`) */
+  revoke(call: string, grant: string): Promise<JSONObject>;
+  /** (1.15, step 37.3b) the watches the agent layer kept waiting, each word for word with a grant minted here from its own watcher and target (the one other place that mints), once per watch -- again only until `grants.handed` says the app keeps it -> {watches, next}: `next` the number after the highest any had (capability `coordinate`) */
+  handover(): Promise<JSONObject>;
+  /** (1.15, step 37.3b) the handed-over watches `ids` kept by the app: minted no more, no longer looked at by the agent layer -> {handed} (capability `coordinate`) */
+  handed(ids: unknown[]): Promise<JSONObject>;
+}
+
 /** The system tier's calls (`system.at(here)`), Galaxia's own apps' alone: `history.*`. */
 export interface SystemHistory {
   /** ag asked to build the agent's history now: what its group's policy says came of it (capability `chat`) */
@@ -654,6 +668,14 @@ export interface SystemNotify {
   settle(group: string, id: string, which: string): Promise<void>;
 }
 
+/** The system tier's calls (`system.at(here)`), Galaxia's own apps' alone: `subagents.*`. */
+export interface SystemSubagents {
+  /** (1.15) each subagent the app keeps ({id, by, grant}) looked at by the agent layer: whether it has answered its starter's turn and is done -> {looked, refused}: one the user touched refused, its grant revoked (capability `coordinate`) */
+  look(subagents: unknown[]): Promise<JSONObject>;
+  /** (1.15) the subagent closed, if the agent layer finds it answered and the user has not touched it -- its grant used -> {closed} (capability `coordinate`) */
+  close(id: string, by: string, grant: string): Promise<JSONObject>;
+}
+
 /** The system tier's calls (`system.at(here)`), Galaxia's own apps' alone: `tools.*`. */
 export interface SystemTools {
   /** (1.14) the tool `tool` called as the agent of `call` would call it itself -- routed and checked as its own (the instance it may use; `args`' instance) -> the tool's result {content, isError}; a tool of the calling app's own refused (capability `coordinate`) */
@@ -699,6 +721,14 @@ export interface SystemUpdate {
   progress(): Promise<JSONObject>;
 }
 
+/** The system tier's calls (`system.at(here)`), Galaxia's own apps' alone: `watches.*`. */
+export interface SystemWatches {
+  /** (1.15) each watch the app keeps ({id, group, watcher, target, note, created, seen_running, outcome, grant}) looked at by the agent layer: its group and whether its target was seen at work as they are now, and whether it is due (`tell`, or `moved`, `told_in`) -> {looked, refused}: one whose grant is refused not looked at, said why (capability `coordinate`) */
+  look(watches: unknown[]): Promise<JSONObject>;
+  /** (1.15) the watch told, if the agent layer's look finds it due now -- its grant claimed, used once told (or once it cannot be told at all, as the agent layer's own watches), given back where its watcher's box cannot take it now (`busy`: told at a later look) -> {told, due, busy?, failed?, look} (capability `coordinate`) */
+  tell(watch: JSONObject): Promise<JSONObject>;
+}
+
 /** The system tier's calls (`system.at(here)`), Galaxia's own apps' alone, part by part. */
 export interface SystemCalls {
   readonly access: SystemAccess;
@@ -708,11 +738,14 @@ export interface SystemCalls {
   readonly commands: SystemCommands;
   readonly config: SystemConfig;
   readonly contributions: SystemContributions;
+  readonly grants: SystemGrants;
   readonly history: SystemHistory;
   readonly home: SystemHome;
   readonly machines: SystemMachines;
   readonly notify: SystemNotify;
+  readonly subagents: SystemSubagents;
   readonly tools: SystemTools;
   readonly tree: SystemTree;
   readonly update: SystemUpdate;
+  readonly watches: SystemWatches;
 }

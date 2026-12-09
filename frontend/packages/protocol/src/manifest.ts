@@ -202,6 +202,8 @@ export interface Tool {
   readonly handled_by: string;
   readonly respond: boolean;
   readonly reply: string;
+  /** (1.15) its number argument saying how many seconds it may wait (an app that comes with Galaxia's alone) */
+  readonly waits?: string;
 }
 
 /** The tool as an MCP server lists it (`tools/list`): its schema with the host's `instance` argument added, its
@@ -618,6 +620,7 @@ export function toDict(m: Manifest): Record<string, unknown> {
       handled_by: t.handled_by,
       respond: t.respond,
       reply: t.reply,
+      ...(t.waits !== undefined ? { waits: t.waits } : {}),
     })),
     events: m.events.map((e) => ({
       name: e.name,
