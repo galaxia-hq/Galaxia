@@ -9,10 +9,11 @@
 // relationships/ asks of it as the instance opens, closes, sleeps, moves and is attached (interfaces/apps.ts's Host).
 //
 // The apps found are the installer's finding (InstalledApps): an app already running from the same folder, whose
-// manifest is the same, is kept as it is; one no longer found (uninstalled) or changed (updated) has its backend
-// stopped (`find`). A backend is a process of its own (`[backend] command`: process.ts) -- the supervisor's, the
-// platform starting none itself -- started the first time it is needed; a backend in the platform's process
-// (`[backend] python`) is no longer served (choice 10): it fails, with why.
+// manifest and installed code are the same, is kept as it is; one no longer found (uninstalled) or changed (updated)
+// has its backend stopped (`find`) -- one a platform before this one left running too (hosted.ts's `stopsOf`). A
+// backend is a process of its own (`[backend] command`: process.ts) -- the supervisor's, the platform starting none
+// itself -- started the first time it is needed; a backend in the platform's process (`[backend] python`) is no longer
+// served (choice 10): it fails, with why.
 //
 // What it keeps, as events of the group an instance is in (HOST_RECORDS; records no policy groups) -- written behind,
 // in order (writes.ts) -- and an app's backend told of its agents attached and detached behind too, in order
@@ -55,7 +56,7 @@ import { DesktopLinks } from "./backends/native_pages.ts";
 import { made, settled } from "./notices.ts";
 import { Messenger, OwnAgentsTable } from "./own_agents.ts";
 import { NoteFollows } from "./note_follow.ts";
-import { backendOf, closedElsewhere, Hosted, type Starts } from "./hosted.ts";
+import { backendOf, closedElsewhere, Hosted, stopsOf, type Starts } from "./hosted.ts";
 import { LOCAL, type MachinesOffered } from "../interfaces/machines.ts";
 import { servedAs, servedFile, servedThere } from "./backends/served_files.ts";
 import { Settings } from "./settings.ts";
@@ -188,14 +189,11 @@ export class Apps implements Host {
 
   /** The apps found, read again (module doc) -> the names {added, gone, changed}. */
   find(): { added: string[]; gone: string[]; changed: string[] } {
-    const { apps: manifests, broken } = this.o.installed.found();
+    const { apps: manifests, broken, codes } = this.o.installed.found();
+    const code = (n: string) => codes?.get(n) ?? null;
     const was = new Map(this.hostedApps);
-    const same = new Set(
-      [...manifests]
-        .filter(([n, m]) => was.has(n) && JSON.stringify(was.get(n)!.manifest) === JSON.stringify(m))
-        .map(([n]) => n),
-    );
-    const stopped = [...was].filter(([n]) => !same.has(n)).map(([, h]) => h);
+    const same = new Set([...manifests].filter(([n, m]) => was.get(n)?.same(m, code(n))).map(([n]) => n));
+    const stopped = [...was].filter(([n]) => !same.has(n));
     const sorted = (xs: string[]) => xs.sort();
     const gone = sorted([...was.keys()].filter((n) => !manifests.has(n)));
     const changed = sorted([...was.keys()].filter((n) => manifests.has(n) && !same.has(n)));
@@ -203,10 +201,10 @@ export class Apps implements Host {
     const brokenMoved = broken.size !== this.broken.size || [...broken.keys()].some((k) => !this.broken.has(k));
     const moved = !!(added.length || gone.length || changed.length) || brokenMoved;
     this.hostedApps.clear();
-    for (const [n, m] of manifests) this.hostedApps.set(n, same.has(n) ? was.get(n)! : new Hosted(m));
+    for (const [n, m] of manifests) this.hostedApps.set(n, same.has(n) ? was.get(n)! : new Hosted(m, code(n)));
     this.broken = new Map(broken);
     if (moved) this.version += 1;
-    const stops = stopped.flatMap((h) => h.backends()).map((b) => b.stop().catch(() => {}));
+    const stops = stopped.flatMap(([n, h]) => stopsOf(h, !manifests.has(n), code(n), this.o.supervisor ?? null));
     this.desktop.changed([...gone, ...changed], stops); // (the desktop app's link handed to their new backends)
     if (moved) {
       this.contributions.wake(); // (what they add read again by its watchers)

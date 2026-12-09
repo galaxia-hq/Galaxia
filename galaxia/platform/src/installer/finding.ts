@@ -15,7 +15,8 @@
 //
 // Found once, then again (`refind`) as the Python server's app host's `find` found them: after an install, an update,
 // an uninstall, a first run's app, and at each read of the catalog -- what changed since said (the names added, gone,
-// changed: an app whose manifest is no longer the same), and, where anything did (an app, or a folder that can't load),
+// changed: an app whose manifest is no longer the same, or whose installed code -- installing.ts's `installedCode`, each
+// app's in `codes` -- is another), and, where anything did (an app, or a folder that can't load),
 // the version one more and those that follow the apps told (apps/: a backend stopped; connections/http/: a port
 // listened on).
 import fs from "node:fs";
@@ -24,6 +25,7 @@ import { isDeepStrictEqual } from "node:util";
 import { MANIFEST_FILE as FILE, tooNew, toolName, type Manifest } from "@galaxia/protocol";
 import { firstParty, loadManifest } from "@galaxia/protocol/node";
 import type { Found, FoundChanges, InstalledApps } from "../interfaces/installer.ts";
+import { installedCode } from "./installing.ts";
 
 export const PATH_ENV = "GALAXIA_APPS_PATH";
 
@@ -148,7 +150,8 @@ export class Finding implements InstalledApps {
   refind(): FoundChanges {
     const was = this.found();
     const now = this.find();
-    const same = (n: string) => was.apps.has(n) && isDeepStrictEqual(was.apps.get(n), now.apps.get(n));
+    const same = (n: string) =>
+      was.apps.has(n) && isDeepStrictEqual(was.apps.get(n), now.apps.get(n)) && was.codes?.get(n) === now.codes?.get(n);
     const gone = [...was.apps.keys()].filter((n) => !now.apps.has(n)).sort();
     const changed = [...was.apps.keys()].filter((n) => now.apps.has(n) && !same(n)).sort();
     const added = [...now.apps.keys()].filter((n) => !was.apps.has(n)).sort();
@@ -225,7 +228,12 @@ export class Finding implements InstalledApps {
       broken.set((apps.get(name) as Manifest).folder as string, why);
       apps.delete(name);
     }
-    return { apps, broken };
+    const codes = new Map<string, string>();
+    for (const [name, m] of apps) {
+      const code = installedCode(m.folder as string);
+      if (code !== null) codes.set(name, code);
+    }
+    return { apps, broken, codes };
   }
 
   /** The names of the apps Galaxia ships, sorted. */

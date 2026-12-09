@@ -11,6 +11,9 @@ export interface Found {
   apps: Map<string, Manifest>;
   /** each folder holding an app.toml that can't be run here: why */
   broken: Map<string, string>;
+  /** each app's installed code, by its name, where the installer recorded one (installing.ts's `installedCode`: its
+   * commit, or its files' hash): one found with another is changed, as one whose manifest is */
+  codes?: Map<string, string>;
 }
 
 /** What changed since the apps were last found: the names added, gone and changed (each sorted). */

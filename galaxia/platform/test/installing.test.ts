@@ -18,7 +18,15 @@ import { cost, changes, saidSchedule } from "../src/installer/catalog.ts";
 import { makeEnvironment, needsOne, ownPython } from "../src/installer/environment.ts";
 import { Finding } from "../src/installer/finding.ts";
 import { FirstRun, sortedJson } from "../src/installer/first_run.ts";
-import { gitFailed, gitUrl, InstallError, Installing, SOURCE } from "../src/installer/installing.ts";
+import {
+  filesCode,
+  gitFailed,
+  gitUrl,
+  InstallError,
+  installedCode,
+  Installing,
+  SOURCE,
+} from "../src/installer/installing.ts";
 import { Requests } from "../src/installer/requests.ts";
 import { AppError } from "../src/interfaces/dispatch.ts";
 import { built, rootFrom } from "../src/shared/build_paths.ts";
@@ -98,7 +106,8 @@ describe("the installer's writing", () => {
     fs.symlinkSync("deep/kept.txt", path.join(src, "link"));
     const st = await installing.stage(src);
     assert.match(st.id, /^[0-9a-f]{32}$/);
-    assert.deepEqual(st.source, { kind: "folder", source: src, commit: "" });
+    assert.deepEqual(st.source, { kind: "folder", source: src, commit: "", code: filesCode(st.folder) });
+    assert.match(String(st.source.code), /^sha256:[0-9a-f]{32}$/); // (its files' hash: its code, with no commit)
     assert.deepEqual(fs.readdirSync(st.folder).sort(), [SOURCE, "app.toml", "deep", "link"]);
     assert.deepEqual(fs.readdirSync(path.join(st.folder, "deep")), ["kept.txt"]); // (data/ at every depth: not)
     assert.equal(fs.readlinkSync(path.join(st.folder, "link")), "deep/kept.txt"); // (a link as a link)
@@ -107,6 +116,8 @@ describe("the installer's writing", () => {
     assert.equal(m.folder, path.join(home, "apps", "pad"));
     assert.equal(finding.origin(m.folder as string), "home");
     assert.equal(installing.source(m.folder as string).kind, "folder");
+    assert.equal(installedCode(m.folder as string), st.source.code);
+    assert.equal(installedCode(path.join(tmp, "src")), null); // (none the installer installed)
     assert.deepEqual(finding.refind(), { added: ["pad"], gone: [], changed: [] });
     assert.equal(finding.version(), 1);
     fs.writeFileSync(path.join(installing.dataFolder("pad"), "notes.txt"), "mine");
@@ -124,6 +135,16 @@ describe("the installer's writing", () => {
       can_added: [],
       own_process: false,
     });
+    // updated with nothing new: the same code, not changed (its backend kept); its code alone changed: changed
+    const code = installedCode(path.join(home, "apps", "pad"));
+    assert.notEqual(code, st.source.code);
+    await installing.install((await installing.stage(src)).id, true);
+    assert.equal(installedCode(path.join(home, "apps", "pad")), code);
+    assert.deepEqual(finding.refind(), { added: [], gone: [], changed: [] });
+    fs.writeFileSync(path.join(src, "deep", "kept.txt"), "k2");
+    await installing.install((await installing.stage(src)).id, true);
+    assert.notEqual(installedCode(path.join(home, "apps", "pad")), code);
+    assert.deepEqual(finding.refind(), { added: [], gone: [], changed: ["pad"] });
     await assert.rejects(installing.install(again.id), { message: /no such staged app \(it was installed/ });
     // uninstalled: its folder but data/; then all of it
     assert.equal(installing.uninstall("pad", path.join(home, "apps", "pad"), "home"), "home");
@@ -183,7 +204,7 @@ describe("the installer's writing", () => {
     const url = repository(src);
     const head = git(src, "rev-parse", "HEAD");
     const st = await installing.stage(url);
-    assert.deepEqual(st.source, { kind: "git", source: url, commit: head });
+    assert.deepEqual(st.source, { kind: "git", source: url, commit: head, code: head }); // (its code: its commit)
     assert.equal(fs.existsSync(path.join(st.folder, ".git")), false);
     assert.equal(await installing.latest(url), head);
     fs.appendFileSync(path.join(src, "app.toml"), 'description = "newer"\n');

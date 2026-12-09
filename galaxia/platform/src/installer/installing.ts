@@ -16,7 +16,10 @@
 //                             removed but its data/ (`data`: that too); one of GALAXIA_APPS_PATH's or Galaxia's own:
 //                             InstallError, saying where
 //   dataPath(name)            an app's data folder, <home>/apps/<name>/data (`dataFolder`: made)
-//   source(folder)            where an installed app came from: {kind: "git"|"folder", source, commit, at}
+//   source(folder)            where an installed app came from: {kind: "git"|"folder", source, commit, code, at}
+//   installedCode(folder)     the code installed there (SOURCE's `code`: its commit, or -- one from a folder -- its
+//                             files' hash, filesCode), or null: an app's backend restarted only when this changes
+//                             (apps/hosted.ts), so installing the same code again keeps it running
 //   latest(url)               a git source's newest commit (its HEAD), or null
 //   index()                   Galaxia's index of apps to install (index.toml, shipped with the package;
 //                             GALAXIA_APPS_INDEX names another, "" none): [{name, label, description, source, default,
@@ -26,7 +29,7 @@
 // one asking a system capability, which only an app that comes with Galaxia may (`chat`), saying so. git runs as a job
 // of the home's supervisor (`jobs`, handed in: connections/services/jobs.ts -- never a password prompt nobody sees),
 // as the SDK's command does (environment.ts); a platform under no supervisor stages nothing from git, saying so.
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -161,6 +164,39 @@ export function copyTree(from: string, to: string): void {
   });
 }
 
+/** The code of the app copied into `folder` (its files, but SOURCE and what NOT_COPIED names: a link as its target), as
+ * one hash: what SOURCE's `code` says for an app installed from a folder. */
+export function filesCode(folder: string): string {
+  const hash = createHash("sha256");
+  const walk = (dir: string, rel: string) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      if (NOT_COPIED.includes(entry.name) || (!rel && entry.name === SOURCE)) continue;
+      const p = path.join(dir, entry.name);
+      const r = rel ? `${rel}/${entry.name}` : entry.name;
+      if (entry.isSymbolicLink()) hash.update(`l ${r}\0${fs.readlinkSync(p)}\0`);
+      else if (entry.isDirectory()) walk(p, r);
+      else if (entry.isFile()) hash.update(`f ${r}\0`).update(createHash("sha256").update(fs.readFileSync(p)).digest());
+    }
+  };
+  walk(folder, "");
+  return `sha256:${hash.digest("hex").slice(0, 32)}`;
+}
+
+/** The code installed in `folder` (module doc): SOURCE's `code` -- or, an app installed from git before it was kept,
+ * its `commit`; null: none known (an app the installer didn't install, or one from a folder before). */
+export function installedCode(folder: string): string | null {
+  let got: unknown;
+  try {
+    got = JSON.parse(fs.readFileSync(path.join(folder, SOURCE), "utf8"));
+  } catch {
+    return null;
+  }
+  if (!got || typeof got !== "object") return null;
+  const { code, commit } = got as Record<string, unknown>;
+  if (typeof code === "string" && code) return code;
+  return typeof commit === "string" && commit ? commit : null;
+}
+
 /** shutil.move: `src` renamed to `dst` -- into it, where `dst` is a folder (one there of that name: an Error). */
 function move(src: string, dst: string): void {
   let to = dst;
@@ -234,13 +270,13 @@ export class Installing {
         if (got.code !== 0) throw new InstallError(gitFailed(url, got.stderr));
         const commit = (await this.git(["-C", dest, "rev-parse", "HEAD"], 10)).stdout.trim();
         removeTree(path.join(dest, ".git"));
-        where = { kind: "git", source: url, commit };
+        where = { kind: "git", source: url, commit, code: commit };
       } else {
         const from = realpath(path.resolve(expanduser(source.trim())));
         if (!isDir(from)) throw new InstallError(`${source} isn't a folder or a git URL`);
         if (!isFile(path.join(from, FILE))) throw new InstallError(`${source}: no ${FILE} in it, so it isn't an app`);
         copyTree(from, dest);
-        where = { kind: "folder", source: from, commit: "" };
+        where = { kind: "folder", source: from, commit: "", code: filesCode(dest) };
       }
       try {
         m = loadManifest(dest);

@@ -14,6 +14,13 @@
 // first REATTACHED (connection.ts's `reattach`: Galaxia's hello with `reattach`, the app's hello again; its state and
 // what it runs kept), or restarted where its library takes none.
 //
+// And the code it runs, where its app's installer recorded one (`INSTALLED`: installing.ts's `installedCode`, its
+// commit or its files' hash): labelled as it is started, and again as its gate opens (what it reads then is what it
+// runs). One that has said its hello and runs code other than its app's now -- its app updated since, a platform
+// before this one not told or gone -- is started again, as one made otherwise is; one with no such label (started
+// before the label was) is attached to, as before, and labelled at its next start. Its app's code changed while it is
+// attached, the host stops it (apps.ts's `find`); a process left running by a platform before, by name (`stopLeft`).
+//
 //     SupervisedProcess   a BackendProcess (process.ts: connection, request, stop, detach, conn, up), the process
 //                         the supervisor's: its stream attached, the hellos said -- the gate opened and its hello read, for
 //                         a process that has said none; and one that has, another attachment's -- then served until
@@ -39,6 +46,31 @@ export const AGAIN = [0.2, 0.5, 1, 2, 5];
 export const SAID = "said_hello";
 export const TAKES = "reattach";
 export const MADE = "made";
+/** its label: the installed code it runs (module doc) */
+export const INSTALLED = "installed";
+
+/** The supervisor's name for app `app`'s backend's process. */
+export function processOf(app: string): string {
+  return `app-${app}`;
+}
+
+/** App `app`'s backend's process the supervisor `sup` runs, stopped (not restarted) and collected where it runs -- one a
+ * platform before this one left running, which this one holds none of (module doc). Anything else `sup` runs is
+ * untouched; none there, or the supervisor gone: nothing to do. */
+export async function stopLeft(sup: SupervisorCalls, app: string): Promise<void> {
+  const name = processOf(app);
+  try {
+    const p = (await sup.list()).find((x) => x.name === name && x.labels?.kind === "app" && x.labels?.app === app);
+    if (p === undefined) return;
+    if (p.state !== "exited") {
+      await sup.stop(name);
+      await sup.wait(name, STOP_WAIT * 2);
+    }
+    await sup.collect(name);
+  } catch {
+    // (none there, started again meanwhile, or the supervisor gone)
+  }
+}
 
 export class SupervisedProcess implements BackendProcess {
   readonly name: string;
@@ -46,6 +78,8 @@ export class SupervisedProcess implements BackendProcess {
   readonly command: string[];
   /** what is run: its command, a Python in it resolved (process.ts's commandOf, the home's); none given, the command */
   readonly run: string[];
+  /** the code its app has installed now (INSTALLED); null: none recorded */
+  readonly installed: () => string | null;
   readonly serve: Serve;
   readonly calls: string[];
   readonly log: Log;
@@ -83,6 +117,8 @@ export class SupervisedProcess implements BackendProcess {
     client?: boolean;
     /** where the supervisor keeps its stderr (another machine's: a file there); none, `log`'s file */
     logThere?: string;
+    /** the code its app has installed now (INSTALLED); none: none recorded */
+    installed?: () => string | null;
   }) {
     this.name = o.name;
     this.folder = o.folder;
@@ -95,7 +131,8 @@ export class SupervisedProcess implements BackendProcess {
     this.sup = o.supervisor;
     this.client = !!o.client;
     this.logThere = o.logThere ?? o.log.file;
-    this.process = `app-${o.name}`;
+    this.process = processOf(o.name);
+    this.installed = o.installed ?? (() => null);
   }
 
   get pid(): number | null {
@@ -112,6 +149,7 @@ export class SupervisedProcess implements BackendProcess {
 
   /** What it is started as: the gate, then what is run (`run`), in its folder, its stderr in its log. */
   spec(): Record<string, unknown> {
+    const code = this.installed();
     return {
       name: this.process,
       argv: [...GATE, ...this.run],
@@ -121,7 +159,7 @@ export class SupervisedProcess implements BackendProcess {
       framing: "messages",
       restart: "always",
       log: this.logThere,
-      labels: { kind: "app", app: this.name, [MADE]: this.made() },
+      labels: { kind: "app", app: this.name, [MADE]: this.made(), ...(code !== null ? { [INSTALLED]: code } : {}) },
       ...(this.client ? { client: true } : {}),
     };
   }
@@ -193,6 +231,14 @@ export class SupervisedProcess implements BackendProcess {
       await this.sup.restart(this.process, this.spec());
       return false;
     }
+    const ran = listed?.labels?.[INSTALLED];
+    const now = this.installed();
+    const said = listed?.state === "running" && Number(listed.labels?.[SAID]) === listed.pid; // (it runs its code)
+    if (said && typeof ran === "string" && now !== null && ran !== now) {
+      this.log.say(`runs its app's code of before (${ran}, now ${now}): started again (pid ${listed.pid})`);
+      await this.sup.restart(this.process, this.spec());
+      return false;
+    }
     if (listed === undefined || listed.state === "exited") {
       if (listed !== undefined) await this.sup.collect(this.process).catch(() => null);
       if (this.logThere === this.log.file) fs.mkdirSync(path.dirname(this.log.file), { recursive: true });
@@ -226,6 +272,7 @@ export class SupervisedProcess implements BackendProcess {
     const saidBefore = Number(listed.labels?.[SAID]) === pid;
     let theirs: Record<string, unknown> | null = null;
     let error: GalaxiaError | null = null;
+    let opened: string | null = null;
     if (saidBefore) {
       // another attachment of a process that has said its hello: a reattach where its library takes one, else
       // restarted (an app whose library predates protocol 1.6)
@@ -243,6 +290,7 @@ export class SupervisedProcess implements BackendProcess {
         sleep(START_WAIT * 1000),
       ]);
     } else {
+      opened = this.installed(); // (what it reads as its gate opens: what it runs)
       conn.send(OPEN); // (the gate opened: its hello comes after)
       await Promise.race([
         conn.exchange(mine, check).then(
@@ -264,7 +312,8 @@ export class SupervisedProcess implements BackendProcess {
       return false;
     }
     const p = theirs as Record<string, unknown>;
-    await this.sup.label(this.process, { [SAID]: pid, [TAKES]: p.reattach === true }).catch(() => undefined);
+    const runs = !saidBefore && opened !== null ? { [INSTALLED]: opened } : {};
+    await this.sup.label(this.process, { [SAID]: pid, [TAKES]: p.reattach === true, ...runs }).catch(() => undefined);
     this.why = "";
     this.log.say(
       `${saidBefore ? "attached again" : "connected"}: ${String(p.library || "") || "its library unnamed"}, protocol ` +
@@ -314,6 +363,8 @@ export function backendProcess(
     env: NodeJS.ProcessEnv;
     log: string;
     client: boolean;
+    /** the code its app has installed now (supervised.ts's INSTALLED) */
+    installed?: () => string | null;
   },
   supervisor: SupervisorCalls,
 ): BackendProcess {

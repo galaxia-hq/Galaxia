@@ -9748,6 +9748,18 @@ Follower, from its last row); a stream an app holds itself must, or it freezes a
 Chats (Chat's and the Monitor's backends) follow an open view's events and status again once their streams end
 (`keep.ts`'s FOLLOW_AGAIN), after the first live reattach (a web service started again) left both frozen.
 
+**An installed app's code.** The installer records the code it installs in the app's `.ag-installed.json` (`code`: its
+commit, or -- one from a folder -- its files' hash; installing.ts's `installedCode`), and a backend the platform starts
+is labelled with it (`installed`, beside `made`). An app found with another code, or another manifest, is changed
+(finding.ts's `refind`, apps.ts's `find`): its backend stopped -- the one this platform holds, or, where it holds none
+of the home's, the process `app-<name>` a platform before it left running (hosted.ts's `stopsOf`), as for an app
+uninstalled. A platform started again restarts a backend whose label names other code than its app's now, and
+attaches to one whose app is unchanged -- so the same code installed again (an Update with nothing new) restarts
+nothing. One with no label (started before it was kept) is attached to as before, and labelled at its next start.
+Galaxia's own apps are `galaxia update`'s (core/app_backends.py, by `run/app_backends.json`); an app on
+GALAXIA_APPS_PATH has no code recorded. (Dec 8: Mail and Calendar updated at 14:02 kept their backends of the night
+before, started by an earlier platform, until restarted by hand.)
+
 ##### 7. Apps on another machine
 
 - **A file is (machine, path)**, never a bare path: in `file_touched`, links (`ag://files/file/...?machine=`), the edit

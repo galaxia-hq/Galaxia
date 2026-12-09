@@ -6,6 +6,11 @@
 // there first where it is not yet, once (Starts' `place`: the installer's, an app the home installed, on a machine it
 // lists; two opens at once share one placing), as an agent's executor is (agents/starts.ts). (Step 28) An app that
 // connected is started by no one here: its backend is its connection (backends/dialed.ts), whichever it has now.
+//
+// Its installed code (`code`: the installer's, as it was found) is what its home backend is labelled with as it starts,
+// and what one found running is checked against (backends/supervised.ts's INSTALLED). Its app gone or found changed
+// (apps.ts's `find`), what it runs is stopped (`stopsOf`): each backend it holds, and -- where it holds none of the
+// home's, its app gone or its code another -- the process a platform before this one left running, by its name.
 import path from "node:path";
 import type { Manifest } from "@galaxia/protocol";
 import type { HostedApp, Instance } from "../interfaces/apps.ts";
@@ -17,11 +22,13 @@ import type { Serve } from "./backends/connection.ts";
 import { panelRefusal } from "../shared/panels_there.ts";
 import { machineBackend, placedThere } from "./backends/on_machine.ts";
 import { environment, type BackendProcess } from "./backends/process.ts";
-import { backendProcess } from "./backends/supervised.ts";
+import { backendProcess, stopLeft } from "./backends/supervised.ts";
 
 /** An app the host found: its manifest, and its backends once started. */
 export class Hosted implements HostedApp {
   readonly manifest: Manifest;
+  /** its installed code, as found (the installer's: its commit, or its files' hash); null: none recorded */
+  readonly code: string | null;
   app: Backend | null = null;
   starting: Promise<Backend> | null = null;
   failed: string | null = null;
@@ -30,14 +37,30 @@ export class Hosted implements HostedApp {
   /** (step 27.3) it being placed on a machine now, by machine: one placing that every open there waits on */
   readonly placing = new Map<string, Promise<unknown>>();
 
-  constructor(manifest: Manifest) {
+  constructor(manifest: Manifest, code: string | null = null) {
     this.manifest = manifest;
+    this.code = code;
+  }
+
+  /** whether it is the app found now: the same manifest, the same installed code */
+  same(manifest: Manifest, code: string | null): boolean {
+    return code === this.code && JSON.stringify(manifest) === JSON.stringify(this.manifest);
   }
 
   /** each backend of its running: the home's, and those on other machines */
   backends(): Backend[] {
     return [...(this.app ? [this.app] : []), ...this.on.values()];
   }
+}
+
+/** What app `h` runs, stopped -- its app gone (`gone`), or found changed, its installed code now `code` (module doc) --
+ * each stop, its failure its own. `sup`: the home's supervisor (none: no process left running to stop). */
+export function stopsOf(h: Hosted, gone: boolean, code: string | null, sup: SupervisorCalls | null): Promise<void>[] {
+  const out = h.backends().map((b) => b.stop().catch(() => {}));
+  if (h.starting)
+    out.push(h.starting.then((b) => b.stop()).catch(() => {})); // (stopped once it is up)
+  else if (!h.app && sup !== null && (gone || code !== h.code)) out.push(stopLeft(sup, h.manifest.name));
+  return out;
 }
 
 /** What starting an app's backend needs of the host. */
@@ -100,6 +123,7 @@ export function backendOf(h: Hosted, s: Starts, on: Pick<Instance, "machine"> | 
       env: environment(name, m.folder as string, s.sdk),
       log: path.join(s.appsFolder, name, "log"),
       client: !!m.capabilities.processes,
+      installed: () => h.code,
     },
     s.supervisor,
   );
