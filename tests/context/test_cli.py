@@ -194,8 +194,7 @@ class Harnesses(WithPlugins):
         self.assertIn("strict takes: user_message (channel!), agent_message, tick (channel!)", text)
 
     def test_a_gatherer_s_pollers_are_names_any_policy_takes(self):
-        """Since step 20 nothing is built of a poller (the file activity app's context source takes the file poller's
-        place): a gatherer's `pollers` say whether it has the default sources, and any policy runs with them."""
+        """Since step 20 nothing is built of a poller (an app's context source takes the file poller's place): a gatherer's `pollers` say whether it has the default sources, and any policy runs with them."""
         self.add_harness("echo")
         add_narrow(self.home)
         code, _, err = self.run_ag("--dry-run", "--group", "y", "--policy", "narrow", "echo")

@@ -29,8 +29,8 @@ and, from the harness's own record of the session as it grows (session_files.py)
 and, from a call's or an answer's pieces (harness_kit's `derived`; model_calls/hook.py's `derive`): what the harness asks
 the user (asked), an asking call's result (ask_settled), the background tasks its tools' results start and stop and
 their notices (task_started, task_ended, task_activity) -- and a task's output growing, as the hook sees its file
-(task_activity, session_files.py); and, before step 20, what each tool call did to files (file_touched: the file
-activity app's records since, apps/file_activity/).
+(task_activity, session_files.py); and, before step 20, what each tool call did to files (file_touched: an app's
+records since, and the executor's).
 
 Each is `{"type", "id", "payload", "properties"?}`, as the server's `insert` takes it, its own properties declared
 on its type the first time it is seen. An id says what makes it the same: a reply part by its answer and its place in
@@ -80,8 +80,8 @@ def reply_parts(answer_id: str, events: List[dict]) -> List[dict]:
 
 def reply_end(answer_id: str, stop: Optional[str], read_id: Optional[int] = None, began: Optional[float] = None,
               call: Optional[str] = None) -> dict:
-    """An answer whole: why it stopped, and when it began to come back (`began`: what the file activity app takes its
-    calls' changes on disk from); `call`, the turn's call it answers (its model_call's `call`)."""
+    """An answer whole: why it stopped, and when it began to come back (`began`: from when its calls may change
+    files on disk, for an app that finds those changes); `call`, the turn's call it answers (its model_call's `call`)."""
     return {"type": REPLY_END, "id": f"{answer_id}:end", "payload": _own(stop=stop, began=began, call=call),
             "properties": _own(answer_id=answer_id, read_id=read_id)}
 

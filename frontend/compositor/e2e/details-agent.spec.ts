@@ -58,7 +58,7 @@ test("Details starts with the agent: its harness, its executor moved from there,
     for (const g of home.gatherers as Group[]) for (const a of g.agents) if (a.channel === CLAUDE_CHANNEL) a.cwd = CWD;
     const instances = { ...((home.instances as Record<string, Instance>) || {}) };
     instances["x-demo"] = own();
-    instances["f-demo"] = { ...own(), id: "f-demo", app: "file_activity", folder: CWD };
+    instances["f-demo"] = { ...own(), id: "f-demo", app: "galaxia", folder: CWD };
     delete instances["f-demo"].agent;
     delete instances["f-demo"].machine;
     if (pad && instances[pad]) instances[pad] = { ...instances[pad], attached: [CLAUDE_CHANNEL] };
@@ -101,7 +101,7 @@ test("Details starts with the agent: its harness, its executor moved from there,
     `Its commands on This Galaxia · ${CWD}`,
     GATHERER, // (step 35: its group)
   ]);
-  await expect(section.locator(".own-apps .own-app .nm")).toHaveText([/^Notepad/, "File activity"]);
+  await expect(section.locator(".own-apps .own-app .nm")).toHaveText([/^Notepad/, "Galaxia"]);
   await expect(section.locator(".own-app.none .what")).toHaveText("no panel");
 
   // Change...: the picker under the row, its folder box given the keys

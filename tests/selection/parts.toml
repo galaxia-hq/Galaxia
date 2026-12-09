@@ -430,10 +430,6 @@ deps = ["core", "py.sdk"]
 paths = ["apps/galaxia/"]
 deps = ["py.sdk"]
 
-[parts."app.file_activity"]
-paths = ["apps/file_activity/"]
-deps = ["py.sdk", "utils.files"]
-
 [parts."app.groups"]
 paths = ["apps/groups/"]
 deps = ["app.groups.panel"]
@@ -856,13 +852,8 @@ why = "pyright strict over the agent layer, core, the utilities and the command"
 
 [[tag]]
 tests = ["py:test_layers", "ctx:test_layout", "py:test_agent_parts"]
-parts = ["@platform-all", "py.interface", "py.sdk", "agents.service", "cli", "core.supervisor", "app.file_activity"]
+parts = ["@platform-all", "py.interface", "py.sdk", "agents.service", "cli", "core.supervisor"]
 why = "the import rules between the layers and parts"
-
-[[tag]]
-tests = ["py:test_file_activity"]
-parts = ["app.file_activity"]
-why = "File activity's context source"
 
 [[tag]]
 tests = ["py:test_galaxia_agent_tools"]

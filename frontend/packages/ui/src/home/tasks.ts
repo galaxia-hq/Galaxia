@@ -107,7 +107,7 @@ export function taskWhat(ctx: Ctx, g: Group, id: number): string {
 
 /** An app the list, the rail and a tab's map show an instance of (DESIGN.md, step 25.3): one drawn in a panel of its
  * own -- not one in a place of the screen's own (its slot, a first party app's: there always), nor one with no
- * `[panel]` (the executor, file activity, any app with none: still its task's and its agent's, only not shown). */
+ * `[panel]` (the executor, any app with none: still its task's and its agent's, only not shown). */
 export const hasPanel = (app: AppManifest | null | undefined): boolean =>
   !!app && (app.slot || "panel") === "panel" && app.panel !== null;
 /** The one actor a task shows, where it shows nothing else -- its apps with no panel not shown (`hasPanel`: an agent

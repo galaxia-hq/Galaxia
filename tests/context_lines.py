@@ -413,6 +413,11 @@ class Requests:
         self.by_group.clear()
 
 
+#: What a test sets to have its own context source found and run (tests/context/notice_source.py), passed on to the
+#: service: where apps are found, and which of them are first party.
+SOURCES_FOUND = ("GALAXIA_APPS_PATH", "GALAXIA_FIRST_PARTY_APPS")
+
+
 class Service:
     """The context service of a test's home (module doc)."""
 
@@ -423,7 +428,7 @@ class Service:
 
     def _start(self, argv: list, log: str) -> subprocess.Popen:
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        env = {k: v for k, v in os.environ.items() if not k.startswith("GALAXIA_")}
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GALAXIA_") or k in SOURCES_FOUND}
         env.update(GALAXIA_HOME=self.home, PYTHONPATH=root)
         os.makedirs(os.path.join(self.home, "logs"), exist_ok=True)
         with open(os.path.join(self.home, "logs", log), "ab") as out:

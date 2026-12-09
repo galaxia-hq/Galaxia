@@ -1772,106 +1772,6 @@
        "failed": null
       },
       {
-       "name": "file_activity",
-       "label": "File activity",
-       "version": "<version>",
-       "description": "which files agents' calls read and changed, and notices of the files a conversation names changed on disk",
-       "instances": "one",
-       "access": "group",
-       "on_task": "no",
-       "exact_tool_names": false,
-       "instructions": "",
-       "agent": {
-        "offered": false,
-        "name": "{app} · {folder}"
-       },
-       "asked": {
-        "when": "<time>",
-        "pattern": "",
-        "otherwise": ""
-       },
-       "messages": [],
-       "mark": false,
-       "backend": {
-        "python": null,
-        "command": []
-       },
-       "panel": null,
-       "compact": false,
-       "popups": [],
-       "tools": [],
-       "events": [],
-       "pollers": [],
-       "context_source": {
-        "entry": "file_activity.source:FileActivity",
-        "outputs": [
-         "environment_update",
-         "file_touched"
-        ],
-        "before_call": true,
-        "texts": true,
-        "watches": [
-         "model_call",
-         "reply_part",
-         "reply_end",
-         "tool_call",
-         "tool_output",
-         "file_touched",
-         "exec_call"
-        ],
-        "default": "on"
-       },
-       "handles": [],
-       "links": [],
-       "replaces": [],
-       "folded": "",
-       "schedules": [],
-       "settings": [],
-       "slot": "panel",
-       "commands": [],
-       "menus": [],
-       "badges": [],
-       "status": [],
-       "capabilities": {
-        "native_view": false,
-        "reads": [
-         "model_call",
-         "reply_part",
-         "reply_end",
-         "tool_call",
-         "tool_output",
-         "file_touched",
-         "exec_call"
-        ],
-        "files": true,
-        "commands": false,
-        "message_agents": false,
-        "transcript": true,
-        "edit_guard": false,
-        "docs": false,
-        "actors": false,
-        "notify": false,
-        "message_actors": false,
-        "context": true,
-        "chat": false,
-        "home": false,
-        "organize": false,
-        "regroup": false,
-        "layout": false,
-        "config": false,
-        "manage_apps": false,
-        "notifications": false,
-        "coordinate": false,
-        "contributions": false
-       },
-       "origin": "http://127.0.0.1:<port:4>",
-       "folder": "<repo>/apps/file_activity",
-       "opens_with_agent": false,
-       "links_open": "window",
-       "first_party": true,
-       "failed": null
-      },
-      {
        "name": "galaxia",
        "label": "Galaxia",
        "version": "<version>",
@@ -2174,7 +2074,7 @@
         "coordinate": true,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:5>",
+       "origin": "http://127.0.0.1:<port:4>",
        "folder": "<repo>/apps/galaxia",
        "opens_with_agent": false,
        "links_open": "here",
@@ -2247,7 +2147,7 @@
         "coordinate": false,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:6>",
+       "origin": "http://127.0.0.1:<port:5>",
        "folder": "<repo>/apps/groups",
        "opens_with_agent": false,
        "links_open": "here",
@@ -2320,7 +2220,7 @@
         "coordinate": false,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:7>",
+       "origin": "http://127.0.0.1:<port:6>",
        "folder": "<repo>/apps/launcher",
        "opens_with_agent": false,
        "links_open": "here",
@@ -2396,7 +2296,7 @@
         "coordinate": false,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:8>",
+       "origin": "http://127.0.0.1:<port:7>",
        "folder": "<repo>/apps/monitor",
        "opens_with_agent": false,
        "links_open": "here",
@@ -2552,7 +2452,7 @@
         "coordinate": false,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:9>",
+       "origin": "http://127.0.0.1:<port:8>",
        "folder": "<apps>/notepad",
        "opens_with_agent": false,
        "links_open": "here",
@@ -2644,7 +2544,7 @@
         "coordinate": false,
         "contributions": true
        },
-       "origin": "http://127.0.0.1:<port:10>",
+       "origin": "http://127.0.0.1:<port:9>",
        "folder": "<repo>/apps/notifications",
        "opens_with_agent": false,
        "links_open": "here",
@@ -2770,7 +2670,7 @@
         "coordinate": false,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:11>",
+       "origin": "http://127.0.0.1:<port:10>",
        "folder": "<apps>/scribe",
        "opens_with_agent": true,
        "links_open": "here",
@@ -2878,7 +2778,7 @@
         "coordinate": false,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:12>",
+       "origin": "http://127.0.0.1:<port:11>",
        "folder": "<repo>/apps/settings",
        "opens_with_agent": false,
        "links_open": "window",
@@ -2994,7 +2894,7 @@
         "coordinate": false,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:13>",
+       "origin": "http://127.0.0.1:<port:12>",
        "folder": "<apps>/shelf",
        "opens_with_agent": false,
        "links_open": "window",
@@ -3071,7 +2971,7 @@
         "coordinate": false,
         "contributions": true
        },
-       "origin": "http://127.0.0.1:<port:14>",
+       "origin": "http://127.0.0.1:<port:13>",
        "folder": "<repo>/apps/sidebar",
        "opens_with_agent": false,
        "links_open": "here",
@@ -4636,106 +4536,6 @@
        "failed": null
       },
       {
-       "name": "file_activity",
-       "label": "File activity",
-       "version": "<version>",
-       "description": "which files agents' calls read and changed, and notices of the files a conversation names changed on disk",
-       "instances": "one",
-       "access": "group",
-       "on_task": "no",
-       "exact_tool_names": false,
-       "instructions": "",
-       "agent": {
-        "offered": false,
-        "name": "{app} · {folder}"
-       },
-       "asked": {
-        "when": "<time>",
-        "pattern": "",
-        "otherwise": ""
-       },
-       "messages": [],
-       "mark": false,
-       "backend": {
-        "python": null,
-        "command": []
-       },
-       "panel": null,
-       "compact": false,
-       "popups": [],
-       "tools": [],
-       "events": [],
-       "pollers": [],
-       "context_source": {
-        "entry": "file_activity.source:FileActivity",
-        "outputs": [
-         "environment_update",
-         "file_touched"
-        ],
-        "before_call": true,
-        "texts": true,
-        "watches": [
-         "model_call",
-         "reply_part",
-         "reply_end",
-         "tool_call",
-         "tool_output",
-         "file_touched",
-         "exec_call"
-        ],
-        "default": "on"
-       },
-       "handles": [],
-       "links": [],
-       "replaces": [],
-       "folded": "",
-       "schedules": [],
-       "settings": [],
-       "slot": "panel",
-       "commands": [],
-       "menus": [],
-       "badges": [],
-       "status": [],
-       "capabilities": {
-        "native_view": false,
-        "reads": [
-         "model_call",
-         "reply_part",
-         "reply_end",
-         "tool_call",
-         "tool_output",
-         "file_touched",
-         "exec_call"
-        ],
-        "files": true,
-        "commands": false,
-        "message_agents": false,
-        "transcript": true,
-        "edit_guard": false,
-        "docs": false,
-        "actors": false,
-        "notify": false,
-        "message_actors": false,
-        "context": true,
-        "chat": false,
-        "home": false,
-        "organize": false,
-        "regroup": false,
-        "layout": false,
-        "config": false,
-        "manage_apps": false,
-        "notifications": false,
-        "coordinate": false,
-        "contributions": false
-       },
-       "origin": "http://127.0.0.1:<port:4>",
-       "folder": "<repo>/apps/file_activity",
-       "opens_with_agent": false,
-       "links_open": "window",
-       "first_party": true,
-       "failed": null
-      },
-      {
        "name": "galaxia",
        "label": "Galaxia",
        "version": "<version>",
@@ -5038,7 +4838,7 @@
         "coordinate": true,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:5>",
+       "origin": "http://127.0.0.1:<port:4>",
        "folder": "<repo>/apps/galaxia",
        "opens_with_agent": false,
        "links_open": "here",
@@ -5111,7 +4911,7 @@
         "coordinate": false,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:6>",
+       "origin": "http://127.0.0.1:<port:5>",
        "folder": "<repo>/apps/groups",
        "opens_with_agent": false,
        "links_open": "here",
@@ -5184,7 +4984,7 @@
         "coordinate": false,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:7>",
+       "origin": "http://127.0.0.1:<port:6>",
        "folder": "<repo>/apps/launcher",
        "opens_with_agent": false,
        "links_open": "here",
@@ -5260,7 +5060,7 @@
         "coordinate": false,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:8>",
+       "origin": "http://127.0.0.1:<port:7>",
        "folder": "<repo>/apps/monitor",
        "opens_with_agent": false,
        "links_open": "here",
@@ -5416,7 +5216,7 @@
         "coordinate": false,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:9>",
+       "origin": "http://127.0.0.1:<port:8>",
        "folder": "<apps>/notepad",
        "opens_with_agent": false,
        "links_open": "here",
@@ -5508,7 +5308,7 @@
         "coordinate": false,
         "contributions": true
        },
-       "origin": "http://127.0.0.1:<port:10>",
+       "origin": "http://127.0.0.1:<port:9>",
        "folder": "<repo>/apps/notifications",
        "opens_with_agent": false,
        "links_open": "here",
@@ -5634,7 +5434,7 @@
         "coordinate": false,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:11>",
+       "origin": "http://127.0.0.1:<port:10>",
        "folder": "<apps>/scribe",
        "opens_with_agent": true,
        "links_open": "here",
@@ -5742,7 +5542,7 @@
         "coordinate": false,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:12>",
+       "origin": "http://127.0.0.1:<port:11>",
        "folder": "<repo>/apps/settings",
        "opens_with_agent": false,
        "links_open": "window",
@@ -5858,7 +5658,7 @@
         "coordinate": false,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:13>",
+       "origin": "http://127.0.0.1:<port:12>",
        "folder": "<apps>/shelf",
        "opens_with_agent": false,
        "links_open": "window",
@@ -5935,7 +5735,7 @@
         "coordinate": false,
         "contributions": true
        },
-       "origin": "http://127.0.0.1:<port:14>",
+       "origin": "http://127.0.0.1:<port:13>",
        "folder": "<repo>/apps/sidebar",
        "opens_with_agent": false,
        "links_open": "here",
@@ -9015,7 +8815,6 @@
      "beacon",
      "chat",
      "executor",
-     "file_activity",
      "galaxia",
      "groups",
      "launcher",
@@ -9669,7 +9468,6 @@
      "beacon",
      "chat",
      "executor",
-     "file_activity",
      "galaxia",
      "groups",
      "launcher",

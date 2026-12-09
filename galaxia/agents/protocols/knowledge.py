@@ -204,8 +204,8 @@ class Knowledge(Protocol):
 
     def writers(self, directories: List[str], since: float) -> Dict[str, List[Dict[str, Any]]]:
         """The actors that changed a file under any of `directories` since `since` (seconds), by the file's path from
-        its directory: [{gatherer, channel, at, how}], each actor's latest change, the latest first -- what each tool
-        call did on disk, as the file activity app records it."""
+        its directory: [{gatherer, channel, at, how}], each actor's latest change, the latest first -- what each call
+        said it changed, but a file in a temporary folder (step 39b2)."""
         ...
 
     def tasks(self, group: GroupId, agent: Optional[str] = ...) -> Dict[str, Any]:

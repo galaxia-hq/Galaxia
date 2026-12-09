@@ -78,8 +78,8 @@ class ProgramsTest(unittest.TestCase):
     def test_its_calls_ids_are_their_run_s_so_their_executor_s_records_pair_with_them(self):
         # each call's id `<run>:<n>` (exec.ts's CALL_ID): the one the executor's records carry (a machine call is made
         # with it) -- read for its file tools' calls (call_files.py's `executor_own`); chat_say's place counted, as
-        # exec.ts counts it. A command's record (File activity's, of what it found on disk) is not read: what a
-        # command did to files is what it says (step 39)
+        # exec.ts counts it. A command's record of what was found on disk (File activity's, in logs from before
+        # step 40) is not read: what a command did to files is what it says (step 39)
         self.add(("model_call", {"kind": "turn", "harness": "claude"}), files_test.asked("count the TODOs"),
                  files_test.call("x1", EXEC, {"code": CODE}),
                  *run_records("r1", CODE, [say("Counting."), read(), grep(), notes()]),

@@ -1,7 +1,7 @@
 """The executor (apps/executor/; DESIGN.md, "Step 23", 4): the machine tools as an app's tools. Its files -- atomic
 writes, sha256 preconditions, {size, mtime, sha256} -- its search, its folders (a relative path from its own, any
 other reached, its own never removed) and its records
-(file_touched in file activity's shape, executor.ran), on the fake Galaxia; its commands against a real supervisor on a
+(file_touched, executor.ran), on the fake Galaxia; its commands against a real supervisor on a
 scratch home, the backend its client: run in the foreground and the background, their output read back (after the
 backend restarts too: the command runs on in the supervisor), input, stop. And that no home finds it before phase
 23.4 wires it in."""
@@ -142,7 +142,7 @@ class FilesTest(Case):
         made = self.call("write", {"path": os.path.join(self.folder, "new", "deep", "b.txt"), "content": "b"})
         self.assertTrue(made["created"])                           # its folders made
 
-    def test_its_records_are_file_activity_s(self):
+    def test_its_records_are_file_touched_s(self):
         path = os.path.join(self.folder, "a.txt")
         self.call("write", {"path": path, "content": "one\ntwo\nthree\n", "call": "w1"})
         self.call("read", {"path": path, "call": "r1"})
@@ -477,7 +477,7 @@ class CommandsTest(Case):
         self.assertEqual((ran["id"], ran["code"], ran["command"], ran["background"]), (got["id"], 3, line, False))
         row = [r for r in self.fake.rows if r["type"] == "executor.ran"][-1]
         self.assertEqual((row["properties"]["channel"], row["properties"]["call"]), ("c1", "x1"))
-        self.assertEqual(self.touched(), [])                       # a command's files: file activity's to find
+        self.assertEqual(self.touched(), [])                       # a command's files: not recorded here
         env = self.call("run", {"command": "echo $GALAXIA_SUPERVISOR_TOKEN-$MINE-${HOME}", "env": {"MINE": "m"}})
         self.assertEqual(env["output"], f"-m-{self.home}\n")      # the supervisor's word to the backend: not passed on
         self.assertEqual(self.call("run", {"command": "pwd", "cwd": "/"})["output"], "/\n")   # anywhere: its harness's

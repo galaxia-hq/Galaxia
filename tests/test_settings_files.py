@@ -530,6 +530,20 @@ def sources_for(pollers) -> list:
     return ["file_activity"] if pollers else []
 
 
+#: The context sources there are (AgentAPI's config's `available`, those found): none since step 40, as Galaxia comes
+#: with none -- a file naming one not found names it still, and it is on in no group.
+SOURCES_THERE: list = []
+
+
+def moved_sources(view) -> list:
+    """AgentAPI's config's default context sources as the new reader says them, of the old reader's (`view`): the
+    sources the move wrote into [groups] where the old file had [pollers]; else none, as a new group gets since step 40
+    (DEFAULT_SOURCES)."""
+    import re
+    had = re.search(r"^\s*\[pollers\]", view.get("text") or "", re.M)
+    return sources_for(view["pollers"]["default"]) if had else []
+
+
 def renamed_config(cfg) -> dict:
     """config.toml's parse as the move rewrites the file: its sections renamed, [policies] default -> [context] policy,
     [cli] gatherer -> [start] group, the built-in policy's class dropped, [pollers] -> [groups] context_sources."""
@@ -586,8 +600,8 @@ RENAMED = {
     "AgentAPI's config": lambda v: {**{k: x for k, x in v.items() if k not in ("text", "version")},
                                     "cli": {"gatherer": v["cli"]["gatherer"], "harness": "",  # (step 25: [start] harness,
                                             "harnesses": v["cli"]["harnesses"]},              # none in the old)
-                                    "pollers": {"default": sources_for(v["pollers"]["default"]),
-                                                "available": ["file_activity"]},   # the sources there are
+                                    "pollers": {"default": moved_sources(v),
+                                                "available": SOURCES_THERE},
                                     "policies": {"default": v["policies"]["default"],
                                                  "available": sorted(set(BUILT_IN) | set(v["policies"]["available"]))}},
 }
@@ -742,6 +756,9 @@ MOVED_EXPECTED: Dict[tuple, str] = {
     ("ag's group", "context sources"): "a file listing its context sources: they are the group's (the old reader's "
                                        "tuple named its pollers, which said nothing then)",
     ("ag's group", "pollers a word"): "a group's pollers not a list: no reader took it as one; the move leaves the line",
+    **{(setting, "no file"): "a new home's template names no context source since step 40: the poller the old one "
+                             "named became File activity, which Galaxia no longer comes with"
+       for setting in ("ag's home's config", "ag's home's default_pollers")},
 }
 EXPECTED = {
     ("view's policy", "not TOML"): "a file that is not TOML names no policy (the scan read 'policy = ' as '')",
@@ -934,7 +951,7 @@ class PluginPolicyTest(unittest.TestCase):
                 manager = h.manager("g")
                 self.assertEqual((manager.policy.name, manager.policy.options), ("everything", {"depth": 2}))
                 self.assertEqual(h.group("g").policy, "mine")                       # the group's file, made of them
-                self.assertEqual(found.group_config("g").context_sources, ["file_activity"])   # [groups]', written
+                self.assertEqual(found.group_config("g").context_sources, [])   # [groups]', written: none since step 40
 
 
 class OneErrorTest(unittest.TestCase):

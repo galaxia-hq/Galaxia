@@ -77,7 +77,7 @@ class RegistryTest(HomeBase):
         self.assertTrue(os.path.isdir(self.h.plugins))
         policies = self.h.policies()
         self.assertEqual(sorted(policies), ["proactive_context_manager"])
-        self.assertEqual(self.h.default_pollers(), ["file_activity"])                 # a new group's context sources
+        self.assertEqual(self.h.default_pollers(), [])                                # a new group's context sources
         self.assertEqual(list(self.h.pollers()), [])                                   # no poller since step 21
         self.assertEqual(self.h.default_policy(), "proactive_context_manager")
         self.assertEqual(self.h.problems(), [])
@@ -109,7 +109,7 @@ class RegistryTest(HomeBase):
     def test_problems_are_named(self):
         self.config('''
             [groups]
-            context_sources = "file_activity"
+            context_sources = "notices"
 
             [context.policies.odd]
             class = "galaxia.agents.context.policies:NoSuchPolicy"
@@ -132,10 +132,10 @@ class RegistryTest(HomeBase):
             [context]
             policy = "proactive_context_manager"
             [groups]
-            context_sources = ["file_activity"]
+            context_sources = ["notices"]
         ''', replace=True)
         cfg = self.h.group("fresh")
-        self.assertEqual((cfg.policy, cfg.context_sources), ("proactive_context_manager", ["file_activity"]))
+        self.assertEqual((cfg.policy, cfg.context_sources), ("proactive_context_manager", ["notices"]))
 
     def test_bad_options_are_refused(self):
         self.config('''
@@ -152,7 +152,7 @@ class GathererTest(HomeBase):
     def test_a_gatherer_config_is_made_from_the_defaults_the_first_time(self):
         cfg = self.h.group("demo")
         self.assertEqual(cfg.path, os.path.join(self.root, "groups", "demo.toml"))
-        self.assertEqual((cfg.policy, cfg.context_sources, cfg.options), ("proactive_context_manager", ["file_activity"], {}))
+        self.assertEqual((cfg.policy, cfg.context_sources, cfg.options), ("proactive_context_manager", [], {}))
         with open(cfg.path, "a") as fh:
             fh.write("min_context_tokens = 7\n")                          # under [options]
         self.assertEqual(self.h.group("demo").options, {"min_context_tokens": 7})

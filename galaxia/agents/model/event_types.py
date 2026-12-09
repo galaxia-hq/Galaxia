@@ -59,7 +59,7 @@ CALL_FAILED = "call_failed"          # a call failed: its endpoint's status, why
 RECAP = "recap"                      # a recap of the session the harness made, in its words
 NAME = "name"                        # a name for the session, as `by` gave it (also a harness fact: Facts.NAMED)
 SESSION_FILE = "session_file"        # the harness's own record of the session, followed: the harness, the file
-FILE_TOUCHED = "file_touched"        # what a tool call did to a file: the file activity app's records since step 20
+FILE_TOUCHED = "file_touched"        # what a tool call did to a file: an app's records since step 20, the executor's
 HARNESS = "harness"                  # the harness a session from before `model_call` ran on (migrate.py's)
 HOOK_RECORDS: Tuple[str, ...] = (MODEL_CALL, REPLY_PART, REPLY_END, CALL_FAILED, RECAP, NAME, SESSION_FILE,
                                  FILE_TOUCHED, HARNESS)

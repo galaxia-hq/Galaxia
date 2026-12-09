@@ -1499,7 +1499,7 @@ class GathererTest(SessionsBase):
         g = next(x for x in view_home.home([])["gatherers"] if x["name"] == "fresh")
         self.assertEqual((g["policy"], g["agents"]), ("proactive_context_manager", []))
         with open(platform_home.group_file("fresh")) as fh:
-            self.assertIn('context_sources = ["file_activity"]', fh.read())       # [groups] context_sources
+            self.assertIn('context_sources = []', fh.read())                      # [groups] context_sources
 
     def test_what_it_refuses(self):
         sessions.new_group("fresh")

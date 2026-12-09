@@ -1,5 +1,5 @@
 """The context sources' copies on clients (DESIGN.md, "Step 32", 32.3d2): an agent run on a client (32.3c2) works on
-that client's files, so a source that finds files on disk (File activity) runs a copy there, beside its runs -- one
+that client's files, so a source that finds files on disk runs a copy there, beside its runs -- one
 copy of each source on each client with a live run, its host the agent service, as the home's copy's is (hosting.py).
 
     Clients                  what the agent service tells of its clients (its execution layer's: this one imports none

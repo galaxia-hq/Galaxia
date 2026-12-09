@@ -475,17 +475,13 @@ describe("the agent's own section (step 25.4)", () => {
     const apps = [
       { id: "n1", app: "notes", title: "Notes", label: "Notes", mark: "https://h/apps/mark/notes.svg", panel: true },
       { id: "b1", app: "browser", title: "Browser · github.com", label: "Browser", mark: null, panel: true },
-      { id: "f1", app: "file_activity", title: "File activity", label: "File activity", mark: null, panel: false },
+      { id: "g1", app: "galaxia", title: "Galaxia", label: "Galaxia", mark: null, panel: false },
     ];
     const node = drawnOwn(own({ apps }), { openApp });
     const given = section(node).querySelector(".own-apps")!;
     expect(given.querySelector(".lbl")!.textContent).toBe("Apps given to it");
     const items = [...given.querySelectorAll<HTMLElement>(".own-app")];
-    expect(items.map((i) => i.querySelector(".nm")!.textContent)).toEqual([
-      "Notes",
-      "Browser · github.com",
-      "File activity",
-    ]);
+    expect(items.map((i) => i.querySelector(".nm")!.textContent)).toEqual(["Notes", "Browser · github.com", "Galaxia"]);
     expect(items.map((i) => i.tagName)).toEqual(["BUTTON", "BUTTON", "DIV"]);
     expect(items[0].querySelector("img")!.getAttribute("src")).toBe("https://h/apps/mark/notes.svg");
     expect(items[2].querySelector(".what")!.textContent).toBe("no panel");

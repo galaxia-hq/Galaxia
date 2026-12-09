@@ -519,9 +519,9 @@ class RealServerTest(ProxyBase):
 
     async def asyncSetUp(self):
         await super().asyncSetUp()
-        from files_source import FilesChanged                  # a file's change told: the app's source (step 20)
+        from notice_source import NoticeSource                 # a file's change told: the tests' own source
         self.saved_home = os.environ.get("GALAXIA_HOME")      # (one home since step 21: the servers' and the
-        self.source = FilesChanged(self.home)                  # source's record in it, the context side's own)
+        self.source = NoticeSource(self.home)                  # source's record in it, the context side's own)
         self.service = Service(self.home).start()              # the context service the hook reaches
         self.addCleanup(self.service.stop)
         await self.start(codex_ag.CodexHook(log=self.log))

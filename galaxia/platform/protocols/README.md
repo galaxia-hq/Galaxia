@@ -272,7 +272,7 @@ event's `channel` makes it that agent's alone; none, every agent's of the group.
 (1.6) An executor (`[executor]`) may insert `file_touched` too, with `context`: what each of its calls read and changed,
 in its caller's channel -- an agent that may use it, attached or not -- in the shape the harness's own tools' records
 have (`{type, id: "file_touched:<call>:<how>:<path>", payload: {call, path, how, checked, named, detail}, properties:
-{call_id}}`: galaxia/utils/files/touches.py's `record`).
+{call_id}}`: apps/executor/executor/records.py's `touched`).
 
 (1.10) A `context_stream` note in an agent's channel may say what it is (`payload` `said`: `{kind, fields, by_user?}`):
 one of the messages of the app's own its manifest declares (`[[messages]]`, by `kind`) and that message's data, by name;

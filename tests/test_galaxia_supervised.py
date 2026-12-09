@@ -179,7 +179,7 @@ class SupervisedTest(Supervised):
         self.start()
         procs = self.held()
         self.assertEqual({n for n in procs if not n.startswith(("p", "app-"))},       # (app-<name>: the platform's
-                         {"log", "agents", "web", "context", "source-file_activity",     # apps' backends, step 23)
+                         {"log", "agents", "web", "context",                            # apps' backends, step 23)
                           "machines"} |                                                   # (core's machines: 23.1)
                          {f"context.{n}" for n in range(1, 5)})                      # (the context pool's: 22.2)
         self.assertTrue(all(procs[n]["owner"] == "web" for n in procs if n.startswith("app-")))   # (the platform's own)

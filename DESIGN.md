@@ -3793,7 +3793,7 @@ each a `Protocol` in `harnesses/contract.py`, versioned like the policy interfac
 | `transcript` | its model-call format: which requests are the conversation (not suggestions, recaps, compaction, subagents), the conversation read into parts, titles, recaps, facts derived | hook server, view, state |
 | `record` | its own files of a session: where it keeps one, following it (messages queued and sent, Esc), its hooks' reports, renaming, saving memory files | hook server, runtime, coordination |
 | `calls` | its context-management side: the adaptor, the hook, its hook servers | context side |
-| `files` | its tools that edit files, its own folders, the edit guard's paths | file activity, edit guard, view |
+| `files` | its tools that edit files, its own folders, the edit guard's paths | edit guard, view |
 
 - **Parts may be absent:** a headless-only harness has no `terminal`; pi and opencode, whose context manager runs
   inside them, have no `calls`. Readers go by `info`'s flags, never by probing methods.
@@ -14721,6 +14721,44 @@ fe1ca912). (2) The index. Three parts, each its own commit:
   folder's not, nor a build's no call names (its watcher's record), the executor's tools by their records, read on
   from what was read; who.py's rule on its own; tests/test_platform_coordination.py -- an actor's latest turn's
   changed files, a temporary folder's left out.
+
+#### Step 40: File activity out of Galaxia
+
+**What (the user's, 2026-12-08).** File activity -- which files agents' calls read and changed, found on disk as they
+ran (`file_touched`), and the notices before each call of files a conversation names that changed on disk
+(`environment_update`) -- is an app of its own repository, galaxia-hq/galaxia-file-activity (private), and Galaxia
+comes without it: "a galaxia installed should run without the file activity app (at least for now)". Not in Galaxia's
+index of apps either. Its notices go with it: "the policy side code should stay the same, just that there is no
+context being sent through that specific source".
+
+**What moved.** apps/file_activity/, and the modules only it used: galaxia/utils/files/touches.py, watch.py and
+mentions.py (its package's file_activity/touches.py, watch.py, mentions.py now), with their tests (test_file_activity.py
+and file_poller_before.py; test_utils_files.py's CheckTest and WatchTest) and the `watchdog` dependency. The repository
+starts with one commit naming f523ab64 as its source: the app's history, and the decisions its messages quote, stay here.
+
+**What stays.** The context sources' machinery (galaxia/agents/context/sources/, galaxia_app.context_source, the
+manifest's [context_source]), for any app. shell.py and rules.json (the agent layer's view reads calls by them, and the
+app from Galaxia's). The executor's own `file_touched` records, of its file tools. The log's records File activity made
+(283,571, 1.73 GB on the user's home): kept, the log's rows never deleted (the user's).
+
+**Settings.** No context source on by default: DEFAULT_SOURCES is empty, and the home's template says
+`[groups] context_sources = []`. A home whose config.toml or group files still name file_activity reads them as before:
+a source named that is not found is on in no group (found.py's `on_in`), with nothing said. Settings' Save sends the
+file's list back: `set_defaults` keeps a source the file names already, found or not, and refuses only one newly named
+that none has (it refused the file's own before: Save failed on such a home).
+
+**What an update does.** The app was run from the checkout's apps/ (found.py's SHIPPED): updated, it is found no more,
+and the agent service starts it no more. Its data folder (<home>/apps/file_activity/: the folders it watched, its log)
+is left as it is. Installed from its repository, its context source is not run: found.py runs a first party app's
+alone (shipped, or in a folder GALAXIA_FIRST_PARTY_APPS names) until Galaxia can grant one what it asks.
+
+**What agents lose.** The change notices (3,010 on the user's home from Dec 1 to Dec 8), on the home and on clients'
+copies (32.3d2). Files a command changes without naming them are known only to readers that find them otherwise.
+
+**Tests.** The machinery's end-to-end tests (tests/context: test_server, test_codex_context_manager's RealServerTest)
+run a context source of the tests' own, tests/context/apps/notices/ (a notice of each file changed under the call's
+folder), first party by GALAXIA_FIRST_PARTY_APPS and on by the test home's [groups] (tests/context/notice_source.py);
+context_lines.py's Service passes those two variables on.
 
 ## Browser tests in parallel
 

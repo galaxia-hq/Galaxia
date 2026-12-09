@@ -203,8 +203,8 @@ def default_pollers(cfg: Dict[str, Any]) -> List[str]:
     return list(cast(List[str], names))
 
 
-#: The context sources a new group has on where [groups] says none: the file activity app's (apps/file_activity/).
-DEFAULT_SOURCES = ("file_activity",)
+#: The context sources a new group has on where [groups] says none: none (Galaxia comes with no context source).
+DEFAULT_SOURCES: Tuple[str, ...] = ()
 
 
 def default_policy(cfg: Dict[str, Any]) -> str:

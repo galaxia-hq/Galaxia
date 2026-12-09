@@ -3,8 +3,8 @@ plan"). A utility imports nothing of Galaxia but other utilities, and knows noth
 the standard library, and the third-party packages it declares (pyproject.toml's dependencies). Core, the agent layer,
 the platform and ag may import one. A module comes here when it is general AND used by more than one part.
 
-    files/       a tool call's files: what a shell command reads and changes (shell.py), the files that change under a
-                 folder as the operating system reports them (watch.py: watchdog's FSEvents on macOS, inotify on Linux)
+    files/       a tool call's files: what a shell command reads and changes (shell.py), what a call's records say of
+                 them (readings.py), who changed which lately (who.py), what is left out or marked (rules.json)
     terminal/    a terminal's screen read back (screen.py); a process in a pseudo-terminal, sized, resized, its output
                  kept (ptys.py). Standard library only: the supervisor imports it
     processes/   whether a pid runs, a process group ended, on Windows who has a file open and when a process started

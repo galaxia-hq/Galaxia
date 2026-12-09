@@ -95,7 +95,7 @@ export interface GivenApp {
   /** its app's label, and its mark's URL (none: it has none) */
   label: string;
   mark: string | null;
-  /** whether it opens in a panel (one with none -- file activity, any app with no [panel] -- is only listed) */
+  /** whether it opens in a panel (one with none -- any app with no [panel] -- is only listed) */
   panel: boolean;
 }
 /** (step 25.4) What an agent pane's agent is made of and given (ui.pane's `own`: features/layout/agent-own.ts). */

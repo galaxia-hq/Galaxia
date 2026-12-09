@@ -24,7 +24,7 @@ not placed on one).
     record      its own files of a session: where it keeps one, following it, its hooks' reports, renaming, saving
                 memory files                                                    (the hook server, runtime, coordination)
     calls       its context-management side: its adaptor, its hook, its hook servers                 (the context side)
-    files       its tools that edit files, its own folders, the edit guard's paths (file activity, edit guard, view)
+    files       its tools that edit files, its own folders, the edit guard's paths (edit guard, view)
     machine     its own machine tools (shell, files) run by an executor app instead: its options pointing it at the
                 relay's route for its agent, and that route's translation into the executor's tools  (the runtime, the
                                                                                                          hook relay)

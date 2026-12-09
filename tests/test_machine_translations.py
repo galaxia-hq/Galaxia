@@ -407,7 +407,7 @@ class StandInsTest(Supervised):
                          ("Updated cell c1 with print(2)", False))
         self.assertEqual(json.loads(content(p))["cells"][0]["source"], ["print(2)"])
 
-    def test_chat_and_file_activity_read_a_stand_in_as_its_own_tool(self):
+    def test_chat_reads_a_stand_in_as_its_own_tool(self):
         c = tool_call({"id": "t", "name": "mcp__machine__Bash", "input": {"command": "ls", "description": "list"}})
         self.assertEqual((c.name, c.action, c.view["shape"], c.view["command"]), ("mcp__machine__Bash", "shell", "shell",
                                                                                   "ls"))

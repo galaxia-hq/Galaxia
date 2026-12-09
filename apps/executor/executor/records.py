@@ -1,9 +1,9 @@
 """What the executor records, and the edit guard it asks (DESIGN.md, "Step 23", 4).
 
 - **`file_touched`**, in the calling agent's channel: what each call read and changed, exactly as it did it -- no
-  reading of the disk after the fact. The shape is the file activity app's (apps/file_activity/; its records made by
-  galaxia/utils/files/touches.py's `record`), so its readers -- Chat's Files view, the Files app's "changed lately",
-  `galaxia actors who`, and file activity itself, which records a call once (its `call` id) -- read these as theirs:
+  reading of the disk after the fact. Every `file_touched` record has this shape, whoever made it, so its readers --
+  Chat's Files view, the Files app's "changed lately", `galaxia actors who` -- read these as any, and a call recorded by
+  another as well is one call (its `call` id):
 
       {"type": "file_touched", "id": "file_touched:<call>:<how>:<path>",
        "payload": {"call", "path", "how", "checked": true, "named": true, "detail"},
@@ -13,7 +13,7 @@
   text], ...]}, or {"listed": true}: a search that lists it by name), created ({"lines": [...]}), modified ({"hunks":
   [{"at", "old", "new", "above", "below"}]}), deleted ({}); any of them {"cut": n}, lines not sent. `call`: the id of
   the agent's own tool call the executor's serves (the tool's `call` argument, which the translations give), else one
-  of its own. A command (`run`) records none: what a command touched is file activity's to find on disk, as today.
+  of its own. A command (`run`) records none: what a command touched is not told from its words here.
 - **`executor.ran`**: a command, its code, how long it ran -- in the channel of the agent that ran it (none: the
   instance's alone). A command left running (in the background, or past its wait) told that agent too as it ends: a
   `context_stream` note in its conversation, from "Executor" (`told`), as a harness tells its model of its own
@@ -62,7 +62,7 @@ def clip(lines: List[str]) -> Tuple[List[str], int]:
 
 
 def lines_of(data: Optional[bytes]) -> Optional[List[str]]:
-    """A file's lines, as file activity splits them; None: not text, or too large to tell."""
+    """A file's lines; None: not text, or too large to tell."""
     if data is None or len(data) > MAX_BYTES or b"\x00" in data[:8192]:
         return None
     try:

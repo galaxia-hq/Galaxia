@@ -211,7 +211,7 @@ class MergedHomeTest(unittest.TestCase):
 
     def ran(self, gatherer, channel, *calls):
         """Calls of `channel`'s, Claude Code's (`name`, `input`), each with its result; a record after one -- (None,
-        record) -- as the executor or File activity puts it in."""
+        record) -- as the executor puts it in (or File activity did, before step 40)."""
         insert(self.m, gatherer, ch(channel), [{"type": "model_call", "id": f"model_call:{channel}",
                                                 "payload": {"kind": "turn", "harness": "claude"}}])
         for k, (name, given) in enumerate(calls):

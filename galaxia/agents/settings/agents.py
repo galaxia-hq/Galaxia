@@ -230,7 +230,9 @@ def set_defaults(path: str, at: str, policy: Optional[str] = None, pollers: Opti
                  harnesses: Optional[Sequence[str]] = None) -> None:
     """[context] policy, [groups] context_sources, [start] group and harness: each given set, the rest of the file
     kept. A context source not among `sources` (those there are; None: not checked) is refused, as an unknown poller
-    was; a harness not among `harnesses` (those Galaxia has; None: not checked) too -- "" sets none."""
+    was -- but for one the file names already (its app gone since: kept as the file has it, so a page that sends the
+    file's list back is not refused); a harness not among `harnesses` (those Galaxia has; None: not checked) too -- ""
+    sets none."""
     source = files.text(path)
     if source is None:
         raise ConfigError("there is no config.toml yet. Set the model first, or start Galaxia once.")
@@ -241,7 +243,8 @@ def set_defaults(path: str, at: str, policy: Optional[str] = None, pollers: Opti
             raise BadSetting(f"no policy {policy!r}: the built-in ones, or [context.policies]")
         source = set_key(source, "context", "policy", policy)
     if pollers is not None:                              # (AgentAPI's `pollers`: a new group's context sources)
-        unknown = [p for p in pollers if sources is not None and p not in sources]
+        named = set(now["pollers"]["default"])         # (the file's own: kept, found or not)
+        unknown = [p for p in pollers if sources is not None and p not in sources and p not in named]
         if unknown:
             raise BadSetting(f"no context source {', '.join(unknown)}: the ones there are, "
                              f"{', '.join(sorted(sources or ())) or 'none'}")

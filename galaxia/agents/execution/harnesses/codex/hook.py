@@ -58,7 +58,7 @@ the context manager could not answer, or its context is codex's input as it
 was. Options (given by the hook server's --option): `adaptor`, the adaptor
 class as `module:Class`; `cwd`, the working directory when a request states
 none; `files`, "on" or "off", taken and not used: what each of the
-thread's tool calls did to files is the file activity app's (apps/file_activity/). From each of the thread's own turns on,
+thread's tool calls did to files is not this hook's. From each of the thread's own turns on,
 codex's rollout of it is followed, and what it says recorded as events of the thread (galaxia.agents.execution.harnesses.codex.facts's Rollout;
 session_files.py) -- as the Claude Code hook does its record.
 

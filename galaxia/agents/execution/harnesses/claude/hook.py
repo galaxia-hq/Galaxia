@@ -53,7 +53,7 @@ takes them; `system_messages`: how the adaptor sends system messages back
 (ClaudeAdaptor), "keep" or "user" for every request, or "auto" (the default): "user" for a Gemini
 model (whose gateway moves system messages into its system instruction), else "keep"; `count`:
 "on" (the default), "check" or "off" -- see Counting; `files`: kept for the hook
-servers started before step 20, which pass it: what each call did to files is the file activity app's now.
+servers started before step 20, which pass it: what each call did to files is not this hook's now.
 
 Counting (its Counter, below). ag's own count of a context is not Claude's: Claude's tokenizer makes about
 half as many tokens again of the same text, and the thinking Claude Code sends back (encrypted) is
@@ -69,8 +69,8 @@ thinking from before the switch is not sent (its Counter says why). Tool search 
 tool, cannot be counted and is left out (the count then differs from the call's by a few dozen
 tokens); an upstream that cannot count is not asked again.
 
-What each of the session's tool calls did to files is not this hook's (step 20): the file activity app
-(apps/file_activity/) finds it on disk from the answers and results this hook records, and records it.
+What each of the session's tool calls did to files is not this hook's (step 20): the executor records what its own
+tools did, and an app may find the rest on disk from the answers and results this hook records.
 
 Its record (galaxia/agents/execution/harnesses/session_files.py). From each call of a session on, Claude Code's
 own record of it (<its config folder>/projects/<dir>/<session>.jsonl; the folder as the launcher put it in the URL,
@@ -474,7 +474,7 @@ class ClaudeHook(ProxyHook):
             "user" -- the adaptor's setting for a request (see ClaudeAdaptor).
         count: "on" (a context near its budget counted before it is sent, and every call's new
             events after it is), "check" (only the first), or "off".
-        files: "on" or "off", taken and not used (what each call did to files: the file activity app's).
+        files: "on" or "off", taken and not used (what each call did to files: not this hook's).
         log: (group, line) -> None, for what each model call came to.
     """
     harness = registry.harness("claude")   # the registry's, one a process (DESIGN.md, "Step 20c")

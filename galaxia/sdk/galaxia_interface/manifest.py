@@ -112,8 +112,8 @@ HOST_PROPERTY_NAMES = tuple(p[0] for p in HOST_PROPERTIES)          # (the schem
 #: advice), so no policy changes for an app. An app's pollers output these only, as ag requires of any poller.
 CONTEXT_TYPES = ("context_stream", "environment_update")
 #: (1.6) The event types an executor ([executor]) may insert besides, in its caller's channel, with the `context`
-#: capability: `file_touched`, what each of its calls read and changed (the shape galaxia/utils/files/touches.py's
-#: `record` makes), which Chat's Files view and the Files app read as the harness's own tools' records.
+#: capability: `file_touched`, what each of its calls read and changed (the shape apps/executor/executor/records.py's
+#: `touched` makes), which Chat's Files view and the Files app read as the harness's own tools' records.
 EXECUTOR_TYPES = ("file_touched",)
 #: The records the host keeps of each app: an instance opened, named by the user or closed, an agent attached or
 #: detached, what an agent was told of a change of the instances it may use (`app_access`: galaxia/platform/src/relationships/access/access.ts), a

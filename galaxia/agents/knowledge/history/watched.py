@@ -17,7 +17,7 @@ not the call's own, marked `own: false`: shell.py's `own_output`).
       .belongs(group, agent)    whether an agent is of a group
 
 A galaxia_exec program's machine call (its `exec_call` record) comes with the call and its result as parts
-(`program`: `program_call`), its id the one its executor's records carry, for File activity to check its command.
+(`program`: `program_call`), its id the one its executor's records carry, for an app that checks a command's files.
 
 Each event: {db, row, type, at, agent, group, cwd, harness, properties, parts, payload (a record's), script?,
 program?}."""

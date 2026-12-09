@@ -34,13 +34,13 @@ The POLICIES: the built-in ones by name (proactive_context_manager), and the use
     file = "mine.py"                    format=, llm=, options=, tokenizer=, jobs= it takes -- or any importable
     class = "MyPolicy"                  "module:Class"; the same class with other options is a variant
     [groups]
-    context_sources = ["file_activity"]   the context sources a new group has on
+    context_sources = []                the context sources a new group has on (an app's, by its name)
 
 A GROUP's file is made the first time the group is seen, from `[context] policy` and `[groups] context_sources`, and
 read from then on:
 
     policy = "proactive_context_manager"
-    context_sources = ["file_activity"]
+    context_sources = []
     [options]                           this group's overrides of the policy's options
 
 Its context sources may be changed at any time (the file is re-read when it changes). Its policy may not change, once
@@ -113,7 +113,7 @@ model = ""                              # required: no default (GALAXIA_LLM_MODE
 # ================================================================ groups
 
 [groups]
-context_sources = ["file_activity"]     # the context sources a new group has on
+context_sources = []                     # the context sources a new group has on (an app's, by its name)
 '''
 
 

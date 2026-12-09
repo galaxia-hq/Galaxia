@@ -13,8 +13,8 @@
 //                         context_stream's stream named for the instance it is from ("Browser · work (<id>)"); a context
 //                         event put in with no channel naming its group (`group`), for the policy to show only to that
 //                         group's agents (the home's one database); (1.6) an executor's `file_touched`, in its
-//                         caller's channel alone, its id kept as it gives it -- the harness's own records' shape
-//                         (galaxia/utils/files/touches.py's), so a call is recorded once whoever records it
+//                         caller's channel alone, its id kept as it gives it -- the shape every `file_touched` record
+//                         has (apps/executor/executor/records.py's), so a call is recorded once whoever records it
 import {
   checkedEvent,
   CONTEXT_TYPES,

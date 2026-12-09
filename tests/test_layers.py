@@ -119,7 +119,7 @@ STILL_OPENS: set = set()
 # core, the supervisor), the tests: Galaxia's and ag's (tests/context, its CI job of their own); and agent_layer/, which
 # holds one script: the edit guard's old path, which agents launched before step 19b run by it.
 TOP_LEVEL = {"galaxia", "application_layer", "tests", "tests/context",   # (application_layer: forwarders, to 15.13)
-             "apps",            # the shipped apps: File activity's context source is Python (step 20)
+             "apps",            # the shipped apps: the executor's backend is Python (step 23)
              "frontend",        # @galaxia/ui's drawing scripts (art/: the avatars, the mark), a developer's, run by hand
              "examples",        # programs the docs point to, run by their readers (step 28: Messenger, a connected app)
              "assets"}          # the README's pictures: src/works_with.py draws its "works with" badge, run by hand
@@ -751,11 +751,11 @@ class AgentPartsTest(unittest.TestCase):
         self.assertOnly(found, FOLDERS_STILL_NAMED)
 
 
-#: What the agent layer may know of files (step 20): knowledge reads the file activity app's records (`file_touched`)
+#: What the agent layer may know of files (step 20): knowledge reads the apps' records (`file_touched`)
 #: and hands them on, a call's files read by the library (readings, who), and a call's words read for its line and
 #: the files it says it changes (shell: knowledge's calls.py, call_files.py,
 #: codex's code-mode scripts in its facts) -- nothing makes a file record, watches a folder or tells a file's change:
-#: the app does (apps/file_activity/). The kind of work a call does is Chat's backend's (step 22.4c).
+#: apps do. The kind of work a call does is Chat's backend's (step 22.4c).
 FILES_READ_BY = {"galaxia.utils.files.readings": ("galaxia/agents/knowledge/history/",),
                  "galaxia.utils.files.who": ("galaxia/agents/knowledge/history/",),
                  "galaxia.utils.files.shell": ("galaxia/agents/knowledge/history/", "galaxia/agents/execution/harnesses/")}
@@ -772,8 +772,8 @@ SHIPPED_APPS_REACH = {("apps/executor/", "galaxia.core.clients.supervisor")}
 
 
 class AgentFilesTest(unittest.TestCase):
-    """Nothing about files in the agent layer (step 20): the file activity app records what agents' calls did to files
-    and tells a conversation's files' changes; the agent layer reads its records through its view."""
+    """Nothing about files in the agent layer (step 20): apps record what agents' calls did to files and tell a
+    conversation's files' changes; the agent layer reads their records through its view."""
 
     assertOnly = LayersTest.assertOnly
 
@@ -881,7 +881,7 @@ class UtilsTest(unittest.TestCase):
 
     def test_a_utility_imports_of_the_rest_the_standard_library_and_what_galaxia_declares(self):
         """Besides other utilities: the standard library, and the third-party packages pyproject.toml's dependencies
-        name (watch.py's watchdog, on macOS) -- what a utility needs is installed with Galaxia."""
+        name -- what a utility needs is installed with Galaxia."""
         import re
         import sys
         import tomllib
@@ -897,7 +897,7 @@ class UtilsTest(unittest.TestCase):
         self.assertEqual(found, set())
 
     def test_a_shipped_app_reaches_galaxia_only_through_its_sdk_and_the_utilities(self):
-        """apps/ (a first party app's Python: File activity's context source, step 20): of Galaxia only the app SDK
+        """apps/ (a first party app's Python: the executor's backend, step 23): of Galaxia only the app SDK
         (galaxia_app, galaxia_interface) and the libraries of no layer (galaxia.utils) -- never core, the agent layer,
         the platform or ag ("Apps and context_sources never reach core or the agent layer directly") -- but where
         SHIPPED_APPS_REACH says."""

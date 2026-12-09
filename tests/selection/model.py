@@ -25,7 +25,6 @@ QUARANTINE_FILE = os.path.join(ROOT, "tests", "quarantine.toml")
 PY_ALIASES = {
     "galaxia_app": "galaxia/sdk/galaxia_app",
     "galaxia_interface": "galaxia/sdk/galaxia_interface",
-    "file_activity": "apps/file_activity/file_activity",
     "executor": "apps/executor/executor",
 }
 TS_EXTS = (".ts", ".tsx", ".mts", ".js", ".mjs", ".jsx")
