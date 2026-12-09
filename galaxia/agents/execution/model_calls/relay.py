@@ -617,4 +617,8 @@ def main(argv=None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    # Launched as `python -m` (relays.py), this file is `__main__`: a copy of the module apart from the package's own,
+    # which hooks import (Claude Code's: its Answer). The package's relay is the one run, so there is one copy of
+    # everything -- an Answer of the hook's is the relay's Answer (tests/test_relay_launched.py).
+    import importlib                            # (by its own name: an import of no other module of the tools)
+    sys.exit(importlib.import_module(__spec__.name if __spec__ is not None else __name__).main())
