@@ -12969,8 +12969,8 @@ Each task (round 1 / round 2, the median in brackets; Codex's tool calls are its
   path is optional. The agent wrote it by name next and went on. A program's functions take any argument by position
   since (33.2's "Arguments as a Python function takes them").
 - **These are small coding edits in one repository,** the harness's own tools' ground. They do not exercise what
-  `galaxia_exec` is for: loops over app tools, results filtered before they come back. A task that does (asked of the
-  user; not run) would measure that.
+  `galaxia_exec` is for: loops over app tools, results filtered before they come back. 33.3's 4th task, below,
+  measures that.
 
 **The direction** (the user's, 2026-12-07, over the coordinator's first call of no such setting): `galaxia_exec` alone
 is the goal -- the stand-ins taken away once it holds up. Claude Code's own Bash, Read and Edit never ran here either:
@@ -13032,6 +13032,76 @@ test_run_tokens; the gateway part of the conformance re-recorded. Live (a scratc
 Claude Code in manual asked once a program, not once a call in it -- nothing ran until answered, the program's two
 calls ran once allowed, and a program denied ran nothing; Codex in its bypass ran a program unasked, and in
 `--approve-for-me` its reviewer let one through.
+
+##### 33.3's 4th task (2026-12-09): `galaxia_exec`'s own case
+
+**How it ran.** One task that loops over an app's tool and hands a large result from the machine to an app:
+`corpus/`, 254 files in six top-level folders (made by a generator, seed 33), 633 lines containing `TODO` in 142 of
+them, beside lookalikes (`todo`, `Todo`, `TO DO`). The prompt: for each folder, a page of the user's Notes,
+`TODOs: <folder>`, one line for each file with a line containing `TODO` (`<path>: <count>`, sorted by path), then
+`Total: <sum>`. Checked against counts taken from the files themselves, read from the home's Notes data file: right is
+each page there once, its lines exactly those files and counts, and its total. Two setups on main 6af8f976, each a
+scratch home with Notes installed from a copy without data:
+- **X, `galaxia_exec` alone:** `[agents] machine_tools = "galaxia_exec"`, as main ships.
+- **S, the stand-ins alone:** `"harness"`, with 33.3's C patch (never pushed): no `galaxia_exec`, agents told PYTHON
+  in PROGRAMS' place.
+
+Asked of an agent in each home first, its tools were as meant (X: `galaxia_exec`, no stand-ins; S: the stand-ins, no
+`galaxia_exec`). Each harness under each setup twice, in two rounds, the setups' order swapped between them: Claude Code
+2.1.340 on claude-opus-5-5, Codex 0.174.0 on gpt-6-luna (its reviewer, codex-auto-review), in auto mode, each program
+reviewed by its harness (UNASKED, above). Measured as in 33.3, and: model calls; Codex's main thread apart from its
+reviewer's threads (guardian_review), its reviews counted and timed; a `galaxia_exec` call's time in Claude Code's
+transcript less its program's own. Claude Code's spend: $3.18 at most, $2.05 of it the runs and $1.13 the four agents
+asked for their tools. Two runs a cell is a small sample.
+
+| | Run | Right | Time (s) | Model calls | Sent (k) | Output | Thinking | Codex's reviews (s) | Programs (calls in them) | Cost ($, at most) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Claude Code S | 1 | yes | 86.3 | 7 | 363 (39.1 cache written) | 6,283 | 1,657 | - | 0 | 0.50 |
+| | 2 | yes | 72.7 | 8 | 419 (39.7) | 6,374 | 1,154 | - | 0 | 0.52 |
+| Claude Code X | 1 | yes | 61.9 | 6 | 289 (50.2) | 2,783 | 647 | - | 3 (12) | 0.50 |
+| | 2 | yes | 54.7 | 6 | 293 (52.0) | 2,778 | 531 | - | 4 (21) | 0.52 |
+| Codex S | 1 | no | 97.2 | 6 | 169 (134 cached) | 2,359 | 0 | 7 (21.3) | 0 | - |
+| | 2 | yes | 81.5 | 6 | 165 (129) | 2,144 | 0 | 7 (17.8) | 0 | - |
+| Codex X | 1 | yes | 64.9 | 4 | 94 (64) | 629 | 0 | 2 (6.8) | 2 (13) | - |
+| | 2 | no | 63.4 | 8 | 265 (220) | 733 | 0 | 9 (25.3) | 1 (0) | - |
+
+A third Codex X run is not in the table: Codex exited (-1) 11 s after its launch, its tools listed and the message sent,
+before its first model call, with nothing in the logs to say why. Codex X's second run is the one run in its place.
+
+**The two wrong runs:**
+- **Codex S, 1:** it counted in its shell, then wrote the 142 lines into a 4.9 kB script that made the six pages, and
+  one path came out wrong (`docs/quota_refund.md` for `docs/guides/quota_refund.md`): the data copied by the model.
+- **Codex X, 2:** its program walked the agent's folder with Python's own `os.walk`, inside the sandbox, where that
+  path does not exist. `os.walk` of a missing path yields nothing and raises nothing, so the program found no `TODO`,
+  and Codex made six pages of `Total: 0` without questioning it. Its first call had passed the program as `program`,
+  not `code`, and was refused.
+
+**What it says:**
+- **Claude Code, `galaxia_exec` alone won on all but cost, at the same success.** Each X run was faster than both S
+  runs (median 58.3 s against 79.5 s), with 1-2 fewer model calls, 26% less sent, 56% less output and 58% less
+  thinking: its programs counted and wrote the pages, and the model never copied the data. Its tool time was 19-20 s
+  against 63-75 s: S's six `notes_add` calls, made together, came back one after another, 16 s for the six, where six
+  in a program took about 7 s. Its review of a program took 0.04-0.26 s past the program's own time.
+- **Cost even ($0.51 a run), by cache writes.** In both X runs, the 3rd and 4th model calls read only the first call's
+  38,938 cached tokens and wrote 11-12k again that the 2nd had cached; S's cached prefix grew call by call. About 22k
+  tokens are written again a run, about $0.18 at these rates: something in the request changes after a program's
+  result. Its cause is not found yet.
+- **In S, Claude Code reached for agapps** in both runs, as PYTHON tells it to, and got `No module named 'agapps'`
+  (below). It then made the six pages with `notes_add`, the 142 lines in its own output, right both times.
+- **Codex loops over MCP tools in its own code mode** (S's scripts called `notes_add` in a loop), so `galaxia_exec`
+  adds less there: the data kept out of the model, and fewer reviews. Its reviewer took each `notes_add` and each
+  `galaxia_exec` call, so pages made in a program are one review: X 1, 2 reviews in 6.8 s; S, 7 in 18-21 s; X 2, its
+  pages made from its own script, 9 in 25 s. X 1 beat both S runs on time, calls, sent and output.
+
+**Found**, each a step of its own:
+1. **The cache written again after a program's result** (Claude Code, X), above.
+2. **A program's file access fails silently.** The sandbox holds none of the agent's files, and Python's `os.walk` or
+   `Path.rglob` of a path that is not there yields nothing and raises nothing; nothing in the program tells it to
+   read through `galaxia.machine`.
+3. **agapps is not importable in an executor's shell.** PYTHONPATH there lacks `galaxia/cli/pylib` (launching.py puts
+   it in the harness session's environment alone), while PYTHON tells an agent it is on its shell's PYTHONPATH. With
+   the stand-ins alone, an agent has no way to call app tools from code.
+4. **Codex exited at its start** once in 9 runs, before its first model call, nothing logged.
 
 ##### As built (33.5, 2026-12-07): `galaxia_exec` alone, the harness's own machine tools a setting
 
