@@ -528,7 +528,7 @@ class AnswersTest(unittest.TestCase):
         for group, agent in agents:
             self.assertAnswers("agent_now", agent, group=group)
             detail = self.assertAnswers("detail", agent, group=group)
-            page = self.assertAnswers("events", agent, group=group, after=0, limit=200, cwd="/tmp")
+            page = self.assertAnswers("events", agent, group=group, after=0, limit=200)
             self.assertAnswers("transcript", agent, group=group)
             self.assertAnswers("agent_history", agent, 0, group=group)
             rows = [e["row"] for e in page["events"]][:10]

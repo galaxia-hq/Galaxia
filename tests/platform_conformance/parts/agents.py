@@ -143,9 +143,12 @@ def scenario_its_events(s):
     (Rows counted from the latest turn's first: `_counted`.)"""
     import re
     with s._page() as page:
-        got = page.call("agents.events", {"channel": "c2", "group": "g", "turns": 1, "preview": 40, "reads_after": -1})
+        starts = (page.call("agents.events", {"channel": "c2", "group": "g", "limit": 1, "openings": True}).get("value")
+                  or {}).get("openings") or [{"row": 1}]
+        base = starts[-1]["row"]                                         # its latest turn's first row
+        got = page.call("agents.events", {"channel": "c2", "group": "g", "after": base - 1, "preview": 40,
+                                          "reads_after": -1})
         value = got.get("value") or {}
-        base = value.get("first") or 0
         s.saw("agents.events", _counted(got, base))
         s.saw("stored, whole", _counted(page.call("agents.events", {
             "channel": "c2", "group": "g", "after": max(0, base - 1), "preview": 0, "stored": True}), base))
@@ -158,7 +161,7 @@ def scenario_its_events(s):
                                                                 str(nothing.get("message")))})
         s.saw("of a type", _counted(page.call("agents.events", {"channel": "c2", "group": "g",
                                                                 "types": ["user_message"], "limit": 1}), 0))
-        watched = page.call("agents.watch_events", {"channel": "c2", "group": "g", "turns": 1, "preview": 40})
+        watched = page.call("agents.watch_events", {"channel": "c2", "group": "g", "after": base - 1, "preview": 40})
         if "stream" in watched:
             s.saw("agents.watch_events", _counted({"items": [page.item(watched["stream"])]}, base))
             page.panel.say({"cancel": watched["stream"]})

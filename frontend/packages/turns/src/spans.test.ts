@@ -21,7 +21,6 @@ function page(): Page {
         properties: { words: "" },
         parts: [{ kind: "text", role: "user", text: `<pasted>${words}</pasted>`, sender: { from: "actor", text: "" } }],
         cut: [],
-        reading: {},
       },
     ],
     first: 1,

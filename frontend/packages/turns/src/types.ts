@@ -8,7 +8,7 @@ export type Obj = Record<string, unknown>;
 
 // AgentAPI's types, generated from its data (galaxia/agents/protocols/agent_api.json: ./agent_api.gen.ts): a part of a
 // conversation's event as its harness's rules read it, with what the agent layer's reading says beside (a call's
-// `label`, `writes` and `files`, a result's `spawned`); where a preview cut a body; an event; what ag withdrew; a model
+// `label` and `writes`, a result's `spawned`); where a preview cut a body; an event; what ag withdrew; a model
 // call; a page of an agent's events -- AgentAPI's EventPage
 export type { Cut, Read, Sender, Withdrawn } from "./agent_api.gen.ts";
 import type { AgentNow as Now, Event as SentEvent, EventPage, Part as SentPart } from "./agent_api.gen.ts";
@@ -24,18 +24,13 @@ export interface PageAsk {
   before?: number;
   types?: string[];
   skip?: string[];
-  turns?: number;
   limit?: number;
   preview?: number;
   reads_after?: number;
-  /** the session's directory: each call's reading of files too (its parts' `files`, a file touch's `reading`) */
-  cwd?: string;
   /** of each type named, its newest n alone (newest.ts's NEWEST) */
   newest?: Record<string, number>;
   /** each text sent once, put back as the page comes in (spans.ts) */
   spans?: boolean;
-  /** `turns` counted over the user's own messages, as the view counts its turns (step 36's 2c) */
-  user_turns?: boolean;
   /** of these types, no body cut (UNCUT: the records read whole) */
   uncut?: string[];
   /** the latest turn (before `before`) as Chat draws it: its n newest conversation events and what of the rest it

@@ -114,9 +114,10 @@ class SendersTest(SessionsBase):
         self.assertEqual(messages.unwrapped(note, given), f"(from the executor app) {note}")
 
     def test_the_turns_as_the_user_s_own_messages_open_them(self):
-        """Step 36's 2c: `user_openings` -- the turns as Chat's view counts them: the session's first message whoever wrote
-        it, then the user's own alone (and an app's that carried the user's words) -- another actor's, a coordinator
-        agent's, a watch's news and an app's own a row of the turn they came in; a page's `turns` counted over them."""
+        """Step 36's 2c, Chat's drawn starts since its D (drawn.py's `starts`, `events`' `openings`) -- the turns as
+        Chat's view counts them: the session's first message whoever wrote it, then the user's own alone (and an app's
+        that carried the user's words) -- another actor's, a coordinator agent's, a watch's news and an app's own a row
+        of the turn they came in."""
         words = "Make the chart wider."
         carried = model_sender.app("notes", "line", {"words": words}, words, by_user=True)
         note = "(From the executor: background command) Background command \"make\" completed (exit code 0)."
@@ -129,11 +130,9 @@ class SendersTest(SessionsBase):
         conn = store.group_db("g")
         try:
             self.assertEqual(events.openings(conn, "b1"), rows)
-            own = events.user_openings(conn, "b1")
+            own = [r for r, _ in drawn.starts(conn, "b1")]
             self.assertEqual(own, [rows[0], rows[3], rows[4]])     # the first; the user's own; the user's, an app's
-            self.assertEqual(events.page(conn, "b1", turns=1, user_turns=True)["first"], rows[4])
-            self.assertEqual(events.page(conn, "b1", turns=2, user_turns=True)["first"], rows[3])
-            self.assertEqual(events.page(conn, "b1", turns=2)["first"], rows[-2])      # (every message counted)
+            self.assertEqual([o["row"] for o in events.page(conn, "b1", limit=1, openings=True)["openings"]], own)
         finally:
             conn.close()
 
@@ -159,8 +158,9 @@ class SendersTest(SessionsBase):
             self.assertEqual([s for _, s, _ in senders.firings(conn)["b1"]["Continue"]], [fired])
             self.assertIsNone(senders.sender("Continue", {}, fired=senders.firings(conn)["b1"], at=now + 600))
             rows = [e["row"] for e in self.page()]
-            self.assertEqual(events.user_openings(conn, "b1")[-1:], [rows[-1]])   # Chat's turns: "Go on" opens one,
-            self.assertNotIn(rows[-2], events.user_openings(conn, "b1"))         # the prompt as it fired none
+            starts = [r for r, _ in drawn.starts(conn, "b1")]
+            self.assertEqual(starts[-1:], [rows[-1]])                            # Chat's turns: "Go on" opens one,
+            self.assertNotIn(rows[-2], starts)                                   # the prompt as it fired none
         finally:
             conn.close()
 
@@ -189,8 +189,6 @@ class SendersTest(SessionsBase):
             self.assertEqual(senders.fired_of(fired_in, "Go on, and then stop."), [])
             self.assertIsNone(senders.sender(prompt, {}, fired=fired_in, at=now + 3600))   # an hour after: the user's
             rows = [e["row"] for e in self.page()]
-            self.assertNotIn(rows[-2], events.user_openings(conn, "b1"))          # the prompt as it fired: no turn
-            self.assertIn(rows[-1], events.user_openings(conn, "b1"))
             starts = [r for r, _ in drawn.starts(conn, "b1")]
             self.assertNotIn(rows[-2], starts)
             self.assertIn(rows[-1], starts)

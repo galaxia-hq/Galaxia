@@ -7,14 +7,11 @@ import { patched, type Frame } from "@galaxia/turns/patch";
 export const AGENT = "c1";
 export const T = 1_800_000_000;
 
-/** An agent's log, paged as events.py pages it (after, before, types, skip, turns, user_turns, limit, reads_after). */
+/** An agent's log, paged as events.py pages it (after, before, types, skip, limit, reads_after; a `tail`: drawn.py's). */
 export class Log {
   events: Event[] = [];
   reads: Read[] = [];
   asked: PageAsk[] = [];
-  /** Whether `user_turns` is heard (the agent layer's since step 36's 2c): `turns` counted over the user's own messages,
-   * beside the first. False: as an agent service before it, every message counted. */
-  userTurns = true;
   add(type: string, parts: Event["parts"] = [], extra: Partial<Event> = {}): Event {
     const row = this.events.length + 1;
     const e: Event = {
@@ -65,15 +62,7 @@ export class Log {
     this.asked.push(a);
     if (a.tail !== undefined) return tailOf(this, a);
     const newest = this.events.length;
-    let first = (a.after || 0) + 1;
-    if (a.turns !== undefined) {
-      const own = (e: Event, k: number) => k === 0 || !(a.user_turns && this.userTurns) || !e.parts[0]?.sender;
-      const opens = this.events
-        .filter((e) => e.type === "user_message")
-        .filter(own)
-        .map((e) => e.row);
-      if (opens.length >= a.turns) first = Math.max(first, opens[opens.length - a.turns]);
-    }
+    const first = (a.after || 0) + 1;
     const upper = a.before !== undefined ? Math.min(newest, a.before - 1) : newest;
     const limit = a.limit || 2000;
     const rows = this.events.filter(

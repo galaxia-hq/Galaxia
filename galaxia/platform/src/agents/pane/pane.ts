@@ -329,7 +329,6 @@ export class Pane {
     channel: string,
     group: string,
     after: number,
-    turns: number | null,
     readsAfter: number | null,
     before: number | null = null,
   ): Promise<Row> {
@@ -341,21 +340,17 @@ export class Pane {
       before,
       types: a.types !== null && a.types !== undefined ? listOf(a.types).map(asText) : null,
       skip: a.skip !== null && a.skip !== undefined ? listOf(a.skip).map(asText) : null,
-      turns,
       limit: wholeOr(a, "limit", EVENTS_LIMIT),
       preview: preview === null || preview === undefined ? PREVIEW : Math.max(0, whole(preview)) || null,
       stored: truthy(a.stored),
       reads_after: readsAfter,
-      cwd: a.cwd !== null && a.cwd !== undefined ? asText(a.cwd) : null,
-      calls: a.calls !== null && a.calls !== undefined ? listOf(a.calls).map(asText) : null,
       // of each type named, its newest n alone; each text sent once (step 36's 2b: Chat's backend's first read)
       newest:
         a.newest !== null && a.newest !== undefined
           ? Object.fromEntries(Object.entries(objectOf(a.newest)).map(([t, n]) => [t, whole(n)]))
           : null,
       spans: truthy(a.spans),
-      // the turns counted as the user's, as Chat's view counts them; some types never cut (step 36's 2c)
-      user_turns: truthy(a.user_turns),
+      // some types never cut (step 36's 2c)
       uncut: a.uncut !== null && a.uncut !== undefined ? listOf(a.uncut).map(asText) : null,
       // the latest turn as Chat draws it, the rest outlined; each turn's start (step 36: Chat reads what it shows)
       tail: wholeOrNone(a, "tail"),
@@ -373,7 +368,6 @@ export class Pane {
       channel,
       group,
       wholeOr(a, "after", 0),
-      wholeOrNone(a, "turns"),
       wholeOrNone(a, "reads_after"),
       wholeOrNone(a, "before"),
     );

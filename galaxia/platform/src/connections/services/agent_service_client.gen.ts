@@ -341,10 +341,6 @@ export interface Event {
 	parts: Part[];
 	/** where `events` cut its bodies to a preview: fetched whole by `event_body` */
 	cut: Cut[];
-	/** {} since 10.34 (step 39), until 11.0 takes it away: what the agent layer read of a record beside its payload, a file
-	 * touch's {ags, changed, trees}
-	 */
-	reading: Reading;
 }
 
 /** Where `events` cut a body of an event to its preview: its path in the event (keys and indexes: ["parts", 3, "text"]),
@@ -1308,7 +1304,6 @@ export interface Part {
 	 */
 	artifacts?: Artifact[];
 	loaded_by?: string;
-	files?: CallFiles;
 	sender?: Sender;
 	message_type?: string | null;
 }
@@ -1703,16 +1698,6 @@ export interface SentTo {
 	waits?: string;
 }
 
-/** What the agent layer read of a record beside its payload, until 10.34: a file touch's -- whether the file is in ag's
- * home, git's changes of the same kind to it in other calls, the work trees git made it is in. {} always since (step
- * 39: no git's read), until 11.0 takes it away.
- */
-export interface Reading {
-	ags?: boolean;
-	changed?: unknown[][];
-	trees?: unknown[][];
-}
-
 /** The agents' part of a page that stands alone (`snapshot`; knowledge's home.py `snapshot`): the home, every agent over
  * time, and its last read's contents -- by kind, and item by item -- each by its group and id (or read's id) joined by
  * a NUL.
@@ -1724,15 +1709,8 @@ export interface Snapshot {
 	contexts: Record<string, ReadItems | Failed>;
 }
 
-/** (none since 10.34: step 39's turn_files reads what a call did to files, call_files.py) what a call did to files, as
- * knowledge's calls.py read it, asked for with `events`' `cwd`: its one-line label; a script's calls' own (`inner`); a
- * shell command's reads and changes (`shell`: where it ran, what it changed and read); an edit's; and, of a result,
- * what was found
- */
-export type CallFiles = Record<string, unknown>;
-
 /** An event of the app host's records, or an app's own (`app_events`): Event's fields, its time as the log stored it
- * (ISO text) -- what the app host hands its apps -- and nothing read of it (no parts, cuts nor reading).
+ * (ISO text) -- what the app host hands its apps -- and nothing read of it (no parts nor cuts).
  */
 export interface AppEvent {
 	row: number;
@@ -1750,10 +1728,6 @@ export interface AppEvent {
 	parts: Part[];
 	/** where `events` cut its bodies to a preview: fetched whole by `event_body` */
 	cut: Cut[];
-	/** {} since 10.34 (step 39), until 11.0 takes it away: what the agent layer read of a record beside its payload, a file
-	 * touch's {ags, changed, trees}
-	 */
-	reading: Reading;
 }
 
 /** What the agent service says of itself as a connection attaches (`attach`). */
@@ -2228,16 +2202,12 @@ export interface EventsArgs {
 	before?: number | null;
 	types?: string[] | null;
 	skip?: string[] | null;
-	turns?: number | null;
 	limit?: number;
 	preview?: number | null;
 	stored?: boolean;
 	reads_after?: number | null;
-	cwd?: string | null;
-	calls?: string[] | null;
 	newest?: Record<string, number> | null;
 	spans?: boolean;
-	user_turns?: boolean;
 	uncut?: string[] | null;
 	tail?: number | null;
 	openings?: boolean;
@@ -2932,29 +2902,21 @@ export class AgentApiClient {
 
 	/** A page of the agent's events (`EventPage`; galaxia/agents/knowledge/history/events.py): after row `after` (its
 	 * cursor) and before row `before` (None: to the newest), of `types` alone (None: any) and none of `skip`, `limit` at
-	 * most -- or from the `turns`-th newest message that opens a turn (a long session's first read: its latest turns'
-	 * rows), where that is later. Each event as it was stored, a conversation's as its harness's rules read it (`parts`;
-	 * its text and payload too with `stored`), every body longer than `preview` characters cut to it (None: none), but the
-	 * user's and the model's words and its thinking. With them the agent's events withdrawn now, and its model calls after
-	 * read `reads_after` (-1: from the one before the page's first row; None: none). A message another agent sent, or a
-	 * watch's news: who it is from, as its first part of the user's words' `sender` (a Sender). `cwd`: read for nothing
-	 * since 10.34 (step 39: what a call did to files is turn_files', from what the call says; no `files` in its parts, a
-	 * file touch's `reading` {}), until 11.0 takes it away. `calls`: the file touches of these calls alone, wherever they
-	 * were stored. `newest` ({type: n}): of each type it names, the newest n alone, up to the page's bound -- that type's
-	 * rows before them left out of the page, its cursor as it was (a reader that takes a type's newest n reads the same
-	 * rows as from them all: Chat's backend's records, step 36). `spans`: each text sent once -- in an event, a string of
-	 * 64 characters or more found in its longest string sent empty, the page's `spans` saying where it was and where in
-	 * the longest it is (in UTF-16 code units), for its reader to put back. `user_turns`: `turns` counted over the user's
-	 * own messages alone, beside the session's first -- the turns as Chat's view counts them, a message another agent sent
-	 * a row of the turn it came in (step 36's 2c). `uncut`: of these types, no body cut (records a reader reads whole).
-	 * `group`: as the history calls'. `tail` (n): the latest turn -- the one before `before` -- as Chat draws it
-	 * (EventPage's `outline`; step 36's "Chat reads what it shows"): its start, its n newest conversation events and what
-	 * of the rest it draws, whole; the rest outlined. `openings`: each turn's start beside the page (EventPage's
-	 * `openings`). `digests`: of its records, each whose message is stored with its words' digest as matched (the agent's
-	 * own messages to other actors before the latest turn too) -- a first read's (step 36's B2). Unused since step 36's D,
-	 * kept until AgentAPI 11.0 removes them (one major with 37.3c's): `turns` and `user_turns` (Chat's first read reads
-	 * `tail` and `openings`), `cwd` and `calls` (each call's `files`, each touch's `reading`: Chat reads a turn's files by
-	 * turn_files).
+	 * most. Each event as it was stored, a conversation's as its harness's rules read it (`parts`; its text and payload
+	 * too with `stored`), every body longer than `preview` characters cut to it (None: none), but the user's and the
+	 * model's words and its thinking. With them the agent's events withdrawn now, and its model calls after read
+	 * `reads_after` (-1: from the one before the page's first row; None: none). A message another agent sent, or a watch's
+	 * news: who it is from, as its first part of the user's words' `sender` (a Sender). `newest` ({type: n}): of each type
+	 * it names, the newest n alone, up to the page's bound -- that type's rows before them left out of the page, its
+	 * cursor as it was (a reader that takes a type's newest n reads the same rows as from them all: Chat's backend's
+	 * records, step 36). `spans`: each text sent once -- in an event, a string of 64 characters or more found in its
+	 * longest string sent empty, the page's `spans` saying where it was and where in the longest it is (in UTF-16 code
+	 * units), for its reader to put back. `uncut`: of these types, no body cut (records a reader reads whole). `group`: as
+	 * the history calls'. `tail` (n): the latest turn -- the one before `before` -- as Chat draws it (EventPage's
+	 * `outline`; step 36's "Chat reads what it shows"): its start, its n newest conversation events and what of the rest
+	 * it draws, whole; the rest outlined. `openings`: each turn's start beside the page (EventPage's `openings`).
+	 * `digests`: of its records, each whose message is stored with its words' digest as matched (the agent's own messages
+	 * to other actors before the latest turn too) -- a first read's (step 36's B2).
 	 */
 	events(args: EventsArgs, options: CallOptions = {}): Promise<EventPage> {
 		return this.rpc.call("events", args, options) as Promise<EventPage>;

@@ -73,7 +73,7 @@ def setup(galaxia):
 
     @galaxia.tools.handle("events")
     def events(here, args, caller):
-        return system.of(galaxia).agents.events(args["channel"], group="g", types=["user_message"], turns=1)
+        return system.of(galaxia).agents.events(args["channel"], group="g", types=["user_message"], limit=1)
 
 
 if __name__ == "__main__":
@@ -495,7 +495,9 @@ class PlatformTest(HomeBase):
     # -- its events, and what is its own beside them (step 11b: what Chat's backend makes its view of)
 
     def test_its_events_a_page_a_body_whole_and_as_they_are_stored(self):
-        page = self.value("agents.events", {"channel": "c2", "turns": 1, "preview": 40, "reads_after": -1})
+        starts = self.value("agents.events", {"channel": "c2", "limit": 1, "openings": True})["openings"]
+        page = self.value("agents.events", {"channel": "c2", "after": starts[-1]["row"] - 1, "preview": 40,
+                                            "reads_after": -1})                    # its latest turn
         self.assertTrue(page["events"])
         self.assertEqual({e["agent"] for e in page["events"]}, {"c2"})
         self.assertEqual(page["next"], page["newest"])

@@ -195,19 +195,14 @@ class LongSession(unittest.TestCase):
         self.assertLess(len(json.dumps(wire(once))), len(json.dumps(wire(whole))))
         self.assertEqual(put_back(wire(once)), wire(whole))
 
-    def test_from_the_latest_turns_on(self):
+    def test_each_turn_opened_by_its_message(self):
         opens = events.openings(self.conn, self.channel)
         self.assertEqual(len(opens), self.made["turns"])     # each turn's message, no other
-        p = self.page(turns=5, limit=events.MOST)
-        self.assertEqual(p["first"], opens[-5])
+        p = self.page(after=opens[-5] - 1, limit=events.MOST)
         self.assertEqual(p["events"][0]["row"], opens[-5])
         self.assertEqual([e["row"] for e in p["events"]], [r for r in _channel_rows(self.conn, self.channel)
                                                            if r >= opens[-5]])
         self.assertEqual(p["next"], self.top)
-        later = self.page(turns=5, after=opens[-2])         # a cursor later than the turns: from it
-        self.assertEqual(later["first"], opens[-2] + 1)
-        every = self.page(turns=len(opens) + 10, limit=events.MOST)   # more turns than it has: from the start
-        self.assertEqual(len(every["events"]), len(_channel_rows(self.conn, self.channel)))
 
     # -- bodies
 
@@ -282,7 +277,7 @@ class LongSession(unittest.TestCase):
                 break
         self.assertEqual(seen, [tuple(r) for r in reads])
         opens = events.openings(self.conn, self.channel)
-        p = self.page(turns=3, reads_after=-1, limit=events.MOST)   # from the call before the page's first row
+        p = self.page(after=opens[-3] - 1, reads_after=-1, limit=events.MOST)   # from the call before its first row
         before = [r for r in reads if r[1] < opens[-3]][-1]
         self.assertEqual(p["reads"][0]["id"], before[0])
         self.assertEqual([r["id"] for r in p["reads"]], [r[0] for r in reads if r[0] >= before[0]])
@@ -294,10 +289,10 @@ class LongSession(unittest.TestCase):
 
     # -- the first read's cost
 
-    def test_the_first_read_reads_its_latest_turns_whatever_else_the_database_holds(self):
-        """A long session's first read (`turns`) reads its latest turns' rows: a small part of what a read of all of it
-        does, and about the same where another channel wrote a row beside each of its rows (a real home's session:
-        the channel's index read, not every row)."""
+    def test_a_read_from_its_latest_turns_reads_their_rows_whatever_else_the_database_holds(self):
+        """A read of a long session's latest turns (from the cursor before the first's message) reads their rows: a small
+        part of what a read of all of it does, and about the same where another channel wrote a row beside each of its
+        rows (a real home's session: the channel's index read, not every row)."""
         def cost(conn, **kw):
             count, tick = _counter()
             conn.set_progress_handler(tick, 100)
@@ -306,13 +301,14 @@ class LongSession(unittest.TestCase):
             finally:
                 conn.set_progress_handler(None, 0)
             return count[0], got
-        first, p = cost(self.conn, turns=6)
+        opens = events.openings(self.conn, self.channel)
+        first, p = cost(self.conn, after=opens[-6] - 1)
         whole, all_of_it = cost(self.conn)
         self.assertLess(len(p["events"]), len(all_of_it["events"]) / 5)
         self.assertLess(first, whole / 4, (first, whole))
         crowded = self.crowded()
         agent_records.forget_newest()
-        among, q = cost(crowded, turns=6)
+        among, q = cost(crowded, after=opens[-6] * 2 - 1)          # (its rows' ids doubled: `crowded`)
         crowded.close()
         self.assertEqual([e["type"] for e in q["events"]], [e["type"] for e in p["events"]])
         self.assertLess(among, first * 2, (among, first))
@@ -445,11 +441,13 @@ class AgentNowTest(HomeBase):
                          (StatusCode.ASKING, ["next"], True, "holds", 5.0))
 
     def test_its_events_through_json(self):
-        page = self.api.events("c2", group="g", turns=2, preview=80, reads_after=-1)
+        starts = self.api.events("c2", group="g", limit=1, openings=True).openings
+        after = starts[-2].row - 1                                          # its latest two turns
+        page = self.api.events("c2", group="g", after=after, preview=80, reads_after=-1)
         self.assertIsInstance(page, EventPage)
         self.assertTrue(page.events)
         self.assertEqual(page.events[0].agent, "c2")
-        whole = self.local.events("c2", group="g", turns=2, preview=None, stored=True)
+        whole = self.local.events("c2", group="g", after=after, preview=None, stored=True)
         self.assertEqual([e.row for e in page.events], [e.row for e in whole.events])
         cut = next((e, k) for e in page.events for k in e.cut)
         self.assertEqual(self.api.event_body("c2", cut[0].row, cut[1].path, group="g"),

@@ -100,7 +100,7 @@ describe("Chat's backend's views of agents", () => {
     const tails = log.asked.filter((a) => a.tail !== undefined);
     assert.equal(tails.length, 1);
     assert.equal(tails[0].openings, true);
-    assert.equal(log.asked.filter((a) => a.turns !== undefined).length, 0);
+    assert.equal(log.asked.filter((a) => "turns" in a).length, 0);
     await new Promise((r) => setTimeout(r, 100));
     assert.equal(log.asked.filter((a) => a.types?.includes("user_message")).length, 0);
     assert.equal(log.asked.filter((a) => a.types?.includes("delivered")).length, 1);
@@ -333,7 +333,7 @@ describe("Chat's backend's views of agents", () => {
     assert.ok(log.asked.some((a) => a.after === cursor)); // followed from its cursor, unasked
     await sleep(200);
     // (its earlier turns' reads: forward from one asked for, before the first read whole -- step 36's `extend`)
-    const fromStart = () => log.asked.filter((a) => a.before !== undefined && !a.types && a.turns === undefined);
+    const fromStart = () => log.asked.filter((a) => a.before !== undefined && !a.types && !("turns" in a));
     assert.deepEqual(fromStart(), [], "its earlier turns not read as it starts");
     const got = await view(fake);
     assert.equal(got.turns_count, 42);
@@ -357,7 +357,7 @@ describe("Chat's backend's views of agents", () => {
     }
     const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
     // (an earlier turn's read: forward from it, before the first read whole -- step 36's `extend`)
-    const earlier = () => log.asked.filter((a) => a.before !== undefined && !a.types && a.turns === undefined);
+    const earlier = () => log.asked.filter((a) => a.before !== undefined && !a.types && !("turns" in a));
     const fake = await start({ earlier: "asked" });
     let got = await view(fake);
     // (its latest turns at once; numbered from the session's start once its records and messages from it are read)
@@ -400,7 +400,7 @@ describe("Chat's backend's views of agents", () => {
       ],
     );
     assert.equal(log.asked.filter((a) => a.tail !== undefined).length, 1);
-    assert.ok(!log.asked.some((a) => a.types?.includes("user_message") || a.turns !== undefined));
+    assert.ok(!log.asked.some((a) => a.types?.includes("user_message") || "turns" in a));
     const [status, early] = await fake.json(null, "GET", `chat/${AGENT}`, undefined, {
       query: { group: "g", from: "0", to: "2" },
     });
@@ -432,43 +432,40 @@ describe("Chat's backend's views of agents", () => {
     assert.match(fs.readFileSync(path.join(folder, `${AGENT}.json`), "utf8"), new RegExp(`^\\{"format":${FORMAT},`));
   });
 
-  for (const userTurns of [true, false])
-    it(`draws a first read's latest turn whole where its latest messages are another agent's, none a turn of its own (${userTurns ? "its turns counted as the user's: one read" : "every message counted: read again from further back"})`, async () => {
-      // the agent layer counts the user's own messages alone as opening a turn, as the view does (step 36's 2c: its
-      // window read once); one before it counted each (its `turns`), the view none (heads.ts's givenAsRow) -- its window
-      // read again from further back, till it holds the latest turn whole: no message of the coordinator's a turn's head
-      log.userTurns = userTurns;
-      for (let k = 0; k < 40; k++) log.user(`Question ${k}.`);
-      log.add("agent_message", [{ kind: "text", role: "assistant", text: "Answer 39." }]); // (the latest two answered)
-      log.user("Coordinate them.");
-      for (let k = 0; k < 30; k++) {
-        log.given(`Go on with ${k}.`);
-        log.add("agent_message", [{ kind: "text", role: "assistant", text: `Done ${k}.` }]);
-      }
-      const fake = await start();
-      const shown = await view(fake);
-      const last = shown.turns[shown.turns.length - 1] as {
-        text: string;
-        sender?: unknown;
-        replies: { kind: string }[];
-      };
-      assert.deepEqual(
-        [last.text, last.sender, last.replies.filter((r) => r.kind === "received").length],
-        ["Coordinate them.", undefined, 30],
-      );
-      // the latest turn as the agent layer reads it drawn, once, whatever it counts turns by (step 36's (B): its turns'
-      // starts its own); the records it reads whole sent so (step 36's 2c) -- but turn_stopped, whose error it clips
-      const tails = log.asked.filter((a) => a.tail !== undefined);
-      assert.equal(tails.length, 1);
-      assert.ok(tails[0].uncut?.includes("message_sent") && !tails[0].uncut.includes("turn_stopped"));
-      assert.equal(log.asked.filter((a) => a.turns !== undefined).length, 0);
-      const got = shown;
-      assert.equal(got.turns_count, 43); // Hello, List the files, 40 questions, Coordinate them
-      assert.ok(
-        got.turns.every((t) => !t.sender),
-        "no turn headed by a message not the user's",
-      );
-    });
+  it("draws a first read's latest turn whole where its latest messages are another agent's, none a turn of its own", async () => {
+    // the agent layer starts a turn at the user's own messages alone, as the view does (heads.ts's givenAsRow): no
+    // message of the coordinator's a turn's head
+    for (let k = 0; k < 40; k++) log.user(`Question ${k}.`);
+    log.add("agent_message", [{ kind: "text", role: "assistant", text: "Answer 39." }]); // (the latest two answered)
+    log.user("Coordinate them.");
+    for (let k = 0; k < 30; k++) {
+      log.given(`Go on with ${k}.`);
+      log.add("agent_message", [{ kind: "text", role: "assistant", text: `Done ${k}.` }]);
+    }
+    const fake = await start();
+    const shown = await view(fake);
+    const last = shown.turns[shown.turns.length - 1] as {
+      text: string;
+      sender?: unknown;
+      replies: { kind: string }[];
+    };
+    assert.deepEqual(
+      [last.text, last.sender, last.replies.filter((r) => r.kind === "received").length],
+      ["Coordinate them.", undefined, 30],
+    );
+    // the latest turn as the agent layer reads it drawn, once, whatever it counts turns by (step 36's (B): its turns'
+    // starts its own); the records it reads whole sent so (step 36's 2c) -- but turn_stopped, whose error it clips
+    const tails = log.asked.filter((a) => a.tail !== undefined);
+    assert.equal(tails.length, 1);
+    assert.ok(tails[0].uncut?.includes("message_sent") && !tails[0].uncut.includes("turn_stopped"));
+    assert.equal(log.asked.filter((a) => "turns" in a).length, 0);
+    const got = shown;
+    assert.equal(got.turns_count, 43); // Hello, List the files, 40 questions, Coordinate them
+    assert.ok(
+      got.turns.every((t) => !t.sender),
+      "no turn headed by a message not the user's",
+    );
+  });
 
   it("reads back as it starts the latest views kept, one at a time, a pane's ask first -- none of another FORMAT", async () => {
     // after an update that changed what is kept, its views kept are each a first read from the session's start:

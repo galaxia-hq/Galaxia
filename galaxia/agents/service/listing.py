@@ -92,8 +92,7 @@ def latest(group: GroupId, channel: str, cwd: Optional[str]) -> LatestTurn:
         opens = KNOWN.openings(conn, channel)
         if not opens:
             return LatestTurn()
-        got = KNOWN.page(conn, channel, after=opens[-1] - 1, skip=LATEST_SKIP, limit=events.MOST, preview=None,
-                          cwd=cwd or "")
+        got = KNOWN.page(conn, channel, after=opens[-1] - 1, skip=LATEST_SKIP, limit=events.MOST, preview=None)
         pending = agent_records.replies(conn, channel)
         harness = events.agent_harness(conn, channel) if pending else None
     finally:

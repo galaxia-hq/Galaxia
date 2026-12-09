@@ -180,42 +180,34 @@ class SystemAgents(parts.Part):
         before: Optional[int] = None,
         types: Optional[List[Any]] = None,
         skip: Optional[List[Any]] = None,
-        turns: Optional[int] = None,
         limit: Optional[int] = None,
         preview: Optional[int] = None,
         stored: Optional[bool] = None,
         reads_after: Optional[int] = None,
-        cwd: Optional[str] = None,
-        calls: Optional[List[Any]] = None,
         newest: Optional[Dict[str, Any]] = None,
         spans: Optional[bool] = None,
-        user_turns: Optional[bool] = None,
         uncut: Optional[List[Any]] = None,
         tail: Optional[int] = None,
         openings: Optional[bool] = None,
         digests: Optional[bool] = None,
     ) -> Dict[str, Any]:
         """a page of the agent's events (AgentAPI's events: its EventPage) -- after row `after` (its cursor), before
-        row `before`, of `types` alone and none of `skip`, `limit` at most (2000), or from its `turns`-th newest
-        message that opens a turn: {events, first, next, more, newest, remade, withdrawn, reads, reads_next,
-        reads_more}; each event {row, type, at, agent, text, payload, properties, parts, cut}, a conversation's as
-        its harness's rules read it (`parts`, an answer's piece as it came too: `reply_part`'s; a call's `label`,
-        a shell command's `writes` (the files it says it changes), a result's `spawned`; its text and payload as
-        stored too with `stored`), every body longer than `preview` characters (4000; 0: none cut) cut to it --
-        the user's and the model's words and its thinking never -- where, its `cut`; `next` the cursor to read on
-        from; `withdrawn`, the agent's events withdrawn now; `reads`, its model calls after read `reads_after`
-        (-1: from the one before the page's first row); read in the session's directory `cwd`, each call's reading
-        of files too -- a call's and its result's `files` in their parts (what it says it does to files, what its
-        result says of them), a file touch's `reading` (what git did then); `calls`: the file touches of these
-        calls alone, wherever they were stored; `newest` ({type: n}): of each type it names, its newest n alone;
-        `spans`: each text sent once, the page's `spans` saying where the others were, for its reader to put back
-        (AgentAPI's Span); `user_turns`: `turns` counted over the user's own messages, as Chat's view counts its
-        turns; `uncut`: of these types, no body cut; `tail` (n): the latest turn before `before` as Chat draws it
-        -- its start, its n newest conversation events and what of the rest it draws, whole, the rest outlined
-        (`outline`: {types, names, ids, senders, events}; `tail_from`, `turn_count`); `openings`: each turn's
-        start beside the page (`openings`: [{row, at, text, kind, sender}]) -- with `tail`, the user messages
-        before the turn that open none too (`others`: [[row, at, kind, words]]); `digests`: of its records, each
-        whose message is stored with its words' digest (capability `chat`)"""
+        row `before`, of `types` alone and none of `skip`, `limit` at most (2000): {events, first, next, more,
+        newest, remade, withdrawn, reads, reads_next, reads_more}; each event {row, type, at, agent, text,
+        payload, properties, parts, cut}, a conversation's as its harness's rules read it (`parts`, an answer's
+        piece as it came too: `reply_part`'s; a call's `label`, a shell command's `writes` (the files it says it
+        changes), a result's `spawned`; its text and payload as stored too with `stored`), every body longer than
+        `preview` characters (4000; 0: none cut) cut to it -- the user's and the model's words and its thinking
+        never -- where, its `cut`; `next` the cursor to read on from; `withdrawn`, the agent's events withdrawn
+        now; `reads`, its model calls after read `reads_after` (-1: from the one before the page's first row);
+        `newest` ({type: n}): of each type it names, its newest n alone; `spans`: each text sent once, the page's
+        `spans` saying where the others were, for its reader to put back (AgentAPI's Span); `uncut`: of these
+        types, no body cut; `tail` (n): the latest turn before `before` as Chat draws it -- its start, its n
+        newest conversation events and what of the rest it draws, whole, the rest outlined (`outline`: {types,
+        names, ids, senders, events}; `tail_from`, `turn_count`); `openings`: each turn's start beside the page
+        (`openings`: [{row, at, text, kind, sender}]) -- with `tail`, the user messages before the turn that open
+        none too (`others`: [[row, at, kind, words]]); `digests`: of its records, each whose message is stored
+        with its words' digest (capability `chat`)"""
         return self._call("agents.events", {
             "channel": channel,
             "group": group,
@@ -223,16 +215,12 @@ class SystemAgents(parts.Part):
             "before": before,
             "types": types,
             "skip": skip,
-            "turns": turns,
             "limit": limit,
             "preview": preview,
             "stored": stored,
             "reads_after": reads_after,
-            "cwd": cwd,
-            "calls": calls,
             "newest": newest,
             "spans": spans,
-            "user_turns": user_turns,
             "uncut": uncut,
             "tail": tail,
             "openings": openings,
@@ -246,25 +234,22 @@ class SystemAgents(parts.Part):
         after: Optional[int] = None,
         types: Optional[List[Any]] = None,
         skip: Optional[List[Any]] = None,
-        turns: Optional[int] = None,
         limit: Optional[int] = None,
         preview: Optional[int] = None,
         stored: Optional[bool] = None,
         reads_after: Optional[int] = None,
         uncut: Optional[List[Any]] = None,
     ) -> Stream:
-        """the agent's events as they are stored: items {page} -- agents.events' pages from the cursor `after`, or
-        from its latest `turns`, to the newest, at once (the first even when empty), then a page each time more
-        are stored or its withdrawn events change, read on from the page before's `next` (and `reads_next`, its
-        reads asked); after a page `remade` (its database made again) read again from the start; `uncut`, as
-        agents.events' (capability `chat`)"""
+        """the agent's events as they are stored: items {page} -- agents.events' pages from the cursor `after` to the
+        newest, at once (the first even when empty), then a page each time more are stored or its withdrawn events
+        change, read on from the page before's `next` (and `reads_next`, its reads asked); after a page `remade`
+        (its database made again) read again from the start; `uncut`, as agents.events' (capability `chat`)"""
         return self._call("agents.watch_events", {
             "channel": channel,
             "group": group,
             "after": after,
             "types": types,
             "skip": skip,
-            "turns": turns,
             "limit": limit,
             "preview": preview,
             "stored": stored,

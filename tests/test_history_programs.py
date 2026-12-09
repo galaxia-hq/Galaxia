@@ -57,7 +57,7 @@ class ProgramsTest(unittest.TestCase):
     add = files_test.FilesTest.add
 
     def page(self, channel):
-        return events.events(GroupId("g"), channel, cwd="/w").to_dict()["events"]
+        return events.events(GroupId("g"), channel).to_dict()["events"]
 
     @staticmethod
     def commands(channel):

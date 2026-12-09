@@ -26,17 +26,14 @@ class EventsCalls:
 
     def events(self, agent: AgentId, *, group: GroupId, after: int = 0, before: Optional[int] = None,
                types: Optional[Sequence[str]] = None, skip: Optional[Sequence[str]] = None,
-               turns: Optional[int] = None, limit: int = view_events.LIMIT,
-               preview: Optional[int] = view_events.PREVIEW, stored: bool = False,
-               reads_after: Optional[int] = None, cwd: Optional[str] = None,
-               calls: Optional[Sequence[str]] = None, newest: Optional[Dict[str, int]] = None,
-               spans: bool = False, user_turns: bool = False, uncut: Optional[Sequence[str]] = None,
-               tail: Optional[int] = None, openings: bool = False, digests: bool = False) -> EventPage:
+               limit: int = view_events.LIMIT, preview: Optional[int] = view_events.PREVIEW, stored: bool = False,
+               reads_after: Optional[int] = None, newest: Optional[Dict[str, int]] = None, spans: bool = False,
+               uncut: Optional[Sequence[str]] = None, tail: Optional[int] = None, openings: bool = False,
+               digests: bool = False) -> EventPage:
         """An agent's events, a page from a cursor (the view's events.events)."""
         return self.parts.knowledge.events(group, agent, after=after, before=before, types=types, skip=skip,
-                                           turns=turns, limit=limit, preview=preview, stored=stored,
-                                           reads_after=reads_after, cwd=cwd, calls=calls, newest=newest, spans=spans,
-                                           user_turns=user_turns, uncut=uncut, tail=tail, openings=openings,
+                                           limit=limit, preview=preview, stored=stored, reads_after=reads_after,
+                                           newest=newest, spans=spans, uncut=uncut, tail=tail, openings=openings,
                                            digests=digests)
 
     def event_body(self, agent: AgentId, row: int, path: Sequence[Any], *, group: GroupId) -> Any:

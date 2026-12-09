@@ -11,7 +11,7 @@ galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail
 
 import enum
 from dataclasses import dataclass, field
-from typing import Any, ClassVar, Dict, Iterator, List, Optional, Protocol, Sequence, Tuple, Type, Union, cast
+from typing import Any, ClassVar, Dict, Iterator, List, Optional, Protocol, Sequence, Tuple, Type, Union
 
 try:
     from typing_extensions import NotRequired, TypedDict
@@ -80,13 +80,6 @@ Json = Any
 #: what the group's policy says came of what it was asked (a build of an agent's history): a JSON object of the policy's
 #: own, as it gives it
 PolicyAnswer = Dict[str, Any]
-
-
-#: (none since 10.34: step 39's turn_files reads what a call did to files, call_files.py) what a call did to files, as
-#: knowledge's calls.py read it, asked for with `events`' `cwd`: its one-line label; a script's calls' own (`inner`); a
-#: shell command's reads and changes (`shell`: where it ran, what it changed and read); an edit's; and, of a result,
-#: what was found
-CallFiles = Dict[str, Any]
 
 
 @dataclass
@@ -618,7 +611,6 @@ class Part(TypedDict):
     """what an agent made for the user to look at that a result (by its call) or an agent's reply text says
     (knowledge/history/artifacts.py's `found`): none where none"""
     loaded_by: NotRequired[str]
-    files: NotRequired[CallFiles]
     sender: NotRequired[Sender]
     message_type: NotRequired[Optional[str]]
 
@@ -631,15 +623,6 @@ class Cut(Base):
     path: List[Json]
     size: int
     kept: int
-
-
-class Reading(TypedDict):
-    """What the agent layer read of a record beside its payload, until 10.34: a file touch's -- whether the file is in
-    ag's home, git's changes of the same kind to it in other calls, the work trees git made it is in. {} always since
-    (step 39: no git's read), until 11.0 takes it away."""
-    ags: NotRequired[bool]
-    changed: NotRequired[List[List[Any]]]
-    trees: NotRequired[List[List[Any]]]
 
 
 @dataclass
@@ -660,9 +643,6 @@ class Event(Base):
     call, result or note, ...}; none for a record, or where not read (`app_events`)"""
     cut: List[Cut] = field(default_factory=new_list)
     """where `events` cut its bodies to a preview: fetched whole by `event_body`"""
-    reading: Reading = field(default_factory=lambda: cast(Reading, {}))
-    """{} since 10.34 (step 39), until 11.0 takes it away: what the agent layer read of a record beside its payload, a
-    file touch's {ags, changed, trees}"""
 
 
 @dataclass
@@ -1722,7 +1702,7 @@ class Snapshot(TypedDict):
 @dataclass
 class AppEvent(Base):
     """An event of the app host's records, or an app's own (`app_events`): Event's fields, its time as the log stored it
-    (ISO text) -- what the app host hands its apps -- and nothing read of it (no parts, cuts nor reading)."""
+    (ISO text) -- what the app host hands its apps -- and nothing read of it (no parts nor cuts)."""
     row: int
     type: str
     at: Optional[str]
@@ -1737,9 +1717,6 @@ class AppEvent(Base):
     call, result or note, ...}; none for a record, or where not read (`app_events`)"""
     cut: List[Cut] = field(default_factory=new_list)
     """where `events` cut its bodies to a preview: fetched whole by `event_body`"""
-    reading: Reading = field(default_factory=lambda: cast(Reading, {}))
-    """{} since 10.34 (step 39), until 11.0 takes it away: what the agent layer read of a record beside its payload, a
-    file touch's {ags, changed, trees}"""
 
 
 class Attached(TypedDict):
@@ -2170,38 +2147,28 @@ class Handlers(Protocol):
         ...
 
     def events(self, agent: AgentId, *, group: str, after: int = 0, before: Optional[int] = None,
-               types: Optional[Sequence[str]] = None, skip: Optional[Sequence[str]] = None, turns: Optional[int] = None,
-               limit: int = 2000, preview: Optional[int] = 4000, stored: bool = False,
-               reads_after: Optional[int] = None, cwd: Optional[str] = None, calls: Optional[Sequence[str]] = None,
-               newest: Optional[Dict[str, int]] = None, spans: bool = False, user_turns: bool = False,
-               uncut: Optional[Sequence[str]] = None, tail: Optional[int] = None, openings: bool = False,
-               digests: bool = False) -> EventPage:
+               types: Optional[Sequence[str]] = None, skip: Optional[Sequence[str]] = None, limit: int = 2000,
+               preview: Optional[int] = 4000, stored: bool = False, reads_after: Optional[int] = None,
+               newest: Optional[Dict[str, int]] = None, spans: bool = False, uncut: Optional[Sequence[str]] = None,
+               tail: Optional[int] = None, openings: bool = False, digests: bool = False) -> EventPage:
         """A page of the agent's events (`EventPage`; galaxia/agents/knowledge/history/events.py): after row `after`
         (its cursor) and before row `before` (None: to the newest), of `types` alone (None: any) and none of `skip`,
-        `limit` at most -- or from the `turns`-th newest message that opens a turn (a long session's first read: its
-        latest turns' rows), where that is later. Each event as it was stored, a conversation's as its harness's rules
-        read it (`parts`; its text and payload too with `stored`), every body longer than `preview` characters cut to it
-        (None: none), but the user's and the model's words and its thinking. With them the agent's events withdrawn now,
-        and its model calls after read `reads_after` (-1: from the one before the page's first row; None: none). A
-        message another agent sent, or a watch's news: who it is from, as its first part of the user's words' `sender`
-        (a Sender). `cwd`: read for nothing since 10.34 (step 39: what a call did to files is turn_files', from what the
-        call says; no `files` in its parts, a file touch's `reading` {}), until 11.0 takes it away. `calls`: the file
-        touches of these calls alone, wherever they were stored. `newest` ({type: n}): of each type it names, the newest
-        n alone, up to the page's bound -- that type's rows before them left out of the page, its cursor as it was (a
-        reader that takes a type's newest n reads the same rows as from them all: Chat's backend's records, step 36).
-        `spans`: each text sent once -- in an event, a string of 64 characters or more found in its longest string sent
-        empty, the page's `spans` saying where it was and where in the longest it is (in UTF-16 code units), for its
-        reader to put back. `user_turns`: `turns` counted over the user's own messages alone, beside the session's first
-        -- the turns as Chat's view counts them, a message another agent sent a row of the turn it came in (step 36's
-        2c). `uncut`: of these types, no body cut (records a reader reads whole). `group`: as the history calls'. `tail`
-        (n): the latest turn -- the one before `before` -- as Chat draws it (EventPage's `outline`; step 36's "Chat
-        reads what it shows"): its start, its n newest conversation events and what of the rest it draws, whole; the
-        rest outlined. `openings`: each turn's start beside the page (EventPage's `openings`). `digests`: of its
-        records, each whose message is stored with its words' digest as matched (the agent's own messages to other
-        actors before the latest turn too) -- a first read's (step 36's B2). Unused since step 36's D, kept until
-        AgentAPI 11.0 removes them (one major with 37.3c's): `turns` and `user_turns` (Chat's first read reads `tail`
-        and `openings`), `cwd` and `calls` (each call's `files`, each touch's `reading`: Chat reads a turn's files by
-        turn_files)."""
+        `limit` at most. Each event as it was stored, a conversation's as its harness's rules read it (`parts`; its text
+        and payload too with `stored`), every body longer than `preview` characters cut to it (None: none), but the
+        user's and the model's words and its thinking. With them the agent's events withdrawn now, and its model calls
+        after read `reads_after` (-1: from the one before the page's first row; None: none). A message another agent
+        sent, or a watch's news: who it is from, as its first part of the user's words' `sender` (a Sender). `newest`
+        ({type: n}): of each type it names, the newest n alone, up to the page's bound -- that type's rows before them
+        left out of the page, its cursor as it was (a reader that takes a type's newest n reads the same rows as from
+        them all: Chat's backend's records, step 36). `spans`: each text sent once -- in an event, a string of 64
+        characters or more found in its longest string sent empty, the page's `spans` saying where it was and where in
+        the longest it is (in UTF-16 code units), for its reader to put back. `uncut`: of these types, no body cut
+        (records a reader reads whole). `group`: as the history calls'. `tail` (n): the latest turn -- the one before
+        `before` -- as Chat draws it (EventPage's `outline`; step 36's "Chat reads what it shows"): its start, its n
+        newest conversation events and what of the rest it draws, whole; the rest outlined. `openings`: each turn's
+        start beside the page (EventPage's `openings`). `digests`: of its records, each whose message is stored with its
+        words' digest as matched (the agent's own messages to other actors before the latest turn too) -- a first read's
+        (step 36's B2)."""
         ...
 
     def event_body(self, agent: AgentId, row: int, path: Sequence[Any], *, group: str) -> Json:
@@ -2950,39 +2917,30 @@ class Client:
         return typed(List[Covering], self.rpc.call("covering", plain({"agent": agent}), timeout=timeout))
 
     def events(self, agent: AgentId, *, group: str, after: int = 0, before: Optional[int] = None,
-               types: Optional[Sequence[str]] = None, skip: Optional[Sequence[str]] = None, turns: Optional[int] = None,
-               limit: int = 2000, preview: Optional[int] = 4000, stored: bool = False,
-               reads_after: Optional[int] = None, cwd: Optional[str] = None, calls: Optional[Sequence[str]] = None,
-               newest: Optional[Dict[str, int]] = None, spans: bool = False, user_turns: bool = False,
-               uncut: Optional[Sequence[str]] = None, tail: Optional[int] = None, openings: bool = False,
-               digests: bool = False, timeout: Optional[float] = None) -> EventPage:
+               types: Optional[Sequence[str]] = None, skip: Optional[Sequence[str]] = None, limit: int = 2000,
+               preview: Optional[int] = 4000, stored: bool = False, reads_after: Optional[int] = None,
+               newest: Optional[Dict[str, int]] = None, spans: bool = False, uncut: Optional[Sequence[str]] = None,
+               tail: Optional[int] = None, openings: bool = False, digests: bool = False,
+               timeout: Optional[float] = None) -> EventPage:
         """A page of the agent's events (`EventPage`; galaxia/agents/knowledge/history/events.py): after row `after`
         (its cursor) and before row `before` (None: to the newest), of `types` alone (None: any) and none of `skip`,
-        `limit` at most -- or from the `turns`-th newest message that opens a turn (a long session's first read: its
-        latest turns' rows), where that is later. Each event as it was stored, a conversation's as its harness's rules
-        read it (`parts`; its text and payload too with `stored`), every body longer than `preview` characters cut to it
-        (None: none), but the user's and the model's words and its thinking. With them the agent's events withdrawn now,
-        and its model calls after read `reads_after` (-1: from the one before the page's first row; None: none). A
-        message another agent sent, or a watch's news: who it is from, as its first part of the user's words' `sender`
-        (a Sender). `cwd`: read for nothing since 10.34 (step 39: what a call did to files is turn_files', from what the
-        call says; no `files` in its parts, a file touch's `reading` {}), until 11.0 takes it away. `calls`: the file
-        touches of these calls alone, wherever they were stored. `newest` ({type: n}): of each type it names, the newest
-        n alone, up to the page's bound -- that type's rows before them left out of the page, its cursor as it was (a
-        reader that takes a type's newest n reads the same rows as from them all: Chat's backend's records, step 36).
-        `spans`: each text sent once -- in an event, a string of 64 characters or more found in its longest string sent
-        empty, the page's `spans` saying where it was and where in the longest it is (in UTF-16 code units), for its
-        reader to put back. `user_turns`: `turns` counted over the user's own messages alone, beside the session's first
-        -- the turns as Chat's view counts them, a message another agent sent a row of the turn it came in (step 36's
-        2c). `uncut`: of these types, no body cut (records a reader reads whole). `group`: as the history calls'. `tail`
-        (n): the latest turn -- the one before `before` -- as Chat draws it (EventPage's `outline`; step 36's "Chat
-        reads what it shows"): its start, its n newest conversation events and what of the rest it draws, whole; the
-        rest outlined. `openings`: each turn's start beside the page (EventPage's `openings`). `digests`: of its
-        records, each whose message is stored with its words' digest as matched (the agent's own messages to other
-        actors before the latest turn too) -- a first read's (step 36's B2). Unused since step 36's D, kept until
-        AgentAPI 11.0 removes them (one major with 37.3c's): `turns` and `user_turns` (Chat's first read reads `tail`
-        and `openings`), `cwd` and `calls` (each call's `files`, each touch's `reading`: Chat reads a turn's files by
-        turn_files)."""
-        return typed(EventPage, self.rpc.call("events", plain({"agent": agent, "group": group, "after": after, "before": before, "types": types, "skip": skip, "turns": turns, "limit": limit, "preview": preview, "stored": stored, "reads_after": reads_after, "cwd": cwd, "calls": calls, "newest": newest, "spans": spans, "user_turns": user_turns, "uncut": uncut, "tail": tail, "openings": openings, "digests": digests}),
+        `limit` at most. Each event as it was stored, a conversation's as its harness's rules read it (`parts`; its text
+        and payload too with `stored`), every body longer than `preview` characters cut to it (None: none), but the
+        user's and the model's words and its thinking. With them the agent's events withdrawn now, and its model calls
+        after read `reads_after` (-1: from the one before the page's first row; None: none). A message another agent
+        sent, or a watch's news: who it is from, as its first part of the user's words' `sender` (a Sender). `newest`
+        ({type: n}): of each type it names, the newest n alone, up to the page's bound -- that type's rows before them
+        left out of the page, its cursor as it was (a reader that takes a type's newest n reads the same rows as from
+        them all: Chat's backend's records, step 36). `spans`: each text sent once -- in an event, a string of 64
+        characters or more found in its longest string sent empty, the page's `spans` saying where it was and where in
+        the longest it is (in UTF-16 code units), for its reader to put back. `uncut`: of these types, no body cut
+        (records a reader reads whole). `group`: as the history calls'. `tail` (n): the latest turn -- the one before
+        `before` -- as Chat draws it (EventPage's `outline`; step 36's "Chat reads what it shows"): its start, its n
+        newest conversation events and what of the rest it draws, whole; the rest outlined. `openings`: each turn's
+        start beside the page (EventPage's `openings`). `digests`: of its records, each whose message is stored with its
+        words' digest as matched (the agent's own messages to other actors before the latest turn too) -- a first read's
+        (step 36's B2)."""
+        return typed(EventPage, self.rpc.call("events", plain({"agent": agent, "group": group, "after": after, "before": before, "types": types, "skip": skip, "limit": limit, "preview": preview, "stored": stored, "reads_after": reads_after, "newest": newest, "spans": spans, "uncut": uncut, "tail": tail, "openings": openings, "digests": digests}),
                                                         timeout=timeout))
 
     def event_body(self, agent: AgentId, row: int, path: Sequence[Any], *, group: str, timeout: Optional[float] = None

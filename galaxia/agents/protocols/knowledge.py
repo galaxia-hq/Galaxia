@@ -80,10 +80,9 @@ class Knowledge(Protocol):
         ...
 
     def events(self, group: GroupId, agent: str, after: int = ..., before: Optional[int] = ...,
-               types: Optional[Sequence[str]] = ..., skip: Optional[Sequence[str]] = ..., turns: Optional[int] = ...,
-               limit: int = ..., preview: Optional[int] = ..., stored: bool = ..., reads_after: Optional[int] = ...,
-               cwd: Optional[str] = ..., calls: Optional[Sequence[str]] = ..., newest: Optional[Dict[str, int]] = ...,
-               spans: bool = ..., user_turns: bool = ..., uncut: Optional[Sequence[str]] = ...,
+               types: Optional[Sequence[str]] = ..., skip: Optional[Sequence[str]] = ..., limit: int = ...,
+               preview: Optional[int] = ..., stored: bool = ..., reads_after: Optional[int] = ...,
+               newest: Optional[Dict[str, int]] = ..., spans: bool = ..., uncut: Optional[Sequence[str]] = ...,
                tail: Optional[int] = ..., openings: bool = ..., digests: bool = ...) -> EventPage:
         """`page` of the group's database (store.py's: in the home's one database, every group's); a group with no
         database yet, an empty page."""
@@ -158,20 +157,17 @@ class Knowledge(Protocol):
         ...
 
     def page(self, conn: sqlite3.Connection, channel: str, after: int = ..., before: Optional[int] = ...,
-             types: Optional[Sequence[str]] = ..., skip: Optional[Sequence[str]] = ..., turns: Optional[int] = ...,
-             limit: int = ..., preview: Optional[int] = ..., stored: bool = ..., reads_after: Optional[int] = ...,
-             cwd: Optional[str] = ..., calls: Optional[Sequence[str]] = ..., newest: Optional[Dict[str, int]] = ...,
-             spans: bool = ..., user_turns: bool = ..., uncut: Optional[Sequence[str]] = ...,
+             types: Optional[Sequence[str]] = ..., skip: Optional[Sequence[str]] = ..., limit: int = ...,
+             preview: Optional[int] = ..., stored: bool = ..., reads_after: Optional[int] = ...,
+             newest: Optional[Dict[str, int]] = ..., spans: bool = ..., uncut: Optional[Sequence[str]] = ...,
              tail: Optional[int] = ..., openings: bool = ..., digests: bool = ...) -> Dict[str, Any]:
         """A page of the channel's events (module doc): those after row `after` and before row `before` (None: to the
-        newest), of `types` alone (None: any) and none of `skip`, `limit` at most -- from the `turns`-th newest message
-        that opens a turn (`openings`), where that is later; a conversation's event its parts alone, or with its text
-        and payload as stored too (`stored`). {events, first, next, more, newest, remade, withdrawn, reads, reads_next,
-        reads_more}: `next` the cursor -- every event of the channel from `first` to it is in this page --, `more`
-        whether events past `limit` come before `before`; `reads` the channel's model calls after `reads_after`
-        (`reads`; None: none read). Read in the session's directory `cwd` (None: not), each call's reading of files too
-        (`_read`, `_event`). `calls`: the file touches of these calls alone, wherever they were stored (`_touches`), the
-        page's cursor where it was."""
+        newest), of `types` alone (None: any) and none of `skip`, `limit` at most; a conversation's event its parts
+        alone, or with its text and payload as stored too (`stored`). {events, first, next, more, newest, remade,
+        withdrawn, reads, reads_next, reads_more}: `next` the cursor -- every event of the channel from `first` to it is
+        in this page --, `more` whether events past `limit` come before `before`; `reads` the channel's model calls
+        after `reads_after` (`reads`; None: none read). `newest`, `spans`, `uncut`, `tail`, `openings` and `digests`
+        as history/events.py's `page` says."""
         ...
 
     def group_events(self, group: GroupId, agent: Optional[str] = ..., after: int = ..., limit: int = ...,

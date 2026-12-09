@@ -337,10 +337,6 @@ export interface Event {
   parts: Part[];
   /** where `events` cut its bodies to a preview: fetched whole by `event_body` */
   cut: Cut[];
-  /** {} since 10.34 (step 39), until 11.0 takes it away: what the agent layer read of a record beside its payload, a
-   * file touch's {ags, changed, trees}
-   */
-  reading: Reading;
 }
 
 /** Where `events` cut a body of an event to its preview: its path in the event (keys and indexes: ["parts", 3, "text"]),
@@ -1305,7 +1301,6 @@ export interface Part {
    */
   artifacts?: Artifact[];
   loaded_by?: string;
-  files?: CallFiles;
   sender?: Sender;
   message_type?: string | null;
 }
@@ -1700,16 +1695,6 @@ export interface SentTo {
   waits?: string;
 }
 
-/** What the agent layer read of a record beside its payload, until 10.34: a file touch's -- whether the file is in ag's
- * home, git's changes of the same kind to it in other calls, the work trees git made it is in. {} always since (step
- * 39: no git's read), until 11.0 takes it away.
- */
-export interface Reading {
-  ags?: boolean;
-  changed?: unknown[][];
-  trees?: unknown[][];
-}
-
 /** The agents' part of a page that stands alone (`snapshot`; knowledge's home.py `snapshot`): the home, every agent over
  * time, and its last read's contents -- by kind, and item by item -- each by its group and id (or read's id) joined by
  * a NUL.
@@ -1721,15 +1706,8 @@ export interface Snapshot {
   contexts: Record<string, ReadItems | Failed>;
 }
 
-/** (none since 10.34: step 39's turn_files reads what a call did to files, call_files.py) what a call did to files, as
- * knowledge's calls.py read it, asked for with `events`' `cwd`: its one-line label; a script's calls' own (`inner`); a
- * shell command's reads and changes (`shell`: where it ran, what it changed and read); an edit's; and, of a result,
- * what was found
- */
-export type CallFiles = Record<string, unknown>;
-
 /** An event of the app host's records, or an app's own (`app_events`): Event's fields, its time as the log stored it
- * (ISO text) -- what the app host hands its apps -- and nothing read of it (no parts, cuts nor reading).
+ * (ISO text) -- what the app host hands its apps -- and nothing read of it (no parts nor cuts).
  */
 export interface AppEvent {
   row: number;
@@ -1747,10 +1725,6 @@ export interface AppEvent {
   parts: Part[];
   /** where `events` cut its bodies to a preview: fetched whole by `event_body` */
   cut: Cut[];
-  /** {} since 10.34 (step 39), until 11.0 takes it away: what the agent layer read of a record beside its payload, a
-   * file touch's {ags, changed, trees}
-   */
-  reading: Reading;
 }
 
 /** What the agent service says of itself as a connection attaches (`attach`). */

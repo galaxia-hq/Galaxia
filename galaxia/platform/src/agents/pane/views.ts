@@ -141,10 +141,10 @@ export class Views {
     ];
   }
 
-  /** The agent's events as they are stored (module doc): items {page} -- the pages from `after` (or its latest
-   * `turns`) to the newest at once, the first even when empty; then, each time the hub wakes the stream for the agent
-   * (and every KEEPALIVE, a ring lost), the pages read on from the last one's `next` (and `reads_next`) that bring
-   * events or reads, or whose withdrawn events changed. A page `remade` (its database made again) is sent, then the
+  /** The agent's events as they are stored (module doc): items {page} -- the pages from `after` to the newest at once,
+   * the first even when empty; then, each time the hub wakes the stream for the agent (and every KEEPALIVE, a ring
+   * lost), the pages read on from the last one's `next` (and `reads_next`) that bring events or reads, or whose
+   * withdrawn events changed. A page `remade` (its database made again) is sent, then the
    * agent's events read again from the start. */
   async watchEvents(c: CallContext, a: Row): Promise<Streamed> {
     const channel = asText(a.channel);
@@ -160,7 +160,6 @@ export class Views {
     channel: string,
   ): AsyncGenerator<Row> {
     let after = wholeOr(a, "after", 0);
-    let turns = wholeOrNone(a, "turns");
     let readsAfter = wholeOrNone(a, "reads_after");
     let withdrawn: unknown = null;
     let first = true;
@@ -177,8 +176,7 @@ export class Views {
       }
       for (;;) {
         // to the newest, a page at a time
-        const page = await this.pane.eventsPage(a, channel, group, after, turns, readsAfter);
-        turns = null;
+        const page = await this.pane.eventsPage(a, channel, group, after, readsAfter);
         if (
           first ||
           truthy(page.remade) ||

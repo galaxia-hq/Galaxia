@@ -59,7 +59,6 @@ function eventOf(o: Outline, row: number, [, type, at, props, parts]: Outline["e
     payload: null,
     properties: props >= 0 ? { ...o.props[props] } : {},
     cut: [],
-    reading: {},
     parts: parts.map((p) => ({
       ...p,
       ...(typeof p.name === "number" ? { name: o.names[p.name] } : {}),

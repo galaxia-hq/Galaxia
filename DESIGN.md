@@ -281,7 +281,7 @@ step; "now" what changed.
 | `save_for_harness` | kind, made: dict, target; directory, harness, version | dict: the plan, or what was written | yes | new: what the History view's extracts did with harness_kit's `saves` (application_layer/server/extracts.py's `plan`, `save`), done where the harnesses are known (agent_layer/runtime/saves.py) |
 | `insert` | group, events: [dict]; agent, properties, types: [`EventTypeSpec`] | `v` | yes | gone, step 19: the platform writes apps' events to the log service itself, after its capability check (application_layer/server/events_log.py); before, types as AgentAPI's own `EventTypeSpec` (a name, its `PropertySpec`s: plain data), of which ag makes its EventTypes; the application made ag's types of the manifest's before, importing ag. Step 13b: written with ag's own code in the agent layer's process (`log/writer.py`), not `ag home insert` |
 | `app_events` | group, types; after, agent, agents, properties, limit | [`Event`] | yes | |
-| `events`, `event_body`, `agent_now` | agent, group; after, before, types, skip, turns, limit, preview, stored, reads_after, newest, spans, user_turns, uncut, tail, openings -- or a row and a path | `EventPage`, a value, `AgentNow` | new | step 11b: an agent's events from a cursor, one body of one whole, and what is its own beside them as the home lists it ("Step 11b: the plan"); step 36's 2b: of some types their newest alone, each text sent once; 2c: the turns counted as the user's, some types never cut; part A: the latest turn as Chat draws it, the rest outlined, and each turn's start; A2: the outline compact (10.30); part B: each turn's start with its words whole and their kind, and the user messages before the latest turn that open none (`others`, 10.32); B2: a first read's records with the words of those whose message is stored digests (`digests`, 10.33) ("Step 36") |
+| `events`, `event_body`, `agent_now` | agent, group; after, before, types, skip, limit, preview, stored, reads_after, newest, spans, uncut, tail, openings, digests -- or a row and a path | `EventPage`, a value, `AgentNow` | new | step 11b: an agent's events from a cursor, one body of one whole, and what is its own beside them as the home lists it ("Step 11b: the plan"); step 36's 2b: of some types their newest alone, each text sent once; 2c: the turns counted as the user's, some types never cut; part A: the latest turn as Chat draws it, the rest outlined, and each turn's start; A2: the outline compact (10.30); part B: each turn's start with its words whole and their kind, and the user messages before the latest turn that open none (`others`, 10.32); B2: a first read's records with the words of those whose message is stored digests (`digests`, 10.33); D2: `turns`, `user_turns`, `cwd` and `calls` gone (11.0) ("Step 36") |
 | `turn_files`, `turn_file`, `turn_counts` | agent, group, start; next, floor, late, left_out, cwd, part -- a path; or starts, end | dict | new | step 36: a turn's files and commands as Chat's files panel shows them, read next to the data from ag's hook's touches of its calls -- the list without any file's lines, one file whole as it is opened ("Step 36") |
 | `config`, `set_defaults`, `save_config` | the file's text and version, or defaults | dict | yes | |
 | `set_model` | model; api_base, key_env | `ModelSet` | yes | |
@@ -14407,9 +14407,23 @@ asked (the coordinator, 2026-12-09). agent.ts's view on disk read and written by
 Chat's backend's text tests a file of their own (text.test.ts): each file under lint's 500 lines.
 - *AgentAPI*: Chat no longer asks `events` for `turns`, `user_turns`, `cwd` or `calls`; documented as unused and kept
   until AgentAPI 11.0 removes them with 37.3c's removals -- one major, not two back to back (the coordinator: a break
-  for older clients, the VM's test Galaxia, each time). The removal (events.py's `user_openings`, each call's `files`
-  and each touch's `reading`, pane.ts's pass-through, test_history_programs' `cwd`) lands stacked on 37.3c, in its
-  push.
+  for older clients, the VM's test Galaxia, each time).
+
+##### As built (step 36, D2): what only the old first read used, gone in AgentAPI 11.0
+
+Stacked on 37.3c, in its push: no version of its own (11.0 carries both; 37.3c's break statement says what an older
+client breaks on, D2's removals among them).
+- *The agent layer*: events.py's `page` and `events` take no `turns`, `user_turns`, `cwd` nor `calls`; `user_openings`
+  (the turns counted over the user's own messages: drawn.py's `starts` counts them so for `openings`) and `_touches`
+  (the file touches of some calls) gone; an event no longer carries `reading` ({} since step 39), `_read` and `_event`
+  no `cwd` (read for nothing since step 39).
+- *AgentAPI*: those four parameters, Event's and AppEvent's `reading`, Part's `files`, the types Reading and CallFiles.
+- *The platform*: pane.ts passes none of them on; views.ts's `agents.watch_events` no `turns` (its pages from `after`
+  alone); the system tier's definition (definition.json) without them, its generated clients (the SDK's system.py,
+  @galaxia/app's calls.gen.ts, the kit's galaxia-system.d.ts, the interface's definition.gen.ts) made again.
+- *Tests*: what asked for a latest turn by `turns` asks from that turn's start, found by `openings` (test_agent_events,
+  test_galaxia_pane, conformance's agents part: the same rows, so its recording differs by `reading` alone);
+  test_senders' turns as Chat counts them through drawn.py's `starts`; Chat's backend's fake log pages no `turns`.
 
 #### Step 37: Galaxia's agent tools in a system app, and tools with no response, the plan
 
@@ -14712,6 +14726,12 @@ actors_wait pending across the update both come through; the coordinator's own t
     adopted) -- can no longer use `galaxia actors`: the platform refuses it ("<id>: not an actor this platform runs"),
     as it already refused its MCP tools and `galaxia apps`. Started from Galaxia (the list's +, `galaxia actors new`),
     it can.
+  - D2's removals (step 36's D): `events`' `turns`, `user_turns`, `cwd` and `calls`, an Event's and an AppEvent's
+    `reading` and a part's `files` (their types, Reading and CallFiles) -- and with them the system tier's
+    `agents.events` `turns`, `user_turns`, `cwd` and `calls`, and `agents.watch_events`' `turns`. Their one reader was
+    Chat's backend, which stopped asking for them in step 36's D1 and ships with the same Galaxia: the system tier is
+    first party alone, with no compatibility promise ("Apps: the contract"), so the apps protocol keeps its
+    version. A 10.x platform that would still pass them on is refused at its hello as above; nothing else asks.
 - **10.36 into 11.0, one bump** (step 41, landed first): AgentNow's `unsent` and SentTo's `waits` come into 11.0 as
   they were. An agent's actors_send and `galaxia actors send` give `session.waits` as the agent service answers it,
   through the app's call_as, which passes an agent call's answer whole (`--json` prints it; the words are main's, as

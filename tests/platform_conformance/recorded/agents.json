@@ -3594,8 +3594,7 @@
          "text": "<command-message>probe-greet</command-message>\n<command-name>/probe-greet</command-name>\n<command-args>Bob</command-args>\n"
         }
        ],
-       "cut": [],
-       "reading": {}
+       "cut": []
       },
       {
        "row": 1,
@@ -3643,8 +3642,7 @@
          "size": 74,
          "kept": 40
         }
-       ],
-       "reading": {}
+       ]
       },
       {
        "row": 2,
@@ -3663,8 +3661,7 @@
          "text": "Ahoy, Bob!"
         }
        ],
-       "cut": [],
-       "reading": {}
+       "cut": []
       },
       {
        "row": 3,
@@ -3681,8 +3678,7 @@
         "read_id": 2
        },
        "parts": [],
-       "cut": [],
-       "reading": {}
+       "cut": []
       },
       {
        "row": 15,
@@ -3696,8 +3692,7 @@
        },
        "properties": {},
        "parts": [],
-       "cut": [],
-       "reading": {}
+       "cut": []
       },
       {
        "row": 16,
@@ -3711,8 +3706,7 @@
        },
        "properties": {},
        "parts": [],
-       "cut": [],
-       "reading": {}
+       "cut": []
       }
      ],
      "first": 0,
@@ -3769,8 +3763,7 @@
          "text": "<command-message>probe-greet</command-message>\n<command-name>/probe-greet</command-name>\n<command-args>Bob</command-args>\n"
         }
        ],
-       "cut": [],
-       "reading": {}
+       "cut": []
       },
       {
        "row": 1,
@@ -3805,8 +3798,7 @@
          }
         }
        ],
-       "cut": [],
-       "reading": {}
+       "cut": []
       },
       {
        "row": 2,
@@ -3833,8 +3825,7 @@
          "text": "Ahoy, Bob!"
         }
        ],
-       "cut": [],
-       "reading": {}
+       "cut": []
       },
       {
        "row": 3,
@@ -3851,8 +3842,7 @@
         "read_id": 2
        },
        "parts": [],
-       "cut": [],
-       "reading": {}
+       "cut": []
       },
       {
        "row": 15,
@@ -3866,8 +3856,7 @@
        },
        "properties": {},
        "parts": [],
-       "cut": [],
-       "reading": {}
+       "cut": []
       },
       {
        "row": 16,
@@ -3881,8 +3870,7 @@
        },
        "properties": {},
        "parts": [],
-       "cut": [],
-       "reading": {}
+       "cut": []
       }
      ],
      "first": 0,
@@ -3940,8 +3928,7 @@
          "text": "Read notes.txt and tell me the secret number, in one sentence."
         }
        ],
-       "cut": [],
-       "reading": {}
+       "cut": []
       }
      ],
      "first": 1,
@@ -3986,8 +3973,7 @@
            "text": "<command-message>probe-greet</command-message>\n<command-name>/probe-greet</command-name>\n<command-args>Bob</command-args>\n"
           }
          ],
-         "cut": [],
-         "reading": {}
+         "cut": []
         },
         {
          "row": 1,
@@ -4035,8 +4021,7 @@
            "size": 74,
            "kept": 40
           }
-         ],
-         "reading": {}
+         ]
         },
         {
          "row": 2,
@@ -4055,8 +4040,7 @@
            "text": "Ahoy, Bob!"
           }
          ],
-         "cut": [],
-         "reading": {}
+         "cut": []
         },
         {
          "row": 3,
@@ -4073,8 +4057,7 @@
           "read_id": 2
          },
          "parts": [],
-         "cut": [],
-         "reading": {}
+         "cut": []
         },
         {
          "row": 15,
@@ -4088,8 +4071,7 @@
          },
          "properties": {},
          "parts": [],
-         "cut": [],
-         "reading": {}
+         "cut": []
         },
         {
          "row": 16,
@@ -4103,8 +4085,7 @@
          },
          "properties": {},
          "parts": [],
-         "cut": [],
-         "reading": {}
+         "cut": []
         }
        ],
        "first": 0,
