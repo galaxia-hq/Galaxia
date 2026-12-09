@@ -2,7 +2,8 @@
 // click folds it); a run of its thinking, drawn as one with "Thought:" before its first line; its harness's own notes
 // among them; a subagent it started as an actor, a card (Subagent); what it made for the user to look at that its reply
 // doesn't show already (a page it published), a card (artifacts/ArtifactCard.tsx); and the turn's latest call, while it
-// has said and thought nothing readable since.
+// has said nothing since -- while it works, thought (useLastCall).
+import { useState } from "react";
 import { firstLine } from "@galaxia/ui/format";
 import { Markdown } from "@galaxia/ui/Markdown";
 import { unplanned } from "@galaxia/ui/md";
@@ -11,7 +12,7 @@ import { useChat } from "./context";
 import { Html } from "./Hosted";
 import { CallLabel, CallView } from "./side/CallView";
 import { foldsOf } from "./store";
-import type { Reply as ReplyData, Turn } from "./types";
+import type { CallRun, Reply as ReplyData, Turn } from "./types";
 import { currentOf } from "./view";
 import { livePages } from "./page-errors";
 import { turnsOf } from "./view";
@@ -157,12 +158,32 @@ function Subagent({ r, id, latest }: { r: ReplyData; id: string; latest: boolean
   );
 }
 
-/** The turn's latest call, under its messages, above the line saying it works: running, or how it went, and what it
- * was; opened, its call and its output, as the commands at the left show it. A call with no result once the actor no
- * longer runs: waiting on the user (a question, a plan), or stopped -- interrupted, its process gone -- not run. */
-export function LastCall({ t, live }: { t: Turn; live: boolean }) {
+/** The call drawn under a turn's messages: its latest, while nothing readable followed it (the view's `last`) -- and,
+ * while the turn works, the one drawn there last once only its thinking has followed it, until its next call or anything
+ * else it gives (a message, a note, a card). Its row stays, the next call's words put in it: not taken away as the agent
+ * thinks and drawn again at its next call -- the turn a line shorter, then taller, at every call, the conversation
+ * moved down and up by it as it follows its end. Kept by the turn it was drawn under, run: a call its thinking followed
+ * is over. */
+export function useLastCall(t: Turn, live: boolean): CallRun | null {
+  const said = (t.replies || []).filter((r) => r.kind !== "thinking").length;
+  const [kept, keep] = useState<{ n: number; call: CallRun; said: number } | null>(null);
+  const c = t.last;
+  if (c) {
+    const k = kept && kept.call;
+    if (!k || kept.n !== t.n || kept.said !== said || k.id !== c.id || k.running !== c.running || k.error !== c.error)
+      keep({ n: t.n, call: c, said });
+    return c;
+  }
+  if (!live || !kept || kept.n !== t.n || kept.said !== said) return null;
+  return kept.call.running ? { ...kept.call, running: false } : kept.call;
+}
+
+/** The turn's latest call (`c`: useLastCall's), under its messages, above the line saying it works: running, or how it
+ * went, and what it was; opened, its call and its output, as the commands at the left show it. A call with no result
+ * once the actor no longer runs: waiting on the user (a question, a plan), or stopped -- interrupted, its process gone
+ * -- not run. */
+export function LastCall({ t, c, live }: { t: Turn; c: CallRun; live: boolean }) {
   const { feed } = useChat();
-  const c = t.last!;
   const [cls, word] = c.error
     ? ["err", "Failed:"]
     : !c.running

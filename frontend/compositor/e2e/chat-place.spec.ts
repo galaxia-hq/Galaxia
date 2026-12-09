@@ -214,6 +214,58 @@ test("at its end: scrolled up a little, the conversation stays where the reader 
   await expect.poll(async () => (await placeOf(page)).fromEnd).toBeLessThanOrEqual(1);
 });
 
+test("at its end: the agent's latest call kept under its thinking as it works, the conversation not moved at each call", async ({
+  page,
+}) => {
+  let step = 0;
+  // Claude's latest turn at work, the commands not shown: a call (odd steps), then its thinking after it (even), and so
+  // on -- its latest call drawn under its thoughts
+  const sent = await chatAs(page, (v, of) => {
+    if (of.channel !== CLAUDE_CHANNEL || !step) return v;
+    const turns = v.turns as { replies?: unknown[]; calls?: number }[];
+    const last = turns[turns.length - 1];
+    const i = Math.ceil(step / 2),
+      calling = step % 2 === 1;
+    const call = {
+      id: `c${i}`,
+      text: `Call ${i}`,
+      call: { name: "Bash", input: { command: `echo ${i}` }, view: { shape: "shell", description: `Call ${i}` } },
+      running: calling,
+      error: false,
+      output: "",
+    };
+    const now = calling ? { kind: "call", id: call.id, text: call.text } : { kind: "thinking" };
+    const texts = Array.from({ length: 1 + Math.floor(step / 2) }, (_, k) => `Thought ${k}.`);
+    return {
+      ...v,
+      current: { ...(v.current as object), state: "working", doing: now },
+      turns: [
+        ...turns.slice(0, -1),
+        {
+          ...last,
+          replies: [...(last.replies || []), { kind: "thinking", texts }],
+          calls: (last.calls || 0) + i,
+          now,
+          last: calling ? call : null,
+        },
+      ],
+    };
+  });
+  await atItsEnd(page);
+  const turn = chat(page).locator("#main #fl-turn-15");
+  const heights: number[] = [];
+  for (step = 1; step <= 6; step++) {
+    const i = Math.ceil(step / 2);
+    sent.again();
+    await expect(turn.locator(".fl-working .now")).toHaveText(step % 2 ? "Working…" : "Thinking…");
+    // its thinking after it: the call kept, run
+    await expect(turn.locator(".fl-reply.call > summary")).toHaveText(`●${step % 2 ? "Running:" : "Ran:"}Call ${i}`);
+    await expect.poll(async () => (await placeOf(page)).fromEnd).toBeLessThanOrEqual(1);
+    heights.push(await talk(page).evaluate((n) => n.scrollHeight));
+  }
+  expect(new Set(heights).size).toBe(1); // the turn no taller or shorter at any call
+});
+
 test("further up: its pane minimized and shown whole again, the conversation is where the reader left it", async ({
   page,
 }) => {

@@ -1,8 +1,9 @@
 // A turn: the user's message, at the right, and under it the agent's -- as the switches on top of the conversation have
 // them (shown.ts): its messages, its thinking, its commands among them in the order they came (TurnFiles.tsx) -- its last
 // message and persistent messages whole (a click folds one to its first line), the steps before each folded to a line
-// behind a + (a − folds them again), but the turn's latest few shown (laid.ts); its latest call while nothing followed it and its commands are not
-// shown; the line under it while it runs, or how it stopped; what waits to reach the agent. At its message's right, while
+// behind a + (a − folds them again), but the turn's latest few shown (laid.ts); its latest call while nothing but its
+// thinking followed it (Reply.tsx's useLastCall), its row kept as it calls again -- among its commands where they show;
+// the line under it while it runs, or how it stopped; what waits to reach the agent. At its message's right, while
 // the pointer is on it, its files button: what its files hold, a click showing them in the panel at the left (a turn
 // folded opened with them), again closing the panel alone. Before the latest, its replies are shown or folded as
 // "Collapse all" or "Expand all" last said, else as the setting "Chat's earlier turns" has them -- a click on its message
@@ -19,11 +20,20 @@ import { Pending, seenKey, useGrowing, waiting } from "./Pending";
 import { LATEST_SHOWN, laid } from "./laid";
 import { isBare, readTurn } from "./earlier";
 import { keepTurn } from "./pull";
-import { drawn, fromOther, LastCall, Reply } from "./Reply";
+import { drawn, fromOther, LastCall, Reply, useLastCall } from "./Reply";
 import { cmdKind, msgKind, senderShown, useShown } from "./shown";
 import { foldsOf } from "./store";
-import { CommandStep, FilesButton, filesOfTurn, stepsOf, useFileList, useTurnFiles, type Step } from "./TurnFiles";
-import type { Reply as ReplyData, Stopped, Turn as TurnData } from "./types";
+import {
+  CommandStep,
+  commandOf,
+  FilesButton,
+  filesOfTurn,
+  stepsOf,
+  useFileList,
+  useTurnFiles,
+  type Step,
+} from "./TurnFiles";
+import type { Command, Reply as ReplyData, Stopped, Turn as TurnData } from "./types";
 import { pickedOf, turnsOf } from "./view";
 import { Todos } from "./Todos";
 import { Finished, StoppedLine, Working } from "./Working";
@@ -110,16 +120,25 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
   // steps wait for them -- drawn once, with them, not drawn and then moved by them coming in between -- unless they
   // could not be fetched (its replies then, without them)
   const cmdsDue = cmdsOn && !d && !got.failed;
+  // its latest call (useLastCall: kept as it thinks on, while it works), unless its kind is left out of the commands
+  // shown: under its steps -- or, its commands among them, by them once they have it, and before, drawn as their latest
+  // where it will be: not under them, and then moved in among them as they come (fetched again as the turns move on:
+  // files.ts), the turn a line taller meanwhile
+  const call = useLastCall(t, live);
+  const cmdShown = (c: Pick<Command, "call" | "loaded">) => !hiddenCmds.has(cmdKind(c));
+  const among = cmdsOn && !!d,
+    calls = t.calls || 0;
+  const behind = call && cmdShown(call) && among && cmds!.length < calls ? commandOf(call) : null;
   // its steps in order, laid out (laid.ts): its persistent messages whole where they came (it gave none: its last
   // message), the steps before each folded behind a + -- but, at the turn's end, the latest few
-  const steps = stepsOf(said, cmds, (c) => !hiddenCmds.has(cmdKind(c)));
+  const steps = !behind
+    ? stepsOf(said, cmds, cmdShown)
+    : cmds!.length === calls - 1
+      ? stepsOf(said, [...cmds!, behind], cmdShown) // (its messages each where it came)
+      : [...stepsOf(said, cmds, cmdShown), { c: behind, ci: calls - 1 }]; // (calls made at once: the latest after them)
   const lay = laid(steps);
   const allShown = folds.opened.has(t.n) !== (folds.all === "expanded");
-  // its latest call, while nothing readable followed it -- unless its commands show, it among them
-  const lastCall =
-    t.last && !(cmds && d && cmds.length >= (t.calls || 0)) && !(shown.commands && hiddenCmds.has(cmdKind(t.last)))
-      ? t.last
-      : null;
+  const lastCall = call && cmdShown(call) && !among ? call : null;
   // its message -- the user's, another agent's, a notice -- always drawn, whatever the switches: the message the turn
   // began with (the switches leave out messages not the user's among its rows alone)
   const more = (t.more || []).filter((m) => given(m.sender));
@@ -248,7 +267,7 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
           )}
           {lastCall ? (
             <div className="fl-minor">
-              <LastCall t={t} live={live} />
+              <LastCall t={t} c={lastCall} live={live} />
             </div>
           ) : null}
           {live ? (

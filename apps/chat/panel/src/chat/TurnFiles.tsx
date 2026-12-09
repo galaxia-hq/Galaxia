@@ -27,7 +27,7 @@ import { shownFiles } from "./side/Side";
 import { useSideOf } from "./side/store";
 import { Tree } from "./side/Tree";
 import { foldsOf } from "./store";
-import type { ChatFeed, Command, FilesData, Reply, TurnFile } from "./types";
+import type { CallRun, ChatFeed, Command, FilesData, Reply, TurnFile } from "./types";
 import { turnsOf } from "./view";
 
 /** Which files are turn `n`'s: the latest's the files feed's (`turn` null), an earlier one's by its number and row. */
@@ -283,6 +283,19 @@ export function FilesButton({ list, on, open }: { list: TurnFile[] | null; on: b
 
 /** A step of a turn, in the order it came: one of its replies (by its index among them), or one of its commands. */
 export type Step = { r: Reply; i: number } | { c: Command; ci: number };
+
+/** A turn's latest call as its view has it (Reply.tsx's useLastCall), one of its commands: drawn among them before they
+ * are fetched with it. */
+export const commandOf = (c: CallRun): Command => ({
+  text: c.text,
+  call: c.call,
+  running: c.running,
+  error: c.error,
+  output: c.output,
+  exit: c.exit ?? null,
+  took: c.took ?? null,
+  files: [],
+});
 
 /** A turn's replies shown, among its commands: each reply after as many commands as its `after` says, the commands
  * after the last reply at the end -- those `keep` says (the kinds shown), each by its place among all of them. `cmds`
