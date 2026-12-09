@@ -343,9 +343,12 @@ def _run_plan(plan: Plan, r: Runner, suites: Optional[List[str]], failfast: bool
     if "node" in want and (jobs["node"] or jobs["desktop"]):
         names = jobs["node"].split() + (["@galaxia/desktop"] if jobs["desktop"] else [])
         filters = [f"--filter={x}" for x in names]
-        for script in ("typecheck", "test", "format:check"):         # (GALAXIA_PYTHON: the Python a test starts
-            step(f"node {script}", [*pnpm, "-r", "--if-present", *filters, script], count=len(names),   # Galaxia's
-                 extra={"GALAXIA_PYTHON": py})                              # services on: db_client.test.ts)
+        # (GALAXIA_PYTHON: the Python a test starts Galaxia's services on -- db_client.test.ts, the platform tests'
+        # database service; --no-bail: every package's run to its end, and said, not those still running killed at the
+        # first that fails -- their results lost, and what their tests started left running)
+        for script in ("typecheck", "test", "format:check"):
+            step(f"node {script}", [*pnpm, "-r", "--no-bail", "--if-present", *filters, script], count=len(names),
+                 extra={"GALAXIA_PYTHON": py})
     if ("playwright" in want and jobs["browser"]) or ("python" in want and jobs["python"]) or \
             ("app-e2e" in want and jobs["app_e2e"]):
         step("build", ["node", "build.mjs"])                # (the page, the apps, the platform a test starts)

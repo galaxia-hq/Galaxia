@@ -210,11 +210,11 @@ jobs:
           filters=""; for p in $PACKAGES; do filters="$filters --filter=$p"; done
           status=0
           # shellcheck disable=SC2086
-          pnpm -r --if-present $filters typecheck || status=1
+          pnpm -r --no-bail --if-present $filters typecheck || status=1
           # shellcheck disable=SC2086
-          pnpm -r --if-present $filters test || status=1
+          pnpm -r --no-bail --if-present $filters test || status=1
           # shellcheck disable=SC2086
-          pnpm -r --if-present $filters format:check || status=1
+          pnpm -r --no-bail --if-present $filters format:check || status=1
           exit $status
       - name: The selected checks of the repository
         if: needs.plan.outputs.checks != ''

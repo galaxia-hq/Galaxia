@@ -6,6 +6,10 @@
 // runner's own, inherited by each test file's process). It ends with the process that started it.
 //
 // Imported by `pnpm test` before every test file (package.json's --import) and by the tests that make a store: `open`.
+//
+// Its Python: GALAXIA_TEST_PYTHON (tests/test_platform_ts.py's), else GALAXIA_PYTHON (the Python the test selection runs
+// the node steps with: tests/selection/runners.py), else the checkout's own .venv, else `python3` -- which may be too
+// old to run Galaxia (a Mac's /usr/bin/python3 is 3.9): its error, if it ends before answering, is said whole.
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
@@ -15,12 +19,15 @@ import { ENV, serviceOpener } from "../src/connections/services/db_client.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..", "..");
 const VENV = path.join(ROOT, ".venv", "bin", "python");
-const PYTHON = process.env.GALAXIA_TEST_PYTHON || (fs.existsSync(VENV) ? VENV : "python3");
+/** The Python the service runs on (module doc). */
+export const python =
+  process.env.GALAXIA_TEST_PYTHON || process.env.GALAXIA_PYTHON || (fs.existsSync(VENV) ? VENV : "python3");
 const PREFIX = "galaxia-tests-db-";
 
-async function answers(sock: string, ms: number): Promise<boolean> {
+async function answers(sock: string, ms: number, ended: () => boolean = () => false): Promise<boolean> {
   const end = Date.now() + ms;
   for (;;) {
+    if (ended()) return false;
     const ok = await new Promise<boolean>((res) => {
       const s = net.createConnection(sock);
       s.on("connect", () => {
@@ -61,8 +68,15 @@ async function ensure(): Promise<string> {
     "--parent",
     String(process.pid),
   ];
-  const p = spawn(PYTHON, args, { cwd: ROOT, env, stdio: "ignore" });
+  // its errors kept in its folder, said if it ends before it answers
+  const said = path.join(folder, "service.err");
+  const err = fs.openSync(said, "w");
+  const p = spawn(python, args, { cwd: ROOT, env, stdio: ["ignore", "ignore", err] });
+  fs.closeSync(err);
   p.unref();
+  let ended: string | null = null;
+  p.on("exit", (code, signal) => (ended = signal ? `signal ${signal}` : `exit ${code}`));
+  p.on("error", (e) => (ended = String(e)));
   process.on("exit", () => {
     try {
       p.kill("SIGTERM");
@@ -71,7 +85,18 @@ async function ensure(): Promise<string> {
     }
     fs.rmSync(folder, { recursive: true, force: true });
   });
-  if (!(await answers(sock, 15_000))) throw new Error(`tests: the database service did not start (${sock})`);
+  if (!(await answers(sock, 15_000, () => ended !== null))) {
+    let text = "";
+    try {
+      text = fs.readFileSync(said, "utf8").trim().split("\n").slice(-20).join("\n");
+    } catch {
+      // (its folder gone)
+    }
+    throw new Error(
+      `tests: the database service did not start (${sock}): ${python} ${ended ? `ended (${ended})` : "did not answer in 15 s"}` +
+        (text ? `; it said:\n${text}` : ""),
+    );
+  }
   process.env[ENV] = sock;
   return sock;
 }

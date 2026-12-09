@@ -271,6 +271,19 @@ class SelectorTest(unittest.TestCase):
         jobs = self.s.plan(["web/src/web/a.ts"], base="b").jobs()                      # its part: every one of them
         self.assertEqual(jobs["app_e2e"], "all")
 
+    def test_the_node_steps_run_every_package_to_its_end(self):
+        """pnpm -r stops at the first package that fails and kills those still running: their results lost, what their
+        tests started left running. Every node step runs each package to its end (--no-bail)."""
+        from selection import runners
+        plan = self.s.plan(["web/src/web/a.ts"], base="b")
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        with unittest.mock.patch.object(tempfile, "tempdir", tmp), redirect_stdout(io.StringIO()) as out:
+            runners.run_plan(plan, suites=["node"], dry=True)
+        steps = [line for line in out.getvalue().splitlines() if " pnpm -r " in line]
+        self.assertEqual(len(steps), 3, out.getvalue())                 # (typecheck, test, format:check)
+        self.assertEqual([line for line in steps if " --no-bail " not in line], [])
+
     def test_an_import_across_parts_not_declared_is_found(self):
         _write(self.root, {"pkg/core/back.py": "from pkg.svc import serve\n"})
         try:
