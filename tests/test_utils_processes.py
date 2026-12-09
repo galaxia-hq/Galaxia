@@ -172,6 +172,19 @@ class DarwinTest(unittest.TestCase):
         self.assertEqual(recorded.identity(str(child.pid)), me)              # its digits: a pid all the same
         self.assertEqual(recorded.identity(child.pid), me)                   # asked again: the same
 
+    def test_its_parent_is_the_one_ps_says(self):
+        from galaxia.utils.processes import darwin
+        child = self.child()
+        self.assertEqual(darwin.parent(child.pid), os.getpid())
+        self.assertEqual(darwin.parent(os.getpid()), os.getppid())
+        said = subprocess.run(["ps", "-o", "ppid=", "-p", str(os.getppid())], capture_output=True, text=True).stdout
+        self.assertEqual(darwin.parent(os.getppid()), int(said.strip()))
+        self.assertEqual(darwin.parent(1), 0)                                 # launchd's: the kernel's
+        child.kill()
+        child.wait()
+        self.assertIsNone(darwin.parent(child.pid))                          # ended: no such process
+        self.assertIsNone(darwin.parent(0))
+
     def test_the_same_process_runs_one_with_another_start_is_not_it(self):
         child = self.child()
         me = recorded.identity(child.pid)

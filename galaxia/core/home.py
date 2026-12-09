@@ -59,7 +59,7 @@ import re
 import tempfile
 from typing import Any, Dict, List, Mapping, Optional
 
-from galaxia.utils.processes import running
+from galaxia.utils.processes import recorded, running
 
 RUN = "run"
 SUPERVISOR_SOCKET, SUPERVISOR_PID, SUPERVISOR_TOKEN = "supervisor.sock", "supervisor.pid", "supervisor.token"
@@ -396,20 +396,37 @@ def llm_log_dir() -> str:
     return os.path.join(agent_folder(HOME), AGENT_LOGS, "llm")
 
 
+def _darwin_parent(pid: int) -> Optional[int]:
+    """macOS: process `pid`'s parent (galaxia/utils/processes/darwin.py's `parent`); None: no such process, or the
+    kernel could not be asked."""
+    from galaxia.utils.processes import darwin
+    try:
+        return darwin.parent(pid)
+    except OSError:
+        return None
+
+
 def runs_under(pid: Any, root: Any) -> bool:
-    """Whether process `pid` is `root` or runs under it (Linux's /proc): a harness whose command is a
-    wrapper -- codex's `codex` starts the real codex as its child -- makes its calls from below the
-    process the platform started. False when either is not known, or it cannot be told."""
+    """Whether process `pid` is `root` or runs under it, its parents walked up -- Linux's /proc, macOS's kernel
+    (recorded.py's `SYSTEM`; since 2026-12-09): a harness whose command is a wrapper -- codex's `codex` starts the
+    real codex as its child -- makes its calls from below the process the platform started. False when either is not
+    known, or it cannot be told: a process on the way that can't be read (ended meanwhile) is not under it."""
     if not isinstance(pid, int) or not isinstance(root, int):
         return False
     for _ in range(16):
         if pid == root:
             return True
-        try:
-            with open(f"/proc/{pid}/stat", encoding="ascii", errors="replace") as fh:
-                pid = int(fh.read().rsplit(")", 1)[1].split()[1])     # its parent
-        except (OSError, ValueError, IndexError):
-            return False
+        if recorded.SYSTEM == "darwin":
+            up = _darwin_parent(pid)
+            if up is None:
+                return False
+            pid = up
+        else:
+            try:
+                with open(f"/proc/{pid}/stat", encoding="ascii", errors="replace") as fh:
+                    pid = int(fh.read().rsplit(")", 1)[1].split()[1])     # its parent
+            except (OSError, ValueError, IndexError):
+                return False
         if pid <= 1:
             return False
     return False

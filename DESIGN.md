@@ -7674,6 +7674,13 @@ test at AgentAPI 10).
   over IPv6 too, test_session_claims' a live pid of another start never the claimer nor signalled, one that can't be
   told never signalled, the refusal's words; the /proc tests on any system (`SYSTEM` "linux"), the rest on Linux and
   macOS alike.
+  **The parent chain too (2026-12-09, a follow-up):** core/home.py's `runs_under` -- whether a call's process runs
+  under the platform's own agent or terminal (codex's real codex under its wrapper), so Chat may message it -- walked
+  /proc alone, so on a Mac a codex the platform ran couldn't be told from someone else's. It now walks up through
+  darwin.py's `parent` (kinfo_proc's e_ppid, the same sysctl as `started`) where `SYSTEM` is darwin, bounded as Linux's
+  (16 steps, none past pid 1); a process on the way that can't be read is not under it. Linux's /proc walk is as it
+  was. Tests: test_platform_codex's own-terminal test on Linux and macOS (a grandchild under its wrapper, an ended
+  process not under), DarwinTest's parent as `ps` says it; test_platform_codex has no "no /proc" skip left.
 - **Removed, kept "for one release"** (nothing of before outlives the restart): context/legacy.py (the pool's front
   taking the JSON lines of before: the front is core's again), context/server.py and worker/, context/hook_server/
   (the relay's old place), context/home/'s forwarded names (its command line stays: the runtime's build and model,

@@ -1,9 +1,11 @@
-"""What macOS's kernel says of a process (Step 22.5b, 2026-12-09): its start, and which of the user's processes holds
-the client end of a TCP connection -- recorded.py's and peer.py's answers on a Mac, where there is no /proc. Asked in
+"""What macOS's kernel says of a process (Step 22.5b, 2026-12-09): its start, its parent, and which of the user's
+processes holds the client end of a TCP connection -- recorded.py's, peer.py's and core/home.py's `runs_under`'s answers
+on a Mac, where there is no /proc. Asked in
 this process through ctypes (the C library's sysctl, libproc), never by starting `ps` or `lsof`: the hook server asks
 once per connection, and whether a process still runs on every request. Standard library only; loaded on macOS alone.
 
     started(pid)          when process `pid` started, "<seconds>.<microseconds>" since the epoch: None, no such process
+    parent(pid)           the pid of the process that started it (0 for launchd's own): None, no such process
     holder(peer, local)   the pid of the user's process holding the client end of the TCP connection from `peer`
                           (host, port) to `local` (host, port), or None
     command(pid)          its command line, as `ps` shows it ("" when it can't be read): for a refusal's words alone
@@ -23,8 +25,8 @@ import subprocess
 from typing import Any, List, Optional, Tuple
 
 #: sysctl(3): {CTL_KERN, KERN_PROC, KERN_PROC_PID, pid} -> struct kinfo_proc, its kp_proc's p_starttime (a timeval:
-#: 64-bit seconds, 32-bit microseconds) at its very start.
-_MIB, _KINFO = (1, 14, 1), 648
+#: 64-bit seconds, 32-bit microseconds) at its very start, its kp_eproc's e_ppid (32-bit) at 560.
+_MIB, _KINFO, _PPID = (1, 14, 1), 648, 560
 #: libproc: proc_listpids' PROC_UID_ONLY; proc_pidinfo's PROC_PIDLISTFDS (struct proc_fdinfo, 8 bytes: fd, its type);
 #: proc_pidfdinfo's PROC_PIDFDSOCKETINFO (struct socket_fdinfo, 792 bytes); a socket's fd type PROX_FDTYPE_SOCKET.
 _UID_ONLY, _LISTFDS, _SOCKETINFO, _SOCKET = 4, 1, 3, 2
@@ -51,8 +53,8 @@ def _lib() -> Tuple[Any, Any]:
     return _libs[0], _libs[1]
 
 
-def started(pid: int) -> Optional[str]:
-    """When process `pid` started (module doc), or None: no such process. OSError: the kernel could not be asked."""
+def _kinfo(pid: int) -> Optional[bytes]:
+    """Process `pid`'s struct kinfo_proc, or None: no such process. OSError: the kernel could not be asked."""
     if int(pid) <= 0:                           # (0 would be the kernel's own task: no process of anyone's)
         return None
     libc, _ = _lib()
@@ -63,8 +65,23 @@ def started(pid: int) -> Optional[str]:
         raise OSError(ctypes.get_errno(), f"sysctl of process {pid}")
     if size.value < _KINFO:                     # (no such process: nothing written)
         return None
-    seconds, micro = struct.unpack_from("=qi", buf.raw, 0)
+    return buf.raw
+
+
+def started(pid: int) -> Optional[str]:
+    """When process `pid` started (module doc), or None: no such process. OSError: the kernel could not be asked."""
+    raw = _kinfo(pid)
+    if raw is None:
+        return None
+    seconds, micro = struct.unpack_from("=qi", raw, 0)
     return f"{seconds}.{micro:06d}"
+
+
+def parent(pid: int) -> Optional[int]:
+    """The pid of the process that started process `pid` -- its parent now: one whose parent ended has launchd's, 1 --
+    or None: no such process. OSError: the kernel could not be asked."""
+    raw = _kinfo(pid)
+    return None if raw is None else int(struct.unpack_from("=i", raw, _PPID)[0])
 
 
 def _address(host: str) -> Optional[Any]:

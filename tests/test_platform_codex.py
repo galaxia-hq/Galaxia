@@ -29,7 +29,8 @@ THREAD = "01a16f39-7f0a-7531-a545-d854579d7d68"
 # interactively it records its turn's call in the gatherer's database as ag's hook would: in the channel
 # ag was given (`--channel`, else the thread's own), naming the thread where that is not the channel --
 # and ag's read for it -- through ag's store, into the database as it finds it: where processes can be
-# told apart (/proc), the platform's launch made it already, claiming the session for the process it ran.
+# told apart (Linux's /proc, macOS's kernel), the platform's launch made it already, claiming the session for the
+# process it ran.
 FAKE_AG = textwrap.dedent("""
     import json, os, sys, time
     log = open(os.environ["FAKE_AG_LOG"], "a")
@@ -319,12 +320,16 @@ class DataTest(CodexBase):
         self.assertTrue(view_status.chattable(Entry(read=AgentRead(channel="c", harness="codex", cwd="/w"))))
         self.assertFalse(view_status.chattable(Entry(read=AgentRead(channel="c", harness="pi", cwd="/w"))))
 
-    @unittest.skipUnless(os.path.isdir("/proc"), "needs /proc")
+    @unittest.skipUnless(sys.platform in ("linux", "darwin"), "neither Linux nor macOS: no parent read")
     def test_the_platform_s_own_terminal_is_its_own_though_codex_calls_from_a_child(self):
         import subprocess
         from galaxia.agents.knowledge.agents.home_reads import AgentRead
         from galaxia.agents.knowledge.agents.records import Entry
         child = subprocess.Popen(["sleep", "30"])            # codex's real codex, under the wrapper the platform ran
+        wrapper = subprocess.Popen([sys.executable, "-c", "import subprocess; c = subprocess.Popen(['sleep', '30']); "
+                                    "print(c.pid, flush=True); c.wait()"], stdout=subprocess.PIPE, text=True)
+        assert wrapper.stdout is not None
+        grandchild = int(wrapper.stdout.readline())          # a process two below: walked up through its wrapper
         try:
             read = AgentRead(channel="c", harness="codex", cwd="/w", alive=True, pid=child.pid)
             self.assertTrue(view_status.chattable(Entry(read=read, session={"pid": os.getpid()})))
@@ -332,9 +337,20 @@ class DataTest(CodexBase):
             self.assertTrue(platform_home.runs_under(child.pid, os.getpid()))
             self.assertFalse(platform_home.runs_under(os.getpid(), child.pid))
             self.assertFalse(platform_home.runs_under(None, os.getpid()))
+            self.assertTrue(platform_home.runs_under(grandchild, os.getpid()))
+            self.assertTrue(platform_home.runs_under(grandchild, wrapper.pid))
+            self.assertFalse(platform_home.runs_under(grandchild, child.pid))                # another's
+            self.assertFalse(platform_home.runs_under(wrapper.pid, grandchild))
         finally:
-            child.kill()
-            child.wait()
+            for p in (child, wrapper):
+                p.kill()
+                p.wait()
+            wrapper.stdout.close()
+            try:
+                os.kill(grandchild, 9)
+            except OSError:
+                pass
+        self.assertFalse(platform_home.runs_under(child.pid, os.getpid()))   # ended: can't be read, so not under it
 
     def test_models_come_from_codex_s_catalog(self):
         self.assertEqual(sessions.models("claude"), {"models": [], "default": None})
