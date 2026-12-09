@@ -43,6 +43,7 @@ export async function select(g: string, c: string): Promise<void> {
  * that task would; one of apps only, its apps alone shown (enterAppTask) -- its panel shown (opened, if it was not) and
  * selected. ⌘/Ctrl: no task entered, its panel added beside the ones shown. */
 export async function selectApp(gname: string, o: AppItem, ev: Ev = null): Promise<void> {
+  P.aClick(); // (a click: one before it no longer takes the focus late)
   if (!named(gname)) return;
   const there = await P.viaTabs(P.taskKey(gname, appItem(o.id)), ev || {}, appItem(o.id)); // where its task is open
   if (there === "window") return; // (shown in another window of the app's)
@@ -89,6 +90,7 @@ export async function selectApp(gname: string, o: AppItem, ev: Ev = null): Promi
  * its apps alone, that actor out of sight in this page's pane (`shut`) till it is asked for. ⌘/Ctrl: the whole task
  * beside the one shown (enter.ts's openTaskBeside). */
 export async function openTask(gname: string, id: number, focus: string | null = null, ev: Ev = null): Promise<void> {
+  const still = P.aClick();
   if (!named(gname)) return;
   const there = await P.viaTabs(taskKeyOf(gname, id), ev || {}); // where it is open
   if (there === "window") return; // (shown in another window of the app's)
@@ -126,7 +128,7 @@ export async function openTask(gname: string, id: number, focus: string | null =
     if (p) P.selectAppPane(p);
     return;
   }
-  if (!there && besideKey(ev) && !snap()) return P.openTaskBeside(gname, k, first); // the whole task, beside
+  if (!there && besideKey(ev) && !snap()) return P.openTaskBeside(gname, k, first, still); // the whole task, beside
   if (mine && !blank && (focus || laid)) {
     // shown already, laid out: as it is -- `focus`, if asked for, shown in the pane in focus
     if (focus) await P.show(gname, focus, null, wait);

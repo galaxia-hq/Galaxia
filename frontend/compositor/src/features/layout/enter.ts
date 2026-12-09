@@ -118,7 +118,12 @@ const tooMany = (n: number) =>
 /** A task opened BESIDE the one shown (⌘/Ctrl+click on it): nothing of the one shown closed -- its actors not closed, as
  * it was left (else its lead first; `first`, first), in panes beside the one in focus, as many as there is room for, and
  * its apps' panels added above (openTaskApps, `beside`); `first`'s pane in focus after. */
-export async function openTaskBeside(g: string, key: string, first: string): Promise<void> {
+export async function openTaskBeside(
+  g: string,
+  key: string,
+  first: string,
+  still: () => boolean = () => true,
+): Promise<void> {
   store.update(model.open, key, true);
   const gg = gathererNamed(g),
     was = taskLayout(key);
@@ -145,7 +150,7 @@ export async function openTaskBeside(g: string, key: string, first: string): Pro
   if (plan.left) tooMany(plan.left);
   await openTaskApps(g, first, key, was ? was.apps : null, true); // its apps the page did not know, once read
   const p = actorPanes().find((q) => isAt([q.g, q.c], g, first));
-  if (p) focusPane(p);
+  if (p && still()) focusPane(p); // (not if the reader clicked elsewhere while they were read: show.ts's aClick)
 }
 /** An actor opened beside a task of apps alone (⌘+click): this page's own pane, out of sight while apps alone show, in
  * sight again with `c` in it -- the apps kept, beside (besidePlan, of `c` alone). */

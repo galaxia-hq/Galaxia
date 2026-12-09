@@ -46,17 +46,27 @@ export interface Click {
   preventDefault?: () => void;
 }
 
+/** The reader's clicks handled so far (a row's, a task's, an app's). */
+let clicks = 0;
+/** A click of the reader's begun -> whether it is still the latest: a step of its own that comes late -- a pane focused
+ * once a read is done -- is skipped if another has come since (2026-12-09: ⌘+click's task opened beside took the focus,
+ * once its apps were read, from the click made after it: layout-tabs:62). */
+export function aClick(): () => boolean {
+  const mine = ++clicks;
+  return () => clicks === mine;
+}
 /** A row of the list clicked: shown in the pane in focus, or (Ctrl/⌘) beside it -- where its task is open, first. An actor
  * that is a task of its own, with ⌘/Ctrl: it and its apps beside (openTaskBeside); one in a task with others, it alone
  * beside. */
 export async function pick(g: string, c: string, ev?: Click): Promise<void> {
+  const still = aClick();
   const beside = !!(ev && (ev.ctrlKey || ev.metaKey) && !snap());
   const via = await viaTabs(taskKey(g, c), ev, c);
   if (via === "window") return;
   if (via || !beside) return show(g, c);
   await outOfAppsOnly(g, c);
   const k = taskKey(g, c);
-  return k && taskNumber(parseKey(k).id) === null ? openTaskBeside(g, k, c) : openBeside(g, c);
+  return k && taskNumber(parseKey(k).id) === null ? openTaskBeside(g, k, c, still) : openBeside(g, c);
 }
 /** A Mac's Ctrl+click: a right click, no click after it -- opened beside. */
 export function pickBeside(g: string, c: string, ev: MouseEvent): void {

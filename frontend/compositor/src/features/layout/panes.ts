@@ -54,7 +54,7 @@ export {
   tasksLaidOut,
 } from "./open";
 export { taskLayout } from "./remember";
-export { pick, show, startTabs, viaTabs } from "./show";
+export { aClick, pick, show, startTabs, viaTabs } from "./show";
 export { closedInTabs, enterAppTask, enterSkipped, openTaskBeside, openTaskHere, taskAppsOpening } from "./enter";
 export { closeHere, closeHerePane, closePane, paneGiven, restorePanes, savePanes } from "./render";
 export { startPlacing, workPlacer } from "./work-area";
