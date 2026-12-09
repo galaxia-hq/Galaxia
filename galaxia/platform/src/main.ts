@@ -84,6 +84,7 @@ import { Clock, CLOCK_ENV } from "./shared/clock.ts";
 import { Home, homeFolder, UPLOADS } from "./shared/home_folder.ts";
 import { lifeline } from "./shared/lifeline.ts";
 import { Store } from "./shared/store.ts";
+import { stopper } from "./shared/stopping.ts";
 
 const say = (line: string): void => void process.stderr.write(`${line}\n`);
 
@@ -531,29 +532,14 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     await parts.agents.serveAt(url).catch((err: Error) => say(`platform: serve_at: ${err.message}`));
     addressFile = parts.home.writeAddress(url, a.host as string);
   }
-  let stopping = false;
-  const stop = async () => {
-    if (stopping) return;
-    stopping = true;
-    if (addressFile) parts.home.forgetAddress(addressFile, url);
-    stopLive();
-    parts.agents.leave(); // (37.3a) a call not yet begun at the agent service refused now, not waited on
-    const t0 = Date.now();
-    await parts.agentTools.drain(); // (37.3a) agents' calls in flight answered first: no new one, a wait cut short
-    const t1 = Date.now();
-    await Promise.race([parts.front.close(), new Promise((ok) => setTimeout(ok, 2000))]);
-    say(
-      `platform: stopping: its agents' calls drained in ${t1 - t0} ms, its listening closed in ${Date.now() - t1} ms`,
-    );
-    parts.homeView.close();
-    parts.agentsPart.putAway.close();
-    await Promise.race([parts.apps.close(), new Promise((ok) => setTimeout(ok, 20_000))]); // its backends stopped, its writes written
-    parts.agents.close();
-    parts.log.close();
-    parts.machines.close();
-    parts.machinesService.close();
-    process.exit(0);
-  };
+  const stop = stopper(
+    parts,
+    () => {
+      if (addressFile) parts.home.forgetAddress(addressFile, url);
+      stopLive();
+    },
+    say,
+  );
   for (const sig of ["SIGTERM", "SIGHUP", "SIGINT"] as const) process.on(sig, () => void stop());
   if (a["watch-stdin"]) {
     process.stdin.on("end", () => void stop());

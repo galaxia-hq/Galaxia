@@ -265,6 +265,36 @@ describe("the link to a fake agent service", () => {
     }
   });
 
+  it("ends `rings` as the platform stops: never spinning on a connection it may no longer wait for (37.3a)", async () => {
+    const home = scratchHome();
+    const fake = new Fake(home.agentSocket);
+    await fake.start();
+    fake.ops.rings = (_a, sock, id) => {
+      fake.send(sock, { id, feed: true });
+      return undefined;
+    };
+    const link = new AgentService({ home, say: () => {}, retry: 20 });
+    let ended = false;
+    try {
+      await link.open();
+      void (async () => {
+        let n = 0;
+        for await (const r of link.rings(null)) n += r ? 1 : 0; // (followed as the platform follows them: liveStart's)
+        assert.ok(n >= 0);
+        ended = true;
+      })();
+      await until(() => fake.asked.includes("rings"));
+      link.leave(); // the platform stopping
+      fake.drop(); // and its connection ended under it: `connected` refuses at once from now on
+      let ticked = false;
+      setTimeout(() => (ticked = true), 50); // (a timer still fires: nothing spins)
+      await until(() => ended && ticked, 3_000, "rings ended and the event loop free");
+    } finally {
+      link.close();
+      await fake.stop();
+    }
+  });
+
   it("goes on with `rings` across connections: one change of everything at the version attached, then the new one's", async () => {
     const home = scratchHome();
     const fake = new Fake(home.agentSocket);

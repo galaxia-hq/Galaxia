@@ -386,7 +386,7 @@ export class AgentService implements AgentCalls, Callbacks {
       try {
         client = await this.connected();
       } catch {
-        if (this.ended) return;
+        if (this.ended || this.leaving) return; // (the platform stopping: `connected` refuses at once -- never again)
         continue; // still away: wait again
       }
       const at = Number(this.attached.get(client)?.version ?? 0) || 0;
