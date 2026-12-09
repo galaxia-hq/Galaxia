@@ -114,6 +114,9 @@ test("a tab of another window dropped on the bar: put there and shown, the windo
   const app = await desktopWindows(page);
   await open(page);
   await row(page, CLAUDE).click();
+  // (the click's own effect waited for -- Claude shown here, as the page tells the app what it holds: the page's own
+  // home may come after the list's, its first tab empty till then, and a tab dropped on an empty one takes its place)
+  await expect.poll(async () => (await app.holds())?.items.length ?? 0).toBe(1);
   await expect(tabs(page)).toHaveCount(1);
   await dropTab(page, { id: "tx", tasks: [codexTask] });
   await expect(tabs(page)).toHaveCount(2);

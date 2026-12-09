@@ -17,10 +17,12 @@ type Args = Record<string, unknown>;
 type Item = Record<string, unknown>;
 type Group = { name: string; agents: Record<string, unknown>[] };
 
-/** The longest from the click to the new actor's message box, ready. */
-const START_MS = 3000;
+/** The longest from the click to the new actor's message box, ready: under HELD_MS, so a box that waited for its
+ * conversation's read -- the regression this guards -- can never pass; with room for a loaded machine's slower page
+ * (3 s was missed at 3.9 s at load ~50, the box not waiting). */
+const START_MS = 6000;
 /** How long the first read of its conversation is held: longer than START_MS. */
-const HELD_MS = 6000;
+const HELD_MS = 9000;
 
 /** Chat's own connection: once `hold.on`, each agents.view stream's first {chat} held back HELD_MS, and every item of
  * that stream after it with it, in order -- as a read of the conversation that takes that long holds them. */
@@ -82,7 +84,11 @@ test("a new actor started from the Sidebar's + is shown with its message box rea
     const tab = page.locator(".lay-tabs:visible .lay-tab[aria-selected=true] .lay-name");
     await expect(tab).toHaveText("No message yet", { timeout: START_MS });
     await expect(box).toBeEnabled({ timeout: START_MS });
-    expect(Date.now() - clicked).toBeLessThan(START_MS);
+    const took = Date.now() - clicked;
+    expect(
+      took,
+      `the box ready ${took} ms after the click (at most ${START_MS}; load ${os.loadavg()[0].toFixed(1)})`,
+    ).toBeLessThan(START_MS);
     await expect(chat(page).getByText("Loading…")).toBeVisible();
     await expect.poll(() => hold.held).toBe(1); // (its conversation come by now, or soon: held)
     await box.fill("typed while it loads");

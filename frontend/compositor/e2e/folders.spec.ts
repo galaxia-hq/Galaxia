@@ -36,11 +36,20 @@ test("keeps the folder demo's box became in its place, before one made since wha
   try {
     await fileIn(page, GATHERER, [claudeCh], null); // at the list's top
     await expect(side(page).locator("#agents .folder-line .fname")).toHaveText([GATHERER, "Aardvark"]);
-    const keys = await side(page)
-      .locator("#agents")
-      .evaluate((n) => [...n.children].map((c) => (c as HTMLElement).dataset.key || ""));
+    const rows = () =>
+      side(page)
+        .locator("#agents")
+        .evaluate((n) => [...n.children].map((c) => (c as HTMLElement).dataset.key || ""));
+    // (the move filed, as the list draws it once its home has come: those names were drawn before it)
+    await expect
+      .poll(async () => {
+        const k = await rows();
+        const c = k.indexOf(`${GATHERER}/${claudeCh}`);
+        return c >= 0 && c < k.indexOf(`folder:${demo}`);
+      })
+      .toBe(true);
+    const keys = await rows();
     const at = (k: string) => keys.indexOf(k);
-    expect(at(`${GATHERER}/${claudeCh}`)).toBeGreaterThanOrEqual(0);
     expect(at(`${GATHERER}/${claudeCh}`)).toBeLessThan(at(`folder:${demo}`)); // the top's own rows above its folders
     expect(at(`folder:${demo}`)).toBeLessThan(at(`folder:${aardvark}`));
     // the rail's top as the list's: its tile above the folders

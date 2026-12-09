@@ -48,15 +48,18 @@ test("a minimized pane shows its last message and reply; hovered, the whole conv
   await expect(card.locator(".mh-sep")).toHaveCount(9); // every turn (its two answers to its questions each one)
   await expect(card.locator(".mh-head")).toContainText("Done");
   // the latest turn as it went: what it said first, its three calls, the subagent's report, its reply
-  expect(await afterLast(card)).toEqual([
-    "mh-said ●I’ll delegate",
-    "mh-cmd Script text(AL",
-    "mh-cmd Agent echo_hi",
-    "mh-cmd wait_agent",
-    "mh-said ●Subagent's re",
-    "mh-reply done",
-    "mh-now ", // the actor done under it, as in Chat
-  ]);
+  // (polled: a command known by its kind alone is drawn "…" till its line, fetched as the card opens, has come)
+  await expect
+    .poll(() => afterLast(card))
+    .toEqual([
+      "mh-said ●I’ll delegate",
+      "mh-cmd Script text(AL",
+      "mh-cmd Agent echo_hi",
+      "mh-cmd wait_agent",
+      "mh-said ●Subagent's re",
+      "mh-reply done",
+      "mh-now ", // the actor done under it, as in Chat
+    ]);
   await expect(card.locator(".mh-body > .mh-now.rested > .mh-me.me.at-rest > .mk.ok")).toHaveCount(1);
   const body = card.locator(".mh-body");
   await expect.poll(() => body.evaluate((b) => b.scrollHeight - b.scrollTop - b.clientHeight)).toBeLessThan(8); // at its end

@@ -43,6 +43,28 @@ export const test = shipped.extend<object, { homeKind: HomeKind; platform: Platf
     { scope: "worker", timeout: 240_000 },
   ],
   baseURL: async ({ platform }, use) => use(platform.url),
+  // The races a loaded machine brings, made to happen on every run: E2E_LATE=<call>[,<call>...] -- those calls of the
+  // page's own connection answered E2E_LATE_MS late (default 1500), as a loaded machine answers them (home.watch: the
+  // page's own home after the list's; agents.files: Chat's file reads; `apps.list@group`: a group's apps alone) --
+  // and E2E_LATE_SIDE=<call>,... the Sidebar's (a row's click, layout.show). Unset, nothing is held. (2026-12-09: how
+  // the load failures of layout-tabs-kept, windows-together and mini-history were found, and their fixes checked.)
+  page: async ({ page }, use) => {
+    const ms = Number(process.env.E2E_LATE_MS || 1500);
+    const held = (names: string, call: string, args: Args) =>
+      names
+        .split(",")
+        .some((n) => n === call || (n === `${call}@group` && typeof args.group === "string" && !!args.group));
+    const own = process.env.E2E_LATE || "";
+    if (own) await galaxiaHeld(page, (call, args) => held(own, call, args) && ms);
+    const side = process.env.E2E_LATE_SIDE || "";
+    if (side)
+      (await panelRouted(page, "sidebar")).takers.push((call: string, args: Args, go: CallGo) => {
+        if (!held(side, call, args)) return false;
+        setTimeout(() => go.pass(), ms);
+        return true;
+      });
+    await use(page);
+  },
   // the browser's leave to notify, unasked, as Playwright's Chromium has it in every browser: "denied" (installed
   // Chrome's, PW_CHANNEL=chrome, is "default" -- the logo's menu drawing "Allow notifications…" for its "Blocked" line,
   // settings.spec's menu.png another); given, it stays given. Every page of the test's, and never a prompt.
