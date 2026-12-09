@@ -58,7 +58,8 @@ PLAIN_SHELL = {"GALAXIA_PLATFORM": "http://127.0.0.1:9"}
 WAITED = {"actors": [{"id": "t1", "status": "running", "done": False}], "cut": "its agent service stopped"}
 ANSWERS = {"actors_when": {"watch": 12, "target": TARGET, "note": "then merge"},
            "actors_send": {"sent": True, "to": TARGET, "queued": False},
-           "actors_wait": json.dumps(WAITED) + "\n(Cut short: Galaxia restarted while actors_wait waited. Call "
+           "actors_wait": json.dumps(WAITED) + "\n(Cut short: Galaxia restarted while actors_wait waited. Galaxia "
+                          "takes a few seconds to come back: wait a few seconds, not calling at once, then call "
                           "actors_wait again to wait on those not done.)",
            "actors_watches": {"watches": [{"watch": 12, "note": "then merge", "created": 1.0, "target": TARGET}]},
            "actors_unwatch": {"dropped": 12}}
@@ -96,7 +97,7 @@ class RoutingTest(unittest.TestCase):
                          (0, "actors_send", {"ref": "t1", "text": "hi", "with_actors": []}))
         code, out, _, asked = run(["wait", "t1", "--timeout", "30"], AGENT_SHELL, ANSWERS)
         self.assertEqual((asked[0][1]["args"], asked[0][3]), ({"refs": ["t1"], "seconds": 30.0}, 90.0))
-        self.assertTrue(out.rstrip().endswith("Call actors_wait again to wait on those not done.)"), out)
+        self.assertTrue(out.rstrip().endswith("call actors_wait again to wait on those not done.)"), out)
         self.assertIn("Actor t1 is not done yet (running)", out)
         for op in ("list", "coordinators", "show", "who", "send", "new", "apps", "wait", "close"):
             self.assertIn(op, actors.PLATFORM_OPS)

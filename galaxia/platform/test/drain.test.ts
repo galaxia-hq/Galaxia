@@ -89,6 +89,7 @@ describe("drain.ts: the agents' calls as the platform stops", () => {
     await d.drain(10);
     const got = await long;
     assert.equal(said(got), cutShort("actors_wait"));
+    assert.match(cutShort("actors_wait"), /wait a few seconds, not calling at once, then call actors_wait again/);
     assert.ok(Date.now() - t0 >= WHERE_WAIT - 100);
   });
 

@@ -141,9 +141,13 @@ export function waitedMost(name: string, most: number): string {
 }
 
 /** (37.3a) A long call ended before its time by Galaxia stopping or restarting under it (tools.ts's `drain`; the agent
- * service's graceful stop), each actor where it was then: what to do. */
+ * service's graceful stop), each actor where it was then: what to do -- the same call again in a few seconds, not at
+ * once: Galaxia is still restarting then, and refuses it as not done (`restarting`). */
 export function cutShort(name: string): string {
-  return `(Cut short: Galaxia restarted while ${name} waited. Call ${name} again to wait on those not done.)`;
+  return (
+    `(Cut short: Galaxia restarted while ${name} waited. Galaxia takes a few seconds to come back: wait a few ` +
+    `seconds, not calling at once, then call ${name} again to wait on those not done.)`
+  );
 }
 
 /** (37.3b) A call of an app's tool whose app restarted before doing anything for it (flights.ts): never begun. */
