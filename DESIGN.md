@@ -574,6 +574,16 @@ after another (the Python suites in the worktree's own .venv, the live home's va
 Chromium on the TypeScript platform; the example app's, `app-e2e`, in Chromium; the desktop app's, `--suite
 desktop-e2e`, on a Mac).
 
+**A run's own temporary folder** (tests/selection/runfolder.py; 2026-12-09, test reliability 3): `run` makes
+/tmp/gxt.XXXXXX, held by a lock for the run's life, and points TMPDIR at it for all it starts -- every home, socket and
+folder its tests make (Python's tempfile, Node's os.tmpdir, Playwright's) lands there. After each step, what still runs
+from it (a command line or working folder naming it) is killed and said: "left running by <step>"; at the end the folder
+goes. A run killed before its end leaves its lock free, and the next run's start sweeps its folder and what it left
+running. A test module run alone (`python -m unittest ...`) makes its own the same way (the suite's guard). Why /tmp: a
+shorter path than a Mac's temporary folder (/var/folders/...), as CI's Linux /tmp is, so a socket in a test's home stays
+under the 104 bytes a Unix socket's path may have and is placed where it would be without the run's folder. Before it,
+tests left their folders in the system's temporary folder: 371,394 entries, 8.6 GB, by 2026-12-09.
+
 **The example app's browser tests** (the `app-e2e` suite: tests/apps/notepad/e2e/, Notepad laid out as an app's own
 repository is, and run as one runs its own -- its playwright.config.ts starting a platform of the installed Galaxia,
 GALAXIA_PYTHON's, on the harness's test home with the app installed, galaxia/testing/README.md): `run` runs them from

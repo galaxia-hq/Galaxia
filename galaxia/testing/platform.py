@@ -219,6 +219,14 @@ def descendants(pid: int) -> List[int]:
     return found
 
 
+def temporary(path: str) -> bool:
+    """Whether `path` is in the computer's temporary folder: this process's (a test run's own, tests/selection/
+    runfolder.py), or the system's that one was made in (GALAXIA_TESTS_TMP_ROOT) -- a test's, never the user's home."""
+    real = os.path.realpath(path)
+    tops = {tempfile.gettempdir(), os.environ.get("GALAXIA_TESTS_TMP_ROOT") or tempfile.gettempdir()}
+    return any(real.startswith(os.path.realpath(top) + os.sep) for top in tops)
+
+
 def server_env() -> dict:
     """The environment the server is started in: the test's own -- what it passes on to its apps, which a test of an
     app compares with its own (the supervisor's services find this Galaxia first on their PYTHONPATH: core/services'
@@ -230,7 +238,7 @@ def ended_left(home: str) -> None:
     """What a test's home still runs once its platform has stopped -- its supervisor (galaxia start's: every process of
     it, its agents among them), an agent daemon the platform started (socket mode) -- stopped, waited for, and killed if
     it does not end: a test leaves nothing running. Only a home in the temporary folder, a test's."""
-    if not home or not os.path.realpath(home).startswith(os.path.realpath(tempfile.gettempdir()) + os.sep):
+    if not home or not temporary(home):
         return
     from galaxia.agents.service import files as agent_service
     from galaxia.core.clients import supervisor as sv
@@ -268,17 +276,19 @@ class Platform:
         self.home = home or os.environ.get("GALAXIA_HOME") or ""
         if not self.home:
             raise ValueError("Platform: no home -- a HomeBase test's (GALAXIA_HOME), or `home`")
-        if home is None and not os.path.realpath(self.home).startswith(os.path.realpath(tempfile.gettempdir()) + os.sep):
+        if home is None and not temporary(self.home):
             raise ValueError(f"Platform: GALAXIA_HOME ({self.home}) is not a test's home (one in a temporary folder: "
                              "HomeBase's); give `home` to serve another")
         self._closed = True
         self._origins: dict = {}
-        given = {APPS_PATH_ENV: installed(list(apps)),             # the test's environment the server's: what it
-                 INDEX_ENV: os.environ.get(INDEX_ENV, ""),          # passes on to its apps, the test sees too
-                 STUB_ENV: os.environ.get(STUB_ENV) or "1"}
+        self._dir = tempfile.mkdtemp(prefix="galaxia-test-server-")      # (removed as it stops, its apps' folder too)
+        given = {APPS_PATH_ENV: installed(list(apps), tempfile.mkdtemp(prefix="galaxia-apps-", dir=self._dir)),  # the
+                 INDEX_ENV: os.environ.get(INDEX_ENV, ""),          # test's environment the server's: what it
+                 STUB_ENV: os.environ.get(STUB_ENV) or "1"}         # passes on to its apps, the test sees too
+        # (the apps' folder named galaxia-apps-*, as installed() names its own: what the conformance suite takes for
+        # the harness's -- tests/platform_conformance/normalise.py's APPS_DIR)
         self._was = {k: os.environ.get(k) for k in given}           # put back as they were, these alone, as it stops
         os.environ.update(given)
-        self._dir = tempfile.mkdtemp(prefix="galaxia-test-server-")
         ready = os.path.join(self._dir, "address")
         passed = ["--no-build", "--first-run" if first_run else "--no-first-run",
                   "--live-updates" if live_updates else "--no-live-updates",

@@ -243,10 +243,12 @@ FAILED_LINE = re.compile(r"^(FAIL|ERROR): \S+ \(.*\)$|^- `[^`]+` \((failed|error
 
 
 class Step:
-    """One step of a run: its name, how many tests it was given, how long it took, how it ended, what failed."""
+    """One step of a run: its name, how many tests it was given, how long it took, how it ended, what failed, and what
+    it left running (killed: the run's folder's `left`)."""
 
     def __init__(self, name: str, count: int = 0):
         self.name, self.count, self.seconds, self.ok, self.failed = name, count, 0.0, True, []  # type: ignore
+        self.left: List[Tuple[int, str]] = []
 
 
 class Runner:
@@ -256,6 +258,7 @@ class Runner:
     def __init__(self, dry: bool = False, log=None, first_failure: bool = False):
         self.dry, self.log, self.first_failure = dry, log, first_failure
         self.steps: List[Step] = []
+        self.run = None                     # the run's own temporary folder (runfolder.Run), while the plan runs
 
     def say(self, text: str) -> None:
         print(text, file=self.log or sys.stdout, flush=True)
@@ -290,6 +293,12 @@ class Runner:
                             seen.append(line)
                     step.failed = seen[:12]
         step.seconds = time.time() - start
+        if self.run is not None:                # what the step left running from the run's folder: killed, said
+            from . import runfolder
+            step.left = self.run.left()
+            if step.left:
+                runfolder.kill(step.left)
+                self.say("\n".join([f"(left running by {name}, killed: {len(step.left)})", *runfolder.said(step.left)]))
         self.steps.append(step)
         if not step.ok and self.first_failure:
             raise _Stop(name)
@@ -309,11 +318,26 @@ def run_plan(plan: Plan, suites: Optional[List[str]] = None, dry: bool = False, 
     app's on macOS (asked for). 1 if any failed."""
     r = runner or Runner(dry=dry, first_failure=first_failure)
     r.first_failure = first_failure
+    if not r.dry:                               # the run's own temporary folder (runfolder.py), TMPDIR for all it
+        from . import runfolder                 # starts; ended runs' swept first
+        r.run = runfolder.Run()
+        for folder, left in r.run.swept:
+            r.say(f"(swept an ended run's folder, {folder}" + (f"; killed {len(left)} left running)" if left else ")"))
     try:
-        _run_plan(plan, r, suites, failfast, engines)
-    except _Stop as stop:
-        r.say(f"\nstopped at the first failure: {stop}")
+        try:
+            _run_plan(plan, r, suites, failfast, engines)
+        except _Stop as stop:
+            r.say(f"\nstopped at the first failure: {stop}")
+    finally:
+        if r.run is not None:
+            left, r.run = r.run.end(), None
+            if left:
+                from . import runfolder
+                r.say("\n".join([f"(left running at the run's end, killed: {len(left)})", *runfolder.said(left)]))
     failed = [s.name for s in r.steps if not s.ok]
+    leaving = [f"{s.name} ({len(s.left)})" for s in r.steps if s.left]
+    if leaving:
+        r.say("\nleft running, killed: " + ", ".join(leaving))
     r.say("\n" + ("failed: " + ", ".join(failed) if failed else "all selected suites passed"))
     return 1 if failed else 0
 

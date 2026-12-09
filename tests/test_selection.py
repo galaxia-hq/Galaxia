@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import textwrap
+import time
 import unittest
 import unittest.mock
 from contextlib import redirect_stdout
@@ -507,6 +508,124 @@ class CleanEnvTest(unittest.TestCase):
             env = runners.clean_env()
         self.addCleanup(shutil.rmtree, env["GALAXIA_HOME"], True)
         self.assertEqual({k: env.get(k) for k in own}, own)
+
+
+class RunFolderTest(unittest.TestCase):
+    """A run's own temporary folder (selection/runfolder.py): TMPDIR for all it starts, its leftovers ended with it,
+    and a run killed before its end swept by the next."""
+
+    def setUp(self):
+        from selection import runfolder
+        self.rf = runfolder
+        self.where = tempfile.mkdtemp(prefix="rf-", dir="/tmp")
+        self.addCleanup(shutil.rmtree, self.where, True)
+        was = {k: os.environ.get(k) for k in ("TMPDIR", runfolder.ROOT_ENV)}
+
+        def back():
+            for k, v in was.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+            tempfile.tempdir = None
+        self.addCleanup(back)
+
+    def orphan(self, folder):
+        """A process naming `folder` that outlives what started it (a session of its own, its parent gone)."""
+        code = ("import subprocess, sys, time; c = subprocess.Popen(['sleep', '600']); print(c.pid, flush=True); "
+                "time.sleep(600)")
+        p = subprocess.Popen([sys.executable, "-c", code, os.path.join(folder, "x")], stdout=subprocess.PIPE, text=True,
+                             start_new_session=True)
+        child = int(p.stdout.readline())
+
+        def gone():
+            for pid in (p.pid, child):
+                _kill(pid)
+            p.wait(30)
+            p.stdout.close()
+        self.addCleanup(gone)
+        return p, child
+
+    def test_its_folder_is_short_and_the_temporary_folder_of_all_it_starts(self):
+        run = self.rf.Run(self.where)
+        self.addCleanup(run.end)
+        self.assertTrue(os.path.basename(run.folder).startswith(self.rf.PREFIX))
+        self.assertEqual(tempfile.gettempdir(), run.folder)
+        self.assertTrue(self.rf.in_run())
+        said = subprocess.run([sys.executable, "-c", "import tempfile; print(tempfile.gettempdir())"],
+                              capture_output=True, text=True).stdout.strip()
+        self.assertEqual(said, run.folder)
+        self.assertEqual(self.rf.root(), "/tmp")                            # (shorter than a Mac's /var/folders/...)
+
+    def test_what_still_runs_from_it_is_ended_with_it_and_said(self):
+        run = self.rf.Run(self.where)
+        p, child = self.orphan(run.folder)
+        self.assertIn(p.pid, [pid for pid, _ in run.left()])
+        left = run.end()
+        self.assertIn(p.pid, [pid for pid, _ in left])
+        self.assertTrue(until(lambda: not _alive(p.pid) and not _alive(child), 10))   # (the sleep under it too)
+        self.assertFalse(os.path.exists(run.folder))
+
+    def test_what_a_step_leaves_running_is_killed_and_said(self):
+        from selection import runners
+        run = self.rf.Run(self.where)
+        self.addCleanup(run.end)
+        r = runners.Runner()
+        r.run = run
+        code = ("import subprocess, sys, tempfile; subprocess.Popen([sys.executable, '-c', 'import time; "
+                "time.sleep(600)', tempfile.gettempdir()], start_new_session=True, stdout=subprocess.DEVNULL, "
+                "stderr=subprocess.DEVNULL)")
+        with redirect_stdout(io.StringIO()) as out:
+            step = r.sh("leaver", [sys.executable, "-c", code], os.path.dirname(os.path.abspath(__file__)),
+                        dict(os.environ))
+        self.addCleanup(lambda: [_kill(pid) for pid, _ in step.left])
+        self.assertTrue(step.ok)
+        self.assertEqual(len(step.left), 1, step.left)
+        self.assertIn("(left running by leaver, killed: 1)", out.getvalue())
+        self.assertTrue(until(lambda: not _alive(step.left[0][0]), 10))
+
+    def test_a_run_killed_before_its_end_is_swept_by_the_next_and_a_live_one_is_not(self):
+        code = ("import os, signal, subprocess, sys\n"
+                f"sys.path.insert(0, {os.path.dirname(os.path.abspath(__file__))!r})\n"
+                "from selection import runfolder\n"
+                f"r = runfolder.Run({self.where!r})\n"
+                "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(600)', r.folder], "
+                "start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\n"
+                "print(r.folder, flush=True)\n"
+                "os.kill(os.getpid(), signal.SIGKILL)\n")
+        dead = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True).stdout.strip()
+        self.assertTrue(os.path.isdir(dead))
+        left = self.rf.running_from(dead)
+        self.addCleanup(lambda: [_kill(pid) for pid, _ in left])
+        self.assertEqual(len(left), 1, left)
+        live = self.rf.Run(self.where)                                      # (its start sweeps the dead one)
+        self.addCleanup(live.end)
+        self.assertEqual([f for f, _ in live.swept], [dead])
+        self.assertFalse(os.path.exists(dead))
+        self.assertTrue(until(lambda: not _alive(left[0][0]), 10))
+        self.assertEqual(self.rf.sweep(self.where), [])                     # (the live one's lock held)
+        self.assertTrue(os.path.isdir(live.folder))
+
+
+def _alive(pid: int) -> bool:
+    got = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True)
+    return got.returncode == 0 and bool(got.stdout.strip()) and not got.stdout.strip().startswith("Z")
+
+
+def _kill(pid: int) -> None:
+    try:
+        os.kill(pid, 9)
+    except OSError:
+        pass
+
+
+def until(test, seconds: float, every: float = 0.05) -> bool:
+    end = time.time() + seconds
+    while time.time() < end:
+        if test():
+            return True
+        time.sleep(every)
+    return bool(test())
 
 
 class _stderr:

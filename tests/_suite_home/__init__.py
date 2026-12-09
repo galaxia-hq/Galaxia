@@ -18,7 +18,12 @@ import, before anything reads a home.)
 
 `NOT_TEMPORARY`: folders (os.pathsep apart) the guard takes for the user's own home though they are in the temporary
 folder -- for a test of the guard, which runs tests on a stand-in for the user's home and checks it is left as it
-was."""
+was.
+
+A process that is not in a test run already (the selection's `run` makes one for all it starts) makes its own run
+folder first (tests/selection/runfolder.py): its temporary folder -- every home, socket and file its tests make there,
+and every process they start -- ended with it, whatever its tests leave; one a killed process left is swept by the
+next."""
 
 import atexit
 import os
@@ -34,15 +39,31 @@ READ_AS_IMPORTED = ("galaxia.core.home", "galaxia.agents.context.store.paths")
 
 
 def temporary(path: str) -> bool:
-    """Whether `path` is a folder in the computer's temporary folder (and not one NOT_TEMPORARY names). One that is
-    not, as written, is not looked at (no symbolic link of it followed): the user's home is never touched."""
-    top = tempfile.gettempdir()
-    tops = tuple({os.path.abspath(top) + os.sep, os.path.realpath(top) + os.sep})
-    if not os.path.abspath(path).startswith(tops):
-        return False
+    """Whether `path` is a folder in the computer's temporary folder -- the run's, or the system's it was made in
+    (runfolder's ROOT_ENV) -- and not one NOT_TEMPORARY names. One that is not, as written, is not looked at (no
+    symbolic link of it followed): the user's home is never touched."""
     real = os.path.realpath(path)                   # (a link out of it is not in it)
     taken = {os.path.realpath(p) for p in os.environ.get(NOT_TEMPORARY, "").split(os.pathsep) if p}
-    return real.startswith(os.path.realpath(top) + os.sep) and real not in taken
+    for top in {tempfile.gettempdir(), os.environ.get("GALAXIA_TESTS_TMP_ROOT") or tempfile.gettempdir()}:
+        tops = tuple({os.path.abspath(top) + os.sep, os.path.realpath(top) + os.sep})
+        if os.path.abspath(path).startswith(tops) and real.startswith(os.path.realpath(top) + os.sep):
+            return real not in taken
+    return False
+
+
+def _run_folder() -> None:
+    """This process's own run folder (module doc), unless it is in a run already -- on a system with file locks."""
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        from selection import runfolder             # (standard library only)
+    except ImportError:                             # (no fcntl: Windows)
+        return
+    finally:
+        sys.path.pop(0)
+    if runfolder.in_run():
+        return
+    run = runfolder.Run()
+    atexit.register(run.end)                        # (registered first: run last, after the services below end)
 
 
 def _guard() -> None:
@@ -63,6 +84,7 @@ def _guard() -> None:
         sys.stderr.write(f"tests: {why}: the suite runs on a home of its own, {os.environ[name]}\n")
 
 
+_run_folder()
 _guard()
 # Every database the tests open through a database service, the suite's own (db.py; DESIGN.md, step 38), as every
 # process of a home goes through its home's.
