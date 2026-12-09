@@ -135,7 +135,8 @@ class PlanTest(unittest.TestCase):
         self.r.write("requirements.txt", "x\n")
         self.r.commit("deps")
         p = self.plan()
-        self.assertEqual([r["name"] for r in p["restarts"]], ["log", "machines", "agents", "context", "web", "hooks"])
+        self.assertEqual([r["name"] for r in p["restarts"]],
+                         ["log", "db-watch", "machines", "agents", "context", "web", "hooks"])
         self.assertTrue(p["install"]["python"])
 
     def test_without_a_map_of_parts_by_folder(self):
@@ -143,7 +144,7 @@ class PlanTest(unittest.TestCase):
         self.r.write("galaxia/agents/x.py", "# 2\n")
         self.r.commit("no map")
         self.assertEqual([r["name"] for r in self.plan()["restarts"]],
-                         ["log", "machines", "agents", "context", "web", "hooks"])
+                         ["log", "db-watch", "machines", "agents", "context", "web", "hooks"])
 
     def test_a_full_restart_lists_no_backend(self):
         with_chat(self.r)

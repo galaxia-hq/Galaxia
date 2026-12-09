@@ -15053,7 +15053,8 @@ database, then service; the turn's Condition is let go while waiting, the idle m
   as the store opens its sessions -- or LONG_WAIT_MS (120 s) for a session opened `long` (the schema steps at the
   platform's start); a lost write's `committed` the same, a close 2 s. Deadlines on the monotonic clock.
 - **Past it, one plain failure:** DbDownError, "the database service at S has not answered for 15 s: it is stuck or
-  overloaded -- try again in a moment"; a write's (a COMMIT, a write alone) adding "whether this change was saved is
+  overloaded -- Galaxia starts it again if it stays stuck (its watch, galaxia/core/db/watch.py); try again in a
+  moment" (the watch's clause since the watch, below); a write's (a COMMIT, a write alone) adding "whether this change was saved is
   not known"; inside a transaction TransactionLostError, "this transaction was rolled back, nothing of it saved" -- the
   same for another session's transaction on the dropped connection, at its next statement. TransactionLostError's code
   (store.ts's DB_TRANSACTION_LOST) is told the page as DB_DOWN is (http_answers.ts's `unavailable`: a 503 with its
@@ -15085,18 +15086,39 @@ database, then service; the turn's Condition is let go while waiting, the idle m
   Slower beside the context reads -- the service's one process encodes their rows, ~7 MB a read -- but the slowest
   call seen, 561 ms, is a thirtieth of the 15 s wait: a service merely busy is never taken as stuck.
 
-**Next** (the coordinator, 2026-12-09): the supervisor's health check -- db.sock's `stats` pinged; a log service's
-process alive and silent 30 s restarted, said in the supervisor's log -- so a stuck service is started again, and the
-Python clients' waits end with it (their socket closes).
+**The watch: a stuck service started again** (galaxia/core/db/watch.py; the coordinator's choice, 2026-12-09). A
+service of its own, `db-watch`, started by `galaxia start` after the log service and restarted by an update where
+core.db changes -- not the supervisor's code, whose change is a full restart that ends every agent (core/restarts.py's
+FULL). Every 5 s it asks the database service on a connection of its own: its hello, `stats`, a read-only session of
+galaxia.db and a statement in it, 2 s for all (an error answered is an answer; nothing listening is down, never
+counted: the supervisor starts a process that died, the service that cannot start tries again by itself). Silent
+30 s while the supervisor lists the log service's process running, the same pid, started more than 60 s before (a log
+opening builds its index first, ~22 s on the live home -- no restart loop on a slow open), it has the supervisor send
+it SIGCONT and `restart` it (its stop signal, SIGKILL after its stop wait), over the owner's connection as the machines
+service holds one, and says so in one line of logs/db-watch.log: "the log service's process (pid P), the database
+service in it, answered nothing for 30 s while it ran: restarted it through the supervisor -- it runs again as pid Q".
+Its socket answers `status`: its asks, how many answered, silent and down, the slowest answer, and its restarts. `galaxia restart --db-watch` restarts it; nothing waits for
+it.
+- **Drilled** on a fresh test home (`galaxia start` on this code), the log service's process SIGSTOPped: the watch
+  restarted it 31 s later, its line said; the platform's thread held 15 s by the call then under way (its bound), then
+  its page answered at once (2 s, then ~0); GET /api/home -- its agent-service half waiting on the Python client --
+  answered a plain 503 as the service went ("the database service does not answer ... is stopping"), then 200 from
+  the restart on; the agent service went on (one DbDown said in its log), `galaxia status` 0. A stall less than 60 s
+  after the log service started waits out that grace first (81 s in all, drilled too).
+- **No false restart under load** (the same home, 20 min): six processes kept its database service busy -- 5,809 reads
+  of 30,000 rows each, megabytes of JSON encoded in its process a read, the slowest 2.95 s -- while the platform suite
+  ran in a loop (21 runs) beside other agents' work, load 14-40: the watch asked 279 times and restarted nothing; the
+  home's GET /api/home, read every 5 s throughout, took 0.87 s at worst. Through the full selection after it (load to
+  ~28), the same home's watch asked 424 times: every ask answered, the slowest in 67 ms, against its 2 s.
 
 **Follow-ups, not now:**
 - *The service interrupting a statement whose client has gone* (an SQLite progress handler asking `_hung_up()`):
   worth it once a slow statement no one waits for is seen holding a write lock others wait for (the service's `stats`:
   turns_refused rising beside hung_up), or at the network step, where clients going away mid-call is common.
 - *The Python client's ordinary sessions given a short bound* (its STATEMENT_WAIT is 24 h; `long` sessions, the
-  context builds, keep theirs): worth it once a Python process's thread held on a call matters more than the
-  supervisor's 30 s (an agent service request others wait on), or at the network step, where a link can stall without
-  closing.
+  context builds, keep theirs): worth it once a Python process's thread held on a call matters more than the watch's
+  ~30 s -- the drill's GET /api/home waited that long on the agent service, where the platform's own calls said it in
+  15 s -- or at the network step, where a link can stall without closing.
 
 #### Step 39: a turn's commands fast to read -- the log's index by type, files from what calls say, the plan
 

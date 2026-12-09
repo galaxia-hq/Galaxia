@@ -250,9 +250,10 @@ paths = ["galaxia/core/log/"]
 deps = ["contract.log", "core", "core.db", "core.services", "utils.rpc"]
 
 [parts."core.db"]
-# (step 38) the database service, served by the log service's process, and its Python client
+# (step 38) the database service, served by the log service's process, its Python client, and its watch (a service of
+# its own: core.services')
 paths = ["galaxia/core/db/"]
-deps = ["contract.db", "core", "utils.rpc"]
+deps = ["contract.db", "core", "core.services", "utils.rpc"]
 
 [parts."core.supervisor"]
 paths = ["galaxia/core/supervisor/"]
@@ -297,8 +298,8 @@ paths = ["galaxia/utils/terminal/"]
 paths = ["galaxia/cli/"]
 deps = [
   "agents.context", "agents.harnesses", "agents.model", "agents.model_calls", "agents.protocols", "agents.service",
-  "agents.settings", "core", "core.link", "core.log", "core.machines", "core.machines.kept", "core.services", "utils",
-  "utils.processes", "utils.rpc",
+  "agents.settings", "core", "core.db", "core.link", "core.log", "core.machines", "core.machines.kept", "core.services",
+  "utils", "utils.processes", "utils.rpc",
 ]
 
 # ---------------------------------------------------------------------------------------------------- the platform (TypeScript)

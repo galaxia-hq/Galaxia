@@ -317,7 +317,10 @@ function stuckWords(socket: string, ms: number): string {
 }
 
 function stuckError(socket: string, ms: number, also?: string): DbDownError {
-  return new DbDownError(`${stuckWords(socket, ms)}${also ? `; ${also}` : ""} -- try again in a moment`);
+  return new DbDownError(
+    `${stuckWords(socket, ms)}${also ? `; ${also}` : ""} -- Galaxia starts it again if it stays stuck (its watch, ` +
+      "galaxia/core/db/watch.py); try again in a moment",
+  );
 }
 
 const bridges = new Map<string, Bridge>();

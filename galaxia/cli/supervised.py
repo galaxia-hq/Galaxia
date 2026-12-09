@@ -202,10 +202,11 @@ def declared(home: str, live_updates: bool = True, host: str = "127.0.0.1", port
     """The home's services, as each layer declares them (module doc), in the order `galaxia start` takes them."""
     from galaxia.agents.service import process as agents
     from galaxia.agents.context import service as context
+    from galaxia.core.db import watch
     from galaxia.core.log import service as log
     from galaxia.core.machines import service as machines
-    return [log.declared(), machines.declared(), agents.declared(live_updates), context.declared(home=home),
-            web(home, host, port, list(passed or []), cwd or os.getcwd(), env)]
+    return [log.declared(), watch.declared(log.NAME), machines.declared(), agents.declared(live_updates),
+            context.declared(home=home), web(home, host, port, list(passed or []), cwd or os.getcwd(), env)]
 
 
 def _declared_named(home: str, name: str) -> Any:
@@ -395,7 +396,7 @@ def stop(home: str, everything: bool = False) -> int:
 
 def restart(home: str, what: List[str], host: Optional[str], port: Optional[int], opened: bool) -> int:
     """What is named started again, in the order given (module doc; platform.py gives core/restarts.py's ORDER: "log",
-    "machines", "agents", "context", "web", "hooks"). -1: no supervisor runs."""
+    "db-watch", "machines", "agents", "context", "web", "hooks"). -1: no supervisor runs."""
     from galaxia.core import services
     from galaxia.core.clients import supervisor as sv
     pid = sv.running(home)
@@ -414,6 +415,13 @@ def restart(home: str, what: List[str], host: Optional[str], port: Optional[int]
                     say("the log service runs again: writes waited for it")
                 else:
                     say(f"the log service did not answer again: {got.said}")
+                    code = 1
+            elif name == "db-watch":
+                got = services.restart(_declared_named(home, "db-watch"), home, client, env, cwd, wait=AGENTS_WAIT)
+                if got.answers:
+                    say("the database service's watch runs again")
+                else:
+                    say(f"the database service's watch did not answer again: {got.said}")
                     code = 1
             elif name == "machines":
                 got = services.restart(_declared_named(home, "machines"), home, client, env, cwd, wait=AGENTS_WAIT)

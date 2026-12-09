@@ -14,8 +14,8 @@ and git alone.
                                  `rev` unknown there
 
 WHAT RESTARTS (`restarts`): the parts each changed file is in, as the map says, against the parts each of the home's
-services runs and every part those depend on (SERVICES): the log service, the machines service, the agent service,
-the context service, the hook servers. A change of a contract (AgentAPI's, the machines service's) is a part those
+services runs and every part those depend on (SERVICES): the log service, the database service's watch, the machines
+service, the agent service, the context service, the hook servers. A change of a contract (AgentAPI's, the machines service's) is a part those
 depend on, so both of its sides restart. The platform restarts whenever anything changes (WEB). A change to the
 supervisor's own code is a full restart (FULL): every agent ends, and comes back when it is next messaged. A change to
 Galaxia's dependencies (INSTALLED) restarts every Python service. With no map of parts, every Python service restarts
@@ -40,6 +40,8 @@ SERVICES: Tuple[Tuple[str, str, Tuple[str, ...], str], ...] = (
     ("log", "the log service", ("core.log", "core.db"),
      "Events wait while it restarts, and so do the database service's statements (step 38: in its process); a model "
      "call in that moment goes out without context management."),
+    ("db-watch", "the database service's watch", ("core.db",),
+     "Nothing waits for it: it only asks whether the database service answers."),
     ("machines", "the machines service", ("core.machines",),
      "Links to your other machines reconnect; what runs on them keeps running."),
     ("agents", "the agent service", ("agents.service",),
@@ -60,7 +62,7 @@ FULL = ("Every agent ends and every terminal closes; each agent comes back when 
 #: servers of before for those seconds: it registers nothing with them, nor they with it, and neither checks the
 #: other's version -- an agent's executor routes in a hook server read the agent's registration at each call and
 #: reach the platform at its port, whichever platform answers there.
-ORDER = ("log", "machines", "agents", "context", "web", "hooks")
+ORDER = ("log", "db-watch", "machines", "agents", "context", "web", "hooks")
 
 
 def in_order(names: Iterable[str]) -> List[str]:

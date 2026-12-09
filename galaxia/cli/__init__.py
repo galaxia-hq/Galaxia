@@ -7,7 +7,7 @@ harness's agent attached to your terminal. Every command is on one home: GALAXIA
                                            service, the context and hook servers and the web server; then its page
                                            opened in your browser (the default) or in the desktop app
     galaxia stop [--all]                   the web server stopped (--all: everything, every agent)
-    galaxia restart [--log] [--machines] [--agents] [--context] [--hooks] [--web]
+    galaxia restart [--log] [--db-watch] [--machines] [--agents] [--context] [--hooks] [--web]
                                            what is named started again on the code now on disk, the rest left running
     galaxia status                         what runs
     galaxia update [--plan] [--force] [--yes]
