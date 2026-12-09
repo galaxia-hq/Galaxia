@@ -2,16 +2,15 @@
 // read in from the system tier's pages from a cursor, and the view made of them (chat.ts) -- in memory and on disk, in
 // Chat's data folder (views.ts), so that a restart reads on from its cursor.
 //
-// The first read of an agent (nothing kept, `first`): its latest turns' events (`turns` = WINDOW + MORE_TURNS), but the
-// file touches, model calls and task activity (most of a long session's rows, and none of the view's); the answer's
-// pieces and the model calls after its newest event of the conversation -- its view drawn of those alone (`window`);
-// then its records and its user's messages of the whole session, by type (cheap at any length, yet the longest of
-// these reads: which messages open a turn is decided over them all), read apart and taken in (`fromStart`,
-// `takeFromStart`). Its turns before the window's are known by their messages alone (a `bare` carry) until the rest
-// of its events are read (`fill`):
-// what they did, and what an earlier turn's call says of a later one (a subagent it started, whose report comes
-// later). Then each page from the cursor on (`apply`). Where what is kept no longer holds (a message the harness held
-// matched with an earlier turn's, an earlier event withdrawn), the session's events are read again (`refill`).
+// The first read of an agent (nothing kept, `drawn`: step 36, "Chat reads what it shows"): the latest turn as the agent
+// layer reads it for Chat to draw -- its start, its newest events and what else of it Chat draws whole, the rest
+// outlined -- each turn's start and the user messages before it, the answer's pieces after its newest event, and its
+// records (those whose message is stored with their words' digest). The turns before the latest are held by their
+// messages alone (a `bare` carry), what each did counted (`counts`), until one is asked for (`extend`) or all are
+// read (`fill`); the latest's outlined events read whole once one is to be drawn (`readWhole`). Then each page from the
+// cursor on (`apply`). Where what is kept no longer holds (a message the harness held matched with an earlier turn's,
+// an earlier event withdrawn), the session's events are read again (`refill`). A comparison's own reading of the whole
+// session forward from its start: `readAll`.
 import {
   boundary,
   carried,
@@ -31,24 +30,16 @@ import { strip } from "./text.ts";
 import { relabelFired } from "./senders.ts";
 import { doings } from "./work.ts";
 import { lean } from "./lean.ts";
-import { answeredIn, bareTo, carriesNothing, usersOf } from "./bare.ts";
+import { bareTo, usersOf } from "./bare.ts";
 import { contextOf, keptBy, pendingOf, sentOf } from "./pass-input.ts";
 import type { FilesPlan } from "./turn-files.ts";
-import type { Event, Obj, Page, PageAsk, Source } from "./types.ts";
-import { lighter } from "./disk.ts";
+import type { Event, Obj, Page, Source } from "./types.ts";
+import { keptOf, restore } from "./disk.ts";
 import { fromOutline } from "./outline.ts";
 import { isRecord, REPLIES, SKIP_FIRST, SKIP_FOLLOW, TOLD, type Reply } from "./kinds.ts";
 
 export { isRecord, RECORDS, SKIP_FIRST, SKIP_FOLLOW, TOLD } from "./kinds.ts";
 
-/** How many turns more than the view's window a first read reads (a held message or a note ahead of a message can
- * make the first of them part of the one before). */
-export const MORE_TURNS = 4;
-/** How many of its latest turns the agent answered -- said, thought or called in -- a first read holds whole: those
- * Chat draws whole at first (its Turns.tsx's `foldsAt`: every turn before the second-to-last answered one folded); the
- * turns before them held by their messages alone, with what each did counted (`counts`), each read once asked for
- * (`extend`) -- step 36's step 2. */
-export const WHOLE = 2;
 export const LIMIT = 5000;
 /** The records a page sends whole (AgentAPI's events `uncut`): those the view keeps, read whole -- none fetched one by one
  * after (`#fact`: bfa7e4ca's first read fetched 262 so, step 36's 2c) -- but turn_stopped, whose error it clips itself. */
@@ -76,20 +67,6 @@ export const FORMAT = 12;
 /** What is kept no longer holds: the session's events are to be read again from its start (`refill`). */
 export class NeedsRefill extends Error {}
 
-/** A first read whose latest window alone is read (`window`): where the window began (`start`), and its events as
- * read (`conv`) -- the turns before it to be known once its records and messages from the session's start are. */
-export interface Counting {
-  start: number;
-  conv: Ev[];
-}
-
-/** What `fromStart` read, for the first read counting `of`: its records and messages, the newest row then. */
-export interface FromStart {
-  of: Counting;
-  store: Store;
-  newest: number;
-}
-
 /** One agent's kept events and view. */
 export class AgentView {
   readonly agent: string;
@@ -113,9 +90,6 @@ export class AgentView {
   tests = new Set<string>();
   /** Why what was kept was last found not to hold (`refill`), for a reader of the backend's own state. */
   stale = "";
-  /** A first read's latest window read, its records and messages from the session's start not taken in yet
-   * (`window`): its view drawn as of the window alone, and neither written to disk nor read further back till then. */
-  counting: Counting | null = null;
   #turns: Head[] | null = null;
   /** What each turn held by its message alone did (the agent layer's turn_counts), by its message's row: drawn with it
    * (`turns`) -- how many commands its calls made, whether the agent said or thought anything in it. */
@@ -166,7 +140,6 @@ export class AgentView {
     this.lastConv = this.next = this.readsNext = this.newest = 0;
     this.opened = false;
     this.digested = false;
-    this.counting = null;
     this.tests.clear();
     this.#turns = null;
     this.changed++;
@@ -244,10 +217,9 @@ export class AgentView {
 
   // ---------------------------------------------------------------- reads
 
-  /** Read in to the newest: the first read whole (nothing kept), or on from the cursor. (keep.ts reads a first read's
-   * latest window alone first: `window`, then `fromStart`.) */
+  /** Read in to the newest: a first read of what Chat draws (nothing kept: `drawn`), or on from the cursor. */
   async ready(source: Source): Promise<void> {
-    if (!this.opened) await this.first(source);
+    if (!this.opened) await this.drawn(source);
     else await this.catchUp(source);
   }
 
@@ -261,7 +233,7 @@ export class AgentView {
         reads_after: this.readsNext,
         uncut: UNCUT,
       });
-      if (page.remade) return this.first(source);
+      if (page.remade) return this.drawn(source);
       await this.follow(page, source);
       if (!(page.more || page.reads_more)) return;
     }
@@ -278,11 +250,13 @@ export class AgentView {
     this.readsNext = Math.max(this.readsNext, page.reads_next);
   }
 
-  /** The first read of the agent (module doc), whole: its latest window, then its records and its user's messages from
-   * the session's start taken in. */
-  async first(source: Source): Promise<void> {
-    await this.window(source);
-    await this.takeFromStart(await this.fromStart(source));
+  /** The whole session read forward from its start (module doc): every event and record as the pages from the cursor
+   * give them, none outlined, no turn held by its message -- not how Chat reads an agent (`drawn`), but what a
+   * comparison holds it to (driver.ts's "fresh"). */
+  async readAll(source: Source): Promise<void> {
+    this.reset();
+    this.opened = true;
+    await this.catchUp(source);
   }
 
   /** A first read of what Chat draws (step 36's (B), "Chat reads what it shows"): the latest turn as the agent layer
@@ -347,7 +321,7 @@ export class AgentView {
     this.changed++;
   }
 
-  /** The session's records from its start (`readFromStart`'s, but its user's messages: a first read of what Chat draws
+  /** The session's records from its start (its user's messages none: a first read of what Chat draws
    * knows each turn's start from the agent layer -- `drawn`), read into a store of their own; the newest row read. */
   static async readRecords(agent: string, source: Source): Promise<Store & { newest: number }> {
     const read = new AgentView(agent);
@@ -417,127 +391,11 @@ export class AgentView {
     this.changed++;
   }
 
-  /** A first read's latest window (module doc): its latest turns' events and the answer's pieces after them, its view
-   * made of them alone -- where the window begins after the session's first row, the turns before it not known yet
-   * (`counting`: none drawn), until its records and its user's messages from the session's start are read
-   * (`fromStart`) and taken in (`takeFromStart`). So a long session's latest turns are shown before its whole length
-   * is read (a view kept of an older FORMAT read again); a window from the first row has read them all already. */
-  async window(source: Source): Promise<void> {
-    // its turns counted as the view counts them (the agent layer's `user_turns`: step 36's 2c), at most as many as its
-    // -- one read; where a source counts otherwise, or the latest are not answered yet, read again from further back,
-    // till it holds the latest whole or begins at the session's first row (the turns before its latest are read once its
-    // messages from the session's start are: #bare's gap)
-    // (step 36's step 2) its latest turns read till they hold the WHOLE latest the agent answered -- what Chat draws
-    // whole at first -- beside the window's first turn, which a held message or a note ahead could make part of the one
-    // before; or begin at the session's first row
-    let start: number | null;
-    for (let turns = WHOLE + 2; ; turns *= 2) {
-      start = await this.#latest(source, turns);
-      if ((start ?? 1) <= 1 || answeredIn(this.conv) >= WHOLE) break;
-    }
-    for (let from = this.lastConv; from < this.next;) {
-      // the answer's pieces and the model calls after the conversation's newest event
-      const page = await source.events({ after: from, before: this.next + 1, types: REPLIES, limit: LIMIT });
-      await this.apply(page, source);
-      if (!page.more) break;
-      from = page.next;
-    }
-    this.opened = true;
-    if ((start ?? 1) > 1) this.counting = { start: start!, conv: this.conv }; // (from the first row: every one read)
-    this.#bare(start ?? 1, (start ?? 1) > 1);
-    this.changed++;
-  }
-
-  /** The window's events read afresh (`window`): from the `turns`-th newest message of the user's own (the agent
-   * layer's `user_turns`: the turns as the view counts them, step 36's 2c -- the log counts every message another agent
-   * sent as opening one, bfa7e4ca's latest turn 376 of them); where it began. */
-  async #latest(source: Source, turns: number): Promise<number | null> {
-    this.reset();
-    let ask: PageAsk = { turns, user_turns: true, skip: SKIP_FIRST, limit: LIMIT, reads_after: -1, uncut: UNCUT };
-    let start: number | null = null;
-    for (;;) {
-      const page = await source.events(ask);
-      await this.apply(page, source);
-      if (start === null) start = page.first;
-      this.next = page.next;
-      this.readsNext = page.reads_next;
-      if (!(page.more || page.reads_more)) break;
-      ask = { after: page.next, skip: SKIP_FIRST, limit: LIMIT, reads_after: page.reads_next, uncut: UNCUT };
-    }
-    return start;
-  }
-
-  /** A first read's records and its user's messages from the session's start (module doc: cheap at any length, yet the
-   * longest of its reads), read -- not taken in yet: what else is read meanwhile goes on (keep.ts reads them apart,
-   * and takes them in in turn). Null: none to read (no first read counting). */
-  async fromStart(source: Source, early?: Promise<Omit<FromStart, "of"> | null>): Promise<FromStart | null> {
-    const of = this.counting;
-    if (!of) return null;
-    const got = (early && (await early)) || (await AgentView.readFromStart(this.agent, source));
-    return { of, ...got };
-  }
-
-  /** The session's records and its user's messages from its start, read into a store of their own (`fromStart`'s) --
-   * readable before a first read's window is (keep.ts reads them alongside it: step 36), as they depend on nothing it
-   * reads; taken in with what the window and the pages followed since read (`takeFromStart`). Of the records its
-   * readers take the newest of alone, those (newest.ts's NEWEST; the store's `capped`: step 36's 2b). */
-  static async readFromStart(agent: string, source: Source): Promise<Omit<FromStart, "of">> {
-    const read = new AgentView(agent); // (its own store: the view's goes on taking pages meanwhile)
-    read.store.capped = NEWEST;
-    for (let after = 0; ;) {
-      const ask = { after, types: [...FACT_TYPES, "user_message"], limit: MOST, preview: 0, newest: NEWEST };
-      const page = await source.events(ask);
-      await read.apply(page, source, false);
-      if (!page.more) break;
-      after = page.next;
-    }
-    return { store: read.store, newest: read.newest };
-  }
-
-  /** What `fromStart` read taken in: its records and messages, with those read since (the window's, and the pages
-   * followed meanwhile); the turns before the window's then known by their messages (`#bare`, as a first read whole
-   * makes them) -- unless what is kept was made again meanwhile. */
-  async takeFromStart(got: FromStart | null): Promise<void> {
-    const c = this.counting;
-    if (!got || !c || got.of !== c) return;
-    const s = got.store;
-    this.newest = Math.max(this.newest, got.newest);
-    for (const list of this.store.facts.values()) for (const f of list) s.addFact(f);
-    for (const u of this.store.users) s.addUser(u);
-    s.withdrawn = this.store.withdrawn;
-    [s.readIds, s.readAts, s.readRows] = [this.store.readIds, this.store.readAts, this.store.readRows];
-    this.store = s;
-    const row = this.carry ? this.carry.row : Infinity; // (the window's events before its first turn, put back)
-    this.conv = [...c.conv.filter((e) => e.row! < row), ...this.conv.filter((e) => e.row! >= row)];
-    this.carry = null;
-    this.counting = null;
-    this.#bare(c.start);
-    this.#turns = null;
-    this.changed++;
-  }
-
-  /** The turns before the first read's by their messages alone (Carry.bare): from the first turn whose message the read
-   * holds on, the read's events. `opened`: the messages known begin after the session's first (a window's alone): a
-   * turn before them, so that one not the user's among them opens none (heads.ts's givenAsRow). */
-  #bare(first: number, opened = false): void {
-    const users = usersOf(this.store);
-    const { starts } = turnStarts(users, [...contextOf(this.store).held], opened);
-    const open = starts.find((s) => s.row !== null && s.row >= first && this.conv.some((e) => e.row === s.row));
-    if (!open && !users.length) return void (this.carry = null); // (none read yet: bare.ts's carriesNothing)
-    ({ carry: this.carry, conv: this.conv } = bareTo(
-      this.store,
-      this.conv,
-      open ? open.row! : this.next + 1,
-      opened,
-      users,
-    ));
-  }
-
   /** The turns from row `row` on (a turn held by its message alone, asked for) read whole -- its events up to the first
    * turn read whole, as a pass reads forward: not taken in yet (keep.ts reads them apart, and takes them in in turn).
    * Null: none to read (none held so, or held from a row before it). */
   async extend(source: Source, row: number): Promise<{ row: number; before: number; evs: Ev[]; sends: Fact[] } | null> {
-    if (this.counting || !this.carry?.bare || row >= this.carry.row) return null;
+    if (!this.carry?.bare || row >= this.carry.row) return null;
     const before = this.carry.row;
     const evs: Ev[] = [];
     for (let after = row - 1; ;) {
@@ -583,7 +441,7 @@ export class AgentView {
    * the agent layer's turn_counts is asked for (keep.ts), with the row the turns read whole begin at. */
   countsWanted(window: number): { starts: number[]; end: number } | null {
     const c = this.carry;
-    if (!c?.bare || this.counting) return null;
+    if (!c?.bare) return null;
     const total = this.turns().length;
     const from = Math.max(0, total - window);
     const rows = c.heads
@@ -610,7 +468,7 @@ export class AgentView {
    * not taken in yet: none while the turns are not bare. What else is read meanwhile goes on (keep.ts reads them
    * apart, and takes them in in turn). */
   async earlier(source: Source): Promise<{ before: number; evs: Ev[]; sends: Fact[] } | null> {
-    if (this.counting || (!this.carry?.bare && !this.carry?.bareBefore)) return null; // (its window's turns alone)
+    if (!this.carry?.bare && !this.carry?.bareBefore) return null; // (its latest turns alone)
     const before = this.carry.row;
     const known = this.store.readIds.length ? this.store.readIds[0] : Infinity;
     for (let reads = 0; ;) {
@@ -785,54 +643,13 @@ export class AgentView {
   // ---------------------------------------------------------------- on disk
 
   toJSON(): Obj {
-    const s = this.store;
-    return {
-      format: FORMAT,
-      agent: this.agent,
-      next: this.next,
-      readsNext: this.readsNext,
-      newest: this.newest,
-      lastConv: this.lastConv,
-      opened: this.opened,
-      facts: Object.fromEntries(s.facts),
-      users: s.users,
-      reads: [s.readIds, s.readAts, s.readRows],
-      withdrawn: s.withdrawn,
-      capped: s.capped,
-      conv: this.conv,
-      carry: lighter(this.carry),
-      others: this.others,
-      replies: this.replies,
-      tests: [...this.tests],
-      counts: [...this.counts],
-      digested: this.digested,
-    };
+    return { format: FORMAT, ...keptOf(this) };
   }
 
   static fromJSON(o: Obj): AgentView | null {
     if (!o || o.format !== FORMAT || typeof o.agent !== "string") return null;
     const v = new AgentView(o.agent);
-    v.next = o.next as number;
-    v.readsNext = o.readsNext as number;
-    v.newest = o.newest as number;
-    v.lastConv = o.lastConv as number;
-    v.opened = !!o.opened;
-    for (const [k, list] of Object.entries((o.facts as Obj) || {})) v.store.facts.set(k, list as Fact[]);
-    for (const u of (o.users as UserMessage[]) || []) v.store.addUser(u);
-    const [ids, ats, rows] = (o.reads as [number[], (number | null)[], (number | null)[]]) || [[], [], []];
-    v.store.readIds = ids;
-    v.store.readAts = ats;
-    v.store.readRows = rows;
-    v.store.withdrawn = (o.withdrawn as Page["withdrawn"]) || [];
-    v.store.capped = (o.capped as Record<string, number> | null) ?? null;
-    v.conv = (o.conv as Ev[]) || [];
-    v.carry = (o.carry as Carry) || null;
-    if (carriesNothing(v.carry, v.conv, v.store.users)) v.carry = null;
-    v.others = (o.others as number[]) || [];
-    v.replies = (o.replies as Reply[]) || [];
-    for (const id of (o.tests as string[]) || []) v.tests.add(id);
-    for (const [row, c] of (o.counts as [number, { calls: number; replied: boolean }][]) || []) v.counts.set(row, c);
-    v.digested = !!o.digested;
+    restore(v, o);
     return v;
   }
 }

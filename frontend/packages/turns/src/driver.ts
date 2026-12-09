@@ -3,15 +3,15 @@
 // JSON message a line each way, over stdin and stdout:
 //
 //   in:   {id, op: "view", agent, at, now (AgentNow), from?, to?, mode}   the view, made by `mode`:
-//           "follow"    the agent's view kept from the moment before, read on from its cursor, its earlier turns read
-//           "first"     a first read alone (nothing kept): its earlier turns by their messages
-//           "fresh"     a first read, its earlier turns read
+//           "follow"    the agent's view kept from the moment before, read on from its cursor (nothing kept: a first
+//                       read), its latest turn and its earlier turns read whole
+//           "first"     a first read of what Chat draws alone (agent.ts's `drawn`, nothing kept: step 36's (B)): its
+//                       latest turn's far events outlined, its earlier turns by their messages ("drawn" the same)
+//           "whole"     as "first", then its outlined events read whole and its earlier turns read
+//           "fresh"     the whole session read forward from its start (agent.ts's `readAll`): what the others are held to
 //           "restart"   as "follow", what was kept written out and read back first (as Chat's data folder keeps it)
-//           "back"      as "restart", its earlier turns not read again: the view a restart shows first
+//           "back"      as "restart", nothing read whole: the view a restart shows first
 //           "asked"     a first read, the turns from `from` on read as Chat's backend reads one asked for (step 36)
-//           "drawn"     a first read of what Chat draws (agent.ts's `drawn`: step 36's (B)) alone: the latest turn's
-//                       far events outlined, its earlier turns by their messages
-//           "whole"     as "drawn", then its outlined events read whole and its earlier turns read
 //         {id, op: "forget", agent}                                       nothing kept of it any more
 //         {id, op: "turns", agent}                                        its kept carry's state: {carried, conv, bare}
 //         {id, op: "steps", tail, step}                                   what is kept moved on by these (heads.ts)
@@ -128,6 +128,7 @@ async function handle(m: Obj): Promise<unknown> {
     let v = views.get(agent);
     if (!v) views.set(agent, (v = new AgentView(agent)));
     await v.ready(source);
+    if (v.outlined) v.takeWhole(await v.readWhole(source));
     if (v.bare || v.partial) await v.fill(source);
     const all = await v.filesPlanOf(source, null);
     const fileOf = async (span: TurnSpan, name: string) =>
@@ -140,6 +141,7 @@ async function handle(m: Obj): Promise<unknown> {
     let v = views.get(agent);
     if (!v) views.set(agent, (v = new AgentView(agent)));
     await v.ready(source);
+    if (v.outlined) v.takeWhole(await v.readWhole(source));
     if (v.bare || v.partial) await v.fill(source);
     const turn = m.turn === null || m.turn === undefined ? null : Number(m.turn);
     const got = await v.filesPlanOf(source, turn);
@@ -171,7 +173,10 @@ async function handle(m: Obj): Promise<unknown> {
   const ask = { now: (m.now as AgentNow) || null, at: Number(m.at), from: m.from as number, to: m.to as number };
   spent.ms = spent.asked = 0;
   const t = performance.now();
-  if (mode === "drawn" || mode === "whole") await v.drawn(source, typeof m.tail === "number" ? m.tail : undefined);
+  const drawnOnly = mode === "first" || mode === "drawn";
+  if (mode === "fresh") await v.readAll(source);
+  else if (drawnOnly || mode === "whole" || mode === "asked")
+    await v.drawn(source, typeof m.tail === "number" ? m.tail : undefined);
   else await v.ready(source);
   const ready = performance.now() - t;
   // what each turn held by its message alone did, counted by the agent layer (keep.ts's #count)
@@ -189,11 +194,11 @@ async function handle(m: Obj): Promise<unknown> {
   }
   let view = await v.viewOf(source, ask);
   const shown = performance.now() - t;
-  if (mode === "whole" && v.outlined) {
+  if (!drawnOnly && mode !== "back" && v.outlined) {
     v.takeWhole(await v.readWhole(source)); // the latest turn's outlined events read whole (keep.ts, once drawn)
     view = await v.viewOf(source, ask);
   }
-  if (mode !== "first" && mode !== "back" && mode !== "drawn" && (v.bare || v.partial)) {
+  if (!drawnOnly && mode !== "back" && (v.bare || v.partial)) {
     await v.fill(source); // the earlier turns read (keep.ts: after the first view), the view of them all
     view = await v.viewOf(source, ask);
   }

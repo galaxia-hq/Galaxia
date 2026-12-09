@@ -63,7 +63,7 @@ class RecordedRuns(unittest.TestCase):
                 be.forget(run["channel"])
             want = self.fresh.view(m.conn, run["channel"], session, m.at, mode="fresh")
             got = be.view(m.conn, run["channel"], session, m.at, mode=mode, tail=tail)
-            if mode == "drawn":
+            if mode in ("first", "drawn", "back"):          # (its turns held by their messages, by what they show)
                 want, got = chat_backend.held(want, chat_backend.unfolded(got))
             d = chat_backend.differences(want, got)
             if d:

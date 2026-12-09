@@ -1,7 +1,65 @@
-// What Chat's backend keeps of an agent on disk, made lighter (agent.ts's `toJSON`); the FORMAT it was written in.
+// What Chat's backend keeps of an agent on disk, made lighter (agent.ts's `toJSON`, `fromJSON`: `keptOf`, `restore`);
+// the FORMAT it was written in; views of another set aside, and let go of.
 import fs from "node:fs";
+import type { AgentView } from "./agent.ts";
 import { WINDOW } from "./chat.ts";
-import type { Carry, Head } from "./heads.ts";
+import type { Carry, Ev, Head } from "./heads.ts";
+import type { Reply } from "./kinds.ts";
+import type { Fact, UserMessage } from "./store.ts";
+import type { Obj, Page } from "./types.ts";
+import { carriesNothing } from "./bare.ts";
+
+/** What of an agent's view is kept on disk (its FORMAT beside it: agent.ts's `toJSON`): its cursor, its records, user's
+ * messages and reads, its conversation's events from its carry on, the carry made lighter (`lighter`), and the rest of
+ * what it read. */
+export function keptOf(v: AgentView): Obj {
+  const s = v.store;
+  return {
+    agent: v.agent,
+    next: v.next,
+    readsNext: v.readsNext,
+    newest: v.newest,
+    lastConv: v.lastConv,
+    opened: v.opened,
+    facts: Object.fromEntries(s.facts),
+    users: s.users,
+    reads: [s.readIds, s.readAts, s.readRows],
+    withdrawn: s.withdrawn,
+    capped: s.capped,
+    conv: v.conv,
+    carry: lighter(v.carry),
+    others: v.others,
+    replies: v.replies,
+    tests: [...v.tests],
+    counts: [...v.counts],
+    digested: v.digested,
+  };
+}
+
+/** What `keptOf` wrote, read back into `v` (agent.ts's `fromJSON`, of its FORMAT). */
+export function restore(v: AgentView, o: Obj): void {
+  v.next = o.next as number;
+  v.readsNext = o.readsNext as number;
+  v.newest = o.newest as number;
+  v.lastConv = o.lastConv as number;
+  v.opened = !!o.opened;
+  for (const [k, list] of Object.entries((o.facts as Obj) || {})) v.store.facts.set(k, list as Fact[]);
+  for (const u of (o.users as UserMessage[]) || []) v.store.addUser(u);
+  const [ids, ats, rows] = (o.reads as [number[], (number | null)[], (number | null)[]]) || [[], [], []];
+  v.store.readIds = ids;
+  v.store.readAts = ats;
+  v.store.readRows = rows;
+  v.store.withdrawn = (o.withdrawn as Page["withdrawn"]) || [];
+  v.store.capped = (o.capped as Record<string, number> | null) ?? null;
+  v.conv = (o.conv as Ev[]) || [];
+  v.carry = (o.carry as Carry) || null;
+  if (carriesNothing(v.carry, v.conv, v.store.users)) v.carry = null;
+  v.others = (o.others as number[]) || [];
+  v.replies = (o.replies as Reply[]) || [];
+  for (const id of (o.tests as string[]) || []) v.tests.add(id);
+  for (const [row, c] of (o.counts as [number, { calls: number; replied: boolean }][]) || []) v.counts.set(row, c);
+  v.digested = !!o.digested;
+}
 
 /** What of a head its lighter form on disk keeps (`toJSON`): its message, what came with it, and when it ended. */
 const BARE_HEAD = ["n", "row_id", "at", "text", "kind", "more", "end", "stopped", "sender"];
@@ -41,7 +99,8 @@ export function keptFormat(file: string): number | null {
 }
 
 /** A view kept on disk in another FORMAT (one written before it changed) set aside beside it, not let go of: as
- * <agent>.v<its FORMAT>.json -- what a version that reads it again (a rollback) puts back, and none trims (`trimKept`). */
+ * <agent>.v<its FORMAT>.json -- what a version that reads it again (a rollback) puts back, and none trims (`trimKept`);
+ * removed by a later start (`dropSetAside`). */
 export function setAside(file: string): void {
   const format = keptFormat(file);
   if (format === null || !file.endsWith(".json")) return;
@@ -54,6 +113,26 @@ export function setAside(file: string): void {
 
 /** A view set aside (`setAside`): <agent>.v<FORMAT>.json. */
 export const SET_ASIDE = /\.v\d+\.json$/;
+
+/** The views set aside under `root` (<group>/<agent>.v<FORMAT>.json: `setAside`) of a FORMAT before `format` removed --
+ * caches, rebuilt as asked (step 36's D: kept until then for a rollback to read): how many. */
+export function dropSetAside(root: string, format: number): number {
+  let n = 0;
+  try {
+    for (const g of fs.readdirSync(root, { withFileTypes: true }))
+      if (g.isDirectory())
+        for (const f of fs.readdirSync(`${root}/${g.name}`)) {
+          const was = /\.v(\d+)\.json$/.exec(f);
+          if (was && Number(was[1]) < format) {
+            fs.rmSync(`${root}/${g.name}/${f}`, { force: true });
+            n++;
+          }
+        }
+  } catch {
+    // (none kept yet)
+  }
+  return n;
+}
 
 /** Of the views kept on disk under `root` (<group>/<agent>.json), all but the `most` latest written let go of -- none
  * set aside (`setAside`). */

@@ -23,10 +23,10 @@ import { foldTurns, WINDOW, windowed } from "./chat.ts";
 import type { Head } from "./heads.ts";
 import { contextOf } from "./pass-input.ts";
 import { commandsFirst } from "./work.ts";
-import { restored, SpanError } from "./spans.ts";
+import { restored } from "./spans.ts";
 import { fileChanges, spanOf, type FilesPlan, type TurnSpan } from "./turn-files.ts";
 import type { AgentNow, Agents, FilesAsk, Obj, Page, Source } from "./types.ts";
-import { keptFormat, SET_ASIDE, setAside, trimKept } from "./disk.ts";
+import { dropSetAside, keptFormat, SET_ASIDE, setAside, trimKept } from "./disk.ts";
 import { Entry, FOLLOW_AGAIN, letGo } from "./entry.ts";
 
 export type { Agents, Followed } from "./types.ts";
@@ -111,9 +111,9 @@ export class Chats {
     return e;
   }
 
-  /** The agent's kept view read in and followed (once) -- a first read's latest window, its records and messages from
-   * the session's start read after it (`#fromStart`): a pane's ask (`asked`) waited for by the views warmed. */
-  #open(e: Entry, asked = false): Promise<void> {
+  /** The agent's kept view read in (a first read of what Chat draws, nothing kept: agent.ts's `drawn`) and followed,
+   * once. */
+  #open(e: Entry): Promise<void> {
     return (e.opened ||= (async () => {
       this.#followNow(e);
       const source = this.source(e.agent, e.group);
@@ -126,7 +126,6 @@ export class Chats {
         }
       });
       this.#follow(e, source);
-      this.#fromStart(e, asked);
       await e.nowSeen;
     })().catch((err) => {
       e.opened = null;
@@ -147,42 +146,6 @@ export class Chats {
 
   #noneAsking(): Promise<void> {
     return this.#asking ? new Promise((ok) => this.#quiet.push(ok)) : Promise.resolve();
-  }
-
-  /** A first read's records and its user's messages from the session's start (agent.ts's `fromStart`), read apart --
-   * the rest going on meanwhile: its view drawn of its latest window -- then taken in in turn, and its watchers told;
-   * its earlier turns read then, where its view was made ("soon"). Once for all who wait on it; failed, read again as
-   * it is next asked for (`#made`, `#counted`). `asked`: a pane's, the views warmed waiting for it. */
-  #fromStart(e: Entry, asked = false): void {
-    const v = e.view;
-    if (e.counting || !v?.counting) return;
-    const source = this.source(e.agent, e.group);
-    const early = e.early;
-    e.early = null;
-    const read = async () => {
-      const got = await v.fromStart(source, early ?? undefined);
-      await e.locked(async () => {
-        if (e.view !== v) return;
-        await v.takeFromStart(got);
-        this.#saveSoon(e);
-        e.changed();
-      });
-    };
-    e.failed = null;
-    e.counting = (asked ? this.#asked(read) : read())
-      .catch((err) => void (e.failed = err instanceof SpanError ? err : null)) // (told, not passed over: `#counted`)
-      .finally(() => {
-        e.counting = null;
-        if (e.shown && !e.view?.counting) this.#fill(e);
-      });
-  }
-
-  /** Its turns numbered from the session's start: a first read's records and messages from it taken in, waited for. */
-  async #counted(e: Entry): Promise<void> {
-    if (!e.view?.counting) return;
-    this.#fromStart(e, true);
-    await e.counting;
-    e.toldFailed();
   }
 
   /** The agent's own now (agents.now) followed: each item the view's now (`tookNow`) -- and, its stream ended while the
@@ -224,7 +187,7 @@ export class Chats {
           try {
             if (page.remade) {
               letGo(e);
-              await v.first(source); // (its database made again: read from its start, and followed from there)
+              await v.drawn(source); // (its database made again: read from its start, and followed from there)
               this.#follow(e, source);
             } else await v.follow(page, source);
             e.caughtUp();
@@ -285,7 +248,7 @@ export class Chats {
   }
 
   async #write(e: Entry): Promise<void> {
-    if (!e.view || e.view.counting) return; // (counting: its turns' numbers not known yet -- the copy before kept)
+    if (!e.view) return;
     const file = await this.#file(e);
     try {
       fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -346,8 +309,7 @@ export class Chats {
 
   /** The turns' plan of files (agent.ts's `filesPlan`), its view read first: its turns numbered from its start. */
   async #plan(e: Entry, turn: number | null): Promise<{ plan: FilesPlan | null; turns: Obj[] }> {
-    await this.#asked(() => this.#open(e, true));
-    await this.#counted(e); // (its turns numbered from the session's start)
+    await this.#asked(() => this.#open(e));
     const source = this.source(e.agent, e.group);
     return (await e.locked(() => e.view!.filesPlanOf(source, turn))) as { plan: FilesPlan | null; turns: Obj[] };
   }
@@ -365,8 +327,7 @@ export class Chats {
    * asked in it). The file is the same by its path as given or followed through links (/tmp, /private/tmp). */
   async changes(agent: string, group: string, file: string, since: number, cwd: string): Promise<Obj> {
     const e = this.#entry(agent, group);
-    await this.#asked(() => this.#open(e, true));
-    await this.#counted(e);
+    await this.#asked(() => this.#open(e));
     if (e.view?.bare || e.view?.partial) await this.#filled(e); // (each turn's end known: its events read)
     const all = await this.#plan(e, null);
     const fileOf = async (span: TurnSpan, name: string) =>
@@ -387,6 +348,9 @@ export class Chats {
     } catch {
       return [];
     }
+    const dropped = dropSetAside(root, FORMAT);
+    if (dropped)
+      console.error(`removed ${dropped} views kept in an older FORMAT: set aside by step 36 (B), now rebuilt as asked`);
     const kept: [string, string, number, string][] = [];
     try {
       for (const g of fs.readdirSync(root, { withFileTypes: true }))
@@ -413,10 +377,9 @@ export class Chats {
   /** The agent's view now (module doc). */
   async view(agent: string, group: string, from?: number | null, to?: number | null): Promise<Obj> {
     const e = this.#entry(agent, group);
-    await this.#asked(() => this.#open(e, true));
+    await this.#asked(() => this.#open(e));
     // its turns numbered from the session's start before any is shown (step 36's step 2: a first read's window is a
     // few turns, a short session's too -- a link to turn n, n is the session's)
-    await this.#counted(e);
     const c = e.view?.carry;
     const k = c?.bareBefore || (c?.bare ? c.heads.length : 0); // (the turns before it: their messages alone)
     if (k && from !== null && from !== undefined && from < k) await this.#extended(e, from); // (earlier than it kept whole)
@@ -457,7 +420,6 @@ export class Chats {
     void got.then(
       () => {
         e.shown = true;
-        this.#fromStart(e); // (a first read's, read again where its read failed)
         this.#fill(e);
         this.#count(e);
       },
@@ -472,7 +434,6 @@ export class Chats {
    * messages alone; a view read back in its lighter form (`partial`) has them all read (`#filled`). One read at a time,
    * for all who wait on it. */
   async #extended(e: Entry, from: number): Promise<void> {
-    await this.#counted(e);
     const v = e.view;
     if (!v?.bare) return this.#filled(e);
     while (e.filling) await e.filling;
@@ -540,10 +501,8 @@ export class Chats {
       .finally(() => (e.countingTurns = null));
   }
 
-  /** The earlier turns read now, asked for: `#fill`'s, waited on (a first read's records and messages from the
-   * session's start first). */
+  /** The earlier turns read now, asked for: `#fill`'s, waited on. */
   async #filled(e: Entry): Promise<void> {
-    await this.#counted(e);
     this.#fill(e, true);
     await e.filling;
   }
@@ -554,7 +513,7 @@ export class Chats {
    * time, for all who wait on it. */
   #fill(e: Entry, asked = false): void {
     const v = e.view;
-    if (e.filling || v?.counting || !(v?.bare || v?.partial)) return; // (counting: read once it is counted)
+    if (e.filling || !(v?.bare || v?.partial)) return;
     if (!asked && (this.#earlier === "asked" || !v.bare)) return;
     e.filling = v
       .earlier(this.source(e.agent, e.group))
@@ -595,7 +554,7 @@ export class Chats {
     e.listeners.add(ring);
     e.watching++;
     try {
-      await this.#asked(() => this.#open(e, true));
+      await this.#asked(() => this.#open(e));
       let sent = "";
       for (;;) {
         if (!dirty) await new Promise<void>((ok) => (wake = ok));

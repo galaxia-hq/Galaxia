@@ -112,6 +112,15 @@ def own_home() -> Iterator[str]:
         yield home()
     finally:
         where.point_at(was)
+        for conn in _MADE:                                 # (each replay made in it closed: no file left open)
+            conn.close()
+        _MADE.clear()
+
+
+#: The replays' databases made while in the replays' home (`empty`): closed as it is left -- a module's replays each a
+#: connection to a file of its own, left to the garbage collector otherwise, and counted as left open
+#: (tests/_suite_home/files.py) where it has not collected them yet.
+_MADE: List[sqlite3.Connection] = []
 
 
 def empty(run: dict) -> sqlite3.Connection:
@@ -123,6 +132,7 @@ def empty(run: dict) -> sqlite3.Connection:
     fd, path = tempfile.mkstemp(prefix="chat-run-", suffix=".db", dir=_scratch())
     os.close(fd)
     conn = sqlite3.connect(path)
+    _MADE.append(conn)
     conn.row_factory = sqlite3.Row
     for sql in run["schema"]:
         conn.execute(sql)

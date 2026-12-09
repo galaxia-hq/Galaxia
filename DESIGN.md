@@ -14286,8 +14286,22 @@ records 3.97 -> 2.67 MB as a page sends them (texts once), 1.01 -> 0.45-0.60 s i
 Parity: the views of every moment of every recorded run and every agent of the copy, read first and whole, as for (B);
 test_drawn: at every moment a send not stored yet is whole (the moments mid-send), others digested.
 
-**Next in this series.** Part D: the window, fromStart and the views kept of FORMAT 11 retired; the readings Chat no
-longer asks for (`events`' `cwd` and `calls`) removed from the agent layer and AgentAPI.
+**Part D1: the old first read retired.** @galaxia/turns reads an agent first only as Chat draws it (`drawn`): its
+window read (`window`, `#latest`: the latest turns whole by `turns` and `user_turns`), its read from the session's
+start (`fromStart`, `readFromStart`, `takeFromStart`, a first read's `counting`), WHOLE and MORE_TURNS, bare.ts's
+`answeredIn`, keep.ts's `#fromStart` and `#counted` and an entry's `early`, `counting`, `failed` gone; a database made
+again is read by `drawn` too. The comparisons keep a reading of their own to hold Chat's to: driver.ts's "fresh" reads
+the whole session forward from its first row (agent.ts's `readAll`: every page from the cursor, every record, nothing
+outlined or held by its message) -- not built of the reads it checks; "first" is a first read alone, "whole", "follow"
+and "restart" read its latest turn and its earlier turns whole after it. The views set aside by (B) (<agent>.v11.json)
+are let go of as Chat's backend starts (disk.ts's `dropSetAside`, its app's log saying how many): caches, rebuilt as
+asked (the coordinator, 2026-12-09). agent.ts's view on disk read and written by disk.ts (`keptOf`, `restore`), and
+Chat's backend's text tests a file of their own (text.test.ts): each file under lint's 500 lines.
+- *AgentAPI*: Chat no longer asks `events` for `turns`, `user_turns`, `cwd` or `calls`; documented as unused and kept
+  until AgentAPI 11.0 removes them with 37.3c's removals -- one major, not two back to back (the coordinator: a break
+  for older clients, the VM's test Galaxia, each time). The removal (events.py's `user_openings`, each call's `files`
+  and each touch's `reading`, pane.ts's pass-through, test_history_programs' `cwd`) lands stacked on 37.3c, in its
+  push.
 
 #### Step 37: Galaxia's agent tools in a system app, and tools with no response, the plan
 

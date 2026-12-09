@@ -2209,7 +2209,10 @@ class Handlers(Protocol):
         reads what it shows"): its start, its n newest conversation events and what of the rest it draws, whole; the
         rest outlined. `openings`: each turn's start beside the page (EventPage's `openings`). `digests`: of its
         records, each whose message is stored with its words' digest as matched (the agent's own messages to other
-        actors before the latest turn too) -- a first read's (step 36's B2)."""
+        actors before the latest turn too) -- a first read's (step 36's B2). Unused since step 36's D, kept until
+        AgentAPI 11.0 removes them (one major with 37.3c's): `turns` and `user_turns` (Chat's first read reads `tail`
+        and `openings`), `cwd` and `calls` (each call's `files`, each touch's `reading`: Chat reads a turn's files by
+        turn_files)."""
         ...
 
     def event_body(self, agent: AgentId, row: int, path: Sequence[Any], *, group: str) -> Json:
@@ -2997,7 +3000,10 @@ class Client:
         reads what it shows"): its start, its n newest conversation events and what of the rest it draws, whole; the
         rest outlined. `openings`: each turn's start beside the page (EventPage's `openings`). `digests`: of its
         records, each whose message is stored with its words' digest as matched (the agent's own messages to other
-        actors before the latest turn too) -- a first read's (step 36's B2)."""
+        actors before the latest turn too) -- a first read's (step 36's B2). Unused since step 36's D, kept until
+        AgentAPI 11.0 removes them (one major with 37.3c's): `turns` and `user_turns` (Chat's first read reads `tail`
+        and `openings`), `cwd` and `calls` (each call's `files`, each touch's `reading`: Chat reads a turn's files by
+        turn_files)."""
         return typed(EventPage, self.rpc.call("events", plain({"agent": agent, "group": group, "after": after, "before": before, "types": types, "skip": skip, "turns": turns, "limit": limit, "preview": preview, "stored": stored, "reads_after": reads_after, "cwd": cwd, "calls": calls, "newest": newest, "spans": spans, "user_turns": user_turns, "uncut": uncut, "tail": tail, "openings": openings, "digests": digests}),
                                                         timeout=timeout))
 

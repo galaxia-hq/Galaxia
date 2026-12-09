@@ -1,8 +1,7 @@
 // One agent's entry in an app's views of the agents it shows (keep.ts's Chats): its kept view, what is its own now (and
 // a status held until the view has read the events it is of), its streams, its lock -- every change to its kept view
-// made in turn -- and what is being read of it apart (the first read's messages from the start, earlier turns, counts).
+// made in turn -- and what is being read of it apart (its latest turn whole, earlier turns, counts).
 import type { AgentView } from "./agent.ts";
-import type { Store } from "./store.ts";
 import type { AgentNow, Followed } from "./types.ts";
 
 /** The longest a status of events not read yet is held (`Entry.ahead`) before it is taken as it is: its events' page
@@ -44,30 +43,15 @@ export class Entry {
   opened: Promise<void> | null = null;
   readonly listeners = new Set<() => void>();
   watching = 0;
-  /** The earlier turns being read (`#fill`): one read for all who wait on it. */
   /** The latest turn's outlined events being read whole (keep.ts's `#whole`). */
   wholeRead: Promise<void> | null = null;
+  /** The earlier turns being read (`#fill`): one read for all who wait on it. */
   filling: Promise<void> | null = null;
   /** An earlier turn asked for being read back to (`#extended`): the turn asked for, how many turns the read has come
    * back over, and how many it reads in all -- said in its view (`reading`). */
   reading: { from: number; done: number; total: number } | null = null;
   /** The counts of its turns held by their messages alone being read (`#count`). */
   countingTurns: Promise<void> | null = null;
-  /** A first read's records and messages from the session's start, read alongside its window (keep.ts's `#open`):
-   * taken by `#fromStart`. */
-  early: Promise<{ store: Store; newest: number } | null> | null = null;
-  /** A first read's records and messages from the session's start being read (`#fromStart`): one read for all. */
-  counting: Promise<void> | null = null;
-  /** Why that read failed where it must not be passed over (a text sent once that cannot be put back: spans.ts) --
-   * told the next ask that waits on it (`#counted`), then read again. */
-  failed: Error | null = null;
-
-  /** That failure thrown, once (then read again). */
-  toldFailed(): void {
-    const failed = this.failed;
-    this.failed = null;
-    if (failed) throw failed;
-  }
   /** A view of it made (`#made`): what a first read's earlier turns are read after (`#fill`, "soon"). */
   shown = false;
   used = Date.now();

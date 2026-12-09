@@ -10,7 +10,6 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { FakeGalaxia } from "@galaxia/app/testing";
 import { chats, setup } from "./backend.ts";
-import { clip, pyLen, pySlice, said, words } from "@galaxia/turns/text";
 import { FORMAT } from "@galaxia/turns/agent";
 import type { ChatsOptions } from "@galaxia/turns/keep";
 import type { PageAsk } from "@galaxia/turns/types";
@@ -543,18 +542,5 @@ describe("Chat's backend's views of agents", () => {
       );
     await asked("c3"); // asked for: read
     assert.ok(of("c3").length > 0);
-  });
-});
-
-describe("Python's ways with text", () => {
-  it("counts and cuts in code points, splits on Python's whitespace", () => {
-    assert.equal(pyLen("a😀b"), 3);
-    assert.equal(pySlice("a😀bc", 2), "a😀");
-    assert.deepEqual(words(" a\x1fb  c "), ["a", "b", "c"]);
-    assert.equal(said("  !ls   -la "), "! ls -la");
-  });
-  it("clips as data.py's _clip, a string cut by a preview counted whole", () => {
-    assert.equal(clip("x".repeat(5), 3), "xxx\n… (2 more characters)");
-    assert.deepEqual(clip({ a: ["yyyy"] }, 3, new Map([["/a/0", 1500]])), { a: ["yyy\n… (1,497 more characters)"] });
   });
 });

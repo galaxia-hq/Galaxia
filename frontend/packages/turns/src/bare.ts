@@ -1,29 +1,9 @@
-// A first read's turns before what Chat draws whole, held by their messages alone (step 36's step 2; agent.ts's
-// `window`, `#bare`, `extend`): how many of a window's turns the agent answered, the user's messages kept as the passes
-// read them, and the carry that holds the turns before a row so.
-import { carried, pass, turnStarts, type Carry, type Ev } from "./heads.ts";
+// A first read's turns before what Chat draws whole, held by their messages alone (step 36's step 2, (B); agent.ts's
+// `drawn`, `extend`): the user's messages kept as the passes read them, and the carry that holds the turns before a
+// row so.
+import { carried, pass, type Carry, type Ev } from "./heads.ts";
 import { contextOf, keptBy } from "./pass-input.ts";
 import type { Store } from "./store.ts";
-
-/** The events that answer a turn: what the agent said, thought or called. */
-const ANSWERS = new Set(["agent_message", "agent_reasoning", "tool_call"]);
-
-/** How many of the turns the events `conv` open (heads.ts's turnStarts, a turn before them) the agent answered -- said,
- * thought or called in -- but the first, which may be part of the one before. */
-export function answeredIn(conv: Ev[]): number {
-  const rows = turnStarts(
-    conv.filter((e) => e.type === "user_message"),
-    [],
-    true,
-  ).starts.flatMap((s) => (s.row === null ? [] : [s.row]));
-  let n = 0;
-  for (let k = 1; k < rows.length; k++) {
-    const lo = rows[k],
-      hi = k + 1 < rows.length ? rows[k + 1] : Infinity;
-    if (conv.some((e) => e.row! > lo && e.row! < hi && ANSWERS.has(e.type))) n++;
-  }
-  return n;
-}
 
 /** The user's messages kept, as the passes read them (the context's left out). */
 export function usersOf(store: Store): Ev[] {
