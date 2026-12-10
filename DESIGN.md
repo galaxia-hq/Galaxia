@@ -15750,3 +15750,41 @@ shared server, adding an instance, a two-instance test harness.
   its own taken back. Rehearsed on a copy of the user's databases (6.7 GB log, 727 agents) with a scratch Claude Code
   agent on Haiku mid-turn across the update from main to I1: the 728 agents taken as the first instance's in 4 ms, the
   same Claude Code process through it, its next message answered.
+
+##### As built (I2): the server's router, and requests passed to the instance an agent belongs to
+
+- **The router** (galaxia/core/router/, a part of its own): a small service under the server's supervisor, beside the
+  log service and db-watch (`galaxia server status` lists it; core/restarts.py's ON_SERVER: `galaxia restart --router`
+  and an update restart it there), on the data folder's run/router.sock (core's home.py `router_socket`). Each
+  instance's agent service joins it as it starts (`join`, its id) and keeps the connection; `call` passes a request to
+  the instance it names over that instance's connection (the call back `serve`) and its answer back; `instances` says
+  which are up. It decides nothing. A whole home -- its own server's only instance -- runs none and joins none: as
+  before.
+- **Its restarts, designed in** (the coordinator's): an instance joins again by itself, with backoff (a third of the
+  grace at most, so a router back within it is joined within it); a call in flight when the router goes is answered
+  plainly -- "whether it was done is not known" -- never left hanging; a call for an instance that went less than GRACE
+  (10 s) before waits for it to join again, and so does one for an instance a just-started router has not seen yet;
+  `up` counts an instance up through the grace. An instance that stops of itself says so first (`leave`): refused at
+  once from then, no grace to wait out.
+- **Requests for another instance's agent** (the agent service's `_answer`): what drives an agent or its terminal --
+  send, stop, close, answer, discard, open_terminal, rename, reopen, type, resize, output_after (ROUTED) -- for an
+  agent another instance holds is sent to that instance through the router, answered there as it would be here, and
+  its answer returned; never passed on again there. An instance not reachable is a plain refusal, never this service's
+  own unavailability (the platform would ask another connection). Not routed: what only reads the server's data
+  (answered where asked); `put_away` (an agent is put away by its own instance alone); a terminal's live output (the
+  `output` feed: next).
+- **The first update that brings it** names no router restart -- an update's restarts are named by the code of
+  before -- so an instance's `galaxia restart` (the code on disk) ends by starting whatever its server's folder now
+  declares and does not run (supervised.py's `_server_whole`). Rehearsed on a scratch split home updated from main to
+  I2 as an update would: the router started on the server's supervisor, the instance's agent service joined it, an
+  agent of the instance the same process across it and messaged after.
+- **Checked live** (a server's folder, instances A and B, a real Claude Code agent on Haiku in each): the router
+  restarted while each agent's turn ran a 25 s command -- both turns ended as asked, both instances joined it again
+  within 3 s; then A's page's message reached B's agent and B's page's reached A's agent, each through the router. A
+  router's restart is no platform's: both platforms ran on (the same pids), so the answered programs' sweep -- which
+  runs as a platform starts (edacedc9) -- never ran; no program was cut off.
+- tests/test_router.py: a request passed and answered, its error as it came; an instance not connected refused at once;
+  one gone just now waited for and counted up, then refused after the grace; one that left refused at once; a router
+  just started waiting for an instance to join again; the router restarted -- a call in flight refused plainly within a
+  second, the links joined again by themselves, the next call answered; a call while the router is away waiting for
+  it, refused after the grace, answered once it is back.

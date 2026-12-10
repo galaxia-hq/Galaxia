@@ -232,7 +232,8 @@ paths = ["galaxia/agents/service/", "galaxia/agents/service/coordinator.md"]   #
 deps = [
   "agents.context", "agents.context.sources", "agents.harnesses", "agents.knowledge", "agents.model",
   "agents.organization", "agents.protocols", "agents.runtime", "agents.shared", "contract.agent_api", "core",
-  "core.db", "core.log", "core.machines.kept", "core.services", "utils.processes", "utils.rpc", "utils.terminal",
+  "core.db", "core.log", "core.machines.kept", "core.router", "core.services", "utils.processes", "utils.rpc",
+  "utils.terminal",
 ]
 
 # ---------------------------------------------------------------------------------------------------- core, utils, command
@@ -254,6 +255,12 @@ deps = ["contract.log", "core", "core.db", "core.services", "utils.rpc"]
 # its own: core.services')
 paths = ["galaxia/core/db/"]
 deps = ["contract.db", "core", "core.services", "utils.rpc"]
+
+[parts."core.router"]
+# (step 43) the server's router: how the Galaxia instances of one server reach one another (its service, a service of
+# core.services', and an instance's link to it)
+paths = ["galaxia/core/router/"]
+deps = ["core", "core.services", "utils.rpc"]
 
 [parts."core.supervisor"]
 paths = ["galaxia/core/supervisor/"]
@@ -298,8 +305,8 @@ paths = ["galaxia/utils/terminal/"]
 paths = ["galaxia/cli/"]
 deps = [
   "agents.context", "agents.harnesses", "agents.model", "agents.model_calls", "agents.protocols", "agents.service",
-  "agents.settings", "core", "core.db", "core.link", "core.log", "core.machines", "core.machines.kept", "core.services",
-  "utils", "utils.processes", "utils.rpc",
+  "agents.settings", "core", "core.db", "core.link", "core.log", "core.machines", "core.machines.kept", "core.router",
+  "core.services", "utils", "utils.processes", "utils.rpc",
 ]
 
 # ---------------------------------------------------------------------------------------------------- the platform (TypeScript)

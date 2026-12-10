@@ -288,7 +288,8 @@ class UpdateTest(Case):
         job = finished(self.jobs, s.serve("vm", port=4300))
         self.assertEqual(job["state"], "done", job)
         self.assertEqual(self.ran(servers.START)[0][-1],
-                         shlex.quote("--log --db-watch --machines --agents --context --web --hooks"))   # (ORDER's)
+                         shlex.quote("--log --db-watch --router --machines --agents --context --web --hooks"))   # (ORDER's;
+        #                                  the router's restarted where the home is split, a whole home's told none runs)
 
     def test_a_change_to_the_supervisor_is_refused_before_anything_is_copied(self):
         self.planned({"services": ["log", "agents"], "why": {}, "full": "galaxia/core/supervisor/supervisor.py"})

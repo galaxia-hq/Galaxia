@@ -92,7 +92,7 @@ class DeclaredTest(Split):
         os.makedirs(whole)
         self.assertEqual([s.name for s in supervised.declared(whole)], SIX)            # (as before the split)
         self.assertEqual([s.name for s in supervised.declared(self.home)], SIX[2:])
-        self.assertEqual([s.name for s in supervised.declared(self.folder)], SIX[:2])
+        self.assertEqual([s.name for s in supervised.declared(self.folder)], [*SIX[:2], "router"])   # (step 43)
         self.assertEqual([s.name for s in supervised.outside(self.home)], SIX[:2])
         self.assertEqual(supervised.outside(whole), [])
         self.assertEqual(supervised.outside(self.folder), [])
@@ -118,13 +118,13 @@ class ServerCommandTest(Split):
     def test_start_status_and_stop(self):
         got = self.galaxia("server", "start")
         self.assertEqual(got.returncode, 0, got.stderr)
-        self.assertIn(f"the server at {self.folder}: started log, db-watch", got.stderr)
+        self.assertIn(f"the server at {self.folder}: started log, db-watch, router", got.stderr)
         pid = sv.running(self.folder)
         self.assertTrue(pid and pid > 0)
         self.assertIsNone(sv.running(self.home))                    # (the instance's supervisor: not the server's)
         held = self.held(self.folder)
-        self.assertEqual({n for n in held}, {"log", "db-watch"})
-        for name in ("log", "db-watch"):
+        self.assertEqual({n for n in held}, {"log", "db-watch", "router"})
+        for name in ("log", "db-watch", "router"):
             argv = subprocess.run(["ps", "-o", "command=", "-p", str(held[name]["pid"])], capture_output=True,
                                   text=True).stdout.split()
             self.assertEqual(argv[argv.index("--home") + 1], self.folder)
@@ -137,6 +137,7 @@ class ServerCommandTest(Split):
         self.assertIn(f"server:        {self.folder}  (supervisor pid {pid})", got.stdout)
         self.assertRegex(got.stdout, r"log service:\s+log  pid \d+  running")
         self.assertRegex(got.stdout, r"db-watch:\s+db-watch  pid \d+  running")
+        self.assertRegex(got.stdout, r"router:\s+router  pid \d+  running")
 
         got = self.galaxia("server", "start")                       # (it runs: nothing started again)
         self.assertEqual(got.returncode, 0, got.stderr)
@@ -165,10 +166,22 @@ class ServerCommandTest(Split):
         self.assertFalse(server.runs(other))
         got = server.start(self.folder)                             # (what `galaxia server split` calls)
         self.assertEqual([(e.service, e.started, e.answers) for e in got],
-                         [("log", True, True), ("db-watch", True, True)])
+                         [("log", True, True), ("db-watch", True, True), ("router", True, True)])
         self.assertTrue(server.runs(self.folder))
         self.assertTrue(server.stop(self.folder))
         self.assertTrue(server.stop(self.folder))                   # (none runs: stopped already)
+
+    def test_a_restart_starts_what_the_server_runs_now_and_did_not(self):
+        """(step 43) The first update that brings a service of the server's -- the router -- names it nowhere (the code of
+        before names the restarts): the instance's restart starts it all the same."""
+        self.assertTrue(server.ensure(self.folder))
+        with server.connected(self.folder) as (client, _env):
+            services.stop(supervised.router_declared(), client)
+        self.assertNotIn("router", {n for n, p in self.held(self.folder).items() if p["state"] == "running"})
+        got = self.galaxia("restart", "--log")
+        self.assertEqual(got.returncode, 0, got.stderr)
+        self.assertIn("started router, new in this code", got.stderr)
+        self.assertEqual(self.held(self.folder)["router"]["state"], "running")
 
     def test_restart_of_the_servers_services_alone_needs_no_supervisor_of_the_instances(self):
         self.assertTrue(server.ensure(self.folder))

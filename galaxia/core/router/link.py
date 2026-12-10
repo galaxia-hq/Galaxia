@@ -1,0 +1,140 @@
+"""An instance's side of the server's router (the package's doc; DESIGN.md, step 43, I2): its connection to the router
+made as it starts and kept, joined as the instance it is; made again by itself, with backoff, whenever it ends -- the
+router restarted, the server stopped and started again -- so a restart needs nothing of the instance. What the router
+passes to it (`serve`) is answered by the function it is given; what it asks of another instance (`call`) is sent.
+
+    RouterLink(socket, instance, name, home, serve)
+        start()                 kept connected from now on, on a thread of its own
+        call(to, op, args, wait)  `op` of the instance `to`, through the router: its answer's value. Unavailable,
+                                plainly: the router is not there now (waited for up to GRACE first: a restart), the
+                                instance is not connected, or a connection ended before the answer -- whether it was done
+                                then is not known
+        up()                    {instance id: whether it is up} as the router says (`instances`: GRACE after one went)
+        connected               whether it is joined now
+        close()
+
+A home with no router (a whole home: its only instance needs none) is simply never joined: nothing calls through it, as
+every agent there is its own."""
+
+import os
+import threading
+import time
+from typing import Any, Callable, Dict, Optional
+
+from galaxia.core.router import server as router
+from galaxia.utils import rpc
+
+BACKOFF = 0.2                   # the first wait before joining again; doubled each time, to a third of the grace at
+                                # most -- so a router back within the grace is joined again within it
+GRACE = router.GRACE            # how long a call waits for the router to be joined again, before it is refused
+
+
+def say(text: str) -> None:
+    print(f"{time.strftime('%Y-%m-%d %H:%M:%S')} router link {os.getpid()}: {text}", flush=True)
+
+
+class RouterLink:
+    def __init__(self, socket: str, instance: str, name: str, home: str,
+                 serve: Callable[[str, str, Dict[str, Any]], Any], grace: float = GRACE,
+                 said: Callable[[str], None] = say):
+        self.socket, self.instance, self.name, self.home = socket, instance, name, home
+        self.serve, self.grace, self.said = serve, grace, said
+        self.client: Optional[rpc.Client] = None
+        self.joined = threading.Condition()
+        self._joined = False
+        self.longest = max(BACKOFF, grace / 3)
+        self.stopping = threading.Event()
+        self.thread: Optional[threading.Thread] = None
+        self._last = ""
+
+    @property
+    def connected(self) -> bool:
+        """Whether it is joined now: its connection joined and not ended (seen at once, not at the next look)."""
+        client = self.client
+        return self._joined and client is not None and client.connected
+
+    def start(self) -> "RouterLink":
+        self.thread = threading.Thread(target=self._keep, name="router-link", daemon=True)
+        self.thread.start()
+        return self
+
+    def close(self) -> None:
+        """Stopped: the router told first (`leave`), so another instance's calls are refused at once, not after its
+        grace."""
+        self.stopping.set()
+        client = self.client
+        if client is not None:
+            if self.connected:
+                try:
+                    client.call("leave", {}, timeout=2)
+                except rpc.Error:
+                    pass
+            client.close()
+
+    def _say_once(self, text: str) -> None:
+        if text != self._last:
+            self._last = text
+            self.said(text)
+
+    def _serve(self, **args: Any) -> Any:
+        return self.serve(str(args.get("from") or ""), str(args.get("op") or ""), dict(args.get("args") or {}))
+
+    def _keep(self) -> None:
+        """Joined, and joined again whenever the connection ends, with backoff -- until closed."""
+        wait = BACKOFF
+        while not self.stopping.is_set():
+            if not os.path.exists(self.socket):
+                self.stopping.wait(wait)            # (no router there: a whole home, or a server not started yet)
+                wait = min(wait * 2, self.longest)
+                continue
+            try:
+                client = rpc.Client(self.socket, interface=router.interface(),
+                                    handlers={"serve": self._serve}, timeout=None, connect_wait=0.5,
+                                    reconnect=False, name="router-link")
+                client.call("join", {"instance": self.instance, "name": self.name, "home": self.home}, timeout=10)
+            except rpc.Error as exc:
+                self._say_once(f"not joined to the server's router at {self.socket} ({exc}): trying again")
+                self.stopping.wait(wait)
+                wait = min(wait * 2, self.longest)
+                continue
+            with self.joined:
+                self.client, self._joined = client, True
+                self.joined.notify_all()
+            self._say_once(f"joined the server's router as {self.name or self.instance}")
+            wait = BACKOFF
+            while not self.stopping.is_set() and client.connected:
+                self.stopping.wait(0.05)
+            with self.joined:
+                self._joined = False
+                self.joined.notify_all()
+            client.close()
+            if not self.stopping.is_set():
+                self._say_once("the server's router went: joining again")
+
+    def _client(self) -> rpc.Client:
+        """The joined connection: waited for up to GRACE (a router's restart); Unavailable, plainly, after."""
+        end = time.monotonic() + self.grace
+        with self.joined:
+            while not self.connected:
+                left = min(end - time.monotonic(), 0.05)        # (a connection seen ended at once, by `connected`)
+                if end - time.monotonic() <= 0 or self.stopping.is_set():
+                    raise rpc.Unavailable(f"the server's router is not reachable at {self.socket}: requests to other "
+                                          "Galaxia instances wait for it")
+                self.joined.wait(left)
+            assert self.client is not None
+            return self.client
+
+    def call(self, to: str, op: str, args: Optional[Dict[str, Any]] = None, wait: float = router.CALL_WAIT) -> Any:
+        client = self._client()
+        try:
+            return client.call("call", {"to": to, "op": op, "args": args or {}, "wait": wait}, timeout=wait + 5)
+        except rpc.Lost:
+            raise rpc.Unavailable("the server's router went while this was on its way to the other Galaxia instance: "
+                                  "whether it was done is not known") from None
+
+    def up(self) -> Dict[str, bool]:
+        try:
+            got = self._client().call("instances", {}, timeout=10)
+        except rpc.Error:
+            return {}
+        return {i["id"]: bool(i["up"]) for i in got.get("instances", [])}

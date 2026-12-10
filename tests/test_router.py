@@ -1,0 +1,161 @@
+"""The server's router (DESIGN.md, step 43, I2; galaxia/core/router/): two instances' links joined to it -- a request
+from one passed to the other and its answer back, its error as it came; an instance not connected refused plainly, at
+once; and its restarts (the coordinator's): the links join again by themselves, a call in flight across the gap
+answered `unavailable` -- never left hanging -- a call for an instance gone just now waiting for it, up to the grace,
+and `up` counting it up meanwhile. The router served in this process, on a folder of its own."""
+
+import os
+import sys
+import tempfile
+import threading
+import time
+import unittest
+
+TESTS = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(TESTS)
+sys.path.insert(0, ROOT)
+
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
+from galaxia.core.router import link as router_link, server as router  # noqa: E402
+from galaxia.utils import rpc  # noqa: E402
+
+GRACE = 1.5
+
+
+def until(test, wait=10.0):
+    end = time.monotonic() + wait
+    while time.monotonic() < end:
+        if test():
+            return True
+        time.sleep(0.02)
+    return bool(test())
+
+
+class RouterTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix="gx-rt-")         # (short: a socket's path)
+        self.addCleanup(self.tmp.cleanup)
+        self.sock = os.path.join(self.tmp.name, "router.sock")
+        self.server = None
+        self.serve()
+        self.seen = []
+        self.links = {}
+        for name in ("a", "b"):
+            self.links[name] = self.link(name)
+        self.assertTrue(until(lambda: all(l.connected for l in self.links.values())), "not joined")
+
+    def tearDown(self):
+        for l in self.links.values():
+            l.close()
+        if self.server is not None:
+            self.server.stop(0.5)
+
+    def serve(self):
+        self.router = router.Router(grace=GRACE)
+        self.server = rpc.serve(self.sock, router.interface(), self.router, name="router-test")
+
+    def drop(self, name):
+        """The instance's connection ended without its leaving (a crash, a link cut): stopped, its client closed."""
+        link = self.links[name]
+        link.stopping.set()
+        if link.client is not None:
+            link.client.close()
+
+    def link(self, name):
+        def serve(frm, op, args):
+            self.seen.append((name, frm, op, args))
+            if op == "fail":
+                raise rpc.Refused(f"{name} says no")
+            if op == "slow":
+                time.sleep(args.get("s", 2))
+            return {"by": name, "from": frm, "op": op, "args": args}
+        return router_link.RouterLink(self.sock, f"id-{name}", name, f"/h/{name}", serve, grace=GRACE,
+                                      said=lambda text: None).start()
+
+    def test_a_request_passed_to_the_instance_it_names_and_back(self):
+        got = self.links["a"].call("id-b", "send", {"agent": "x", "text": "hi"})
+        self.assertEqual(got, {"by": "b", "from": "id-a", "op": "send", "args": {"agent": "x", "text": "hi"}})
+        with self.assertRaisesRegex(rpc.Refused, "b says no"):
+            self.links["a"].call("id-b", "fail")
+        self.assertEqual(self.links["b"].up(), {"id-a": True, "id-b": True})
+
+    def test_an_instance_not_connected_is_refused_at_once(self):
+        self.router.started -= GRACE                                         # (a router up longer than the grace)
+        t = time.monotonic()
+        with self.assertRaisesRegex(rpc.Unavailable, "id-c is not connected"):
+            self.links["a"].call("id-c", "send")
+        self.assertLess(time.monotonic() - t, 1.0)
+
+    def test_an_instance_gone_just_now_is_waited_for_and_counted_up_meanwhile(self):
+        self.drop("b")
+        self.assertTrue(until(lambda: self.router.joined["id-b"].gone is not None))
+        self.assertTrue(self.links["a"].up()["id-b"])                       # (within the grace)
+        back = threading.Timer(0.5, lambda: self.links.__setitem__("b", self.link("b")))
+        back.start()
+        got = self.links["a"].call("id-b", "send", {"n": 1})                # waits for it to join again
+        self.assertEqual(got["by"], "b")
+        self.drop("b")
+        self.assertTrue(until(lambda: self.router.joined["id-b"].gone is not None))
+        t = time.monotonic()
+        with self.assertRaisesRegex(rpc.Unavailable, "not connected"):
+            self.links["a"].call("id-b", "send")                             # refused once the grace is over
+        self.assertLess(time.monotonic() - t, GRACE + 1.0)
+        self.assertTrue(until(lambda: not self.links["a"].up().get("id-b", True), GRACE + 1))
+
+    def test_an_instance_that_stops_of_itself_is_refused_at_once(self):
+        self.links["b"].close()                                              # (`leave` first)
+        # (its `leave` answered within its 2 s bound, as a stop waits for it -- on a loaded machine, recorded a little
+        # after: the refusal "at once" is from then)
+        self.assertTrue(until(lambda: self.router.joined["id-b"].left, 5))
+        t = time.monotonic()
+        with self.assertRaisesRegex(rpc.Unavailable, "b is not running"):
+            self.links["a"].call("id-b", "send")
+        self.assertLess(time.monotonic() - t, 1.0)
+        self.assertFalse(self.links["a"].up()["id-b"])
+        self.links["b"] = self.link("b")                                     # back: joined, up again
+        self.assertTrue(until(lambda: self.links["b"].connected))
+        self.assertEqual(self.links["a"].call("id-b", "send")["by"], "b")
+
+    def test_a_router_just_started_waits_for_an_instance_to_join_again(self):
+        self.drop("b")
+        self.server.stop(0.2)
+        self.serve()                                                         # (knows no one yet)
+        threading.Timer(0.5, lambda: self.links.__setitem__("b", self.link("b"))).start()
+        self.assertEqual(self.links["a"].call("id-b", "send", {"n": 4})["by"], "b")
+
+    def test_the_router_restarted_the_links_join_again_and_a_call_in_flight_is_refused_plainly(self):
+        result = {}
+
+        def slow():
+            t = time.monotonic()
+            try:
+                result["got"] = self.links["a"].call("id-b", "slow", {"s": 3})
+            except rpc.Error as exc:
+                result["error"] = exc
+            result["took"] = time.monotonic() - t
+        th = threading.Thread(target=slow)
+        th.start()
+        self.assertTrue(until(lambda: any(s[2] == "slow" for s in self.seen)))
+        self.server.stop(0.2)                                                # the router restarts
+        th.join(10)
+        self.assertIsInstance(result.get("error"), rpc.Unavailable, result)
+        self.assertLess(result["took"], 2.5)                                 # not left hanging for the 3 s
+        self.assertIn("whether it was done is not known", str(result["error"]))
+        self.serve()
+        self.assertTrue(until(lambda: all(l.connected for l in self.links.values())), "not joined again")
+        self.assertEqual(self.links["a"].call("id-b", "send", {"n": 2})["by"], "b")
+
+    def test_a_call_while_the_router_is_away_waits_for_it_then_refused_plainly(self):
+        self.server.stop(0.2)
+        self.assertTrue(until(lambda: not self.links["a"].connected))
+        t = time.monotonic()
+        with self.assertRaisesRegex(rpc.Unavailable, "router is not reachable"):
+            self.links["a"].call("id-b", "send")
+        self.assertGreaterEqual(time.monotonic() - t, GRACE - 0.1)
+        threading.Timer(0.3, self.serve).start()
+        got = self.links["a"].call("id-b", "send", {"n": 3})                 # the router back within the grace
+        self.assertEqual(got["by"], "b")
+
+
+if __name__ == "__main__":
+    unittest.main()

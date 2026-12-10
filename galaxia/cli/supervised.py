@@ -215,6 +215,13 @@ def server_declared() -> List[Any]:
     return [log.declared(), watch.declared(log.NAME)]
 
 
+def router_declared() -> Any:
+    """(step 43) The server's router: a split home's server runs it beside `server_declared`'s; a whole home -- its own
+    server's only instance -- needs none."""
+    from galaxia.core.router import server as router
+    return router.declared()
+
+
 def declared(home: str, live_updates: bool = True, host: str = "127.0.0.1", port: int = 4200,
              passed: Optional[List[str]] = None, cwd: str = "", env: Optional[Dict[str, str]] = None) -> List[Any]:
     """The home's services, as each layer declares them (module doc), in the order `galaxia start` takes them -- by
@@ -224,7 +231,7 @@ def declared(home: str, live_updates: bool = True, host: str = "127.0.0.1", port
     from galaxia.core import home as homes
     from galaxia.core.machines import service as machines
     if homes.is_server(home):
-        return server_declared()
+        return [*server_declared(), router_declared()]
     own = [machines.declared(), agents.declared(live_updates), context.declared(home=home),
            web(home, host, port, list(passed or []), cwd or os.getcwd(), env)]
     return own if homes.is_instance(home) else [*server_declared(), *own]
@@ -459,12 +466,13 @@ def restart(home: str, what: List[str], host: Optional[str], port: Optional[int]
     from galaxia.core.clients import supervisor as sv
     from galaxia.core.restarts import ON_SERVER
     if homes.is_server(home) and set(what) - set(ON_SERVER):
-        say(f"{home} is a server's folder (role.json): only its log service and db-watch run there (--log, --db-watch)")
+        say(f"{home} is a server's folder (role.json): only its log service, db-watch and router run there (--log, "
+            "--db-watch, --router)")
         return 1
     server = homes.data(home) if homes.is_instance(home) else None
     if server is not None and what and set(what) <= set(ON_SERVER):     # (the server's alone: the instance's
         done = [_on_server(server, name) for name in what]                # supervisor not asked, run or not)
-        return 0 if all(done) else 1
+        return 0 if all(done) and _server_whole(server) else 1
     pid = sv.running(home)
     if pid is None:
         return -1
@@ -475,6 +483,9 @@ def restart(home: str, what: List[str], host: Optional[str], port: Optional[int]
         if "log" not in what and not log_service(client, home, env, cwd):
             code = 1                                # (where it did not run, or ran as before: an update from before)
         for name in what:
+            if name == "router" and server is None:
+                say("no router here: a whole home is its own server's only instance, and needs none")
+                continue
             if server is not None and name in ON_SERVER:
                 if not _on_server(server, name):
                     code = 1
@@ -522,13 +533,34 @@ def restart(home: str, what: List[str], host: Optional[str], port: Optional[int]
                 say(f"restarted {', '.join(names) or 'nothing (none runs)'}")
     finally:
         client.close()
+    if server is not None and not _server_whole(server):
+        code = 1
     return code
+
+
+def _server_whole(folder: str) -> bool:
+    """(step 43) Every service the code on disk declares for the server's folder running -- one it did not run before
+    started now (the first update that brings one, the router: an update's restarts are named by the code of before,
+    which knows none of it), said; the rest left as they are. Whether each answers."""
+    from . import server
+    try:
+        got = server.start(folder)
+    except server.ServerError as exc:
+        say(str(exc))
+        return False
+    for e in got:
+        if e.started:
+            say(f"the server at {folder}: started {e.service}, new in this code" if e.answers else
+                f"the server at {folder}: {e.service} did not answer: {e.said}")
+    return all(e.answers for e in got)
 
 
 #: what restarting each of the server's services says, as on a whole home: (it runs again, it did not answer again)
 SERVER_SAID = {"log": ("the log service runs again: writes waited for it", "the log service did not answer again"),
                "db-watch": ("the database service's watch runs again",
-                            "the database service's watch did not answer again")}
+                            "the database service's watch did not answer again"),
+               "router": ("the server's router runs again: each instance joins it again by itself",
+                          "the server's router did not answer again")}
 
 
 def _on_server(folder: str, name: str) -> bool:

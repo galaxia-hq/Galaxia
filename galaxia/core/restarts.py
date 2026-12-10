@@ -48,6 +48,8 @@ SERVICES: Tuple[Tuple[str, str, Tuple[str, ...], str], ...] = (
      "call in that moment goes out without context management."),
     ("db-watch", "the database service's watch", ("core.db",),
      "Nothing waits for it: it only asks whether the database service answers."),
+    ("router", "the server's router", ("core.router",),
+     "Requests between Galaxia instances wait a moment while it restarts: each instance joins it again by itself."),
     ("machines", "the machines service", ("core.machines",),
      "Links to your other machines reconnect; what runs on them keeps running."),
     ("agents", "the agent service", ("agents.service",),
@@ -68,10 +70,10 @@ FULL = ("Every agent ends and every terminal closes; each agent comes back when 
 #: servers of before for those seconds: it registers nothing with them, nor they with it, and neither checks the
 #: other's version -- an agent's executor routes in a hook server read the agent's registration at each call and
 #: reach the platform at its port, whichever platform answers there.
-ORDER = ("log", "db-watch", "machines", "agents", "context", "web", "hooks")
+ORDER = ("log", "db-watch", "router", "machines", "agents", "context", "web", "hooks")
 #: (step 42) the services a split home's server runs, by a supervisor of its own (galaxia/cli/server.py): on an
 #: instance, restarting one is that supervisor's -- every other service, and each of a whole home's, the home's own
-ON_SERVER = ("log", "db-watch")
+ON_SERVER = ("log", "db-watch", "router")      # (step 43: the router, a split home's server's alone)
 
 
 def in_order(names: Iterable[str]) -> List[str]:

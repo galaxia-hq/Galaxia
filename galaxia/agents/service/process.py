@@ -240,6 +240,12 @@ class RemoteContributions(Remote):
         return self._daemon.listed.get(server.url)
 
 
+#: (step 43, I2) The calls that drive an agent or its terminal: asked of the Galaxia instance that holds the agent where
+#: that is another (agents.py's `mine`), through the server's router. What only reads the server's data is answered
+#: where it is asked; a terminal's live output (`output`, a feed) is not passed on yet.
+ROUTED = frozenset({"send", "stop", "close", "answer", "discard", "open_terminal", "rename", "reopen", "type",
+                    "resize", "output_after"})      # (not `put_away`: an agent is put away by its own instance alone)
+
 class Daemon:
     def __init__(self, home: str, live_updates: bool = True, socket_path: Optional[str] = None):
         from galaxia.agents.service import files
@@ -257,6 +263,7 @@ class Daemon:
         self.listed: Dict[str, float] = {}          # when each of the application's tool servers (by url) last listed
         self.local: Optional["LocalAgentAPI"] = None
         self.server: Optional[rpc.Server] = None
+        self.router: Optional[Any] = None           # (step 43) its instance's link to the server's router: a split home's
         self.inode: Optional[int] = None
         self.lock_inode: Optional[int] = None       # its lock's, in the home: gone with the home, wherever its socket is
         self.started = time.time()
@@ -455,6 +462,7 @@ class Daemon:
         self._stored()                              # (32.3c0) once: runs whose registration holds a token listed
         self._sources()
         self._listen()                              # served once it is built: a client waits for its socket
+        self._join_router()                         # (step 43) a split home's: what is asked of another instance's agents
         say(f"serving {self.where['socket']} for {self.home} (agent_api {self._interface().version}; live updates: "
             f"{self.live_updates}; the log followed by {self.local.listening()})")
         threading.Thread(target=self._watch_socket, name="agent-daemon-socket", daemon=True).start()
@@ -498,7 +506,30 @@ class Daemon:
                 say("its socket or its lock is gone (its home removed, or another took its place): stopping")
                 self.stopping.set()
 
+    def _join_router(self) -> None:
+        """(step 43, I2) A split home's instance joins its server's router (galaxia/core/router/link.py: kept joined, again
+        by itself after a restart), answering what another instance asks of its agents (`_routed`); what is asked here of
+        another instance's agents is sent to that one through it (`_answer`). A whole home -- its server's only
+        instance -- joins none: every agent there is its own."""
+        from galaxia.agents.execution.runtime import agents, instances
+        from galaxia.core import home as homes
+        from galaxia.core.router.link import RouterLink
+        if not homes.is_instance(self.home) or agents.own_instance is None:
+            return
+        row = instances.get(agents.own_instance) or {}
+        self.router = RouterLink(homes.router_socket(self.home), agents.own_instance, str(row.get("name") or ""), self.home,
+                                 self._routed, said=say).start()
+
+    def _routed(self, frm: str, op: str, args: Dict[str, Any]) -> Any:
+        """(step 43, I2) What the instance `frm` asks of one of this instance's agents, through the router: answered as
+        it would be here (`_answer`), never passed on again -- an agent this instance does not hold is refused."""
+        if op not in ROUTED:
+            raise rpc.Refused(f"{op}: not asked of another Galaxia instance's agents")
+        return self._answer(op, routed=True, **args)
+
     def _stop(self) -> None:
+        if self.router is not None:
+            self.router.close()
         if self.server is not None:                 # (37.3a) its calls drained first, its agents still driven: no new
             began, held = time.monotonic(), self.server.pending()
             self.server.stop(DRAIN_WAIT, feeds=False)  # one taken (Unavailable: the platform asks the next one); a
@@ -670,9 +701,15 @@ class Daemon:
         with callers.answering(rpc.current()):
             return self._answer(call, **args)
 
-    def _answer(self, call: str, **args: Any) -> Any:
+    def _answer(self, call: str, routed: bool = False, **args: Any) -> Any:
         from galaxia.agents.model.errors import Refused
         from galaxia.agents.protocols import loopback
+        owner = self._owner(call, args) if not routed else None
+        if owner is not None and self.router is not None:   # (step 43) another instance's agent: asked of it, there
+            try:
+                return self.router.call(owner, call, args)
+            except rpc.Unavailable as exc:          # (refused, plainly: never this service's own unavailability)
+                raise rpc.Refused(str(exc)) from None
         try:
             if call == "start_watching":
                 return None                         # the log followed since the service started
@@ -686,6 +723,17 @@ class Daemon:
             return answered(self._api(), call, args)
         except Exception as exc:  # noqa: BLE001 - every error goes back, as its kind
             raise rpc_error(exc) from None
+
+    def _owner(self, call: str, args: Dict[str, Any]) -> Optional[str]:
+        """(step 43, I2) The instance to ask `call` of, where it acts on an agent another instance holds (ROUTED: what
+        drives an agent or its terminal); None: answered here."""
+        if call not in ROUTED or self.router is None:
+            return None
+        from galaxia.agents.execution.runtime import agents
+        agent = args.get("agent") or args.get("terminal")
+        if not isinstance(agent, str) or not agent or agents.mine(agent):
+            return None
+        return agents.instance_of(agent)
 
     # -- calling the application back
 

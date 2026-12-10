@@ -46,6 +46,7 @@ what the platform keeps in the home is its own (galaxia/platform/src/shared/home
     db_socket(home)         (step 38) the database service's socket, served by the log service's process: run/db.sock
                             of the data folder, or a temporary file where too long
     log_lock(home)          the log service's lock: run/log.lock of the data folder
+    router_socket(home)     (step 43) the server's router's socket: run/router.sock of the data folder
     machines_file(home)     <home>/machines.json: the machines other than this one (galaxia/core/machines)
     machines_socket(home)   the machines service's socket: run/machines.sock, or a temporary file where too long
     machine_run(home, name) run/machines/<name>/ (0700): where another machine is reached from the home
@@ -101,6 +102,7 @@ SUPERVISOR_SOCKET, SUPERVISOR_PID, SUPERVISOR_TOKEN = "supervisor.sock", "superv
 CONTEXT_SOCKET = "context.sock"
 LOG_SOCKET, LOG_LOCK = "log.sock", "log.lock"
 DB_SOCKET = "db.sock"              # (step 38) the database service's, beside the log's: galaxia/core/db
+ROUTER_SOCKET = "router.sock"      # (step 43) the server's router's: galaxia/core/router
 COPY_MARK = "copy.json"            # a home marked as a copy (DESIGN.md: the copied-home switch); the supervisor's too
 SOCKET_MAX = 104                   # sun_path's size on macOS (Linux: 108), its NUL among them
 DATA_FILE = "data.json"            # (the split) an instance's: {"folder": its server's folder}
@@ -309,6 +311,11 @@ def log_socket(home: str) -> str:
 
 def db_socket(home: str) -> str:
     return socket_path(data(home), DB_SOCKET)
+
+
+def router_socket(home: str) -> str:
+    """(step 43) The server's router's socket: run/router.sock of the data folder, or a temporary file where too long."""
+    return socket_path(data(home), ROUTER_SOCKET)
 
 
 def log_lock(home: str) -> str:

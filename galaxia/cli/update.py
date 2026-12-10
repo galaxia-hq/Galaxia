@@ -333,8 +333,10 @@ def plan(home: str, repo: Optional[str] = None, to: Optional[str] = None, fetch:
                   for n in r["services"]}
         listed[WEB[0]] = {"name": WEB[0], "label": WEB[1], "closes": WEB[2], "why": ""}
         if not out["homeless"]:                          # (no home here: nothing of one restarts)
-            out["restarts"] = [listed[n] for n in in_order(listed)]  # (as `galaxia restart` takes them: ORDER)
             server = server_of(home)
+            if not server:                               # (step 43: a whole home runs no router)
+                listed.pop("router", None)
+            out["restarts"] = [listed[n] for n in in_order(listed)]  # (as `galaxia restart` takes them: ORDER)
             for item in out["restarts"]:                 # (an instance's: its server's, there)
                 if server and item["name"] in ON_SERVER:
                     item["server"] = server

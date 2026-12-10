@@ -137,6 +137,7 @@ def restart(home: Optional[str], rest: List[str], given: List[str]) -> int:
     for name, what in (("web", "the web server, the platform (the default)"),
                        ("log", "the log service: writes wait for it, a model call meanwhile goes out unmanaged"),
                        ("db-watch", "the database service's watch: nothing waits for it"),
+                       ("router", "the server's router (a split home's): requests between instances wait a moment"),
                        ("machines", "the machines service: the links to the other machines reconnect"),
                        ("agents", "the agent service: its agents go on running, taken back as it starts"),
                        ("context", "the context service: its pool's front and workers"),
