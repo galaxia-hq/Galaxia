@@ -15974,6 +15974,22 @@ through the router -- waits for no-tasks.md's step 3, which reshapes app instanc
   instance's): with an app instance open on two instances' pages its schedule would run twice -- I5b, with app
   instances by instance.
 
+##### As built (I6): restarts and updates with several instances, adding one, and the two-instance test
+
+- **A fresh home's first agent in a new group, in that group** (found on the two-instance bed: the first agent made on
+  a fresh server, asked for group g1, was launched with the hook URL /h/default and recorded in `default`, so the
+  other instance's agent could not watch it in g1). The cause was one home's, not the instances': with no `group`
+  record in the log yet and `default` the home's one group (made as the agent service starts: `first_group`),
+  organization's members.py guesses every channel of the log is that group's ("what its first record would say") --
+  and runtime's agents.py read an agent's group through that guess before its row's. An agent's group is now read from
+  the records alone (`now(records=True)`), else its row's, the group it was started in: launched there, its first
+  record names it. The guess stays for what reads channels with no row (a log of before group records). Every
+  harness's launch takes its group from the agent this way (launch.py's `launch_group`): Claude Code's, Codex's and
+  Antigravity's alike. A home that is not fresh never met it: of the user's 188 recent agents with a group record,
+  none had a first group other than its own (the coordinator's read-only check). Checked live: on a fresh bed the first
+  agent, asked for g1, launched /h/g1 and recorded g1 (it was /h/default before). Test: test_local_api_settings's
+  FirstGroupTest (it fails on the old read with ('default', 'g1')).
+
 #### Step 44: no tasks -- every agent uses its group's apps, and apps make their own agents (the plan)
 
 **Why** (the user's, 2026-12-10, in this order): "let's just remove the task-based rules. So long as an agent is

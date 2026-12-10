@@ -7,8 +7,13 @@ Only in the home's one database (home.py's `merged`): with a database per group,
 record is kept and nothing moves (`of` answers {}).
 
     of(conn)        {channel: its group}, as the database `conn` is on records them -- read again only once a `group`
-                    record was added since (the last of their row ids, how many, and their sum)
+                    record was added since (the last of their row ids, how many, and their sum). A log with no group
+                    record at all, in a home of one group: every channel that group's (what its first record would say)
     now()           the home's one database's; {} before there is one
+    now(records=True), of(conn, records=True)   (step 43, I6) the records alone, without that guess: what an agent's
+                    row is read by (runtime's agents.py) -- its row names the group it was started in, which its first
+                    record will name (a fresh home's first agent, started in a new group while `default` is the home's
+                    one group, is that group's, never `default`'s)
     members(conn, group), alone(groups)    the channels of a group; the groups of one of the agents on their own
     group_names(every)   the home's groups, by name: each a directory of ag's holding a database or a config -- but
                     those merged into another (merged.py), unless `every`
@@ -63,12 +68,12 @@ def payload(raw: Any) -> Optional[Dict[str, Any]]:
 #: The home's one database, read through one connection kept open (a new one parses the log's schema: half a
 #: millisecond, on every agent's read): (its file's path, device and inode, the connection, its `data_version` when its
 #: records were last read, what they said). `data_version` moves when another connection commits: unmoved, nothing new.
-_home: Optional[Tuple[Tuple[str, int, int], sqlite3.Connection, Optional[int], Optional[Dict[str, Optional[str]]]]] = None
+_home: Optional[Tuple[Tuple[str, int, int], sqlite3.Connection, Optional[int], Dict[bool, Dict[str, Optional[str]]]]] = None
 _home_lock = threading.Lock()
 
 
-def now() -> Dict[str, Optional[str]]:
-    """The home's one database's (module doc); {} before there is one."""
+def now(records: bool = False) -> Dict[str, Optional[str]]:
+    """The home's one database's (module doc); {} before there is one. `records`: its records alone (module doc)."""
     global _home
     path = home.home_db()
     if not home.merged():
@@ -83,18 +88,21 @@ def now() -> Dict[str, Optional[str]]:
             if _home is not None:
                 _home[1].close()
             _home = (key, sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=8, check_same_thread=False),
-                     None, None)
-        key, conn, version, groups = _home
+                     None, {})
+        key, conn, version, read = _home
         moved: int = conn.execute("PRAGMA data_version").fetchone()[0]
-        if groups is not None and moved == version:
-            return groups
-        groups = of(conn)
-        _home = (key, conn, moved, groups)
+        if moved != version:
+            read = {}
+        groups = read.get(records)
+        if groups is None:
+            groups = read[records] = of(conn, records)
+        _home = (key, conn, moved, read)
         return groups
 
 
-def of(conn: sqlite3.Connection) -> Dict[str, Optional[str]]:
-    """{channel: its group} as `conn`'s database records them (module doc). The caller's not to change."""
+def of(conn: sqlite3.Connection, records: bool = False) -> Dict[str, Optional[str]]:
+    """{channel: its group} as `conn`'s database records them (module doc); `records`: those alone, without the guess
+    for a log with none. The caller's not to change."""
     path = conn.execute("PRAGMA database_list").fetchone()[2]
     try:
         mark = tuple(conn.execute("SELECT max(e.row_id), count(*), total(e.row_id) FROM events e JOIN event_types t "
@@ -110,18 +118,19 @@ def of(conn: sqlite3.Connection) -> Dict[str, Optional[str]]:
         key = (path, st.st_dev, st.st_ino)
     except OSError:                                # an in-memory or a temporary database: not kept
         key = None
+    kept_as = (*key, records) if key else None
     with _lock:
-        got = _kept.get(key) if key else None
+        got = _kept.get(kept_as) if kept_as else None
     if got and got[0] == mark:
         return got[1]
-    groups = _read(conn)
-    if key:
+    groups = _read(conn, records)
+    if kept_as:
         with _lock:
-            _kept[key] = (mark, groups)
+            _kept[kept_as] = (mark, groups)
     return groups
 
 
-def _read(conn: sqlite3.Connection) -> Dict[str, Optional[str]]:
+def _read(conn: sqlite3.Connection, records: bool = False) -> Dict[str, Optional[str]]:
     if "p_channel" not in query.columns(conn):     # no channel's column yet: nothing recorded
         return {}
     groups: Dict[str, Optional[str]] = {}
@@ -131,7 +140,7 @@ def _read(conn: sqlite3.Connection) -> Dict[str, Optional[str]]:
         p = payload(raw)
         if p is not None:
             groups[ch] = p.get("group")
-    if not groups:                                 # a log with no group record yet, in a home of one group: every
+    if not groups and not records:                 # a log with no group record yet, in a home of one group: every
         names = group_names(every=True)            # channel is that group's (what its first record would say)
         if len(names) == 1:
             groups = {ch: names[0] for (ch,) in conn.execute("SELECT DISTINCT p_channel FROM events "

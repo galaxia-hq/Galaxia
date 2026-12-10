@@ -181,6 +181,24 @@ class FirstGroupTest(CallsBase):
         self.assertIsNone(process.first_group(self.api.parts), "a home with a group: none again")
         self.assertEqual(members.group_names(), ["default"])
 
+    def test_a_fresh_homes_first_agent_in_a_new_group_is_that_groups_and_launched_there(self):
+        """(step 43, I6) The log has no group record yet and `default` is the home's one group: an agent started in
+        `g1` is g1's -- its row's -- and its process starts under g1, never `default` (members.py's guess for a log
+        with no record is not an agent's group)."""
+        from galaxia.agents.execution.runtime import agents, launch
+        from galaxia.agents.execution.runtime.registry import Sessions
+        from galaxia.agents.organization import members
+        from galaxia.agents.service import process
+        self.assertEqual(process.first_group(self.api.parts), "default")
+        made = Sessions().create("g1", self.home, harness="claude")
+        members.insert("default", [{"type": "chat_sending", "id": f"chat_sending:{made.id}:1",   # (its first message,
+                                    "properties": {"channel": made.id}, "payload": {"text": "hi"}}])   # before a record)
+        self.assertEqual(members.now().get(made.id), "default")                  # (the guess: the case it was)
+        self.assertEqual(members.now(records=True).get(made.id), None)           # (no record of it yet)
+        got = agents.get(made.id)
+        self.assertEqual((got.group, got.started_in), ("g1", "g1"))
+        self.assertEqual(launch.launch_group(got), "g1")
+
     def test_the_start_group_as_written(self):
         from galaxia.agents.execution.runtime import sessions
         from galaxia.agents.organization import members

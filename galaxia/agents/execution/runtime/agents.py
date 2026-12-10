@@ -94,8 +94,11 @@ def _agent(row: sqlite3.Row, recorded: Dict[str, Optional[str]]) -> Agent:
 
 
 def _recorded() -> Dict[str, Optional[str]]:
-    """{channel: its group} as the log records them (groups.py): {} with a database per group."""
-    return groups.now() if home.merged() else {}
+    """{channel: its group} as the log records them (groups.py): {} with a database per group. The records alone
+    (step 43, I6): with none yet, an agent's group is its row's, the one it was started in -- never the guess that
+    every channel of a home of one group is that group's (which put a fresh home's first agent, started in a new
+    group, in `default`, and launched it there)."""
+    return groups.now(records=True) if home.merged() else {}
 
 
 def _db() -> sqlite3.Connection:

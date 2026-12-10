@@ -170,8 +170,9 @@ class Organization(Protocol):
         """The home's groups, by name (but those merged into another, unless `every`)."""
         ...
 
-    def now(self) -> Dict[str, Optional[str]]:
-        """{channel: its group}, as the log's `group` records say now."""
+    def now(self, records: bool = False) -> Dict[str, Optional[str]]:
+        """{channel: its group}, as the log's `group` records say now; `records`: those alone, without the guess for a
+        log with none (step 43, I6: what an agent's row is read by)."""
         ...
 
     def runs_under(self, group: GroupId) -> str:
