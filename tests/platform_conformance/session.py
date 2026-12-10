@@ -85,7 +85,11 @@ class Session:
         self.work = os.path.join(self.tmp, "work")
         os.makedirs(self.work)
         self._env = {k: os.environ.get(k) for k in ("GALAXIA_HOME", "GALAXIA_TEST_SERVER", "GALAXIA_AGENT",
-                                                     "GALAXIA_PLATFORM", "GALAXIA_APPS_INDEX", STUB_LOG, "PATH")}
+                                                     "GALAXIA_PLATFORM", "GALAXIA_APPS_INDEX", "GALAXIA_CLIENTS",
+                                                     STUB_LOG, "PATH")}
+        # (the clients' folder a folder of its own, as the suite's guard gives every test one: what `galaxia update
+        # --plan` (the page's update.plan) reads -- never the user's ~/.galaxia-clients, refused under tests)
+        os.environ["GALAXIA_CLIENTS"] = os.path.join(self.tmp, "clients")
         bin_ = os.path.join(self.tmp, "bin")                                # Claude Code and codex on the PATH, as
         os.makedirs(bin_)                                                   # the recordings' machine had them: the
         for name in HARNESSES_ON_PATH:                                      # harnesses a session can run on are those

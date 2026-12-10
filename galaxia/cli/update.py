@@ -1087,6 +1087,17 @@ def progress_said(g: Optional[dict]) -> str:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
+    """The command (`_main`), a home refused under tests or a data.json that can't be read said in one line, its
+    words alone -- not a traceback: the platform's update.plan passes on what it said (updates.ts)."""
+    from galaxia.core import home as homes
+    try:
+        return _main(argv)
+    except (homes.UsersHome, homes.DataUnreadable) as exc:
+        print(f"galaxia update: {exc}", file=sys.stderr)
+        return 2
+
+
+def _main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(prog="galaxia update", description="Galaxia onto the newer commits of its "
                                  "repository: what changes, what restarts and what that closes, said first.")
     ap.add_argument("--home", help="Galaxia's home (default: GALAXIA_HOME, or ~/.galaxia)")

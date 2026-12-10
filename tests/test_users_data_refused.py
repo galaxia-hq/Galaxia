@@ -108,5 +108,36 @@ class DataRefusedTest(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.copy, "run")), "nothing started for the copy")
 
 
+    def test_update_plan_refused_in_one_line_and_given_a_clients_folder_of_its_own(self):
+        """(2026-12-10, the conformance gate's update.plan) `galaxia update --plan` under tests with no clients' folder
+        of its own reads the user's ~/.galaxia-clients: refused, in one line naming GX_TESTING_DEFAULT_HOME -- not a
+        traceback, whose source line showed {DEFAULT_HOME_ENV} -- and with one of its own, a plan."""
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("GALAXIA_", "AG_", "GX_"))}
+        env.update(HOME=self.user, PYTHONPATH=ROOT, GX_TESTING="1")
+        mine = os.path.join(self.tmp, "home")
+        cmd = [sys.executable, "-m", "galaxia.cli.update", "--home", mine, "--plan", "--json", "--no-fetch"]
+        out = subprocess.run(cmd, env=env, cwd=ROOT, capture_output=True, text=True, timeout=120)
+        self.assertEqual(out.returncode, 2, out.stdout + out.stderr)
+        self.assertNotIn("Traceback", out.stderr)
+        self.assertEqual(len(out.stderr.strip().splitlines()), 1, out.stderr)
+        self.assertIn(os.path.join(self.user, ".galaxia-clients"), out.stderr)
+        self.assertIn("GX_TESTING_DEFAULT_HOME=1", out.stderr)
+        env["GALAXIA_CLIENTS"] = os.path.join(self.tmp, "clients")
+        out = subprocess.run(cmd, env=env, cwd=ROOT, capture_output=True, text=True, timeout=120)
+        self.assertNotIn("is the user's own", out.stderr)
+        self.assertNotIn("Traceback", out.stderr)
+
+    def test_galaxia_testing_platform_gives_a_clients_folder_of_its_own(self):
+        from galaxia.testing import platform as tp
+        own = os.path.join(self.tmp, "srv-dir")
+        with unittest.mock.patch.dict(os.environ):
+            os.environ.pop(tp.CLIENTS_ENV, None)                    # (the suite's own: not what this asks)
+            self.assertEqual(tp._clients_folder(own), os.path.join(own, "clients"))
+        with unittest.mock.patch.dict(os.environ, {tp.CLIENTS_ENV: os.path.join(self.user, ".galaxia-clients")}):
+            self.assertEqual(tp._clients_folder(own), os.path.join(own, "clients"))      # (the user's: never)
+        with unittest.mock.patch.dict(os.environ, {tp.CLIENTS_ENV: os.path.join(self.tmp, "c")}):
+            self.assertEqual(tp._clients_folder(own), os.path.join(self.tmp, "c"))
+
+
 if __name__ == "__main__":
     unittest.main()

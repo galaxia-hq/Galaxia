@@ -51,6 +51,17 @@ from galaxia_app import Instance
 
 from galaxia.core import home as homes
 
+CLIENTS_ENV = "GALAXIA_CLIENTS"     # (core/machines/client.py's ENV: the clients' folder)
+
+
+def _clients_folder(own: str) -> str:
+    """The clients' folder the server and what it starts use: the test's, where it gave one of its own, else one in
+    the server's folder -- never the user's ~/.galaxia-clients (refused under tests: `galaxia update --plan` reads it)."""
+    given = os.environ.get(CLIENTS_ENV, "").strip()
+    if given and not homes.users_own(given):
+        return given
+    return os.path.join(own, "clients")
+
 from .apps import installed
 
 #: The command that starts the server under test, as shell words (the harness's flags follow it): another build of the
@@ -321,7 +332,8 @@ class Platform:
         given = {APPS_PATH_ENV: installed(list(apps), tempfile.mkdtemp(prefix="galaxia-apps-", dir=self._dir)),  # the
                  INDEX_ENV: os.environ.get(INDEX_ENV, ""),          # test's environment the server's: what it
                  STUB_ENV: os.environ.get(STUB_ENV) or "1",         # passes on to its apps, the test sees too
-                 homes.TESTING_ENV: "1"}            # (under tests, whoever runs it: core/home.py's UNDER TESTS)
+                 homes.TESTING_ENV: "1",            # (under tests, whoever runs it: core/home.py's UNDER TESTS)
+                 CLIENTS_ENV: _clients_folder(self._dir)}
         # (the apps' folder named galaxia-apps-*, as installed() names its own: what the conformance suite takes for
         # the harness's -- tests/platform_conformance/normalise.py's APPS_DIR)
         self._was = {k: os.environ.get(k) for k in given}           # put back as they were, these alone, as it stops
