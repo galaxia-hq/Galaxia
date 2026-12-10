@@ -8,7 +8,8 @@ the agents' terminals there and ensures the hook relays and context sources as t
 platform, galaxia/platform/, on Node).
 
     declared(home, ...)  the home's services, as each layer declares them: log; machines; agents and context, each
-                         needing log; web, needing agents
+                         needing log; web, needing agents -- by its role (A HOME SPLIT below): a server's folder, the
+                         first two (`server_declared`: log, db-watch); an instance, the other four; a whole home, all
     start(home, args, show)
                          the supervisor started if none runs, then the declared services in the order of their `needs`
                          (core/services' `start_all`: each unless it runs, one of before replaced); returns once the
@@ -24,6 +25,14 @@ platform, galaxia/platform/, on Node).
                          does not run, or runs as before its declaration (an update from before it)
     status(home)         what runs: every declared service, a pool's workers (the keys each holds, its requests in
                          flight), the jobs, the hook relays and context sources, and the rest the supervisor holds
+
+A HOME SPLIT (DESIGN.md, step 42; core/home.py's A HOME SPLIT): a server's folder (role.json) runs the log service and
+db-watch alone (`server_declared`), by a supervisor of its own (server.py: `galaxia server`); the instance beside it
+(data.json naming that folder) runs the rest -- machines, agents, context, web -- what needs the log service waiting
+for the server's at its socket (core/services' `start_all`, its `outside`). On an instance, `start` starts its server
+first, `stop` (--all too) leaves it running, `restart` of the log service or db-watch is the server's supervisor's
+(core/restarts.py's ON_SERVER), and `status` shows the server too. A home with no data.json is whole: all six, as
+before.
 
 The web service is the TypeScript platform (DESIGN.md, "Step 15"; the Python server it replaced, kept a release
 after the switch behind `--platform python`, is gone since step 15.12a): its bundle, galaxia/platform/dist/platform.mjs,
@@ -197,16 +206,35 @@ def web(home: str, host: str, port: int, passed: List[str], cwd: str, env: Optio
                    command=tuple(command or ts_command()), env={PYTHON_ENV: sys.executable})
 
 
-def declared(home: str, live_updates: bool = True, host: str = "127.0.0.1", port: int = 4200,
-             passed: Optional[List[str]] = None, cwd: str = "", env: Optional[Dict[str, str]] = None) -> List[Any]:
-    """The home's services, as each layer declares them (module doc), in the order `galaxia start` takes them."""
-    from galaxia.agents.service import process as agents
-    from galaxia.agents.context import service as context
+def server_declared() -> List[Any]:
+    """What a split home's server runs (A HOME SPLIT, module doc): the log service -- the database service in its
+    process -- and db-watch; a whole home's first two. An instance's need of the log service is waited for at the
+    server's socket (each declared `data`: core/services' `service_socket`)."""
     from galaxia.core.db import watch
     from galaxia.core.log import service as log
+    return [log.declared(), watch.declared(log.NAME)]
+
+
+def declared(home: str, live_updates: bool = True, host: str = "127.0.0.1", port: int = 4200,
+             passed: Optional[List[str]] = None, cwd: str = "", env: Optional[Dict[str, str]] = None) -> List[Any]:
+    """The home's services, as each layer declares them (module doc), in the order `galaxia start` takes them -- by
+    its role: a server's folder, `server_declared`'s alone; an instance, the rest; a whole home, all six."""
+    from galaxia.agents.service import process as agents
+    from galaxia.agents.context import service as context
+    from galaxia.core import home as homes
     from galaxia.core.machines import service as machines
-    return [log.declared(), watch.declared(log.NAME), machines.declared(), agents.declared(live_updates),
-            context.declared(home=home), web(home, host, port, list(passed or []), cwd or os.getcwd(), env)]
+    if homes.is_server(home):
+        return server_declared()
+    own = [machines.declared(), agents.declared(live_updates), context.declared(home=home),
+           web(home, host, port, list(passed or []), cwd or os.getcwd(), env)]
+    return own if homes.is_instance(home) else [*server_declared(), *own]
+
+
+def outside(home: str) -> List[Any]:
+    """What the home's services may need of another supervisor's: an instance's, its server's (`server_declared`);
+    a whole home's, nothing."""
+    from galaxia.core import home as homes
+    return server_declared() if homes.is_instance(home) and not homes.is_server(home) else []
 
 
 def _declared_named(home: str, name: str) -> Any:
@@ -235,9 +263,14 @@ def web_spec(home: str, env: Dict[str, str], cwd: str, host: str, port: int, pas
 
 def log_service(client: Any, home: str, env: Dict[str, str], cwd: str) -> bool:
     """The home's log service ensured through the supervisor (core/services' `ensure`: started unless it runs, one of
-    before its declaration replaced): whether it answers -- said otherwise."""
-    from galaxia.core import services
+    before its declaration replaced): whether it answers -- said otherwise. An instance's is its server's: the server
+    ensured (server.py's `ensure`: its supervisor and services started where they do not run), never the instance's
+    supervisor asked."""
+    from galaxia.core import home as homes, services
     from galaxia.core.log import service as log
+    if homes.is_instance(home):
+        from . import server
+        return server.ensure(homes.data(home))
     got = services.ensure(log.declared(), home, client, env, cwd)
     if not got.answers:
         say(got.said)
@@ -299,7 +332,7 @@ def start(home: str, rest: List[str], show: str = "") -> int:
     """`galaxia start [browser | desktop]`: the platform running (module doc), then shown where `show` says -- SHOWN's,
     none named: as --open or --no-open says, neither: the browser."""
     from galaxia.agents.service import files as agent_service
-    from galaxia.core import services
+    from galaxia.core import home as homes, services
     from galaxia.core.clients import supervisor as sv
     host, port, opened, passed = _options(rest)
     try:
@@ -307,6 +340,10 @@ def start(home: str, rest: List[str], show: str = "") -> int:
     except ValueError as exc:
         say(str(exc))
         return 2
+    if homes.is_server(home):
+        say(f"{home} is a server's folder (role.json): `galaxia server start --folder {home}` runs it; `galaxia start` "
+            "runs a home, or the instance beside it")
+        return 1
     url = _url(host, port)
     pid = sv.running(home)
     alone = agent_service.running(home)
@@ -315,6 +352,10 @@ def start(home: str, rest: List[str], show: str = "") -> int:
             f"galaxia.agents.service --home {home} --stop -- its agents end), then start again")
         return 1
     os.makedirs(home, exist_ok=True)
+    if homes.is_instance(home):                     # (A HOME SPLIT: its server first, the log service its agents need)
+        from . import server
+        if not server.ensure(homes.data(home)):
+            return 1
     if pid is None:
         try:
             sv.start(home, env=_env(home))
@@ -337,7 +378,8 @@ def start(home: str, rest: List[str], show: str = "") -> int:
             if problem:
                 say(problem)
                 return 1
-        got = services.start_all(listed, home, client, env, cwd)      # in the order of their needs
+        got = services.start_all(listed, home, client, env, cwd,      # in the order of their needs (the server's
+                                 outside(home))                       # waited for)
         for ensured in got:
             if ensured.service != WEB and not ensured.answers:
                 say(ensured.said)
@@ -364,10 +406,24 @@ def start(home: str, rest: List[str], show: str = "") -> int:
 
 
 def stop(home: str, everything: bool = False) -> int:
+    """`galaxia stop [--all]` (module doc) -> its exit code; -1: no supervisor runs. A server's folder is refused
+    (`galaxia server stop`); an instance's server goes on running, said."""
+    from galaxia.core import home as homes
     from galaxia.core.clients import supervisor as sv
+    if homes.is_server(home):
+        say(f"{home} is a server's folder (role.json): `galaxia server stop --folder {home}` stops it")
+        return 1
     pid = sv.running(home)
     if pid is None:
         return -1                                   # (none: the command stops an unsupervised platform, as before)
+    code = _stop(home, everything, pid)
+    if homes.is_instance(home):
+        say(f"its server goes on running at {homes.data(home)} (galaxia server stop ends it)")
+    return code
+
+
+def _stop(home: str, everything: bool, pid: int) -> int:
+    from galaxia.core.clients import supervisor as sv
     client = _client(home)
     try:
         if everything:
@@ -396,9 +452,19 @@ def stop(home: str, everything: bool = False) -> int:
 
 def restart(home: str, what: List[str], host: Optional[str], port: Optional[int], opened: bool) -> int:
     """What is named started again, in the order given (module doc; platform.py gives core/restarts.py's ORDER: "log",
-    "db-watch", "machines", "agents", "context", "web", "hooks"). -1: no supervisor runs."""
-    from galaxia.core import services
+    "db-watch", "machines", "agents", "context", "web", "hooks"). -1: no supervisor runs. On an instance, the log
+    service and db-watch (ON_SERVER) are restarted by its server's supervisor (`_on_server`), the rest by its own; on a
+    server's folder, those two alone."""
+    from galaxia.core import home as homes, services
     from galaxia.core.clients import supervisor as sv
+    from galaxia.core.restarts import ON_SERVER
+    if homes.is_server(home) and set(what) - set(ON_SERVER):
+        say(f"{home} is a server's folder (role.json): only its log service and db-watch run there (--log, --db-watch)")
+        return 1
+    server = homes.data(home) if homes.is_instance(home) else None
+    if server is not None and what and set(what) <= set(ON_SERVER):     # (the server's alone: the instance's
+        done = [_on_server(server, name) for name in what]                # supervisor not asked, run or not)
+        return 0 if all(done) else 1
     pid = sv.running(home)
     if pid is None:
         return -1
@@ -409,7 +475,10 @@ def restart(home: str, what: List[str], host: Optional[str], port: Optional[int]
         if "log" not in what and not log_service(client, home, env, cwd):
             code = 1                                # (where it did not run, or ran as before: an update from before)
         for name in what:
-            if name == "log":
+            if server is not None and name in ON_SERVER:
+                if not _on_server(server, name):
+                    code = 1
+            elif name == "log":
                 got = services.restart(_declared_named(home, "log"), home, client, env, cwd, wait=AGENTS_WAIT)
                 if got.answers:
                     say("the log service runs again: writes waited for it")
@@ -454,6 +523,29 @@ def restart(home: str, what: List[str], host: Optional[str], port: Optional[int]
     finally:
         client.close()
     return code
+
+
+#: what restarting each of the server's services says, as on a whole home: (it runs again, it did not answer again)
+SERVER_SAID = {"log": ("the log service runs again: writes waited for it", "the log service did not answer again"),
+               "db-watch": ("the database service's watch runs again",
+                            "the database service's watch did not answer again")}
+
+
+def _on_server(folder: str, name: str) -> bool:
+    """`name` (the log service, db-watch: core/restarts.py's ON_SERVER) started again on the code on disk by the
+    server's supervisor of `folder` -- started first where it does not run -- an instance's agents going on in its own;
+    whether it answers again, said."""
+    from galaxia.core import services
+    from . import server
+    ran, failed = SERVER_SAID[name]
+    try:
+        with server.connected(folder) as (client, env):
+            got = services.restart(_declared_named(folder, name), folder, client, env, folder, wait=AGENTS_WAIT)
+    except server.ServerError as exc:
+        say(f"{failed}: {exc}")
+        return False
+    say(f"{ran} (the server's, at {folder})" if got.answers else f"{failed} (the server's, at {folder}): {got.said}")
+    return got.answers
 
 
 class _as_client:
@@ -527,7 +619,8 @@ def context_service(client: Any, home: str) -> bool:
 def status(home: str) -> Optional[Dict[str, object]]:
     """What the supervisor runs for the home, or None where none runs: {pid, processes (the supervisor's list),
     services (core/services' Running records: every declared service -- "absent" where it does not run -- a pool's
-    workers with their keys and requests in flight, the jobs, the hook relays and context sources)}."""
+    workers with their keys and requests in flight, the jobs, the hook relays and context sources)}. (An instance's
+    server's, the same of its folder: platform.py's `status` shows it, server.py's `lines`.)"""
     from galaxia.core import services
     from galaxia.core.clients import supervisor as sv
     pid = sv.running(home)

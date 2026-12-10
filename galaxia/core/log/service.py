@@ -633,9 +633,10 @@ def interface() -> rpc.Interface:
 
 def declared() -> Declared:
     """The log service as core/services runs it: needing none, restarted if it dies, stopped after every writer
-    (stop_order), given STOP_WAIT to commit what it has."""
+    (stop_order), given STOP_WAIT to commit what it has; its socket the home's data folder's (`data`: a split home's
+    server runs it, DESIGN.md step 42 -- core/home.py's `log_socket`)."""
     return Declared(NAME, "galaxia.core.log.service", SOCKET, needs=(), restart="always", stop_wait=STOP_WAIT, log=LOG,
-                    labels={"kind": "log_service"}, start_wait=START_WAIT, stop_order=1)
+                    labels={"kind": "log_service"}, start_wait=START_WAIT, stop_order=1, data=True)
 
 
 def _listen(path: str) -> socket.socket:

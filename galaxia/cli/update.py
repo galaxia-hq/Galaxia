@@ -36,6 +36,11 @@ stream to it ends, and it attaches to the new process. A backend running for an 
 (<home>/apps, GALAXIA_APPS_PATH) is stopped. An installed app's backend is `galaxia apps update`'s. A full restart
 starts every backend again.
 
+A HOME SPLIT (DESIGN.md, step 42): on an instance, the log service and db-watch (ON_SERVER) are its server's -- the
+plan's restart of each names the server's folder (`server`), and `galaxia restart` makes it on the server's supervisor
+(supervised.py) -- the rest the instance's. A full restart stops the server's supervisor too, after the instance's
+(`galaxia server stop`): it runs the same supervisor code, and holds no agent; `galaxia start` starts it again first.
+
 THIS MACHINE'S CLIENTS (`clients_plan`; DESIGN.md, "Step 32", 32.2c): each client here running from this checkout whose
 own processes run code of before (galaxia/core/machines/client.py's `stale`, by the same map of parts): its machines
 service and endpoints where their code changed, its window whatever changed, the whole client where its supervisor's
@@ -77,7 +82,8 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 # what a change restarts (WHAT RESTARTS above): core's, the machines service's too (galaxia/core/restarts.py)
 from galaxia.core.restarts import (  # noqa: F401 - SERVICES, WEB, FULL, INSTALLED: this module's, as before
-    FULL, INSTALLED, SERVICES, SUPERVISOR_PARTS, SUPERVISOR_PATHS, WEB, Parts, PartsError, in_order, restarts,
+    FULL, INSTALLED, ON_SERVER, SERVICES, SUPERVISOR_PARTS, SUPERVISOR_PATHS, WEB, Parts, PartsError, in_order,
+    restarts,
 )
 # the apps' backends (THE APPS' BACKENDS above): core's, the machines service's too (galaxia/core/app_backends.py)
 from galaxia.core.app_backends import (  # noqa: F401 - this module's names, as before
@@ -146,6 +152,16 @@ def homeless(home: str) -> bool:
     none yet. Its update then restarts its clients alone, and keeps its own files in the clients' folder (`own_folder`):
     nothing is made at `home`."""
     return not os.path.isdir(home)
+
+
+def server_of(home: str) -> str:
+    """(A HOME SPLIT, module doc) The folder of the home's server, where the home is an instance -- where its log
+    service and db-watch restart -- else "". UpdateError: its data.json can't be read."""
+    from galaxia.core import home as homes
+    try:
+        return homes.data(home) if homes.is_instance(home) else ""
+    except RuntimeError as exc:
+        raise UpdateError(str(exc)) from None
 
 
 def own_folder(home: str) -> str:
@@ -259,7 +275,8 @@ def plan(home: str, repo: Optional[str] = None, to: Optional[str] = None, fetch:
          tests: bool = False) -> Dict[str, Any]:
     """What an update would do (module doc), as Settings' card shows it -- {checkout, home, can, why_not, up_to_date,
     live and target ({commit, short, subject, date}), upstream, changes [{commit, short, subject}] (CHANGES_SHOWN at
-    most, `more` not shown), files (how many change), restarts [{name, label, closes, why}] (the platform's last),
+    most, `more` not shown), files (how many change), restarts [{name, label, closes, why}] (the platform's last; on
+    an instance, a restart of its server's log service or db-watch also says the server's folder: `server`),
     full {why, closes} or null, desktop {label, closes, why} or null (the desktop app built again: it relaunches),
     backends [{name, label, closes, why, process, pid}] (a running shipped app's backend
     whose code changes, or that runs the code of before an earlier update: restarted), stops [{name, label, closes,
@@ -317,6 +334,10 @@ def plan(home: str, repo: Optional[str] = None, to: Optional[str] = None, fetch:
         listed[WEB[0]] = {"name": WEB[0], "label": WEB[1], "closes": WEB[2], "why": ""}
         if not out["homeless"]:                          # (no home here: nothing of one restarts)
             out["restarts"] = [listed[n] for n in in_order(listed)]  # (as `galaxia restart` takes them: ORDER)
+            server = server_of(home)
+            for item in out["restarts"]:                 # (an instance's: its server's, there)
+                if server and item["name"] in ON_SERVER:
+                    item["server"] = server
             if r["full"]:
                 out["full"] = {"why": r["full"], "closes": FULL}
         desktop = desktop_change(files)
@@ -783,8 +804,8 @@ def _galaxia(run: Run, p: Dict[str, Any], labels: Dict[str, Any], force: bool) -
             return 1
         prog.step("check", "done", "passed")
     if full:
-        prog.step("stop", "running")
-        if run.gx("stop", "--all") != 0:
+        prog.step("stop", "running")                 # (an instance's server after it: A HOME SPLIT, module doc)
+        if run.gx("stop", "--all") != 0 or (server_of(run.home) and run.gx("server", "stop") != 0):
             prog.step("stop", "failed")
             prog.end("failed", "Galaxia didn't stop: nothing changed")
             return 1
@@ -873,7 +894,8 @@ def said(p: Dict[str, Any]) -> str:
         out.append(f"A FULL RESTART ({p['full']['why']} is the supervisor's code): {p['full']['closes']}")
     else:
         out.append("Restarts:")
-        out += [f"  {r['label']}: {r['closes']}" for r in restarted_first(p)]
+        out += [f"  {r['label']}" + (f" (the server's, at {r['server']})" if r.get("server") else "")
+                + f": {r['closes']}" for r in restarted_first(p)]
     out += _backends_lines(p)
     hooks = hooks_of(p)
     if hooks:

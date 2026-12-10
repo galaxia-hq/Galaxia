@@ -9,7 +9,11 @@ harness's agent attached to your terminal. Every command is on one home: GALAXIA
     galaxia stop [--all]                   the web server stopped (--all: everything, every agent)
     galaxia restart [--log] [--db-watch] [--machines] [--agents] [--context] [--hooks] [--web]
                                            what is named started again on the code now on disk, the rest left running
-    galaxia status                         what runs
+    galaxia status                         what runs (an instance's server too)
+    galaxia server start | stop | status [--folder F]
+                                           a split home's server: the folder holding its data (by default the home's
+                                           data folder: data.json), run by a supervisor of its own with the log service
+                                           and db-watch alone (server.py); the home, its instance, runs the rest
     galaxia update [--plan] [--force] [--yes]
                                            Galaxia onto its repository's newer commits: what changes, what restarts
                                            and what that closes said first; the tests they can affect run, then the

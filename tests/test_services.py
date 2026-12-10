@@ -151,6 +151,47 @@ class ServiceTest(Base):
         self.assertIn("not started: d does not answer", results[1].said)
         self.assertIsNone(self.listed("e"))
 
+    def test_a_need_another_supervisor_runs_is_waited_for_at_its_socket_never_started(self):
+        """(DESIGN.md, step 42) A split home's instance: what its services need of its server's -- run by the
+        server's own supervisor, its socket in the server's folder (`data`) -- waited for there, never started."""
+        folder = os.path.join(self.tmp, "s")
+        os.makedirs(folder)
+        homes.point_data(self.home, folder)
+        theirs = sv.start(folder, watch_stdin=True, env=dict(self.env))
+        try:
+            b = services.Service("b", RUN, "b.sock", data=True)
+            a = services.Service("a", RUN, "a.sock", needs=("b",))
+            other = sv.connect(folder)
+            try:
+                self.assertTrue(services.ensure(b, folder, other, env=self.env).answers)
+            finally:
+                other.close()
+            self.assertEqual(services.service_socket(self.home, b), services.socket_path(folder, "b.sock"))
+            with self.assertRaises(ValueError):
+                services.in_order([a])                              # (b: not among them, nor outside)
+            self.assertEqual([s.name for s in services.in_order([a], outside=[b])], ["a"])
+            results = services.start_all([a], self.home, self.client, env=self.env, outside=[b])
+            self.assertEqual([(r.service, r.started, r.answers) for r in results], [("b", False, True),
+                                                                                    ("a", True, True)])
+            self.assertIsNone(self.listed("b"))                     # (never this supervisor's)
+            c = services.Service("c", RUN, "c.sock", data=True, start_wait=0.5)
+            d = services.Service("d2", RUN, "d2.sock", needs=("c",))
+            results = services.start_all([d], self.home, self.client, env=self.env, outside=[b, c])
+            self.assertEqual([(r.service, r.answers) for r in results], [("c", False), ("d2", False)])
+            self.assertEqual(results[0].said, f"the server's c service does not answer at "
+                                              f"{services.socket_path(folder, 'c.sock')}: start it with galaxia "
+                                              "server start")
+            self.assertIn("not started: c does not answer", results[1].said)
+            self.assertIsNone(self.listed("c"))
+            self.assertIsNone(self.listed("d2"))
+        finally:
+            theirs.stdin.close()
+            try:
+                theirs.wait(20)
+            except subprocess.TimeoutExpired:
+                os.killpg(theirs.pid, signal.SIGKILL)
+                theirs.wait()
+
 
 class JobTest(Base):
     def test_a_job_runs_through_the_supervisor_its_output_logged_its_status_collected(self):

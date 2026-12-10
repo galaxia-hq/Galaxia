@@ -280,8 +280,8 @@ def _platform_env() -> None:
 
 def main(argv: Optional[List[str]] = None) -> int:
     """`galaxia` (galaxia/cli/__init__.py's doc): the platform's commands (platform.py), its clients' (actors, apps,
-    tasks, groups), the settings (config), the other machines (machines.py), and a harness's agent started and attached
-    to this terminal (attach.py)."""
+    tasks, groups), the settings (config), the other machines (machines.py), a split home's server (server.py), and a
+    harness's agent started and attached to this terminal (attach.py)."""
     from . import platform
     argv = list(sys.argv[1:] if argv is None else argv)
     home, rest, wrong = platform._home_first(argv)
@@ -301,7 +301,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     if first is None or first in PLATFORM_COMMANDS or rest[0].startswith("--") and first in ("start",):
         return platform.main(argv)
     if rest[0].startswith("-") and first not in CLIENT_COMMANDS + ("config", "attach", "machines", "client",
-                                                                     "update"):
+                                                                     "update", "server"):
         opts_end = at
         if all(a in ("--no-open", "--open", "--port") or a.isdigit() for a in rest[:opts_end]) and first not in \
                 _harness_names():
@@ -338,6 +338,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         if cmd == "update":
             from . import update
             return update.main(args)
+        if cmd == "server":
+            from . import server
+            return server.main(args)
         if cmd in _harness_names():
             opts, _cmd, _rest = parse(rest)              # its options (--group, --channel) before the harness
             from . import attach

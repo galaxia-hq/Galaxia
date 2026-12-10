@@ -1,0 +1,283 @@
+"""`galaxia server start | stop | status [--folder F]` (DESIGN.md, step 42: the home split) -- a split home's server:
+the folder that holds the home's data (log.db, galaxia.db, agents/agents.db, agents/context.db; marked by role.json:
+core/home.py's `is_server`), run by a supervisor of its own (galaxia/core/supervisor/, started as `galaxia start`
+starts a home's) with the server's services alone -- the log service, whose process serves the database service too
+(step 38), and db-watch (supervised.py's `server_declared`) -- each run with --home <the folder>. F: the server's
+folder; by default the home's data folder, where the home is an instance (its data.json: core/home.py's `data`); a
+whole home has none. The instance's own services -- machines, agents, context, web, and the agents' terminals -- are
+its own supervisor's: `galaxia start` on it starts its server first, and `galaxia stop --all` leaves the server
+running.
+
+    folder_of(home, given)  the server's folder the command acts on (above); ServerError where there is none, or the
+                            folder is not marked as a server's
+    start(folder)           its supervisor started unless it runs, then its services, each unless it runs
+                            (core/services' `start_all`) -> their Ensured; ServerError: no server's folder, or its
+                            supervisor did not start
+    ensure(folder)          `start`, said: whether every service of it answers -- what `galaxia start` and `galaxia
+                            restart` on an instance call first (supervised.py's `log_service`)
+    stop(folder)            its supervisor ended, and its services with it -> whether it ended within STOP_WAIT (True
+                            where none ran). An instance's agents go on running; what they write to the log meanwhile is
+                            tried again for a while, then refused (galaxia/core/log/writer.py)
+    runs(folder)            whether its supervisor runs and its log service answers
+    connected(folder)       (a `with`) its supervisor's client and the environment its services run in, the supervisor
+                            started where it does not run: what restarts an instance's log service or db-watch there
+                            (supervised.py's `restart`)
+    lines(folder)           what runs there, for a terminal: `galaxia server status`, and `galaxia status` on an
+                            instance
+    Live                    what `galaxia server split | join` (split.py, step 42's part D: its Live) asks of what runs,
+                            through the supervisors: runs(home), stop_data(folder), start_data(folder),
+                            restart_instance(home)
+    main(argv)              the command"""
+
+import argparse
+import contextlib
+import os
+import sys
+import time
+from typing import Any, Dict, Iterator, List, Optional, Tuple
+
+from galaxia.core import home as homes
+
+STOP_WAIT = 60.0            # how long its supervisor's end is waited for (`stop`)
+#: the words `lines` says a service by, by its kind (as `galaxia status` says them: platform.py)
+WORDS = {"log_service": "log service"}
+
+
+class ServerError(Exception):
+    pass
+
+
+def say(text: str) -> None:
+    print(f"galaxia: {text}", file=sys.stderr, flush=True)
+
+
+def folder_of(home: str, given: Optional[str] = None) -> str:
+    """The server's folder (module doc): `given`, made absolute -- else the home's data folder, where the home is an
+    instance. ServerError: none given and the home whole, or a folder not marked as a server's."""
+    if given:
+        folder = os.path.abspath(os.path.expanduser(given))
+    elif homes.is_instance(home):
+        folder = homes.data(home)
+    else:
+        raise ServerError(f"{home} is whole (no data.json): its data and its log service are its own (galaxia start, "
+                          "galaxia status); name a server's folder with --folder")
+    _check(folder)
+    return folder
+
+
+def _check(folder: str) -> None:
+    """ServerError where `folder` is not marked as a server's (role.json): never a home's supervisor stopped, or a
+    server's services started in a home, by a folder misnamed."""
+    if not homes.is_server(folder):
+        raise ServerError(f"{folder} is no server's folder (no role.json saying so): `galaxia server split` makes one "
+                          "of a home's data")
+
+
+@contextlib.contextmanager
+def connected(folder: str) -> Iterator[Tuple[Any, Dict[str, str]]]:
+    """(module doc) The server's supervisor's client, and the environment its services run in (`galaxia start`'s, its
+    home the folder) -- the supervisor started first where it does not run. ServerError: no server's folder, or its
+    supervisor did not start."""
+    from galaxia.core.clients import supervisor as sv
+    from . import supervised
+    _check(folder)
+    env = supervised._env(folder)
+    if sv.running(folder) is None:
+        try:
+            sv.start(folder, env=env)
+        except RuntimeError as exc:
+            raise ServerError(f"the server's supervisor did not start: {exc}") from None
+    client = sv.connect(folder)
+    try:
+        yield client, env
+    finally:
+        client.close()
+
+
+def start(folder: str) -> List[Any]:
+    """The server running (module doc): its supervisor, unless it runs, then its services in the order of their needs,
+    each unless it runs, from the folder -> each one's Ensured (core/services')."""
+    from galaxia.core import services
+    from . import supervised
+    with connected(folder) as (client, env):
+        return services.start_all(supervised.declared(folder), folder, client, env, folder)
+
+
+def ensure(folder: str) -> bool:
+    """`start`, said: what it started (and where), and what does not answer -> whether every service answers."""
+    from galaxia.core.clients import supervisor as sv
+    try:
+        got = start(folder)
+    except ServerError as exc:
+        say(str(exc))
+        return False
+    for e in got:
+        if not e.answers:
+            say(e.said)
+    started = [e.service for e in got if e.started]
+    if started:
+        say(f"the server at {folder}: started {', '.join(started)} (its supervisor pid {sv.running(folder)})")
+    return all(e.answers for e in got)
+
+
+def stop(folder: str, wait: float = STOP_WAIT) -> bool:
+    """The server's supervisor ended -- its services stopped with it (module doc) -> whether it ended within `wait`;
+    True where none ran. ServerError: no server's folder."""
+    from galaxia.core.clients import supervisor as sv
+    _check(folder)
+    if sv.running(folder) is None:
+        return True
+    client = sv.connect(folder)
+    try:
+        client.shutdown()
+    except sv.Gone:
+        pass                                        # (it ended meanwhile)
+    finally:
+        client.close()
+    end = time.time() + wait
+    while sv.running(folder) is not None and time.time() < end:
+        time.sleep(0.1)
+    return sv.running(folder) is None
+
+
+def runs(folder: str) -> bool:
+    """Whether the server's supervisor runs and its log service answers."""
+    from galaxia.core import services
+    from galaxia.core.clients import supervisor as sv
+    from galaxia.core.log import service as log
+    return sv.running(folder) is not None and services.answers(log.declared(), folder)
+
+
+def lines(folder: str) -> List[str]:
+    """What runs at the server's folder, for a terminal: the folder and its supervisor, then each of its services (as
+    `galaxia status` says a home's: "absent" where it does not run)."""
+    from . import supervised
+    held = supervised.status(folder)
+    if held is None:
+        return [f"server:        {folder}  (not running: galaxia server start)"]
+    out = [f"server:        {folder}  (supervisor pid {held['pid']})"]
+    kind_of = {p["name"]: (p.get("labels") or {}).get("kind") for p in held["processes"]}
+    for r in held["services"]:
+        what = WORDS.get(kind_of.get(r.name) or "", r.name)
+        line = f"  {what + ':':<16}{r.name}  " + (f"pid {r.pid}  {r.state}" if r.state != "absent" else "absent")
+        line += f" (exit {r.code})" if r.state == "exited" else ""
+        line += f"  restarted {r.restarts}x" if r.restarts else ""
+        out.append(line)
+    return out
+
+
+class Live:
+    """What a split or a join (split.py) asks of what runs, through the supervisors: a server's folder's own (`start`,
+    `stop`), a whole home's log service and db-watch on the home's supervisor -- its agents going on -- and an
+    instance's services that hold the databases' paths started again on the code on disk. A failure raises ServerError,
+    in plain words."""
+
+    def runs(self, home: str) -> bool:
+        """Whether the home's supervisor runs."""
+        from galaxia.core.clients import supervisor as sv
+        return sv.running(home) is not None
+
+    def stop_data(self, folder: str) -> None:
+        """The log service and db-watch stopped where they run: a server's folder's supervisor ended (`stop`); a whole
+        home's, each stopped on the home's supervisor -- db-watch first, the log service committing what it holds --
+        its agents and other services going on."""
+        from galaxia.core import services
+        from galaxia.core.clients import supervisor as sv
+        from . import supervised
+        if homes.is_server(folder):
+            if not stop(folder):
+                raise ServerError(f"the server's supervisor at {folder} did not end in {STOP_WAIT:g} s")
+            return
+        if sv.running(folder) is None:
+            return
+        client = sv.connect(folder)
+        try:
+            for service in reversed(supervised.server_declared()):
+                services.stop(service, client)
+        finally:
+            client.close()
+
+    def start_data(self, folder: str) -> None:
+        """The log service and db-watch started: a server's folder's by its own supervisor (`start`), a whole home's on
+        the home's supervisor where it runs. ServerError: one does not answer."""
+        from galaxia.core import services
+        from galaxia.core.clients import supervisor as sv
+        from . import supervised
+        if homes.is_server(folder):
+            got = start(folder)
+        elif sv.running(folder) is None:
+            return
+        else:
+            client = sv.connect(folder)
+            try:
+                got = services.start_all(supervised.server_declared(), folder, client, supervised._env(folder), folder)
+            finally:
+                client.close()
+        failed = [e.said for e in got if not e.answers]
+        if failed:
+            raise ServerError("; ".join(failed))
+
+    def restart_instance(self, home: str) -> None:
+        """The home's agent service, context service and platform -- those that run -- started again on the code on
+        disk (supervised.py's `restart`: the agents go on, taken back as it starts), each reading its databases'
+        paths anew. ServerError: one did not start again (what it said, said above)."""
+        from galaxia.core.clients import supervisor as sv
+        from . import supervised
+        if sv.running(home) is None:
+            return
+        client = sv.connect(home)
+        try:
+            running = {p["name"] for p in client.list() if p["state"] in ("running", "waiting")}
+        finally:
+            client.close()
+        what = [name for name in ("agents", "context", supervised.WEB) if name in running]
+        if what and supervised.restart(home, what, None, None, False) != 0:
+            raise ServerError(f"{', '.join(what)}: not every one started again (said above)")
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    ap = argparse.ArgumentParser(
+        prog="galaxia server", description="A split home's server: the folder holding the home's data, run by a "
+        "supervisor of its own with the log service (and the database service in it) and db-watch alone (DESIGN.md, "
+        "step 42). Its instance -- the home -- runs the rest: `galaxia start` starts its server first.")
+    ap.add_argument("what", choices=("start", "stop", "status"),
+                    help="start: its supervisor and services, each unless it runs; stop: them ended (the instance's "
+                         "agents go on); status: what runs there")
+    ap.add_argument("--folder", help="the server's folder (default: the home's data folder, where the home is an "
+                                     "instance)")
+    ap.add_argument("--home", help="Galaxia's home (default: GALAXIA_HOME, or ~/.galaxia)")
+    args = ap.parse_args(sys.argv[1:] if argv is None else argv)
+    home = os.path.abspath(os.path.expanduser(args.home)) if args.home else homes.galaxia_home()
+    try:
+        folder = folder_of(home, args.folder)
+        if args.what == "status":
+            print("\n".join(lines(folder)))
+            return 0 if runs(folder) else 1
+        if args.what == "start":
+            from galaxia.core.clients import supervisor as sv
+            ran = runs(folder)
+            if not ensure(folder):
+                return 1
+            if ran:
+                say(f"the server runs at {folder} (its supervisor pid {sv.running(folder)})")
+            return 0
+        from galaxia.core.clients import supervisor as sv
+        pid = sv.running(folder)
+        if pid is None:
+            say(f"no server runs at {folder}")
+            return 0
+        if not stop(folder):
+            say(f"the server's supervisor (pid {pid}) did not end in {STOP_WAIT:g} s")
+            return 1
+        mine = homes.is_instance(home) and os.path.realpath(homes.data(home)) == os.path.realpath(folder)
+        say(f"stopped the server at {folder}: its log service and db-watch"
+            + ("; the instance's agents go on running, what they write to the log tried again for a while, then "
+               "refused, until it runs again (galaxia server start)" if mine and sv.running(home) is not None else ""))
+        return 0
+    except (ServerError, RuntimeError) as exc:
+        say(str(exc))
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

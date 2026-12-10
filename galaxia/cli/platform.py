@@ -12,6 +12,7 @@ command (or among start's, stop's, restart's, status's and home's own options) -
     galaxia stop [--all]
                         the platform stopped; its agents go on running in the supervisor -- with --all, everything
                         stopped: the web server, the agent service, the context service, the hook servers, every agent
+                        (on an instance, its server left running: galaxia server stop)
     galaxia restart [--host H] [--port N] [--open] [--log] [--db-watch] [--machines] [--agents] [--context] [--hooks]
                     [--web]
                         started again on the code now on disk, the rest left running, in this order (core/restarts.py's
@@ -25,7 +26,7 @@ command (or among start's, stop's, restart's, status's and home's own options) -
                         cut -- the page not waiting with them); the log service started first wherever it does not
                         run
     galaxia status      what runs: the supervisor and each of its processes, where the platform listens (exit 1:
-                        no platform)
+                        no platform); on an instance (DESIGN.md, step 42), its server's too (server.py)
     galaxia apps [list] | install <folder | git URL | name> | uninstall <name> [--data] | update <name> [--yes]
                         the apps: every one installed, those that couldn't load and those to install; installing,
                         uninstalling and updating one, each said and asked first (--yes: not) -- through the running
@@ -205,7 +206,8 @@ def stop(everything: bool = False) -> int:
 def status() -> int:
     """What runs on the home (supervised.py's `status`): the platform's address, the supervisor, every declared service
     (one not running "absent"), a pool's workers -- the groups each holds, its requests in flight -- the jobs running,
-    the hook relays and context sources, the agents' terminals and headless processes, and what else it holds."""
+    the hook relays and context sources, the agents' terminals and headless processes, and what else it holds -- and,
+    on an instance, its server's (server.py's `lines`)."""
     from galaxia.agents.service import files as agent_service, where
     from . import supervised
     old, problem = platform()
@@ -217,6 +219,7 @@ def status() -> int:
     if held is None:
         print("supervisor:    not running")
         print(f"agent daemon:  {'pid %d (outside a supervisor)' % alone if alone else 'not running'}")
+        server_lines(where.home())
         return 0 if old else 1
     procs = held["processes"]
     print(f"supervisor:    pid {held['pid']}")
@@ -254,7 +257,17 @@ def status() -> int:
           f"{len(kinds.get('headless', []))} headless held)")
     for line in old_rule_lines(where.home()):
         print(line)
+    server_lines(where.home())
     return 0 if old else 1
+
+
+def server_lines(home: str) -> None:
+    """(step 42) An instance's server, printed after the home's own (server.py's `lines`); nothing for a whole home."""
+    from galaxia.core import home as homes
+    if homes.is_instance(home) and not homes.is_server(home):
+        from . import server
+        for line in server.lines(homes.data(home)):
+            print(line)
 
 
 #: (32.3a) each state of a run on the old rule, said

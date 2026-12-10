@@ -60,9 +60,11 @@ def say(text: str) -> None:
 
 def declared(service: str) -> Declared:
     """The watch as core/services runs it: watching `service`'s process (the log service's: core/log's NAME, given by
-    whoever declares both -- core.log depends on core.db, not the other way), restarted if it dies, stopped first."""
+    whoever declares both -- core.log depends on core.db, not the other way), restarted if it dies, stopped first; its
+    socket the home's data folder's, as the log service's (`data`: a split home's server runs both, DESIGN.md step
+    42)."""
     return Declared(NAME, "galaxia.core.db.watch", SOCKET, needs=(), restart="always", stop_wait=STOP_WAIT,
-                    labels={"kind": "db_watch"}, args=("--service", service))
+                    labels={"kind": "db_watch"}, args=("--service", service), data=True)
 
 
 # -------------------------------------------------------------------------------------------- asking

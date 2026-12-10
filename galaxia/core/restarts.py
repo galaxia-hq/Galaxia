@@ -9,6 +9,7 @@ and git alone.
     restarts(files, parts)    -> {services: [name, ...] in SERVICES' order, why: {name: a file}, full: a file or ""}
     in_order(names)           -> `names` in the order `galaxia restart` takes them (ORDER: the platform before the hook
                                  servers)
+    ON_SERVER                 what a split home's server runs: on an instance, restarted by the server's supervisor
     changed_since(repo, rev)  -> the files of the folder `repo` that differ from `rev`'s, as a copy of its files carries
                                  them (tracked, changed or not yet committed, and untracked but not ignored); None:
                                  `rev` unknown there
@@ -19,7 +20,12 @@ service, the agent service, the context service, the hook servers. A change of a
 depend on, so both of its sides restart. The platform restarts whenever anything changes (WEB). A change to the
 supervisor's own code is a full restart (FULL): every agent ends, and comes back when it is next messaged. A change to
 Galaxia's dependencies (INSTALLED) restarts every Python service. With no map of parts, every Python service restarts
-on any change of a Python file of galaxia/."""
+on any change of a Python file of galaxia/.
+
+A HOME SPLIT (DESIGN.md, step 42): an instance's log service and db-watch (ON_SERVER) are its server's, run by the
+server's own supervisor -- `galaxia restart --log` (or --db-watch) on the instance restarts them there
+(galaxia/cli/supervised.py), the rest on the instance's. A change to the supervisor's code restarts both supervisors:
+the instance's as a whole home's (every agent ends), then the server's, which holds no agent (galaxia/cli/update.py)."""
 
 import importlib.util
 import os
@@ -63,6 +69,9 @@ FULL = ("Every agent ends and every terminal closes; each agent comes back when 
 #: other's version -- an agent's executor routes in a hook server read the agent's registration at each call and
 #: reach the platform at its port, whichever platform answers there.
 ORDER = ("log", "db-watch", "machines", "agents", "context", "web", "hooks")
+#: (step 42) the services a split home's server runs, by a supervisor of its own (galaxia/cli/server.py): on an
+#: instance, restarting one is that supervisor's -- every other service, and each of a whole home's, the home's own
+ON_SERVER = ("log", "db-watch")
 
 
 def in_order(names: Iterable[str]) -> List[str]:

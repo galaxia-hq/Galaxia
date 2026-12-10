@@ -12,8 +12,13 @@ galaxia.core and galaxia.utils alone.
     restart(service, home, client, ...) started again on the code on disk, from its declaration (a pool's front and
                                         workers stopped first), and waited for until it answers -> Ensured
     answers(service, home)              whether it answers now, as its `answers` says
-    start_all(services, home, client)   each ensured in the order of their `needs`; one whose need does not answer is
-                                        not started
+    start_all(services, home, client, outside=())
+                                        each ensured in the order of their `needs`; one whose need does not answer is
+                                        not started. A need among `outside` -- another supervisor's: an instance's
+                                        server's, DESIGN.md step 42 -- is waited for at its socket, never started
+                                        (`waited`)
+    waited(service, home)               one another supervisor runs (the server's) waited for at its socket until it
+                                        answers -> Ensured, saying plainly where it does not
     stop(service, client)               stopped, its pool's workers after its front
     status(client, services)            what runs, as Running records: each service, each pool's workers (the keys each
                                         holds and its requests in flight, as its front says), each job; a declared
@@ -36,7 +41,7 @@ from galaxia.core import home as homes
 from galaxia.core.clients import supervisor as sv
 from galaxia.utils import rpc
 
-from .declared import Job, Service, socket_path, worker_name, worker_socket
+from .declared import Job, Service, service_socket, worker_name, worker_socket
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 JOB_WAIT = 60.0                 # how long one wait for a job lasts (`run_job` waits as many as it takes)
@@ -93,7 +98,7 @@ def spec(service: Service, home: str, env: Optional[Mapping[str, str]] = None,
          cwd: Optional[str] = None) -> Dict[str, Any]:
     """The supervisor's spec of `service` (module doc); a pooled one's is its front's, which starts its workers."""
     made = environment(home, env, service.env)
-    path = socket_path(home, service.socket) if service.socket else ""
+    path = service_socket(home, service) if service.socket else ""
     log = os.path.join(homes.logs(home), service.log_name)
     labels: Dict[str, Any] = {**service.labels, "process": "service", "service": service.name, "socket": path}
     if service.pool is not None:
@@ -125,12 +130,12 @@ def answers(service: Service, home: str, timeout: float = 0.5) -> bool:
     connection, a port taking one; "none": never (its caller looks itself)."""
     how = service.answers
     if how == "rpc":
-        return rpc.ping(socket_path(home, service.socket), timeout) is not None
+        return rpc.ping(service_socket(home, service), timeout) is not None
     if how == "socket":
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
             s.settimeout(timeout)
             try:
-                s.connect(socket_path(home, service.socket))
+                s.connect(service_socket(home, service))
                 return True
             except OSError:
                 return False
@@ -172,7 +177,7 @@ def ensure(service: Service, home: str, client: sv.Client, env: Optional[Mapping
            cwd: Optional[str] = None, wait: Optional[float] = None) -> Ensured:
     """`service` started through the supervisor unless it runs, and waited for until it answers (module doc). A
     process of its name its declaration did not start is replaced (`replace_foreign`)."""
-    path = socket_path(home, service.socket) if service.socket else ""
+    path = service_socket(home, service) if service.socket else ""
     replaced = replace_foreign(service, client)
     listed = _listed(client, service.name)
     started, pid = False, (listed or {}).get("pid")
@@ -227,7 +232,7 @@ def restart(service: Service, home: str, client: sv.Client, env: Optional[Mappin
         return ensure(service, home, client, env, cwd, wait)
     before = listed.get("pid")
     client.restart(service.name, spec(service, home, env, cwd))     # (answered at once: the new one starts once the
-    path = socket_path(home, service.socket) if service.socket else ""   # old has ended)
+    path = service_socket(home, service) if service.socket else ""       # old has ended)
     end = time.monotonic() + max(service.stop_wait + 5.0, 5.0)
     while time.monotonic() < end:
         now = _listed(client, service.name)
@@ -239,16 +244,17 @@ def restart(service: Service, home: str, client: sv.Client, env: Optional[Mappin
                    f"{os.path.join(homes.logs(home), service.log_name)}")
 
 
-def in_order(services: Sequence[Service]) -> List[Service]:
-    """`services`, each after those it needs (their order kept otherwise). ValueError: a need not among them, or a
-    circle of needs."""
+def in_order(services: Sequence[Service], outside: Sequence[Service] = ()) -> List[Service]:
+    """`services`, each after those it needs (their order kept otherwise) -- a need among `outside` (another
+    supervisor's) met before any. ValueError: a need not among either, or a circle of needs."""
     by_name = {s.name: s for s in services}
+    elsewhere = {s.name for s in outside} - set(by_name)
     for s in services:
-        unknown = [n for n in s.needs if n not in by_name]
+        unknown = [n for n in s.needs if n not in by_name and n not in elsewhere]
         if unknown:
             raise ValueError(f"{s.name} needs {', '.join(unknown)}: not declared")
     done: List[Service] = []
-    placed: set[str] = set()
+    placed: set[str] = set(elsewhere)
     while len(done) < len(services):
         ready = [s for s in services if s.name not in placed and all(n in placed for n in s.needs)]
         if not ready:
@@ -260,17 +266,38 @@ def in_order(services: Sequence[Service]) -> List[Service]:
 
 
 def start_all(services: Sequence[Service], home: str, client: sv.Client, env: Optional[Mapping[str, str]] = None,
-              cwd: Optional[str] = None) -> List[Ensured]:
-    """Each ensured, in the order of `needs` (module doc)."""
-    results: Dict[str, Ensured] = {}
-    for s in in_order(services):
+              cwd: Optional[str] = None, outside: Sequence[Service] = ()) -> List[Ensured]:
+    """Each ensured, in the order of `needs` (module doc) -- a need among `outside`, run by another supervisor (an
+    instance's server's), waited for at its socket first and never started (`waited`), its Ensured before theirs."""
+    named = {s.name for s in services}
+    needed = {n for s in services for n in s.needs}
+    elsewhere = [o for o in outside if o.name in needed and o.name not in named]
+    order = in_order(services, outside)
+    results: Dict[str, Ensured] = {o.name: waited(o, home) for o in elsewhere}
+    for s in order:
         failed = [n for n in s.needs if not results[n].answers]
         if failed:
-            results[s.name] = Ensured(s.name, socket_path(home, s.socket) if s.socket else "", None, False, False,
+            results[s.name] = Ensured(s.name, service_socket(home, s) if s.socket else "", None, False, False,
                                       f"{s.name} not started: {', '.join(failed)} does not answer")
         else:
             results[s.name] = ensure(s, home, client, env, cwd)
-    return [results[s.name] for s in in_order(services)]
+    return [results[s.name] for s in [*elsewhere, *order]]
+
+
+def waited(service: Service, home: str, wait: Optional[float] = None) -> Ensured:
+    """`service`, which another supervisor runs -- a split home's server's (DESIGN.md step 42: the log service, for
+    an instance's agents and context) -- waited for at its socket (`service_socket`: the server's run/) until it
+    answers, `wait` at most (its start_wait); never started from here. Where it does not answer, said so, and how to
+    start it."""
+    path = service_socket(home, service)
+    end = time.monotonic() + (service.start_wait if wait is None else wait)
+    while not answers(service, home):
+        if time.monotonic() >= end:
+            return Ensured(service.name, path, None, False, False,
+                           f"the server's {service.name} service does not answer at {path}: start it with galaxia "
+                           "server start")
+        time.sleep(0.05)
+    return Ensured(service.name, path, None, False, True, "")
 
 
 def _labels(p: Mapping[str, Any]) -> Dict[str, Any]:

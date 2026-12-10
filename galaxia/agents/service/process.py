@@ -291,14 +291,18 @@ class Daemon:
     def _log_service(self) -> None:
         """The home's log service (galaxia/core/log/service.py): through the supervisor, unless it runs (`galaxia start`
         starts it first: core/services' `ensure`, its declaration the log's); or, where this service runs alone, one
-        of its own, ending with it -- unless one answers for the home already. Its socket then named in this process's
-        environment, which its writes (galaxia/core/log/writer.py) and what it starts -- the context service, the hook
-        relays, the harnesses and the context code's commands -- go by."""
+        of its own, ending with it -- unless one answers for the home already; an instance's (DESIGN.md, step 42) its
+        server's, run by the server's own supervisor, waited for at its socket and never started here. Its socket then
+        named in this process's environment, which its writes (galaxia/core/log/writer.py) and what it starts -- the
+        context service, the hook relays, the harnesses and the context code's commands -- go by."""
         from galaxia.core import home as homes, services
         from galaxia.core.clients import log as log_client
         from galaxia.core.log import service as log_service
         path = homes.log_socket(self.home)
-        if self.supervisor is not None:
+        if homes.is_instance(self.home):
+            said = ("" if log_client.wait_for(path, log_service.START_WAIT) else
+                    f"the server's log service does not answer at {path}: start it with galaxia server start")
+        elif self.supervisor is not None:
             from galaxia.core.clients import supervisor as sv
             said = services.ensure(log_service.declared(), self.home, self.supervisor,
                                    env=sv.without_own(dict(os.environ))).said

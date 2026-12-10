@@ -12,7 +12,7 @@ as data -- running.py starts them through the supervisor, from one place. Standa
                  answers (`answers`: "rpc", a ping on its socket; "socket", its socket takes a connection -- a service
                  of another protocol, a context source; "port:<n>", 127.0.0.1:<n> takes one -- an HTTP server, a hook
                  relay; "none", never asked: its caller looks itself, the platform); `more`, the supervisor's spec's
-                 other keys (`ends_all`)
+                 other keys (`ends_all`); `data`, its socket in the home's data folder (`service_socket`)
     Pool(workers, key, idle, front)
                  `workers` processes of the service's `run`, behind a front on its socket (front.py): a request goes
                  to the worker its header's `key` field is held by, else the least busy, and the key stays there while
@@ -23,6 +23,10 @@ as data -- running.py starts them through the supervisor, from one place. Standa
                  one-off work through the supervisor (python -P -m <run> <args>), its output in its log
     socket_path(home, name)   a socket's path in the home's run/, or -- too long for a socket -- in the temporary
                  folder, named by a hash of the home's real path (core's home.py's `socket_path`, named here)
+    service_socket(home, service)
+                 a service's socket: in the home's run/ -- in its data folder's, for one declared `data` (the log
+                 service and db-watch: a split home's server runs them, its folder the instance's data folder, DESIGN.md
+                 step 42; core's home.py's `data`), as core's home.py's `log_socket` finds the log service's
 """
 
 from dataclasses import dataclass, field
@@ -65,6 +69,8 @@ class Service:
     more: Dict[str, Any] = field(default_factory=lambda: {})    # the supervisor's spec's other keys
     command: Optional[Tuple[str, ...]] = None  # its program and first words, before `argv`, in place of `python -P -m
     #                                            <run>` (with `argv` alone: a program of another language)
+    data: bool = False          # (step 42) its socket in the home's data folder's run/ (`service_socket`): a split
+    #                             home's server's -- the log service's, db-watch's -- found there from the instance
 
     @property
     def log_name(self) -> str:
@@ -85,6 +91,12 @@ class Job:
 
 #: A socket's path in the home's run/, or in the temporary folder where too long: core's home.py's one rule.
 socket_path = homes.socket_path
+
+
+def service_socket(home: str, service: Service) -> str:
+    """Where `service` listens for the home (module doc): its socket in the home's run/, or -- `data` -- in the home's
+    data folder's (an instance's server's; a whole home's own)."""
+    return socket_path(homes.data(home) if service.data else home, service.socket)
 
 
 def worker_socket(home: str, service: Service, n: int) -> str:

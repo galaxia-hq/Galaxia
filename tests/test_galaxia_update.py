@@ -14,6 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
 from galaxia.cli import update  # noqa: E402
+from galaxia.core import home as homes  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ENV = {k: v for k, v in os.environ.items() if not k.startswith(("GALAXIA_", "AG_")) and k != "PYTHONPATH"}
@@ -120,6 +121,29 @@ class PlanTest(unittest.TestCase):
         self.assertTrue(p["can"])
         self.assertEqual(p["full"]["why"], "galaxia/core/supervisor/supervisor.py")
         self.assertIn("Every agent ends", p["full"]["closes"])
+
+    def test_an_instances_log_service_and_db_watch_restart_on_its_server(self):
+        """(DESIGN.md, step 42) On an instance, the restarts of its server's services name the server's folder; a
+        whole home's name none."""
+        self.r.write("galaxia/core/db/server.py", "# 2\n")
+        self.r.commit("the database service")
+        p = self.plan()
+        self.assertTrue(p["can"], p["why_not"])
+        self.assertEqual([r["name"] for r in p["restarts"]][:2], ["log", "db-watch"])
+        self.assertFalse(any("server" in r for r in p["restarts"]))              # (a whole home: as before)
+        folder = os.path.join(os.path.dirname(self.home), "home-server")
+        homes.point_data(self.home, folder)
+        p = self.plan()
+        self.assertEqual({r["name"]: r.get("server") for r in p["restarts"] if r["name"] in ("log", "db-watch")},
+                         {"log": folder, "db-watch": folder})
+        self.assertEqual([r for r in p["restarts"] if r["name"] not in ("log", "db-watch") and "server" in r], [])
+        self.assertIn(f"the log service (the server's, at {folder}):", update.said(p))
+        with open(os.path.join(self.home, homes.DATA_FILE), "w") as fh:
+            fh.write("{not json")
+        os.utime(os.path.join(self.home, homes.DATA_FILE), ns=(1, 9))             # (read again)
+        p = self.plan()
+        self.assertFalse(p["can"])
+        self.assertIn("data.json can't be read", p["why_not"])
 
     def test_the_platform_restarts_before_the_hook_servers(self):
         self.r.write("galaxia/agents/execution/model_calls/relay.py", "# 2\n")
@@ -491,6 +515,42 @@ class ProgressTest(unittest.TestCase):
                 step = next(s for s in update.progress(home)["steps"] if s["name"] == "desktop")
                 self.assertEqual(step["state"], state)
                 self.assertEqual(update.progress(home)["state"], "running")  # (the update goes on)
+
+    def test_a_full_restart_on_an_instance_stops_its_server_after_it(self):
+        """(step 42) A full restart: the instance's supervisor stopped, then its server's (the same supervisor code,
+        no agent in it); `galaxia start` starts both again (here: after the fast-forward fails, put back)."""
+        class Prog:
+            def step(self, *a):
+                pass
+
+            def end(self, *a, **k):
+                pass
+
+        class FakeRun:
+            def __init__(self, home):
+                self.home, self.repo, self.prog, self.gxs = home, "/nowhere", Prog(), []
+
+            def say(self, text):
+                pass
+
+            def cmd(self, argv, cwd=None):
+                return 1 if argv[:2] == ["git", "-C"] and "merge" in argv else 0
+
+            def gx(self, *args):
+                self.gxs.append(args[:2])
+                return 0
+
+        p = {"live": {"commit": "a" * 40}, "target": {"commit": "b" * 40}, "full": {"why": "s"}}
+        with tempfile.TemporaryDirectory() as tmp:
+            whole, instance = os.path.join(tmp, "w"), os.path.join(tmp, "i")
+            os.makedirs(whole)
+            os.makedirs(instance)
+            homes.point_data(instance, os.path.join(tmp, "i-server"))
+            for home, stopped in ((whole, [("stop", "--all")]),
+                                  (instance, [("stop", "--all"), ("server", "stop")])):
+                run = FakeRun(home)
+                self.assertEqual(update._galaxia(run, p, {}, True), 1)
+                self.assertEqual(run.gxs, [*stopped, ("start", "--no-open")])
 
     def test_a_full_restarts_steps(self):
         p = {"target": {"short": "x"}, "full": {"why": "s"}, "restarts": []}
