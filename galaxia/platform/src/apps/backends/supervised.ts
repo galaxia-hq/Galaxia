@@ -200,7 +200,7 @@ export class SupervisedProcess implements BackendProcess {
     this.letGo = true;
     this.wake();
     this.conn?.close();
-    if (this.attaching) await Promise.race([this.attaching, sleep(2000)]);
+    if (this.attaching) await within(this.attaching, 2000);
   }
 
   // -- attaching
@@ -282,23 +282,23 @@ export class SupervisedProcess implements BackendProcess {
         await this.sup.restart(this.process);
         return false;
       }
-      await Promise.race([
+      await within(
         conn.reattach(mine, check).then(
           (p) => (theirs = p),
           (e: GalaxiaError) => (error = e),
         ),
-        sleep(START_WAIT * 1000),
-      ]);
+        START_WAIT * 1000,
+      );
     } else {
       opened = this.installed(); // (what it reads as its gate opens: what it runs)
       conn.send(OPEN); // (the gate opened: its hello comes after)
-      await Promise.race([
+      await within(
         conn.exchange(mine, check).then(
           (p) => (theirs = p),
           (e: GalaxiaError) => (error = e),
         ),
-        sleep(START_WAIT * 1000),
-      ]);
+        START_WAIT * 1000,
+      );
     }
     if (theirs === null || this.stopping || this.letGo) {
       const err = error as GalaxiaError | null;
@@ -348,6 +348,17 @@ export class SupervisedProcess implements BackendProcess {
 }
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** `p` waited for, `ms` at most -- its timer cleared once `p` settles: one left running holds the platform's process
+ * (a hello's wait of START_WAIT, left: every test file that started a backend lingered 20 s after its last test). */
+async function within(p: Promise<unknown>, ms: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([p, new Promise<void>((resolve) => (timer = setTimeout(resolve, ms)))]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /** An app's backend's process: the supervisor's the platform runs under (`supervisor`), its log the supervisor's to
  * append to (the platform's own lines among it; rotated by none). `client`: its own supervisor token (an app asking

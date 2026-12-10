@@ -79,6 +79,25 @@ describe("an app's backend as a supervisor's process", () => {
     client.close();
   });
 
+  it(
+    "leaves no timer behind once said hello to and stopped: its wait for the hello cleared",
+    { timeout: 60_000 },
+    async () => {
+      const client = new Supervisor(at);
+      const timers = () => process.getActiveResourcesInfo().filter((r) => r === "Timeout").length;
+      const before = timers();
+      const p = backend(client);
+      await echo(p);
+      await p.stop();
+      await client.collect("app-fake").catch(() => null);
+      client.close();
+      // (its hello's wait was START_WAIT, 20 s, left running: every file that started a backend lingered as long)
+      const end = Date.now() + 5000;
+      while (timers() > before && Date.now() < end) await new Promise((ok) => setImmediate(ok));
+      assert.equal(timers(), before, `timers left: ${JSON.stringify(process.getActiveResourcesInfo())}`);
+    },
+  );
+
   it("is started again by the supervisor when it dies, and attached again", { timeout: 60_000 }, async () => {
     const client = new Supervisor(at);
     const p = backend(client);

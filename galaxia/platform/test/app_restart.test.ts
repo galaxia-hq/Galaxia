@@ -12,6 +12,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { Apps } from "../src/apps/apps.ts";
+import type { Backend } from "../src/apps/backends/backend.ts";
 import { INSTALLED } from "../src/apps/backends/supervised.ts";
 import { Finding } from "../src/installer/finding.ts";
 import { Installing } from "../src/installer/installing.ts";
@@ -35,7 +36,8 @@ const code = fs.readFileSync(new URL("./code.txt", import.meta.url), "utf8").tri
 const rl = readline.createInterface({ input: process.stdin });
 const send = (m) => process.stdout.write(JSON.stringify(m) + "\\n");
 const hello = { hello: { protocol: "1.10", app: "fake", library: "fake 1", reattach: true } };
-send(hello);
+const late = new URL("./late.txt", import.meta.url); // (its hello said that many ms late: a loaded machine's)
+setTimeout(() => send(hello), fs.existsSync(late) ? Number(fs.readFileSync(late, "utf8")) : 0);
 let hellos = 0;
 rl.on("line", (line) => {
   const m = JSON.parse(line);
@@ -340,4 +342,33 @@ describe("an installed app's backend", () => {
       await f.close();
     }
   });
+});
+
+describe("a platform ending", () => {
+  it(
+    "lets go of a backend still starting once it has started: the platform ended starts it no more",
+    EACH,
+    async () => {
+      const f = new Fixture();
+      let b: Backend | null = null;
+      try {
+        await f.install("late", "v1");
+        fs.writeFileSync(path.join(f.home, "apps", "late", "late.txt"), "1500");
+        const starting = f.start().backend("late");
+        await until(async () => (await f.running("late")) !== null, "its process started");
+        await f.end(); // (before its hello)
+        b = await starting; // (its hello said, to the platform ended)
+        await new Promise((ok) => setImmediate(ok));
+        // let go of, it runs on -- stopped now (as the next platform, or the user, may), the platform ended starts it no
+        // more: before, it stayed the app's backend for good, attached again and again (apps.test.ts's file never ended)
+        await sup.client.stop("app-late");
+        await sup.client.wait("app-late", 10);
+        await new Promise((ok) => setTimeout(ok, 2000)); // (its retries come every 0.2 s to 5 s)
+        assert.equal(await f.running("late"), null, "started again by the platform that ended");
+      } finally {
+        await b?.stop().catch(() => {});
+        await f.close();
+      }
+    },
+  );
 });

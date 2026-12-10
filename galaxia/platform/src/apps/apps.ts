@@ -327,7 +327,14 @@ export class Apps implements Host {
     this.over = true;
     this.live.over = true;
     this.notes.close();
-    // (each a supervisor's process, let go of, to be attached again by the next platform)
+    // (each a supervisor's process, let go of, to be attached again by the next platform -- one still starting let go
+    // of once it has started, not waited for: its hello may come up to START_WAIT later. Left out, it was the app's
+    // backend for good, retrying its supervisor forever once that was gone: apps.test.ts's file never ended, 2026-12)
+    for (const h of this.hostedApps.values())
+      void h.starting?.then(
+        (b) => b.detach(),
+        () => {},
+      );
     await Promise.all(
       [...this.hostedApps.values()].flatMap((h) => h.backends().map((b) => b.detach().catch(() => {}))),
     );
