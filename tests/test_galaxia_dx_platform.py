@@ -3,7 +3,7 @@ opening and closing told its backend, and the panel a request (X-Galaxia-Panel) 
 frames relayed to the panel (over HTTP, and over the panel's own connection); its settings kept, checked, listed on the Apps page, taken from config.toml the first
 time, and told its backend and its panels; data.home; events.subscribe by channel; Busy as the protocol says it; the
 panel library at /_galaxia/; a panel-answered tool called as an agent (Platform.panel_tool); and Notepad's own tests,
-importing it by its package's name."""
+importing it by its package's name; (1.18) agents.list's `own`; (1.19) agents.close, an app closing its own agents."""
 import json
 import os
 import subprocess
@@ -224,4 +224,39 @@ class OwnAgentsListedTest(HomeBase):
         ours = self.listed(theirs)
         self.assertEqual(sorted(ours.values()), [True, True])                    # its own two, none of the first's
         self.assertFalse(set(ours) & set(made))
+
+
+class OwnAgentsClosedTest(HomeBase):
+    """(1.19, DESIGN.md step 44.7) agents.close: an app closes an agent of its own -- one its agents.start started, as
+    a job's -- and no other: an agent of its group, one attached otherwise, another instance's own. Scribe asks for
+    message_agents."""
+
+    def setUp(self):
+        super().setUp()
+        self.d = Platform(apps=[SCRIBE]).within(self)
+
+    def status(self, p, channel):
+        """Its status as agents.list says it: the stub harness says nothing a state follows (agents.state: none)."""
+        got = p.call("agents.list", {})
+        self.assertNotIn("error", got, got)
+        return {r["channel"]: r["status"] for r in got["value"]}.get(channel)
+
+    def test_its_own_closed_and_no_other(self):
+        mine = self.d.open("scribe", "g", tempfile.mkdtemp(dir=self.tmp.name))
+        theirs = self.d.open("scribe", "g", tempfile.mkdtemp(dir=self.tmp.name))
+        with Panel(self.d, "scribe", theirs) as p:
+            their_own = p.call("agents.start", {"text": "Sort the other desk."})["value"]
+        other = self.d.post("/api/sessions", {"gatherer": "g", "cwd": mine.folder, "harness": "claude"})["session_id"]
+        with Panel(self.d, "scribe", mine) as p:
+            started = p.call("agents.start", {"text": "Sort these three threads."})
+            self.assertNotIn("error", started, started)
+            job = started["value"]
+            self.assertEqual({r["channel"]: r["own"] for r in p.call("agents.list", {})["value"]}.get(job), True)
+            for not_its_own in (other, their_own):
+                refused = p.call("agents.close", {"channel": not_its_own})
+                self.assertEqual(refused.get("error"), "refused", refused)
+            self.assertEqual(p.call("agents.close", {"channel": job}), {"value": None})
+            self.assertTrue(until(lambda: self.status(p, job) == "closed", 20), self.status(p, job))
+        with Panel(self.d, "scribe", theirs) as p:
+            self.assertNotEqual(self.status(p, their_own), "closed")            # another instance's: left as it was
 

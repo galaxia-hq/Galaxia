@@ -159,6 +159,13 @@ error too, as kind "error", its stack in the app's log.
 **Telling agents.** `here.agents.tell(text, { channel, source, author, timestamp, id })`, as the Python guide says:
 capability `context`.
 
+**Jobs.** (1.19) `await here.agents.job(text, { name, model, kind, fields, timeout })` runs work the app does on its own
+on a new agent of the instance's own, as the Python guide says: started, waited for until its turn is over, closed ->
+`{ channel, ended, status }`, `ended` "done", "timeout" (`timeout` in seconds), "failed" or "gone".
+`here.agents.close(channel)` closes one of the instance's own agents; any other is refused. Capability
+`message_agents`. The fake says a started agent is "starting" until the test ends its turn (`fake.setState(channel,
+{ status: "idle", turn_over: true })`) and lists what was closed in `fake.agentsClosed`.
+
 ## The panel's requests
 
 Routes, one function a method and path, JSON in and out:

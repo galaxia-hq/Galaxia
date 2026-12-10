@@ -419,6 +419,14 @@ export class Pane {
     });
   }
 
+  /** Any agent closed, as the list's × closes it (the system tier's agents.close, Chat's: answered through agents/'
+   * calls.ts, which closes an app's own for any other app): AgentAPI's `stop` -- its process ended, a turn it is in
+   * cut off; its commands stopped by relationships/callbacks.ts's agent_closed. */
+  async close(_c: CallContext, a: Row): Promise<null> {
+    await this.agents.call("stop", { agent: channelOf(a) });
+    return null;
+  }
+
   /** Each call's answer (module doc), for the gate. */
   answers(): Record<string, Answer> {
     const ag = this.agents;
@@ -452,11 +460,6 @@ export class Pane {
         return ag.call("read", { read_id: read, group: await g(c, a) });
       },
       "agents.rename": (c, a) => this.rename(c, a),
-      "agents.close": async (_c, a) => {
-        const channel = channelOf(a);
-        await ag.call("stop", { agent: channel }); // (its commands stopped: relationships/callbacks.ts's agent_closed)
-        return null;
-      },
       "agents.reopen": (c, a) => this.reopen(c, a),
       "agents.discard": async (_c, a) => {
         await ag.call("discard", { agent: channelOf(a) });

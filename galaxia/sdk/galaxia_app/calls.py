@@ -211,6 +211,12 @@ class HereAgents(parts.HereAgentsOwn):
             "fields": fields,
         })
 
+    def close(self, channel: str) -> None:
+        """one of the instance's own agents (agents.list's `own`: one of its [[agents]], or one agents.start started
+        attached) closed, as the list's × closes one: its process ended, a turn it is in cut off, its conversation
+        kept -- one never messaged forgotten; any other agent refused. 1.19 (capability `message_agents`)"""
+        return self._call("agents.close", {"channel": channel})
+
 
 class HereBadges(parts.Part):
     _part = "badges"

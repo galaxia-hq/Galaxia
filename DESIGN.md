@@ -16394,6 +16394,38 @@ and the page's layout (the "+" and the drags gone, an app with its agents drawn 
   is true where the platform says `own` (1.18 or newer), keeping the name and lone-agent rule for an older Galaxia --
   their manifests stay at galaxia = "1.17".
 
+##### As built (44.7): an app closes its own agents, and runs jobs on them (apps protocol 1.19)
+
+**Why** (the user's, 2026-12-10): apps that run work on a schedule -- Mail's triage, Paper news's daily picks -- sent
+it to their one agent, the one the user talks to, so it waited behind the user's conversation and filled that agent's
+context. "Can the app start a new agent to do the job and then close it? ... For now just treat the job as a new agent
+that gets started and closed (so it's just a shorthand for start, wait, close)." Nothing else about such an agent
+differs: it is an agent of the instance's own, in its group, sharing context as any other does.
+
+- **agents.close** (public, `message_agents`): one of the instance's own agents (own_agents.ts: its [[agents]], or one
+  agents.start started attached) closed as the list's × closes one -- forgotten if never messaged (AgentAPI's
+  `discard`), else stopped (`stop`: its process ended, a turn it is in cut off, its conversation kept). Any other agent
+  refused, 403: one attached otherwise, an agent of the group, another instance's own (own_agents.ts's Messenger
+  `closeOf`, which `closeOwn` -- an instance closing -- shares). The check (both capabilities.py and capabilities.ts,
+  pinned by vectors/capabilities.json): of an agent attached, and `message_agents`. Chat's agents.close (the system
+  tier's: any agent) is the same call by name; calls.ts answers both, Chat's through pane.ts's `close`.
+- **agents.job** (each library's own, no call of the protocol: galaxia_app's parts.py, @galaxia/app's parts.ts): start
+  (agents.start, attached: its own), wait, close (agents.close) -> {channel, ended, status}. It waits while the agent
+  starts, works, runs background tasks, asks the user, or has its model calls tried again; "done" once idle or cut off;
+  "timeout" past the `timeout` it was given (closed all the same); "failed" when it could not start, its process went,
+  or it was never heard from in JOB_SETTLE (60 s); "gone" when the user closed it meanwhile (not closed again).
+  agents.state answers NotFound for an agent its harness has said nothing of yet (the state follower tracks an agent
+  from its first record): a job takes that as not started yet, never as gone -- found on a real platform, where the
+  stub harness says nothing a state follows. Idle before it was ever seen at work is no end either, until JOB_SETTLE
+  (its message not there yet). Anything raised while it waits closes it first.
+- **The fakes** say a started agent is "starting" until the test ends its turn (set_state / setState), close only the
+  instance's own, and list what they closed (`agents_closed`, `agentsClosed`).
+- **What it leaves:** each job's agent stays, closed, as the app's own: agents.list keeps listing it, `own` true. An
+  app that takes "its agent" as the first row agents.list says is its own (Mail's `_own()`) must find it before it runs
+  a job, and keep its channel -- as Mail and Paper news keep it already -- since a job's agent is its own too. Moving
+  Mail's triage and Paper news's picks onto jobs is the apps' own change, after this lands; their manifests then say
+  galaxia = "1.19".
+
 #### Step 45: Galaxia instances on other machines, the plan
 
 **Why** (the user's, 2026-12-10: "build the deferred steps, i.e. instances on other machines, such as your VM"; the

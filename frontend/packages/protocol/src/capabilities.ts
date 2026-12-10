@@ -193,6 +193,8 @@ export function check(
     throw failure("refused", `${channel}: not an agent attached to this ${labelOf(m)}, and ${asks(m, "actors")}`);
   if (call === "agents.transcript" && !mine)
     throw failure("refused", `${channel}: not an agent attached to this ${labelOf(m)}: only theirs is read`);
+  if (call === "agents.close" && !mine)
+    throw failure("refused", `${channel}: not an agent attached to this ${labelOf(m)}: only its own are closed`);
   if (call === "events.read" || call === "events.subscribe") {
     const refused = ((args.types as unknown[]) || []).map(String).filter((t) => !mayRead(m, t));
     if (refused.length)

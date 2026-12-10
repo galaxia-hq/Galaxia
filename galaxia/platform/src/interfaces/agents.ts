@@ -29,6 +29,9 @@ export interface AppsForAgents {
     /** the message to any agent of group `group`, in its harness's own screen, from `sender` (an app): one not
      * started here taken in first */
     send(group: string, channel: string, text: string, sender: string | null, said?: object | null): Promise<void>;
+    /** (1.19) agents.close of an app (`label`): one of `instance`'s own agents closed, any other refused (403) --
+     * the gate has checked its `message_agents` and that the instance is its (none here: no app's agents kept) */
+    closeOf?(instance: Instance, channel: unknown, label: string): Promise<void>;
   };
 }
 

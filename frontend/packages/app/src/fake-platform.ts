@@ -20,6 +20,7 @@ import type { Readable, Writable } from "node:stream";
 import { instanceOf, type FileAt, type Instance } from "./answers.ts";
 import { PROTOCOL } from "./calls.gen.ts";
 import { firstParty, settingValue, type Manifest } from "./manifest.ts";
+import { closed, started, stateOf } from "./fake-agents.ts";
 import { Changes, FakePane } from "./fake-pane.ts";
 import { FakeLink } from "./fake-link.ts";
 import { FakeShell } from "./fake-shell.ts";
@@ -88,6 +89,8 @@ export class FakePlatform {
   readonly answered: [string, string, Args][] = [];
   readonly interrupted: string[] = [];
   readonly started: Args[] = [];
+  /** (1.19) agents.close's: the channels it closed. */
+  readonly agentsClosed: string[] = [];
   /** The instances the app closed itself (instances.close). */
   readonly closed: string[] = [];
   /** (1.4) badges.set's, as they are now: "<instance id> <badge> <channel>" -> {value, tip} (taken off: gone); and
@@ -223,15 +226,7 @@ export class FakePlatform {
   }
 
   state(channel: string): Args {
-    return {
-      status: "idle",
-      turn_over: true,
-      asking: null,
-      failing: null,
-      stopped: null,
-      name: channel,
-      ...(this.states[channel] || {}),
-    };
+    return stateOf(this, channel);
   }
 
   _agents_attached(inst: Instance) {
@@ -304,12 +299,11 @@ export class FakePlatform {
     const after = Number(args.after) || 0;
     return { items: (this.transcripts[String(args.channel)] || []).filter((i) => Number(i.row_id || 0) > after) };
   }
-  async _agents_start(inst: Instance, args: Args) {
-    const channel = `agent-${this.started.length + 1}`;
-    const rest = without(args, "instance");
-    this.started.push({ channel, ...rest });
-    if (args.attach !== false) await this.attach(inst, channel, true); // (1.18) the instance's own
-    return channel;
+  _agents_start(inst: Instance, args: Args) {
+    return started(this, inst, args); // (fake-agents.ts: (1.18) the instance's own; (1.19) at work till its turn ends)
+  }
+  _agents_close(inst: Instance, args: Args, inc: Incoming) {
+    return closed(this, inst, args, inc); // (1.19) one of its own alone
   }
 
   rowsOf(inst: Instance, types: string[], after: number, channel: unknown, limit: number): Row[] {

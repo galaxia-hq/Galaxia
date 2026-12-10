@@ -381,6 +381,10 @@ no schema says:
   (1.18) agents.list says which are the instance's own: each row's `own` is true for an agent its app made for it (one
   of its `[[agents]]`, or one `agents.start` started attached) and false for any other it lists -- an app finds its own
   by `own`, never by a name the user may change. A Galaxia before 1.18 says no `own`.
+  (1.19) `agents.close` closes one of the instance's own agents, as the list's × closes one -- its process ended, a
+  turn it is in cut off, its conversation kept (one never messaged forgotten) -- and refuses any other: an app closes
+  what it made, nothing the user or another app did. With it an app runs a job on an agent of its own: start it, wait
+  for its turn to end, close it (the libraries' `agents.job`).
 - (1.4) Contributions: commands, badges and status items each named once; a `[[menus]]` entry's `command`, and a status
   item's, one of its `[[commands]]`, a command offered at one point once; a `when` that is one ("Contributions" below),
   testing only facts its point has; `[[commands]]` need a `[backend]` (the handler runs there).
@@ -512,6 +516,8 @@ it is first party, the side the call came from, and the agents attached to the i
    - `agents.start`: `message_agents`; with `attach = false`, `message_actors`.
    - `agents.list`, `agents.states` with `all`: `actors`. `agents.state` of an agent not attached: `actors`.
    - `agents.transcript`: of an agent attached, and `transcript`.
+   - (1.19) `agents.close`: of an agent attached, and `message_agents`; the platform then closes only the instance's
+     own (agents.list's `own`), refusing any other.
    - `events.read`, `events.subscribe`: each type its own (`<app>.*`), a context type, one of the host's records of it
      (`app_opened`, `app_call`, ...), or one `reads` names.
    - `events.insert`: each event an object whose type is one of its declared `[[events]]` or a context type -- or, an

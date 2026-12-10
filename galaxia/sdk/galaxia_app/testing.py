@@ -26,7 +26,8 @@ What it records, as the app made each call:
                 once in a channel, as ag stores it)
     told        [(instance id, message)]: panels.tell
     notices     [{id, instance, title, text, key, show, where}]: notices.send; `cleared`: notices.clear's
-    sent        [(channel, text)]: agents.send; `answered`, `interrupted`, `started` the same for theirs
+    sent        [(channel, text)]: agents.send; `answered`, `interrupted`, `started` the same for theirs;
+                `agents_closed` (1.19), the channels agents.close closed
     closed      [instance id]: the instances the app ended itself (instances.close), or closed (apps.close)
     badges      {(instance id, badge, channel): {value, tip}}: badges.set's, as they are now (1.4; taken off: gone)
     guarded     {path: why}: (1.6) what edits.check answers of an agent's edit of a file -- set by the test
@@ -47,7 +48,8 @@ or fn(args) -> it -- else {} (or None, a call that answers nothing).
 What it answers is set on it: `states` (agents.state, by channel; `set_state` tells agents.states), `transcripts`
 (agents.transcript: by channel, a list of {row_id, type, parts}), `actors` (agents.list(all=True): each `own` false
 unless it says so), `own` (1.18: by instance id, its own agents -- agents.list's `own` -- each agents.start started
-attached, and each attached with own=True), `harnesses`
+attached, and each attached with own=True; agents.close (1.19) closes one of them alone, as the platform does),
+`harnesses`
 (agents.harnesses: Claude Code's alone, unless set), `panels` (panels.count, by instance id: panel_open and
 panel_close count them too), `data` (data.folder; a temporary folder by default), `home` (data.home; a temporary
 folder by default) -- both given to FakeGalaxia too, for a `setup` that asks them at once -- `settings` (settings.get:
@@ -117,6 +119,7 @@ class FakePlatform:
         self.answered: List[Tuple[str, str, dict]] = []
         self.interrupted: List[str] = []
         self.started: List[dict] = []
+        self.agents_closed: List[str] = []           # (1.19) agents.close's
         self.closed: List[str] = []
         self.badges: Dict[Tuple[str, str, str], dict] = {}
         self.status: Dict[str, dict] = {}
@@ -286,11 +289,33 @@ class FakePlatform:
 
     def _agents_start(self, inst, args, _):
         channel = f"agent-{len(self.started) + 1}"
-        with self.lock:
+        with self.changed:
             self.started.append({"channel": channel, **{k: v for k, v in args.items() if k != "instance"}})
+            # (1.19) at work as the platform says one is till its first message has reached it -- the test ends its
+            # turn (set_state(channel, status="idle", turn_over=True)) -- unless the test said its state already
+            self.states.setdefault(channel, {"status": "starting", "turn_over": False})
+            self.changed.notify_all()
         if args.get("attach", True) is not False:
             self.attach(inst, channel, own=True)            # (1.18) the instance's own
         return channel
+
+    def _agents_close(self, inst, args, _):
+        """(1.19) One of the instance's own agents closed, as the platform closes it -- any other refused; Chat's
+        (the system tier's: any agent) answered as the pane's calls are."""
+        channel = str(args["channel"])
+        if self.manifest is not None and self.manifest.capabilities.chat and capabilities.first_party(self.manifest):
+            return self._pane("agents.close", args)
+        with self.changed:
+            if channel not in self.own.get(inst.id, ()):
+                message = f"{channel}: not one of this {self.manifest.label if self.manifest else self.name}'s own " \
+                          f"agents -- an app closes only its own"
+                self.refused.append(("agents.close", message))
+                raise Refused(message)
+            self.agents_closed.append(channel)
+            self.states[channel] = {**self.states.get(channel, {}), "status": "closed", "turn_over": True,
+                                    "stopped": "closed"}
+            self.changed.notify_all()
+        return None
 
     def _events_read(self, inst, args, _):
         return self._rows(inst, [str(t) for t in args["types"]], int(args.get("after") or 0), args.get("channel"),

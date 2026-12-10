@@ -86,7 +86,7 @@ describe("an agent closed", () => {
     const pane = new Pane(p);
     const calls = new Calls(p, pane).answers();
     assert.equal(await calls["agents.interrupt"](ctx(), { channel: "a" }), null);
-    assert.equal(await pane.answers()["agents.close"](ctx(), { channel: "a" }), null);
+    assert.equal(await calls["agents.close"](ctx(), { channel: "a" }), null); // (Chat's: the pane's, any agent)
     assert.deepEqual(stops, [{ agent: "a" }], "the x: AgentAPI's stop, once; Esc none");
     assert.deepEqual(asked, [], "its commands are the call back's to stop, not the x's");
   });

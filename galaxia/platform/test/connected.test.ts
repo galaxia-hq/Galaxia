@@ -267,7 +267,7 @@ describe("a connected app's connection", () => {
     const side = c.socket(t);
     side.receive(hello());
     const ours = (await t.next((m) => "hello" in m)).hello as Record<string, unknown>;
-    assert.equal(ours.protocol, "1.18");
+    assert.equal(ours.protocol, "1.19");
     assert.deepEqual(ours.calls, ["agents.send", "data.folder"]);
     assert.equal(ours.refused, undefined);
     assert.equal(finds, 1);

@@ -9,8 +9,8 @@ import type { GalaxiaStream } from "@galaxia/protocol";
 
 export type JSONObject = Record<string, unknown>;
 
-/** Protocol 1.18: within a major version only additions. */
-export const PROTOCOL = "1.18";
+/** Protocol 1.19: within a major version only additions. */
+export const PROTOCOL = "1.19";
 /** The media type of a stream of frames (a request answered with Response.stream). */
 export const FRAMES = "application/vnd.galaxia.frames";
 /** The calls of the unbound object: the app's own, not one instance's. */
@@ -62,6 +62,8 @@ export interface HereAgents {
       fields?: JSONObject;
     },
   ): Promise<string>;
+  /** one of the instance's own agents (agents.list's `own`: one of its [[agents]], or one agents.start started attached) closed, as the list's × closes one: its process ended, a turn it is in cut off, its conversation kept -- one never messaged forgotten; any other agent refused. 1.19 (capability `message_agents`) */
+  close(channel: string): Promise<void>;
 }
 
 /** The calls bound to one instance (`galaxia.at(instance)`): `badges.*`. */

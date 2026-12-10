@@ -20,7 +20,8 @@
 //                       agent's terminal as Chat sends a message, the terminal opened and the agent started if they are
 //                       not), an agent of its own started with a message (`start`), and (1.6) a message that starts an
 //                       agent's next turn only where its turn is over (`wake`: an executor's note of a command's end;
-//                       `tryWake`, which says too whether the note is to be followed: note_follow.ts)
+//                       `tryWake`, which says too whether the note is to be followed: note_follow.ts); (1.19) an agent
+//                       of its own closed (`close`), and an instance's every one as it closes (`closeOwn`)
 //   withExecutor        (step 25) an agent started here given its own executor, in its task with the app, where its
 //                       harness has a machine part -- before its first message, so it is launched with it
 //   adoptAll            each session an app started attached to that app's instance -- made, if it is not yet, on the
@@ -350,12 +351,30 @@ export class Messenger {
    * that will not close is left as it is. */
   async closeOwn(instance: Instance): Promise<string[]> {
     const agents = this.own.ofInstance(instance.id);
-    for (const agent of agents)
-      await this.agents
-        .call("discard", { agent })
-        .catch(() => this.agents.call("stop", { agent }))
-        .catch(() => undefined);
+    for (const agent of agents) await this.close(agent).catch(() => undefined);
     return agents;
+  }
+
+  /** (1.19) One agent closed as an app closes its own (agents.close, `closeOwn`): never messaged, forgotten (AgentAPI's
+   * `discard`: it has no conversation to keep); any other closed (`stop`, as the list's × closes one: its process
+   * ended, a turn it is in cut off, its conversation kept). Rejects with `stop`'s refusal. */
+  async close(agent: string): Promise<void> {
+    await this.agents.call("discard", { agent }).catch(() => this.agents.call("stop", { agent }));
+  }
+
+  /** (1.19) agents.close of an app (`label`, its words): `channel` closed if it is one of `instance`'s own -- its
+   * [[agents]], or one its agents.start started attached -- any other refused, 403; one that will not close said. */
+  async closeOf(instance: Instance, channel: unknown, label: string): Promise<void> {
+    if (typeof channel !== "string" || !this.own.ofInstance(instance.id).includes(channel))
+      throw new AppError(
+        `${String(channel)}: not one of this ${label}'s own agents -- an app closes only its own`,
+        403,
+      );
+    try {
+      await this.close(channel);
+    } catch (err) {
+      throw new AppError(`${channel}: ${(err as Error)?.message ?? String(err)}`);
+    }
   }
 }
 

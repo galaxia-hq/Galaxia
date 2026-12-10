@@ -101,11 +101,14 @@ class DefinitionTest(unittest.TestCase):
     def test_the_pane_s_calls_are_the_system_tier_s_both_sides_behind_chat(self):
         self.assertLessEqual({"agents.view", "agents.terminal", "agents.type", "agents.resize", "agents.upload",
                               "agents.image", "agents.history",
-                              "agents.context", "agents.detail", "agents.rename", "agents.close", "agents.reopen",
+                              "agents.context", "agents.detail", "agents.rename", "agents.reopen",
                               "agents.discard", "agents.group_events", "agents.tasks", "agents.find",
                               "agents.picked_events", "agents.stored_events", "agents.event_parts",
                               "history.build", "history.complete", "history.job", "history.stop",
                               "history.save"}, {c.name for c in OWN})
+        # (1.19) agents.close is a public call too -- an app closes its own agents -- Chat's any agent, as agents.send
+        self.assertIn("agents.close", definition.CALLS)
+        self.assertEqual(definition.SYSTEM["agents.close"].capability, "chat")
         for c in PANE:
             with self.subTest(c.name):
                 self.assertEqual((c.where, c.capability), (definition.BOTH, "chat"))

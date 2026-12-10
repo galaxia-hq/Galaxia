@@ -261,6 +261,32 @@ none made: start one then (`agents.start`, as before). `agents.send` to any othe
 allowed with `message_agents` too, and `agents.attach` of one is answered without recording anything -- so an app
 written before step 44, which attaches an agent before it messages it, still works; drop the attach in a new one.
 
+**Jobs.** (1.19) Work the app does on its own -- sorting new mail, picking the day's papers -- need not go through the
+agent the user talks to: run each on a new agent of the instance's own, which closes once its turn is over.
+`here.agents.job(text, name=, model=, kind=, fields=, timeout=)` starts one with `text` (`agents.start`), waits until
+its turn is over -- through its background tasks, a question to the user, model calls tried again -- then closes it
+(`agents.close`), and says how it ended: `{"channel", "ended", "status"}`, `ended` one of "done", "timeout" (still at
+work after `timeout` seconds: closed all the same), "failed" (it could not start, or was never heard from in a minute:
+closed) and "gone" (the user closed it meanwhile). It blocks until then: call it from a thread of the app's own -- a
+schedule's handler starting one, say -- never from a handler the platform waits on. What the job did comes back as the
+app's tools it called (`mail_triage`, `paper_news_relevant`); its conversation stays in the list, closed. Each job is a
+fresh agent, so put in its message all it needs -- the items, and what the app keeps of the user's preferences.
+Capability `message_agents`.
+
+```python
+@galaxia.schedules.on("sort")
+def sort(due):
+    for instance in galaxia.instances.list():            # each instance open now
+        here = galaxia.at(instance)
+        threading.Thread(target=here.agents.job, args=(sort_message(here),), daemon=True,
+                         kwargs={"name": "Sorting", "kind": "triage", "timeout": 600}).start()
+```
+
+`here.agents.close(channel)` closes one of the instance's own agents (one `agents.start` started, or of its
+`[[agents]]`) as the list's × closes one; any other is refused. In tests the fake says a started agent is "starting"
+until the test ends its turn -- `fake.platform.set_state(channel, status="idle", turn_over=True)` -- and lists what
+`agents.close` closed in `fake.platform.agents_closed`.
+
 **Telling agents.** `here.agents.tell(text)` puts `text` in the context of every agent attached to the instance (its
 own: step 44), or
 (`channel=`) of one, as a `context_stream` message from the stream `source` (the app's label by default), at

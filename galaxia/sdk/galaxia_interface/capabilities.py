@@ -16,6 +16,8 @@ the panel's alone, a backend's the backend's: Refused):
     agents.list, agents.states         all=True (the group's every actor): actors
     agents.state                       of an agent not attached: actors
     agents.transcript                  transcript, of an agent attached to it
+    agents.close (1.19)                message_agents, of an agent attached to it (the platform closes only the
+                                       instance's own: agents.list's `own`)
     events.read, events.subscribe      types it may read (Manifest.may_read): its own, the context types, the host's
                                        records of it; any other (another app's, the agents' own) named in `reads`
     events.insert                      types it may insert (Manifest.may_insert): its own, and the context types --
@@ -221,6 +223,8 @@ def check(manifest: Any, call: str, args: Dict[str, Any], attached: Collection[s
         raise Refused(f"{channel}: not an agent attached to this {manifest.label}, and {_asks(manifest, 'actors')}")
     if call == "agents.transcript" and not mine:
         raise Refused(f"{channel}: not an agent attached to this {manifest.label}: only theirs is read")
+    if call == "agents.close" and not mine:
+        raise Refused(f"{channel}: not an agent attached to this {manifest.label}: only its own are closed")
     if call in ("events.read", "events.subscribe"):
         types = [str(t) for t in args.get("types") or []]
         refused = [t for t in types if not manifest.may_read(t)]

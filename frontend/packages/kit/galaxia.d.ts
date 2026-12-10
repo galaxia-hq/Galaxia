@@ -8,8 +8,8 @@
 // arguments, in order; its optional ones an object after them, by name. A call answered by a stream returns a
 // GalaxiaStream: `for await` its items, or `.on(fn)` (a function as its last argument is the same), and `.close()`.
 
-/** Protocol 1.18: within a major version only additions. */
-export type GalaxiaProtocol = "1.18";
+/** Protocol 1.19: within a major version only additions. */
+export type GalaxiaProtocol = "1.19";
 export type JSONObject = Record<string, unknown>;
 
 /** A call's answer that comes as a stream of items, until either side ends it. */
@@ -172,6 +172,8 @@ export interface Galaxia {
         fields?: JSONObject;
       },
     ): Promise<string>;
+    /** one of the instance's own agents (agents.list's `own`: one of its [[agents]], or one agents.start started attached) closed, as the list's × closes one: its process ended, a turn it is in cut off, its conversation kept -- one never messaged forgotten; any other agent refused. 1.19 (capability `message_agents`) */
+    close(channel: string): Promise<void>;
     /** `text` in the context of the agent `channel`, or of each attached one: a context_stream from `source` (the app's label), at `timestamp` (now), its `id` one told again is stored once by. 1.2 */
     tell(
       text: string,

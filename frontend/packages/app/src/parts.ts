@@ -1,13 +1,84 @@
-// What the object's handlers are built of, as galaxia_app's parts.py has it: a panel's routes, and the followers of
-// events (`events.on`) -- each instance's keeping its place, subscribed again after its stream ends.
+// What the object's handlers are built of, as galaxia_app's parts.py has it: a panel's routes, the followers of
+// events (`events.on`) -- each instance's keeping its place, subscribed again after its stream ends -- and (1.19) a job
+// on an agent of the instance's own (`agents.job`).
 import type { GalaxiaStream } from "@galaxia/protocol";
 import type { Instance } from "./answers.ts";
-import type { GalaxiaEvent, Here } from "./types.ts";
+import { NotFound } from "./errors.ts";
+import type { GalaxiaEvent, Here, JobEnded, JobOptions } from "./types.ts";
 
 /** How long a follower waits before it subscribes again, its stream over (ms): the first, the most. */
 export const RESUBSCRIBE = [500, 15000] as const;
 /** How long a follower of an instance just opened keeps trying while the platform does not know it yet (ms). */
 export const NOT_YET = 20000;
+
+/** (1.19) `agents.job`, as galaxia_app's parts.py's: how often it looks at its agent's state (ms); how long it gives a
+ * new agent to be seen at work (ms) -- agents.state knows an agent only once its harness has said something (NotFound
+ * before), and says one at work once its first message has reached it: idle before that is no end yet, and an agent
+ * never heard from in that time did not start; the states (agents.state's `status`) in which a job goes on, and those
+ * that end it. */
+export const JOB_EVERY = 1000;
+export const JOB_SETTLE = 60000;
+export const JOB_AT_WORK: readonly string[] = ["starting", "running", "background", "asking", "error"];
+export const JOB_DONE: readonly string[] = ["idle", "stopped"];
+
+/** What `job` asks of the instance's agents part: its generated calls. */
+export interface JobAgents {
+  start(text: string, options?: Record<string, unknown>): Promise<string>;
+  state(channel: string): Promise<unknown>;
+  close(channel: string): Promise<void>;
+}
+
+/** (1.19) A job on a new agent of the instance's own: started with `text` (agents.start, attached), waited for until
+ * its turn is over, then closed (agents.close) -> {channel, ended, status} -- `ended` "done" (its turn over, or cut
+ * off), "timeout" (at work after `options.timeout` seconds: closed all the same), "failed" (it could not start, or its
+ * process went, or it was never heard from in JOB_SETTLE: closed), "gone" (closed meanwhile: not closed again). It waits through a turn's background tasks, a
+ * question to the user, model calls tried again; anything thrown while it waits closes it first. `sleep`: a test's. */
+export async function job(
+  agents: JobAgents,
+  text: string,
+  options: JobOptions = {},
+  sleep: (ms: number) => Promise<void> = (ms) => new Promise((ok) => setTimeout(ok, ms)),
+): Promise<JobEnded> {
+  const { timeout, ...start } = options;
+  const channel = await agents.start(text, start);
+  const began = Date.now();
+  let seenAtWork = false;
+  let ended: JobEnded["ended"] = "timeout";
+  let status: string;
+  try {
+    for (;;) {
+      try {
+        status = String(((await agents.state(channel)) as { status?: unknown } | null)?.status ?? "");
+      } catch (e) {
+        if (!(e instanceof NotFound)) throw e;
+        status = ""; // its harness has said nothing yet
+      }
+      const waited = Date.now() - began;
+      const settled = waited >= JOB_SETTLE;
+      if (status === "closed") {
+        ended = "gone";
+        break;
+      }
+      if (status === "failed" || (!status && settled)) {
+        ended = "failed";
+        break;
+      }
+      if (JOB_AT_WORK.includes(status)) seenAtWork = true;
+      else if (JOB_DONE.includes(status) && (seenAtWork || settled)) {
+        ended = "done";
+        break;
+      }
+      if (timeout !== undefined && timeout !== null && waited >= timeout * 1000) break;
+      await sleep(JOB_EVERY);
+    }
+  } finally {
+    if (ended !== "gone")
+      await agents.close(channel).catch((e: unknown) => {
+        if (!(e instanceof NotFound)) throw e;
+      });
+  }
+  return { channel, ended, status };
+}
 
 const SEGMENT = /<([A-Za-z_][A-Za-z0-9_]*)(\.\.\.)?>/g;
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

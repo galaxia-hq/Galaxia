@@ -86,4 +86,15 @@ describe("own_agents.ts: an app's [[agents]] (1.17)", () => {
     assert.deepEqual(asks, ["discard a1", "discard a2", "stop a2", "discard a3", "stop a3", "discard a4", "stop a4"]);
     assert.deepEqual(await messenger.closeOwn(inst("d9", "desk")), []);
   });
+
+  it("(1.19) closes one agent as an app closes its own: forgotten if never messaged, else stopped; stop's refusal said", async () => {
+    const { messenger, asked } = made();
+    await messenger.declared(inst("d1", "desk"), desk); // (a1 never messaged, a2 messaged)
+    await messenger.declared(inst("d2", "desk"), desk); // (a3: will not stop)
+    await messenger.close("a1");
+    await messenger.close("a2");
+    await assert.rejects(messenger.close("a3"), /not running here/);
+    const asks = asked.filter(([op]) => op === "discard" || op === "stop").map(([op, a]) => `${op} ${a.agent}`);
+    assert.deepEqual(asks, ["discard a1", "discard a2", "stop a2", "discard a3", "stop a3"]);
+  });
 });

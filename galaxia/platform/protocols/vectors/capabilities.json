@@ -302,6 +302,66 @@
       "result": "allowed"
     },
     {
+      "about": "(1.19) agents.close of an attached agent with message_agents",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"message_agents": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": ["c1"],
+      "call": "agents.close",
+      "args": {"channel": "c1"},
+      "result": "allowed"
+    },
+    {
+      "about": "(1.19) agents.close of an attached agent with message_actors alone: it needs message_agents",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"message_actors": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": ["c1"],
+      "call": "agents.close",
+      "args": {"channel": "c1"},
+      "result": "refused"
+    },
+    {
+      "about": "(1.19) agents.close of an attached agent with neither",
+      "manifest": {"name": "probe", "label": "Probe"},
+      "first_party": false,
+      "side": "backend",
+      "attached": ["c1"],
+      "call": "agents.close",
+      "args": {"channel": "c1"},
+      "result": "refused"
+    },
+    {
+      "about": "(1.19) agents.close of an agent not attached, even with message_agents and message_actors",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"message_agents": true, "message_actors": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": ["c1"],
+      "call": "agents.close",
+      "args": {"channel": "c9"},
+      "result": "refused"
+    },
+    {
+      "about": "agents.close by a first party app asking chat: the system tier's, of any agent of the home",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"chat": true}},
+      "first_party": true,
+      "side": "backend",
+      "attached": [],
+      "call": "agents.close",
+      "args": {"channel": "c9"},
+      "result": "allowed"
+    },
+    {
+      "about": "(1.19) agents.close by an app not first party asking chat and message_agents: the public one's rules",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"chat": true, "message_agents": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": ["c1"],
+      "call": "agents.close",
+      "args": {"channel": "c9"},
+      "result": "refused"
+    },
+    {
       "about": "agents.send to the group's coordinator (\"gatherer\") is to an agent not attached",
       "manifest": {"name": "probe", "label": "Probe", "capabilities": {"message_agents": true}},
       "first_party": false,

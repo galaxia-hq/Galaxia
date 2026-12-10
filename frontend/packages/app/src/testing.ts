@@ -10,6 +10,7 @@
 //   await fake.text(inst, "add", { text: "milk" }, "c1");         // its tool, as agent c1 calls it: the result's text
 //   (await fake.request(inst, "GET", "count")).json();           // its panel's request: a Response
 //   fake.rows, fake.told, fake.notices, fake.sent, fake.calls     // what it did
+//   fake.setState("agent-1", { status: "idle", turn_over: true }) // an agent's state: (1.19) a job's turn ended
 //   await fake.close();
 //
 // What it drives: open, close (an instance; none: the whole fake, the app's run() resolving), sleep, folded, attach,
@@ -121,6 +122,10 @@ export class FakeGalaxia {
   }
   get started() {
     return this.platform.started;
+  }
+  /** (1.19) agents.close's: the channels it closed. */
+  get agentsClosed() {
+    return this.platform.agentsClosed;
   }
   get closed() {
     return this.platform.closed;

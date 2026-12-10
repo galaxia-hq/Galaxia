@@ -3,11 +3,12 @@
   [
    "notepad's hello",
    {
-    "protocol": "1.18",
+    "protocol": "1.19",
     "calls": [
      "agents.answer",
      "agents.attach",
      "agents.attached",
+     "agents.close",
      "agents.detach",
      "agents.harnesses",
      "agents.interrupt",
@@ -59,11 +60,12 @@
   [
    "shelf's hello",
    {
-    "protocol": "1.18",
+    "protocol": "1.19",
     "calls": [
      "agents.answer",
      "agents.attach",
      "agents.attached",
+     "agents.close",
      "agents.detach",
      "agents.harnesses",
      "agents.interrupt",
@@ -816,6 +818,10 @@
      "agents.attach: channel is required"
     ],
     "agents.attached": "answers",
+    "agents.close": [
+     "invalid",
+     "agents.close: channel is required"
+    ],
     "agents.detach": [
      "invalid",
      "agents.detach: channel is required"

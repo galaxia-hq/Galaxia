@@ -20,6 +20,8 @@
 //     agents.start               apps/' startAgent (attached); attach=false, an actor of the group started and sent its
 //                                first message, as the page's message_actors does -- its own executor opened first
 //                                where its harness has a machine part (step 25)
+//     agents.close               (1.19) apps/' Messenger's closeOf: one of the instance's own agents closed (an app's
+//                                job, its turn over); of an app asking `chat`, any agent (pane.ts's `close`: the list's ×)
 import fs from "node:fs";
 import { AppError, type Answer, type Bound, type CallContext, Streamed } from "../interfaces/dispatch.ts";
 import type { AgentsParts } from "../interfaces/agents.ts";
@@ -409,6 +411,17 @@ export class Calls {
           group: isChat(c) ? await this.pane.groupOf(c, a) : (c.instance as Bound).gatherer,
         }),
       "agents.start": (c, a) => this.start(c, a),
+      "agents.close": async (c, a) => {
+        if (isChat(c)) return this.pane.close(c, a); // the system tier's: any agent, as the list's × closes it
+        const messenger = this.parts.apps.messenger;
+        if (!messenger.closeOf) throw new AppError("agents.close: no app's own agents are kept here", 404);
+        await messenger.closeOf(
+          this.parts.instance(c.instance as Bound),
+          a.channel,
+          c.who.manifest.label || c.who.name,
+        );
+        return null;
+      },
     };
     return Object.fromEntries(Object.entries(table).map(([k, fn]) => [k, refusals(fn)]));
   }

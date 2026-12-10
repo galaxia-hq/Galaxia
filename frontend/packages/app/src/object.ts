@@ -15,7 +15,7 @@ import {
 import { instanceOf, type Instance } from "./answers.ts";
 import { UNBOUND } from "./calls.gen.ts";
 import { asGalaxiaError, Invalid, NotFound } from "./errors.ts";
-import { Each, Follower } from "./parts.ts";
+import { Each, Follower, job, type JobAgents } from "./parts.ts";
 import type { Session } from "./session.ts";
 import { remember } from "./sessions.ts";
 import type { Galaxia, GalaxiaEvent, Here } from "./types.ts";
@@ -77,6 +77,8 @@ export function makeHere(session: Session, instance: Instance): Here {
   const here = parts as unknown as Record<string, unknown>;
   parts.agents.tell = (text: string, options?: Record<string, unknown>) =>
     tell(parts as never, text, options, session.label);
+  parts.agents.job = (text: string, options?: Record<string, unknown>) =>
+    job(parts.agents as unknown as JobAgents, text, options); // (1.19)
   parts.events.on = (
     types: string[],
     fn: (h: Here, e: GalaxiaEvent) => unknown,

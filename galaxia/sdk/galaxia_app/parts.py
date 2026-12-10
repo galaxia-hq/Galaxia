@@ -7,7 +7,7 @@ unbound object (`galaxia.tools.handle(...)`) and the library's own calls over th
     Part                    a part of the object: `_call(name, args)`, `_on(handler, fn, key)`
     Galaxia<Part>Own        the unbound object's registrations: GalaxiaToolsOwn.handle, GalaxiaRequestsOwn.get, ...
                             -- each a decorator too, giving back the function
-    Here<Part>Own           the bound object's own: HereAgentsOwn.tell, HereEventsOwn.on
+    Here<Part>Own           the bound object's own: HereAgentsOwn.tell and (1.19) .job, HereEventsOwn.on
     Follower                what `events.on` returns: a handler run for each event as it comes (close() to stop)
     Route                   one of `requests.route`'s paths
 
@@ -33,6 +33,16 @@ F = TypeVar("F", bound=Callable[..., Any])
 RESUBSCRIBE = (0.5, 15.0)
 #: How long a follower of an instance just opened keeps trying while the platform does not know it yet (seconds).
 NOT_YET = 20.0
+#: (1.19) `agents.job`: how often it looks at its agent's state (seconds); and how long it gives a new agent to be seen
+#: at work (seconds) -- agents.state knows an agent only once its harness has said something (NotFound before), and
+#: says one at work once its first message has reached it: idle before that is no end yet, and an agent never heard
+#: from in that time did not start.
+JOB_EVERY = 1.0
+JOB_SETTLE = 60.0
+#: An agent's states (agents.state's `status`, AgentAPI's StatusCode) in which a job goes on -- starting, in a turn,
+#: its background tasks running, asking the user, its model calls failing and tried again -- and those that end it.
+JOB_AT_WORK = ("starting", "running", "background", "asking", "error")
+JOB_DONE = ("idle", "stopped")
 
 
 class Part:
@@ -268,6 +278,54 @@ class HereAgentsOwn(Part):
         channels = [channel] if channel is not None else self._call("agents.attached", {})
         for ch in channels:
             self._call("events.insert", {"events": [event], "channel": ch})
+
+    def job(self, text: str, name: Optional[str] = None, harness: Optional[str] = None, model: Optional[str] = None,
+            folder: Optional[str] = None, kind: Optional[str] = None, fields: Optional[Dict[str, Any]] = None,
+            timeout: Optional[float] = None) -> Dict[str, Any]:
+        """(1.19) A job on a new agent of the instance's own: started with `text` (agents.start, attached), waited for
+        until its turn is over, then closed (agents.close) -> {channel, ended, status}. `ended`:
+            "done"     its turn over (idle), or cut off (stopped)
+            "timeout"  still at work after `timeout` seconds (None: no limit) -- closed all the same, its turn cut off
+            "failed"   it could not start, or its process went, or it was never heard from in JOB_SETTLE -- closed
+            "gone"     closed meanwhile, by the user or with its instance -- not closed again
+        It waits through a turn's background tasks, a question to the user, model calls tried again. Its conversation
+        stays, closed, in the list. What it did comes back as the app's own tools it called. Blocks until it ends: call
+        it from a thread of the app's own (a schedule's), not a handler the platform waits on. Anything raised while it
+        waits closes it first. `kind`, `fields`: its first message's, one of the app's [[messages]] (agents.start's).
+        Capability message_agents."""
+        channel = self._call("agents.start", {"text": text, "name": name, "harness": harness, "model": model,
+                                              "folder": folder, "kind": kind, "fields": fields})
+        started = time.monotonic()
+        seen_at_work, ended, status = False, "timeout", ""
+        try:
+            while True:
+                try:
+                    status = str((self._call("agents.state", {"channel": channel}) or {}).get("status") or "")
+                except NotFound:
+                    status = ""                                # its harness has said nothing yet
+                now = time.monotonic()
+                settled = now - started >= JOB_SETTLE
+                if status == "closed":
+                    ended = "gone"
+                    break
+                if status == "failed" or (not status and settled):
+                    ended = "failed"
+                    break
+                if status in JOB_AT_WORK:
+                    seen_at_work = True
+                elif status in JOB_DONE and (seen_at_work or settled):
+                    ended = "done"
+                    break
+                if timeout is not None and now - started >= timeout:
+                    break
+                time.sleep(JOB_EVERY)
+        finally:
+            if ended != "gone":
+                try:
+                    self._call("agents.close", {"channel": channel})
+                except NotFound:
+                    pass
+        return {"channel": channel, "ended": ended, "status": status}
 
 
 class HereEventsOwn(Part):

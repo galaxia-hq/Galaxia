@@ -180,6 +180,89 @@ class ObjectTest(unittest.TestCase):
         fake.attach(inst, "c2")
         self.assertEqual(own(), {"c1": False, "c2": False, started: True})
 
+    def jobs(self):
+        """A Jot that may message its agents, open on the fake, and its bound object."""
+        folder = app_folder(TOML.replace("notify = true", "notify = true\nmessage_agents = true"))
+        fake = FakeGalaxia(Jot().setup, folder=folder)
+        self.addCleanup(fake.close)
+        inst = fake.open(folder=folder)
+        return fake, inst, fake.galaxia.at(inst)
+
+    def test_agents_close_closes_its_own_alone(self):
+        """(1.19) agents.close: one the app started (its own) closed, its state closed; one attached plainly, or none,
+        refused -- as the platform refuses them."""
+        fake, inst, here = self.jobs()
+        fake.attach(inst, "c1")
+        mine = here.agents.start("go")
+        self.assertEqual(here.agents.state(mine)["status"], "starting")          # at work till its message lands
+        self.assertIsNone(here.agents.close(mine))
+        self.assertEqual(fake.platform.agents_closed, [mine])
+        self.assertEqual(here.agents.state(mine)["status"], "closed")
+        for other in ("c1", "c9"):
+            with self.assertRaises(Refused):
+                here.agents.close(other)
+        self.assertEqual(fake.platform.agents_closed, [mine])
+
+    def run_job(self, fake, here, **kwargs):
+        """here.agents.job run in a thread of its own, as an app runs one -> (the thread, what it ended as, its
+        agent's channel once started)."""
+        import threading
+        got, n = {}, len(fake.platform.started)
+        t = threading.Thread(target=lambda: got.update(here.agents.job("sort these", **kwargs)), daemon=True)
+        t.start()
+        end = time.time() + 5
+        while len(fake.platform.started) == n and time.time() < end:
+            time.sleep(0.01)
+        self.assertGreater(len(fake.platform.started), n, "the job's agent started")
+        return t, got, fake.platform.started[-1]["channel"]
+
+    def test_agents_job_starts_waits_for_its_turn_and_closes_it(self):
+        """(1.19) here.agents.job: started as the instance's own with its options, waited for through its turn and
+        its background tasks, done once idle, then closed."""
+        from unittest import mock
+        from galaxia_app import parts
+        fake, inst, here = self.jobs()
+        with mock.patch.object(parts, "JOB_EVERY", 0.02):
+            t, got, channel = self.run_job(fake, here, name="Sorting", model="haiku")
+            self.assertEqual({k: v for k, v in fake.platform.started[-1].items() if k != "channel"},
+                             {"text": "sort these", "name": "Sorting", "model": "haiku"})
+            for status in ("running", "background", "asking"):
+                fake.platform.set_state(channel, status=status, turn_over=status != "running")
+                time.sleep(0.1)
+                self.assertTrue(t.is_alive(), status)                         # goes on through each
+            fake.platform.set_state(channel, status="idle", turn_over=True)
+            t.join(5)
+        self.assertEqual(got, {"channel": channel, "ended": "done", "status": "idle"})
+        self.assertEqual(fake.platform.agents_closed, [channel])
+
+    def test_agents_job_timeout_failed_and_gone(self):
+        """(1.19) At work past its timeout: closed all the same, "timeout". Could not start, or never heard from
+        (agents.state not knowing it till JOB_SETTLE): closed, "failed". Closed meanwhile (by the user): "gone", not
+        closed again."""
+        from unittest import mock
+        from galaxia_app import parts
+        fake, inst, here = self.jobs()
+        with mock.patch.object(parts, "JOB_EVERY", 0.02), mock.patch.object(parts, "JOB_SETTLE", 0.3):
+            got = here.agents.job("sort these", timeout=0.2)                  # (it stays "starting")
+            self.assertEqual(got["ended"], "timeout")
+            self.assertEqual(fake.platform.agents_closed, [got["channel"]])
+            for status, ended, closed_again in (("failed", "failed", True), ("closed", "gone", False)):
+                t, got, channel = self.run_job(fake, here)
+                fake.platform.set_state(channel, status=status, turn_over=True)
+                t.join(5)
+                self.assertEqual(got["ended"], ended, status)
+                self.assertEqual(channel in fake.platform.agents_closed, closed_again, status)
+
+            def unknown(inst, args, _):
+                raise NotFound(f"no agent {args['channel']}")
+            with mock.patch.object(fake.platform, "_agents_state", unknown):
+                t, got, channel = self.run_job(fake, here)
+                time.sleep(0.15)
+                self.assertTrue(t.is_alive(), "not known yet: it waits")
+                t.join(5)
+            self.assertEqual(got, {"channel": channel, "ended": "failed", "status": ""})
+            self.assertIn(channel, fake.platform.agents_closed)
+
     def test_a_tool_answers_and_what_it_did_is_recorded(self):
         self.fake.attach(self.inst, "c1")
         self.assertEqual(self.fake.told, [(self.inst.id, {"hello": "c1"})])

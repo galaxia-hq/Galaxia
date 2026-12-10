@@ -34,6 +34,26 @@ export interface TellOptions {
   id?: string;
 }
 
+/** (1.19) What `here.agents.job` is given: agents.start's options, and the most seconds it may take (none: no limit). */
+export interface JobOptions {
+  name?: string;
+  harness?: string;
+  model?: string;
+  folder?: string;
+  kind?: string;
+  fields?: JSONObject;
+  timeout?: number;
+}
+
+/** (1.19) How a job ended (`here.agents.job`): its agent's channel; "done" (its turn over, or cut off), "timeout" (at
+ * work after `timeout` seconds: closed all the same), "failed" (it could not start, or its process went: closed),
+ * "gone" (closed meanwhile, by the user or with its instance: not closed again); its last status (agents.state's). */
+export interface JobEnded {
+  channel: string;
+  ended: "done" | "timeout" | "failed" | "gone";
+  status: string;
+}
+
 /** The object bound to one instance (`galaxia.at(instance)`): every call of the instance's, and the SDK's own. */
 export interface Here extends Omit<HereCalls, "agents" | "events"> {
   readonly instance: Instance;
@@ -42,6 +62,10 @@ export interface Here extends Omit<HereCalls, "agents" | "events"> {
     /** `text` in the context of the agent `channel` -- one attached -- or of every one attached: a context_stream from
      * the stream `source` (the app's label), by `author`, at `timestamp` (now). Capability `context`. */
     tell(text: string, options?: TellOptions): Promise<void>;
+    /** (1.19) A job on a new agent of the instance's own: started with `text`, waited for until its turn is over,
+     * then closed -> how it ended. What it did comes back as the app's tools it called; its conversation stays,
+     * closed, in the list. Capability `message_agents`. */
+    job(text: string, options?: JobOptions): Promise<JobEnded>;
   };
   readonly events: HereEvents & {
     /** fn(here, event) for each event of the instance's `types`: those after row `after` first (0: every one so far),
