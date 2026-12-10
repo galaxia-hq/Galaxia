@@ -13566,6 +13566,38 @@ the pipe, then reads the pipe to empty and sends it before the call, under a loc
 (galaxia.py's `_printing`, `_printed`): no chunk is read and not yet sent as a call goes out. The flush comes before the
 lock: a full pipe waits on the relay, which reads under it. The test presses Esc as the call arrives, not at 500 ms.
 
+##### Status timers (2026-12-10): galaxia_timer
+
+**Why.** An agent waiting on something in the background -- a command, a program, a call of an app's tool its harness
+stopped waiting for (Claude Code moves one to the background past 120 s, or for a message sent while it ran) -- is told
+when it ends, but nothing while it runs. To see how it goes it had to poll (galaxia_running, galaxia_output, a sleep).
+The user asked that an agent be able to ask for status updates every so many minutes instead.
+
+**What it is** (agents/timers.ts, timer_host.ts; told.ts's AG_TOOLS):
+- **`galaxia_timer`**, every agent's: `every` minutes (1 to 240) or once `in` minutes (1 to 1440); `about`, programs' or
+  commands' ids (galaxia_running's) to tell of alone; `note`, the agent's own words repeated with each update; `cancel`, a
+  timer's id; no arguments, its timers. 5 at most an agent.
+- **Each update** is the galaxia app's note `timer` (app.toml's [[messages]]), told as a program's galaxia.notify is
+  (running.ts's `tellAnswered`): the message that starts its next turn where its turn is over, else a note its next model
+  call carries; never to an agent closed. It says what runs for the agent now, as the platform knows it: its programs
+  (exec.ts's `running`), the commands its executor runs for it (asked as it: the executor's own rule) with what each
+  printed since the last update (its last 12 lines, read on from where the last update left off: galaxia_output's
+  reads), and its calls of apps' tools being answered for 2 s or more (flights.ts's `of`: the tool, its app, what the call
+  said it was for -- its `description` or the Browser's `says` -- and how long), a call its harness moved to the
+  background among them.
+- **It ends** after its last update (`in`'s one; 24 h after it was set at most), once none of `about` runs (quietly: each
+  one's end is told already), once nothing of the agent's runs (no `about`: one last update says so), once its agent is
+  no agent of this platform's any more or is closed (told nothing), or on `cancel`. An update that cannot be told now
+  (the agent service not up) is tried again 30 s later.
+- **Kept** in `<home>/run/timers.json`, beside the answered programs (exec.ts's `programsAt`), and armed again by the
+  platform as it starts: a timer outlives a restart, and one due while the platform was down is told once, as it starts.
+  The platform of the Galaxia instance the agent's calls come to keeps it -- never another's, never the server's.
+
+Tests: timers.test.ts (set, listed, cancelled, refusals; an update's programs, commands and what each printed since the
+last, calls being answered, its note; the last once nothing runs; `in` once; `about` ending quietly; an agent gone; told
+again 30 s later; kept in its file and armed again by the next platform, a missed one told once; flights.ts's calls an
+agent's own; galaxia_timer given every agent and routed as its caller's).
+
 ##### A program's row in Chat (2026-12-09)
 
 Once a program ended, Chat drew its calls alone, each its own row: nothing showed the `galaxia_exec` call itself -- its

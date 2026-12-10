@@ -11,6 +11,7 @@
 import { ALL, paneHref, told, type Manifest } from "@galaxia/protocol";
 import type { ListedTool } from "../interfaces/agents.ts";
 import { EXEC, KILL, OUTPUT, RUNNING } from "./exec.ts";
+import { TIMER_TOOL } from "./timers.ts";
 
 export const TASK = "task";
 export const GROUP = "group";
@@ -170,6 +171,7 @@ export const AG_TOOLS: readonly ListedTool[] = [
       `as Esc stops it -- its call answers with what it printed and '(stopped: ${KILL})', and a command it was ` +
       "running is stopped with it; a command, its whole process group. Only yours: any other id is refused.",
   },
+  TIMER_TOOL,
 ];
 export const AG_TOOL_NAMES: readonly string[] = AG_TOOLS.map((t) => t.name);
 

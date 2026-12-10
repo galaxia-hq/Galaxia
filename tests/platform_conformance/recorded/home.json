@@ -1925,6 +1925,14 @@
          "open": "",
          "by_user": false,
          "wakes": false
+        },
+        {
+         "kind": "timer",
+         "shape": "notice",
+         "line": "Timer {id}: {summary}",
+         "open": "",
+         "by_user": false,
+         "wakes": false
         }
        ],
        "mark": false,
@@ -5048,6 +5056,14 @@
          "kind": "program_said",
          "shape": "notice",
          "line": "{description}: {text}",
+         "open": "",
+         "by_user": false,
+         "wakes": false
+        },
+        {
+         "kind": "timer",
+         "shape": "notice",
+         "line": "Timer {id}: {summary}",
          "open": "",
          "by_user": false,
          "wakes": false

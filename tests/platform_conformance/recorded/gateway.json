@@ -154,6 +154,38 @@
         "description": "Stop one of your programs or commands still running, by its id (galaxia_running lists them). A program is stopped as Esc stops it -- its call answers with what it printed and '(stopped: galaxia_kill)', and a command it was running is stopped with it; a command, its whole process group. Only yours: any other id is refused."
        },
        {
+        "name": "galaxia_timer",
+        "inputSchema": {
+         "type": "object",
+         "properties": {
+          "every": {
+           "type": "number",
+           "description": "Minutes between updates (1 to 240)."
+          },
+          "in": {
+           "type": "number",
+           "description": "Instead: one update, in so many minutes (1 to 1440)."
+          },
+          "about": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "description": "Programs' or commands' ids (as galaxia_running lists them) to tell of alone; it ends once they have."
+          },
+          "note": {
+           "type": "string",
+           "description": "Your own words it repeats with each update: what to check then."
+          },
+          "cancel": {
+           "type": "string",
+           "description": "A timer's id: stopped."
+          }
+         }
+        },
+        "description": "Be told how your background work is going while you do other things or end your turn: every `every` minutes (or once, `in` minutes from now), a message lists what runs for you -- your programs, the commands your executor runs, what each printed since the last update, and your calls of apps' tools still being answered (one your harness moved to the background among them) -- and wakes you if your turn is over. It ends once nothing of yours runs (or what `about` names has ended), after one `in`, or after 24 h. `cancel`: a timer's id. No arguments: your timers. Don't sleep or poll instead."
+       },
+       {
         "name": "actors_list",
         "description": "List the other actors of your group: each one's id, name, status, harness, directory, what it was last asked and its recap -- and the coordinator agents over you, the nearest first (a coordinator agent: the actors its scope covers). Use it to see who else works on what before you start something that may overlap theirs. `all`: closed actors too.",
         "inputSchema": {
@@ -760,6 +792,38 @@
          }
         },
         "description": "Stop one of your programs or commands still running, by its id (galaxia_running lists them). A program is stopped as Esc stops it -- its call answers with what it printed and '(stopped: galaxia_kill)', and a command it was running is stopped with it; a command, its whole process group. Only yours: any other id is refused."
+       },
+       {
+        "name": "galaxia_timer",
+        "inputSchema": {
+         "type": "object",
+         "properties": {
+          "every": {
+           "type": "number",
+           "description": "Minutes between updates (1 to 240)."
+          },
+          "in": {
+           "type": "number",
+           "description": "Instead: one update, in so many minutes (1 to 1440)."
+          },
+          "about": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "description": "Programs' or commands' ids (as galaxia_running lists them) to tell of alone; it ends once they have."
+          },
+          "note": {
+           "type": "string",
+           "description": "Your own words it repeats with each update: what to check then."
+          },
+          "cancel": {
+           "type": "string",
+           "description": "A timer's id: stopped."
+          }
+         }
+        },
+        "description": "Be told how your background work is going while you do other things or end your turn: every `every` minutes (or once, `in` minutes from now), a message lists what runs for you -- your programs, the commands your executor runs, what each printed since the last update, and your calls of apps' tools still being answered (one your harness moved to the background among them) -- and wakes you if your turn is over. It ends once nothing of yours runs (or what `about` names has ended), after one `in`, or after 24 h. `cancel`: a timer's id. No arguments: your timers. Don't sleep or poll instead."
        },
        {
         "name": "actors_list",
@@ -1422,6 +1486,38 @@
         "description": "Stop one of your programs or commands still running, by its id (galaxia_running lists them). A program is stopped as Esc stops it -- its call answers with what it printed and '(stopped: galaxia_kill)', and a command it was running is stopped with it; a command, its whole process group. Only yours: any other id is refused."
        },
        {
+        "name": "galaxia_timer",
+        "inputSchema": {
+         "type": "object",
+         "properties": {
+          "every": {
+           "type": "number",
+           "description": "Minutes between updates (1 to 240)."
+          },
+          "in": {
+           "type": "number",
+           "description": "Instead: one update, in so many minutes (1 to 1440)."
+          },
+          "about": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "description": "Programs' or commands' ids (as galaxia_running lists them) to tell of alone; it ends once they have."
+          },
+          "note": {
+           "type": "string",
+           "description": "Your own words it repeats with each update: what to check then."
+          },
+          "cancel": {
+           "type": "string",
+           "description": "A timer's id: stopped."
+          }
+         }
+        },
+        "description": "Be told how your background work is going while you do other things or end your turn: every `every` minutes (or once, `in` minutes from now), a message lists what runs for you -- your programs, the commands your executor runs, what each printed since the last update, and your calls of apps' tools still being answered (one your harness moved to the background among them) -- and wakes you if your turn is over. It ends once nothing of yours runs (or what `about` names has ended), after one `in`, or after 24 h. `cancel`: a timer's id. No arguments: your timers. Don't sleep or poll instead."
+       },
+       {
         "name": "actors_list",
         "description": "List the other actors of your group: each one's id, name, status, harness, directory, what it was last asked and its recap -- and the coordinator agents over you, the nearest first (a coordinator agent: the actors its scope covers). Use it to see who else works on what before you start something that may overlap theirs. `all`: closed actors too.",
         "inputSchema": {
@@ -1909,6 +2005,7 @@
     "galaxia_kill",
     "galaxia_output",
     "galaxia_running",
+    "galaxia_timer",
     "platform_ls",
     "shelf_show"
    ]
@@ -1994,6 +2091,38 @@
          }
         },
         "description": "Stop one of your programs or commands still running, by its id (galaxia_running lists them). A program is stopped as Esc stops it -- its call answers with what it printed and '(stopped: galaxia_kill)', and a command it was running is stopped with it; a command, its whole process group. Only yours: any other id is refused."
+       },
+       {
+        "name": "galaxia_timer",
+        "inputSchema": {
+         "type": "object",
+         "properties": {
+          "every": {
+           "type": "number",
+           "description": "Minutes between updates (1 to 240)."
+          },
+          "in": {
+           "type": "number",
+           "description": "Instead: one update, in so many minutes (1 to 1440)."
+          },
+          "about": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "description": "Programs' or commands' ids (as galaxia_running lists them) to tell of alone; it ends once they have."
+          },
+          "note": {
+           "type": "string",
+           "description": "Your own words it repeats with each update: what to check then."
+          },
+          "cancel": {
+           "type": "string",
+           "description": "A timer's id: stopped."
+          }
+         }
+        },
+        "description": "Be told how your background work is going while you do other things or end your turn: every `every` minutes (or once, `in` minutes from now), a message lists what runs for you -- your programs, the commands your executor runs, what each printed since the last update, and your calls of apps' tools still being answered (one your harness moved to the background among them) -- and wakes you if your turn is over. It ends once nothing of yours runs (or what `about` names has ended), after one `in`, or after 24 h. `cancel`: a timer's id. No arguments: your timers. Don't sleep or poll instead."
        },
        {
         "name": "actors_list",
@@ -2516,6 +2645,7 @@
     "galaxia_kill",
     "galaxia_output",
     "galaxia_running",
+    "galaxia_timer",
     "notepad_add",
     "notepad_picked",
     "platform_ls",
@@ -5652,6 +5782,38 @@
          }
         },
         "description": "Stop one of your programs or commands still running, by its id (galaxia_running lists them). A program is stopped as Esc stops it -- its call answers with what it printed and '(stopped: galaxia_kill)', and a command it was running is stopped with it; a command, its whole process group. Only yours: any other id is refused."
+       },
+       {
+        "name": "galaxia_timer",
+        "inputSchema": {
+         "type": "object",
+         "properties": {
+          "every": {
+           "type": "number",
+           "description": "Minutes between updates (1 to 240)."
+          },
+          "in": {
+           "type": "number",
+           "description": "Instead: one update, in so many minutes (1 to 1440)."
+          },
+          "about": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "description": "Programs' or commands' ids (as galaxia_running lists them) to tell of alone; it ends once they have."
+          },
+          "note": {
+           "type": "string",
+           "description": "Your own words it repeats with each update: what to check then."
+          },
+          "cancel": {
+           "type": "string",
+           "description": "A timer's id: stopped."
+          }
+         }
+        },
+        "description": "Be told how your background work is going while you do other things or end your turn: every `every` minutes (or once, `in` minutes from now), a message lists what runs for you -- your programs, the commands your executor runs, what each printed since the last update, and your calls of apps' tools still being answered (one your harness moved to the background among them) -- and wakes you if your turn is over. It ends once nothing of yours runs (or what `about` names has ended), after one `in`, or after 24 h. `cancel`: a timer's id. No arguments: your timers. Don't sleep or poll instead."
        },
        {
         "name": "actors_list",

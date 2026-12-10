@@ -14,11 +14,23 @@ import { AppError } from "../interfaces/dispatch.ts";
 import { appRestarted, appUnknown, cutShort } from "./told.ts";
 
 const text = (t: string): ToolResult => ({ content: [{ type: "text", text: t }], isError: false });
+/** (2026-12-10) What a call said it was for, as a status timer tells it (`of`): its description, its `says` (the
+ * Browser's), else its command, path, page or address. */
+const labelOf = (given: Record<string, unknown>): string => {
+  const said = ["description", "says", "command", "path", "page", "url"]
+    .map((k) => given[k])
+    .find((v) => typeof v === "string" && v.trim());
+  return typeof said === "string" ? said.split(/\s+/).filter(Boolean).join(" ").slice(0, 120) : "";
+};
 const failed = (t: string): ToolResult => ({ content: [{ type: "text", text: t }], isError: true });
 
 interface Flight {
   row: Row;
   app: string;
+  /** (2026-12-10) the tool, what the call said it was for, and when it began (ms): what a status timer tells of it */
+  tool: string;
+  label: string;
+  began: number;
   passed: Promise<ToolResult> | null;
   effects: number;
 }
@@ -35,8 +47,9 @@ export class Flights {
     tool: string,
     waits: boolean,
     answered: () => Promise<ToolResult>,
+    given: Record<string, unknown> = {},
   ): Promise<ToolResult> {
-    const f: Flight = { row, app, passed: null, effects: 0 };
+    const f: Flight = { row, app, tool, label: labelOf(given), began: Date.now(), passed: null, effects: 0 };
     this.flights.set(id, f);
     try {
       return await answered();
@@ -48,6 +61,21 @@ export class Flights {
     } finally {
       this.flights.delete(id);
     }
+  }
+
+  /** (2026-12-10) The calls of the agent of `channel` being answered now, `least` seconds or more: each its tool (as
+   * agents call it), its app, what it was for and how long it has been answered (s) -- what a status timer tells of it
+   * (timers.ts), a call its harness stopped waiting for among them. */
+  of(channel: string, least = 2): { tool: string; app: string; label: string; seconds: number }[] {
+    const now = Date.now();
+    return [...this.flights.values()]
+      .filter((f) => String(f.row.session_id) === channel && now - f.began >= least * 1000)
+      .map((f) => ({
+        tool: f.tool.startsWith(`${f.app}_`) ? f.tool : `${f.app}_${f.tool}`,
+        app: f.app,
+        label: f.label,
+        seconds: Math.round((now - f.began) / 1000),
+      }));
   }
 
   /** The row of the agent whose call of a tool of app `app`, with the id `id`, is being answered now -- what the

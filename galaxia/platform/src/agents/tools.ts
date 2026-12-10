@@ -83,7 +83,8 @@ import { APP_OWN, argumentsOf, inOrder, LONG, ownedBy, said, toolsOf } from "./a
 import { Drain } from "./drain.ts";
 import { Flights } from "./flights.ts";
 import { identified } from "./identity.ts";
-import { HIDDEN_MACHINE_TOOLS, afterAnswer, outputOf, sweepAnswered, tellAnswered } from "./running.ts";
+import { HIDDEN_MACHINE_TOOLS, afterAnswer, outputOf, resultText, sweepAnswered, tellAnswered } from "./running.ts";
+import { TIMER, timerCall, timersOf, type Timers } from "./timer_host.ts";
 import {
   described,
   EXEC,
@@ -106,11 +107,6 @@ const NONE = (): LaunchKit => ({ tools: [], hooks: [], instructions: "", pollers
 /** MCP's result of a text (ToolResult.text, .error). */
 const text = (t: string): ToolResult => ({ content: [{ type: "text", text: t }], isError: false });
 const failed = (t: string): ToolResult => ({ content: [{ type: "text", text: t }], isError: true });
-const textPart = (got: ToolResult): string => {
-  for (const p of got.content ?? [])
-    if (p && typeof p === "object" && (p as Row).type === "text") return String((p as Row).text ?? "");
-  return "";
-};
 
 /** urllib.parse.urlencode's form of a query: quote_plus of each key and value (letters, digits and `_.-~` kept, a
  * space a "+", every other byte of its UTF-8 %XX). */
@@ -135,11 +131,13 @@ export class AgentTools implements AgentToolsOffered {
   origin = "";
   private p: AgentToolsParts;
   /** (1.14) the app tool calls being answered now, by their ids: whose, to which app, what it did (flights.ts) */
-  private readonly flights = new Flights();
+  readonly flights = new Flights();
   /** (37.3a) the agents' own calls in flight, as the platform stops (drain.ts) */
   private readonly drains = new Drain();
   /** the programs galaxia_exec runs (exec.ts) */
   readonly programs: Programs;
+  /** (2026-12-10) the agents' status timers (galaxia_timer: timers.ts), kept beside the answered programs */
+  readonly timers: Timers;
 
   constructor(
     parts: AgentToolsParts,
@@ -154,6 +152,7 @@ export class AgentTools implements AgentToolsOffered {
     // (2026-12-09) the answered programs a previous run of this platform left running on, ended and told
     if (parts.programsAt !== undefined)
       void sweepAnswered(this.programs, this.p, (g, c, text, said) => tellAnswered(this.p, g, c, text, said));
+    this.timers = timersOf(this, parts);
   }
 
   /** The apps an agent may be told of (apps/' forAgents): every app installed (found), the same for every group,
@@ -412,6 +411,7 @@ export class AgentTools implements AgentToolsOffered {
       if (name === RUNNING) return await this.runningOf(rows, actor, row);
       if (name === OUTPUT) return await this.outputFor(rows, actor, row, args);
       if (name === KILL) return await this.killFor(rows, actor, row, args);
+      if (name === TIMER) return await timerCall(this, rows, actor, row, args);
       const quiet = this.noResponse(name);
       if (quiet !== null) return await this.answerItself(row, name, ...quiet, args);
       const asked = this.agentCall(name); // (37.3b: the platform's where no app names it as written)
@@ -443,9 +443,8 @@ export class AgentTools implements AgentToolsOffered {
       call: id,
     };
     const waits = this.on().some((m) => m.name === app && m.tools.some((t) => t.name === tool && t.waits));
-    return this.flights.run(id, row, app, tool, waits, () =>
-      this.p.call(app, inst, tool, own, caller, coordinatesGroup(row)),
-    );
+    const answered = () => this.p.call(app, inst, tool, own, caller, coordinatesGroup(row));
+    return this.flights.run(id, row, app, tool, waits, answered, own); // (`own`: what it is for, flights.ts's `of`)
   }
 
   // ---- what runs, the agent's own (galaxia_running, galaxia_kill: exec.ts's module doc)
@@ -461,7 +460,7 @@ export class AgentTools implements AgentToolsOffered {
 
   /** The commands the actor started in its executor that still run: its executor's `running`, called as the actor
    * (so the executor's own rule: the commands of the caller's channel alone). */
-  private async commandsOf(
+  async commandsOf(
     rows: readonly Row[],
     actor: string,
     row: Row,
@@ -469,7 +468,7 @@ export class AgentTools implements AgentToolsOffered {
     const listing = (await this.machineTools(row)).find((t) => t.tool === "running");
     if (listing === undefined) return { commands: [], unread: "no executor runs commands for you" };
     const got = await this.call(rows, actor, listing.name, {});
-    const text = textPart(got);
+    const text = resultText(got);
     if (got.isError) return { commands: [], unread: text };
     try {
       const listed = (JSON.parse(text) as { commands?: unknown }).commands;
@@ -511,7 +510,7 @@ export class AgentTools implements AgentToolsOffered {
       if (got.isError) return got;
       let code: unknown = null;
       try {
-        code = (JSON.parse(textPart(got)) as { code?: unknown }).code ?? null;
+        code = (JSON.parse(resultText(got)) as { code?: unknown }).code ?? null;
       } catch {
         // (its answer said as it is: the command stopped all the same)
       }

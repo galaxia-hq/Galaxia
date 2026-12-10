@@ -42,6 +42,14 @@ kind = "program_said"
 shape = "notice"
 line = "{description}: {text}"
 
+# (2026-12-10) An agent's status timer telling it how its background work goes (galaxia_timer: the platform's
+# agents/timers.ts): its programs, commands and calls of apps' tools still running, every N minutes or once -- the
+# message that starts its next turn where its turn is over, else a note its next call carries. Chat draws it as a notice.
+[[messages]]
+kind = "timer"
+shape = "notice"
+line = "Timer {id}: {summary}"
+
 # As the list shows that message: from galaxia_exec ("a program"), its words after who it is from -- not the user's.
 [asked]
 when = "(From galaxia_exec: "
