@@ -380,10 +380,12 @@ describe("db_client: its cost, and the bundle", { skip: NO_PYTHON }, () => {
         `node:sqlite: p50 ${b.p50.toFixed(3)} p95 ${b.p95.toFixed(3)}; load ${os.loadavg()[0].toFixed(1)}`,
     );
     // about a plain round trip -- not a fixed 5 ms, missed at load ~60 by the machine, not by the client -- a call
-    // that takes two, or waits on a poll, well past it
+    // that takes two, or waits on a poll, well past it. The median says it: a client that waits on a poll waits on
+    // most calls. The tail, generous (5 ms past four plain round trips' p95): a loaded machine's spikes land on the
+    // two series at different moments (p95 2.98 ms against a plain 0.29 at load 11, 2026-12-10), the client's never
     const said = `through the service p50 ${a.p50} p95 ${a.p95}; plain p50 ${plain.p50} p95 ${plain.p95} (ms)`;
-    assert.ok(a.p50 < 4 * plain.p50 + 0.3, said);
-    assert.ok(a.p95 < 4 * plain.p95 + 1, said);
+    assert.ok(a.p50 < 4 * plain.p50 + 1, said);
+    assert.ok(a.p95 < 4 * plain.p95 + 5, said);
     ours.close();
     theirs.close();
     await stopped(h.proc);
