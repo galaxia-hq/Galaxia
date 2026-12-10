@@ -1,11 +1,11 @@
-// agent_api 11.3's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
+// agent_api 11.4's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "agent_api";
-export const VERSION = "11.3";
+export const VERSION = "11.4";
 
 /** an agent's id: the session id its harness keeps it under (ag's channel) */
 export type AgentId = string;
@@ -1989,6 +1989,39 @@ export interface SubagentsHandedOver {
 	subagents: Json[];
 }
 
+/** (11.4, step 43 I5b) A Galaxia instance of the server, as the agent service knows it (the instances table) and the
+ * router says it is up.
+ */
+export interface GalaxiaInstance {
+	/** its id (its home's id.json) */
+	id: string;
+	/** its name */
+	name: string;
+	/** its folder, on its machine */
+	home: string;
+	/** the machine it runs on (its host name) */
+	machine: string;
+	/** true: joined to the router (or gone less than its grace); false: not running; null: not known (a whole home, or the
+	 * router not answering)
+	 */
+	up: boolean | null;
+}
+
+/** (11.4, step 43 I5b) The Galaxia instances of this home's server: which this one is, which is the first (the one whose
+ * apps and agents were there before instances were kept), and each.
+ */
+export interface GalaxiaInstances {
+	/** this instance's id (null: not registered yet) */
+	own: string | null;
+	/** the first instance's id */
+	first: string | null;
+	/** whether this home is an instance of a server (step 42's split): false for a whole home, its server's only instance
+	 */
+	split: boolean;
+	/** every instance, the first first */
+	instances: GalaxiaInstance[];
+}
+
 /** start's arguments. */
 export interface StartArgs {
 	spec: StartSpec;
@@ -2633,6 +2666,18 @@ export interface WatchesHandedArgs {
 
 /** subagents_handover's arguments. */
 export interface SubagentsHandoverArgs {
+}
+
+/** galaxia_instances's arguments. */
+export interface GalaxiaInstancesArgs {
+}
+
+/** route's arguments. */
+export interface RouteArgs {
+	to: string;
+	op: string;
+	args?: unknown;
+	wait?: number;
 }
 
 /** agent_api's ops, typed, over client.ts's RpcClient: `AgentApiClient.connect(path)`, connected on its first call. A
@@ -3412,6 +3457,22 @@ export class AgentApiClient {
 	 */
 	subagents_handover(args: SubagentsHandoverArgs = {}, options: CallOptions = {}): Promise<SubagentsHandedOver> {
 		return this.rpc.call("subagents_handover", args, options) as Promise<SubagentsHandedOver>;
+	}
+
+	/** (11.4, step 43 I5b) The Galaxia instances of this home's server (GalaxiaInstances): what an app instance's owner is
+	 * read against.
+	 */
+	galaxia_instances(args: GalaxiaInstancesArgs = {}, options: CallOptions = {}): Promise<GalaxiaInstances> {
+		return this.rpc.call("galaxia_instances", args, options) as Promise<GalaxiaInstances>;
+	}
+
+	/** (11.4, step 43 I5b) `op` with `args`, asked of the Galaxia instance `to`'s platform through the server's router (its
+	 * call back `routed`), `wait` seconds at most: its answer, or its error. Refused, plainly: a whole home (no other
+	 * instance), the router not reachable, that instance not running or not connected, or its connection ending before it
+	 * answered (whether it was done then is not known).
+	 */
+	route(args: RouteArgs, options: CallOptions = {}): Promise<unknown> {
+		return this.rpc.call("route", args, options) as Promise<unknown>;
 	}
 }
 

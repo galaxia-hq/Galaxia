@@ -28,6 +28,11 @@
 //
 // A notification is the user's, never an agent's: what the platform shows of an instance's open ones it reads from
 // these records (notices.ts's Kept), the page told as each is written (`told`).
+//
+// (Step 43, I5b) With several Galaxia instances of one server (galaxias.ts), an instance's backend runs on the
+// Galaxia instance that owns it alone: no backend is started here for another's (`backend`, `tellBackend`), and a tool
+// call of another's -- an agent's, a panel's, a route's -- is asked of its owner whole (`call`: "app.tool", answered
+// there as if made there, its access checked there), refused plainly while it is not running.
 import fs from "node:fs";
 import path from "node:path";
 import { checkedOf, contextStream, mayRead, type Manifest } from "@galaxia/protocol";
@@ -55,7 +60,7 @@ import { Live, type Sub } from "./live.ts";
 import { DesktopLinks } from "./backends/native_pages.ts";
 import { made, settled } from "./notices.ts";
 import { Messenger, OwnAgentsTable } from "./own_agents.ts";
-import { NoteFollows } from "./note_follow.ts";
+import { NoteFollows, waking } from "./note_follow.ts";
 import { backendOf, closedElsewhere, Hosted, stopsOf, type Starts } from "./hosted.ts";
 import { LOCAL, type MachinesOffered } from "../interfaces/machines.ts";
 import { servedAs, servedFile, servedThere } from "./backends/served_files.ts";
@@ -66,8 +71,10 @@ import { executorsOf, forAgents, isExecutorTool } from "./for_agents.ts";
 import { Writer } from "./event_writes.ts";
 import { format } from "./words.ts";
 import { withClass } from "../shared/message_class.ts";
+import type { Galaxias } from "./galaxias.ts";
 import type { ListedWith } from "./connected.ts";
 export { Connected } from "./connected.ts";
+export { waking } from "./note_follow.ts";
 
 export const READ_MAX = 2000;
 /** The access change's stream and author, as the agent reads it (access.py's STREAM, AUTHOR). */
@@ -112,19 +119,11 @@ export interface AppsOptions {
   say?: (line: string) => void;
 }
 
-/** (1.12) Whether `e` is a note of `m`'s that wakes its agent: a context_stream whose `said` names a kind of its
- * [[messages]] that `wakes` -- of an app that may message its agents (a manifest saying `wakes` without message_agents
- * is refused as it is read; looked at again here all the same). */
-export function waking(m: Manifest, e: Record<string, unknown>): boolean {
-  if (e.type !== "context_stream" || !m.capabilities.message_agents) return false;
-  const said = (e.payload as Record<string, unknown> | null)?.said as Record<string, unknown> | null | undefined;
-  const kind = said && typeof said === "object" ? said.kind : null;
-  return typeof kind === "string" && m.messages.some((x) => x.kind === kind && x.wakes);
-}
-
 export class Apps implements Host {
   readonly o: AppsOptions;
   places: AppPlaces = NO_PLACES;
+  /** (I5b) the Galaxia instances of the server, and whose each app instance is (`useGalaxias`); none: all this one's */
+  galaxias: Galaxias | null = null;
   readonly hostedApps = new Map<string, Hosted>();
   broken = new Map<string, string>();
   /** one more each time the apps found change (`find`) */
@@ -161,6 +160,7 @@ export class Apps implements Host {
         backend: (name, on) => this.backend(name, on),
         mayUse: (instance, caller) => this.mayUse(instance, caller),
         record: (instance, kind, payload, channel) => this.record(instance, kind, payload, channel),
+        galaxias: () => this.galaxias, // (I5b: another Galaxia instance's, asked of it)
       },
       this.live,
     );
@@ -262,7 +262,8 @@ export class Apps implements Host {
   }
 
   /** The app's backend, started the first time it is needed (module doc) -- for instance `on`, the one on the machine
-   * it runs on (step 23). AppError: none, or it failed to start; its machine unreachable, saying so. */
+   * it runs on (step 23). AppError: none, or it failed to start; its machine unreachable, saying so; (I5b) `on`
+   * another Galaxia instance's, whose backend runs there alone. */
   backend(name: string, on: Pick<Instance, "machine"> | null = null): Promise<Backend> {
     let h: Hosted;
     try {
@@ -288,6 +289,7 @@ export class Apps implements Host {
       machines: this.o.machines ?? null,
       started: (name, b) => this.desktop.started(name, b),
       dialed: (name) => this.o.installed.connected?.dialed(name) ?? null, // (step 28: a connected app's connection)
+      elsewhere: (id) => this.galaxias?.elsewhere(id) ?? null, // (I5b: another Galaxia instance's runs there)
       ...(this.o.place ? { place: this.o.place } : {}),
     };
   }
@@ -385,7 +387,7 @@ export class Apps implements Host {
    * queue, in the order they came -- so whoever attached it is answered at once, whatever the backend's handler does.
    * One closed meanwhile is told nothing more. */
   tellBackend(instance: Instance, channel: string, attached: boolean): void {
-    if (!this.hasBackend(instance.app)) return;
+    if (!this.hasBackend(instance.app) || this.galaxias?.elsewhere(instance.id)) return; // (I5b: its owner's backend)
     const name = instance.app;
     const next = (this.backendsTold.get(name) ?? Promise.resolve()).then(async () => {
       const i = this.places.get(instance.id);

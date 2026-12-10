@@ -246,6 +246,9 @@ class RemoteContributions(Remote):
 #: where it is asked; a terminal's live output (`output`, a feed) is not passed on yet.
 ROUTED = frozenset({"send", "stop", "close", "answer", "discard", "open_terminal", "rename", "reopen", "type",
                     "resize", "output_after"})      # (not `put_away`: an agent is put away by its own instance alone)
+#: (step 43, I5b) What one instance's platform asks of another's (AgentAPI's `route`): passed through the router as this
+#: op, {op, args}, and answered there by that instance's platform (its call back `routed`).
+PLATFORM = "platform"
 
 class Daemon:
     def __init__(self, home: str, live_updates: bool = True, socket_path: Optional[str] = None):
@@ -541,6 +544,7 @@ class Daemon:
         row = instances.get(agents.own_instance) or {}
         self.router = RouterLink(homes.router_socket(self.home), agents.own_instance, str(row.get("name") or ""), self.home,
                                  self._routed, said=say).start()
+        instances.route_by(self._route_platform)    # (I5b) a platform's ask of another's, sent through it
         instances.told_by(self.router.seen)         # (I3) which instances are up: the router's word
         threading.Thread(target=self._watch_instances, name="instances-up", daemon=True).start()
 
@@ -558,16 +562,39 @@ class Daemon:
                     self._api().parts.hub.ring(None, what="list")
                 except Exception as exc:  # noqa: BLE001 - not served yet: the next read has it
                     say(f"which instances are up changed; the list not rung: {exc}")
+                try:                                # (I5b) the platform reads them again: whose each app is
+                    self.call_back("application", "instances_changed")
+                except Exception as exc:  # noqa: BLE001 - its next start reads them all the same
+                    say(f"which instances are up changed; the platform not told: {exc}")
 
     def _routed(self, frm: str, op: str, args: Dict[str, Any]) -> Any:
         """(step 43, I2) What the instance `frm` asks of one of this instance's agents, through the router: answered as
-        it would be here (`_answer`), never passed on again -- an agent this instance does not hold is refused."""
+        it would be here (`_answer`), never passed on again -- an agent this instance does not hold is refused. (I5b)
+        What its platform asks of this one's (PLATFORM): asked of this instance's platform, its call back `routed`."""
+        if op == PLATFORM:
+            try:
+                return self.call_back("application", "routed", frm, str(args.get("op") or ""), args.get("args") or {})
+            except Exception as exc:  # noqa: BLE001 - every error goes back, as its kind
+                raise rpc_error(exc) from None
         if op not in ROUTED:
             raise rpc.Refused(f"{op}: not asked of another Galaxia instance's agents")
         return self._answer(op, routed=True, **args)
 
+    def _route_platform(self, to: str, op: str, args: Dict[str, Any], wait: float) -> Any:
+        """(I5b) AgentAPI's `route`: `op` of the instance `to`'s platform, through the router -- refused plainly where
+        it is not reachable (never this service's own unavailability, which the platform would ask again)."""
+        from galaxia.agents.model.errors import Refused
+        if self.router is None:
+            raise Refused("this Galaxia is not joined to its server's router: there is no other instance to ask")
+        try:
+            return self.router.call(to, PLATFORM, {"op": op, "args": args}, wait=wait)
+        except rpc.Unavailable as exc:
+            raise Refused(str(exc)) from None
+
     def _stop(self) -> None:
         if self.router is not None:
+            from galaxia.agents.execution.runtime import instances
+            instances.route_by(None)
             self.router.close()
         if self.server is not None:                 # (37.3a) its calls drained first, its agents still driven: no new
             began, held = time.monotonic(), self.server.pending()

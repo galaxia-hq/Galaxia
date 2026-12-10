@@ -214,7 +214,7 @@ calls go as JSON lines over `~/.ag/agent.sock`.
 | Organization | `make_group`, `rename_group`, `merge_groups`, `split_group`, `move`; `set_scope`, `scopes`, `covering`, `set_role`. A coordinator is `start` with `role="coordinator"`, then whom it coordinates `set_scope` (step 19b, phase 4: the list's folders are the platform's); a running agent made one, or ordinary again, `set_role` (step 26). |
 | History | `events`, `event_body`, `event`, `transcript`, `read`, `group_events`, `tasks`, `find`, `picked_events`, `turn_files`, `turn_file`, `turn_counts`, `image`, `build`, `complete`, `save_for_harness` |
 | Apps' events | `app_events` |
-| Settings, identity | `config`, `set_model`, `set_defaults`, `save_config`, `whoami`, `contribute` |
+| Settings, identity | `config`, `set_model`, `set_defaults`, `save_config`, `whoami`, `contribute`; `galaxia_instances`, `route` (step 43 I5b: the server's Galaxia instances, and what one's platform asks of another's, through the router) |
 | Feeds | `changes(since)`, `new_events(after)`, `output(terminal)` |
 
 - Every command answers `v`, the version at which its effect appears in `changes`. The application layer passes it on
@@ -15949,7 +15949,8 @@ shared server, adding an instance, a two-instance test harness.
 ##### As built (I5a): the galaxia app's watches, grants, alerts and start steps with several instances
 
 (I5b -- app instances recorded with the instance that opened them, another instance's panel and calls passed to it
-through the router -- waits for no-tasks.md's step 3, which reshapes app instances: so they are not rewritten twice.)
+through the router -- waited for no-tasks.md's step 3, which reshaped app instances, so they were not rewritten twice:
+"As built (I5b-1)" below.)
 
 - **Watches, told once, by the watcher's instance**, by construction: the galaxia app's keeper keeps each watch in its
   own folder (apps/galaxia/agent_tools/store.py: <home>/apps/galaxia/data/coordination.db, the instance's), and an
@@ -15979,6 +15980,73 @@ through the router -- waits for no-tasks.md's step 3, which reshapes app instanc
 - **Not yet:** an app's [[schedules]] run by each instance whose platform hosts the app (app_schedules.json is the
   instance's): with an app instance open on two instances' pages its schedule would run twice -- I5b, with app
   instances by instance.
+
+##### As built (I5b-1): an app instance owned by the Galaxia instance that opened it
+
+**Shown on the bed first** (two instances, a test app whose tool says which Galaxia's backend answers it), on 357e0ece:
+(1) b never listed the app instance a opened, 10 s on nor after b restarted (each platform read a group's records once);
+(2) b, asked for a's instance, started its own backend for it, on b's data folder; (3) its [[schedules]] ran on both for
+the same due time; (4) a's Settings (a home's own instance, galaxia.db's shared `home_instances`) held by b once b
+restarted.
+
+**The rule, as for agents (I1):** every app instance belongs to the Galaxia instance that opened it -- only it runs its
+backend and its schedules and keeps its data; another instance lists it, asks its owner what needs the backend, and is
+refused plainly while the owner is down.
+
+- **Whose** (apps/galaxias.ts). `app_opened` carries `galaxia`, the opener's id, where the home is a server's instance
+  -- set before its backend is asked to open it (an agent's own executor opened on b was refused as a's otherwise) --
+  and none for a whole home, whose records are as before; an instance recorded before I5b says none and is the first
+  instance's, as agents of before are (I1): no record rewritten. A home's own instances (Settings, the slots' apps)
+  carry it in their row's JSON: each instance holds its own alone, the first's from before staying the first's.
+- **The instances** (AgentAPI 11.4: `galaxia_instances` -- own, first, split, each up as the router says -- and `route`;
+  the call backs `routed` and `instances_changed`). The platform reads them before it serves (`waitReady`, 10 s at most),
+  and again only when the agent service tells it they changed (its look at the router, every 3 s while split: one
+  joined, stopped, went down or came back) -- nothing read on a clock.
+- **Following** (instances_there.ts's `follow`): every 2 s, and only while the server lists more than one instance, the
+  host's records written after the newest read (`app_events` after that row: SQLite takes `events_type`, the type and
+  the row together, so a read of nothing new is a seek per kind) -- another's open held here, its close let go of, a
+  name or a move applied, in the order written. A whole home, and a split one alone on its server, read nothing.
+  Measured on a copy of the live log (6.6 GB, 1.63 M events, 950 of the host's records; load ~8), the agent layer's
+  own read: nothing new 0.11 ms p50, 0.13 ms p95; the last 10 000 rows 0.14 / 0.28 ms; a first read of all 6.5 / 10.4 ms
+  -- the platform's call to its agent service around it about a millisecond more.
+- **Owner only.** No backend started here for another's instance (hosted.ts's `backendOf`: "Probe runs on the Galaxia
+  instance a, which opened it: only that instance runs it"); its agents' attach not told here; schedules for this
+  instance's own alone (schedules.ts's `openApps`: timed work runs where it belongs, the server runs none); an app gone,
+  taken over by its owner alone.
+- **Asked of the owner** (the router, "app.close", "app.sleep", "app.folded"): what needs the backend; refused while it is
+  down -- "Probe runs on the Galaxia instance a (<its folder>), which is not running now: it is that instance's, and only
+  it runs it. Start that instance, or open another Probe here." A record alone -- a name, a move to another group -- any
+  instance writes and every instance follows; two at once, the last written is the one both pages show.
+- **Tool calls** (tools_there.ts): a call of another's instance -- an agent's, a panel's, the page's -- is asked of its
+  owner whole ("app.tool": the caller, its group, the tool, its arguments), its access checked there as if made there,
+  700 s at most (a tool that waits); its result the owner's, or an error result saying plainly why not.
+- **The group's open one.** An open where the group has one at the folder takes another instance's, where that instance
+  is on this machine (its folders are this one's); one on another machine names a folder there by the same path, so one
+  is opened here.
+- **The page.** The home's instances say `elsewhere` {name, home, up} for another's; the Sidebar's app row "on a", "on a ·
+  not running" (as I3's agents); Notifications alerts an app's notification on its owner's page alone, every other
+  showing its state (as I5a's agents) -- a whole home says none, so draws and alerts as before.
+- **Not yet (I5b-2):** another's panel and its routes on its app's origin, refused plainly here (409) until they are
+  carried to the owner through the router; an app installed only on its owner is not listed on another (not found there).
+- **Checked live** (the two-instance bed): the four above, fixed -- b lists a's within 2.1 s, "on a"; b's call answered
+  by a's backend, b's never started; the schedule on a alone; Settings not held by b. a stopped: b lists it not running,
+  its call refused in the words above; a back, answered again.
+- **Rehearsed** on a copy of the user's split home (its four databases, 7.1 GB, and its id.json: a is the first
+  instance) and a second scratch instance b, on main (1df656af), a Haiku Claude Code agent of one group on each
+  mid-command and the test app opened on a; `galaxia update` to I5b-1 from a: an ordinary restart of both (16.9 s), the
+  Claude Code processes kept, both agents answering after. Then b listed a's app "on" a in 0.3 s; b's call answered by
+  a's backend; a held the home's seven own instances of before (the first's), b none; b listed 176 of a's (the agents'
+  own executors of before and the app); b's Haiku agent, calling a's app by its instance, answered by a's backend,
+  recorded once. 23 model calls, all claude-haiku-5-5. The copy, the agents' transcripts and folder-trust entries
+  removed by their exact paths.
+- **Noted.** An instance opened on a second instance before I5b-1 says no owner, so it is taken as the first's: in the
+  rehearsal, b's agent's own executor, opened on main, became a's (its calls asked of a). The user's server has had one
+  instance, so none of theirs is mis-owned. And an agent's call naming no instance of a per-folder app of its group
+  opens one at its own folder (44.1's rule), on its own instance; one naming another instance's is asked of its owner.
+- Tests: tests/test_two_instances_apps.py (opened on a, listed on b; b's call answered by a, b starting none; a name
+  given on b, a's, and two at once the same on both; a home's own never held by b; the router restarted, b's calls
+  answered throughout; a stopped, not running and refused plainly, then back and b's close closed by a);
+  galaxia/platform/test/galaxias.test.ts; the Sidebar's model.test.ts and Notifications' notify.test.ts.
 
 ##### As built (I6): restarts and updates with several instances, adding one, and the two-instance test
 

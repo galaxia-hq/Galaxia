@@ -14,7 +14,9 @@
 //     asleep: the clock on the wall is read on every look, so a look after the computer wakes finds it due. A schedule
 //     that doesn't `catch_up` skips a run more than GRACE late instead.
 //   - Only for an app with an open instance in some gatherer (every gatherer's records read once, first): an app nobody
-//     has open does nothing. Its run waits, and runs once one is opened.
+//     has open does nothing. Its run waits, and runs once one is opened. (Step 43, I5b) With several Galaxia instances
+//     of one server, an instance this one owns: each runs an app's schedules for its own instances alone, never for one
+//     it only lists (timed work runs where it belongs; the server runs none).
 //   - Never for an app that connected (step 28): it runs its own schedules on its own clock (galaxia_app's clock.py),
 //     connected or not.
 //   - One run of a schedule at a time. Its backend's answer, a number of seconds, tries the same run again that much
@@ -237,7 +239,7 @@ export function scheduleHostOf(host: Apps): ScheduleHost {
           .filter(([n]) => !host.o.installed.connected?.holds(n)) // (step 28: a connected app keeps its own time)
           .map(([n, h]) => [n, h.manifest]),
       ),
-    openApps: () => new Set(host.places.all().map((i) => i.app)),
+    openApps: () => new Set(host.places.all().filter((i) => !host.galaxias?.elsewhere(i.id)).map((i) => i.app)), // (I5b: own)
     scheduled: async (app, schedule, due) => (await host.backend(app)).scheduled(schedule, due),
     load: async (groups) => {
       const names = groups ?? ((await host.o.agents.call("group_names", {})) as string[]);

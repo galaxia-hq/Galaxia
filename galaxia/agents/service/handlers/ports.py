@@ -87,6 +87,12 @@ class ApplicationPort:
     def agent_closed(self, group: GroupId, agent: str) -> None:
         self.application.agent_closed(group, agent)
 
+    def routed(self, frm: str, op: str, args: Any) -> Any:
+        return self.application.routed(frm, op, args)
+
+    def instances_changed(self) -> None:
+        self.application.instances_changed()
+
 
 class ContributionsPort:
     """The launch contributions' provider, what it gives the domain's (module doc)."""

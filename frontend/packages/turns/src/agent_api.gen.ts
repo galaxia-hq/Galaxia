@@ -1,4 +1,4 @@
-// agent_api 11.3's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
+// agent_api 11.4's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
 // by `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 // Each record an interface of its fields: one that may be left out optional (`?`), one that may be null
 // `| null`; an enum its values; a union of records its members, each naming itself by its `tag`.
@@ -1984,4 +1984,37 @@ export interface WatchesHanded {
 /** (10.34) `subagents_handover`. */
 export interface SubagentsHandedOver {
   subagents: Json[];
+}
+
+/** (11.4, step 43 I5b) A Galaxia instance of the server, as the agent service knows it (the instances table) and the
+ * router says it is up.
+ */
+export interface GalaxiaInstance {
+  /** its id (its home's id.json) */
+  id: string;
+  /** its name */
+  name: string;
+  /** its folder, on its machine */
+  home: string;
+  /** the machine it runs on (its host name) */
+  machine: string;
+  /** true: joined to the router (or gone less than its grace); false: not running; null: not known (a whole home, or the
+   * router not answering)
+   */
+  up: boolean | null;
+}
+
+/** (11.4, step 43 I5b) The Galaxia instances of this home's server: which this one is, which is the first (the one whose
+ * apps and agents were there before instances were kept), and each.
+ */
+export interface GalaxiaInstances {
+  /** this instance's id (null: not registered yet) */
+  own: string | null;
+  /** the first instance's id */
+  first: string | null;
+  /** whether this home is an instance of a server (step 42's split): false for a whole home, its server's only instance
+   */
+  split: boolean;
+  /** every instance, the first first */
+  instances: GalaxiaInstance[];
 }

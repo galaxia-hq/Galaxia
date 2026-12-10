@@ -1,0 +1,193 @@
+"""An app instance with two Galaxia instances of one server (DESIGN.md, step 43, I5b; tests/two_instances.py's Bed):
+every app instance belongs to the Galaxia instance that opened it, which alone runs its backend, its schedules and keeps
+its data; the other lists it, "on" its owner, within seconds, asks its owner its tool calls and its close, and is
+refused plainly while the owner is down. In order, on one bed, an app of the test's own (Probe: its tool `where` says
+which Galaxia's backend answers): opened on a, listed on b; b's tool call answered by a's backend, b starting none; a
+name given on b, a's; a home's own instance (Settings) opened on a, never held by b; the router restarted, b's calls
+answered meanwhile; a stopped, b lists it not running and its calls and close refused plainly; a back, b's close
+closed by a. Every folder the test's own, never the user's home."""
+
+import json
+import os
+import shutil
+import sys
+import tempfile
+import threading
+import time
+import unittest
+import urllib.error
+import urllib.request
+
+TESTS = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(TESTS)
+sys.path.insert(0, ROOT)
+sys.path.insert(0, TESTS)
+
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
+
+from galaxia.testing.apps import installed, write_app  # noqa: E402
+from two_instances import Bed  # noqa: E402
+
+PROBE = """name = "probe"
+label = "Probe"
+version = "1"
+instances = "per-folder"
+access = "group"
+galaxia = "1.3"
+
+[backend]
+command = ["python", "backend.py"]
+
+[panel]
+entry = "panel/index.html"
+
+[[tools]]
+name = "where"
+description = "Which Galaxia's backend answers."
+input_schema = { type = "object", properties = {} }
+"""
+BACKEND = """import json, os
+from galaxia_app import connect
+g = connect()
+
+@g.tools.handle("where")
+def where(here, args, caller):
+    return json.dumps({"pid": os.getpid(), "home": g.data.home()})
+
+@g.requests.get("where")
+def where_asked(here, query):
+    return {"pid": os.getpid(), "home": g.data.home()}
+
+g.run()
+"""
+GROUP = "g"
+
+
+def until(test, wait=20.0, every=0.25):
+    end = time.monotonic() + wait
+    while time.monotonic() < end:
+        got = test()
+        if got:
+            return got
+        time.sleep(every)
+    return test()
+
+
+class AppsOfTwoInstancesTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp(prefix="gx-2a-")
+        src = write_app(os.path.join(cls.tmp, "apps-src"), "probe", PROBE, BACKEND)
+        cls.bed = Bed(cls.tmp).make()
+        cls.bed.env["GALAXIA_APPS_PATH"] = installed([src], os.path.join(cls.tmp, "apps-path"))
+        try:
+            cls.bed.start("a")
+            cls.bed.start("b")
+            for name in ("a", "b"):          # (an agent of the group on each: its records read as the home is)
+                st, got = cls.bed.post(name, "/api/sessions", {"gatherer": GROUP, "harness": "claude",
+                                                               "cwd": os.path.join(cls.bed.homes[name], "work")})
+                assert st == 200, got
+        except Exception:
+            cls.bed.close()
+            shutil.rmtree(cls.tmp, ignore_errors=True)
+            raise
+        cls.probe = ""
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.bed.close()
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def listed(self, name, app="probe"):
+        """{id: its record} of the app's open instances, as `name`'s home lists them to its page (`home.read` of its
+        instances: every group's records read first, as the page's stream has them)."""
+        ins = (self.bed.call(name, "home.read", {"topics": ["instances"]}).get("value") or {}).get("instances") or {}
+        return {i["id"]: i for i in ins.values() if isinstance(i, dict) and i.get("app") == app}
+
+    def where(self, name):
+        """`name`'s call of the probe's tool `where` (as the page's POST /api/apps/call) -> (its result's text, error)."""
+        st, got = self.bed.post(name, "/api/apps/call", {"app": "probe", "gatherer": GROUP, "instance": self.probe,
+                                                         "tool": "where"})
+        self.assertEqual(st, 200, got)
+        return got["content"][0]["text"], got.get("isError", False)
+
+    def test_1_opened_on_a_listed_on_b_on_a(self):
+        work = os.path.join(self.bed.homes["a"], "work")
+        type(self).probe = self.bed.call("a", "apps.open", {"app": "probe", "group": GROUP, "folder": work})["value"]["id"]
+        self.assertNotIn("elsewhere", self.listed("a")[self.probe])         # (a's own: said by none, as before)
+        on_b = until(lambda: self.listed("b").get(self.probe), 15)
+        self.assertTrue(on_b, "b never listed a's probe")
+        self.assertEqual((on_b["elsewhere"]["name"], on_b["elsewhere"]["up"]), ("a", True))
+
+    def test_2_bs_call_answered_by_as_backend_b_starting_none(self):
+        text, error = self.where("b")
+        self.assertFalse(error, text)
+        self.assertEqual(json.loads(text)["home"], self.bed.homes["a"])
+        self.assertFalse(os.path.exists(os.path.join(self.bed.homes["b"], "apps", "probe", "data")), "b's backend ran")
+        origin = next(x["origin"] for x in self.bed.get("b", f"/api/apps?gatherer={GROUP}")["apps"]
+                      if (x.get("manifest") or {}).get("name", x.get("name")) == "probe")
+        with self.assertRaises(urllib.error.HTTPError) as got:      # (its panel's routes: I5b-2's to carry there)
+            urllib.request.urlopen(f"{origin}/api/w/{GROUP}/{self.probe}/where", timeout=30)
+        self.assertEqual(got.exception.code, 409)
+        self.assertIn("runs on the Galaxia instance a", got.exception.read().decode())
+
+    def test_3_a_name_given_on_b_is_as_the_last_written_on_both(self):
+        self.bed.call("b", "apps.rename", {"group": GROUP, "id": self.probe, "name": "from b"})
+        self.assertTrue(until(lambda: self.listed("a")[self.probe]["name"] == "from b", 15))
+        done = []
+        for name in ("a", "b"):
+            threading.Thread(target=lambda n=name: done.append(self.bed.call(n, "apps.rename", {
+                "group": GROUP, "id": self.probe, "name": f"at once {n}"})), daemon=True).start()
+        self.assertTrue(until(lambda: len(done) == 2, 30))
+        same = until(lambda: (self.listed("a")[self.probe]["name"] == self.listed("b")[self.probe]["name"]
+                              and self.listed("a")[self.probe]["name"].startswith("at once")), 15)
+        self.assertTrue(same, (self.listed("a")[self.probe]["name"], self.listed("b")[self.probe]["name"]))
+
+    def test_4_a_homes_own_on_a_never_held_by_b(self):
+        own = self.bed.call("a", "apps.open", {"app": "settings", "group": ""})["value"]["id"]
+        self.assertIn(own, self.listed("a", "settings"))
+        code, out = self.bed.cli("b", "restart", "--web")
+        self.assertEqual(code, 0, out)
+        self.assertNotIn(own, self.listed("b", "settings"))
+
+    def test_5_the_router_restarted_bs_calls_answered_meanwhile(self):
+        self.assertTrue(until(lambda: self.probe in self.listed("b"), 20))
+        results, stop = [], threading.Event()
+
+        def ask():
+            while not stop.is_set():
+                results.append(self.where("b"))
+                time.sleep(0.2)
+        t = threading.Thread(target=ask, daemon=True)
+        t.start()
+        code, out = self.bed.cli("a", "restart", "--router")
+        self.assertEqual(code, 0, out)
+        time.sleep(3)
+        stop.set()
+        t.join(60)
+        self.assertGreater(len(results), 5)
+        self.assertEqual([r for r in results if r[1]], [], "a call refused across the router's restart")
+
+    def test_6_a_stopped_listed_not_running_refused_plainly_then_back(self):
+        code, out = self.bed.stop("a")
+        self.assertEqual(code, 0, out)
+        down = until(lambda: (self.listed("b").get(self.probe) or {}).get("elsewhere", {}).get("up") is False, 30)
+        self.assertTrue(down, self.listed("b").get(self.probe))
+        text, error = self.where("b")
+        self.assertTrue(error)
+        self.assertIn("runs on the Galaxia instance a", text)
+        self.assertIn("which is not running now", text)
+        got = self.bed.call("b", "apps.close", {"group": GROUP, "id": self.probe})
+        self.assertIn("error", got)
+        self.assertIn("not running now", json.dumps(got))
+        self.assertIn(self.probe, self.listed("b"))
+        self.bed.start("a")
+        text, error = self.where("b")
+        self.assertFalse(error, text)
+        self.assertEqual(json.loads(text)["home"], self.bed.homes["a"])
+        self.assertNotIn("error", self.bed.call("b", "apps.close", {"group": GROUP, "id": self.probe}))
+        self.assertTrue(until(lambda: self.probe not in self.listed("a") and self.probe not in self.listed("b"), 15))
+
+
+if __name__ == "__main__":
+    unittest.main()

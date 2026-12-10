@@ -81,6 +81,14 @@ describe("what wants the reader", () => {
       "notice:i1",
     ]);
   });
+  it("(step 43, I5b) an app's notification, where another Galaxia instance opened it: that instance's to say", () => {
+    const h = home();
+    h.instances!.i1 = { ...h.instances!.i1, elsewhere: { name: "b", home: "/h/b", up: true } };
+    expect([...wanting(h).keys()].map((k) => k.split("\u0000")[0] + ":" + k.split("\u0000")[2])).toEqual([
+      "ask:c1",
+      "error:c2",
+    ]);
+  });
 
   it("is new only after the first home, and not in front of the reader, nor an actor's with actors' pop-ups off", () => {
     const now = wanting(home());

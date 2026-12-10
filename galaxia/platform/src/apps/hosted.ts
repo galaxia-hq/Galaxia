@@ -23,6 +23,8 @@ import { panelRefusal } from "../shared/panels_there.ts";
 import { machineBackend, placedThere } from "./backends/on_machine.ts";
 import { environment, type BackendProcess } from "./backends/process.ts";
 import { backendProcess, stopLeft } from "./backends/supervised.ts";
+import type { Galaxia } from "./galaxias.ts";
+import { runsThere } from "./tools_there.ts";
 
 /** An app the host found: its manifest, and its backends once started. */
 export class Hosted implements HostedApp {
@@ -83,6 +85,9 @@ export interface Starts {
   /** (step 27.3) app `name` placed on machine `machine` (the installer's `place`: its folder copied there, the SDK
    * beside it) -- an app the home installed, on a machine it lists; none: an app not there is refused, as before */
   place?: (name: string, machine: string) => Promise<unknown>;
+  /** (step 43, I5b) the Galaxia instance that owns open app instance `id`, where another: its backend runs there
+   * alone, none started here (tools_there.ts's `runsThere`) */
+  elsewhere?: (id: string) => Galaxia | null;
 }
 
 /** App `h`'s backend, started the first time it is needed -- for instance `on`, the one on the machine it runs on.
@@ -96,6 +101,8 @@ export function closedElsewhere(instance: Instance, err: unknown, say: (line: st
 }
 
 export function backendOf(h: Hosted, s: Starts, on: Pick<Instance, "machine"> | null = null): Promise<Backend> {
+  const there = on && "id" in on ? (s.elsewhere?.(String(on.id)) ?? null) : null;
+  if (there) return Promise.reject(runsThere(h.manifest.label, there));
   const dialed = s.dialed?.(h.manifest.name) ?? null;
   if (dialed) return Promise.resolve((h.app ??= new Backend(h.manifest.name, dialed, s.served(h.manifest.name))));
   if (on?.machine && on.machine !== LOCAL) return backendOn(h, s, on.machine);

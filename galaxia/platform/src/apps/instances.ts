@@ -29,6 +29,15 @@
 // read lists it as a group of one with no agents (overview.ts's `appsAlone`). One of an app with an agent of its own is
 // in that agent's group of one instead (own_agents.ts's startWithAgent, `alone`).
 //
+// (Step 43, I5b) WHOSE an instance is, with several Galaxia instances of one server (galaxias.ts): the one that opened
+// it, recorded with its `app_opened` (`galaxia`; a home's own, in its row's JSON) -- one of before, the first
+// instance's. Only the owner opens, closes, sleeps and folds it (its backend's), so another asks the owner (`close`,
+// `sleep`, `folded`: refused plainly while it is not running); a record alone -- a name, a move to another group -- any
+// instance writes, and each follows the others' (`follow`: the records written after the newest it read, every FOLLOW
+// s, only while the server has several instances), the last written the one every page shows. A home's own instances
+// are each Galaxia instance's own: the others' rows are not held. One of another instance at a folder of this machine is
+// the group's open one there (`open`), as it would be here.
+//
 // The HOME's own instances (group ""): an instance of an app that comes with Galaxia (first party: Settings, the
 // slots' apps) in no group -- opened, kept and closed as a group's are, but kept in galaxia.db's `home_instances`, not
 // in a group's records: a group's merge, move or discard never reaches it, and a home with no group has it. Table
@@ -45,6 +54,8 @@ import { folderOf, instanceDict, instanceKey, instanceOf, LOCAL } from "./instan
 import { cut, oneLine } from "../shared/text.ts";
 import { isoNow } from "../shared/clock.ts";
 import { has, type Store } from "../shared/store.ts";
+import { There, type Followed, type Owned } from "./instances_there.ts";
+import type { Galaxias } from "./galaxias.ts";
 
 export const HOME = ""; // the group of an instance of the home's own
 export const NAME_CHARS = 120; // the longest name the user gives an instance
@@ -66,6 +77,7 @@ const SCHEMA = `CREATE TABLE IF NOT EXISTS home_instances (
     at       TEXT NOT NULL
 )`;
 const SYSTEM_SLOTS = ["side", "overlay", "corner", "new_tab", "agent"];
+
 /** the groups whose read's follow-up runs now (`load`) */
 const READING = new AsyncLocalStorage<Set<string>>();
 
@@ -73,12 +85,18 @@ export { folderOf, gitDir, instanceDict, instanceKey, instanceOf } from "./insta
 
 export type Hooks = InstanceHooks;
 
+
+
 export class Instances implements AppInstances {
   /** each open instance held, by its id */
   readonly byId = new Map<string, Instance>();
   readonly attached = new Map<string, Set<string>>();
   private loaded = new Set<string>();
   private loading = new Map<string, Promise<void>>();
+  /** (I5b) whose each instance is, with several Galaxia instances of the server (instances_there.ts) */
+  readonly there: There;
+  /** the host's record kinds read (There's) */
+  readonly kinds = LOADED;
   private store: Store;
   private agents: { calls: AgentCalls };
   apps: AppsHost;
@@ -90,6 +108,33 @@ export class Instances implements AppInstances {
     this.apps = apps;
     this.hooks = hooks;
     store.declare({ name: "home_instances", owner: OWNER, statements: [SCHEMA] }); // (in no group)
+    this.there = new There(this);
+    this.there.serveOwn();
+  }
+
+  /** (I5b) The Galaxia instances, where several share the server (none: every instance this one's). */
+  private get galaxias(): Galaxias | null {
+    return (this.apps as Owned).galaxias ?? null;
+  }
+
+  /** (I5b) Whether app instance `id` is another Galaxia instance's -> that instance; null: this one's. */
+  elsewhere(id: string) {
+    return this.there.elsewhere(id);
+  }
+
+  /** (I5b) The records the server's other Galaxia instances wrote, followed (There's `follow`). */
+  follow(): Promise<void> {
+    return this.there.follow();
+  }
+
+  /** (There's) the agent service's calls */
+  get calls() {
+    return this.agents.calls;
+  }
+
+  /** (There's) the groups whose records have been read */
+  loadedGroups(): string[] {
+    return [...this.loaded];
   }
 
   // -- the Host task_links.ts and access.ts read
@@ -193,7 +238,12 @@ export class Instances implements AppInstances {
     if (m.instances !== "many") {
       const key = keyOf(where);
       for (const i of [...this.byId.values()].filter((x) => x.app === name && x.gatherer === group))
-        if ((i.machine ?? LOCAL) === (on ?? LOCAL) && keyOf(i.folder) === key && (i.agent ?? null) === (agent || null))
+        if (
+          (i.machine ?? LOCAL) === (on ?? LOCAL) &&
+          keyOf(i.folder) === key &&
+          (i.agent ?? null) === (agent || null) &&
+          this.there.here(i)
+        )
           return i;
     }
     let made: Instance = {
@@ -207,6 +257,7 @@ export class Instances implements AppInstances {
       ...(on ? { machine: on } : {}),
       ...(agent ? { agent } : {}),
     };
+    this.galaxias?.owned(made.id, this.galaxias.recorded()); // (I5b: this instance's, before its backend opens it)
     if (this.apps.hasBackend(name)) {
       const got = await this.apps.opened(made, { ...args });
       made = { ...made, title: got.title, data: { ...got.data } }; // the app's title and data; the rest the host's
@@ -245,6 +296,7 @@ export class Instances implements AppInstances {
       if (!/^[0-9a-f]{16}$/.test(id || "")) throw new AppError(`'${id}': not an instance's id`);
       this.hosted(name);
       let made: Instance = { id, app: name, gatherer: group, folder: folderOf(folder), title: "", data: {}, name: "" };
+      this.galaxias?.owned(made.id, this.galaxias.recorded()); // (I5b: this Galaxia instance's)
       if (this.apps.hasBackend(name)) {
         const got = await this.apps.opened(made, { adopted: true });
         made = { ...made, title: got.title, data: { ...got.data } };
@@ -263,6 +315,11 @@ export class Instances implements AppInstances {
    * detached; and the pages told at once. */
   async closeInstance(group: string, id: string, by = "user"): Promise<void> {
     const i = await this.instance(group, id);
+    if (this.elsewhere(i.id)) {
+      await this.there.askOwner(i, "app.close", { by }); // (I5b: the owner's to close; its record followed here)
+      this.there.forget(i);
+      return;
+    }
     await this.apps.closed(i, by);
     if (by !== "group") await this.apps.messenger?.closeOwn(i); // (step 44: its own agents gone with it; a merge's kept)
     this.byId.delete(i.id);
@@ -329,15 +386,21 @@ export class Instances implements AppInstances {
   }
 
   /** What the app keeps for the group `was` carried into `instance`'s (groups.ts's `merge`). */
-  folded(was: string, instance: Instance, title: string): Promise<void> {
-    return this.apps.folded(instance, was, title);
+  async folded(was: string, instance: Instance, title: string): Promise<void> {
+    if (!this.elsewhere(instance.id)) return this.apps.folded(instance, was, title);
+    try {
+      await this.there.askOwner(instance, "app.folded", { was, title });
+    } catch (err) {
+      process.stderr.write(`platform: ${instance.app} kept nothing of ${was} (${(err as Error).message})\n`);
+    }
   }
 
   /** The instance put to sleep (its task closed): its backend lets go of what runs for it, the instance kept open,
    * its agents attached. */
   async sleep(group: string, id: string): Promise<void> {
     const i = await this.instance(group, id);
-    if (this.apps.hasBackend(i.app)) await this.apps.sleep(i);
+    if (this.elsewhere(i.id)) await this.there.askOwner(i, "app.sleep", {});
+    else if (this.apps.hasBackend(i.app)) await this.apps.sleep(i);
   }
 
   /** An agent attached to the instance: its tool calls go to it, and the app may tell it what it does. Kept and its
@@ -383,7 +446,7 @@ export class Instances implements AppInstances {
 
   /** The instance's word -- its name, its agents -- told its pages' panels at once, and the home read again for its
    * streams. */
-  private ring(instance: Instance): void {
+  ring(instance: Instance): void {
     const now = this.byId.get(instance.id) ?? instance;
     this.apps.tell(instance, { ag: "instance", attached: this.agentsOf(instance.id), name: now.name });
     try {
@@ -397,8 +460,10 @@ export class Instances implements AppInstances {
 
   private record(instance: Instance, kind: string, payload: Record<string, unknown>, channel: string | null = null) {
     if (instance.gatherer === HOME) return this.recordHome(instance, kind); // the home's own: kept in galaxia.db
-    this.apps.record(instance, kind, payload, channel);
+    const owner = kind === "app_opened" ? (this.galaxias?.owners.get(instance.id) ?? null) : null;
+    this.apps.record(instance, kind, owner ? { ...payload, galaxia: owner } : payload, channel); // (I5b: whose)
   }
+
 
   /** An instance of the home's own kept as it opens or is named, forgotten as it closes; nothing else of it is kept.
    * A failure is said, never the change's. */
@@ -406,13 +471,15 @@ export class Instances implements AppInstances {
     try {
       if (kind === "app_opened" || kind === "app_named") {
         const now = this.byId.get(instance.id) ?? instance;
+        const owner = this.galaxias?.owners.get(now.id); // (I5b: whose -- `open` said, as it opened it)
+        const kept = { ...instanceDict(now), ...(owner ? { galaxia: owner } : {}) };
         this.store.transaction(OWNER, ["home_instances"], (db) =>
           db
             .prepare(
               "INSERT INTO home_instances (id, app, instance, at) VALUES (?, ?, ?, ?) " +
                 "ON CONFLICT (id) DO UPDATE SET instance = excluded.instance",
             )
-            .run(String(now.id), String(now.app), JSON.stringify(instanceDict(now)), isoNow()),
+            .run(String(now.id), String(now.app), JSON.stringify(kept), isoNow()),
         );
       } else if (kind === "app_closed")
         this.store.transaction(OWNER, ["home_instances"], (db) =>
@@ -466,6 +533,7 @@ export class Instances implements AppInstances {
   private async read(group: string): Promise<void> {
     if (group === HOME) {
       let kept: Record<string, unknown>[] = [];
+      await this.galaxias?.waitReady(); // (I5b: whose each is, known first)
       try {
         kept = this.homeStored();
       } catch (err) {
@@ -478,6 +546,8 @@ export class Instances implements AppInstances {
         } catch {
           continue;
         }
+        if (this.galaxias && !this.galaxias.mine(d.galaxia as string | undefined)) continue; // (I5b: another's own)
+        this.galaxias?.owned(inst.id, d.galaxia);
         if (this.apps.hosted(inst.app) && inst.gatherer === HOME) {
           if (!this.byId.has(inst.id)) this.byId.set(inst.id, inst);
           if (!this.attached.has(inst.id)) this.attached.set(inst.id, new Set());
@@ -486,14 +556,12 @@ export class Instances implements AppInstances {
       return;
     }
     await this.apps.flush();
+    await this.galaxias?.waitReady(); // (I5b: whose each is, known first)
     const opened = new Map<string, Instance>();
     const attached = new Map<string, Set<string>>();
-    const events = (await this.agents.calls.call("app_events", { group, types: LOADED, after: 0 })) as {
-      type: string;
-      properties?: Record<string, unknown>;
-      payload?: unknown;
-    }[];
+    const events = (await this.agents.calls.call("app_events", { group, types: LOADED, after: 0 })) as Followed[];
     for (const e of events) {
+      this.there.seen(e.row);
       const p = e.payload as Record<string, unknown>;
       const inst = e.properties?.instance as string | undefined;
       if (!p || typeof p !== "object" || Array.isArray(p) || !inst) continue;
@@ -504,6 +572,7 @@ export class Instances implements AppInstances {
         } catch {
           continue;
         }
+        this.galaxias?.owned(inst, p.galaxia);
         if (!attached.has(inst)) attached.set(inst, new Set());
       } else if (e.type === "app_named" && opened.has(inst))
         opened.set(inst, { ...(opened.get(inst) as Instance), name: String(p.name || "") });
@@ -520,8 +589,8 @@ export class Instances implements AppInstances {
       } else if (e.type === "app_detached" && channel) attached.get(inst)?.delete(channel);
     }
     for (const [i, inst] of opened)
-      // an app no longer found: another that replaces it takes its instance, if one wants
-      if (!this.apps.hosted(inst.app)) opened.set(i, (await this.takenOver(inst)) ?? inst);
+      // an app no longer found: another that replaces it takes its instance, if one wants -- (I5b) its owner's to
+      if (!this.apps.hosted(inst.app) && !this.elsewhere(i)) opened.set(i, (await this.takenOver(inst)) ?? inst);
     for (const [i, inst] of opened)
       if (this.apps.hosted(inst.app)) {
         // an app no longer found: its instances wait for it

@@ -2,7 +2,7 @@
 // list's top (step 35), whatever group each row is in.
 import { describe, expect, it } from "vitest";
 import { buildList, type ActorRow, type FolderNode, type FoldNode, type Node } from "./model";
-import type { ListView } from "./rows";
+import type { AppRow, ListView } from "./rows";
 import { appListedOf } from "../core/api/testing";
 import { actor, app, ctxOf, gatherer, viewOf } from "./testing";
 
@@ -226,6 +226,27 @@ describe("the list", () => {
       ["g/b", null],
       ["g/app:p1", "mac-client"],
       ["g/app:p2", null],
+    ]);
+  });
+
+  it("(step 43, I5b) says the Galaxia instance of this server that opened an app, and that it is not running", () => {
+    const ctx = ctxOf(
+      { start_group: "g", gatherers: [gatherer("g", [])] },
+      {
+        apps: {
+          g: [
+            app("g", "p1", { inst: { elsewhere: { name: "b", home: "/h/b", up: true } } }),
+            app("g", "p2", { inst: { elsewhere: { name: "b", home: "/h/b", up: false } } }),
+            app("g", "p3", { inst: {} }), // (this instance's own, or a whole home's: none said)
+          ],
+        },
+      },
+    );
+    const rows = buildList(ctx, viewOf()).top as AppRow[];
+    expect(rows.map((r) => [r.key, r.peer ?? null])).toEqual([
+      ["g/app:p1", { name: "b", down: false }],
+      ["g/app:p2", { name: "b", down: true }],
+      ["g/app:p3", null],
     ]);
   });
 

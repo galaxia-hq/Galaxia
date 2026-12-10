@@ -213,6 +213,15 @@ class Application(Protocol):
         agent layer's are by then."""
         ...
 
+    def routed(self, frm: str, op: str, args: Any) -> Any:
+        """(step 43, I5b) What the platform of another Galaxia instance of the server (`frm`, its id) asks of this
+        one's, through the server's router: `op` with `args` -> its answer."""
+        ...
+
+    def instances_changed(self) -> None:
+        """(step 43, I5b) The Galaxia instances of the server changed: the platform reads them again."""
+        ...
+
     def agent_closed(self, group: GroupId, agent: str) -> None:
         """(10.23) An agent of `group` closed (AgentAPI's `stop`, every close alike): the commands it started that still
         run in its executor -- the application's -- stopped. None left: nothing done, nothing said."""
@@ -274,6 +283,12 @@ class NoApplication:
         pass
 
     def agent_discarded(self, group: GroupId, agent: str) -> None:
+        pass
+
+    def routed(self, frm: str, op: str, args: Any) -> Any:
+        raise Refused("this Galaxia instance's platform is not running: it answers what another instance asks of it")
+
+    def instances_changed(self) -> None:
         pass
 
     def agent_closed(self, group: GroupId, agent: str) -> None:

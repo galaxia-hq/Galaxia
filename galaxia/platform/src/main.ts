@@ -51,6 +51,8 @@ import { Panels } from "./apps/panels.ts";
 import { Kept, logsRead } from "./apps/notices.ts";
 import { addRoutes as addAppRoutes, appApi, listedApps } from "./apps/routes.ts";
 import { scheduleHostOf, Schedules } from "./apps/schedules.ts";
+import { galaxiasFor } from "./apps/tools_there.ts";
+import { homeInstances } from "./apps/instances_there.ts";
 import { linksDefault, listedWithOnTask, shownSettings } from "./apps/settings.ts";
 import { Files } from "./files/files.ts";
 import { docsHere } from "./files/there.ts";
@@ -74,7 +76,7 @@ import { PortForwards } from "./connections/forwards/forwards.ts";
 import { Machines, PART as MACHINES } from "./machines/machines.ts";
 import { PART as UPDATES, Updates } from "./updates/updates.ts";
 import { LOCAL } from "./interfaces/machines.ts";
-import { instanceDict, Instances } from "./apps/instances.ts";
+import { Instances } from "./apps/instances.ts";
 import { Relationships } from "./relationships/relationships.ts";
 import { AppError, type Principal, type Sockets } from "./interfaces/dispatch.ts";
 import type { Notices } from "./interfaces/overview.ts";
@@ -182,6 +184,8 @@ export async function build(o: {
     machines,
     place: (name: string, machine: string): Promise<unknown> => installer.place(name, machine), // (27.3: placed there)
   });
+  // (step 43, I5b) the Galaxia instances of the server, and whose each app instance is: what another asks answered
+  const galaxias = galaxiasFor(agents, apps, () => void changes.ring(null, "list"), o.say ?? say);
   const places = new Relationships({
     store,
     changes,
@@ -276,18 +280,7 @@ export async function build(o: {
       marks: places.marks,
       avatars,
       ownAgents: () => apps.ownAgents.every(),
-      instances: {
-        groups: () => places.instances.groups(),
-        open: async () => {
-          await places.instances.load(""); // (the home's own, read first)
-          return Object.fromEntries(
-            places.instances
-              .all()
-              .map((i) => [i.id, { ...instanceDict(i), attached: places.instances.agentsOf(i.id) }]),
-          );
-        },
-        loadGroups: (groups) => places.instances.loadGroups(groups),
-      },
+      instances: homeInstances(places.instances), // (the home's own read first; I5b: another Galaxia instance's said)
       installed: installer,
       notices,
       listed: async (group) => {
@@ -398,6 +391,7 @@ export async function build(o: {
     machines,
     machinesService,
     jobs,
+    galaxias,
   };
 }
 
@@ -446,6 +440,7 @@ function liveStart(parts: Awaited<ReturnType<typeof build>>, say: (line: string)
   return () => {
     unfollow();
     schedules.close();
+    parts.galaxias.close();
   };
 }
 
@@ -519,6 +514,7 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     say(`galaxia: ${(err as Error).message}`);
     return 1;
   }
+  await parts.galaxias.start(() => parts.places.instances.follow?.()).waitReady(); // (I5b: whose each app is, first)
   // galaxia.db brought to the version the parts declared (the tree as one table of nodes: relationships/tree/nodes.ts)
   // before anything reads it -- not for `--out`, which writes nothing there
   parts.store.upgrade();

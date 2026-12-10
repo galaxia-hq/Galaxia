@@ -1,4 +1,4 @@
-"""agent_api 11.3's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
+"""agent_api 11.4's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -22,7 +22,7 @@ from galaxia.utils import rpc
 from galaxia.agents.model.plain import Base, new_dict, new_list, plain, typed
 
 INTERFACE = "agent_api"
-VERSION = "11.3"
+VERSION = "11.4"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -1919,6 +1919,36 @@ class SubagentsHandedOver(TypedDict):
     subagents: List[Json]
 
 
+class GalaxiaInstance(TypedDict):
+    """(11.4, step 43 I5b) A Galaxia instance of the server, as the agent service knows it (the instances table) and the
+    router says it is up."""
+    id: str
+    """its id (its home's id.json)"""
+    name: str
+    """its name"""
+    home: str
+    """its folder, on its machine"""
+    machine: str
+    """the machine it runs on (its host name)"""
+    up: Optional[bool]
+    """true: joined to the router (or gone less than its grace); false: not running; null: not known (a whole home, or
+    the router not answering)"""
+
+
+class GalaxiaInstances(TypedDict):
+    """(11.4, step 43 I5b) The Galaxia instances of this home's server: which this one is, which is the first (the one
+    whose apps and agents were there before instances were kept), and each."""
+    own: Optional[str]
+    """this instance's id (null: not registered yet)"""
+    first: Optional[str]
+    """the first instance's id"""
+    split: bool
+    """whether this home is an instance of a server (step 42's split): false for a whole home, its server's only
+    instance"""
+    instances: List[GalaxiaInstance]
+    """every instance, the first first"""
+
+
 #: what a change of groups did, told with the application's `groups_changed`: one of these, each naming itself by its
 #: tag
 GroupChange = Union[GroupMade, AgentsMoved, GroupMerged]
@@ -2574,6 +2604,18 @@ class Handlers(Protocol):
         `by` its starter."""
         ...
 
+    def galaxia_instances(self) -> GalaxiaInstances:
+        """(11.4, step 43 I5b) The Galaxia instances of this home's server (GalaxiaInstances): what an app instance's
+        owner is read against."""
+        ...
+
+    def route(self, to: str, op: str, args: Any = {}, wait: float = 60.0) -> Any:
+        """(11.4, step 43 I5b) `op` with `args`, asked of the Galaxia instance `to`'s platform through the server's
+        router (its call back `routed`), `wait` seconds at most: its answer, or its error. Refused, plainly: a whole
+        home (no other instance), the router not reachable, that instance not running or not connected, or its
+        connection ending before it answered (whether it was done then is not known)."""
+        ...
+
 
 class ContributionsCallbacks(Protocol):
     """What a client of agent_api answers as its service `contributions` (each call back `contributions.<op>` on the
@@ -2695,6 +2737,18 @@ class ApplicationCallbacks(Protocol):
     def app_agents(self) -> Dict[str, AppShown]:
         """{agent: the app it is the own agent of, {name, label}}, of the agents the apps the application runs started
         -- each by the id it was started as (`galaxia actors` names an app's own agent by its app)."""
+        ...
+
+    def routed(self, frm: str, op: str, args: Any) -> Any:
+        """(11.4, step 43 I5b) What the platform of another Galaxia instance (`frm`, its id) asks of this one's, through
+        the server's router (AgentAPI's `route` there): `op` with `args` -> its answer. Refused where no platform is
+        connected."""
+        ...
+
+    def instances_changed(self) -> None:
+        """(11.4, step 43 I5b) The Galaxia instances of the server changed -- one joined its router, stopped, went down
+        or came back (the agent service's look at the router, every few seconds while this home is a server's instance):
+        the platform reads them again (`galaxia_instances`). Told to none while no platform is connected."""
         ...
 
 
@@ -3371,6 +3425,18 @@ class Client:
         app to close once each has answered -- the agent service closes none itself from 37.3b on: {id, by, group} each,
         `by` its starter."""
         return typed(SubagentsHandedOver, self.rpc.call("subagents_handover", {}, timeout=timeout))
+
+    def galaxia_instances(self, *, timeout: Optional[float] = None) -> GalaxiaInstances:
+        """(11.4, step 43 I5b) The Galaxia instances of this home's server (GalaxiaInstances): what an app instance's
+        owner is read against."""
+        return typed(GalaxiaInstances, self.rpc.call("galaxia_instances", {}, timeout=timeout))
+
+    def route(self, to: str, op: str, args: Any = {}, wait: float = 60.0, *, timeout: Optional[float] = None) -> Any:
+        """(11.4, step 43 I5b) `op` with `args`, asked of the Galaxia instance `to`'s platform through the server's
+        router (its call back `routed`), `wait` seconds at most: its answer, or its error. Refused, plainly: a whole
+        home (no other instance), the router not reachable, that instance not running or not connected, or its
+        connection ending before it answered (whether it was done then is not known)."""
+        return self.rpc.call("route", plain({"to": to, "op": op, "args": args, "wait": wait}), timeout=timeout)
 
 
 def connect(path: str, **options: Any) -> Client:

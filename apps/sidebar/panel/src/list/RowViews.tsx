@@ -356,7 +356,9 @@ export function AppRowView({ host, r }: { host: ListHost; r: AppRow }) {
             {r.shownAs}
           </div>
         )}
-        {r.groupSaid || r.onInstance ? <RowSub group={r.groupSaid} on={r.onInstance} host={host} /> : null}
+        {r.groupSaid || r.onInstance || r.peer ? (
+          <RowSub group={r.groupSaid} on={r.onInstance} peer={r.peer} host={host} />
+        ) : null}
       </div>
       <span className="a-face">
         <TabMark at={r.tab} />

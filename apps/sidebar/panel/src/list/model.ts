@@ -10,7 +10,7 @@ import type { TreeFolder } from "@galaxia/ui/home/list";
 import { LOCAL } from "@galaxia/ui/home/executors";
 import { instanceName } from "@galaxia/ui/home/instances";
 import { groupSaidOf, settingOf, startsIn } from "./folder-groups";
-import { peerOf } from "./peer";
+import { appPeerOf, peerOf } from "./peer";
 import { crewAt, crewNode, crewPlace, totals } from "./groups";
 import { appNotices, appStatusOf, closeHow, crewShut, groupOf, isCoordinator, savedAs, statusOf } from "./status";
 import {
@@ -395,6 +395,7 @@ class Builder {
       tab: view.tab(task),
       ...groupSaidOf(ctx, g, appFolder(ctx, o.id)),
       ...onInstanceOf((o.inst as { machine?: string } | null | undefined)?.machine),
+      ...appPeerOf(o.inst), // (step 43, I5b: another Galaxia instance of this server runs it)
     };
   }
 }

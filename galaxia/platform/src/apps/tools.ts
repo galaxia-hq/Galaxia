@@ -2,7 +2,9 @@
 // may use the instance (or the user, through the panel: `caller.channel` null; or, `reachesAll`, a group's own agent,
 // attached to none), kept as `app_call` -- to its backend, or, a tool its panel answers, to an open panel of the
 // instance: each told {"ag": "call", id, tool, args, caller}, the first answer the call's; a panel waited for PAGE_WAIT
-// seconds to be open, then TOOL_WAIT for its answer. A refusal is an error result, as the agent reads it.
+// seconds to be open, then TOOL_WAIT for its answer. A refusal is an error result, as the agent reads it. (Step 43, I5b)
+// A call of an instance another Galaxia instance of the server owns is asked of that one whole (tools_there.ts), its
+// access checked there.
 import { randomBytes } from "node:crypto";
 import { toolOf, type Manifest } from "@galaxia/protocol";
 import { callerDict, toolError, type Caller, type Instance, type ToolResult } from "../interfaces/apps.ts";
@@ -10,6 +12,8 @@ import { AppError } from "../interfaces/dispatch.ts";
 import type { Backend } from "./backends/backend.ts";
 import type { Live } from "./live.ts";
 import { g } from "./backends/connection.ts";
+import type { Galaxias } from "./galaxias.ts";
+import { callThere } from "./tools_there.ts";
 
 export const PAGE_WAIT = 30; // seconds a tool its panel answers waits for a panel of the instance to be open
 export const TOOL_WAIT = 120; // and for the panel's answer
@@ -25,6 +29,8 @@ export interface ToolHost {
   backend(name: string, on?: Instance | null): Promise<Backend>;
   mayUse(instance: Instance, caller: Caller): Promise<boolean>;
   record(instance: Instance, kind: string, payload: Record<string, unknown>, channel?: string | null): void;
+  /** (I5b) the Galaxia instances of the server, and whose each app instance is (none: every one this one's) */
+  galaxias?: () => Galaxias | null;
 }
 
 export class Tools {
@@ -54,6 +60,9 @@ export class Tools {
     const t = toolOf(m, tool);
     if (instance.app !== name || !t) return toolError(`${tool}: not a tool of ${m.label}`);
     if (t.handled_by === "panel" && fromPanel) return toolError(`${tool}: its panel answers it, not its backend`);
+    const gs = this.host.galaxias?.() ?? null;
+    const there = gs?.elsewhere(instance.id) ?? null; // (I5b: its owner's to answer, whole)
+    if (gs && there) return callThere(gs, there, m.label, { app: name, instance, tool, args, caller, fromPanel, reachesAll });
     if (caller.channel && !reachesAll && !(await this.host.mayUse(instance, caller)))
       return toolError(`you may not use this ${m.label}`); // (another group's, another agent's executor: DESIGN.md step 44)
     let got: ToolResult;

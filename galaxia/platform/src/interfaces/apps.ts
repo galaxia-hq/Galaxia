@@ -278,4 +278,9 @@ export interface AppInstances extends InstancesSeen {
   load(group: string): Promise<void>;
   folder(folder: string | null | undefined): string | null;
   inSystemSlot(name: string): boolean;
+  /** (step 43, I5b) the records the server's other Galaxia instances wrote since the newest read, applied (only while
+   * there are several) */
+  follow?(): Promise<void>;
+  /** (I5b) the Galaxia instance that owns the open instance `id`, where it is another: {id, name, home, up} */
+  elsewhere?(id: string): { id: string; name: string; home: string; up: boolean | null } | null;
 }

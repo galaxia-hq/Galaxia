@@ -166,6 +166,8 @@ export interface AppRow {
   groupSaid?: string;
   /** (step 34c) the Galaxia instance it is placed on, where it is not this one */
   onInstance?: string;
+  /** (step 43, I5b) another Galaxia instance of this server that opened it, and runs it, and whether that is down */
+  peer?: Peer;
 }
 export type Row = ActorRow | TaskRow | AppRow;
 

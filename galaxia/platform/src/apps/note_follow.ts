@@ -26,6 +26,17 @@ import crypto from "node:crypto";
 import type { AgentCalls } from "../interfaces/services.ts";
 import type { Messenger } from "./own_agents.ts";
 import { TURN_OVER } from "./own_agents.ts";
+import type { Manifest } from "@galaxia/protocol";
+
+/** (1.12) Whether `e` is a note of `m`'s that wakes its agent: a context_stream whose `said` names a kind of its
+ * [[messages]] that `wakes` -- of an app that may message its agents (a manifest saying `wakes` without message_agents
+ * is refused as it is read; looked at again here all the same). (apps.ts's, as it was.) */
+export function waking(m: Manifest, e: Record<string, unknown>): boolean {
+  if (e.type !== "context_stream" || !m.capabilities.message_agents) return false;
+  const said = (e.payload as Record<string, unknown> | null)?.said as Record<string, unknown> | null | undefined;
+  const kind = said && typeof said === "object" ? said.kind : null;
+  return typeof kind === "string" && m.messages.some((x) => x.kind === kind && x.wakes);
+}
 
 export const FOLLOW_EVERY = 1000; // ms between looks at the agent's state
 export const SLOWER_AFTER = 60; // looks, after which it is looked at SLOWER times less often (one asking for hours)

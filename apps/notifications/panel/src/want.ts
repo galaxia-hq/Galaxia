@@ -29,7 +29,8 @@ export const seenAt = (home: Home, group: string, item: string): number => (home
 
 /** What wants the reader in `home`, by a token naming it. (Step 43, I5a) An actor another Galaxia instance of this
  * server runs (its record's `instance`) is that instance's to say: the page of the instance that holds it alerts, every
- * other shows its state alone -- a whole home's actors carry none, so it says what it always said. */
+ * other shows its state alone -- a whole home's actors carry none, so it says what it always said. (I5b) So is an app
+ * instance's notification, where another Galaxia instance opened it and runs it (its home entry's `elsewhere`). */
 export function wanting(home: Home): Map<string, Want> {
   const out = new Map<string, Want>();
   for (const g of home.gatherers) {
@@ -49,6 +50,7 @@ export function wanting(home: Home): Map<string, Want> {
         );
     }
     for (const [id, got] of Object.entries(g.apps || {})) {
+      if ((home.instances || {})[id]?.elsewhere) continue;
       const since = seenAt(home, g.name, `app:${id}`);
       for (const n of got.notices || [])
         if ((n.at || 0) > since) out.set(["notice", g.name, id, n.id].join("\u0000"), { g, id, n, app: got.app });

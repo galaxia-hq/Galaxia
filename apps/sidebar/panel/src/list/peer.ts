@@ -14,6 +14,13 @@ export interface Peer {
 export const peerOf = (a: Pick<Actor, "instance">): { peer?: Peer } =>
   a.instance ? { peer: { name: a.instance.name, down: a.instance.up === false } } : {};
 
+/** (I5b) An app instance another Galaxia instance of this server opened, and so runs: the home's instance says so
+ * (`elsewhere`: its name, whether it is up); a whole home's, and this instance's own, say none. */
+export const appPeerOf = (inst: unknown): { peer?: Peer } => {
+  const on = (inst as { elsewhere?: { name?: unknown; up?: unknown } } | null | undefined)?.elsewhere;
+  return on && typeof on.name === "string" && on.name ? { peer: { name: on.name, down: on.up === false } } : {};
+};
+
 /** What the row's muted line says of it, and its title. */
 export const peerSaid = (p: Peer): { text: string; title: string } => ({
   text: `on ${p.name}${p.down ? " · not running" : ""}`,

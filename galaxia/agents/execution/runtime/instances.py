@@ -18,6 +18,12 @@ that holds, drives and starts it again (registry.py's `_runner`).
     places()                every agent of another instance than this one: {agent: {name, home, up}} -- `up` False
                             only where the router says that instance is down (None: not known) -- {} in a whole home,
                             or before an instance is registered
+    now(home)               (step 43, I5b) AgentAPI's `galaxia_instances`: {own, first, split, instances: [{id, name,
+                            home, machine, up}]} -- what the platform reads an app instance's owner against
+    route_by(send), route(to, op, args, wait)
+                            (I5b) where what a platform asks of another instance's platform is sent (the agent
+                            service's router link); AgentAPI's `route`: sent so, or Refused plainly -- a whole home, its
+                            server's only instance, has no other to ask
 
 An instance is a Galaxia of the server (step 42's split: a home whose data.json names the server's folder); a whole home
 is its own server's only instance. The first instance -- the one registered first, `first_seen` -- is the one whose
@@ -148,6 +154,38 @@ def places() -> Dict[str, Dict[str, Any]]:
         out[agent] = {"name": str(row.get("name") or owner[:8]), "home": str(row.get("home") or ""),
                       "up": _up_of(seen, owner)}
     return out
+
+
+def now(home: str) -> Dict[str, Any]:
+    """(module doc) The instances of `home`'s server, this one's and the first's ids, and each up or not."""
+    from galaxia.agents.execution.runtime import agents
+    from galaxia.core import home as homes
+    rows = every()
+    seen = _seen_now()
+    return {"own": agents.own_instance, "first": rows[0]["id"] if rows else None,
+            "split": homes.is_instance(home),
+            "instances": [{"id": r["id"], "name": str(r["name"]), "home": str(r["home"]), "machine": str(r["machine"]),
+                           "up": True if r["id"] == agents.own_instance else _up_of(seen, r["id"])} for r in rows]}
+
+
+Send = Callable[[str, str, Dict[str, Any], float], Any]
+_route: Optional[Send] = None
+
+
+def route_by(send: Optional[Send]) -> None:
+    """(module doc) Where a platform's ask of another instance's platform is sent from now on (None: nowhere)."""
+    global _route
+    _route = send
+
+
+def route(to: str, op: str, args: Dict[str, Any], wait: float) -> Any:
+    """(module doc) `op` of the instance `to`'s platform, through the router -> its answer; Refused, plainly, where
+    there is no router to send it through."""
+    from galaxia.agents.model.errors import Refused
+    if _route is None:
+        raise Refused("this Galaxia is its server's only instance (or not joined to its server's router yet): there is "
+                      "no other instance to ask")
+    return _route(to, op, dict(args or {}), float(wait))
 
 
 def refusal(agent: str, instance: Optional[str]) -> str:

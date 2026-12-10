@@ -2016,6 +2016,12 @@ export interface components {
       machine?: string;
       /** @description (step 25) the one agent's whose own it is (its channel): an agent's own executor */
       agent?: string;
+      /** @description (step 43, I5b) the Galaxia instance of this server that opened it, and alone runs it, where it is another: its name, its folder, whether it is up (false: not running; null: not known) */
+      elsewhere?: {
+        name: string;
+        home: string;
+        up: boolean | null;
+      };
     };
     /**
      * MachineSeen
