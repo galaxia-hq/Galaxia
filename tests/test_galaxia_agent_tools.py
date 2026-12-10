@@ -78,7 +78,7 @@ class WordsTest(unittest.TestCase):
     def test_apps_list_and_apps_help_say_what_the_platform_did(self):
         ask = Ask()
         self.assertEqual(tools.apps_list(ask, {}, CALLER),
-                         "Apps installed:\n- Book (book): book's. Used by the agents in its task. Tools: book_add.\n"
+                         "Apps installed:\n- Book (book): book's. Used by every agent of the group. Tools: book_add.\n"
                          "- Galaxia (galaxia): Galaxia's own. Used by every agent. Tools: apps_list.\n"
                          "- Notes (notes): notes's. Used by every agent of the group. It can start with an agent of its "
                          "own. Tools: notes_add.\n\napps_help <app> gives one's instructions and its tools.")
@@ -94,11 +94,11 @@ class WordsTest(unittest.TestCase):
 
     def test_apps_mine_says_the_instances_and_who_else_is_in_their_task(self):
         self.assertEqual(tools.apps_mine(Ask(), {}, CALLER),
-                         "The instances you may use now. Every agent of your group may also use the group's apps "
-                         "(Notes): one is opened for you on first use.\n- Book (id b1) in /w: your task (task:1) "
-                         "(with actors c2)")
+                         "The instances you may use now: every one open in your group. An app with none open, one is "
+                         "opened for you on first use.\n- Book (id b1) in /w: your task (task:1) (with actors c2)")
         self.assertEqual(tools.apps_mine(Ask(coordinator=True), {}, CALLER),
-                         "You coordinate this group: you may use every instance of its apps.\nNone is open for you now.")
+                         "The instances you may use now: every one open in your group. An app with none open, one is "
+                         "opened for you on first use.\nNone is open for you now.")
 
     def test_apps_call_calls_the_tool_as_the_agents_own_by_its_name_as_agents_see_it(self):
         ask = Ask()

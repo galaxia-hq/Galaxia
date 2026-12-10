@@ -37,14 +37,15 @@ describe("tools.ts: the apps' tools for an agent", () => {
       g.on().map((m) => m.name),
       ["book", "notes"],
     );
+    // (2026-12-10) each group app, and each app with an instance open in the group -- whoever asks
     assert.deepEqual(
       (await g.offered("g", [])).map((m) => m.name),
-      ["notes"],
-    );
-    assert.deepEqual(
-      (await g.offered("g", ["c1"])).map((m) => m.name),
       ["book", "notes"],
     );
+    assert.deepEqual(
+      (await g.offered("h", ["c1"])).map((m) => m.name),
+      ["notes"],
+    ); // (no Book open in group h)
     assert.deepEqual(
       (await g.tools("g", [], true)).map((t) => t.name),
       [...AG_TOOL_NAMES, ...AGENT_CALLS.calls.map((c) => c.name), "book_add", "notes_add"],
@@ -52,7 +53,7 @@ describe("tools.ts: the apps' tools for an agent", () => {
     assert.equal((await g.tools("g")).find((t) => t.name === "notes_add")?.description, "Notes: Add.");
     const said = g.instructions(true, true);
     assert.ok(said.includes(LEAD) && said.includes("## Book (book)\nUse book.") && said.includes("galaxia apps call"));
-    assert.ok(!g.instructions().includes("## Book (book)")); // a task's app: told to its task's agents alone
+    assert.ok(!g.instructions().includes("## Book (book)")); // a task's app: told at launch where one is open
     // no app on yet (a new home's apps still connecting): how they are used, no apps listed
     const bare = new AgentTools(parts({ apps: [] }).p).instructions();
     assert.ok(!bare.includes("Installed:") && !bare.includes("chat_say"));
@@ -66,9 +67,9 @@ describe("tools.ts: the apps' tools for an agent", () => {
       ["book", "chat"],
     );
     assert.deepEqual(
-      (await g.offered("g", [])).map((m) => m.name),
+      (await g.offered("h", [])).map((m) => m.name),
       ["chat"],
-    );
+    ); // (no Book open in group h)
     const said = g.instructions();
     assert.ok(said.includes("- Chat (chat): every agent's pane") && said.includes("-- used by every agent"));
     const words = said.slice(said.indexOf("## Chat (chat)\n"));
@@ -108,11 +109,13 @@ describe("tools.ts: the apps' tools for an agent", () => {
     ]);
     assert.equal(mine.instructions, "Use book.");
     assert.equal((await g.launchKit(ROWS[1])).tools[0].url, "http://127.0.0.1:4999/mcp/tmp-2"); // as it started
-    assert.deepEqual((await g.launchKit(ROWS[2])).hooks, []); // a coordinator: instructions of its own
+    assert.deepEqual((await g.launchKit(ROWS[2])).hooks, [
+      { when: "edit", url: "http://127.0.0.1:4999/api/apps/guard?gatherer=g&channel=lead", command: "" },
+    ]); // a coordinator too: an editor of its group holds its edits (instructions of its own)
     assert.equal(urlencode({ gatherer: "g h*~", channel: "é/x" }), "gatherer=g+h%2A~&channel=%C3%A9%2Fx");
   });
 
-  it("calls the one instance it may use; opens a group's app; refuses a task's app with where one is", async () => {
+  it("calls the one instance it may use; opens a group's app, and a task's app where it may use none", async () => {
     const { p, calls, opened } = parts({ usable: { c1: [[inst("b1", "book"), "your task (task:1)"]] } });
     const g = new AgentTools(p);
     assert.equal(text(await g.call(ROWS, "c1", "book_add", { text: "x" })), "book_add on b1");
@@ -124,13 +127,9 @@ describe("tools.ts: the apps' tools for an agent", () => {
     );
     assert.equal(text(await g.call(ROWS, "tmp-2", "notes_add", {})), "notes_add on n9"); // by the id it started as
     assert.deepEqual(opened, ["notes /w c2"]);
-    const refused = await g.call(ROWS, "c2", "book_add", {});
-    assert.equal(refused.isError, true);
-    assert.equal(
-      text(refused),
-      "Book: you may use none of its instances. One is yours to use once it is in your task: the user puts one in it " +
-        'from the platform ("+" on your row, or dragging it onto your row). Open in your group: Book (id b1) on its own.',
-    );
+    // (2026-12-10) none it may use: one opened for it at its folder, a task's app's as a group app's
+    assert.equal(text(await g.call(ROWS, "c2", "book_add", {})), "book_add on n9");
+    assert.deepEqual(opened, ["notes /w c2", "book /w c2"]);
     assert.equal(text(await g.call(ROWS, "zzz", "book_add", {})), "zzz: not an actor this platform runs");
     assert.equal(
       text(await g.call(ROWS, "c1", "book_nope", {})),
@@ -169,7 +168,9 @@ describe("tools.ts: the apps' tools for an agent", () => {
     const all = [1, 2, 3, 4, 5, 6, 7].map((n) => book(n, LEAD_WHY));
     const mixed = [book(1, GROUP_WHY), book(2, GROUP_WHY), book(3, GROUP_WHY), book(4, GROUP_WHY), book(5, GROUP_WHY)];
     mixed.push(book(6, "your task (task:1)"));
-    const { p } = parts({ usable: { lead: all, c1: mixed } });
+    const tasked = [book(3, GROUP_WHY), book(4, GROUP_WHY), book(1, "your task (task:1)"), book(5, GROUP_WHY)];
+    tasked.push(book(2, "your task (task:1)"), book(6, GROUP_WHY));
+    const { p } = parts({ usable: { lead: all, c1: mixed, c2: tasked } });
     const g = new AgentTools(p);
     const named = (ns: number[]) => ns.map((n) => `Book (id b${n}) in /w`).join("; ");
     assert.equal(
@@ -178,12 +179,13 @@ describe("tools.ts: the apps' tools for an agent", () => {
         named([1, 2, 3, 4, 5]) +
         "; and 2 more: apps_mine lists them all)",
     );
+    assert.equal(text(await g.call(ROWS, "c1", "book_add", {})), "book_add on b6"); // the one in its task
     assert.equal(
-      text(await g.call(ROWS, "c1", "book_add", {})),
+      text(await g.call(ROWS, "c2", "book_add", {})),
       "6 of Book you may use: say which with `instance` (" +
-        named([6, 1, 2, 3, 4]) +
+        named([1, 2, 3, 4, 5]) +
         "; and 1 more: apps_mine lists them all)",
-    );
+    ); // two in its task: those first
     assert.ok(
       text(await g.call(ROWS, "c1", "book_add", { instance: "b9" })).endsWith(
         "; and 1 more: apps_mine lists them all.",
@@ -206,9 +208,8 @@ describe("tools.ts: the apps' tools for an agent", () => {
     assert.deepEqual(calls.at(-1)?.[3], { text: "y" });
     assert.equal(
       text(await g.call(ROWS, "c2", "book_add", { instance: "b2" })),
-      "b2: you may not use Book (id b2): it is not in your task. Yours: none. The user can put it in your task from " +
-        "the platform.",
-    );
+      "b2: you may not use Book (id b2). Yours: none.",
+    ); // (of its group, but not its: as another agent's executor is)
     assert.equal(
       text(await g.call(ROWS, "c1", "book_add", { instance: "b7" })),
       "b7: no Book of your group has that id. Yours: Book (id b1) in /w: your task (task:1); Book (id b2): your " +
@@ -237,8 +238,7 @@ describe("tools.ts: the apps' tools for an agent", () => {
     g.origin = "http://127.0.0.1:4999";
     assert.equal(
       text(await g.call(rows, "p1", "book_add", { instance: "b2" })),
-      "b2: you may not use Book (id b2): it is not in your task. Yours: Book (id b1) in /w: your task (task:1). The " +
-        "user can put it in your task from the platform.",
+      "b2: you may not use Book (id b2). Yours: Book (id b1) in /w: your task (task:1).",
     );
     assert.equal(text(await g.call(rows, "p1", "book_add", { instance: "b1" })), "book_add on b1");
     assert.equal(calls.at(-1)?.[5], false, "a lead reaches no instance outside its task");
@@ -296,7 +296,7 @@ describe("tools.ts: the apps' tools for an agent", () => {
     assert.match(tool?.description ?? "", /^Chat: Tell the user something in Chat before your turn's last message/);
   });
 
-  it("(1.13) refuses a task's app's tool with no response to an agent not in its task, as its own tools are", async () => {
+  it("(1.13) answers a task's app's tool with no response for any agent of its group, refusing where none is open", async () => {
     const quiet = {
       name: "mark",
       description: "Mark.",
@@ -306,16 +306,14 @@ describe("tools.ts: the apps' tools for an agent", () => {
       reply: "Marked.",
     };
     const { p, calls } = parts({
-      apps: [app("book", { tools: [quiet] })],
+      apps: [app("book", { tools: [quiet] }), app("slate", { tools: [quiet] })],
       usable: { c1: [[inst("b1", "book"), "your task (task:1)"]] },
     });
     const g = new AgentTools(p);
     assert.equal(text(await g.call(ROWS, "c1", "book_mark", {})), "Marked.");
-    const other = await g.call(ROWS, "tmp-2", "book_mark", {});
-    assert.deepEqual(
-      [other.isError, text(other)],
-      [true, "book_mark: Book's, which only the agents in its task may use -- none is in yours"],
-    );
+    assert.equal(text(await g.call(ROWS, "tmp-2", "book_mark", {})), "Marked."); // (in no task: its group's Book)
+    const none = await g.call(ROWS, "c1", "slate_mark", {});
+    assert.deepEqual([none.isError, text(none)], [true, "slate_mark: Slate's, and none is open in your group"]);
     assert.equal(calls.length, 0);
   });
 
@@ -419,6 +417,35 @@ describe("agent_routes.ts: its routes and calls back", () => {
     assert.deepEqual(told, [["http://127.0.0.1:4999/mcp/c1", 77]]);
     got = await mcp(req("/mcp/c1", { jsonrpc: "2.0", method: "notifications/initialized" }, "c1"));
     assert.deepEqual([got.status, got.body.length], [202, 0]);
+  });
+
+  it("(2026-12-10) calls a tool of an app none of whose instances is open: one opened for it, not refused as gone", async () => {
+    const { p, opened } = parts({ rows: ROWS, apps: [app("book"), app("slate")] });
+    const gw = new AgentRoutes({
+      tools: new AgentTools(p),
+      sessions: () => p.sessions(),
+      now: () => 77,
+      runs: OPEN_RUNS,
+    });
+    const routes = new Map<string, (r: Req) => unknown>();
+    gw.register(
+      { add: (m, path, handler) => void (posted(m, path, routes) && routes.set(path, handler)) },
+      { answer: () => undefined },
+      () => undefined,
+    );
+    const mcp = routes.get("/mcp/{actor}") as (r: Req) => Promise<{ status: number; body: Buffer }>;
+    const listed = body(await mcp(req("/mcp/c1", { jsonrpc: "2.0", id: 1, method: "tools/list" }, "c1")));
+    const names = listed.result.tools.map((t: Row) => t.name);
+    assert.ok(names.includes("book_add") && !names.includes("slate_add"), "no Slate open in its group: not listed");
+    const call = async (name: string) =>
+      body(
+        await mcp(
+          req("/mcp/c1", { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name, arguments: {} } }, "c1"),
+        ),
+      );
+    assert.equal((await call("slate_add")).result.content[0].text, "slate_add on n9");
+    assert.deepEqual(opened, ["slate /w c1"]);
+    assert.match(JSON.stringify(await call("nope_add")), /nope_add: no such tool now/); // (no app's: gone)
   });
 
   it("answers `galaxia apps`'s routes and refuses as the page reads a refusal", async () => {

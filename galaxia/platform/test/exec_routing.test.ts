@@ -88,15 +88,16 @@ describe("tools.ts: galaxia_exec, part of routing", () => {
           ["notes_add", "notes", "add"],
         ],
       );
-      const program =
-        "import galaxia\ntry:\n    print(galaxia.call('book_add'))\nexcept galaxia.ToolError as e:\n    print(e)";
+      const program = (args: string) =>
+        `import galaxia\ntry:\n    print(galaxia.call('book_add'${args}))\nexcept galaxia.ToolError as e:\n    print(e)`;
       // c1 may use b1: the call routed to it, as c1's
-      assert.equal(text(await g.call(ROWS, "c1", EXEC, { code: program })), "book_add on b1\n");
+      assert.equal(text(await g.call(ROWS, "c1", EXEC, { code: program("") })), "book_add on b1\n");
       assert.equal(calls.at(-1)?.[4].channel, "c1");
-      // c2 may not: refused in the very words its own call is
-      const direct = await g.call(ROWS, "c2", "book_add", {});
+      // c2 may not use b2: refused in the very words its own call is
+      const direct = await g.call(ROWS, "c2", "book_add", { instance: "b2" });
       assert.equal(direct.isError, true);
-      assert.equal(text(await g.call(ROWS, "c2", EXEC, { code: program })), text(direct) + "\n");
+      const asked = program(", {'instance': 'b2'}");
+      assert.equal(text(await g.call(ROWS, "c2", EXEC, { code: asked })), text(direct) + "\n");
     },
   );
 

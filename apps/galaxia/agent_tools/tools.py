@@ -14,7 +14,7 @@ from typing import Any, Callable, Dict, List
 from galaxia_app import Invalid, ToolResult
 
 #: Who may use an app's instances, in the words agents read (the platform's told.ts's WHO).
-WHO = {"task": "the agents in its task", "group": "every agent of the group", "all": "every agent"}
+WHO = {"task": "every agent of the group", "group": "every agent of the group", "all": "every agent"}
 #: `galaxia actors`' list operations, by their tools' names here.
 LIST_OPS = ("folders", "save", "unsave", "move", "folder", "alone")
 #: The arguments each list operation passes on, as the command gives them (the platform's commands/actors.ts).
@@ -64,11 +64,8 @@ def apps_help(ask, args: dict, caller) -> str:
 def apps_mine(ask, args: dict, caller) -> str:
     """The instances the agent may use now (the platform's apps_mine of before, word for word)."""
     got = ask.access.usable(_call(caller))
-    if got.get("coordinator"):
-        head = "You coordinate this group: you may use every instance of its apps."
-    else:
-        head = ("The instances you may use now. Every agent of your group may also use the group's apps ("
-                + (", ".join(got.get("group_apps") or []) or "none") + "): one is opened for you on first use.")
+    head = ("The instances you may use now: every one open in your group. An app with none open, one is opened for "
+            "you on first use.")
     mine = got.get("instances") or []
     if not mine:
         return head + "\nNone is open for you now."

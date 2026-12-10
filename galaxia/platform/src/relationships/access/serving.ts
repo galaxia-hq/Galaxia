@@ -13,6 +13,12 @@
 // has one: every agent started from step 25 on whose harness has a machine part (AgentAPI's Started `machine`) has its
 // own, which agents/starts.ts and the other starts open as it starts (`openOwn`) -- at its folder, on this machine, in
 // its task (a task of the two where it is in none). No record of its own: read off the windows held and the tasks.
+//
+// (2026-12-10, DESIGN.md step 44) Every agent may use every instance of its group (access.ts), so a call that
+// names none goes to the one in its task (an app's own agent: its app's), else the only one open in its group; several
+// open, it is refused, each named; none, one is opened for it at its folder -- for every agent, as for the coordinator
+// agent before. And an agent is given by name the tools of its group's apps, of those for every agent, and of each app
+// with an instance open in its group (not every app installed: each tool given is in its context on every call).
 import fs from "node:fs";
 import path from "node:path";
 import { ALL, findTool, INSTANCE_ARG, splitToolName, toolOf, type Manifest } from "@galaxia/protocol";
@@ -35,7 +41,6 @@ export type OwnWhere = { machine?: string | null; folder?: string | null };
 /** What serving reads of the rest of relationships/ (as the tool gateway read it through its parts). */
 export interface ServingParts {
   usable(row: Row, app?: string | null): Promise<[Instance, string][]>;
-  holders(gatherer: string, app: string): Promise<string[]>;
   shown(instance: Instance): string;
   instancesOf(gatherer: string, app: string | null): Promise<Instance[]>;
   open(
@@ -130,17 +135,13 @@ export class Serving {
     this.p = parts;
   }
 
-  /** The apps whose tools an agent of `gatherer` (any of `channels`) is given by name: each "group" app and each app
-   * for every agent ("all", 1.13), and each "task" app it may use an instance of now. `head`, the gatherer's own agent
-   * (`coordinatesGroup`): every one on. */
-  async offered(on: Manifest[], gatherer: string, channels: readonly string[] = [], head = false): Promise<Manifest[]> {
+  /** The apps whose tools an agent of `gatherer` is given by name (module doc): each "group" app, each app for every
+   * agent ("all", 1.13), and each app with an instance open in the group. `head`, the gatherer's own agent
+   * (`coordinatesGroup`): every one on. (`channels`: the agent's, no longer asked: what it may use is its group's.) */
+  async offered(on: Manifest[], gatherer: string, _channels: readonly string[], head = false): Promise<Manifest[]> {
     if (head) return on;
-    const mine = new Set<string>();
-    if (channels.length) {
-      const row: Row = { gatherer, session_id: channels[0] ?? "", started_as: channels[1] ?? null };
-      for (const [i] of await this.p.usable(row)) mine.add(i.app);
-    }
-    return on.filter((m) => m.access === GROUP || m.access === ALL || mine.has(m.name));
+    const open = new Set(gatherer ? (await this.p.instancesOf(gatherer, null)).map((i) => i.app) : []);
+    return on.filter((m) => m.access === GROUP || m.access === ALL || open.has(m.name));
   }
 
   private instanceLine(i: Instance, why: string | null = null): string {
@@ -153,9 +154,8 @@ export class Serving {
    *
    * - the app one installed, the tool one of its;
    * - the instance the one it names (`instance`), if it may use it;
-   * - else the one it may use, if one; several: refused, each named;
-   * - none: a "group" app's (or, for the coordinator agent, any app's) opened for its group and folder, as the app's
-   *   `instances` says; a "task" app's refused, saying which tasks hold one and how one comes to be in its task.
+   * - else the one in its task, if one; else the one open in its group, if one; several: refused, each named;
+   * - none: one opened for its group and folder, as the app's `instances` says.
    *
    * A "group" app's instance is every agent's of the group, so for one (but the coordinator agent's) it is the one it
    * may use through its task, if one; else the one for its group and folder (`groupS`) -- never refused for several. */
@@ -186,14 +186,13 @@ export class Serving {
       if (inst === undefined) throw new AppError(await this.notYours(row, m, asText(named), mine), 403);
       return [app, tool, inst, args];
     }
-    const through = mine.filter(([, w]) => w !== GROUP_WHY).map(([i]) => i);
+    const through = mine.filter(([, w]) => w !== GROUP_WHY && w !== LEAD_WHY).map(([i]) => i); // (its task's)
     if (m.access === GROUP && !head)
       return [app, tool, through.length === 1 ? through[0] : await this.groupS(row, m, mine), args];
+    if (through.length === 1) return [app, tool, through[0], args];
     if (mine.length === 1) return [app, tool, mine[0][0], args];
     if (mine.length) throw new AppError(this.several(m, mine));
-    if (head)
-      return [app, tool, await this.p.open(app, gatherer, textOf(row.cwd) || null, {}, String(row.session_id)), args];
-    throw new AppError(await this.noneYours(gatherer, m), 403);
+    return [app, tool, await this.p.open(app, gatherer, textOf(row.cwd) || null, {}, String(row.session_id)), args];
   }
 
   /** (1.14) The instance of an app for every agent (access "all"): ONE for the whole Galaxia, the home's own (in no
@@ -295,21 +294,6 @@ export class Serving {
     return this.openOwn(row, { machine, folder: theirs.folder });
   }
 
-  private async noneYours(gatherer: string, m: Manifest): Promise<string> {
-    const held = await this.p.holders(gatherer, m.name);
-    const joins = this.p.onTask(m) === "join";
-    const how = joins
-      ? 'One is yours to use once it is in your task: the user puts one in it from the platform ("+" on your ' +
-        "row, or dragging it onto your row). "
-      : "The user has set it not to be put in an actor's task, so none can be yours unless they change that on " +
-        "the platform's Apps page. ";
-    return (
-      `${m.label}: you may use none of its instances. ` +
-      how +
-      (held.length ? `Open in your group: ${few(held)}.` : "None is open in your group.")
-    );
-  }
-
   /** A call that names none of the several instances it may use, refused (`resolve`): those through its task named
    * first, NAMED_MOST at most, the rest counted -- and, where its group's coordinator agent may use each, said why. */
   private several(m: Manifest, mine: [Instance, string][]): string {
@@ -334,9 +318,6 @@ export class Serving {
         "apps_mine lists them all",
       ) || "none";
     if (there === undefined) return `${named}: no ${m.label} of your group has that id. Yours: ${yours}.`;
-    return (
-      `${named}: you may not use ${this.p.shown(there)}: it is not in your task. Yours: ${yours}` +
-      ". The user can put it in your task from the platform."
-    );
+    return `${named}: you may not use ${this.p.shown(there)}. Yours: ${yours}.`; // (none of its group but another agent's executor)
   }
 }

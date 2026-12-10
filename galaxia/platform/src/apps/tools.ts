@@ -55,7 +55,7 @@ export class Tools {
     if (instance.app !== name || !t) return toolError(`${tool}: not a tool of ${m.label}`);
     if (t.handled_by === "panel" && fromPanel) return toolError(`${tool}: its panel answers it, not its backend`);
     if (caller.channel && !reachesAll && !(await this.host.mayUse(instance, caller)))
-      return toolError(`you may not use this ${m.label}: it is not in your task`);
+      return toolError(`you may not use this ${m.label}`); // (another group's, another agent's executor: DESIGN.md step 44)
     let got: ToolResult;
     const given = { ...args };
     const waits = t.waits; // (1.15) a tool that waits: bounded at WAITS_MOST, given that long

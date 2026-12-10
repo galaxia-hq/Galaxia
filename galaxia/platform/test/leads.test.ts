@@ -132,7 +132,7 @@ describe("where a subagent goes (step 26)", () => {
     assert.equal((await p.places.application.placed("cg", "x", "g", { folder: null, subagent: true })) !== null, true);
   });
 
-  it("leaves a lead the app access of the actor it was, where a coordinator agent the user started has all", async () => {
+  it("leaves a lead the app access of the actor it was, where a coordinator agent the user started coordinates", async () => {
     const rows: Row[] = [
       { session_id: "p1", gatherer: "g", cwd: "" },
       { session_id: "c", gatherer: "g", cwd: "", role: "coordinator" },
@@ -146,8 +146,12 @@ describe("where a subagent goes (step 26)", () => {
     assert.equal((await row("p1")).lead, true, "its row marked, as every row relationships/ reads");
     assert.equal(p.places.toolParts().marked({ ...rows[0] }).lead, true, "and every row agents/' tools decide by");
     assert.equal(p.places.marked({ session_id: "x", role: "coordinator" }).lead, undefined);
-    assert.deepEqual(await p.places.access.usable(await row("p1")), [], "no instance outside its task");
-    assert.equal(await p.places.access.mayUse(pad, { gatherer: "g", channel: "p1" }), false);
+    assert.deepEqual(
+      (await p.places.access.usable(await row("p1"))).map(([i, why]) => [i.id, why]),
+      [[pad.id, "your group"]],
+      "every instance of its group, as any actor (2026-12-10: no task access)",
+    );
+    assert.equal(await p.places.access.mayUse(pad, { gatherer: "g", channel: "p1" }), true);
     assert.deepEqual(
       (await p.places.access.usable(await row("c"))).map(([i, why]) => [i.id, why]),
       [[pad.id, "you coordinate this group"]],
@@ -172,7 +176,7 @@ describe("where a subagent goes (step 26)", () => {
     const p = home(rows);
     const work = path.join(p.home, "work");
     fs.mkdirSync(work);
-    await p.places.instances.open("pad", "g", work); // (a task's app, in no task: only a group's coordinator has it)
+    await p.places.instances.open("pad", "g", work); // (a task's app, in no task: a group's coordinator coordinates it)
     const seen: [string, string[]][] = [];
     const agents = p.agents as unknown as { call: (op: string, a: Row) => Promise<unknown> };
     const call = agents.call;
@@ -190,8 +194,8 @@ describe("where a subagent goes (step 26)", () => {
     await p.places.leads.settle();
     assert.deepEqual(p.places.leads.leads(), new Set(), "ordinary again");
     assert.deepEqual(seen, [
-      ["coordinator", []],
-      ["null", []],
+      ["coordinator", ["your group"]],
+      ["null", ["your group"]],
     ]);
   });
 

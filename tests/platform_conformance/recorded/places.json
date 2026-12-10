@@ -3849,7 +3849,7 @@
        "tools": [
         {
          "name": "apps_list",
-         "description": "Every app installed in this platform: what each is, who may use its instances (the agents in its task, or every agent of the group), whether it can start with an agent of its own, and its tools' names.",
+         "description": "Every app installed in this platform: what each is, who may use its instances (every agent of the group, or every agent), whether it can start with an agent of its own, and its tools' names.",
          "input_schema": {
           "type": "object"
          },
@@ -3888,7 +3888,7 @@
         },
         {
          "name": "apps_call",
-         "description": "Call a tool of an app you may use but were not given by name: one put in your task after you started. The same check as any app tool's: you must be able to use the instance.",
+         "description": "Call a tool of an app you were not given by name: one opened after you started. The same check as any app tool's: you must be able to use the instance.",
          "input_schema": {
           "type": "object",
           "required": [

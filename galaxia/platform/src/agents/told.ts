@@ -25,12 +25,15 @@ export const MACHINE_CALLS =
 
 export const ABOUT =
   "The apps of this platform: each a panel the user may have open beside your conversation. What you do in one, " +
-  "the user sees there; what the user does there, you are told as a message from its stream. You may use an " +
-  "app's instance when it is in your task -- or, for an app every agent of your group shares, always -- and " +
-  "each call is checked when you make it. An app's tools are named <app>_<tool>; give `instance` when you may " +
-  "use more than one of its instances. For the apps themselves: apps_list (every app installed, and who may use " +
+  "the user sees there; what the user does there, you are told as a message from its stream. You may use every " +
+  "app instance open in your group, and each call is checked when you make it. When an open app does what you " +
+  "are asked -- a page in a Browser, a message in Slack, an email, a note -- do it through that app, where the " +
+  "user sees it, not around it: apps_mine lists what is open. Your own tools stay for what no open app does, and " +
+  "for files, which you edit as before. An app's tools are named <app>_<tool>. A call goes to your own app's " +
+  "instance if an app made you, else to the one open in your group; give `instance` when several are open, and " +
+  "one is opened for you where none is. For the apps themselves: apps_list (every app installed, and who may use " +
   "it), apps_help (an app's instructions and tools), apps_mine (the instances you may use now, and why), " +
-  "apps_call (a tool of an app you may use but were not given by name: one put in your task after you started) " +
+  "apps_call (a tool of an app you were not given by name: one opened after you started) " +
   "and platform_ls (the platform's folders, tasks, actors and apps, walked like a directory). Your harness " +
   "may show these tools, and the apps', with a prefix for this server (mcp__ag-apps__apps_list).";
 export const CLI =
@@ -54,12 +57,9 @@ export const PROGRAMS =
   "`galaxia.tools()` lists them, and `help()` of one says what it takes. Nothing is kept between runs: to keep " +
   "something, write it to your machine with `galaxia.machine.write`. Only what the program prints comes back to " +
   "you; the user sees its calls in Chat once it ends.";
-export const LEAD =
-  "You coordinate this group: you may use every instance of its apps without being in their tasks. A call goes " +
-  "to the one you name with `instance`, when several are open (a refusal lists them), and, none open, to one " +
-  "opened for you. Install, uninstall or update an app only when the user asks you to.";
+export const LEAD = "Install, uninstall or update an app only when the user asks you to.";
 export const WHO: Readonly<Record<string, string>> = {
-  [TASK]: "the agents in its task",
+  [TASK]: "every agent of the group",
   [GROUP]: "every agent of the group",
   [ALL]: "every agent",
 };

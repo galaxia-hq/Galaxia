@@ -219,7 +219,6 @@ export class Instances implements AppInstances {
       ...(there?.made ? { made: there.folder } : {}),
     });
     this.ring(made);
-    await this.changed(group);
     return made;
   }
 
@@ -270,7 +269,6 @@ export class Instances implements AppInstances {
     for (const c of [...channels].sort()) this.record(i, "app_detached", { by }, c);
     this.record(i, "app_closed", { by });
     this.ring(i);
-    await this.changed(group);
   }
 
   /** The instance called `name` by the user -- its spaces made one, NAME_CHARS at most; "": not named, its own title
@@ -283,7 +281,6 @@ export class Instances implements AppInstances {
     this.byId.set(i.id, i);
     this.record(i, "app_named", { name: text, by });
     this.ring(i);
-    await this.changed(group);
     return i;
   }
 
@@ -297,8 +294,6 @@ export class Instances implements AppInstances {
     this.byId.set(i.id, i);
     this.record(i, "app_regrouped", { group: to, was: group });
     this.ring(i);
-    await this.changed(group);
-    await this.changed(to);
     return i;
   }
 
@@ -328,7 +323,6 @@ export class Instances implements AppInstances {
     this.byId.set(i.id, now);
     this.record(now, "app_machine", { machine, was, by });
     this.ring(now);
-    await this.changed(group);
     return now;
   }
 
@@ -383,15 +377,6 @@ export class Instances implements AppInstances {
   async moved(group: string, id: string): Promise<string | null> {
     await this.load(group);
     return this.byId.get(id)?.app ?? null;
-  }
-
-  private async changed(group: string): Promise<void> {
-    if (group === HOME) return; // (the home's own: no agent's access to settle)
-    try {
-      await this.hooks.changed(group);
-    } catch (err) {
-      process.stderr.write(`platform: apps' access in ${group} not settled: ${(err as Error).message}\n`);
-    }
   }
 
   /** The instance's word -- its name, its agents -- told its pages' panels at once, and the home read again for its

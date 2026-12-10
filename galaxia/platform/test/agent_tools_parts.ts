@@ -86,9 +86,9 @@ export function parts(
       (typeof o.usable === "function" ? o.usable(row) : (o.usable?.[String(row.session_id)] ?? [])).filter(
         ([i]) => i.gatherer === row.gatherer && (which === null || i.app === which),
       ),
-    holders: async (_g, a) => (a === "book" ? ["Book (id b1) on its own"] : []),
     shown: (i) => `${apps.get(i.app)?.label} (id ${i.id})`,
-    instancesOf: async (_g, a) => [inst("b1", "book"), inst("b2", "book")].filter((i) => i.app === a),
+    instancesOf: async (g, a) =>
+      [inst("b1", "book"), inst("b2", "book")].filter((i) => i.gatherer === g && (a === null || i.app === a)),
     reusable: async (_g, a, folder) => o.reusable?.[`${a} ${folder}`] ?? null,
     open: async (a, _g, folder, _args, by) => {
       opened.push(`${a} ${folder} ${by}`);

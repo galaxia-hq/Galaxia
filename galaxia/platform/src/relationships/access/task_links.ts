@@ -155,7 +155,6 @@ export class TaskLinks {
     this.follow(gatherer, owned, before);
     const attached = await this.sync(gatherer, before, { ...this.tasks.of(gatherer).tasked });
     this.ring();
-    await this.access.settle(gatherer);
     return [got, attached];
   }
 
@@ -342,7 +341,6 @@ export class TaskLinks {
       this.ring();
     }
     await this.strays(gatherer);
-    await this.access.settle(gatherer); // what its agents may use, noted: changes after are told
   }
 
   /** Each attachment of an agent to an app's instance outside its task dropped (module doc); the agent told, where it

@@ -251,7 +251,7 @@ export class Application {
       for (const i of Object.keys(replaced)) users.set(i, await this.close(host, source, i, agents));
     }
     if (items.length) this.d.store.told((db) => this.d.store.moveActors(db, source, group, items));
-    if (host) await this.regroup(host, source, group, apps, agents);
+    if (host) await this.regroup(host, source, group, apps);
     for (const [closed, who] of users) await this.join(host as Host, group, replaced[closed], who, closed);
   }
 
@@ -265,7 +265,7 @@ export class Application {
     const users = new Map<string, string[]>();
     if (host) for (const i of Object.keys(replaced)) users.set(i, await this.close(host, source, i, agents));
     this.d.store.told((db) => this.d.store.mergeGroup(db, source, group));
-    if (host) await this.regroup(host, source, group, apps, agents);
+    if (host) await this.regroup(host, source, group, apps);
     for (const [closed, who] of users) await this.join(host as Host, group, replaced[closed], who, closed);
     if (!host) return;
     const title = this.d.titles.stored()[source] || source; // (its title dropped with its rows)
@@ -289,11 +289,9 @@ export class Application {
   }
 
   /** The instances moved from `group` to `to` (the host's `regroup`) -- their rows, and their tasks', `to`'s already
-   * (module doc) -- what the agents moving with them were told they may use carried along first (access.ts's
-   * `moved`), so each is told only what changed for it. One closed meanwhile has nothing to move: out of its task,
-   * `to`'s now (task_links.ts's `closed`), the rest moved all the same. */
-  private async regroup(host: Host, group: string, to: string, instances: string[], agents: string[]): Promise<void> {
-    await this.d.access.moved(group, to, agents);
+   * (module doc). One closed meanwhile has nothing to move: out of its task, `to`'s now (task_links.ts's `closed`), the
+   * rest moved all the same. */
+  private async regroup(host: Host, group: string, to: string, instances: string[]): Promise<void> {
     for (const instance of instances) {
       try {
         await host.regroup(group, instance, to);

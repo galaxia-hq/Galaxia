@@ -15939,3 +15939,51 @@ shared server, adding an instance, a two-instance test harness.
   kept; a change reaching the other with its comments kept; each changing another key, both kept; a group made on one
   the other's; a file mid-edit not given; a template made after the switch taking the server's; a whole home's files
   alone. tests/context/test_claims_across_instances.py: a build and a check raced from two instances, taken once.
+
+#### Step 44: no tasks -- every agent uses its group's apps, and apps make their own agents (the plan)
+
+**Why** (the user's, 2026-12-10, in this order): "let's just remove the task-based rules. So long as an agent is
+within the same group, it can access the app and use its tools"; the edit guard holds every agent of the group, not
+only an editor's task's; agents are told to do through an open app what one does, not around it; and "let's get rid
+of the notion of tasks. Instead, some apps can require one or more agents that get created for them (and they can give
+it a name), e.g., mail, calendar, paper news, etc. This is just app logic and the user cannot add an agent or anything
+to an app any more ... the plus button on the left panel on apps/agent can just be removed. The agent created by the
+app can look similar to how a task currently looks."
+
+**The rules.** An agent may use every instance of its group, whatever task it is in or none, and the one instance of
+each app for every agent; nothing of another group. An executor's window stays the agent's whose machine tools it runs.
+A call naming no instance goes to the one in its task (an app's own agent: its app's), else the only one open in its
+group; several open, refused, each named; none, one opened for it. An app's own agents are the app's to make -- its
+manifest's [[agents]], made as an instance opens, and more from its backend -- listed, filed, moved and closed with the
+instance; nobody else puts an agent with an app or an app with an agent.
+
+**Landings:** 44.1 access and the edit guard group-wide, and what agents are told; 44.2 apps' own agents ([[agents]],
+apps protocol 1.16); 44.3 the platform without the user's tasks, and the migration of the home's tasks; 44.4 the list
+and the page's layout (the "+" and the drags gone, an app with its agents drawn as a task is now); 44.5 the app guide.
+
+##### As built (44.1): every agent uses its group's apps
+
+- **Access** (relationships/access/access.ts `why`): every instance of the agent's group -- "your task 'X'" for one in
+  its task, else "your group"; the coordinator agent the user started, "you coordinate this group" -- and an
+  executor's window only for the agent it runs (or the coordinator agent). The "You can now use ...: it is in your
+  task" messages are gone (`settle`, its records, the instances' `changed` hook): every instance of its group is its
+  agent's, apps_mine its list. A caller known only by its channel (no session the platform started) may use only an
+  instance of its own task (`mayUse`), so an app's events asked for a channel no agent is are refused, as before.
+- **Which instance** (serving.ts `resolve`): its task's, else the group's only one, several refused, none opened at
+  its folder -- for every agent, as for the coordinator agent before; the task refusals ("you may use none of its
+  instances ... once it is in your task") gone.
+- **What an agent is given** (serving.ts `offered`): the tools by name of its group's apps, the apps for every agent,
+  and each app with an instance open in its group -- not every app installed: each tool given is in its context on
+  every call. A tool it was given whose app's last instance has closed since is routed all the same, one opened for it
+  (the MCP route's `unlisted`: agents/tools.ts's `isAppTool`), not refused as gone.
+- **The edit guard** (apps/apps.ts `guard`): each edit-guard app with an instance in the agent's group is asked,
+  whatever task the agent is in; every agent is given the guard's hook where such an app is installed, the coordinator
+  agent too.
+- **What agents are told** (agents/told.ts ABOUT, once): they may use every app instance open in their group; to do
+  through an open app what one does -- a page in a Browser, a message in Slack, an email, a note -- not around it,
+  their own tools staying for what no open app does, and for files; where a call goes. WHO: a task's app "every agent
+  of the group"; LEAD only its line on installing. The galaxia app's apps_list, apps_mine and apps_call words,
+  Settings' and `galaxia apps`' likewise.
+- **Checked live** (a scratch home, Claude Code on Haiku, two agents in two tasks): B used A's task's Notepad by its
+  tool's name; B's own write of a .scribe file was refused by the Scribe in A's task, in Scribe's words; with no
+  Notepad open, B's call opened one at B's folder.

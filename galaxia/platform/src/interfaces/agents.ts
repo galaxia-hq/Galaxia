@@ -279,6 +279,8 @@ export interface AgentToolsOffered {
   gone(name: string): string;
   /** whether `name` is an executor's tool: called by an agent's translations, listed to none */
   isMachine(name: string): boolean;
+  /** whether `name` is a tool of an app on: called even where it is no longer listed (its app's last instance closed) */
+  isAppTool(name: string): boolean;
   /** what `galaxia apps` shows an actor */
   listed(rows: readonly Row[], actor: string): Promise<Record<string, unknown>>;
   /** what the session `s` is given for the apps at launch */

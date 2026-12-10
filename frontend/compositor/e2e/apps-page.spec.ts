@@ -199,7 +199,7 @@ test("the menu's Manage apps opens Settings' Apps in a tab of its own: every app
   await expect(page.locator(".lay-tabs:visible .lay-tab[aria-selected=true] .lay-name")).toHaveText("Settings");
   await expect(settings(page).locator("#nav-apps")).toHaveAttribute("aria-selected", "true");
   const browser = appRow(page, "browser");
-  await expect(browser).toContainText("The agents in its task");
+  await expect(browser).toContainText("Every agent of a group");
   await expect(browser).toContainText("19 tools");
   await expect(browser.locator(".ap-big")).toHaveText("≈8.9k tokens per agent"); // a large cost, marked
   await expect(browser.locator(".ap-badge.open")).toHaveText("4 open");
@@ -209,7 +209,7 @@ test("the menu's Manage apps opens Settings' Apps in a tab of its own: every app
   await browser.click();
   const side = appsPage(page).locator(".ap-side");
   await expect(side.locator("h2")).toHaveText("Browser");
-  await expect(side).toContainText("only the agents in its task");
+  await expect(side).toContainText("every agent of the group");
   // one Open, the way chosen under it: with an agent of its own (until the reader says not), or on its own
   await expect(side.getByRole("button", { name: /^Open/ })).toHaveCount(1);
   const opens = side.getByRole("group", { name: "How Browser opens" });

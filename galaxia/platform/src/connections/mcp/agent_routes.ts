@@ -173,7 +173,7 @@ export class AgentRoutes {
           at: endpoint(actor),
           instructions,
           unknown: (name) => this.tools.gone(name),
-          unlisted: (name) => this.tools.isMachine(name),
+          unlisted: (name) => this.tools.isMachine(name) || this.tools.isAppTool(name),
           ...(req.gone ? { gone: req.gone } : {}),
         },
         this.listings,

@@ -358,7 +358,9 @@
    {
     "status": 200,
     "type": "application/json",
-    "body": {}
+    "body": {
+     "deny": "desk.scribe is the desk's: change it with scribe_write"
+    }
    }
   ],
   [

@@ -154,7 +154,6 @@ export class Relationships implements Offered {
     this.instances = o.instances(
       {
         loaded: (g) => this.links.onLoad(g),
-        changed: (g) => this.access.settle(g),
         told: (g) => this.changesBus.ring(g, "list"),
         attachable: (g, c) => this.links.attachable(g, c),
       },
@@ -250,7 +249,6 @@ export class Relationships implements Offered {
     });
     this.serving = new Serving({
       usable: (row, app = null) => this.access.usable(row, app),
-      holders: (gatherer, app) => this.access.holders(gatherer, app),
       shown: (instance) => this.access.shown(instance),
       instancesOf: (gatherer, app) => this.instances.instancesOf(gatherer, app),
       open: (app, gatherer, folder, args, by, agent = null, machine = null) =>

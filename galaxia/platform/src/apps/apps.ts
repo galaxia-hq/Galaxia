@@ -520,13 +520,15 @@ export class Apps implements Host {
   }
 
   /** Why agent `channel` of `gatherer` must not change `path` with its harness's own edit tools: the first refusal of
-   * an app it is attached to whose manifest asks `edit_guard`; null: it may (an app that fails to say lets it be).
+   * an app whose manifest asks `edit_guard` with an instance in its group -- each asked, its backend deciding by its
+   * open files and folders -- whatever task the agent is in (2026-12-10: every agent of the group may use the editor
+   * it is sent to); null: it may (an app that fails to say lets it be).
    *
    * TO MOVE: the guard belongs in the executor app, the one place agents' file writes go through (step 23): it would
    * ask the editor apps itself before each write, rather than the platform forwarding the question for the harness's
    * hook and the executor (edits.check). Kept here as it is until then. */
   async guard(gatherer: string, channel: string, filePath: string): Promise<string | null> {
-    for (const i of await this.places.attachedTo(gatherer, channel)) {
+    for (const i of (await this.places.listed(gatherer)).instances) {
       if (!this.hostedApps.get(i.app)?.manifest.capabilities.edit_guard) continue;
       const said = await this.backend(i.app, i)
         .then((b) => b.guard(i, filePath, { channel, gatherer }))

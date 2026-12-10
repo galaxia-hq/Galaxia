@@ -109,7 +109,6 @@ function home(o: { windows?: Instance[]; noLocal?: boolean } = {}) {
   const linked: string[] = [];
   const sp: ServingParts = {
     usable: async () => [],
-    holders: async () => [],
     shown: (i) => `${manifests.get(i.app)?.label} (id ${i.id})`,
     instancesOf: async (g, which) => host.instancesOf(g, which),
     reusable: async () => null,

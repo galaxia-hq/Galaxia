@@ -1091,7 +1091,7 @@
        "tools": [
         {
          "name": "apps_list",
-         "description": "Every app installed in this platform: what each is, who may use its instances (the agents in its task, or every agent of the group), whether it can start with an agent of its own, and its tools' names.",
+         "description": "Every app installed in this platform: what each is, who may use its instances (every agent of the group, or every agent), whether it can start with an agent of its own, and its tools' names.",
          "input_schema": {
           "type": "object"
          },
@@ -1130,7 +1130,7 @@
         },
         {
          "name": "apps_call",
-         "description": "Call a tool of an app you may use but were not given by name: one put in your task after you started. The same check as any app tool's: you must be able to use the instance.",
+         "description": "Call a tool of an app you were not given by name: one opened after you started. The same check as any app tool's: you must be able to use the instance.",
          "input_schema": {
           "type": "object",
           "required": [
@@ -3604,7 +3604,7 @@
        "tools": [
         {
          "name": "apps_list",
-         "description": "Every app installed in this platform: what each is, who may use its instances (the agents in its task, or every agent of the group), whether it can start with an agent of its own, and its tools' names.",
+         "description": "Every app installed in this platform: what each is, who may use its instances (every agent of the group, or every agent), whether it can start with an agent of its own, and its tools' names.",
          "input_schema": {
           "type": "object"
          },
@@ -3643,7 +3643,7 @@
         },
         {
          "name": "apps_call",
-         "description": "Call a tool of an app you may use but were not given by name: one put in your task after you started. The same check as any app tool's: you must be able to use the instance.",
+         "description": "Call a tool of an app you were not given by name: one opened after you started. The same check as any app tool's: you must be able to use the instance.",
          "input_schema": {
           "type": "object",
           "required": [
@@ -5063,7 +5063,7 @@
     "content": [
      {
       "type": "text",
-      "text": "you may not use this Notepad: it is not in your task"
+      "text": "you may not use this Notepad"
      }
     ],
     "isError": true
@@ -5654,7 +5654,7 @@
    "its records",
    [
     {
-     "row_id": 191,
+     "row_id": 185,
      "type": "app_notified",
      "payload": {
       "at": "<time>",
@@ -5675,7 +5675,7 @@
      }
     },
     {
-     "row_id": 192,
+     "row_id": 186,
      "type": "app_notified",
      "payload": {
       "at": "<time>",
@@ -5694,7 +5694,7 @@
      }
     },
     {
-     "row_id": 194,
+     "row_id": 188,
      "type": "app_notice_settled",
      "payload": {
       "at": "<time>",
@@ -5710,7 +5710,7 @@
      }
     },
     {
-     "row_id": 195,
+     "row_id": 189,
      "type": "app_notice_settled",
      "payload": {
       "at": "<time>",

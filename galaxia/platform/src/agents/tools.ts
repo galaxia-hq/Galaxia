@@ -172,6 +172,12 @@ export class AgentTools implements AgentToolsOffered {
     return this.p.isExecutorTool(name);
   }
 
+  /** (2026-12-10) Whether `name` is a tool of an app on: one an agent was given, whose app's last instance in its group
+   * has closed since, is called still -- routed as any call, so one is opened for it -- not refused as gone. */
+  isAppTool(name: string): boolean {
+    return findTool(this.on(), name) !== null;
+  }
+
   /** Where the machine tools of the session `s` go (its launch kit's `executor`): this server, and the tools' prefix
    * of its executor's app -- its task's executor window's, else the Local executor's where every agent has one; null:
    * it has none (relationships/' serving.ts). */
@@ -186,13 +192,13 @@ export class AgentTools implements AgentToolsOffered {
   }
 
   /** The apps whose tools an agent of `gatherer` (any of `channels`) is given by name (relationships/' serving.ts:
-   * each "group" app, and each "task" app it may use an instance of now; `head`, every one on). */
+   * each "group" app, each app for every agent, and each app with an instance open in the group; `head`, every one
+   * on). */
   offered(gatherer: string, channels: readonly string[] = [], head = false): Promise<Manifest[]> {
     return this.p.offered(this.on(), gatherer, channels, head);
   }
 
-  /** The "task" apps an agent may use an instance of now: their instructions its own, and their edit guard on it,
-   * when it starts (`launchKit`). */
+  /** The "task" apps with an instance open in its group: their instructions its own when it starts (`launchKit`). */
   async taskApps(gatherer: string, channels: readonly string[] = []): Promise<Manifest[]> {
     return (await this.offered(gatherer, channels)).filter((m) => m.access === TASK);
   }
@@ -302,7 +308,8 @@ export class AgentTools implements AgentToolsOffered {
       instead: this.instructions(true, head),
     };
     const hooks: LaunchKit["hooks"] = [];
-    if (mine.some((m) => m.capabilities.edit_guard)) {
+    if (this.on().some((m) => m.capabilities.edit_guard)) {
+      // (2026-12-10) every agent: an editor of its group, open now or later, holds its edits (apps/' `guard`)
       const q = urlencode({ gatherer, channel: channels[0] });
       hooks.push({ when: EDIT, url: `${this.origin}/api/apps/guard?${q}`, command: "" });
     }
@@ -649,7 +656,7 @@ export class AgentTools implements AgentToolsOffered {
   ): Promise<ToolResult> {
     const everyone = m.access === GROUP || m.access === ALL || coordinatesGroup(row);
     if (!everyone && !(await this.offered(textOf(row.gatherer), channelsOf(row))).some((x) => x.name === m.name))
-      throw new AppError(`${name}: ${m.label}'s, which only the agents in its task may use -- none is in yours`, 403);
+      throw new AppError(`${name}: ${m.label}'s, and none is open in your group`, 403);
     const args = { ...given };
     delete args[INSTANCE_ARG];
     const wrong = inputRefusal(t.input_schema, args);

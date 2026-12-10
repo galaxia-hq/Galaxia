@@ -9,12 +9,7 @@ import { Tokens } from "./Parts";
 import type { CatalogApp } from "./types";
 
 export function ItCan({ app: a }: { app: CatalogApp }) {
-  const who =
-    a.access === "all"
-      ? "Every agent, when it next starts"
-      : a.access === "group"
-        ? "Every agent of the group, when it next starts"
-        : "Only the agents in its task, when they next start";
+  const who = a.access === "all" ? "Every agent, when it next starts" : "Every agent of the group, when it next starts";
   return (
     <>
       <h3>It can</h3>

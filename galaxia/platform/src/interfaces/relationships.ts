@@ -139,8 +139,6 @@ export interface OwnAgents {
 export type InstanceHooks = {
   /** told each group read: task_links.ts's `onLoad` */
   loaded: (group: string) => Promise<void>;
-  /** told a group's instances changed (one opened, closed, renamed or moved): access.ts's `settle` */
-  changed: (group: string) => Promise<unknown>;
   /** the page told a group's instances' word changed (the home read again) */
   told: (group: string) => void;
   /** whether an agent may be attached (task_links.ts's `attachable`: not a coordinator agent) */

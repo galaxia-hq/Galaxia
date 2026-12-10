@@ -290,7 +290,7 @@ def _where(a: dict) -> str:
 
 
 def _who(a: dict) -> str:
-    return "every agent of a group" if a.get("access") == "group" else "the agents in its task"
+    return "every agent" if a.get("access") == "all" else "every agent of a group"
 
 
 def catalog_said(got: dict) -> str:
