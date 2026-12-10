@@ -16249,11 +16249,10 @@ and the page's layout (the "+" and the drags gone, an app with its agents drawn 
   task gone or smaller, so the tab shows those agents and apps. Each page rewrites its tabs to the keys it reads
   (core/store/layout.ts's `keyed`, persisted), so `tasks_left` can be dropped once every page has been opened since
   the update -- a release or two on, or at the next change of galaxia.db's version.
-- **An app closed is no box of a tab's** (after the user's update to f29adacd): the migration wrote every app it took
-  out of a task, closed ones too (on the user's home, 94 of the 103 apps in `tasks_left`), and the page read each as
-  open -- the Mail tab kept a Browser closed since Dec 8 (85c7ba7a01c68ea2, opened in Mail's task from a Slack link)
-  as a key of its own, drawn as an empty box named "An app", and with two keys for a map kept of one, its map as one
-  box for each (the agent's face, the empty one) instead of Mail's mark over its agent. Now remember.ts's keysNow
+- **An app closed is no box of a tab's**: the migration wrote every app it took out of a task, closed ones too, and
+  the page read each as open -- a tab of an app's task kept an app closed long before as a key of its own, drawn as an
+  empty box named "An app", and with two keys for a map kept of one, its map as one box for each (the task's lead's
+  face, the empty one) instead of the app's mark over its agent. Now remember.ts's keysNow
   drops an app the home says is closed (group-apps.ts's `appClosed`), as one of a tab's keys or one of a task's
   `left`: the home's `app_groups` lists other instances of its group -- the platform's app host has read that group
   whole -- and not it, and no panel of the page's shows it (one just opened, the home not brought since). Not known
