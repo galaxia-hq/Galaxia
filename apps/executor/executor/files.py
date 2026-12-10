@@ -16,11 +16,14 @@
         as `if_sha256` says: that sha256 now, or ("") no file there -> {path, size, mtime, sha256, created}
     replace {path, old, new, all?, if_sha256?, call?}
         `old` replaced by `new` in the file's text where it is (refused unless it is there once, or `all`) -- one
-        round trip, written as `write` writes -> {path, replaced, size, mtime, sha256}
+        round trip, written as `write` writes -> {path, replaced, size, mtime, sha256, loose?}: where `old` is not in
+        it as written, a loose match (LOOSE: line endings, spaces at a line's end, then typographic punctuation --
+        never indentation) finds it, once, and `loose` says what it left aside
     edit {path, edits, if_sha256?, call?}
         several replacements at once, in order: each of `edits` ([old, new], or {old, new, all?}) made as `replace`
         makes one, on the text the ones before it left; all or none -- one that cannot be made refused, saying which,
-        and nothing written -> {path, replaced: [each one's count], size, mtime, sha256}
+        and nothing written -> {path, replaced: [each one's count], size, mtime, sha256, loose?: [{edit, ignoring}]}:
+        each matched as `replace` matches, loosely too
     list {path}               -> {path, entries: [{name, type, size, mtime}]}  (type: file, folder, link, other)
     stat {path}               -> {path, exists, type, size, mtime, mode, target?}  (a link: what it points to)
     remove {path, recursive?, call?}       a file or link, an empty folder, or (`recursive`) a folder and all in it
@@ -272,7 +275,8 @@ def replace(here, args: dict, caller) -> dict:
     if old_text == new_text:
         raise Invalid("old and new are the same: nothing to change")
     got = _text_changed(here, args, caller, [(old_text, new_text, bool(args.get("all")))])
-    return {**got, "replaced": got["replaced"][0]}
+    loose = got.pop("loose", None)
+    return {**got, "replaced": got["replaced"][0], **({"loose": loose[0]["ignoring"]} if loose else {})}
 
 
 def edit(here, args: dict, caller) -> dict:
@@ -303,10 +307,78 @@ def _edits(given) -> List[Tuple[str, str, bool]]:
     return out
 
 
+#: What a loose match leaves aside, in turn, where `old` is not in the text as written (LOOSE): first line endings and
+#: the spaces and tabs at a line's end; then typographic punctuation too, read as its plain form. A line's indentation
+#: is never left aside: in Python or YAML it is what the code means.
+LOOSE = ((False, "line endings and spaces at a line's end"),
+         (True, "line endings, spaces at a line's end, and typographic quotes, dashes and spaces"))
+PLAIN = {"\u2018": "'", "\u2019": "'", "\u201a": "'", "\u201b": "'", "\u2032": "'",
+         "\u201c": '"', "\u201d": '"', "\u201e": '"', "\u201f": '"', "\u2033": '"',
+         "\u2010": "-", "\u2011": "-", "\u2012": "-", "\u2013": "-", "\u2014": "-", "\u2015": "-", "\u2212": "-",
+         "\u00a0": " ", "\u2007": " ", "\u2009": " ", "\u200a": " ", "\u202f": " ", "\u2026": "..."}
+
+
+def loosened(text: str, punctuation: bool) -> Tuple[str, List[int], List[int]]:
+    """`text` as a loose match reads it (LOOSE) -> (that text, and for each of its characters where in `text` it came
+    from: text[starts[i]:ends[i]]). Spaces, tabs and carriage returns just before a newline dropped; with
+    `punctuation`, each of PLAIN's characters its plain form."""
+    out: List[str] = []
+    starts: List[int] = []
+    ends: List[int] = []
+    i, n = 0, len(text)
+    while i < n:
+        c = text[i]
+        if c in " \t\r":
+            j = i
+            while j < n and text[j] in " \t\r":
+                j += 1
+            if j < n and text[j] == "\n":                # at a line's end: left aside
+                i = j
+                continue
+            for k in range(i, j):
+                out.append(text[k])
+                starts.append(k)
+                ends.append(k + 1)
+            i = j
+            continue
+        for ch in (PLAIN.get(c, c) if punctuation else c):
+            out.append(ch)
+            starts.append(i)
+            ends.append(i + 1)
+        i += 1
+    return "".join(out), starts, ends
+
+
+def _places(text: str, old_text: str) -> List[Tuple[int, int]]:
+    """Where `old_text` is in `text`, as str.replace would take them (left to right, none overlapping)."""
+    found, at = [], text.find(old_text)
+    while at >= 0:
+        found.append((at, at + len(old_text)))
+        at = text.find(old_text, at + len(old_text))
+    return found
+
+
+def _matched(text: str, old_text: str) -> Tuple[List[Tuple[int, int]], Optional[str]]:
+    """Where `old_text` is in `text`: as written, else as a loose match finds it (LOOSE: the first that finds it) ->
+    (its places in `text`, what the match left aside -- None, as written)."""
+    exact = _places(text, old_text)
+    if exact:
+        return exact, None
+    for punctuation, aside in LOOSE:
+        loose_text, starts, ends = loosened(text, punctuation)
+        loose_old = loosened(old_text, punctuation)[0]
+        found = _places(loose_text, loose_old) if loose_old else []
+        if found:
+            return [(starts[a], ends[b - 1]) for a, b in found], aside
+    return [], None
+
+
 def _text_changed(here, args: dict, caller, edits: List[Tuple[str, str, bool]]) -> dict:
     """The file's text with each of `edits` (old, new, all) made in turn -- each `old` where it is once, or everywhere
-    with `all` -- written as `write` writes; one that cannot be made refused, and none of them written: its number
-    said where there are several -> {path, replaced: [how many places each changed], size, mtime, sha256}."""
+    with `all`; where it is not as written, where a loose match (LOOSE) finds it, once -- written as `write` writes; one
+    that cannot be made refused, and none of them written: its number said where there are several -> {path,
+    replaced: [how many places each changed], size, mtime, sha256, loose?: [{edit, ignoring}]: those matched loosely}.
+    A loose match's place keeps its line endings: `new` given "\n" where it had "\r\n" is given "\r\n"."""
     p = places.place(here, args.get("path"))
     _a_file(p)
     records.guarded(here, p.path, caller)
@@ -319,21 +391,30 @@ def _text_changed(here, args: dict, caller, edits: List[Tuple[str, str, bool]]) 
             text = old.decode("utf-8")
         except UnicodeDecodeError:
             raise Invalid(f"{p.path}: not UTF-8 text: write it whole") from None
-        counts = []
+        counts: List[int] = []
+        loose: List[dict] = []
         for n, (old_text, new_text, every) in enumerate(edits, start=1):
             which = "" if len(edits) == 1 else (
                 f" (edit {n} of {len(edits)}{', after the ones before it' if n > 1 else ''}; nothing written)")
-            found = text.count(old_text)
-            if found == 0:
+            found, aside = _matched(text, old_text)
+            if not found:
                 raise Invalid(f"{p.path}: `old` is not in it{which}")
-            if found > 1 and not every:
-                raise Invalid(f"{p.path}: `old` is in it {found} times: give more of the text around it, or all: "
-                              f"true{which}")
-            text = text.replace(old_text, new_text)
-            counts.append(found)
+            if len(found) > 1 and not every:
+                said = "" if aside is None else f" not as written, but leaving aside {aside}, it is"
+                raise Invalid(f"{p.path}: `old` is{said} in it {len(found)} times: give more of the text around it, "
+                              f"or all: true{which}")
+            for a, b in reversed(found):
+                put = new_text
+                if aside is not None and "\r\n" in text[a:b] and "\r" not in put:
+                    put = put.replace("\n", "\r\n")
+                text = text[:a] + put + text[b:]
+            counts.append(len(found))
+            if aside is not None:
+                loose.append({"edit": n, "ignoring": aside})
         data = text.encode("utf-8")
         _write_atomic(p.real, data)
-        got = {"path": p.path, "replaced": counts, **facts(p.real, hashlib.sha256(data).hexdigest())}
+        got = {"path": p.path, "replaced": counts, **facts(p.real, hashlib.sha256(data).hexdigest()),
+               **({"loose": loose} if loose else {})}
     _changed(here, caller, records.call_id(args), p, was, old, data)
     return got
 

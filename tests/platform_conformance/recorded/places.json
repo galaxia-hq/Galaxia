@@ -3363,7 +3363,7 @@
         },
         {
          "name": "replace",
-         "description": "Replace `old` with `new` in a file's text, where it is once (or everywhere, `all`), atomically; refused if the file is no longer as `if_sha256` says. Answers {path, replaced, size, mtime, sha256}.",
+         "description": "Replace `old` with `new` in a file's text, where it is once (or everywhere, `all`), atomically; refused if the file is no longer as `if_sha256` says. Where `old` is not in it as written, a loose match finds it, once: leaving aside line endings and spaces at a line's end, then typographic quotes, dashes and spaces too -- never indentation. Answers {path, replaced, size, mtime, sha256, loose?}: `loose`, what a loose match left aside.",
          "input_schema": {
           "type": "object",
           "required": [
@@ -3402,7 +3402,7 @@
         },
         {
          "name": "edit",
-         "description": "Several replacements in a file's text at once, in order: each `old` replaced by its `new` where it is once (or everywhere, its `all`), on the text the ones before it left; all or none -- one that cannot be made is refused, saying which, and nothing is written; refused if the file is no longer as `if_sha256` says. Answers {path, replaced: each one's count, size, mtime, sha256}.",
+         "description": "Several replacements in a file's text at once, in order: each `old` replaced by its `new` where it is once (or everywhere, its `all`), on the text the ones before it left; all or none -- one that cannot be made is refused, saying which, and nothing is written; refused if the file is no longer as `if_sha256` says. Each matched as replace matches, loosely too. Answers {path, replaced: each one's count, size, mtime, sha256, loose?: [{edit, ignoring}]}.",
          "input_schema": {
           "type": "object",
           "required": [

@@ -9620,7 +9620,7 @@ its own: started `client: true`, its token in its environment) and `context` (it
 | `read {path, offset?, length?}` | bytes or text, with `{size, mtime, sha256}` |
 | `read {path, line?, count?, numbered?}` | by lines instead: `count` (2000) from `line`, numbered `N<tab>text` (a line past 2000 characters cut), with the file's `total` -- Claude Code's Read's form, cut where the file is, so only those lines travel (2026-12-09) |
 | `write {path, content, if_sha256?}` | written atomically (a temporary file renamed), refused if the file changed since `if_sha256` |
-| `replace {path, old, new, all?, if_sha256?}` | one edit, made where the file is: one round trip, atomic |
+| `replace {path, old, new, all?, if_sha256?}` | one edit, made where the file is: one round trip, atomic. Where `old` is not in it as written, a loose match finds it, once: leaving aside line endings and spaces at a line's end, then typographic quotes, dashes and spaces (`loose` says which) -- never indentation, which in Python or YAML is what the code means (2026-12-09: Claude Code's Edit takes typographic quotes, Codex's patches loosen more) |
 | `edit {path, edits, if_sha256?}` | several, in order (each `[old, new]` or `{old, new, all}`, on the text the ones before it left), all or none -- one that cannot be made refused, saying which, nothing written: one round trip, one change recorded (2026-12-09: programs wrote their own read-replace-write, 1,573 a day, 2 of them checking the file had not changed) |
 | `list`, `stat`, `remove`, `move`, `mkdir` | the file system |
 | `grep {pattern, path, glob?, ...}`, `glob {pattern, path}` | ripgrep where installed, else Python's |

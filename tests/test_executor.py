@@ -30,7 +30,7 @@ from galaxia_app.testing import FakeGalaxia  # noqa: E402
 from galaxia_interface.manifest import Manifest, parse  # noqa: E402
 
 from galaxia.core.clients import supervisor as sv  # noqa: E402
-from executor import backend, commands, places, records, search  # noqa: E402
+from executor import backend, commands, files, places, records, search  # noqa: E402
 
 FOLDER = os.path.join(ROOT, "apps", "executor")
 MANIFEST = "app.toml"
@@ -241,6 +241,68 @@ class FilesTest(Case):
         with self.assertRaises(Invalid) as ctx:
             self.call("edit", {"path": os.path.join(self.folder, "bin"), "edits": [["a", "b"]]})
         self.assertIn("not UTF-8 text", str(ctx.exception))
+
+    def test_a_loose_match_where_old_is_not_as_written_once_never_indentation(self):
+        path = os.path.join(self.folder, "a.py")
+        def put(text):
+            with open(path, "wb") as fh:
+                fh.write(text.encode())
+        def now():
+            with open(path, "rb") as fh:
+                return fh.read().decode()
+        # typographic quotes and dashes in the file, plain ones in `old` -- and the other way round
+        put("say(\u2018hi\u2019)  # one \u2013 two\n")
+        got = self.call("replace", {"path": path, "old": "say('hi')  # one - two", "new": "say('yo')"})
+        self.assertEqual(got["replaced"], 1)
+        self.assertIn("typographic", got["loose"])
+        self.assertEqual(now(), "say('yo')\n")
+        put("x = 'a'\n")
+        got = self.call("edit", {"path": path, "edits": [["x", "y"], ["= \u2018a\u2019", "= 'b'"]]})
+        self.assertEqual((got["replaced"], [e["edit"] for e in got["loose"]]), ([1, 1], [2]))
+        self.assertEqual(now(), "y = 'b'\n")
+        # spaces at a line's end and line endings: "\r\n" kept where it matched
+        put("def f():  \r\n    return 1\r\nend\r\n")
+        got = self.call("replace", {"path": path, "old": "def f():\n    return 1", "new": "def g():\n    return 2"})
+        self.assertEqual(got["loose"], "line endings and spaces at a line's end")
+        self.assertEqual(now(), "def g():\r\n    return 2\r\nend\r\n")
+        # as written first: no loose match where `old` is there as given
+        put("q = 'a'\nq = \u2018a\u2019\n")
+        got = self.call("replace", {"path": path, "old": "q = 'a'", "new": "q = 'c'"})
+        self.assertNotIn("loose", got)
+        self.assertEqual(now(), "q = 'c'\nq = \u2018a\u2019\n")
+        # a loose match that would hit two places: refused, nothing written; `all` takes both
+        put("f(\u2018a\u2019)\nf(\u2019a\u2018)\n")
+        with self.assertRaises(Invalid) as ctx:
+            self.call("replace", {"path": path, "old": "f('a')", "new": "g()"})
+        self.assertIn("is not as written, but leaving aside line endings, spaces at a line's end, and typographic "
+                      "quotes, dashes and spaces, it is in it 2 times", str(ctx.exception))
+        self.assertEqual(now(), "f(\u2018a\u2019)\nf(\u2019a\u2018)\n")
+        put("f(\u2018a\u2019)\nf(\u2019a\u2018)\nz\n")
+        with self.assertRaises(Invalid) as ctx:
+            self.call("edit", {"path": path, "edits": [["z", "zz"], ["f('a')", "g()"]]})
+        self.assertIn("leaving aside", str(ctx.exception))
+        self.assertIn("in it 2 times", str(ctx.exception))
+        self.assertIn("(edit 2 of 2, after the ones before it; nothing written)", str(ctx.exception))
+        self.assertEqual(now(), "f(\u2018a\u2019)\nf(\u2019a\u2018)\nz\n")
+        put("f(\u2018a\u2019)\nf(\u2019a\u2018)\n")
+        got = self.call("replace", {"path": path, "old": "f('a')", "new": "g()", "all": True})
+        self.assertEqual(got["replaced"], 2)
+        self.assertEqual(now(), "g()\ng()\n")
+        # indentation is never left aside: tabs for spaces, or one level for another, is no match
+        put("if a:\n\treturn 1\n")
+        for old in ("if a:\n    return 1", "if a:\n\t\treturn 1", "if a:\nreturn 1"):
+            with self.assertRaises(Invalid) as ctx:
+                self.call("replace", {"path": path, "old": old, "new": "pass"})
+            self.assertIn("`old` is not in it", str(ctx.exception))
+        self.assertEqual(now(), "if a:\n\treturn 1\n")
+
+    def test_loosened_says_where_each_character_came_from(self):
+        text = "a \u2019b\u2019  \r\n\tc\u2026"
+        got, starts, ends = files.loosened(text, True)
+        self.assertEqual(got, "a 'b'\n\tc...")
+        self.assertEqual([text[s:e] for s, e in zip(starts, ends)],
+                         ["a", " ", "\u2019", "b", "\u2019", "\n", "\t", "c", "\u2026", "\u2026", "\u2026"])
+        self.assertEqual(files.loosened(text, False)[0], "a \u2019b\u2019\n\tc\u2026")
 
     def test_an_edit_is_one_change_recorded(self):
         path = os.path.join(self.folder, "a.txt")
