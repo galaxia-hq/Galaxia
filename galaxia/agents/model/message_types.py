@@ -109,5 +109,8 @@ def told(name: str) -> str:
             f"as written here: no need to look it up. `type` is "
             f"\"{PERSISTENT_MESSAGE}\" for what the user needs to know even if they didn't care how you did it or what you "
             f"were doing at any point in time (Chat always shows it), or \"{PROGRESS_UPDATE}\" for what they would only "
-            f"want to know while waiting and watching you work (Chat folds it once it is past). Your turn's last "
-            f"message, after your last tool call, is your reply: write it as a message, as always.")
+            f"want to know while waiting and watching you work (Chat folds it once it is past). Use "
+            f"\"{PERSISTENT_MESSAGE}\" for a message that gives the user information -- facts, data or decisions -- "
+            f"rather than just being about your progress: a long message that holds information should likely be a "
+            f"\"{PERSISTENT_MESSAGE}\". Your turn's last message, after your last tool call, is your reply: write it "
+            f"as a message, as always.")
