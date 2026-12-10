@@ -62,8 +62,9 @@ export const TAIL = 60;
  * draws, the latest turn's far events outlined and those before it held by their messages, the user's messages but
  * the turns' starts and those of the latest turn kept as the agent layer gives them -- step 36's (B): one kept before
  * set aside, disk.ts's `setAside`); 13: an agent's message its answer ended with marked `ends_turn` (ends.ts's
- * `answerGoesOn`), which Chat keeps open. */
-export const FORMAT = 13;
+ * `answerGoesOn`), which Chat keeps open; 14: a galaxia_exec program's galaxia.say calls counted among its calls, each a
+ * command in its place, its messages after them all. */
+export const FORMAT = 14;
 
 /** What is kept no longer holds: the session's events are to be read again from its start (`refill`). */
 export class NeedsRefill extends Error {}

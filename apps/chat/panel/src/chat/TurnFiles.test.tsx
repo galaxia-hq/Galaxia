@@ -14,7 +14,7 @@ import { cmdCounts } from "./side/Side";
 import { useSide } from "./side/store";
 import { foldsOf } from "./store";
 import { testHost } from "./testing";
-import { CommandStep, stepsOf, TurnFiles } from "./TurnFiles";
+import { CommandStep, ProgramStep, stepsOf, TurnFiles, type Step } from "./TurnFiles";
 import type { ChatFeed, Command, FilesData, Reply, TurnFile } from "./types";
 
 const ICONS = { x: "M5 5" };
@@ -196,8 +196,104 @@ describe("a command among a turn's messages", () => {
       ],
       [cmd("a"), cmd("b"), cmd("c")],
     );
-    expect(steps.map((x) => ("c" in x ? x.c.text : x.r.text))).toEqual(["one", "a", "b", "two", "c"]);
+    expect(steps.map((x) => ("c" in x ? x.c.text : "r" in x ? x.r.text : ""))).toEqual(["one", "a", "b", "two", "c"]);
     expect(stepsOf([[r("one", 1), 0]], null).length).toBe(1); // no commands: the messages alone
+  });
+});
+
+describe("a galaxia_exec program among a turn's messages", () => {
+  const r = (text: string, after: number) => ({ kind: "text", text, after }) as Reply;
+  const prog = (n: number, over: Partial<NonNullable<Command["program"]>> = {}) => ({
+    id: "x1",
+    n,
+    of: 3,
+    text: "Count the TODOs",
+    error: false,
+    ...over,
+  });
+  const cmds = () => [
+    cmd("ls"),
+    cmd("chat_say: Counting.", { program: prog(0, { code: "print(n)", output: "2\n" }) }),
+    cmd("grep -c TODO a.py", { program: prog(1) }),
+    cmd("notes_add", { program: prog(2) }),
+    cmd("git status"),
+  ];
+  const said = (x: Step) =>
+    "c" in x ? x.c.text : "g" in x ? `${x.g.text}: ${x.cs.map((y) => y.c.text).join(", ")}` : x.r.text;
+
+  it("is a step of its own, its commands under it -- its galaxia.say among them -- its messages after them all", () => {
+    const steps = stepsOf(
+      [
+        [r("Counting.", 4), 0],
+        [r("Done.", 5), 1],
+      ],
+      cmds(),
+    );
+    expect(steps.map(said)).toEqual([
+      "ls",
+      "Count the TODOs: chat_say: Counting., grep -c TODO a.py, notes_add",
+      "Counting.",
+      "git status",
+      "Done.",
+    ]);
+    const g = steps[1] as Extract<Step, { g: unknown }>;
+    expect([g.first, g.cs.map((y) => y.ci), g.head!.text]).toEqual([1, [1, 2, 3], "chat_say: Counting."]);
+    // a kind of command switched off: the rest of the program's still under its row, its first still its head
+    const some = stepsOf([], cmds(), (c) => !c.text.startsWith("chat_say"));
+    expect(some.map(said)).toEqual(["ls", "Count the TODOs: grep -c TODO a.py, notes_add", "git status"]);
+    expect((some[1] as Extract<Step, { g: unknown }>).first).toBe(1);
+    // two programs one after the other: a row each
+    const two = [
+      cmd("a", { program: prog(0, { of: 1 }) }),
+      cmd("b", { program: prog(0, { id: "x2", of: 2 }) }),
+      cmd("c", { program: prog(1, { id: "x2", of: 2 }) }),
+    ];
+    expect(stepsOf([], two).map(said)).toEqual(["Count the TODOs: a", "Count the TODOs: b, c"]);
+  });
+
+  it("says how it went, its line and how many calls it made; opened, its code and what it printed", () => {
+    const g = stepsOf([], cmds())[1] as Extract<Step, { g: unknown }>;
+    const { container } = inChat(
+      <>
+        <ProgramStep g={g.g} first={g.first} head={g.head} cs={g.cs} n={3} running={false} />
+        <ProgramStep g={{ ...g.g, error: true }} first={7} head={undefined} cs={[]} n={3} running={false} />
+      </>,
+    );
+    const row = container.querySelector("#fl-prog-3-1")!;
+    expect(row.querySelector(":scope > details .lbl")!.textContent).toBe("Ran:");
+    expect(row.querySelector(":scope > details .first")!.textContent).toBe("Count the TODOs");
+    expect(row.querySelector(".fl-prog-n")!.textContent).toBe("3 calls");
+    expect([...row.querySelectorAll(".fl-prog-calls > .fl-step")].map((n) => n.id)).toEqual([
+      "fl-cmd-3-1",
+      "fl-cmd-3-2",
+      "fl-cmd-3-3",
+    ]);
+    expect(row.querySelector(":scope > details .cv-src")!.textContent).toContain("print(n)");
+    expect(row.querySelector(":scope > details .out")!.textContent).toBe("2");
+    expect(container.querySelector("#fl-prog-3-7 > details .lbl")!.textContent).toBe("Failed:");
+  });
+
+  it("opened before its first command is whole, has that command fetched whole", async () => {
+    const asked: Record<string, unknown>[] = [];
+    backendAnswers(fakeGalaxia(), {
+      files: (_channel, q) => {
+        asked.push(q);
+        return q.part === "one"
+          ? { turn: 3, index: q.index, command: null }
+          : { turn: 3, first: q.first, commands: [] };
+      },
+    });
+    const which = { gatherer: "g", channel: "a", turn: 3, row: 30, cwd: "/home/u/app" };
+    const lines = cmds().map((c) => ({ ...c, have: "line" as const }));
+    const g = stepsOf([], lines)[1] as Extract<Step, { g: unknown }>;
+    const { container } = inChat(
+      <ProgramStep g={g.g} first={g.first} head={g.head} cs={g.cs} n={3} running={false} which={which} />,
+    );
+    const row = container.querySelector(".fl-prog")!; // (by its place: an earlier test's row has its id too)
+    expect(row.querySelector(":scope > details .fv-note")!.textContent).toBe("Loading…");
+    fireEvent.click(row.querySelector(":scope > details > summary")!);
+    await waitFor(() => expect(asked.filter((q) => q.part === "one")).toHaveLength(1));
+    expect(asked.find((q) => q.part === "one")).toMatchObject({ index: 1, turn: 3 });
   });
 });
 

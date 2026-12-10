@@ -1,11 +1,11 @@
-// agent_api 11.1's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
+// agent_api 11.2's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "agent_api";
-export const VERSION = "11.1";
+export const VERSION = "11.2";
 
 /** an agent's id: the session id its harness keeps it under (ag's channel) */
 export type AgentId = string;
@@ -2955,11 +2955,15 @@ export class AgentApiClient {
 	 * looked for up to (None: the newest), `left_out` the rows the context leaves out (events the harness took back: none
 	 * read but the agent's own); paths read from the session's directory `cwd`. `group`: as the history calls'. `part`:
 	 * "all" (the default) -- that, and `count`, how many commands; "head" -- what Chat draws first: {commands, count}, the
-	 * latest 2 commands by their lines and each one before them by its kind alone ({have: "kind", shape, loaded}); "lines"
-	 * -- {commands, first, count}, the commands `first` to `last` (None: the end) each by its line alone ({have: "line",
-	 * text, error, running, changed, exit, took, loaded, call: {name, view: {shape, description}}}); "one" -- {command,
-	 * index, count}, the command `index` whole (null: none); "files" -- {files, count}. The turn read once for them, kept
-	 * until the database has a newer row.
+	 * latest 2 commands by their lines and each one before them by its kind alone ({have: "kind", shape, loaded,
+	 * program}); "lines" -- {commands, first, count}, the commands `first` to `last` (None: the end) each by its line
+	 * alone ({have: "line", text, error, running, changed, exit, took, loaded, call: {name, view: {shape, description}},
+	 * program}); "one" -- {command, index, count}, the command `index` whole (null: none); "files" -- {files, count}. A
+	 * galaxia_exec program's commands -- its galaxia.say calls among them, each in its place -- each say which program
+	 * they are of: `program` {id, n, of, text, error} (its call's id, or one a Codex script ran its run's; its place
+	 * there; how many calls it made; its row's line, the description it was given; whether it failed), its first whole
+	 * also `code` and `output` (what it printed; null where not known). The turn read once for them, kept until the
+	 * database has a newer row.
 	 */
 	turn_files(args: TurnFilesArgs, options: CallOptions = {}): Promise<Json> {
 		return this.rpc.call("turn_files", args, options) as Promise<Json>;

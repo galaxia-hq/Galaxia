@@ -12890,7 +12890,8 @@ Section 7 as planned, the Codex script's shape reused whole: no AgentAPI field a
   carries `inner`, each call with its own result, as a Codex script's do. A machine call is given the view a harness's
   own tool would have (a command, a file read, written or edited, a search: programs.py's `view`) and its output as
   that tool's (a command's what it printed, a read's text: `shown`); the last call shows what the program printed --
-  its own output where the program printed nothing (the platform's "(no output)": calls.py's NO_OUTPUT).
+  its own output where the program printed nothing (the platform's "(no output)": calls.py's NO_OUTPUT). (Since
+  2026-12-09, each call its own output, what the program printed its row's: "A program's row in Chat", below.)
   Its call carries them too (`calls`, as a Codex script's), where its run is already recorded as the call is read --
   as it is: a harness's call is stored with the next request, after the program ran -- so Chat counts each as a
   command when it places the messages among them (turns' heads.ts: `after`); counted as one, the page put the agent's
@@ -13509,6 +13510,40 @@ the platform after it -- and exec.ts drops what comes after Esc or galaxia_kill.
 the pipe, then reads the pipe to empty and sends it before the call, under a lock the relay reads and sends under too
 (galaxia.py's `_printing`, `_printed`): no chunk is read and not yet sent as a call goes out. The flush comes before the
 lock: a full pipe waits on the relay, which reads under it. The test presses Esc as the call arrives, not at 500 ms.
+
+##### A program's row in Chat (2026-12-09)
+
+Once a program ended, Chat drew its calls alone, each its own row: nothing showed the `galaxia_exec` call itself -- its
+code, or that the rows were one program's. The user's word: each program a row of its own, its calls under it; and a
+`galaxia.say` in it a command in its place among them, besides the agent's message it is, after them all.
+
+- **Which program a command is of** (calls.py's `opened`): each of a program's calls carries `program` {id, n, of,
+  text, error} -- its call's id (one a Codex script ran: its run's, events.py's `_programs_in` now giving each script
+  program {run, input, ok}); its place there and how many calls it made; its row's line, the description it was given
+  (`program_said`; none, "Program"); whether it failed. Its first, whole, also its code and what it printed (`code`,
+  `output`; null where not known: one a Codex script ran, whose answer is the script's). turn_files' kind and line
+  forms carry {id, n, of, text, error}, so the row is drawn before the rest comes; its code comes with its first
+  command whole (`one`), as the row is opened. AgentAPI 11.2 (the turn_files doc: no type changed).
+- **What it printed is its row's, no longer its last call's** (33.2's rule above): each call shows its own output;
+  the program's printout, under its code, the row opened. A Codex script's last call still shows what the script
+  printed: a script has no row.
+- **`galaxia.say` a command too** (programs.py's `split`): a chat_say call is in `ran` and the views, its line
+  "chat_say: <its words' first line>" (programs.py's `view`), its output the platform's "Shown."; and in `said`, the
+  agent's message at the result, after every call of the program -- placed so by `after` as before, the call's
+  `calls` counting it (heads.ts), as turn_files' commands do: the two counts agree, as 7b0dbd78 needs. A Codex
+  script's own chat_say is unchanged: the agent's message, no command. turns' FORMAT 14: kept views count them.
+- **Drawn** (TurnFiles.tsx's `stepsOf`, `ProgramStep`): a program's commands -- those shown, a kind switched off left
+  out -- one step, under a row of its own: how it went (Failed: where it failed), its line, how many calls it made;
+  opened, its code (Python, coloured) and what it printed; its calls under it, each a command as before, a line down
+  from its dot. Messages never fall among a program's commands (each is placed before or after its call, whose calls
+  count at once), so one row holds them all. A "+" folding earlier steps counts a program's row as its calls. The
+  mini chat's cards draw its commands as before, no row.
+
+**Tests:** tests/test_history_programs.py (each command's program, its first with code and printout; the kind and line
+forms; a program a Codex script ran, by its run; its says commands in their place, its messages after them all;
+each call its own output; a failed program's row); Chat's TurnFiles.test.tsx (a program one step, its says among its
+commands, a kind switched off, two programs; the row's words and its code and printout; its first command fetched
+whole as it opens).
 
 #### Step 34: Galaxia instances -- found on machines, and decided on by instance
 

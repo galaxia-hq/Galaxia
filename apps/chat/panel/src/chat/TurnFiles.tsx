@@ -6,7 +6,7 @@
 // fetched once, when first shown: it is over.
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { brief, full, plural } from "@galaxia/ui/format";
+import { brief, firstLine, full, plural } from "@galaxia/ui/format";
 import { StrokeIcon } from "@galaxia/ui/Icon";
 import { useChat } from "./context";
 import {
@@ -281,8 +281,17 @@ export function FilesButton({ list, on, open }: { list: TurnFile[] | null; on: b
   );
 }
 
-/** A step of a turn, in the order it came: one of its replies (by its index among them), or one of its commands. */
-export type Step = { r: Reply; i: number } | { c: Command; ci: number };
+/** Which galaxia_exec program a command is of (the agent layer's calls.py `opened`): its row's line, how many calls it
+ * made, whether it failed -- and, its first command whole, its code and what it printed. */
+export type Program = NonNullable<Command["program"]>;
+
+/** A step of a turn, in the order it came: one of its replies (by its index among them), one of its commands, or a
+ * galaxia_exec program -- its row, and under it its commands (`cs`), each by its place among all of them; `first`, its
+ * first command's place (`head`: that command, as fetched -- whole, its code and what it printed). */
+export type Step =
+  | { r: Reply; i: number }
+  | { c: Command; ci: number }
+  | { g: Program; first: number; head: Command | undefined; cs: { c: Command; ci: number }[] };
 
 /** A turn's latest call as its view has it (Reply.tsx's useLastCall), one of its commands: drawn among them before they
  * are fetched with it. */
@@ -298,8 +307,8 @@ export const commandOf = (c: CallRun): Command => ({
 });
 
 /** A turn's replies shown, among its commands: each reply after as many commands as its `after` says, the commands
- * after the last reply at the end -- those `keep` says (the kinds shown), each by its place among all of them. `cmds`
- * null: no commands among them. */
+ * after the last reply at the end -- those `keep` says (the kinds shown), each by its place among all of them; a
+ * galaxia_exec program's together, under its row (a step of its own). `cmds` null: no commands among them. */
 export function stepsOf(
   replies: [Reply, number][],
   cmds: readonly Command[] | null,
@@ -307,8 +316,16 @@ export function stepsOf(
 ): Step[] {
   const out: Step[] = [];
   let ci = 0;
+  const put = (c: Command, at: number) => {
+    const p = c.program;
+    if (!p) return void out.push({ c, ci: at });
+    const last = out[out.length - 1],
+      first = at - p.n; // (a program's commands come one after another: its first's place, the program)
+    if (last && "g" in last && last.first === first) last.cs.push({ c, ci: at });
+    else out.push({ g: p, first, head: cmds![first], cs: [{ c, ci: at }] });
+  };
   const upTo = (n: number) => {
-    for (; ci < n; ci++) if (keep(cmds![ci])) out.push({ c: cmds![ci], ci });
+    for (; ci < n; ci++) if (keep(cmds![ci])) put(cmds![ci], ci);
   };
   for (const [r, i] of replies) {
     if (cmds) upTo(Math.min(typeof r.after === "number" ? r.after : ci, cmds.length));
@@ -386,5 +403,64 @@ export function CommandStep({
       ) : null}
       {c.have ? <div className="fv-note">Loading…</div> : <CallView call={c.call} ran={c} />}
     </details>
+  );
+}
+
+/** A galaxia_exec program among a turn's messages: a row of its own -- how it went, its line (the description the agent
+ * gave it), how many calls it made -- opened, its code and what it printed (its first command's, fetched whole as it
+ * opens); under it its calls, each a command as any other (a galaxia.say among them, in its place). */
+export function ProgramStep({
+  g,
+  first,
+  head,
+  cs,
+  n,
+  running,
+  which,
+}: {
+  g: Program;
+  first: number;
+  head: Command | undefined;
+  cs: { c: Command; ci: number }[];
+  n: number;
+  running: boolean;
+  which?: FilesOf | null;
+}) {
+  const [cls, word] = g.error
+    ? ["err", "Failed:"]
+    : running && cs.some((x) => x.c.running)
+      ? ["run", "Running:"]
+      : ["ok", "Ran:"];
+  const whole = head && !head.have ? head.program : undefined;
+  return (
+    <div className="fl-prog" id={`fl-prog-${n}-${first}`}>
+      <details
+        className="fl-reply call fl-step fl-prog-row"
+        onToggle={(ev) => {
+          // opened with its first command's line alone: that command whole -- the program's code and printout
+          if (ev.currentTarget.open && (!head || head.have) && which) void wantWhole(which, first);
+        }}
+      >
+        <summary title="Show or fold the program's code and what it printed">
+          <span className={"dot " + cls}>●</span>
+          <span className={"lbl " + cls}>{word}</span>
+          <span className="first">{firstLine(g.text, 200)}</span>
+          <span className="fl-prog-n">{plural(g.of, "call")}</span>
+        </summary>
+        {whole ? (
+          <CallView
+            call={{ name: "galaxia_exec", view: { shape: "script", code: whole.code ?? "", lang: "python" } }}
+            ran={{ output: whole.output ?? undefined, error: g.error }}
+          />
+        ) : (
+          <div className="fv-note">Loading…</div>
+        )}
+      </details>
+      <div className="fl-prog-calls">
+        {cs.map((x) => (
+          <CommandStep key={`c${x.ci}`} c={x.c} ci={x.ci} n={n} running={running} which={which} />
+        ))}
+      </div>
+    </div>
   );
 }

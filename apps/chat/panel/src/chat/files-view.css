@@ -323,6 +323,12 @@
 .files .fl-reply.call > summary .lbl { flex: none; color: var(--muted); }
 .files .fl-reply.call > summary .lbl.err { color: var(--critical); }
 .files .fl-reply.call[open] > summary .first { display: block; }
+/* a galaxia_exec program (TurnFiles.tsx's ProgramStep): its row, how many calls it made after its line; opened, its code
+   and printout; its calls under it, a line down from its dot */
+.files .fl-prog-row > summary .fl-prog-n { flex: none; color: var(--muted); }
+.files .fl-prog-row > summary .fl-prog-n::before { content: "· "; }
+.files .fl-prog-row > .cv { margin: 4px 0 6px var(--mark-in); }
+.files .fl-prog-calls { margin-left: calc(var(--mark) / 2); padding-left: calc(var(--mark) / 2 - 1px); border-left: 1px solid var(--ring); }
 /* Claude Code's notes among the messages (notedReply): a line, what it is in grey; opened, the rest under it */
 .files .fl-reply.noted > summary .lbl { flex: none; color: var(--muted); }
 .files .fl-reply.noted[open] > summary .first { display: block; }

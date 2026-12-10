@@ -187,6 +187,23 @@ def _call_view(p: Dict[str, Any]) -> Dict[str, Any]:
             "view": view_parts.clip(_view(p), COMMAND_OUTPUT)}
 
 
+def _program(p: Dict[str, Any]) -> Dict[str, Any]:
+    """Which galaxia_exec program a command is of (calls.py's `opened`: {id, n, of, text, error}, its first also its
+    code and what it printed), as the list sends it: its code and its output cut as a call's input and output are."""
+    out = {k: p[k] for k in ("id", "n", "of", "text", "error") if k in p}
+    for k in ("code", "output"):
+        if isinstance(p.get(k), str):
+            out[k] = _cut(p[k], COMMAND_OUTPUT)
+    return out
+
+
+def _light_program(c: Dict[str, Any]) -> Dict[str, Any]:
+    """A command's program as its kind or its line carries it (`_kind`, `_line`): which, and its row's line -- not its
+    code nor what it printed, its first command's whole (`one`)."""
+    p = _d(c.get("program"))
+    return {"program": {k: p[k] for k in ("id", "n", "of", "text", "error") if k in p}} if p else {}
+
+
 def _matched(a: List[Any], b: List[Any]) -> int:
     return sum(m.size for m in difflib.SequenceMatcher(None, a, b, autojunk=False).get_matching_blocks())
 
@@ -286,7 +303,8 @@ class _Pass:
                 "text": readings.label(part, self.cwd), "error": error, "running": result is None, "call": view,
                 "output": _cut(str(result.get("printed") if result and "printed" in result else _shown(result)),
                                COMMAND_OUTPUT),
-                "exit": (result or {}).get("exit"), "took": (result or {}).get("took"), "files": []}
+                "exit": (result or {}).get("exit"), "took": (result or {}).get("took"), "files": [],
+                **({"program": _program(part["program"])} if part.get("program") else {})}
             if rec.current is not None:
                 rec.commands.append(rec.current)
         if self.counting:
@@ -616,8 +634,10 @@ def listed(conn: sqlite3.Connection, channel: str, span: Span, cwd: str) -> Dict
 
 
 def _kind(c: Dict[str, Any]) -> Dict[str, Any]:
-    """A command by its kind alone (`have` "kind"): its call's shape, and whether it loaded a skill."""
-    out: Dict[str, Any] = {"have": "kind", "shape": _d(_d(c.get("call")).get("view")).get("shape")}
+    """A command by its kind alone (`have` "kind"): its call's shape, whether it loaded a skill, and which program it
+    is of (`_light_program`)."""
+    out: Dict[str, Any] = {"have": "kind", "shape": _d(_d(c.get("call")).get("view")).get("shape"),
+                           **_light_program(c)}
     if c.get("loaded"):
         out["loaded"] = True
     return out
@@ -625,12 +645,14 @@ def _kind(c: Dict[str, Any]) -> Dict[str, Any]:
 
 def _line(c: Dict[str, Any]) -> Dict[str, Any]:
     """A command by its line alone (`have` "line"): what its row shows folded -- its text, how it went, the lines it
-    changed, its call's name and shape (and description) -- not its call's input, its output or its files."""
+    changed, its call's name and shape (and description), which program it is of -- not its call's input, its output
+    or its files."""
     call = _d(c.get("call"))
     view = _d(call.get("view"))
     out: Dict[str, Any] = {"have": "line", **{k: c.get(k) for k in ("text", "error", "running", "changed", "exit", "took")},
                            "call": {"name": call.get("name"),
-                                    "view": {k: view[k] for k in ("shape", "description") if k in view}}}
+                                    "view": {k: view[k] for k in ("shape", "description") if k in view}},
+                           **_light_program(c)}
     if c.get("loaded"):
         out["loaded"] = True
     return out

@@ -1424,6 +1424,18 @@ export interface components {
        *     folded row, or -- left out -- all of it */
       have?: "kind" | "line";
       shape?: string | null;
+      /** @description which galaxia_exec program it is of (the agent layer's calls.py `opened`): the program's id, its place
+       *     there and how many calls it made, its row's line (its description), whether it failed -- its first whole, also
+       *     its code and what it printed (null: not known, one a Codex script ran) */
+      program?: {
+        id: string | null;
+        n: number;
+        of: number;
+        text: string;
+        error: boolean;
+        code?: string;
+        output?: string | null;
+      };
     };
     /**
      * CommandListed

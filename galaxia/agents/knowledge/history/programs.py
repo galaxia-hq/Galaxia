@@ -1,16 +1,18 @@
 """A galaxia_exec program's run, as the platform recorded it (DESIGN.md, "Step 33", 7; the platform's agents/exec.ts):
 what events.py's `_read` gives a galaxia_exec call's result, so that a reader of the events (Chat's backend) shows the
-program's calls as it shows a Codex script's -- each with its own result (calls.py's `opened`: `ran`) -- and its
-chat_say calls (`galaxia.say`) as the agent's messages, at the result's place.
+program's calls as it shows a Codex script's -- each with its own result (calls.py's `opened`: `ran`), under a row of
+the program's own (calls.py's `program`) -- and its chat_say calls (`galaxia.say`) each a command in its place among
+them, and the agent's message, at the result's place (after all of them).
 
     is_program(name)                 whether a call of the tool `name` (after any MCP prefix) is galaxia_exec
     run_of(conn, channel, row, given)
                                      the run of the galaxia_exec call given `given` (its input) whose result is row
                                      `row`: the latest exec_ended in `channel` before it whose code_sha256 is its code's,
                                      with its exec_call records in their order -- {run, ended, calls}; None where none
-    split(run)                       (ran, views, said): its calls but chat_say as a script's calls ([(id, name, input,
-                                     (its output, failed))], and each one's {name, input, action, view}), and its
-                                     chat_say calls as the agent's messages ([(type, words)]), in their order
+    split(run)                       (ran, views, said): its calls as a script's calls ([(id, name, input, (its
+                                     output, failed))], and each one's {name, input, action, view}) -- chat_say's too,
+                                     each a command in its place -- and its chat_say calls as the agent's messages
+                                     ([(type, words)]), in their order
     call_id(call)                    an exec_call's id, `<run>:<n>` (exec.ts's CALL_ID): the one its row has here, and
                                      its executor's records of it (file_touched, executor.ran) -- so each is paired with
                                      it, whichever harness's agent ran the program, and wherever its call was (a Codex
@@ -42,6 +44,8 @@ EXEC = message_types.EXEC
 RUN_SPAN = 200_000
 #: The most runs of one channel looked at for one result, the latest first.
 RUNS_LOOKED_AT = 64
+#: What a program's chat_say call's line starts with, its words' first line after it (`view`).
+SAID = "chat_say:"
 
 
 def is_program(name: Any) -> bool:
@@ -132,10 +136,14 @@ def _place(call: Dict[str, Any]) -> int:
 def view(call: Dict[str, Any]) -> Dict[str, Any]:
     """An exec_call's view, as a harness's own tool's is (harness_kit's Shape): a machine call's by its tool -- a
     command (with the description the program gave it, Bash's), a file read, written or edited (replace, edit), a
-    search; any other, its tool's name alone."""
+    search; a chat_say (galaxia.say) its words' first line its line (`label`); any other, its tool's name alone."""
     short: Any = call.get("short")
     given: Dict[str, Any] = cast(Dict[str, Any], call["input"]) if isinstance(call.get("input"), dict) else {}
     title = str(call.get("tool") or "")
+    spoken = message_types.said(title, given)
+    if spoken is not None:
+        first = next((x.strip() for x in spoken[1].split("\n") if x.strip()), "")
+        return {"title": title, "label": f"{SAID} {first}"[:200]}
     if call.get("kind") != "machine":
         return {"title": title}
     if short == "run":                     # its description (exec.ts's DESCRIBED, for the user) its line, as Bash's
@@ -197,7 +205,10 @@ def cut(call: Dict[str, Any]) -> bool:
 
 def split(run: Dict[str, Any]) -> Tuple[List[Tuple[Any, ...]], List[Dict[str, Any]], List[Tuple[str, str]]]:
     """A run's calls (module doc): (ran, views, said) -- an output cut (`cut`) said not the call's own, as a script's
-    command's is where it is not told apart (galaxia/utils/files/shell.py's `own_output`)."""
+    command's is where it is not told apart (galaxia/utils/files/shell.py's `own_output`). A chat_say call is in both:
+    a command of the program's, in its place, and the agent's message (`said`), which Chat shows after them all -- one
+    the platform refused (its tool not there, its words not taken: not `ok`) a failed command alone, never shown as a
+    message the user was given."""
     ran: List[Tuple[Any, ...]] = []
     views: List[Dict[str, Any]] = []
     said: List[Tuple[str, str]] = []
@@ -205,9 +216,8 @@ def split(run: Dict[str, Any]) -> Tuple[List[Tuple[Any, ...]], List[Dict[str, An
     for c in calls:
         name, given = str(c.get("tool") or ""), c.get("input")
         spoken = message_types.said(name, given)
-        if spoken is not None:
+        if spoken is not None and c.get("ok"):
             said.append(spoken)
-            continue
         ran.append((call_id(c), name, given, (shown(c), not c.get("ok")) + ((False,) if cut(c) else ())))
         views.append({"name": name, "input": given, "action": None, "view": view(c)})
     return ran, views, said

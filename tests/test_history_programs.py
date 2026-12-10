@@ -1,8 +1,9 @@
 """A galaxia_exec program's run as the history reader pairs it with its call (DESIGN.md, "Step 33", 7;
 galaxia/agents/knowledge/history/programs.py, events.py's `_read`): the platform's records of it (exec_call, exec_ended:
 galaxia/platform/src/agents/exec.ts, whose own test is galaxia/platform/test/exec.test.ts) read at the call's result --
-its calls, each with its own result, as a Codex script's are, in Chat's commands (its backend: chat_backend.py); its
-chat_say calls the agent's messages, there, once, not again where the agent repeats one itself. The pairing: the
+its calls, each with its own result, as a Codex script's are, in Chat's commands (its backend: chat_backend.py), each
+saying which program it is of (its row: its line, its code, what it printed); its chat_say calls commands in their
+place, and the agent's messages, after them all, once, not again where the agent repeats one itself. The pairing: the
 latest run of the call's code before its result, in its own channel alone."""
 import hashlib
 import json
@@ -14,7 +15,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
-from galaxia.agents.knowledge.history import events, programs
+from galaxia.agents.knowledge.history import events, programs, turn_files
 from galaxia.agents.model.agent import GroupId
 from galaxia.agents.model.message_types import PERSISTENT_MESSAGE, PROGRESS_UPDATE
 import chat_backend  # noqa: E402
@@ -72,8 +73,36 @@ class ProgramsTest(unittest.TestCase):
         got = self.commands("p1")
         self.assertEqual([(c["call"]["name"], c["text"], c["output"], c["error"]) for c in got],
                          [("executor_run", "grep -c TODO a.py", "2\n", False),
-                          ("notes_add", "notes_add", "2\n", False)])                 # (the last: its printout)
+                          ("notes_add", "notes_add", "added", False)])               # (each its own output)
         self.assertEqual(got[0]["call"]["view"]["command"], "grep -c TODO a.py")
+        # which program each is of: its row's line (none given: "Program"), and -- its first -- its code and what it
+        # printed, the row opened
+        self.assertEqual([c["program"] for c in got],
+                         [{"id": "x1", "n": 0, "of": 2, "text": "Program", "error": False, "code": CODE, "output": "2\n"},
+                          {"id": "x1", "n": 1, "of": 2, "text": "Program", "error": False}])
+
+    def test_its_kind_and_its_line_say_which_program_it_is_of_its_first_whole_its_code_and_output(self):
+        # what Chat draws first (turn_files' "head": the latest by their lines, those before by their kind alone) and a
+        # run of lines say which program each is of, so the program's row is drawn before the rest comes; its code and
+        # what it printed come with its first command whole ("one"), as the row is opened
+        given = {"code": CODE, "description": "Count the TODOs"}
+        self.add(("model_call", {"kind": "turn", "harness": "claude"}), files_test.asked("count the TODOs"),
+                 files_test.call("x1", EXEC, given), *run_records("r1", CODE, [grep(), notes(), grep("3\n")]),
+                 files_test.result("x1", "2\n"), files_test.said("Two."), channel="p20")
+        conn = sqlite3.connect(self.db)
+        start = conn.execute(
+            "SELECT min(row_id) FROM events WHERE p_channel = 'p20' AND event_type_id = "
+            "(SELECT event_type_id FROM event_types WHERE name = 'user_message')").fetchone()[0]
+        span = turn_files.Span(start)
+        head = turn_files.files(conn, "p20", span, "/w", "head")["commands"]
+        lines = turn_files.files(conn, "p20", span, "/w", "lines")["commands"]
+        one = turn_files.files(conn, "p20", span, "/w", "one", index=0)["command"]
+        conn.close()
+        light = [{"id": "x1", "n": k, "of": 3, "text": "Count the TODOs", "error": False} for k in range(3)]
+        self.assertEqual([c["have"] for c in head], ["kind", "line", "line"])
+        self.assertEqual([c["program"] for c in head], light)
+        self.assertEqual([c["program"] for c in lines], light)
+        self.assertEqual(one["program"], {**light[0], "code": CODE, "output": "2\n"})
 
     def test_its_calls_ids_are_their_run_s_so_their_executor_s_records_pair_with_them(self):
         # each call's id `<run>:<n>` (exec.ts's CALL_ID): the one the executor's records carry (a machine call is made
@@ -91,7 +120,7 @@ class ProgramsTest(unittest.TestCase):
         got = chat_backend.files("g", "p8", cwd="/w", whole=True)
         self.assertEqual([(f["path"], [s["via"] for s in f["sources"]]) for f in got["files"]],
                          [("/w/a.py", ["executor_read"])])
-        self.assertEqual([c["files"] for c in got["commands"]], [["/w/a.py"], [], []])
+        self.assertEqual([c["files"] for c in got["commands"]], [[], ["/w/a.py"], [], []])   # (its say: a command)
         self.assertEqual([(b["t"], b["start"]) for f in got["files"] for s in f["sources"] for b in s["blocks"]],
                          [("lines", 3), ("lines", 7)])                       # its record's, by its id
 
@@ -111,14 +140,21 @@ class ProgramsTest(unittest.TestCase):
                  files_test.said("Two."), channel="p9")
         page = self.page("p9")
         call = next(p for e in page for p in e["parts"] if p["kind"] == "call")
-        self.assertEqual([c["name"] for c in call["calls"]], ["executor_run", "notes_add"])   # counted as commands
-        self.assertEqual([(c["call"]["name"], c["output"]) for c in self.commands("p9")],
-                         [("executor_run", "2\n"), ("notes_add", printed)])     # (the last: what the script printed)
+        self.assertEqual([c["name"] for c in call["calls"]], ["chat_say", "executor_run", "notes_add"])  # counted as
+        # commands: the program's say too (the script's own, the agent's message alone)
+        got = self.commands("p9")
+        self.assertEqual([(c["call"]["name"], c["output"]) for c in got],
+                         [("chat_say", "Shown."), ("executor_run", "2\n"),
+                          ("notes_add", printed)])                               # (the last: what the script printed)
+        self.assertEqual([c["program"] for c in got],                 # its program's: by its run, its answer not known
+                         [{"id": "r1", "n": 0, "of": 3, "text": "Program", "error": False, "code": CODE},
+                          {"id": "r1", "n": 1, "of": 3, "text": "Program", "error": False},
+                          {"id": "r1", "n": 2, "of": 3, "text": "Program", "error": False}])
         said = [(p.get("text"), p.get("message_type")) for e in page for p in e["parts"]
                 if p["kind"] == "text" and p.get("message_type")]
         self.assertEqual(said, [("Counting.", PROGRESS_UPDATE), ("Two to find.", PERSISTENT_MESSAGE)])
         got = chat_backend.files("g", "p9", cwd="/w")
-        self.assertEqual([c["text"] for c in got["commands"]], ["grep -c TODO a.py", "notes_add"])
+        self.assertEqual([c["text"] for c in got["commands"]], ["chat_say: Two to find.", "grep -c TODO a.py", "notes_add"])
 
     def test_a_command_s_description_is_its_line_as_bash_s_is_in_a_program_and_in_a_codex_script_s(self):
         # galaxia.machine.run(..., description=...): the user's (exec.ts's DESCRIBED), kept in its record's input, never
@@ -237,11 +273,13 @@ class ProgramsTest(unittest.TestCase):
                  files_test.call("x1", EXEC, {"code": CODE}), files_test.result("x1", "2\n"),
                  files_test.said("Done."), channel="p7")                   # (the call stored after its run: live order)
         call = next(p for e in self.page("p7") for p in e["parts"] if p["kind"] == "call")
-        self.assertEqual([c["name"] for c in call["calls"]], ["executor_run", "notes_add"])
+        self.assertEqual([c["name"] for c in call["calls"]], ["chat_say", "executor_run", "notes_add", "chat_say"])
         got = chat_backend.files("g", "p7", cwd="/w")
-        self.assertEqual([c["text"] for c in got["commands"]], ["grep -c TODO a.py", "notes_add"])
+        self.assertEqual([c["text"] for c in got["commands"]],              # its says each a command in its place
+                         ["chat_say: Counting.", "grep -c TODO a.py", "notes_add", "chat_say: Two found."])
+        self.assertEqual(got["turns"][-1]["calls"], 4)
         self.assertEqual([(r.get("text"), r.get("after")) for r in got["turns"][-1]["replies"] if r.get("kind") == "text"],
-                         [("Counting.", 2), ("Two found.", 2), ("Done.", 2)])
+                         [("Counting.", 4), ("Two found.", 4), ("Done.", 4)])   # and its messages after them all
 
     def test_its_calls_are_never_cut_from_a_page_so_a_long_write_still_counts_each(self):
         # a page's preview cuts a long body (events.py's `cut`) -- but never a program's calls as a list, only each
@@ -281,9 +319,12 @@ class ProgramsTest(unittest.TestCase):
                  files_test.call("x2", EXEC, {"code": CODE}), *run_records("r2", CODE, [grep("2\n"), notes()]),
                  files_test.result("x2", "2\n"), channel="p2")
         events._CALLS.clear()                        # (read again, its calls kept nowhere: found in the log)
-        self.assertEqual([(c["call"]["name"], c["output"]) for c in self.commands("p2")],   # each program its own run's
-                         [("executor_run", "failed"), ("executor_run", "2\n"), ("notes_add", "2\n")])   # (each
-        # program's last call: what it printed)
+        got = self.commands("p2")
+        self.assertEqual([(c["call"]["name"], c["output"]) for c in got],          # each program its own run's
+                         [("executor_run", "1\n"), ("executor_run", "2\n"), ("notes_add", "added")])
+        self.assertEqual([(c["program"]["id"], c["program"]["error"], c["program"].get("output")) for c in got],
+                         [("x1", True, "failed"), ("x2", False, "2\n"), ("x2", False, None)])   # (each program's
+        # row: how it went, what it printed)
         conn = sqlite3.connect(self.db)
         rows = {cid: row for row, cid in conn.execute(
             "SELECT row_id, json_extract(payload_json, '$.content[0].tool_use_id') FROM events WHERE p_channel = 'p2' "
@@ -366,8 +407,23 @@ class ProgramsTest(unittest.TestCase):
                          [("Counting the TODOs.", PROGRESS_UPDATE), ("Two found.", PERSISTENT_MESSAGE),
                           ("Done counting.", PROGRESS_UPDATE), ("Two TODOs, in a.py.", None)])
         self.assertTrue(all("_byCall" not in r for r in replies))
-        # and its commands: the grep alone (a chat_say is no command)
-        self.assertEqual([c["text"] for c in chat_backend.files("g", "p4", cwd="/w")["commands"]][0], "grep -c TODO a.py")
+        # and its commands: its says each one in its place, among its calls; the agent's own chat_say calls none
+        self.assertEqual([c["text"] for c in chat_backend.files("g", "p4", cwd="/w")["commands"]],
+                         ["chat_say: Counting the TODOs.", "grep -c TODO a.py", "chat_say: Two found."])
+
+    def test_a_say_the_platform_refused_is_a_failed_command_and_no_message(self):
+        # galaxia.say where the platform has no chat_say (Chat not installed: "no such tool"): the program's command,
+        # failed, in its place -- never the agent's message, which no one was shown
+        refused = {**say("Counted."), "ok": False, "output": "chat_say: no such tool of the apps installed (galaxia)"}
+        self.add(("model_call", {"kind": "turn", "harness": "claude"}), files_test.asked("count"),
+                 *run_records("r1", CODE, [grep(), refused], ok=False), files_test.call("x1", EXEC, {"code": CODE}),
+                 files_test.result("x1", "Traceback ...", True), files_test.said("Done."),
+                 channel="p21")                                              # (the call stored after its run: live order)
+        got = chat_backend.files("g", "p21", cwd="/w")
+        self.assertEqual([(c["text"], c["error"]) for c in got["commands"]],
+                         [("grep -c TODO a.py", False), ("chat_say: Counted.", True)])
+        self.assertEqual([(r.get("text"), r.get("after")) for r in got["turns"][-1]["replies"] if r.get("kind") == "text"],
+                         [("Done.", 2)])
 
     def test_a_program_with_no_run_recorded_is_its_call_alone(self):
         self.add(("model_call", {"kind": "turn", "harness": "claude"}), files_test.asked("count"),

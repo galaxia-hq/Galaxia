@@ -281,8 +281,9 @@ def _programs_in(part: Dict[str, Any], calls: "_Calls", row: int) -> Optional[st
     """A script's calls (a Codex agent's code-mode `exec`: its view's `calls`) whose galaxia_exec programs have their
     runs recorded: each such call's place in `calls` taken by its program's calls (programs.py's `split`, each its id
     `<run>:<n>`), so a reader counts them and shows each, as it does a program called on its own; `programs` [[its
-    place among the script's calls, its run's (id, name, input, result)s, its galaxia.say messages]] -- for calls.py's
-    `opened`, which puts them in place of that call's own result. Nothing where none has its run. -> the script's line
+    place among the script's calls, its run's (id, name, input, result)s, its galaxia.say messages, the program
+    ({run, input, ok}: its run's id, its call's input, whether it ended well)]] -- for calls.py's `opened`, which puts
+    them in place of that call's own result, each saying which program it is of. Nothing where none has its run. -> the script's line
     where a program among them was given a description (calls.py's `program_said`): its calls' lines, as calls.py's
     `label` joins them, each such program's its description in place of its calls'; None where none was (its line
     then `label`'s, of its calls as they are now)."""
@@ -303,7 +304,8 @@ def _programs_in(part: Dict[str, Any], calls: "_Calls", row: int) -> Optional[st
             lines.append(line(v))
             continue
         ran, inner_views, said = programs.split(run)
-        found.append([k, ran, said])
+        found.append([k, ran, said, {"run": run.get("run"), "input": v.get("input"),
+                                     "ok": agent_log.obj(run.get("ended")).get("ok")}])
         out += inner_views
         described = readings.program_said(v)
         told = told or described is not None
@@ -366,7 +368,7 @@ def _read(typ: str, parts: List[Dict[str, Any]], properties: Dict[str, Any], tex
                 started = dict(started)                          # (the kept call left as it was)
                 _programs_in(started, calls, row)
             if started is not None and started.get("programs"):  # its programs' galaxia.say: the agent's messages
-                said_in = [x for _, _, said in started["programs"] for x in said]
+                said_in = [x for entry in started["programs"] for x in entry[2]]
                 if said_in:
                     programs_said[id(p)] = [{"kind": "text", "role": "assistant", "text": words,
                                              "message_type": typed} for typed, words in said_in]

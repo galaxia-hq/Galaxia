@@ -28,6 +28,7 @@ import {
   commandOf,
   FilesButton,
   filesOfTurn,
+  ProgramStep,
   stepsOf,
   useFileList,
   useTurnFiles,
@@ -186,6 +187,17 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
         running={feed.running && latest}
         which={filesOfTurn(feed, t.n)}
       />
+    ) : "g" in x ? (
+      <ProgramStep
+        key={`p${x.first}`}
+        g={x.g}
+        first={x.first}
+        head={x.head}
+        cs={x.cs}
+        n={t.n}
+        running={feed.running && latest}
+        which={filesOfTurn(feed, t.n)}
+      />
     ) : (
       <Reply key={`r${x.i}`} r={x.r} i={x.i} n={t.n} />
     );
@@ -196,8 +208,10 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
     if (!run.length) return null;
     const extra = hiddenOf(run.length, shown); // behind the +, or under the −
     const hidden = allShown ? 0 : extra;
-    const extraCmds = run.slice(0, extra).filter((x) => "c" in x).length,
-      extraSaid = extra - extraCmds;
+    // (a program's row counted as its calls: the commands it ran)
+    const folded = run.slice(0, extra),
+      extraCmds = folded.reduce((k, x) => k + ("c" in x ? 1 : "g" in x ? x.cs.length : 0), 0),
+      extraSaid = folded.filter((x) => "r" in x).length;
     const extraWords =
       extraCmds && extraSaid
         ? `${plural(extraSaid, "earlier message")} and ${plural(extraCmds, "command")}`
