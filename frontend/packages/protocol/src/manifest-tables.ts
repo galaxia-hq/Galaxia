@@ -32,6 +32,7 @@ import {
   type Menu,
   OWN_WORDS_WHOLE,
   type Message,
+  type OwnAgentDef,
   type PollerDef,
   type PropertyDef,
   type Setting,
@@ -298,6 +299,13 @@ function readName(r: Reader, d: Dict, at: string): string {
   if (!PART.test(name))
     r.fail(at + "name", `${strRepr(name)}: lowercase letters, digits and _, starting with a letter`);
   return name;
+}
+
+/** (1.17) One of its [[agents]]: its name, a template of {app} and {folder}. */
+export function readOwnAgent(r: Reader, i: number, d: Dict): OwnAgentDef {
+  const at = `agents[${i}].`;
+  known(r, d, at, keysOf(DEFS.own_agent));
+  return { name: r.string(d, "name", "{app} · {folder}", at) };
 }
 
 /** (1.10) One of its [[messages]]: its kind a name, its shape one Chat draws, its line short, its link an ag:// one. */

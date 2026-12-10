@@ -68,6 +68,13 @@ export const MANIFEST_SCHEMA = {
       },
       not: { required: ["offered", "start"] },
     },
+    agents: {
+      description:
+        "(1.17) The agents it has: one made for each as an instance of it opens -- the instance's own, named as it says ({app}: its label; {folder}: the instance's folder's name), started once something messages it -- besides the one `agent` offers",
+      type: "array",
+      items: { $ref: "#/$defs/own_agent" },
+      default: [],
+    },
     asked: {
       description:
         "What an agent was asked, when the app writes its messages: in a message holding `when`, the first group of `pattern` (a regular expression; a second group where in the app it came from, a third which item it is about), else `otherwise`",
@@ -484,6 +491,18 @@ export const MANIFEST_SCHEMA = {
         '(1.4) One of Galaxia\'s icons, by name (README.md, "Contributions", lists them); one the page has not got is drawn as none',
       type: "string",
       pattern: "^[a-z][a-z0-9-]{0,31}$",
+    },
+    own_agent: {
+      description: "(1.17) One of its [[agents]]",
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        name: {
+          type: "string",
+          default: "{app} · {folder}",
+          description: "Its name ({app}: the app's label; {folder}: the instance's folder's name)",
+        },
+      },
     },
     message: {
       description: "(1.10) A message of its own it sends its agents, as Chat draws it",

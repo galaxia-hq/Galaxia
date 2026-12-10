@@ -479,6 +479,13 @@ class Agent:
 
 
 @dataclass(frozen=True)
+class OwnAgentDef:
+    """(1.17) One of its [[agents]]: an agent made for each instance as it opens -- the instance's own, named so ({app}:
+    its label; {folder}: the instance's folder's name), started once something messages it (DESIGN.md, step 44)."""
+    name: str = "{app} · {folder}"
+
+
+@dataclass(frozen=True)
 class Manifest:
     """What an app's app.toml says. `folder` is where it was read from (None: parsed from data alone)."""
     name: str
@@ -491,6 +498,8 @@ class Manifest:
     exact_tool_names: bool = False               # (1.14) its tools named as written, not <app>_<tool>: first party
     instructions: str = ""
     agent: "Agent" = field(default_factory=lambda: Agent())
+    #: (1.17) Its [[agents]], in order.
+    agents: Tuple["OwnAgentDef", ...] = ()
     asked: "Asked" = field(default_factory=lambda: Asked())
     #: (1.10) The messages of its own it sends its agents, as Chat draws them: its [[messages]], in order.
     messages: Tuple["Message", ...] = ()
@@ -615,6 +624,7 @@ class Manifest:
             "exact_tool_names": self.exact_tool_names,
             "instructions": self.instructions,
             "agent": {"offered": self.agent.offered, "name": self.agent.name},
+            **({"agents": [{"name": a.name} for a in self.agents]} if self.agents else {}),   # (1.17: none, not said)
             "asked": {"when": self.asked.when, "pattern": self.asked.pattern, "otherwise": self.asked.otherwise},
             "messages": [x.to_dict() for x in self.messages],
             "mark": bool(self.mark),
@@ -771,6 +781,7 @@ def parse(data: Dict[str, Any], folder: Optional[str] = None, where: str = FILE)
         r.fail("agent.start", "the older name of `agent.offered`: give one of them")
     agent = Agent(offered=r.flag(agent_d, "offered" if "offered" in agent_d else "start", "agent."),
                   name=r.string(agent_d, "name", "{app} · {folder}", "agent."))
+    agents = tuple(_own_agent(r, i, x) for i, x in enumerate(r.tables(data, "agents")))   # (1.17)
     asked_d = data.get("asked", {})
     _known(r, asked_d, "asked.", _keys(_TOP["asked"]))
     asked = Asked(when=r.string(asked_d, "when", "", "asked."), pattern=r.string(asked_d, "pattern", "", "asked."),
@@ -859,7 +870,8 @@ def parse(data: Dict[str, Any], folder: Optional[str] = None, where: str = FILE)
             r.fail(f"messages[{i}].wakes", WAKES_NEED)
     return Manifest(name=name, label=label, version=version,
                     description=description, instances=instances, access=access, on_task=on_task,
-                    exact_tool_names=exact, instructions=instructions, agent=agent, asked=asked, messages=messages, mark=mark,
+                    exact_tool_names=exact, instructions=instructions, agent=agent, agents=agents, asked=asked,
+                    messages=messages, mark=mark,
                     backend=backend, panel=panel, compact=compact, popups=popups, tools=tools, events=events, pollers=pollers, context_source=source, executor=executor, handles=handles,
                     links=links, schedules=schedules, capabilities=capabilities,
                     folder=folder, replaces=replaces, galaxia=galaxia, folded=r.string(data, "folded", "").strip(),
@@ -1165,6 +1177,13 @@ def _named(r: _Reader, d: dict, at: str) -> str:
     if not PART.match(name):
         r.fail(at + "name", f"{name!r}: lowercase letters, digits and _, starting with a letter")
     return name
+
+
+def _own_agent(r: "_Reader", i: int, d: dict) -> OwnAgentDef:
+    """(1.17) One of its [[agents]]: its name, a template of {app} and {folder}."""
+    at = f"agents[{i}]."
+    _known(r, d, at, _keys(_DEFS["own_agent"]))
+    return OwnAgentDef(name=r.string(d, "name", "{app} · {folder}", at))
 
 
 def _message(r: "_Reader", i: int, d: dict) -> Message:

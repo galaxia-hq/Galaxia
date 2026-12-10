@@ -1,0 +1,89 @@
+// (1.17, DESIGN.md step 44) An app's [[agents]]: made as its instance opens, the instance's own, named as each entry
+// says, started with no message -- and closed with the instance (own_agents.ts's Messenger `declared`, `closeOwn`).
+import assert from "node:assert/strict";
+import os from "node:os";
+import { describe, it } from "node:test";
+import { parseManifest } from "@galaxia/protocol";
+import { Messenger } from "../src/apps/own_agents.ts";
+import type { AppPlaces, OwnAgents } from "../src/interfaces/apps.ts";
+import type { AgentCalls } from "../src/interfaces/services.ts";
+import { inst } from "./agent_tools_parts.ts";
+
+function made() {
+  const asked: [string, Record<string, unknown>][] = [];
+  let n = 0;
+  const agents = {
+    call: async (op: string, args: Record<string, unknown>) => {
+      asked.push([op, args]);
+      if (op === "start") return { agent: `a${++n}`, machine: false };
+      if (op === "discard" && args.agent !== "a1") throw new Error("a turn of it has ended"); // (a1: never messaged)
+      if (op === "stop" && args.agent === "a3") throw new Error("not running here");
+      return null;
+    },
+  } as unknown as AgentCalls;
+  const rows = new Map<string, [string, string]>();
+  const own = {
+    put: (agent: string, app: string, instance: string) => void rows.set(agent, [app, instance]),
+    ofInstance: (instance: string) => [...rows].filter(([, [, i]]) => i === instance).map(([a]) => a),
+  } as unknown as OwnAgents;
+  const attached: string[] = [];
+  const places = {
+    link: async () => true,
+    attach: async (_g: string, i: string, c: string, by: string) => void attached.push(`${i} ${c} ${by}`),
+  } as unknown as AppPlaces;
+  return { messenger: new Messenger(agents, own, () => places), asked, rows, attached };
+}
+
+describe("own_agents.ts: an app's [[agents]] (1.17)", () => {
+  const desk = parseManifest({
+    name: "desk",
+    label: "Desk",
+    agents: [{ name: "{app} reader · {folder}" }, {}],
+  });
+
+  it("makes each for a new instance, at its folder, named as its entry says, the instance's own", async () => {
+    const { messenger, asked, rows, attached } = made();
+    const got = await messenger.declared(inst("d1", "desk", { folder: "/w/paper" }), desk);
+    assert.deepEqual(got, ["a1", "a2"]);
+    const starts = asked.filter(([op]) => op === "start").map(([, a]) => a.spec as Record<string, unknown>);
+    assert.deepEqual(
+      starts.map((s) => [s.group, s.cwd, s.message]),
+      [
+        ["g", "/w/paper", null],
+        ["g", "/w/paper", null],
+      ],
+    ); // (no message: started once something messages it)
+    const names = asked.filter(([op]) => op === "rename").map(([, a]) => [a.agent, a.name, a.group]);
+    assert.deepEqual(names, [
+      ["a1", "Desk reader · paper", "g"],
+      ["a2", "Desk · paper", "g"],
+    ]); // (named at once: a start takes no name)
+    assert.deepEqual(
+      [...rows],
+      [
+        ["a1", ["desk", "d1"]],
+        ["a2", ["desk", "d1"]],
+      ],
+    );
+    assert.deepEqual(attached, ["d1 a1 app", "d1 a2 app"]);
+  });
+
+  it("makes them in the home folder for an instance with none, or on another machine", async () => {
+    const { messenger, asked } = made();
+    await messenger.declared(inst("d2", "desk", { folder: null }), desk);
+    await messenger.declared(inst("d3", "desk", { folder: "/there", machine: "vm" }), desk);
+    const cwds = asked.filter(([op]) => op === "start").map(([, a]) => (a.spec as Record<string, unknown>).cwd);
+    assert.deepEqual(cwds, [os.homedir(), os.homedir(), os.homedir(), os.homedir()]);
+  });
+
+  it("forgets with its instance an own agent never messaged, closes any other, one that will not left as it is", async () => {
+    const { messenger, asked } = made();
+    await messenger.declared(inst("d1", "desk"), desk);
+    await messenger.declared(inst("d2", "desk"), desk); // (a3, a4)
+    assert.deepEqual(await messenger.closeOwn(inst("d1", "desk")), ["a1", "a2"]);
+    assert.deepEqual(await messenger.closeOwn(inst("d2", "desk")), ["a3", "a4"]);
+    const asks = asked.filter(([op]) => op === "discard" || op === "stop").map(([op, a]) => `${op} ${a.agent}`);
+    assert.deepEqual(asks, ["discard a1", "discard a2", "stop a2", "discard a3", "stop a3", "discard a4", "stop a4"]);
+    assert.deepEqual(await messenger.closeOwn(inst("d9", "desk")), []);
+  });
+});

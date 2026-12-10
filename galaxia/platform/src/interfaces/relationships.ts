@@ -62,6 +62,13 @@ export interface AppsHost {
   opened(instance: Instance, args: Record<string, unknown>): Promise<{ title: string; data: Record<string, unknown> }>;
   /** the instance closed (by `by`): its backend told, its panels told it closed and by whom, its badges taken off */
   closed(instance: Instance, by: string): Promise<void>;
+  /** (1.17, DESIGN.md step 44) an app's own agents (apps/own_agents.ts's Messenger): a new instance's [[agents]] made
+   * for it (`declared`); an instance closed by the user or an agent, its own agents gone with it (`closeOwn`) -- one
+   * closed by a merge of groups keeps them, the other group's instance taking them */
+  messenger?: {
+    declared(instance: Instance, m: Manifest): Promise<unknown>;
+    closeOwn(instance: Instance): Promise<unknown>;
+  };
   /** its backend lets go of what runs for it */
   sleep(instance: Instance): Promise<void>;
   /** what the app keeps for group `was` carried into the instance's: its failure said, never thrown */

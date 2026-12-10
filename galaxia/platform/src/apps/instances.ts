@@ -219,6 +219,7 @@ export class Instances implements AppInstances {
       ...(there?.made ? { made: there.folder } : {}),
     });
     this.ring(made);
+    if (m.agents?.length && group !== HOME) await this.apps.messenger?.declared(made, m); // (1.17: its [[agents]], its own)
     return made;
   }
 
@@ -263,6 +264,7 @@ export class Instances implements AppInstances {
   async closeInstance(group: string, id: string, by = "user"): Promise<void> {
     const i = await this.instance(group, id);
     await this.apps.closed(i, by);
+    if (by !== "group") await this.apps.messenger?.closeOwn(i); // (step 44: its own agents gone with it; a merge's kept)
     this.byId.delete(i.id);
     const channels = this.attached.get(i.id) ?? new Set<string>();
     this.attached.delete(i.id);

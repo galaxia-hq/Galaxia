@@ -317,6 +317,46 @@ export class Messenger {
     await this.send(instance.gatherer, agent, text, instance.app, said);
     return agent;
   }
+
+  /** (1.17, DESIGN.md step 44) The agents an instance's app declares (its [[agents]]), made as the instance opens: each
+   * started with no message -- its process starts once something messages it -- in the instance's group, at its folder
+   * (the home folder for one with none, or on another machine), named as its entry says, the instance's own, in one
+   * task with it and given its own executor where its harness has a machine part -> them. One that cannot start is said
+   * on stderr; the rest are made all the same. */
+  async declared(instance: Instance, m: Manifest): Promise<string[]> {
+    const made: string[] = [];
+    const cwd = instance.folder && !instance.machine ? instance.folder : os.homedir();
+    const folder = path.basename(cwd.replace(/\/+$/, "")) || cwd;
+    for (const def of m.agents) {
+      try {
+        const name = format(def.name, { app: m.label, folder });
+        const { agent, machinePart } = await startAgent(this.agents, instance.gatherer, cwd, null, null);
+        this.own.put(agent, instance.app, instance.id); // the instance's own agent
+        await this.agents.call("rename", { agent, name, group: instance.gatherer }).catch(() => undefined); // (now)
+        const places = this.places();
+        if (await places.link(instance.gatherer, instance.id, agent))
+          await places.attach(instance.gatherer, instance.id, agent, "app");
+        if (machinePart) await withExecutor(places, instance.gatherer, agent, cwd);
+        made.push(agent);
+      } catch (err) {
+        process.stderr.write(`platform: ${m.label}'s agent ${def.name} not made (${(err as Error)?.message ?? err})\n`);
+      }
+    }
+    return made;
+  }
+
+  /** (DESIGN.md step 44) The agents an instance was started for, gone with it -> them: one never messaged forgotten
+   * (AgentAPI's `discard`: it has no conversation to keep), any other closed (`stop`, as the list's x closes one); one
+   * that will not close is left as it is. */
+  async closeOwn(instance: Instance): Promise<string[]> {
+    const agents = this.own.ofInstance(instance.id);
+    for (const agent of agents)
+      await this.agents
+        .call("discard", { agent })
+        .catch(() => this.agents.call("stop", { agent }))
+        .catch(() => undefined);
+    return agents;
+  }
 }
 
 /** A new agent started (AgentAPI's `start`, StartSpec's defaults but those given, its permission mode "auto"; its

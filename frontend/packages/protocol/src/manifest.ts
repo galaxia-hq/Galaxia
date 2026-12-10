@@ -477,6 +477,12 @@ export interface Agent {
   readonly name: string;
 }
 
+/** (1.17) One of its [[agents]]: an agent made for each instance as it opens -- the instance's own, named so ({app}:
+ * its label; {folder}: the instance's folder's name), started once something messages it (DESIGN.md, step 44). */
+export interface OwnAgentDef {
+  readonly name: string;
+}
+
 /** What an app's app.toml says. `folder` is where it was read from (null: parsed from data alone). */
 export interface Manifest {
   readonly name: string;
@@ -491,6 +497,8 @@ export interface Manifest {
   readonly exact_tool_names: boolean;
   readonly instructions: string;
   readonly agent: Agent;
+  /** (1.17) its [[agents]], in order */
+  readonly agents: readonly OwnAgentDef[];
   readonly asked: Asked;
   /** (1.10) the messages of its own it sends its agents, as Chat draws them: its [[messages]], in order */
   readonly messages: readonly Message[];
@@ -616,6 +624,7 @@ export function toDict(m: Manifest): Record<string, unknown> {
     exact_tool_names: m.exact_tool_names,
     instructions: m.instructions,
     agent: { offered: m.agent.offered, name: m.agent.name },
+    ...(m.agents.length ? { agents: m.agents.map((a) => ({ name: a.name })) } : {}), // (1.17: none, not said)
     asked: { when: m.asked.when, pattern: m.asked.pattern, otherwise: m.asked.otherwise },
     messages: m.messages.map((x) => ({ ...x })),
     mark: !!m.mark,

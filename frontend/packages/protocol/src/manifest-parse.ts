@@ -50,6 +50,7 @@ import {
   readHandles,
   readLink,
   readMessage,
+  readOwnAgent,
   readPanel,
   readPoller,
   readSetting,
@@ -125,6 +126,7 @@ export function parseManifest(data: unknown, folder: string | null = null, optio
     r.fail("agent.start", "the older name of `agent.offered`: give one of them");
   const offered = r.flag(agentData, has(agentData, "offered") ? "offered" : "start", "agent.");
   const agent = { offered, name: r.string(agentData, "name", "{app} · {folder}", "agent.") };
+  const agents = r.tables(data, "agents").map((x, i) => readOwnAgent(r, i, x)); // (1.17)
   const askedData = get(data, "asked", {});
   known(r, askedData, "asked.", keysOf(TOP.asked));
   const when = r.string(askedData, "when", "", "asked."),
@@ -220,6 +222,7 @@ export function parseManifest(data: unknown, folder: string | null = null, optio
     exact_tool_names: exact,
     instructions,
     agent,
+    agents,
     asked,
     messages,
     mark,

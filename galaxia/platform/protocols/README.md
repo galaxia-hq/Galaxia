@@ -367,6 +367,13 @@ no schema says:
   `actors_wait`). The platform bounds one call at 600 s (the agent calls again to wait on), gives the call that long,
   and, as it stops, answers it cut short rather than cutting it off. Only a first party app may: installing refuses any
   other. It names a `number` or `integer` argument of the tool's own; a tool with no response waits for nothing.
+- (1.17) `[[agents]]`: the agents the app has (DESIGN.md, step 44) -- one made for each entry as an instance of it
+  opens, wherever it is opened from (the page, an agent's call that opens one, a start with an agent of its own), named
+  as the entry says (`name`: `{app}`, its label; `{folder}`, the instance's folder's name), in the instance's group and
+  at its folder (the home folder for an instance with none), the instance's own agent -- started once something
+  messages it (its app, the user) -- and gone with the instance: forgotten if never messaged, else closed. No one else
+  adds an agent to it. In the manifest's
+  JSON only where it has any. `[agent]` (an agent it may be opened with, at the user's choice) is as it was.
 - (1.4) Contributions: commands, badges and status items each named once; a `[[menus]]` entry's `command`, and a status
   item's, one of its `[[commands]]`, a command offered at one point once; a `when` that is one ("Contributions" below),
   testing only facts its point has; `[[commands]]` need a `[backend]` (the handler runs there).
