@@ -1,4 +1,5 @@
-"""`galaxia server start | stop | status [--folder F]` (DESIGN.md, step 42: the home split) -- a split home's server:
+"""`galaxia server start | stop | status [--folder F]`, `galaxia server split [--to F]` and `galaxia server join` (DESIGN.md,
+step 42: the home split) -- a split home's server:
 the folder that holds the home's data (log.db, galaxia.db, agents/agents.db, agents/context.db; marked by role.json:
 core/home.py's `is_server`), run by a supervisor of its own (galaxia/core/supervisor/, started as `galaxia start`
 starts a home's) with the server's services alone -- the log service, whose process serves the database service too
@@ -6,7 +7,8 @@ starts a home's) with the server's services alone -- the log service, whose proc
 folder; by default the home's data folder, where the home is an instance (its data.json: core/home.py's `data`); a
 whole home has none. The instance's own services -- machines, agents, context, web, and the agents' terminals -- are
 its own supervisor's: `galaxia start` on it starts its server first, and `galaxia stop --all` leaves the server
-running.
+running. `split` makes a whole home an instance, its data moved to a server's folder beside it (F: <home>-server by
+default), and `join` makes it whole again -- while what runs there goes on (split.py, with `Live` below).
 
     folder_of(home, given)  the server's folder the command acts on (above); ServerError where there is none, or the
                             folder is not marked as a server's
@@ -240,14 +242,26 @@ def main(argv: Optional[List[str]] = None) -> int:
         prog="galaxia server", description="A split home's server: the folder holding the home's data, run by a "
         "supervisor of its own with the log service (and the database service in it) and db-watch alone (DESIGN.md, "
         "step 42). Its instance -- the home -- runs the rest: `galaxia start` starts its server first.")
-    ap.add_argument("what", choices=("start", "stop", "status"),
+    ap.add_argument("what", choices=("start", "stop", "status", "split", "join"),
                     help="start: its supervisor and services, each unless it runs; stop: them ended (the instance's "
-                         "agents go on); status: what runs there")
+                         "agents go on); status: what runs there; split: a whole home's data moved to a server's "
+                         "folder beside it, the home its instance; join: the data moved back, the home whole again")
+    ap.add_argument("--to", help="split: the server's folder (default: <home>-server; new or empty, on the home's disk)")
     ap.add_argument("--folder", help="the server's folder (default: the home's data folder, where the home is an "
                                      "instance)")
     ap.add_argument("--home", help="Galaxia's home (default: GALAXIA_HOME, or ~/.galaxia)")
     args = ap.parse_args(sys.argv[1:] if argv is None else argv)
     home = os.path.abspath(os.path.expanduser(args.home)) if args.home else homes.galaxia_home()
+    if args.what in ("split", "join"):
+        from . import split
+        try:
+            if args.what == "split":
+                return split.split(home, args.to, Live(), say)
+            return split.join(home, Live(), say)
+        except (ServerError, RuntimeError) as exc:
+            say(f"{exc} -- what was moved stays where it now is: `galaxia server status` and `galaxia status` say "
+                f"what runs")
+            return 1
     try:
         folder = folder_of(home, args.folder)
         if args.what == "status":
