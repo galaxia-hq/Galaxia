@@ -4,7 +4,9 @@
 // again, the tab shows it, its face too; a page whose platform restarted on another page script keeps nothing of its
 // layout from then on, and asks to be reloaded (features/update/stale.ts); and a tab's box of an app has its mark after a
 // reload, its group's apps taken from the page's home (work-area.ts's appsFor: not waiting on a read), whatever the tab
-// shown.
+// shown. An app the home says is closed is no box of a tab's (remember.ts's keysNow, group-apps.ts's appClosed): one
+// closed while no page showed it, or one the platform took out of a task closed (the list's `left`, step 44) -- kept, it
+// drew as an empty box named "An app", and its tab's map as one box for each key.
 import type { Page, WebSocketRoute } from "@playwright/test";
 import { expect, galaxiaHeld, homeAs, isPageOwn, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
@@ -122,4 +124,60 @@ test("a tab of an app has its mark after a reload, its group's apps not read yet
   await expect(tabs(page)).toHaveCount(2);
   await expect(tabs(page).nth(1)).toHaveAttribute("aria-selected", "true");
   await expect(mark).toHaveAttribute("src", "/apps/mark/scribe.svg");
+});
+
+/** The task of tab 1 -- Claude and a Notepad -- left for a tab 2 (Codex), so its map is kept: its key. */
+async function taskInTab(page: Page): Promise<string> {
+  await open(page);
+  await row(page, CLAUDE).click();
+  await addNotepad(page, row(page, CLAUDE));
+  await expect(notes(page)).toHaveCount(1);
+  await row(page, CODEX).click();
+  await expect(tabs(page)).toHaveCount(2);
+  await expect.poll(async () => /^t\d+$/.test(((await kept(page))[0]?.[0] || "").split("\u0000")[1] || "")).toBe(true);
+  return (await kept(page))[0][0];
+}
+/** The layout kept again (a third tab added: the store's keys written as the page reads them) -> tab 1's tasks. */
+async function tabOneKept(page: Page): Promise<string[]> {
+  await page.locator(".lay-tab-add").click();
+  await expect(tabs(page)).toHaveCount(3);
+  await expect.poll(async () => (await kept(page)).length).toBe(3);
+  return (await kept(page))[0];
+}
+const CLOSED = "app:feedfacefeedface"; // an instance the home does not have open: closed
+/** Tab 1's map drawn -- Claude's pane and the Notepad's panel, as kept -- with no box of an app it does not know ("An
+ * app", empty: the closed one's). */
+async function expectNoEmptyBox(page: Page): Promise<void> {
+  const cells = tabs(page).nth(0).locator(".lay-mcell");
+  await expect(cells).toHaveCount(2);
+  await expect(cells.locator("img")).toHaveCount(1); // (Claude's face)
+  await expect(tabs(page).nth(0).locator('.lay-mcell[title^="An app"]')).toHaveCount(0);
+}
+
+test("a tab's box of an app closed while no page showed it goes; the tab keeps its task", async ({ page }) => {
+  const task = await taskInTab(page);
+  // tab 1 kept with the closed app's key too, as a page that showed it before it closed left it
+  await page.evaluate(
+    ([key]) => {
+      const l = JSON.parse(localStorage.getItem("ag-platform-layout") || "{}");
+      l.tabs[0].tasks.push(key);
+      localStorage.setItem("ag-platform-layout", JSON.stringify(l));
+    },
+    [`${GATHERER}\u0000${CLOSED}`],
+  );
+  await page.reload();
+  await expect(tabs(page)).toHaveCount(2);
+  await expectNoEmptyBox(page);
+  expect(await tabOneKept(page)).toEqual([task]);
+});
+
+test("an app the platform took out of a task closed is no box of the task's tab", async ({ page }) => {
+  let n = "";
+  await homeAs(page, (home) => (n ? { ...home, left: { [n]: [CLOSED] } } : home));
+  const task = await taskInTab(page);
+  n = task.split("\u0000")[1].slice(1); // (the home read from now on: tasks_left with the closed app)
+  await page.reload();
+  await expect(tabs(page)).toHaveCount(2);
+  await expectNoEmptyBox(page);
+  expect(await tabOneKept(page)).toEqual([task]);
 });

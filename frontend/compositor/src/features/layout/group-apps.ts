@@ -9,7 +9,7 @@ import { hasPanel } from "@galaxia/ui/home/tasks";
 import type { Apps, Instance } from "../../core/model/types";
 import { appsKnown, appsRead, newerTree, tookApps, type Known } from "../../core/model/home-read";
 import type { PageHome } from "../../core/page/types";
-import { renderAgents, snap, state } from "./common";
+import { frames, renderAgents, snap, state } from "./common";
 import type { AppItem } from "./types";
 import * as appHost from "../apps/host";
 
@@ -65,6 +65,16 @@ export function appsFromHome(gname: string, home: PageHome | null = state.home a
   if (!known) return false;
   if (tookApps(gname, known, home!.now || 0)) queueMicrotask(() => renderAgents()); // (a home being taken: once it is)
   return true;
+}
+/** Whether the page's home says group `gname`'s instance `id` is closed: its `app_groups` (every open instance of the
+ * groups the host has read, each by its group) lists others of that group, so has read it whole, and not this one -- and
+ * no panel of the page's shows it (one opened a moment ago, the home not brought since). Not known -- a home without
+ * them, or none of that group listed (not read yet: a home read as the host starts) -- not closed, so a tab keeps it. */
+export function appClosed(gname: string, id: string): boolean {
+  const where = (state.home as PageHome | null)?.app_groups;
+  if (snap() || !where || where[id] !== undefined) return false;
+  if (frames.apps.some((p) => p.instance.id === id)) return false;
+  return Object.values(where).includes(gname);
 }
 /** The instances agent `channel` of group `gname` is attached to, as the page's home has them; null, a home without
  * them (read them: the apps' host's attachedTo). */

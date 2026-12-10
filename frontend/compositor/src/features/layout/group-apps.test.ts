@@ -3,12 +3,13 @@
 // agent is attached to, from it too.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { asked, drawn, state } = vi.hoisted(() => ({
+const { asked, drawn, state, frames } = vi.hoisted(() => ({
   asked: vi.fn<(g: string) => Promise<unknown>>(),
   drawn: vi.fn(),
   state: { home: null } as { home: Record<string, unknown> | null },
+  frames: { apps: [] as { instance: { id: string } }[] },
 }));
-vi.mock("./common", () => ({ renderAgents: () => drawn(), snap: () => false, state }));
+vi.mock("./common", () => ({ renderAgents: () => drawn(), snap: () => false, state, frames }));
 vi.mock("../apps/host", () => ({
   found: () => [{ name: "notepad" }],
   loaded: () => Promise.resolve(),
@@ -16,7 +17,7 @@ vi.mock("../apps/host", () => ({
   named: () => ({ name: "notepad", panel: {} }),
 }));
 
-import { appsFromHome, appsGone, attachedHere, readApps } from "./group-apps";
+import { appClosed, appsFromHome, appsGone, attachedHere, readApps } from "./group-apps";
 import { appsKnown } from "../../core/model/home-read";
 import type { PageHome } from "../../core/page/types";
 
@@ -103,5 +104,35 @@ describe("a group's apps, from the page's home", () => {
     appsGone(after as unknown as PageHome);
     await flush();
     expect(asked).toHaveBeenCalledWith("g");
+  });
+});
+
+describe("an app closed, as the page's home says it", () => {
+  beforeEach(() => {
+    frames.apps = [];
+  });
+
+  it("is one its group's other instances are listed without", () => {
+    state.home = homeOf(100, [inst("n1", "g"), inst("n2", "lab")]);
+    expect(appClosed("g", "gone1")).toBe(true);
+    expect(appClosed("g", "n1")).toBe(false); // (open)
+    expect(appClosed("lab", "n1")).toBe(false); // (open, in another group: moved there, not closed)
+  });
+
+  it("is not known of a group with none listed, nor of a home without them", () => {
+    state.home = homeOf(100, [inst("n2", "lab")]);
+    expect(appClosed("g", "gone1")).toBe(false); // (that group not read yet: as the host starts)
+    state.home = { ...homeOf(100, [inst("n1", "g")]), app_groups: undefined };
+    expect(appClosed("g", "gone1")).toBe(false); // (a platform before them)
+    state.home = null;
+    expect(appClosed("g", "gone1")).toBe(false);
+  });
+
+  it("is never one a panel of the page's shows: opened a moment ago, before the home brings it", () => {
+    state.home = homeOf(100, [inst("n1", "g")]);
+    frames.apps = [{ instance: { id: "new1" } }];
+    expect(appClosed("g", "new1")).toBe(false);
+    frames.apps = [];
+    expect(appClosed("g", "new1")).toBe(true);
   });
 });

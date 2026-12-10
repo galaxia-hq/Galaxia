@@ -8,6 +8,7 @@
 import { listViews, type ListHome } from "@galaxia/ui/home/list";
 import { parse as parseKey, taskNumber } from "../../core/model/keys";
 import { instCache, instOf } from "./app-panels";
+import { appClosed } from "./group-apps";
 import { factsOf, taskKeysNow } from "./facts";
 import { gathererNamed, frames, state, statusOf } from "./common";
 import * as model from "../../core/model/layout";
@@ -170,12 +171,15 @@ export function taskFacts(k: string, focus: string | null = null): TaskFacts | n
 
 /** The layout's store's keys now (core/store/layout.ts): keyNow's -- and for a task, itself and the keys now of the items it held
  * when last placed and holds no more whose panels are open, and of those the platform took out of it (the list's `left`,
- * DESIGN.md step 44) (facts.ts's taskKeysNow). */
+ * DESIGN.md step 44) that are not closed (facts.ts's taskKeysNow). An app the home says is closed (group-apps.ts's
+ * appClosed): none -- closed while no page showed it, or taken out of its task closed, it is no box of a tab's, which
+ * would draw it empty and its tab's map as one box for each of its keys. */
 export function keysNow(k: string): string[] {
   const { group: g, id } = parseKey(k),
     n = taskNumber(id);
   if (!state.home) return [k];
-  if (n === null) return H.isAppItem(id) || taskKey(g, id) ? [keyNow(k)] : []; // (an actor gone: none)
+  if (n === null && H.isAppItem(id)) return appClosed(g, id.slice(H.APP_ITEM.length)) ? [] : [keyNow(k)];
+  if (n === null) return taskKey(g, id) ? [keyNow(k)] : []; // (an actor gone: none)
   const tasks = listViews(state.home).tasks;
   return taskKeysNow(
     k,
@@ -184,7 +188,9 @@ export function keysNow(k: string): string[] {
     (store.layout().items || {})[k] || [],
     new Set(store.layout().open || []),
     (item) => taskKey(g, item),
-    (state.home as ListHome).left?.[String(n)] ?? [],
+    ((state.home as ListHome).left?.[String(n)] ?? []).filter(
+      (item) => !H.isAppItem(item) || !appClosed(g, item.slice(H.APP_ITEM.length)),
+    ),
   );
 }
 store.keysWith(keysNow); // (how the layout's store reads a task's key now)
