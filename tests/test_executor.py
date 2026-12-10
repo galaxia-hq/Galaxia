@@ -797,6 +797,45 @@ class CommandsTest(Case):
             got = self.call("run", {"command": command}, fake=fake, inst=inst)
             self.assertEqual((got["output"], got["code"]), (today.stdout + today.stderr, today.returncode))
 
+    def test_a_command_in_a_terminal_of_its_own(self):
+        got = self.call("run", {"command": "test -t 0 && test -t 1 && echo terminal; stty size", "tty": True,
+                                "cols": 100, "rows": 30})
+        self.assertEqual(got["code"], 0)
+        self.assertEqual(got["output"].replace("\r\n", "\n"), "terminal\n30 100\n")
+        got = self.call("run", {"command": "test -t 1 && echo terminal || echo pipes"})
+        self.assertEqual(got["output"], "pipes\n")                         # (without tty: pipes, as before)
+        # its keys: a line typed (Enter is "\r"), then its end of input, Ctrl-D
+        started = self.call("run", {"command": "read -p 'name? ' n; echo \"hi $n\"; cat", "tty": True,
+                                    "background": True})
+        shown, at = "", 0
+
+        def until(text):                                   # (typed before it asks, a terminal echoes it first)
+            nonlocal shown, at
+            deadline = time.time() + WAIT
+            while text not in shown and time.time() < deadline:
+                got = self.call("output", {"id": started["id"], "after": at, "wait": 1.0})
+                shown, at = shown + got["output"], got["next"]
+            self.assertIn(text, shown)
+        until("name? ")
+        self.call("input", {"id": started["id"], "text": "bob\r"})
+        until("hi bob")
+        self.call("input", {"id": started["id"], "text": "more\r"})
+        until("more\r\nmore")
+        self.call("input", {"id": started["id"], "text": "\u0004"})            # (Ctrl-D: cat's input over)
+        out, code = self.until_ended(started["id"])
+        self.assertEqual(code, 0)
+        self.assertTrue(out.replace("\r\n", "\n").startswith("name? bob\nhi bob\nmore\nmore\n"), repr(out))
+        with self.assertRaises(Invalid) as ctx:                             # (a terminal's input is never closed)
+            started = self.call("run", {"command": "cat", "tty": True, "background": True})
+            self.call("input", {"id": started["id"], "end": True})
+        self.assertIn("Ctrl-D", str(ctx.exception))
+        self.call("stop", {"id": started["id"]})
+        for args, said in (({"cols": 80}, "with tty: true"), ({"tty": True, "rows": 0}, "rows: the terminal's"),
+                           ({"tty": True, "cols": "wide"}, "cols: the terminal's")):
+            with self.assertRaises(Invalid) as ctx:
+                self.call("run", {"command": "true", **args})
+            self.assertIn(said, str(ctx.exception))
+
     def test_a_command_waited_for(self):
         line = "echo hi; echo err >&2; pwd; exit 3"
         got = self.call("run", {"command": line, "call": "x1"})

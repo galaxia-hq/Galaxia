@@ -4,12 +4,14 @@ GALAXIA_SUPERVISOR_TOKEN in its environment) -- so a command runs on while the b
 its output kept in its ring until read, its exit until collected; the backend keeps nothing of them that the
 supervisor does not (each command's labels say what it was started as).
 
-    run {command, cwd?, env?, timeout?, background?, stdin?, shown?, followed?, call?}
+    run {command, cwd?, env?, timeout?, background?, stdin?, tty?, cols?, rows?, shown?, followed?, call?}
         `bash -lc <command>` -- its login profile read once, not each time (shells.py) -- in `cwd` (the instance's
         folder by default; a relative one from it), its environment the
         backend's own (less the supervisor's word to it) with `env` over it (a null: unset), its own process group,
         its output (stdout and stderr) a ring; its stdin a pipe `input` writes to (`stdin`; by default a background
-        command's), else none; `shown`, the command as the agent gave it where `command` wraps it (a translation's
+        command's), else none -- or, `tty`, a terminal of its own (the supervisor's: `cols` x `rows`, COLS x ROWS by
+        default) for a program that wants one: its output what it draws there (escape codes and all), `input` its
+        keys (its end of input Ctrl-D, "\u0004": a terminal's input is not closed); `shown`, the command as the agent gave it where `command` wraps it (a translation's
         own lines around it), what its labels, records and the note of its end say. Waited for up to `timeout` s (TIMEOUT; MOST_TIMEOUT at most) -> {id, output, code,
         seconds, cut?} once it ended within it; {id, output, next, running: true, cut?} if it runs on -- or,
         `background`, at once: {id, output: "", next: 0, running: true}. `followed`: its caller reads it to its end
@@ -70,6 +72,7 @@ WATCH_WAIT = 600.0         # a command left running: each `wait` for its end, ag
 KEPT_EXITED = 3600.0       # a background command recorded: how long it is kept before it is collected
 KEPT_ANSWERED = 300.0      # a `run`'s answer, kept for its call asked again (module doc)
 LABEL = "executor"         # its labels' mark: {"executor": "command", ...}
+COLS, ROWS = 120, 40       # a command's terminal (`tty`), by default
 
 _CUT_LEAD = {2: 0xC0, 3: 0xE0, 4: 0xF0}
 
@@ -150,6 +153,24 @@ def base_environment(environ: Optional[Dict[str, str]] = None) -> Dict[str, str]
     else:
         env.pop("PYTHONPATH", None)
     return env
+
+
+def _terminal(args: dict) -> Optional[Dict[str, int]]:
+    """`run`'s terminal, where `tty` asks for one: its size ({cols, rows}: COLS x ROWS by default) -> None: pipes."""
+    if not args.get("tty"):
+        for k in ("cols", "rows"):
+            if args.get(k) is not None:
+                raise Invalid(f"{k}: a terminal's size, with tty: true")
+        return None
+    size = {}
+    for k, default in (("cols", COLS), ("rows", ROWS)):
+        value = args.get(k)
+        if value is None:
+            value = default
+        if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 1000:
+            raise Invalid(f"{k}: the terminal's {'width in columns' if k == 'cols' else 'height in rows'}, 1 to 1000")
+        size[k] = value
+    return size
 
 
 class Commands:
@@ -236,6 +257,7 @@ class Commands:
         timeout = TIMEOUT if timeout is None else max(0.01, min(float(timeout), MOST_TIMEOUT))
         background = bool(args.get("background"))
         stdin = bool(args.get("stdin", background))
+        tty = _terminal(args)
         self._sweep(here)
         asked = self._asked(here, args, caller)
         if asked is not None:
@@ -245,10 +267,11 @@ class Commands:
         name = f"executor-{secrets.token_hex(6)}"
         labels = {LABEL: "command", "instance": here.instance.id, "command": shown_of(args)[:2000], "cwd": cwd,
                   "background": background, "started": time.time(), "channel": getattr(caller, "channel", None),
-                  "call": records.call_id(args), "line": line_mark(args), "followed": bool(args.get("followed"))}
+                  "call": records.call_id(args), "line": line_mark(args), "followed": bool(args.get("followed")),
+                  **({"tty": True} if tty else {})}
         argv, env = self.shells.argv(command, env, cwd)          # (`bash -lc`, its profile read once: shells.py)
         spec = {"name": name, "argv": argv, "env": env, "cwd": cwd,
-                "stdin": "pipe" if stdin else "null",
+                **({"terminal": tty} if tty else {"stdin": "pipe" if stdin else "null"}),
                 "output": "ring", "keep": KEEP, "restart": "never", "stop_wait": STOP_WAIT, "labels": labels}
         began = time.monotonic()
         self._call(lambda c: c.start(spec))
@@ -372,6 +395,9 @@ class Commands:
         text = args.get("text")
         if text is not None and not isinstance(text, str):
             raise Invalid("text: what to write to its input")
+        if args.get("end") and labels.get("tty"):
+            raise Invalid("end: a command in a terminal has no input to close -- type its end-of-input instead "
+                          "(text \"\\u0004\", Ctrl-D), or stop it")
         if text:
             self._call(lambda c: c.input(cid, text.encode("utf-8")))
         if args.get("end"):

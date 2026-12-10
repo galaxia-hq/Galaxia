@@ -328,7 +328,7 @@
        "tools": [
         {
          "name": "run",
-         "description": "Run a shell command (bash -lc) in the executor's folder: waited for up to `timeout` seconds, or left running in the background. Answers {id, output, code, seconds} once it ended; {id, output, next, running} while it runs on (read on with `output`).",
+         "description": "Run a shell command (bash -lc) in the executor's folder: waited for up to `timeout` seconds, or left running in the background. Answers {id, output, code, seconds} once it ended; {id, output, next, running} while it runs on (read on with `output`). With `tty`, in a terminal of its own (`cols` x `rows`, 120 x 40 by default), for a program that wants one: its output what it draws there, escape codes and all; `input` types its keys (Enter \"\\r\", its end of input Ctrl-D \"\\u0004\").",
          "input_schema": {
           "type": "object",
           "required": [
@@ -357,6 +357,18 @@
            "stdin": {
             "type": "boolean",
             "description": "keep its input open for `input` (a background command's is, by default)"
+           },
+           "tty": {
+            "type": "boolean",
+            "description": "in a terminal of its own, for a program that wants one"
+           },
+           "cols": {
+            "type": "integer",
+            "description": "with tty: its width (120)"
+           },
+           "rows": {
+            "type": "integer",
+            "description": "with tty: its height (40)"
            },
            "shown": {
             "type": "string",
@@ -2812,7 +2824,7 @@
        "tools": [
         {
          "name": "run",
-         "description": "Run a shell command (bash -lc) in the executor's folder: waited for up to `timeout` seconds, or left running in the background. Answers {id, output, code, seconds} once it ended; {id, output, next, running} while it runs on (read on with `output`).",
+         "description": "Run a shell command (bash -lc) in the executor's folder: waited for up to `timeout` seconds, or left running in the background. Answers {id, output, code, seconds} once it ended; {id, output, next, running} while it runs on (read on with `output`). With `tty`, in a terminal of its own (`cols` x `rows`, 120 x 40 by default), for a program that wants one: its output what it draws there, escape codes and all; `input` types its keys (Enter \"\\r\", its end of input Ctrl-D \"\\u0004\").",
          "input_schema": {
           "type": "object",
           "required": [
@@ -2841,6 +2853,18 @@
            "stdin": {
             "type": "boolean",
             "description": "keep its input open for `input` (a background command's is, by default)"
+           },
+           "tty": {
+            "type": "boolean",
+            "description": "in a terminal of its own, for a program that wants one"
+           },
+           "cols": {
+            "type": "integer",
+            "description": "with tty: its width (120)"
+           },
+           "rows": {
+            "type": "integer",
+            "description": "with tty: its height (40)"
            },
            "shown": {
             "type": "string",
