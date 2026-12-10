@@ -37,7 +37,8 @@ label = "Notepad"
 version = "1"
 description = "a notepad you and your agents share"
 instances = "per-folder"          # one | per-folder | per-checkout | per-repository | many
-access = "task"                   # who may use an instance: the agents in its task, or "group": every agent there
+access = "task"                   # "task": each instance its own, with its own agents if it has any; "group": one the
+                                  # group shares. Every agent of the group may use either (step 44)
 galaxia = "1.3"                   # the protocol version it needs: refused by an older Galaxia, saying why
 instructions = """What its agents are told: Notepad is a notepad the user sees beside your conversation..."""
 
@@ -92,8 +93,12 @@ context = true                    # what it says put in its agents' context
 
 More keys, as other apps use them (`tests/apps/scribe/` and `tests/apps/shelf/` show each):
 
-- `[agent] offered = true`: the app starts an agent of its own. The menu lists it as "Notepad…", and `galaxia actors new
-  --notepad` starts one.
+- (1.17) `[[agents]]`, each with a `name` (`{app}`: its label; `{folder}`: the instance's folder's name): the agents the
+  app has. The platform makes one for each entry as an instance opens -- named, in the instance's group, attached to it
+  -- and starts it once something messages it (the app, the user); closing the instance closes them (one never
+  messaged is forgotten). No one else adds an agent to an app or takes one from it ("An app's own agents", below).
+- `[agent] offered = true`: an agent the user may open the app with, at their choice. The menu lists it as
+  "Notepad…", and `galaxia actors new --notepad` starts one.
 - `mark = "mark.svg"`: its icon, shown on that agent's avatar.
 - `[[schedules]]`: work its backend does on its own, at set times.
 - `replaces = ["old"]`: it takes over the instances of an app gone.
@@ -186,7 +191,7 @@ definition, so an editor shows each call's parameters, types and doc:
 
 | Part | Calls |
 |---|---|
-| `agents` | `attached`, `list`, `attach`, `detach`, `state`, `states` (a stream), `send`, `answer`, `interrupt`, `transcript`, `start`, `harnesses`; and `tell` (below) |
+| `agents` | `attached`, `list`, `attach`, `detach` (step 44: answered, nothing recorded), `state`, `states` (a stream), `send`, `answer`, `interrupt`, `transcript`, `start`, `harnesses`; and `tell` (below) |
 | `events` | `read`, `subscribe` (a stream; `channel=`: one agent's), `insert`; and `on` (below) |
 | `tools` | `call` |
 | `notices` | `send`, `clear` |
@@ -230,7 +235,26 @@ except Busy:
 | `@galaxia.native.on_link` | `fn(link)`: the desktop app's link (capability `native_view`) |
 | `@galaxia.takes_over` | `fn(instance)` -> how much it wants an instance of an app it `replaces` |
 
-**Telling agents.** `here.agents.tell(text)` puts `text` in the context of every agent attached to the instance, or
+**An app's own agents.** (DESIGN.md step 44) Every agent of an instance's group may use it -- call its tools, read what
+it serves -- so an app never needs an agent attached to reach it, and the user adds none to it. The agents attached to
+an instance are its own: those its `[[agents]]` made as it opened (1.17), or one `agents.start` started attached. An app
+that keeps "its agent" finds it the first time it needs it, then keeps its channel:
+
+```python
+def own_agent(here):
+    """The instance's own agent: the one named as [[agents]] says, else its one attached agent (renamed by the user)."""
+    rows = here.agents.list()                       # the attached ones: its own
+    named = [r["channel"] for r in rows if r.get("name") == "Notepad"]
+    return named[0] if named else rows[0]["channel"] if len(rows) == 1 else None
+```
+
+`agents.send` to it (capability `message_agents`) starts it if it is not running. An instance opened before step 44 has
+none made: start one then (`agents.start`, as before). `agents.send` to any other agent of the instance's group is
+allowed with `message_agents` too, and `agents.attach` of one is answered without recording anything -- so an app
+written before step 44, which attaches an agent before it messages it, still works; drop the attach in a new one.
+
+**Telling agents.** `here.agents.tell(text)` puts `text` in the context of every agent attached to the instance (its
+own: step 44), or
 (`channel=`) of one, as a `context_stream` message from the stream `source` (the app's label by default), at
 `timestamp` (now by default: a message's own time puts it at its place), with `id` if given (so one told again, a
 message fetched twice, is stored once in an agent's channel). Anything an
@@ -521,7 +545,7 @@ shows them to the user before installing:
 | Capability | Lets it |
 |---|---|
 | `context` | put what it says in the context of the agents that may use it: `agents.tell`, `events.insert` of `context_stream` / `environment_update` |
-| `message_agents` | message, answer and stop the agents attached to it; start one attached |
+| `message_agents` | message, answer and stop the agents attached to it -- its own -- and (step 44) any agent of its instance's group; start one attached |
 | `message_actors` | message any actor of the group (`"gatherer"`: its coordinator agent, started if it has none); start one not attached; `ui.show` |
 | `actors` | `agents.list(all=True)`, `agents.states(all=True)`, the state of an agent not attached; `ui.actors` |
 | `transcript` | read its attached agents' transcripts |

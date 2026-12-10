@@ -16143,6 +16143,40 @@ and the page's layout (the "+" and the drags gone, an app with its agents drawn 
   (GALAXIA_SERVE_TEST_CONTROL=1, which compositor/e2e/platforms.ts sets). app-own-agents.spec.ts covers the real path:
   Duo (tests/apps/duo), two [[agents]], made as it opens, one row, opened together, gone with it.
 
+##### As built (44.5): the apps and the app guide
+
+- **The apps, each on its own main** (each brought to the coordinator agent first):
+  - galaxia-slack a3be0d9: panel.js's toAgent sends first, attaching no one. A Galaxia before 357e0ece refuses the send
+    to an agent not attached; then it attaches the agent and sends again, as before. Its browser test asks an agent of
+    the group not working with Slack, with an attach held and refused.
+  - galaxia-mail 8b4099f, galaxia-calendar e8f4b08, galaxia-paper-news 335fdce: galaxia = "1.17", so an older Galaxia
+    refuses them plainly, and [[agents]] name = "{app}" (Mail's and Calendar's [agent] offered gone). Each backend's
+    `_agent()` takes the agent it keeps, where that agent is attached still; else, with none kept or the kept one gone
+    (discarded: attached to no instance, never sent to), it takes the instance's own: the attached agent named as its
+    [[agents]] says, else, renamed by the user, an instance's one attached agent. agents.start stays for an instance
+    with none, one opened before step 44, which the platform gives none (instances.ts makes [[agents]] on open only).
+    A closed own agent stays attached, and a message to it wakes it, as before.
+  - Their browser specs no longer set the app to open alone. /api/apps/settings `agent` is refused for an app with
+    [[agents]]: its agents are made with it, and start only once messaged.
+  - DocWriter and Browser keep [agent] offered (an agent the user opens them with, at their choice).
+- **The app guide** (galaxia/sdk/README.md) says:
+  - `access` now only says whether instances are each their own or one the group shares; every agent of the group may
+    use either.
+  - What [[agents]] makes, and how an app finds its own agent ("An app's own agents").
+  - That message_agents reaches any agent of the instance's group, and that agents.attach and detach record nothing.
+- **Open: telling an app which agents are its own.** The protocol gives an app no documented way to tell its own
+  agents from the others it holds. The apps above take the agent named as their [[agents]] says, else the lone
+  attached one. That holds only because, since step 44, an app's own agents are the only ones attached. The platform
+  already knows (own_agents). Its agents.list rows even carry it, undocumented: `role` is the session's stored role,
+  a JSON string naming the app and its instance (`{"app": "mail", "key": "<instance id>"}`), where the definition
+  says only "coordinator".
+  - The proposal, a protocol minor (1.18), for the user to decide: agents.list rows say `own: true` for the instance's
+    own agents (own_agents), and `role` keeps its documented meaning ("coordinator" or null). The JSON a session keeps
+    as its role is never passed through again.
+  - An app then finds its own agent by `own`, not by its name; a renamed one, or one of several [[agents]] entries,
+    needs no guess. The apps above would switch to `own` where the platform is 1.18 or newer, keeping the name and
+    lone-agent rule for an older one.
+
 #### Step 45: Galaxia instances on other machines, the plan
 
 **Why** (the user's, 2026-12-10: "build the deferred steps, i.e. instances on other machines, such as your VM"; the
