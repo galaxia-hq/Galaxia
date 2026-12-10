@@ -1,5 +1,5 @@
 {
-  "$comment": "The wire, as the cases any implementation must pass (README.md, \"The wire\", \"Frames\", \"Links\"). Bytes are written {\"$base64\": ...}. messages: each `message` goes as `line` (compact JSON, its keys in order, \"bytes\": n last when it holds bytes), then, on a pipe, a newline and `blob` (raw); over a WebSocket, `line` a text frame and `blob` a binary frame after it -- and is read back the same. frames: each `head` and `data` framed as `wire`, and `stream`: all of them, one after another, read back in order however the bytes are cut. links: `parse` reads an href (null: not a link to an app); `match`, a path of a form -> its values decoded (null: not of that form); `bad_forms`, forms an app's [[links]] may not give; `href`, the link to a path. versions: whether two sides speaking `mine` and `theirs` work together (the same major).",
+  "$comment": "The wire, as the cases any implementation must pass (README.md, \"The wire\", \"Frames\", \"Links\"). Bytes are written {\"$base64\": ...}. messages: each `message` goes as `line` (compact JSON, its keys in order, \"bytes\": n last when it holds bytes), then, on a pipe, a newline and `blob` (raw); over a WebSocket, `line` a text frame and `blob` a binary frame after it -- and is read back the same. frames: each `head` and `data` framed as `wire`, and `stream`: all of them, one after another, read back in order however the bytes are cut. links: `parse` reads an href (null: not a link to an app); `match`, a path of a form -> its values decoded (null: not of that form); `bad_forms`, forms an app's [[links]] may not give; `href`, the link to a path; `actors` and `actor_href`, links to an actor read and built; `panes`, the link to an app's instance's pane; `folders` and `folder_href`, links to a folder of the list read (its names from the list's top; null: no such link) and built. versions: whether two sides speaking `mine` and `theirs` work together (the same major).",
   "messages": [
     {
       "about": "the app's hello, its first message",
@@ -195,6 +195,30 @@
     "actor_href": [
       {"id": "8a8c9673-3755-42ff-97b1-2a00e2882cfe", "href": "ag://actors/8a8c9673-3755-42ff-97b1-2a00e2882cfe"},
       {"id": "8a8c9673", "href": "ag://actors/8a8c9673"}
+    ],
+    "panes": [
+      {"app": "browser", "instance": "0f7374441a717701", "href": "ag://browser?instance=0f7374441a717701"},
+      {"app": "notes", "instance": "a b/c", "href": "ag://notes?instance=a%20b%2Fc"}
+    ],
+    "folders": [
+      {"href": "ag://platform/folder/Work", "path": ["Work"]},
+      {"href": "ag://platform/folder/Work/Plots%20and%20maps", "path": ["Work", "Plots and maps"]},
+      {"href": " ag://platform/folder/to%20do#x ", "path": ["to do"]},
+      {"href": "ag://platform/folder/caf%C3%A9", "path": ["café"]},
+      {"href": "ag://platform/folder", "path": null},
+      {"href": "ag://platform/folder/", "path": null},
+      {"href": "ag://platform/folder/Work/", "path": null},
+      {"href": "ag://platform/folder/Work//Plots", "path": null},
+      {"href": "ag://platform/folder/a%2Fb", "path": null},
+      {"href": "ag://platform/folder/Work?instance=i1", "path": null},
+      {"href": "ag://platform/actors/Work", "path": null},
+      {"href": "ag://notes/folder/Work", "path": null}
+    ],
+    "folder_href": [
+      {"path": "Work", "href": "ag://platform/folder/Work"},
+      {"path": "Work/Plots and maps", "href": "ag://platform/folder/Work/Plots%20and%20maps"},
+      {"path": "/to do/", "href": "ag://platform/folder/to%20do"},
+      {"path": "café", "href": "ag://platform/folder/caf%C3%A9"}
     ]
   },
   "versions": [

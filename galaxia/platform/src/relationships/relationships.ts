@@ -212,6 +212,7 @@ export class Relationships implements Offered {
       whole: this.whole,
       ring,
       appInstances: (g) => this.application.heldInstances(g),
+      paneLink: (i) => this.application.paneLink(i),
       leads: this.leads,
     });
     this.manage = new Manage({

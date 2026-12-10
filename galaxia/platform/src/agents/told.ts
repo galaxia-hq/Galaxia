@@ -8,7 +8,7 @@
 // forAgents); agents/tools.ts gives them to agents. And what an agent is told of a call of the agent layer's cut short
 // (`waitedMost`: agents/actor_tools.ts's long calls) -- the rest of those tools' words are the agent layer's own
 // (agent_api.json's `for_agents`).
-import { ALL, told, type Manifest } from "@galaxia/protocol";
+import { ALL, paneHref, told, type Manifest } from "@galaxia/protocol";
 import type { ListedTool } from "../interfaces/agents.ts";
 import { EXEC, KILL, OUTPUT, RUNNING } from "./exec.ts";
 
@@ -35,7 +35,10 @@ export const ABOUT =
   "it), apps_help (an app's instructions and tools), apps_mine (the instances you may use now, and why), " +
   "apps_call (a tool of an app you were not given by name: one opened after you started) " +
   "and platform_ls (the platform's folders, actors and apps, walked like a directory). Your harness " +
-  "may show these tools, and the apps', with a prefix for this server (mcp__ag-apps__apps_list).";
+  "may show these tools, and the apps', with a prefix for this server (mcp__ag-apps__apps_list). To point the user " +
+  'to an app -- "sign in in this Browser" -- link it in your reply, `[its name](ag://<app>?instance=<its id>)`, ' +
+  "the link apps_mine and platform_ls give each instance: a click shows it. A folder of the list likewise, " +
+  "`[its name](ag://platform/folder/<its path>)`, the link actors_folders and platform_ls give each folder.";
 export const CLI =
   "Run them in your shell, where they reach the platform on this machine: `galaxia apps list`, `galaxia apps help <app>`, " +
   "`galaxia apps mine`, `galaxia apps call <app>_<tool> '<JSON arguments>' [--instance ID]` and `galaxia ls [path]`.";
@@ -197,6 +200,12 @@ export function appUnknown(name: string): string {
     `${name}: its app restarted while this call was under way, and whether it was done is not known. Check before ` +
     "doing it again (a watch: actors_watches lists yours)."
   );
+}
+
+/** The link to instance `i`'s pane (`ag://<app>?instance=<id>`), ready for an agent to point the user to it (ABOUT):
+ * an app with a panel's, of `apps` (those agents are told of); else null. */
+export function paneOf(apps: readonly Manifest[], i: { app: string; id: string }): string | null {
+  return apps.some((m) => m.name === i.app && m.panel) ? paneHref(i.app, i.id) : null;
 }
 
 /** (37.3a) A call still under way when the platform's stop could wait no longer (drain.ts): it may have been done. */

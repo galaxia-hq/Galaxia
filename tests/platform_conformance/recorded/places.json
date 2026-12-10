@@ -669,6 +669,7 @@
       {
        "name": "g",
        "path": "g",
+       "link": "ag://platform/folder/g",
        "actors": [
         {
          "saved": false,
@@ -695,12 +696,14 @@
       {
        "name": "Drafts",
        "path": "Drafts",
+       "link": "ag://platform/folder/Drafts",
        "actors": [],
        "closed": 0,
        "folders": [
         {
          "name": "Week 1",
          "path": "Drafts/Week 1",
+         "link": "ag://platform/folder/Drafts/Week%201",
          "actors": [],
          "closed": 0,
          "folders": [],
@@ -712,6 +715,7 @@
       {
        "name": "Plots",
        "path": "Plots",
+       "link": "ag://platform/folder/Plots",
        "actors": [
         {
          "saved": false,
@@ -738,6 +742,7 @@
       {
        "name": "Shelf",
        "path": "Shelf",
+       "link": "ag://platform/folder/Shelf",
        "actors": [],
        "closed": 0,
        "folders": [],
@@ -861,6 +866,7 @@
       {
        "name": "g",
        "path": "g",
+       "link": "ag://platform/folder/g",
        "actors": [
         {
          "saved": false,
@@ -887,12 +893,14 @@
       {
        "name": "Drafts",
        "path": "Drafts",
+       "link": "ag://platform/folder/Drafts",
        "actors": [],
        "closed": 0,
        "folders": [
         {
          "name": "Week 2",
          "path": "Drafts/Week 2",
+         "link": "ag://platform/folder/Drafts/Week%202",
          "actors": [
           {
            "saved": false,
@@ -919,6 +927,7 @@
         {
          "name": "Week one",
          "path": "Drafts/Week one",
+         "link": "ag://platform/folder/Drafts/Week%20one",
          "actors": [],
          "closed": 0,
          "folders": [],
@@ -930,6 +939,7 @@
       {
        "name": "Plots",
        "path": "Plots",
+       "link": "ag://platform/folder/Plots",
        "actors": [],
        "closed": 0,
        "folders": [],
@@ -938,6 +948,7 @@
       {
        "name": "Shelf",
        "path": "Shelf",
+       "link": "ag://platform/folder/Shelf",
        "actors": [],
        "closed": 0,
        "folders": [],
@@ -981,6 +992,7 @@
       {
        "name": "g",
        "path": "g",
+       "link": "ag://platform/folder/g",
        "actors": [
         {
          "saved": false,
@@ -1007,12 +1019,14 @@
       {
        "name": "Drafts",
        "path": "Drafts",
+       "link": "ag://platform/folder/Drafts",
        "actors": [],
        "closed": 0,
        "folders": [
         {
          "name": "Week 2",
          "path": "Drafts/Week 2",
+         "link": "ag://platform/folder/Drafts/Week%202",
          "actors": [
           {
            "saved": false,
@@ -1042,6 +1056,7 @@
       {
        "name": "Plots",
        "path": "Plots",
+       "link": "ag://platform/folder/Plots",
        "actors": [],
        "closed": 0,
        "folders": [],
@@ -1050,6 +1065,7 @@
       {
        "name": "Shelf",
        "path": "Shelf",
+       "link": "ag://platform/folder/Shelf",
        "actors": [],
        "closed": 0,
        "folders": [],
@@ -1058,6 +1074,7 @@
       {
        "name": "Week one",
        "path": "Week one",
+       "link": "ag://platform/folder/Week%20one",
        "actors": [],
        "closed": 0,
        "folders": [],
@@ -1101,6 +1118,7 @@
       {
        "name": "g",
        "path": "g",
+       "link": "ag://platform/folder/g",
        "actors": [
         {
          "saved": false,
@@ -1127,12 +1145,14 @@
       {
        "name": "Drafts",
        "path": "Drafts",
+       "link": "ag://platform/folder/Drafts",
        "actors": [],
        "closed": 0,
        "folders": [
         {
          "name": "Week 2",
          "path": "Drafts/Week 2",
+         "link": "ag://platform/folder/Drafts/Week%202",
          "actors": [
           {
            "saved": false,
@@ -1162,6 +1182,7 @@
       {
        "name": "Plots",
        "path": "Plots",
+       "link": "ag://platform/folder/Plots",
        "actors": [],
        "closed": 0,
        "folders": [],
@@ -1170,6 +1191,7 @@
       {
        "name": "Shelf",
        "path": "Shelf",
+       "link": "ag://platform/folder/Shelf",
        "actors": [],
        "closed": 0,
        "folders": [],
@@ -1212,6 +1234,7 @@
       {
        "name": "g",
        "path": "g",
+       "link": "ag://platform/folder/g",
        "actors": [
         {
          "saved": false,
@@ -1238,12 +1261,14 @@
       {
        "name": "Drafts",
        "path": "Drafts",
+       "link": "ag://platform/folder/Drafts",
        "actors": [],
        "closed": 0,
        "folders": [
         {
          "name": "Week 2",
          "path": "Drafts/Week 2",
+         "link": "ag://platform/folder/Drafts/Week%202",
          "actors": [
           {
            "saved": false,
@@ -1273,6 +1298,7 @@
       {
        "name": "Plots",
        "path": "Plots",
+       "link": "ag://platform/folder/Plots",
        "actors": [],
        "closed": 0,
        "folders": [],
@@ -1281,6 +1307,7 @@
       {
        "name": "Shelf",
        "path": "Shelf",
+       "link": "ag://platform/folder/Shelf",
        "actors": [],
        "closed": 0,
        "folders": [],
@@ -3528,7 +3555,7 @@
         },
         {
          "name": "apps_mine",
-         "description": "The app instances you may use now: each one's app, id, name and folder, why you may use it (your app, your group), and its other agents.",
+         "description": "The app instances you may use now: each one's app, id, name and folder, why you may use it (your app, your group), its other agents, and its link (ag://<app>?instance=<id>), to point the user to it.",
          "input_schema": {
           "type": "object"
          },
@@ -3570,7 +3597,7 @@
         },
         {
          "name": "platform_ls",
-         "description": "The platform's folders, actors and app instances, walked like a directory: what is in a folder, or an app with its own agents, with each actor's status and each app instance's id. Read only.",
+         "description": "The platform's folders, actors and app instances, walked like a directory: what is in a folder, or an app with its own agents, with each actor's status, each app instance's id, and each folder's and instance's link, to point the user to it. Read only.",
          "input_schema": {
           "type": "object",
           "properties": {
@@ -3586,7 +3613,7 @@
         },
         {
          "name": "actors_folders",
-         "description": "The list's folders holding actors you reach, and what is in each: the folders under your root (a coordinator agent's over a folder: its folder's) as one tree, each with the actors in it you reach -- open or saved, the latest first, the closed counted, each with its group -- and the folders in it. JSON.",
+         "description": "The list's folders holding actors you reach, and what is in each: the folders under your root (a coordinator agent's over a folder: its folder's) as one tree, each with its link (ag://platform/folder/<path>, to point the user to it), the actors in it you reach -- open or saved, the latest first, the closed counted, each with its group -- and the folders in it. JSON.",
          "input_schema": {
           "type": "object"
          },
@@ -5036,6 +5063,7 @@
       {
        "name": "g",
        "path": "g",
+       "link": "ag://platform/folder/g",
        "actors": [],
        "closed": 0,
        "folders": [],
@@ -5044,12 +5072,14 @@
       {
        "name": "Drafts",
        "path": "Drafts",
+       "link": "ag://platform/folder/Drafts",
        "actors": [],
        "closed": 0,
        "folders": [
         {
          "name": "Week 2",
          "path": "Drafts/Week 2",
+         "link": "ag://platform/folder/Drafts/Week%202",
          "actors": [],
          "closed": 0,
          "folders": [],
@@ -5061,6 +5091,7 @@
       {
        "name": "Plots",
        "path": "Plots",
+       "link": "ag://platform/folder/Plots",
        "actors": [],
        "closed": 0,
        "folders": [],
@@ -5069,6 +5100,7 @@
       {
        "name": "Shelf",
        "path": "Shelf",
+       "link": "ag://platform/folder/Shelf",
        "actors": [],
        "closed": 0,
        "folders": [],
@@ -5077,6 +5109,7 @@
       {
        "name": "Side",
        "path": "Side",
+       "link": "ag://platform/folder/Side",
        "actors": [
         {
          "saved": false,
@@ -5192,7 +5225,7 @@
      "content": [
       {
        "type": "text",
-       "text": "/\n  g/ -- folder\n  Drafts/ -- folder\n  Plots/ -- folder\n  Shelf/ -- folder\n  Side/ -- folder · 1 item(s) directly in it\n  actor <uuid:2> (you) -- idle · codex · <work>\n  actor <uuid:1> -- idle · codex · <work>\n  app Executor 'work' (id <id:2>) in <work> -- used by the agents in its task\n  app Executor 'work' (id <id:4>) in <work> -- used by the agents in its task\nA folder: platform_ls <its path>. An app and its agents: platform_ls app:<id>. The top: platform_ls /."
+       "text": "/\n  g/ -- folder · link ag://platform/folder/g\n  Drafts/ -- folder · link ag://platform/folder/Drafts\n  Plots/ -- folder · link ag://platform/folder/Plots\n  Shelf/ -- folder · link ag://platform/folder/Shelf\n  Side/ -- folder · 1 item(s) directly in it · link ag://platform/folder/Side\n  actor <uuid:2> (you) -- idle · codex · <work>\n  actor <uuid:1> -- idle · codex · <work>\n  app Executor 'work' (id <id:2>) in <work> -- used by the agents in its task\n  app Executor 'work' (id <id:4>) in <work> -- used by the agents in its task\nA folder: platform_ls <its path>. An app and its agents: platform_ls app:<id>. The top: platform_ls /."
       }
      ],
      "isError": false
@@ -5208,7 +5241,7 @@
      "content": [
       {
        "type": "text",
-       "text": "/\n  g/ -- folder\n  Drafts/ -- folder\n  Plots/ -- folder\n  Shelf/ -- folder\n  Side/ -- folder · 1 item(s) directly in it\n  actor <uuid:2> (you) -- idle · codex · <work>\n  actor <uuid:1> -- idle · codex · <work>\n  app Executor 'work' (id <id:2>) in <work> -- used by the agents in its task\n  app Executor 'work' (id <id:4>) in <work> -- used by the agents in its task\nA folder: platform_ls <its path>. An app and its agents: platform_ls app:<id>. The top: platform_ls /."
+       "text": "/\n  g/ -- folder · link ag://platform/folder/g\n  Drafts/ -- folder · link ag://platform/folder/Drafts\n  Plots/ -- folder · link ag://platform/folder/Plots\n  Shelf/ -- folder · link ag://platform/folder/Shelf\n  Side/ -- folder · 1 item(s) directly in it · link ag://platform/folder/Side\n  actor <uuid:2> (you) -- idle · codex · <work>\n  actor <uuid:1> -- idle · codex · <work>\n  app Executor 'work' (id <id:2>) in <work> -- used by the agents in its task\n  app Executor 'work' (id <id:4>) in <work> -- used by the agents in its task\nA folder: platform_ls <its path>. An app and its agents: platform_ls app:<id>. The top: platform_ls /."
       }
      ],
      "isError": false
@@ -5224,7 +5257,7 @@
      "content": [
       {
        "type": "text",
-       "text": "/Drafts\n  Week 2/ -- folder\nA folder: platform_ls <its path>. An app and its agents: platform_ls app:<id>. The top: platform_ls /."
+       "text": "/Drafts\n  Week 2/ -- folder · link ag://platform/folder/Drafts/Week%202\nA folder: platform_ls <its path>. An app and its agents: platform_ls app:<id>. The top: platform_ls /."
       }
      ],
      "isError": false

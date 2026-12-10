@@ -78,7 +78,7 @@ import {
 import type { Instance, ToolResult } from "../interfaces/apps.ts";
 import { AppError } from "../interfaces/dispatch.ts";
 import { textOf } from "../shared/text.ts";
-import { AG_TOOL_NAMES, AG_TOOLS, gone, GROUP, instructions, restarting, TASK } from "./told.ts";
+import { AG_TOOL_NAMES, AG_TOOLS, gone, GROUP, instructions, paneOf, restarting, TASK } from "./told.ts";
 import { APP_OWN, argumentsOf, inOrder, LONG, ownedBy, said, toolsOf } from "./actor_tools.ts";
 import { Drain } from "./drain.ts";
 import { Flights } from "./flights.ts";
@@ -564,8 +564,8 @@ export class AgentTools implements AgentToolsOffered {
     };
   }
 
-  /** The instances the agent of `row` may use now, for its apps_mine: each with why and who else is in its task; the
-   * apps every agent of its group may use (by label). */
+  /** The instances the agent of `row` may use now, for its apps_mine: each with why, who else is in its task and its
+   * pane's link (an app with a panel's; else null); the apps every agent of its group may use (by label). */
   async usableOf(row: Row): Promise<Record<string, unknown>> {
     const listed = new Set(this.on().map((m) => m.name)); // (an executor's window: no agent's to call by name)
     const mine = (await this.p.usable(row)).filter(([i]) => listed.has(i.app));
@@ -573,9 +573,7 @@ export class AgentTools implements AgentToolsOffered {
     const channels = channelsOf(row);
     return {
       coordinator: coordinatesGroup(row),
-      group_apps: this.on()
-        .filter((m) => m.access === GROUP)
-        .map((m) => m.label),
+      group_apps: this.on().flatMap((m) => (m.access === GROUP ? [m.label] : [])),
       instances: mine.map(([i, w]) => {
         const tid = known.tasked[APP + i.id];
         const others =
@@ -584,7 +582,8 @@ export class AgentTools implements AgentToolsOffered {
                 .filter(([c, t]) => t === tid && !c.startsWith(APP) && !channels.includes(c))
                 .map(([c]) => c)
             : [];
-        return { id: i.id, app: i.app, name: i.name, folder: i.folder, shown: this.p.shown(i), why: w, others };
+        const link = paneOf(this.on(), i);
+        return { id: i.id, app: i.app, name: i.name, folder: i.folder, shown: this.p.shown(i), why: w, others, link };
       }),
     };
   }

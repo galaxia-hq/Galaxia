@@ -99,6 +99,17 @@ class WordsTest(unittest.TestCase):
         self.assertEqual(tools.apps_mine(Ask(coordinator=True), {}, CALLER),
                          "The instances you may use now: every one open in your group. An app with none open, one is "
                          "opened for you on first use.\nNone is open for you now.")
+        # an instance of an app with a panel: its pane's link, and how to point the user to it
+        linked = Ask(instances=[
+            {"id": "b1", "app": "book", "name": "Trip", "folder": "/w", "shown": "Book (id b1)",
+             "why": "your task (task:1)", "others": [], "link": None},
+            {"id": "n1", "app": "notes", "name": "To do", "folder": None, "shown": "Notes 'To do' (id n1)",
+             "why": "your group", "others": [], "link": "ag://notes?instance=n1"}])
+        self.assertEqual(tools.apps_mine(linked, {}, CALLER),
+                         "The instances you may use now: every one open in your group. An app with none open, one is "
+                         "opened for you on first use.\n- Book (id b1) in /w: your task (task:1)\n"
+                         "- Notes 'To do' (id n1): your group -- link: ag://notes?instance=n1\n"
+                         "To point the user to one, link it in your reply: [its name](its link) -- a click shows it.")
 
     def test_apps_call_calls_the_tool_as_the_agents_own_by_its_name_as_agents_see_it(self):
         ask = Ask()

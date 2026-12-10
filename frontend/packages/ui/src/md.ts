@@ -4,7 +4,8 @@
 // between double tildes (a single ~ is "about"); a GitHub alert (`> [!NOTE]`) drawn as a callout; links
 // opening apart, a link to something in an app (`ag://<app>/...`, features/apps/links.ts) kept and marked with the app's
 // mark (.ag-link: the page opens it there, src/features/layout/pane-links.ts) -- a link to an actor
-// (`ag://actors/<id>`), and an actor's id named bare, with the actor's avatar instead (actor-links.ts); a picture of a
+// (`ag://actors/<id>`), and an actor's id named bare, with the actor's avatar instead (actor-links.ts), a link to a folder
+// of the list (`ag://platform/folder/<path>`) with a folder's (FOLDER_MARK); a picture of a
 // file an agent wrote, and a path in inline code, drawn from the agent's machine (file-refs.ts); fenced code
 // coloured (codeFence) -- a diagram drawn in text kept whole, and a Mermaid one drawn (diagrams.ts); a ```html one
 // marked, to be drawn live where an agent's reply asks (html-blocks.ts); LaTeX math drawn
@@ -71,6 +72,13 @@ const APP_LINK = /^ag:\/\/([a-z][a-z0-9_]{0,23})(?:[/?#]|$)/;
 // marked data-path, for the page to open in an app that shows files (src/features/layout/pane-links.ts's openFileLink; the rules
 // it is read by, features/apps/links.ts's filePath) -- not a link the platform draws itself, as /api/image?…
 const FILE_LIKE = /^(?:file:\/\/|(?![a-z][a-z0-9+.-]*:|\/\/|[#?~]))./i;
+
+/** What a link to a folder of the list (`ag://platform/folder/<path>`: the platform's own, no app's) is drawn with, in
+ * its app's mark's place: a folder, grey enough for either theme. */
+export const FOLDER_MARK =
+  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%238b8f97' " +
+  "d='M1.5 4a1.5 1.5 0 0 1 1.5-1.5h3.2l1.6 1.7H13A1.5 1.5 0 0 1 14.5 5.7v6.3a1.5 1.5 0 0 1-1.5 1.5H3A1.5 1.5 0 0 1 " +
+  "1.5 12z'/%3E%3C/svg%3E\")";
 
 /** `s` %-decoded, as written where it isn't. */
 const decoded = (s: string): string => {
@@ -176,6 +184,14 @@ function setUp(): boolean {
           // a link to an actor: opened by the page, never by the browser; its avatar before it (linkActors)
           n.classList.add("ag-link", "ag-actor");
           n.setAttribute("data-actor", ACTOR_LINK.exec(decoded(n.getAttribute("href") || ""))?.[1] || "");
+          n.removeAttribute("target");
+          return;
+        }
+        if (app && app[1] === "platform") {
+          // a link to the platform's own (a folder of the list): opened by the page, never by the browser; a folder
+          // before it, no app's mark (no app is called "platform")
+          n.classList.add("ag-link", "ag-folder");
+          n.setAttribute("style", `--ag-mark: ${FOLDER_MARK}`);
           n.removeAttribute("target");
           return;
         }

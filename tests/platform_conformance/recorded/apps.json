@@ -1120,7 +1120,7 @@
         },
         {
          "name": "apps_mine",
-         "description": "The app instances you may use now: each one's app, id, name and folder, why you may use it (your app, your group), and its other agents.",
+         "description": "The app instances you may use now: each one's app, id, name and folder, why you may use it (your app, your group), its other agents, and its link (ag://<app>?instance=<id>), to point the user to it.",
          "input_schema": {
           "type": "object"
          },
@@ -1162,7 +1162,7 @@
         },
         {
          "name": "platform_ls",
-         "description": "The platform's folders, actors and app instances, walked like a directory: what is in a folder, or an app with its own agents, with each actor's status and each app instance's id. Read only.",
+         "description": "The platform's folders, actors and app instances, walked like a directory: what is in a folder, or an app with its own agents, with each actor's status, each app instance's id, and each folder's and instance's link, to point the user to it. Read only.",
          "input_schema": {
           "type": "object",
           "properties": {
@@ -1178,7 +1178,7 @@
         },
         {
          "name": "actors_folders",
-         "description": "The list's folders holding actors you reach, and what is in each: the folders under your root (a coordinator agent's over a folder: its folder's) as one tree, each with the actors in it you reach -- open or saved, the latest first, the closed counted, each with its group -- and the folders in it. JSON.",
+         "description": "The list's folders holding actors you reach, and what is in each: the folders under your root (a coordinator agent's over a folder: its folder's) as one tree, each with its link (ag://platform/folder/<path>, to point the user to it), the actors in it you reach -- open or saved, the latest first, the closed counted, each with its group -- and the folders in it. JSON.",
          "input_schema": {
           "type": "object"
          },
@@ -3633,7 +3633,7 @@
         },
         {
          "name": "apps_mine",
-         "description": "The app instances you may use now: each one's app, id, name and folder, why you may use it (your app, your group), and its other agents.",
+         "description": "The app instances you may use now: each one's app, id, name and folder, why you may use it (your app, your group), its other agents, and its link (ag://<app>?instance=<id>), to point the user to it.",
          "input_schema": {
           "type": "object"
          },
@@ -3675,7 +3675,7 @@
         },
         {
          "name": "platform_ls",
-         "description": "The platform's folders, actors and app instances, walked like a directory: what is in a folder, or an app with its own agents, with each actor's status and each app instance's id. Read only.",
+         "description": "The platform's folders, actors and app instances, walked like a directory: what is in a folder, or an app with its own agents, with each actor's status, each app instance's id, and each folder's and instance's link, to point the user to it. Read only.",
          "input_schema": {
           "type": "object",
           "properties": {
@@ -3691,7 +3691,7 @@
         },
         {
          "name": "actors_folders",
-         "description": "The list's folders holding actors you reach, and what is in each: the folders under your root (a coordinator agent's over a folder: its folder's) as one tree, each with the actors in it you reach -- open or saved, the latest first, the closed counted, each with its group -- and the folders in it. JSON.",
+         "description": "The list's folders holding actors you reach, and what is in each: the folders under your root (a coordinator agent's over a folder: its folder's) as one tree, each with its link (ag://platform/folder/<path>, to point the user to it), the actors in it you reach -- open or saved, the latest first, the closed counted, each with its group -- and the folders in it. JSON.",
          "input_schema": {
           "type": "object"
          },

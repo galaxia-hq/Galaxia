@@ -3,7 +3,7 @@
 // sentence is only words.
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { codeFolded, fence } from "./highlight/fence";
-import { markdown, replyBlocksFrom, splitReply, unplanned } from "./md";
+import { FOLDER_MARK, markdown, replyBlocksFrom, splitReply, unplanned } from "./md";
 import { HARNESS_INFO, loadVendored } from "./testing";
 
 /** The harnesses' reply blocks as harness_kit has them (tests/test_platform_plan.py checks that they are). */
@@ -112,6 +112,25 @@ describe("a link in a message", () => {
     expect(a?.dataset.app).toBe("notes");
     expect(a?.getAttribute("style")).toBe('--ag-mark: url("/apps/mark/notes.svg")');
     expect(a?.hasAttribute("target")).toBe(false);
+  });
+
+  it("to an app's pane, an instance named and no path, is marked with its app's mark too", () => {
+    const a = link("Sign in [in this Browser](ag://browser?instance=0f7374441a717701).");
+    expect(a?.getAttribute("href")).toBe("ag://browser?instance=0f7374441a717701");
+    expect(a?.classList.contains("ag-link")).toBe(true);
+    expect(a?.dataset.app).toBe("browser");
+    expect(a?.getAttribute("style")).toBe('--ag-mark: url("/apps/mark/browser.svg")');
+  });
+
+  it("to a folder of the list is kept, marked with a folder (no app's mark), for the page to open", () => {
+    const a = link("Filed in [Plots and maps](ag://platform/folder/Work/Plots%20and%20maps).");
+    expect(a?.getAttribute("href")).toBe("ag://platform/folder/Work/Plots%20and%20maps");
+    expect(a?.classList.contains("ag-link")).toBe(true);
+    expect(a?.classList.contains("ag-folder")).toBe(true);
+    expect(a?.hasAttribute("data-app")).toBe(false);
+    expect(a?.getAttribute("style")).toBe(`--ag-mark: ${FOLDER_MARK}`);
+    expect(a?.hasAttribute("target")).toBe(false);
+    expect(a?.textContent).toBe("Plots and maps");
   });
 
   it("to a file -- a path, or file:// -- is kept, marked for the page to open in an app that shows files", () => {

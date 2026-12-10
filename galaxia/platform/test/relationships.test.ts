@@ -16,7 +16,7 @@ import { linesOf, oneLine, quoted } from "../src/shared/text.ts";
 import { whole } from "../src/shared/arguments.ts";
 import { backupOf, version } from "../src/shared/store.ts";
 import { DatabaseSync } from "node:sqlite";
-import { platform, type Row } from "./relationships_home.ts";
+import { manifest, platform, type Row } from "./relationships_home.ts";
 
 describe("an app's instances, kept by apps/ for relationships/", () => {
   it("opens one per folder, names it, refuses the reader's attaching, puts its own agent with it, moves, closes", async () => {
@@ -104,6 +104,15 @@ describe("an app's instances, kept by apps/ for relationships/", () => {
     assert.equal((await gate.found("pad", { id: opened.id, gatherer: "g" })).id, opened.id);
     await assert.rejects(gate.found("pad", { id: "d".repeat(16), gatherer: "g" }), /no such instance/);
     await assert.rejects(gate.found("board", { id: opened.id, gatherer: "g" }), /not an instance of board/);
+  });
+
+  it("links an instance's pane for agents to point the user to it: an app with a panel's alone", async () => {
+    const { places } = platform({
+      apps: [manifest("pad", { panel: { entry: "index.html" } } as never), manifest("board", { access: "group" })],
+    });
+    assert.equal(places.application.paneLink({ id: "a1b2", app: "pad" }), "ag://pad?instance=a1b2");
+    assert.equal(places.application.paneLink({ id: "a1b2", app: "board" }), null, "no panel: no pane");
+    assert.equal(places.application.paneLink({ id: "a1b2", app: "gone" }), null, "no such app");
   });
 
   it("lets go of a discarded agent: detached from each instance it was attached to", async () => {

@@ -103,7 +103,7 @@ export interface AppsHost {
 
 /** An app as access reads it: its manifest's `access` ("task" | "group"), `on_task`, label, name, `instances`, and
  * whether it has the [executor] role. */
-export type AppSeen = Pick<Manifest, "name" | "label" | "access" | "on_task" | "instances" | "executor">;
+export type AppSeen = Pick<Manifest, "name" | "label" | "access" | "on_task" | "instances" | "executor" | "panel">;
 
 export interface Host {
   /** the group's open instances (of `app`), as they were opened: its records read first */

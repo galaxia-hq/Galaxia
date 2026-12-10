@@ -250,6 +250,10 @@ the path %-encoded (nothing kept), the part %-encoded, the instance after `?inst
 `ag://actors/<id>` is a link to an actor, not to an app (`actors` is no app's name): `<id>` its id or its first
 characters, one segment of at least 8 of the word characters, no `?instance=`; a `#<part>` is read past.
 
+`ag://platform/folder/<path>` is a link to a folder of the list, not to an app (`platform` is no app's name): `<path>`
+the names of the folders from the list's top, each a segment, %-encoded; a name empty, or holding `/` or NUL, is no
+folder, nor is a link with `?instance=`; a `#<part>` is read past. Building one: each name %-encoded (nothing kept).
+
 ## Schedules
 
 An app's `[[schedules]]`: work its backend does on its own. `at` (times of day `HH:MM`, 24-hour) or `every` (`Ns`, `Nm`,

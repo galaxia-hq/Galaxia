@@ -29,6 +29,19 @@
 //   actorId(href)                the id an `ag://actors/<id>` link names, else null
 //   actorHref(id)                the link to that actor
 //
+// A LINK TO AN APP'S PANE, `ag://<app>?instance=<id>` -- an instance named, no path: that instance shown as it is, asked
+// nothing (an app need list no form for it) -- is how an agent points the user to an app, "sign in in this Browser".
+// Agents are told it once, for every app (the platform's agents/told.ts), and the instances' answers hand it ready.
+//
+//   paneHref(app, instance)      the link to that instance's pane
+//
+// A LINK TO A FOLDER OF THE LIST, `ag://platform/folder/<path>` -- `platform` is the platform's own, as `actors` is --
+// names the folder by its path from the list's top, each folder's name a segment, %-encoded (a name holds no "/"). The
+// page shows it in the list as a click on it does: opened, with the folders it is in, brought into view.
+//
+//   folderPath(href)             the names of the folders, from the list's top, such a link names, else null
+//   folderHref(path)             the link to the folder at `path` ("Work/Plots": its names from the list's top, by "/")
+//
 // The page's side is frontend/compositor/src/features/apps/links.ts, the panel's frontend/packages/kit/src/galaxia.js
 // (`galaxia.links.onOpen`): the same rules.
 import { cpLength, parseQs, pyRe, pyRepr, pyStrip, quote, strRepr, unquote } from "./py.ts";
@@ -135,6 +148,31 @@ export function actorId(text: string | null | undefined): string | null {
 /** The link to the actor `id` names (its id, or its first characters). */
 export function actorHref(id: string): string {
   return href(ACTORS, id);
+}
+
+/** The link to the pane of `app`'s instance `instance`: shown as it is, asked nothing. */
+export function paneHref(app: string, instance: string): string {
+  return `${SCHEME}://${app}?instance=${quote(instance)}`;
+}
+
+/** Links to the platform's own places: `ag://platform/folder/<path>` (no app's). */
+export const PLATFORM = "platform";
+export const FOLDER = "folder";
+
+/** The names of the folders, from the list's top, an `ag://platform/folder/<path>` link names (each decoded); null if
+ * `text` isn't such a link -- or names no folder: a name empty, or holding "/" or NUL. */
+export function folderPath(text: string | null | undefined): string[] | null {
+  const h = parseHref(text);
+  if (!h || h.app !== PLATFORM || h.instance) return null;
+  const segs = h.path.split("/");
+  if (segs.length < 2 || segs[0] !== FOLDER) return null;
+  const names = segs.slice(1).map((s) => unquote(s));
+  return names.some((n) => !n || n.includes("/") || n.includes("\u0000")) ? null : names;
+}
+
+/** The link to the folder at `path`: its names from the list's top, by "/" ("Work/Plots"). */
+export function folderHref(path: string): string {
+  return href(PLATFORM, `${FOLDER}/${String(path).replace(/^\/+|\/+$/g, "")}`);
 }
 
 /** What `linksTold` reads of a manifest. */

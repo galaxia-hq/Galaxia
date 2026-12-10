@@ -12,6 +12,8 @@ import { appFrame, chat, closePanel, expect, galaxiaAs, homeAs, openApp, PASS, t
 import { CLAUDE, CODEX, GATHERER, openActor } from "./home";
 import { appPane, appPanel, project } from "./app-home";
 import { pointerOffList, side } from "./sidebar";
+import { groupFolder, newFolder } from "./folder-tree";
+import { treeCall } from "../../../galaxia/testing/e2e/tree";
 
 const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
 const CODEX_CHANNEL = "019a1f2b-3c4d-7e5f-8a9b-0c1d2e3f4a5b";
@@ -388,4 +390,42 @@ test("a link to no actor here opens nothing and says so; a panel's link to an ac
   await expect(current(page, CODEX)).toHaveCount(1);
   await openActor(page, CLAUDE);
   if (await notepad(page).count()) await closePanel(page, notepad(page));
+});
+
+// LINKS TO A FOLDER OF THE LIST (`ag://platform/folder/<path>`, @galaxia/protocol's links.ts): drawn with a folder (md.ts's
+// FOLDER_MARK), and shown by a click as a click on the folder shows it -- opened, with the folders it is in, brought into
+// view and marked a moment (pane-links.ts's openFolderLink -> layout.watch's open_folders -> the Sidebar's openFollowed).
+test("a link to a folder of the list opens it and the folders it is in, brought into view; one not there says so", async ({
+  page,
+}) => {
+  await openActor(page, CLAUDE);
+  const own = await groupFolder(page);
+  const outer = await newFolder(page, "Link outer");
+  const inner = await newFolder(page, "Plots and maps", outer);
+  const line = (id: number) => side(page).locator(`#agents .folder-line[data-key="folder:${id}"]`);
+  try {
+    await expect(line(outer)).toHaveCount(1);
+    await expect(line(outer).locator(".fbtn")).toHaveAttribute("aria-expanded", "false");
+    const link = await says(
+      page,
+      "said-f1",
+      "Filed in [Plots and maps](ag://platform/folder/Link%20outer/Plots%20and%20maps).",
+    );
+    await expect(link).toHaveClass(/ag-folder/);
+    await expect(link).toHaveText("Plots and maps");
+    expect(await link.evaluate((a) => getComputedStyle(a, "::before").backgroundImage)).toContain("data:image/svg+xml");
+    const pages = page.context().pages().length;
+    await link.click();
+    await expect(line(inner)).toHaveAttribute("data-revealed", ""); // (marked a moment: looked for first)
+    await expect(line(outer).locator(".fbtn")).toHaveAttribute("aria-expanded", "true");
+    await expect(line(inner)).toBeInViewport();
+    expect(page.context().pages().length).toBe(pages);
+    expect(page.url()).not.toContain("ag:");
+    await (await says(page, "said-f2", "[gone](ag://platform/folder/Link%20outer/Nowhere)")).click();
+    await expect(page.locator(".pane-note")).toHaveText("No folder Link outer/Nowhere in the list");
+    expect(own).toBeGreaterThan(0);
+  } finally {
+    await treeCall(page, "tree.remove", { node: `folder:${inner}` }).catch(() => {});
+    await treeCall(page, "tree.remove", { node: `folder:${outer}` }).catch(() => {});
+  }
 });

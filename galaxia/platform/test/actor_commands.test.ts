@@ -122,6 +122,9 @@ describe("galaxia actors, on one tree (step 35's untie)", () => {
     const a1 = (((got.folders as Row[])[0].folders as Row[])[0].actors as Row[])[0];
     assert.equal(a1.group, "g");
     assert.equal(a1.folder, "Paper/Figures");
+    // each folder's link, from the list's top, for the asker to point the user to it
+    assert.equal((got.folders as Row[])[0].link, "ag://platform/folder/Paper");
+    assert.equal(((got.folders as Row[])[0].folders as Row[])[0].link, "ag://platform/folder/Paper/Figures");
     assert.deepEqual(
       walked(await p.places.actors.answer("ca", "folders", {})),
       [
@@ -313,7 +316,8 @@ describe("galaxia actors, on one tree (step 35's untie)", () => {
     assert.match(own, /actor a1 "Fix the editor" -- /);
     const top = await p.places.treeText("a1", "/");
     assert.match(top, /Lab\/ -- folder/, "an empty folder: no one's");
-    assert.match(top, /Work\/ -- folder · 1 item\(s\) directly in it/);
+    assert.match(top, /Work\/ -- folder · 1 item\(s\) directly in it · link ag:\/\/platform\/folder\/Work$/m);
+    assert.match(top, /Lab\/ -- folder · link ag:\/\/platform\/folder\/Lab$/m);
     assert.match(top, /actor a2 /);
     await assert.rejects(p.places.treeText("a1", "Nowhere"), /no folder "Nowhere"/);
   });

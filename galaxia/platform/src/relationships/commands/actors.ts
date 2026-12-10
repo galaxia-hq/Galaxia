@@ -103,6 +103,8 @@ export type Deps = {
   whole: Whole;
   ring: () => void;
   appInstances: (group: string) => AppInstance[];
+  /** the link to an instance's pane (ag://<app>?instance=<id>), an app with a panel's; else null (none given: none) */
+  paneLink?: (i: AppInstance) => string | null;
   /** where subagents go, and how long (leads.ts) */
   leads: Leads;
   /** tree.set_group (tree/calls.ts): a folder's group setting, `move`: everything in it put in that group */

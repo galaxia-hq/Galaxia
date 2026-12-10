@@ -13,13 +13,15 @@
 // platform or to no web page (mailto:, file:), a click with another button, Google's OAuth consent (link-rules.ts's
 // googleConsent: an app's sign-in to Google, finished on its backend's machine, in the user's Google session), and any
 // link when no app installed takes open-url. A link to something in an app (ag://) or to a file opened in the app there
-// (openAppLink, openFileLink); a link to an actor (ag://actors/<id>) shows that actor (openActorLink).
+// (openAppLink, openFileLink); a link to an actor (ag://actors/<id>) shows that actor (openActorLink); a link to a folder
+// of the list (ag://platform/folder/<path>) shows that folder in the list (openFolderLink).
 // WHERE AN APP'S PANEL OPENS for a link (step 29.4: `linksOpen`, the reader's choice for the app, Settings' Apps page):
 // shown in this window already (or kept for one of its tabs), there; another window of the desktop app's showing or
 // holding it, that window in front, handed the link there; else "window", in a window of its own (only in the desktop
 // app: in a browser, as "here"), handed the link there; "tab", as a click on its row shows it -- its task's tab, else a
 // tab of its own; "here", above what is shown (or, of another task, that task shown).
-import { ACTORS, actorId } from "@galaxia/protocol";
+import { ACTORS, actorId, folderPath, PLATFORM } from "@galaxia/protocol";
+import { listViews, type TreeFolder } from "@galaxia/ui/home/list";
 import { galaxia } from "../../core/features";
 import { key } from "../../core/model/keys";
 import { paneNote } from "./heads";
@@ -34,6 +36,7 @@ import { SETTINGS, showSettings } from "./settings-page";
 import { canOpenWindows, hasHere, openAppInWindow, viaWindows } from "./windows";
 import type { Hand } from "../../core/model/layout-window";
 import { openOverlayAt } from "./slots";
+import { foldersToOpen } from "./shown";
 import type { Actor, AppManifest, AppPanel, Gatherer, Instance, Pane } from "./types";
 import * as H from "./home";
 import * as I from "./items";
@@ -201,6 +204,7 @@ export async function openAppLink(
   const h = appLinks.parseHref(href);
   if (!h) throw new Error(`Not a link to anything in an app: ${href}`);
   if (h.app === ACTORS) return openActorLink(href);
+  if (h.app === PLATFORM) return openFolderLink(gname, href);
   const app = appHost.named(h.app);
   if (!app || app.failed) throw new Error(`No app called ${h.app} here, to open ${href}`);
   // (an instance named with no path -- `ag://<app>?instance=<id>`, Chat's Details' apps (step 25.4) -- is that
@@ -315,6 +319,37 @@ async function openActorLink(href: string): Promise<void> {
   if (found.length > 1) throw new Error(`${id} starts the ids of ${found.length} actors: the link needs more of it`);
   const [g, a] = found[0];
   await I.showItem(g, a.channel, {}, null);
+}
+// A LINK TO A FOLDER OF THE LIST (`ag://platform/folder/<path>`, @galaxia/protocol's links.ts) -- clicked in a pane, or
+// opened by a panel -- the folder shown in the list as a click on it shows it: opened, with the folders it is in, and
+// brought into view (the Sidebar's openFollowed, told by layout.watch's `open_folders`: shown.ts's foldersToOpen). Its
+// path read from the list's top, each name a folder's in the one before; none such, the home read again first (one made
+// a moment ago). A closed one: the folders it is in opened, and said so -- it is listed with their closed ones. A click
+// sends nothing, attaches nothing and is no event: the user only looks. What can't be opened: an error saying why.
+async function openFolderLink(gname: string, href: string): Promise<void> {
+  const names = folderPath(href);
+  if (!names) throw new Error(`Not a link to a folder of the list: ${href}`);
+  if (snap()) return;
+  let f = folderAt(names);
+  if (!f) {
+    await pageData.loadHome();
+    f = folderAt(names);
+  }
+  if (!f) throw new Error(`No folder ${names.join("/")} in the list`);
+  foldersToOpen(gname || state.home?.gatherers[0]?.name || "", [f.id]);
+  if (f.closed) paneNote(`${f.name} is closed: it is listed with the closed ones of the folder it is in`);
+}
+/** The folder at `names` -- its path from the list's top, each name a folder's in the one before -- as the home has
+ * it; none such, null. */
+export function folderAt(names: readonly string[]): TreeFolder | null {
+  const folders = state.home ? listViews(state.home).tree.folders : [];
+  let at: TreeFolder | null = null;
+  for (const name of names) {
+    const f = folders.find((x) => x.parent === (at ? at.id : null) && x.name === name);
+    if (!f) return null;
+    at = f;
+  }
+  return at;
 }
 /** The actors an id names, of every group, [its group's name, the actor]: the one whose id it is, else each whose id
  * starts with it (an actor's first characters, as an agent writes them). Case is not read; an actor listed in more than

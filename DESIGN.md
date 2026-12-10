@@ -14008,6 +14008,16 @@ does (the page's `openActorLink` -> `showItem`), whichever group it is of; one n
 Agents are told to link an actor they name to the user (the actor guide), and every actor an answer of the actors'
 calls names carries its link ready (ActorShown's `link`, AgentAPI 10.5: the agent layer's actor_guide.py's
 `actor_link`); `galaxia actors list`, `show` and `new` say how to write it.
+**A link to an app's pane**, `ag://<app>?instance=<id>` (an instance named, no path: shown as it is), is how an agent
+points the user to an app -- "sign in in this Browser": every agent is told it once, for every app (agents/told.ts's
+ABOUT), and apps_mine and platform_ls hand each instance of an app with a panel its link ready (tools.ts's `usableOf`,
+callbacks.ts's `paneLink`); an executor, panel-less, has none. **A link to a folder of the list**,
+`ag://platform/folder/<path>` (`platform` is the platform's own, as `actors` is), names it by its path from the list's
+top, each name %-encoded (links.py's `folder_path`/`folder_href`, held to wire.json's vectors as the page's are);
+actors_folders (each folder's `link`) and platform_ls hand it ready, told with the pane link. Chat draws it with a
+folder (md.ts's FOLDER_MARK); a click shows the folder in the list as a click on it does -- opened with the folders it
+is in, brought into view and marked a moment (pane-links.ts's `openFolderLink` -> layout.watch's `open_folders` -> the
+Sidebar's `openFollowed`); a closed one, its folders opened and said so. A click calls no tool and is no event.
 
 **Installing** (`installer/`): an app found is installed and on in every group. Installed from a folder, a git URL or
 the name of an app of Galaxia's index: staged into `<home>/apps/.incoming/<id>`, its manifest checked, then

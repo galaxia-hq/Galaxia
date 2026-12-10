@@ -46,7 +46,7 @@
 // whether apps run here (`runs_apps`: a platform serving does), the apps found (`apps`), a group's open instances
 // (`app_instances`).
 import type { Manifest } from "@galaxia/protocol";
-import { SYSTEM_SLOTS } from "@galaxia/protocol";
+import { paneHref, SYSTEM_SLOTS } from "@galaxia/protocol";
 import type { Callbacks } from "../interfaces/services.ts";
 import type { InstalledApps } from "../interfaces/installer.ts";
 import type { Store } from "../shared/store.ts";
@@ -201,6 +201,12 @@ export class Application {
     const host = this.d.host();
     if (!host) return [];
     return (await host.instancesOf(group)).map((i) => this.instance(i));
+  }
+
+  /** The link to instance `i`'s pane (`ag://<app>?instance=<id>`), for an agent to point the user to it: an app with a
+   * panel's; else null. */
+  paneLink(i: { id: string; app: string }): string | null {
+    return this.d.host()?.app(i.app)?.panel ? paneHref(i.app, i.id) : null;
   }
 
   /** The group's open instances held now, as the agent layer reads them (platform_ls's: no read). */

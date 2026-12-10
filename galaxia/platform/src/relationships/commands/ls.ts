@@ -3,6 +3,7 @@
 // task -- now only the record of an app and its own agents -- is shown as that: the app, with its agents. Since S2 of step 35's
 // untie the list is one tree, whatever the groups of what is in it: each is walked from the asker's root (a folder's
 // coordinator agent's folder; anyone else's, the list's top), with what the asker reaches of every group.
+import { folderHref } from "@galaxia/protocol";
 import { dumps } from "../../shared/http_answers.ts";
 import { quoted } from "../../shared/text.ts";
 import { sortedBy } from "../../shared/order.ts";
@@ -83,10 +84,11 @@ function latestFirst(rows: Row[]): Row[] {
     .map((x) => x.a);
 }
 
-/** The folders under the asker's root as one tree: {gatherer, node?, folders: [{name, path, actors, closed, folders,
- * shut}], actors, closed} -- at each level the folders in it (by name) the asker is shown (`shownFolders`), the actors
+/** The folders under the asker's root as one tree: {gatherer, node?, folders: [{name, path, link, actors, closed,
+ * folders, shut}], actors, closed} -- at each level the folders in it (by name) the asker is shown (`shownFolders`), the actors
  * in it the asker reaches that are open or saved (the latest first, each saying its group), and how many such are
- * closed; `shut`, whether the folder was closed. `node`, a folder's coordinator agent's: its folder's path from the
+ * closed; `shut`, whether the folder was closed; `link`, the link to it (ag://platform/folder/<its path from the list's
+ * top>), for the asker to point the user to it. `node`, a folder's coordinator agent's: its folder's path from the
  * list's top; anyone else's root is the list's top. */
 export function folders(d: Deps, sc: Asker): Row {
   const s = d.filing.read();
@@ -97,9 +99,11 @@ export function folders(d: Deps, sc: Asker): Row {
   const walk = (at: string | null, into: Row): void => {
     for (const f of foldersIn(s, at)) {
       if (shown && !shown.has(f.id)) continue;
+      const whole = pathOf(s, f.id);
       const row: Row = {
         name: f.name,
         path: sc.shownPath(s, f.id),
+        ...(whole ? { link: folderHref(whole) } : {}),
         actors: [],
         closed: 0,
         folders: [],
@@ -135,7 +139,8 @@ function nameOf(a: Row | undefined): string | null {
 
 /** platform_ls (the gateway's tool), `galaxia ls`: what is in one place of the list, as text an agent reads -- a
  * folder's folders, its apps with their own agents, and the actors and app instances in it with none; an app's own
- * agents. `where`: a folder's path from the asker's root, `app:<id>` (`task:<n>`, the older way, read too), `/` (the
+ * agents. Each folder and each instance of an app with a panel says its link (ag://platform/folder/<its path from the
+ * list's top>, ag://<app>?instance=<id>), for the asker to point the user to it. `where`: a folder's path from the asker's root, `app:<id>` (`task:<n>`, the older way, read too), `/` (the
  * root: a folder's coordinator agent's
  * folder; anyone else's, the list's top), or "" (the asker's own place: a folder's coordinator agent's folder, an
  * actor's folder). Only what `galaxia actors` reaches (the agent layer's `reach`), of every group; app instances of
@@ -183,8 +188,12 @@ export async function treeText(d: Deps, actor: string, at = ""): Promise<string>
     const name = v.name ? ` ${json(v.name)}` : "";
     return `actor ${String(v.id)}${name}${v.you ? " (you)" : ""} -- ${bits.join(" · ")}`;
   };
+  const paneOf = (i: AppInstance): string => {
+    const link = d.paneLink?.(i);
+    return link ? ` · link ${link}` : "";
+  };
   const appLine = (i: AppInstance): string =>
-    `app ${i.shown}${i.directory ? " in " + i.directory : ""} -- used by ${i.used_by}`;
+    `app ${i.shown}${i.directory ? " in " + i.directory : ""} -- used by ${i.used_by}${paneOf(i)}`;
 
   /** an app with its own agents (a task's record): its first app's item, else its first item */
   const lead = (task: string): string => {
@@ -196,7 +205,8 @@ export async function treeText(d: Deps, actor: string, at = ""): Promise<string>
     const n = taskItems(task).filter((y) => byItem.has(y)).length;
     return (
       (app ? `${APP_ITEM}${app.id} ${app.shown}` : json(taskName(task))) +
-      ` -- an app and its agent${n === 1 ? "" : "s"}`
+      ` -- an app and its agent${n === 1 ? "" : "s"}` +
+      (app ? paneOf(app) : "")
     );
   };
   const rest = trimSlashes(where);
@@ -221,8 +231,12 @@ export async function treeText(d: Deps, actor: string, at = ""): Promise<string>
   for (const f of foldersIn(s, here)) {
     if (shownHere && !shownHere.has(f.id)) continue;
     const inside = [...byItem.keys(), ...insts.keys()].filter((x) => folderOf(x) === f.id).length;
+    const whole = pathOf(s, f.id);
     out.push(
-      `  ${f.name}/ -- folder` + (f.closed ? " · closed" : "") + (inside ? ` · ${inside} item(s) directly in it` : ""),
+      `  ${f.name}/ -- folder` +
+        (f.closed ? " · closed" : "") +
+        (inside ? ` · ${inside} item(s) directly in it` : "") +
+        (whole ? ` · link ${folderHref(whole)}` : ""),
     );
   }
   const tasksHere = [...s.nodes.values()].filter(

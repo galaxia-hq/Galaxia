@@ -26,13 +26,26 @@ id is the actor's, or its first characters (ACTOR_ID: 8 at least), one segment, 
     actor_id(href)       the id an `ag://actors/<id>` link names, else None
     actor_href(id)       the link to that actor
 
+A LINK TO AN APP'S PANE, `ag://<app>?instance=<id>` -- an instance named, no path: that instance shown as it is, asked
+nothing (an app need list no form for it) -- is how an agent points the user to an app, "sign in in this Browser".
+Agents are told it once, for every app (the platform's agents/told.ts), and the instances' answers hand it ready.
+
+    pane_href(app, instance)   the link to that instance's pane
+
+A LINK TO A FOLDER OF THE LIST, `ag://platform/folder/<path>` -- `platform` is the platform's own, as `actors` is --
+names the folder by its path from the list's top, each folder's name a segment, %-encoded (a name holds no "/"). The
+page shows it in the list as a click on it does: opened, with the folders it is in, brought into view.
+
+    folder_path(href)    the names of the folders, from the list's top, an `ag://platform/folder/<path>` link names
+    folder_href(path)    the link to the folder at `path` ("Work/Plots": its names from the list's top, by "/")
+
 The page's side is frontend/compositor/src/features/apps/links.ts, the panel's frontend/packages/kit/src/galaxia.js
 (`galaxia.links.onOpen`): the same rules."""
 
 import re
 import urllib.parse
 from dataclasses import dataclass, field
-from typing import Dict, Optional, Pattern, Tuple
+from typing import Dict, List, Optional, Pattern, Tuple
 
 SCHEME = "ag"
 FILE_FORM = "file/<path...>"    # a file, by its absolute path (its first "/" left out); `#L<line>` for a line
@@ -134,6 +147,33 @@ def actor_id(text: str) -> Optional[str]:
 def actor_href(id: str) -> str:
     """The link to the actor `id` names (its id, or its first characters)."""
     return href(ACTORS, id)
+
+
+def pane_href(app: str, instance: str) -> str:
+    """The link to the pane of `app`'s instance `instance`: shown as it is, asked nothing."""
+    return f"{SCHEME}://{app}?instance={urllib.parse.quote(instance, safe='')}"
+
+
+PLATFORM = "platform"   # links to the platform's own places: `ag://platform/folder/<path>` (no app's)
+FOLDER = "folder"
+
+
+def folder_path(text: str) -> Optional[List[str]]:
+    """The names of the folders, from the list's top, an `ag://platform/folder/<path>` link names (each decoded); None
+    if `text` isn't such a link -- or names no folder: a name empty, or holding "/" or NUL."""
+    h = parse(text)
+    if h is None or h.app != PLATFORM or h.instance:
+        return None
+    segs = h.path.split("/")
+    if len(segs) < 2 or segs[0] != FOLDER:
+        return None
+    names = [urllib.parse.unquote(s) for s in segs[1:]]
+    return None if any(not n or "/" in n or "\x00" in n for n in names) else names
+
+
+def folder_href(path: str) -> str:
+    """The link to the folder at `path`: its names from the list's top, by "/" ("Work/Plots")."""
+    return href(PLATFORM, f"{FOLDER}/{str(path).strip('/')}")
 
 
 def told(m) -> str:

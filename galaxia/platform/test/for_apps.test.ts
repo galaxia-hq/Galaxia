@@ -45,8 +45,13 @@ describe("the galaxia app's tools, and what the platform does for it (1.14)", ()
     };
     const box: { fa: Record<string, Answer> | null } = { fa: null };
     const { p, calls } = parts({
-      apps: [app("book"), app("notes", { access: "group" }), GALAXIA_APP],
-      usable: { c1: [[inst("b1", "book", { name: "Trip" }), "your task (task:1)"]] },
+      apps: [app("book"), app("notes", { access: "group", panel: { entry: "index.html" } }), GALAXIA_APP],
+      usable: {
+        c1: [
+          [inst("b1", "book", { name: "Trip" }), "your task (task:1)"],
+          [inst("n1", "notes", { name: "To do" }), "your group"],
+        ],
+      },
       during: async (caller, a) => {
         if (a !== "galaxia") return;
         const fa = box.fa as Record<string, Answer>;
@@ -95,6 +100,17 @@ describe("the galaxia app's tools, and what the platform does for it (1.14)", ()
           shown: "Book (id b1)",
           why: "your task (task:1)",
           others: ["c2"],
+          link: null, // (an app with no panel: no pane to point the user to)
+        },
+        {
+          id: "n1",
+          app: "notes",
+          name: "To do",
+          folder: "/w",
+          shown: "Notes (id n1)",
+          why: "your group",
+          others: [],
+          link: "ag://notes?instance=n1", // (its pane, for the agent to point the user to)
         },
       ],
     });

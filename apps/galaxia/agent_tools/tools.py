@@ -4,7 +4,7 @@ the id each of the platform's answers is asked by: the agent whose call it is, n
 
     apps_list      every app agents are told of: what it is, who may use it, an agent of its own, its tools' names
     apps_help      one app's instructions and each of its tools with what it takes
-    apps_mine      the instances the agent may use now, why, and each one's other agents
+    apps_mine      the instances the agent may use now, why, each one's other agents and its pane's link
     apps_call      a tool of an app called as the agent's own (agents given it by name call it themselves)
     platform_ls    one place of the list as the agent sees it
     actors_*       `galaxia actors`' list operations (LIST_OPS), their answers as JSON, as the command reads them"""
@@ -74,8 +74,11 @@ def apps_mine(ask, args: dict, caller) -> str:
         where = f" in {i['folder']}" if i.get("folder") else ""
         why = f": {i['why']}" if i.get("why") else ""
         others = i.get("others") or []
-        lines.append(f"- {i['shown']}{where}{why}" + (f" (with actors {', '.join(others)})" if others else ""))
-    return head + "\n" + "\n".join(lines)
+        lines.append(f"- {i['shown']}{where}{why}" + (f" (with actors {', '.join(others)})" if others else "")
+                     + (f" -- link: {i['link']}" if i.get("link") else ""))
+    linked = any(i.get("link") for i in mine)
+    return head + "\n" + "\n".join(lines) + (
+        "\nTo point the user to one, link it in your reply: [its name](its link) -- a click shows it." if linked else "")
 
 
 def apps_call(ask, args: dict, caller) -> ToolResult:

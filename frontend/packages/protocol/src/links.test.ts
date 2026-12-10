@@ -5,7 +5,18 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { actorHref, actorId, href, linkForm, linksTold, matchLink, parseHref } from "./index.ts";
+import {
+  actorHref,
+  actorId,
+  folderHref,
+  folderPath,
+  href,
+  linkForm,
+  linksTold,
+  matchLink,
+  paneHref,
+  parseHref,
+} from "./index.ts";
 
 const VECTORS = path.resolve(import.meta.dirname, "../../../../galaxia/platform/protocols/vectors/wire.json");
 interface Links {
@@ -15,6 +26,9 @@ interface Links {
   href: { app: string; path: string; part: string; instance: string; href: string }[];
   actors: { href: string; id: string | null }[];
   actor_href: { id: string; href: string }[];
+  panes: { app: string; instance: string; href: string }[];
+  folders: { href: string; path: string[] | null }[];
+  folder_href: { path: string; href: string }[];
 }
 const links = (JSON.parse(fs.readFileSync(VECTORS, "utf8")) as { links: Links }).links;
 
@@ -31,6 +45,18 @@ describe("the links' vectors", () => {
     for (const c of links.actor_href) {
       assert.equal(actorHref(c.id), c.href);
       assert.equal(actorId(c.href), c.id);
+    }
+  });
+
+  it("builds each link to an app's pane, and reads each link to a folder, and builds it", () => {
+    for (const c of links.panes) {
+      assert.equal(paneHref(c.app, c.instance), c.href);
+      assert.deepEqual(parseHref(c.href), { app: c.app, path: "", part: "", instance: c.instance });
+    }
+    for (const c of links.folders) assert.deepEqual(folderPath(c.href), c.path, c.href);
+    for (const c of links.folder_href) {
+      assert.equal(folderHref(c.path), c.href);
+      assert.deepEqual(folderPath(c.href), c.path.replace(/^\/+|\/+$/g, "").split("/"));
     }
   });
 });

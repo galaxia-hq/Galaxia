@@ -262,6 +262,15 @@ class WireVectorsTest(unittest.TestCase):
             self.assertEqual(links.actor_id(case["href"]), case["id"])
             # the agent layer's own copy, which hands agents each actor's link (it imports no galaxia_interface)
             self.assertEqual(actor_guide.actor_link(case["id"]), case["href"])
+        for case in got["panes"]:
+            self.assertEqual(links.pane_href(case["app"], case["instance"]), case["href"])
+            h = links.parse(case["href"])
+            self.assertEqual((h.app, h.path, h.instance), (case["app"], "", case["instance"]))
+        for case in got["folders"]:
+            self.assertEqual(links.folder_path(case["href"]), case["path"], case["href"])
+        for case in got["folder_href"]:
+            self.assertEqual(links.folder_href(case["path"]), case["href"])
+            self.assertEqual(links.folder_path(case["href"]), case["path"].strip("/").split("/"))
 
     def test_versions(self):
         for case in self.vectors["versions"]:

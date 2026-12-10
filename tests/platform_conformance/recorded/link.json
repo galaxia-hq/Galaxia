@@ -125,6 +125,7 @@
       {
        "name": "g",
        "path": "g",
+       "link": "ag://platform/folder/g",
        "actors": [
         {
          "saved": true,

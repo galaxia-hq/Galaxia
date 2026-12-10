@@ -11,11 +11,32 @@ import { startOf } from "./folder-groups";
 import type { Gatherer } from "./types";
 
 /** What a change of groups made elsewhere -- Manage groups' (Groups: the system tier's layout.follow, which the page
- * follows) -- said to show open: its folders `open`, each with those it is in. */
+ * follows) -- or a link to a folder the reader clicked (`ag://platform/folder/<path>`: the page's pane-links.ts) said to
+ * show open: its folders `open`, each with those it is in -- the last of them brought into view, and marked a moment. */
 export function openFollowed(_group: string, open: number[]): void {
   for (const id of open)
     for (let f = folderById(id), n = 0; f && n < 500; f = folderById(f.parent), n++) showFolder(f.id, true);
-  if (open.length) renderAgents();
+  if (!open.length) return;
+  renderAgents();
+  inView(open[open.length - 1]);
+}
+
+/** Folder `id`'s line brought into view in the list, once drawn (the list draws a moment after: looked for each frame,
+ * a second at most), and marked a moment (data-revealed: an attribute the list's own drawing never sets, so a draw
+ * meanwhile keeps it). Not in the list (the rail, a hidden folder's): nothing. */
+function inView(id: number, tries = 60): void {
+  requestAnimationFrame(() => {
+    const row = document.querySelector<HTMLElement>(`#agents .folder-line[data-key="folder:${id}"]`);
+    if (!row) {
+      if (tries > 0) inView(id, tries - 1);
+      return;
+    }
+    row.scrollIntoView({ block: "nearest" });
+    row.removeAttribute("data-revealed");
+    void row.offsetWidth; // (marked again: its animation from its start)
+    row.setAttribute("data-revealed", "");
+    setTimeout(() => row.removeAttribute("data-revealed"), 1600);
+  });
 }
 
 // ---- an actor on its own from its start (groups.py's `start_alone`), where the start group is on its own: the list
