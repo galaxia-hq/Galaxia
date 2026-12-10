@@ -7,7 +7,7 @@ import { key } from "@galaxia/ui/home/keys";
 import type { TreeFolder } from "@galaxia/ui/home/list";
 import type { ListHost } from "./host";
 import { AskClose, FoldMark, FolderBox, StateChips, useFilled } from "./Parts";
-import type { FoldNode, FolderNode, Node } from "./rows";
+import { CLOSED_PAGE, type FoldNode, type FolderNode, type Node } from "./rows";
 import { FolderActs } from "./Menus";
 import { ActorRowView, AppRowView, TaskRowView } from "./RowViews";
 
@@ -173,7 +173,8 @@ function CloseAsk({ host, f }: { host: ListHost; f: TreeFolder }) {
   );
 }
 
-/** A box's fold: its line ("▸ N closed"), and under it what it shows -- open, all in it; folded, those open in a pane. */
+/** A box's fold: its line ("▸ N closed"), and under it what it shows -- open, all in it (a closed line, its newest, and
+ * at their foot a Show more listing the next of them); folded, those open in a pane. */
 function Fold({ host, n }: { host: ListHost; n: FoldNode }) {
   return (
     <>
@@ -188,6 +189,17 @@ function Fold({ host, n }: { host: ListHost; n: FoldNode }) {
         <FoldMark open={n.shown} /> {n.says}
       </button>
       <Kids host={host} kids={n.kids} />
+      {n.more ? (
+        <button
+          className="agent-group fold-more"
+          type="button"
+          data-key={`${n.key}/more`}
+          title={`${n.more} older ${n.name.toLowerCase()} actors not listed`}
+          onClick={() => host.foldMore(n.foldKey)}
+        >
+          {`Show ${Math.min(CLOSED_PAGE, n.more)} more of ${n.more}`}
+        </button>
+      ) : null}
     </>
   );
 }

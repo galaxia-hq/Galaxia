@@ -143,9 +143,9 @@ button.agent-group:hover { color: var(--ink-2); }
 .rail .r-counts .count.asking i { background: var(--warning); }
 .rail .r-counts .count.error i { background: var(--critical); }
 /* its Saved or Closed, folded as the list folds them: the line that opens them, small */
-.rail .r-fold { align-self: flex-start; border: 0; background: none; padding: 2px 4px; border-radius: 5px; color: var(--muted); font: inherit; font-size: var(--fs-label);
+.rail :is(.r-fold, .r-more) { align-self: flex-start; border: 0; background: none; padding: 2px 4px; border-radius: 5px; color: var(--muted); font: inherit; font-size: var(--fs-label);
   white-space: nowrap; cursor: pointer; font-variant-numeric: tabular-nums; }
-.rail .r-fold:hover, .rail .r-fold:focus-visible { color: var(--ink); background: var(--wash); outline: none; }
+.rail :is(.r-fold, .r-more):hover, .rail :is(.r-fold, .r-more):focus-visible { color: var(--ink); background: var(--wash); outline: none; }
 /* an actor: its avatar, its status at its corner, and under it its name, in two short lines at most */
 /* a tile (features/list/RailTiles.tsx): its box, and in it its main button, the whole box; its own buttons beside that one */
 .rail .r-actor { position: relative; min-width: 0; box-sizing: border-box; border-radius: 9px; flex: none; color: inherit; }
@@ -228,7 +228,7 @@ button.agent-group:hover { color: var(--ink-2); }
    depth the same, so every avatar sits on the rail's centre line and nothing runs into its right edge; a folder's
    bracket drawn in the left one. A folder in a folder: set in 3px on both sides, its bracket 3px in from its
    folder's, the centre line kept */
-.rail .r-gatherer > :is(.r-kids, .r-actor, .r-fopen, .r-ffold, .r-fold, .r-none) { margin-left: 4px; margin-right: 4px; }
+.rail .r-gatherer > :is(.r-kids, .r-actor, .r-fopen, .r-ffold, .r-fold, .r-more, .r-none) { margin-left: 4px; margin-right: 4px; }
 .rail .r-fopen > .r-kids > :is(.r-fopen, .r-ffold) { margin-left: 3px; margin-right: 3px; }
 /* drilled in (railHere): Up and Root, then where it is -- the path to it small, its name -- and what is in it, not set in */
 .rail .r-nav { display: flex; gap: 2px; padding: 0 0 4px; }
@@ -378,7 +378,7 @@ button.agent-group:hover { color: var(--ink-2); }
   :root.list-folded .rail .r-checks { flex-wrap: nowrap; }
   :root.list-folded .rail :is(.r-fopen, .r-ffold) { flex-direction: row; width: auto; margin: 0 2px; padding: 0 4px 0 0; }
   :root.list-folded .rail .r-kids { display: contents; }   /* a row across the top: no tree, no brackets, no gutter */
-  :root.list-folded .rail .r-gatherer > :is(.r-actor, .r-fold, .r-none) { margin-left: 0; margin-right: 0; }
+  :root.list-folded .rail .r-gatherer > :is(.r-actor, .r-fold, .r-more, .r-none) { margin-left: 0; margin-right: 0; }
   :root.list-folded .rail :is(.r-fopen, .r-fname)::before { display: none; }
   :root.list-folded .rail :is(.r-fname, .r-fhead) { padding-left: 3px; }
   :root.list-folded .rail-grip { display: none; }

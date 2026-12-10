@@ -157,6 +157,8 @@ button:disabled { opacity: .5; cursor: default; }
 .f-kids .agent { margin-left: 4px; width: calc(100% - 12px); }
 .f-kids .folder-line { margin-left: 4px; }
 .f-kids > .agent-group { padding-left: 14px; }
+/* a closed line's Show more, at the foot of the actors it lists: quieter than the line itself */
+button.agent-group.fold-more { text-transform: none; letter-spacing: 0; font-weight: 500; padding-top: 4px; padding-bottom: 6px; }
 .f-kids.peek { border-left-style: dashed; }
 .f-empty { color: var(--muted); font-size: var(--fs-meta); font-style: italic; padding: 3px 0 5px 14px; }
 .folder-line.drop-on { background: color-mix(in srgb, var(--s1) 14%, transparent);

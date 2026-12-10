@@ -61,7 +61,15 @@ export function toggleFold(group: string, name: string): void {
   const open = foldOpen[group as Fold];
   if (open.has(name)) open.delete(name);
   else open.add(name);
+  if (group === "Closed") closedPages.delete(name); // (opened again: its newest only, as at first)
   prefs.keep(FOLD_KEYS[group as Fold], [...open]);
+  renderAgents();
+}
+// Each closed line's Show more pressed, so many times since it was opened (rows.ts's closedListed), by its box's key: in
+// this page only -- a reload lists each line's newest again.
+const closedPages = new Map<string, number>();
+export function foldMore(name: string): void {
+  closedPages.set(name, (closedPages.get(name) ?? 0) + 1);
   renderAgents();
 }
 // The actor shown when none is chosen: the newest not closed, else the newest.
@@ -159,6 +167,7 @@ export function listView(): ListView {
   const adding = state.adding as { folder?: number | null } | null;
   return {
     foldOpen,
+    closedPages,
     foldersOpen,
     picks,
     renaming: (state.renaming as ListView["renaming"]) || null,

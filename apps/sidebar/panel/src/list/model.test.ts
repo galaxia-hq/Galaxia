@@ -439,3 +439,45 @@ describe("the list", () => {
     expect((inside[1] as FolderNode).kids!.map((n) => n.key)).toEqual(["folder:new:3", "folder:6", "folder:5"]);
   });
 });
+
+describe("a closed line of many", () => {
+  // the latest active first: c0 the newest
+  const many = Array.from({ length: 45 }, (_, i) => actor("g", `c${i}`, { status: "closed", last: 1000 - i }));
+  const ctx = ctxOf({ gatherers: [gatherer("g", many)] });
+  const open = { foldOpen: { Closed: new Set(["top"]), Saved: new Set<string>() } };
+  const keys = (f: FoldNode) => f.kids.map((k) => k.key);
+  const first = (n: number) => many.slice(0, n).map((a) => `g/${a.channel}`);
+  const fold = (view: ListView) => buildList(ctx, view).top[0] as FoldNode;
+
+  it("lists its newest 20 open, and 20 more for each press of its Show more", () => {
+    const f = fold(viewOf(open));
+    expect(f.says).toBe("45 closed"); // (its count: all of them)
+    expect(keys(f)).toEqual(first(20));
+    expect(f.more).toBe(25);
+    const once = fold(viewOf({ ...open, closedPages: new Map([["top", 1]]) }));
+    expect(keys(once)).toEqual(first(40));
+    expect(once.more).toBe(5);
+    const all = fold(viewOf({ ...open, closedPages: new Map([["top", 2]]) }));
+    expect(keys(all)).toEqual(first(45));
+    expect(all.more).toBe(0);
+  });
+
+  it("keeps one further down open in a pane listed; folded, it lists only those, with no Show more", () => {
+    const f = fold(viewOf({ ...open, open: [["g", "c44"]] }));
+    expect(keys(f)).toEqual([...first(20), "g/c44"]);
+    expect(f.more).toBe(24);
+    const folded = fold(viewOf({ open: [["g", "c44"]] }));
+    expect(keys(folded)).toEqual(["g/c44"]);
+    expect(folded.more).toBe(0);
+  });
+
+  it("lists every saved actor: only a closed line is cut short", () => {
+    const kept = Array.from({ length: 25 }, (_, i) => actor("g", `s${i}`, { status: "closed", last: 500 - i }));
+    const saved = { g: Object.fromEntries(kept.map((a) => [a.channel, "2026-01-01"])) };
+    const view = viewOf({ foldOpen: { Closed: new Set(), Saved: new Set(["top"]) } });
+    const [f] = buildList(ctxOf({ gatherers: [gatherer("g", kept)], saved }), view).top as FoldNode[];
+    expect(f.says).toBe("25 saved");
+    expect(f.kids).toHaveLength(25);
+    expect(f.more).toBe(0);
+  });
+});

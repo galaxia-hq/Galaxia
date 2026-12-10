@@ -157,6 +157,8 @@ export interface ListHost extends PageParts {
   openFolder(id: number): void;
   toggleFolder(id: number): void;
   toggleFold(name: string, key: string): void;
+  /** a closed line's Show more: its next CLOSED_PAGE actors listed (`key`: its box's) */
+  foldMore(key: string): void;
   pick(gname: string, c: string, ev: AnyEvent): void;
   pickBeside(gname: string, c: string, ev: AnyEvent): void;
   togglePick(g: Gatherer, a: Actor): void;

@@ -10,6 +10,20 @@ import type { Tally } from "./tree";
 export const CREW_GROUP = "Coordinator agent";
 /** The folds of a box, each open or not by the box's key (foldKey): kept in this browser. */
 export type FoldName = "Closed" | "Saved";
+/** How many of its closed actors a box's closed line lists, open: its newest so many, and so many more for each press
+ * of its Show more. A line of hundreds drawn whole made every draw of the list -- each press on it, each change of the
+ * home -- take a quarter of a second, on the thread the page and every panel share. */
+export const CLOSED_PAGE = 20;
+/** A closed line's actors as it lists them open (`list`, the latest active first): its first CLOSED_PAGE, and as many
+ * more for each of Show more's presses (`pages`), then any further down open in a pane (`inPane`), so one in view stays
+ * listed -> [those listed, how many it leaves out]. */
+export function closedListed<T>(list: readonly T[], pages: number, inPane: (m: T) => boolean): [T[], number] {
+  const n = CLOSED_PAGE * (1 + Math.max(0, pages));
+  if (list.length <= n) return [[...list], 0];
+  const rest = list.slice(n),
+    kept = rest.filter(inPane);
+  return [[...list.slice(0, n), ...kept], rest.length - kept.length];
+}
 /** A box's key, for its folds: the list's top's "top", a folder's "f<id>". */
 export const boxKey = (id: number | null): string => (id === null ? "top" : `f${id}`);
 /** A folder's key, for whether it is open: its id. */
@@ -24,6 +38,8 @@ export interface TabAt {
 export interface ListView {
   /** each fold opened, by its box's key */
   foldOpen: Readonly<Record<FoldName, ReadonlySet<string>>>;
+  /** each closed line's Show more pressed, so many times since it was opened, by its box's key (closedListed) */
+  closedPages: ReadonlyMap<string, number>;
   /** the folders opened, by folderKey */
   foldersOpen: ReadonlySet<string>;
   /** the actors selected (Shift+click), of one gatherer */
@@ -190,8 +206,10 @@ export interface FoldNode {
   /** "▸ 2 closed": its words, after its mark */
   says: string;
   title: string;
-  /** what it shows: open, all in it; folded, those open in a pane */
+  /** what it shows: open, all in it -- a closed line, its newest (closedListed); folded, those open in a pane */
   kids: Node[];
+  /** open, how many of its actors it leaves out: its Show more lists the next CLOSED_PAGE of them */
+  more: number;
 }
 /** A new folder's name typed. */
 export interface FolderNewNode {

@@ -111,6 +111,13 @@ export interface RFold {
   says: string;
   title: string;
 }
+/** Under an open closed line's tiles, its Show more: the next CLOSED_PAGE of its actors (`more`: how many it leaves out). */
+export interface RMore {
+  kind: "more";
+  key: string;
+  foldKey: string;
+  more: number;
+}
 export interface RNone {
   kind: "none";
   key: string;
@@ -132,7 +139,7 @@ export interface RHere {
   counts: Tally | null;
   kids: RNode[];
 }
-export type RNode = RTile | RFolder | RFold | RNone | RHere;
+export type RNode = RTile | RFolder | RFold | RMore | RNone | RHere;
 
 export interface RailModel {
   nodes: RNode[];

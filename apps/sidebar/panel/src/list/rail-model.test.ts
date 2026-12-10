@@ -122,6 +122,21 @@ describe("the rail", () => {
     expect(m.nodes.map(outline)).toEqual(["[1 closed]", "a:g/crew", "a:g/idle", "o:g/i1"]);
   });
 
+  it("lists a closed line's newest 20 open, its Show more under them", () => {
+    const many = Array.from({ length: 23 }, (_, i) => actor("g", `c${i}`, { status: "closed", last: 1000 - i }));
+    const m = buildRail(
+      ctxOf({ gatherers: [gatherer("g", many)] }),
+      viewOf({ foldOpen: { Closed: new Set(["top"]), Saved: new Set() } }),
+      railOf({ show: { folders: false, saved: false, closed: true } }),
+    );
+    expect(m.nodes.map(outline)).toEqual([
+      "[23 closed]",
+      ...many.slice(0, 20).map((a) => `a:g/${a.channel}`),
+      "more:/Closed",
+    ]);
+    expect(m.nodes[21]).toMatchObject({ kind: "more", foldKey: "top", more: 3 });
+  });
+
   it("drilled into a folder: the path over it, Up to the folder it is in, then what is in it", () => {
     const m = buildRail(ctxOf(home, { apps }), viewOf(), railOf({ at: { f: 3 } }));
     expect(m.nodes.map(outline)).toEqual([["here:3", ["a:g/busy"]]]);

@@ -233,4 +233,20 @@ describe("the list in React", () => {
     expect(aside.querySelector(".fold-line")?.textContent).toBe("▾ 1 closed");
     expect(aside.querySelector('[data-key="g/s"]')).not.toBeNull();
   });
+
+  it("lists a closed line's newest, its Show more at their foot", () => {
+    const many = Array.from({ length: 22 }, (_, i) => actor("g", `c${i}`, { status: "closed", last: 1000 - i }));
+    const host = hostOf();
+    const aside = draw(
+      { gatherers: [gatherer("g", [a1, ...many])] },
+      host,
+      viewOf({ foldOpen: { Closed: new Set(["top"]), Saved: new Set() } }),
+    );
+    expect(aside.querySelector(".fold-line")?.textContent).toBe("▾ 22 closed");
+    expect(aside.querySelectorAll('.agent[data-key^="g/c"]')).toHaveLength(20);
+    const more = aside.querySelector<HTMLElement>(".fold-more")!;
+    expect(more.textContent).toBe("Show 2 more of 2");
+    fireEvent.click(more);
+    expect(calls(host).foldMore).toHaveBeenCalledWith("top");
+  });
 });

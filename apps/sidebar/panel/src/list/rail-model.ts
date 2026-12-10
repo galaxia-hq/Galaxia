@@ -10,7 +10,7 @@ import { askedOf } from "@galaxia/ui/envelope";
 import type { TreeFolder } from "@galaxia/ui/home/list";
 import { startsIn } from "./folder-groups";
 import { crewAt } from "./groups";
-import { boxKey, folderKey, type ListView } from "./rows";
+import { boxKey, closedListed, folderKey, type ListView } from "./rows";
 import { appStatusOf, closeHow, crewShut, groupOf, isCoordinator, savedAs, statusOf } from "./status";
 import {
   appTaskOf,
@@ -163,9 +163,14 @@ class RailBuilder {
           says: name === "Closed" ? closedSays(ctx, id, items.length) : `${items.length} ${what}`,
           title: `${unfolded ? "Hide" : "Show"} the ${what} ${kids.length ? "folders and actors" : "actors"}`,
         });
-        if (unfolded)
-          lines.push(...kids.flatMap((f) => this.closed(f)), ...items.flatMap(({ g, a }) => this.rowsOf(g, a)));
-        else lines.push(...peek());
+        if (unfolded) {
+          const [listed, more] =
+            name === "Closed"
+              ? closedListed(items, view.closedPages.get(k) ?? 0, ({ g, a }) => this.inPane(g, a))
+              : [items, 0];
+          lines.push(...kids.flatMap((f) => this.closed(f)), ...listed.flatMap(({ g, a }) => this.rowsOf(g, a)));
+          if (more) lines.push({ kind: "more", key: `more:${id === null ? "" : id}/${name}`, foldKey: k, more });
+        } else lines.push(...peek());
         continue;
       }
       for (const { g, a } of items) (isCoordinator(a) ? crews : open).push(...this.rowsOf(g, a));

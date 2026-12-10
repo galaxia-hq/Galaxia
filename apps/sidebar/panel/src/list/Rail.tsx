@@ -36,6 +36,7 @@ export interface RailHost
       | "closeApp"
       | "toggleFolder"
       | "toggleFold"
+      | "foldMore"
       | "dragActor"
       | "dragItems"
       | "dragEnd"
@@ -92,6 +93,17 @@ function NodeView({ n, host }: { n: RNode; host: RailHost }) {
       return <FolderView n={n} host={host} />;
     case "fold":
       return <FoldView n={n} host={host} />;
+    case "more":
+      return (
+        <button
+          className="r-more"
+          type="button"
+          title={`Show more: ${n.more} older closed actors not listed`}
+          onClick={() => host.foldMore(n.foldKey)}
+        >
+          {`+${n.more}`}
+        </button>
+      );
     case "none":
       return <div className="r-none">{n.text}</div>;
     case "here":

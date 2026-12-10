@@ -48,6 +48,7 @@ import {
 import type { Actor, AppItem, Gatherer, ListCtx, Task } from "./types";
 import {
   boxKey,
+  closedListed,
   CREW_GROUP,
   folderKey,
   type ActorRow,
@@ -171,6 +172,10 @@ class Builder {
     const k = boxKey(id),
       shown = this.view.foldOpen[name].has(k);
     const kids = name === "Closed" ? closedKids(ctx, id) : [];
+    const [listed, more] =
+      shown && name === "Closed"
+        ? closedListed(list, this.view.closedPages.get(k) ?? 0, ({ g, a }) => this.inPane(g, a.channel))
+        : [list, 0];
     return {
       kind: "fold",
       key: `${id === null ? "" : id}/${name}`,
@@ -183,10 +188,11 @@ class Builder {
           ? `${shown ? "Hide" : "Show"} the saved actors that are closed`
           : `${shown ? "Hide" : "Show"} the closed ${kids.length ? "folders and actors" : "actors"}`,
       kids: shown
-        ? [...kids.flatMap((f) => this.folderRows(f)), ...list.flatMap(({ g, a }) => this.rowsOf(g, a, name))]
+        ? [...kids.flatMap((f) => this.folderRows(f)), ...listed.flatMap(({ g, a }) => this.rowsOf(g, a, name))]
         : [...kids.flatMap((f) => this.openIn(f.id)), ...list.filter(({ g, a }) => this.inPane(g, a.channel))].map(
             ({ g, a }) => this.actorRow(g, a, groupOf(ctx, g, a)),
           ),
+      more,
     };
   }
   /** A folder's line, and under it, open, its box -- a closed one's, all it holds -- or, folded, its actors open in a
