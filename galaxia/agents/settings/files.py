@@ -13,6 +13,7 @@ holds it so). Standard library only.
     parse(text), problem(text)   TOML text parsed; why it does not parse ("" for none); NotToml, what it raises
     raw(path), parse_raw    `load` in two: the file's bytes, then their parse (to parse only when they changed)
     exists, isfile, mtime   asked of the path
+    copy(path, to)          (step 43, I4) the file copied, its bytes and times (a file kept beside: shared_settings.py's)
     write(path, text)       the file written in place; write_whole: through a temporary file beside it, so a reader finds
                             the old file or the new, never part of it; write_beside: the same, its temporary file named
                             by the writer (runtime/config.py's ".platform"); append: text added at its end
@@ -98,6 +99,11 @@ def raw(path: str) -> bytes:
 def parse_raw(source: bytes) -> Dict[str, Any]:
     """Bytes `raw` read, parsed as `load` parses them (UnicodeDecodeError, TOMLDecodeError: ValueErrors)."""
     return tomllib.loads(source.decode())
+
+
+def copy(path: str, to: str) -> None:
+    import shutil
+    shutil.copy2(path, to)
 
 
 def write(path: str, source: str) -> None:

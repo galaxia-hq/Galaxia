@@ -464,6 +464,7 @@ class Daemon:
         self._sources()
         self._listen()                              # served once it is built: a client waits for its socket
         self._join_router()                         # (step 43) a split home's: what is asked of another instance's agents
+        self._watch_settings()                      # (step 43, I4) and its settings kept in step with the server's
         say(f"serving {self.where['socket']} for {self.home} (agent_api {self._interface().version}; live updates: "
             f"{self.live_updates}; the log followed by {self.local.listening()})")
         threading.Thread(target=self._watch_socket, name="agent-daemon-socket", daemon=True).start()
@@ -506,6 +507,26 @@ class Daemon:
             if not ours:
                 say("its socket or its lock is gone (its home removed, or another took its place): stopping")
                 self.stopping.set()
+
+    def _watch_settings(self) -> None:
+        """(step 43, I4) A split home's settings kept in step with its server's every WATCH s (runtime's shared_settings.py's
+        `sync`): this instance's changes given to the server, the others' written into its files. A whole home: none."""
+        from galaxia.agents.execution.runtime import shared_settings as shared
+        if not shared.sharing(self.home):
+            return
+
+        def keep() -> None:
+            last = ""
+            while not self.stopping.wait(shared.WATCH):
+                try:
+                    for line in shared.sync(self.home):
+                        say(f"settings: {line}")
+                    last = ""
+                except Exception as exc:  # noqa: BLE001 - the database service away: tried again next time
+                    if str(exc) != last:
+                        say(f"settings not synced with the server's now: {exc}")
+                        last = str(exc)
+        threading.Thread(target=keep, name="settings-shared", daemon=True).start()
 
     def _join_router(self) -> None:
         """(step 43, I2) A split home's instance joins its server's router (galaxia/core/router/link.py: kept joined, again
@@ -878,6 +899,9 @@ def build(live_updates: bool, contributions: Optional["ContributionsProvider"] =
     say(f"this Galaxia instance: {me} ({homes.HOME})"
         + (f"; {instances.taken} agent(s) from before kept as the first instance's" if instances.taken else "")
         + f" ({(time.monotonic() - began) * 1000:.0f} ms)")
+    from galaxia.agents.execution.runtime import shared_settings
+    for line in shared_settings.switch(homes.HOME):   # (step 43, I4) a split home's settings: the server's, shared
+        say(f"settings: {line}")
     started = sessions.Sessions(on_change=hub.ring,                   # a session's state: its group's streams
                                 contributions=contributions,
                                 on_discarded=application.agent_discarded,   # the application's own rows of it

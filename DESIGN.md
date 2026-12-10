@@ -15856,3 +15856,61 @@ shared server, adding an instance, a two-instance test harness.
   instance with none; the home's read listing another's agent with its instance, not running where that is down, and
   its own unchanged. tests/test_router.py: `settled`. The Sidebar's AgentList and Chat's Details tests: the tag, its
   title, "not running".
+- **Rehearsed** on a copy of the user's split layout (their server folder's databases, a scratch instance): started on
+  the commit before I2, two scratch Haiku agents -- one mid-command, one idle -- then `galaxia update` to I3 as the user's
+  next update would run it: the old code's plan, the ordinary restarts (no full one), 15 s; the router started on the
+  server's supervisor and the instance joined it; both agents the same Claude Code processes, answering after it. The
+  mid-command agent's galaxia_exec call made in the platform's restart was cut ("the other side ended": a platform
+  restart's, as before); it called again and its command ran.
+
+##### As built (I4): the settings every instance shares, and context built once
+
+- **What is shared** (galaxia/agents/execution/runtime/shared_settings.py, SHARED): config.toml's [context] policy,
+  [context.model] model, max_context_tokens and format, [groups] context_sources, [start] group, harness and
+  detach_key, [agents] chat and subagents -- how a group is run, what a new one gets, where an agent starts -- and each
+  group's file, groups/<g>.toml, whole. They are kept in the server's agents.db (`shared_settings`: a row a name --
+  "config", its keys' values as JSON; "group/<key>", the file's text -- with a version, when and by which instance).
+- **What stays each instance's own**, in its own file and never in the database (the coordinator's rule: what names a
+  path or a port on its machine, or runs code there): [harnesses.*] whole -- commands, hook ports, log and trace
+  folders, and `env`, which can hold an API key: no secret goes into a database every instance (and later every
+  machine) reads; [agents] trust_folders (folders); [platform] (which platform runs, its server); [context] workers (this
+  machine's processes); [context.model] api_base/url (a host and port), key_env (a variable of this machine's
+  environment), class, file, module (code), log_prompts (a log here) and options; [context.policies.*] (the user's own
+  policies: code); plugins/ (code every instance would run from a shared database: who may write it is a decision of
+  its own, before remote machines read the database -- later); and any key SHARED does not name.
+- **Each instance's files stay what every reader reads**, as before: the agent service keeps them in step with the
+  server's rows every second (`sync`, process.py's `_watch_settings`) -- a file of its that changed since its last sync
+  (its own writers', a hand edit, `galaxia config`) given to the server, the server's newer rows written into its files
+  (config.toml: the SHARED keys alone, set in place, each comment kept, the rest untouched; a group's file whole). Where
+  two instances changed config.toml since they last synced, each key is as its last changer has it. A file mid-edit
+  that is not TOML is not given. So no reader changed, and code of before (a rollback, or `galaxia server join`) finds
+  the files current. What an instance last synced -- each row's version, body and its file's mtime and size -- is in its
+  home's settings_shared.json.
+- **The switch** (the agent service's start, `switch`): the first instance gives the server its files' shared parts and
+  groups (a conditional insert: the first to switch wins); another instance's file that differs is kept beside it as
+  <file>.before-shared, said in its agents.log with the keys that differed, and the server's written in its place -- no
+  setting is lost. A config.toml made later from the template (a new instance) takes the server's the same way.
+- **A whole home** (its own server's only instance) keeps its files alone, as before: nothing synced, no row written,
+  no state file; conformance unchanged without --record.
+- **Context built once:** each instance's context service builds for its own agents' calls (each run's relay is its
+  instance's). A build's claim (the proactive manager's `claim_build`: BEGIN IMMEDIATE) and a boundary check's
+  (`claim_boundary`: its row's key) go through the server's database service, so processes of two instances racing for
+  one are answered once -- tested with four processes of each instance at once. Recaps and session names are the
+  harness's own, through the hook of the one instance that holds the agent: never two instances'.
+- **Checked live** (the two-instance bed, stub harness): A's switch gave its config and default group, B's had nothing
+  to keep beside; the model set from A's page in B's config.toml 1.7 s later; B's [start] group edited by hand in A's
+  file 1.9 s later; a group file made on B in A's groups 2.2 s later, the same text; the server's config row holding no
+  harness section, port or folder.
+- **Rehearsed** on a copy of the user's split home with their config.toml and their 8 group files (a scratch instance,
+  its server folder the copy of their databases), started on main (I3), two scratch Haiku agents -- one mid-command, one
+  idle -- then `galaxia update` to I4: the ordinary restarts (agents, context, platform, hooks), no full one; the switch
+  gave the server config.toml's shared keys and every group file, kept nothing beside, and left config.toml and each
+  group file byte for byte as they were; the config row held [context], [context.model], [groups] and [start] alone --
+  no harness section, env, command, port, api_base, key_env or trust_folders; each group row equal to its file; both
+  agents the same Claude Code processes, answering after it (the mid-command one's call made in the platform's restart
+  answered plainly, "Galaxia restarted while this call was under way", as before).
+- tests/test_settings_shared.py: the first instance's shared keys and groups given and nothing of its machine (no
+  secret, port, folder or worker count); another's differing file kept beside and the server's written, its own keys
+  kept; a change reaching the other with its comments kept; each changing another key, both kept; a group made on one
+  the other's; a file mid-edit not given; a template made after the switch taking the server's; a whole home's files
+  alone. tests/context/test_claims_across_instances.py: a build and a check raced from two instances, taken once.

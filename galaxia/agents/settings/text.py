@@ -5,6 +5,7 @@ of config.toml have always edited it -- each moved here as it was. Standard libr
                                      kept, a missing table added after its parent's keys
     set_key(text, section, key, value)   AgentAPI's (`set_defaults`): one key set, its comment kept, a missing section
                                      added at the end
+    drop_key(text, section, key)     (step 43, I4) one key's line removed from [section], the rest kept (shared.py's)
     toml_value(v)                    a value as TOML writes it (ag's: a group's file); toml_scalar(v): AgentAPI's
 """
 
@@ -126,3 +127,19 @@ def set_key(text: str, section: str, key: str, value: Any) -> str:
             return "\n".join(lines) + "\n"
     lines.insert(start + 1, f"{key} = {toml_scalar(value)}")
     return "\n".join(lines) + "\n"
+
+
+def drop_key(text: str, section: str, key: str) -> str:
+    """`text` without `key`'s line in [section] (a value on one line, as `set_key` writes it): the rest as it was; `text`
+    itself where it has none."""
+    lines = text.splitlines()
+    start = next((i for i, line in enumerate(lines) if header(line) == section), None)
+    if start is None:
+        return text
+    end = next((i for i in range(start + 1, len(lines)) if header(lines[i]) is not None), len(lines))
+    for i in range(start + 1, end):
+        head, eq, _rest = lines[i].partition("=")
+        if eq and head.strip() == key and not head.lstrip().startswith("#"):
+            del lines[i]
+            return "\n".join(lines) + "\n"
+    return text

@@ -84,7 +84,8 @@ OWNERS = ("galaxia.agents.execution.runtime.agents", "galaxia.agents.organizatio
           "galaxia.agents.organization.kept_scopes", "galaxia.agents.knowledge.state.follow",
           "galaxia.agents.execution.runtime.facts", "galaxia.agents.execution.runtime.claims",
           "galaxia.agents.execution.runtime.run_tokens", "galaxia.agents.knowledge.agents.home_index",
-          "galaxia.agents.execution.runtime.old_rule", "galaxia.agents.execution.runtime.instances")
+          "galaxia.agents.execution.runtime.old_rule", "galaxia.agents.execution.runtime.instances",
+          "galaxia.agents.execution.runtime.shared_settings")
 TABLES: Dict[str, Table] = {}
 # (database file) -> (its schema's version then, the tables made and given their columns at it), in this process: a
 # change to its schema since (another process's, or a table dropped and made again) has them looked at again. The file
