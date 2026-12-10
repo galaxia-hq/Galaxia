@@ -16180,3 +16180,30 @@ add <folder> --on <machine>`); R5 the remote-instance test and the VM.
   writers): a one-row write transaction p50 0.01-0.04 ms -> 0.02-0.04 ms (agents.db, galaxia.db), a 20-row
   context.db write 0.04-0.06 -> 0.07-0.13 ms, ten log count updates 0.07-0.12 -> 0.08-0.14 ms: thousands of writes a
   second either way, against the home's few.
+
+##### As built (R3): the copy service on an instance on another machine
+
+- **Where** (galaxia/core/db/copy.py). An instance whose data folder is a copy's -- its role.json {"role": "copy",
+  "server": the server's folder there, "copy": its id in the server's copies.json}: core/home.py's `copied` --
+  runs the copy service as its "log" (supervised.py: [log, machines, agents, context, web]; nothing of a server's
+  outside it, no db-watch; `split_here` now says an instance whose server is on its machine, where `is_instance`
+  said it before). It reaches the server's database and log services at run/upstream/ of its data folder (R1's link).
+- **The copies.** Each of the four databases: its first made from the server's snapshot (R2), in a file beside and put
+  in place; then kept by `changes`, a pull as the server's `follow` tells a commit and every 5 s whatever it said, one
+  pull at a time a database, written by the service's own connection alone. A copy the server says is fresh (behind
+  its pruning, a channel out of its groups, its scope changed) made again from a snapshot, every session here closed
+  first so nothing reads a file gone from under it. A view's INSTEAD OF trigger is kept in a copy (it fires on a write
+  to the view alone); a table's is not.
+- **Its database socket** answers db.json as the server's does: a session opened to read is the copy's (server.py's
+  own Service over this folder: its follow, its overlay); one opened to write is the server's, each statement passed
+  on, and a statement that leaves it outside a transaction having written answered once a pull begun after it has
+  ended -- what any process here reads next has it. `committed` is the server's; a backup is the server's.
+- **Its log socket**: the writes passed on to the server's log service and answered the same way; body and query the
+  server's; `follow` the server's feed, each change passed on once the copy has it.
+- **The server not reached** (the link down, its services restarting): reads go on, on the copy as it was; a write is
+  refused at once ("the server's database service is not reached from this machine ... reads go on, on this
+  machine's copy"); the pulls and the follow tried again every 2 s.
+- **Tests** (test_db_copy_service.py, the server's sockets linked into run/upstream/ in place of R1's link): the first
+  copy read here and a write read back at once, in a transaction too; the server's own writes followed; the log's
+  writes and withdrawals read back at once; four writers here each reading its own; the server stopped and started
+  again; a copy made again past the server's pruning; a copy instance's services and restarts its own.

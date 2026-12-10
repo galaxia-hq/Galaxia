@@ -29,6 +29,8 @@ ALLOWED = {
     "galaxia/core/db/server.py": "the database service: the one process that opens the home's databases",
     "galaxia/core/log/service.py": "the log's writer, in the database service's own process",
     "galaxia/core/db/changes.py": "the service's copies (step 45): a snapshot made on the service's own connection",
+    "galaxia/core/db/copy.py": "an instance's copies of a server's databases (step 45, R3): their one writer, and the "
+                               "database service of that folder",
     "galaxia/agents/execution/harnesses/agy/record.py": "Antigravity's own database, not Galaxia's",
 }
 

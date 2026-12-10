@@ -158,12 +158,21 @@ def homeless(home: str) -> bool:
     return not os.path.isdir(home)
 
 
+def homes_copied(home: str) -> bool:
+    """(step 45, R3) Whether the home's data is a copy of a server on another machine (core/home.py's `copied`)."""
+    from galaxia.core import home as homes
+    try:
+        return homes.copied(home)
+    except RuntimeError:
+        return False
+
+
 def server_of(home: str) -> str:
     """(A HOME SPLIT, module doc) The folder of the home's server, where the home is an instance -- where its log
     service and db-watch restart -- else "". UpdateError: its data.json can't be read."""
     from galaxia.core import home as homes
     try:
-        return homes.data(home) if homes.is_instance(home) else ""
+        return homes.data(home) if homes.split_here(home) else ""
     except RuntimeError as exc:
         raise UpdateError(str(exc)) from None
 
@@ -341,6 +350,8 @@ def plan(home: str, repo: Optional[str] = None, to: Optional[str] = None, fetch:
             server = server_of(home)
             if not server:                               # (step 43: a whole home runs no router)
                 listed.pop("router", None)
+            if homes_copied(home):                       # (step 45, R3: no db-watch beside a copy service)
+                listed.pop("db-watch", None)
             if not server or not store.instances(server):     # (step 45: its machines service runs only for those)
                 listed.pop("server-machines", None)
             out["restarts"] = [listed[n] for n in in_order(listed)]  # (as `galaxia restart` takes them: ORDER)

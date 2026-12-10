@@ -1,0 +1,314 @@
+"""The copy service (DESIGN.md, step 45, R3; galaxia/core/db/copy.py): an instance whose data is a copy of a server's
+databases reads them here and writes them there -- its first copy made from the server's snapshot; a write's answer
+given once the copy has it, so what is read next has it, from any process here; the server's own writes followed;
+the log's writes passed on the same way; the server gone, reads go on and writes are refused plainly, and both are
+back once it is; a copy the server says is fresh made again. The server's sockets reached here by links in the
+instance's run/upstream/ (R1's link stands in by them: test_remote_link.py has the link itself)."""
+
+import json
+import os
+import shutil
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from unittest import mock
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
+from galaxia.core import home as homes  # noqa: E402
+from galaxia.core.clients import log as log_client  # noqa: E402
+from galaxia.core.db import changes as C  # noqa: E402
+from galaxia.core.db import client as db  # noqa: E402
+from galaxia.core.db import copy  # noqa: E402
+
+from test_db_service import own_service, start_service  # noqa: E402
+
+
+def _wait(cond, seconds=10.0):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        try:
+            if cond():
+                return True
+        except sqlite3.Error:
+            pass
+        time.sleep(0.05)
+    return cond()
+
+
+class CopyService(unittest.TestCase):
+    SCOPE = "whole"
+
+    def setUp(self):
+        own_service(self)
+        for k in (log_client.ENV,):
+            p = mock.patch.dict(os.environ)
+            p.start()
+            self.addCleanup(p.stop)
+            os.environ.pop(k, None)
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="gx-cp-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.server = os.path.join(self.tmp, "srv")
+        os.makedirs(os.path.join(self.server, "agents"))
+        homes.mark_server(self.server)
+        self.make_databases()
+        with open(os.path.join(self.server, C.COPIES_FILE), "w") as f:
+            json.dump({"copies": {"vm1": {"name": "vm", "machine": "vm", "scope": self.SCOPE}}}, f)
+        self.proc = start_service(self.server)
+        self.addCleanup(self.stop_server)
+        self.assertTrue(_wait(lambda: self.recorded(os.path.join(self.server, "galaxia.db"))))
+        self.home = os.path.join(self.tmp, "vm")                      # the instance, on "another machine"
+        os.makedirs(self.home)
+        with open(os.path.join(self.home, homes.DATA_FILE), "w") as f:
+            json.dump({"folder": "data"}, f)
+        self.data = os.path.join(self.home, "data")
+        copy.mark(self.data, self.server, "vm1")
+        self.link_upstream()
+        self.stopping = threading.Event()
+        self.running = copy.serve(self.home, self.stopping, wait_ready=30.0)
+        self.addCleanup(self.running.stop)
+
+    def make_databases(self):
+        g = sqlite3.connect(os.path.join(self.server, "galaxia.db"))
+        g.execute("PRAGMA journal_mode=WAL")
+        g.execute("CREATE TABLE folders (id INTEGER PRIMARY KEY, group_name TEXT, name TEXT)")
+        g.execute("INSERT INTO folders(group_name, name) VALUES ('g', 'first')")
+        g.commit()
+        g.close()
+        for rel, sql in (("agents/agents.db", "CREATE TABLE sessions (session_id TEXT PRIMARY KEY, group_name TEXT)"),
+                         ("agents/context.db", "CREATE TABLE _builds (build_id INTEGER PRIMARY KEY, channel_key TEXT)")):
+            c = sqlite3.connect(os.path.join(self.server, rel))
+            c.execute("PRAGMA journal_mode=WAL")
+            c.execute(sql)
+            c.commit()
+            c.close()
+        from galaxia.core.log import schema
+        c = sqlite3.connect(os.path.join(self.server, "log.db"), isolation_level=None)
+        c.execute("PRAGMA journal_mode=WAL")
+        schema.create(c)
+        c.close()
+
+    def link_upstream(self):
+        for there, here in ((homes.db_socket(self.server), homes.upstream_db_socket(self.home)),
+                            (homes.log_socket(self.server), homes.upstream_log_socket(self.home))):
+            os.makedirs(os.path.dirname(here), exist_ok=True)
+            if os.path.lexists(here):
+                os.unlink(here)
+            os.symlink(there, here)
+
+    def stop_server(self):
+        if self.proc.poll() is None:
+            self.proc.terminate()
+            try:
+                self.proc.wait(10)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+
+    def recorded(self, path):
+        c = sqlite3.connect(path)
+        try:
+            return C.recorded(c)
+        finally:
+            c.close()
+
+    def here(self, rel="galaxia.db", **kw):
+        c = db.connect(os.path.join(self.data, rel), home=self.home, isolation_level=None, **kw)
+        self.addCleanup(c.close)
+        return c
+
+    def there(self, rel="galaxia.db"):
+        c = sqlite3.connect(os.path.join(self.server, rel), isolation_level=None)
+        self.addCleanup(c.close)
+        return c
+
+    def names(self, conn):
+        return [r[0] for r in conn.execute("SELECT name FROM folders ORDER BY id")]
+
+    def test_first_copy_read_here_and_a_write_read_back_at_once(self):
+        r = self.here(read_only=True)
+        self.assertEqual(self.names(r), ["first"])
+        w = self.here()
+        w.execute("INSERT INTO folders(group_name, name) VALUES ('g', 'written here')")
+        self.assertEqual(self.names(self.there()), ["first", "written here"])          # (on the server)
+        self.assertEqual(self.names(r), ["first", "written here"])                     # (and here, at once)
+        with w:                                                                          # (a transaction)
+            w.execute("UPDATE folders SET name = 'renamed' WHERE name = 'first'")
+            w.execute("INSERT INTO folders(group_name, name) VALUES ('g', 'third')")
+        self.assertEqual(self.names(r), ["renamed", "written here", "third"])
+
+    def test_the_server_s_own_writes_followed(self):
+        r = self.here(read_only=True)
+        self.there().execute("INSERT INTO folders(group_name, name) VALUES ('g', 'by the server')")
+        self.assertTrue(_wait(lambda: self.names(r) == ["first", "by the server"], 5.0))
+
+    def test_the_log_written_through_and_read_back_at_once(self):
+        lc = log_client.Client(homes.log_socket(self.home))
+        self.addCleanup(lc.close)
+        log = os.path.join(self.data, "log.db")
+        lc.call("open", db=log)
+        got = lc.call("insert", db=log, events=[{"type": "user_message", "payload": {"n": 1}, "text": "said here"}],
+                      add_types=True)
+        row = got["rows"][0]
+        c = sqlite3.connect(f"file:{log}?mode=ro", uri=True)
+        self.addCleanup(c.close)
+        self.assertEqual(c.execute("SELECT text FROM events WHERE row_id = ?", (row,)).fetchone(), ("said here",))
+        there = self.there("log.db")
+        self.assertEqual(there.execute("SELECT text FROM events WHERE row_id = ?", (row,)).fetchone(), ("said here",))
+        self.assertEqual(lc.call("withdraw", db=log, rows=[row])["withdrawn"], 1)
+        self.assertEqual(c.execute("SELECT count(*) FROM _withdrawn WHERE row_id = ?", (row,)).fetchone(), (1,))
+
+    def test_many_writers_here_each_reading_its_own(self):
+        errors = []
+
+        def one(k):
+            try:
+                w = db.connect(os.path.join(self.data, "galaxia.db"), home=self.home, isolation_level=None)
+                r = db.connect(os.path.join(self.data, "galaxia.db"), home=self.home, read_only=True)
+                try:
+                    for i in range(8):
+                        name = f"w{k}-{i}"
+                        w.execute("INSERT INTO folders(group_name, name) VALUES ('g', ?)", (name,))
+                        got = r.execute("SELECT count(*) FROM folders WHERE name = ?", (name,)).fetchone()[0]
+                        if got != 1:
+                            errors.append(f"{name} not read back here")
+                finally:
+                    w.close()
+                    r.close()
+            except Exception as exc:  # noqa: BLE001
+                errors.append(f"{type(exc).__name__}: {exc}")
+        threads = [threading.Thread(target=one, args=(k,)) for k in range(4)]
+        [t.start() for t in threads]
+        [t.join(60) for t in threads]
+        self.assertEqual(errors, [])
+        self.assertEqual(self.there().execute("SELECT count(*) FROM folders").fetchone()[0], 33)
+
+    def test_the_server_gone_reads_go_on_writes_refused_then_back(self):
+        r = self.here(read_only=True)
+        w = self.here()
+        self.stop_server()
+        self.assertEqual(self.names(r), ["first"])                                      # (the copy, as it was)
+        with self.assertRaises(sqlite3.OperationalError) as said:
+            w.execute("INSERT INTO folders(group_name, name) VALUES ('g', 'while gone')")
+        self.assertIn("not reached from this machine", str(said.exception))
+        self.proc = start_service(self.server)
+        self.assertTrue(_wait(lambda: self.write_ok(), 15.0))
+        self.assertIn("after", self.names(r))
+
+    def write_ok(self):
+        w = db.connect(os.path.join(self.data, "galaxia.db"), home=self.home, isolation_level=None)
+        try:
+            w.execute("INSERT INTO folders(group_name, name) VALUES ('g', 'after')")
+            return True
+        except sqlite3.OperationalError:
+            return False
+        finally:
+            w.close()
+
+    def test_a_fresh_copy_made_again(self):
+        r = self.here(read_only=True)
+        g = self.there()
+        g.execute("INSERT INTO folders(group_name, name) VALUES ('g', 'before')")
+        self.assertTrue(_wait(lambda: "before" in self.names(r)))
+        g.execute("INSERT INTO folders(group_name, name) VALUES ('g', 'pruned past')")
+        g.execute("DELETE FROM _db_changes_pruned")
+        g.execute("INSERT INTO _db_changes_pruned VALUES ((SELECT max(seq) FROM _db_changes) + 5)")
+        g.execute("INSERT INTO folders(group_name, name) VALUES ('g', 'after the prune')")
+        r2 = self.here(read_only=True)
+        self.assertTrue(_wait(lambda: "after the prune" in self.names(self.here(read_only=True)), 10.0))
+        del r2
+
+
+class ByGroupCopyService(CopyService):
+    """The same, the copy holding group g's alone (scope.py, the default): a write of g's read back here at once; one
+    of another group's, or to a table no rule keeps, never here -- the server saying which table, once; the log's
+    events, made before any carries a channel (its p_channel column not there yet), followed with no error."""
+    SCOPE = {"groups": ["g"]}
+
+    def test_the_log_written_through_and_read_back_at_once(self):
+        """(by group: an event of a channel of g's -- its group record first -- read back at once; one of nobody's
+        channel, never here)"""
+        lc = log_client.Client(homes.log_socket(self.home))
+        self.addCleanup(lc.close)
+        log = os.path.join(self.data, "log.db")
+        lc.call("open", db=log)
+        lc.call("insert", db=log, events=[{"type": "group", "payload": {"group": "g"},
+                                           "properties": {"channel": "c1"}}], add_types=True)
+        got = lc.call("insert", db=log, events=[{"type": "user_message", "payload": {"n": 1}, "text": "said here",
+                                                 "properties": {"channel": "c1"}}], add_types=True)
+        row = got["rows"][0]
+        c = sqlite3.connect(f"file:{log}?mode=ro", uri=True)
+        self.addCleanup(c.close)
+        self.assertEqual(c.execute("SELECT text FROM events WHERE row_id = ?", (row,)).fetchone(), ("said here",))
+        self.assertEqual(lc.call("withdraw", db=log, rows=[row])["withdrawn"], 1)
+        self.assertEqual(c.execute("SELECT count(*) FROM _withdrawn WHERE row_id = ?", (row,)).fetchone(), (1,))
+
+    def test_a_write_in_its_scope_read_back_and_one_outside_never_here(self):
+        r = self.here(read_only=True)
+        w = self.here()
+        w.execute("INSERT INTO folders(group_name, name) VALUES ('g', 'of g')")
+        self.assertEqual(self.names(r), ["first", "of g"])
+        w.execute("INSERT INTO folders(group_name, name) VALUES ('other', 'of another group')")
+        self.assertIn("of another group", self.names(self.there()))
+        self.assertNotIn("of another group", self.names(r))
+        w.execute("CREATE TABLE no_rule (x TEXT)")
+        w.execute("INSERT INTO no_rule VALUES ('nobody keeps it')")
+        self.assertEqual(r.execute("SELECT count(*) FROM no_rule").fetchone()[0], 0)
+        logs = [p for p in os.listdir(self.server) if p.startswith("service-")]
+        said = "".join(open(os.path.join(self.server, p), encoding="utf-8").read() for p in logs)
+        self.assertEqual(said.count("no_rule changed, but no rule of scope.py keeps it"), 1, said[-2000:])
+
+    def test_the_log_followed_before_any_event_carries_a_channel(self):
+        lc = log_client.Client(homes.log_socket(self.home))
+        self.addCleanup(lc.close)
+        log = os.path.join(self.data, "log.db")
+        lc.call("open", db=log)
+        lc.call("insert", db=log, events=[{"type": "app_opened", "payload": {"app": "notes"}, "text": "shared"}],
+                add_types=True)
+        c = sqlite3.connect(f"file:{log}?mode=ro", uri=True)
+        self.addCleanup(c.close)
+        self.assertEqual(c.execute("SELECT text FROM events").fetchall(), [("shared",)])
+        lc.call("insert", db=log, events=[{"type": "user_message", "payload": {}, "text": "nobody's channel"}],
+                add_types=True)
+        self.assertEqual(c.execute("SELECT text FROM events").fetchall(), [("shared",)])
+
+
+class Declared(unittest.TestCase):
+    """An instance whose data is a copy runs the copy service as its "log", here, and nothing of a server's."""
+
+    def test_its_services_and_its_restarts_are_its_own(self):
+        from galaxia.cli import supervised, update
+        tmp = os.path.realpath(tempfile.mkdtemp(prefix="gx-cpd-"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        home = os.path.join(tmp, "vm")
+        os.makedirs(home)
+        with open(os.path.join(home, homes.DATA_FILE), "w") as f:
+            json.dump({"folder": "data"}, f)
+        copy.mark(os.path.join(home, "data"), "/srv/elsewhere", "vm1")
+        self.assertTrue(homes.copied(home))
+        self.assertFalse(homes.split_here(home))
+        got = supervised.declared(home)
+        self.assertEqual([s.name for s in got], ["log", "machines", "agents", "context", "web"])
+        self.assertEqual(got[0].run, "galaxia.core.db.copy")
+        self.assertEqual(supervised.outside(home), [])
+        self.assertEqual(update.server_of(home), "")
+        # an instance beside its server is as it was
+        split = os.path.join(tmp, "beside")
+        os.makedirs(split)
+        srv = os.path.join(tmp, "srv")
+        os.makedirs(srv)
+        homes.mark_server(srv)
+        with open(os.path.join(split, homes.DATA_FILE), "w") as f:
+            json.dump({"folder": srv}, f)
+        self.assertFalse(homes.copied(split))
+        self.assertTrue(homes.split_here(split))
+        self.assertEqual([s.name for s in supervised.declared(split)], ["machines", "agents", "context", "web"])
+
+
+if __name__ == "__main__":
+    unittest.main()

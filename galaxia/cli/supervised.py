@@ -239,6 +239,9 @@ def declared(home: str, live_updates: bool = True, host: str = "127.0.0.1", port
                 *([machines.server_declared()] if store.instances(home) else [])]
     own = [machines.declared(), agents.declared(live_updates), context.declared(home=home),
            web(home, host, port, list(passed or []), cwd or os.getcwd(), env)]
+    if homes.copied(home):                          # (step 45, R3: on another machine than its server's -- its "log"
+        from galaxia.core.db import copy            # the copy service: the server's databases copied here)
+        return [copy.declared(), *own]
     return own if homes.is_instance(home) else [*server_declared(), *own]
 
 
@@ -246,7 +249,7 @@ def outside(home: str) -> List[Any]:
     """What the home's services may need of another supervisor's: an instance's, its server's (`server_declared`);
     a whole home's, nothing."""
     from galaxia.core import home as homes
-    return server_declared() if homes.is_instance(home) and not homes.is_server(home) else []
+    return server_declared() if homes.split_here(home) and not homes.is_server(home) else []
 
 
 def _declared_named(home: str, name: str) -> Any:
@@ -280,10 +283,14 @@ def log_service(client: Any, home: str, env: Dict[str, str], cwd: str) -> bool:
     supervisor asked."""
     from galaxia.core import home as homes, services
     from galaxia.core.log import service as log
-    if homes.is_instance(home):
+    if homes.split_here(home):
         from . import server
         return server.ensure(homes.data(home))
-    got = services.ensure(log.declared(), home, client, env, cwd)
+    if homes.copied(home):                          # (step 45, R3: its "log" the copy service, here)
+        from galaxia.core.db import copy
+        got = services.ensure(copy.declared(), home, client, env, cwd)
+    else:
+        got = services.ensure(log.declared(), home, client, env, cwd)
     if not got.answers:
         say(got.said)
         return False
@@ -364,7 +371,7 @@ def start(home: str, rest: List[str], show: str = "") -> int:
             f"galaxia.agents.service --home {home} --stop -- its agents end), then start again")
         return 1
     os.makedirs(home, exist_ok=True)
-    if homes.is_instance(home):                     # (A HOME SPLIT: its server first, the log service its agents need)
+    if homes.split_here(home):                      # (A HOME SPLIT: its server first, the log service its agents need)
         from . import server
         if not server.ensure(homes.data(home)):
             return 1
@@ -429,7 +436,7 @@ def stop(home: str, everything: bool = False) -> int:
     if pid is None:
         return -1                                   # (none: the command stops an unsupervised platform, as before)
     code = _stop(home, everything, pid)
-    if homes.is_instance(home):
+    if homes.split_here(home):
         say(f"its server goes on running at {homes.data(home)} (galaxia server stop ends it)")
     return code
 
@@ -474,7 +481,7 @@ def restart(home: str, what: List[str], host: Optional[str], port: Optional[int]
         say(f"{home} is a server's folder (role.json): only its log service, db-watch, router and machines service "
             "run there (--log, --db-watch, --router, --server-machines)")
         return 1
-    server = homes.data(home) if homes.is_instance(home) else None
+    server = homes.data(home) if homes.split_here(home) else None
     if server is not None and what and set(what) <= set(ON_SERVER):     # (the server's alone: the instance's
         done = [_on_server(server, name) for name in what]                # supervisor not asked, run or not)
         return 0 if all(done) and _server_whole(server) else 1

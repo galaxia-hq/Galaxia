@@ -122,6 +122,7 @@ SOCKET_MAX = 104                   # sun_path's size on macOS (Linux: 108), its 
 DATA_FILE = "data.json"            # (the split) an instance's: {"folder": its server's folder}
 ROLE_FILE = "role.json"            # (the split) a server folder's: {"role": "server"}
 SERVER_ROLE = "server"
+COPY_ROLE = "copy"                 # (step 45, R3) a copy's data folder's: {"role": "copy", "server", "copy"}
 SERVER_SUFFIX = "-server"          # a home's server folder by default: <home>-server
 
 _data_seen: Dict[str, Any] = {}    # home -> (data.json's mtime_ns and size, the folder it names): read again on change
@@ -169,6 +170,24 @@ def _data_refused(home: str, folder: str) -> str:
 
 def is_instance(home: str) -> bool:
     return os.path.exists(os.path.join(home, DATA_FILE))
+
+
+def copied(home: str) -> bool:
+    """(step 45, R3) Whether `home` is an instance on another machine than its server's: its data folder a copy's (its
+    role.json says "copy": galaxia/core/db/copy.py) -- its log and database sockets the copy service's, here."""
+    if not is_instance(home):
+        return False
+    try:
+        with open(os.path.join(data(home), ROLE_FILE), encoding="utf-8") as f:
+            return json.load(f).get("role") == COPY_ROLE
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def split_here(home: str) -> bool:
+    """(step 45) Whether `home` is an instance whose server is on this machine: its log service and db-watch its
+    server's supervisor's (A HOME SPLIT) -- not a whole home, nor one whose data is a copy (`copied`)."""
+    return is_instance(home) and not copied(home)
 
 
 def is_server(home: str) -> bool:

@@ -472,8 +472,8 @@ def snapshot(conn: sqlite3.Connection, to: str, log: bool = False,
                 else:
                     conn.execute(f"INSERT INTO copy.{_q(name)}({cols}) SELECT {cols} FROM main.{_q(name)}{where}")
             for kind, name, _tbl, sql in objects:
-                if kind in ("index", "view"):           # (no trigger: a copy is written by its follower alone)
-                    conn.execute(_in_copy(sql, name))
+                if kind in ("index", "view") or instead_of(kind, sql):     # (no trigger on a table: a copy is
+                    conn.execute(_in_copy(sql, name))                        # written by its follower alone)
             pos = position(conn, log)
             if unkept:
                 pos["unkept"] = unkept
@@ -484,7 +484,13 @@ def snapshot(conn: sqlite3.Connection, to: str, log: bool = False,
     return pos
 
 
-_CREATE = re.compile(r"\s*CREATE\s+(?:UNIQUE\s+)?(?:TABLE|INDEX|VIEW)\s+(?:IF\s+NOT\s+EXISTS\s+)?", re.I)
+_CREATE = re.compile(r"\s*CREATE\s+(?:UNIQUE\s+)?(?:TABLE|INDEX|VIEW|TRIGGER)\s+(?:IF\s+NOT\s+EXISTS\s+)?", re.I)
+
+
+def instead_of(kind: str, sql: str) -> bool:
+    """Whether an object is a view's INSTEAD OF trigger: kept in a copy -- a row a copy is sent never fires it (it
+    fires on a write to the view alone), and a read-only session's writes kept apart (overlay.py) may go through it."""
+    return kind == "trigger" and " INSTEAD OF " in " ".join(sql.upper().split())
 
 
 def _in_copy(sql: str, name: str) -> str:
@@ -613,11 +619,12 @@ def _schema_applied(conn: sqlite3.Connection, objects: List[List[Any]], shapes: 
         if kind == "table":
             if name not in want:
                 conn.execute(f"DROP TABLE IF EXISTS {_q(name)}")
-        elif kind == "trigger" or name not in want or want[name][0] != kind or want[name][3] != sql:
+        elif kind == "trigger" and not instead_of(kind, sql) or name not in want or want[name][0] != kind \
+                or want[name][3] != sql:
             conn.execute(f"DROP {kind.upper()} IF EXISTS {_q(name)}")
     have = _objects(conn)
     for kind, name, _tbl, sql in objects:
-        if kind in ("index", "view") and name not in have:
+        if (kind in ("index", "view") or instead_of(kind, sql)) and name not in have:
             conn.execute(sql)
     return again
 
