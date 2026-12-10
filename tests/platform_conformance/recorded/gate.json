@@ -3,7 +3,7 @@
   [
    "notepad's hello",
    {
-    "protocol": "1.17",
+    "protocol": "1.18",
     "calls": [
      "agents.answer",
      "agents.attach",
@@ -59,7 +59,7 @@
   [
    "shelf's hello",
    {
-    "protocol": "1.17",
+    "protocol": "1.18",
     "calls": [
      "agents.answer",
      "agents.attach",

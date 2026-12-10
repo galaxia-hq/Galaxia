@@ -72,6 +72,9 @@ export class FakePlatform {
   link: FakeLink | null = null;
   readonly instances = new Map<string, Instance>();
   readonly attached = new Map<string, string[]>();
+  /** (1.18) The instances' own agents (agents.list's `own`), each "<instance id> <channel>": each agents.start
+   * started attached, each attached with `own`. */
+  readonly ownAgents = new Set<string>();
   /** What the app did: every call, in order, its instance as its id ({call, args}); those refused, and why. */
   readonly calls: { call: string; args: Args }[] = [];
   readonly refused: { call: string; message: string }[] = [];
@@ -242,8 +245,10 @@ export class FakePlatform {
       avatar: null,
       folder: inst.folder,
       status: this.state(c).status,
+      own: this.ownAgents.has(`${inst.id} ${c}`),
     }));
-    return args.all ? [...listed, ...this.actors.filter((a) => !mine.includes(String(a.channel)))] : listed;
+    const others = this.actors.filter((a) => !mine.includes(String(a.channel))).map((a) => ({ own: false, ...a }));
+    return args.all ? [...listed, ...others] : listed;
   }
   _agents_harnesses() {
     return this.harnesses.map((h) => ({ ...h }));
@@ -303,7 +308,7 @@ export class FakePlatform {
     const channel = `agent-${this.started.length + 1}`;
     const rest = without(args, "instance");
     this.started.push({ channel, ...rest });
-    if (args.attach !== false) await this.attach(inst, channel);
+    if (args.attach !== false) await this.attach(inst, channel, true); // (1.18) the instance's own
     return channel;
   }
 
@@ -474,7 +479,10 @@ export class FakePlatform {
     this.instances.delete(inst.id);
     this.attached.delete(inst.id);
   }
-  async attach(inst: Instance, channel: string): Promise<void> {
+  /** Agent `channel` attached to `inst`, its `attached` handler told; `own` (1.18), one the app made for it, as its
+   * [[agents]] make them: agents.list says it is its own. */
+  async attach(inst: Instance, channel: string, own = false): Promise<void> {
+    if (own) this.ownAgents.add(`${inst.id} ${channel}`);
     const mine = this.attached.get(inst.id) || [];
     if (mine.includes(channel)) return;
     this.attached.set(inst.id, [...mine, channel]);
@@ -484,6 +492,7 @@ export class FakePlatform {
   async detach(inst: Instance, channel: string): Promise<void> {
     const mine = this.attached.get(inst.id) || [];
     if (!mine.includes(channel)) return;
+    this.ownAgents.delete(`${inst.id} ${channel}`);
     this.attached.set(
       inst.id,
       mine.filter((c) => c !== channel),

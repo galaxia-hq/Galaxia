@@ -22,6 +22,9 @@ export interface AppsForAgents {
   /** a new agent of app `app`'s own, attached to `instance`, started with `text` (`o`: name, harness, model, folder)
    * -> its channel */
   startAgent(app: string, instance: Instance, text: unknown, o: Row): Promise<string>;
+  /** (1.18) the agents an instance's app made for it -- its [[agents]], or one agents.start started attached
+   * (own_agents.ts's table): agents.list's `own` (none here: no agent its own) */
+  ownAgents?: { ofInstance(instance: string): string[] };
   messenger: {
     /** the message to any agent of group `group`, in its harness's own screen, from `sender` (an app): one not
      * started here taken in first */

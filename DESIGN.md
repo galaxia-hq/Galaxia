@@ -16232,18 +16232,25 @@ and the page's layout (the "+" and the drags gone, an app with its agents drawn 
     use either.
   - What [[agents]] makes, and how an app finds its own agent ("An app's own agents").
   - That message_agents reaches any agent of the instance's group, and that agents.attach and detach record nothing.
-- **Open: telling an app which agents are its own.** The protocol gives an app no documented way to tell its own
-  agents from the others it holds. The apps above take the agent named as their [[agents]] says, else the lone
-  attached one. That holds only because, since step 44, an app's own agents are the only ones attached. The platform
-  already knows (own_agents). Its agents.list rows even carry it, undocumented: `role` is the session's stored role,
-  a JSON string naming the app and its instance (`{"app": "mail", "key": "<instance id>"}`), where the definition
-  says only "coordinator".
-  - The proposal, a protocol minor (1.18), for the user to decide: agents.list rows say `own: true` for the instance's
-    own agents (own_agents), and `role` keeps its documented meaning ("coordinator" or null). The JSON a session keeps
-    as its role is never passed through again.
-  - An app then finds its own agent by `own`, not by its name; a renamed one, or one of several [[agents]] entries,
-    needs no guess. The apps above would switch to `own` where the platform is 1.18 or newer, keeping the name and
-    lone-agent rule for an older one.
+- **Telling an app which agents are its own** was left open here, for the user to decide. The protocol gave an app no
+  documented way to tell its own agents from the others it holds, so the apps above take the agent named as their
+  [[agents]] says, else the lone attached one -- which holds only because, since step 44, an app's own agents are the
+  only ones attached. The user decided it (2026-12-10): 44.6.
+
+##### As built (44.6): an app told which agents are its own (apps protocol 1.18)
+
+- **agents.list's `own`:** each row says whether the agent is the instance's own -- true for an agent its app made for
+  it (one of its [[agents]], or one agents.start started attached: own_agents.ts's table, read through the agents
+  part's `apps.ownAgents`), false for any other it lists (one attached by an older app's agents.attach of before
+  357e0ece, the group's others under `all`, another instance's own). The platform already kept it; the app is now
+  told.
+- **`role` is as it was:** for an app's own agent it still carries the session's stored role (`{"app", "key"}`, a JSON
+  string), undocumented -- no behaviour changes here. `own` is the way to tell.
+- **The fakes** (galaxia_app.testing's FakeGalaxia, @galaxia/app's) say `own` as the platform does: an agent their
+  agents.start started attached, or one a test attaches with `own`.
+- **The apps** (Mail, Calendar, Paper news; each its own commit, after this lands): `_own()` takes the row whose `own`
+  is true where the platform says `own` (1.18 or newer), keeping the name and lone-agent rule for an older Galaxia --
+  their manifests stay at galaxia = "1.17".
 
 #### Step 45: Galaxia instances on other machines, the plan
 

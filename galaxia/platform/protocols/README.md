@@ -374,6 +374,9 @@ no schema says:
   messages it (its app, the user) -- and gone with the instance: forgotten if never messaged, else closed. No one else
   adds an agent to it. In the manifest's
   JSON only where it has any. `[agent]` (an agent it may be opened with, at the user's choice) is as it was.
+  (1.18) agents.list says which are the instance's own: each row's `own` is true for an agent its app made for it (one
+  of its `[[agents]]`, or one `agents.start` started attached) and false for any other it lists -- an app finds its own
+  by `own`, never by a name the user may change. A Galaxia before 1.18 says no `own`.
 - (1.4) Contributions: commands, badges and status items each named once; a `[[menus]]` entry's `command`, and a status
   item's, one of its `[[commands]]`, a command offered at one point once; a `when` that is one ("Contributions" below),
   testing only facts its point has; `[[commands]]` need a `[backend]` (the handler runs there).

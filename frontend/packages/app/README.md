@@ -202,6 +202,7 @@ the function runs. Answers that are not JSON:
   assert.equal(await fake.text(inst, "add", { text: "milk" }, "c1"), "kept: milk");
   assert.deepEqual(fake.events("memo.added"), [{ text: "milk" }]);
   await fake.attach(inst, "c1"); // its agents.onAttached told
+  await fake.attach(inst, "c2", true); // (1.18) one the app made: agents.list says it is its own
   assert.deepEqual(await fake.json(inst, "GET", "count"), [200, { notes: 1 }]);
   const panel = await fake.panelOpen(inst); // its panels.onOpen: the panel's id
   await fake.request(inst, "POST", "remind", { body: { after: 5 }, panel }); // a Response; a stream's `items`

@@ -6,6 +6,7 @@
 //   const fake = await FakeGalaxia.start(setup, { folder });      // its app.toml read: what it may call
 //   const inst = await fake.open({ folder: "/tmp/x" });           // its instances.onOpen, as the platform opens one
 //   await fake.attach(inst, "c1");                                // an agent attached: its agents.onAttached
+//   await fake.attach(inst, "c2", true);                          // (1.18) one the app made: agents.list's `own`
 //   await fake.text(inst, "add", { text: "milk" }, "c1");         // its tool, as agent c1 calls it: the result's text
 //   (await fake.request(inst, "GET", "count")).json();           // its panel's request: a Response
 //   fake.rows, fake.told, fake.notices, fake.sent, fake.calls     // what it did
@@ -179,8 +180,9 @@ export class FakeGalaxia {
   async sleep(inst: Instance): Promise<void> {
     await this.platform.ask("sleep", { instance: { ...inst } });
   }
-  attach(inst: Instance, channel: string): Promise<void> {
-    return this.platform.attach(inst, channel);
+  /** Agent `channel` attached to `inst`; `own` (1.18), one the app made for it: agents.list says it is its own. */
+  attach(inst: Instance, channel: string, own = false): Promise<void> {
+    return this.platform.attach(inst, channel, own);
   }
   detach(inst: Instance, channel: string): Promise<void> {
     return this.platform.detach(inst, channel);

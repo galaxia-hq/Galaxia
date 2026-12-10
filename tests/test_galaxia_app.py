@@ -162,6 +162,24 @@ class ObjectTest(unittest.TestCase):
         with self.assertRaises(NotFound):
             self.fake.galaxia.at("0000000000000000")
 
+    def test_agents_list_says_which_are_its_own(self):
+        """(1.18) agents.list's `own`, as the platform says it: an agent attached with own=True (as its [[agents]] are
+        made) or one agents.start started attached is the instance's own; one attached plainly is not, nor, detached
+        and attached again plainly, one that was."""
+        folder = app_folder(TOML.replace("notify = true", "notify = true\nmessage_agents = true"))
+        fake = FakeGalaxia(Jot().setup, folder=folder)
+        self.addCleanup(fake.close)
+        inst = fake.open(folder=folder)
+        fake.attach(inst, "c1")
+        fake.attach(inst, "c2", own=True)
+        here = fake.galaxia.at(inst)
+        started = here.agents.start("go")
+        own = lambda: {r["channel"]: r["own"] for r in here.agents.list()}  # noqa: E731
+        self.assertEqual(own(), {"c1": False, "c2": True, started: True})
+        fake.detach(inst, "c2")
+        fake.attach(inst, "c2")
+        self.assertEqual(own(), {"c1": False, "c2": False, started: True})
+
     def test_a_tool_answers_and_what_it_did_is_recorded(self):
         self.fake.attach(self.inst, "c1")
         self.assertEqual(self.fake.told, [(self.inst.id, {"hello": "c1"})])

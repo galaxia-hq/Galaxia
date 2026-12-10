@@ -237,16 +237,24 @@ except Busy:
 
 **An app's own agents.** (DESIGN.md step 44) Every agent of an instance's group may use it -- call its tools, read what
 it serves -- so an app never needs an agent attached to reach it, and the user adds none to it. The agents attached to
-an instance are its own: those its `[[agents]]` made as it opened (1.17), or one `agents.start` started attached. An app
-that keeps "its agent" finds it the first time it needs it, then keeps its channel:
+an instance are its own: those its `[[agents]]` made as it opened (1.17), or one `agents.start` started attached --
+and (1.18) `agents.list` says so of each, its `own`. An app that keeps "its agent" finds it the first time it needs it,
+then keeps its channel:
 
 ```python
 def own_agent(here):
-    """The instance's own agent: the one named as [[agents]] says, else its one attached agent (renamed by the user)."""
-    rows = here.agents.list()                       # the attached ones: its own
+    """The instance's own agent: the one agents.list says is its own (1.18) -- on an older Galaxia, which says no `own`,
+    the one named as [[agents]] says, else its one attached agent (renamed by the user)."""
+    rows = here.agents.list()
+    if any("own" in r for r in rows):
+        own = [r["channel"] for r in rows if r["own"]]
+        return own[0] if own else None
     named = [r["channel"] for r in rows if r.get("name") == "Notepad"]
     return named[0] if named else rows[0]["channel"] if len(rows) == 1 else None
 ```
+
+An app whose manifest says `galaxia = "1.18"` or newer needs only the first part. In its own tests, the fake marks an
+agent its own as the platform does: `fake.attach(inst, "c1", own=True)` (one `agents.start` started is its own too).
 
 `agents.send` to it (capability `message_agents`) starts it if it is not running. An instance opened before step 44 has
 none made: start one then (`agents.start`, as before). `agents.send` to any other agent of the instance's group is

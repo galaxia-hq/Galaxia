@@ -19,6 +19,7 @@ from galaxia_interface import frames  # noqa: E402
 
 NOTEPAD = os.path.join(ROOT, "tests", "apps", "notepad")
 SCRIBE = os.path.join(ROOT, "tests", "apps", "scribe")
+DUO = os.path.join(ROOT, "tests", "apps", "duo")
 
 
 class NotepadTest(HomeBase):
@@ -196,3 +197,31 @@ class AnAgentOfItsGroupTest(HomeBase):
             self.assertIn("another group", refused["message"])
             refused = p.call("agents.send", {"channel": self.agent, "text": "hi"})
             self.assertEqual(refused.get("error"), "refused", refused)
+
+
+class OwnAgentsListedTest(HomeBase):
+    """(1.18, DESIGN.md step 44.6) agents.list's `own`: an instance's own agents -- Duo's two [[agents]], made as it
+    opens -- say so; an agent of the group attached to it otherwise does not, and another instance's own are its own."""
+
+    def setUp(self):
+        super().setUp()
+        self.d = Platform(apps=[DUO]).within(self)
+
+    def listed(self, inst):
+        with Panel(self.d, "duo", inst) as p:
+            got = p.call("agents.list", {})
+        self.assertNotIn("error", got, got)
+        return {r["channel"]: r["own"] for r in got["value"]}
+
+    def test_its_own_say_so_and_no_other(self):
+        mine = self.d.open("duo", "g", tempfile.mkdtemp(dir=self.tmp.name))
+        theirs = self.d.open("duo", "g", tempfile.mkdtemp(dir=self.tmp.name))
+        made = self.d.agents_of(mine)
+        self.assertEqual(len(made), 2, made)                                     # its [[agents]], attached as made
+        other = self.d.post("/api/sessions", {"gatherer": "g", "cwd": mine.folder, "harness": "claude"})["session_id"]
+        self.assertTrue(self.d.in_task(mine, other))                             # attached, not made by Duo
+        self.assertEqual(self.listed(mine), {**{c: True for c in made}, other: False})
+        ours = self.listed(theirs)
+        self.assertEqual(sorted(ours.values()), [True, True])                    # its own two, none of the first's
+        self.assertFalse(set(ours) & set(made))
+

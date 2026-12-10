@@ -7,6 +7,7 @@ here is what goes over an app's stdin and stdout.
                                                                     # its app.toml read: what it may call
         inst = fake.open(folder="/tmp/x")                           # its `open` handler, as the platform opens one
         fake.attach(inst, "c1")                                     # an agent attached: its `attached` handler
+        fake.attach(inst, "c2", own=True)                           # (1.18) one the app made: agents.list's `own`
         result = fake.tool(inst, "add", {"text": "hi"}, caller="c1")   # {content, isError}
         fake.request(inst, "GET", "count").json()                  # a Response (its stream, if it answered one;
                                                                     # its file's real path, if it served one)
@@ -44,7 +45,9 @@ each item `push(call, item)` pushes to the streams of it open. Every other call 
 or fn(args) -> it -- else {} (or None, a call that answers nothing).
 
 What it answers is set on it: `states` (agents.state, by channel; `set_state` tells agents.states), `transcripts`
-(agents.transcript: by channel, a list of {row_id, type, parts}), `actors` (agents.list(all=True)), `harnesses`
+(agents.transcript: by channel, a list of {row_id, type, parts}), `actors` (agents.list(all=True): each `own` false
+unless it says so), `own` (1.18: by instance id, its own agents -- agents.list's `own` -- each agents.start started
+attached, and each attached with own=True), `harnesses`
 (agents.harnesses: Claude Code's alone, unless set), `panels` (panels.count, by instance id: panel_open and
 panel_close count them too), `data` (data.folder; a temporary folder by default), `home` (data.home; a temporary
 folder by default) -- both given to FakeGalaxia too, for a `setup` that asks them at once -- `settings` (settings.get:
@@ -102,6 +105,7 @@ class FakePlatform:
         self.changed = threading.Condition(self.lock)
         self.instances: Dict[str, Instance] = {}
         self.attached: Dict[str, List[str]] = {}
+        self.own: Dict[str, List[str]] = {}          # (1.18) by instance id: its own agents, agents.list's `own`
         self.calls: List[Tuple[str, dict]] = []
         self.refused: List[Tuple[str, str]] = []
         self.guarded: Dict[str, str] = {}             # (1.6) edits.check's refusals, by path: an edit guard's
@@ -214,7 +218,8 @@ class FakePlatform:
     def _agent(self, channel: str, inst: Optional[Instance]) -> dict:
         state = self._state(channel)
         return {"channel": channel, "name": state.get("name") or channel, "avatar": None,
-                "folder": inst.folder if inst else None, "status": state.get("status")}
+                "folder": inst.folder if inst else None, "status": state.get("status"),
+                "own": bool(inst) and channel in self.own.get(inst.id, ())}
 
     def _state(self, channel: str) -> dict:
         return {"status": "idle", "turn_over": True, "asking": None, "failing": None, "stopped": None,
@@ -225,8 +230,8 @@ class FakePlatform:
 
     def _agents_list(self, inst, args, _):
         mine = [self._agent(c, inst) for c in self.attached.get(inst.id, ())]
-        return mine + ([a for a in self.actors if a.get("channel") not in self.attached.get(inst.id, ())]
-                       if args.get("all") else [])
+        others = [{"own": False, **a} for a in self.actors if a.get("channel") not in self.attached.get(inst.id, ())]
+        return mine + (others if args.get("all") else [])
 
     def _agents_harnesses(self, inst, args, _):
         return [dict(h) for h in self.harnesses]
@@ -282,7 +287,7 @@ class FakePlatform:
         with self.lock:
             self.started.append({"channel": channel, **{k: v for k, v in args.items() if k != "instance"}})
         if args.get("attach", True) is not False:
-            self.attach(inst, channel)
+            self.attach(inst, channel, own=True)            # (1.18) the instance's own
         return channel
 
     def _events_read(self, inst, args, _):
@@ -671,9 +676,12 @@ class FakePlatform:
         with self.lock:
             self.instances.pop(inst.id, None)
             self.attached.pop(inst.id, None)
+            self.own.pop(inst.id, None)
 
-    def attach(self, inst: Instance, channel: str) -> None:
+    def attach(self, inst: Instance, channel: str, own: bool = False) -> None:
         with self.lock:
+            if own and channel not in self.own.setdefault(inst.id, []):
+                self.own[inst.id].append(channel)
             mine = self.attached.setdefault(inst.id, [])
             if channel in mine:
                 return
@@ -686,6 +694,8 @@ class FakePlatform:
             if channel not in self.attached.get(inst.id, []):
                 return
             self.attached[inst.id].remove(channel)
+            if channel in self.own.get(inst.id, []):
+                self.own[inst.id].remove(channel)
         self._ring()
         self.ask("detached", {"instance": inst.to_dict(), "channel": channel})
 
@@ -783,9 +793,10 @@ class FakeGalaxia:
     def sleep(self, inst: Instance) -> None:
         self.platform.ask("sleep", {"instance": inst.to_dict()}, self.timeout)
 
-    def attach(self, inst: Instance, channel: str) -> None:
-        """Agent `channel` attached to `inst`: its `attached` handler told."""
-        self.platform.attach(inst, channel)
+    def attach(self, inst: Instance, channel: str, own: bool = False) -> None:
+        """Agent `channel` attached to `inst`: its `attached` handler told. `own` (1.18): one the app made for it, as
+        its [[agents]] make them -- agents.list says it is its own."""
+        self.platform.attach(inst, channel, own)
 
     def detach(self, inst: Instance, channel: str) -> None:
         """Agent `channel` detached from `inst`: its `detached` handler told."""

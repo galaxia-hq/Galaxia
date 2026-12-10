@@ -9,8 +9,8 @@ import type { GalaxiaStream } from "@galaxia/protocol";
 
 export type JSONObject = Record<string, unknown>;
 
-/** Protocol 1.17: within a major version only additions. */
-export const PROTOCOL = "1.17";
+/** Protocol 1.18: within a major version only additions. */
+export const PROTOCOL = "1.18";
 /** The media type of a stream of frames (a request answered with Response.stream). */
 export const FRAMES = "application/vnd.galaxia.frames";
 /** The calls of the unbound object: the app's own, not one instance's. */
@@ -29,7 +29,7 @@ export const UNBOUND: readonly string[] = [
 export interface HereAgents {
   /** the channels of the agents attached to the instance */
   attached(): Promise<unknown[]>;
-  /** the agents, as the platform lists them: {channel, name, avatar, folder, status} -- and (1.2) hue (its avatar's), said (the first line of its latest message from the user), last (when it last did something), harness, role ("coordinator" for a group's coordinator agent); all: the group's */
+  /** the agents, as the platform lists them: {channel, name, avatar, folder, status} -- and (1.2) hue (its avatar's), said (the first line of its latest message from the user), last (when it last did something), harness, role ("coordinator" for a group's coordinator agent); (1.18) own (whether the app made it for the instance: one of its [[agents]], or one agents.start started attached); all: the group's */
   list(options?: { all?: boolean }): Promise<unknown[]>;
   /** the harnesses an agent can be started on here (agents.start's `harness`), the default first: [{name, label}]. 1.2 */
   harnesses(): Promise<unknown[]>;

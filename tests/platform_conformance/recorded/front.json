@@ -6110,7 +6110,7 @@
   [
    "the page's hello",
    {
-    "protocol": "1.17",
+    "protocol": "1.18",
     "calls": [
      "access.usable",
      "actors.call_as",

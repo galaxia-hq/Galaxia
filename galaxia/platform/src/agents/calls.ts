@@ -4,7 +4,8 @@
 // relationships/'; agents.save the marks'.)
 //
 //     agents.list                the instance's agents (and, `all`, its group's others) as the home lists them,
-//                                avatars and hues among what it says of each (overview/'s shared read, the page's)
+//                                avatars and hues among what it says of each (overview/'s shared read, the page's);
+//                                (1.18) `own`, whether the instance's app made it for the instance
 //     agents.harnesses           the harnesses an agent can be started on here (AgentAPI's `harnesses`)
 //     agents.state, states       what an agent is doing (AgentAPI's `state`), its name as the home lists it; each
 //                                one's as it changes, looked at every STATES_EVERY seconds
@@ -76,8 +77,8 @@ function nameOf(a: Row | null | undefined): unknown {
   return name && typeof name === "object" && !Array.isArray(name) ? ((name as Row).text ?? null) : (name ?? null);
 }
 
-/** What agents.list says of an agent. */
-function said(channel: string, a: Row | null | undefined, inst: Bound): Row {
+/** What agents.list says of an agent: `own` (1.18), whether it is one of the instance's own agents. */
+function said(channel: string, a: Row | null | undefined, inst: Bound, own: boolean): Row {
   const r = a ?? {};
   const first = (truthy(r.last_user_message) ? asText(r.last_user_message) : "").trim().split("\n", 1)[0];
   const words = cut(first, 200);
@@ -92,6 +93,7 @@ function said(channel: string, a: Row | null | undefined, inst: Bound): Row {
     last: truthy(r.last) ? r.last : null,
     harness: r.harness ?? null,
     role: r.role ?? null,
+    own,
   };
 }
 
@@ -216,10 +218,11 @@ export class Calls {
   private async list(c: CallContext, a: Row): Promise<Row[]> {
     const inst = c.instance as Bound;
     const mine = this.mine(c);
+    const own = new Set((inst && this.parts.apps.ownAgents?.ofInstance(inst.id)) || []);
     const by = await this.summaries(c);
-    const out = mine.map((ch) => said(ch, by.get(ch), inst));
+    const out = mine.map((ch) => said(ch, by.get(ch), inst, own.has(ch)));
     if (truthy(a.all))
-      for (const ch of [...by.keys()].sort()) if (!mine.includes(ch)) out.push(said(ch, by.get(ch), inst));
+      for (const ch of [...by.keys()].sort()) if (!mine.includes(ch)) out.push(said(ch, by.get(ch), inst, own.has(ch)));
     return out;
   }
 

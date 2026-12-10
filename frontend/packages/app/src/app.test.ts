@@ -150,6 +150,20 @@ describe("an app's backend on the fake Galaxia", () => {
     assert.equal(told.at(-1)?.properties.channel, "c1");
   });
 
+  it("(1.18) lists which agents are the instance's own, as the platform says it", async () => {
+    const inst = await fake.open();
+    await fake.attach(inst, "c1");
+    await fake.attach(inst, "c2", true); // (as its [[agents]] are made)
+    const own = async () => {
+      const rows = (await fake.galaxia.at(inst).agents.list()) as { channel: string; own: boolean }[];
+      return Object.fromEntries(rows.map((r) => [r.channel, r.own]));
+    };
+    assert.deepEqual(await own(), { c1: false, c2: true });
+    await fake.detach(inst, "c2");
+    await fake.attach(inst, "c2");
+    assert.deepEqual(await own(), { c1: false, c2: false });
+  });
+
   it("answers its panel's requests: routes, JSON in and out, refusals by status, raw bodies", async () => {
     const inst = await fake.open();
     const panel = await fake.panelOpen(inst);

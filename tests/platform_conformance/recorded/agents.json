@@ -5244,7 +5244,8 @@
       "said": "Spawn one subagent with your agent tool to run `echo hi` and report back; wait for it, then reply 'done'.",
       "last": "<time>",
       "harness": "codex",
-      "role": null
+      "role": null,
+      "own": false
      },
      {
       "channel": "c2",
@@ -5256,7 +5257,8 @@
       "said": "/probe-greet Bob",
       "last": "<time>",
       "harness": "claude",
-      "role": null
+      "role": null,
+      "own": false
      }
     ],
     "others, started before": 9
