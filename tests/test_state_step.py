@@ -948,5 +948,72 @@ class LateAnswerEndTest(unittest.TestCase):
         self.assertEqual(run(True), run(False))
 
 
+class LateHangUpTest(unittest.TestCase):
+    """A hang-up stored after the harness's next call came in: Esc with a message queued -- Claude Code (2.1.341) stops
+    the turn and sends what it queued at once, in a call that stores the message, while the stopped call's
+    `call_failed` comes once ag's read for it is through (3ebfd38e rows 1566793-1566872: 2 s after; read as the new
+    call's, the turn showed Interrupted as it went on, until its next call 14 s later). The failure names its call
+    (`call`, as an answer's end does): one naming an older call than the newest fails that call alone -- one naming
+    none, as every failure stored before, is read as ever."""
+
+    def turn_call(self, c, call=None, after=1.0):
+        """A turn's model_call as the hook records it: as it comes in, before its read (no read id)."""
+        return c.add("model_call", {"kind": "turn", "harness": c.harness, **({"call": call} if call else {})},
+                     after=after)
+
+    def esc_with_a_message_queued(self, named=True):
+        """The turn of 3ebfd38e: its call `a` under way, a message queued, Esc -- the record says the turn was
+        interrupted, the queued message is sent at once in call `b`, then `a`'s hang-up is stored. -> (the channel,
+        the status after the hang-up)."""
+        c = Channel()
+        c.user("do all harnesses end turns?")
+        self.turn_call(c, "a")
+        c.add("message_queued", {"at": c.at + 0.2, "queued": "q1", "text": "and any other?",
+                                 "words": "and any other?"})
+        c.add("terminal_input", {"at": c.at + 0.6})                        # Esc, typed from Chat
+        stopped_at = c.at + 0.05                                           # the record's line, before `b` came in
+        self.turn_call(c, "b", after=0.1)                                  # what it queued, sent at once
+        c.user("and any other?", after=0.03)
+        c.add("message_sent", {"at": stopped_at, "queued": "q1", "text": "and any other?", "words": "and any other?",
+                               "how": "next", "joins": False}, after=0.25)
+        c.add("turn_stopped", {"at": stopped_at, "how": "interrupted"}, after=0.0)
+        late = c.add("call_failed", {"status": agent_records.HUNG_UP, "reached": "nothing", "withdrawn": True,
+                                     "error": "the harness hung up before the answer was through: stopped by the user",
+                                     **({"call": "a"} if named else {})}, after=1.8, read_id=1)
+        return c, late
+
+    def test_the_stopped_call_s_hang_up_after_the_next_call_stops_nothing(self):
+        c, late = self.esc_with_a_message_queued()
+        self.assertEqual((late.status, late.stopped), (StatusCode.RUNNING, None))   # at work on the queued message
+        calls = reducer.memory_of(late).calls
+        self.assertEqual([(x["call"], x["failed"]) for x in calls[-2:]], [("a", True), ("b", False)])
+        self.assertIsNone(reducer.hung_up(reducer.memory_of(late)))
+        c.part("msg_b", "agent_message")
+        done = c.add("reply_end", {"stop": "end_turn", "call": "b"}, answer_id="msg_b", read_id=2)
+        self.assertEqual((done.status, done.stopped), (StatusCode.IDLE, None))   # over as its answer says: not stopped
+
+    def test_a_hang_up_naming_no_call_is_read_as_ever(self):
+        _, late = self.esc_with_a_message_queued(named=False)
+        self.assertEqual((late.status, late.stopped), (StatusCode.STOPPED, "esc"))   # (the old misreading, kept for
+        #                                                                              what was stored then)
+
+    def test_esc_on_the_newest_call_naming_it_stops_the_turn(self):
+        c = Channel()
+        c.user()
+        self.turn_call(c, "a")
+        c.part("msg_a", "thinking")
+        state = c.failed(agent_records.HUNG_UP, "client closed request", read=1, reached="nothing", call="a")
+        self.assertEqual((state.status, state.stopped), (StatusCode.STOPPED, "esc"))
+
+    def test_a_hang_up_naming_a_call_no_longer_kept_changes_nothing(self):
+        c = Channel()
+        c.user()
+        self.turn_call(c, "a")
+        before = c.part("msg_a", "tool_call")
+        state = c.failed(agent_records.HUNG_UP, "client closed request", read=1, reached="nothing", call="gone")
+        self.assertEqual((state.status, state.stopped), (before.status, None))
+        self.assertFalse(reducer.memory_of(state).calls[-1]["failed"])
+
+
 if __name__ == "__main__":
     unittest.main()

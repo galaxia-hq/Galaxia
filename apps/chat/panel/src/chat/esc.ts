@@ -9,7 +9,8 @@ import { change, chatOf, viewAtWork } from "./actors";
 import { askOf } from "./asking/ask";
 import { viewOf } from "./data";
 import { drafts, keepDraft } from "./drafts";
-import type { Actor } from "./types";
+import type { Actor, Current } from "./types";
+import { AT_WORK } from "./view";
 
 /** "Interrupting…" shown at most this long, if the turn goes on. */
 export const INTERRUPTING_MS = 10000;
@@ -38,9 +39,9 @@ export function canInterrupt(actor: string, info: Actor | null | undefined): boo
 export function interrupt(actor: string, info: Actor | null | undefined, say: (text: string) => void): boolean {
   const was = chatOf(actor).interrupting;
   if (!canInterrupt(actor, info) || (was !== null && Date.now() - was < 1000)) return false;
-  if (!startingMenu(info)) change(actor, () => ({ interrupting: Date.now() }));
+  if (!startingMenu(info)) change(actor, () => ({ interrupting: Date.now(), interruptingTurn: turnNow(actor) }));
   galaxia.system.agents.interrupt(info!.channel).catch((err: Error) => {
-    change(actor, () => ({ interrupting: null }));
+    change(actor, () => ({ interrupting: null, interruptingTurn: null }));
     say(`Not interrupted: ${err.message}`);
   });
   return true;
@@ -63,8 +64,22 @@ export function isInterrupting(actor: string, at = chatOf(actor).interrupting): 
 
 /** The Esc sent is over: the turn it was sent for is. */
 export const interruptOver = (actor: string): void => {
-  if (chatOf(actor).interrupting !== null) change(actor, () => ({ interrupting: null }));
+  if (chatOf(actor).interrupting !== null) change(actor, () => ({ interrupting: null, interruptingTurn: null }));
 };
+
+/** The latest turn of the actor's view now: its number (null: none, or one opening). */
+const turnNow = (actor: string): number | null => {
+  const turn = viewOf(actor)?.current.turn;
+  return typeof turn === "number" ? turn : null;
+};
+
+/** Whether the turn an Esc was sent for (`turnAtEsc`, the latest then) is over, as the latest turn's state `cur` says:
+ * not at work -- or a later turn begun, which goes on: Claude Code, stopped with a message queued, sends it at once. */
+export function escOver(cur: Current | null, turnAtEsc: number | null): boolean {
+  if (!cur) return false;
+  if (!AT_WORK.has(cur.state)) return true;
+  return typeof cur.turn === "number" && turnAtEsc !== null && cur.turn > turnAtEsc;
+}
 
 // The message the harness took back is in its input box untouched, as sessions.py's `took_back` reads it: what was last
 // typed into its terminal, the platform's, is the key that stopped the turn, after the call before (`since`).

@@ -9,7 +9,7 @@ import { actorOf, askOf, currentOf, fakeGalaxia, openingOf, sessionOf } from "..
 import { change, chatOf, useActors } from "./actors";
 import { useChatData } from "./data";
 import { drafts, keepDraft } from "./drafts";
-import { canInterrupt, interrupt, refill, startingMenu, untouched } from "./esc";
+import { canInterrupt, escOver, interrupt, refill, startingMenu, untouched } from "./esc";
 import { chatView } from "./testing";
 import type { Actor } from "./types";
 
@@ -123,6 +123,20 @@ describe("Esc", () => {
     change(A, () => ({ interrupting: null }));
     expect(interrupt(A, actor("asking"), say)).toBe(true);
     expect(chatOf(A).interrupting).not.toBeNull();
+  });
+
+  it("is over once the turn it was sent for is, or once a later turn begins", () => {
+    useChatData.getState().take(A, chatView([], { current: currentOf({ state: "working", turn: 3 }) }));
+    expect(interrupt(A, actor("running"), vi.fn())).toBe(true);
+    expect(chatOf(A).interruptingTurn).toBe(3); // the latest turn as it was sent
+    expect(escOver(currentOf({ state: "working", turn: 3 }), 3)).toBe(false); // still stopping it
+    expect(escOver(currentOf({ state: "stopped", turn: 3 }), 3)).toBe(true);
+    // Claude Code, stopped with a message queued, sends it at once: that turn goes on, nothing stopping it
+    expect(escOver(currentOf({ state: "working", turn: 4 }), 3)).toBe(true);
+    // sent as a turn opened (no number yet): over once it is, as before
+    expect(escOver(currentOf({ state: "working", turn: 0 }), null)).toBe(false);
+    expect(escOver(currentOf({ state: "done", turn: 0 }), null)).toBe(true);
+    expect(escOver(null, 3)).toBe(false);
   });
 
   it("says why, where Galaxia refuses it, and may be sent again at once", async () => {

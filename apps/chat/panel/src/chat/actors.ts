@@ -31,11 +31,20 @@ export interface ActorChat {
   failed: Failed | null;
   /** when Esc was sent for it (the page's ms) */
   interrupting: number | null;
+  /** the latest turn when Esc was sent for it (its number; null: none, or one opening) */
+  interruptingTurn: number | null;
   /** the turn whose files and commands show: null, the latest */
   picked: number | null;
 }
 
-const NONE: ActorChat = { sends: [], sending: false, failed: null, interrupting: null, picked: null };
+const NONE: ActorChat = {
+  sends: [],
+  sending: false,
+  failed: null,
+  interrupting: null,
+  interruptingTurn: null,
+  picked: null,
+};
 
 export const useActors = create<{ all: ReadonlyMap<string, ActorChat> }>()(() => ({ all: new Map() }));
 

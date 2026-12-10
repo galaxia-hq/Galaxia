@@ -427,14 +427,22 @@ def _call_of(calls: List[Dict[str, Any]], read_id: Any) -> Optional[int]:
 
 
 def _failed(m: Memory, read_id: Any, p: Dict[str, Any], at: Optional[float], row: Optional[int]) -> None:
-    """A call failed (`_call_of` finds which), at `at`."""
+    """A call failed, at `at`: the one it names (records.py's `call`, its hook's id for it), where the calls kept are
+    named -- none, if that one is no longer kept --, else the one `_call_of` finds. A hang-up's failure is stored once
+    ag's read for the call is through, which may be after the harness's next call came in -- Esc with a message
+    queued: Claude Code stops the turn and sends it at once --, and read by its read alone it would fail that next call,
+    which no read names yet (`_call_of`: the oldest still to hear of, the stopped one carried back by it)."""
     m.failed = at if m.failed is None or at is None else max(m.failed, at)
     calls = list(m.calls)
-    i = _call_of(calls, read_id)
+    named = p.get("call")
+    if named and any(c.get("call") for c in calls):
+        i = next((i for i, c in enumerate(calls) if c.get("call") == named), None)
+    else:
+        i = _call_of(calls, read_id)
     if i is None or calls[i]["failed"]:
         return
     calls[i] = dict(calls[i], failed=True, status=p.get("status"), error=_clip(p.get("error"), ERROR_CHARS) or "failed",
-                    failed_at=at, failed_row=row)
+                    failed_at=at, failed_row=row, id=calls[i]["id"] if calls[i]["id"] is not None else read_id)
     m.calls = _kept_calls(calls)
 
 

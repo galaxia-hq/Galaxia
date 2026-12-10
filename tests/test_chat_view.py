@@ -402,6 +402,23 @@ def sent_unchanged(run: dict) -> dict:
     return run
 
 
+def calls_named(run: dict) -> dict:
+    """The run as a hook that names each turn's call records it (records.py's `call`, on its model_call, its answer's
+    end and its failure): the stopped call `a`, the call that sends the queued message `b`."""
+    run = copy.deepcopy(run)
+    types = {t["event_type_id"]: t["name"] for t in run["event_types"]}
+    turns = [e for e in run["events"] if types[e["event_type_id"]] == "model_call"
+             and json.loads(e["payload_json"]).get("kind") == "turn"]
+    named = {turns[0]["row_id"]: "a", turns[1]["row_id"]: "b"}
+    for e in run["events"]:
+        name = types[e["event_type_id"]]
+        call = named.get(e["row_id"]) if name == "model_call" else "a" if name == "call_failed" else \
+            "b" if name == "reply_end" else None
+        if call:
+            e["payload_json"] = json.dumps(dict(json.loads(e["payload_json"]), call=call))
+    return run
+
+
 class EscWithQueuedTest(unittest.TestCase):
     """Esc before any of the answer with a message queued (tests/esc_runs/claude-esc-with-queued.json, recorded live on
     a scratch home: a session's first message held by ag, a second written meanwhile -- queued --, then Esc). Claude Code
@@ -429,6 +446,18 @@ class EscWithQueuedTest(unittest.TestCase):
 
     def test_sent_again_unchanged_its_turn_stays_with_the_queued_message(self):
         self.check_end(sent_unchanged(esc_run("claude-esc-with-queued")))
+
+    def test_its_calls_named_the_queued_message_s_turn_works_on_through_the_hang_up(self):
+        """The stopped call's hang-up, stored after the call that sends the queued message came in, is the stopped
+        call's: the turn at work until its answer ends -- read by its read alone, it was the new call's, and Chat showed
+        the turn Interrupted as it went on."""
+        run = calls_named(esc_run("claude-esc-with-queued"))
+        types = {t["event_type_id"]: t["name"] for t in run["event_types"]}
+        at = {types[e["event_type_id"]]: e["_at"] for e in run["events"]}
+        seen = [v["current"]["state"] for t, _, v in self.views(run) if at["call_failed"] <= t < at["reply_end"]]
+        self.assertTrue(seen)
+        self.assertEqual(set(seen), {"working"})
+        self.check_end(run)
 
     def test_sent_again_with_claude_code_s_newline_it_shows_once(self):
         """As recorded: the message sent again joined with the queued one, with Claude Code's newline -- stored as a new

@@ -141,6 +141,9 @@ class HookTest(unittest.TestCase):
             self.hang_up(req)
         self.assertEqual(order, ["withdrawn", "recorded"])
         self.assertEqual([(e["type"], e["payload"].get("withdrawn")) for e in recorded], [("call_failed", True)])
+        named = recorded[0]["payload"].get("call")                          # the call it was, by the id its
+        self.assertTrue(named)                                               # model_call has: the next call may be
+        self.assertEqual(named, req.state.get(self.hook.CALL))               # stored before it
 
     def test_a_hang_up_as_claude_code_ends_withdraws_nothing(self):
         """Its terminal closed mid-call: Claude Code drops the call once its process is gone, and keeps the message in

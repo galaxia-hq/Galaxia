@@ -59,6 +59,7 @@ export async function send(actor: string, text: unknown, from: SendFrom): Promis
     sending: true,
     failed: null,
     interrupting: null,
+    interruptingTurn: null,
     sends: mine ? [...c.sends, mine] : c.sends,
   }));
   from.sending(true);

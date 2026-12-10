@@ -87,13 +87,15 @@ def reply_end(answer_id: str, stop: Optional[str], read_id: Optional[int] = None
 
 
 def call_failed(read_id: Optional[int], status: Optional[int], error: str, reached: Optional[str] = None,
-                withdrawn: Optional[bool] = None) -> dict:
+                withdrawn: Optional[bool] = None, call: Optional[str] = None) -> dict:
     """A model call that failed: its endpoint's status (None: no answer came), and why. Hung up on by the harness (499),
     `reached`: what of its answer the harness had in words (the relay's `answer_reached`: "text", "tool", "nothing");
     `withdrawn`: whether the hook had ag withdraw what the call stored, as for a harness that takes its message back
-    (None: a hook that does not say)."""
+    (None: a hook that does not say); `call`, the turn's call that failed (its model_call's `call`), as an answer's end
+    names it -- a hang-up is stored once ag's read for it is through, which may be after the next call came in."""
     return {"type": CALL_FAILED, "id": f"failed:{read_id}" if read_id is not None else f"failed:{uuid.uuid4().hex}",
-            "payload": _own(status=status, error=error, reached=reached, withdrawn=withdrawn) | {"status": status},
+            "payload": _own(status=status, error=error, reached=reached, withdrawn=withdrawn, call=call)
+            | {"status": status},
             "properties": _own(read_id=read_id)}
 
 

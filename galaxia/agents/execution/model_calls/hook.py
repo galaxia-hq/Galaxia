@@ -337,7 +337,8 @@ class ProxyHook(Turns):
         group, channel, _cwd = kept
         reached = getattr(request, "answer_reached", None) if status == HUNG_UP else None   # Esc: before its words, or after
         withdrawn = bool(withdrawn) if status == HUNG_UP else None
-        await self.recorded(group, channel, [call_failed(read_of(request), status, error, reached, withdrawn)])
+        await self.recorded(group, channel, [call_failed(read_of(request), status, error, reached, withdrawn,
+                                                         (getattr(request, "state", None) or {}).get(self.CALL))])
 
     @staticmethod
     async def harness_ended(request) -> bool:

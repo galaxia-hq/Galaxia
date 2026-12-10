@@ -19,7 +19,7 @@ import { Below } from "./Below";
 import { ChatContext, useChat, type Chat } from "./context";
 import { useActorChat } from "./actors";
 import { useChatData } from "./data";
-import { INTERRUPTING_MS, interruptOver, isInterrupting } from "./esc";
+import { escOver, INTERRUPTING_MS, interruptOver, isInterrupting } from "./esc";
 import { feedOf } from "./feed";
 import { filesClient, filesKey, knownHome, type FilesOf } from "./files";
 import { drawn as pulled } from "./pull";
@@ -33,7 +33,7 @@ import { Talk } from "./Talk";
 import { Tools } from "./Tools";
 import { filesOfTurn, TurnFiles, useFileList, useTurnFiles } from "./TurnFiles";
 import type { ChatFeed, FilesData } from "./types";
-import { AT_WORK, currentOf, turnsOf } from "./view";
+import { currentOf, turnsOf } from "./view";
 
 /** The pane this frame is in, as wide as the panel's room: less the Details panel when it is open beside the
  * conversation (chat.css's .drawer: 55%, at most 760px, in a pane over 930px; narrower, it lies over it). Too narrow
@@ -107,9 +107,10 @@ export function ChatMain({ frame }: { frame: HTMLElement }) {
   useLayoutEffect(() => {
     if (onPage) pulled.set(feed.key, { ...feed, data: d ?? feed.data });
   });
-  // the Esc sent is over once the turn it was sent for is (opening, at work or asking: an Esc stops it)
+  // the Esc sent is over once the turn it was sent for is (opening, at work or asking: an Esc stops it), or a later
+  // one has begun (a message queued, sent at once)
   const cur = currentOf(feed);
-  const interrupting = feed.interrupting && !(cur && !AT_WORK.has(cur.state));
+  const interrupting = feed.interrupting && !escOver(cur, own.interruptingTurn);
   useEffect(() => {
     if (onPage && feed.interrupting && !interrupting) interruptOver(feed.key);
   }, [onPage, feed.interrupting, interrupting, feed.key]);
