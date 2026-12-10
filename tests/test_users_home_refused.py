@@ -126,6 +126,31 @@ class RefusedTest(Base):
                 self.assertEqual(dial.address(), "http://127.0.0.1:9")
 
 
+class HomeBaseEndsTest(Base):
+    """An app's own tests, run as its repository's CI runs them -- GALAXIA_HOME not set, so the home kept to as Galaxia
+    was imported is the user's own: a HomeBase test runs on its home, and ends with the process kept to the home before
+    it again, as it was -- not refused, nothing of it opened or made. (2026-12-10: every app repository's CI failed its
+    first HomeBase test so, its tearDown pointing back at ~/.galaxia under GX_TESTING.)"""
+
+    def test_a_home_base_test_ends_kept_to_the_home_before_it(self):
+        from galaxia.testing import HomeBase
+        seen = []
+
+        class Inner(HomeBase):
+            def test_on_its_own(inner):
+                seen.append((homes.galaxia(), inner.home))
+
+        kept = unittest.mock.patch.object(homes, "GALAXIA", self.own)
+        with kept, unittest.mock.patch.object(homes, "HOME", self.own):
+            result = unittest.TestResult()
+            unittest.defaultTestLoader.loadTestsFromTestCase(Inner).run(result)
+            self.assertEqual([str(e) for _, e in result.errors + result.failures], [])
+            self.assertEqual((homes.GALAXIA, homes.HOME), (self.own, self.own))
+        ((kept_in_it, its), ) = seen
+        self.assertEqual(kept_in_it, its)
+        self.assertFalse(homes.users_own(its), its)
+        self.assertEqual(self.made_there(), [])
+
 class CommandTest(Base):
     """The slip of 2026-12-09, again: `galaxia client connect` in a process of its own, GALAXIA_* and AG_* stripped (as
     the tests strip them), no --home -- refused, ~/.galaxia said, before anything is made or reached."""

@@ -18,7 +18,8 @@ test's while it runs.
     HomeBase                          unittest.TestCase: setUp makes one in a temporary folder (group "g", actors "c1",
                                       "c2"; `self.home` Galaxia's home, `self.ag_home` ag's in it, `self.data` the
                                       folder its data is in; SPLIT: a split home), tearDown stops what serves on it --
-                                      a Platform's `within`, anything (`before_home_goes`) -- before removing it
+                                      a Platform's `within`, anything (`before_home_goes`) -- before removing it, and
+                                      keeps the process to the home before it again, as it was
     SPLIT_ENV, split_by_default()     GALAXIA_TESTS_SPLIT=1: every HomeBase test's home split unless its class says
                                       (SPLIT), and serve.py's -- the suites run on split homes; unset, whole, as before
     TESTING_ENV                       GX_TESTING=1, set while a HomeBase test runs (and by serve.py): under it the
@@ -344,9 +345,9 @@ class HomeBase(unittest.TestCase):
 
     def setUp(self):
         from galaxia.agents.context.store import paths
-        from galaxia.agents.service import where
+        from galaxia.core import home as homes
         self.tmp = tempfile.TemporaryDirectory()
-        self.saved = paths.TRACE_DIR, paths.HOME, where.home()
+        self.saved = paths.TRACE_DIR, paths.HOME, homes.GALAXIA, homes.HOME
         home = os.path.join(self.tmp.name, "home")
         self.env = unittest.mock.patch.dict(os.environ, {"GALAXIA_HOME": home, TESTING_ENV: "1"})
         self.env.start()
@@ -355,7 +356,6 @@ class HomeBase(unittest.TestCase):
         with contextlib.redirect_stderr(io.StringIO()):  # (ag's word on each event it stores)
             self.home = build(home, self.GROUP, self.ACTORS, cwd=self.tmp.name, split=self.SPLIT)
         self.ag_home = self.home                         # (ag's home was its ag/ until step 21: Galaxia's since)
-        from galaxia.core import home as homes
         self.data = homes.data(self.home)
         self.stops = []                                  # what a test serves on the home: stopped in tearDown
 
@@ -365,9 +365,13 @@ class HomeBase(unittest.TestCase):
             stop()
         from galaxia.agents.context.store import connection, paths
         connection.release()                # this thread's connections to the home (`conn`): its files closed
-        from galaxia.agents.service import where
-        paths.TRACE_DIR, paths.HOME, home = self.saved
-        where.point_at(home)
+        from galaxia.agents import db as store
+        from galaxia.core import home as homes
+        store.close_kept()                  # the agent layer's kept to it (where.point_at's)
+        # The home kept to before the test's, put back as it was -- not through point_at, which under tests refuses the
+        # user's own: the default read as Galaxia was imported where GALAXIA_HOME is not set (an app's repository's
+        # tests, as its CI runs them). Nothing of it is opened here, and a use of it is refused (core/home.py).
+        paths.TRACE_DIR, paths.HOME, homes.GALAXIA, homes.HOME = self.saved
         self.env.stop()
         self.tmp.cleanup()
 
