@@ -329,7 +329,8 @@ def paired_channel(home: str, group: str, session: str) -> Optional[str]:
     """The channel the harness's own session `session` is kept in where that is not its own id -- a run a platform
     started kept it under the platform's (`--channel`), its turns' `model_call` events naming the session -- as the
     group's database says; None: none such (it is kept under its own id), or no database to read."""
-    path = next((p for p in (os.path.join(home, "log.db"),) if os.path.isfile(p)), None)
+    from galaxia.core import home as homes          # (step 42: the log is in the home's data folder)
+    path = next((p for p in (homes.log_db(home),) if os.path.isfile(p)), None)
     if path is None:
         return None
     try:

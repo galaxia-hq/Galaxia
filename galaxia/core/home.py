@@ -13,6 +13,22 @@ what the platform keeps in the home is its own (galaxia/platform/src/shared/home
                             made items, preambles, the policy's own), coordinator.md, logs/, bin/galaxia
       run/                  what a running home has (0700): sockets, pid and lock files, tokens, records of what runs
       logs/                 core's processes' logs: the supervisor's, the services', the platform's
+      data.json             (the split) an instance's only: {"folder": its server's folder}, where its data is
+
+    A HOME SPLIT (DESIGN.md, step 42): a server's folder holds the data -- log.db, galaxia.db, agents/agents.db,
+    agents/context.db, in the same places as a whole home's -- and runs only the log service (with the database
+    service) and db-watch; it is marked by role.json ({"role": "server"}). The instance beside it is the home
+    (settings, apps, the agents' terminals, every other service) with data.json naming that folder. A home with no
+    data.json is whole: its data in itself, as before the split. Every path to a database, and the log and database
+    services' sockets and lock, are found through `data(home)`.
+
+    data(home)              the folder the home's data is in: data.json's folder, else the home itself
+    is_instance(home)       whether the home's data is in another folder (data.json)
+    is_server(home)         whether the folder is a server's (role.json)
+    point_data(home, folder), mark_server(folder)
+                            data.json written in the home (None: removed, the home whole again); role.json written
+    server_folder(home)     where `galaxia server split` puts a home's data by default: <home>-server
+    agents_db(home)         the agent layer's database, in the data folder: <data>/agents/agents.db
 
     run(home)               <home>/run, made 0700
     socket_path(home, name) a socket's path: run/<name>, or a file in the temporary folder where that is too long
@@ -22,9 +38,10 @@ what the platform keeps in the home is its own (galaxia/platform/src/shared/home
     context_socket(home)    the context service's socket: run/context.sock, or a temporary file where too long
     context_socket_named()  the context service's socket GALAXIA_CONTEXT_SOCKET names (CONTEXT_ENV), where it is the one
                             of GALAXIA_HOME's home
-    log_socket(home)        the log service's socket: run/log.sock, or a temporary file where too long
-    db_socket(home)         (step 38) the database service's socket, served by the log service's process:
-                            run/db.sock, or a temporary file where too long
+    log_socket(home)        the log service's socket: run/log.sock of the data folder, or a temporary file where too long
+    db_socket(home)         (step 38) the database service's socket, served by the log service's process: run/db.sock
+                            of the data folder, or a temporary file where too long
+    log_lock(home)          the log service's lock: run/log.lock of the data folder
     machines_file(home)     <home>/machines.json: the machines other than this one (galaxia/core/machines)
     machines_socket(home)   the machines service's socket: run/machines.sock, or a temporary file where too long
     machine_run(home, name) run/machines/<name>/ (0700): where another machine is reached from the home
@@ -45,8 +62,8 @@ what the platform keeps in the home is its own (galaxia/platform/src/shared/home
     source_socket(home, n, machine=None), source_record(home, n, machine=None), source_records(home)
                             a context source's socket, and what its host says of it while it runs (step 20); with a
                             machine (32.3d2), its copy on that client: the splice to it, and its record
-    log_db(home)            the log, <home>/log.db
-    context_db(home)        the context side's database, <home>/agents/context.db
+    log_db(home)            the log, <data>/log.db
+    context_db(home)        the context side's database, <data>/agents/context.db
     is_copy(home)           whether the home is marked as a copy of another (COPY_MARK): no real harness starts there
     galaxia_home(env)       Galaxia's home as a process's environment names it: GALAXIA_HOME, else ~/.galaxia
     logs(home)              <home>/logs: the supervisor's and its processes' logs
@@ -68,6 +85,79 @@ LOG_SOCKET, LOG_LOCK = "log.sock", "log.lock"
 DB_SOCKET = "db.sock"              # (step 38) the database service's, beside the log's: galaxia/core/db
 COPY_MARK = "copy.json"            # a home marked as a copy (DESIGN.md: the copied-home switch); the supervisor's too
 SOCKET_MAX = 104                   # sun_path's size on macOS (Linux: 108), its NUL among them
+DATA_FILE = "data.json"            # (the split) an instance's: {"folder": its server's folder}
+ROLE_FILE = "role.json"            # (the split) a server folder's: {"role": "server"}
+SERVER_ROLE = "server"
+SERVER_SUFFIX = "-server"          # a home's server folder by default: <home>-server
+
+_data_seen: Dict[str, Any] = {}    # home -> (data.json's mtime_ns and size, the folder it names): read again on change
+
+
+def data(home: str) -> str:
+    """The folder `home`'s data is in (module doc, A HOME SPLIT): the folder its data.json names -- absolute, or
+    relative to the home -- else the home itself. A data.json that can't be read, or names no folder, is an error, said
+    with its path: never taken for a whole home, which would open new, empty databases in the instance."""
+    path = os.path.join(home, DATA_FILE)
+    try:
+        st = os.stat(path)
+    except FileNotFoundError:
+        return home
+    key = (st.st_mtime_ns, st.st_size)
+    seen = _data_seen.get(home)
+    if seen is not None and seen[0] == key:
+        return seen[1]
+    try:
+        with open(path, encoding="utf-8") as f:
+            folder = json.load(f).get("folder")
+    except (OSError, ValueError, AttributeError) as e:
+        raise RuntimeError(f"{path} can't be read ({e}): it should say where this home's data is") from None
+    if not isinstance(folder, str) or not folder.strip():
+        raise RuntimeError(f"{path} names no folder: it should say where this home's data is")
+    folder = os.path.abspath(os.path.join(home, os.path.expanduser(folder.strip())))
+    _data_seen[home] = (key, folder)
+    return folder
+
+
+def is_instance(home: str) -> bool:
+    return os.path.exists(os.path.join(home, DATA_FILE))
+
+
+def is_server(home: str) -> bool:
+    try:
+        with open(os.path.join(home, ROLE_FILE), encoding="utf-8") as f:
+            return json.load(f).get("role") == SERVER_ROLE
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def _write_json(path: str, value: Dict[str, Any]) -> None:
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = f"{path}.{os.getpid()}.tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(value, f, indent=2, sort_keys=True)
+        f.write("\n")
+    os.replace(tmp, path)
+
+
+def point_data(home: str, folder: Optional[str]) -> None:
+    """`home`'s data.json naming `folder` (absolute); None: removed, the home whole again."""
+    path = os.path.join(home, DATA_FILE)
+    _data_seen.pop(home, None)
+    if folder is None:
+        try:
+            os.unlink(path)
+        except FileNotFoundError:
+            pass
+        return
+    _write_json(path, {"folder": os.path.abspath(os.path.expanduser(folder))})
+
+
+def mark_server(folder: str) -> None:
+    _write_json(os.path.join(folder, ROLE_FILE), {"role": SERVER_ROLE})
+
+
+def server_folder(home: str) -> str:
+    return os.path.abspath(home).rstrip(os.sep) + SERVER_SUFFIX
 
 
 def run(home: str, make: bool = False) -> str:
@@ -164,15 +254,15 @@ def agents_reached(home: str) -> str:
 
 
 def log_socket(home: str) -> str:
-    return socket_path(home, LOG_SOCKET)
+    return socket_path(data(home), LOG_SOCKET)
 
 
 def db_socket(home: str) -> str:
-    return socket_path(home, DB_SOCKET)
+    return socket_path(data(home), DB_SOCKET)
 
 
 def log_lock(home: str) -> str:
-    return os.path.join(home, RUN, LOG_LOCK)
+    return os.path.join(data(home), RUN, LOG_LOCK)
 
 
 MACHINES_FILE, MACHINES_SOCKET, MACHINES_RUN = "machines.json", "machines.sock", "machines"
@@ -303,13 +393,18 @@ CONTEXT_DB = "context.db"               # in the agent layer's folder
 
 
 def log_db(home: str, group: Optional[str] = None) -> str:
-    """The log, every group's events: <home>/log.db (`group`: any; one file since step 21's home move)."""
-    return os.path.join(home, LOG_DB)
+    """The log, every group's events: <data>/log.db (`group`: any; one file since step 21's home move)."""
+    return os.path.join(data(home), LOG_DB)
 
 
 def context_db(home: str) -> str:
-    """The context side's database: <home>/agents/context.db."""
-    return os.path.join(home, AGENT_FOLDER, CONTEXT_DB)
+    """The context side's database: <data>/agents/context.db."""
+    return os.path.join(data(home), AGENT_FOLDER, CONTEXT_DB)
+
+
+def agents_db(home: str) -> str:
+    """The agent layer's database: <data>/agents/agents.db."""
+    return os.path.join(data(home), AGENT_FOLDER, AGENT_DATABASE)
 
 
 def is_copy(home: Optional[str]) -> bool:
@@ -481,7 +576,7 @@ def agent_folder(root: Optional[str] = None) -> str:
 
 
 def agent_database() -> str:
-    return os.path.join(agent_folder(), AGENT_DATABASE)
+    return agents_db(GALAXIA)
 
 
 def coordinator_instructions_file() -> str:

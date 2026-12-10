@@ -148,8 +148,8 @@ class RemadeTest(StoreBase):
         conn.execute(f"PRAGMA schema_version = {version}")    # as the old file's
         conn.commit()
         conn.close()
-        real = os.stat
-        same = lambda p, *a, **k: st if p == store.path() else real(p, *a, **k)   # noqa: E731 -- the old inode
+        real, path = os.stat, store.path()                  # (the path asked first: finding it stats data.json)
+        same = lambda p, *a, **k: st if p == path else real(p, *a, **k)   # noqa: E731 -- the old inode
         with unittest.mock.patch.object(store.os, "stat", same):
             conn = store.write("sessions")
             try:

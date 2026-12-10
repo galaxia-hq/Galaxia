@@ -1,15 +1,16 @@
 """Where the context side's files are, in Galaxia's home (DESIGN.md, "Steps 16-21", 3.8: step 21's layout).
 
-    <home>/log.db                   the log: every group's events (log_db), written by the log service, read here
+    <data>/log.db                   the log: every group's events (log_db), written by the log service, read here
                                     attached to the context side's own database
-    <home>/agents/context.db        the context side's own tables: the read log, made items, preambles, the policy's
+    <data>/agents/context.db        the context side's own tables: the read log, made items, preambles, the policy's
                                     (db_path: one file for every group; a group is the group of its channels -- those
                                     whose latest `group` record names it)
     <home>/groups/<group>.toml      a group's settings (group_dir: its path but the `.toml`, the settings package's)
     <home>/agents/logs/             the context side's logs: groups/<group>/server.log (group_log_dir),
                                     the hook servers', the context model's calls (llm/)
 
-HOME is Galaxia's home: GALAXIA_HOME, else ~/.galaxia -- read once, at import, so a background worker (which inherits
+<data> is the home's data folder (core/home.py's `data`, step 42): the home itself, or the server's folder a split
+home's data.json names. HOME is Galaxia's home: GALAXIA_HOME, else ~/.galaxia -- read once, at import, so a background worker (which inherits
 the environment) finds the same files. Callers name groups; only this module knows files.
 """
 
@@ -17,6 +18,8 @@ import contextlib
 import os
 import re
 import threading
+
+from galaxia.core import home as homes
 
 #: Galaxia's home, the context side's: its settings, its groups, its plugins, its databases.
 HOME = os.path.abspath(os.path.expanduser(os.environ.get("GALAXIA_HOME") or "~/.galaxia"))
@@ -70,12 +73,12 @@ def group_dir(group: str) -> str:
 
 def log_db() -> str:
     """The log: every group's events."""
-    return os.path.join(home(), "log.db")
+    return homes.log_db(home())
 
 
 def context_db() -> str:
     """The context side's own database."""
-    return os.path.join(home(), "agents", "context.db")
+    return homes.context_db(home())
 
 
 def home_db() -> str:

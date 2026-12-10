@@ -117,7 +117,7 @@ def table(name: str, *statements: str, added: Iterable[Tuple[str, str]] = (),
 
 def path(root: Optional[str] = None) -> str:
     """The database of the home this process keeps to, or of the home `root` (a command run for another home's)."""
-    return own.agent_database() if root is None else os.path.join(own.agent_folder(root), own.AGENT_DATABASE)
+    return own.agent_database() if root is None else own.agents_db(root)       # (step 42: in its data folder)
 
 
 def exists() -> bool:

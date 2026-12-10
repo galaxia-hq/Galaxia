@@ -656,6 +656,7 @@ def serve(home: str, path: Optional[str] = None, parent: Optional[int] = None) -
     socket or its run/ folder is gone, its supervisor is gone, or -- `parent` -- that process is no longer its parent;
     then what is queued committed, and it ends."""
     from galaxia.core import lifeline
+    home = homes.data(home)                         # (step 42) a split home's data folder: the server's, whoever starts it
     run = homes.run(home, make=True)
     lock = open(homes.log_lock(home), "a")
     try:

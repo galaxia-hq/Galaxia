@@ -154,7 +154,7 @@ class Watch:
                  silent: float = SILENT, grace: float = GRACE, wait: float = ASK_WAIT,
                  restart_wait: float = RESTART_WAIT):
         self.home, self.service = home, service
-        self.path, self.db = homes.db_socket(home), os.path.join(home, "galaxia.db")
+        self.path, self.db = homes.db_socket(home), os.path.join(homes.data(home), "galaxia.db")
         self.supervisor = supervisor or self._owner
         self.asking, self.told = asking, told
         self.silent_limit, self.grace, self.wait, self.restart_wait = silent, grace, wait, restart_wait
