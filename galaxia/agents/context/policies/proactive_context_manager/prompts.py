@@ -138,6 +138,12 @@ LEFT_OUT_NOTE = ("[Agent steps were left out here to keep the context within max
                  "need them.]")
 LEFT_OUT_CALLS = "; their calls: {calls}"
 
+# (apps protocol 1.16) An app's message of kept "line" and the turn it started, once that turn is over
+# (read/app_messages.py's `keep_verbatim`): its line, where it is whole, and the agent's last answer in it.
+APP_MESSAGE_KEPT = ("{line}\n[An app's message started a turn here. Now that the turn is over, the message and the "
+                    "steps you took on it are left out; event rows {first}-{last} of {db_path} hold them.{reply}]")
+APP_MESSAGE_REPLY = " You answered: {reply}"
+
 
 # ---------------------------------------------------------------- the history sections (read/sections.py)
 

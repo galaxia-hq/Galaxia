@@ -8,8 +8,8 @@
 // arguments, in order; its optional ones an object after them, by name. A call answered by a stream returns a
 // GalaxiaStream: `for await` its items, or `.on(fn)` (a function as its last argument is the same), and `.close()`.
 
-/** Protocol 1.15: within a major version only additions. */
-export type GalaxiaProtocol = "1.15";
+/** Protocol 1.16: within a major version only additions. */
+export type GalaxiaProtocol = "1.16";
 export type JSONObject = Record<string, unknown>;
 
 /** A call's answer that comes as a stream of items, until either side ends it. */
@@ -159,10 +159,18 @@ export interface Galaxia {
     interrupt(channel: string): Promise<void>;
     /** what it said and did after a row: {items: [{row_id, type, parts}]} (capability `transcript`) */
     transcript(channel: string, options?: { after?: number }): Promise<JSONObject>;
-    /** a new agent of the group, its first message `text` as the user -> its channel; attached unless attach=False (capability message_actors) (capability `message_agents`) */
+    /** a new agent of the group, its first message `text` as the user -> its channel; attached unless attach=False (capability message_actors); `kind` (1.16): one of the app's [[messages]] kinds, `fields` its data -- its first message kept as the app's, as agents.send's are (capability `message_agents`) */
     start(
       text: string,
-      options?: { name?: string; harness?: string; model?: string; folder?: string; attach?: boolean },
+      options?: {
+        name?: string;
+        harness?: string;
+        model?: string;
+        folder?: string;
+        attach?: boolean;
+        kind?: string;
+        fields?: JSONObject;
+      },
     ): Promise<string>;
     /** `text` in the context of the agent `channel`, or of each attached one: a context_stream from `source` (the app's label), at `timestamp` (now), its `id` one told again is stored once by. 1.2 */
     tell(

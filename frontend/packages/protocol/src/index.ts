@@ -141,6 +141,7 @@ export {
   toolOf,
   tooNew,
   WAKES_NEED,
+  OWN_WORDS_WHOLE,
   type Agent,
   type Asked,
   type Backend,

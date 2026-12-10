@@ -18,6 +18,7 @@ PARALLEL_REQUEST = "parallel_request"   # a request the user made to another ses
 PARALLEL_BEFORE = "parallel_before"     # with no build: the other sessions' requests before this one began, as one block
 LEFT_OUT = "left_out"                   # agent steps stubbed to keep the context within max_context_tokens
 GROUP_CHANGE = "group_change"           # the message saying a change of groups changed what a session is shown
+APP_MESSAGE = "app_message"             # (1.16) an app's message of kept "line" and its turn, over: its line and answer
 
 
 def make_message(conn, fmt, tokenizer, channel_id, text: str, name: str, source: str) -> Tuple[int, Any, int]:

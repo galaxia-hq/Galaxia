@@ -438,10 +438,20 @@ export interface Message {
    * next turn where its turn is over, else carried by its next model call and followed to its turn's end -- as an
    * executor's note of a command's end does. Needs the capability message_agents (WAKES_NEED). */
   readonly wakes: boolean;
+  /** (1.16) What the group's other agents are shown of it: "line", a request the user made in the app, as its line
+   * alone; "none", the app's own work, nothing. Not given (absent, never ""): as before. */
+  readonly shared?: string;
+  /** (1.16) "line": once the turn it started is over, its agent's own history keeps its line and the agent's answer,
+   * not its words. Not given: kept whole. */
+  readonly kept?: string;
 }
 
 /** (1.12) Why a message that wakes its agent is refused without message_agents: waking is messaging it. */
 export const WAKES_NEED = "a note that wakes its agent messages it: the app needs the capability message_agents";
+
+/** (1.16) Why a message carrying the user's own words takes no `shared` or `kept`: they are shown as the user wrote them. */
+export const OWN_WORDS_WHOLE =
+  "the user's own words are shown as they wrote them: a by_user message takes no shared or kept";
 
 /** `[asked]`: what an agent was asked, as a list of actors and Chat show it, when the app writes its messages
  * (DocWriter's prompt, its document's state around the user's words; a line Notes sends, with a note on where it is

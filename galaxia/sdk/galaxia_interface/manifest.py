@@ -171,6 +171,9 @@ class ManifestError(ValueError):
 #: (1.12) Why a message that wakes its agent is refused without message_agents: waking is messaging it.
 WAKES_NEED = "a note that wakes its agent messages it: the app needs the capability message_agents"
 
+#: (1.16) Why a message carrying the user's own words takes no `shared` or `kept`: they are shown as the user wrote them.
+OWN_WORDS_WHOLE = "the user's own words are shown as they wrote them: a by_user message takes no shared or kept"
+
 
 class TooNew(ManifestError):
     """(1.11) A manifest whose `galaxia` asks a newer protocol, refused as that before anything else of it is read
@@ -445,17 +448,24 @@ class Message:
     as the user's -- a turn the user started. (1.12) `wakes`: a note of this kind (a context_stream whose `said` names
     it) wakes its agent -- the message that starts its next turn where its turn is over, else carried by its next model
     call and followed to its turn's end -- as an executor's note of a command's end does; the app needs the capability
-    message_agents."""
+    message_agents. (1.16) `shared`: what the group's other agents are shown of it -- "line", a request the user made in
+    the app, as its line alone; "none", the app's own work, nothing ("": not given, as before); `kept`: "line", once the
+    turn it started is over its agent's own history keeps its line and the agent's answer, not its words ("": whole).
+    Neither for a message carrying the user's own words (OWN_WORDS_WHOLE); each in its dict only when given."""
     kind: str
     shape: str = "notice"
     line: str = ""
     open: str = ""
     by_user: bool = False
     wakes: bool = False
+    shared: str = ""
+    kept: str = ""
 
     def to_dict(self) -> dict:
-        return {"kind": self.kind, "shape": self.shape, "line": self.line, "open": self.open, "by_user": self.by_user,
-                "wakes": self.wakes}
+        out = {"kind": self.kind, "shape": self.shape, "line": self.line, "open": self.open, "by_user": self.by_user,
+               "wakes": self.wakes}
+        out.update({key: value for key, value in (("shared", self.shared), ("kept", self.kept)) if value})
+        return out
 
 
 @dataclass(frozen=True)
@@ -1177,7 +1187,19 @@ def _message(r: "_Reader", i: int, d: dict) -> Message:
     by_user = r.flag(d, "by_user", at)
     if shape == "yours" and not by_user:
         r.fail(at + "by_user", "a yours message carries the user's own words: true")
-    return Message(kind=kind, shape=shape, line=line, open=link, by_user=by_user, wakes=r.flag(d, "wakes", at))
+    wakes = r.flag(d, "wakes", at)
+    classes = {}                        # (1.16) what the group's other agents are shown of it; what its agent keeps
+    for key in ("shared", "kept"):
+        if key not in d:
+            continue
+        value = r.string(d, key, at=at)
+        allowed = tuple(_DEFS["message"]["properties"][key]["enum"])
+        if value not in allowed:
+            r.fail(at + key, f"{value!r}: one of {', '.join(allowed)}")
+        if by_user:
+            r.fail(at + key, OWN_WORDS_WHOLE)
+        classes[key] = value
+    return Message(kind=kind, shape=shape, line=line, open=link, by_user=by_user, wakes=wakes, **classes)
 
 
 def _contributed(r: _Reader, data: dict, backend: Backend) -> Tuple[Tuple[Command, ...], Tuple[Menu, ...],

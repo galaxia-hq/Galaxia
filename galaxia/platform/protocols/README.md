@@ -301,6 +301,18 @@ carries, followed to that turn's end so one stored as its last call ran is sent 
 An app may message its agents only with the capability `message_agents`, so a manifest saying `wakes` without it is
 refused (`messages[i].wakes`).
 
+(1.16) What an app's own messages are to its agents' contexts. A `[[messages]]` entry's `shared` says what the group's
+other agents are shown of a message of that kind -- in their requests made in parallel, the user's earlier requests and
+the related tasks: `"line"`, a request the user made in the app (a question typed in its panel, a button asking for a
+draft), shown as its `line`, filled from its fields -- with the words the user typed, its `words` field, whole beside
+it where it carries them -- never the data the message carries; `"none"`, the app's own
+work (sorting new mail, picking the day's papers, a daily brief), never shown. Its `kept`, `"line"`: once the turn the
+message started is over, its agent's own history keeps its line (and the user's own `words`, whole) and the agent's
+answer, not the rest of its words and the work done on them -- for messages each turn of which stands alone, the app keeping what it needs. The platform stamps both, with
+the line filled, onto the record of the message's delivery (the Sender's `shared`, `kept` and `line`), whichever way
+it reaches the agent (agents.send's `kind`, a note that wakes it). Neither given: as before 1.16. A message carrying
+the user's own words (`by_user`) takes neither: its manifest is refused at `messages[i].shared` or `.kept`.
+
 ## The manifest
 
 `app.toml`, its format `manifest.schema.json`: its tables and keys, their types, enums and defaults; a key not

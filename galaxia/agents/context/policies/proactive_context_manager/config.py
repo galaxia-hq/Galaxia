@@ -126,6 +126,9 @@ class ProactiveContextManagerConfig:
 
     parallel_message: str = prompts.PARALLEL_MESSAGE
 
+    app_message_kept: str = prompts.APP_MESSAGE_KEPT
+    app_message_reply: str = prompts.APP_MESSAGE_REPLY
+
     group_moved: str = prompts.GROUP_MOVED
     group_joined: str = prompts.GROUP_JOINED
     group_left: str = prompts.GROUP_LEFT

@@ -142,6 +142,7 @@ class Assembly(Builds, ExternalEvents, Adoption, LeftOut):
                                         config.keep_pinned_tokens)
             verbatim_rows = [row for row in body if row.row_id >= verbatim_start]
             made_items = conn.made_items(section_ids)
+        verbatim_rows, kept_messages = self.keep_verbatim(conn, types, rows, verbatim_rows, channel_of(read))   # (1.16)
         guide = self.make_guide_message(conn, channel_of(read), types)
         earlier_block, requests_after_row = self.make_earlier_requests_block(conn, types, rows, channel_of(read)) if build is None else ([], 0)
         items = ([row.payload for row in preamble] + [guide_item[1] for guide_item in guide] + [block_item[1] for block_item in earlier_block]
@@ -154,7 +155,8 @@ class Assembly(Builds, ExternalEvents, Adoption, LeftOut):
                   + sum(block_item[2] for block_item in earlier_block))
         group_messages = (self.make_stream_messages(conn, types, channel_of(read), verbatim_start)
                      + self.make_file_change_notices(conn, types, channel_of(read), verbatim_start, preamble + pinned + verbatim_rows, read.properties)
-                     + self.make_group_change_notes(conn, types, channel_of(read), verbatim_start))
+                     + self.make_group_change_notes(conn, types, channel_of(read), verbatim_start)
+                     + kept_messages)
         verbatim_entries = list(self.interleave_messages(verbatim_rows, group_messages, types))
         parallel_requests = self.make_parallel_requests(conn, types, channel_of(read), build["parallel_mark"] if build else requests_after_row)
         tokens += sum(cost[1] if kind == "made" else cost for kind, _, _, cost in verbatim_entries) + sum(request_tokens for _, _, request_tokens, _ in parallel_requests)

@@ -65,6 +65,7 @@ import { Tools } from "./tools.ts";
 import { executorsOf, forAgents, isExecutorTool } from "./for_agents.ts";
 import { Writer } from "./event_writes.ts";
 import { format } from "./words.ts";
+import { withClass } from "../shared/message_class.ts";
 import type { ListedWith } from "./connected.ts";
 export { Connected } from "./connected.ts";
 
@@ -495,7 +496,8 @@ export class Apps implements Host {
     const folder = path.basename(where.replace(/\/+$/, ""));
     const said = (o.name as string) || format(m.agent.name, { app: m.label, folder });
     const harness = (o.harness as string) || null;
-    return this.messenger.start(instance, text, said, harness, (o.model as string) || null, where);
+    const kind = o.said && typeof o.said === "object" ? (o.said as Record<string, unknown>) : null; // (1.16) agents.start's kind
+    return this.messenger.start(instance, text, said, harness, (o.model as string) || null, where, kind);
   }
 
   private mayMessage(name: string, instance: Instance): Manifest {
@@ -549,7 +551,8 @@ export class Apps implements Host {
       throw new AppError(`${channel}: not an agent that may use this ${m.label}`, 403);
     const named = { ...instance, name: (this.places.get(instance.id) ?? instance).name };
     const merged = async () => this.writer.log.oneLog();
-    const [out, types] = await checkedInsert(m, named, events, channel ?? null, merged, () => this.o.clock.now());
+    const [checked, types] = await checkedInsert(m, named, events, channel ?? null, merged, () => this.o.clock.now());
+    const out = checked.map((e) => withClass(m, e));
     const wakes = m.executor ? out : out.filter((e) => waking(m, e));
     const woke = channel && wakes.length ? await this.notes.woken(name, instance.gatherer, channel, wakes) : wakes;
     const left = wakes === out ? woke : [...out.filter((e) => !wakes.includes(e)), ...woke];

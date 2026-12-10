@@ -20,7 +20,8 @@ last read (`has_group_changed`) -- what it is shown follows at once (read/parall
 `group`) is shown only to that group's channels (`get_visible_events`)."""
 
 import threading
-from typing import AbstractSet, Dict, List, Mapping, NamedTuple, Tuple
+import os
+from typing import AbstractSet, Dict, List, Mapping, NamedTuple, Optional, Tuple
 
 from galaxia.agents.context.interface import Row, event_text
 from galaxia.agents.context.interface.event_types import CHAT_STORED, DELIVERED, GROUP, ROLE, WORDS
@@ -32,20 +33,60 @@ from galaxia.agents.context.policies.toolkit.properties import channel_filter, c
 # read returns an id once, where it was first stored, whatever its channel (the catalog's; the policy's `reads`)
 OPENING_CHARS = 600             # how far into a message its opening is looked for, past a harness's wrapper (`is_user_request`)
 #: The DELIVERED records read so far, by the store's file (and the type's ids there): [the newest row read, {channel:
-#: the words of each message delivered to it}, {cid: its channel}, {cid: the row it was stored as}] (`get_delivered`);
-#: one lock for every group's reads
+#: the words of each message delivered to it}, {cid: its channel}, {cid: the row it was stored as}, (apps protocol
+#: 1.16) {channel: {words: the AppMessage of an app's message of a class}}, {cid: that AppMessage}, {(channel, app):
+#: the row of the app's first record there}, {(channel, app, kind, shared, kept): the opening its messages of that
+#: class share}] (`get_delivered`); one lock for every group's reads
 DELIVERED_KEPT: Dict[Tuple, List] = {}
 DELIVERED_LOCK = threading.Lock()
+SHARED, KEPT = ("line", "none"), ("line",)      # (1.16) the classes an app's message may be of (model/sender.py's)
+
+
+class AppMessage(NamedTuple):
+    """(apps protocol 1.16) An app's own message to its agent, of a class its manifest declares (read/app_messages.py):
+    the app, the kind, what the group's other agents are shown of it (`shared`: "line", its `line` alone; "none",
+    nothing; "", as before) and what its agent keeps of it once its turn is over (`kept`: "line", its line and its
+    answer; "", the whole), with that line (the app's label and its kind's line, as the platform stamped it) and the
+    user's own words it carries, if any (its `words` field: a request they typed in the app), which are never cut to
+    the line (`shown`)."""
+    app: str
+    kind: Optional[str]
+    shared: str
+    kept: str
+    line: str
+    words: str = ""
+
+    def shown(self) -> str:
+        """What it is shown as, where its class makes it a line: its line, and the user's own words it carries whole
+        after it unless the line already holds them."""
+        if not self.words or " ".join(self.words.split()) in self.line:
+            return self.line
+        return f"{self.line}\n{self.words}" if self.line else self.words
+
+
+class Opening(NamedTuple):
+    """(1.16) What an app's messages of one class to a channel start with, learned from their records (`get_delivered`):
+    how its messages there from before such records are told (app_messages.py's `app_message_before_records`) -- the
+    app, the row of its first record in the channel, the opening (spaces as one), the class."""
+    app: str
+    first_row: int
+    prefix: str
+    message: AppMessage
 
 
 class Delivered(NamedTuple):
     """What was delivered to one channel from other agents (`get_delivered`): each message's words (`said`), the rows
     they were stored as, where the call that stored one said so (CHAT_STORED: its delivery's `cid` and the row), and
     each delivery's `cid` -- an app's note sent at last as a message names the note it was kept as by it (the
-    platform's note_follow.ts: the note then left out, external_events.py's `make_stream_messages`)."""
+    platform's note_follow.ts: the note then left out, external_events.py's `make_stream_messages`). (1.16) Of an app's
+    messages of a class (AppMessage), the rows (`apps`) and the words (`app_words`) known as each, and the openings
+    learned of each class (`openings`)."""
     words: AbstractSet[str]
     rows: AbstractSet[int]
     cids: AbstractSet[str] = frozenset()
+    apps: Mapping[int, AppMessage] = {}
+    app_words: Mapping[str, AppMessage] = {}
+    openings: Tuple[Opening, ...] = ()
 
 
 def get_groups_read(payload: dict) -> frozenset:
@@ -140,7 +181,9 @@ class Visibility:
         with DELIVERED_LOCK:
             kept = DELIVERED_KEPT.get(key)
             if kept is None or kept[0] > top:
-                kept = DELIVERED_KEPT[key] = [0, {}, {}, {}]       # newest row; channel -> words; cid -> channel; cid -> row
+                # newest row; channel -> words; cid -> channel; cid -> row; (1.16) channel -> {words: AppMessage};
+                # cid -> AppMessage; (channel, app) -> its first record's row; (channel, app, class) -> its opening
+                kept = DELIVERED_KEPT[key] = [0, {}, {}, {}, {}, {}, {}, {}]
             for row in conn.rows(kept[0], ids | stored_ids):
                 kept[0] = max(kept[0], row.row_id)
                 payload = row.payload if isinstance(row.payload, dict) else {}
@@ -151,20 +194,41 @@ class Visibility:
                     continue
                 row_channel = channel_of(row)
                 sender = payload.get("sender")
+                app = sender.get("id") if isinstance(sender, dict) and sender.get("from") == "app" else None
+                if row_channel is not None and isinstance(app, str) and app:
+                    first = kept[6].get((row_channel, app))
+                    kept[6][(row_channel, app)] = row.row_id if first is None else min(first, row.row_id)
                 if isinstance(sender, dict) and sender.get("by_user") is True:
                     continue                    # (an app carrying the user's own words: their request still)
                 if row_channel is not None and isinstance(payload.get("text"), str) and isinstance(sender, dict):
-                    kept[1].setdefault(row_channel, set()).add(said(payload["text"]))
+                    words = said(payload["text"])
+                    kept[1].setdefault(row_channel, set()).add(words)
                     if isinstance(cid, str) and cid:
                         kept[2][cid] = row_channel
+                    message = app_message_of(sender) if app else None
+                    if message is not None:
+                        kept[4].setdefault(row_channel, {})[words] = message
+                        if isinstance(cid, str) and cid:
+                            kept[5][cid] = message
+                        opening = (row_channel, app, message.kind, message.shared, message.kept)
+                        start = words[:OPENING_CHARS]
+                        kept[7][opening] = os.path.commonprefix([kept[7][opening], start]) if opening in kept[7] else start
             rows: Dict[str, set] = {}
             cids: Dict[str, set] = {}
+            apps: Dict[str, Dict[int, AppMessage]] = {}
             for cid, channel in kept[2].items():
                 cids.setdefault(channel, set()).add(cid)
                 if cid in kept[3]:
                     rows.setdefault(channel, set()).add(kept[3][cid])
+                    if cid in kept[5]:
+                        apps.setdefault(channel, {})[kept[3][cid]] = kept[5][cid]
+            openings: Dict[str, List[Opening]] = {}
+            for (channel, app, kind, shared, kept_as), prefix in kept[7].items():
+                openings.setdefault(channel, []).append(Opening(app, kept[6].get((channel, app), 0), prefix,
+                                                                AppMessage(app, kind, shared, kept_as, "")))
             return {channel: Delivered(frozenset(words), frozenset(rows.get(channel, ())),
-                                       frozenset(cids.get(channel, ())))
+                                       frozenset(cids.get(channel, ())), apps.get(channel, {}),
+                                       dict(kept[4].get(channel, {})), tuple(openings.get(channel, ())))
                     for channel, words in kept[1].items()} if kept[1] else {}
 
     def is_user_request(self, row: Row, delivered: Mapping[str, Delivered] = {}) -> bool:
@@ -201,3 +265,17 @@ class Visibility:
 def said(text: str) -> str:
     """A message's words, to match a delivered one with what its harness stored: its spaces as one."""
     return " ".join(text.split())
+
+
+def app_message_of(sender: dict) -> Optional[AppMessage]:
+    """(1.16) An app's message's class, as the record of its delivery says it (its sender's `shared`, `kept` and
+    `line`, the platform's stamp of its manifest's): None for one of neither -- shown as before."""
+    shared = sender.get("shared") if sender.get("shared") in SHARED else ""
+    kept = sender.get("kept") if sender.get("kept") in KEPT else ""
+    if not shared and not kept:
+        return None
+    line = sender.get("line") if isinstance(sender.get("line"), str) else ""
+    kind = sender.get("kind") if isinstance(sender.get("kind"), str) else None
+    fields = sender.get("fields") if isinstance(sender.get("fields"), dict) else {}
+    words = fields.get("words") if isinstance(fields.get("words"), str) else ""
+    return AppMessage(str(sender.get("id")), kind, shared, kept, " ".join(line.split()), words.strip())

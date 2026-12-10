@@ -34,10 +34,11 @@ from galaxia.agents.context.policies.toolkit.properties import channel_filter, c
 from .. import tables
 from . import sections
 from .messages import GROUP_CHANGE, PARALLEL_BEFORE, PARALLEL_REQUEST, make_message
-from .visibility import Visibility, get_groups_read
+from .app_messages import AppMessages
+from .visibility import get_groups_read
 
 
-class ParallelSessions(Visibility):
+class ParallelSessions(AppMessages):
     """A part of ProactiveContextManager (policy.py): the other sessions' work, shown."""
 
     def make_group_change_notes(self, conn, types: TypeIds, channel_id, verbatim_start: int) -> List[tuple]:
@@ -105,13 +106,16 @@ class ParallelSessions(Visibility):
         read, so seconds in a big group -- cut short, with what was found so far, once `stopped` (the harness hung
         up on the call: `Read.stopped`)."""
         tasks_found, turns_by_channel, hidden = [], {}, self.get_hidden_sessions(conn, types, channel_id)
+        delivered = self.get_delivered(conn, types)
         for other in tables.get_channels_with_tasks(conn):
             if stopped():
                 break
             if other == channel_id or other is None or other in hidden:
                 continue
-            _, turns = history.split(history.rows(conn, types, self.type_groups, other), types, self.type_groups, self.tokenizer)
+            rows = history.rows(conn, types, self.type_groups, other)
+            _, turns = history.split(rows, types, self.type_groups, self.tokenizer)
             tables.apply_cleaned_texts(conn, [turn.entries[0] for turn in turns])
+            turns = self.share_turns(turns, self.app_classes(rows, types, delivered))   # (1.16) an app's: as shared
             turns_by_channel[other] = turns
             tasks_found += history.locate(tables.get_own_tasks(conn, other), turns)
         return tasks_found, turns_by_channel
@@ -133,9 +137,10 @@ class ParallelSessions(Visibility):
                 continue
             if delivered is None:                     # (read at the first request it may be)
                 delivered = self.get_delivered(conn, types)
-            if not self.is_user_request(row, delivered):
+            shown = self.shown_request(row, delivered)   # (1.16) an app's request as its line, its own work not at all
+            if shown is None:
                 continue
-            made_id, item, tokens = make_message(conn, self.format, self.tokenizer, channel_id, self.get_parallel_request_text(conn, other, event_text(row) or ""),
+            made_id, item, tokens = make_message(conn, self.format, self.tokenizer, channel_id, self.get_parallel_request_text(conn, other, shown),
                                               PARALLEL_REQUEST, f"request {row.row_id}")
             out.append((made_id, item, tokens, row.row_id))
         return out
@@ -213,9 +218,8 @@ class ParallelSessions(Visibility):
             if kept and not self.has_group_changed(conn, types, channel_id, last_read.get("row_id") or 0):
                 return kept[:1], start
         hidden, delivered = self.get_hidden_sessions(conn, types, channel_id), self.get_delivered(conn, types)
-        earlier_requests = [(other_channel, entry) for other_channel, entry in history.other_requests(conn, types, self.type_groups, self.tokenizer, channel_id,
-                                                            keep=lambda row: channel_of(row) not in hidden and self.is_user_request(row, delivered))
-                  if entry.row_id < start]
+        shown, lined = self.other_requests_shown(conn, types, channel_id, hidden, delivered)
+        earlier_requests = [(other_channel, entry) for other_channel, entry in shown if entry.row_id < start]
         budget, used = config.all_task_tokens + config.parallel_index_tokens, 0
         for other_channel, entry in earlier_requests:
             used += self.tokenizer.count(self.get_parallel_request_text(conn, other_channel, entry.text or ""))
@@ -223,7 +227,7 @@ class ParallelSessions(Visibility):
                 break
         else:
             return [], 0                                  # they fit: each a message, as always
-        tables.apply_cleaned_texts(conn, [entry for _, entry in earlier_requests])
+        tables.apply_cleaned_texts(conn, [entry for _, entry in earlier_requests if entry.row_id not in lined])
         made_id, item, tokens = make_message(conn, self.format, self.tokenizer, channel_id, sections.requests_before(earlier_requests, budget, self.tokenizer),
                                           PARALLEL_BEFORE, f"requests before {start}")
         return [(made_id, item, tokens)], start

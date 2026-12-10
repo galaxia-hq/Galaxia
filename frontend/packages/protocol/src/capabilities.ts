@@ -26,8 +26,9 @@ export interface CheckedManifest {
   panel?: { slot?: string } | null;
   /** (1.6) Its [executor] role: an app serving agents' machine tools (a table of no keys in app.toml; true parsed). */
   executor?: unknown;
-  /** (1.11) Its [[messages]]: the kinds agents.send's `kind` may name, each whether its words are the user's. */
-  messages?: readonly { kind: string; by_user?: boolean }[];
+  /** (1.11) Its [[messages]]: the kinds agents.send's `kind` may name, each whether its words are the user's; (1.16)
+   * what the group's other agents are shown of it (`shared`) and what its agent keeps (`kept`), with its `line`. */
+  messages?: readonly { kind: string; by_user?: boolean; line?: string; shared?: string; kept?: string }[];
   /** (1.13) Who may use it: "all", every agent, a first party app's alone. */
   access?: string;
   /** (1.14) Its tools named as written, not <app>_<tool>: a first party app's alone. */

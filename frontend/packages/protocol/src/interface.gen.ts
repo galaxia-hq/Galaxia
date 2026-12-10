@@ -510,6 +510,18 @@ export const MANIFEST_SCHEMA = {
           description:
             "(1.12) A note of this kind (a context_stream whose `said` names it) wakes its agent: the message that starts its next turn where its turn is over, else carried by its next model call and followed to its turn's end -- needs the capability message_agents",
         },
+        shared: {
+          type: "string",
+          enum: ["line", "none"],
+          description:
+            "(1.16) What the group's other agents are shown of it, in their contexts (their requests made in parallel, the user's earlier requests, the related tasks): line, a request the user made in the app, shown as its line (filled from its fields) -- and the words the user typed whole, its `words` field, where it carries them -- never the data it carries; none, the app's own work, never shown. Not given: as before 1.16. A message carrying the user's own words (by_user) takes none of it",
+        },
+        kept: {
+          type: "string",
+          enum: ["line"],
+          description:
+            "(1.16) line: once the turn it started is over, its agent's own history keeps its line (and the user's own words, its `words` field, whole) and the agent's answer, not the rest of its words and the work done on them (each turn of it stands alone: the app keeps what it needs). Not given: kept whole. A message carrying the user's own words (by_user) takes none of it",
+        },
         line: {
           type: "string",
           maxLength: 200,

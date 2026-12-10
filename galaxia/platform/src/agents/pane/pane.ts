@@ -68,6 +68,7 @@ import {
   wholeOrNone,
 } from "../../shared/arguments.ts";
 import { asText } from "../../shared/text.ts";
+import { messageClass } from "../../shared/message_class.ts";
 
 type Row = Record<string, unknown>;
 
@@ -505,7 +506,8 @@ export class Pane {
 }
 
 /** `send`'s app's own message (AgentAPI's `said`, `note`): with `said`, the message is the calling app's -- its sender
- * the app's name, set here from the call, never from its args -- and, with `note`, not typed and never waking the agent
+ * the app's name, set here from the call, never from its args; (1.16) its kind's `shared` and `kept`, with their line,
+ * as the app's manifest says (said.ts's `messageClass`), never as its args do -- and, with `note`, not typed and never waking the agent
  * but kept as a note in the stream named for the app (its label); a note without `said` refused: it is never the
  * user's. None of these: the user's own message, as before. */
 export function saidOf(c: CallContext, a: Row): Row {
@@ -519,6 +521,7 @@ export function saidOf(c: CallContext, a: Row): Row {
   const s = said as Row;
   const kept: Row = { kind: typeof s.kind === "string" ? s.kind : null, by_user: s.by_user === true };
   if (s.fields && typeof s.fields === "object" && !Array.isArray(s.fields)) kept.fields = s.fields;
+  if (kept.by_user !== true) Object.assign(kept, messageClass(c.who.manifest, kept.kind, kept.fields, a.text)); // (1.16)
   return {
     sender: c.who.name,
     said: kept,

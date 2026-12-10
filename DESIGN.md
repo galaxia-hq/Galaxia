@@ -11796,8 +11796,8 @@ with the message in a bordered bubble.
   an app gave the agent as it worked a reply where it came (@galaxia/turns' `appNoteSender`, kind "app_note": the
   notices' square, under the Notices switch; an inline one none); a message with `by_user` counts with the user's.
 - Left: the apps' own repositories (Notes, Paper news, the Browser, DocWriter) declaring their kinds (galaxia = "1.11").
-- Next small protocol step (1.14, not built; 1.12 went to part 3's `wakes`, 1.13 to step 37's tools with no response):
-  agents.start's `kind` and `fields`, as agents.send's. An app's first message to an agent it starts (Notes' line to a
+- Next small protocol step (built in 1.16, part 4; 1.12 went to part 3's `wakes`, 1.13 to step 37's tools with no
+  response): agents.start's `kind` and `fields`, as agents.send's. An app's first message to an agent it starts (Notes' line to a
   new actor, Paper news' first ask) can't say what it is before then, so it reads as the user's -- its app's [asked]
   still says where it came from; the apps keep [asked] for it until then.
 
@@ -11812,6 +11812,31 @@ with the message in a bordered bubble.
   message_agents). An app may already message its agents with message_agents, so `wakes` needs it: a manifest saying
   it without is refused, in both readers (WAKES_NEED). The executor keeps its own rule, with no message_agents.
 - First user: the Browser's watch of a page for what the user is to do there (galaxia-browser, its kind "watch_met").
+
+**Part 4: what an app's own messages are to its agents' contexts (app protocol 1.16):**
+- **The user's, 2026-12-10**: messages with no user component -- Mail sorting new mail, Paper news picking the day's
+  papers -- are not to be in other agents' contexts, and every app should be able to declare such messages. Found then:
+  an app's message with a record was left out of the others' requests, but the turn it started was shown whole in their
+  related tasks (Mail's sort asks, with their emails, in 8 actors' sections on Dec 8-9); one with none -- an app's first
+  message (agents.start took no kind), or one from before 1.11 records -- counted as the user's request (Paper news'
+  Nov 11 listing, 66k tokens, as a request made in parallel); and inside the app's own agent each day's listing and
+  each inbox batch stayed word for word, summarized into its tasks.
+- A [[messages]] entry's `shared`: "line", a request the user made in the app (a question typed in its panel, a button
+  asking for something), which the group's other agents are shown as its line -- and the user's own words it carries
+  (its `words` field) whole beside it -- never the data it carries; "none", the app's own work, never shown, nor the
+  turn it started. Its `kept`, "line": once the turn it started is over, its own agent's history keeps its line (the
+  user's words whole) and the agent's answer, not the rest -- in the running task word for word (one `app_message`
+  item where the turn's rows were) and in what builds read; for messages each turn of which stands alone. Neither:
+  as before (the coordinator's condition: an app that declares nothing is read exactly as before -- checked on 10 of
+  the user's agents, read only, the same text and tokens). A `by_user` message takes neither (OWN_WORDS_WHOLE).
+- The platform stamps both, with the line filled from the fields after the app's label, onto the record of the
+  delivery (said.ts's `messageClass`: agents.send's kind, Chat's sends, a note that wakes its agent, and agents.start's
+  new `kind` and `fields`); the agent layer keeps them in the Sender (AgentAPI 11.3: `shared`, `kept`, `line`); the
+  policy reads them there and never a manifest (read/app_messages.py).
+- A message with no record (an app's from before such records, its agent's first one before agents.start took a kind)
+  is told by the opening its app's recorded messages of a class share in the same channel, and only before the app's
+  first record there: after it, every message of the app's has one, so a message without is the user's.
+- Left: the apps' repositories declaring their kinds (galaxia = "1.16"), one at a time, after this lands.
 
 #### Step 31: an app on its own (provisional)
 

@@ -9,8 +9,8 @@ import type { GalaxiaStream } from "@galaxia/protocol";
 
 export type JSONObject = Record<string, unknown>;
 
-/** Protocol 1.15: within a major version only additions. */
-export const PROTOCOL = "1.15";
+/** Protocol 1.16: within a major version only additions. */
+export const PROTOCOL = "1.16";
 /** The media type of a stream of frames (a request answered with Response.stream). */
 export const FRAMES = "application/vnd.galaxia.frames";
 /** The calls of the unbound object: the app's own, not one instance's. */
@@ -49,10 +49,18 @@ export interface HereAgents {
   interrupt(channel: string): Promise<void>;
   /** what it said and did after a row: {items: [{row_id, type, parts}]} (capability `transcript`) */
   transcript(channel: string, options?: { after?: number }): Promise<JSONObject>;
-  /** a new agent of the group, its first message `text` as the user -> its channel; attached unless attach=False (capability message_actors) (capability `message_agents`) */
+  /** a new agent of the group, its first message `text` as the user -> its channel; attached unless attach=False (capability message_actors); `kind` (1.16): one of the app's [[messages]] kinds, `fields` its data -- its first message kept as the app's, as agents.send's are (capability `message_agents`) */
   start(
     text: string,
-    options?: { name?: string; harness?: string; model?: string; folder?: string; attach?: boolean },
+    options?: {
+      name?: string;
+      harness?: string;
+      model?: string;
+      folder?: string;
+      attach?: boolean;
+      kind?: string;
+      fields?: JSONObject;
+    },
   ): Promise<string>;
 }
 

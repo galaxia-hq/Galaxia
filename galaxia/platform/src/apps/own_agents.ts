@@ -220,7 +220,14 @@ export class Messenger {
   ): Promise<void> {
     const group = (await this.startedHere(channel)) ? null : gatherer;
     try {
-      await this.agents.call("send", { agent: channel, text, sender, group, fullscreen: null, ...(said ? { said } : {}) });
+      await this.agents.call("send", {
+        agent: channel,
+        text,
+        sender,
+        group,
+        fullscreen: null,
+        ...(said ? { said } : {}),
+      });
     } catch (err) {
       if (group !== null && !(await this.startedHere(channel)))
         throw new AppError(`${channel}: ${(err as Error).message}`, 404);
@@ -283,7 +290,8 @@ export class Messenger {
   }
 
   /** A new agent of the app's own, attached to `instance` (in one task with it), started with `text` -> its
-   * channel. */
+   * channel; (1.16) `said`, what that first message is (agents.start's kind: said.ts's `appSaid`), kept as the app's
+   * as `send`'s is -- none: the user's words, as before. */
   async start(
     instance: Instance,
     text: string,
@@ -291,6 +299,7 @@ export class Messenger {
     harness: string | null,
     model: string | null,
     cwd: string,
+    said: object | null = null,
   ): Promise<string> {
     let agent: string;
     let machinePart: boolean;
@@ -305,7 +314,7 @@ export class Messenger {
       await places.attach(instance.gatherer, instance.id, agent, "app"); // the app and its agent: one task
     if (machinePart) await withExecutor(places, instance.gatherer, agent, cwd); // (in that task: before its message)
     void named(this.agents, instance.gatherer, agent, name);
-    await this.send(instance.gatherer, agent, text, instance.app);
+    await this.send(instance.gatherer, agent, text, instance.app, said);
     return agent;
   }
 }

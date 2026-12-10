@@ -1,4 +1,4 @@
-"""agent_api 11.2's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
+"""agent_api 11.3's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -22,7 +22,7 @@ from galaxia.utils import rpc
 from galaxia.agents.model.plain import Base, new_dict, new_list, plain, typed
 
 INTERFACE = "agent_api"
-VERSION = "11.2"
+VERSION = "11.3"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -236,7 +236,8 @@ class TakenBackNow(TypedDict):
 Sender = TypedDict("Sender", {"from": str, "id": Optional[str], "name": Optional[str],
                               "over": NotRequired[Optional[str]], "how": NotRequired[str], "watch": NotRequired[int],
                               "kind": NotRequired[Optional[str]], "fields": NotRequired[Dict[str, Json]],
-                              "by_user": NotRequired[bool], "text": str})
+                              "by_user": NotRequired[bool], "shared": NotRequired[str], "kept": NotRequired[str],
+                              "line": NotRequired[str], "text": str})
 Sender.__doc__ = (
     "Who a message an agent was given is from, where another agent sent it, a watch's news told it, an app sent its own"
     " message or a prompt the agent scheduled for itself fired (galaxia/agents/model/sender.py): `from` \"actor\", "
@@ -247,7 +248,13 @@ Sender.__doc__ = (
     "its manifest declares it is), `fields` (that message's data) and `by_user` (whether its words are the user's own, "
     "which the app carries: else the app's own), the message's own words (`text`). As the runtime recorded it as it "
     "delivered the message -- a scheduled prompt, as the harness's own record says it fired; one delivered before step "
-    "22.4b, as its envelope says."
+    "22.4b, as its envelope says. Its fields: `shared`: (11.3) an app's, as its manifest declares the kind (apps "
+    "protocol 1.16): what the group's other agents are shown of it -- \"line\" (a request the user made in the app: its "
+    "`line`, and the user's own `words` it carries whole), \"none\" (the app's own work: nothing); none: as before; "
+    "`kept`: (11.3) an app's, as its manifest declares the kind: \"line\" -- once the turn it started is over, its "
+    "agent's own history keeps its `line` (and the user's own `words` whole) and the agent's answer, not the rest of "
+    "its words; none: whole; `line`: (11.3) the line `shared` and `kept` show: the app's label and its kind's line, "
+    "filled from its fields."
 )
 
 
@@ -1754,6 +1761,16 @@ class Said(TypedDict):
     kind: NotRequired[Optional[str]]
     fields: NotRequired[Dict[str, Json]]
     by_user: NotRequired[bool]
+    shared: NotRequired[str]
+    """(11.3) an app's, as its manifest declares the kind (apps protocol 1.16): what the group's other agents are shown
+    of it -- "line" (a request the user made in the app: its `line`, and the user's own `words` it carries whole),
+    "none" (the app's own work: nothing); none: as before"""
+    kept: NotRequired[str]
+    """(11.3) an app's, as its manifest declares the kind: "line" -- once the turn it started is over, its agent's own
+    history keeps its `line` (and the user's own `words` whole) and the agent's answer, not the rest of its words; none:
+    whole"""
+    line: NotRequired[str]
+    """(11.3) the line `shared` and `kept` show: the app's label and its kind's line, filled from its fields"""
 
 
 class ActorsListed(TypedDict):

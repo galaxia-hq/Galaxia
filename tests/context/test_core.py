@@ -1096,6 +1096,138 @@ class PrivateTest(Base):
         self.assertNotIn("Take over x.py.", mine)
 
 
+
+def app_sender(kind, text, shared="", kept="", line="", app="mail"):
+    """A `delivered` record's sender of an app's message, as the platform stamps one (apps protocol 1.16)."""
+    sender = {"from": "app", "id": app, "name": None, "kind": kind, "fields": {}, "by_user": False}
+    sender.update({k: v for k, v in (("shared", shared), ("kept", kept), ("line", line)) if v})
+    sender["text"] = text
+    return sender
+
+
+TRIAGE = "(Mail · triage: {n} new threads to sort)\n\nSort these threads.\n### thread t{n}: {body}"
+
+
+class AppMessageTest(Base):
+    """(Apps protocol 1.16) An app's own messages, as their kind's class says: what the group's other agents are shown
+    of each (`shared`), what its own agent keeps once the turn is over (`kept`) -- and, with neither, as before."""
+
+    def deliver(self, channel, n, text, **classes):
+        from replies import insert
+        insert(self.m, "s", ch(channel), [{"type": "delivered", "id": f"delivered:app:{n}", "payload": {
+            "text": text, "cid": f"chat:app:{n}", "sender": app_sender(text=text, **classes)}}])
+
+    def triage(self, channel, n, body, **classes):
+        """Mail's sort ask `n` delivered (its record first, as the runtime writes it) and stored, with the agent's answer."""
+        text = TRIAGE.format(n=n, body=body)
+        if classes is not None:
+            self.deliver(channel, n, text, kind="triage", **classes)
+        self.put([user(text, f"t{n}"), agent(f"Sorted thread t{n}.", f"t{n}")], channel)
+
+    def test_a_request_the_user_made_in_an_app_is_shown_to_the_others_as_its_line_alone(self):
+        self.put(PREAMBLE + conversation(3))
+        ask = "(Mail · ask: when are my flights?)\n\nThe user asks about their mail. Thread x: FLIGHT-DATA-123"
+        self.deliver("c2", 1, ask, kind="ask", shared="line", line="Mail · Ask: when are my flights?")
+        self.put([user(ask, "q1"), user("an ordinary request", "u1")], "c2")
+        self.put([user("mine", 99)])
+        mine = "\n".join(self.texts(self.read()))
+        self.assertIn("an ordinary request", mine)
+        self.assertIn("Mail · Ask: when are my flights?", mine)        # its line, a request made in parallel
+        self.assertNotIn("FLIGHT-DATA-123", mine)                      # never the data it carries
+
+    def test_the_words_the_user_typed_in_an_app_are_never_cut_to_its_line(self):
+        """A request the user typed in an app's box carries their words (its `words` field): shown whole beside the
+        line, to the others and in its own agent's history once its turn is over -- only the app's data left out."""
+        typed = "find me an hour with Maya next week, " + "not before ten, " * 30 + "END-OF-WHAT-I-TYPED"
+        ask = f"(Calendar · find_time: {typed[:40]})\n\nThe user asks: {typed}\nTheir week: CALENDAR-DATA-XYZ"
+        from replies import insert
+        insert(self.m, "s", ch("c2"), [{"type": "delivered", "id": "delivered:app:w", "payload": {
+            "text": ask, "cid": "chat:app:w", "sender": {**app_sender("find_time", ask, shared="line", kept="line",
+                                                                       line=f"Calendar · Find a time: {typed[:40]}", app="calendar"),
+                                                         "fields": {"words": typed}}}}])
+        self.put(PREAMBLE + conversation(2))
+        self.put([user(ask, "w1"), agent("Tuesday at 11 works.", "w1"), user("thanks", "w2")], "c2")
+        self.put([user("mine", 99)])
+        mine = "\n".join(self.texts(self.read()))
+        self.assertIn("END-OF-WHAT-I-TYPED", mine)
+        self.assertNotIn("CALENDAR-DATA-XYZ", mine)
+        own = "\n".join(self.texts(self.read("c2")))
+        self.assertIn("END-OF-WHAT-I-TYPED", own)
+        self.assertNotIn("CALENDAR-DATA-XYZ", own)
+        self.assertIn("You answered: Tuesday at 11 works.", own)
+
+    def test_an_app_s_own_work_is_never_shown_to_the_others_nor_the_turn_it_started(self):
+        self.cfg.keep_temporal_relevant_tokens = 0
+        self.put(PREAMBLE + conversation(2, prefix="other "), "c2")
+        self.triage("c2", 3, "EMAIL-BODY-SECRET", shared="none", kept="line", line="Mail · Sort 3 new threads")
+        self.put(conversation(3, prefix="other ", start=4), "c2")
+        self.run_build("s", channel_id="c2")
+        self.put(PREAMBLE + conversation(8))
+        self.run_build("s", channel_id="c1")
+        self.triage("c2", 9, "LATER-EMAIL-BODY", shared="none", line="Mail · Sort 9 new threads")   # in parallel
+        self.put([user("mine", 99)])
+        texts = self.texts(self.read())
+        related = next(t for t in texts if t.startswith("# Related earlier tasks"))
+        self.assertIn("other question", related)                       # the agent's other work: shown
+        mine = "\n".join(texts)
+        for secret in ("EMAIL-BODY-SECRET", "LATER-EMAIL-BODY", "Sort these threads", "Sorted thread t3"):
+            self.assertNotIn(secret, mine)
+
+    def test_an_app_message_of_neither_class_is_shown_as_before(self):
+        """A kind that declares neither: its record keeps it out of the requests, its turn in the related tasks, as
+        before 1.16 -- what an app that says nothing new gets."""
+        self.cfg.keep_temporal_relevant_tokens = 0
+        self.put(PREAMBLE + conversation(2, prefix="other "), "c2")
+        self.triage("c2", 3, "UNDECLARED-BODY")
+        self.put(conversation(3, prefix="other ", start=4), "c2")
+        self.run_build("s", channel_id="c2")
+        self.put(PREAMBLE + conversation(8))
+        self.run_build("s", channel_id="c1")
+        self.put([user("mine", 99)])
+        related = next(t for t in self.texts(self.read()) if t.startswith("# Related earlier tasks"))
+        self.assertIn("UNDECLARED-BODY", related)
+
+    def test_its_own_agent_keeps_a_finished_turn_of_the_app_s_work_as_its_line_and_answer(self):
+        self.put(PREAMBLE + conversation(1))
+        self.triage("c1", 2, "OWN-EMAIL-BODY", shared="none", kept="line", line="Mail · Sort 2 new threads")
+        self.assertIn("OWN-EMAIL-BODY", "\n".join(self.texts(self.read())))      # its turn, under way: whole
+        self.put([user("what did you sort?", "w1")])
+        mine = "\n".join(self.texts(self.read()))
+        self.assertNotIn("OWN-EMAIL-BODY", mine)
+        self.assertIn("Mail · Sort 2 new threads", mine)
+        self.assertIn("You answered: Sorted thread t2.", mine)
+        self.assertIn("question 1", mine)                                # the rest as it was
+        self.llm.prompts.clear()
+        self.run_build("s", channel_id="c1")                                     # nor in what a build reads
+        self.assertFalse(any("OWN-EMAIL-BODY" in p for p in self.llm.prompts))
+        self.assertTrue(any("Mail · Sort 2 new threads" in p for p in self.llm.prompts))
+
+    def test_an_app_message_from_before_records_is_told_by_the_opening_its_later_ones_share(self):
+        """Its first message (agents.start's, before it took a kind) and those of before 1.16 have no record: one in
+        the same channel, before the app's first record there, that starts as its recorded messages of a class all do."""
+        self.put(PREAMBLE + conversation(3))
+        self.put([user(TRIAGE.format(n=25, body="OLD-UNRECORDED-BODY"), "old")], "c2")
+        for n in (4, 7):
+            self.triage("c2", n, f"recorded {n}", shared="none", kept="line", line=f"Mail · Sort {n} new threads")
+        self.put([user("mine", 99)])
+        mine = "\n".join(self.texts(self.read()))
+        self.assertNotIn("OLD-UNRECORDED-BODY", mine)
+
+    def test_the_opening_never_takes_the_user_s_own_words(self):
+        """A message with no record is the user's unless it is in the app's channel, before the app's first record
+        there, and starts as the app's messages of a class there all do: one after that record, one in another
+        channel, one that starts otherwise -- each the user's request, whatever it starts with."""
+        self.put(PREAMBLE + conversation(3))
+        self.put([user("(Mail · please look at my inbox) BEFORE-OTHERWISE", "u0")], "c2")
+        for n in (4, 7):
+            self.triage("c2", n, f"recorded {n}", shared="none", kept="line", line=f"Mail · Sort {n} new threads")
+        self.put([user(TRIAGE.format(n=5, body="TYPED-AFTER-RECORDS"), "u1")], "c2")
+        self.put([user(TRIAGE.format(n=6, body="TYPED-ELSEWHERE"), "u2")], "c3")
+        self.put([user("mine", 99)])
+        mine = "\n".join(self.texts(self.read()))
+        for typed in ("BEFORE-OTHERWISE", "TYPED-AFTER-RECORDS", "TYPED-ELSEWHERE"):
+            self.assertIn(typed, mine)
+
 def grouped(manager, gatherer, channel, group):
     """A `group` record in `channel`, as the platform writes one: the channel is in `group` from then on."""
     from replies import insert

@@ -1,4 +1,4 @@
-// agent_api 11.2's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
+// agent_api 11.3's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
 // by `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 // Each record an interface of its fields: one that may be left out optional (`?`), one that may be null
 // `| null`; an enum its values; a union of records its members, each naming itself by its `tag`.
@@ -1778,6 +1778,18 @@ export interface Sender {
   kind?: string | null;
   fields?: Record<string, Json>;
   by_user?: boolean;
+  /** (11.3) an app's, as its manifest declares the kind (apps protocol 1.16): what the group's other agents are shown of
+   * it -- "line" (a request the user made in the app: its `line`, and the user's own `words` it carries whole), "none"
+   * (the app's own work: nothing); none: as before
+   */
+  shared?: string;
+  /** (11.3) an app's, as its manifest declares the kind: "line" -- once the turn it started is over, its agent's own
+   * history keeps its `line` (and the user's own `words` whole) and the agent's answer, not the rest of its words;
+   * none: whole
+   */
+  kept?: string;
+  /** (11.3) the line `shared` and `kept` show: the app's label and its kind's line, filled from its fields */
+  line?: string;
   text: string;
 }
 
@@ -1790,6 +1802,18 @@ export interface Said {
   kind?: string | null;
   fields?: Record<string, Json>;
   by_user?: boolean;
+  /** (11.3) an app's, as its manifest declares the kind (apps protocol 1.16): what the group's other agents are shown of
+   * it -- "line" (a request the user made in the app: its `line`, and the user's own `words` it carries whole), "none"
+   * (the app's own work: nothing); none: as before
+   */
+  shared?: string;
+  /** (11.3) an app's, as its manifest declares the kind: "line" -- once the turn it started is over, its agent's own
+   * history keeps its `line` (and the user's own `words` whole) and the agent's answer, not the rest of its words;
+   * none: whole
+   */
+  kept?: string;
+  /** (11.3) the line `shared` and `kept` show: the app's label and its kind's line, filled from its fields */
+  line?: string;
 }
 
 /** `galaxia actors list`: the asker's group (`gatherer`), its id (`you`), the node a coordinator agent is over (`node`),

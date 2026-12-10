@@ -56,6 +56,17 @@ NOTE_CHARS = 2000
 NOTE_LABEL = 60
 
 
+def _said_classes(said: Optional[Said]) -> Dict[str, Any]:
+    """`send`'s `said`'s (1.16) `shared`, `kept` and `line`, as the platform stamped them from the app's manifest: those
+    given (sender.py's `app` keeps each only as the protocol allows it)."""
+    got: Dict[str, Any] = {}
+    for key in ("shared", "kept", "line"):
+        value = said.get(key) if said else None
+        if value is not None:
+            got[key] = value
+    return got
+
+
 def _said_fields(said: Optional[Said]) -> Dict[str, Any]:
     """`send`'s `said`'s fields, by name: an object, else none."""
     fields: Any = said.get("fields") if said else None
@@ -155,7 +166,7 @@ class AgentsCalls:
                 raise Refused(f"{rules.label if rules else 'It'} is asking a question in the terminal. Answer it there "
                               "or press Esc to stop the turn.")
             given = senders.app(sender, _said_kind(said), _said_fields(said), text,
-                                by_user=bool(said and said.get("by_user") is True)) \
+                                by_user=bool(said and said.get("by_user") is True), classes=_said_classes(said)) \
                 if sender and said is not None else None
             got = started.send(agent, text, cols, rows, fullscreen, cid, sender=given)
         return Sent(v=self._version(), queued=bool(got.now is not None and got.now.queued))
@@ -178,11 +189,12 @@ class AgentsCalls:
         if not under:
             raise Refused(f"{agent}: no group to keep its note in")
         given = senders.app(sender, _said_kind(said), _said_fields(said), words,
-                            by_user=bool(said.get("by_user") is True))
+                            by_user=bool(said.get("by_user") is True), classes=_said_classes(said))
         event: Dict[str, Any] = {
             "type": CONTEXT_STREAM, "id": f"note:{agent}:{cid or uuid.uuid4().hex}", "properties": {"channel": agent},
             "payload": {"stream": label, "author": label, "text": words, "timestamp": time.time(),
-                        "said": {"kind": given["kind"], "fields": given["fields"], "by_user": given["by_user"]},
+                        "said": {"kind": given["kind"], "fields": given["fields"], "by_user": given["by_user"],
+                                 **{key: given[key] for key in ("shared", "kept", "line") if key in given}},
                         "sender": given}}
         try:
             self.parts.organization.insert(under, [event])

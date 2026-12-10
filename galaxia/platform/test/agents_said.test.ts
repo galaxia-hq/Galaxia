@@ -7,6 +7,7 @@ import { Pane, saidOf } from "../src/agents/pane/pane.ts";
 import type { AgentsParts } from "../src/interfaces/agents.ts";
 import { AppError, type CallContext } from "../src/interfaces/dispatch.ts";
 import { appSaid } from "../src/agents/said.ts";
+import { filledLine, messageClass, withClass } from "../src/shared/message_class.ts";
 import { Calls } from "../src/agents/calls.ts";
 
 type Row = Record<string, unknown>;
@@ -164,6 +165,118 @@ describe("(1.11) agents.send of an app's message by its kind", () => {
       ["attached", "c-attached", { kind: "line", fields, by_user: true }],
       ["any", "coord", { kind: "line", fields: {}, by_user: true }],
       ["attached", "c-attached", undefined], // (none named: the user's)
+    ]);
+  });
+});
+
+describe("(1.16) an app's message's class, as its manifest declares its kind (said.ts's messageClass)", () => {
+  const mail = {
+    label: "Mail",
+    messages: [
+      { kind: "triage", shape: "notice", line: "Sort {count} new threads", shared: "none", kept: "line" },
+      { kind: "ask", shape: "notice", line: "Ask: {question}", shared: "line" },
+      { kind: "setup", shape: "notice", line: "" },
+      { kind: "first", shape: "notice", line: "", shared: "none" },
+    ],
+  };
+  it("stamps shared and kept with the line, filled from its fields after the app's label", () => {
+    assert.deepEqual(messageClass(mail, "triage", { count: 25 }, "(Mail · triage) ..."), {
+      line: "Mail · Sort 25 new threads",
+      shared: "none",
+      kept: "line",
+    });
+    assert.deepEqual(messageClass(mail, "ask", { question: "when are my\nflights?" }, "x"), {
+      line: "Mail · Ask: when are my flights?",
+      shared: "line",
+    });
+    assert.deepEqual(messageClass(mail, "first", {}, "(Mail · first)\nthe rest"), {
+      line: "Mail · (Mail · first)",
+      shared: "none",
+    });
+  });
+  it("is nothing for a kind of neither, or one it declares none of: shown as before", () => {
+    assert.deepEqual(messageClass(mail, "setup", {}, "x"), {});
+    assert.deepEqual(messageClass(mail, "shout", {}, "x"), {});
+    assert.deepEqual(messageClass({ label: "Bare" }, "x", {}, "x"), {});
+  });
+  it("fills a line as Chat's notice does: plain text, one line, at most 300 characters", () => {
+    assert.equal(filledLine("{a} and {b} {missing}", { a: 1, b: { x: true } }, ""), '1 and {"x":true}');
+    assert.equal(filledLine("", null, "  first line\nsecond"), "first line");
+    assert.equal(filledLine("{w}", { w: "y".repeat(400) }, "").length, 300);
+  });
+  it("is stamped by appSaid, beside by_user", () => {
+    assert.deepEqual(appSaid(mail, "ask", { question: "flights?" }, "words"), {
+      kind: "ask",
+      fields: { question: "flights?" },
+      by_user: false,
+      line: "Mail · Ask: flights?",
+      shared: "line",
+    });
+  });
+  it("is stamped into a note's said, never the user's own words' (apps.ts's withClass)", () => {
+    const m = { label: "Mail", messages: mail.messages } as never;
+    const note = (said: Row) => ({ type: "context_stream", payload: { text: "t", said } });
+    assert.deepEqual(withClass(m, note({ kind: "triage", fields: { count: 3 } })), {
+      type: "context_stream",
+      payload: {
+        text: "t",
+        said: { kind: "triage", fields: { count: 3 }, line: "Mail · Sort 3 new threads", shared: "none", kept: "line" },
+      },
+    });
+    const own = note({ kind: "triage", fields: {}, by_user: true });
+    assert.equal(withClass(m, own), own);
+    const plain = note({ kind: "setup", fields: {} });
+    assert.equal(withClass(m, plain), plain);
+    const other = { type: "mail.sent", payload: { said: { kind: "triage" } } };
+    assert.equal(withClass(m, other), other);
+  });
+});
+
+describe("(1.16) agents.start's kind: a new agent's first message kept as the app's", () => {
+  it("passes what it is on, attached or not; none named, the user's", async () => {
+    const started: unknown[] = [];
+    const p = {
+      instance: (b: Row) => ({ title: "", data: {}, name: "", folder: null, ...b }),
+      apps: {
+        startAgent: async (_a: string, _i: unknown, _t: unknown, o: Row) => {
+          started.push(o.said);
+          return "c-new";
+        },
+      },
+    } as unknown as AgentsParts;
+    const calls = new Calls(p, new Pane(p)).answers();
+    const news = {
+      ...ctx("paper_news", "Paper news"),
+      instance: { id: "i", app: "paper_news", gatherer: "g", folder: "/w" },
+      who: {
+        name: "paper_news",
+        manifest: {
+          name: "paper_news",
+          label: "Paper news",
+          capabilities: { message_agents: true },
+          messages: [{ kind: "pick", line: "{day}: pick", shared: "none", kept: "line" }],
+        },
+        firstParty: false,
+        instanced: true,
+        serves: null,
+      },
+    } as unknown as CallContext;
+    await calls["agents.start"](news, { text: "(Paper news · Wed: pick) ...", kind: "pick", fields: { day: "Wed" } });
+    await calls["agents.start"](news, { text: "hello" });
+    await assert.rejects(
+      Promise.resolve(calls["agents.start"](news, { text: "x", kind: "shout" })),
+      /shout isn't a kind/,
+    );
+    assert.deepEqual(started, [
+      {
+        kind: "pick",
+        fields: { day: "Wed" },
+        by_user: false,
+        line: "Paper news · Wed: pick",
+        shared: "none",
+        kept: "line",
+      },
+      null,
     ]);
   });
 });

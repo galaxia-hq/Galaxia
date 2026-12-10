@@ -14,11 +14,12 @@ from galaxia.agents.context.policies.toolkit.properties import channel_filter, c
 from .. import tables
 from ..build.builds import CURRENT_REQUEST
 from . import sections
-from .messages import GROUP_CHANGE, GUIDE, LEFT_OUT, PARALLEL_BEFORE, PARALLEL_REQUEST
+from .messages import APP_MESSAGE, GROUP_CHANGE, GUIDE, LEFT_OUT, PARALLEL_BEFORE, PARALLEL_REQUEST
 
 # The made items a read makes again every time -- the messages, notices, parallel requests, notes and the guide: of
 # the last read's made items, only the sections are reused (`choose_build`).
-REMADE_EVERY_READ = (CONTEXT_STREAM, ENVIRONMENT_UPDATE, PARALLEL_REQUEST, PARALLEL_BEFORE, LEFT_OUT, GUIDE, GROUP_CHANGE)
+REMADE_EVERY_READ = (CONTEXT_STREAM, ENVIRONMENT_UPDATE, PARALLEL_REQUEST, PARALLEL_BEFORE, LEFT_OUT, GUIDE, GROUP_CHANGE,
+                     APP_MESSAGE)
 
 
 class Adoption:
@@ -59,6 +60,8 @@ class Adoption:
         config, tokenizer, groups, channel_id = self.config, self.tokenizer, self.type_groups, channel_of(read)
         _, turns = history.split(rows, types, groups, tokenizer)
         tables.apply_cleaned_texts(conn, [turn.entries[0] for turn in turns])
+        delivered = self.get_delivered(conn, types)
+        turns = self.keep_turns(turns, self.app_classes(rows, types, delivered))      # (1.16) an app's, kept "line"
         joining = tables.is_join(build)
         if joining:                                  # its own history, all of it, is the running task
             tasks = [self.get_join_task(turns, channel_id)] if turns else []
@@ -78,11 +81,10 @@ class Adoption:
         ranked = [by_key[tuple(ranking_key)] for ranking_key in build["ranking"] if tuple(ranking_key) in by_key]
         ranked = [task for task in ranked if id(task) not in in_earlier_messages]
         parallel_mark = build["parallel_mark"]
-        hidden, delivered = self.get_hidden_sessions(conn, types, channel_id), self.get_delivered(conn, types)
-        others = [(other_channel, entry) for other_channel, entry in history.other_requests(conn, types, groups, tokenizer, channel_id,
-                                                            keep=lambda row: channel_of(row) not in hidden and self.is_user_request(row, delivered))
-                  if entry.row_id <= parallel_mark]
-        tables.apply_cleaned_texts(conn, [entry for _, entry in others])
+        hidden = self.get_hidden_sessions(conn, types, channel_id)
+        shown, lined = self.other_requests_shown(conn, types, channel_id, hidden, delivered)
+        others = [(other_channel, entry) for other_channel, entry in shown if entry.row_id <= parallel_mark]
+        tables.apply_cleaned_texts(conn, [entry for _, entry in others if entry.row_id not in lined])
         laid_out = sections.build_sections(turns, tasks, ranked, earlier, others, turns_by_channel, channel_id, config, tokenizer,
                                          conn.path, build["through_row"], parallel_mark, joined=joining)
         verbatim_start = self.get_verbatim_start(rows, types, tasks[-1], laid_out, conn.path, read.fixed_tokens, joining)

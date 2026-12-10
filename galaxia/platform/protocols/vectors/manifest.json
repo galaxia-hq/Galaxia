@@ -2445,6 +2445,104 @@
       "by": "schema"
     },
     {
+      "about": "(1.16) the app's own work, which the group's other agents are never shown and its agent keeps as its line once its turn is over: shared none, kept line",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.16\"",
+        "[[messages]]",
+        "kind = \"triage\"",
+        "shape = \"notice\"",
+        "line = \"Sort {count} new threads\"",
+        "shared = \"none\"",
+        "kept = \"line\"",
+        "[capabilities]",
+        "message_agents = true"
+      ],
+      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "exact_tool_names": false, "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "messages": [{"kind": "triage", "shape": "notice", "line": "Sort {count} new threads", "open": "", "by_user": false, "wakes": false, "shared": "none", "kept": "line"}], "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": true, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": false, "chat": false, "home": false, "organize": false, "regroup": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "coordinate": false, "contributions": false}}
+    },
+    {
+      "about": "(1.16) a request the user made in the app, which the group's other agents are shown as its line alone: shared line",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.16\"",
+        "[[messages]]",
+        "kind = \"ask\"",
+        "shape = \"notice\"",
+        "line = \"Ask: {question}\"",
+        "shared = \"line\"",
+        "[capabilities]",
+        "message_agents = true"
+      ],
+      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "exact_tool_names": false, "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "messages": [{"kind": "ask", "shape": "notice", "line": "Ask: {question}", "open": "", "by_user": false, "wakes": false, "shared": "line"}], "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": true, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": false, "chat": false, "home": false, "organize": false, "regroup": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "coordinate": false, "contributions": false}}
+    },
+    {
+      "about": "(1.16) the user's own words an app carries, said to be shown as a line",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.16\"",
+        "[[messages]]",
+        "kind = \"line\"",
+        "shape = \"yours\"",
+        "by_user = true",
+        "shared = \"line\""
+      ],
+      "refused": "messages[0].shared",
+      "by": "rule"
+    },
+    {
+      "about": "(1.16) a notice whose words are the user's own, said to be kept as its line",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.16\"",
+        "[[messages]]",
+        "kind = \"picks\"",
+        "shape = \"notice\"",
+        "by_user = true",
+        "kept = \"line\""
+      ],
+      "refused": "messages[0].kept",
+      "by": "rule"
+    },
+    {
+      "about": "(1.16) shared neither line nor none",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.16\"",
+        "[[messages]]",
+        "kind = \"triage\"",
+        "shape = \"notice\"",
+        "shared = \"all\""
+      ],
+      "refused": "messages[0].shared",
+      "by": "schema"
+    },
+    {
+      "about": "(1.16) kept not line",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.16\"",
+        "[[messages]]",
+        "kind = \"triage\"",
+        "shape = \"notice\"",
+        "kept = \"whole\""
+      ],
+      "refused": "messages[0].kept",
+      "by": "schema"
+    },
+    {
+      "about": "(1.16) shared not a string",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.16\"",
+        "[[messages]]",
+        "kind = \"triage\"",
+        "shape = \"notice\"",
+        "shared = true"
+      ],
+      "refused": "messages[0].shared",
+      "by": "schema"
+    },
+    {
       "about": "(1.13) a tool with no response: no [backend] needed, its reply its own",
       "toml": [
         "name = \"probe\"",

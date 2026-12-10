@@ -26,6 +26,12 @@ A Sender is a dict, as JSON carries it, its keys in this order (the envelope's r
     by_user  an app's: whether its words are the user's own, which the app carries (a Notes line the user sends:
              true) -- else the app's own (the executor's note of a command's end: false); what counts as a turn the
              user started (the Finished mark) reads it
+    shared   (apps protocol 1.16) an app's, as its manifest declares the kind, none where it says nothing: what the
+             group's other agents are shown of it in their contexts -- "line" (a request the user made in the app:
+             its `line` alone), "none" (the app's own work: nothing); the context policy reads it (SHARED)
+    kept     (1.16) an app's: "line" -- once the turn it started is over, its agent's own history keeps its `line` and
+             the agent's answer, not its words (KEPT)
+    line     (1.16) with either: the line they show, the app's label and its kind's line filled from its fields
     text     the message's own words, as the sender gave them (news: what follows its first line)
 
 Standard library only.
@@ -35,6 +41,9 @@ from typing import Any, Dict, Optional
 
 ACTOR, COORDINATOR, UPDATE, APP, SCHEDULE = "actor", "coordinator", "update", "app", "schedule"
 FROM = (ACTOR, COORDINATOR, UPDATE, APP, SCHEDULE)
+#: (1.16) An app's message's classes, as its manifest declares its kind: `shared`'s and `kept`'s values.
+SHARED, KEPT = ("line", "none"), ("line",)
+LINE_MOST = 400                     # the most of a stamped line kept (the platform's is at most 300, after the label)
 
 Sender = Dict[str, Any]
 
@@ -55,12 +64,24 @@ def news(watch: int, target: str, name: Optional[str], how: str, text: str) -> S
 
 
 def app(name: str, kind: Optional[str], fields: Optional[Dict[str, Any]], text: str,
-        by_user: bool = False) -> Sender:
+        by_user: bool = False, classes: Optional[Dict[str, Any]] = None) -> Sender:
     """An app's message: the app's name, which of its declared messages it is (None: none), that message's data
     (`fields`: each value as JSON carries it), whether its words are the user's own it carries (`by_user`; else the
-    app's own), the words the agent was given."""
-    return {"from": APP, "id": name, "name": None, "kind": kind or None, "fields": dict(fields or {}),
-            "by_user": bool(by_user), "text": text.strip()}
+    app's own), (1.16) its kind's `shared` and `kept` with their `line`, as the platform stamped them from the app's
+    manifest (`classes`: each kept only as the protocol allows it, none of them for the user's own words), the words
+    the agent was given."""
+    out: Sender = {"from": APP, "id": name, "name": None, "kind": kind or None, "fields": dict(fields or {}),
+                   "by_user": bool(by_user)}
+    given = classes or {}
+    if not by_user and (given.get("shared") in SHARED or given.get("kept") in KEPT):
+        if given.get("shared") in SHARED:
+            out["shared"] = given["shared"]
+        if given.get("kept") in KEPT:
+            out["kept"] = given["kept"]
+        line = given.get("line")
+        out["line"] = " ".join(line.split())[:LINE_MOST] if isinstance(line, str) else ""
+    out["text"] = text.strip()
+    return out
 
 
 def scheduled(task: Optional[str], text: str) -> Sender:

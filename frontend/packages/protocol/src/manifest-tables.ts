@@ -30,6 +30,7 @@ import {
   type EventDef,
   type Handles,
   type Menu,
+  OWN_WORDS_WHOLE,
   type Message,
   type PollerDef,
   type PropertyDef,
@@ -315,7 +316,18 @@ export function readMessage(r: Reader, i: number, d: Dict): Message {
   if (open && !open.startsWith("ag://")) r.fail(at + "open", `${strRepr(open)}: an ag:// link`);
   const by_user = r.flag(d, "by_user", at);
   if (shape === "yours" && !by_user) r.fail(at + "by_user", "a yours message carries the user's own words: true");
-  return { kind, shape, line, open, by_user, wakes: r.flag(d, "wakes", at) };
+  const wakes = r.flag(d, "wakes", at);
+  // (1.16) what the group's other agents are shown of it, and what its own agent keeps once its turn is over
+  const classes: { shared?: string; kept?: string } = {};
+  for (const key of ["shared", "kept"] as const) {
+    if (!has(d, key)) continue;
+    const value = r.string(d, key, null, at);
+    const allowed: readonly string[] = DEFS.message.properties[key].enum;
+    if (!allowed.includes(value)) r.fail(at + key, `${strRepr(value)}: one of ${allowed.join(", ")}`);
+    if (by_user) r.fail(at + key, OWN_WORDS_WHOLE);
+    classes[key] = value;
+  }
+  return { kind, shape, line, open, by_user, wakes, ...classes };
 }
 
 /** (1.4) Its [[commands]], [[menus]], [[badges]] and [[status]]: each named once; a menu's command, and a status

@@ -287,7 +287,7 @@ export class Calls {
     const inst = c.instance as Bound;
     const caps = c.who.manifest.capabilities as Record<string, unknown> | undefined;
     // (1.11) one of its [[messages]] kinds: kept as the app's message, not the user's
-    const said = a.kind === undefined || a.kind === null ? null : appSaid(c.who.manifest, a.kind, a.fields);
+    const said = a.kind === undefined || a.kind === null ? null : appSaid(c.who.manifest, a.kind, a.fields, text);
     if (this.mine(c).includes(channel) && truthy(caps?.message_agents))
       await this.parts.apps.sendAgent(c.who.name, this.parts.instance(inst), channel, text, said ?? undefined);
     else {
@@ -342,12 +342,15 @@ export class Calls {
   private async start(c: CallContext, a: Row): Promise<string> {
     const text = a.text;
     const inst = c.instance as Bound;
+    // (1.16) its first message one of its [[messages]] kinds: kept as the app's message, as agents.send's
+    const said = a.kind === undefined || a.kind === null ? null : appSaid(c.who.manifest, a.kind, a.fields, text);
     if (a.attach !== false)
       return this.parts.apps.startAgent(c.who.name, this.parts.instance(inst), text, {
         name: a.name ?? null,
         harness: a.harness ?? null,
         model: a.model ?? null,
         folder: a.folder ?? null,
+        said,
       });
     if (!truthy(typeof text === "string" ? text.trim() : text))
       throw new AppError("agents.start: its first message?", 400);
@@ -371,7 +374,7 @@ export class Calls {
     const started = (await this.agents.call("start", { spec })) as Row;
     const agent = asText(started.agent);
     if (started.machine === true) await openExecutor(this.parts, { gatherer: inst.gatherer, session_id: agent, cwd });
-    await this.parts.apps.messenger.send(inst.gatherer, agent, text as string, c.who.name);
+    await this.parts.apps.messenger.send(inst.gatherer, agent, text as string, c.who.name, said);
     return agent;
   }
 

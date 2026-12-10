@@ -146,6 +146,7 @@ class Builds(BackgroundJobs, ParallelSessions):
             through_row = rows[-1].row_id if rows else 0
             parallel_mark = conn.high_water()
             preamble, turns = history.split(rows, types, groups, tokenizer)
+            turns = self.keep_turns(turns, self.app_classes(rows, types, self.get_delivered(conn, types)))   # (1.16)
             reason = (tables.get_build(conn, build_id) or {}).get("reason")
             if reason == tables.JOIN:
                 return self.run_join(conn, types, channel_id, turns, build_id, through_row, parallel_mark)
@@ -251,6 +252,7 @@ class Builds(BackgroundJobs, ParallelSessions):
             types = TypeIds.load(conn)
             rows = history.rows(conn, types, groups, channel_id)
             _, turns = history.split(rows, types, groups, tokenizer)
+            turns = self.keep_turns(turns, self.app_classes(rows, types, self.get_delivered(conn, types)))   # (1.16)
             stored = history.locate(tables.get_tasks(conn, channel_id), turns)
             open_from = stored[-1].first_row if stored else (turns[0].first_row if turns else 0)
             open_turns = [turn for turn in turns if turn.first_row >= open_from]

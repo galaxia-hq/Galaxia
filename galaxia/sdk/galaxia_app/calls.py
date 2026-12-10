@@ -193,9 +193,12 @@ class HereAgents(parts.HereAgentsOwn):
         model: Optional[str] = None,
         folder: Optional[str] = None,
         attach: Optional[bool] = None,
+        kind: Optional[str] = None,
+        fields: Optional[Dict[str, Any]] = None,
     ) -> str:
         """a new agent of the group, its first message `text` as the user -> its channel; attached unless
-        attach=False (capability message_actors) (capability `message_agents`)"""
+        attach=False (capability message_actors); `kind` (1.16): one of the app's [[messages]] kinds, `fields` its
+        data -- its first message kept as the app's, as agents.send's are (capability `message_agents`)"""
         return self._call("agents.start", {
             "text": text,
             "name": name,
@@ -203,6 +206,8 @@ class HereAgents(parts.HereAgentsOwn):
             "model": model,
             "folder": folder,
             "attach": attach,
+            "kind": kind,
+            "fields": fields,
         })
 
 
