@@ -19,8 +19,23 @@ export function taskedAs(ctx: Ctx, a: Actor): string | null {
       ? a.session.started_as
       : null;
 }
-export const taskById = (ctx: Ctx, id: number | null | undefined): Task | null =>
-  tasksOf(ctx).tasks.find((t) => t.id === id) || null;
+// Each task by its id, and each group's actors by the task each is in: made once for a tree's tasks (listViews makes
+// them once for each `nodes` and `items`) and a group's `agents` as they are -- a home's change makes new ones of
+// whatever it changes -- not found again for every row drawn: each row asking every actor's task (taskMembers) made a
+// list's draw O(rows x actors x tasks), 120 ms of a draw with making_ag's 553 closed actors listed.
+const tasksById = new WeakMap<Tasks, Map<number, Task>>();
+const membersByTask = new WeakMap<Tasks, WeakMap<readonly Actor[], Map<number, Actor[]>>>();
+export function taskById(ctx: Ctx, id: number | null | undefined): Task | null {
+  if (id === null || id === undefined) return null;
+  const tasks = tasksOf(ctx);
+  let byId = tasksById.get(tasks);
+  if (!byId) {
+    byId = new Map();
+    for (const t of tasks.tasks) if (!byId.has(t.id)) byId.set(t.id, t);
+    tasksById.set(tasks, byId);
+  }
+  return byId.get(id) ?? null;
+}
 /** The task an actor is in; null: none (a task of its own). */
 export function taskOf(ctx: Ctx, a: Actor): number | null {
   const at = taskedAs(ctx, a),
@@ -49,8 +64,27 @@ export function keptAs(ctx: Ctx, g: Group, k: string): string {
   const a = actorOf(g, k);
   return a ? taskedAs(ctx, a) || filedAs(ctx, a) || a.channel : k;
 }
-export const taskMembers = <G extends Group>(ctx: Ctx, g: G, id: number): ActorOf<G>[] =>
-  (g.agents as ActorOf<G>[]).filter((a) => taskOf(ctx, a) === id);
+/** A task's actors, as its group lists them (a copy: the caller's to sort). */
+export function taskMembers<G extends Group>(ctx: Ctx, g: G, id: number): ActorOf<G>[] {
+  if (typeof id !== "number") return (g.agents as ActorOf<G>[]).filter((a) => taskOf(ctx, a) === id);
+  const tasks = tasksOf(ctx),
+    agents = g.agents as readonly Actor[];
+  let byGroup = membersByTask.get(tasks);
+  if (!byGroup) membersByTask.set(tasks, (byGroup = new WeakMap()));
+  let byTask = byGroup.get(agents);
+  if (!byTask) {
+    byTask = new Map();
+    for (const a of agents) {
+      const t = taskOf(ctx, a);
+      if (t === null) continue;
+      const list = byTask.get(t);
+      if (list) list.push(a);
+      else byTask.set(t, [a]);
+    }
+    byGroup.set(agents, byTask);
+  }
+  return [...((byTask.get(id) ?? []) as ActorOf<G>[])];
+}
 /** A task's actors not closed: the one waiting on the reader first, then one stopped on an error, at work, done, the
  * latest used. */
 export function taskActors<G extends Group>(ctx: Ctx, g: G, id: number): ActorOf<G>[] {
