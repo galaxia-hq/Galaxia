@@ -13,7 +13,12 @@ place (no Claude Code, Codex or other harness is started), no app installed, and
     .cli(name, *args)       `galaxia --home <its folder> ...` -> (exit code, what it said)
     .get(name, path), .post(name, path, body), .call(name, call, args)   its platform's routes, and the page's calls
     .db(name)               one of the server's databases ("agents", "galaxia", "log", "context"), read-only
-    .stub(name)             what each stand-in of the instance was given, in order (its stub.log, read)"""
+    .stub(name)             what each stand-in of the instance was given, in order (its stub.log, read)
+
+    python tests/two_instances.py serve <root> <app folder>   (step 43, I5b-2: the browser spec's bed,
+                            e2e/two-instances.spec.ts) the bed under <root> with that app installed, an agent of
+                            group g on each, the app opened on a at a's folder; says {a, b, homes, instance, app,
+                            group} as one line of JSON, and runs till its stdin closes"""
 
 import json
 import os
@@ -137,3 +142,34 @@ class Bed:
                 if a.get("channel") == channel:
                     return {**a, "group": g.get("name")}
         return None
+
+
+def serve(root: str, app_folder: str) -> int:
+    """(module doc) The browser spec's bed: said as one line of JSON, run till stdin closes."""
+    from galaxia.testing.apps import installed
+    from galaxia_interface.manifest import load
+    bed = Bed(root)
+    bed.env["GALAXIA_APPS_PATH"] = installed([app_folder], os.path.join(bed.root, "apps-path"))
+    bed.make()
+    try:
+        bed.start("a")
+        bed.start("b")
+        for name in ("a", "b"):
+            st, got = bed.post(name, "/api/sessions", {"gatherer": "g", "harness": "claude",
+                                                       "cwd": os.path.join(bed.homes[name], "work")})
+            if st != 200:
+                raise RuntimeError(f"{name}'s agent not made: {got}")
+        app = load(app_folder).name
+        got = bed.call("a", "apps.open", {"app": app, "group": "g", "folder": os.path.join(bed.homes["a"], "work")})
+        print(json.dumps({"a": bed.url("a"), "b": bed.url("b"), "homes": bed.homes, "instance": got["value"]["id"],
+                          "app": app, "group": "g"}), flush=True)
+        sys.stdin.read()
+    finally:
+        bed.close()
+    return 0
+
+
+if __name__ == "__main__":
+    if len(sys.argv) == 4 and sys.argv[1] == "serve":
+        sys.exit(serve(sys.argv[2], sys.argv[3]))
+    sys.exit("usage: two_instances.py serve <root> <app folder>")

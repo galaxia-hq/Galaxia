@@ -52,6 +52,7 @@ import { Kept, logsRead } from "./apps/notices.ts";
 import { addRoutes as addAppRoutes, appApi, listedApps } from "./apps/routes.ts";
 import { scheduleHostOf, Schedules } from "./apps/schedules.ts";
 import { galaxiasFor } from "./apps/tools_there.ts";
+import { PanelsThere } from "./apps/panels_carried.ts";
 import { homeInstances } from "./apps/instances_there.ts";
 import { linksDefault, listedWithOnTask, shownSettings } from "./apps/settings.ts";
 import { Files } from "./files/files.ts";
@@ -78,7 +79,7 @@ import { PART as UPDATES, Updates } from "./updates/updates.ts";
 import { LOCAL } from "./interfaces/machines.ts";
 import { Instances } from "./apps/instances.ts";
 import { Relationships } from "./relationships/relationships.ts";
-import { AppError, type Principal, type Sockets } from "./interfaces/dispatch.ts";
+import { AppError, type Bound, type Principal, type Sockets, type Transport } from "./interfaces/dispatch.ts";
 import type { Notices } from "./interfaces/overview.ts";
 import { built, ensureBuilt, rootFrom } from "./shared/build_paths.ts";
 import { Changes } from "./shared/changes.ts";
@@ -214,21 +215,18 @@ export async function build(o: {
   apps.told = (group) => void changes.ring(group, "list"); // the home read again: an app's notifications, its word
   apps.appsChanged = () => void changes.ring(null, "list");
   changes.listen((c) => apps.rung(c.group)); // its subscriptions read again, on every change rung (the hub's listener)
+  const local = (app: string, instance: Bound | null, t: Transport, origin: string, here?: boolean) => {
+    const who = principal(app, instance !== null);
+    if (!who) return null;
+    const system = systemOf(who.manifest, who.firstParty);
+    return panelConnection(gate, t, { app, who, instance, origin, system, side: panels, here });
+  };
+  const ownApi = appApi(apps, panels);
+  const there = new PanelsThere(galaxias, local, () => ownApi); // (I5b-2: another Galaxia instance's, carried to it)
   const sockets: Sockets = {
     page: (t) => pageConnection(gate, t),
-    panel: (app, instance, t, origin, here) => {
-      const who = principal(app, instance !== null);
-      if (!who) return null;
-      return panelConnection(gate, t, {
-        app,
-        who,
-        instance,
-        origin,
-        system: systemOf(who.manifest, who.firstParty),
-        side: panels,
-        here,
-      });
-    },
+    panel: (app, instance, t, origin, here) =>
+      there.panel(app, instance, t, origin, here) ?? local(app, instance, t, origin, here),
     app: (t) => listed.connected.socket(t), // (step 28) an app Galaxia did not start, connecting (/apps/connect)
   };
   front = new Http({
@@ -241,7 +239,7 @@ export async function build(o: {
     sockets,
     instances: gate.instances,
     testControl: o.testControl,
-    appApi: appApi(apps, panels),
+    appApi: there.appApi(ownApi),
     connected: listed.connected, // (step 28, C4b) their panels' origins, their files asked of them
     native: (send) => {
       // the desktop app's link handed to the apps that ask `native_view`, once their backends are up

@@ -100,7 +100,7 @@ export function runsThere(label: string, there: Galaxia): AppError {
  * `changed` told as one comes up or goes. */
 export function galaxiasFor(
   agents: AgentCalls & Callbacks,
-  apps: { galaxias: Galaxias | null; tools: Tools; places: AppPlaces },
+  apps: { galaxias: Galaxias | null; tools: Tools; places: AppPlaces; tell(i: Instance, m: unknown): void },
   changed: () => void,
   say: (line: string) => void,
 ): Galaxias {
@@ -111,6 +111,10 @@ export function galaxiasFor(
     routed: (a) => g.routed(String(a.frm ?? ""), String(a.op ?? ""), (a.args ?? {}) as Record<string, unknown>),
     instances_changed: () => void g.read(), // (one joined, stopped, went down or came back: read again)
   });
-  g.changed = changed;
+  g.changed = () => {
+    changed();
+    for (const i of apps.places.all()) // (I5b-2: each open panel of another's told whether its owner runs)
+      if (g.elsewhere(i.id)) apps.tell(i, { ag: "instance", name: i.name, attached: apps.places.agentsOf(i.id) });
+  };
   return g;
 }

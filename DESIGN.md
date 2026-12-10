@@ -16026,8 +16026,9 @@ refused plainly while the owner is down.
 - **The page.** The home's instances say `elsewhere` {name, home, up} for another's; the Sidebar's app row "on a", "on a ·
   not running" (as I3's agents); Notifications alerts an app's notification on its owner's page alone, every other
   showing its state (as I5a's agents) -- a whole home says none, so draws and alerts as before.
-- **Not yet (I5b-2):** another's panel and its routes on its app's origin, refused plainly here (409) until they are
-  carried to the owner through the router; an app installed only on its owner is not listed on another (not found there).
+- **Not yet (I5b-2, below):** another's panel and its routes on its app's origin, refused plainly here (409) until they
+  are carried to the owner through the router; an app installed only on its owner is not listed on another (not found
+  there).
 - **Checked live** (the two-instance bed): the four above, fixed -- b lists a's within 2.1 s, "on a"; b's call answered
   by a's backend, b's never started; the schedule on a alone; Settings not held by b. a stopped: b lists it not running,
   its call refused in the words above; a back, answered again.
@@ -16047,6 +16048,34 @@ refused plainly while the owner is down.
   given on b, a's, and two at once the same on both; a home's own never held by b; the router restarted, b's calls
   answered throughout; a stopped, not running and refused plainly, then back and b's close closed by a);
   galaxia/platform/test/galaxias.test.ts; the Sidebar's model.test.ts and Notifications' notify.test.ts.
+
+##### As built (I5b-2): another instance's panel and routes, carried to its owner
+
+- **The panel** (apps/panels_carried.ts). The page's panel of another instance's app instance connects here, on its app's
+  origin, as any panel does; this platform asks the owner, through the server's router, to open a connection of its
+  own for it ("panel.open": the app, the instance, the page's origin), and carries what the panel says
+  ("panel.frames") and what the owner's connection says back ("panel.to") -- each side's frames in order, one ask at a
+  time a connection and those that came meanwhile together, a message's bytes beside it (@galaxia/protocol's pack) --
+  either end closing the other ("panel.close", "panel.closed"). The owner's connection is made as any panel's there:
+  its calls checked there, its backend's tells and a tool its panel answers reaching the page through it. The panel's
+  files are this platform's (the app installed here). No port is listened on; only an instance the server lists is
+  reached.
+- **Its routes** (GET/POST /api/... on the app's origin, its instance named): asked of the owner whole ("app.api") and
+  its answer carried back -- its body, a file's bytes (64 MB at most), a stream's pieces pulled ("app.pull", each
+  waiting 20 s at most for one; "app.drop" as the page lets it go). The owner not running: 503, in the words I5b-1's
+  calls say.
+- **The owner not running:** the panel's socket is closed to be tried again (1013), which the panel kit does until it
+  is answered; the platform tells each open panel's page whether its owner runs (`apps.watch`'s `elsewhere`, again as
+  the instances change), and the page says it over the frame -- "Notepad runs on a, another Galaxia of this server,
+  which isn't running now. It comes back here when a runs again." -- till it does (PanelParts.tsx's `down`). A whole
+  home's watch says no `elsewhere`, as before.
+- Tests: galaxia/platform/test/panels_carried.test.ts (two instances' platforms back to back: frames in order both ways,
+  bytes beside them, either end's close; the owner down, the socket closed to be tried again; a route's body, a file,
+  a stream's pieces in order; this instance's own answered here); tests/test_two_instances_apps.py (b's page's panel of
+  a's instance on b's app origin, its calls answered by a's backend, b's never started; its route, a's; a stopped, its
+  route refused 503 and its socket closed); e2e/two-instances.spec.ts (Chromium: b's page opens a's Notepad from its
+  row "on a", a note typed there kept by a's backend and shown in a's page, b's backend never run; a stopped, the note
+  over b's panel and its row "on a · not running" -- its bed tests/two_instances.py's `serve`).
 
 ##### As built (I6): restarts and updates with several instances, adding one, and the two-instance test
 

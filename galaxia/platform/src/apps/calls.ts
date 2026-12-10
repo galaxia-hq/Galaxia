@@ -239,9 +239,13 @@ export function answers(host: Apps, panels: Panels, agents: AgentCalls, homeFold
     "apps.watch": async (c, a) => {
       const inst = await host.places.find(str(a.group), str(a.id));
       const [sub, leave] = await host.subscribe(inst.app, inst, [], 0, true);
+      const on = () => {
+        const t = host.galaxias?.elsewhere(inst.id); // (I5b-2: another Galaxia instance's, and whether it runs)
+        return t ? { elsewhere: { name: t.name, up: t.up } } : {};
+      };
       async function* items() {
         try {
-          yield { name: inst.name, attached: host.places.agentsOf(inst.id) };
+          yield { name: inst.name, attached: host.places.agentsOf(inst.id), ...on() };
           while (!c.signal.aborted) {
             const got = await sub.queue.take(TELL_WAIT * 1000);
             if (got === EMPTY) continue;
@@ -254,7 +258,7 @@ export function answers(host: Apps, panels: Panels, agents: AgentCalls, homeFold
               yield { closed: word.closed };
               return;
             }
-            yield { name: word.name || "", attached: Array.isArray(word.attached) ? [...word.attached] : [] };
+            yield { name: word.name || "", attached: Array.isArray(word.attached) ? [...word.attached] : [], ...on() };
           }
         } finally {
           leave();

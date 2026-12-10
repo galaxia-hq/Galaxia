@@ -24,7 +24,7 @@ import { createElement, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
 import { create } from "zustand";
 import { hold, madeNode, type Held } from "../../core/ui/FrameHost";
-import { PanelPartsIn, type PanelState, type PanelStore } from "./PanelParts";
+import { heard, PanelPartsIn, type PanelState, type PanelStore } from "./PanelParts";
 import { ANSWERS, isCall, uiServed } from "./calls";
 import { checked, isShell, openStream, SHELL, shellServed } from "./shell-calls";
 import { groupApps } from "./found";
@@ -592,7 +592,7 @@ export class AppPane {
       this.base = s;
       let closed = false;
       s.on((item) => {
-        const value = item as { name?: unknown; attached?: unknown; closed?: unknown };
+        const value = item as { name?: unknown; attached?: unknown; closed?: unknown; elsewhere?: unknown };
         if (value.closed) {
           closed = true;
           if (value.closed !== "group") this.hooks.closed?.(); // (a group's merge: its move's)
@@ -602,7 +602,7 @@ export class AppPane {
           this.instance = { ...this.instance, name: value.name };
           this.node.setAttribute("aria-label", paneName(this.app, this.instance));
         }
-        this.attached = Array.isArray(value.attached) ? (value.attached as string[]) : [];
+        this.attached = heard(this.parts, value); // (and, step 43 I5b-2, whether another instance running it runs)
       });
       void s.done.then(() => {
         if (this.base === s) this.base = null;

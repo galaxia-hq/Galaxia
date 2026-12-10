@@ -124,12 +124,30 @@ class AppsOfTwoInstancesTest(unittest.TestCase):
         self.assertFalse(error, text)
         self.assertEqual(json.loads(text)["home"], self.bed.homes["a"])
         self.assertFalse(os.path.exists(os.path.join(self.bed.homes["b"], "apps", "probe", "data")), "b's backend ran")
-        origin = next(x["origin"] for x in self.bed.get("b", f"/api/apps?gatherer={GROUP}")["apps"]
-                      if (x.get("manifest") or {}).get("name", x.get("name")) == "probe")
-        with self.assertRaises(urllib.error.HTTPError) as got:      # (its panel's routes: I5b-2's to carry there)
-            urllib.request.urlopen(f"{origin}/api/w/{GROUP}/{self.probe}/where", timeout=30)
-        self.assertEqual(got.exception.code, 409)
-        self.assertIn("runs on the Galaxia instance a", got.exception.read().decode())
+        with urllib.request.urlopen(f"{self.origin('b')}/api/w/{GROUP}/{self.probe}/where", timeout=30) as r:
+            self.assertEqual(json.loads(r.read())["home"], self.bed.homes["a"])     # (I5b-2: its route, carried to a)
+
+    def test_2b_bs_page_s_panel_of_it_carried_to_a(self):
+        """(I5b-2) b's page's panel of a's instance: its socket on b's app origin, carried to a connection a opens for it
+        -- the hellos, a call answered by a's backend, its reply back in order."""
+        with self.panel("b") as p:
+            self.assertTrue(p.accepted)
+            for n in range(3):
+                got = p.call("tools.call", {"tool": "where", "args": {}})
+                self.assertIn("value", got, got)
+                self.assertEqual(json.loads(got["value"]["content"][0]["text"])["home"], self.bed.homes["a"])
+        self.assertFalse(os.path.exists(os.path.join(self.bed.homes["b"], "apps", "probe", "data")), "b's backend ran")
+
+    def origin(self, name):
+        return next(x["origin"] for x in self.bed.get(name, f"/api/apps?gatherer={GROUP}")["apps"]
+                    if (x.get("manifest") or {}).get("name", x.get("name")) == "probe")
+
+    def panel(self, name):
+        from types import SimpleNamespace
+        from galaxia.testing.panel import Panel
+        origin = self.origin(name)
+        return Panel(app="probe", instance=SimpleNamespace(id=self.probe, gatherer=GROUP),
+                     port=int(origin.rsplit(":", 1)[1]), origin=origin, timeout=30)
 
     def test_3_a_name_given_on_b_is_as_the_last_written_on_both(self):
         self.bed.call("b", "apps.rename", {"group": GROUP, "id": self.probe, "name": "from b"})
@@ -177,6 +195,17 @@ class AppsOfTwoInstancesTest(unittest.TestCase):
         self.assertTrue(error)
         self.assertIn("runs on the Galaxia instance a", text)
         self.assertIn("which is not running now", text)
+        with self.assertRaises(urllib.error.HTTPError) as got:      # (I5b-2: its route, refused plainly)
+            urllib.request.urlopen(f"{self.origin('b')}/api/w/{GROUP}/{self.probe}/where", timeout=30)
+        self.assertEqual(got.exception.code, 503)
+        self.assertIn("not running now", got.exception.read().decode())
+        answered = None
+        try:                                                        # (its panel's socket: closed, try again later)
+            with self.panel("b") as p:
+                answered = p.call("tools.call", {"tool": "where", "args": {}})
+        except Exception:  # noqa: BLE001 - its socket closed, however the client says so
+            pass
+        self.assertFalse(answered and "value" in answered, answered)
         got = self.bed.call("b", "apps.close", {"group": GROUP, "id": self.probe})
         self.assertIn("error", got)
         self.assertIn("not running now", json.dumps(got))

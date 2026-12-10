@@ -111,6 +111,21 @@
   min-width: 0;
   height: var(--compact-h, 48px);
 }
+/* (step 43, I5b-2) another Galaxia instance's panel, said over its frame while that instance is not running */
+.app-down {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  font-size: 13px;
+  line-height: 1.5;
+}
 .app-mini {
   flex: none;
   display: flex;

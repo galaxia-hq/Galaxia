@@ -18,6 +18,9 @@ export interface PanelState {
   min: boolean;
   /** minimized: its one-line bar (none: whole) -- `say`, its mark, name and count first (an app with no small form) */
   mini: null | { say: { mark: string | null; letter: string; name: string; notices: number } | null };
+  /** (step 43, I5b-2) another Galaxia instance of this server that opened it, and runs it, not running now: its name
+   * (null: running, or this instance's own) -- said over its frame till it runs again */
+  down?: string | null;
 }
 export type PanelStore = UseBoundStore<StoreApi<PanelState>>;
 
@@ -33,13 +36,29 @@ export interface PanelActs {
   whole(): void;
 }
 
+/** What the instance's word said (host.ts's `openBase`): its agents attached; and (step 43, I5b-2) whether another
+ * Galaxia instance of this server that opened it, and runs it, is not running -- its name kept for the note over the
+ * frame till it runs again. */
+export function heard(parts: PanelStore, value: { attached?: unknown; elsewhere?: unknown }): string[] {
+  const on = value.elsewhere as { name?: unknown; up?: unknown } | undefined;
+  parts.setState({ down: on && on.up === false ? String(on.name || "another instance") : null });
+  return Array.isArray(value.attached) ? (value.attached as string[]) : [];
+}
+
 export function PanelParts({ parts, acts }: { parts: PanelStore; acts: PanelActs }) {
   const more = parts((s) => s.more);
   const min = parts((s) => s.min);
   const mini = parts((s) => s.mini);
+  const down = parts((s) => s.down ?? null);
   const closeSays = `Close ${acts.label} panel (app stays open)`;
   return (
     <>
+      {down ? (
+        <div className="app-down" role="status">
+          {`${acts.label} runs on ${down}, another Galaxia of this server, which isn't running now. ` +
+            `It comes back here when ${down} runs again.`}
+        </div>
+      ) : null}
       <button
         type="button"
         className="app-more"
