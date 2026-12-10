@@ -90,12 +90,12 @@ class Sessions:
     # -- the runners
 
     @overload
-    def _runner(self, session_id: str, make: Literal[True] = True) -> Runner: ...
+    def _runner(self, session_id: str, make: Literal[True] = True, removed: bool = False) -> Runner: ...
 
     @overload
-    def _runner(self, session_id: str, make: bool) -> Optional[Runner]: ...
+    def _runner(self, session_id: str, make: bool, removed: bool = False) -> Optional[Runner]: ...
 
-    def _runner(self, session_id: str, make: bool = True) -> Optional[Runner]:
+    def _runner(self, session_id: str, make: bool = True, removed: bool = False) -> Optional[Runner]:
         """The session's runner; made now, with `make`, if it has none -- only for an agent of this process's Galaxia
         instance (step 43: agents.py's `mine`): another's, SessionError saying which instance runs it (instances.py's
         `refusal`), never a process of it started here beside that one's."""
@@ -103,8 +103,8 @@ class Sessions:
             runner = self.runners.get(session_id)
         if runner is not None or not make:
             return runner
-        if not agents.mine(session_id):         # (its row read without the lock: module doc)
-            from galaxia.agents.execution.runtime import instances
+        if not agents.mine(session_id) and not (removed and agents.gone(session_id)):   # (its row read without the
+            from galaxia.agents.execution.runtime import instances                     # lock: module doc)
             raise SessionError(instances.refusal(session_id, agents.instance_of(session_id)))
         with self.lock:
             runner = self.runners.get(session_id)
@@ -112,11 +112,12 @@ class Sessions:
                 runner = self.runners[session_id] = Runner(self, session_id)
             return runner
 
-    def _runner_of(self, session_id: str) -> Optional[Runner]:
-        """The runner of a session the table has; None for one it does not have (and has no runner for)."""
+    def _runner_of(self, session_id: str, removed: bool = False) -> Optional[Runner]:
+        """The runner of a session the table has; None for one it does not have (and has no runner for). `removed`:
+        (step 45) one of a removed Galaxia instance's agents may be made here too -- to close or discard it alone."""
         runner = self._runner(session_id, make=False)
         if runner is None and self._row(session_id) is not None:
-            runner = self._runner(session_id)
+            runner = self._runner(session_id, removed=removed)
         return runner
 
     @property
@@ -386,7 +387,7 @@ class Sessions:
         again straight away. Then the application told (`on_closed`): every close alike -- the platform's, a
         coordinator's, an agent's own -- has the commands its executor runs for it stopped, in that one place; what it
         answers said, the session closed all the same. The session as `list` has it."""
-        runner = self._runner_of(session_id)
+        runner = self._runner_of(session_id, removed=True)   # (step 45: a removed instance's agent, closed here)
         if runner is None:
             raise SessionError(f"no session {session_id} started from the platform")
         got = runner.call(runner.stop)
@@ -404,7 +405,7 @@ class Sessions:
         answers said, the session forgotten all the same. Refused while a process of the platform's runs for it, or a
         message waits for one, and once a turn of it has ended; that its group has no conversation of it is the caller's to tell (the view's
         `has_conversation`)."""
-        runner = self._runner_of(session_id)
+        runner = self._runner_of(session_id, removed=True)   # (step 45: a removed instance's agent, discarded here)
         if runner is None:
             raise SessionError(f"no session {session_id} started from the platform")
         s = runner.call(runner.discard)

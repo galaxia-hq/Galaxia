@@ -42,7 +42,8 @@ ADDING, each step said (`said`: a terminal's lines, or a job's steps -- jobs.py'
   off the lists, Galaxia stopped there where it was started, the home and a code folder it made removed there (PURGE).
 
 REMOVING: its row in the server's instances dropped (`instances`: the CLI's Instances -- so that the server's other
-instances count it gone as it stops), Galaxia stopped there (`galaxia --home <home> stop --all`) -- not done: the row
+instances count it gone as it stops; what it leaves in the list said: its agents and app windows, closed or discarded
+from any instance from then on), Galaxia stopped there (`galaxia --home <home> stop --all`) -- not done: the row
 put back, refused, nothing changed, unless `force` --, its link and its copy taken off the server's lists (the server stops recording changes once no copy is
 listed; its machines service stops once no instance is: `ensure`), its record dropped. Its folders there are kept
 unless `purge`, which removes them -- the home only where its data/role.json names this server and this copy (the
@@ -788,6 +789,11 @@ class Remote:
         job.said(said if stopped else f"{said}: what runs there runs on, and no longer reaches the server")
         if dropped is not None:
             job.said("the server's instances no longer list it")
+            agents, apps = self._left(str(record.get("copy") or ""))
+            if agents or apps:
+                job.said(f"its {agents} agent{'s' * (agents != 1)} and {apps} app window{'s' * (apps != 1)} stay in "
+                         "the list: they can be closed or discarded from any instance's page (nothing else of them "
+                         "runs)")
         job.step(f"Taking it off the server's lists: its link {record['link']} and its copy")
         gone = self.listing.remove(record["link"])
         unlisted = unlist_copy(self.server, str(record.get("copy") or ""))
@@ -830,6 +836,13 @@ class Remote:
             self.job.said(f"its row in the server's instances not dropped ({exc}): the server's other instances keep "
                           "counting it until it is")
             return None
+
+    def _left(self, instance: str) -> Tuple[int, int]:
+        """(step 45) What the removed instance leaves in the list (`instances`' `left`): (agents, app windows)."""
+        try:
+            return cast(Tuple[int, int], self.instances.left(instance))
+        except Exception:  # noqa: BLE001 - not said, the removal done all the same
+            return 0, 0
 
     def _remember(self, row: Dict[str, Any]) -> None:
         try:

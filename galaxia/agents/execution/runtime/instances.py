@@ -11,6 +11,8 @@ that holds, drives and starts it again (registry.py's `_runner`).
     get(instance)           its row: {id, name, home, machine, first_seen, started_at}; None: no such instance
     every()                 every instance, the first first
     refusal(agent, instance)  why this instance does not hold or drive the agent, in plain words: another runs it
+    listed(instance)        (step 45) whether its row is in the server's instances: False once removed (`galaxia server
+                            remove`), not merely down; None where that can't be read
     told_by(seen)           (step 43, I3) where whether each instance is up is read: the agent service's link to the
                             server's router (`seen`: ({instance id: up}, settled) -- the router's grace in it; settled,
                             one it lists not is down -- or None, not answered); none told, none known
@@ -59,6 +61,10 @@ NOT_MINE = ("{agent} runs on another Galaxia instance of this server -- {name}, 
             "instance that started an agent holds and drives it. Work with it from there.")
 NOT_KNOWN = ("{agent} runs on another Galaxia instance of this server, not on this one: only the instance that started "
              "an agent holds and drives it. Work with it from there.")
+#: (step 45) Why anything but closing or discarding it is refused for an agent whose instance was removed (agents.py's
+#: `gone`).
+REMOVED = ("{agent} was started by a Galaxia instance that has been removed from this server, so nothing runs it any "
+           "more: it can only be closed or discarded, from any instance.")
 
 
 def _name(home: str) -> str:
@@ -83,6 +89,15 @@ def register(home: str, now: Optional[float] = None) -> str:
         taken = agents.own_unowned(conn, first)
     agents.own(me)
     return me
+
+
+def listed(instance: str) -> Optional[bool]:
+    """(step 45) Whether `instance` has its row in the server's instances: False once `galaxia server remove` took it
+    off (removed, not merely down: a stopped instance keeps its row); None where that can't be read (no table yet)."""
+    with db.reading() as conn:
+        if conn is None or not db.has(conn, TABLE):
+            return None
+        return conn.execute("SELECT 1 FROM instances WHERE id = ?", (instance,)).fetchone() is not None
 
 
 def get(instance: str) -> Optional[Dict[str, Any]]:

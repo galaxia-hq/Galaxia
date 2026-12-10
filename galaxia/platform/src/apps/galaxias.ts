@@ -12,6 +12,7 @@
 //                                        reads nothing but while there are several
 //                          mine(owner), ownerOf(id), owned(id, owner)    whose an app instance is
 //                          elsewhere(id)  the owner where it is another instance: {id, name, home, up}; null: this one's
+//                          removed(id)    (step 45) whether instance `id` was removed from the server (not merely down)
 //                          ask(to, op, args, wait)   `op` of instance `to`'s platform -> its answer; AppError, plainly
 //                          serve(op, fn), routed(from, op, args)   what another instance's platform asks of this one's
 //
@@ -150,6 +151,13 @@ export class Galaxias {
     return this.list.find((g) => g.id === id) ?? { id, name: id.slice(0, 8), home: "", machine: "", up: null };
   }
 
+  /** (step 45) Whether the Galaxia instance `id` was removed from the server (`galaxia server remove`): the instances
+   * were read and it is no longer among them -- not merely down (a stopped instance keeps its row). An app instance of
+   * a removed one may be closed from any instance, nothing else of it (instances.ts's `closeInstance`). */
+  removed(id: string | null | undefined): boolean {
+    return !!id && this.read_ && this.split && !this.list.some((g) => g.id === id);
+  }
+
   /** App instance `id`'s owner, where it is another Galaxia instance; null: this one's. */
   elsewhere(id: string): Galaxia | null {
     if (this.holds(id)) return null;
@@ -200,9 +208,9 @@ export class Galaxias {
       return got === undefined ? null : got;
     } catch (err) {
       if (!(err instanceof AppError) || err.kind) throw err; // (its kind as the wire names kinds)
-      const kind = err.status === 404 ? "not_found" : err.status === 400 ? "invalid" : err.status < 500 ? "refused" : "error";
+      const kind =
+        err.status === 404 ? "not_found" : err.status === 400 ? "invalid" : err.status < 500 ? "refused" : "error";
       throw new AppError(err.message, err.status, kind);
     }
   }
 }
-

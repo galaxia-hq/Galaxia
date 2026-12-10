@@ -221,6 +221,7 @@ class RemoteInstanceTest(unittest.TestCase):
         self.assertEqual(ids(), sorted([a, vm]))
         row = server_cli.Instances(self.bed.server).drop(vm)
         self.assertEqual((row or {}).get("id"), vm)
+        self.assertGreaterEqual(server_cli.Instances(self.bed.server).left(vm)[0], 1, "vm's agent, left in the list")
         self.bed.stop("vm")
         self.assertEqual(ids(), [a])
         self.assertIsNone(server_cli.Instances(self.bed.server).drop(vm), "dropped once")

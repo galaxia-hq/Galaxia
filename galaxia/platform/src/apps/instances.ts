@@ -85,8 +85,6 @@ export { folderOf, gitDir, instanceDict, instanceKey, instanceOf } from "./insta
 
 export type Hooks = InstanceHooks;
 
-
-
 export class Instances implements AppInstances {
   /** each open instance held, by its id */
   readonly byId = new Map<string, Instance>();
@@ -315,13 +313,17 @@ export class Instances implements AppInstances {
    * detached; and the pages told at once. */
   async closeInstance(group: string, id: string, by = "user"): Promise<void> {
     const i = await this.instance(group, id);
-    if (this.elsewhere(i.id)) {
+    const there = this.elsewhere(i.id);
+    if (there && !this.galaxias?.removed(there.id)) {
       await this.there.askOwner(i, "app.close", { by }); // (I5b: the owner's to close; its record followed here)
       this.there.forget(i);
       return;
     }
-    await this.apps.closed(i, by);
-    if (by !== "group") await this.apps.messenger?.closeOwn(i); // (step 44: its own agents gone with it; a merge's kept)
+    // (step 45) its owner removed from the server: closed here, as a record alone -- no backend of it runs anywhere,
+    // and its own agents are the removed owner's (closed or discarded as agents)
+    if (there) this.there.forget(i);
+    else await this.apps.closed(i, by);
+    if (!there && by !== "group") await this.apps.messenger?.closeOwn(i); // (step 44: its own agents gone with it)
     this.byId.delete(i.id);
     const channels = this.attached.get(i.id) ?? new Set<string>();
     this.attached.delete(i.id);
@@ -463,7 +465,6 @@ export class Instances implements AppInstances {
     const owner = kind === "app_opened" ? (this.galaxias?.owners.get(instance.id) ?? null) : null;
     this.apps.record(instance, kind, owner ? { ...payload, galaxia: owner } : payload, channel); // (I5b: whose)
   }
-
 
   /** An instance of the home's own kept as it opens or is named, forgotten as it closes; nothing else of it is kept.
    * A failure is said, never the change's. */

@@ -156,6 +156,19 @@ def mine(agent_id: str) -> bool:
     return owner is None or owner == own_instance
 
 
+def gone(agent_id: str) -> bool:
+    """(step 45) Whether the agent was started by another Galaxia instance that has since been removed from the server
+    (instances.py's `listed`: its row gone, not merely down). Such an agent may be closed or discarded by any instance
+    -- nothing else of it: no process of it runs anywhere to drive, and none is started here (registry.py)."""
+    if own_instance is None:
+        return False
+    owner = instance_of(agent_id)
+    if owner is None or owner == own_instance:
+        return False
+    from galaxia.agents.execution.runtime import instances
+    return instances.listed(owner) is False
+
+
 def own(instance: Optional[str]) -> None:
     """(step 43) This process's instance from now on (`own_instance`): instances.py's `register`."""
     global own_instance

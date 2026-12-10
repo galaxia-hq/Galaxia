@@ -334,6 +334,9 @@ class RemoveTest(Case):
 
             def put(self, row):
                 self.did.append(("put", row["id"]))
+
+            def left(self, instance):
+                return (2, 1)
         rows = Rows()
         with self.assertRaisesRegex(remote.RemoteError, "nothing was changed"):
             self.remote(runner=Played(fail={"stop"}), instances=rows).remove("i")
@@ -343,6 +346,8 @@ class RemoveTest(Case):
         self.assertEqual(rows.did, [("drop", rec["copy"], 0)])
         self.assertEqual(self.runner.did("stop"), [[self.code, self.home]])
         self.assertIn("the server's instances no longer list it", "\n".join(self.lines))
+        self.assertIn("its 2 agents and 1 app window stay in the list: they can be closed or discarded from any "
+                      "instance's page", "\n".join(self.lines))
 
     def test_a_row_not_dropped_is_said_and_the_removal_goes_on(self):
         self.added()

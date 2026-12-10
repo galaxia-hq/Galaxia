@@ -30,13 +30,14 @@ const A: Galaxia = { id: "ia", name: "a", home: "/h/a", machine: "m1", up: true 
 const B: Galaxia = { id: "ib", name: "b", home: "/h/b", machine: "m1", up: true };
 const split = (own: string, list: Galaxia[]) => ({ own, first: list[0].id, split: true, instances: list });
 
-/** Galaxias over an agent service answering `galaxia_instances` with `said` and `route` with `routed` (its asks kept). */
+/** Galaxias over an agent service answering `galaxia_instances` with `said` (a function: what it returns now) and
+ * `route` with `routed` (its asks kept). */
 async function galaxiasOf(said: unknown, routed: (a: Row) => unknown = () => null) {
   const asked: Row[] = [];
   const g = new Galaxias(
     {
       call: async (op: string, args: Row = {}) => {
-        if (op === "galaxia_instances") return said;
+        if (op === "galaxia_instances") return typeof said === "function" ? (said as () => unknown)() : said;
         if (op === "route") return (asked.push(args), routed(args));
         return null;
       },
@@ -174,6 +175,30 @@ describe("apps/galaxias.ts: whose an app instance is", () => {
     await ins.closeInstance("g", "a1");
     assert.deepEqual(asked.at(-1), { to: "ia", op: "app.close", args: { group: "g", id: "a1", by: "user" }, wait: 60 });
     assert.equal(ins.get("a1"), null);
+  });
+
+  it("(step 45) closes one whose owner was removed from the server here, as a record; merely down: refused", async () => {
+    let said: unknown = split("ib", [A, B]);
+    const { g, asked } = await galaxiasOf(
+      () => said,
+      () => {
+        throw Object.assign(new Error("the Galaxia instance a is not connected to the server"), { kind: "refused" });
+      },
+    );
+    const { ins, apps } = placesWith(g, { g: [opened(1, "a1", "ia")] });
+    await ins.load("g");
+    assert.equal(g.removed("ia"), false);
+    await assert.rejects(ins.closeInstance("g", "a1"), (e: AppError) => e.status === 503); // (down: its row kept)
+    assert.ok(ins.get("a1"));
+    said = split("ib", [B]); // (galaxia server remove: its row gone, read again as the router tells its going)
+    await g.read();
+    assert.equal(g.removed("ia"), true);
+    assert.equal(g.removed("ib"), false);
+    const before = asked.length;
+    await ins.closeInstance("g", "a1");
+    assert.equal(asked.length, before, "nothing asked of a removed owner");
+    assert.equal(ins.get("a1"), null);
+    assert.ok(apps.recorded.some(([id, k]) => id === "a1" && k === "app_closed"));
   });
 
   it("answers another instance's close of its own, and refuses one it does not own", async () => {

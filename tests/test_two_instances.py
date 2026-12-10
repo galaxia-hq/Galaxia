@@ -4,7 +4,8 @@ service, db-watch and router. In order, on one bed: an agent of each held by its
 was started in (each harness the bed runs: the first agent of a fresh server too); a message from one instance's page
 reaching the other's agent; a setting changed on one in the other's file; the router restarted, the other's agent never
 listed down meanwhile; one instance stopped, its agent listed not running and a message to it refused plainly; back,
-up again. Every folder the test's own, never the user's home."""
+up again; then (step 45) removed: its agents closed or discarded from the other, nothing else of them. Every folder the
+test's own, never the user's home."""
 
 import os
 import shutil
@@ -120,6 +121,36 @@ class TwoInstancesTest(unittest.TestCase):
         self.bed.start("b")
         self.assertTrue(until(lambda: (self.bed.listed("a", channel) or {}).get("instance", {}).get("up") is True, 30))
 
+
+    def test_6_one_removed_its_agents_only_closed_or_discarded_from_the_other(self):
+        """(step 45) While b is merely down, closing or discarding its agents from a is refused as before; once b is
+        removed (its row gone from the server's instances, as `galaxia server remove` drops it before stopping it), a
+        closes and discards them -- and nothing else of them: a message, a resume or an answer is refused plainly."""
+        from galaxia.cli import server as server_cli
+        bed, channel = self.bed, self.made[("b", "g1")]
+        fresh = self.agent("b", "g1")                               # (never started: one to discard)
+        b = dict((n, i) for i, n in bed.db("agents").execute("SELECT id, name FROM instances").fetchall())["b"]
+        self.assertEqual(bed.stop("b")[0], 0)
+        self.assertTrue(until(lambda: (bed.listed("a", channel) or {}).get("instance", {}).get("up") is False, 20))
+        for call, args in (("agents.close", {"channel": channel}), ("agents.discard", {"channel": fresh})):
+            got = bed.call("a", call, args)
+            self.assertIn("error", got, (call, "b merely down: refused as before"))
+            self.assertNotRegex(got.get("message", ""), "removed")
+        bed.start("b")
+        self.assertTrue(until(lambda: (bed.listed("a", channel) or {}).get("instance", {}).get("up") is True, 30))
+        self.assertEqual((server_cli.Instances(bed.server).drop(b) or {}).get("id"), b)   # (remove's order: row, stop)
+        self.assertEqual(bed.stop("b")[0], 0)
+        for call, args in (("agents.send", {"channel": channel, "text": "to a removed instance's agent"}),
+                           ("agents.reopen", {"channel": channel}),
+                           ("agents.answer", {"channel": channel, "call": "q1", "choice": {"pick": "yes"}})):
+            got = bed.call("a", call, args)
+            self.assertIn("error", got, call)
+            self.assertRegex(got.get("message", ""), r"removed from this server.*only be closed or discarded", call)
+        self.assertNotIn("error", bed.call("a", "agents.close", {"channel": channel}))
+        ended = bed.db("agents").execute("SELECT ended FROM sessions WHERE session_id = ?", (channel,)).fetchone()
+        self.assertTrue(ended and ended[0] > 0, ended)
+        self.assertNotIn("error", bed.call("a", "agents.discard", {"channel": fresh}))
+        self.assertIsNone(bed.db("agents").execute("SELECT 1 FROM sessions WHERE session_id = ?", (fresh,)).fetchone())
 
 if __name__ == "__main__":
     unittest.main()

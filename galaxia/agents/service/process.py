@@ -246,6 +246,10 @@ class RemoteContributions(Remote):
 #: where it is asked; a terminal's live output (`output`, a feed) is not passed on yet.
 ROUTED = frozenset({"send", "stop", "close", "answer", "discard", "open_terminal", "rename", "reopen", "type",
                     "resize", "output_after"})      # (not `put_away`: an agent is put away by its own instance alone)
+#: (step 45) What is answered here of an agent whose Galaxia instance was removed from the server (agents.py's `gone`):
+#: its close (`stop`) and its discard; anything else of it refused plainly (instances.py's REMOVED). One whose instance is
+#: merely down is asked of it as before -- refused while it is down.
+REMOVED_OK = frozenset({"stop", "discard"})
 #: (step 43, I5b) What one instance's platform asks of another's (AgentAPI's `route`): passed through the router as this
 #: op, {op, args}, and answered there by that instance's platform (its call back `routed`).
 PLATFORM = "platform"
@@ -799,6 +803,11 @@ class Daemon:
         agent = args.get("agent") or args.get("terminal")
         if not isinstance(agent, str) or not agent or agents.mine(agent):
             return None
+        if agents.gone(agent):                      # (step 45) its instance removed: closed or discarded here alone
+            if call in REMOVED_OK:
+                return None
+            from galaxia.agents.execution.runtime import instances
+            raise rpc.Refused(instances.REMOVED.format(agent=agent[:8]))
         return agents.instance_of(agent)
 
     # -- calling the application back

@@ -365,6 +365,36 @@ class Instances:
         finally:
             conn.close()
 
+    def left(self, instance: str) -> Tuple[int, int]:
+        """(step 45) What a removed instance leaves in the list: its agents (sessions it started) and its app windows
+        still open (opened by it -- app_opened's `galaxia` -- and not closed since), each closed or discarded from any
+        instance from then on -> (agents, app windows); (0, 0) where they can't be read."""
+        from galaxia.core import home as homes
+        from galaxia.core.db import client as dbc
+        agents = apps = 0
+        for path, sql in (
+                (homes.agents_db(self.folder), "SELECT count(*) FROM sessions WHERE instance = ?"),
+                (homes.log_db(self.folder),
+                 "SELECT count(DISTINCT o.p_instance) FROM events o WHERE ifnull(o.p_channel, '') = '' AND "
+                 "o.event_type_id = (SELECT event_type_id FROM event_types WHERE name = 'app_opened') AND "
+                 "json_extract(o.payload_json, '$.galaxia') = ?1 AND NOT EXISTS (SELECT 1 FROM events c WHERE "
+                 "ifnull(c.p_channel, '') = '' AND c.event_type_id = (SELECT event_type_id FROM event_types WHERE "
+                 "name = 'app_closed') AND c.p_instance = o.p_instance AND c.row_id > o.row_id)")):
+            if not os.path.exists(path):
+                continue
+            conn = dbc.connect(path, read_only=True, home=self.folder, name=os.path.basename(path))
+            try:
+                n = conn.execute(sql, (instance,)).fetchone()[0]
+            except Exception:  # noqa: BLE001 - not read: said as none
+                n = 0
+            finally:
+                conn.close()
+            if path.endswith("agents.db"):
+                agents = n
+            else:
+                apps = n
+        return agents, apps
+
     def put(self, row: Dict[str, Any]) -> None:
         conn = self._conn()
         if conn is None:
