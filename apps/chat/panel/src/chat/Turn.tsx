@@ -1,8 +1,9 @@
 // A turn: the user's message, at the right, and under it the agent's -- as the switches on top of the conversation have
 // them (shown.ts): its messages, its thinking, its commands among them in the order they came (TurnFiles.tsx) -- its last
-// message and persistent messages whole (a click folds one to its first line), the steps before each folded to a line
-// behind a + (a − folds them again), but the turn's latest few shown (laid.ts); its latest call while nothing but its
-// thinking followed it (Reply.tsx's useLastCall), its row kept as it calls again -- among its commands where they show;
+// message and persistent messages whole (a click folds one to its first line), the steps between them folded to a line
+// each behind the turn's one +, at its end (a − folds them again), but the turn's latest few shown (laid.ts); its
+// latest call while nothing but its thinking followed it (Reply.tsx's useLastCall), its row kept as it calls again --
+// among its commands where they show;
 // the line under it while it runs, or how it stopped; what waits to reach the agent. At its message's right, while
 // the pointer is on it, its files button: what its files hold, a click showing them in the panel at the left (a turn
 // folded opened with them), again closing the panel alone. Before the latest, its replies are shown or folded as
@@ -131,7 +132,7 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
     calls = t.calls || 0;
   const behind = call && cmdShown(call) && among && cmds!.length < calls ? commandOf(call) : null;
   // its steps in order, laid out (laid.ts): its persistent messages whole where they came (it gave none: its last
-  // message), the steps before each folded behind a + -- but, at the turn's end, the latest few
+  // message), the steps before each folded behind the turn's one + -- but, at the turn's end, the latest few
   const steps = !behind
     ? stepsOf(said, cmds, cmdShown)
     : cmds!.length === calls - 1
@@ -201,40 +202,48 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
     ) : (
       <Reply key={`r${x.i}`} r={x.r} i={x.i} n={t.n} />
     );
-  // a message shown whole; the steps before it, each folded to a line, behind a + but the latest `shown` (a − folds
-  // them again) -- not a + for one step alone where some are shown
+  // a message shown whole; the steps before it, each folded to a line -- behind the turn's one +, at its end (before
+  // its latest few, the latest `shown` of its last run), whatever message they came before: not a + before each of its
+  // messages shown whole, a turn going back and forth with another agent a + between each of its replies. Opened (a −
+  // folds them again, the button where the + was), each run's steps drawn where they came -- not a + for one step alone
+  // where some are shown
   const whole1 = (x: Step) => ("r" in x ? <Reply key={`m${x.i}`} r={x.r} i={x.i} n={t.n} main /> : step(x));
-  const minor = (run: Step[], shown: number) => {
-    if (!run.length) return null;
-    const extra = hiddenOf(run.length, shown); // behind the +, or under the −
-    const hidden = allShown ? 0 : extra;
-    // (a program's row counted as its calls: the commands it ran)
-    const folded = run.slice(0, extra),
-      extraCmds = folded.reduce((k, x) => k + ("c" in x ? 1 : "g" in x ? x.cs.length : 0), 0),
-      extraSaid = folded.filter((x) => "r" in x).length;
-    const extraWords =
-      extraCmds && extraSaid
-        ? `${plural(extraSaid, "earlier message")} and ${plural(extraCmds, "command")}`
-        : extraCmds
-          ? plural(extraCmds, "earlier command")
-          : plural(extraSaid, "earlier message");
+  const runs = [
+    ...lay.runs.map((run) => ({ steps: run.minor, shown: run.shown })),
+    { steps: lay.after, shown: LATEST_SHOWN },
+  ];
+  const end = lay.after.length ? runs.length - 1 : lay.runs.length - 1; // the turn's end: the run its + is drawn in
+  // every step the turn folds, wherever it came (a program's row counted as its calls: the commands it ran)
+  const folded = runs.flatMap((run) => run.steps.slice(0, hiddenOf(run.steps.length, run.shown))),
+    extraCmds = folded.reduce((k, x) => k + ("c" in x ? 1 : "g" in x ? x.cs.length : 0), 0),
+    extraSaid = folded.filter((x) => "r" in x).length;
+  const extraWords =
+    extraCmds && extraSaid
+      ? `${plural(extraSaid, "earlier message")} and ${plural(extraCmds, "command")}`
+      : extraCmds
+        ? plural(extraCmds, "earlier command")
+        : plural(extraSaid, "earlier message");
+  const minor = (k: number) => {
+    const { steps: run, shown } = runs[k];
+    if (k !== end) return run.length && allShown ? <div className="fl-minor">{drawnSteps(run)}</div> : null;
+    if (!run.length && !folded.length) return null;
     return (
       <div className="fl-minor">
-        {extra ? (
+        {folded.length ? (
           <button
             type="button"
             className="fl-more"
-            aria-expanded={hidden ? "false" : "true"}
-            title={hidden ? "Show all earlier messages" : "Fold earlier messages"}
+            aria-expanded={allShown ? "true" : "false"}
+            title={allShown ? "Fold earlier messages" : "Show all earlier messages"}
             onClick={() => foldsOf(feed.key).getState().toggleOpened(t.n)}
           >
             <span className="sg" aria-hidden="true">
-              {hidden ? "+" : "−"}
+              {allShown ? "−" : "+"}
             </span>
             {extraWords}
           </button>
         ) : null}
-        {drawnSteps(run.slice(hidden))}
+        {drawnSteps(run.slice(allShown ? 0 : hiddenOf(run.length, shown)))}
       </div>
     );
   };
@@ -298,11 +307,11 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
             <>
               {lay.runs.map((run, k) => (
                 <Fragment key={`run${k}`}>
-                  {minor(run.minor, run.shown)}
+                  {minor(k)}
                   {run.main ? whole1(run.main) : null}
                 </Fragment>
               ))}
-              {minor(lay.after, LATEST_SHOWN)}
+              {minor(runs.length - 1)}
             </>
           )}
           {lastCall ? (
