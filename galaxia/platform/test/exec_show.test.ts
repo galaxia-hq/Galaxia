@@ -3,7 +3,12 @@
 // the platform holds on them (exec.ts's Shown). Each test needs a sandbox, as exec.test.ts's do: skipped, saying why,
 // where this machine can make none.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { after, describe, it } from "node:test";
+import zlib from "node:zlib";
 import { Programs, type Caller, type ProgramTool } from "../src/agents/exec.ts";
 import { Sandboxes } from "../src/agents/sandbox.ts";
 import type { ToolResult } from "../src/interfaces/apps.ts";
@@ -85,7 +90,7 @@ describe("exec.ts: galaxia.show, an image in the answer", () => {
       );
       assert.deepEqual(text(got).trim().split("\n"), [
         "ToolError read: /Users/someone/.ssh/id_rsa.png: outside this executor's folders",
-        "ValueError galaxia.show: big.png is larger than one read shows (10 bytes past it)",
+        "ValueError galaxia.show: big.png is larger than one read shows (10 bytes past it), and your machine has no tool 'run'",
         "ValueError galaxia.show: not a PNG, JPEG, GIF or WebP image",
         "ValueError galaxia.show: not a PNG, JPEG, GIF or WebP image",
         "TypeError galaxia.show: a path, bytes or a galaxia.Image, not int",
@@ -93,6 +98,152 @@ describe("exec.ts: galaxia.show, an image in the answer", () => {
       assert.equal(images(got).length, 0);
     },
   );
+
+  /** A PNG `width` x `height`, grey, made here: a real image a machine's tools can read. */
+  const png = (width: number, height: number): Buffer => {
+    const chunk = (kind: string, data: Buffer) => {
+      const body = Buffer.concat([Buffer.from(kind, "ascii"), data]);
+      const crc = Buffer.alloc(4);
+      crc.writeUInt32BE(zlib.crc32(body) >>> 0);
+      const length = Buffer.alloc(4);
+      length.writeUInt32BE(data.length);
+      return Buffer.concat([length, body, crc]);
+    };
+    const head = Buffer.alloc(13);
+    head.writeUInt32BE(width, 0);
+    head.writeUInt32BE(height, 4);
+    head.writeUInt8(8, 8); // 8 bits, greyscale
+    const rows = Buffer.alloc((width + 1) * height, 0x80);
+    for (let r = 0; r < height; r++) rows[r * (width + 1)] = 0; // each row's filter: none
+    return Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      chunk("IHDR", head),
+      chunk("IDAT", zlib.deflateSync(rows)),
+      chunk("IEND", Buffer.alloc(0)),
+    ]);
+  };
+  const machineTool = (short: string, props: Record<string, object>, required: string[]) =>
+    tool(`executor_${short}`, "machine", { tool: short, inputSchema: { type: "object", required, properties: props } });
+  const MACHINE = [
+    machineTool("read", { path: { type: "string" } }, ["path"]),
+    machineTool("run", { command: { type: "string" }, env: { type: "object" } }, ["command"]),
+    machineTool("write", { path: { type: "string" }, content: { type: "string" } }, ["path", "content"]),
+    machineTool("remove", { path: { type: "string" } }, ["path"]),
+  ];
+  /** An executor on this machine for real: its read, run (bash -c, with `env`), write and remove, in a folder of
+   * the test's -- so the shrinking command itself runs, with this machine's sips or ImageMagick. */
+  const onThisMachine =
+    (calls: string[]): Caller =>
+    async (name, args) => {
+      calls.push(name);
+      const p = String(args.path ?? "");
+      if (name === "executor_read")
+        return said(JSON.stringify({ path: p, content: fs.readFileSync(p).toString("base64"), encoding: "base64" }));
+      if (name === "executor_write") {
+        fs.writeFileSync(p, Buffer.from(String(args.content), "base64"));
+        return said(JSON.stringify({ path: p }));
+      }
+      if (name === "executor_remove") {
+        fs.rmSync(p, { recursive: true, force: true });
+        return said(JSON.stringify({ path: p }));
+      }
+      if (name === "executor_run") {
+        try {
+          const output = execFileSync("bash", ["-c", String(args.command)], {
+            env: { ...process.env, ...(args.env as Record<string, string>) },
+          }).toString();
+          return said(JSON.stringify({ output, code: 0 }));
+        } catch (err) {
+          const e = err as { status?: number; stdout?: Buffer };
+          return said(JSON.stringify({ output: e.stdout?.toString() ?? "", code: e.status ?? 1 }));
+        }
+      }
+      return said("Shown.");
+    };
+  const tools = (name: string) => {
+    try {
+      execFileSync("bash", ["-c", `command -v ${name}`]);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const shrinks = tools("sips") || tools("magick") || tools("convert");
+
+  it(
+    "shrinks an image past its limits on the machine first, by its path or its bytes, and says so",
+    { skip: skip || (!shrinks && "not run: no sips or ImageMagick here") },
+    async () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gx-shrink-"));
+      after(() => fs.rmSync(dir, { recursive: true, force: true }));
+      const wide = path.join(dir, "wide.png");
+      fs.writeFileSync(wide, png(9000, 4));
+      const calls: string[] = [];
+      const got = await new Programs({ jobs }).run(
+        "c1",
+        {
+          code: [
+            `galaxia.show(${JSON.stringify(wide)})`,
+            "import base64",
+            `galaxia.show(base64.b64decode(${JSON.stringify(png(9000, 4).toString("base64"))}))`,
+          ].join("\n"),
+        },
+        [...TOOLS, ...MACHINE],
+        onThisMachine(calls),
+      );
+      assert.equal(got.isError, false, text(got));
+      const shown = images(got);
+      assert.equal(shown.length, 2);
+      for (const s of shown) {
+        const data = Buffer.from(s.data ?? "", "base64");
+        assert.equal(s.mimeType, "image/png");
+        assert.deepEqual([data.readUInt32BE(16), data.readUInt32BE(20)], [2000, 1]); // fit to 2000 px, its ratio kept
+      }
+      assert.deepEqual(text(got).trim().split("\n"), [
+        `(galaxia.show: shrunk to fit 2000 px, from 9000x4 px, ${png(9000, 4).length} bytes)`,
+        `(galaxia.show: shrunk to fit 2000 px, from 9000x4 px, ${png(9000, 4).length} bytes)`,
+      ]);
+      // its bytes: put in a folder of its own on the machine, shrunk there, and the folder removed
+      assert.deepEqual(calls, [
+        "executor_read",
+        "executor_run",
+        "executor_read",
+        "executor_remove",
+        "executor_run",
+        "executor_write",
+        "executor_run",
+        "executor_read",
+        "executor_remove",
+        "executor_remove",
+      ]);
+      assert.deepEqual(fs.readdirSync(dir), ["wide.png"]);
+    },
+  );
+
+  it("sends an image it could not shrink as it is: the platform's limits hold", { skip }, async () => {
+    const calls: [string, Record<string, unknown>][] = [];
+    const big = png(9000, 4).toString("base64");
+    const got = await new Programs({ jobs }).run(
+      "c1",
+      { code: "galaxia.show('wide.png')" },
+      [...TOOLS, ...MACHINE],
+      async (name, args) => {
+        calls.push([name, args]);
+        if (name === "executor_read")
+          return said(JSON.stringify({ path: args.path, content: big, encoding: "base64" }));
+        if (name === "executor_run")
+          return said(JSON.stringify({ output: "it has neither sips nor ImageMagick", code: 3 }));
+        return said("Shown.");
+      },
+    );
+    assert.equal(got.isError, false, text(got));
+    assert.equal(images(got)[0]?.data, big);
+    assert.deepEqual(calls[1][1].env as Record<string, string>, {
+      IMAGE_IN: "wide.png",
+      IMAGE_SIDE: "2000",
+      IMAGE_FORMAT: "png",
+    });
+  });
 
   it("holds its limits outside the program: how many, how big, of what type", { skip }, async () => {
     const got = await show(

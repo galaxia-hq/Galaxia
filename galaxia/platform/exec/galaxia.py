@@ -50,7 +50,7 @@ import sys
 import threading
 import traceback
 import types
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 __all__ = ["ToolError", "NotHere", "Image", "app", "machine", "actors", "say", "show", "call", "tools"]
 
@@ -312,11 +312,90 @@ def _image_type(data: bytes) -> Optional[str]:
     return "image/webp" if data[:4] == b"RIFF" and data[8:12] == b"WEBP" else None
 
 
+#: An image galaxia.show takes past these is shrunk on your machine first (SHRINK): its bytes (the platform's
+#: LIMITS.image, which the start gives: `_image_most`) and its longer side (the models' APIs refuse one past 8000 px);
+#: shrunk to fit SHRUNK_TO px.
+SIDE_MOST = 8000
+SHRUNK_TO = 2000
+_image_most = [5 * 1024 * 1024]
+#: The command that shrinks an image on your machine: macOS's sips, else ImageMagick (magick, or convert) -- the file
+#: (IMAGE_IN) to fit IMAGE_SIDE px, as IMAGE_FORMAT (png or jpeg), into a folder of its own; it prints the file's path.
+SHRINK = r"""d=$(mktemp -d) || exit 1
+out="$d/shown.$IMAGE_FORMAT"
+if command -v sips >/dev/null 2>&1; then
+  sips -s format "$IMAGE_FORMAT" -Z "$IMAGE_SIDE" "$IMAGE_IN" --out "$out" >/dev/null 2>&1 || { rm -rf "$d"; echo "sips could not read it"; exit 1; }
+elif command -v magick >/dev/null 2>&1; then
+  magick "$IMAGE_IN[0]" -resize "${IMAGE_SIDE}x${IMAGE_SIDE}>" "$out" || { rm -rf "$d"; exit 1; }
+elif command -v convert >/dev/null 2>&1; then
+  convert "$IMAGE_IN[0]" -resize "${IMAGE_SIDE}x${IMAGE_SIDE}>" "$out" || { rm -rf "$d"; exit 1; }
+else
+  rm -rf "$d"; echo "it has neither sips nor ImageMagick"; exit 3
+fi
+printf '%s' "$out"
+"""
+
+
+def _image_size(data: bytes, kind: Optional[str]) -> Optional[Tuple[int, int]]:
+    """An image's width and height, from its first bytes; None where they don't say."""
+    try:
+        if kind == "image/png" and data[12:16] == b"IHDR":
+            return int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
+        if kind == "image/gif":
+            return int.from_bytes(data[6:8], "little"), int.from_bytes(data[8:10], "little")
+        if kind == "image/jpeg":
+            i = 2
+            while i + 9 < len(data) and data[i] == 0xFF:
+                marker = data[i + 1]
+                if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):
+                    return int.from_bytes(data[i + 7:i + 9], "big"), int.from_bytes(data[i + 5:i + 7], "big")
+                i += 2 + int.from_bytes(data[i + 2:i + 4], "big")
+        if kind == "image/webp":
+            chunk = data[12:16]
+            if chunk == b"VP8 ":
+                return (int.from_bytes(data[26:28], "little") & 0x3FFF, int.from_bytes(data[28:30], "little") & 0x3FFF)
+            if chunk == b"VP8L":
+                bits = int.from_bytes(data[21:25], "little")
+                return 1 + (bits & 0x3FFF), 1 + ((bits >> 14) & 0x3FFF)
+            if chunk == b"VP8X":
+                return 1 + int.from_bytes(data[24:27], "little"), 1 + int.from_bytes(data[27:30], "little")
+    except (IndexError, ValueError):
+        pass
+    return None
+
+
+def _shrunk(where: str, kind: str, size: Optional[Tuple[int, int]]) -> Tuple[bytes, str]:
+    """The image at `where` on your machine shrunk there (SHRINK) to fit SHRUNK_TO px -- a PNG kept a PNG, unless it
+    is still too big, then a JPEG, as any other is -> (its bytes, its type). ToolError where it cannot be."""
+    side = min(SHRUNK_TO, max(size)) if size else SHRUNK_TO
+    for form in (["png", "jpeg"] if kind == "image/png" else ["jpeg"]):
+        got = call(machine_tool("run"), {"command": SHRINK, "env": {"IMAGE_IN": where, "IMAGE_SIDE": str(side),
+                                                                     "IMAGE_FORMAT": form},
+                                         "description": "Shrink an image to show it"})
+        out = str(got.get("output") or "").strip() if isinstance(got, dict) else ""
+        if not isinstance(got, dict) or got.get("code") != 0 or not out:
+            raise ToolError("it could not be shrunk on your machine: {}".format(out or "the command failed"))
+        try:
+            read = call(machine_tool("read"), {"path": out})
+        finally:
+            call(machine_tool("remove"), {"path": os.path.dirname(out), "recursive": True})
+        if not isinstance(read, dict) or not isinstance(read.get("content"), str):
+            raise ToolError("the shrunk image did not read as a file")
+        content = read["content"]
+        data = base64.b64decode(content) if read.get("encoding") == "base64" else content.encode("utf-8")
+        if len(data) <= _image_most[0] or form == "jpeg":
+            return data, "image/" + form
+    raise ToolError("it could not be shrunk on your machine")
+
+
 def show(image: Any, mime: Optional[str] = None) -> None:
     """Show yourself an image (PNG, JPEG, GIF or WebP): it comes back to you with what the program printed, as an image
     you see. `image` a path on your machine -- read through galaxia.machine.read -- its bytes, or a galaxia.Image (a
-    tool's). The platform holds how many and how big (an image past them is said in
-    what comes back instead); not an image of those types, a ValueError; a read refused, a galaxia.ToolError."""
+    tool's). One past the bytes an image may be, or SIDE_MOST px on a side, is shrunk on your machine (SHRINK: sips,
+    else ImageMagick) to fit SHRUNK_TO px first, and said; where it cannot be, the platform holds how many and how big
+    (an image past them is said in what comes back instead). Not an image of those types, a ValueError; a read
+    refused, a galaxia.ToolError."""
+    where: Optional[str] = None
+    cut = 0
     if isinstance(image, Image):
         data, kind = image.data, mime or image.mime
     elif isinstance(image, (bytes, bytearray)):
@@ -327,9 +406,7 @@ def show(image: Any, mime: Optional[str] = None) -> None:
         got = call(machine_tool("read"), {"path": where})
         if not isinstance(got, dict) or not isinstance(got.get("content"), str):
             raise ToolError("galaxia.show: {} did not read as a file".format(where))
-        if got.get("cut"):
-            raise ValueError("galaxia.show: {} is larger than one read shows ({} bytes past it)".format(where,
-                                                                                                    got["cut"]))
+        cut = int(got.get("cut") or 0)
         content = got["content"]
         data = base64.b64decode(content) if got.get("encoding") == "base64" else content.encode("utf-8")
         kind = mime or _image_type(data)
@@ -337,6 +414,30 @@ def show(image: Any, mime: Optional[str] = None) -> None:
         raise TypeError("galaxia.show: a path, bytes or a galaxia.Image, not {}".format(type(image).__name__))
     if kind not in [k for _, k in _MAGIC] + ["image/webp"]:
         raise ValueError("galaxia.show: not a PNG, JPEG, GIF or WebP image")
+    size = _image_size(data, kind)
+    if cut or len(data) > _image_most[0] or (size is not None and max(size) > SIDE_MOST):
+        before = ("{}x{} px, ".format(*size) if size else "") + "{} bytes".format(len(data) + cut)
+        try:
+            if where is None:                         # (its bytes, put on your machine to be shrunk there)
+                made = call(machine_tool("run"), {"command": "mktemp -d",
+                                                  "description": "Make a folder to shrink an image in"})
+                folder = str(made.get("output") or "").strip() if isinstance(made, dict) else ""
+                if not folder:
+                    raise ToolError("no folder to shrink it in on your machine")
+                try:
+                    call(machine_tool("write"), {"path": folder + "/image", "encoding": "base64",
+                                                 "content": base64.b64encode(data).decode("ascii")})
+                    data, kind = _shrunk(folder + "/image", kind, size)
+                finally:
+                    call(machine_tool("remove"), {"path": folder, "recursive": True})
+            else:
+                data, kind = _shrunk(where, kind, size)
+            print("(galaxia.show: shrunk to fit {} px, from {})".format(SHRUNK_TO, before))
+        except ToolError as exc:
+            if cut:
+                raise ValueError("galaxia.show: {} is larger than one read shows ({} bytes past it), and {}".format(
+                    where, cut, exc)) from None
+            # (not shrunk: sent as it is, the platform's limits said in what comes back)
     _send({"show": {"mime": kind, "data": base64.b64encode(data).decode("ascii")}})
 
 
@@ -555,6 +656,8 @@ def _main() -> int:
     printing.start()
     threading.Thread(target=_answers, args=(answers,), name="galaxia answers", daemon=True).start()
     _given(start.get("tools") or [])
+    if isinstance(start.get("image"), int) and start["image"] > 0:
+        _image_most[0] = start["image"]               # (the platform's LIMITS.image: an image past it is shrunk)
     _site_builtins()
     _files_here()
     code = _run(str(start.get("code") or ""))

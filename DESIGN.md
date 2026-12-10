@@ -13246,7 +13246,11 @@ setting in config.toml alone; Codex's own commands refused in Galaxia; `galaxia.
   `galaxia.Image` -- PNG, JPEG, GIF or WebP -- sent on the line as {"show": {mime, data}}, and an image part of the
   answer after its text. The platform holds LIMITS.images (5) and LIMITS.image (5 MB each) and the types: one past
   them is said in what the program printed instead. Claude Code's stand-in Read showed the model images; this keeps
-  that. Chat's commands show it as the result's image part.
+  that. Chat's commands show it as the result's image part. (2026-12-09) An image past LIMITS.image (the start gives
+  it: `image`), or past 8000 px on a side (the models' APIs refuse one), or a read cut, is shrunk on the agent's
+  machine first, by its path or its bytes (put in a folder of their own there): macOS's `sips`, else ImageMagick, to
+  fit 2000 px -- a PNG kept a PNG unless still too big, then JPEG -- and said in what the program printed. Where it
+  cannot be (neither tool), it is sent as it is and the platform's limits hold; a read cut, a ValueError saying why.
 - **The edit guard holds:** the executor asks `edits.check` before every write (executor/records.py), whoever calls --
   a program's writes are held to an app's Review or Hands off as the stand-ins' were.
 

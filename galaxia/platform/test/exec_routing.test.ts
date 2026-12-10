@@ -332,7 +332,8 @@ describe("told.ts, exec.ts: a program's description, the user's, never the progr
       assert.equal(starts.length, 4);
       for (const s of starts) {
         assert.equal(s, starts[0]); // (the same bytes)
-        assert.deepEqual(Object.keys((JSON.parse(s) as { start: object }).start), ["code", "tools"]);
+        // (`image`: the platform's limit on an image shown, the same for every program -- galaxia.show shrinks one past it)
+        assert.deepEqual(Object.keys((JSON.parse(s) as { start: object }).start), ["code", "tools", "image"]);
       }
       assert.deepEqual(answers, Array(4).fill(answers[0]));
     },

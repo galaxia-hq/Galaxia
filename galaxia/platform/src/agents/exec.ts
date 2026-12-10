@@ -561,7 +561,7 @@ export class Programs {
           commands.delete(n);
         });
     });
-    send({ start: { code, tools } });
+    send({ start: { code, tools, image: limits.image } }); // (`image`: past it, galaxia.show shrinks one first)
     const end = await job.done;
     signal?.removeEventListener("abort", cancel);
     calls.abort();
