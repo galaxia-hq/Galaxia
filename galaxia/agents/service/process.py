@@ -805,6 +805,13 @@ def build(live_updates: bool, contributions: Optional["ContributionsProvider"] =
     hub.on_change = known.changed if known else None                  # by ag's notifications
     application = ApplicationPort(application) if application is not None else NoApplication()
     contributions = ContributionsPort(contributions) if contributions is not None else None   # (ports.py: the domain's)
+    from galaxia.agents.execution.runtime import instances
+    from galaxia.core import home as homes
+    began = time.monotonic()
+    me = instances.register(homes.HOME)     # (step 43) this Galaxia instance kept, before what it holds is read
+    say(f"this Galaxia instance: {me} ({homes.HOME})"
+        + (f"; {instances.taken} agent(s) from before kept as the first instance's" if instances.taken else "")
+        + f" ({(time.monotonic() - began) * 1000:.0f} ms)")
     started = sessions.Sessions(on_change=hub.ring,                   # a session's state: its group's streams
                                 contributions=contributions,
                                 on_discarded=application.agent_discarded,   # the application's own rows of it

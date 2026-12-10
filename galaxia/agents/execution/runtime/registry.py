@@ -96,10 +96,19 @@ class Sessions:
     def _runner(self, session_id: str, make: bool) -> Optional[Runner]: ...
 
     def _runner(self, session_id: str, make: bool = True) -> Optional[Runner]:
-        """The session's runner; made now, with `make`, if it has none."""
+        """The session's runner; made now, with `make`, if it has none -- only for an agent of this process's Galaxia
+        instance (step 43: agents.py's `mine`): another's, SessionError saying which instance runs it (instances.py's
+        `refusal`), never a process of it started here beside that one's."""
         with self.lock:
             runner = self.runners.get(session_id)
-            if runner is None and make:
+        if runner is not None or not make:
+            return runner
+        if not agents.mine(session_id):         # (its row read without the lock: module doc)
+            from galaxia.agents.execution.runtime import instances
+            raise SessionError(instances.refusal(session_id, agents.instance_of(session_id)))
+        with self.lock:
+            runner = self.runners.get(session_id)
+            if runner is None:
                 runner = self.runners[session_id] = Runner(self, session_id)
             return runner
 

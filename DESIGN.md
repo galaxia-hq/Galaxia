@@ -15705,3 +15705,45 @@ read 130-161 ms after each. The copy, its server's folder, the agent's transcrip
 **Not yet** (the design's later steps): copies of the data on other machines and reading local files; the database
 service carried to clients; each instance running its own agents, context and platform, and calls between instances.
 Several instances of one server: a full restart of one stops the server for all (C), to look at then.
+
+#### Step 43: several Galaxia instances of one server, on one machine, the plan
+
+**Why** (the user's, 2026-12-09; the design: galaxia-plans/data-server-and-instances.md, section 10). Before the
+network steps (copies of the data, the database service over a link), the per-instance design is made right on one
+machine: one server's folder (step 42) and two instances of it -- each a home whose data.json names that folder, each
+with its own supervisor, platform, agent and context services -- working together. A test bed of two instances on
+main 4e39a19e found: an agent run twice (A's page sending to B's agent made A start a second process of it), an
+instance taking over another's agents while that one was stopped, states shared so both lists said every agent ran,
+settings each instance's own, and a full restart of one stopping the server for all.
+
+**The rules.** Every agent belongs to one instance: the one that started it; only that instance holds, drives and
+starts it again, and any other asks it -- refused at once, in plain words, while it is not running. App instances the
+same. All messaging between instances goes through the server, even on one machine: a small router there, each
+instance connected to it, a request passed to the instance it names; within an instance nothing leaves it. Timed work
+runs on the instance it belongs to (schedules, watches, putting agents away; alerts raised by the agent's own instance
+alone); what must happen once is a conditional write. One instance, split or whole, behaves exactly as before.
+
+**Landings:** I1 instances and agents owned by one; I2 the server's router, and requests passed to the instance an
+agent belongs to (its restarts designed in: instances reconnect with backoff, a request across the gap refused
+plainly, a grace period before an instance counts as down); I3 states and the list by instance; I4 settings in the
+database, context built once across instances; I5 the platform with several instances (app instances, panels and
+calls through the router, watches and grants once, alerts by the owner); I6 restarts and updates never stopping a
+shared server, adding an instance, a two-instance test harness.
+
+##### As built (I1): instances, and every agent held by the one that started it
+
+- agents.db's `instances` (execution's runtime/instances.py): each instance whose agent service has run on the
+  server's data -- its id (its home's id.json, core's home.py `home_id`, moved there from machines' found.py), name,
+  folder, machine, first and latest start -- registered as the agent service starts, said in its log with how long it
+  took. The agents kept with no instance -- every one from before, of a whole home or of the home that was split --
+  taken as the first instance's.
+- `sessions.instance` (runtime/agents.py): set at an agent's start; `instance_of`, `mine`. What a start finds left
+  running is stopped only where it was this instance's.
+- The registry makes a runner -- so a process -- only for an agent of its own instance: another's is refused in plain
+  words, naming the instance that runs it and its folder (registry.py's `_runner`). No second process of an agent, no
+  agent taken over while its instance is stopped.
+- Checked on the test bed (a server's folder, instances A and B, the stub): each agent held once by its own; A's page
+  sending to B's agent refused plainly, no process started; A stopped, B's page sending to A's agent refused; A back,
+  its own taken back. Rehearsed on a copy of the user's databases (6.7 GB log, 727 agents) with a scratch Claude Code
+  agent on Haiku mid-turn across the update from main to I1: the 728 agents taken as the first instance's in 4 ms, the
+  same Claude Code process through it, its next message answered.

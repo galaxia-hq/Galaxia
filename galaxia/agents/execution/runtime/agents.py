@@ -8,6 +8,9 @@ agent, typed in and out (the model's Agent; the runtime's sessions.py says what 
     created_at, turns, status, last_error, kept, ended     what the runtime last did with it
     role             the agent layer's own role of it: "coordinator", or NULL (a row from before the platform kept an
                      app's own agents kept that app's in it, as JSON: read as none -- roles.py's `kept`)
+    instance         (step 43) the Galaxia instance that started it (instances.py): the only one that holds and drives
+                     it; NULL only for a row from before, taken as the first instance's as an instance registers
+                     (`own_unowned`). Not a field of the model's Agent: read by `instance_of` and `mine`
 
 (Step 21's home move renamed `gatherer` `group_name`, and took the columns the platform's -- `over`, the part of its
 list a coordinator agent is over, and `app`, `app_instance`, the app instance an app started the agent for -- into the
@@ -46,15 +49,21 @@ SCHEMA = """CREATE TABLE IF NOT EXISTS sessions (
     ended           REAL NOT NULL DEFAULT 0,
     role            TEXT,
     harness_id      TEXT,
-    machine         TEXT
+    machine         TEXT,
+    instance        TEXT
 )"""
 COLUMNS = ("session_id", "group_name", "harness", "cwd", "permission_mode", "created_at", "turns", "status",
            "last_error", "kept", "model", "started_as", "ended", "role", "harness_id", "machine")
 ADDED = (("kept", "REAL NOT NULL DEFAULT 0"), ("model", "TEXT"), ("started_as", "TEXT"),
          ("ended", "REAL NOT NULL DEFAULT 0"), ("role", "TEXT"), ("harness_id", "TEXT"),
-         ("machine", "TEXT"))   # what one from before lacks (32.3c2's `machine`: none, every run on the home)
+         ("machine", "TEXT"), ("instance", "TEXT"))   # what one from before lacks (32.3c2's `machine`: none, every
+                                                     # run on the home; step 43's `instance`: none, the first's)
 #: The model's names for the fields the table names otherwise
 NAMES = {"id": "session_id", "started_in": "group_name"}
+#: (step 43) This process's Galaxia instance (instances.py's `register` sets it): what an agent it starts is kept as
+#: started by (`add`), and what it alone holds and drives (`mine`). None: none registered -- every agent this
+#: process's, as before instances were kept (a test's agent layer)
+own_instance: Optional[str] = None
 #: What a change may set (`change`): the runtime's facts of what it did, and what an agent is
 CHANGES = {"turns", "status", "last_error", "kept", "model", "ended", "role", "harness_id", "started_as"}
 
@@ -103,7 +112,7 @@ def add(agent: Agent) -> Agent:
            "turns": agent.turns, "status": agent.status.value, "last_error": agent.last_error, "kept": agent.kept,
            "model": agent.model, "started_as": agent.started_as, "ended": agent.ended,
            "role": agent.role.value if agent.role is not None else None, "harness_id": agent.harness_id,
-           "machine": agent.machine or None}
+           "machine": agent.machine or None, "instance": own_instance}
     conn = _db()
     try:
         conn.execute(f"INSERT INTO sessions ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})",
@@ -123,6 +132,44 @@ def get(agent_id: str) -> Optional[Agent]:
     finally:
         conn.close()
     return _agent(r, _recorded()) if r else None
+
+
+def instance_of(agent_id: str) -> Optional[str]:
+    """(step 43) The instance that started the agent (module doc); None: none kept, or no such agent."""
+    conn = _db()
+    try:
+        r = conn.execute("SELECT instance FROM sessions WHERE session_id = ?", (agent_id,)).fetchone()
+    finally:
+        conn.close()
+    return r[0] if r else None
+
+
+def mine(agent_id: str) -> bool:
+    """(step 43) Whether this process's instance holds and drives the agent: it started it, or it is no instance's (a
+    row from before), or no instance is registered here (`own_instance`); an agent not kept is this one's to take in (`adopt`)."""
+    if own_instance is None:
+        return True
+    owner = instance_of(agent_id)
+    return owner is None or owner == own_instance
+
+
+def own(instance: Optional[str]) -> None:
+    """(step 43) This process's instance from now on (`own_instance`): instances.py's `register`."""
+    global own_instance
+    own_instance = instance
+
+
+def own_unowned(conn: sqlite3.Connection, instance: str) -> int:
+    """(step 43) In `conn`'s transaction: the agents kept with no instance -- those of before instances were kept --
+    taken as `instance`'s (instances.py's `register`: the first instance's) -> how many."""
+    return conn.execute("UPDATE sessions SET instance = ? WHERE instance IS NULL", (instance,)).rowcount
+
+
+def _ours() -> Tuple[str, Tuple[Any, ...]]:
+    """(SQL condition, params) for the agents this process's instance holds (`mine`): all, where none is registered."""
+    if own_instance is None:
+        return "", ()
+    return " AND (instance IS NULL OR instance = ?)", (own_instance,)
 
 
 def every() -> List[Agent]:
@@ -157,12 +204,15 @@ def change(agent_id: str, **values: Any) -> Optional[Agent]:
 
 def left_running(held: Iterable[str], at: Optional[float] = None) -> Tuple[List[str], Set[str]]:
     """What a process from before left running -- starting, running, idle or in a terminal -- that is not `held` (the
-    supervisor holds it on), stopped and kept as of `at`: (those ids, every agent's id)."""
+    supervisor holds it on), stopped and kept as of `at`: (those ids, every agent's id). Of this process's instance's
+    agents alone (`mine`, step 43): another instance holds its own."""
     held = set(held)
+    ours, params = _ours()                  # (step 43) another instance's agents are its own to stop
     conn = _db()
     try:
         running = [r[0] for r in conn.execute(
-            "SELECT session_id FROM sessions WHERE status IN ('starting', 'running', 'idle', 'terminal')")]
+            "SELECT session_id FROM sessions WHERE status IN ('starting', 'running', 'idle', 'terminal')" + ours,
+            params)]
         known = {r[0] for r in conn.execute("SELECT session_id FROM sessions")}
         stopped = [sid for sid in running if sid not in held]
         conn.executemany("UPDATE sessions SET status = 'stopped', kept = ? WHERE session_id = ?",
@@ -176,11 +226,12 @@ def placed_running() -> Dict[str, str]:
     """(32.3c2) The agents a process from before left running on a client: {id: its machine} -- what `left_running`
     is told of where that machine is reached (its runs there taken back) or not (left as they are, taken back once it
     is: runner.py's `open_terminal`), never stopped for not being held on the home."""
+    ours, params = _ours()                  # (step 43) this instance's alone
     conn = _db()
     try:
         return {r[0]: r[1] for r in conn.execute(
             "SELECT session_id, machine FROM sessions WHERE machine IS NOT NULL AND machine != '' "
-            "AND status IN ('starting', 'running', 'idle', 'terminal')")}
+            "AND status IN ('starting', 'running', 'idle', 'terminal')" + ours, params)}
     finally:
         conn.close()
 

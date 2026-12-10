@@ -22,8 +22,9 @@ import json
 import os
 import secrets
 import time
-import uuid
 from typing import Any, Dict, List, Optional
+
+from galaxia.core import home as homes
 
 from . import client as clients
 from . import probe, store
@@ -44,26 +45,7 @@ WRITE = ("import json, os, sys\n"
 
 
 def home_id(home: str) -> str:
-    path = os.path.join(home, ID_FILE)
-    try:
-        with open(path, encoding="utf-8") as fh:
-            got = json.load(fh).get("id")
-        if isinstance(got, str) and got:
-            return got
-    except (OSError, ValueError, AttributeError):
-        pass
-    made = uuid.uuid4().hex
-    tmp = f"{path}.{os.getpid()}.tmp"
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as fh:
-        json.dump({"id": made, "made": time.time()}, fh)
-    try:
-        os.link(tmp, path)                          # (made once: another made first, its kept)
-    except FileExistsError:
-        pass
-    finally:
-        os.unlink(tmp)
-    return home_id(home)
+    return homes.home_id(home)          # (core's home.py: the agent layer knows an instance by it too, step 43)
 
 
 def folders_here(home: str) -> List[str]:

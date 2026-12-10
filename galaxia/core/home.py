@@ -29,6 +29,9 @@ what the platform keeps in the home is its own (galaxia/platform/src/shared/home
     point_data(home, folder), mark_server(folder)
                             data.json written in the home (None: removed, the home whole again); role.json written
     server_folder(home)     where `galaxia server split` puts a home's data by default: <home>-server
+    home_id(home)           (step 43) the home's id, its id.json's (made once): a Galaxia instance is known by it, in
+                            its server's agents.db (agents' instances.py) and where Galaxias are found (machines'
+                            found.py)
     agents_db(home)         the agent layer's database, in the data folder: <data>/agents/agents.db
 
     run(home)               <home>/run, made 0700
@@ -87,6 +90,8 @@ import json
 import os
 import re
 import tempfile
+import time
+import uuid
 from typing import Any, Dict, List, Mapping, Optional, Set, Tuple
 
 from galaxia.utils.processes import recorded, running
@@ -176,6 +181,33 @@ def mark_server(folder: str) -> None:
 
 def server_folder(home: str) -> str:
     return os.path.abspath(home).rstrip(os.sep) + SERVER_SUFFIX
+
+
+ID_FILE = "id.json"
+
+
+def home_id(home: str) -> str:
+    """(module doc) The home's id: its id.json's, made once -- where two processes make one at once, the first's kept."""
+    path = os.path.join(home, ID_FILE)
+    try:
+        with open(path, encoding="utf-8") as fh:
+            got = json.load(fh).get("id")
+        if isinstance(got, str) and got:
+            return got
+    except (OSError, ValueError, AttributeError):
+        pass
+    made = uuid.uuid4().hex
+    tmp = f"{path}.{os.getpid()}.tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        json.dump({"id": made, "made": time.time()}, fh)
+    try:
+        os.link(tmp, path)                          # (made once: another made first, its kept)
+    except FileExistsError:
+        pass
+    finally:
+        os.unlink(tmp)
+    return home_id(home)
 
 
 def run(home: str, make: bool = False) -> str:
